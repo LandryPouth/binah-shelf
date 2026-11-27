@@ -18,11 +18,11 @@ component fails the build.
 
 ## Acceptance Criteria
 
-- [ ] Given a component in `apps/web` with `className="text-[#123456]"` or `style={{color:'#123456'}}`, when `pnpm run lint:tokens` runs, then it fails naming file and line.
-- [ ] Given the token pairs ink/paper, muted/paper, surface/accent, when the contrast check runs, then each is ≥ 4.5:1 or the check fails naming the pair.
-- [ ] Given `<Logo size={38}/>` rendered twice on one page, when the DOM is inspected, then the two clipPath ids differ and both marks render.
-- [ ] Given `<Logo size={16}/>`, when rendered, then the flat favicon mark is used.
-- [ ] Given `/books/les-impatientes`, when computed styles are read, then the title uses Instrument Serif and the page background is `#F7F8FA`.
+- [x] Given a component in `apps/web` with `className="text-[#123456]"` or `style={{color:'#123456'}}`, when `pnpm run lint:tokens` runs, then it fails naming file and line.
+- [x] Given the token pairs ink/paper, muted/paper, surface/accent, when the contrast check runs, then each is ≥ 4.5:1 or the check fails naming the pair.
+- [x] Given `<Logo size={38}/>` rendered twice on one page, when the DOM is inspected, then the two clipPath ids differ and both marks render.
+- [x] Given `<Logo size={16}/>`, when rendered, then the flat favicon mark is used.
+- [x] Given `/books/les-impatientes`, when computed styles are read, then the title uses Instrument Serif and the page background is `#F7F8FA`.
 
 ## Edge Cases
 
