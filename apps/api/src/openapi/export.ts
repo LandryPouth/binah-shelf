@@ -6,7 +6,7 @@ import { configureApp } from '../app.setup.js';
 import { buildOpenApiDocument } from './document.js';
 
 /** Writes `apps/api/openapi.json` without listening or touching the database. */
-const target = fileURLToPath(new URL('../../openapi.json', import.meta.url));
+const target = process.env.OPENAPI_OUT ?? fileURLToPath(new URL('../../openapi.json', import.meta.url));
 const app = configureApp(await NestFactory.create(AppModule, { logger: false }));
 writeFileSync(target, `${JSON.stringify(buildOpenApiDocument(app), null, 2)}\n`);
 await app.close();
