@@ -7,14 +7,25 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const FIXTURES = fileURLToPath(new URL('./fixtures/boundaries/', import.meta.url));
 const DEPCRUISE = fileURLToPath(new URL('../node_modules/.bin/depcruise', import.meta.url));
 
-test('lint:deps fails when apps/web imports the database client, naming the rule', () => {
-  const r = spawnSync(DEPCRUISE, ['apps', '--config', `${ROOT}.dependency-cruiser.cjs`], {
+function cruiseFixture(file) {
+  return spawnSync(DEPCRUISE, [file, '--config', `${ROOT}.dependency-cruiser.cjs`], {
     cwd: FIXTURES,
     encoding: 'utf8',
   });
-  assert.notEqual(r.status, 0, r.stdout);
-  assert.match(r.stdout, /web-no-database/);
-});
+}
+
+for (const [file, what] of [
+  ['apps/web/reads-the-database.ts', '@prisma/client'],
+  ['apps/web/imports-the-generated-client.ts', 'the API generated Prisma client'],
+  ['apps/web/imports-a-sql-driver.ts', 'a SQL driver (postgres)'],
+  ['apps/web/reaches-a-driver-through-a-package.ts', 'a package that opens a connection (pg)'],
+]) {
+  test(`lint:deps fails when apps/web imports ${what}, naming the rule`, () => {
+    const r = cruiseFixture(file);
+    assert.notEqual(r.status, 0, r.stdout);
+    assert.match(r.stdout, /(web|packages)-no-database/);
+  });
+}
 
 test('lint:deps passes on the real tree', () => {
   const r = spawnSync(DEPCRUISE, ['apps', 'packages', '--config', '.dependency-cruiser.cjs'], {

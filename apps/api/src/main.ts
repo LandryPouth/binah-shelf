@@ -4,11 +4,7 @@ import { configureApp } from './app.setup.js';
 import { AppLogger } from './common/logging/app-logger.js';
 
 async function bootstrap() {
-  if (!process.env.DATABASE_URL) {
-    throw new Error(
-      'DATABASE_URL is missing: copy apps/api/.env.example to apps/api/.env',
-    );
-  }
+  // A missing DATABASE_URL is refused by PrismaService while the module boots.
   const app = configureApp(
     await NestFactory.create(AppModule, { bufferLogs: true }),
   );

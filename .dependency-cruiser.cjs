@@ -1,4 +1,18 @@
 /** Frontières approuvées (docs/architecture.md). Toute violation fait échouer `pnpm lint:deps`. */
+// Database clients and SQL drivers: what apps/web and the shared packages never import.
+const DRIVERS =
+  '@prisma|@neondatabase|@supabase|@vercel/postgres|@libsql|prisma|pg|postgres|drizzle-orm|kysely|knex|typeorm|sequelize|mysql|mysql2|better-sqlite3|mongodb|mongoose';
+const DATABASE_CLIENTS = [
+  // the API's generated Prisma client, wherever it is reached from
+  '(^|/)generated/prisma(/|$)',
+  // resolved in node_modules…
+  `(^|/)node_modules/(${DRIVERS})/`,
+  '(^|/)node_modules/pg-[a-z-]+/',
+  // …or unresolved (a bare name the importer does not depend on)
+  `^(${DRIVERS})($|/)`,
+  '^pg-[a-z-]+$',
+];
+
 module.exports = {
   forbidden: [
     {
@@ -8,7 +22,14 @@ module.exports = {
       from: { path: '^apps/web' },
       // Resolved (node_modules/…) or not (a bare package name when the app does not
       // depend on it): either way the import itself is the violation.
-      to: { path: '(^|/)node_modules/(@prisma|prisma|pg)(/|$)|^(@prisma/[^/]+|prisma|pg)$|/generated/prisma' },
+      to: { path: DATABASE_CLIENTS },
+    },
+    {
+      name: 'packages-no-database',
+      comment: 'Les packages partagés ne parlent jamais à une base : sinon apps/web y accéderait par eux.',
+      severity: 'error',
+      from: { path: '^packages/' },
+      to: { path: DATABASE_CLIENTS },
     },
     {
       name: 'web-no-api',
@@ -45,8 +66,10 @@ module.exports = {
     { name: 'no-circular', severity: 'error', from: {}, to: { circular: true } },
   ],
   options: {
-    doNotFollow: { path: 'node_modules' },
+    // Generated code stays in the graph (so rules see imports of it) but is not
+    // walked: its internals are not ours to lint.
+    doNotFollow: { path: '(^|/)(node_modules|generated)/' },
     tsPreCompilationDeps: true,
-    exclude: { path: '(^|/)(dist|\\.next|generated)/' },
+    exclude: { path: '(^|/)(dist|\\.next)/' },
   },
 };

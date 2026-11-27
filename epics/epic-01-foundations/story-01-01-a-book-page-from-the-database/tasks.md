@@ -2,7 +2,7 @@
 
 ## Status
 
-in-progress
+done
 
 ## Pre-Implementation
 
@@ -31,6 +31,8 @@ in-progress
 - Web: `/books/[slug]` server page through the typed client; `notFound()` on 404; French labels in `messages/fr.json`.
 - Checks: boundary fixture test for `lint:deps` (rule widened to unresolved `@prisma/*`, `prisma`, `pg`), `scripts/check-project-name.mjs` in `pnpm lint`, `db-guard` tests; root `pnpm test` runs `scripts/*.test.mjs` after turbo.
 - By hand: `pnpm db:up`, `db:migrate`, `db:seed` on the dev database; API on :8100 + `next dev` on :3100, page checked in Chrome (title, author, Page 237, `7 500 F`, Neuf; 404 for `/books/nope`). Only console error: missing favicon (story 01-02).
+- Review round 1 (FAIL, 2 P1 + 6 P2) fixed: turbo now passes `DATABASE_URL`/`TEST_DATABASE_URL` to the API tests and the OpenAPI export (CI has no `.env`); unit tests never get a real database URL; `lint:deps` catches the generated Prisma client and other SQL drivers; `getBookPage`, `PrismaService` refusal and `db-guard` env-file reading are tested; AC6 wording amended to `docs/` and `epics/`.
+- Remaining risk: the book page shows one listing (oldest with stock, else oldest). Business rule P5 (other shops only for the last copy or none left) is not applied yet — epic 06.
 - Not run: CI on GitHub (runs on the PR).
 
 ### Rollback Notes

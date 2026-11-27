@@ -7,8 +7,10 @@ export class BooksService {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
-   * The book page of `slug`, with its oldest listing, or null when the book is unknown.
-   * Which shop a book page shows (business rule P5) is decided in epic 06.
+   * The book page of `slug`, or null when the book is unknown. Its listing is the oldest
+   * one with stock, else the oldest one (sold out everywhere). Which shop a book page
+   * shows (business rule P5: other shops only for the last copy or none left) is
+   * decided in epic 06; until then a book has a handful of listings, read in full.
    */
   async findBookPage(slug: string): Promise<BookPageDto | null> {
     const book = await this.prisma.book.findUnique({
@@ -19,8 +21,8 @@ export class BooksService {
         author: true,
         isbn: true,
         listings: {
-          orderBy: { createdAt: 'asc' },
-          take: 1,
+          // id breaks ties, so two listings created together always come back in the same order
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
           select: {
             priceXaf: true,
             condition: true,
@@ -32,7 +34,7 @@ export class BooksService {
     });
     if (!book) return null;
     const { listings, ...rest } = book;
-    const [listing] = listings;
-    return { ...rest, listing: listing ?? null };
+    const listing = listings.find((l) => l.quantity > 0) ?? listings[0] ?? null;
+    return { ...rest, listing };
   }
 }
