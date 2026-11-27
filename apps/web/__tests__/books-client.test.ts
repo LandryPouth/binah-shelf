@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createApiClient } from "@binah/openapi-client";
+import { createApiClient, type BookPage } from "@binah/openapi-client";
 import { getBookPage } from "@/lib/books";
 
 function clientAnswering(status: number, body: unknown) {
@@ -11,12 +11,18 @@ function clientAnswering(status: number, body: unknown) {
   return createApiClient("http://api.test", { fetch });
 }
 
-const page = {
+// Typed as the API contract, so typecheck catches a fixture drifting from the DTO.
+const page: BookPage = {
   slug: "les-impatientes",
   title: "Les Impatientes",
   author: "Djaïli Amadou Amal",
   isbn: null,
-  listing: { storeName: "Page 237", storeDistrict: "Bastos", priceXaf: 7500, condition: "NEW", quantity: 3 },
+  listing: {
+    store: { slug: "page-237", name: "Page 237", district: "Bastos" },
+    priceXaf: 7500,
+    condition: "NEW",
+    quantity: 3,
+  },
 };
 
 describe("getBookPage", () => {
