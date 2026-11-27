@@ -25,6 +25,16 @@ class ProbeController {
     return { title: dto.title };
   }
 
+  @Get('prisma-crash')
+  prismaCrash(): never {
+    throw Object.assign(
+      new Error(
+        'Invalid `prisma.user.create()` invocation:\n{ data: { name: "Jean Dupont", address: "Rue Joss Akwa" } }',
+      ),
+      { name: 'PrismaClientKnownRequestError', code: 'P2002' },
+    );
+  }
+
   @Get('crash')
   crash(): never {
     throw new Error(
@@ -100,7 +110,7 @@ describe('API conventions', () => {
       .expect(404);
     expect(res.headers['x-request-id']).toBe('web-42');
     expect(res.body.error).toMatchObject({
-      code: 'NOT_FOUND',
+      code: 'BOOK_NOT_FOUND',
       requestId: 'web-42',
     });
   });
@@ -152,5 +162,48 @@ describe('API conventions', () => {
     } finally {
       write.mockRestore();
     }
+  });
+
+  it('a crash message carrying personal data is not logged; its type and code are', async () => {
+    await http().get('/v1/probe/prisma-crash').expect(500);
+    const output = lines.join('');
+    expect(output).not.toContain('Jean Dupont');
+    expect(output).not.toContain('Rue Joss');
+    const record = lines
+      .map((l) => JSON.parse(l) as Record<string, unknown>)
+      .find((r) => r.context === 'Errors');
+    expect(record).toMatchObject({
+      level: 'error',
+      errorType: 'PrismaClientKnownRequestError',
+      errorCode: 'P2002',
+      status: 500,
+    });
+  });
+
+  it('a route outside /v1 answers 404 in the API error shape', async () => {
+    const res = await http().get('/nope').expect(404);
+    expect(res.headers['content-type']).toMatch(/json/);
+    expect(res.body.error).toMatchObject({
+      code: 'NOT_FOUND',
+      requestId: res.headers['x-request-id'],
+    });
+  });
+
+  it('the access line logs the path as requested, prefix included', async () => {
+    const res = await http().delete('/v1/health');
+    const access = lines
+      .map((l) => JSON.parse(l) as Record<string, unknown>)
+      .find(
+        (r) =>
+          r.msg === 'request completed' &&
+          r.requestId === res.headers['x-request-id'],
+      );
+    expect(access?.path).toBe('/v1/health');
+  });
+
+  it('an email percent-encoded in the path is scrubbed from the access line', async () => {
+    await http().get('/v1/books/awa.ngono%40example.cm').expect(404);
+    const output = lines.join('');
+    expect(output).not.toMatch(/awa\.ngono/);
   });
 });

@@ -82,15 +82,20 @@ export class AppLogger implements LoggerService {
           ? message.message
           : typeof fields.msg === 'string'
             ? fields.msg
-            : JSON.stringify(message);
+            : JSON.stringify(redact(message));
 
-    const record: Record<string, unknown> = {
+    const own = {
       level,
       time: new Date().toISOString(),
       ...(context ? { context } : {}),
       requestId: currentRequestId(),
+    };
+    // The logger's own fields are written last, so metadata cannot forge them.
+    const record: Record<string, unknown> = {
+      ...own,
       ...(redact({ ...fields, ...meta }) as Record<string, unknown>),
       msg: scrubText(msg),
+      ...own,
     };
     if (stack) record.stack = scrubText(stack);
     if (record.requestId === undefined) delete record.requestId;

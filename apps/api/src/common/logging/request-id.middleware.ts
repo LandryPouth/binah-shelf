@@ -17,6 +17,16 @@ export function resolveRequestId(
 
 const logger = new Logger('Http');
 
+/** The path without its query string, percent-decoded so the log scrubber sees `@` in an email. */
+function readablePath(url: string | undefined): string {
+  const path = (url ?? '').split('?')[0] ?? '';
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return path;
+  }
+}
+
 /**
  * Gives each request its id (the caller's `x-request-id`, or a new one), echoes it
  * in the response header, runs the rest of the request inside that context, and
@@ -31,12 +41,16 @@ export function requestIdMiddleware(
   const requestId = resolveRequestId(req.headers[REQUEST_ID_HEADER]);
   res.setHeader(REQUEST_ID_HEADER, requestId);
   const started = performance.now();
+  // Read now: the router rewrites req.url once the request reaches a handler.
+  const path = readablePath(
+    (req as IncomingMessage & { originalUrl?: string }).originalUrl ?? req.url,
+  );
   res.on('finish', () => {
     logger.log({
       msg: 'request completed',
       requestId,
       method: req.method,
-      path: (req.url ?? '').split('?')[0],
+      path,
       status: res.statusCode,
       durationMs: Math.round(performance.now() - started),
     });

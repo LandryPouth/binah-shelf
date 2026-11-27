@@ -146,6 +146,113 @@ describe('redact', () => {
   });
 });
 
+describe('redaction holes found in review (round 1)', () => {
+  it('names: any key ending in name, and the French name keys', () => {
+    const out = JSON.stringify(
+      redact({
+        buyerName: 'Jean Dupont',
+        shopName: 'Page 237',
+        nom: 'Dupont',
+        prenom: 'Jean',
+      }),
+    );
+    for (const v of ['Jean', 'Dupont', 'Page 237'])
+      expect(out).not.toContain(v);
+  });
+
+  it('French address keys: adresse, quartier, ville, telephone, numero', () => {
+    const out = JSON.stringify(
+      redact({
+        adresse: 'Rue Joss, Akwa',
+        quartier: 'Bonapriso',
+        ville: 'Douala',
+        telephone: 'six-sept-sept',
+        numeroPaiement: 'MTN-77-12',
+      }),
+    );
+    for (const v of [
+      'Rue Joss',
+      'Bonapriso',
+      'Douala',
+      'six-sept-sept',
+      'MTN-77-12',
+    ])
+      expect(out).not.toContain(v);
+  });
+
+  it('secrets: passwords, client secrets, api keys, tokens, authorization headers', () => {
+    const out = JSON.stringify(
+      redact({
+        newPassword: 'pw-1',
+        clientSecret: 'cs-2',
+        apiKey: 'ak-3',
+        'x-api-key': 'ak-4',
+        jwt: 'eyJ-5',
+        sessionToken: 'st-6',
+        'proxy-authorization': 'Basic-7',
+        sessionCookie: 'ck-8',
+      }),
+    );
+    for (const v of [
+      'pw-1',
+      'cs-2',
+      'ak-3',
+      'ak-4',
+      'eyJ-5',
+      'st-6',
+      'Basic-7',
+      'ck-8',
+    ])
+      expect(out).not.toContain(v);
+  });
+
+  it('one-time codes: otp, pin and delivery codes, but an error code constant stays', () => {
+    expect(
+      redact({
+        otp: '1234',
+        pin: '0000',
+        code: '4821',
+        errorCode: 'P2002',
+        status: 500,
+      }),
+    ).toEqual({
+      otp: REDACTED,
+      pin: REDACTED,
+      code: REDACTED,
+      errorCode: 'P2002',
+      status: 500,
+    });
+    expect(redact({ code: 'INTERNAL' })).toEqual({ code: 'INTERNAL' });
+  });
+
+  it('trusted top-level keys keep only primitives; their objects are redacted', () => {
+    const out = JSON.stringify(
+      redact({
+        context: { email: 'a@b.cm', fullName: 'Awa N' },
+        status: { name: 'Awa N' },
+      }),
+    );
+    expect(out).not.toContain('a@b.cm');
+    expect(out).not.toContain('Awa N');
+  });
+
+  it('metadata cannot overwrite level, time or the request id', () => {
+    const { logger, records } = capture();
+    runWithRequestContext({ requestId: 'req-real' }, () =>
+      logger.log('x', { level: 'fatal', time: 'forged', requestId: 'forged' }),
+    );
+    expect(records()[0]).toMatchObject({ level: 'log', requestId: 'req-real' });
+    expect(records()[0]!.time).not.toBe('forged');
+  });
+
+  it('an array message is redacted like an object', () => {
+    const { logger, lines } = capture();
+    logger.log([{ name: 'Jean Dupont', email: 'j@d.cm' }]);
+    expect(lines.join('')).not.toContain('Jean Dupont');
+    expect(lines.join('')).not.toContain('j@d.cm');
+  });
+});
+
 describe('resolveRequestId', () => {
   it('keeps a plain caller id and replaces a missing or forged one', () => {
     expect(resolveRequestId('abc-123')).toBe('abc-123');

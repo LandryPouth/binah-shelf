@@ -2,6 +2,7 @@ import {
   type ArgumentsHost,
   Catch,
   type ExceptionFilter,
+  HttpException,
   Logger,
 } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
@@ -28,15 +29,40 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const requestId =
       currentRequestId() ?? (typeof header === 'string' ? header : 'unknown');
 
-    if (status >= 500) {
-      this.logger.error(
-        exception instanceof Error ? exception.message : 'Non-error thrown',
-        exception instanceof Error ? exception.stack : undefined,
-        { code: error.code, status },
-      );
-    }
+    if (status >= 500) this.logServerError(exception, error.code, status);
 
     const body: ApiErrorBody = { error: { ...error, requestId } };
     this.adapterHost.httpAdapter.reply(response, body, status);
+  }
+
+  /**
+   * An HttpException carries a message of ours, kept (scrubbed). Anything else may
+   * carry user data in its message (a Prisma validation error prints the query's
+   * values), so only its type, its library code and its stack frames are logged.
+   */
+  private logServerError(
+    exception: unknown,
+    code: string,
+    status: number,
+  ): void {
+    if (exception instanceof HttpException) {
+      this.logger.error(exception.message, exception.stack, { code, status });
+      return;
+    }
+    const isError = exception instanceof Error;
+    const errorType = isError ? exception.name : typeof exception;
+    const libraryCode = (exception as { code?: unknown } | null)?.code;
+    const frames = isError
+      ? (exception.stack ?? '')
+          .split('\n')
+          .filter((line) => /^\s+at /.test(line))
+          .join('\n')
+      : '';
+    this.logger.error('Unhandled error', `${errorType}\n${frames}`, {
+      code,
+      status,
+      errorType,
+      ...(typeof libraryCode === 'string' ? { errorCode: libraryCode } : {}),
+    });
   }
 }

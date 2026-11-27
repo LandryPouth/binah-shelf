@@ -8,32 +8,58 @@
  * postal address can only be caught by its key, so code logs addresses under one.
  */
 const SENSITIVE_KEYS = new Set([
-  'email',
-  'phone',
-  'phonenumber',
   'mobile',
   'msisdn',
-  'telephone',
   'tel',
-  'address',
   'street',
-  'name',
-  'firstname',
-  'lastname',
-  'fullname',
-  'password',
-  'token',
-  'accesstoken',
-  'refreshtoken',
-  'secret',
-  'authorization',
-  'cookie',
   'setcookie',
   'deliverycode',
   'payoutnumber',
+  // French keys used by forms and seeds
+  'prenom',
+  'quartier',
+  'ville',
 ]);
 
-/** Keys whose values are ours and safe, and must stay intact (a uuid looks like digits). */
+/**
+ * A key ending in one of these is sensitive (`buyerName`, `newPassword`,
+ * `x-api-key`, `sessionToken`, `proxy-authorization`, `numeroPaiement`…).
+ */
+const SENSITIVE_SUFFIXES = [
+  'email',
+  'phone',
+  'phonenumber',
+  'telephone',
+  'address',
+  'adresse',
+  'name',
+  'nom',
+  'numero',
+  'password',
+  'passwd',
+  'secret',
+  'token',
+  'jwt',
+  'apikey',
+  'authorization',
+  'cookie',
+  'otp',
+  'pin',
+];
+
+/** French keys put the noun first: `numeroPaiement`, `adresseLivraison`, `motDePasseNouveau`. */
+const SENSITIVE_PREFIXES = ['numero', 'telephone', 'adresse', 'motdepasse'];
+
+/**
+ * Keys ending in `code` are sensitive (a delivery code, an OTP), except when the
+ * value is a code constant of ours or of a library: `INTERNAL`, `NOT_FOUND`, `P2002`.
+ */
+const CODE_CONSTANT = /^(?:[A-Z][A-Z0-9_]*|P\d{4})$/;
+
+/**
+ * Top-level keys the logger writes itself; their primitive values are kept as they
+ * are (a uuid would look like a phone number to the text scrubber).
+ */
 const TRUSTED_KEYS = new Set([
   'level',
   'time',
@@ -63,10 +89,15 @@ export function isSensitiveKey(key: string): boolean {
   const k = normalize(key);
   return (
     SENSITIVE_KEYS.has(k) ||
-    k.endsWith('email') ||
-    k.endsWith('phone') ||
-    k.endsWith('address')
+    SENSITIVE_SUFFIXES.some((s) => k.endsWith(s)) ||
+    SENSITIVE_PREFIXES.some((p) => k.startsWith(p))
   );
+}
+
+function isSensitiveEntry(key: string, value: unknown): boolean {
+  if (isSensitiveKey(key)) return true;
+  if (!normalize(key).endsWith('code')) return false;
+  return !(typeof value === 'string' && CODE_CONSTANT.test(value));
 }
 
 export function scrubText(text: string): string {
@@ -85,8 +116,13 @@ export function redact(value: unknown, depth = 0): unknown {
   if (Array.isArray(value)) return value.map((v) => redact(v, depth + 1));
   const out: Record<string, unknown> = {};
   for (const [key, v] of Object.entries(value)) {
-    if (isSensitiveKey(key)) out[key] = REDACTED;
-    else if (depth === 0 && TRUSTED_KEYS.has(key)) out[key] = v;
+    if (isSensitiveEntry(key, v)) out[key] = REDACTED;
+    else if (
+      depth === 0 &&
+      TRUSTED_KEYS.has(key) &&
+      (v === null || typeof v !== 'object')
+    )
+      out[key] = v;
     else out[key] = redact(v, depth + 1);
   }
   return out;
