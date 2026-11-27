@@ -81,3 +81,19 @@ Chargées avec `next/font/google`, jamais par `<link>`.
 | `radius-cover` | 4 px |
 | `breakpoint-mobile` | ≤ 700 px : Dialog → Drawer |
 | animations | `bs-fade`, `bs-pop`, `bs-up` de `binah.css`, ≤ 240 ms, désactivées si `prefers-reduced-motion` |
+
+## Ombres
+
+Les ombres par défaut de Tailwind sont retirées (`--shadow-*: initial`) : seules celles-ci
+existent, en classes `shadow-<token>`. Valeurs dans `packages/ui/src/styles/tokens.css`,
+reprises de `binah.css`.
+
+| Token | Source maquette | Usage |
+|---|---|---|
+| `hairline` | — | onglet actif, petits reliefs |
+| `raised` | `.glass-panel` | popover, liste de select, barre fixe en verre |
+| `bar` | `.glass-bar` | barre de navigation en verre |
+| `dialog` | `.dialog` | Dialog et AlertDialog |
+| `tile` / `tile-hover` | `.tile`, `a.tile:hover` | tuiles du bento |
+| `cover` | `.cov` | couvertures de livres |
+| `line` | `.match` | contour d'une pastille (filet `line`) |
