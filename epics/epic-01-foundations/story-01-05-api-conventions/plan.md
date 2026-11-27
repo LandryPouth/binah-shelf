@@ -26,38 +26,55 @@ Avoid: `catalog` behaviour beyond adding a DTO for the validation test.
   `forbidNonWhitelisted`, `transform`. `details` lists `{ field, rules }` — the rule
   names, never the value sent (it may be personal data).
 - Request id: the caller's `x-request-id` is kept only if it matches
-  `[A-Za-z0-9._:-]{1,128}`, otherwise a UUID — a forged id cannot inject log lines. The
+  `[A-Za-z0-9._:-]{1,128}` and is not all digits (it would read as a phone), otherwise
+  a UUID — a forged id cannot inject log lines. The
   header is exposed through CORS for the web app.
-- Personal data in logs: redacted by key — any key ending in email, phone, address,
-  name, password, secret, token, apikey, authorization, cookie, otp, pin, numero, nom,
-  adresse; any key starting with numero, telephone, adresse, motdepasse; `prenom`,
-  `quartier`, `ville`; and a key ending in `code` unless its value is a code constant
-  (`INTERNAL`, `P2002`) — (review round 1 found `buyerName`, `x-api-key`, `adresse`,
-  a delivery `code` in clear) and scrubbed from
-  free text (emails, 9+-digit phone numbers, `user:password@` in URLs — the last one found
-  by the e2e test when a crash message carried a connection string). The access line logs
-  the path without the query string and never the body. A free-text postal address is
-  only caught by its key.
-- An unhandled (non-HTTP) error is logged by type, library code (`errorCode`) and stack
-  frames only: a library message can print user data (Prisma prints the query values).
+- Personal data in logs (round 2, replaces the round-1 denylist): structured fields are
+  an **allowlist** — `SAFE_KEYS` in `redact.ts` (logger and request fields, error code
+  constants, catalogue slugs and numbers); every other key's value is `[redacted]`
+  whatever its name, nested objects included. Two review rounds of sensitive-key lists
+  each missed a dozen keys (plurals, compounds, synonyms, numeric phones): a denylist
+  cannot be finished, an allowlist fails closed. Free text (message, path, stack) is still
+  scrubbed: emails, 9+-digit phones (an ISBN-13 is kept), `scheme://user:pass@` up to the
+  last `@`, secrets in a query string, zero-width characters first. A name in free text
+  cannot be caught: code never interpolates user data into a message. The logging context
+  must be an identifier, else it is redacted. The access line logs the path (decoded up
+  to three times) without the query string, never the body. Over-redaction is accepted
+  (`shopName` is redacted until someone allowlists it deliberately).
+- Every `Error` the logger receives that is not an `HttpException` — through the filter
+  or a direct `logger.error(err)` — is reduced to its type, library code (`errorCode`,
+  a constant) and V8 frames (`at fn (file:line:col)`; message lines never kept, even one
+  that looks like a frame). The logger never throws: BigInt is written as a string, an
+  unserialisable value gives a minimal line.
 - Routes outside `/v1` answer 404 in the API error shape (a middleware before the
-  router), not the HTTP server's HTML page.
+  router), not the HTTP server's HTML page. A future root route (Swagger UI, a payment
+  callback) is added to `ROOT_ROUTES` in `app.setup.ts`.
 - Health: `@nestjs/terminus` `PrismaHealthIndicator.pingCheck` (1.5 s timeout), throttling
   skipped on it. A failing check answers 503 in the API error shape, without Terminus'
   details (they would carry the database host).
-- `api:check`: an in-repo differ (`scripts/openapi-breaking.mjs`) instead of oasdiff (a Go
-  binary absent from CI and dev machines; `openapi-diff` on npm is unmaintained). It
-  compares the freshly exported spec with the committed `apps/api/openapi.json` from the
-  clients' side: removed operation / success status / response field, changed type,
-  response field turned optional or nullable, new required request field or parameter,
-  removed request field. Any other difference fails as "stale, regenerate"; the client
-  types are regenerated from the committed spec and compared to the committed
-  `schema.ts`. It runs inside `pnpm run lint`. An intended break is committed with the
-  regenerated files, which makes it visible in the diff; there is no comparison against
-  the base branch (pre-launch, the web app ships with the API): the gate catches a
-  forgotten regeneration, and a break committed with its regenerated spec shows in the
-  `openapi.json` diff that review reads. Not covered by the differ (review by hand):
-  oneOf/anyOf reshaping, tightened formats and length/range constraints.
+- `api:check`: an in-repo differ (`scripts/openapi-breaking.mjs`). Round 2 looked for an
+  established one usable without a global install: oasdiff is a Go binary (not on npm:
+  `oasdiff` there is a reserved placeholder), so it would need a download step in CI and
+  on every dev machine; `openapi-diff` (npm, last release 2025-08) was tried on the
+  round-2 cases and missed an added `security` and rejected a valid spec. Kept in-repo,
+  covered by tests. It compares the freshly exported spec with the committed
+  `apps/api/openapi.json` from the clients' side: removed operation or success status,
+  removed response field (success and error responses — the web reads `error.code`),
+  changed type, response field turned optional or nullable, response enum widened, new
+  required request field or parameter, removed request field, request enum narrowed, JSON
+  body dropped, body turned required, new `security` on an operation (own or global).
+  It follows `$ref` and an `allOf` of one ref plus annotations, and deduplicates by the
+  pair of schemas compared, never by name. It is not exhaustive (oneOf/anyOf reshaping,
+  tightened formats and length/range constraints, security scheme changes): any other
+  difference fails as "stale — not classified as breaking, review the diff", never as
+  "non-breaking". The client types are regenerated from the committed spec and compared
+  to the committed `schema.ts`. It runs inside `pnpm run lint`. An intended break is
+  committed with the regenerated files, which makes it visible in the `openapi.json`
+  diff that review reads; there is no comparison against the base branch (pre-launch,
+  the web app ships with the API).
+- "OpenAPI regenerated on build": not literal — `build` does not export the contract;
+  `api:check` (in lint, so in CI) rebuilds, exports and compares, and fails when the
+  committed spec is stale. `pnpm run generate:api` regenerates both files.
 - Throttler: 120 requests / minute / client (`THROTTLE_LIMIT` overrides), global guard.
   Behind the host's proxy every client shares the proxy IP until trust-proxy is set —
   deploy epic.
@@ -109,3 +126,18 @@ Revert the branch; no data.
 - [x] P2 `books.controller.ts` — 404 loses its message — fix: `ApiError(404, 'BOOK_NOT_FOUND', 'Ce livre est introuvable.')`.
 - [x] P2 untyped nested objects bypass `forbidNonWhitelisted` — fix: document the DTO convention (`@ValidateNested` + `@Type`) in docs/architecture.md or conventions.
 - [~] P2 (out of scope, check) `turbo.json` env — make sure `THROTTLE_LIMIT` (and anything else the e2e read) is declared like `DATABASE_URL`; 01-01 adds `env` on `test` — keep both when merging. — not needed: no test reads `THROTTLE_LIMIT` (only load scripts), and 01-01 declares `DATABASE_URL`/`TEST_DATABASE_URL` on `test`; keep its `env` when the branches meet.
+
+### Round 2 — FAIL (fresh adversarial reviewer, 2 P1)
+
+Orchestrator decision: two rounds of key-name denylists still leak (plurals, compounds, synonyms, numbers). Stop patching the denylist: **invert it**. Structured log fields are an allowlist of known-safe keys (requestId, method, path, status, durationMs, context, errorType, errorCode, level, time, msg, plus a short documented list); every other key's value becomes `[redacted]` whatever its name; free text (`msg`, path) still goes through `scrubText`. Same for `api:check`: prefer an established differ (oasdiff — check if it can run without a global install, e.g. an npm package or a pinned binary download in CI; record the choice); if not available, fix the listed cases and stop claiming "without breaking clients".
+
+- [x] P1 `apps/api/src/common/logging/redact.ts:28-51,88-95` — suffix matching leaks `secretKey`, `STRIPE_SECRET_KEY`, `privateKey`, `passwordHash`, `session`, `sid`, `mdp`, `pwd`, `credentials`, `signature`, `accessKey`, `addresses`, `names`, `nom_complet`, `prenoms`, `rue`, `lieuDeLivraison`, `city`, `neighborhood`, `district`, `location`, `landmark`, `buyer`, `recipient`, `customer:{first,last}`, `lat`/`lng`, `deliveryCodes`, `codes`, and numeric phones (`whatsapp: 677123456`) — fix: allowlist of safe keys (above), numbers ≥ 9 digits scrubbed in free text, one test per listed case (table-driven).
+- [x] P1 `scripts/openapi-breaking.mjs:72-84,98-101` — false "non-breaking": shared component (`seen` keyed by name), `allOf` with one `$ref` + annotations, 4xx/5xx responses ignored (removing `ApiErrorDto.code`), new `security` on an operation — fix: oasdiff if feasible; otherwise key `seen` by (old,new) pair, resolve single-ref `allOf`, compare error responses, flag added `security`, tests; and the "stale" message must not claim the change is non-breaking.
+- [x] P2 `app-logger.ts:73-80`, `redact.ts:112-113` — `logger.error(err)` writes raw `message`/`stack` — fix: the logger itself reduces any non-HttpException `Error` to type + code + V8 frames (`at X (file:line:col)` only).
+- [x] P2 BigInt makes the logger throw (inside `res.on('finish')`) — fix: replacer; the logger never throws.
+- [x] P2 over-redaction: ISBN-13 / order numbers in path become `[phone]`; `bookName`, `shopName`, `fileName`, `hostname` redacted; `Date`/`Map` become `{}` — fix: with the allowlist, path ids are not phones (scrub phone patterns only where formatted like phones, or keep ISBN/digits in paths); `Date` → ISO.
+- [x] P2 trusted primitive values unscrubbed (`status:'Jean 677…'`), string context unscrubbed, numeric caller `x-request-id` accepted — fix: scrub trusted strings except requestId; reject an all-digit caller id.
+- [x] P2 path: double-encoded `%2540`, zero-width chars — fix: decode up to twice, strip zero-width before scrubbing.
+- [x] P2 URL credentials with `/` or `@` in the password, `?password=`, `mysql://` — fix: generic `scheme://user:pass@` scrub to the last `@` before host, query `password|token|secret=` scrub.
+- [x] P2 "OpenAPI regenerated on build" not literal — fix: record in Decisions that `api:check` (in lint) rebuilds and compares.
+- [x] P2 `app.setup.ts:19-31` outside-prefix 404 will block future root routes (Swagger, payment callbacks) — fix: explicit allowlist constant, documented in docs/architecture.md.
