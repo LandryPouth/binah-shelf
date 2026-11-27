@@ -21,7 +21,8 @@ export class BooksService {
         author: true,
         isbn: true,
         listings: {
-          orderBy: { createdAt: 'asc' },
+          // id breaks ties, so two listings created together always come back in the same order
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
           select: {
             priceXaf: true,
             condition: true,
