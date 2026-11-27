@@ -19,19 +19,73 @@ const SCOPES = ['apps/web/', 'packages/ui/src/components/'];
 const EXTENSIONS = /\.(tsx?|jsx?|mjs|css)$/;
 const AA = 4.5;
 
+// CSS named colours (CSS Color 4). `transparent`, `currentColor`, `inherit`… are not colours.
+const NAMED_COLOURS = new Set(
+  (
+    'aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown ' +
+    'burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan ' +
+    'darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred ' +
+    'darksalmon darkseagreen darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink ' +
+    'deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold ' +
+    'goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory khaki lavender lavenderblush ' +
+    'lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey ' +
+    'lightpink lightsalmon lightseagreen lightskyblue lightslategray lightslategrey lightsteelblue lightyellow lime ' +
+    'limegreen linen magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen ' +
+    'mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin ' +
+    'navajowhite navy oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen paleturquoise ' +
+    'palevioletred papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red rosybrown royalblue ' +
+    'saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue slateblue slategray slategrey snow ' +
+    'springgreen steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen'
+  ).split(' '),
+);
+
+// A colour property (CSS or a React style key) followed by a word, and a Tailwind arbitrary value `[red]`, `[color:red]`.
+const COLOUR_PROPERTY =
+  /\b(?:color|background|background-color|backgroundColor|fill|stroke|border(?:-[a-z]+)?-color|border[A-Z]\w*Color|borderColor|outline-color|outlineColor)\s*:\s*['"\x60]?([A-Za-z]+)\b/g;
+const ARBITRARY_WORD = /\[(?:color:)?([A-Za-z]+)\]/g;
+
+const namesAColour = (line, pattern) => [...line.matchAll(pattern)].some((m) => NAMED_COLOURS.has(m[1].toLowerCase()));
+
+// In-page links and ids look like short hex colours (`href="#add"`, `#cafe`): drop them before the hex test.
+const withoutAnchors = (line) => line.replace(/\b(?:href|to|id|htmlFor|aria-[\w-]+)\s*=\s*\{?\s*["'\x60]#[\w-]*/g, '');
+
+const HEX = /(?:^|[\s"'\x60(\[:,=])#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?![\w-])/;
+const COLOUR_FUNCTION = /\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(/i;
+// color-mix() of tokens (`var(--secondary)`) is fine; a named or hex colour inside it is not.
+const mixesARawColour = (line) =>
+  [...line.matchAll(/color-mix\((.*?)(?:\]|;|$)/gi)].some((m) =>
+    m[1].split(/[\s,_()]+/).some((word) => NAMED_COLOURS.has(word.toLowerCase()) || /^#[0-9a-f]{3,8}$/i.test(word)),
+  );
+
+const TOKEN_HINT = `use a token from ${TOKENS_CSS}`;
 const RULES = [
   {
     rule: 'colour',
-    pattern: new RegExp(
-      [
-        // #rgb, #rgba, #rrggbb, #rrggbbaa after a quote, bracket, colon, space…
-        String.raw`(?:^|[\s"'\x60(\[:,=])#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?![\w-])`,
-        String.raw`\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(`,
-      ].join('|'),
-    ),
+    hint: TOKEN_HINT,
+    test: (line) =>
+      HEX.test(withoutAnchors(line)) ||
+      COLOUR_FUNCTION.test(line) ||
+      mixesARawColour(line) ||
+      namesAColour(line, COLOUR_PROPERTY) ||
+      namesAColour(line, ARBITRARY_WORD),
   },
-  { rule: 'font', pattern: /font-family\s*:|fontFamily\s*:|\bfont-\[/ },
-  { rule: 'shadow', pattern: /box-shadow\s*:|boxShadow\s*:|\bshadow-\[/ },
+  { rule: 'font', hint: TOKEN_HINT, test: (line) => /font-family\s*:|fontFamily\s*:|\bfont-\[|\bfont\s*:/.test(line) },
+  {
+    rule: 'shadow',
+    hint: TOKEN_HINT,
+    test: (line) => /box-shadow\s*:|boxShadow\s*:|\bshadow-\[|text-shadow\s*:|textShadow\s*:|drop-shadow\(/.test(line),
+  },
+  {
+    // `muted` (secondary text grey) and `accent` (the one action colour) are Binah tokens, not shadcn's
+    // neutral hover surfaces: a component pasted by `shadcn add` must use bg-mist / bg-accent-soft.
+    rule: 'shadcn-rename',
+    scope: 'packages/ui/src/components/',
+    hint: 'shadcn hover surfaces become bg-mist (was bg-muted) and bg-accent-soft / text-accent-strong (was bg-accent / text-accent-foreground)',
+    test: (line) =>
+      /(?:^|[\s"'\x60:])bg-muted(?![\w-])/.test(line) ||
+      /(?:hover|focus|focus-visible|focus-within|active|group-hover|peer-hover|data-\[[^\]]*\]|data-[\w-]+|aria-[\w-]+):bg-accent(?![\w-])/.test(line) ||
+      /\btext-accent-foreground\b/.test(line),
+  },
 ];
 
 export function inScope(file) {
@@ -51,8 +105,9 @@ export function findDrift(files, read) {
       continue; // tracked but deleted in the working tree
     }
     text.split('\n').forEach((content, index) => {
-      for (const { rule, pattern } of RULES) {
-        if (pattern.test(content)) drift.push({ file, line: index + 1, rule, text: content.trim() });
+      for (const { rule, scope, hint, test } of RULES) {
+        if (scope && !file.startsWith(scope)) continue;
+        if (test(content)) drift.push({ file, line: index + 1, rule, hint, text: content.trim() });
       }
     });
   }
@@ -99,6 +154,11 @@ export function findContrastFailures(pairs, tokens) {
       failures.push({ pair, reason: 'unknown token' });
       continue;
     }
+    const translucent = [text, background].filter((name) => [5, 9].includes(tokens[name].length));
+    if (translucent.length > 0) {
+      failures.push({ pair, reason: `${translucent.join(', ')} has an alpha channel: contrast needs opaque colours` });
+      continue;
+    }
     const ratio = contrastRatio(tokens[text], tokens[background]);
     if (ratio < AA) failures.push({ pair, reason: `${ratio.toFixed(2)}:1 < ${AA}:1` });
   }
@@ -124,7 +184,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     .split('\0')
     .filter(Boolean);
   const problems = findDrift(files, (f) => readFileSync(f, 'utf8')).map(
-    (d) => `${d.file}:${d.line} raw ${d.rule} — use a token from ${TOKENS_CSS}: ${d.text}`,
+    (d) => `${d.file}:${d.line} ${d.rule} — ${d.hint}: ${d.text}`,
   );
   const tokens = parseTokens(readFileSync(TOKENS_CSS, 'utf8'));
   const markdown = readFileSync(TOKENS_MD, 'utf8');

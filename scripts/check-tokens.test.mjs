@@ -114,3 +114,98 @@ test('reports a token whose value differs from tokens.md', () => {
     'paper: tokens.md #F7F8FA, tokens.css #FFFFFF',
   ]);
 });
+
+test('flags named colours and colour functions in any case', () => {
+  const drift = scan({
+    'apps/web/app/named.tsx': [
+      '<p className="text-[red]" />',
+      '<p className="[color:red]" />',
+      '<p className="bg-[color:red]" />',
+      '<p style={{ color: "red" }} />',
+      '<p style={{ background: "white" }} />',
+      '<p className="bg-[RGB(1,2,3)]" />',
+      '<p className="bg-[color-mix(in_srgb,blue,red)]" />',
+    ].join('\n'),
+    'apps/web/app/named.css': ['.a { color: rebeccapurple; }', '.b { fill: Black; }'].join('\n'),
+  });
+  assert.deepEqual(
+    drift.map((d) => `${d.line} ${d.rule}`),
+    ['1 colour', '2 colour', '3 colour', '4 colour', '5 colour', '6 colour', '7 colour', '1 colour', '2 colour'],
+  );
+});
+
+test('lets transparent, currentColor, inherit and non-colour arbitrary values through', () => {
+  const drift = scan({
+    'apps/web/app/keywords.tsx': [
+      '<p style={{ color: "transparent", fill: "currentColor" }} />',
+      '<p className="bg-[color:transparent] text-[length:12px] text-[inherit]" />',
+      '<svg className="stroke-[currentColor]" />',
+      '<p style={{ background: "none" }} />',
+    ].join('\n'),
+  });
+  assert.deepEqual(drift, []);
+});
+
+test('flags font shorthands, text shadows and drop shadows', () => {
+  const drift = scan({
+    'apps/web/app/fonts.tsx': [
+      '<p style={{ font: "12px Arial" }} />',
+      '<p style={{ textShadow: "0 1px 2px" }} />',
+      '<p style={{ filter: "drop-shadow(0 1px 2px)" }} />',
+    ].join('\n'),
+    'apps/web/app/fonts.css': ['.a { font: 12px Arial; }', '.b { text-shadow: 0 1px 1px; }'].join('\n'),
+  });
+  assert.deepEqual(
+    drift.map((d) => `${d.file.split('/').pop()}:${d.line} ${d.rule}`),
+    ['fonts.tsx:1 font', 'fonts.tsx:2 shadow', 'fonts.tsx:3 shadow', 'fonts.css:1 font', 'fonts.css:2 shadow'],
+  );
+});
+
+test('does not mistake hex-looking anchors and links for colours', () => {
+  const drift = scan({
+    'apps/web/app/anchors.tsx': [
+      '<a href="#add">add</a>',
+      '<a href="#cafe">x</a>',
+      '<Link to="#face" />',
+      '<a href={"#decade"} />',
+    ].join('\n'),
+  });
+  assert.deepEqual(drift, []);
+  assert.equal(scan({ 'apps/web/app/c.tsx': "const s = { color: '#cafe' };" }).length, 1);
+});
+
+test('refuses a token with an alpha channel in a contrast pair', () => {
+  const failures = findContrastFailures([['ink', 'paper']], { ink: '#11151B80', paper: '#F7F8FA' });
+  assert.equal(failures.length, 1);
+  assert.match(failures[0].reason, /alpha/);
+});
+
+test('guards the shadcn rename: muted and accent are Binah tokens, not hover backgrounds', () => {
+  const drift = scan({
+    'packages/ui/src/components/menu.tsx': [
+      '<div className="hover:bg-muted" />',
+      '<div className="bg-muted/50" />',
+      '<div className="focus:bg-accent focus:text-accent-foreground" />',
+      '<div className="data-[highlighted]:bg-accent" />',
+    ].join('\n'),
+  });
+  assert.deepEqual(
+    drift.map((d) => `${d.line} ${d.rule}`),
+    ['1 shadcn-rename', '2 shadcn-rename', '3 shadcn-rename', '4 shadcn-rename'],
+  );
+  assert.match(drift[0].text + drift[0].hint, /bg-mist/);
+});
+
+test('allows the action colour as a plain background and the renamed classes', () => {
+  const drift = scan({
+    'packages/ui/src/components/button.tsx': [
+      '<button className="bg-accent text-surface hover:bg-accent-strong" />',
+      '<div className="hover:bg-mist focus:bg-accent-soft focus:text-accent-strong text-muted" />',
+    ].join('\n'),
+  });
+  assert.deepEqual(drift, []);
+});
+
+test('allows color-mix of token variables', () => {
+  assert.deepEqual(scan({ 'packages/ui/src/components/b.tsx': '"hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)]"' }), []);
+});
