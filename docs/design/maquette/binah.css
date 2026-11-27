@@ -393,3 +393,36 @@ a.tile:hover { box-shadow: 0 0 0 1px rgb(17 21 27 / .1), 0 14px 30px -18px rgb(1
   .tile.w3, .tile.w4 { grid-column: span 2; }
 }
 @media (prefers-reduced-motion: reduce) { .overlay, .dialog { animation: none !important; } }
+
+
+/* ---------- Navigation « signet » (27/11) ----------
+   L'onglet actif porte un signet, le marque-page qui tombe du haut de la barre ;
+   son libellé passe en Instrument Serif italique, comme un titre de chapitre.
+   Le signet est l'accent : c'est l'endroit où vous êtes. */
+@keyframes bs-signet { from { transform: translateY(-100%); } to { transform: none; } }
+.bnav { display: flex; align-items: stretch; height: 70px; margin-left: 10px; }
+.bnav a { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 0 14px; font: 500 14.5px var(--sans); color: var(--ink-2); text-decoration: none; white-space: nowrap; }
+.bnav a:hover { color: var(--ink); }
+.bnav a[aria-current="page"] { color: var(--ink); }
+.bnav a[aria-current="page"] .lbl { font: italic 400 20px/1 var(--serif); letter-spacing: -.005em; }
+.bnav a[aria-current="page"]::before,
+.btab a[aria-current="page"]::before { content: ""; position: absolute; top: 0; left: 50%; width: 12px; height: 22px; margin-left: -6px; background: var(--laterite); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 74%, 0 100%); animation: bs-signet .22s cubic-bezier(.2,.9,.25,1) both; }
+.bsearch { flex: 1; max-width: 560px; display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 5px 0 16px; border-radius: 999px; background: #fff; box-shadow: inset 0 0 0 1px var(--line-2); color: var(--muted); }
+.bsearch:focus-within { box-shadow: inset 0 0 0 2px var(--laterite); }
+.bsearch input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; font: 15px var(--sans); color: var(--ink); }
+.bsearch input::placeholder { font: italic 17px var(--serif); color: var(--muted); }
+.zone { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px 0 10px; border: 0; border-radius: 999px; background: var(--paper-2); font: 500 13px var(--sans); color: var(--ink-2); cursor: pointer; white-space: nowrap; }
+.zone:hover { background: var(--paper-3); }
+.zone b { font-weight: 600; color: var(--ink); }
+.bag { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 15px 0 13px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--line-2); color: var(--ink); text-decoration: none; }
+.bag:hover { box-shadow: inset 0 0 0 1px var(--ink); }
+.bag .n { font: 400 22px/1 var(--serif); font-variant-numeric: tabular-nums; }
+.btab { height: 68px; padding: 0 6px; }
+.btab a { position: relative; flex: 1; height: 100%; justify-content: center; gap: 4px; min-width: 0; padding: 0; }
+.btab a[aria-current="page"] { color: var(--ink); }
+.btab a[aria-current="page"]::before { width: 10px; height: 18px; margin-left: -5px; }
+.btab .lbl { height: 14px; line-height: 14px; }
+.btab a[aria-current="page"] .lbl { font: italic 400 14.5px/14px var(--serif); }
+.btab .cnt { position: absolute; top: 10px; left: calc(50% + 5px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: var(--laterite); color: #fff; font: 400 13px/18px var(--serif); text-align: center; }
+.btab .me { width: 24px; height: 24px; border-radius: 99px; background: var(--mangue); color: var(--ink); font: 600 9.5px/24px var(--sans); text-align: center; }
+.btab a[aria-current="page"] .me { box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px var(--ink); }

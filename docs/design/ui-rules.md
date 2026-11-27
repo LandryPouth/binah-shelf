@@ -33,7 +33,7 @@ Décisions de l'utilisateur (27/11/2026), reprises de la page « 7 · Identité 
 | `BentoGrid` / `Tile` | 4 colonnes (2 en mobile), variantes `ink`, `sky`, tailles `w2..w4`, `h2..h3` | `.bento`, `.tile` ; `Accueil-connecte` |
 | `Rail` | défilement horizontal de couvertures | `.rail` |
 | `Logo` | marque + wordmark « BiShlf » (abréviation **uniquement** dans le logo ; partout ailleurs « Binah Shelf ») | `Logo` |
-| `TopNav` / `TabBar` / `SellerNav` / `SellerTabBar` | navigation lecteur et vendeur | boards du même nom |
+| `TopNav` / `TabBar` / `SellerNav` | navigation lecteur et vendeur ; un seul `TabBar` sert aux lecteurs et aux vendeurs (les boards `Tabbar` et `SellerTabbar` ne diffèrent que par leurs onglets) ; l'élément courant porte `aria-current="page"`, le signet accent (`Signet`) et un libellé en serif italique ; recherche centrale (desktop), compteurs en pastille accent, cibles ≥ 44 px | `Nav`, `Tabbar`, `SellerNav`, `SellerTabbar` ; section « Navigation signet » de `binah.css` |
 | `EmptyState` / `ErrorState` / `OfflineState` | états vides, erreur, hors ligne, 404 | `Etats` |
 | `GlassBar` | barre fixe en verre (achat, recherche au pouce, paiement) | `.glass-panel` |
 

@@ -80,4 +80,4 @@ Chargées avec `next/font/google`, jamais par `<link>`.
 | `radius-field` / `radius-button` | 14 px / 16 px |
 | `radius-cover` | 4 px |
 | `breakpoint-mobile` | ≤ 700 px : Dialog → Drawer |
-| animations | `bs-fade`, `bs-pop`, `bs-up` de `binah.css`, ≤ 240 ms, désactivées si `prefers-reduced-motion` |
+| animations | `bs-fade`, `bs-pop`, `bs-up`, `bs-signet` (signet de la navigation) de `binah.css`, ≤ 240 ms, désactivées si `prefers-reduced-motion` |

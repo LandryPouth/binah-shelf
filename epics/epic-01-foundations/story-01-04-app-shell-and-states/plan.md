@@ -16,14 +16,15 @@ Avoid: auth logic, data fetching in layouts.
 - One `TabBar` for readers and sellers instead of a separate `SellerTabBar`: the two boards differ only by their items. Rejected: two copies of the same bar.
 - The `Sorties` tab and links are left out: events are Phase 2.
 - No shop name, avatar, account menu or "Se connecter": shops and auth arrive with epics 02–03, and a hard-coded name would be fake data. The seller bar says "Espace vendeur" alone; "Voir ma boutique" shows only when a storefront href is given.
-- Cart count is 0 until epic 07: the top-bar pill shows "0" (accessible name "Panier, aucun livre"); the tab badge hides at 0.
+- Bag count is 0 until epic 07: the "Mon sac" pill shows "0" (accessible name "Mon sac, aucun livre"); the accent count pill of the tab bar (and of "Colis" for sellers) hides at 0 and is read with its label (", 2 livres", "3 à préparer") when shown.
 - Footer links only to routes that exist in the MVP list; "Demander un livre", "Tarifs du pilote", "Règles des photos" and "Données personnelles" wait for their pages.
 - No shadows: the bars use `border-line`/`ring-line` and backdrop blur; the glass shadow waits for 01-03's shadow tokens.
 - One `error.tsx` per group (`(reader)`, `(seller)/seller`, `(admin)/admin`), all re-exporting `components/shell/error-screen.tsx`, so the failing page keeps its shell. The error message is never shown, only the digest as « réf. ».
 - `not-found.tsx` renders inside the reader shell (like the `Etats` board).
 - Placeholder pages share `components/shell/placeholder-page.tsx`; each names its future content under `pages.<name>` in `fr.json`.
 - Missing-key check (`scripts/check-messages.mjs`) parses `useTranslations`/`getTranslations` declarations and their calls; a template-literal key is checked up to its static prefix. Rejected: next-intl's typed `AppConfig`, which catches typos at typecheck but not keys built from a prefix, and does not name the file.
-- Visual of the navigation is provisional: the coordinator announced a redesign of TopNav/TabBar/SellerNav in the mockup (2026-11-27); structure, props, active state and tests stay, the look will follow the new boards.
+- Navigation follows the "signet" boards (mockup v60, 2026-11-27): the current item carries an accent bookmark (`packages/ui/src/components/signet.tsx`, 12×22 desktop, 10×18 mobile, `animate-bs-signet` token, off under `prefers-reduced-motion`) and a serif italic label (20 / 14.5 px). The signet is a real `aria-hidden` element rather than a `::before`, so tests can find it and it stays inside the token check. The four boards and the signet section of `binah.css` are copied into `docs/design/maquette/`; the rest of the new `binah.css` (messages bubble, alert overlay) is left to its own stories.
+- Reader desktop bar: logo, Livres / Libraires, central search form (`GET /search?q=`, serif italic placeholder « Que voulez-vous lire ? »), Vendre, Mon étagère (icon), Mon sac, Mon compte (icon). The delivery-area chip, the avatar and « Se connecter » wait for real data and auth; Sorties (Phase 2) stays out.
 
 ## Test Plan
 
