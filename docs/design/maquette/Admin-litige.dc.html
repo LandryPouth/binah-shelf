@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Binah Shelf Admin — Trancher un litige</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./binah.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@300..700&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#F7F8FA}
+a{color:#11151B}a:hover{color:#1A4F86}
+.abar{background:#11151B;color:#F7F8FA}
+.abar .in{display:flex;align-items:center;gap:22px;height:64px}
+.abar a{color:#DDE2E9;text-decoration:none;font-size:14px}
+.abar a.on{color:#F7F8FA;font-weight:600}
+.vs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;margin-top:26px}
+.vs figcaption{font-size:13px;color:#5D6673;margin-top:8px}
+.side{display:grid;grid-template-columns:110px minmax(0,1fr);gap:14px;padding:12px 0;border-bottom:1px solid var(--line);font-size:14px}
+.side span:first-child{font:500 12px var(--mono);color:#5D6673}
+.say{padding:16px 0;border-bottom:1px solid var(--line)}
+.say p{font-family:var(--serif);font-size:22px;line-height:1.25;margin-top:6px}
+@media (max-width:900px){.vs{grid-template-columns:minmax(0,1fr)}.abar .hm{display:none}}
+</style>
+</helmet>
+<div class="k">
+<header class="abar"><div class="wrap in">
+  <span style="display: flex; align-items: center; gap: 8px" aria-label="Binah Shelf, guichet"><svg viewBox="0 0 100 100" width="30" height="30" aria-hidden="true"><g transform="translate(-0.5 0.5)"><defs><clipPath id="bsm-adm"><rect x="25" y="26" width="16" height="60" rx="3" transform="rotate(-12 25 86)"/><rect x="44" y="22" width="16" height="64" rx="3"/><rect x="65" y="34" width="16" height="52" rx="3"/></clipPath></defs><g clip-path="url(#bsm-adm)"><circle cx="25" cy="86" r="104" fill="#0B2545"/><circle cx="25" cy="86" r="90" fill="#123A66"/><circle cx="25" cy="86" r="76" fill="#1A4F86"/><circle cx="25" cy="86" r="62" fill="#2563A6"/><circle cx="25" cy="86" r="49" fill="#3A7DC0"/><circle cx="25" cy="86" r="37" fill="#5E9AD3"/><circle cx="25" cy="86" r="25" fill="#8DBAE3"/><circle cx="25" cy="86" r="13" fill="#C4DCF1"/></g><circle cx="82" cy="20" r="7" fill="#D93A26"/></g></svg><span class="serif" style="font-size: 26px; line-height: 1"><span style="color: #F7F8FA">Bi</span><span style="color: #8DBAE3">Shlf</span></span> <span class="mono" style="font-size: 11px; color: #A9CBEE; letter-spacing: .08em">GUICHET</span></span>
+  <nav class="hm" style="display: flex; gap: 18px; margin-left: 12px" aria-label="Admin"><a href="Admin-guichet.dc.html">À traiter</a><a class="on" href="#">Litiges</a><a href="#">Boutiques</a><a href="#">Catalogue</a><a href="#">Versements</a></nav>
+  <span style="flex: 1"></span><span style="font-size: 13.5px; color: #DDE2E9">Mireille · support</span>
+</div></header>
+<section class="pagehead">
+  <div class="wrap">
+    <div class="crumb"><a href="Admin-guichet.dc.html">Guichet</a> · litige <span class="mono">LTG-0071</span> · commande <span class="mono">BNH-0911-0288</span></div>
+    <h1 class="h2">« L'état est pire<br>qu'annoncé. »</h1>
+    <p style="font-size: 16px; color: #343B46; margin-top: 12px">Ville cruelle · Aïcha N. contre Feuillets · <span class="price">4 300 F</span> retenus · <b style="color: #1A4F86">à trancher avant 18 h</b></p>
+  </div>
+</section>
+<section style="padding-bottom: 100px">
+  <div class="wrap lay2">
+    <div>
+      <h2 class="h3">Annoncé, puis reçu</h2>
+      <div class="vs">
+        <figure style="margin: 0">
+          <div class="stand"><div class="amb" style="background: #2D4A3A"></div><div class="photo p-land"><div class="cov m-frame" style="background: #2D4A3A; color: #F1F4F8; --motif: #C9A24A"><div class="t">Ville cruelle</div><div class="a">Eza Boto</div></div></div><span class="tag glass-dark">Annonce · 2 nov.</span></div>
+          <figcaption>« Bon état · coin corné » · 2 photos publiées, aucune de la tranche</figcaption>
+        </figure>
+        <figure style="margin: 0">
+          <div class="stand"><div class="amb" style="background: #5A6472"></div><div class="photo p-dark" style="background: radial-gradient(110% 80% at 30% 15%, #4B5563, #1F2630 58%, #0D1117)"><div class="cov m-frame" style="background: #2D4A3A; color: #F1F4F8; --motif: #C9A24A; filter: sepia(.5) saturate(.7); box-shadow: inset 30px -40px 60px rgb(120 90 40 / .55)"><div class="t">Ville cruelle</div><div class="a">Eza Boto</div></div></div><span class="tag glass-dark">Cliente · 10 nov.</span></div>
+          <figcaption>Trace d'eau sur ~40 pages, pages collées · 3 photos</figcaption>
+        </figure>
+      </div>
+
+      <h2 class="h3" style="margin-top: 44px">Ce que chacun dit</h2>
+      <div style="margin-top: 12px; border-top: 2px solid #11151B">
+        <div class="say"><span style="font-size: 13px; color: #5D6673"><b style="color: #11151B">Aïcha N.</b> · cliente depuis mars · 7 commandes, 0 litige</span><p>« Les 40 dernières pages sont gondolées et collées. Ce n'était pas visible sur les photos. »</p></div>
+        <div class="say"><span style="font-size: 13px; color: #5D6673"><b style="color: #11151B">Feuillets</b> · 530 livres · 2 litiges en 8 mois</span><p>« Il a dû prendre l'eau au stockage pendant les pluies. On reprend le livre sans problème. »</p></div>
+      </div>
+
+      <h2 class="h3" style="margin-top: 44px">Décision</h2>
+      <div role="radiogroup" aria-label="Décision" style="margin-top: 14px">
+        <button type="button" role="radio" aria-checked="true" class="choice on"><span class="radio"></span><span><b style="display: block">Retour et remboursement total</b><span style="font-size: 13.5px; color: #5D6673">Le livreur reprend le livre · 4 300 F rendus à Aïcha · aucune commission · le stock de Feuillets n'est pas recrédité (livre abîmé)</span></span><span class="price">4 300 F</span></button>
+        <button type="button" role="radio" aria-checked="false" class="choice"><span class="radio"></span><span><b style="display: block">Remise partielle, la cliente garde le livre</b><span style="font-size: 13.5px; color: #5D6673">Montant proposé par la boutique, accepté par la cliente</span></span><span class="price">— F</span></button>
+        <button type="button" role="radio" aria-checked="false" class="choice"><span class="radio"></span><span><b style="display: block">Rejeter la réclamation</b><span style="font-size: 13.5px; color: #5D6673">L'argent est versé à la boutique</span></span><span class="price">0 F</span></button>
+      </div>
+      <label class="label" for="mo" style="margin-top: 18px">Motif envoyé aux deux parties</label>
+      <textarea class="field" id="mo" rows="3" style="height: auto; padding: 14px 16px">Les photos de la cliente montrent un dégât des eaux non signalé dans l'annonce. La boutique reconnaît le problème. Remboursement total après retour du livre.</textarea>
+      <div style="display: flex; gap: 12px; flex-wrap: wrap; margin-top: 20px"><button type="button" class="btn btn-accent btn-lg">Appliquer la décision</button><button type="button" class="btn btn-line btn-lg">Demander plus d'éléments</button></div>
+    </div>
+    <aside class="aside">
+      <div class="panel">
+        <div class="sectitle">Le dossier</div>
+        <div class="side"><span>Payé</span><span>9 nov. · Orange Money · 4 300 F</span></div>
+        <div class="side"><span>Livré</span><span>10 nov. · par Feuillets · <b>code non donné</b></span></div>
+        <div class="side"><span>Ouvert</span><span>10 nov. 16:20 par la cliente</span></div>
+        <div class="side"><span>Boutique</span><span>a répondu en 2 h</span></div>
+        <div class="side"><span>Argent</span><span>retenu chez Binah Shelf, jamais versé</span></div>
+        <div class="sectitle" style="margin-top: 28px">Après la décision</div>
+        <ol class="tl">
+          <li><span class="dot"></span><b>SMS aux deux parties</b></li>
+          <li><span class="dot"></span><b>Ramassage du livre</b><div style="font-size: 13px; color: #5D6673">par le livreur de Feuillets, sous 48 h</div></li>
+          <li><span class="dot"></span><b>Remboursement Orange Money</b><div style="font-size: 13px; color: #5D6673">écriture au grand livre, traçable</div></li>
+        </ol>
+      </div>
+    </aside>
+  </div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1700}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

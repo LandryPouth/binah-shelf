@@ -1,0 +1,37 @@
+# Roadmap — MVP Binah Shelf
+
+> Les epics du MVP dans l'ordre ; seule l'epic en cours est détaillée en stories, les suivantes le sont au moment de les lancer
+
+Objectif utilisateur : MVP en 1 mois, 2 au maximum. Ordre tiré du dossier technique
+§20 (phases 1–6), adapté : le stock est livré avant toute vente, le paiement réel
+attend un prestataire contractualisé. Chaque epic nomme ses boards — voir
+`docs/design/README.md`.
+
+| Epic | Résultat observable | Boards cibles | Prérequis humain |
+|---|---|---|---|
+| **01 Fondations** | Le monorepo tourne ; une fiche livre réelle s'affiche depuis Postgres, avec les tokens, le logo, les composants partagés et la navigation de la maquette. | Identite, Logo, Nav, Tabbar, SellerNav, SellerTabbar, Etats, page 1b | — |
+| 02 Comptes | Un lecteur crée un compte (email, Google, Facebook), se connecte, gère son compte ; rôles lecteur / vendeur / admin. | Connexion*, Compte* | Clés OAuth Google et Facebook ; fournisseur d'email (mot de passe oublié) |
+| 03 Boutiques | Un libraire ouvre sa boutique, l'admin la valide, elle apparaît publiquement. | Vendre*, Vendeur-inscription*, Vendeur-vitrine*, Libraires*, Boutique*, Admin-guichet | — |
+| 04 Catalogue & annonces | Un vendeur ajoute un livre (référence partagée + son annonce + ses photos) ; l'admin modère les nouvelles références. | Vendeur-ajout*, Admin-guichet | Compte Cloudinary |
+| 05 Stock | Le vendeur suit et corrige son stock ; mouvements, alertes ; réservation 15 min ; jamais négatif sous concurrence. | Vendeur-stock* | — |
+| 06 Découverte | Accueil public, recherche + filtres, fiche livre (règle P5), étagère (favoris). | Main, Accueil-mobile, Recherche*, Livre*, Favoris* | — |
+| 07 Panier & commande | Panier mono-boutique, checkout avec modes de remise et frais du vendeur, commande créée avec snapshot ; le vendeur voit ses colis. | Panier*, Checkout*, Commandes*, Vendeur-colis*, Vendeur-commande*, Vendeur-reglages | — |
+| 08 Paiement & argent | Paiement Mobile Money via un adaptateur (sandbox), webhooks idempotents, ledger, commission 10 %, relevés vendeur. | Paiement*, Checkout-payer-mobile, Vendeur-releves* | Choix et contrat du prestataire de paiement ; avis juridique avant argent réel |
+| 09 Remise & litiges | Code à 4 chiffres, suivi, saisie du code par le vendeur, litige, reversement conditionnel. | Suivi*, Vendeur-remise-mobile, Litige*, Admin-litige*, Vendeur-reglages-numero-mobile | Capacités de reversement du prestataire |
+| 10 Admin & support | Guichet de modération, audit, réglage du taux, aide, boîte à idées. | Admin-guichet*, Aide* | — |
+| 11 Accueil connecté & demandes | Accueil bento (suggestions par règles, similaires, en route, étagère), demandes de livres et réponses des libraires, alertes prix/stock. | Accueil-connecte*, Demande*, Vendeur-demandes* | Fournisseur SMS/WhatsApp pour les alertes (optionnel) |
+| 12 Mise en ligne | Preview puis production : Vercel + Render + Postgres managé, domaine, Sentry, sauvegardes. | — | **Feu vert explicite**, comptes et domaine |
+
+`*` = desktop et mobile (et leurs états drawer de la page 1b).
+
+## Phase 2 (après le pilote)
+
+Fil social et suivre un libraire, clips, sorties littéraires, carte des boutiques,
+scan ISBN / OCR, application native (étude de disponibilité Apple / Google au
+Cameroun à faire).
+
+## Avant le premier paiement réel (dossier technique §20 phase 0, §23)
+
+Entretiens avec 2–3 libraires pilotes ; choix du prestataire de paiement ; avis
+juridique sur l'encaissement et le reversement ; politique de retour ; zones de
+livraison réelles des pilotes.

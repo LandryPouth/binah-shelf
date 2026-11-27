@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Binah Shelf — Mon compte</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./binah.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@300..700&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#F7F8FA}
+a{color:#11151B}a:hover{color:#1A4F86}
+.me{display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.me .avatar{width:96px;height:96px;font-size:34px;background:#F09BBE}
+.sentence{font-family:var(--serif);font-size:clamp(28px,3.4vw,44px);line-height:1.1;max-width:900px;margin-top:34px}
+.sentence b{font-weight:400;color:#1A4F86}
+.settings{display:grid;grid-template-columns:220px minmax(0,1fr);gap:56px}
+.toc{position:sticky;top:96px;align-self:start;display:flex;flex-direction:column;gap:2px}
+.toc a{padding:9px 0;text-decoration:none;color:#5D6673;font-size:14.5px;border-left:2px solid transparent;padding-left:14px}
+.toc a.on{color:#11151B;border-color:#11151B;font-weight:600}
+.grp{padding-top:18px;border-top:2px solid #11151B;margin-bottom:56px}
+.grp h2{font-family:var(--serif);font-weight:400;font-size:32px;line-height:1}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:center;padding:18px 0;border-bottom:1px solid var(--line)}
+.row small{display:block;font-size:13px;color:#5D6673;margin-top:3px}
+@media (max-width:900px){.settings{grid-template-columns:minmax(0,1fr);gap:0}.toc{display:none}.me .avatar{width:72px;height:72px;font-size:26px}}
+</style>
+</helmet>
+<div class="k">
+<dc-import name="Nav" active="" cart="{{ 2 }}" hint-size="100%,70px"></dc-import>
+
+<section class="pagehead">
+  <div class="wrap">
+    <div class="me">
+      <span class="avatar">AN</span>
+      <div style="flex: 1; min-width: 220px">
+        <h1 class="h2" style="font-size: clamp(40px, 5vw, 64px)">Aïcha Ngono</h1>
+        <div style="color: #5D6673; margin-top: 6px">aicha.ngono@gmail.com · <span class="mono">+237 6 77 •• •• 12</span> · Yaoundé, Bastos · membre depuis mars 2026</div>
+      </div>
+      <button type="button" class="btn btn-line">Modifier le profil</button>
+    </div>
+    <p class="sentence">Cette année : <b>11 livres</b> lus via Binah Shelf, achetés chez <b>5 libraires</b>, dont <b>4 d'occasion</b>. Vous avez économisé <b>14 300 F</b> par rapport au neuf.</p>
+  </div>
+</section>
+
+<section style="padding: 30px 0 100px">
+  <div class="wrap settings">
+    <nav class="toc" aria-label="Sections du compte">
+      <a class="on" href="#adr">Adresses</a><a href="#pay">Paiement</a><a href="#notif">Notifications</a><a href="#vie">Données &amp; sécurité</a><a href="Commandes.dc.html">Mes commandes ↗</a><a href="Favoris.dc.html">Mon étagère ↗</a>
+    </nav>
+    <div>
+      <div class="grp" id="adr">
+        <h2>Adresses de livraison</h2>
+        <div class="row"><span><b>Maison</b> <span class="cond new" style="margin-left: 6px">Par défaut</span><small>Bastos · Portail bleu après la pharmacie, à gauche</small></span><button type="button" class="ghost-link">Modifier</button></div>
+        <div class="row"><span><b>Bureau</b><small>Centre administratif · Immeuble Ministère des Finances, accueil, 2e étage</small></span><button type="button" class="ghost-link">Modifier</button></div>
+        <div class="row"><span><b>Chez maman</b><small>Douala, Bonamoussadi · Carrefour Kotto, maison jaune</small></span><button type="button" class="ghost-link">Modifier</button></div>
+        <button type="button" class="btn btn-line btn-sm" style="margin-top: 16px">+ Ajouter une adresse</button>
+      </div>
+
+      <div class="grp" id="pay">
+        <h2>Numéros Mobile Money</h2>
+        <div class="row"><span><b>Orange Money</b><small class="mono">6 90 12 •• 56</small></span><span class="status ok">Utilisé en dernier</span></div>
+        <div class="row"><span><b>MTN Mobile Money</b><small class="mono">6 77 45 •• 12</small></span><button type="button" class="ghost-link">Retirer</button></div>
+        <p style="font-size: 13px; color: #5D6673; margin-top: 14px">Binah Shelf n'enregistre jamais votre code secret. Chaque paiement se valide sur votre téléphone.</p>
+      </div>
+
+      <div class="grp" id="notif">
+        <h2>Ce qu'on vous envoie</h2>
+        <sc-for list="{{ notifs }}" as="n" hint-placeholder-count="6">
+          <div class="row"><span><b>{{ n.t }}</b><small>{{ n.d }}</small></span><button type="button" class="switch {{ n.on }}" role="switch" aria-checked="{{ n.aria }}" aria-label="{{ n.t }}"></button></div>
+        </sc-for>
+      </div>
+
+      <div class="grp" id="vie">
+        <h2>Données &amp; sécurité</h2>
+        <div class="row"><span><b>Appareils connectés</b><small>Tecno Spark 20 · Yaoundé · maintenant — Chrome, PC du bureau · il y a 3 jours</small></span><button type="button" class="ghost-link">Déconnecter les autres</button></div>
+        <div class="row"><span><b>Télécharger mes données</b><small>Commandes, adresses, demandes : un fichier envoyé par email sous 24 h</small></span><button type="button" class="ghost-link">Demander</button></div>
+        <div class="row"><span><b>Supprimer mon compte</b><small>Possible quand aucune commande n'est en cours</small></span><button type="button" class="ghost-link" style="color: #1A4F86">Supprimer</button></div>
+        <a class="btn btn-ink" href="Vendre.dc.html" style="margin-top: 26px">Ouvrir ma boutique sur Binah Shelf</a>
+      </div>
+    </div>
+  </div>
+</section>
+<dc-import name="Tabbar" active="moi" hint-size="100%,92px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var N = [
+      ['Suivi de commande par SMS', 'Acceptée, en route, code prêt', true],
+      ['Prix en baisse sur mon étagère', 'Une fois par semaine au maximum', true],
+      ['Livre de retour en stock', 'Dès qu’un libraire le remet en rayon', true],
+      ['Réponses à mes demandes', 'Quand un libraire a le livre que vous cherchez', true],
+      ['Nouveautés de mes libraires', 'Phase 2 · quand vous suivez une boutique', false],
+      ['Rencontres et dédicaces près de chez moi', 'Phase 2 · Yaoundé', false]
+    ];
+    return { notifs: N.map(function (n) { return { t: n[0], d: n[1], on: n[2] ? 'on' : '', aria: n[2] ? 'true' : 'false' }; }) };
+  }
+}
+</script>
+</body>
+</html>

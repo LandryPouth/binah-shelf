@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Binah Shelf — Clips des libraires (Phase 2)</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./binah.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@300..700&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#11151B}
+a{color:inherit}
+.theatre{display:grid;grid-template-columns:minmax(0,1fr) 420px minmax(0,1fr);gap:40px;align-items:center;min-height:930px;padding:30px 0 40px;color:#F7F8FA}
+.clip{position:relative;width:420px;height:746px;border-radius:30px;overflow:hidden;background:#3A2A20}
+.clip .scene{position:absolute;inset:0;background:radial-gradient(70% 50% at 50% 35%,#C98B55,#6B4529 60%,#1B2430)}
+.clip .shelfrow{position:absolute;left:0;right:0;display:flex;align-items:flex-end;gap:5px;padding:0 24px;border-bottom:7px solid #1B2430}
+.clip .shelfrow span{flex:1;border-radius:3px 3px 0 0;box-shadow:inset 0 0 0 1px rgb(0 0 0/.35)}
+.clip .held{position:absolute;left:50%;top:44%;width:150px;transform:translate(-50%,-50%) rotate(-6deg);box-shadow:0 30px 40px -20px rgb(0 0 0/.7);border-radius:4px}
+.clip .shade{position:absolute;inset:auto 0 0 0;height:55%;background:linear-gradient(transparent,rgb(15 11 8/.85))}
+.clip .progress{position:absolute;top:14px;left:14px;right:14px;display:flex;gap:4px}
+.clip .progress i{flex:1;height:3px;border-radius:2px;background:rgb(255 255 255/.35)}
+.clip .progress i.done{background:#fff}
+.clip .progress i.now{background:linear-gradient(90deg,#fff 45%,rgb(255 255 255/.35) 45%)}
+.rail{position:absolute;right:12px;bottom:150px;display:flex;flex-direction:column;gap:16px;align-items:center}
+.rail button{width:48px;height:48px;border-radius:99px;border:0;display:flex;align-items:center;justify-content:center;color:#fff;cursor:pointer}
+.rail small{display:block;font:600 11.5px var(--sans);text-align:center;margin-top:4px}
+.product{position:absolute;left:12px;right:12px;bottom:14px;border-radius:20px;padding:10px 10px 10px 10px;display:flex;align-items:center;gap:12px;color:#11151B}
+.side{display:flex;flex-direction:column;gap:14px}
+.mini-clip{display:flex;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid rgb(255 255 255/.12);text-decoration:none}
+.mini-clip span.th{width:62px;height:100px;border-radius:12px;flex:none}
+@media (max-width:1100px){.theatre{grid-template-columns:minmax(0,1fr);justify-items:center}.side{display:none}}
+@media (max-width:700px){.theatre{padding:0;min-height:844px}.clip{width:100%;height:844px;border-radius:0}}
+</style>
+</helmet>
+<div class="k" style="background: #11151B">
+<div class="wrap theatre">
+  <div class="side">
+    <span class="p2" style="align-self: flex-start">Phase 2</span>
+    <h1 class="serif" style="font-size: 64px; line-height: .95">Les clips<br><em style="color: #A9CBEE">des libraires</em></h1>
+    <p style="color: #DDE2E9; max-width: 360px">30 secondes filmées en boutique : un coup de cœur, un arrivage, une rentrée. Chaque clip mène au livre de la boutique qui l'a filmé.</p>
+    <div style="display: flex; gap: 8px; flex-wrap: wrap"><span class="chip on">Pour vous</span><span class="chip" style="color: #F7F8FA; box-shadow: inset 0 0 0 1px rgb(255 255 255/.3); background: transparent">Libraires suivis</span><span class="chip" style="color: #F7F8FA; box-shadow: inset 0 0 0 1px rgb(255 255 255/.3); background: transparent">Près de moi</span></div>
+    <a href="Main.dc.html" style="font-size: 14px; color: #DDE2E9; margin-top: 10px">← Retour à l'accueil</a>
+  </div>
+
+  <article class="clip" aria-label="Clip de Page 237 : Les Impatientes">
+    <div class="scene"></div>
+    <div class="shelfrow" style="top: 70px; height: 120px" aria-hidden="true"><sc-for list="{{ r1 }}" as="s" hint-placeholder-count="12"><span style="height: {{ s.h }}%; background: {{ s.c }}"></span></sc-for></div>
+    <div class="shelfrow" style="top: 210px; height: 110px; opacity: .7" aria-hidden="true"><sc-for list="{{ r2 }}" as="s" hint-placeholder-count="12"><span style="height: {{ s.h }}%; background: {{ s.c }}"></span></sc-for></div>
+    <div class="held cov m-sun" style="background: #123A66; color: #EAF1FA; --motif: #E0A33A; aspect-ratio: 2/3; position: absolute"><div class="t">Les Impatientes</div><div class="a">Djaïli Amadou Amal</div></div>
+    <div class="shade"></div>
+    <div class="progress" aria-hidden="true"><i class="done"></i><i class="now"></i><i></i><i></i><i></i></div>
+    <div style="position: absolute; top: 30px; left: 16px; right: 16px; display: flex; align-items: center; gap: 10px; color: #fff">
+      <span class="avatar" style="width: 36px; height: 36px; background: #A9CBEE; color: #11151B">P</span>
+      <span style="flex: 1"><b style="font-size: 14px">Page 237</b><span style="display: block; font-size: 12px; opacity: .8">Bastos · il y a 2 h</span></span>
+      <button type="button" class="btn btn-sm glass" style="color: #11151B">Suivre</button>
+    </div>
+    <div class="rail">
+      <div><button type="button" class="glass-dark" aria-label="J'aime, 312"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"></path></svg></button><small>312</small></div>
+      <div><button type="button" class="glass-dark" aria-label="Garder dans mon étagère"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 4h12v16l-6-4-6 4Z"></path></svg></button><small>Garder</small></div>
+      <div><button type="button" class="glass-dark" aria-label="Partager sur WhatsApp"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 12v7h16v-7M12 3v12M7 8l5-5 5 5"></path></svg></button><small>Partager</small></div>
+    </div>
+    <div style="position: absolute; left: 16px; right: 80px; bottom: 104px; color: #fff">
+      <p style="font-size: 15px; line-height: 1.4">« Le livre qu'on me demande le plus depuis le Goncourt des lycéens. Trois exemplaires arrivés ce matin. »</p>
+      <span style="font-size: 12.5px; opacity: .8">♪ son original · Brice, Page 237</span>
+    </div>
+    <a class="product glass" href="Livre.dc.html" style="background-color: rgb(247 248 250 / .88); text-decoration: none">
+      <span class="cov m-sun" style="width: 44px; aspect-ratio: 2/3; background: #123A66; --motif: #E0A33A; border-radius: 4px; flex: none"></span>
+      <span style="flex: 1; min-width: 0"><b class="serif" style="font-size: 19px; font-weight: 400">Les Impatientes</b><span style="display: block; font-size: 12px; color: #5D6673">Neuf · 3 en stock chez Page 237</span></span>
+      <span class="price" style="font-size: 16px">7 500 F</span>
+      <span class="btn btn-accent btn-sm">Voir</span>
+    </a>
+  </article>
+
+  <div class="side">
+    <div class="eyebrow" style="color: #DDE2E9">Ensuite</div>
+    <sc-for list="{{ next }}" as="n" hint-placeholder-count="4">
+      <a class="mini-clip" href="#"><span class="th" style="background: {{ n.bg }}"></span><span><b>{{ n.shop }}</b><span style="display: block; font-size: 13px; color: #DDE2E9; margin-top: 4px">{{ n.t }}</span><span class="mono" style="display: block; font-size: 11.5px; color: #8A93A0; margin-top: 6px">{{ n.d }}</span></span></a>
+    </sc-for>
+  </div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var pal = ['#F09BBE', '#B7C6E0', '#E3E8EE', '#A9CBEE', '#BCD0A4', '#1F2C4F', '#123A66', '#F7F8FA', '#D8572F', '#2D4A3A'];
+    var row = function (seed) { var o = []; for (var i = 0; i < 12; i++) o.push({ h: 62 + ((i * 29 + seed * 17) % 36), c: pal[(i * 3 + seed) % pal.length] }); return o; };
+    return {
+      r1: row(1), r2: row(4),
+      next: [
+        { shop: "Les Bouquins d'Essos", t: 'Arrivage : 40 classiques africains à moins de 2 000 F', d: '0:28 · 1,1 k vues', bg: 'linear-gradient(160deg,#BCD0A4,#2D4A3A)' },
+        { shop: 'Feuillets', t: 'Les mangas les plus demandés à Bonapriso', d: '0:31 · 2,4 k vues', bg: 'linear-gradient(160deg,#F09BBE,#5B2A4A)' },
+        { shop: 'La Petite Bibliothèque', t: 'Liste de rentrée CM2 : tout est là', d: '0:22 · 860 vues', bg: 'linear-gradient(160deg,#B7C6E0,#1F2C4F)' },
+        { shop: "Le Comptoir d'Akwa", t: 'Trois livres business pour 2027', d: '0:34 · 640 vues', bg: 'linear-gradient(160deg,#A9CBEE,#123A66)' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

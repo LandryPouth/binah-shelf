@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Binah Shelf — On cherche : demander un livre</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./binah.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@300..700&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#F7F8FA}
+a{color:#11151B}a:hover{color:#1A4F86}
+.dgrid{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:48px;align-items:start}
+.formcard{position:sticky;top:96px;border-radius:28px;padding:30px;overflow:hidden}
+.formbg{position:absolute;inset:0;z-index:-1;background:radial-gradient(60% 50% at 20% 10%,#A9CBEE,transparent 70%),radial-gradient(50% 50% at 90% 30%,#F09BBE,transparent 70%),radial-gradient(60% 60% at 50% 100%,#B7C6E0,transparent 70%),#EEF1F5}
+.req{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;padding:22px;border-radius:22px;background:#fff;box-shadow:inset 0 0 0 1px var(--line)}
+.req.found{box-shadow:inset 0 0 0 1.5px #2C6A3E}
+.who{display:flex;align-items:center}
+.who span{width:26px;height:26px;border-radius:99px;margin-left:-8px;box-shadow:0 0 0 2px #fff;display:inline-flex;align-items:center;justify-content:center;font:600 10px var(--sans)}
+.who span:first-child{margin-left:0}
+.metoo{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:84px;height:84px;border-radius:20px;border:0;background:#EEF1F5;cursor:pointer;font:inherit;color:#11151B}
+.metoo b{font:500 22px var(--mono)}
+.metoo small{font-size:11px;color:#5D6673}
+.k .metoo.on{background:#11151B;color:#F7F8FA}
+.k .metoo.on small{color:#DDE2E9}
+@media (max-width:900px){.dgrid{grid-template-columns:minmax(0,1fr);gap:32px}.formcard{position:relative;top:0}}
+@media (max-width:700px){.req{grid-template-columns:minmax(0,1fr);padding:18px}.metoo{width:100%;height:48px;flex-direction:row;gap:8px;border-radius:999px}.formcard{padding:20px;border-radius:22px}}
+</style>
+</helmet>
+<div class="k">
+<dc-import name="Nav" active="livres" cart="{{ 2 }}" hint-size="100%,70px"></dc-import>
+
+<section class="pagehead">
+  <div class="wrap">
+    <div class="eyebrow">Demandes des lecteurs</div>
+    <h1 class="h2">On cherche…</h1>
+    <p style="font-size: 16.5px; color: #343B46; margin-top: 14px; max-width: 640px">Un livre introuvable sur Binah Shelf ? Demandez-le. Toutes les boutiques voient la demande ; dès que l'une d'elles le publie, vous êtes prévenu par SMS.</p>
+  </div>
+</section>
+
+<section style="padding-bottom: 100px">
+  <div class="wrap dgrid">
+
+    <form class="formcard glass" aria-labelledby="ftitle" style="position: relative">
+      <div class="formbg" aria-hidden="true"></div>
+      <h2 id="ftitle" class="h3">Demander un livre</h2>
+      <div style="display: flex; flex-direction: column; gap: 16px; margin-top: 22px">
+        <div><label class="label" for="t">Titre du livre</label><input class="field" id="t" value="Trois prétendants… un mari"></div>
+        <div><label class="label" for="a">Auteur <span class="muted">(si vous le connaissez)</span></label><input class="field" id="a" value="Guillaume Oyônô Mbia"></div>
+        <div><label class="label" for="e">Édition, ISBN ou précision <span class="muted">(facultatif)</span></label><input class="field" id="e" placeholder="Ex. édition CLÉ, programme de 4e"></div>
+        <fieldset style="border: 0; padding: 0; margin: 0">
+          <legend class="label">État accepté</legend>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap"><button type="button" class="chip">Neuf seulement</button><button type="button" class="chip">Occasion</button><button type="button" class="chip on">Peu importe</button></div>
+        </fieldset>
+        <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px">
+          <div><label class="label" for="v">Ville</label><select class="field" id="v"><option>Yaoundé</option><option>Douala</option></select></div>
+          <div><label class="label" for="b">Budget max</label><div style="position: relative"><input class="field" id="b" value="3 000" inputmode="numeric" style="padding-right: 52px"><span class="mono" style="position: absolute; right: 14px; top: 14px; color: #5D6673; font-size: 14px">FCFA</span></div></div>
+        </div>
+        <div class="dropzone" style="padding: 16px; flex-direction: row; text-align: left; background: rgb(255 255 255/.7)">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#11151B" stroke-width="1.6" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4Z"></path><circle cx="12" cy="13" r="3.5"></circle></svg>
+          <span style="flex: 1; font-size: 13.5px"><b style="display: block; font-weight: 600">Une photo de la couverture ?</b><span class="muted">Elle aide les libraires à reconnaître l'édition.</span></span>
+          <button type="button" class="btn btn-line btn-sm">Ajouter</button>
+        </div>
+        <label style="display: flex; gap: 12px; align-items: center; font-size: 14px"><span class="switch on" aria-hidden="true"></span>Me prévenir par SMS au 6 77 •• •• 12</label>
+        <button type="button" class="btn btn-accent btn-lg" style="width: 100%">Publier ma demande</button>
+        <p style="font-size: 12.5px; color: #5D6673">Votre nom n'est pas affiché. Les libraires voient seulement le titre, la ville, l'état et le budget.</p>
+      </div>
+    </form>
+
+    <div>
+      <nav class="tabs" aria-label="Filtrer les demandes">
+        <a class="on" href="#">Les plus demandés</a><a href="#">Récentes</a><a href="#">Trouvés · 38</a><a href="#">Mes demandes · 2</a>
+      </nav>
+
+      <div style="display: flex; flex-direction: column; gap: 12px; margin-top: 22px">
+        <sc-for list="{{ reqs }}" as="r" hint-placeholder-count="6">
+          <article class="req {{ r.cls }}">
+            <div style="min-width: 0">
+              <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center">
+                <span class="status {{ r.stCls }}">{{ r.st }}</span>
+                <span style="font-size: 12.5px; color: #5D6673">{{ r.city }} · {{ r.when }}</span>
+              </div>
+              <h3 class="serif" style="font-size: 28px; line-height: 1.05; margin-top: 10px">{{ r.title }}</h3>
+              <p style="font-size: 14px; color: #343B46; margin-top: 2px">{{ r.author }}</p>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px">
+                <span class="cond">{{ r.cond }}</span>
+                <span class="cond">Budget · {{ r.budget }}</span>
+                <sc-if value="{{ r.school }}" hint-placeholder-val="{{ false }}"><span class="cond" style="background: #EFEBFB; color: #6E56CF">Programme scolaire</span></sc-if>
+              </div>
+              <sc-if value="{{ r.isFound }}" hint-placeholder-val="{{ false }}">
+                <a href="Livre.dc.html" style="display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 10px 12px; border-radius: 14px; background: #E1EEDD; text-decoration: none; font-size: 13.5px; color: #1F4D2D"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg><span style="flex: 1">{{ r.found }}</span><b>Voir l'offre →</b></a>
+              </sc-if>
+            </div>
+            <button type="button" class="metoo {{ r.on }}" onClick="{{ r.toggle }}" aria-pressed="{{ r.pressed }}"><b>{{ r.n }}</b><small>{{ r.label }}</small></button>
+          </article>
+        </sc-for>
+      </div>
+      <p style="font-size: 13px; color: #5D6673; margin-top: 18px">Une demande reste ouverte 60 jours. Plus elle a de « moi aussi », plus elle remonte chez les libraires.</p>
+    </div>
+  </div>
+</section>
+
+<dc-import name="Tabbar" active="chercher" hint-size="100%,92px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1800}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { mine: { 1: true } }; }
+  renderVals() {
+    var self = this;
+    var R = [
+      { title: 'Trois prétendants… un mari', author: 'Guillaume Oyônô Mbia', city: 'Yaoundé', when: 'il y a 2 h', cond: 'Peu importe', budget: '3 000 F', school: true, n: 41, found: '' },
+      { title: 'Le Pauvre Christ de Bomba', author: 'Mongo Beti', city: 'Douala', when: 'hier', cond: 'Occasion', budget: '4 000 F', school: false, n: 27, found: '' },
+      { title: "L'Aventure ambiguë", author: 'Cheikh Hamidou Kane', city: 'Yaoundé', when: 'il y a 3 jours', cond: 'Peu importe', budget: '2 500 F', school: true, n: 19, found: 'Trouvé chez Kiosque Mokolo · Bon état · 2 500 F' },
+      { title: 'Un rien peut tout changer', author: 'James Clear', city: 'Douala', when: 'il y a 4 jours', cond: 'Neuf seulement', budget: '12 000 F', school: false, n: 14, found: '' },
+      { title: 'Les Soleils des indépendances', author: 'Ahmadou Kourouma', city: 'Yaoundé', when: 'il y a 1 semaine', cond: 'Occasion', budget: '3 500 F', school: true, n: 11, found: 'Trouvé chez 2 boutiques · dès 3 000 F' },
+      { title: 'Sous l’orage', author: 'Seydou Badian', city: 'Douala', when: 'il y a 1 semaine', cond: 'Peu importe', budget: '2 000 F', school: true, n: 8, found: '' }
+    ];
+    var mine = this.state.mine;
+    return {
+      reqs: R.map(function (r, i) {
+        var on = !!mine[i];
+        var isFound = !!r.found;
+        return Object.assign({}, r, {
+          n: r.n + (on ? 1 : 0),
+          on: on ? 'on' : '',
+          pressed: on ? 'true' : 'false',
+          label: on ? 'vous aussi' : 'moi aussi',
+          isFound: isFound,
+          cls: isFound ? 'found' : '',
+          st: isFound ? 'Trouvé' : 'En recherche',
+          stCls: isFound ? 'ok' : 'wait',
+          toggle: function () { var m = Object.assign({}, self.state.mine); m[i] = !m[i]; self.setState({ mine: m }); }
+        });
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>

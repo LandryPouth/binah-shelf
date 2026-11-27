@@ -1,0 +1,60 @@
+# Tokens de design
+
+> Les seules valeurs de couleur, typographie, rayon et ombre autorisées dans l'app, portées depuis `maquette/binah.css`
+
+Source : `docs/design/maquette/binah.css` (`:root` lignes 8–30 et bloc « V2 MINIMAL »).
+Les noms historiques de la maquette (`--laterite`, `--mangue`…) sont renommés ici par
+rôle ; un agent ne réintroduit pas les anciens noms dans le code.
+
+## Couleurs — interface (blanc, bleu, gris)
+
+| Token | Valeur | Rôle |
+|---|---|---|
+| `paper` | `#F7F8FA` | fond de page |
+| `surface` | `#FFFFFF` | dialog, drawer, champ, tuile |
+| `ink` | `#11151B` | texte principal, bouton noir |
+| `ink-2` | `#343B46` | texte secondaire fort |
+| `muted` | `#5D6673` | texte secondaire, légendes |
+| `line` | `#DDE2E9` | séparateurs, contours |
+| `mist` | `#E3E8EE` | fond neutre (ancien `--sable`) |
+| `accent` | `#2563A6` | **seule couleur d'action** (bouton principal, lien actif, pastille « % pour vous ») |
+| `accent-strong` | `#1A4F86` | survol, texte d'accent, « Shlf » du logo |
+| `accent-deep` | `#123A66` | tuile « ink » du bento, couvertures sombres |
+| `accent-soft` | `#E4EEF9` | fond d'état sélectionné, pastille |
+| `sky` | `#A9CBEE` | tuile « sky », avatar |
+| `ok` / `ok-soft` | `#2C6A3E` / `#E1EEDD` | statut positif, « Neuf » |
+| `danger` | `#B4261B` | erreur, action destructive |
+| `dot` | `#D93A26` | **réservé au point du logo** |
+| `phase2` / `phase2-soft` | `#6E56CF` / `#EFEBFB` | badge « Phase 2 » uniquement |
+| `overlay` | `rgb(10 14 20 / .42)` | fond derrière dialog et drawer |
+
+Couleurs d'illustration (fonds flous, murs de livres, couvertures générées) :
+`#F09BBE`, `#B7C6E0`, `#BCD0A4`, plus les couleurs de couverture — jamais pour un
+élément d'interface.
+
+## Logo
+
+Vagues (du plus foncé au plus clair) : `#0B2545`, `#123A66`, `#1A4F86`, `#2563A6`,
+`#3A7DC0`, `#5E9AD3`, `#8DBAE3`, `#C4DCF1` ; point `#D93A26`. Composant unique
+`<Logo>` généré depuis `brand/binah-shelf-logo.svg` ; en dessous de 24 px, la
+version aplats `brand/binah-shelf-favicon.svg`.
+
+## Typographie
+
+| Token | Police | Usage |
+|---|---|---|
+| `serif` | Instrument Serif (400, italique) | titres, prix mis en avant, wordmark |
+| `sans` | Geist (300–700) | texte courant, boutons |
+| `mono` | Geist Mono (400, 500) | numéros, codes, montants en tableau |
+
+Chargées avec `next/font/google`, jamais par `<link>`.
+
+## Forme et mouvement
+
+| Token | Valeur |
+|---|---|
+| `radius-dialog` | 22 px (24 px en haut du drawer mobile) |
+| `radius-field` / `radius-button` | 14 px / 16 px |
+| `radius-cover` | 4 px |
+| `breakpoint-mobile` | ≤ 700 px : Dialog → Drawer |
+| animations | `bs-fade`, `bs-pop`, `bs-up` de `binah.css`, ≤ 240 ms, désactivées si `prefers-reduced-motion` |

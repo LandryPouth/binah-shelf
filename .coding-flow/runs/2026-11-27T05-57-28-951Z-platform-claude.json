@@ -1,0 +1,8 @@
+{
+  "kind": "platform",
+  "generatedAt": "2026-11-27T05:57:28.951Z",
+  "target": "claude",
+  "detectionSource": "flag",
+  "commandsInstalled": 0,
+  "enforcementTier": "hook"
+}

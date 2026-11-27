@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "storage": "local",
+  "branchPerEpic": true,
+  "autoMergeEpic": true,
+  "skills": "plugin",
+  "install": "full",
+  "target": "claude",
+  "alsoTargets": [],
+  "validation": {
+    "timeoutMs": 1200000,
+    "commands": [
+      "pnpm run typecheck",
+      "pnpm run test"
+    ],
+    "quality": [
+      "pnpm run lint",
+      "pnpm run lint:deps"
+    ]
+  }
+}

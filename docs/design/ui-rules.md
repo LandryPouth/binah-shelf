@@ -1,0 +1,54 @@
+# Règles d'interface
+
+> Ce que chaque écran de Binah Shelf doit respecter, et les composants partagés qui les portent
+
+Décisions de l'utilisateur (27/11/2026), reprises de la page « 7 · Identité » de la maquette.
+
+## Principes
+
+- **Minimal d'abord.** Un écran montre ce qu'il faut pour décider ; le détail s'ouvre
+  au tap (ligne `Tap` → Drawer). Pas de longs formulaires sur mobile.
+- **Rapide et pas répétitif.** On ne redemande jamais une information déjà connue
+  (adresse, numéro, moyen de paiement : préremplis, modifiables dans un drawer).
+- **Modales, pas d'alarmes.** Pas de bandeau d'avertissement permanent : la mise en
+  garde apparaît dans une AlertDialog au moment de l'action risquée.
+- **Pas de cartes**, sauf les tuiles bento de l'accueil connecté. Les listes sont des
+  lignes séparées par des filets.
+- **Blanc, bleu, gris.** Une seule couleur d'action (`accent`). Les couvertures de
+  livres apportent la couleur.
+- **Livres d'abord.** Couvertures en grand, titres en serif, pastille « NN % pour vous »
+  sur les recommandations.
+- **Photos réelles.** Une annonce montre les photos du vendeur (présentoir) ; sans
+  photo, une couverture générée (motif + titre) — jamais une image trouvée ailleurs.
+
+## Composants partagés (`packages/ui`)
+
+| Composant | Rôle | Référence maquette |
+|---|---|---|
+| `Overlay` (Dialog ≥ 701 px / Drawer ≤ 700 px) | un seul composant, poignée visible et bouton fermer masqué en mobile, pied de boutons en colonne inversée pleine largeur | `.overlay`, `.dialog`, `.handle` de `binah.css` ; boards de la page 1b |
+| `AlertOverlay` | confirmation ; reste centrée même en mobile ; `role="alertdialog"` | `Compte-deconnexion-mobile`, `Vendeur-reglages-numero-mobile` |
+| `TapRow` | ligne résumé (clé, valeur, extra, chevron) qui ouvre un Overlay | `.tap` ; `Livre-mobile`, `Checkout-mobile`, `Compte-mobile` |
+| `BookCover` | couverture : photo réelle ou couverture générée (couleur, motif, titre) | `.cov` ; `Identite` (système photo) |
+| `MatchPill` | « 94 % pour vous » | `.match` |
+| `BentoGrid` / `Tile` | 4 colonnes (2 en mobile), variantes `ink`, `sky`, tailles `w2..w4`, `h2..h3` | `.bento`, `.tile` ; `Accueil-connecte` |
+| `Rail` | défilement horizontal de couvertures | `.rail` |
+| `Logo` | marque + wordmark « BiShlf » (abréviation **uniquement** dans le logo ; partout ailleurs « Binah Shelf ») | `Logo` |
+| `TopNav` / `TabBar` / `SellerNav` / `SellerTabBar` | navigation lecteur et vendeur | boards du même nom |
+| `EmptyState` / `ErrorState` / `OfflineState` | états vides, erreur, hors ligne, 404 | `Etats` |
+| `GlassBar` | barre fixe en verre (achat, recherche au pouce, paiement) | `.glass-panel` |
+
+shadcn/ui est la base (Dialog, Drawer via vaul, AlertDialog, Switch, Slider,
+ToggleGroup) ; on l'habille avec les tokens, on ne la réécrit pas.
+
+## Accessibilité
+
+- Chaque Overlay piège le focus, se ferme avec Échap et au clic sur le fond, rend le
+  focus à son déclencheur.
+- Cible tactile ≥ 44 px ; contraste AA (vérifié par la commande de contrôle des tokens).
+- Les interrupteurs ont `role="switch"` et `aria-checked`.
+
+## Ton des textes
+
+Français, vouvoiement, phrases courtes. Slogan : « Acquiers l'intelligence, un livre à
+la fois. » Sous-ligne : « Binah : l'intelligence qui discerne. Chaque livre en donne
+une part. »

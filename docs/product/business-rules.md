@@ -1,0 +1,69 @@
+# Règles métier
+
+> Les règles que le code doit faire respecter, chacune avec sa source ; le serveur en est toujours l'autorité
+
+Sources : `dossier-technique.md` (§ et décisions numérotées), décisions de
+l'utilisateur datées, `etude-initiale.md`. Une règle qui change ici change d'abord
+dans le dossier technique.
+
+## Produit
+
+| # | Règle | Source |
+|---|---|---|
+| P1 | Marketplace de **livres physiques** neufs et d'occasion. Pas d'ebook, PDF ni abonnement de lecture. | décision 5 |
+| P2 | La plateforme ne possède **aucun stock** et n'achète rien ; le vendeur est responsable de ses exemplaires, de leur état et de leur préparation. | décisions 4, 10 |
+| P3 | **Le livre et l'offre sont distincts** : une référence (titre, auteur, ISBN, éditeur, édition) partagée ; prix, état, stock, photos, délai et modes de remise appartiennent à l'annonce de la boutique. | §5.1, §7.1 |
+| P4 | Chaque vendeur publie **ses propres photos** ; pour l'occasion, elles montrent l'exemplaire vendu. | décision 2, §5.5 |
+| P5 | La **fiche livre ne montre que la boutique de l'annonce**. Autres boutiques seulement si c'est le dernier exemplaire (« Si celui-ci part, N autres boutiques l'ont ») ou s'il n'y en a plus (achat désactivé, « prévenez-moi », autres boutiques, puis « demander ce livre »). Pas de comparateur ; une carte de livre = un exemplaire d'une boutique. | décision 11, §7.1 |
+| P6 | Pas d'OCR ni de scan au MVP ; le modèle de données le permet plus tard. | décision 3 |
+
+## Compte
+
+| # | Règle | Source |
+|---|---|---|
+| C1 | Connexion par **email + mot de passe, Google ou Facebook**, comme BeThl. | décision 13 (27/11/2026) |
+| C2 | Le **numéro de téléphone** est demandé à la première commande (livraison) ; il ne sert pas à se connecter. | décision 13 |
+| C3 | Rôles : lecteur, vendeur (propriétaire de boutique), admin/support. Les permissions sont vérifiées côté serveur ; masquer un bouton n'est pas une autorisation. | §4.2, §13.4 |
+
+## Stock et panier
+
+| # | Règle | Source |
+|---|---|---|
+| S1 | La gestion de stock est dans le MVP : créer, consulter, corriger, suivre ; chaque changement est un **mouvement** avec motif. | décision 1, §6 |
+| S2 | Le stock disponible **ne devient jamais négatif**, même avec deux acheteurs simultanés. | §6.4, §19.4 |
+| S3 | Le checkout **réserve** les exemplaires **15 min** ; la réservation expire seule et rend le stock. | §6.3 |
+| S4 | Une annonce en rupture ne peut pas être achetée. | §19.4 |
+| S5 | **Une boutique par panier et par commande.** Ajouter un livre d'une autre boutique propose de vider le panier ou de terminer la commande en cours. | décision 6, §7.2 |
+
+## Argent
+
+| # | Règle | Source |
+|---|---|---|
+| A1 | **Commission 10 %** du montant net des livres, **jamais sur la livraison**. Taux réglable dans l'admin. | décision 12 (27/11/2026) |
+| A2 | Le taux et les règles sont **copiés sur la commande au paiement** ; un changement de taux ne recalcule jamais une commande passée. | §3.4 |
+| A3 | Pas d'abonnement vendeur, pas de frais acheteur au MVP. | décision 12, §3.1 |
+| A4 | Le client paie sur la plateforme ; le paiement n'est confirmé **que par un retour vérifié du prestataire** (webhook signé, idempotent), jamais par le navigateur. | décision 7, §9.6 |
+| A5 | Tout mouvement d'argent est une **écriture de ledger** avec origine et contrepartie ; aucun solde n'est modifié à la main. | §2.1, §9.5 |
+| A6 | Une commande ne devient **éligible au reversement qu'après confirmation de remise**. Commande non payée ou non remise = pas de commission définitive. | §3.4, §19.4 |
+| A7 | Changer les coordonnées de reversement passe par une vérification renforcée, une notification et un délai de protection. | §11 |
+
+## Remise
+
+| # | Règle | Source |
+|---|---|---|
+| R1 | Trois modes : livraison par le vendeur, par un partenaire du vendeur, retrait. Les frais et leur bénéficiaire viennent du mode choisi ; pas de prix inventé. | décision 9, §7.3 |
+| R2 | **Code de réception à 4 chiffres**, généré par le système, donné par le client à la remise, saisi par le vendeur ou le livreur. Le vendeur ne le voit jamais avant. | décision 8, §8.2, §7.4 |
+| R3 | Le code prouve une confirmation enregistrée, pas l'état du colis ; un litige reste possible après. | §8.3, §8.4 |
+
+## Administration
+
+| # | Règle | Source |
+|---|---|---|
+| D1 | Toute opération sensible (validation vendeur, suspension, déblocage de reversement, remboursement manuel, coordonnées sensibles) est **journalisée** : qui, quand, motif, ancienne et nouvelle valeur. | §12 |
+
+## Hors MVP
+
+Fil social et « suivre un libraire », clips, sorties littéraires, carte des
+boutiques, OCR/scan, application native, panier multi-boutiques, recommandations IA
+(les suggestions du MVP sont des règles simples), publicité et mise en avant payante,
+expansion hors Cameroun. Source : §21, page « Phase 2 » de la maquette.

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Binah Shelf — barre vendeur</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./binah.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@300..700&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<header class="k topbar glass-bar" style="font-family: var(--sans); color: #11151B">
+  <div class="wrap in">
+    <a class="logo" href="Vendeur-vitrine.dc.html">
+      <svg viewBox="0 0 100 100" width="36" height="36" aria-hidden="true"><g transform="translate(-0.5 0.5)"><defs><clipPath id="bsm-seller"><rect x="25" y="26" width="16" height="60" rx="3" transform="rotate(-12 25 86)"/><rect x="44" y="22" width="16" height="64" rx="3"/><rect x="65" y="34" width="16" height="52" rx="3"/></clipPath></defs><g clip-path="url(#bsm-seller)"><circle cx="25" cy="86" r="104" fill="#0B2545"/><circle cx="25" cy="86" r="90" fill="#123A66"/><circle cx="25" cy="86" r="76" fill="#1A4F86"/><circle cx="25" cy="86" r="62" fill="#2563A6"/><circle cx="25" cy="86" r="49" fill="#3A7DC0"/><circle cx="25" cy="86" r="37" fill="#5E9AD3"/><circle cx="25" cy="86" r="25" fill="#8DBAE3"/><circle cx="25" cy="86" r="13" fill="#C4DCF1"/></g><circle cx="82" cy="20" r="7" fill="#D93A26"/></g></svg>
+      <span style="display: flex; flex-direction: column; line-height: 1.05">
+        <span class="serif" style="font-size: 22px">Page 237</span>
+        <span style="font-size: 11.5px; color: #5D6673">Espace vendeur</span>
+      </span>
+    </a>
+    <nav class="hide-sm" aria-label="Espace vendeur" style="display: flex; gap: 2px; margin-left: 22px">
+      <a class="{{ c0 }}" href="Vendeur-vitrine.dc.html">Ma vitrine</a>
+      <a class="{{ c1 }}" href="Vendeur-stock.dc.html">Mon étagère</a>
+      <a class="{{ c2 }}" href="Vendeur-colis.dc.html">Colis <span class="badge">3</span></a>
+      <a class="{{ c3 }}" href="Vendeur-releves.dc.html">Mon argent</a>
+      <a class="{{ c4 }}" href="Vendeur-reglages.dc.html">Réglages</a>
+    </nav>
+    <div style="flex: 1"></div>
+    <a class="btn btn-accent btn-sm" href="Vendeur-ajout.dc.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg><span class="hide-sm">Ajouter un livre</span><span class="show-sm">Ajouter</span></a>
+    <a class="navl hide-sm" href="Boutique.dc.html">Voir ma boutique ↗</a>
+    <a class="avatar" href="Vendeur-reglages.dc.html" aria-label="Compte de Brice Mballa" style="width: 40px; height: 40px; background: #A9CBEE; text-decoration: none">BM</a>
+  </div>
+</header>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","options":["vitrine","etagere","colis","argent","reglages"],"default":"vitrine"},"$preview":{"width":1440,"height":72}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var keys = ['vitrine', 'etagere', 'colis', 'argent', 'reglages'];
+    var a = this.props.active ?? 'vitrine';
+    var out = {};
+    keys.forEach(function (k, i) { out['c' + i] = k === a ? 'navl on' : 'navl'; });
+    return out;
+  }
+}
+</script>
+</body>
+</html>

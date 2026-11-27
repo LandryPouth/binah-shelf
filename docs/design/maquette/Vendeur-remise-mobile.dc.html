@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Binah Shelf Vendeur — Remise du colis</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./binah.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@300..700&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#F7F8FA}
+.cells{display:flex;gap:12px;justify-content:center;margin-top:22px}
+.cells span{width:62px;height:76px;display:flex;align-items:center;justify-content:center;font:500 42px var(--mono);border-bottom:2.5px solid #B7BFCA}
+.cells span.f{border-color:#11151B}
+.cells.ok span{border-color:#2C6A3E;color:#2C6A3E}
+.cells.bad span{border-color:#2563A6;color:#2563A6}
+.pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:0 18px}
+.pad button{height:64px;border:0;border-radius:18px;background:rgb(255 255 255/.7);box-shadow:inset 0 0 0 1px var(--line);font:500 26px var(--mono);color:#11151B;cursor:pointer}
+.pad button:active{background:#EEF1F5}
+.pad button.ghost{background:transparent;box-shadow:none;font:600 14px var(--sans)}
+.okmark{width:72px;height:72px;border-radius:99px;background:#2C6A3E;color:#fff;display:inline-flex;align-items:center;justify-content:center}
+</style>
+</helmet>
+<div class="k" style="width: 390px; height: 844px; position: relative; overflow: hidden; display: flex; flex-direction: column">
+  <div style="padding: 18px 18px 0; display: flex; align-items: center; gap: 10px">
+    <a class="iconbtn" href="Vendeur-commande.dc.html" aria-label="Retour"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 6-6 6 6 6"></path></svg></a>
+    <span style="flex: 1; font-size: 14px"><b>Remise</b> · <span class="mono">BNH-2611-0482</span></span>
+  </div>
+  <div style="padding: 18px 22px 0; text-align: center">
+    <div style="display: flex; justify-content: center; gap: 6px"><span class="cov m-sun" style="width: 34px; aspect-ratio: 2/3; background: #123A66; --motif: #E0A33A; border-radius: 3px"></span><span class="cov m-band" style="width: 34px; aspect-ratio: 2/3; background: #EEF2F7; --motif: #2E6B4F; border-radius: 3px"></span></div>
+    <sc-if value="{{ notDone }}" hint-placeholder-val="{{ true }}">
+      <h1 class="serif" style="font-size: 34px; line-height: 1.02; margin-top: 14px">Demandez le code<br>à Aïcha</h1>
+      <p style="font-size: 14px; color: #343B46; margin-top: 8px">Après qu'elle a vérifié les 2 livres. Elle le voit sur son téléphone.</p>
+      <div class="cells {{ cellsCls }}" role="status" aria-live="polite" aria-label="{{ aria }}"><span class="{{ f0 }}">{{ d0 }}</span><span class="{{ f1 }}">{{ d1 }}</span><span class="{{ f2 }}">{{ d2 }}</span><span class="{{ f3 }}">{{ d3 }}</span></div>
+      <p style="font-size: 13.5px; margin-top: 14px; min-height: 20px; color: {{ msgColor }}">{{ msg }}</p>
+    </sc-if>
+    <sc-if value="{{ done }}" hint-placeholder-val="{{ false }}">
+      <div style="margin-top: 40px"><span class="okmark"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m5 12 5 5 9-10"></path></svg></span></div>
+      <h1 class="serif" style="font-size: 40px; line-height: 1; margin-top: 18px">Remis.<br>Merci Brice !</h1>
+      <p style="font-size: 15px; color: #343B46; margin-top: 12px"><b class="price">13 350 F</b> partent vers votre Orange Money<br>sous 48 h (livraison incluse, commission 650 F déduite).</p>
+      <a class="btn btn-ink btn-lg" href="Vendeur-colis.dc.html" style="margin-top: 26px">Colis suivant · 2 restants</a>
+    </sc-if>
+  </div>
+  <div style="flex: 1"></div>
+  <sc-if value="{{ notDone }}" hint-placeholder-val="{{ true }}">
+    <div class="pad" style="padding-bottom: 14px">
+      <sc-for list="{{ keys }}" as="k" hint-placeholder-count="12"><button type="button" class="{{ k.cls }}" onClick="{{ k.press }}" aria-label="{{ k.label }}">{{ k.k }}</button></sc-for>
+    </div>
+    <div style="padding: 0 18px 24px; text-align: center"><a href="Litige.dc.html" style="font-size: 13.5px; color: #1A4F86; font-weight: 600">Le client refuse le colis</a> <span style="font-size: 12px; color: #5D6673">· essai : 4 7 1 9</span></div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { code: '47', tries: 0, done: false }; }
+  renderVals() {
+    var self = this, c = this.state.code, full = c.length === 4, right = c === '4719';
+    var press = function (k) {
+      return function () {
+        var s = self.state;
+        if (s.done) return;
+        if (k === '⌫') { self.setState({ code: s.code.slice(0, -1) }); return; }
+        if (k === 'Effacer') { self.setState({ code: '' }); return; }
+        if (s.code.length >= 4) return;
+        var n = s.code + k;
+        if (n.length === 4) {
+          if (n === '4719') { self.setState({ code: n }); setTimeout(function () { self.setState({ done: true }); }, 700); }
+          else { self.setState({ code: n, tries: s.tries + 1 }); setTimeout(function () { self.setState({ code: '' }); }, 900); }
+        } else { self.setState({ code: n }); }
+      };
+    };
+    var K = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'Effacer', '0', '⌫'];
+    var v = {
+      done: this.state.done, notDone: !this.state.done,
+      cellsCls: full ? (right ? 'ok' : 'bad') : '',
+      aria: c.length + ' chiffres saisis sur 4',
+      msg: full ? (right ? 'Code correct' : 'Ce n’est pas le bon code. Essai ' + this.state.tries + ' sur 5.') : (this.state.tries ? 'Il reste ' + (5 - this.state.tries) + ' essais' : ''),
+      msgColor: full && !right ? '#1A4F86' : '#2C6A3E',
+      keys: K.map(function (k) { return { k: k, cls: (k === 'Effacer' || k === '⌫') ? 'ghost' : '', label: k === '⌫' ? 'Effacer le dernier chiffre' : k, press: press(k) }; })
+    };
+    for (var i = 0; i < 4; i++) { v['d' + i] = c[i] || ''; v['f' + i] = i === c.length ? 'f' : ''; }
+    return v;
+  }
+}
+</script>
+</body>
+</html>

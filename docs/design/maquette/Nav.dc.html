@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Binah Shelf — barre de navigation</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./binah.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@300..700&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<header class="k topbar glass-bar" style="font-family: var(--sans); color: #11151B">
+  <div class="wrap in">
+    <a class="logo" href="Main.dc.html" aria-label="Binah Shelf, accueil">
+      <svg viewBox="0 0 100 100" width="36" height="36" aria-hidden="true"><g transform="translate(-0.5 0.5)"><defs><clipPath id="bsm-nav"><rect x="25" y="26" width="16" height="60" rx="3" transform="rotate(-12 25 86)"/><rect x="44" y="22" width="16" height="64" rx="3"/><rect x="65" y="34" width="16" height="52" rx="3"/></clipPath></defs><g clip-path="url(#bsm-nav)"><circle cx="25" cy="86" r="104" fill="#0B2545"/><circle cx="25" cy="86" r="90" fill="#123A66"/><circle cx="25" cy="86" r="76" fill="#1A4F86"/><circle cx="25" cy="86" r="62" fill="#2563A6"/><circle cx="25" cy="86" r="49" fill="#3A7DC0"/><circle cx="25" cy="86" r="37" fill="#5E9AD3"/><circle cx="25" cy="86" r="25" fill="#8DBAE3"/><circle cx="25" cy="86" r="13" fill="#C4DCF1"/></g><circle cx="82" cy="20" r="7" fill="#D93A26"/></g></svg>
+      <span class="serif" style="font-size: 30px; line-height: 1"><span style="color: inherit">Bi</span><span style="color: #1A4F86">Shlf</span></span>
+    </a>
+    <nav class="hide-sm" aria-label="Principale" style="display: flex; gap: 2px; margin-left: 18px">
+      <a class="{{ cLivres }}" href="Recherche.dc.html">Livres</a>
+      <a class="{{ cLib }}" href="Libraires.dc.html">Libraires</a>
+      <a class="{{ cSorties }}" href="Agenda.dc.html">Sorties <span class="p2">P2</span></a>
+    </nav>
+    <div style="flex: 1"></div>
+    <a class="navl hide-sm" href="Vendre.dc.html">Vendre sur Binah Shelf</a>
+    <a class="iconbtn show-sm" href="Recherche.dc.html" aria-label="Rechercher"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg></a>
+    <a class="iconbtn hide-sm" href="Favoris.dc.html" aria-label="Mon étagère"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"></path></svg></a>
+    <a class="btn btn-line btn-sm" href="Panier.dc.html" aria-label="Panier, {{ cart }} livres"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8L5 8Z"></path><path d="M9 10V6a3 3 0 0 1 6 0v4"></path></svg><span class="num">{{ cart }}</span></a>
+    <sc-if value="{{ signedIn }}" hint-placeholder-val="{{ true }}">
+      <a class="avatar hide-sm" href="Compte.dc.html" aria-label="Mon compte, Aïcha Ngono" style="width: 40px; height: 40px; background: #A9CBEE; text-decoration: none">AN</a>
+    </sc-if>
+    <sc-if value="{{ signedOut }}" hint-placeholder-val="{{ false }}">
+      <a class="btn btn-ink btn-sm hide-sm" href="Connexion.dc.html">Se connecter</a>
+    </sc-if>
+  </div>
+</header>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","options":["","livres","libraires","sorties"],"default":""},"cart":{"editor":"int","default":2},"signedIn":{"editor":"boolean","default":true},"$preview":{"width":1440,"height":72}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var a = this.props.active ?? '';
+    var signed = this.props.signedIn ?? true;
+    return {
+      cLivres: a === 'livres' ? 'navl on' : 'navl',
+      cLib: a === 'libraires' ? 'navl on' : 'navl',
+      cSorties: a === 'sorties' ? 'navl on' : 'navl',
+      cart: this.props.cart ?? 2,
+      signedIn: signed,
+      signedOut: !signed
+    };
+  }
+}
+</script>
+</body>
+</html>

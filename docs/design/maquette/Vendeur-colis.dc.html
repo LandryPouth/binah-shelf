@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Binah Shelf Vendeur — Colis</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./binah.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@300..700&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#F7F8FA}
+a{color:#11151B}a:hover{color:#1A4F86}
+.lane{margin-top:44px}
+.lane h2{display:flex;align-items:baseline;gap:14px;font-family:var(--serif);font-weight:400;font-size:38px;line-height:1;padding-bottom:14px;border-bottom:2px solid #11151B}
+.lane h2 small{font:500 13px var(--mono);color:#5D6673}
+.parcel{display:grid;grid-template-columns:110px minmax(0,1fr) 200px 180px;gap:24px;align-items:center;padding:20px 4px;border-bottom:1px solid var(--line);text-decoration:none;transition:background-color .2s}
+.parcel:hover{background:rgb(238 241 245/.55)}
+.box{position:relative;width:96px;height:66px;border-radius:6px;background:#C9A27A;box-shadow:inset 0 0 0 1px rgb(17 21 27/.25)}
+.box::before{content:"";position:absolute;left:50%;top:0;bottom:0;width:14px;transform:translateX(-50%);background:rgb(255 255 255/.35)}
+.box b{position:absolute;right:-8px;top:-10px;height:24px;min-width:24px;border-radius:99px;background:#11151B;color:#F7F8FA;font:500 12px var(--mono);display:inline-flex;align-items:center;justify-content:center;padding:0 6px}
+.due{font:500 13px var(--mono)}
+@media (max-width:900px){.parcel{grid-template-columns:70px minmax(0,1fr);gap:14px}.parcel .p-when{display:none}.parcel .p-act{grid-column:1 / -1}.box{width:64px;height:46px}.lane h2{font-size:30px}}
+</style>
+</helmet>
+<div class="k">
+<dc-import name="SellerNav" active="colis" hint-size="100%,70px"></dc-import>
+<section class="pagehead"><div class="wrap"><div class="eyebrow">Vendredi 27 novembre</div><h1 class="h2">Vos colis</h1><p style="font-size: 16px; color: #343B46; margin-top: 12px">1 commande à accepter, 2 à préparer, 1 en route. Le plus urgent en haut.</p></div></section>
+<section style="padding-bottom: 100px">
+  <div class="wrap">
+    <sc-for list="{{ lanes }}" as="l" hint-placeholder-count="4">
+      <div class="lane">
+        <h2>{{ l.t }} <small>{{ l.n }}</small></h2>
+        <sc-for list="{{ l.items }}" as="p" hint-placeholder-count="2">
+          <a class="parcel" href="Vendeur-commande.dc.html">
+            <span class="box" aria-hidden="true"><b>{{ p.qty }}</b></span>
+            <span style="min-width: 0"><span class="serif" style="display: block; font-size: 22px; line-height: 1.1">{{ p.titles }}</span><span style="display: block; font-size: 13px; color: #5D6673; margin-top: 4px">{{ p.client }} · <span class="mono">{{ p.ref }}</span> · <span class="price">{{ p.total }} F</span></span></span>
+            <span class="p-when"><span style="display: block; font-size: 13.5px">{{ p.mode }}</span><span class="due" style="color: {{ p.dueColor }}">{{ p.due }}</span></span>
+            <span class="p-act" style="text-align: right"><span class="btn btn-sm {{ p.btn }}">{{ p.cta }}</span></span>
+          </a>
+        </sc-for>
+      </div>
+    </sc-for>
+  </div>
+</section>
+<dc-import name="SellerTabbar" active="colis" hint-size="100%,92px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1750}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      lanes: [
+        { t: 'À accepter', n: '1 · réponse sous 2 h', items: [
+          { qty: 1, titles: 'Cœur du Sahel', client: 'Joël T., Nlongkak', ref: 'BNH-2711-0501', total: '9 000', mode: 'Livraison boutique · demain', due: 'Il reste 1 h 40', dueColor: '#1A4F86', cta: 'Accepter', btn: 'btn-accent' }
+        ] },
+        { t: 'À préparer', n: '2', items: [
+          { qty: 1, titles: 'Une vie de boy', client: 'Carine E., Omnisport', ref: 'BNH-2611-0477', total: '3 500', mode: 'Retrait en boutique', due: 'Passe aujourd’hui 15 h', dueColor: '#1A4F86', cta: 'Marquer prêt', btn: 'btn-ink' },
+          { qty: 3, titles: 'Kirikou, Mon cahier CE1, Contes et légendes', client: 'Mireille T., Etoa-Meki', ref: 'BNH-2611-0469', total: '12 800', mode: 'Coursier partenaire', due: 'Ramassage demain 9 h', dueColor: '#5D6673', cta: 'Marquer prêt', btn: 'btn-ink' }
+        ] },
+        { t: 'En route', n: '1', items: [
+          { qty: 2, titles: 'Les Impatientes, Petit Pays', client: 'Aïcha N., Bastos', ref: 'BNH-2611-0482', total: '14 000', mode: 'Serge · parti à 10 h 12', due: 'Arrivée 10 h – 13 h', dueColor: '#5D6673', cta: 'Saisir le code', btn: 'btn-accent' }
+        ] },
+        { t: 'Remis cette semaine', n: '11 · 78 400 F', items: [
+          { qty: 1, titles: 'Munyal, les larmes de la patience', client: 'Brigitte A., Bastos', ref: 'BNH-2511-0440', total: '6 000', mode: 'Retrait · code donné', due: 'Versé le 26 nov.', dueColor: '#2C6A3E', cta: 'Détails', btn: 'btn-line' }
+        ] }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

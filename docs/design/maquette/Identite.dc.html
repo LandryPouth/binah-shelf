@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Binah Shelf — Identité &amp; composants</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./binah.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@300..700&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#F7F8FA}
+a{color:#11151B}
+.sec{padding:70px 0 10px}
+.sec > .wrap > h2{font-family:var(--serif);font-weight:400;font-size:46px;line-height:1;padding-top:18px;border-top:2px solid #11151B}
+.sec > .wrap > p.lead{color:#343B46;margin-top:12px;max-width:720px}
+.sw{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin-top:28px}
+.sw div{padding:0 18px 18px 0}
+.sw i{display:block;height:120px;border-radius:14px;box-shadow:inset 0 0 0 1px rgb(17 21 27/.1)}
+.sw b{display:block;margin-top:10px;font-size:14.5px}
+.sw span{font:500 12px var(--mono);color:#5D6673}
+.spines{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;margin-top:10px}
+.spines div{padding:0 18px 18px 0}
+.spines i{display:block;height:180px;width:46px;border-radius:5px 5px 0 0;box-shadow:inset 0 0 0 1.5px rgb(17 21 27/.5);border-bottom:6px solid #11151B}
+.type{display:grid;grid-template-columns:200px minmax(0,1fr);gap:24px;align-items:baseline;padding:22px 0;border-bottom:1px solid var(--line)}
+.type span:first-child{font:500 12px var(--mono);color:#5D6673}
+.glassbed{position:relative;overflow:hidden;border-radius:28px;padding:44px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;margin-top:28px;background:#E6EEF8}
+.glassbed .blob{position:absolute;border-radius:50%;filter:blur(50px)}
+.glassbed .g{position:relative;border-radius:20px;padding:18px;min-height:120px;font-size:13.5px}
+.glassbed .g b{display:block;font:500 12px var(--mono);margin-bottom:6px}
+.photos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:28px}
+.photos figcaption{font-size:13px;color:#5D6673;margin-top:10px}
+.photos figcaption b{color:#11151B;display:block;font-size:14px}
+.rules{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:28px;border-top:1px solid var(--line)}
+.rules div{padding:20px 24px 20px 0;border-bottom:1px solid var(--line)}
+.rules div + div{padding-left:24px;border-left:1px solid var(--line)}
+.rules div:nth-child(3n+1){padding-left:0;border-left:0}
+.rules b{display:block;font-family:var(--serif);font-weight:400;font-size:24px;line-height:1.05}
+.rules p{font-size:14px;color:#343B46;margin-top:8px}
+.comp{display:flex;gap:12px;flex-wrap:wrap;align-items:center;padding:18px 0;border-bottom:1px solid var(--line)}
+.comp > span.l{width:160px;font:500 12px var(--mono);color:#5D6673}
+@media (max-width:900px){.sw,.photos{grid-template-columns:repeat(2,minmax(0,1fr))}.spines{grid-template-columns:repeat(3,minmax(0,1fr))}.type{grid-template-columns:minmax(0,1fr);gap:6px}.glassbed{grid-template-columns:minmax(0,1fr);padding:22px}.rules{grid-template-columns:minmax(0,1fr)}.rules div + div{padding-left:0;border-left:0}.comp > span.l{width:100%}}
+</style>
+</helmet>
+<div class="k">
+<section style="padding: 70px 0 20px; background: #11151B; color: #F7F8FA; overflow: hidden; position: relative">
+  <div class="wrap">
+    <div class="eyebrow" style="color: #A9CBEE">Identité &amp; composants</div>
+    <div style="display: flex; align-items: flex-end; gap: 3vw; margin-top: 20px; flex-wrap: wrap"><svg viewBox="0 0 100 100" width="200" height="200" aria-hidden="true"><g transform="translate(-0.5 0.5)"><defs><clipPath id="bsm-idh"><rect x="25" y="26" width="16" height="60" rx="3" transform="rotate(-12 25 86)"/><rect x="44" y="22" width="16" height="64" rx="3"/><rect x="65" y="34" width="16" height="52" rx="3"/></clipPath></defs><g clip-path="url(#bsm-idh)"><circle cx="25" cy="86" r="104" fill="#0B2545"/><circle cx="25" cy="86" r="90" fill="#123A66"/><circle cx="25" cy="86" r="76" fill="#1A4F86"/><circle cx="25" cy="86" r="62" fill="#2563A6"/><circle cx="25" cy="86" r="49" fill="#3A7DC0"/><circle cx="25" cy="86" r="37" fill="#5E9AD3"/><circle cx="25" cy="86" r="25" fill="#8DBAE3"/><circle cx="25" cy="86" r="13" fill="#C4DCF1"/></g><circle cx="82" cy="20" r="7" fill="#D93A26"/></g></svg><div class="serif" style="font-size: clamp(96px, 13vw, 210px); line-height: .8; letter-spacing: -.03em">Binah Shelf</div></div>
+    <p class="serif" style="font-size: 34px; margin-top: 30px"><em>Acquiers l’intelligence, un livre à la fois.</em></p>
+    <p style="font-size: 18px; color: #DDE2E9; margin-top: 14px; max-width: 680px">Binah, en hébreu, c’est l’intelligence qui discerne ; shelf, l’étagère. Une marque de papier et d’encre : beaucoup de blanc cassé, le bleu du logo, une couleur vive pour agir, et les dos de livres comme motif. Le logo et ses règles sont sur la planche « Logo ».</p>
+  </div>
+  <div style="display: flex; align-items: flex-end; gap: 6px; height: 150px; margin-top: 50px; padding: 0 4vw; border-bottom: 12px solid #2A3340" aria-hidden="true">
+    <span style="flex: 1; height: 70%; background: #F09BBE; border-radius: 5px 5px 0 0"></span><span style="flex: 1; height: 88%; background: #B7C6E0; border-radius: 5px 5px 0 0"></span><span style="flex: 1; height: 62%; background: #E3E8EE; border-radius: 5px 5px 0 0"></span><span style="flex: 1; height: 95%; background: #A9CBEE; border-radius: 5px 5px 0 0"></span><span style="flex: 1; height: 76%; background: #BCD0A4; border-radius: 5px 5px 0 0"></span><span style="flex: 1; height: 84%; background: #2563A6; border-radius: 5px 5px 0 0"></span><span style="flex: 1; height: 68%; background: #F7F8FA; border-radius: 5px 5px 0 0"></span><span style="flex: 1; height: 90%; background: #F09BBE; border-radius: 5px 5px 0 0"></span>
+  </div>
+</section>
+
+<section class="sec"><div class="wrap">
+  <h2>Couleurs</h2>
+  <p class="lead">Blanc, bleu, gris. Le fond reste clair et froid, les couvertures apportent la couleur. Le bleu Binah est l'unique accent : boutons d'action, liens, sélection. Le rouge du point reste au logo et aux erreurs. Le violet ne sert qu'à marquer la Phase 2 dans la maquette.</p>
+  <div class="sw">
+    <div><i style="background: #F7F8FA"></i><b>Papier</b><span>#F7F8FA · fond</span></div>
+    <div><i style="background: #11151B"></i><b>Encre</b><span>#11151B · texte, filets</span></div>
+    <div><i style="background: #2563A6"></i><b>Bleu Binah</b><span>#2563A6 · accent unique (survol #1A4F86)</span></div>
+    <div><i style="background: #6E56CF"></i><b>Violet</b><span>#6E56CF · badge Phase 2</span></div>
+  </div>
+  <div class="eyebrow" style="margin-top: 22px">Dos de livres · couleurs d'ambiance</div>
+  <div class="spines">
+    <div><i style="background: #E3E8EE"></i><b style="display: block; margin-top: 10px; font-size: 14px">Sable</b><span class="mono" style="font-size: 12px; color: #5D6673">#E3E8EE</span></div>
+    <div><i style="background: #F09BBE"></i><b style="display: block; margin-top: 10px; font-size: 14px">Hibiscus</b><span class="mono" style="font-size: 12px; color: #5D6673">#F09BBE</span></div>
+    <div><i style="background: #B7C6E0"></i><b style="display: block; margin-top: 10px; font-size: 14px">Indigo clair</b><span class="mono" style="font-size: 12px; color: #5D6673">#B7C6E0</span></div>
+    <div><i style="background: #A9CBEE"></i><b style="display: block; margin-top: 10px; font-size: 14px">Mangue</b><span class="mono" style="font-size: 12px; color: #5D6673">#A9CBEE</span></div>
+    <div><i style="background: #BCD0A4"></i><b style="display: block; margin-top: 10px; font-size: 14px">Avocat</b><span class="mono" style="font-size: 12px; color: #5D6673">#BCD0A4</span></div>
+  </div>
+</div></section>
+
+<section class="sec"><div class="wrap">
+  <h2>Typographie</h2>
+  <div style="margin-top: 20px">
+    <div class="type"><span>Instrument Serif · titres</span><span class="serif" style="font-size: 64px; line-height: 1">Tous les livres du pays, <em>sur une seule étagère.</em></span></div>
+    <div class="type"><span>Geist · interface</span><span style="font-size: 17px">Un panier = une boutique. Vous payez sur Binah Shelf, le libraire est payé quand vous avez votre livre.</span></div>
+    <div class="type"><span>Geist Mono · chiffres</span><span class="mono" style="font-size: 28px">7 500 F · BNH-2611-0482 · 4 7 1 9</span></div>
+  </div>
+</div></section>
+
+<section class="sec"><div class="wrap">
+  <h2>Le verre</h2>
+  <p class="lead">Repris de bethl. Le verre est réservé à ce qui flotte au-dessus d'une image, d'une couleur ou d'un contenu qui défile : barre de navigation, barre d'achat, étiquettes sur les photos, feuilles mobiles. Jamais pour encadrer du contenu posé sur le papier.</p>
+  <div class="glassbed">
+    <span class="blob" style="width: 300px; height: 300px; background: #F09BBE; left: -40px; top: -60px; opacity: .8"></span>
+    <span class="blob" style="width: 280px; height: 280px; background: #B7C6E0; right: 10%; bottom: -100px"></span>
+    <span class="blob" style="width: 220px; height: 220px; background: #A9CBEE; left: 40%; top: 20px"></span>
+    <div class="g glass"><b>.glass</b>Boutons et pastilles sur fond coloré</div>
+    <div class="g glass-bar"><b>.glass-bar</b>En-tête collant</div>
+    <div class="g glass-panel"><b>.glass-panel</b>Infobulles, menus, aperçus</div>
+    <div class="g glass-dark" style="color: #fff"><b>.glass-dark</b>Étiquettes sur photo</div>
+    <div class="g glass-accent" style="color: #fff"><b>.glass-accent</b>Action rare et forte</div>
+  </div>
+</div></section>
+
+<section class="sec"><div class="wrap">
+  <h2>Le présentoir photo</h2>
+  <p class="lead">Les vendeurs envoient des photos de toutes sortes. Chaque photo est posée dans un cadre 3:4 unique, affichée en entier (jamais rognée), et le vide autour est rempli par la même photo floutée. Résultat : une grille homogène sans retoucher l'image du vendeur. En production : Cloudinary <span class="mono">c_pad,b_blurred:400,ar_3:4</span>, puis <span class="mono">f_auto,q_auto</span> et un aperçu de 20 Ko pour les réseaux lents.</p>
+  <div class="photos">
+    <figure style="margin: 0"><div class="stand"><div class="amb" style="background: #123A66"></div><div class="photo p-cover"><div class="cov m-sun" style="background: #123A66; color: #EAF1FA; --motif: #E0A33A"><div class="t">Les Impatientes</div><div class="a">D. Amadou Amal</div></div></div><span class="tag glass" style="color: #2C6A3E">Neuf</span></div><figcaption><b>Couverture propre</b>Fournie par la boutique pour le neuf</figcaption></figure>
+    <figure style="margin: 0"><div class="stand"><div class="amb" style="background: repeating-linear-gradient(94deg, rgb(0 0 0 / .07) 0 2px, transparent 2px 13px), linear-gradient(165deg, #8796AD, #56637A 55%, #3B4656)"></div><div class="photo p-land" style="background: repeating-linear-gradient(94deg, rgb(0 0 0 / .07) 0 2px, transparent 2px 13px), linear-gradient(165deg, #8796AD, #56637A 55%, #3B4656)"><div class="cov m-frame" style="background: #E6EBF1; color: #11151B; --motif: #2563A6"><div class="t">Ville cruelle</div><div class="a">Eza Boto</div></div></div><span class="tag glass-dark">Photo de l'exemplaire</span><span class="count glass-dark">1/4</span></div><figcaption><b>Photo au téléphone, paysage</b>Livre posé sur une table en bois</figcaption></figure>
+    <figure style="margin: 0"><div class="stand"><div class="amb" style="background: radial-gradient(110% 80% at 30% 15%, #4B5563, #1F2630 58%, #0D1117)"></div><div class="photo p-dark" style="background: radial-gradient(110% 80% at 30% 15%, #4B5563, #1F2630 58%, #0D1117)"><div class="cov m-arch" style="background: #E6B84A; color: #11151B; --motif: #11151B"><div class="t">Une vie de boy</div><div class="a">F. Oyono</div></div></div><span class="tag glass-dark">Photo de l'exemplaire</span></div><figcaption><b>Fond sombre</b>Photo prise le soir, au flash</figcaption></figure>
+    <figure style="margin: 0"><div class="stand"><div class="amb" style="background: linear-gradient(170deg, #F4F6F8, #DCE1E7)"></div><div class="photo p-square" style="background: linear-gradient(170deg, #F4F6F8, #DCE1E7)"><div class="cov m-band" style="background: #EEF2F7; color: #11151B; --motif: #2E6B4F"><div class="t">Petit Pays</div><div class="a">Gaël Faye</div></div></div><span class="tag glass-dark">Photo de l'exemplaire</span></div><figcaption><b>Carré, fond drap</b>Recadré d'une photo WhatsApp</figcaption></figure>
+  </div>
+  <p style="font-size: 13.5px; color: #5D6673; margin-top: 18px">Quand l'OCR arrivera (Phase 2), il lira l'ISBN et le titre pour remplir la fiche ; les photos, elles, restent celles du vendeur et restent attachées à son annonce, jamais au livre.</p>
+</div></section>
+
+<section class="sec"><div class="wrap">
+  <h2>Composants</h2>
+  <div style="margin-top: 16px">
+    <div class="comp"><span class="l">Boutons</span><button type="button" class="btn btn-accent">Ajouter au panier</button><button type="button" class="btn btn-ink">Suivre ma commande</button><button type="button" class="btn btn-line">Annuler</button><button type="button" class="btn btn-ink btn-sm">Petit</button></div>
+    <div class="comp"><span class="l">Filtres</span><button type="button" class="chip on">Neuf</button><button type="button" class="chip">Occasion</button><button type="button" class="chip">Retrait possible</button></div>
+    <div class="comp"><span class="l">États du livre</span><span class="cond new">Neuf</span><span class="cond">Comme neuf</span><span class="cond">Très bon état</span><span class="cond">Bon état</span><span class="cond">Correct</span></div>
+    <div class="comp"><span class="l">Statuts</span><span class="status go">En route</span><span class="status ok">Reçue</span><span class="status wait">En préparation</span><span class="status p2s">Litige</span><span class="p2">Phase 2</span></div>
+    <div class="comp"><span class="l">Prix</span><span class="price" style="font-size: 22px">7 500 F</span><span class="price" style="font-size: 15px">dès 2 000 F</span></div>
+    <div class="comp"><span class="l">Interrupteur, quantité</span><button type="button" class="switch on" role="switch" aria-checked="true" aria-label="Exemple activé"></button><button type="button" class="switch" role="switch" aria-checked="false" aria-label="Exemple désactivé"></button><span class="qty"><button type="button" aria-label="Moins">−</button><span>2</span><button type="button" aria-label="Plus">+</button></span></div>
+  </div>
+</div></section>
+
+<section class="sec" style="padding-bottom: 110px"><div class="wrap">
+  <h2>Les règles de la maquette</h2>
+  <div class="rules">
+    <div><b>Minimal d'abord</b><p>À l'écran, seulement ce qui sert à décider. Le reste se dévoile au toucher : une ligne résumée ouvre un drawer sur mobile, une fenêtre sur PC. Pas de longs formulaires, pas de saisie répétée : on préremplit ce qu'on sait déjà.</p></div>
+    <div><b>Modales, pas d'alarmes</b><p>Une action sensible (changer de numéro, annuler, signaler) se confirme dans une modale au moment du geste, jamais par un bandeau d'avertissement posé en permanence dans la page.</p></div>
+    <div><b>Pas de cartes, sauf le bento</b><p>Les listes restent en registre : filets fins, serif, chiffres. Seul l'accueil connecté utilise des tuiles bento, parce qu'il mélange des contenus de nature différente.</p></div>
+    <div><b>Pas de tableau de bord</b><p>Côté vendeur, une phrase plutôt que des tuiles : « Aujourd'hui, 3 colis attendent… ». Le stock est une étagère, les commandes une file de colis, l'argent une phrase.</p></div>
+    <div><b>Une fiche, une boutique</b><p>La fiche livre ne montre que la boutique de l'annonce. Les autres apparaissent seulement si c'est le dernier exemplaire ou s'il n'y en a plus.</p></div>
+    <div><b>Mobile d'abord</b><p>La majorité des lecteurs sont sur téléphone : barre d'onglets en verre, actions au pouce, cibles de 44 px minimum, photos légères d'abord.</p></div>
+    <div><b>Accessible</b><p>Contraste AA sur papier, focus visible, rôles ARIA sur les choix et interrupteurs, animations coupées si « réduire les animations » est actif.</p></div>
+    <div><b>Phase 2 visible</b><p>Clips, sorties, carte, suivre un libraire, scan : présents dans la maquette, toujours marqués du badge violet.</p></div>
+  </div>
+</div></section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":3600}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

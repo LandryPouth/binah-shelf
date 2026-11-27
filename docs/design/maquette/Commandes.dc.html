@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Binah Shelf — Mes commandes</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./binah.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@300..700&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#F7F8FA}
+a{color:#11151B}a:hover{color:#1A4F86}
+.now-order{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:48px;align-items:center;padding:34px 0 40px;border-top:2px solid #11151B}
+.spines{display:flex;align-items:flex-end;gap:6px;height:200px;border-bottom:8px solid #11151B;padding-left:8px}
+.spines span{width:44px;border-radius:4px 4px 0 0;box-shadow:inset 0 0 0 1.5px rgb(17 21 27/.55)}
+.code{display:flex;gap:16px;margin-top:12px}
+.code b{font:500 54px var(--mono);border-bottom:2px solid #11151B;padding:0 6px;line-height:1.1}
+.orow{display:grid;grid-template-columns:120px minmax(0,1fr) 150px 130px 24px;gap:24px;align-items:center;padding:22px 6px;border-top:1px solid var(--line);text-decoration:none;transition:background-color .2s}
+.orow:hover{background:rgb(238 241 245/.55)}
+.orow:last-child{border-bottom:1px solid var(--line)}
+.ostack{display:flex}
+.ostack span{width:46px;height:62px;border-radius:4px;box-shadow:inset 0 0 0 1px rgb(17 21 27/.3),0 6px 10px -6px rgb(17 21 27/.5);margin-right:-22px}
+.ostack span:nth-child(2){transform:rotate(5deg)}
+.ostack span:nth-child(3){transform:rotate(-4deg)}
+@media (max-width:900px){.now-order{grid-template-columns:minmax(0,1fr);gap:26px}}
+@media (max-width:700px){
+  .orow{grid-template-columns:70px minmax(0,1fr) auto;gap:14px;padding:18px 0}
+  .orow .o-when,.orow .o-arrow{display:none}
+  .ostack span{width:34px;height:46px;margin-right:-18px}
+  .code b{font-size:42px}.spines{height:150px}.spines span{width:34px}
+}
+</style>
+</helmet>
+<div class="k">
+<dc-import name="Nav" active="" cart="{{ 0 }}" hint-size="100%,70px"></dc-import>
+
+<section class="pagehead">
+  <div class="wrap">
+    <div class="eyebrow">Aïcha · 7 commandes depuis mars</div>
+    <h1 class="h2">Mes commandes</h1>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <a class="now-order" href="Suivi.dc.html" style="text-decoration: none">
+      <div>
+        <span class="status go">En route · arrive aujourd'hui</span>
+        <h2 class="h2" style="margin-top: 16px; font-size: clamp(36px, 5vw, 60px)">Le livreur de Page 237 est à Nlongkak.</h2>
+        <p style="color: #343B46; margin-top: 12px">Les Impatientes, Petit Pays · <span class="mono">BNH-2611-0482</span> · 14 000 F</p>
+        <div style="margin-top: 26px">
+          <div class="label">Votre code, à donner après avoir vérifié</div>
+          <div class="code" aria-label="Code masqué, ouvrez le suivi pour l'afficher"><b>•</b><b>•</b><b>•</b><b>•</b></div>
+        </div>
+        <span class="btn btn-ink" style="margin-top: 26px">Ouvrir le suivi</span>
+      </div>
+      <div class="spines" aria-hidden="true">
+        <span style="height: 170px; background: #123A66"></span>
+        <span style="height: 148px; background: #EEF2F7"></span>
+      </div>
+    </a>
+  </div>
+</section>
+
+<section style="padding: 40px 0 100px">
+  <div class="wrap">
+    <nav class="tabs" aria-label="Filtrer les commandes">
+      <a class="on" href="#">Toutes · 7</a><a href="#">En cours · 2</a><a href="#">Reçues · 4</a><a href="#">Litige · 1</a>
+    </nav>
+    <div style="margin-top: 10px">
+      <sc-for list="{{ orders }}" as="o" hint-placeholder-count="7">
+        <a class="orow" href="{{ o.href }}">
+          <span class="ostack" aria-hidden="true">
+            <sc-for list="{{ o.covers }}" as="c" hint-placeholder-count="2"><span style="background: {{ c }}"></span></sc-for>
+          </span>
+          <span style="min-width: 0">
+            <span class="serif" style="display: block; font-size: 23px; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{ o.titles }}</span>
+            <span style="display: block; font-size: 13px; color: #5D6673; margin-top: 4px">{{ o.shop }} · <span class="mono">{{ o.ref }}</span></span>
+            <span class="status {{ o.cls }}" style="margin-top: 10px">{{ o.status }}</span>
+          </span>
+          <span class="o-when" style="font-size: 13.5px; color: #5D6673">{{ o.when }}</span>
+          <span class="price" style="font-size: 17px; text-align: right">{{ o.total }} F</span>
+          <svg class="o-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg>
+        </a>
+      </sc-for>
+    </div>
+  </div>
+</section>
+<dc-import name="Tabbar" active="moi" hint-size="100%,92px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1500}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      orders: [
+        { titles: 'Les Impatientes, Petit Pays', shop: 'Page 237', ref: 'BNH-2611-0482', status: 'En route', cls: 'go', when: "Aujourd'hui", total: '14 000', covers: ['#123A66', '#EEF2F7'], href: 'Suivi.dc.html' },
+        { titles: 'Une vie de boy', shop: "Les Bouquins d'Essos", ref: 'BNH-2311-0417', status: 'En préparation', cls: 'wait', when: 'Lun. 23 nov.', total: '3 500', covers: ['#D8572F'], href: 'Suivi.dc.html' },
+        { titles: 'Ville cruelle', shop: 'Feuillets', ref: 'BNH-0911-0288', status: 'Litige en cours · réponse sous 48 h', cls: 'p2s', when: '9 nov.', total: '4 300', covers: ['#2D4A3A'], href: 'Litige.dc.html' },
+        { titles: 'Americanah, Half of a Yellow Sun', shop: "Le Comptoir d'Akwa", ref: 'BNH-2810-0203', status: 'Reçue · code donné', cls: 'ok', when: '28 oct.', total: '18 500', covers: ['#D8572F', '#E6B84A'], href: 'Suivi.dc.html' },
+        { titles: 'Munyal, les larmes de la patience', shop: 'Page 237', ref: 'BNH-1410-0151', status: 'Reçue · retrait en boutique', cls: 'ok', when: '14 oct.', total: '6 000', covers: ['#2D4A3A'], href: 'Suivi.dc.html' },
+        { titles: 'Mon cahier de maths CM2, Lecture CM2', shop: 'La Petite Bibliothèque', ref: 'BNH-0209-0034', status: 'Reçue · rentrée scolaire', cls: 'ok', when: '2 sept.', total: '9 200', covers: ['#B7C6E0', '#A9CBEE', '#BCD0A4'], href: 'Suivi.dc.html' },
+        { titles: "L'Enfant noir", shop: 'Kiosque Mokolo', ref: 'BNH-1803-0007', status: 'Annulée · remboursée', cls: '', when: '18 mars', total: '2 000', covers: ['#2D4A3A'], href: 'Suivi.dc.html' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

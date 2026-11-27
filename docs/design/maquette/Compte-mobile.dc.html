@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Binah Shelf — Mon compte (mobile)</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./binah.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@300..700&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#F7F8FA}
+.m{width:390px;min-height:844px;position:relative;background:#F7F8FA;padding:0 18px 120px}
+.me{display:flex;align-items:center;gap:14px;padding:40px 0 18px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:2px solid var(--ink);border-bottom:1px solid var(--line)}
+.stats div{padding:14px 0}
+.stats div + div{padding-left:14px;border-left:1px solid var(--line)}
+.stats b{display:block;font-family:var(--serif);font-weight:400;font-size:30px;line-height:1}
+.stats span{font-size:12px;color:var(--muted)}
+.grp{font:600 11.5px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-top:28px}
+.nrow{display:flex;align-items:center;gap:14px;padding:14px 0;border-bottom:1px solid var(--line)}
+.out{display:block;width:100%;margin-top:28px;height:52px;border-radius:16px;border:0;background:#fff;box-shadow:inset 0 0 0 1px var(--line);font:500 15px var(--sans);color:#B4261B;cursor:pointer}
+</style>
+</helmet>
+<div class="k m">
+  <div class="me">
+    <span class="avatar" style="width: 58px; height: 58px; background: #A9CBEE; font-size: 18px">AN</span>
+    <div><h1 class="serif" style="font-size: 36px; line-height: 1">Aïcha Ngono</h1><p style="font-size: 13px; color: #5D6673; margin-top: 4px">aicha.ngono@gmail.com · cliente depuis mars</p></div>
+  </div>
+  <div class="stats"><div><b>7</b><span>commandes</span></div><div><b>12</b><span>envies</span></div><div><b>3</b><span>demandes</span></div></div>
+
+  <div class="grp">Acheter</div>
+  <a class="tap" href="Commandes.dc.html"><span><span class="tv">Mes commandes</span><span class="tk">1 en route · arrive demain</span></span><span></span></a>
+  <button type="button" class="tap" onClick="{{ open.adr }}"><span><span class="tv">Adresses</span><span class="tk">Maison · Bastos, et 1 autre</span></span><span></span></button>
+  <button type="button" class="tap" onClick="{{ open.mm }}"><span><span class="tv">Mobile Money</span><span class="tk">Orange Money · 6 90 •• •• 56</span></span><span></span></button>
+
+  <div class="grp">Préférences</div>
+  <button type="button" class="tap" onClick="{{ open.nt }}"><span><span class="tv">Ce qu’on vous envoie</span><span class="tk">{{ ntSummary }}</span></span><span></span></button>
+  <a class="tap" href="Accueil-connecte-gouts-mobile.dc.html"><span><span class="tv">Mes goûts</span><span class="tk">Littérature africaine, romans courts…</span></span><span></span></a>
+
+  <div class="grp">Aide &amp; sécurité</div>
+  <a class="tap" href="Aide.dc.html"><span><span class="tv">Aide</span><span class="tk">Questions, litiges, contacter l’équipe</span></span><span></span></a>
+  <button type="button" class="tap" onClick="{{ open.sec }}"><span><span class="tv">Données &amp; sécurité</span><span class="tk">Mot de passe, appareils, export</span></span><span></span></button>
+
+  <button type="button" class="out" onClick="{{ open.out }}">Se déconnecter</button>
+
+  <sc-if value="{{ is.adr }}" hint-placeholder-val="{{ false }}">
+    <div class="overlay"><button type="button" class="backdrop" aria-label="Fermer" tabindex="-1" onClick="{{ close }}"></button>
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="d-adr">
+        <div class="handle" aria-hidden="true"></div>
+        <h2 class="dt" id="d-adr">Adresses</h2>
+        <div class="listrow" style="padding: 14px 0"><span style="flex: 1"><b>Maison · Bastos</b><span style="display: block; font-size: 13px; color: #5D6673">Rue 1.839, portail bleu après la pharmacie</span></span><span class="status ok">Par défaut</span></div>
+        <div class="listrow" style="padding: 14px 0"><span style="flex: 1"><b>Bureau · Centre administratif</b><span style="display: block; font-size: 13px; color: #5D6673">Immeuble Ministère, 3e étage</span></span><button type="button" class="ghost-link">Modifier</button></div>
+        <div class="df"><button type="button" class="btn btn-ink" onClick="{{ close }}">+ Ajouter une adresse</button></div>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ is.mm }}" hint-placeholder-val="{{ false }}">
+    <div class="overlay"><button type="button" class="backdrop" aria-label="Fermer" tabindex="-1" onClick="{{ close }}"></button>
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="d-mm">
+        <div class="handle" aria-hidden="true"></div>
+        <h2 class="dt" id="d-mm">Mobile Money</h2>
+        <p class="dd">Proposés au paiement. Vous validez toujours sur votre téléphone.</p>
+        <div class="listrow" style="padding: 14px 0"><span class="avatar" style="width: 40px; height: 40px; border-radius: 12px; background: #11151B; color: #FF7900; font-size: 11px">OM</span><span style="flex: 1"><b>Orange Money</b><span style="display: block; font-size: 13px; color: #5D6673" class="mono">6 90 •• •• 56</span></span><span class="status ok">Habituel</span></div>
+        <div class="listrow" style="padding: 14px 0"><span class="avatar" style="width: 40px; height: 40px; border-radius: 12px; background: #FFCB05; color: #11151B; font-size: 11px">MoMo</span><span style="flex: 1"><b>MTN Mobile Money</b><span style="display: block; font-size: 13px; color: #5D6673" class="mono">6 77 •• •• 12</span></span><button type="button" class="ghost-link">Retirer</button></div>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ is.nt }}" hint-placeholder-val="{{ false }}">
+    <div class="overlay"><button type="button" class="backdrop" aria-label="Fermer" tabindex="-1" onClick="{{ close }}"></button>
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="d-nt">
+        <div class="handle" aria-hidden="true"></div>
+        <h2 class="dt" id="d-nt">Ce qu’on vous envoie</h2>
+        <sc-for list="{{ notifs }}" as="n" hint-placeholder-count="6">
+          <div class="nrow"><span style="flex: 1; min-width: 0"><b style="font-weight: 500">{{ n.t }}</b><span style="display: block; font-size: 12.5px; color: #5D6673">{{ n.d }}</span></span><button type="button" class="switch {{ n.on }}" role="switch" aria-checked="{{ n.aria }}" aria-label="{{ n.t }}" onClick="{{ n.toggle }}"></button></div>
+        </sc-for>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ is.sec }}" hint-placeholder-val="{{ false }}">
+    <div class="overlay"><button type="button" class="backdrop" aria-label="Fermer" tabindex="-1" onClick="{{ close }}"></button>
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="d-sec">
+        <div class="handle" aria-hidden="true"></div>
+        <h2 class="dt" id="d-sec">Données &amp; sécurité</h2>
+        <button type="button" class="tap"><span><span class="tv">Changer mon mot de passe</span><span class="tk">Connexion Google aussi liée</span></span><span></span></button>
+        <div class="line" style="margin-top: 10px"><span>Ce téléphone · Tecno Camon</span><span class="status ok">Actif</span></div>
+        <div class="line"><span>Chrome · ordinateur</span><button type="button" class="ghost-link">Déconnecter</button></div>
+        <button type="button" class="tap"><span><span class="tv">Télécharger mes données</span><span class="tk">Envoyé par email sous 24 h</span></span><span></span></button>
+        <button type="button" class="tap" style="color: #B4261B"><span><span class="tv">Supprimer mon compte</span><span class="tk">Confirmation demandée</span></span><span></span></button>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ is.out }}" hint-placeholder-val="{{ false }}">
+    <div class="overlay alert"><button type="button" class="backdrop" aria-label="Fermer" tabindex="-1" onClick="{{ close }}"></button>
+      <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="d-out">
+        <h2 class="dt" id="d-out" style="font-size: 26px">Se déconnecter ?</h2>
+        <p class="dd">Votre panier et votre étagère restent enregistrés. Pour revenir : votre email et votre mot de passe, ou Google.</p>
+        <div class="df"><button type="button" class="btn btn-line" onClick="{{ close }}">Rester</button><a class="btn btn-ink" href="Connexion.dc.html">Se déconnecter</a></div>
+      </div>
+    </div>
+  </sc-if>
+  <dc-import name="Tabbar" active="moi" hint-size="100%,92px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"sheet":{"editor":"enum","options":["","adr","mm","nt","sec","out"],"default":""},"$preview":{"width":390,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { sheet: (props && props.sheet) || '', n: { 0: true, 1: true, 2: true, 3: true } }; }
+  renderVals() {
+    var self = this, s = this.state.sheet, st = this.state;
+    var N = [
+      ['Suivi de commande par SMS', 'Acceptée, en route, code prêt'],
+      ['Prix en baisse sur mon étagère', 'Une fois par semaine au maximum'],
+      ['Livre de retour en stock', 'Dès qu’un libraire le remet en rayon'],
+      ['Réponses à mes demandes', 'Quand un libraire a le livre cherché'],
+      ['Nouveautés de mes libraires', 'Phase 2 · quand vous suivez une boutique'],
+      ['Rencontres près de chez moi', 'Phase 2 · Yaoundé']
+    ];
+    var op = function (k) { return function () { self.setState({ sheet: k }); }; };
+    var on = N.filter(function (x, i) { return st.n[i]; }).length;
+    return {
+      open: { adr: op('adr'), mm: op('mm'), nt: op('nt'), sec: op('sec'), out: op('out') },
+      is: { adr: s === 'adr', mm: s === 'mm', nt: s === 'nt', sec: s === 'sec', out: s === 'out' },
+      close: function () { self.setState({ sheet: '' }); },
+      ntSummary: on + ' alertes SMS actives sur ' + N.length,
+      notifs: N.map(function (n, i) { var v = !!st.n[i]; return { t: n[0], d: n[1], on: v ? 'on' : '', aria: v ? 'true' : 'false', toggle: function () { var c = Object.assign({}, self.state.n); c[i] = !v; self.setState({ n: c }); } }; })
+    };
+  }
+}
+</script>
+</body>
+</html>

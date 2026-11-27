@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Binah Shelf Vendeur — Demandes des lecteurs</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./binah.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@300..700&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#F7F8FA}
+a{color:#11151B}a:hover{color:#1A4F86}
+.rq{border-bottom:1px solid var(--line)}
+.rq .top{display:grid;grid-template-columns:90px minmax(0,1fr) 170px 150px;gap:24px;align-items:center;padding:22px 4px}
+.rq .n{font-family:var(--serif);font-size:54px;line-height:.85}
+.rq .n small{display:block;font:500 11.5px var(--mono);color:#5D6673;margin-top:6px}
+.rq .t{font-family:var(--serif);font-size:28px;line-height:1.05}
+.rq.match .t::after{content:"";display:inline-block;width:9px;height:9px;border-radius:99px;background:#2C6A3E;margin-left:10px;vertical-align:middle}
+.answer{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.2fr) auto;gap:14px;align-items:end;padding:0 4px 24px 118px}
+@media (max-width:900px){.rq .top{grid-template-columns:62px minmax(0,1fr);gap:14px}.rq .hm{display:none}.rq .act{grid-column:1 / -1}.rq .n{font-size:40px}.rq .t{font-size:23px}.answer{grid-template-columns:minmax(0,1fr);padding:0 0 22px}}
+</style>
+</helmet>
+<div class="k">
+<dc-import name="SellerNav" active="vitrine" hint-size="100%,70px"></dc-import>
+<section class="pagehead">
+  <div class="wrap">
+    <div class="eyebrow">On cherche · Yaoundé · cette semaine</div>
+    <h1 class="h2">Ce que les lecteurs<br><em>n'ont pas trouvé.</em></h1>
+    <p style="font-size: 16px; color: #343B46; margin-top: 14px; max-width: 640px">Répondez « Je l'ai » avec un prix : le lecteur est prévenu par SMS et le livre apparaît sur votre vitrine. Le point vert : vous l'avez déjà eu en stock.</p>
+    <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 22px"><button type="button" class="chip on">Les plus demandés</button><button type="button" class="chip">Dans mes rayons · 2</button><button type="button" class="chip">Scolaire</button><button type="button" class="chip">Mes réponses · 5</button></div>
+  </div>
+</section>
+<section style="padding-bottom: 100px">
+  <div class="wrap" style="border-top: 2px solid #11151B">
+    <sc-for list="{{ reqs }}" as="r" hint-placeholder-count="6">
+      <div class="rq {{ r.match }}">
+        <div class="top">
+          <span class="n">{{ r.n }}<small>lecteurs</small></span>
+          <span style="min-width: 0"><span class="t">{{ r.t }}</span><span style="display: block; font-size: 13.5px; color: #5D6673; margin-top: 6px">{{ r.a }} · {{ r.ed }}</span><span style="display: block; font-size: 13px; color: #343B46; margin-top: 6px">{{ r.note }}</span></span>
+          <span class="hm" style="font-size: 13.5px"><span style="display: block">Budget <span class="price">{{ r.budget }}</span></span><span style="display: block; color: #5D6673">{{ r.cond }}</span></span>
+          <span class="act" style="text-align: right">
+            <sc-if value="{{ r.answered }}" hint-placeholder-val="{{ false }}"><span class="status ok">Vous avez répondu · {{ r.myPrice }}</span></sc-if>
+            <sc-if value="{{ r.canAnswer }}" hint-placeholder-val="{{ true }}"><button type="button" class="btn btn-sm {{ r.btn }}" aria-expanded="{{ r.exp }}" onClick="{{ r.toggle }}">{{ r.cta }}</button></sc-if>
+          </span>
+        </div>
+        <sc-if value="{{ r.open }}" hint-placeholder-val="{{ false }}">
+          <div class="answer">
+            <div><span class="label">État de votre exemplaire</span><select class="field"><option>Neuf</option><option>Très bon état</option><option>Bon état</option></select></div>
+            <div><label class="label">Votre prix</label><input class="field mono" value="{{ r.suggest }}"></div>
+            <div><label class="label">Disponible</label><select class="field"><option>En rayon, tout de suite</option><option>Sur commande, sous 7 jours</option><option>Sur commande, sous 15 jours</option></select></div>
+            <button type="button" class="btn btn-accent">Envoyer aux {{ r.n }} lecteurs</button>
+          </div>
+        </sc-if>
+      </div>
+    </sc-for>
+  </div>
+</section>
+<dc-import name="SellerTabbar" active="vitrine" hint-size="100%,92px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1500}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { open: 1 }; }
+  renderVals() {
+    var self = this, o = this.state.open;
+    var R = [
+      { n: 23, t: 'Les Bouts de bois de Dieu', a: 'Ousmane Sembène', ed: 'Pocket, toute édition', note: 'Programme de 1re · Lycée général Leclerc', budget: '≤ 5 000 F', cond: 'Bon état accepté', suggest: '4 500 F' },
+      { n: 17, t: 'Le Monde s’effondre', a: 'Chinua Achebe', ed: 'Présence Africaine', note: 'Plusieurs demandes depuis la rentrée', budget: '≤ 6 000 F', cond: 'Tout état', suggest: '5 500 F', match: 'match' },
+      { n: 12, t: 'L’Aventure ambiguë', a: 'Cheikh Hamidou Kane', ed: '10/18', note: '', budget: '≤ 4 000 F', cond: 'Bon état accepté', suggest: '3 800 F', answered: true, myPrice: '3 800 F' },
+      { n: 9, t: 'Le Ventre de l’Atlantique', a: 'Fatou Diome', ed: 'Le Livre de Poche', note: 'Épuisé chez vous depuis hier', budget: '≤ 6 000 F', cond: 'Neuf', suggest: '5 500 F', match: 'match' },
+      { n: 6, t: 'Mathématiques Tle C — collection Ciam', a: 'Collectif', ed: 'Édition 2024', note: 'Manuel au programme', budget: '≤ 9 000 F', cond: 'Neuf ou très bon état', suggest: '8 500 F' },
+      { n: 4, t: 'Sous l’orage', a: 'Seydou Badian', ed: 'Présence Africaine', note: '', budget: '≤ 3 000 F', cond: 'Tout état', suggest: '2 500 F' }
+    ];
+    return {
+      reqs: R.map(function (r, i) {
+        var open = o === i && !r.answered;
+        return Object.assign({ match: '' }, r, {
+          answered: !!r.answered, canAnswer: !r.answered, open: open,
+          cta: open ? 'Annuler' : 'Je l’ai',
+          btn: open ? 'btn-line' : 'btn-ink',
+          exp: open ? 'true' : 'false',
+          toggle: function () { self.setState({ open: open ? -1 : i }); }
+        });
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>
