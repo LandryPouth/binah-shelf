@@ -1,7 +1,7 @@
 import createClient from 'openapi-fetch';
-import type { components, paths } from './schema.js';
+import type { components, paths } from './schema.ts';
 
-export type { components, paths } from './schema.js';
+export type { components, paths } from './schema.ts';
 export type BookPage = components['schemas']['BookPageDto'];
 export type BookCondition = components['schemas']['BookCondition'];
 

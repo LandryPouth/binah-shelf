@@ -2,5 +2,17 @@
   "app": {
     "name": "Binah Shelf",
     "tagline": "Acquiers l'intelligence, un livre à la fois."
+  },
+  "book": {
+    "store": "Librairie",
+    "price": "Prix",
+    "condition": "État",
+    "noListing": "Aucune librairie ne propose ce livre pour l'instant.",
+    "conditions": {
+      "NEW": "Neuf",
+      "LIKE_NEW": "Comme neuf",
+      "GOOD": "Bon état",
+      "FAIR": "État correct"
+    }
   }
 }

@@ -1,1 +1,1 @@
-export { formatXaf } from './money.js';
+export { formatXaf } from './money.ts';

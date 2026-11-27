@@ -1,5 +1,5 @@
 /** U+202F, the narrow no-break space French typography puts between digit groups and before the unit. */
-const NARROW_NO_BREAK_SPACE = ' ';
+const NARROW_NO_BREAK_SPACE = '\u202F';
 
 /**
  * Formats an amount in CFA francs the way every Binah Shelf screen shows it: `7 500 F`.

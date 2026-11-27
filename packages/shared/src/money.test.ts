@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { formatXaf } from './money.js';
+import { formatXaf } from './money.ts';
 
-const NNBSP = ' ';
+const NNBSP = '\u202F';
 
 describe('formatXaf', () => {
   it('groups thousands with a narrow no-break space and ends with F', () => {

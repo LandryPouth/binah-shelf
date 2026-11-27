@@ -1,14 +1,37 @@
 {
   "extends": "@binah/typescript-config/nextjs.json",
   "compilerOptions": {
+    "allowImportingTsExtensions": true,
     "paths": {
-      "@/*": ["./*"],
-      "@binah/ui/*": ["../../packages/ui/src/*"],
-      "@binah/shared": ["../../packages/shared/src"],
-      "@binah/openapi-client": ["../../packages/openapi-client/src"]
+      "@/*": [
+        "./*"
+      ],
+      "@binah/ui/*": [
+        "../../packages/ui/src/*"
+      ],
+      "@binah/shared": [
+        "../../packages/shared/src"
+      ],
+      "@binah/openapi-client": [
+        "../../packages/openapi-client/src"
+      ]
     },
-    "plugins": [{ "name": "next" }]
+    "plugins": [
+      {
+        "name": "next"
+      }
+    ]
   },
-  "include": ["next-env.d.ts", "next.config.ts", "**/*.ts", "**/*.tsx", "**/*.mts", ".next/types/**/*.ts", ".next/dev/types/**/*.ts"],
-  "exclude": ["node_modules"]
+  "include": [
+    "next-env.d.ts",
+    "next.config.ts",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.mts",
+    ".next/types/**/*.ts",
+    ".next/dev/types/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules"
+  ]
 }

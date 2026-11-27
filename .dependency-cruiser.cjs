@@ -6,7 +6,9 @@ module.exports = {
       comment: 'apps/web lit les données uniquement via l\'API.',
       severity: 'error',
       from: { path: '^apps/web' },
-      to: { path: '(^|/)node_modules/(@prisma|prisma|pg)(/|$)|/generated/prisma' },
+      // Resolved (node_modules/…) or not (a bare package name when the app does not
+      // depend on it): either way the import itself is the violation.
+      to: { path: '(^|/)node_modules/(@prisma|prisma|pg)(/|$)|^(@prisma/[^/]+|prisma|pg)$|/generated/prisma' },
     },
     {
       name: 'web-no-api',
