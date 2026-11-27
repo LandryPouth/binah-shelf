@@ -8,7 +8,6 @@ export const PLACEHOLDER_PAGES = [
   "home",
   "search",
   "stores",
-  "store",
   "shelf",
   "cart",
   "account",
@@ -28,8 +27,12 @@ export function PlaceholderPage({ page }: { page: PlaceholderPageName }) {
   return (
     <EmptyState
       linkAs={Link}
+      level={1}
+      // check-messages-ignore: every page of PLACEHOLDER_PAGES is rendered against fr.json in states.test.tsx
       label={t(`${page}.label`)}
+      // check-messages-ignore: same proof as above
       title={t(`${page}.title`)}
+      // check-messages-ignore: same proof as above
       description={t(`${page}.description`)}
       actions={page === "home" ? undefined : [{ href: routes.home, label: states("backHome"), variant: "ink" }]}
     />

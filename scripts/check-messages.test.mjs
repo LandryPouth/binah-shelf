@@ -60,25 +60,98 @@ test('test files are not checked', () => {
   assert.deepEqual(check(files), []);
 });
 
+test('reads a call split over several lines, as Prettier writes long ones', () => {
+  const files = { 'apps/web/x.tsx': 'const t = useTranslations("nav");\nt(\n  "ghost",\n);' };
+  assert.deepEqual(check(files), ['apps/web/x.tsx:2 nav.ghost']);
+});
+
+test('a template key with no static prefix cannot be checked and fails', () => {
+  const files = { 'apps/web/x.tsx': 'const t = useTranslations("nav");\nt(`${page}.ghost`);' };
+  assert.deepEqual(check(files), ['apps/web/x.tsx:2 <key of t() has no static part>']);
+});
+
+test('a key held in a variable cannot be checked and fails', () => {
+  const files = { 'apps/web/x.tsx': 'const t = useTranslations("nav");\nt(key);' };
+  assert.deepEqual(check(files), ['apps/web/x.tsx:2 <key of t() has no static part>']);
+});
+
+test('a reasoned ignore comment on the line above lets one call through', () => {
+  const files = {
+    'apps/web/x.tsx': [
+      'const t = useTranslations("nav");',
+      '// check-messages-ignore: proven by a test over the list',
+      't(`${page}.ghost`);',
+      '// check-messages-ignore:',
+      't(`${page}.ghost`);',
+    ].join('\n'),
+  };
+  assert.deepEqual(check(files), ['apps/web/x.tsx:5 <key of t() has no static part>']);
+});
+
+test('each function resolves its own translator: two components, two namespaces', () => {
+  const files = {
+    'apps/web/x.tsx': [
+      'function A() { const t = useTranslations("nav"); return t("home"); }',
+      'function B() { const t = useTranslations("app"); return t("home"); }',
+    ].join('\n'),
+  };
+  assert.deepEqual(check(files), ['apps/web/x.tsx:2 app.home']);
+});
+
+test('an inner function sees the translator of its outer scope', () => {
+  const files = { 'apps/web/x.tsx': 'function A() { const t = useTranslations("nav"); const f = () => t("ghost"); }' };
+  assert.deepEqual(check(files), ['apps/web/x.tsx:1 nav.ghost']);
+});
+
+test('a hook imported under an alias is followed', () => {
+  const files = {
+    'apps/web/x.tsx': [
+      'import { useTranslations as useT } from "next-intl";',
+      'import { getTranslations as getT } from "next-intl/server";',
+      'const t = useT("nav"); t("ghost");',
+      'async function P() { const s = await getT("app"); s("nope"); }',
+    ].join('\n'),
+  };
+  assert.deepEqual(check(files), ['apps/web/x.tsx:3 nav.ghost', 'apps/web/x.tsx:4 app.nope']);
+});
+
+test('a namespace that is not a literal cannot be checked and fails', () => {
+  const files = { 'apps/web/x.tsx': 'const t = useTranslations(ns);\nt("home");' };
+  assert.deepEqual(check(files), ['apps/web/x.tsx:1 <namespace of t is not a literal>']);
+});
+
+test('a call in a comment or a string is not a call', () => {
+  const files = { 'apps/web/x.tsx': 'const t = useTranslations("nav");\n// t("old")\nconst s = \'t("gone")\';' };
+  assert.deepEqual(check(files), []);
+});
+
+test('t.has asks whether a key exists and is not checked', () => {
+  const files = { 'apps/web/x.tsx': 'const t = useTranslations("nav");\nt.has("maybe");' };
+  assert.deepEqual(check(files), []);
+});
+
 test('the command fails naming the missing key (run on a scratch repository)', async () => {
-  const { mkdtempSync, mkdirSync, writeFileSync } = await import('node:fs');
+  const { mkdtempSync, mkdirSync, rmSync, writeFileSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
   const { join } = await import('node:path');
   const { spawnSync, execFileSync } = await import('node:child_process');
   const { fileURLToPath } = await import('node:url');
   const root = mkdtempSync(join(tmpdir(), 'check-messages-'));
-  mkdirSync(join(root, 'apps/web/messages'), { recursive: true });
-  mkdirSync(join(root, 'apps/web/app'), { recursive: true });
-  writeFileSync(join(root, 'apps/web/messages/fr.json'), JSON.stringify({ nav: { home: 'Accueil' } }));
-  writeFileSync(join(root, 'apps/web/app/page.tsx'), 'const t = useTranslations("nav");\nt("home"); t("search");\n');
-  // A git hook exports GIT_DIR / GIT_INDEX_FILE: without dropping them, `git init` here
-  // would re-initialise the repository running the hook instead of the scratch one.
-  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
-  execFileSync('git', ['init', '-q'], { cwd: root, env });
-  const script = fileURLToPath(new URL('./check-messages.mjs', import.meta.url));
-  const run = spawnSync(process.execPath, [script], { cwd: root, encoding: 'utf8', env });
-  assert.equal(run.status, 1);
-  assert.match(run.stderr, /apps\/web\/app\/page\.tsx:2 nav\.search/);
-  const { rmSync } = await import('node:fs');
-  rmSync(root, { recursive: true, force: true });
+  try {
+    mkdirSync(join(root, 'apps/web/messages'), { recursive: true });
+    mkdirSync(join(root, 'apps/web/app'), { recursive: true });
+    writeFileSync(join(root, 'apps/web/messages/fr.json'), JSON.stringify({ nav: { home: 'Accueil' } }));
+    writeFileSync(join(root, 'apps/web/app/page.tsx'), 'const t = useTranslations("nav");\nt("home"); t("search");\n');
+    // A git hook exports GIT_DIR / GIT_INDEX_FILE: without dropping them, `git init` here
+    // would re-initialise the repository running the hook instead of the scratch one.
+    const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
+    execFileSync('git', ['init', '-q'], { cwd: root, env });
+    const script = fileURLToPath(new URL('./check-messages.mjs', import.meta.url));
+    const run = spawnSync(process.execPath, [script], { cwd: root, encoding: 'utf8', env });
+    assert.equal(run.status, 1);
+    assert.match(run.stderr, /apps\/web\/app\/page\.tsx:2 nav\.search/);
+  } finally {
+    // Removed even when an assertion fails.
+    rmSync(root, { recursive: true, force: true });
+  }
 });

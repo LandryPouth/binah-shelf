@@ -6,6 +6,7 @@ import {
   findContrastFailures,
   findDocMismatches,
   findDrift,
+  findMotionGaps,
   inScope,
   parsePairs,
   parseTokens,
@@ -208,4 +209,21 @@ test('allows the action colour as a plain background and the renamed classes', (
 
 test('allows color-mix of token variables', () => {
   assert.deepEqual(scan({ 'packages/ui/src/components/b.tsx': '"hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)]"' }), []);
+});
+
+test('every motion token is switched off under prefers-reduced-motion', () => {
+  const css = readFileSync(new URL('../packages/ui/src/styles/tokens.css', import.meta.url), 'utf8');
+  assert.deepEqual(findMotionGaps(css), []);
+});
+
+test('names a motion token the reduced-motion block forgets', () => {
+  const css = [
+    '@theme { --animate-bs-fade: bs-fade .2s; --animate-bs-signet: bs-signet .22s; }',
+    '@media (prefers-reduced-motion: reduce) {',
+    '  .animate-bs-fade {',
+    '    animation: none;',
+    '  }',
+    '}',
+  ].join('\n');
+  assert.deepEqual(findMotionGaps(css), ['bs-signet']);
 });

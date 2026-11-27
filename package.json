@@ -37,6 +37,7 @@
     "flow:uninstall": "npx @landry_pouth/coding-flow uninstall"
   },
   "devDependencies": {
+    "@babel/parser": "7.29.15",
     "dependency-cruiser": "^17.4.3",
     "turbo": "^2.11.13"
   },
