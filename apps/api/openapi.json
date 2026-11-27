@@ -1,6 +1,30 @@
 {
   "openapi": "3.0.0",
   "paths": {
+    "/v1/health": {
+      "get": {
+        "operationId": "HealthController_check",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The API and its database answer"
+          },
+          "503": {
+            "description": "The database does not answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "health"
+        ]
+      }
+    },
     "/v1/books/{slug}": {
       "get": {
         "operationId": "BooksController_getBookPage",
@@ -26,7 +50,14 @@
             }
           },
           "404": {
-            "description": "Unknown book"
+            "description": "Unknown book",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -45,6 +76,46 @@
   "servers": [],
   "components": {
     "schemas": {
+      "ApiErrorDetailDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "VALIDATION_FAILED",
+            "description": "Stable machine-readable code"
+          },
+          "message": {
+            "type": "string",
+            "example": "Certaines informations envoyées sont invalides.",
+            "description": "User-safe message, in French"
+          },
+          "details": {
+            "type": "object",
+            "description": "Extra data for the code, e.g. the invalid fields"
+          },
+          "requestId": {
+            "type": "string",
+            "example": "7f1c…",
+            "description": "Same value as the `x-request-id` response header"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "requestId"
+        ]
+      },
+      "ApiErrorDto": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ApiErrorDetailDto"
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
       "StoreSummaryDto": {
         "type": "object",
         "properties": {
