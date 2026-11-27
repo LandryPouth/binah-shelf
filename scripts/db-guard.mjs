@@ -26,11 +26,11 @@ const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', 'postgres', 'binah
 
 // Même résolution que Prisma/dotenv : la variable d'env réelle prime sur la
 // ligne du fichier `apps/api/.env` (fichier gitignoré, lu ici pour vérification).
-function readEnvVar(key) {
-  if (process.env[key]) return process.env[key];
+function readEnvVar(key, env, envFile) {
+  if (env[key]) return env[key];
   let raw = '';
   try {
-    raw = readFileSync(API_ENV, 'utf8');
+    raw = readFileSync(envFile, 'utf8');
   } catch {
     return undefined;
   }
@@ -48,39 +48,42 @@ function readEnvVar(key) {
   return undefined;
 }
 
-let failed = false;
-
-for (const [name, url] of [
-  ['DATABASE_URL', readEnvVar('DATABASE_URL')],
-  ['DIRECT_URL', readEnvVar('DIRECT_URL')],
-]) {
-  if (!url) {
-    if (name === 'DIRECT_URL') continue;
-    console.error(`db-guard: ${name} introuvable (env ou ${API_ENV}).`);
-    failed = true;
-    continue;
+/**
+ * Les erreurs qui interdisent une commande db:* (liste vide = cible locale).
+ * `envFile` n'est paramétrable que pour les tests ; la commande lit toujours `apps/api/.env`.
+ */
+export function checkDatabaseTargets(env = process.env, envFile = API_ENV) {
+  const errors = [];
+  for (const name of ['DATABASE_URL', 'DIRECT_URL']) {
+    const url = readEnvVar(name, env, envFile);
+    if (!url) {
+      if (name === 'DATABASE_URL') errors.push(`db-guard: ${name} introuvable (env ou ${envFile}).`);
+      continue;
+    }
+    let host;
+    try {
+      host = new URL(url).hostname;
+    } catch {
+      errors.push(`db-guard: ${name} illisible.`);
+      continue;
+    }
+    if (!LOCAL_HOSTS.has(host)) {
+      errors.push(
+        `db-guard: refusé — ${name} pointe vers « ${host} » (non local).\n` +
+          `Cette commande ne doit cibler que la base de dev locale (localhost:5433).\n` +
+          `Vérifie apps/api/.env et le README.`,
+      );
+    }
   }
-  let host;
-  try {
-    host = new URL(url).hostname;
-  } catch {
-    console.error(`db-guard: ${name} illisible : « ${url} »`);
-    failed = true;
-    continue;
-  }
-  if (!LOCAL_HOSTS.has(host)) {
-    console.error(
-      `db-guard: refusé — ${name} pointe vers « ${host} » (non local).\n` +
-        `Cette commande ne doit cibler que la base de dev locale (localhost:5433).\n` +
-        `Vérifie apps/api/.env et le README.`,
-    );
-    failed = true;
-  }
+  return errors;
 }
 
-if (failed) {
-  console.error('db-guard: aucune commande db:* n’a été lancée.');
-  process.exit(1);
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const errors = checkDatabaseTargets();
+  if (errors.length > 0) {
+    for (const e of errors) console.error(e);
+    console.error('db-guard: aucune commande db:* n’a été lancée.');
+    process.exit(1);
+  }
+  console.log('db-guard: DATABASE_URL / DIRECT_URL locales (ok).');
 }
-
-console.log('db-guard: DATABASE_URL / DIRECT_URL locales (ok).');
