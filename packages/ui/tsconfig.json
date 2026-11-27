@@ -1,6 +1,6 @@
 {
   "extends": "@binah/typescript-config/react-library.json",
-  "compilerOptions": { "noEmit": true, "paths": { "@binah/ui/*": ["./src/*"] } },
-  "include": ["src", "postcss.config.mjs"],
+  "compilerOptions": { "noEmit": true, "allowImportingTsExtensions": true, "paths": { "@binah/ui/*": ["./src/*"] } },
+  "include": ["src", "postcss.config.mjs", "vitest.config.ts", "vitest.setup.ts"],
   "exclude": ["node_modules", "dist"]
 }
