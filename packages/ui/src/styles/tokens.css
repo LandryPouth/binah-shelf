@@ -98,4 +98,14 @@
   .animate-bs-up {
     animation: none;
   }
+  /* vaul injects its own slide (transition + keyframes) and shadcn its exit zoom/fade:
+     no slide or pop at all when the system asks for less motion. vaul closes on a timer,
+     not on animationend, so closing still works. */
+  [data-vaul-drawer],
+  [data-vaul-overlay],
+  [data-slot$="-content"],
+  [data-slot$="-overlay"] {
+    animation: none !important;
+    transition: none !important;
+  }
 }

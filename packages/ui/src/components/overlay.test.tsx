@@ -62,7 +62,11 @@ describe("Overlay", () => {
     const { dialog } = await openOverlay();
     expect(dialog).toHaveAttribute("data-overlay-mode", "dialog");
     expect(dialog.querySelector('[data-slot="drawer-handle"]')).toBeNull();
-    expect(screen.getByRole("button", { name: "Fermer" })).toBeVisible();
+    const close = screen.getByRole("button", { name: "Fermer" });
+    expect(close).toBeVisible();
+    // 44 px touch target: a 768 px tablet gets the dialog, by finger
+    expect(close.className.split(/\s+/)).toContain("size-11");
+    expect(close.className.split(/\s+/)).not.toContain("size-7");
     expect(screen.getByText("Vos adresses de livraison")).toBeVisible();
   });
 

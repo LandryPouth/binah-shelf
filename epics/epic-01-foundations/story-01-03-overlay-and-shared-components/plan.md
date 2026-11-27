@@ -46,6 +46,23 @@ Avoid: a second overlay implementation; feature logic inside these components.
 | 6. generated cover shows the title | `packages/ui/src/components/book-cover.test.tsx::generated cover shows title` |
 | 7. `/design` 404 in production | `apps/web/__tests__/dev-routes.test.ts::design route hidden in production` — also checked outside verify: `next build` + `next start -p 3103`, `/design` → 404, `/` → 200 |
 
+## Review findings
+
+### Round 1 — FAIL (2 P1, 6 P2), fresh subagent reviewer, 2026-11-27
+
+Validation run by the reviewer: typecheck, test (ui 28, web 10, shared 5, api 7, scripts), lint, lint:deps — all exit 0. Mutations in a sandbox copy.
+
+- **P1-1** `alert-overlay.test.tsx:77-87` — the mobile test named "cancel closes, confirm runs the action and closes" only clicks « Rester ». Mutations removing `onConfirm()` or `onOpenChange(false)` in the mobile branch (`alert-overlay.tsx:95-101`) survive: at 390 px a confirmation could do nothing with CI green. Fix: click confirm in the drawer, assert `onConfirm` once, closed state, focus back on the trigger.
+- **P1-2** spec Edge Cases demand no slide/pop under `prefers-reduced-motion`; vaul's injected `[data-vaul-drawer]` transition/keyframes and shadcn's `data-closed:animate-out fade-out-0 zoom-out-95` stay active (only `.animate-bs-*` was covered, `tokens.css:95-101`). Fix: a reduced-motion rule on `[data-vaul-drawer]`, `[data-vaul-overlay]`, `[data-slot$="-content"]`, `[data-slot$="-overlay"]`.
+- **P2-1** `dialog.tsx:74-78` — the desktop close button is 28 px (`icon-sm`), under the 44 px target; a 768 px tablet gets the dialog by finger. Fix: `size-11`.
+- **P2-2** the `/design` route answers 404 in production, but its client chunk (gallery, 178 KB) is still built and downloadable. Fix: exclude the route from the production build (`page.dev.tsx` + `pageExtensions` by NODE_ENV); the AC7 test only stubs NODE_ENV.
+- **P2-3** `lint:tokens` misses `shadow-(--x)`, `bg-(--x)`, `font-(family-name:--x)`, the `style={{ boxShadow }}` shorthand and raw radii `rounded-[18px]`; new raw radii in `bento.tsx:41`, `book-cover.tsx:57`, and the `radius-cover` token (4 px) is wrong and unused. Fix: radius tokens + the rules in `scripts/check-tokens.mjs`.
+- **P2-4** `bento.tsx:67` — `TileLabel` finds the ink tile through `group-[.bg-accent-deep]/tile`, and the link branch has no `data-slot` / `data-variant`. Fix: `data-variant` on both branches, `group-data-[variant=ink]/tile:`.
+- **P2-5** `overlay.tsx:68-84` and `alert-overlay.tsx:80-93` repeat the drawer shell classes. Two copies: allowed by the rule of three; extract on a third.
+- **P2-6** minor surviving mutations: `event.preventDefault()` in `use-return-focus.ts` (no effect in jsdom); the generated cover's title can turn `aria-hidden` without a failing test (test uses `getByText`, not the accessible name).
+
+Orchestrator decision: fix P1-1, P1-2, P2-1, P2-2, P2-3, P2-4, P2-6 (cover name); P2-5 left as is (rule of three); P2-6 preventDefault left (browser-only behaviour, checked in Chrome).
+
 ## Commands
 
 ```bash

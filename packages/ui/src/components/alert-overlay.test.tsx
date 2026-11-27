@@ -86,6 +86,23 @@ describe("AlertOverlay", () => {
     expect(onConfirm).not.toHaveBeenCalled();
   });
 
+  it("mobile drawer: confirm runs the action once, closes and returns focus", async () => {
+    setViewport(390);
+    const user = userEvent.setup();
+    const onConfirm = vi.fn();
+    render(<Harness onConfirm={onConfirm} />);
+    const trigger = screen.getByRole("button", { name: "Se déconnecter" });
+    await user.click(trigger);
+    const alert = await screen.findByRole("alertdialog");
+    expect(alert).toHaveAttribute("data-overlay-mode", "alert-drawer");
+    const confirm = [...alert.querySelectorAll("button")].find((b) => b.textContent === "Se déconnecter")!;
+    expect(confirm).toHaveAttribute("data-variant", "destructive");
+    await user.click(confirm);
+    expect(onConfirm).toHaveBeenCalledOnce();
+    await waitFor(() => expect(alert).toHaveAttribute("data-state", "closed"));
+    await waitFor(() => expect(trigger).toHaveFocus());
+  });
+
   it("escape closes without confirming", async () => {
     setViewport(390);
     const user = userEvent.setup();
