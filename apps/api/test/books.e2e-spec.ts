@@ -45,6 +45,29 @@ describe('GET /v1/books/:slug', () => {
     });
   });
 
+  it('prefers a listing with stock over an older sold-out one', async () => {
+    const prisma = app.get(PrismaService);
+    const slug = 'e2e-stock-choice';
+    const book = await prisma.book.create({ data: { slug, title: 'Choix du stock', author: 'Test' } });
+    const soldOut = await prisma.store.create({ data: { slug: `${slug}-a`, name: 'Épuisée', district: 'Mvog-Ada' } });
+    const inStock = await prisma.store.create({ data: { slug: `${slug}-b`, name: 'En stock', district: 'Essos' } });
+    try {
+      await prisma.listing.create({
+        data: { bookId: book.id, storeId: soldOut.id, priceXaf: 5000, condition: 'GOOD', quantity: 0, createdAt: new Date('2026-01-01') },
+      });
+      await prisma.listing.create({
+        data: { bookId: book.id, storeId: inStock.id, priceXaf: 6000, condition: 'NEW', quantity: 2, createdAt: new Date('2026-02-01') },
+      });
+      const res = await request(app.getHttpServer()).get(`/v1/books/${slug}`).expect(200);
+      expect(res.body.listing.store.name).toBe('En stock');
+      expect(res.body.listing.quantity).toBe(2);
+    } finally {
+      await prisma.listing.deleteMany({ where: { bookId: book.id } });
+      await prisma.book.delete({ where: { id: book.id } });
+      await prisma.store.deleteMany({ where: { id: { in: [soldOut.id, inStock.id] } } });
+    }
+  });
+
   it('404 on unknown slug', async () => {
     const res = await request(app.getHttpServer()).get('/v1/books/nope').expect(404);
     expect(res.body.message).toBe('Book not found');
