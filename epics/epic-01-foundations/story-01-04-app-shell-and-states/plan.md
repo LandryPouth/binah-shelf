@@ -2,7 +2,7 @@
 
 ## Implementation Context
 
-Likely files: `packages/ui/src/components/{top-nav,tab-bar,seller-nav,seller-tab-bar,footer,states}.tsx`, `apps/web/app/(reader)/layout.tsx`, `apps/web/app/(seller)/seller/layout.tsx`, `apps/web/app/(admin)/admin/layout.tsx`, placeholder `page.tsx` files, `apps/web/app/{not-found,error}.tsx`, `apps/web/i18n/*`, `apps/web/messages/fr.json`, `scripts/check-messages.mjs`.
+Likely files: `packages/ui/src/components/{top-nav,tab-bar,seller-nav,site-footer,states,nav-icons}.tsx`, `apps/web/app/(reader)/layout.tsx`, `apps/web/app/(seller)/seller/layout.tsx`, `apps/web/app/(admin)/admin/layout.tsx`, placeholder `page.tsx` files, `apps/web/app/{not-found,error}.tsx`, `apps/web/i18n/*`, `apps/web/messages/fr.json`, `scripts/check-messages.mjs`.
 
 Sources: boards in `## UX`; `~/dev/saas/bethl/apps/web/i18n` (next-intl setup to copy).
 
@@ -12,7 +12,18 @@ Avoid: auth logic, data fetching in layouts.
 
 ## Decisions
 
-- Navigation components are presentational (`items`, `active`, `cartCount` props) so apps decide state.
+- Navigation components are presentational (`items`, `active`, `cart.count` props) so apps decide state; the active item comes from `apps/web/lib/navigation.ts` (exact path or whole-segment prefix, query and trailing slash ignored). Labels and hrefs come in as props and the link component through `linkAs`, so `packages/ui` never imports Next.
+- One `TabBar` for readers and sellers instead of a separate `SellerTabBar`: the two boards differ only by their items. Rejected: two copies of the same bar.
+- The `Sorties` tab and links are left out: events are Phase 2.
+- No shop name, avatar, account menu or "Se connecter": shops and auth arrive with epics 02–03, and a hard-coded name would be fake data. The seller bar says "Espace vendeur" alone; "Voir ma boutique" shows only when a storefront href is given.
+- Cart count is 0 until epic 07: the top-bar pill shows "0" (accessible name "Panier, aucun livre"); the tab badge hides at 0.
+- Footer links only to routes that exist in the MVP list; "Demander un livre", "Tarifs du pilote", "Règles des photos" and "Données personnelles" wait for their pages.
+- No shadows: the bars use `border-line`/`ring-line` and backdrop blur; the glass shadow waits for 01-03's shadow tokens.
+- One `error.tsx` per group (`(reader)`, `(seller)/seller`, `(admin)/admin`), all re-exporting `components/shell/error-screen.tsx`, so the failing page keeps its shell. The error message is never shown, only the digest as « réf. ».
+- `not-found.tsx` renders inside the reader shell (like the `Etats` board).
+- Placeholder pages share `components/shell/placeholder-page.tsx`; each names its future content under `pages.<name>` in `fr.json`.
+- Missing-key check (`scripts/check-messages.mjs`) parses `useTranslations`/`getTranslations` declarations and their calls; a template-literal key is checked up to its static prefix. Rejected: next-intl's typed `AppConfig`, which catches typos at typecheck but not keys built from a prefix, and does not name the file.
+- Visual of the navigation is provisional: the coordinator announced a redesign of TopNav/TabBar/SellerNav in the mockup (2026-11-27); structure, props, active state and tests stay, the look will follow the new boards.
 
 ## Test Plan
 
@@ -20,14 +31,14 @@ Testing Library with `matchMedia` mocked; a Playwright smoke test (`/`, `/seller
 
 ## Acceptance Traceability
 
-| Criterion | Proof |
-| --- | --- |
-| TopNav desktop | `apps/web/__tests__/shell.test.tsx::desktop shows top nav` |
-| TabBar mobile | `shell.test.tsx::mobile shows tab bar with aria-current` |
-| seller nav | `shell.test.tsx::seller routes use seller nav` |
-| 404 | `apps/web/__tests__/states.test.tsx::not found state` |
-| error | `states.test.tsx::error boundary shows retry` |
-| missing key | `scripts/check-messages.test.mjs::flags missing key` |
+| # | Criterion | Proof | Note |
+| --- | --- | --- | --- |
+| 1 | 1440 on `/`: TopNav visible, TabBar not | `apps/web/__tests__/shell.test.tsx::desktop shows top nav` | Test asserts the class contract (`desktop:flex` / `desktop:hidden`); computed display checked in Chrome at 1440 (outside verify). |
+| 2 | 390 on `/`: TabBar fixed bottom, current tab `aria-current` | `apps/web/__tests__/shell.test.tsx::mobile shows tab bar with aria-current` | Also `apps/web/__tests__/navigation.test.ts` (active tab per route); position fixed, bottom 830/844 checked in Chrome at 390. |
+| 3 | `/seller/*`: seller nav replaces reader nav | `apps/web/__tests__/shell.test.tsx::seller routes use seller nav` | |
+| 4 | Unknown URL: 404 state, link home, status 404 | `apps/web/__tests__/states.test.tsx::not found state` | Status 404 is Next's: `curl` on `next dev` returned 404 for `/nope` and `/seller/nope` (outside verify). |
+| 5 | Throwing page: error state with retry | `apps/web/__tests__/states.test.tsx::error boundary shows retry` | Tests the boundary component and its `reset`; no route throws on purpose, so the real boundary was not triggered in the browser. |
+| 6 | Missing key: `pnpm run lint` fails naming it | `scripts/check-messages.test.mjs::flags missing key: a key used in code but absent from fr.json is named with its file and line` | The CLI test runs the script on a scratch repo and expects exit 1. |
 
 ## Commands
 
