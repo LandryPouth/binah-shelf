@@ -21,6 +21,16 @@ describe("dev-only routes", () => {
     expect(pageExtensions(undefined)).toContain("dev.tsx");
   });
 
+  it("next.config hands Next the production extensions in a production build", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.resetModules();
+    vi.doMock("next-intl/plugin", () => ({ default: () => (config: unknown) => config }));
+    const { default: config } = await import("../next.config");
+    expect(config.pageExtensions).not.toContain("dev.tsx");
+    expect(config.pageExtensions).toContain("tsx");
+    vi.doUnmock("next-intl/plugin");
+  });
+
   it("design route hidden in production", () => {
     vi.stubEnv("NODE_ENV", "production");
     expect(() => DesignPage()).toThrow("NEXT_NOT_FOUND");

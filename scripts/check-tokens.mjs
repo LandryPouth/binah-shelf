@@ -57,6 +57,11 @@ const mixesARawColour = (line) =>
     m[1].split(/[\s,_()]+/).some((word) => NAMED_COLOURS.has(word.toLowerCase()) || /^#[0-9a-f]{3,8}$/i.test(word)),
   );
 
+// Utilities that carry a design value (colour, shadow, radius, font), with an optional `!` (important)
+// and after a variant (`hover:`) or at a class boundary.
+const DESIGN_UTILITY =
+  '(?:^|[\\s"\'\\x60:!])(?:bg|text|text-shadow|border(?:-[a-z]{1,2})?|divide|fill|stroke|ring|ring-offset|inset-ring|outline|decoration|shadow|inset-shadow|drop-shadow|font|rounded(?:-[a-z]{1,2})?|from|via|to|accent|caret|placeholder)';
+
 const TOKEN_HINT = `use a token from ${TOKENS_CSS}`;
 const RULES = [
   {
@@ -82,7 +87,9 @@ const RULES = [
     rule: 'radius',
     hint: TOKEN_HINT,
     test: (line) =>
-      /\brounded(?:-[a-z]{1,2})?-\[\d/.test(line) || /border(?:-[a-z]+)*-radius\s*:\s*\d/.test(line) || /\bborderRadius\s*:\s*['"\x60]?\d/.test(line),
+      /\brounded(?:-[a-z]{1,2})?-\[[\d.]/.test(line) ||
+      /border(?:-[a-z]+)*-radius\s*:\s*[\d.]/.test(line) ||
+      /\bborderRadius\s*:\s*['"\x60]?[\d.]/.test(line),
   },
   {
     // Tailwind 4's `utility-(--var)` form reaches any CSS variable and skips the token utilities:
@@ -90,10 +97,16 @@ const RULES = [
     // `origin-(--radix-…)` / `max-h-(--radix-…)` sizing variables are not design values.
     rule: 'css-variable',
     hint: TOKEN_HINT,
-    test: (line) =>
-      /(?:^|[\s"'\x60:])(?:bg|text|border(?:-[a-z]{1,2})?|fill|stroke|ring|outline|decoration|shadow|inset-shadow|drop-shadow|font|rounded(?:-[a-z]{1,2})?|from|via|to|accent|caret|placeholder)-\((?!--radix-)/.test(
-        line,
-      ),
+    test: (line) => new RegExp(`${DESIGN_UTILITY}-\\((?!--radix-)`).test(line),
+  },
+  {
+    // The arbitrary-value spelling of the same escape: `bg-[var(--x)]`, `rounded-[var(--r)]`,
+    // `shadow-[color:var(--x)]`. Token-derived expressions (`rounded-[min(var(--radius-md),10px)]`,
+    // `bg-[color-mix(…var(--secondary)…)]`) start with a function and pass, and so does a token
+    // variable itself (`bg-[var(--color-accent)]`).
+    rule: 'css-variable',
+    hint: TOKEN_HINT,
+    test: (line) => new RegExp(`${DESIGN_UTILITY}-\\[(?:[a-z-]+:)?var\\(--(?!radix-|color-|shadow-|radius-|font-)`).test(line),
   },
   {
     // `muted` (secondary text grey) and `accent` (the one action colour) are Binah tokens, not shadcn's

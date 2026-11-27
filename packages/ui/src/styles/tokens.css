@@ -96,10 +96,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-bs-fade,
-  .animate-bs-pop,
-  .animate-bs-up {
-    animation: none;
+  /* Every Binah keyframe utility, variants included (`data-open:animate-bs-pop`,
+     `desktop:animate-bs-up`), whose class name is not `.animate-bs-…`. */
+  [class*="animate-bs-"] {
+    animation: none !important;
   }
   /* vaul injects its own slide (transition + keyframes) and shadcn its exit zoom/fade:
      no slide or pop at all when the system asks for less motion. vaul closes on a timer,

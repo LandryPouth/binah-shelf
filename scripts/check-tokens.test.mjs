@@ -253,3 +253,34 @@ test('lets radius tokens, token-derived radii and Radix sizing variables through
   });
   assert.deepEqual(drift, []);
 });
+
+test('closes the remaining token escapes (review 01-03, round 2)', () => {
+  const lines = [
+    '<div className="bg-[var(--x)]" />',
+    '<div className="divide-(--x)" />',
+    '<div className="ring-offset-(--x)" />',
+    '<div className="inset-ring-(--x)" />',
+    '<div className="text-shadow-(--x)" />',
+    '<div className="!bg-(--x)" />',
+    '<div className="rounded-[.5rem]" />',
+    '<div style={{ borderRadius: ".5rem" }} />',
+    '<div className="rounded-[var(--r)]" />',
+    '<div className="hover:shadow-[color:var(--x)]" />',
+  ];
+  const drift = scan({ 'packages/ui/src/components/e.tsx': lines.join('\n') });
+  assert.deepEqual(
+    [...new Set(drift.map((d) => d.line))],
+    lines.map((_, i) => i + 1),
+  );
+});
+
+test('keeps token-derived arbitrary values and Radix variables in brackets', () => {
+  const drift = scan({
+    'packages/ui/src/components/ok2.tsx': [
+      '<div className="w-[var(--radix-popover-trigger-width)] max-h-[var(--radix-select-content-available-height)]" />',
+      '<div className="bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] rounded-[min(var(--radius-md),10px)]" />',
+      '<div className="h-[var(--x)] rounded-[var(--radius-tile)] bg-[var(--color-paper)]" />',
+    ].join('\n'),
+  });
+  assert.deepEqual(drift, []);
+});

@@ -31,7 +31,9 @@ describe("prefers-reduced-motion", () => {
     },
   );
 
-  it("still stops the Binah keyframes", () => {
-    for (const name of [".animate-bs-fade", ".animate-bs-pop", ".animate-bs-up"]) expect(block).toContain(name);
+  it("stops every Binah keyframe utility, variant classes included", () => {
+    const rule = block.slice(block.indexOf('[class*="animate-bs-"]'));
+    expect(block).toContain('[class*="animate-bs-"]');
+    expect(rule.slice(rule.indexOf("{"), rule.indexOf("}"))).toMatch(/animation:\s*none\s*!important/);
   });
 });
