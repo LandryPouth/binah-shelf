@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Binah Shelf — Panier</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./binah.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@300..700&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#F7F8FA}
+a{color:#11151B}a:hover{color:#1A4F86}
+.mobbar{position:sticky;bottom:96px;z-index:30;margin:0 14px;border-radius:22px;padding:12px 12px 12px 18px;align-items:center;gap:12px}
+.sugg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+@media (max-width:700px){.sugg{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</helmet>
+<div class="k">
+<dc-import name="Nav" active="" cart="{{ 2 }}" hint-size="100%,70px"></dc-import>
+
+<section class="pagehead">
+  <div class="wrap">
+    <div class="crumb">Panier · étape 1 sur 3</div>
+    <h1 class="h2">Votre panier</h1>
+  </div>
+</section>
+
+<section style="padding-bottom: 100px">
+  <div class="wrap lay2">
+    <div>
+      <div class="panel">
+        <div style="display: flex; align-items: center; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid #DDE2E9">
+          <span class="avatar" style="width: 44px; height: 44px; background: #A9CBEE">P</span>
+          <span style="flex: 1; min-width: 0"><a href="Boutique.dc.html" style="font-weight: 600; text-decoration: none">Page 237</a><span style="display: block; font-size: 12.5px; color: #5D6673">Bastos, Yaoundé · prépare sous 24 h</span></span>
+          <span class="status ok hide-sm">Boutique vérifiée</span>
+        </div>
+        <sc-for list="{{ items }}" as="it" hint-placeholder-count="2">
+          <div class="bookrow">
+            <a class="stand mini" href="Livre.dc.html">
+              <span class="amb" style="background: {{ it.color }}"></span>
+              <span class="photo p-cover"><span class="cov {{ it.motif }}" style="background: {{ it.color }}; color: {{ it.fg }}; --motif: {{ it.mc }}"><span class="t">{{ it.title }}</span></span></span>
+            </a>
+            <div style="min-width: 0">
+              <a href="Livre.dc.html" class="serif" style="display: block; font-size: 22px; line-height: 1.1; text-decoration: none">{{ it.title }}</a>
+              <div style="font-size: 13px; color: #5D6673">{{ it.author }}</div>
+              <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px">
+                <span class="cond new">{{ it.cond }}</span>
+                <span style="font-size: 12px; color: {{ it.stockColor }}">{{ it.stock }}</span>
+              </div>
+              <div style="display: flex; gap: 14px; align-items: center; margin-top: 12px">
+                <span class="qty"><button type="button" aria-label="Retirer un exemplaire">−</button><span>{{ it.q }}</span><button type="button" aria-label="Ajouter un exemplaire">+</button></span>
+                <button type="button" class="ghost-link" style="font-size: 13px; color: #5D6673">Retirer</button>
+              </div>
+            </div>
+            <div class="price" style="font-size: 18px; align-self: start">{{ it.price }} F</div>
+          </div>
+        </sc-for>
+      </div>
+
+      <div class="notice" style="margin-top: 16px">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true" style="flex: none"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v5M12 16h.01"></path></svg>
+        <span><b>Un panier = une boutique.</b> Pour un livre d'une autre boutique, terminez d'abord cette commande ou videz le panier. Chaque libraire prépare et remet son propre colis.</span>
+      </div>
+
+      <div style="margin-top: 44px">
+        <h2 class="h3">Aussi chez Page 237</h2>
+        <p style="font-size: 13.5px; color: #5D6673; margin-top: 6px">Même colis, même livraison.</p>
+        <div class="sugg" style="margin-top: 18px">
+          <sc-for list="{{ sugg }}" as="b" hint-placeholder-count="4">
+            <a class="booklink" href="Livre.dc.html">
+              <div class="stand"><div class="amb" style="background: {{ b.color }}"></div><div class="photo p-cover"><div class="cov {{ b.motif }}" style="background: {{ b.color }}; color: {{ b.fg }}; --motif: {{ b.mc }}"><div class="t">{{ b.title }}</div><div class="a">{{ b.author }}</div></div></div></div>
+              <div class="bookmeta"><div class="bt" style="font-size: 18px">{{ b.title }}</div><div class="bp"><span class="price" style="font-size: 14px">{{ b.price }} F</span><span class="chip" style="height: 30px; padding: 0 10px">+ Ajouter</span></div></div>
+            </a>
+          </sc-for>
+        </div>
+      </div>
+    </div>
+
+    <aside class="aside hide-sm">
+      <div class="panel">
+        <div class="sectitle">Récapitulatif</div>
+        <div class="line"><span>2 livres</span><span class="price">13 000 F</span></div>
+        <div class="line"><span>Livraison ou retrait</span><span style="color: #5D6673; font-size: 13.5px">à choisir</span></div>
+        <div class="line total"><span>Total estimé</span><span class="price" style="font-size: 22px">13 000 F</span></div>
+        <a class="btn btn-accent btn-lg" href="Checkout.dc.html" style="width: 100%; margin-top: 18px">Passer la commande</a>
+        <p style="font-size: 12.5px; color: #5D6673; margin-top: 14px">Le stock n'est pas réservé tant que le panier reste ouvert. Il l'est 15 minutes dès que vous commencez le paiement.</p>
+      </div>
+      <div class="notice ok" style="margin-top: 14px">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true" style="flex: none"><rect x="4" y="10" width="16" height="10" rx="2"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg>
+        <span>Votre argent est versé au libraire seulement après la remise, quand vous donnez votre code à 4 chiffres.</span>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<div class="mobbar glass show-sm">
+  <span style="flex: 1"><span style="display: block; font-size: 12px; color: #5D6673">2 livres · hors livraison</span><span class="price" style="font-size: 20px">13 000 F</span></span>
+  <a class="btn btn-accent" href="Checkout.dc.html">Commander</a>
+</div>
+<dc-import name="Tabbar" active="panier" hint-size="100%,92px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1300}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      items: [
+        { title: 'Les Impatientes', author: 'Djaïli Amadou Amal', color: '#123A66', fg: '#EAF1FA', motif: 'm-sun', mc: '#E0A33A', cond: 'Neuf', stock: '3 en stock', stockColor: '#5D6673', q: 1, price: '7 500' },
+        { title: 'Petit Pays', author: 'Gaël Faye', color: '#EEF2F7', fg: '#11151B', motif: 'm-band', mc: '#2E6B4F', cond: 'Neuf', stock: 'Plus que 1 en stock', stockColor: '#1A4F86', q: 1, price: '5 500' }
+      ],
+      sugg: [
+        { title: 'Munyal', author: 'Djaïli Amadou Amal', color: '#2D4A3A', fg: '#F1F4F8', motif: 'm-arch', mc: '#C9A24A', price: '6 000' },
+        { title: 'Cœur du Sahel', author: 'Djaïli Amadou Amal', color: '#E6B84A', fg: '#11151B', motif: 'm-sun', mc: '#2563A6', price: '8 000' },
+        { title: 'Americanah', author: 'Chimamanda N. Adichie', color: '#D8572F', fg: '#F2F7FD', motif: 'm-stripes', mc: 'rgb(255 255 255 / .2)', price: '8 500' },
+        { title: 'Contes et légendes du Cameroun', author: 'Collectif', color: '#2563A6', fg: '#F2F7FD', motif: 'm-frame', mc: '#A9CBEE', price: '5 000' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

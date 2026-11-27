@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Binah Shelf — Recherche (mobile)</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./binah.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@300..700&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#F7F8FA}
+.m{width:390px;min-height:844px;position:relative;background:#F7F8FA;padding-bottom:110px}
+.hd{padding:56px 18px 8px}
+.hd h1{font-family:var(--serif);font-weight:400;font-size:58px;line-height:.9;letter-spacing:-.02em}
+.rows{display:flex;flex-direction:column;gap:10px;margin-top:22px;overflow:hidden}
+.row{display:flex;gap:8px;padding-left:18px;white-space:nowrap}
+.row.r2{padding-left:0;margin-left:-38px}
+.sg{height:38px;padding:0 14px;border-radius:99px;border:0;background:#fff;box-shadow:inset 0 0 0 1px var(--line);font:500 13.5px var(--sans);color:var(--ink-2);cursor:pointer;flex:none}
+.blk{padding:0 18px;margin-top:30px}
+.blk h2{font:600 11.5px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);padding-bottom:10px;border-bottom:2px solid var(--ink)}
+.rec{display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--line);font-size:15px;width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left;cursor:pointer;color:inherit}
+.res{display:grid;grid-template-columns:58px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);text-decoration:none;color:inherit}
+.res .cv{position:relative;aspect-ratio:2/3;border-radius:4px}
+.res .cv .cov{position:absolute;inset:0}
+.res .t{font-family:var(--serif);font-size:20px;line-height:1.05}
+.res .s{font-size:12.5px;color:var(--muted);margin-top:2px}
+.bar{position:fixed;left:12px;right:12px;bottom:14px;z-index:30;display:flex;align-items:center;gap:8px;padding:6px;border-radius:22px}
+.bar .in{flex:1;display:flex;align-items:center;gap:8px;height:48px;padding:0 14px;border-radius:16px;background:#fff;box-shadow:inset 0 0 0 1px var(--line);font-size:15px;color:var(--muted);min-width:0}
+.bar .in b{font-weight:500;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fbtn{position:relative;width:48px;height:48px;border-radius:16px;border:0;background:var(--ink);color:#fff;display:grid;place-items:center;cursor:pointer;flex:none}
+.fbtn i{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;border-radius:99px;background:var(--accent);color:#fff;font:600 10.5px/18px var(--sans);font-style:normal;text-align:center}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}
+.seg button{height:44px;border-radius:12px;border:0;box-shadow:inset 0 0 0 1px var(--line-2);background:#fff;font:500 13.5px var(--sans);color:var(--ink-2);cursor:pointer}
+.seg button.on{background:var(--ink);color:#fff;box-shadow:none}
+.fl{font:600 12px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-top:20px}
+.range{position:relative;height:28px;margin-top:10px}
+.range::before{content:"";position:absolute;left:0;right:0;top:13px;height:3px;border-radius:9px;background:var(--line)}
+.range span{position:absolute;top:13px;height:3px;background:var(--accent);left:8%;right:35%}
+.range b{position:absolute;top:4px;width:22px;height:22px;border-radius:99px;background:#fff;box-shadow:0 0 0 1.5px var(--accent),0 2px 6px rgb(0 0 0/.15)}
+</style>
+</helmet>
+<div class="k m">
+  <sc-if value="{{ idle }}" hint-placeholder-val="{{ true }}">
+    <div class="hd">
+      <h1>Chercher</h1>
+      <p style="font-size: 14px; color: #5D6673; margin-top: 10px; max-width: 280px">Un titre, un auteur, une matière… ou une simple envie.</p>
+    </div>
+    <div class="rows" aria-label="Suggestions">
+      <div class="row"><sc-for list="{{ s1 }}" as="c" hint-placeholder-count="5"><button type="button" class="sg" onClick="{{ c.go }}">{{ c.t }}</button></sc-for></div>
+      <div class="row r2"><sc-for list="{{ s2 }}" as="c" hint-placeholder-count="5"><button type="button" class="sg" onClick="{{ c.go }}">{{ c.t }}</button></sc-for></div>
+      <div class="row"><sc-for list="{{ s3 }}" as="c" hint-placeholder-count="5"><button type="button" class="sg" onClick="{{ c.go }}">{{ c.t }}</button></sc-for></div>
+    </div>
+    <div class="blk">
+      <h2>Récentes</h2>
+      <sc-for list="{{ recent }}" as="r" hint-placeholder-count="3"><button type="button" class="rec" onClick="{{ r.go }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8A93A0" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle><path d="M12 8v4l3 2"></path></svg><span style="flex: 1">{{ r.t }}</span><span style="color: #8A93A0">↖</span></button></sc-for>
+    </div>
+    <div class="blk">
+      <h2>Ce qu’on cherche à Yaoundé</h2>
+      <sc-for list="{{ trend }}" as="b" hint-placeholder-count="4">
+        <a class="res" href="Livre-mobile.dc.html">
+          <div class="cv"><div class="cov {{ b.motif }}" style="background: {{ b.color }}; color: {{ b.fg }}; --motif: {{ b.mc }}"><div class="t" style="font-size: 15cqi">{{ b.title }}</div></div></div>
+          <div style="min-width: 0"><div class="t">{{ b.title }}</div><div class="s">{{ b.author }}</div></div>
+          <span class="mono" style="font-size: 13px; color: #8A93A0">{{ b.n }}</span>
+        </a>
+      </sc-for>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ hasQ }}" hint-placeholder-val="{{ false }}">
+    <div class="hd" style="padding-top: 24px">
+      <button type="button" class="ghost-link" onClick="{{ clear }}" style="font-size: 13px; color: #5D6673">← Chercher</button>
+      <h1 style="font-size: 40px; margin-top: 14px">{{ q }}</h1>
+      <p style="font-size: 13.5px; color: #5D6673; margin-top: 8px">{{ count }} exemplaires · Yaoundé · neuf et occasion</p>
+    </div>
+    <div class="blk" style="margin-top: 12px">
+      <sc-for list="{{ results }}" as="b" hint-placeholder-count="6">
+        <a class="res" href="Livre-mobile.dc.html">
+          <div class="cv"><div class="cov {{ b.motif }}" style="background: {{ b.color }}; color: {{ b.fg }}; --motif: {{ b.mc }}"><div class="t" style="font-size: 15cqi">{{ b.title }}</div></div></div>
+          <div style="min-width: 0"><div class="t">{{ b.title }}</div><div class="s">{{ b.author }} · {{ b.shop }}</div><div style="margin-top: 6px"><span class="cond {{ b.cc }}">{{ b.cond }}</span></div></div>
+          <span class="price">{{ b.price }} F</span>
+        </a>
+      </sc-for>
+      <a class="tap" href="Demande.dc.html" style="margin-top: 8px"><span><span class="tk">Pas le bon livre ?</span><span class="tv">Le demander aux libraires</span></span><span></span></a>
+    </div>
+  </sc-if>
+
+  <div class="bar glass-panel">
+    <div class="in"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" style="flex: none"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg><sc-if value="{{ idle }}" hint-placeholder-val="{{ true }}"><span>Titre, auteur, ISBN…</span></sc-if><sc-if value="{{ hasQ }}" hint-placeholder-val="{{ false }}"><b>{{ q }}</b></sc-if></div>
+    <button type="button" class="fbtn" aria-label="Filtres, {{ nf }} actifs" onClick="{{ openF }}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"></path></svg><i>{{ nf }}</i></button>
+  </div>
+
+  <sc-if value="{{ fOpen }}" hint-placeholder-val="{{ false }}">
+    <div class="overlay"><button type="button" class="backdrop" aria-label="Fermer" tabindex="-1" onClick="{{ closeF }}"></button>
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="f-t">
+        <div class="handle" aria-hidden="true"></div>
+        <div style="display: flex; align-items: baseline; justify-content: space-between"><h2 class="dt" id="f-t">Filtres</h2><button type="button" class="ghost-link" style="font-size: 13px" onClick="{{ resetF }}">Tout effacer</button></div>
+        <div class="fl">État</div>
+        <div class="seg" role="group" aria-label="État"><sc-for list="{{ conds }}" as="c" hint-placeholder-count="3"><button type="button" class="{{ c.on }}" aria-pressed="{{ c.pressed }}" onClick="{{ c.toggle }}">{{ c.t }}</button></sc-for></div>
+        <div class="fl">Prix · 1 000 à 6 500 F</div>
+        <div class="range" aria-hidden="true"><span></span><b style="left: calc(8% - 11px)"></b><b style="left: calc(65% - 11px)"></b></div>
+        <div class="fl">Recevoir</div>
+        <div class="listrow" style="padding: 12px 0"><span style="flex: 1">Retrait possible près de Bastos</span><button type="button" class="switch {{ pickupCls }}" role="switch" aria-checked="{{ pickupChecked }}" aria-label="Retrait possible" onClick="{{ togglePickup }}"></button></div>
+        <div class="df"><button type="button" class="btn btn-accent" onClick="{{ closeF }}">Voir {{ count }} exemplaires</button></div>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"q":{"editor":"string","default":""},"sheet":{"editor":"enum","options":["","filtres"],"default":""},"$preview":{"width":390,"height":1300}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { q: (props && props.q) || '', f: (props && props.sheet) === 'filtres', conds: { 0: true, 1: true }, pickup: true };
+  }
+  renderVals() {
+    var self = this, st = this.state;
+    var C = function (title, author, color, fg, motif, mc) { return { title: title, author: author, color: color, fg: fg, motif: motif, mc: mc }; };
+    var go = function (t) { return function () { self.setState({ q: t }); }; };
+    var chip = function (t) { return { t: t, go: go(t) }; };
+    var R = [
+      Object.assign(C('Les Impatientes', 'Djaïli Amadou Amal', '#123A66', '#EAF1FA', 'm-sun', '#E0A33A'), { shop: 'Page 237', cond: 'Neuf', cc: 'new', price: '7 500' }),
+      Object.assign(C('Ville cruelle', 'Eza Boto', '#E6EBF1', '#11151B', 'm-frame', '#2563A6'), { shop: 'Les Bouquins d’Essos', cond: 'Très bon état', cc: '', price: '2 500' }),
+      Object.assign(C('Une vie de boy', 'Ferdinand Oyono', '#E6B84A', '#11151B', 'm-arch', '#11151B'), { shop: 'Kiosque Mokolo', cond: 'Bon état', cc: '', price: '3 000' }),
+      Object.assign(C('Munyal', 'Djaïli Amadou Amal', '#B7C6E0', '#11151B', 'm-frame', '#123A66'), { shop: 'Page 237', cond: 'Neuf', cc: 'new', price: '6 000' }),
+      Object.assign(C('Le Vieux Nègre et la Médaille', 'Ferdinand Oyono', '#2D4A3A', '#F1F4F8', 'm-band', '#E0A33A'), { shop: 'Feuillets', cond: 'Bon état', cc: '', price: '3 500' }),
+      Object.assign(C('Tu t’appelleras Tanga', 'Calixthe Beyala', '#F09BBE', '#11151B', 'm-sun', '#D8572F'), { shop: 'La Petite Bibliothèque', cond: 'Très bon état', cc: '', price: '4 000' })
+    ];
+    var T = [
+      Object.assign(C('Les Bouts de bois de Dieu', 'Ousmane Sembène', '#D8572F', '#F2F7FD', 'm-stripes', 'rgb(255 255 255 / .2)'), { n: '01' }),
+      Object.assign(C('Mathématiques Tle C', 'Collection Ciam', '#2563A6', '#fff', 'm-band', '#A9CBEE'), { n: '02' }),
+      Object.assign(C('Les Impatientes', 'Djaïli Amadou Amal', '#123A66', '#EAF1FA', 'm-sun', '#E0A33A'), { n: '03' }),
+      Object.assign(C('L’Aventure ambiguë', 'Cheikh Hamidou Kane', '#E3E8EE', '#11151B', 'm-arch', '#2D4A3A'), { n: '04' })
+    ];
+    var CN = ['Neuf', 'Très bon', 'Bon'];
+    var nf = Object.keys(st.conds).filter(function (k) { return st.conds[k]; }).length + (st.pickup ? 1 : 0);
+    return {
+      idle: !st.q, hasQ: !!st.q, q: st.q, count: 38,
+      s1: ['Programme de 3e', 'Littérature camerounaise', 'Moins de 3 000 F', 'Prix Goncourt'].map(chip),
+      s2: ['Occasion très bon état', 'BD & mangas', 'Près de Bastos', 'Livres en anglais', 'Romans courts'].map(chip),
+      s3: ['Développement personnel', 'Mongo Beti', 'Manuels Tle C', 'Poésie'].map(chip),
+      recent: ['Djaïli Amadou Amal', 'Le Monde s’effondre', 'Annales BEPC 2025'].map(function (t) { return { t: t, go: go(t) }; }),
+      trend: T, results: R,
+      clear: function () { self.setState({ q: '' }); },
+      nf: nf,
+      fOpen: st.f,
+      openF: function () { self.setState({ f: true }); },
+      closeF: function () { self.setState({ f: false }); },
+      resetF: function () { self.setState({ conds: {}, pickup: false }); },
+      conds: CN.map(function (t, i) { var on = !!st.conds[i]; return { t: t, on: on ? 'on' : '', pressed: on ? 'true' : 'false', toggle: function () { var c = Object.assign({}, self.state.conds); c[i] = !on; self.setState({ conds: c }); } }; }),
+      pickupCls: st.pickup ? 'on' : '', pickupChecked: st.pickup ? 'true' : 'false',
+      togglePickup: function () { self.setState({ pickup: !self.state.pickup }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

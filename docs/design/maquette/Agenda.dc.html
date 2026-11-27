@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Binah Shelf — Sorties littéraires (Phase 2)</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./binah.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@300..700&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#F7F8FA}
+a{color:#11151B}a:hover{color:#1A4F86}
+.month{font-family:var(--serif);font-size:clamp(70px,10vw,150px);line-height:.85;letter-spacing:-.03em}
+.ev{display:grid;grid-template-columns:130px minmax(0,1fr) 260px 140px;gap:28px;align-items:center;padding:26px 0;border-bottom:1px solid var(--line);text-decoration:none}
+.ev:hover .et{color:#1A4F86}
+.ev .d{font-family:var(--serif);font-size:64px;line-height:.85}
+.ev .d small{display:block;font:500 12px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:#5D6673;margin-top:8px}
+.ev .et{font-family:var(--serif);font-size:32px;line-height:1.02;transition:color .2s}
+.ev .ph{height:110px;border-radius:16px;position:relative;overflow:hidden}
+.ev .ph .glow{position:absolute;border-radius:50%;filter:blur(24px)}
+@media (max-width:900px){.ev{grid-template-columns:86px minmax(0,1fr);gap:16px}.ev .ph,.ev .ecta{display:none}.ev .d{font-size:46px}.ev .et{font-size:25px}}
+</style>
+</helmet>
+<div class="k">
+<dc-import name="Nav" active="sorties" cart="{{ 2 }}" hint-size="100%,70px"></dc-import>
+<section class="pagehead">
+  <div class="wrap" style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 24px">
+    <div><span class="p2">Phase 2</span><div class="month" style="margin-top: 14px">Décembre<em style="color: #2563A6">.</em></div><p style="font-size: 16px; color: #343B46; margin-top: 16px; max-width: 560px">Clubs de lecture, ateliers, foires et lectures publiques organisés par les libraires de Binah Shelf.</p></div>
+    <div style="display: flex; gap: 8px; flex-wrap: wrap"><button type="button" class="chip on">Yaoundé</button><button type="button" class="chip">Douala</button><button type="button" class="chip">Gratuit</button><button type="button" class="chip">Enfants</button><button type="button" class="chip">Ce week-end</button></div>
+  </div>
+</section>
+<section style="padding: 10px 0 100px">
+  <div class="wrap" style="border-top: 2px solid #11151B">
+    <sc-for list="{{ evs }}" as="e" hint-placeholder-count="6">
+      <a class="ev" href="Evenement.dc.html">
+        <span class="d">{{ e.day }}<small>{{ e.wd }} · {{ e.h }}</small></span>
+        <span style="min-width: 0"><span class="eyebrow" style="font-size: 11px">{{ e.kind }}</span><span class="et" style="display: block; margin-top: 6px">{{ e.t }}</span><span style="display: block; font-size: 13.5px; color: #5D6673; margin-top: 8px">{{ e.shop }} · {{ e.where }}</span></span>
+        <span class="ph" style="background: {{ e.bg }}" aria-hidden="true"><span class="glow" style="width: 120px; height: 120px; left: 20%; top: -30px; background: {{ e.g1 }}"></span><span class="glow" style="width: 100px; height: 100px; right: 10%; bottom: -40px; background: {{ e.g2 }}"></span></span>
+        <span class="ecta" style="text-align: right"><span class="price" style="display: block; font-size: 17px">{{ e.price }}</span><span style="display: block; font-size: 12.5px; color: #5D6673; margin-top: 4px">{{ e.seats }}</span></span>
+      </a>
+    </sc-for>
+  </div>
+</section>
+<dc-import name="Tabbar" active="accueil" hint-size="100%,92px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1700}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      evs: [
+        { day: '05', wd: 'sam.', h: '16 h', kind: 'Club de lecture', t: 'Les Impatientes : patience, mariage et liberté', shop: 'Page 237', where: 'Bastos', price: 'Gratuit', seats: '8 places restantes', bg: '#123A66', g1: '#A9CBEE', g2: '#F09BBE' },
+        { day: '06', wd: 'dim.', h: '9 h – 15 h', kind: 'Foire', t: 'Grande braderie du livre d’occasion', shop: "Les Bouquins d'Essos", where: 'Marché d’Essos', price: 'Entrée libre', seats: '1 200 livres à 1 000 F', bg: '#2D4A3A', g1: '#BCD0A4', g2: '#E6B84A' },
+        { day: '12', wd: 'sam.', h: '10 h', kind: 'Atelier enfants · 6–10 ans', t: 'L’heure du conte : Kulu la tortue et autres contes', shop: 'La Petite Bibliothèque', where: 'Biyem-Assi', price: '1 000 F', seats: '15 places restantes', bg: '#B7C6E0', g1: '#F09BBE', g2: '#F7F8FA' },
+        { day: '13', wd: 'dim.', h: '17 h', kind: 'Lecture publique', t: 'Voix du Wouri : poèmes camerounais à voix haute', shop: 'Rive du Wouri', where: 'Bonanjo, Douala', price: 'Gratuit', seats: 'Sans réservation', bg: '#1F2C4F', g1: '#3B4C7E', g2: '#A9CBEE' },
+        { day: '19', wd: 'sam.', h: '15 h', kind: 'Rencontre', t: 'Manga : comment on dessine au Cameroun aujourd’hui', shop: 'Feuillets', where: 'Bonapriso, Douala', price: '2 000 F', seats: '22 places restantes', bg: '#F09BBE', g1: '#5B2A4A', g2: '#F7F8FA' },
+        { day: '28', wd: 'lun.', h: '8 h – 18 h', kind: 'Rentrée de janvier', t: 'Bourse aux manuels scolaires : vendez, échangez', shop: 'Kiosque Mokolo', where: 'Marché Mokolo', price: 'Entrée libre', seats: 'Liste officielle disponible', bg: '#E6B84A', g1: '#D8572F', g2: '#F7F8FA' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

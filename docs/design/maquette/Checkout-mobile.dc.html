@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Binah Shelf — Commande et paiement (mobile)</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./binah.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@300..700&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#F7F8FA}
+.m{width:390px;min-height:844px;position:relative;background:#F7F8FA;padding:0 18px 130px}
+.top{display:flex;align-items:center;gap:8px;height:56px;margin:0 -8px}
+.books{display:flex;gap:10px;margin-top:16px}
+.books .cv{position:relative;width:56px;aspect-ratio:2/3;border-radius:4px}
+.books .cv .cov{position:absolute;inset:0}
+.sum{margin-top:22px}
+.pay{position:fixed;left:12px;right:12px;bottom:12px;z-index:30;padding:10px;border-radius:22px}
+.pay .btn{width:100%}
+.opt{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:12px;align-items:start;width:100%;padding:16px 0;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.opt .ab{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font:700 11px var(--sans)}
+.opt2{grid-template-columns:22px 40px minmax(0,1fr)}
+</style>
+</helmet>
+<div class="k m">
+  <div class="top">
+    <a class="iconbtn" href="Panier.dc.html" aria-label="Retour au panier"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m15 5-7 7 7 7"></path></svg></a>
+    <span style="font-size: 13px; color: #5D6673">Panier · <b style="color: #11151B">Commande</b> · Paiement</span>
+  </div>
+  <h1 class="serif" style="font-size: 44px; line-height: .95; margin-top: 10px">Commander</h1>
+  <p style="font-size: 14px; color: #5D6673; margin-top: 8px">Chez <b style="color: #11151B">Page 237</b> · 2 livres</p>
+  <div class="books" aria-hidden="true">
+    <div class="cv"><div class="cov m-sun" style="background: #123A66; color: #EAF1FA; --motif: #E0A33A"><div class="t">Les Impatientes</div></div></div>
+    <div class="cv"><div class="cov m-sun" style="background: #E0A33A; color: #11151B; --motif: #F7F8FA"><div class="t">Le Ventre de l’Atlantique</div></div></div>
+  </div>
+
+  <div style="margin-top: 18px">
+    <button type="button" class="tap" onClick="{{ open.mode }}"><span><span class="tk">Recevoir</span><span class="tv">{{ modeName }}</span></span><span class="te">{{ modeFee }}</span></button>
+    <sc-if value="{{ isDelivery }}" hint-placeholder-val="{{ true }}">
+      <button type="button" class="tap" onClick="{{ open.adr }}"><span><span class="tk">Adresse</span><span class="tv">Bastos, rue 1.839 · Aïcha N.</span></span><span></span></button>
+    </sc-if>
+    <button type="button" class="tap" onClick="{{ open.pay }}"><span><span class="tk">Payer avec</span><span class="tv">{{ payName }} · {{ payNum }}</span></span><span></span></button>
+  </div>
+
+  <div class="sum">
+    <div class="line"><span class="muted">Livres</span><span class="price">13 000 F</span></div>
+    <div class="line"><span class="muted">{{ modeShort }}</span><span class="price">{{ modeFee }}</span></div>
+    <div class="line total"><span>Total</span><span class="price" style="font-size: 22px">{{ total }} F</span></div>
+  </div>
+  <p style="font-size: 12.5px; color: #5D6673; margin-top: 14px">Vos livres sont réservés 15 min pendant le paiement. L’argent n’est versé à la boutique qu’après la remise du colis.</p>
+
+  <div class="pay glass-panel"><a class="btn btn-accent btn-lg" href="Paiement-mobile.dc.html">Payer {{ total }} F</a></div>
+
+  <sc-if value="{{ is.mode }}" hint-placeholder-val="{{ false }}">
+    <div class="overlay"><button type="button" class="backdrop" aria-label="Fermer" tabindex="-1" onClick="{{ close }}"></button>
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="d-mode">
+        <div class="handle" aria-hidden="true"></div>
+        <h2 class="dt" id="d-mode">Recevoir</h2>
+        <div role="radiogroup" aria-label="Mode de réception" style="margin-top: 8px">
+          <sc-for list="{{ modes }}" as="o" hint-placeholder-count="3"><button type="button" role="radio" aria-checked="{{ o.checked }}" class="opt {{ o.on }}" onClick="{{ o.pick }}"><span class="radio"></span><span><b style="display: block">{{ o.t }}</b><span style="font-size: 13px; color: #5D6673">{{ o.d }}</span></span><span class="price">{{ o.p }}</span></button></sc-for>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ is.adr }}" hint-placeholder-val="{{ false }}">
+    <div class="overlay"><button type="button" class="backdrop" aria-label="Fermer" tabindex="-1" onClick="{{ close }}"></button>
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="d-adr">
+        <div class="handle" aria-hidden="true"></div>
+        <h2 class="dt" id="d-adr">Adresse</h2>
+        <div role="radiogroup" aria-label="Adresse" style="margin-top: 8px">
+          <button type="button" role="radio" aria-checked="true" class="opt on" onClick="{{ close }}"><span class="radio"></span><span><b style="display: block">Maison · Bastos</b><span style="font-size: 13px; color: #5D6673">Rue 1.839, portail bleu après la pharmacie · Aïcha N. · 6 90 12 34 56</span></span><span></span></button>
+          <button type="button" role="radio" aria-checked="false" class="opt" onClick="{{ close }}"><span class="radio"></span><span><b style="display: block">Bureau · Centre administratif</b><span style="font-size: 13px; color: #5D6673">Immeuble Ministère, 3e étage · en semaine</span></span><span></span></button>
+        </div>
+        <div class="df"><a class="btn btn-line" href="Compte.dc.html">+ Nouvelle adresse</a></div>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ is.pay }}" hint-placeholder-val="{{ false }}">
+    <div class="overlay"><button type="button" class="backdrop" aria-label="Fermer" tabindex="-1" onClick="{{ close }}"></button>
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="d-pay">
+        <div class="handle" aria-hidden="true"></div>
+        <h2 class="dt" id="d-pay">Payer avec</h2>
+        <p class="dd">Vous validez sur votre téléphone. Binah Shelf ne voit jamais votre code secret.</p>
+        <div role="radiogroup" aria-label="Moyen de paiement" style="margin-top: 8px">
+          <sc-for list="{{ pays }}" as="o" hint-placeholder-count="2"><button type="button" role="radio" aria-checked="{{ o.checked }}" class="opt opt2 {{ o.on }}" onClick="{{ o.pick }}"><span class="radio"></span><span class="ab" style="background: {{ o.bg }}; color: {{ o.fg }}">{{ o.ab }}</span><span><b style="display: block">{{ o.t }}</b><span style="font-size: 13px; color: #5D6673">{{ o.num }} · {{ o.d }}</span></span></button></sc-for>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"sheet":{"editor":"enum","options":["","mode","adr","pay"],"default":""},"$preview":{"width":390,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { sheet: (props && props.sheet) || '', mode: 0, pay: 0 }; }
+  renderVals() {
+    var self = this, s = this.state.sheet, m = this.state.mode, p = this.state.pay;
+    var fmt = function (n) { return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' '); };
+    var M = [
+      { t: 'Livraison par la boutique', d: 'Bastos et quartiers voisins · demain avant 18 h', fee: 1000, short: 'Livraison' },
+      { t: 'Coursier partenaire', d: 'Partout à Yaoundé · sous 48 h', fee: 2000, short: 'Coursier' },
+      { t: 'Retrait à la boutique', d: 'Rue 1.839, Bastos · dès demain 9 h', fee: 0, short: 'Retrait' }
+    ];
+    var P = [
+      { t: 'Orange Money', d: 'validation avec #150#', ab: 'OM', bg: '#11151B', fg: '#FF7900', num: '6 90 •• •• 56' },
+      { t: 'MTN Mobile Money', d: 'validation avec *126#', ab: 'MoMo', bg: '#FFCB05', fg: '#11151B', num: '6 77 •• •• 12' }
+    ];
+    var op = function (k) { return function () { self.setState({ sheet: k }); }; };
+    return {
+      open: { mode: op('mode'), adr: op('adr'), pay: op('pay') },
+      is: { mode: s === 'mode', adr: s === 'adr', pay: s === 'pay' },
+      close: function () { self.setState({ sheet: '' }); },
+      modes: M.map(function (x, i) { return Object.assign({}, x, { p: x.fee ? fmt(x.fee) + ' F' : 'Gratuit', on: i === m ? 'on' : '', checked: i === m ? 'true' : 'false', pick: function () { self.setState({ mode: i, sheet: '' }); } }); }),
+      pays: P.map(function (x, i) { return Object.assign({}, x, { on: i === p ? 'on' : '', checked: i === p ? 'true' : 'false', pick: function () { self.setState({ pay: i, sheet: '' }); } }); }),
+      isDelivery: m !== 2,
+      modeName: M[m].t, modeShort: M[m].short,
+      modeFee: M[m].fee ? fmt(M[m].fee) + ' F' : 'Gratuit',
+      total: fmt(13000 + M[m].fee),
+      payName: P[p].t, payNum: P[p].num
+    };
+  }
+}
+</script>
+</body>
+</html>

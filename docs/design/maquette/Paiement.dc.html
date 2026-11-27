@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Binah Shelf — Paiement en cours</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./binah.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@300..700&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#F7F8FA}
+a{color:#11151B}a:hover{color:#1A4F86}
+.payhero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr);gap:64px;align-items:center}
+.phone{position:relative;width:300px;height:560px;margin:0 auto;border-radius:48px;background:linear-gradient(160deg,#FF9A3C,#2563A6 55%,#3A1A10);box-shadow:inset 0 0 0 10px #11151B,0 40px 60px -30px rgb(17 21 27/.6);overflow:hidden}
+.phone .ussd{position:absolute;left:26px;right:26px;top:170px;border-radius:22px;padding:20px;color:#11151B}
+.pulse{animation:pulse 1.8s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgb(176 67 42/.35)}50%{box-shadow:0 0 0 12px rgb(176 67 42/0)}}
+.timer{font:500 44px var(--mono);letter-spacing:-.03em}
+.okmark{width:64px;height:64px;border-radius:99px;background:#2C6A3E;color:#fff;display:inline-flex;align-items:center;justify-content:center}
+@media (max-width:900px){.payhero{grid-template-columns:minmax(0,1fr);gap:30px}.phone{width:240px;height:420px;border-radius:40px}.phone .ussd{top:110px;left:18px;right:18px;padding:16px}}
+</style>
+</helmet>
+<div class="k">
+<dc-import name="Nav" active="" cart="{{ 2 }}" hint-size="100%,70px"></dc-import>
+
+<section style="padding: 56px 0 80px">
+  <div class="wrap payhero">
+    <div>
+      <span class="status wait">Paiement en attente</span>
+      <h1 class="h2" style="margin-top: 18px">Validez sur votre téléphone.</h1>
+      <p style="font-size: 17px; color: #343B46; margin-top: 16px; max-width: 520px">Orange Money vous envoie une demande de <b class="price" style="font-size: 17px">14 000 F</b> au <span class="mono">6 90 12 34 56</span>. Entrez votre code secret pour confirmer.</p>
+      <ol class="tl" style="margin-top: 34px; max-width: 480px">
+        <li class="done"><span class="dot"></span><b>Demande envoyée à Orange Money</b><div class="when">14:02</div></li>
+        <li class="now"><span class="dot pulse"></span><b>En attente de votre code secret</b><div style="font-size: 13.5px; color: #5D6673">La page se met à jour toute seule.</div></li>
+        <li><span class="dot"></span><span style="color: #5D6673">Paiement confirmé par Orange Money</span></li>
+      </ol>
+      <div style="display: flex; align-items: baseline; gap: 14px; margin-top: 18px; padding-top: 18px; border-top: 1px solid #DDE2E9">
+        <span class="timer" aria-label="12 minutes et 41 secondes restantes">12:41</span>
+        <span style="font-size: 13.5px; color: #5D6673">avant que vos livres soient remis en rayon</span>
+      </div>
+      <div style="display: flex; gap: 18px; flex-wrap: wrap; margin-top: 24px; font-size: 14px">
+        <button type="button" class="ghost-link">Je n'ai rien reçu : renvoyer</button>
+        <span style="color: #5D6673">ou composez <span class="mono" style="color: #11151B">#150*50#</span></span>
+        <a class="ghost-link" href="Checkout.dc.html">Changer de moyen de paiement</a>
+      </div>
+    </div>
+    <div aria-hidden="true">
+      <div class="phone">
+        <div class="ussd glass" style="background-color: rgb(255 255 255 / .78)">
+          <div style="font: 600 12px var(--sans); letter-spacing: .06em; text-transform: uppercase; color: #1A4F86">Orange Money</div>
+          <p style="font-size: 14.5px; margin-top: 10px; line-height: 1.45">Confirmez le paiement de <b>14 000 FCFA</b> à <b>KALARA</b>, réf. BNH-0482. Entrez votre code secret :</p>
+          <div style="height: 40px; border-radius: 10px; background: #fff; margin-top: 12px; box-shadow: inset 0 0 0 1px #B7BFCA; display: flex; align-items: center; padding: 0 12px; font: 500 18px var(--mono); letter-spacing: .3em">••••</div>
+          <div style="display: flex; justify-content: space-between; margin-top: 14px; font-weight: 600; font-size: 14px"><span>Annuler</span><span style="color: #1A4F86">Envoyer</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section style="padding: 0 0 100px">
+  <div class="wrap">
+    <div class="eyebrow" style="padding-top: 22px; border-top: 2px solid #11151B">Écran suivant · paiement confirmé</div>
+    <div class="split" style="margin-top: 30px; align-items: start">
+      <div>
+        <span class="okmark" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m5 12 5 5 9-10"></path></svg></span>
+        <h2 class="h2" style="margin-top: 18px">C'est payé.<br>Page 237 prépare vos livres.</h2>
+        <p style="font-size: 16px; color: #343B46; margin-top: 16px; max-width: 520px">Commande <span class="mono">BNH-2611-0482</span>. Vous recevrez un SMS quand le colis partira. Votre argent reste de côté jusqu'à la remise.</p>
+        <div style="display: flex; gap: 12px; flex-wrap: wrap; margin-top: 26px">
+          <a class="btn btn-ink" href="Suivi.dc.html">Suivre ma commande</a>
+          <a class="btn btn-line" href="Recherche.dc.html">Continuer mes recherches</a>
+        </div>
+      </div>
+      <div>
+        <div class="sectitle">Ce qui va se passer</div>
+        <ol class="tl">
+          <li class="done"><span class="dot"></span><b>Paiement confirmé</b><div class="when">aujourd'hui, 14:04</div></li>
+          <li><span class="dot"></span><b>Page 237 accepte et prépare</b><div style="font-size: 13.5px; color: #5D6673">sous 24 h</div></li>
+          <li><span class="dot"></span><b>Votre code à 4 chiffres apparaît</b><div style="font-size: 13.5px; color: #5D6673">quand le colis est prêt à être remis</div></li>
+          <li><span class="dot"></span><b>Livraison demain, 10 h – 13 h</b><div style="font-size: 13.5px; color: #5D6673">vous vérifiez les livres, puis vous donnez le code</div></li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</section>
+<dc-import name="Tabbar" active="panier" hint-size="100%,92px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1500}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

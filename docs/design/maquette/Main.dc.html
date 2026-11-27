@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Binah Shelf — Accueil</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./binah.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@300..700&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#F7F8FA}
+a{color:#11151B}a:hover{color:#1A4F86}
+.hero{position:relative;overflow:hidden;padding:48px 0 28px}
+.herogrid{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);gap:64px;align-items:end}
+.hero-h{font-family:var(--serif);font-weight:400;font-size:clamp(54px,7.2vw,112px);line-height:.9;letter-spacing:-0.025em}
+.hero-h em{font-style:italic;color:var(--laterite)}
+.lamp{position:absolute;width:980px;height:980px;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(closest-side,rgb(245 194 142/.6),rgb(240 155 190/.22) 52%,rgb(183 198 224/.08) 72%,transparent);pointer-events:none;transition:left .3s ease-out,top .3s ease-out;z-index:0}
+.lamp.idle{animation:drift 16s ease-in-out infinite alternate}
+@keyframes drift{0%{left:72%;top:30%}35%{left:40%;top:58%}70%{left:82%;top:66%}100%{left:55%;top:38%}}
+.draw{stroke-dasharray:3000;stroke-dashoffset:3000;animation:draw 2.6s cubic-bezier(.6,0,.2,1) forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.w1{animation-delay:.05s}.w2{animation-delay:.25s}.w3{animation-delay:.45s}.w4{animation-delay:.6s}.w5{animation-delay:.75s}
+.drop{animation:drop .95s cubic-bezier(.3,1.25,.5,1) both}
+@keyframes drop{0%{transform:translateY(-600px);opacity:0}55%{opacity:1}72%{transform:translateY(10px)}86%{transform:translateY(-5px)}100%{transform:none}}
+.s1{animation-delay:1.1s}.s2{animation-delay:1.3s}.s3{animation-delay:1.45s}.s4{animation-delay:1.6s}.s5{animation-delay:1.75s}.s6{animation-delay:2.1s}
+.lift{transition:transform .4s cubic-bezier(.2,1.5,.4,1)}
+.ribbon{transform-box:view-box;transform-origin:1352px 188px;animation:sway 3.4s ease-in-out 2.4s infinite alternate}
+@keyframes sway{from{transform:rotate(-5deg)}to{transform:rotate(6deg)}}
+.shelfbox{position:relative;z-index:1;cursor:default}
+.shelfline{height:2px;background:#11151B;border-radius:2px}
+.tip{position:absolute;transform:translate(-50%,-100%);width:260px;padding:14px 16px;border-radius:16px;pointer-events:none;z-index:3}
+.offer{display:grid;grid-template-columns:44px minmax(0,1fr) auto auto;gap:16px;align-items:center;padding:16px 18px;border-radius:16px;background:#fff;box-shadow:inset 0 0 0 1px var(--line)}
+.offer:hover{box-shadow:inset 0 0 0 1px var(--ink)}
+.step{position:relative;padding:28px;border-radius:24px;background:#fff;box-shadow:inset 0 0 0 1px var(--line);min-height:340px;display:flex;flex-direction:column;gap:14px}
+.stepn{font-family:var(--serif);font-size:96px;line-height:.8;color:var(--laterite)}
+.digit{width:54px;height:66px;border-radius:14px;display:inline-flex;align-items:center;justify-content:center;font:500 30px var(--mono);background:var(--paper-2);box-shadow:inset 0 0 0 1px var(--line-2)}
+.storefront{height:150px;border-radius:16px 16px 0 0;display:flex;align-items:flex-end;gap:5px;padding:0 18px;overflow:hidden;position:relative}
+.storefront::after{content:"";position:absolute;left:0;right:0;bottom:0;height:8px;background:#11151B;opacity:.85}
+.sp{width:20px;border-radius:3px 3px 0 0;box-shadow:inset 0 0 0 1px rgb(17 21 27/.5)}
+.p2band{position:relative;overflow:hidden;border-radius:32px;padding:56px;background:#2A231C}
+.p2band .blob{position:absolute;border-radius:40px;filter:blur(2px)}
+.p2card{position:relative;border-radius:24px;padding:26px;display:flex;flex-direction:column;gap:12px;min-height:240px;text-decoration:none;color:#fff}
+.seller{border-radius:32px;background:#11151B;color:#F7F8FA;padding:64px;position:relative;overflow:hidden}
+@media (max-width:900px){.herogrid{grid-template-columns:minmax(0,1fr);gap:22px}.offer{grid-template-columns:40px minmax(0,1fr) auto}.offer .hide-md{display:none}.p2band,.seller{padding:32px 22px;border-radius:24px}}
+@media (max-width:700px){.hero{padding-top:28px}.tip{width:210px}.step{min-height:0}.stepn{font-size:72px}}
+</style>
+</helmet>
+<div class="k">
+
+<header class="glass-bar" style="position: sticky; top: 0; z-index: 50">
+  <div class="wrap" style="display: flex; align-items: center; gap: 20px; height: 70px">
+    <a href="Main.dc.html" style="display: flex; align-items: center; gap: 10px; text-decoration: none">
+      <svg viewBox="0 0 100 100" width="36" height="36" aria-hidden="true"><g transform="translate(-0.5 0.5)"><defs><clipPath id="bsm-main"><rect x="25" y="26" width="16" height="60" rx="3" transform="rotate(-12 25 86)"/><rect x="44" y="22" width="16" height="64" rx="3"/><rect x="65" y="34" width="16" height="52" rx="3"/></clipPath></defs><g clip-path="url(#bsm-main)"><circle cx="25" cy="86" r="104" fill="#0B2545"/><circle cx="25" cy="86" r="90" fill="#123A66"/><circle cx="25" cy="86" r="76" fill="#1A4F86"/><circle cx="25" cy="86" r="62" fill="#2563A6"/><circle cx="25" cy="86" r="49" fill="#3A7DC0"/><circle cx="25" cy="86" r="37" fill="#5E9AD3"/><circle cx="25" cy="86" r="25" fill="#8DBAE3"/><circle cx="25" cy="86" r="13" fill="#C4DCF1"/></g><circle cx="82" cy="20" r="7" fill="#D93A26"/></g></svg>
+      <span class="serif" style="font-size: 30px; line-height: 1"><span style="color: inherit">Bi</span><span style="color: #1A4F86">Shlf</span></span>
+    </a>
+    <nav class="hide-sm" aria-label="Principale" style="display: flex; gap: 2px; margin-left: 18px">
+      <a class="navl" href="Recherche.dc.html">Livres</a>
+      <a class="navl" href="Libraires.dc.html">Libraires</a>
+      <a class="navl" href="Agenda.dc.html">Sorties <span class="p2">P2</span></a>
+    </nav>
+    <div style="flex: 1"></div>
+    <a class="navl hide-sm" href="Vendre.dc.html">Vendre sur Binah Shelf</a>
+    <a class="iconbtn show-sm" href="Recherche.dc.html" aria-label="Rechercher"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg></a>
+    <a class="iconbtn hide-sm" href="Favoris.dc.html" aria-label="Favoris"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"></path></svg></a>
+    <a class="btn btn-line btn-sm" href="Panier.dc.html" aria-label="Panier, 2 livres"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8L5 8Z"></path><path d="M9 10V6a3 3 0 0 1 6 0v4"></path></svg><span class="num">2</span></a>
+    <a class="btn btn-ink btn-sm hide-sm" href="Connexion.dc.html">Se connecter</a>
+  </div>
+</header>
+
+<section class="hero" onPointerMove="{{ onMove }}" onPointerLeave="{{ onLeave }}">
+  <div class="{{ lampCls }}" style="left: {{ lx }}%; top: {{ ly }}%" aria-hidden="true"></div>
+  <div class="wrap" style="position: relative; z-index: 1">
+    <div class="herogrid">
+      <div>
+        <span class="glass rise" style="display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border-radius: 999px; font-size: 13px; font-weight: 500; color: #343B46"><span style="width: 7px; height: 7px; border-radius: 99px; background: #2563A6"></span>Livres neufs &amp; d'occasion · Yaoundé et Douala</span>
+        <h1 class="hero-h rise d1" style="margin-top: 22px">Tous les livres du pays, <em>sur une seule étagère.</em></h1>
+      </div>
+      <div class="rise d2" style="padding-bottom: 10px">
+        <p style="font-size: 17px; line-height: 1.55; color: #343B46; max-width: 470px">Les librairies et bouquinistes publient leurs vrais exemplaires, avec leurs photos et leurs prix. Vous voyez l’exemplaire que vous recevrez, vous commandez à la boutique, vous payez sur Binah Shelf.</p>
+        <div class="glass" role="search" style="display: flex; align-items: center; gap: 12px; height: 64px; padding: 8px 8px 8px 22px; border-radius: 999px; margin-top: 26px">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#11151B" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+          <label for="q" class="sr">Rechercher un livre</label>
+          <input id="q" type="search" placeholder="Titre, auteur, ISBN, éditeur…" style="flex: 1; min-width: 0; border: 0; background: transparent; font: 15.5px var(--sans); color: #11151B; outline: none">
+          <a class="btn btn-accent" href="Recherche.dc.html">Rechercher</a>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px">
+          <a class="chip" href="Recherche.dc.html">Programme de 3e</a>
+          <a class="chip" href="Recherche.dc.html">Littérature camerounaise</a>
+          <a class="chip" href="Recherche.dc.html">Développement personnel</a>
+          <a class="chip" href="Recherche.dc.html">BD &amp; mangas</a>
+          <a class="chip hide-sm" href="Recherche.dc.html">En anglais</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="shelfbox" style="margin-top: 44px" onPointerMove="{{ onShelf }}">
+      <svg viewBox="0 0 1400 430" style="width: 100%; height: auto; display: block; overflow: visible" role="img" aria-label="Le mot Binah Shelf, écrit avec des lettres et des livres posés sur une étagère">
+        <g font-family="Instrument Serif, Georgia, serif" font-size="380" fill="#F7F8FA" stroke="#11151B" stroke-width="1.7" text-anchor="middle">
+          <text class="draw w1" x="118" y="420">K</text>
+          <text class="draw w2" x="330" y="420">a</text>
+          <text class="draw w3" x="590" y="420">a</text>
+          <text class="draw w4" x="762" y="420">r</text>
+          <text class="draw w5" x="935" y="420">a</text>
+        </g>
+
+        <g class="drop s1"><g class="lift" style="transform: translateY({{ s0 }}px)">
+          <rect x="430" y="90" width="58" height="330" rx="4" fill="#F09BBE" stroke="#11151B" stroke-width="1.7"></rect>
+          <line x1="430" x2="488" y1="120" y2="120" stroke="#11151B" stroke-width="1.2"></line>
+          <line x1="430" x2="488" y1="390" y2="390" stroke="#11151B" stroke-width="1.2"></line>
+          <text x="459" y="255" transform="rotate(-90 459 255)" text-anchor="middle" dominant-baseline="middle" font-family="Geist, sans-serif" font-size="13" font-weight="600" letter-spacing="2.4" fill="#11151B">LES IMPATIENTES</text>
+        </g></g>
+
+        <g class="drop s2"><g class="lift" style="transform: translateY({{ s1 }}px)">
+          <rect x="1045" y="130" width="62" height="290" rx="4" fill="#B7C6E0" stroke="#11151B" stroke-width="1.7"></rect>
+          <rect x="1045" y="156" width="62" height="16" fill="#11151B" opacity=".85"></rect>
+          <text x="1076" y="290" transform="rotate(-90 1076 290)" text-anchor="middle" dominant-baseline="middle" font-family="Geist, sans-serif" font-size="13" font-weight="600" letter-spacing="2.4" fill="#11151B">VILLE CRUELLE</text>
+        </g></g>
+
+        <g class="drop s3"><g class="lift" style="transform: translateY({{ s2 }}px)">
+          <g transform="rotate(12.8 1172 420)">
+            <rect x="1118" y="180" width="54" height="240" rx="4" fill="#A9CBEE" stroke="#11151B" stroke-width="1.7"></rect>
+            <line x1="1118" x2="1172" y1="206" y2="206" stroke="#11151B" stroke-width="1.2"></line>
+            <text x="1145" y="308" transform="rotate(-90 1145 308)" text-anchor="middle" dominant-baseline="middle" font-family="Geist, sans-serif" font-size="13" font-weight="600" letter-spacing="2.4" fill="#11151B">PETIT PAYS</text>
+          </g>
+        </g></g>
+
+        <g class="drop s4"><g class="lift" style="transform: translateY({{ s3 }}px)">
+          <rect x="1225" y="120" width="56" height="300" rx="4" fill="#E3E8EE" stroke="#11151B" stroke-width="1.7"></rect>
+          <circle cx="1253" cy="152" r="9" fill="none" stroke="#11151B" stroke-width="1.2"></circle>
+          <text x="1253" y="290" transform="rotate(-90 1253 290)" text-anchor="middle" dominant-baseline="middle" font-family="Geist, sans-serif" font-size="13" font-weight="600" letter-spacing="2.4" fill="#11151B">AMERICANAH</text>
+        </g></g>
+
+        <g class="drop s5"><g class="lift" style="transform: translateY({{ s4 }}px)">
+          <path class="ribbon" d="M1338 197 C1340 182 1350 178 1356 186 L1361 262 L1356 255 L1351 263 L1347 196 Z" fill="#2563A6" stroke="#11151B" stroke-width="1.2"></path>
+          <rect x="1290" y="195" width="62" height="225" rx="4" fill="#BCD0A4" stroke="#11151B" stroke-width="1.7"></rect>
+          <line x1="1290" x2="1352" y1="222" y2="222" stroke="#11151B" stroke-width="1.2"></line>
+          <line x1="1290" x2="1352" y1="228" y2="228" stroke="#11151B" stroke-width="1.2"></line>
+          <text x="1321" y="320" transform="rotate(-90 1321 320)" text-anchor="middle" dominant-baseline="middle" font-family="Geist, sans-serif" font-size="13" font-weight="600" letter-spacing="2.4" fill="#11151B">L'ENFANT NOIR</text>
+        </g></g>
+
+        <g class="drop s6" fill="none" stroke="#11151B" stroke-width="1.7">
+          <circle cx="912" cy="236" r="19" fill="rgb(183 198 224 / .35)"></circle>
+          <circle cx="960" cy="236" r="19" fill="rgb(183 198 224 / .35)"></circle>
+          <path d="M931 233 q5 -6 10 0"></path>
+          <path d="M893 232 l-22 -8"></path>
+        </g>
+      </svg>
+      <sc-if value="{{ showTip }}" hint-placeholder-val="{{ false }}">
+        <div class="tip glass-panel" style="left: {{ tipLeft }}%; top: {{ tipTop }}%">
+          <div class="serif" style="font-size: 24px; line-height: 1.05">{{ tipTitle }}</div>
+          <div style="font-size: 12.5px; color: #5D6673; margin-top: 4px">{{ tipSub }}</div>
+          <div style="font-size: 12.5px; font-weight: 600; margin-top: 10px; color: #1A4F86">Voir le livre →</div>
+        </div>
+      </sc-if>
+    </div>
+    <div class="shelfline" aria-hidden="true"></div>
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 14px; font-size: 13px; color: #5D6673">
+      <span class="hide-sm">Passez sur l'étagère : chaque livre sort du rayon.</span>
+      <a href="#semaine" style="display: inline-flex; align-items: center; gap: 6px; text-decoration: none; color: #343B46">Faites défiler <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"></path></svg></a>
+    </div>
+  </div>
+</section>
+
+<section id="semaine" style="padding: 110px 0 40px">
+  <div class="wrap">
+    <div class="sechead">
+      <div>
+        <div class="eyebrow">Arrivés cette semaine</div>
+        <h2 class="h2" style="margin-top: 12px">Fraîchement posés<br>sur les étagères</h2>
+      </div>
+      <a class="more" href="Recherche.dc.html">Tout le catalogue →</a>
+    </div>
+    <div class="g6">
+      <sc-for list="{{ week }}" as="b" hint-placeholder-count="6">
+        <a class="booklink" href="Livre.dc.html">
+          <div class="stand">
+            <div class="amb" style="background: {{ b.amb }}"></div>
+            <div class="photo {{ b.kind }}" style="background: {{ b.bg }}">
+              <div class="cov {{ b.motif }}" style="background: {{ b.color }}; color: {{ b.fg }}; --motif: {{ b.mc }}">
+                <div class="t">{{ b.title }}</div>
+                <div class="a">{{ b.author }}</div>
+              </div>
+            </div>
+            <sc-if value="{{ b.used }}" hint-placeholder-val="{{ false }}">
+              <span class="tag glass-dark"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4Z"></path><circle cx="12" cy="13" r="3.5"></circle></svg>Photo de l'exemplaire</span>
+              <span class="count glass-dark">1/{{ b.photos }}</span>
+            </sc-if>
+            <sc-if value="{{ b.isNew }}" hint-placeholder-val="{{ true }}">
+              <span class="tag glass" style="color: #2C6A3E">Neuf</span>
+            </sc-if>
+          </div>
+          <div class="bookmeta">
+            <div class="bt">{{ b.title }}</div>
+            <div class="ba">{{ b.author }}</div>
+            <div class="bp"><span class="price">{{ b.price }} F</span><span style="font-size: 12px; color: #5D6673">{{ b.shop }}</span></div>
+          </div>
+        </a>
+      </sc-for>
+    </div>
+  </div>
+</section>
+
+<section style="padding: 110px 0">
+  <div class="wrap split" style="align-items: center">
+    <div style="position: relative">
+      <div class="stand" style="max-width: 520px; border-radius: 28px">
+        <div class="amb" style="background: repeating-linear-gradient(94deg, rgb(0 0 0 / .07) 0 2px, transparent 2px 13px), linear-gradient(165deg, #8796AD, #56637A 55%, #3B4656)"></div>
+        <div class="photo p-land" style="background: repeating-linear-gradient(94deg, rgb(0 0 0 / .07) 0 2px, transparent 2px 13px), linear-gradient(165deg, #8796AD, #56637A 55%, #3B4656)">
+          <div class="cov m-sun" style="background: #123A66; color: #EAF1FA; --motif: #E0A33A">
+            <div class="t">Les Impatientes</div>
+            <div class="a">Djaïli Amadou Amal</div>
+          </div>
+        </div>
+        <span class="tag glass-dark" style="left: 18px; top: 18px">Photo de l'exemplaire</span>
+        <span class="count glass-dark" style="right: 18px; bottom: 18px">1/4</span>
+      </div>
+      <div class="glass-panel hide-sm" style="position: absolute; right: -10px; bottom: 60px; width: 250px; border-radius: 18px; padding: 16px 18px">
+        <div class="eyebrow" style="font-size: 10.5px">Défaut signalé · photo 4</div>
+        <div class="serif" style="font-size: 22px; line-height: 1.1; margin-top: 6px">Un nom au stylo sur la page de garde</div>
+        <div style="font-size: 12.5px; color: #5D6673; margin-top: 6px">Aucune autre marque</div>
+      </div>
+    </div>
+    <div>
+      <div class="eyebrow">Le principe de Binah Shelf</div>
+      <h2 class="h2" style="margin-top: 12px">Vous voyez l'exemplaire,<br>pas seulement le titre.</h2>
+      <p style="font-size: 16.5px; color: #343B46; margin-top: 20px; max-width: 520px">Chaque libraire photographie le livre qu'il vous enverra, décrit son état et montre ses défauts. Ce que vous voyez, c'est ce que vous ouvrez à la remise.</p>
+      <div style="margin-top: 30px; border-top: 2px solid #11151B">
+        <div style="display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 18px; padding: 16px 0; border-bottom: 1px solid #DDE2E9"><span class="mono" style="font-size: 12.5px; color: #5D6673">L'état</span><span><span class="cond">Très bon état</span> <span style="font-size: 14px; color: #343B46; margin-left: 6px">lu avec soin, sans annotation</span></span></div>
+        <div style="display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 18px; padding: 16px 0; border-bottom: 1px solid #DDE2E9"><span class="mono" style="font-size: 12.5px; color: #5D6673">Les photos</span><span style="font-size: 14.5px">4 photos : couverture, dos, tranche, défaut entouré</span></div>
+        <div style="display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 18px; padding: 16px 0; border-bottom: 1px solid #DDE2E9"><span class="mono" style="font-size: 12.5px; color: #5D6673">La boutique</span><span style="font-size: 14.5px"><b>Les Bouquins d'Essos</b> · prêt aujourd'hui · <span class="price">4 500 F</span></span></div>
+      </div>
+      <a class="btn btn-ink" href="Livre.dc.html" style="margin-top: 26px">Voir ce livre</a>
+    </div>
+  </div>
+</section>
+
+<section style="padding: 40px 0 110px">
+  <div class="wrap">
+    <div class="sechead">
+      <div>
+        <div class="eyebrow">Comment ça marche</div>
+        <h2 class="h2" style="margin-top: 12px">Commander, sans<br>envoyer dix messages</h2>
+      </div>
+    </div>
+    <div class="g3">
+      <div class="step">
+        <span class="stepn">01</span>
+        <h3 class="h3">Cherchez</h3>
+        <p style="color: #343B46">Par titre, auteur, ISBN ou thème. Vous voyez tout de suite qui l'a, dans quel état, à quel prix et près de chez vous.</p>
+        <div style="flex: 1"></div>
+        <div style="display: flex; align-items: center; gap: 10px; height: 48px; font-size: 15px; color: #343B46; border-bottom: 1.5px solid #11151B"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>Une vie de boy</div>
+      </div>
+      <div class="step">
+        <span class="stepn">02</span>
+        <h3 class="h3">Commandez à une boutique</h3>
+        <p style="color: #343B46">Un panier, une boutique. Vous choisissez la livraison ou le retrait, et vous payez sur Binah Shelf. L'argent attend que vous ayez votre livre.</p>
+        <div style="flex: 1"></div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap"><span class="chip on">Livraison · 1 500 F</span><span class="chip">Retrait en boutique</span></div>
+      </div>
+      <div class="step">
+        <span class="stepn">03</span>
+        <h3 class="h3">Vérifiez, puis donnez le code</h3>
+        <p style="color: #343B46">À la remise, vous ouvrez le colis. Si tout est conforme, vous donnez votre code à 4 chiffres. Pas avant.</p>
+        <div style="flex: 1"></div>
+        <div style="display: flex; gap: 18px" aria-label="Exemple de code : 4 7 1 9">
+          <span class="digit" style="background: transparent; box-shadow: none; width: auto; height: 48px; font-size: 40px; border-bottom: 1.5px solid #11151B; border-radius: 0; padding: 0 4px">4</span>
+          <span class="digit" style="background: transparent; box-shadow: none; width: auto; height: 48px; font-size: 40px; border-bottom: 1.5px solid #11151B; border-radius: 0; padding: 0 4px">7</span>
+          <span class="digit" style="background: transparent; box-shadow: none; width: auto; height: 48px; font-size: 40px; border-bottom: 1.5px solid #11151B; border-radius: 0; padding: 0 4px">1</span>
+          <span class="digit" style="background: transparent; box-shadow: none; width: auto; height: 48px; font-size: 40px; border-bottom: 1.5px solid #11151B; border-radius: 0; padding: 0 4px">9</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section style="padding: 0 0 110px">
+  <div class="wrap">
+    <div class="sechead">
+      <div>
+        <div class="eyebrow">Ils vendent sur Binah Shelf</div>
+        <h2 class="h2" style="margin-top: 12px">Les libraires</h2>
+      </div>
+      <a class="more" href="Libraires.dc.html">Toutes les boutiques →</a>
+    </div>
+    <div class="g4">
+      <sc-for list="{{ stores }}" as="s" hint-placeholder-count="4">
+        <a class="card" href="Boutique.dc.html" style="text-decoration: none; display: block; overflow: hidden">
+          <div class="storefront" style="background: {{ s.bg }}">
+            <sc-for list="{{ s.spines }}" as="p" hint-placeholder-count="9">
+              <span class="sp" style="height: {{ p.h }}px; background: {{ p.c }}"></span>
+            </sc-for>
+          </div>
+          <div style="padding: 16px 0 0; display: flex; flex-direction: column; gap: 4px">
+            <div style="display: flex; align-items: center; gap: 10px">
+              <span class="avatar" style="width: 36px; height: 36px; background: {{ s.av }}">{{ s.ini }}</span>
+              <span style="min-width: 0"><span style="display: block; font-weight: 600">{{ s.name }}</span><span style="display: block; font-size: 12.5px; color: #5D6673">{{ s.where }}</span></span>
+            </div>
+            <div style="font-size: 13px; color: #343B46; margin-top: 8px">{{ s.tags }}</div>
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 10px">
+              <span class="price" style="font-size: 13px">{{ s.count }} livres</span>
+              <span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600">Suivre <span class="p2">P2</span></span>
+            </div>
+          </div>
+        </a>
+      </sc-for>
+    </div>
+  </div>
+</section>
+
+<section style="padding: 0 0 110px">
+  <div class="wrap">
+    <div class="p2band">
+      <div class="blob" style="width: 120px; height: 420px; left: 6%; top: -40px; background: #F09BBE; transform: rotate(14deg)"></div>
+      <div class="blob" style="width: 140px; height: 380px; left: 34%; top: 80px; background: #A9CBEE; transform: rotate(-10deg)"></div>
+      <div class="blob" style="width: 110px; height: 460px; left: 62%; top: -60px; background: #B7C6E0; transform: rotate(8deg)"></div>
+      <div class="blob" style="width: 130px; height: 360px; left: 86%; top: 60px; background: #BCD0A4; transform: rotate(-16deg)"></div>
+      <div style="position: relative">
+        <span class="p2" style="background: rgb(255 255 255/.85)">Phase 2</span>
+        <h2 class="h2" style="color: #fff; margin-top: 16px; max-width: 760px">Bientôt : les libraires en vidéo, les sorties, la carte.</h2>
+        <div class="g3" style="margin-top: 40px">
+          <a class="p2card glass-dark" href="Clips-mobile.dc.html">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="3"></rect><path d="m10.5 9 4 3-4 3Z" fill="currentColor"></path></svg>
+            <h3 class="h3">Clips</h3>
+            <p style="color: rgb(255 255 255/.8)">Les libraires présentent leurs arrivages en 30 secondes. Vous suivez ceux que vous aimez.</p>
+          </a>
+          <a class="p2card glass-dark" href="Agenda.dc.html">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"></rect><path d="M3.5 10h17M8 3v4M16 3v4"></path></svg>
+            <h3 class="h3">Sorties littéraires</h3>
+            <p style="color: rgb(255 255 255/.8)">Dédicaces, salons, clubs de lecture : l'agenda du livre, ville par ville.</p>
+          </a>
+          <a class="p2card glass-dark" href="Agenda.dc.html">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Z"></path><circle cx="12" cy="9.5" r="2.5"></circle></svg>
+            <h3 class="h3">La carte</h3>
+            <p style="color: rgb(255 255 255/.8)">Les boutiques et points de retrait autour de vous, avec leurs horaires.</p>
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section style="padding: 0 0 90px">
+  <div class="wrap">
+    <div class="seller">
+      <svg viewBox="0 0 400 300" style="position: absolute; right: -20px; bottom: -6px; width: 420px; opacity: .9" aria-hidden="true" class="hide-sm">
+        <rect x="40" y="60" width="48" height="240" rx="4" fill="#F09BBE" stroke="#F7F8FA" stroke-width="1.5"></rect>
+        <rect x="96" y="20" width="56" height="280" rx="4" fill="#B7C6E0" stroke="#F7F8FA" stroke-width="1.5"></rect>
+        <rect x="160" y="90" width="44" height="210" rx="4" fill="#E3E8EE" stroke="#F7F8FA" stroke-width="1.5"></rect>
+        <g transform="rotate(14 262 300)"><rect x="214" y="70" width="48" height="230" rx="4" fill="#A9CBEE" stroke="#F7F8FA" stroke-width="1.5"></rect></g>
+        <rect x="290" y="40" width="58" height="260" rx="4" fill="#BCD0A4" stroke="#F7F8FA" stroke-width="1.5"></rect>
+      </svg>
+      <div style="position: relative; max-width: 640px">
+        <div class="eyebrow" style="color: #DDE2E9">Libraires, bouquinistes, revendeurs</div>
+        <h2 class="h2" style="margin-top: 14px">Ouvrez votre boutique en une après-midi.</h2>
+        <div style="display: flex; flex-direction: column; gap: 12px; margin-top: 28px; font-size: 16px; color: #E3E7EE">
+          <span style="display: flex; gap: 12px"><span style="color: #A9CBEE">—</span>Publication gratuite, sans abonnement pendant le lancement.</span>
+          <span style="display: flex; gap: 12px"><span style="color: #A9CBEE">—</span>5 % de commission pendant le pilote, seulement sur les livres remis.</span>
+          <span style="display: flex; gap: 12px"><span style="color: #A9CBEE">—</span>Vos photos, vos prix, votre stock. Vous gardez la main.</span>
+        </div>
+        <div style="display: flex; gap: 12px; flex-wrap: wrap; margin-top: 34px">
+          <a class="btn btn-accent btn-lg" href="Vendeur-inscription.dc.html">Ouvrir ma boutique</a>
+          <a class="btn btn-lg" href="Vendeur-ajout-mobile.dc.html" style="color: #F7F8FA; box-shadow: inset 0 0 0 1px rgb(247 248 250/.4)">Voir l'ajout d'un livre</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer style="border-top: 1px solid #DDE2E9; padding: 48px 0 40px">
+  <div class="wrap" style="display: flex; flex-wrap: wrap; gap: 40px; justify-content: space-between; align-items: flex-end">
+    <div>
+      <div style="display: flex; align-items: center; gap: 12px"><svg viewBox="0 0 100 100" width="64" height="64" aria-hidden="true"><g transform="translate(-0.5 0.5)"><defs><clipPath id="bsm-foot"><rect x="25" y="26" width="16" height="60" rx="3" transform="rotate(-12 25 86)"/><rect x="44" y="22" width="16" height="64" rx="3"/><rect x="65" y="34" width="16" height="52" rx="3"/></clipPath></defs><g clip-path="url(#bsm-foot)"><circle cx="25" cy="86" r="104" fill="#0B2545"/><circle cx="25" cy="86" r="90" fill="#123A66"/><circle cx="25" cy="86" r="76" fill="#1A4F86"/><circle cx="25" cy="86" r="62" fill="#2563A6"/><circle cx="25" cy="86" r="49" fill="#3A7DC0"/><circle cx="25" cy="86" r="37" fill="#5E9AD3"/><circle cx="25" cy="86" r="25" fill="#8DBAE3"/><circle cx="25" cy="86" r="13" fill="#C4DCF1"/></g><circle cx="82" cy="20" r="7" fill="#D93A26"/></g></svg><span class="serif" style="font-size: 64px; line-height: .9">Binah Shelf</span></div>
+      <p class="serif" style="font-size: 24px; margin-top: 14px"><em>Acquiers l’intelligence, un livre à la fois.</em></p>
+      <p style="color: #5D6673; margin-top: 6px; font-size: 13.5px">Binah : l’intelligence qui discerne. Chaque livre en donne une part.</p>
+    </div>
+    <nav aria-label="Pied de page" style="display: flex; gap: 48px; flex-wrap: wrap; font-size: 14px">
+      <div style="display: flex; flex-direction: column; gap: 8px"><span class="eyebrow">Lire</span><a href="Recherche.dc.html">Catalogue</a><a href="Boutique.dc.html">Libraires</a><a href="Commandes.dc.html">Mes commandes</a><a href="Demande.dc.html">Demander un livre</a></div>
+      <div style="display: flex; flex-direction: column; gap: 8px"><span class="eyebrow">Vendre</span><a href="Vendeur-inscription.dc.html">Ouvrir une boutique</a><a href="Vendre.dc.html">Tarifs du pilote</a><a href="Identite.dc.html">Règles des photos</a></div>
+      <div style="display: flex; flex-direction: column; gap: 8px"><span class="eyebrow">Binah Shelf</span><a href="Aide.dc.html">Aide</a><a href="Aide.dc.html">Litiges &amp; retours</a><a href="#">Données personnelles</a></div>
+    </nav>
+  </div>
+</footer>
+
+<nav class="tabbar glass" aria-label="Navigation mobile">
+  <a class="on" href="Main.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 11 12 4l8 7v9H4Z"></path></svg>Accueil</a>
+  <a href="Recherche.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>Chercher</a>
+  <a href="Libraires.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 9h16l-1-4H5Z"></path><path d="M5 9v11h14V9"></path><path d="M10 20v-6h4v6"></path></svg>Libraires</a>
+  <a href="Panier.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8L5 8Z"></path><path d="M9 10V6a3 3 0 0 1 6 0v4"></path></svg>Panier</a>
+  <a href="Commandes.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg>Compte</a>
+</nav>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":4300}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { hx: null, lx: null, ly: null };
+  }
+  renderVals() {
+    var s = this.state;
+    var SP = [
+      { cx: 459, top: 90, t: 'Les Impatientes', sub: 'Djaïli Amadou Amal · Page 237 · 7 500 F' },
+      { cx: 1076, top: 130, t: 'Ville cruelle', sub: 'Eza Boto · Les Bouquins d’Essos · 2 500 F' },
+      { cx: 1170, top: 185, t: 'Petit Pays', sub: 'Gaël Faye · Feuillets · 4 000 F' },
+      { cx: 1253, top: 120, t: 'Americanah', sub: 'Chimamanda N. Adichie · Le Comptoir d’Akwa · 8 500 F' },
+      { cx: 1321, top: 195, t: "L'Enfant noir", sub: 'Camara Laye · Kiosque Mokolo · 2 000 F' }
+    ];
+    var hit = -1;
+    if (s.hx != null) {
+      var x = s.hx * 1400, best = 52;
+      SP.forEach(function (p, i) { var d = Math.abs(p.cx - x); if (d < best) { best = d; hit = i; } });
+    }
+    var lift = function (i) { return hit === i ? -40 : 0; };
+    var tip = hit >= 0 ? SP[hit] : null;
+    var self = this;
+
+    var WOOD = 'repeating-linear-gradient(94deg, rgb(0 0 0 / .07) 0 2px, transparent 2px 13px), linear-gradient(165deg, #8796AD, #56637A 55%, #3B4656)';
+    var DARK = 'radial-gradient(110% 80% at 30% 15%, #4B5563, #1F2630 58%, #0D1117)';
+    var WAX = 'repeating-radial-gradient(circle at 20% 30%, #E2A23B 0 7px, #23407A 7px 13px, #C2482B 13px 19px, #F3E7D2 19px 24px)';
+    var week = [
+      { title: 'Les Impatientes', author: 'Djaïli Amadou Amal', kind: 'p-cover', color: '#123A66', fg: '#EAF1FA', motif: 'm-sun', mc: '#E0A33A', bg: 'transparent', amb: '#123A66', price: '7 500', shop: 'Page 237', used: false, isNew: true, photos: 1 },
+      { title: 'Ville cruelle', author: 'Eza Boto', kind: 'p-land', color: '#E6EBF1', fg: '#11151B', motif: 'm-frame', mc: '#2563A6', bg: WOOD, amb: WOOD, price: '2 500', shop: 'Les Bouquins d\'Essos', used: true, isNew: false, photos: 4 },
+      { title: 'Une vie de boy', author: 'Ferdinand Oyono', kind: 'p-dark', color: '#E6B84A', fg: '#11151B', motif: 'm-arch', mc: '#11151B', bg: DARK, amb: DARK, price: '3 000', shop: 'Kiosque Mokolo', used: true, isNew: false, photos: 3 },
+      { title: "La Saison de l'ombre", author: 'Léonora Miano', kind: 'p-cover', color: '#1F2C4F', fg: '#ECEFF3', motif: 'm-arch', mc: '#3B4C7E', bg: 'transparent', amb: '#1F2C4F', price: '9 000', shop: 'Le Comptoir d\'Akwa', used: false, isNew: true, photos: 1 },
+      { title: 'Petit Pays', author: 'Gaël Faye', kind: 'p-square', color: '#EEF2F7', fg: '#11151B', motif: 'm-band', mc: '#2E6B4F', bg: WAX, amb: WAX, price: '4 000', shop: 'Feuillets', used: true, isNew: false, photos: 2 },
+      { title: 'Americanah', author: 'Chimamanda N. Adichie', kind: 'p-cover', color: '#D8572F', fg: '#F2F7FD', motif: 'm-stripes', mc: 'rgb(255 255 255 / .2)', bg: 'transparent', amb: '#D8572F', price: '8 500', shop: 'Le Comptoir d\'Akwa', used: false, isNew: true, photos: 1 }
+    ];
+    var offers = [
+      { shop: 'Page 237', where: 'Bastos, Yaoundé', ini: 'P', av: '#A9CBEE', cond: 'Neuf', condCls: 'new', delay: 'prêt demain', price: '7 500' },
+      { shop: "Le Comptoir d'Akwa", where: 'Akwa, Douala', ini: 'CA', av: '#B7C6E0', cond: 'Neuf', condCls: 'new', delay: 'prêt sous 48 h', price: '7 800' },
+      { shop: "Les Bouquins d'Essos", where: 'Essos, Yaoundé', ini: 'BE', av: '#BCD0A4', cond: 'Très bon état', condCls: '', delay: "prêt aujourd'hui", price: '4 500' },
+      { shop: 'Feuillets', where: 'Bonapriso, Douala', ini: 'F', av: '#F09BBE', cond: 'Bon état', condCls: '', delay: 'prêt demain', price: '3 800' }
+    ];
+    var pal = ['#F09BBE', '#B7C6E0', '#E3E8EE', '#A9CBEE', '#BCD0A4', '#1F2C4F', '#123A66', '#F7F8FA', '#D8572F'];
+    var shelf = function (seed) {
+      var out = [];
+      for (var i = 0; i < 11; i++) { out.push({ h: 70 + ((i * 37 + seed * 23) % 60), c: pal[(i + seed) % pal.length] }); }
+      return out;
+    };
+    var stores = [
+      { name: 'Page 237', where: 'Bastos, Yaoundé', ini: 'P', av: '#A9CBEE', tags: 'Littérature · Jeunesse · Neuf', count: '412', bg: '#E6EEF8', spines: shelf(1) },
+      { name: "Les Bouquins d'Essos", where: 'Essos, Yaoundé', ini: 'BE', av: '#BCD0A4', tags: "Occasion · Scolaire · Classiques", count: '1 180', bg: '#E2EAD6', spines: shelf(3) },
+      { name: "Le Comptoir d'Akwa", where: 'Akwa, Douala', ini: 'CA', av: '#B7C6E0', tags: 'Business · Anglais · Neuf', count: '268', bg: '#E1E7F2', spines: shelf(5) },
+      { name: 'Feuillets', where: 'Bonapriso, Douala', ini: 'F', av: '#F09BBE', tags: 'BD · Mangas · Occasion', count: '530', bg: '#F8E1EA', spines: shelf(7) }
+    ];
+    return {
+      s0: lift(0), s1: lift(1), s2: lift(2), s3: lift(3), s4: lift(4),
+      showTip: !!tip,
+      tipTitle: tip ? tip.t : '',
+      tipSub: tip ? tip.sub : '',
+      tipLeft: tip ? (tip.cx / 1400 * 100).toFixed(2) : 0,
+      tipTop: tip ? ((tip.top - 56) / 430 * 100).toFixed(2) : 0,
+      lampCls: s.lx == null ? 'lamp idle' : 'lamp',
+      lx: s.lx == null ? 70 : s.lx.toFixed(1),
+      ly: s.ly == null ? 40 : s.ly.toFixed(1),
+      onMove: function (e) {
+        var r = e.currentTarget.getBoundingClientRect();
+        self.setState({ lx: (e.clientX - r.left) / r.width * 100, ly: (e.clientY - r.top) / r.height * 100 });
+      },
+      onLeave: function () { self.setState({ lx: null, ly: null, hx: null }); },
+      onShelf: function (e) {
+        var r = e.currentTarget.getBoundingClientRect();
+        self.setState({ hx: (e.clientX - r.left) / r.width });
+      },
+      week: week,
+      offers: offers,
+      stores: stores
+    };
+  }
+}
+</script>
+</body>
+</html>

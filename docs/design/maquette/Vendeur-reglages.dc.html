@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Binah Shelf Vendeur — Réglages</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./binah.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@300..700&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#F7F8FA}
+a{color:#11151B}a:hover{color:#1A4F86}
+.settings{display:grid;grid-template-columns:220px minmax(0,1fr);gap:56px}
+.toc{position:sticky;top:96px;align-self:start;display:flex;flex-direction:column}
+.toc a{padding:9px 0 9px 14px;text-decoration:none;color:#5D6673;font-size:14.5px;border-left:2px solid transparent}
+.toc a.on{color:#11151B;border-color:#11151B;font-weight:600}
+.grp{padding-top:18px;border-top:2px solid #11151B;margin-bottom:56px}
+.grp h2{font-family:var(--serif);font-weight:400;font-size:32px;line-height:1}
+.zone{display:grid;grid-template-columns:minmax(0,1fr) 140px 120px 60px;gap:16px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
+.hours{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-top:16px}
+.hours div{padding:12px 10px;border-top:3px solid #11151B;font-size:13px}
+.hours div.off{border-color:#DDE2E9;color:#8A93A0}
+.hours b{display:block;font:500 12px var(--mono);margin-bottom:6px}
+.lock{display:flex;gap:16px;align-items:flex-start;padding:20px 0;border-bottom:1px solid var(--line)}
+@media (max-width:900px){.settings{grid-template-columns:minmax(0,1fr);gap:0}.toc{display:none}.zone{grid-template-columns:minmax(0,1fr) 90px 50px}.zone .hm{display:none}.hours{grid-template-columns:repeat(4,minmax(0,1fr))}}
+</style>
+</helmet>
+<div class="k">
+<dc-import name="SellerNav" active="reglages" hint-size="100%,70px"></dc-import>
+<section class="pagehead"><div class="wrap"><div class="eyebrow">Page 237 · Brice Mballa, propriétaire</div><h1 class="h2">Réglages</h1></div></section>
+<section style="padding: 20px 0 100px">
+  <div class="wrap settings">
+    <nav class="toc" aria-label="Sections"><a class="on" href="#z">Livraison</a><a href="#h">Retrait &amp; horaires</a><a href="#v">Versements</a><a href="#e">Équipe</a><a href="#p">Politique de retour</a><a href="Vendeur-demandes.dc.html">Demandes des lecteurs ↗</a></nav>
+    <div>
+      <div class="grp" id="z">
+        <h2>Où vous livrez</h2>
+        <p style="color: #5D6673; font-size: 14px; margin-top: 8px">Le client voit le tarif de son quartier avant de payer. Les frais vous sont reversés en entier.</p>
+        <div style="margin-top: 14px">
+          <div class="zone"><span><b>Bastos, Nlongkak, Etoa-Meki</b><span style="display: block; font-size: 13px; color: #5D6673">votre livreur · Serge</span></span><span class="hm" style="font-size: 13.5px">Demain</span><span class="price">1 000 F</span><button type="button" class="switch on" role="switch" aria-checked="true" aria-label="Zone 1 active"></button></div>
+          <div class="zone"><span><b>Omnisport, Essos, Mvog-Ada</b><span style="display: block; font-size: 13px; color: #5D6673">votre livreur · Serge</span></span><span class="hm" style="font-size: 13.5px">Sous 48 h</span><span class="price">1 500 F</span><button type="button" class="switch on" role="switch" aria-checked="true" aria-label="Zone 2 active"></button></div>
+          <div class="zone"><span><b>Reste de Yaoundé</b><span style="display: block; font-size: 13px; color: #5D6673">coursier partenaire · Yango Delivery</span></span><span class="hm" style="font-size: 13.5px">Sous 48 h</span><span class="price">2 000 F</span><button type="button" class="switch on" role="switch" aria-checked="true" aria-label="Zone 3 active"></button></div>
+          <div class="zone"><span><b>Douala</b><span style="display: block; font-size: 13px; color: #5D6673">agence de voyage · colis</span></span><span class="hm" style="font-size: 13.5px">3 à 4 jours</span><span class="price">3 500 F</span><button type="button" class="switch" role="switch" aria-checked="false" aria-label="Zone Douala inactive"></button></div>
+        </div>
+        <button type="button" class="btn btn-line btn-sm" style="margin-top: 16px">+ Ajouter une zone</button>
+      </div>
+
+      <div class="grp" id="h">
+        <h2>Retrait en boutique</h2>
+        <p style="font-size: 14.5px; margin-top: 10px">Rue 1.839, Bastos — en face de la pharmacie, à l'étage · <a href="#">modifier</a></p>
+        <div class="hours">
+          <div><b>LUN</b>9 h – 19 h</div><div><b>MAR</b>9 h – 19 h</div><div><b>MER</b>9 h – 19 h</div><div><b>JEU</b>9 h – 19 h</div><div><b>VEN</b>9 h – 19 h</div><div><b>SAM</b>9 h – 15 h</div><div class="off"><b>DIM</b>Fermé</div>
+        </div>
+        <div class="listrow" style="margin-top: 18px"><span><b>Fermeture exceptionnelle</b><span style="display: block; font-size: 13px; color: #5D6673">24 – 26 décembre : la vitrine reste visible, les commandes sont mises en pause</span></span><button type="button" class="ghost-link">Modifier</button></div>
+      </div>
+
+      <div class="grp" id="v">
+        <h2>Où recevoir votre argent</h2>
+        <div class="lock">
+          <span class="avatar" style="width: 46px; height: 46px; background: #11151B; color: #FF7900; font-size: 13px">OM</span>
+          <span style="flex: 1"><b>Orange Money · Brice Mballa</b><span style="display: block" class="mono">6 99 •• •• 21</span><span style="display: block; font-size: 13px; color: #5D6673; margin-top: 4px">Nom vérifié auprès de l'opérateur le 3 mars 2026</span></span>
+          <button type="button" class="btn btn-line btn-sm" onClick="{{ openNum }}">Changer</button>
+        </div>
+      </div>
+
+      <div class="grp" id="e">
+        <h2>Équipe</h2>
+        <div class="listrow" style="padding: 14px 0; border-bottom: 1px solid var(--line)"><span><b>Brice Mballa</b> <span class="cond new">Propriétaire</span><span style="display: block; font-size: 13px; color: #5D6673">Tout, y compris versements</span></span></div>
+        <div class="listrow" style="padding: 14px 0; border-bottom: 1px solid var(--line)"><span><b>Serge Ondoa</b> <span class="cond">Livreur</span><span style="display: block; font-size: 13px; color: #5D6673">Voit les colis à livrer, saisit les codes de remise</span></span><button type="button" class="ghost-link">Modifier</button></div>
+        <div class="listrow" style="padding: 14px 0; border-bottom: 1px solid var(--line)"><span><b>Nadège F.</b> <span class="cond">Vendeuse</span><span style="display: block; font-size: 13px; color: #5D6673">Stock et préparation, pas d'accès à l'argent</span></span><button type="button" class="ghost-link">Modifier</button></div>
+        <button type="button" class="btn btn-line btn-sm" style="margin-top: 16px">+ Inviter par SMS</button>
+      </div>
+
+      <div class="grp" id="p">
+        <h2>Politique de retour</h2>
+        <div role="radiogroup" aria-label="Délai de retour" style="margin-top: 14px">
+          <button type="button" role="radio" aria-checked="false" class="choice"><span class="radio"></span><span><b style="display: block">Aucun retour hors litige</b><span style="font-size: 13.5px; color: #5D6673">Le client vérifie à la remise</span></span><span></span></button>
+          <button type="button" role="radio" aria-checked="true" class="choice on"><span class="radio"></span><span><b style="display: block">48 h après la remise</b><span style="font-size: 13.5px; color: #5D6673">Livre non lu, dans son état d'origine</span></span><span></span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+<sc-if value="{{ numOpen }}" hint-placeholder-val="{{ false }}">
+  <div class="overlay alert"><button type="button" class="backdrop" aria-label="Fermer" tabindex="-1" onClick="{{ closeNum }}"></button>
+    <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="num-t" aria-describedby="num-d">
+      <h2 class="dt" id="num-t">Changer de numéro ?</h2>
+      <p class="dd" id="num-d">Pour protéger votre argent, on envoie un code SMS au numéro actuel (6 99 •• •• 21). Ensuite, les versements sont suspendus 48 h et l’équipe Binah Shelf vous appelle pour confirmer.</p>
+      <div class="df"><button type="button" class="btn btn-line" onClick="{{ closeNum }}">Garder ce numéro</button><button type="button" class="btn btn-ink" onClick="{{ closeNum }}">Recevoir le code</button></div>
+    </div>
+  </div>
+</sc-if>
+<dc-import name="SellerTabbar" active="reglages" hint-size="100%,92px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"sheet":{"editor":"enum","options":["","numero"],"default":""},"$preview":{"width":1440,"height":2200}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { num: (props && props.sheet) === 'numero' }; }
+  renderVals() {
+    var self = this;
+    return {
+      numOpen: this.state.num,
+      openNum: function () { self.setState({ num: true }); },
+      closeNum: function () { self.setState({ num: false }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Binah Shelf — Ouvrir ma boutique</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./binah.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@300..700&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#F7F8FA}
+a{color:#11151B}a:hover{color:#1A4F86}
+.ob{display:grid;grid-template-columns:240px minmax(0,1fr) 380px;gap:48px;align-items:start}
+.steps{position:sticky;top:30px;list-style:none;margin:0;padding:0;border-top:2px solid #11151B}
+.steps li{display:flex;gap:12px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line);font-size:14.5px;color:#5D6673}
+.steps li i{width:26px;height:26px;border-radius:99px;flex:none;display:inline-flex;align-items:center;justify-content:center;font:500 12px var(--mono);font-style:normal;box-shadow:inset 0 0 0 1px #B7BFCA}
+.steps li.done{color:#11151B}.steps li.done i{background:#11151B;color:#F7F8FA;box-shadow:none}
+.steps li.now{color:#11151B;font-weight:600}.steps li.now i{box-shadow:inset 0 0 0 2px #2563A6;color:#2563A6}
+.f2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.preview{position:sticky;top:30px;border-radius:28px;overflow:hidden}
+.pfront{height:150px;display:flex;align-items:flex-end;gap:5px;padding:0 18px;background:#E6EEF8;border-bottom:7px solid #11151B}
+.pfront span{flex:1;border-radius:3px 3px 0 0;box-shadow:inset 0 0 0 1px rgb(17 21 27/.45)}
+.topbar{display:flex;align-items:center;justify-content:space-between;height:70px;border-bottom:1px solid var(--line)}
+@media (max-width:1100px){.ob{grid-template-columns:minmax(0,1fr) 340px}.steps{display:none}}
+@media (max-width:900px){.ob{grid-template-columns:minmax(0,1fr)}.preview{position:static}.f2{grid-template-columns:minmax(0,1fr)}}
+</style>
+</helmet>
+<div class="k">
+<div class="wrap topbar"><a class="serif" href="Vendre.dc.html" style="font-size: 30px; text-decoration: none; display: flex; align-items: center; gap: 8px" aria-label="Binah Shelf, vendeurs"><svg viewBox="0 0 100 100" width="34" height="34" aria-hidden="true"><g transform="translate(-0.5 0.5)"><defs><clipPath id="bsm-ins"><rect x="25" y="26" width="16" height="60" rx="3" transform="rotate(-12 25 86)"/><rect x="44" y="22" width="16" height="64" rx="3"/><rect x="65" y="34" width="16" height="52" rx="3"/></clipPath></defs><g clip-path="url(#bsm-ins)"><circle cx="25" cy="86" r="104" fill="#0B2545"/><circle cx="25" cy="86" r="90" fill="#123A66"/><circle cx="25" cy="86" r="76" fill="#1A4F86"/><circle cx="25" cy="86" r="62" fill="#2563A6"/><circle cx="25" cy="86" r="49" fill="#3A7DC0"/><circle cx="25" cy="86" r="37" fill="#5E9AD3"/><circle cx="25" cy="86" r="25" fill="#8DBAE3"/><circle cx="25" cy="86" r="13" fill="#C4DCF1"/></g><circle cx="82" cy="20" r="7" fill="#D93A26"/></g></svg><span class="serif" style="font-size: 30px; line-height: 1"><span style="color: inherit">Bi</span><span style="color: #1A4F86">Shlf</span></span> <span class="mono" style="font-size: 12px; color: #5D6673; letter-spacing: .06em">VENDEURS</span></a><span style="font-size: 13.5px; color: #5D6673">Enregistré automatiquement · <a href="Aide.dc.html">Besoin d'aide ?</a></span></div>
+
+<section style="padding: 44px 0 100px">
+  <div class="wrap ob">
+    <ol class="steps" aria-label="Étapes d'ouverture">
+      <li class="done"><i>✓</i>Votre compte</li>
+      <li class="now" aria-current="step"><i>2</i>La boutique</li>
+      <li><i>3</i>Remise des colis</li>
+      <li><i>4</i>Versements</li>
+      <li><i>5</i>Vérification</li>
+    </ol>
+
+    <form>
+      <div class="eyebrow">Étape 2 sur 5</div>
+      <h1 class="h2" style="margin-top: 10px">Présentez<br>votre boutique.</h1>
+      <p style="color: #343B46; margin-top: 14px; max-width: 560px">C'est ce que les lecteurs verront en premier. Vous pourrez tout changer plus tard, directement sur votre vitrine.</p>
+      <div style="display: flex; flex-direction: column; gap: 16px; margin-top: 30px">
+        <div><label class="label" for="bn">Nom de la boutique</label><input class="field" id="bn" value="Page 237"></div>
+        <div><label class="label" for="bd">En une phrase</label><input class="field" id="bd" value="Librairie de quartier à Bastos : littérature africaine, jeunesse et nouveautés."><span style="font-size: 12px; color: #5D6673">78 / 120 caractères</span></div>
+        <div class="f2">
+          <div><label class="label" for="bv">Ville</label><select class="field" id="bv"><option>Yaoundé</option><option>Douala</option></select></div>
+          <div><label class="label" for="bq">Quartier</label><input class="field" id="bq" value="Bastos"></div>
+        </div>
+        <div><label class="label" for="ba">Adresse et repère</label><input class="field" id="ba" value="Rue 1.839, en face de la pharmacie, à l'étage"></div>
+        <div>
+          <span class="label">Ce que vous vendez surtout</span>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap"><button type="button" class="chip on">Littérature africaine</button><button type="button" class="chip on">Jeunesse</button><button type="button" class="chip on">Neuf</button><button type="button" class="chip">Occasion</button><button type="button" class="chip">Scolaire</button><button type="button" class="chip">BD &amp; mangas</button><button type="button" class="chip">Universitaire</button><button type="button" class="chip">Anglais</button></div>
+        </div>
+        <div>
+          <span class="label">Type d'activité</span>
+          <div role="radiogroup" aria-label="Type d'activité">
+            <button type="button" role="radio" aria-checked="true" class="choice on"><span class="radio"></span><span><b style="display: block">Librairie avec local</b><span style="font-size: 13.5px; color: #5D6673">Registre de commerce (RCCM) demandé à l'étape 5</span></span><span></span></button>
+            <button type="button" role="radio" aria-checked="false" class="choice"><span class="radio"></span><span><b style="display: block">Stand ou bouquiniste de marché</b><span style="font-size: 13.5px; color: #5D6673">Pièce d'identité et photo du stand suffisent</span></span><span></span></button>
+          </div>
+        </div>
+      </div>
+      <div style="display: flex; gap: 12px; margin-top: 30px"><button type="button" class="btn btn-ink btn-lg">Continuer</button><button type="button" class="btn btn-line btn-lg">Retour</button></div>
+    </form>
+
+    <aside class="preview glass" aria-label="Aperçu de votre vitrine" style="background-color: rgb(255 255 255 / .6)">
+      <div class="pfront" aria-hidden="true"><sc-for list="{{ sp }}" as="s" hint-placeholder-count="12"><span style="height: {{ s.h }}%; background: {{ s.c }}"></span></sc-for></div>
+      <div style="padding: 20px 22px 24px">
+        <div class="eyebrow" style="font-size: 10.5px">Aperçu en direct</div>
+        <div style="display: flex; align-items: center; gap: 12px; margin-top: 12px"><span class="avatar" style="width: 48px; height: 48px; background: #A9CBEE">P</span><span><b class="serif" style="font-size: 26px; font-weight: 400">Page 237</b><span style="display: block; font-size: 12.5px; color: #5D6673">Bastos, Yaoundé</span></span></div>
+        <p style="font-size: 14px; color: #343B46; margin-top: 12px">Librairie de quartier à Bastos : littérature africaine, jeunesse et nouveautés.</p>
+        <div style="font-size: 12.5px; color: #5D6673; margin-top: 12px">Littérature africaine · Jeunesse · Neuf</div>
+        <div class="status wait" style="margin-top: 16px">Pas encore visible : vérification à l'étape 5</div>
+      </div>
+    </aside>
+  </div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1400}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var pal = ['#F09BBE', '#B7C6E0', '#E3E8EE', '#A9CBEE', '#BCD0A4', '#1F2C4F', '#123A66', '#D8572F', '#2D4A3A'];
+    var o = []; for (var i = 0; i < 12; i++) o.push({ h: 50 + ((i * 37) % 45), c: pal[(i * 4) % pal.length] });
+    return { sp: o };
+  }
+}
+</script>
+</body>
+</html>

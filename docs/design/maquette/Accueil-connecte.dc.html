@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Binah Shelf — Accueil connecté</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./binah.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@300..700&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#F7F8FA}
+.hello{padding:44px 0 26px;display:flex;align-items:flex-end;justify-content:space-between;gap:24px}
+.hrow{display:flex;gap:10px}
+.hello h1{font-family:var(--serif);font-weight:400;font-size:clamp(44px,5vw,68px);line-height:.95;letter-spacing:-.02em}
+.hello .q{font-family:var(--serif);font-style:italic;font-size:20px;color:var(--ink-2);margin-top:10px}
+.bk{display:block;text-decoration:none;color:inherit;min-width:0}
+.bk .cv{position:relative;aspect-ratio:2/3;border-radius:6px}
+.bk .cv .cov{position:absolute;inset:0}
+.bk .tt{font-family:var(--serif);font-size:18px;line-height:1.05;margin-top:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bk .sub{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.picks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:14px}
+.picks .match{margin-bottom:8px}
+.sims{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:12px}
+.sims .tt{font-size:15px}
+.big{font-family:var(--serif);font-size:30px;line-height:1.02;letter-spacing:-.01em}
+.mid{font-family:var(--serif);font-size:24px;line-height:1.05}
+.tile .foot{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
+.arrow{font-size:13px;font-weight:500;text-decoration:none;color:inherit;white-space:nowrap}
+.why{background:none;border:0;padding:0;font:500 13px var(--sans);color:var(--accent-d);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.below{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:48px;margin-top:56px;padding-bottom:110px}
+.feedhead{display:flex;align-items:center;gap:10px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+.post{display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;padding:22px 0;border-bottom:1px solid var(--line)}
+.post .who{font-size:14px}
+.post .who b{font-weight:600}
+.post .when{color:var(--muted);font-size:12.5px}
+.post .txt{margin-top:6px;font-size:15px;line-height:1.5}
+.post .quote{font-family:var(--serif);font-size:23px;line-height:1.15;margin-top:8px}
+.post .media{display:flex;gap:10px;margin-top:14px}
+.post .media .bk{width:92px;flex:none}
+.post .acts{display:flex;gap:4px;margin-top:12px;margin-left:-10px}
+.act{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 10px;border-radius:99px;border:0;background:none;font:500 13px var(--sans);color:var(--muted);cursor:pointer;text-decoration:none}
+.act:hover{background:var(--paper-2);color:var(--ink)}
+.act.on{color:var(--accent-d)}
+.clip{position:relative;width:200px;aspect-ratio:9/12;border-radius:14px;overflow:hidden;margin-top:14px}
+.clip .pl{position:absolute;inset:0;display:grid;place-items:center}
+.side h3{font:600 11.5px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);padding-bottom:12px;border-bottom:2px solid var(--ink)}
+.taste{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.shoprow{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);font-size:14px}
+.dchips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.dchip{height:38px;padding:0 14px;border-radius:99px;border:0;font:500 13.5px var(--sans);cursor:pointer;box-shadow:inset 0 0 0 1px var(--line-2);background:#fff;color:var(--ink-2)}
+.dchip.on{background:var(--ink);color:#F7F8FA;box-shadow:none}
+@media (max-width:1100px){.picks{grid-template-columns:repeat(3,minmax(0,1fr))}.picks > :nth-child(4){display:none}.sims{grid-template-columns:repeat(4,minmax(0,1fr))}.sims > :nth-child(5){display:none}}
+@media (max-width:900px){.below{grid-template-columns:minmax(0,1fr)}.side{display:none}}
+@media (max-width:700px){
+  .hello{padding:22px 0 18px}.hello .hm{display:none}.hello .q{font-size:17px}
+  .bento{grid-auto-rows:auto}
+  .tile.h2,.tile.h3{grid-row:auto}
+  .tile{min-height:140px}
+  .picks{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin:12px -14px 0;padding:0 14px;scrollbar-width:none}
+  .picks > *{flex:none;width:132px;scroll-snap-align:start}.picks > :nth-child(4){display:block}
+  .sims{display:flex;overflow-x:auto;margin:10px -14px 0;padding:0 14px;scrollbar-width:none}.sims > *{flex:none;width:92px}.sims > :nth-child(5){display:block}
+  .big{font-size:25px}.mid{font-size:21px}
+  .below{margin-top:34px;padding-bottom:120px}
+  .post{grid-template-columns:36px minmax(0,1fr);gap:12px}
+  .post .media .bk{width:78px}
+  .clip{width:170px}
+}
+</style>
+</helmet>
+<div class="k">
+<dc-import name="Nav" active="" cart="1" hint-size="100%,70px"></dc-import>
+<div class="wrap">
+  <div class="hello">
+    <div>
+      <div class="eyebrow">Vendredi 27 novembre · Bastos, Yaoundé</div>
+      <h1 style="margin-top: 10px">Bonjour, Aïcha.</h1>
+      <p class="q">Acquiers l’intelligence, un livre à la fois.</p>
+    </div>
+    <div class="hm hrow"><a class="btn btn-line btn-sm" href="Favoris.dc.html">Mon étagère · 12</a><a class="btn btn-ink btn-sm" href="Recherche.dc.html">Chercher un livre</a></div>
+  </div>
+
+  <div class="bento">
+    <section class="tile w2 h2" aria-labelledby="t-picks">
+      <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px">
+        <h2 id="t-picks" class="big">Pour vous, cette semaine</h2>
+        <button type="button" class="why" onClick="{{ openWhy }}">Pourquoi ?</button>
+      </div>
+      <div class="picks">
+        <sc-for list="{{ picks }}" as="b" hint-placeholder-count="4">
+          <a class="bk" href="Livre.dc.html">
+            <span class="match"><b>{{ b.m }} %</b> pour vous</span>
+            <div class="cv"><div class="cov {{ b.motif }}" style="background: {{ b.color }}; color: {{ b.fg }}; --motif: {{ b.mc }}"><div class="t">{{ b.title }}</div><div class="a">{{ b.author }}</div></div></div>
+            <div class="tt">{{ b.title }}</div>
+            <div class="sub"><span class="price" style="font-size: 12.5px">{{ b.price }} F</span> · {{ b.shop }}</div>
+          </a>
+        </sc-for>
+      </div>
+    </section>
+
+    <a class="tile ink" href="Suivi.dc.html">
+      <span class="tl-k">En route</span>
+      <span class="mid" style="margin-top: 10px">Ville cruelle arrive demain</span>
+      <span class="foot"><span style="color: #A9CBEE">Page 237 · avant 18 h</span><span class="arrow">Suivre →</span></span>
+    </a>
+
+    <a class="tile sky" href="Demande.dc.html">
+      <span class="tl-k">Demande exaucée</span>
+      <span class="mid" style="margin-top: 10px">2 boutiques ont <em>Le Monde s’effondre</em></span>
+      <span class="foot"><span class="muted">dès 5 500 F</span><span class="arrow">Voir →</span></span>
+    </a>
+
+    <a class="tile" href="Favoris.dc.html">
+      <span class="tl-k">Mon étagère</span>
+      <span class="mid" style="margin-top: 10px">Americanah baisse à 7 500 F</span>
+      <span class="foot"><span class="muted">12 envies · 1 baisse</span><span class="arrow">Ouvrir →</span></span>
+    </a>
+
+    <a class="tile" href="Libraires.dc.html">
+      <span class="tl-k">Près de vous</span>
+      <span class="mid" style="margin-top: 10px">3 libraires à moins de 2 km</span>
+      <span class="foot"><span class="muted">Page 237 est ouverte</span><span class="arrow">Voir →</span></span>
+    </a>
+
+    <section class="tile w4" aria-labelledby="t-sims">
+      <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px">
+        <h2 id="t-sims" class="mid">Parce que vous avez aimé <em>Les Impatientes</em></h2>
+        <a class="arrow hide-sm" href="Recherche.dc.html">Tout voir →</a>
+      </div>
+      <div class="sims">
+        <sc-for list="{{ sims }}" as="b" hint-placeholder-count="5">
+          <a class="bk" href="Livre.dc.html" style="display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 12px; align-items: center">
+            <div class="cv"><div class="cov {{ b.motif }}" style="background: {{ b.color }}; color: {{ b.fg }}; --motif: {{ b.mc }}"><div class="t">{{ b.title }}</div><div class="a">{{ b.author }}</div></div></div>
+            <div style="min-width: 0"><div class="tt" style="margin-top: 0">{{ b.title }}</div><div class="sub">{{ b.author }}</div><div class="sub"><span class="price" style="font-size: 12.5px; color: #11151B">{{ b.price }} F</span></div></div>
+          </a>
+        </sc-for>
+      </div>
+    </section>
+  </div>
+
+  <div class="below">
+    <section aria-labelledby="t-feed">
+      <div class="feedhead"><h2 id="t-feed" class="h3" style="font-size: 34px">Le fil</h2><span class="p2">Phase 2</span><span style="flex: 1"></span><span class="muted hide-sm" style="font-size: 13px">Vos libraires et les lecteurs que vous suivez</span></div>
+      <sc-for list="{{ feed }}" as="p" hint-placeholder-count="5">
+        <article class="post">
+          <span class="avatar" style="width: 44px; height: 44px; background: {{ p.av }}">{{ p.ini }}</span>
+          <div style="min-width: 0">
+            <div class="who"><b>{{ p.who }}</b> <span class="muted">{{ p.role }}</span></div>
+            <div class="when">{{ p.when }}</div>
+            <sc-if value="{{ p.hasTxt }}" hint-placeholder-val="{{ true }}"><p class="txt">{{ p.txt }}</p></sc-if>
+            <sc-if value="{{ p.hasQuote }}" hint-placeholder-val="{{ false }}"><p class="quote">« {{ p.quote }} »</p></sc-if>
+            <sc-if value="{{ p.hasBooks }}" hint-placeholder-val="{{ true }}">
+              <div class="media">
+                <sc-for list="{{ p.books }}" as="b" hint-placeholder-count="4">
+                  <a class="bk" href="Livre.dc.html"><div class="cv"><div class="cov {{ b.motif }}" style="background: {{ b.color }}; color: {{ b.fg }}; --motif: {{ b.mc }}"><div class="t">{{ b.title }}</div><div class="a">{{ b.author }}</div></div></div><div class="sub" style="margin-top: 6px"><span class="price" style="font-size: 12px; color: #11151B">{{ b.price }} F</span></div></a>
+                </sc-for>
+              </div>
+            </sc-if>
+            <sc-if value="{{ p.hasClip }}" hint-placeholder-val="{{ false }}">
+              <a class="clip" href="Clips.dc.html" aria-label="Voir le clip" style="display: block; background: linear-gradient(160deg, #BCD0A4, #2D4A3A)"><span class="pl"><span class="glass-dark" style="width: 54px; height: 54px; border-radius: 99px; display: grid; place-items: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M8 5v14l11-7z"></path></svg></span></span><span class="glass-dark" style="position: absolute; left: 10px; bottom: 10px; height: 26px; padding: 0 10px; border-radius: 99px; display: inline-flex; align-items: center; font: 500 11px var(--mono)">0:28</span></a>
+            </sc-if>
+            <div class="acts">
+              <button type="button" class="act {{ p.likeCls }}" aria-pressed="{{ p.likePressed }}" onClick="{{ p.like }}"><svg width="17" height="17" viewBox="0 0 24 24" fill="{{ p.likeFill }}" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"></path></svg>{{ p.likes }}</button>
+              <a class="act" href="{{ p.href }}">{{ p.cta }} →</a>
+            </div>
+          </div>
+        </article>
+      </sc-for>
+    </section>
+
+    <aside class="side">
+      <h3>Ce que l’algo retient</h3>
+      <p style="font-size: 14px; color: #343B46; margin-top: 12px">Vous lisez surtout des romans africains contemporains, plutôt courts, achetés neufs à Bastos.</p>
+      <div class="taste"><span class="chip on">Littérature africaine</span><span class="chip on">Romans courts</span><span class="chip">Développement personnel</span><span class="chip">Programme de 3e</span></div>
+      <button type="button" class="btn btn-line btn-sm" style="margin-top: 16px" onClick="{{ openWhy }}">Affiner mes goûts</button>
+      <h3 style="margin-top: 40px">Vos libraires</h3>
+      <div class="shoprow"><span class="avatar" style="width: 36px; height: 36px; background: #A9CBEE">P</span><span style="flex: 1"><b>Page 237</b><span style="display: block; font-size: 12.5px; color: #5D6673">14 arrivages cette semaine</span></span><a class="arrow" href="Boutique.dc.html">Vitrine</a></div>
+      <div class="shoprow"><span class="avatar" style="width: 36px; height: 36px; background: #BCD0A4">BE</span><span style="flex: 1"><b>Les Bouquins d’Essos</b><span style="display: block; font-size: 12.5px; color: #5D6673">1 clip · braderie le 6 déc.</span></span><a class="arrow" href="Boutique.dc.html">Vitrine</a></div>
+      <div class="shoprow" style="border-bottom: 0"><span class="avatar" style="width: 36px; height: 36px; background: #F09BBE">F</span><span style="flex: 1"><b>Feuillets</b><span style="display: block; font-size: 12.5px; color: #5D6673">Douala · livre en 3 jours</span></span><a class="arrow" href="Boutique.dc.html">Vitrine</a></div>
+    </aside>
+  </div>
+</div>
+
+<sc-if value="{{ whyOpen }}" hint-placeholder-val="{{ false }}">
+  <div class="overlay">
+    <button type="button" class="backdrop" aria-label="Fermer" tabindex="-1" onClick="{{ closeWhy }}"></button>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="why-t">
+      <div class="handle" aria-hidden="true"></div>
+      <div class="dh"><div><h2 class="dt" id="why-t">Vos goûts</h2><p class="dd">Touchez pour ajouter ou retirer. Les suggestions changent tout de suite.</p></div><button type="button" class="x" aria-label="Fermer" onClick="{{ closeWhy }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></div>
+      <div class="dchips">
+        <sc-for list="{{ tastes }}" as="t" hint-placeholder-count="8"><button type="button" class="dchip {{ t.cls }}" aria-pressed="{{ t.pressed }}" onClick="{{ t.toggle }}">{{ t.label }}</button></sc-for>
+      </div>
+      <p style="font-size: 13px; color: #5D6673; margin-top: 18px">Calculé à partir de vos achats, de votre étagère et des livres que vous ouvrez. Rien n’est partagé avec les boutiques.</p>
+      <div class="df"><button type="button" class="btn btn-line" onClick="{{ closeWhy }}">Plus tard</button><button type="button" class="btn btn-accent" onClick="{{ closeWhy }}">Mettre à jour</button></div>
+    </div>
+  </div>
+</sc-if>
+<dc-import name="Tabbar" active="accueil" hint-size="100%,92px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"sheet":{"editor":"enum","options":["","gouts"],"default":""},"$preview":{"width":1440,"height":2700}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { why: (props && props.sheet) === 'gouts', liked: { 1: true }, tastes: { 0: true, 1: true, 4: true } };
+  }
+  renderVals() {
+    var self = this, st = this.state;
+    var C = function (title, author, color, fg, motif, mc, price, shop) { return { title: title, author: author, color: color, fg: fg, motif: motif, mc: mc, price: price, shop: shop || '' }; };
+    var picks = [
+      Object.assign(C('La Saison de l’ombre', 'Léonora Miano', '#1F2C4F', '#ECEFF3', 'm-arch', '#3B4C7E', '9 000', 'Le Comptoir d’Akwa'), { m: 96 }),
+      Object.assign(C('Le Ventre de l’Atlantique', 'Fatou Diome', '#E0A33A', '#11151B', 'm-sun', '#F7F8FA', '5 500', 'Page 237'), { m: 92 }),
+      Object.assign(C('Petit Pays', 'Gaël Faye', '#EEF2F7', '#11151B', 'm-band', '#2E6B4F', '4 000', 'Feuillets'), { m: 89 }),
+      Object.assign(C('Munyal', 'Djaïli Amadou Amal', '#B7C6E0', '#11151B', 'm-frame', '#123A66', '6 000', 'Page 237'), { m: 87 })
+    ];
+    var sims = [
+      C('Mémoires de porc-épic', 'Alain Mabanckou', '#2D4A3A', '#F1F4F8', 'm-stripes', 'rgb(255 255 255 / .18)', '6 500'),
+      C('Le Baobab fou', 'Ken Bugul', '#F09BBE', '#11151B', 'm-sun', '#D8572F', '4 500'),
+      C('Riwan ou le chemin de sable', 'Ken Bugul', '#E6B84A', '#11151B', 'm-arch', '#F7F8FA', '5 000'),
+      C('Une si longue lettre', 'Mariama Bâ', '#123A66', '#EAF1FA', 'm-frame', '#A9CBEE', '3 500'),
+      C('Contours du jour qui vient', 'Léonora Miano', '#BCD0A4', '#11151B', 'm-band', '#2D4A3A', '5 500')
+    ];
+    var F = [
+      { who: 'Page 237', role: 'librairie · Bastos', ini: 'P', av: '#A9CBEE', when: 'il y a 2 h', txt: 'Arrivage : 14 romans de la rentrée littéraire, en un seul exemplaire chacun pour certains.', books: [picks[1], picks[3], sims[3], sims[4]], likes: 38, cta: 'Voir l’arrivage', href: 'Boutique.dc.html' },
+      { who: 'Mireille T.', role: 'lectrice que vous suivez', ini: 'MT', av: '#B7C6E0', when: 'hier', quote: 'Djaïli Amadou Amal écrit la patience comme une colère. Lu d’une traite.', books: [C('Les Impatientes', 'Djaïli Amadou Amal', '#123A66', '#EAF1FA', 'm-sun', '#E0A33A', '7 500')], likes: 21, cta: 'Le livre', href: 'Livre.dc.html' },
+      { who: 'Les Bouquins d’Essos', role: 'bouquiniste · Essos', ini: 'BE', av: '#BCD0A4', when: 'hier', txt: '40 classiques africains à moins de 2 000 F, en clip.', clip: true, likes: 64, cta: 'Voir le stand', href: 'Boutique.dc.html' },
+      { who: 'Page 237', role: 'librairie · Bastos', ini: 'P', av: '#A9CBEE', when: 'mercredi', txt: 'Club de lecture samedi à 16 h autour de Munyal. 12 places, gratuit.', likes: 17, cta: 'Réserver', href: 'Evenement.dc.html' },
+      { who: 'Feuillets', role: 'librairie · Bonapriso', ini: 'F', av: '#F09BBE', when: 'mardi', txt: 'Le livre de votre demande est arrivé : Le Monde s’effondre, Présence Africaine, très bon état.', books: [C('Le Monde s’effondre', 'Chinua Achebe', '#D8572F', '#F2F7FD', 'm-stripes', 'rgb(255 255 255 / .2)', '5 500')], likes: 5, cta: 'Le livre', href: 'Livre.dc.html' }
+    ];
+    var feed = F.map(function (p, i) {
+      var on = !!st.liked[i];
+      return Object.assign({ txt: '', quote: '', books: [], clip: false }, p, {
+        hasTxt: !!p.txt, hasQuote: !!p.quote, hasBooks: !!(p.books && p.books.length), hasClip: !!p.clip,
+        likes: p.likes + (on ? 1 : 0), likeCls: on ? 'on' : '', likePressed: on ? 'true' : 'false', likeFill: on ? 'currentColor' : 'none',
+        like: function () { var l = Object.assign({}, self.state.liked); l[i] = !on; self.setState({ liked: l }); }
+      });
+    });
+    var TL = ['Littérature africaine', 'Romans courts', 'Policiers', 'Essais', 'Classiques', 'Développement personnel', 'BD & mangas', 'Programme de 3e', 'Livres d’occasion', 'Poésie'];
+    var tastes = TL.map(function (label, i) {
+      var on = !!st.tastes[i];
+      return { label: label, cls: on ? 'on' : '', pressed: on ? 'true' : 'false', toggle: function () { var t = Object.assign({}, self.state.tastes); t[i] = !on; self.setState({ tastes: t }); } };
+    });
+    return {
+      picks: picks, sims: sims, feed: feed, tastes: tastes,
+      whyOpen: st.why,
+      openWhy: function () { self.setState({ why: true }); },
+      closeWhy: function () { self.setState({ why: false }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

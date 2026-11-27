@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Binah Shelf — Aide</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./binah.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@300..700&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#F7F8FA}
+a{color:#11151B}a:hover{color:#1A4F86}
+.ahero{position:relative;overflow:hidden;padding:64px 0 54px;background:#E6EEF8}
+.ahero .blob{position:absolute;border-radius:50%;filter:blur(70px)}
+.asearch{display:flex;align-items:center;gap:12px;height:64px;border-radius:999px;padding:0 10px 0 24px;max-width:640px;margin-top:28px}
+.asearch input{flex:1;border:0;background:transparent;font:400 17px var(--sans);color:#11151B;outline:none;min-width:0}
+.topics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border-top:2px solid #11151B}
+.topics a{padding:22px 24px 22px 0;border-bottom:1px solid var(--line);text-decoration:none}
+.topics a + a{padding-left:24px;border-left:1px solid var(--line)}
+.topics b{display:block;font-family:var(--serif);font-weight:400;font-size:26px;line-height:1.05}
+.topics span{display:block;font-size:13px;color:#5D6673;margin-top:6px}
+.faq{display:grid;grid-template-columns:260px minmax(0,1fr);gap:56px}
+details{border-bottom:1px solid var(--line)}
+details:first-of-type{border-top:2px solid #11151B}
+summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;gap:20px;align-items:center;padding:20px 0;font-size:17px;font-weight:600}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font:300 28px var(--sans);line-height:1;transition:transform .2s}
+details[open] summary::after{transform:rotate(45deg)}
+summary:focus-visible{outline:2px solid #2563A6;outline-offset:4px;border-radius:6px}
+details p{color:#343B46;padding:0 40px 22px 0;font-size:15.5px;max-width:720px}
+.reach{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border-top:2px solid #11151B}
+.reach > div{padding:22px 24px 6px 0}
+.reach > div + div{padding-left:24px;border-left:1px solid var(--line)}
+@media (max-width:900px){.topics{grid-template-columns:repeat(2,minmax(0,1fr))}.topics a:nth-child(3){border-left:0;padding-left:0}.faq{grid-template-columns:minmax(0,1fr);gap:20px}.reach{grid-template-columns:minmax(0,1fr)}.reach > div + div{border-left:0;padding-left:0;border-top:1px solid var(--line)}}
+@media (max-width:700px){.topics b{font-size:21px}.topics a{padding-right:12px}.topics a + a{padding-left:12px}.topics a:nth-child(3){padding-left:0}}
+</style>
+</helmet>
+<div class="k">
+<dc-import name="Nav" active="" cart="{{ 2 }}" hint-size="100%,70px"></dc-import>
+
+<section class="ahero">
+  <span class="blob" style="width: 420px; height: 420px; background: #F09BBE; opacity: .55; right: 6%; top: -180px"></span>
+  <span class="blob" style="width: 360px; height: 360px; background: #B7C6E0; opacity: .75; right: -100px; bottom: -200px"></span>
+  <div class="wrap" style="position: relative">
+    <div class="eyebrow">Aide &amp; questions</div>
+    <h1 class="h2">On vous répond,<br><em>sans détour.</em></h1>
+    <label class="asearch glass" for="q"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg><input id="q" placeholder="Ex. : mon code ne marche pas, rembourser…"><span class="btn btn-ink btn-sm">Chercher</span></label>
+  </div>
+</section>
+
+<section style="padding: 50px 0 0">
+  <div class="wrap topics">
+    <a href="#"><b>Commander</b><span>Panier, une boutique, frais</span></a>
+    <a href="#"><b>Payer</b><span>Orange Money, MTN MoMo</span></a>
+    <a href="#"><b>Recevoir</b><span>Livraison, retrait, code</span></a>
+    <a href="#"><b>Un souci ?</b><span>Litige, remboursement</span></a>
+  </div>
+</section>
+
+<section style="padding: 60px 0 70px">
+  <div class="wrap faq">
+    <div>
+      <h2 class="h3">Les questions qu'on nous pose le plus</h2>
+      <p style="color: #5D6673; margin-top: 10px; font-size: 14.5px">Mise à jour le 20 novembre 2026</p>
+    </div>
+    <div>
+      <sc-for list="{{ faq }}" as="f" hint-placeholder-count="8">
+        <details><summary>{{ f.q }}</summary><p>{{ f.a }}</p></details>
+      </sc-for>
+    </div>
+  </div>
+</section>
+
+<section style="padding: 0 0 100px">
+  <div class="wrap">
+    <h2 class="h3" style="margin-bottom: 20px">Toujours bloqué ?</h2>
+    <div class="reach">
+      <div><b>WhatsApp</b><p style="color: #343B46; margin-top: 6px">+237 6 •• •• •• 00 · 8 h – 20 h, 7 j / 7<br>Réponse moyenne : 12 min</p><a class="btn btn-ink btn-sm" href="#" style="margin-top: 14px">Écrire sur WhatsApp</a></div>
+      <div><b>Appel</b><p style="color: #343B46; margin-top: 6px">Pour une remise en cours, le livreur devant vous</p><a class="btn btn-line btn-sm" href="#" style="margin-top: 14px">Être rappelé</a></div>
+      <div><b>Libraires</b><p style="color: #343B46; margin-top: 6px">Guide vendeur, commissions, versements</p><a class="btn btn-line btn-sm" href="Vendre.dc.html" style="margin-top: 14px">Aide vendeur</a></div>
+    </div>
+  </div>
+</section>
+<dc-import name="Tabbar" active="moi" hint-size="100%,92px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      faq: [
+        { q: 'Pourquoi je ne peux commander que dans une seule boutique à la fois ?', a: 'Chaque libraire prépare, emballe et remet son propre colis. Un panier par boutique, c’est un seul livreur, un seul code et des frais clairs. Pour un livre d’une autre boutique, terminez la première commande ou gardez le livre dans votre étagère.' },
+        { q: 'À quoi sert le code à 4 chiffres ?', a: 'Il prouve que vous avez bien reçu vos livres. Vous le donnez au livreur ou au libraire seulement après avoir ouvert le colis et vérifié. Tant que vous ne l’avez pas donné, la boutique n’est pas payée.' },
+        { q: 'Les photos montrent-elles le vrai livre ?', a: 'Pour l’occasion, oui : chaque annonce montre l’exemplaire que vous allez recevoir, avec ses défauts signalés. Le badge « Photo de l’exemplaire » l’indique. Pour le neuf, la photo peut être la couverture de l’édition.' },
+        { q: 'Mon paiement Orange Money ne passe pas.', a: 'Vérifiez que vous avez assez de solde et validez avec #150# si la demande n’apparaît pas. Vos livres restent réservés 15 minutes. Sans validation, rien n’est débité.' },
+        { q: 'Que veulent dire « Comme neuf », « Très bon état », « Bon état » ?', a: 'Comme neuf : jamais ou à peine lu. Très bon état : lu avec soin, aucune annotation. Bon état : traces d’usage, coin corné possible. Correct : lisible, défauts visibles et photographiés.' },
+        { q: 'Combien coûte la livraison ?', a: 'Chaque boutique fixe ses frais selon le quartier : de 500 à 2 000 F à Yaoundé et Douala. Le retrait en boutique est toujours gratuit. Binah Shelf n’ajoute aucun frais.' },
+        { q: 'Le livre reçu est abîmé. Que faire ?', a: 'Ne donnez pas le code. Ouvrez « Signaler un problème » depuis le suivi, joignez une photo. La boutique a 24 h pour répondre, Binah Shelf tranche sous 48 h. Votre argent n’a jamais quitté Binah Shelf.' },
+        { q: 'Je ne trouve pas un livre. Vous pouvez le chercher ?', a: 'Oui : publiez une demande dans « On cherche ». Les libraires qui l’ont, ou peuvent l’obtenir, vous répondent avec un prix. Vous êtes prévenu par SMS.' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

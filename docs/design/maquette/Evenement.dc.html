@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Binah Shelf — Club de lecture (Phase 2)</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./binah.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@300..700&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#F7F8FA}
+a{color:#11151B}a:hover{color:#1A4F86}
+.evhero{position:relative;overflow:hidden;background:#123A66;color:#F7F8FA;padding:70px 0 80px}
+.evhero .blob{position:absolute;border-radius:50%;filter:blur(70px)}
+.datebig{font-family:var(--serif);font-size:clamp(90px,13vw,200px);line-height:.8;letter-spacing:-.04em}
+.ticket{border-radius:28px;padding:26px;color:#11151B}
+.reg{display:grid;grid-template-columns:110px minmax(0,1fr);gap:16px;padding:13px 0;border-bottom:1px solid rgb(17 21 27/.12);font-size:14.5px}
+.reg span:first-child{font:500 12px var(--mono);color:#5D6673;padding-top:2px}
+.people{display:flex}
+.people span{width:34px;height:34px;border-radius:99px;box-shadow:0 0 0 2px #F7F8FA;margin-right:-8px;display:inline-flex;align-items:center;justify-content:center;font:600 11px var(--sans)}
+.evgrid{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:60px;align-items:end;position:relative}
+@media (max-width:900px){.evgrid{grid-template-columns:minmax(0,1fr);gap:30px}.ticket{padding:20px}}
+</style>
+</helmet>
+<div class="k">
+<dc-import name="Nav" active="sorties" cart="{{ 2 }}" hint-size="100%,70px"></dc-import>
+<section class="evhero">
+  <span class="blob" style="width: 480px; height: 480px; background: #E0A33A; opacity: .5; right: -120px; top: -160px"></span>
+  <span class="blob" style="width: 380px; height: 380px; background: #F09BBE; opacity: .35; left: 20%; bottom: -220px"></span>
+  <div class="wrap evgrid">
+    <div>
+      <div style="display: flex; gap: 8px; align-items: center"><span class="p2">Phase 2</span><span class="eyebrow" style="color: #A9CBEE">Club de lecture · Page 237</span></div>
+      <div class="datebig" style="margin-top: 22px">5 déc.</div>
+      <h1 class="serif" style="font-size: clamp(38px, 4.6vw, 64px); line-height: 1; margin-top: 18px; max-width: 760px">Les Impatientes : patience, mariage et liberté</h1>
+      <p style="color: #E6EEF8; margin-top: 16px; max-width: 580px; font-size: 16px">Deux heures pour parler du roman de Djaïli Amadou Amal, autour d'un thé, avec Brice et les lectrices du club. Avoir lu le livre n'est pas obligatoire.</p>
+    </div>
+    <div class="ticket glass" style="background-color: rgb(247 248 250 / .9)">
+      <div class="reg"><span>Quand</span><span><b>Samedi 5 décembre</b>, 16 h – 18 h</span></div>
+      <div class="reg"><span>Où</span><span>Page 237, Rue 1.839, Bastos<br><span style="color: #5D6673">En face de la pharmacie, à l'étage</span></span></div>
+      <div class="reg"><span>Prix</span><span>Gratuit · thé offert</span></div>
+      <div class="reg" style="border-bottom: 0"><span>Places</span><span><b>8</b> sur 20 restantes</span></div>
+      <div style="display: flex; align-items: center; gap: 14px; margin-top: 10px"><span class="people" aria-hidden="true"><span style="background: #F09BBE">AN</span><span style="background: #B7C6E0">MT</span><span style="background: #BCD0A4">CE</span><span style="background: #A9CBEE">+9</span></span><span style="font-size: 13px; color: #5D6673">12 inscrits</span></div>
+      <button type="button" class="btn btn-accent btn-lg" style="width: 100%; margin-top: 18px">Je m'inscris</button>
+      <div style="display: flex; justify-content: space-between; margin-top: 14px; font-size: 13.5px"><a href="#">Ajouter à l'agenda</a><a href="#">Partager sur WhatsApp</a></div>
+    </div>
+  </div>
+</section>
+<section style="padding: 64px 0 100px">
+  <div class="wrap split" style="align-items: start">
+    <div>
+      <h2 class="h3">Au programme</h2>
+      <ol class="tl" style="margin-top: 18px">
+        <li><span class="dot"></span><b>16 h · Accueil</b><div style="font-size: 13.5px; color: #5D6673">thé, présentation des lectrices</div></li>
+        <li><span class="dot"></span><b>16 h 20 · Ramla, Hindou, Safira</b><div style="font-size: 13.5px; color: #5D6673">trois voix, trois façons d'attendre</div></li>
+        <li><span class="dot"></span><b>17 h · Ce que « munyal » veut dire</b><div style="font-size: 13.5px; color: #5D6673">discussion ouverte</div></li>
+        <li><span class="dot"></span><b>17 h 40 · Le livre du mois de janvier</b><div style="font-size: 13.5px; color: #5D6673">vote du club</div></li>
+      </ol>
+    </div>
+    <div>
+      <h2 class="h3">Le livre du jour</h2>
+      <a class="bookrow" href="Livre.dc.html" style="grid-template-columns: 90px minmax(0, 1fr) auto; text-decoration: none; margin-top: 10px">
+        <span class="stand mini" style="width: 90px"><span class="amb" style="background: #123A66"></span><span class="photo p-cover"><span class="cov m-sun" style="background: #123A66; color: #EAF1FA; --motif: #E0A33A"></span></span></span>
+        <span><span class="serif" style="font-size: 26px; display: block">Les Impatientes</span><span style="font-size: 13.5px; color: #5D6673">Djaïli Amadou Amal · Neuf · 3 en stock</span></span>
+        <span class="price" style="font-size: 18px">7 500 F</span>
+      </a>
+      <p style="font-size: 13.5px; color: #5D6673; margin-top: 14px">Réservez-le avec « retrait en boutique » : il vous attend le jour du club.</p>
+    </div>
+  </div>
+</section>
+<dc-import name="Tabbar" active="accueil" hint-size="100%,92px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1500}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

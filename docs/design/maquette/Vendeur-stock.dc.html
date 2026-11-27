@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Binah Shelf Vendeur — Mon étagère</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./binah.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@300..700&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#F7F8FA}
+a{color:#11151B}a:hover{color:#1A4F86}
+.shelfview{display:flex;align-items:flex-end;gap:5px;height:230px;border-bottom:12px solid #11151B;padding:0 12px;overflow:hidden}
+.shelfview a{position:relative;flex:none;width:42px;border-radius:4px 4px 0 0;box-shadow:inset 0 0 0 1.5px rgb(17 21 27/.5);text-decoration:none;display:flex;justify-content:center}
+.shelfview a b{position:absolute;top:-30px;height:24px;min-width:24px;padding:0 6px;border-radius:99px;font:500 11.5px var(--mono);display:inline-flex;align-items:center;justify-content:center}
+.shelfview a.low b{background:#2563A6;color:#fff}
+.shelfview a.zero{opacity:.35;box-shadow:inset 0 0 0 1.5px rgb(17 21 27/.5);background:transparent!important;border:1.5px dashed #8A93A0}
+.srow{display:grid;grid-template-columns:44px minmax(0,1fr) 120px 110px 150px 120px;gap:20px;align-items:center;padding:16px 4px;border-bottom:1px solid var(--line)}
+.srow .sp{width:20px;height:56px;border-radius:3px;box-shadow:inset 0 0 0 1px rgb(17 21 27/.4);margin-left:12px}
+.srow.hd{font:500 11.5px var(--mono);letter-spacing:.05em;text-transform:uppercase;color:#5D6673;border-bottom:2px solid #11151B;padding-top:0}
+.side{position:sticky;top:96px;align-self:start}
+.mv{display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+@media (max-width:1100px){.srow{grid-template-columns:30px minmax(0,1fr) 110px 120px}.srow .c-price,.srow .c-res{display:none}}
+@media (max-width:700px){.srow{grid-template-columns:24px minmax(0,1fr) auto;gap:12px}.srow .c-state{display:none}.srow .sp{margin-left:0}.shelfview{height:170px}.shelfview a{width:30px}}
+</style>
+</helmet>
+<div class="k">
+<dc-import name="SellerNav" active="etagere" hint-size="100%,70px"></dc-import>
+<section class="pagehead">
+  <div class="wrap" style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 20px">
+    <div><div class="eyebrow">412 exemplaires · 186 titres · valeur 1 984 000 F</div><h1 class="h2">Mon étagère</h1></div>
+    <div style="display: flex; gap: 10px"><a class="btn btn-line" href="Vendeur-scan-mobile.dc.html">Scanner <span class="p2">P2</span></a><a class="btn btn-accent" href="Vendeur-ajout.dc.html">Ajouter un livre</a></div>
+  </div>
+</section>
+<section>
+  <div class="wrap">
+    <div class="shelfview" aria-label="Vos livres vus de profil, avec la quantité">
+      <sc-for list="{{ rows }}" as="r" hint-placeholder-count="14"><a class="{{ r.cls }}" href="#" style="height: {{ r.h }}px; background: {{ r.c }}" aria-label="{{ r.t }}, {{ r.q }} en stock"><b class="glass">{{ r.q }}</b></a></sc-for>
+    </div>
+  </div>
+</section>
+<section style="padding: 40px 0 100px">
+  <div class="wrap lay2">
+    <div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px"><button type="button" class="chip on">Tout · 186</button><button type="button" class="chip">Stock bas · 2</button><button type="button" class="chip">Épuisés · 1</button><button type="button" class="chip">Réservés · 3</button><button type="button" class="chip">Occasion · 38</button><button type="button" class="chip">Brouillons · 4</button></div>
+      <div class="srow hd"><span></span><span>Livre</span><span class="c-state">État</span><span class="c-price">Prix</span><span>Stock</span><span class="c-res">Réservé</span></div>
+      <sc-for list="{{ rows }}" as="r" hint-placeholder-count="14">
+        <div class="srow">
+          <span class="sp" style="background: {{ r.c }}" aria-hidden="true"></span>
+          <span style="min-width: 0"><span class="serif" style="display: block; font-size: 20px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ r.t }}</span><span style="font-size: 12.5px; color: {{ r.noteColor }}">{{ r.note }}</span></span>
+          <span class="c-state"><span class="cond {{ r.condCls }}">{{ r.cond }}</span></span>
+          <span class="c-price price">{{ r.price }} F</span>
+          <span class="qty"><button type="button" aria-label="Retirer un exemplaire">−</button><span>{{ r.q }}</span><button type="button" aria-label="Ajouter un exemplaire">+</button></span>
+          <span class="c-res" style="font-size: 13px; color: #5D6673">{{ r.res }}</span>
+        </div>
+      </sc-for>
+    </div>
+    <aside class="aside side">
+      <div class="panel">
+        <div class="sectitle">Corriger un stock</div>
+        <p style="font-size: 14px; color: #343B46">« Petit Pays » : <b>1</b> → <b>0</b></p>
+        <label class="label" for="why" style="margin-top: 14px">Pourquoi ? (obligatoire)</label>
+        <select class="field" id="why"><option>Vendu en boutique</option><option>Abîmé, retiré de la vente</option><option>Perdu</option><option>Erreur de comptage</option><option>Réassort reçu</option></select>
+        <label class="label" for="nt" style="margin-top: 12px">Note</label>
+        <input class="field" id="nt" value="Vendu au comptoir ce matin">
+        <button type="button" class="btn btn-ink" style="width: 100%; margin-top: 16px">Enregistrer le mouvement</button>
+        <div class="sectitle" style="margin-top: 32px">Derniers mouvements</div>
+        <div class="mv"><span class="mono" style="color: #5D6673">10:42</span><span><b>Les Impatientes</b> −1<span style="display: block; color: #5D6673">Commande BNH-2611-0482</span></span><span class="mono">3</span></div>
+        <div class="mv"><span class="mono" style="color: #5D6673">09:15</span><span><b>Munyal</b> +4<span style="display: block; color: #5D6673">Réassort reçu · Brice</span></span><span class="mono">5</span></div>
+        <div class="mv"><span class="mono" style="color: #5D6673">hier</span><span><b>Le Ventre de l'Atlantique</b> −1<span style="display: block; color: #5D6673">Abîmé : couverture déchirée</span></span><span class="mono">0</span></div>
+        <div class="mv"><span class="mono" style="color: #5D6673">hier</span><span><b>Petit Pays</b> réservé<span style="display: block; color: #5D6673">Paiement en cours · libéré après 15 min</span></span><span class="mono">1</span></div>
+      </div>
+    </aside>
+  </div>
+</section>
+<dc-import name="SellerTabbar" active="etagere" hint-size="100%,92px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var R = [
+      ['Les Impatientes', '#123A66', 'Neuf', 'new', '7 500', 3, '1 · en livraison', '14 vendus ce mois'],
+      ['Petit Pays', '#EEF2F7', 'Neuf', 'new', '5 500', 1, '1 · paiement en cours', 'Stock bas · 9 vendus ce mois'],
+      ['Munyal, les larmes de la patience', '#2D4A3A', 'Neuf', 'new', '6 000', 5, '—', 'Réassort reçu ce matin'],
+      ['Americanah', '#D8572F', 'Neuf', 'new', '8 500', 2, '—', ''],
+      ['Contes et légendes du Cameroun', '#2563A6', 'Neuf', 'new', '5 000', 1, '—', 'Stock bas'],
+      ['Le Ventre de l’Atlantique', '#22305C', 'Neuf', 'new', '5 500', 0, '—', 'Épuisé · 3 lecteurs attendent son retour'],
+      ['Cœur du Sahel', '#E6B84A', 'Neuf', 'new', '8 000', 4, '1 · à préparer', ''],
+      ['Une vie de boy', '#E6B84A', 'Bon état', '', '2 500', 2, '—', 'Occasion · 3 photos'],
+      ['L’Enfant noir', '#2D4A3A', 'Très bon état', '', '2 000', 3, '—', 'Occasion · 2 photos'],
+      ['La Saison de l’ombre', '#1F2C4F', 'Neuf', 'new', '9 000', 2, '—', ''],
+      ['Half of a Yellow Sun', '#E9B949', 'Neuf', 'new', '9 500', 3, '—', 'En anglais'],
+      ['Kirikou et la sorcière', '#BCD0A4', 'Neuf', 'new', '4 000', 6, '—', 'Jeunesse'],
+      ['Mon cahier de lecture CE1', '#B7C6E0', 'Neuf', 'new', '2 800', 12, '—', 'Scolaire'],
+      ['Une si longue lettre', '#F09BBE', 'Comme neuf', '', '2 500', 2, '—', 'Occasion · 2 photos']
+    ];
+    return {
+      rows: R.map(function (r, i) {
+        return { t: r[0], c: r[1], cond: r[2], condCls: r[3], price: r[4], q: r[5], res: r[6], note: r[7] || ' ', noteColor: r[5] <= 1 ? '#1A4F86' : '#5D6673', h: 150 + ((i * 31) % 60), cls: r[5] === 0 ? 'zero' : (r[5] <= 1 ? 'low' : '') };
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>

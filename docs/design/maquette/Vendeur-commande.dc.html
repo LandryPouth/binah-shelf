@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Binah Shelf Vendeur — Commande BNH-2611-0469</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./binah.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@300..700&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#F7F8FA}
+a{color:#11151B}a:hover{color:#1A4F86}
+.prog{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:2px solid #11151B;margin-top:26px}
+.prog span{padding:14px 12px 0 0;font-size:14px;color:#5D6673;border-top:4px solid transparent;margin-top:-3px}
+.prog span.done{color:#11151B;border-color:#11151B}
+.prog span.now{color:#11151B;font-weight:600;border-color:#2563A6}
+.prog b{display:block;font:500 12px var(--mono);color:#5D6673;margin-bottom:4px}
+.pick{display:grid;grid-template-columns:30px 56px minmax(0,1fr) auto;gap:16px;align-items:center;padding:16px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.pick .cb{width:26px;height:26px;border-radius:8px;box-shadow:inset 0 0 0 1.5px #11151B;display:inline-flex;align-items:center;justify-content:center;color:#F7F8FA}
+.pick.on .cb{background:#11151B}
+.pick.on .ti{text-decoration:line-through;text-decoration-color:rgb(17 21 27/.35)}
+@media (max-width:700px){.prog{grid-template-columns:repeat(2,minmax(0,1fr))}.pick{grid-template-columns:28px 44px minmax(0,1fr)}.pick .price{grid-column:3}}
+</style>
+</helmet>
+<div class="k">
+<dc-import name="SellerNav" active="colis" hint-size="100%,70px"></dc-import>
+<section class="pagehead">
+  <div class="wrap">
+    <div class="crumb"><a href="Vendeur-colis.dc.html">Colis</a> · <span class="mono">BNH-2611-0469</span></div>
+    <h1 class="h2">Le colis de Mireille</h1>
+    <p style="font-size: 16px; color: #343B46; margin-top: 12px">3 livres · coursier partenaire · ramassage <b>demain à 9 h</b></p>
+    <div class="prog" aria-label="Avancement"><span class="done"><b>✓ 26 nov. 18:02</b>Payée</span><span class="done"><b>✓ 26 nov. 18:30</b>Acceptée</span><span class="now" aria-current="step"><b>maintenant</b>À préparer</span><span><b>ensuite</b>Remise · code</span></div>
+  </div>
+</section>
+<section style="padding: 20px 0 100px">
+  <div class="wrap lay2">
+    <div>
+      <h2 class="h3">Rassemblez les livres</h2>
+      <p style="color: #5D6673; font-size: 14px; margin-top: 6px">Cochez chaque livre quand vous l'avez en main. {{ picked }} sur 3.</p>
+      <div style="margin-top: 14px; border-top: 2px solid #11151B">
+        <sc-for list="{{ items }}" as="it" hint-placeholder-count="3">
+          <div class="pick {{ it.on }}" role="checkbox" aria-checked="{{ it.aria }}" tabindex="0" onClick="{{ it.toggle }}">
+            <span class="cb" aria-hidden="true">✓</span>
+            <span class="stand mini" style="width: 56px"><span class="amb" style="background: {{ it.c }}"></span><span class="photo p-cover"><span class="cov {{ it.m }}" style="background: {{ it.c }}; --motif: {{ it.mc }}"></span></span></span>
+            <span><span class="ti serif" style="display: block; font-size: 21px">{{ it.t }}</span><span style="font-size: 13px; color: #5D6673">{{ it.d }}</span></span>
+            <span class="price">{{ it.p }} F</span>
+          </div>
+        </sc-for>
+      </div>
+      <div class="notice" style="margin-top: 20px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true" style="flex: none"><path d="M4 8h3l2-3h6l2 3h3v11H4Z"></path><circle cx="12" cy="13" r="3.5"></circle></svg><span>Conseil : photographiez le colis ouvert avant de le fermer. En cas de litige, c'est votre meilleure preuve.</span></div>
+      <div style="display: flex; gap: 12px; flex-wrap: wrap; margin-top: 26px">
+        <button type="button" class="btn btn-lg {{ readyCls }}" aria-disabled="{{ notReady }}">Colis prêt pour le coursier</button>
+        <button type="button" class="btn btn-line btn-lg">Prendre la photo du colis</button>
+      </div>
+      <p style="font-size: 13px; color: #5D6673; margin-top: 18px">Un livre manque ? <a href="#" style="color: #1A4F86">Le retirer de la commande</a> : Mireille est remboursée de ce livre et votre stock est corrigé, avec le motif.</p>
+    </div>
+    <aside class="aside">
+      <div class="panel">
+        <div class="sectitle">La cliente</div>
+        <p><b>Mireille T.</b><span style="display: block; font-size: 13.5px; color: #5D6673">Etoa-Meki · 4e commande chez vous</span></p>
+        <p style="font-size: 14px; margin-top: 10px">Repère : <i>immeuble jaune après la boulangerie, 2e étage, porte gauche</i></p>
+        <div style="display: flex; gap: 8px; margin-top: 14px"><a class="btn btn-line btn-sm" href="#">Appeler · 6 •• •• •• 34</a><a class="btn btn-line btn-sm" href="#">WhatsApp</a></div>
+        <div class="sectitle" style="margin-top: 28px">L'argent</div>
+        <div class="line"><span>Livres</span><span class="price">11 800 F</span></div>
+        <div class="line"><span>Coursier partenaire</span><span class="price">2 000 F</span></div>
+        <div class="line"><span>Commission · 5 % des livres</span><span class="price" style="color: #5D6673">− 590 F</span></div>
+        <div class="line total"><span>Pour vous, après la remise</span><span class="price" style="font-size: 22px">13 210 F</span></div>
+      </div>
+    </aside>
+  </div>
+</section>
+<dc-import name="SellerTabbar" active="colis" hint-size="100%,92px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1500}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { got: { 0: true } }; }
+  renderVals() {
+    var self = this, g = this.state.got;
+    var I = [
+      { t: 'Kirikou et la sorcière', d: 'Neuf · rayon Jeunesse, étagère 2', p: '4 000', c: '#BCD0A4', m: 'm-sun', mc: '#D8572F' },
+      { t: 'Mon cahier de lecture CE1', d: 'Neuf · réserve, carton « Scolaire »', p: '2 800', c: '#B7C6E0', m: 'm-band', mc: '#1F2C4F' },
+      { t: 'Contes et légendes du Cameroun', d: 'Neuf · dernier exemplaire, vitrine', p: '5 000', c: '#2563A6', m: 'm-frame', mc: '#A9CBEE' }
+    ];
+    var n = 0; I.forEach(function (x, i) { if (g[i]) n++; });
+    return {
+      picked: n,
+      readyCls: n === 3 ? 'btn-accent' : '',
+      notReady: n === 3 ? 'false' : 'true',
+      items: I.map(function (x, i) {
+        return Object.assign({}, x, { on: g[i] ? 'on' : '', aria: g[i] ? 'true' : 'false', toggle: function () { var o = Object.assign({}, self.state.got); o[i] = !o[i]; self.setState({ got: o }); } });
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>

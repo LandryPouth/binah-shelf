@@ -1,0 +1,54 @@
+# Project Context
+
+Durable state map of Binah Shelf. Current reality only; decisions live in story
+`plan.md`, history in `## Result`.
+
+## Product Summary
+
+Binah Shelf is a multi-vendor marketplace for physical books, new and used, starting
+in Yaoundé (Cameroon). Bookshops list their own copies with real photos, manage
+stock, and sell; readers search, order from one shop at a time, pay online (Mobile
+Money), and confirm receipt with a 4-digit code. The platform holds no stock and
+takes a 10 % commission on books. Source: `docs/product/dossier-technique.md`.
+
+## Current State
+
+- Implemented: nothing yet — planning, rules and design target only (27/11/2026).
+- Design: high-fidelity mockup, desktop + mobile, in `docs/design/` and online.
+- Next: epic 01 (foundations) — see `docs/roadmap.md`.
+
+## Target Direction
+
+- Product: MVP in 1–2 months (user-stated), pilot with a few Yaoundé bookshops.
+- Architecture: modular monolith in a pnpm/turbo monorepo — `apps/web` (Next.js,
+  shadcn/ui, Tailwind 4, next-intl), `apps/api` (NestJS, Prisma, PostgreSQL),
+  `packages/ui`, `packages/shared`, `packages/openapi-client`. Same stack and
+  tooling as BeThl (`~/dev/saas/bethl`), reused where it fits.
+- Stable: the business rules in `docs/product/business-rules.md`; the design tokens.
+- Expected to change: payment provider (not chosen), delivery partners, Phase 2.
+
+## Core Domains
+
+API modules (from §13.3): identity, users, stores, catalog, listings, inventory,
+search, carts, checkout, orders, payments, ledger, commissions, payouts, delivery,
+refunds, disputes, notifications, analytics, admin/audit. Modules talk through
+application services or explicit events, never another module's tables.
+
+## User Roles
+
+Reader (buyer), seller (store owner), admin/support. Server-side permission checks.
+
+## Cross-cutting needs
+
+| Need | Decision | Check |
+|---|---|---|
+| Security & auth | yes — email/password + Google/Facebook, JWT + refresh (BeThl model); roles server-side | auth/guard tests |
+| Data sensitivity | yes — names, phones, addresses, payout numbers (Cameroon law 2024/017) | review; no PII in logs test |
+| Logs & traces | yes — structured logs, Sentry (web + api) | review only until deploy epic |
+| Config & secrets | yes — `.env` per app, `.env.example` committed, never secrets | secret scan in hooks |
+| i18n | yes — French first via next-intl, English prepared | messages lint (missing keys) |
+| Accessibility | yes — WCAG AA, overlays trap focus | token contrast check + a11y unit tests |
+| Performance | yes — mobile on 3G is the target user; budgets set once the skeleton measures | deferred |
+| Reliability | yes — stock and money paths are transactional and idempotent | concurrency + webhook tests |
+| Packaging & delivery | Vercel (web) + Render (api) + managed Postgres, in a separate deploy epic | needs explicit go |
+| Test layers | Vitest/Jest unit, Supertest integration on a real Postgres, Playwright E2E for critical flows | `validation.commands` |

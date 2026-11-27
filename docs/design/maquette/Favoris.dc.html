@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Binah Shelf — Mon étagère</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./binah.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@300..700&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#F7F8FA}
+a{color:#11151B}a:hover{color:#1A4F86}
+.myshelf{display:flex;align-items:flex-end;gap:6px;border-bottom:10px solid #11151B;padding:0 10px;overflow:hidden;height:250px}
+.myshelf a{flex:none;display:flex;align-items:center;justify-content:center;width:46px;border-radius:4px 4px 0 0;box-shadow:inset 0 0 0 1.5px rgb(17 21 27/.55);text-decoration:none;transition:transform .25s}
+.myshelf a:hover{transform:translateY(-14px)}
+.myshelf a span{writing-mode:vertical-rl;transform:rotate(180deg);font:600 11.5px var(--sans);letter-spacing:.12em;text-transform:uppercase;white-space:nowrap;overflow:hidden;max-height:88%}
+.alert{position:absolute;left:10px;right:10px;bottom:10px;border-radius:12px;padding:8px 10px;font:600 11.5px var(--sans);z-index:2;display:flex;align-items:center;gap:6px}
+.out .photo{filter:grayscale(1);opacity:.55}
+@media (max-width:700px){.myshelf{height:180px;gap:4px}.myshelf a{width:34px}.myshelf a span{font-size:9.5px}}
+</style>
+</helmet>
+<div class="k">
+<dc-import name="Nav" active="" cart="{{ 2 }}" hint-size="100%,70px"></dc-import>
+
+<section class="pagehead">
+  <div class="wrap">
+    <div class="eyebrow">Aïcha · 9 livres gardés</div>
+    <h1 class="h2">Mon étagère</h1>
+    <p style="font-size: 16px; color: #343B46; margin-top: 14px; max-width: 560px">Les livres que vous gardez de côté. On vous prévient quand un prix baisse ou qu'un livre revient en stock.</p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="myshelf" aria-label="Vos livres, vus de profil">
+      <sc-for list="{{ spines }}" as="s" hint-placeholder-count="9">
+        <a href="Livre.dc.html" style="height: {{ s.h }}px; background: {{ s.c }}; color: {{ s.fg }}" aria-label="{{ s.t }}"><span>{{ s.t }}</span></a>
+      </sc-for>
+    </div>
+  </div>
+</section>
+
+<div class="wrap" style="margin-top: 36px">
+  <nav class="tabs" aria-label="Mon étagère">
+    <a class="on" href="#">Livres · 9</a><a href="Demande.dc.html">Mes demandes · 2</a><a href="#">Libraires suivis · 3 <span class="p2">P2</span></a>
+  </nav>
+</div>
+
+<section style="padding: 30px 0 100px">
+  <div class="wrap g5">
+    <sc-for list="{{ books }}" as="b" hint-placeholder-count="9">
+      <a class="booklink {{ b.out }}" href="Livre.dc.html">
+        <div class="stand">
+          <div class="amb" style="background: {{ b.color }}"></div>
+          <div class="photo p-cover"><div class="cov {{ b.motif }}" style="background: {{ b.color }}; color: {{ b.fg }}; --motif: {{ b.mc }}"><div class="t">{{ b.title }}</div><div class="a">{{ b.author }}</div></div></div>
+          <span class="fav glass" aria-hidden="true" style="color: #2563A6"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"></path></svg></span>
+          <sc-if value="{{ b.hasAlert }}" hint-placeholder-val="{{ false }}">
+            <span class="alert {{ b.alertCls }}">{{ b.alert }}</span>
+          </sc-if>
+        </div>
+        <div class="bookmeta"><div class="bt">{{ b.title }}</div><div class="ba">{{ b.author }}</div><div class="bp"><span class="price">{{ b.price }}</span><span style="font-size: 12px; color: #5D6673">{{ b.shops }}</span></div></div>
+      </a>
+    </sc-for>
+  </div>
+</section>
+
+<dc-import name="Tabbar" active="moi" hint-size="100%,92px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1400}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var B = [
+      { title: 'Cœur du Sahel', author: 'Djaïli Amadou Amal', color: '#E6B84A', fg: '#11151B', motif: 'm-sun', mc: '#2563A6', price: '8 000 F', shops: 'Le Comptoir d\u2019Akwa', alert: 'Prix en baisse · −1 000 F', alertCls: 'glass-panel' },
+      { title: 'Le Ventre de l’Atlantique', author: 'Fatou Diome', color: '#22305C', fg: '#F3F5F8', motif: 'm-band', mc: '#E0A33A', price: '5 500 F', shops: 'Feuillets', alert: 'De retour en stock', alertCls: 'glass-panel' },
+      { title: 'Petit Pays', author: 'Gaël Faye', color: '#EEF2F7', fg: '#11151B', motif: 'm-band', mc: '#2E6B4F', price: '4 000 F', shops: 'Page 237', alert: '' },
+      { title: 'L’Enfant noir', author: 'Camara Laye', color: '#2D4A3A', fg: '#F1F4F8', motif: 'm-sun', mc: '#C9A24A', price: '2 000 F', shops: 'Kiosque Mokolo', alert: '' },
+      { title: 'Allah n’est pas obligé', author: 'Ahmadou Kourouma', color: '#2563A6', fg: '#F2F7FD', motif: 'm-frame', mc: '#A9CBEE', price: '—', shops: 'Indisponible', alert: 'Plus en stock · on vous prévient', alertCls: 'glass-dark', out: 'out' },
+      { title: 'Things Fall Apart', author: 'Chinua Achebe', color: '#111111', fg: '#F3F5F8', motif: 'm-frame', mc: '#2563A6', price: '6 000 F', shops: 'Le Comptoir d\u2019Akwa', alert: '' },
+      { title: 'Une si longue lettre', author: 'Mariama Bâ', color: '#F09BBE', fg: '#11151B', motif: 'm-arch', mc: '#123A66', price: '2 500 F', shops: 'Page 237', alert: '' },
+      { title: 'L’Alchimiste', author: 'Paulo Coelho', color: '#E9B949', fg: '#11151B', motif: 'm-sun', mc: '#D8572F', price: '3 500 F', shops: 'Les Bouquins d\u2019Essos', alert: '' },
+      { title: 'Père riche, père pauvre', author: 'Robert T. Kiyosaki', color: '#5B2A4A', fg: '#EAF1FA', motif: 'm-stripes', mc: 'rgb(255 255 255 / .16)', price: '6 500 F', shops: 'L\u2019Escale', alert: '' }
+    ];
+    return {
+      spines: B.map(function (b, i) { return { t: b.title, c: b.color, fg: b.fg, h: 170 + ((i * 37) % 70) }; }),
+      books: B.map(function (b) { return Object.assign({ out: '' }, b, { hasAlert: !!b.alert }); })
+    };
+  }
+}
+</script>
+</body>
+</html>

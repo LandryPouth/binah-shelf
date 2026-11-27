@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Binah Shelf — Vendre vos livres</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./binah.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@300..700&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#F7F8FA}
+a{color:#11151B}a:hover{color:#1A4F86}
+.vhero{position:relative;overflow:hidden;background:#11151B;color:#F7F8FA;padding:90px 0 0}
+.vhero .blob{position:absolute;border-radius:50%;filter:blur(80px)}
+.vhero h1{font-family:var(--serif);font-weight:400;font-size:clamp(56px,8.4vw,128px);line-height:.9;letter-spacing:-.03em;max-width:1100px}
+.shopfront{position:relative;margin-top:60px;display:flex;align-items:flex-end;gap:6px;height:220px;padding:0 4vw;border-bottom:14px solid #2A3340}
+.shopfront span{flex:1;min-width:16px;border-radius:5px 5px 0 0;box-shadow:inset 0 0 0 1.5px rgb(0 0 0/.35)}
+.calc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:2px solid #11151B}
+.calc > div{padding:26px 28px 26px 0}
+.calc > div + div{padding-left:28px;border-left:1px solid var(--line)}
+.calc .n{font:500 clamp(40px,4.6vw,64px) var(--mono);letter-spacing:-.04em;line-height:1}
+.steps4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:2px solid #11151B}
+.steps4 > div{padding:24px 24px 10px 0}
+.steps4 > div + div{padding-left:24px;border-left:1px solid var(--line)}
+.steps4 b{display:block;font:500 13px var(--mono);color:#2563A6}
+.steps4 h3{font-family:var(--serif);font-weight:400;font-size:30px;line-height:1.02;margin-top:14px}
+.quote{font-family:var(--serif);font-size:clamp(32px,4vw,56px);line-height:1.08;max-width:1050px}
+.cmp{width:100%;border-collapse:collapse;font-size:15px}
+.cmp th,.cmp td{text-align:left;padding:16px 12px 16px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.cmp th{font:500 12px var(--mono);color:#5D6673;letter-spacing:.04em;text-transform:uppercase;border-bottom:2px solid #11151B}
+.cmp td:first-child{font-weight:600}
+@media (max-width:900px){.calc,.steps4{grid-template-columns:minmax(0,1fr)}.calc > div + div,.steps4 > div + div{padding-left:0;border-left:0;border-top:1px solid var(--line)}.shopfront{height:150px;gap:4px}.cmp .hm{display:none}}
+</style>
+</helmet>
+<div class="k">
+<dc-import name="Nav" active="" cart="{{ 0 }}" hint-size="100%,70px"></dc-import>
+
+<section class="vhero">
+  <span class="blob" style="width: 560px; height: 560px; background: #2563A6; opacity: .45; left: -160px; top: -200px"></span>
+  <span class="blob" style="width: 420px; height: 420px; background: #A9CBEE; opacity: .3; right: -100px; top: 120px"></span>
+  <div class="wrap" style="position: relative">
+    <div class="eyebrow" style="color: #A9CBEE">Pour les librairies, bouquinistes et revendeurs</div>
+    <h1 style="margin-top: 22px">Votre rayon,<br><em style="color: #A9CBEE">ouvert à tout le pays.</em></h1>
+    <p style="font-size: 18px; color: #DDE2E9; margin-top: 26px; max-width: 620px">Publiez vos livres, recevez les commandes, remettez les colis. Binah Shelf encaisse pour vous et vous verse l'argent dès que le lecteur a son livre.</p>
+    <div style="display: flex; gap: 12px; flex-wrap: wrap; margin-top: 34px">
+      <a class="btn btn-accent btn-lg" href="Vendeur-inscription.dc.html">Ouvrir ma boutique</a>
+      <a class="btn btn-lg" href="#tarif" style="background: rgb(255 255 255 / .1); color: #F7F8FA; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .28)">Voir le tarif</a>
+    </div>
+    <p class="mono" style="font-size: 12.5px; color: #8A93A0; margin-top: 18px">Pilote · 8 boutiques à Yaoundé et Douala · ouverture de 20 places en janvier</p>
+  </div>
+  <div class="shopfront" aria-hidden="true"><sc-for list="{{ wall }}" as="w" hint-placeholder-count="28"><span style="height: {{ w.h }}%; background: {{ w.c }}"></span></sc-for></div>
+</section>
+
+<section id="tarif" style="padding: 100px 0 60px">
+  <div class="wrap">
+    <div class="eyebrow">Tarif du pilote</div>
+    <h2 class="h2" style="margin-top: 12px">5 %, seulement sur<br>les livres remis.</h2>
+    <p style="font-size: 16.5px; color: #343B46; margin-top: 18px; max-width: 640px">Publier est gratuit. Pas d'abonnement. La commission est prise uniquement quand le lecteur a donné son code : un livre retourné ou annulé ne vous coûte rien.</p>
+    <div class="calc" style="margin-top: 40px">
+      <div><span class="label">Vous vendez « Les Impatientes »</span><div class="n">7 500 F</div></div>
+      <div><span class="label">Commission Binah Shelf · 5 %</span><div class="n" style="color: #1A4F86">− 375 F</div></div>
+      <div><span class="label">Versé sur votre Mobile Money</span><div class="n">7 125 F</div><div style="font-size: 13px; color: #5D6673; margin-top: 8px">sous 48 h après la remise · frais de livraison reversés en entier</div></div>
+    </div>
+  </div>
+</section>
+
+<section style="padding: 40px 0 100px">
+  <div class="wrap">
+    <h2 class="h2">Comment ça se passe</h2>
+    <div class="steps4" style="margin-top: 36px">
+      <div><b>01</b><h3>Publiez</h3><p style="color: #343B46; margin-top: 10px">Cherchez le titre, réglez le prix et l'état, prenez 2 photos au téléphone. Une minute par livre.</p></div>
+      <div><b>02</b><h3>Acceptez</h3><p style="color: #343B46; margin-top: 10px">Un SMS à chaque commande. Le stock se met à jour tout seul, sans double vente.</p></div>
+      <div><b>03</b><h3>Remettez</h3><p style="color: #343B46; margin-top: 10px">Votre livreur, un coursier partenaire ou le retrait chez vous. Le lecteur vérifie et donne son code.</p></div>
+      <div><b>04</b><h3>Encaissez</h3><p style="color: #343B46; margin-top: 10px">Le code saisi, l'argent part sur votre Orange Money ou MTN MoMo. Chaque franc est tracé.</p></div>
+    </div>
+  </div>
+</section>
+
+<section style="padding: 90px 0; background: #E6EEF8">
+  <div class="wrap">
+    <p class="quote">« Avant, je répondais à quarante messages WhatsApp pour vendre trois livres. Là, la commande arrive payée, je prépare, je livre. »</p>
+    <div style="display: flex; align-items: center; gap: 12px; margin-top: 30px"><span class="avatar" style="width: 48px; height: 48px; background: #BCD0A4">BE</span><span><b>Les Bouquins d'Essos</b><span style="display: block; font-size: 13.5px; color: #5D6673">Bouquiniste au marché d'Essos · boutique du pilote</span></span></div>
+  </div>
+</section>
+
+<section style="padding: 100px 0">
+  <div class="wrap">
+    <h2 class="h2">Ce que Binah Shelf fait,<br>ce que vous gardez.</h2>
+    <table class="cmp" style="margin-top: 36px">
+      <thead><tr><th>Sujet</th><th>Binah Shelf</th><th class="hm">Vous</th></tr></thead>
+      <tbody>
+        <tr><td>Paiement</td><td>Encaisse via Orange Money et MTN MoMo, garde l'argent jusqu'à la remise</td><td class="hm">Recevez le versement</td></tr>
+        <tr><td>Stock</td><td>Réserve 15 min pendant le paiement, alerte stock bas</td><td class="hm">Restez maître des quantités et des prix</td></tr>
+        <tr><td>Livraison</td><td>Génère le code, suit chaque colis</td><td class="hm">Choisissez vos zones, vos tarifs, votre livreur</td></tr>
+        <tr><td>Litiges</td><td>Arbitre sous 48 h, sur photos</td><td class="hm">Répondez sous 24 h</td></tr>
+        <tr><td>Clients</td><td>Les amène, les prévient par SMS</td><td class="hm">Gardez votre nom, votre vitrine, vos habitués</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section style="padding: 0 0 110px">
+  <div class="wrap" style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 28px; border-top: 2px solid #11151B; padding-top: 34px">
+    <div><h2 class="h2">Prêt à ouvrir ?</h2><p style="color: #343B46; margin-top: 12px">Il faut : une pièce d'identité, un numéro Mobile Money, l'adresse de la boutique. Validation sous 48 h.</p></div>
+    <a class="btn btn-accent btn-lg" href="Vendeur-inscription.dc.html">Ouvrir ma boutique</a>
+  </div>
+</section>
+<dc-import name="Tabbar" active="moi" hint-size="100%,92px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var pal = ['#F09BBE', '#B7C6E0', '#E3E8EE', '#A9CBEE', '#BCD0A4', '#1F2C4F', '#123A66', '#F7F8FA', '#D8572F', '#2D4A3A'];
+    var w = []; for (var i = 0; i < 28; i++) w.push({ h: 52 + ((i * 41) % 46), c: pal[(i * 3) % pal.length] });
+    return { wall: w };
+  }
+}
+</script>
+</body>
+</html>
