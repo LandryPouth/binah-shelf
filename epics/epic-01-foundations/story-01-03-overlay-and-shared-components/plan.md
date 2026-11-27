@@ -12,13 +12,22 @@ Avoid: a second overlay implementation; feature logic inside these components.
 
 ## Decisions
 
-- Mode chosen by `matchMedia('(max-width: 700px)')` on the client, SSR defaults to drawer markup hidden until hydration — record the chosen hydration approach here.
-- vaul for the drawer, as shadcn's Drawer.
+- Mode chosen by `useIsDesktop()` (`packages/ui/src/hooks/use-is-desktop.ts`): `useSyncExternalStore` on `matchMedia('(min-width: 701px)')`, the same breakpoint as the `desktop:` variant. The server snapshot is mobile (`false`): an overlay is closed at first paint, so there is nothing to hide; the first client render matches the server, then switches. Alternative rejected: rendering both and hiding one with CSS (two focus traps, two portals).
+- vaul for the drawer, as shadcn's Drawer. `autoFocus` on the Drawer so focus enters the sheet (vaul does not by default).
+- Mode switch on resize while open: the Dialog/Drawer subtree remounts; the open state lives in the caller, so nothing is lost (tested). Local state *inside* the content (an unsaved field) would reset — acceptable for this foundation, noted for feature stories.
+- Focus return: the overlays are controlled with no Radix trigger, so Radix had nothing to return focus to. `useReturnFocus` remembers the focused element when the overlay opens and focuses it again on close (`onCloseAutoFocus` prevented). Shared by `Overlay` and `AlertOverlay`.
+- Copy: `packages/ui` holds no French text. Every visible label (`closeLabel`, `cancelLabel`, `confirmLabel`, `MatchPill.label`) is a required prop, filled by the app from its `next-intl` messages. The `/design` gallery is dev-only sample content from the boards, so it does not add messages to `fr.json`.
+- **AlertOverlay on mobile is a bottom drawer (2026-11-27, user decision, relayed by the coordinator).** Rule: on mobile (≤ 700 px) no centred modal at all, confirmations included. `AlertOverlay` is a vaul Drawer with `role="alertdialog"` (focus trapped, handle, footer stacked full width in reverse order) at ≤ 700 px, and a centred shadcn `AlertDialog` above. Criterion 4 of `spec.md`, `RULES.md` (Design rules) and `docs/design/ui-rules.md` were amended in this story. The mockup board `Compte-deconnexion-mobile` still shows a centred alert: the rule wins over the board. On mobile the drawer closes on Escape/backdrop/drag like any drawer (= cancel, never confirm).
+- Shadows: the mockup's shadows are tokens (`hairline`, `raised`, `bar`, `dialog`, `tile`, `tile-hover`, `cover`, `line`) and Tailwind's defaults are reset (`--shadow-*: initial`, also inset/drop/text shadows), so `shadow-md` no longer exists and cannot slip back in.
+- Radii: buttons use `radius-button` (16 px, per `tokens.md`) although the mockup's `.btn` is a pill — kept the documented token, flagged below.
+- Tiles: `ink` tile = `accent-deep` + `paper` text, `sky` tile = `accent-soft` (tokens) — the mockup uses `--ink` and a raw `#EAF1FA`.
+- Generated covers: palette and motif derive from a hash of the title (same book, same cover everywhere), tokens only (illustration colours allowed on covers by `tokens.md`).
+- Known gap: vaul animates its slide with inline transitions that `prefers-reduced-motion` does not stop; the pop/fade of our tokens (`animate-bs-*`) are already disabled by the reduced-motion block.
 
 ### From 01-02 review (to do in this story)
 
-- Shadows: Tailwind's default shadows are still live (`shadow-md` in `packages/ui/src/components/popover.tsx` and `select.tsx`, `shadow-sm` in `tabs.tsx`, all `rgb(0 0 0 / 0.1)`). Add the mockup's shadow tokens (`docs/design/maquette/binah.css:49-68` and `:344`) to `tokens.css` and `tokens.md`, reset the defaults (`--shadow-*: initial`), and move the components to them.
-- Radii: `--radius` derives from `radius-field` (14 px), so `rounded-lg` is 14 px where buttons need `radius-button` (16 px) and `rounded-xl` is 19.6 px where dialogs need `radius-dialog` (22 px). Map the overlay, dialog, drawer and button radii to the named tokens.
+- [x] Shadows: Tailwind's default shadows are still live (`shadow-md` in `packages/ui/src/components/popover.tsx` and `select.tsx`, `shadow-sm` in `tabs.tsx`, all `rgb(0 0 0 / 0.1)`). Add the mockup's shadow tokens (`docs/design/maquette/binah.css:49-68` and `:344`) to `tokens.css` and `tokens.md`, reset the defaults (`--shadow-*: initial`), and move the components to them.
+- [x] Radii: `--radius` derives from `radius-field` (14 px), so `rounded-lg` is 14 px where buttons need `radius-button` (16 px) and `rounded-xl` is 19.6 px where dialogs need `radius-dialog` (22 px). Map the overlay, dialog, drawer and button radii to the named tokens.
 
 ## Test Plan
 
@@ -29,13 +38,13 @@ Avoid: a second overlay implementation; feature logic inside these components.
 
 | Criterion | Proof |
 | --- | --- |
-| drawer at 390 | `overlay.test.tsx::renders drawer on mobile` |
-| dialog at 1440 | `overlay.test.tsx::renders dialog on desktop` |
-| close + focus return | `overlay.test.tsx::escape and backdrop close and restore focus` |
-| alert centred | `alert-overlay.test.tsx::alertdialog role at mobile width` |
-| tap row keyboard | `tap-row.test.tsx::enter and space activate` |
-| generated cover | `book-cover.test.tsx::generated cover shows title` |
-| /design 404 in prod | `apps/web/__tests__/dev-routes.test.ts::design route hidden in production` |
+| 1. drawer at 390 (handle, no close button) | `packages/ui/src/components/overlay.test.tsx::renders drawer on mobile` |
+| 2. dialog at 1440 (close button) | `packages/ui/src/components/overlay.test.tsx::renders dialog on desktop` |
+| 3. Escape / backdrop close + focus return | `packages/ui/src/components/overlay.test.tsx::escape and backdrop close and restore focus` (390 and 1440 px) |
+| 4. AlertOverlay at 390 = bottom drawer, `role="alertdialog"` (amended 2026-11-27) | `packages/ui/src/components/alert-overlay.test.tsx::bottom drawer with alertdialog role at mobile width` |
+| 5. TapRow Enter/Space | `packages/ui/src/components/tap-row.test.tsx::enter and space activate` |
+| 6. generated cover shows the title | `packages/ui/src/components/book-cover.test.tsx::generated cover shows title` |
+| 7. `/design` 404 in production | `apps/web/__tests__/dev-routes.test.ts::design route hidden in production` — also checked outside verify: `next build` + `next start -p 3103`, `/design` → 404, `/` → 200 |
 
 ## Commands
 
