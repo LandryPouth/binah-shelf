@@ -10,9 +10,9 @@
  * confirmation (`--force`).
  *
  * Ce garde-fou vérifie les deux variables et sort en erreur si un hôte n'est
- * pas local. Rien de légitime n'est bloqué : la prod déploie hors de ces
- * scripts (la Start Command Render appelle `npx prisma migrate deploy` et
- * `npm run seed` directement, voir docs/deployment.md).
+ * pas local. DATABASE_URL est obligatoire ; DIRECT_URL n'est vérifiée que si
+ * elle est définie. Rien de légitime n'est bloqué : la production déploiera
+ * hors de ces scripts (epic 12).
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -20,9 +20,8 @@ import { fileURLToPath } from 'node:url';
 
 const API_ENV = join(dirname(fileURLToPath(import.meta.url)), '..', 'apps', 'api', '.env');
 
-// Hôtes locaux — même liste que `packages/e2e-tests/fixtures/host-guard.ts` :
-// loopback + les noms de service du `compose.yaml` racine (`postgres`, container
-// `binah-postgres`). Garder les deux listes synchronisées.
+// Hôtes locaux : loopback + les noms de service du `compose.yaml` racine
+// (`postgres`, container `binah-postgres`).
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', 'postgres', 'binah-postgres']);
 
 // Même résolution que Prisma/dotenv : la variable d'env réelle prime sur la
@@ -56,6 +55,7 @@ for (const [name, url] of [
   ['DIRECT_URL', readEnvVar('DIRECT_URL')],
 ]) {
   if (!url) {
+    if (name === 'DIRECT_URL') continue;
     console.error(`db-guard: ${name} introuvable (env ou ${API_ENV}).`);
     failed = true;
     continue;
