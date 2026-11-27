@@ -1,0 +1,24 @@
+# Binah Shelf — base PostgreSQL locale (dev uniquement).
+# Port 5433 par défaut pour cohabiter avec la base d'un autre projet sur 5432.
+# Cycle de vie : `pnpm db:up`, puis `pnpm db:migrate` et `pnpm db:seed`.
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: binah-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-binah}
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-password}
+    ports:
+      - "${DB_PORT:-5433}:5432"
+    volumes:
+      - binah_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-binah}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  binah_pgdata:

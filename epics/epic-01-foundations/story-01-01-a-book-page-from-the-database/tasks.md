@@ -11,7 +11,7 @@ planned
 
 ## Implementation
 
-- [ ] Root tooling copied and renamed (`@binah/*`, port 5433, no "bethl")
+- [x] Root tooling written for this project (`@binah/*`, port 5433, no "bethl", latest versions; done in the monorepo scaffold PR)
 - [ ] `apps/api`: Nest bootstrap, Prisma module, schema + migration, seed, `GET /v1/books/:slug`, OpenAPI export
 - [ ] `packages/openapi-client` generated; `packages/shared` money formatting
 - [ ] `apps/web`: `/books/[slug]` server page through the typed client

@@ -1,6 +1,26 @@
 {
+  "name": "binah-shelf",
   "private": true,
+  "packageManager": "pnpm@10.13.1",
+  "engines": {
+    "node": "^22",
+    "pnpm": "^10"
+  },
   "scripts": {
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "typecheck": "turbo typecheck",
+    "lint": "turbo lint",
+    "test": "turbo test --concurrency=1",
+    "lint:deps": "depcruise apps packages --config .dependency-cruiser.cjs",
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down",
+    "db:logs": "docker compose logs -f postgres",
+    "db:migrate": "node scripts/db-guard.mjs && pnpm --filter @binah/api exec prisma migrate deploy",
+    "db:seed": "node scripts/db-guard.mjs && pnpm --filter @binah/api exec prisma db seed",
+    "db:reset": "node scripts/db-guard.mjs && pnpm --filter @binah/api exec prisma migrate reset --force",
+    "db:studio": "pnpm --filter @binah/api exec prisma studio",
+    "generate:api": "turbo generate:openapi generate:api-client",
     "flow": "npx @landry_pouth/coding-flow",
     "flow:init": "npx @landry_pouth/coding-flow init",
     "flow:upgrade": "npx @landry_pouth/coding-flow upgrade",
@@ -13,5 +33,23 @@
     "flow:harness": "npx @landry_pouth/coding-flow harness check --quick",
     "flow:commands": "npx @landry_pouth/coding-flow commands",
     "flow:uninstall": "npx @landry_pouth/coding-flow uninstall"
+  },
+  "devDependencies": {
+    "dependency-cruiser": "^17.4.3",
+    "turbo": "^2.11.13"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "@nestjs/core",
+      "@parcel/watcher",
+      "@prisma/client",
+      "@prisma/engines",
+      "@swc/core",
+      "bcrypt",
+      "prisma",
+      "sharp",
+      "unrs-resolver",
+      "esbuild"
+    ]
   }
 }

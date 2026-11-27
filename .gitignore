@@ -13,3 +13,5 @@ coverage/
 .coding-flow/denials.jsonl
 .coding-flow/active-story.json
 .claude/settings.local.json
+apps/api/src/generated/
+next-env.d.ts

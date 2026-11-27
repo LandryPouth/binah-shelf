@@ -1,0 +1,10 @@
+// Schéma Binah Shelf. Montants en XAF entiers, jamais de décimaux.
+// Les modèles du domaine arrivent avec la story 01-01 puis les epics suivantes.
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}

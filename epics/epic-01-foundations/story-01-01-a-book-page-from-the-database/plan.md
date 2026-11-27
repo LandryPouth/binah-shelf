@@ -4,7 +4,7 @@
 
 Likely files: root `package.json`, `pnpm-workspace.yaml`, `turbo.json`, `.nvmrc`, `compose.yaml`, `scripts/db-guard.mjs`, `.dependency-cruiser.cjs`, `.github/workflows/ci.yml`; `apps/api/{src/main.ts,src/app.module.ts,src/prisma,src/catalog,prisma/schema.prisma,prisma/seed.ts,test/}`; `apps/web/{app/books/[slug]/page.tsx,lib/api.ts}`; `packages/shared/src/money.ts`; `packages/openapi-client/`.
 
-Copy sources (read, copy, strip): `~/dev/saas/bethl/{package.json,pnpm-workspace.yaml,turbo.json,compose.yaml,scripts/db-guard.mjs,.github/workflows/ci.yml}`, `bethl/apps/api/{nest-cli.json,tsconfig*.json,eslint.config.mjs,src/main.ts,src/prisma,src/health}`, `bethl/apps/web/{next.config.mjs,tsconfig.json,eslint.config.mjs,vitest.config.ts}`, `bethl/packages/{openapi-client,shared}`.
+Reference sources (read to learn what is needed; configs are rewritten, not copied): `~/dev/saas/bethl/{package.json,pnpm-workspace.yaml,turbo.json,compose.yaml,scripts/db-guard.mjs,.github/workflows/ci.yml}`, `bethl/apps/api/{nest-cli.json,tsconfig*.json,eslint.config.mjs,src/main.ts,src/prisma,src/health}`, `bethl/apps/web/{next.config.mjs,tsconfig.json,eslint.config.mjs,vitest.config.ts}`, `bethl/packages/{openapi-client,shared}`.
 
 Execution mode: `STANDARD`. Scout pre-step: `no`.
 
@@ -12,13 +12,13 @@ Avoid: BeThl modules property, visit, agent, geo, clips, chat, socket, cloudinar
 
 ## Technical Notes
 
-- Keep BeThl's versions (Next 16, React 19.2, Nest 11, Prisma 6, Tailwind 4) to share fixes between the two repos.
+- Always the latest stable versions, no pin to BeThl's: ranges are `^latest` at install time and renewed with `pnpm up --latest`. BeThl is a reference for what to install, not for versions. Breaking majors are absorbed in the setup, not avoided (e.g. Prisma 8 has no `generate` step; TypeScript 7 needs typescript-eslint's TS 6 API until it supports it).
 - `catalog` module owns Book; Listing and Store live in it for now — splitting into `listings`/`stores` modules happens in epics 03–04 when they gain behaviour (record this in Decisions).
 - Integration tests run on a real Postgres (`binah_test` database), never mocks for Prisma.
 
 ## Decisions
 
-- Start from BeThl's tooling rather than `create-turbo`: same scripts, same CI, same agent habits.
+- Start from BeThl's script names and CI shape (same agent habits), but write every config for this project with the official generators (shadcn init/add, Prisma, Next) and current docs; do not copy BeThl's files.
 - Port 5433 to run alongside BeThl's Postgres.
 
 ## Test Plan
