@@ -39,7 +39,7 @@ export function TopNav({ home, links, active, navLabel, sell, search, shelf, car
   return (
     <header data-slot="top-nav" className="sticky top-0 z-50 border-b border-line bg-paper/75 backdrop-blur-lg">
       <div className="mx-auto flex h-15 max-w-[1320px] items-center gap-2.5 px-[18px] desktop:h-[70px] desktop:gap-5 desktop:px-10">
-        <A href={home.href} aria-label={home.label} className="flex items-center text-ink no-underline">
+        <A href={home.href} aria-label={home.label} className="flex min-h-11 items-center text-ink no-underline">
           <Logo size={36} />
         </A>
         <nav aria-label={navLabel} className="ml-[18px] hidden gap-0.5 desktop:flex">

@@ -31,10 +31,10 @@ export function SiteFooter({ name, slogan, subline, columns, navLabel, linkAs: A
         </div>
         <nav aria-label={navLabel} className="flex flex-wrap gap-12 text-sm">
           {columns.map((column) => (
-            <div key={column.title} className="flex flex-col gap-2">
+            <div key={column.title} className="flex flex-col desktop:gap-2">
               <span className="text-[11.5px] font-semibold tracking-[0.12em] text-muted uppercase">{column.title}</span>
               {column.links.map((link) => (
-                <A key={link.label} href={link.href} className="text-ink hover:text-accent-strong">
+                <A key={link.label} href={link.href} className="inline-flex min-h-11 items-center text-ink hover:text-accent-strong desktop:min-h-0">
                   {link.label}
                 </A>
               ))}

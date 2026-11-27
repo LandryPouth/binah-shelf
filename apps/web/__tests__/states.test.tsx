@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import messages from "../messages/fr.json";
 import { renderWithIntl } from "./intl";
@@ -7,6 +7,7 @@ vi.mock("next/navigation", () => ({ usePathname: () => "/nope", useRouter: () =>
 
 const { default: NotFound } = await import("@/app/not-found");
 const { ErrorScreen } = await import("@/components/shell/error-screen");
+const { OfflineNotice } = await import("@/components/shell/offline-notice");
 const { PLACEHOLDER_PAGES, PlaceholderPage } = await import("@/components/shell/placeholder-page");
 
 describe("states", () => {
@@ -41,5 +42,23 @@ describe("states", () => {
     renderWithIntl(<PlaceholderPage page={page} />);
     expect(screen.getByRole("heading", { level: 2, name: copy!.title })).toBeInTheDocument();
     expect(screen.getByText(copy!.description)).toBeInTheDocument();
+  });
+
+  it("offline notice appears while the network is gone, and leaves when it returns", () => {
+    const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
+    renderWithIntl(<OfflineNotice />);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    act(() => {
+      onLine.mockReturnValue(false);
+      window.dispatchEvent(new Event("offline"));
+    });
+    expect(screen.getByRole("status")).toHaveTextContent("Pas de connexion.");
+    expect(screen.getByRole("button", { name: "Réessayer" })).toBeInTheDocument();
+    act(() => {
+      onLine.mockReturnValue(true);
+      window.dispatchEvent(new Event("online"));
+    });
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    onLine.mockRestore();
   });
 });

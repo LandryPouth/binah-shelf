@@ -45,7 +45,7 @@ export function SellerNav({
   return (
     <header data-slot="seller-nav" className="sticky top-0 z-50 border-b border-line bg-paper/75 backdrop-blur-lg">
       <div className="mx-auto flex h-15 max-w-[1320px] items-center gap-2.5 px-[18px] desktop:h-[70px] desktop:gap-5 desktop:px-10">
-        <A href={home.href} aria-label={home.label} className="flex items-center gap-2.5 text-ink no-underline">
+        <A href={home.href} aria-label={home.label} className="flex min-h-11 items-center gap-2.5 text-ink no-underline">
           <Logo size={36} variant="mark" />
           <span className="flex flex-col leading-[1.05]">
             <span className="font-serif text-[22px]">{storeName ?? spaceLabel}</span>
