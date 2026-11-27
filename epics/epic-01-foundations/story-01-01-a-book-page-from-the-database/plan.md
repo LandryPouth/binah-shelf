@@ -42,12 +42,14 @@ Avoid: BeThl modules property, visit, agent, geo, clips, chat, socket, cloudinar
 
 ## Acceptance Traceability
 
-- install/migrate/seed — `apps/api/test/books.e2e-spec.ts::seed exists: the seeded book is in the database with its listing` (the global setup runs `prisma migrate deploy` and `prisma db seed` on a fresh `binah_test`); `pnpm db:up && pnpm db:migrate && pnpm db:seed` also run by hand on the dev database (outside verify)
-- GET 200 — `apps/api/test/books.e2e-spec.ts::returns the seeded book with its listing`
-- GET 404 — `apps/api/test/books.e2e-spec.ts::404 on unknown slug`
-- web page — `apps/web/__tests__/book-page.test.tsx::shows title store price` (mocked client); real API + `next dev` checked in Chrome on `/books/les-impatientes` (outside verify)
-- boundary — `scripts/lint-deps.test.mjs::lint:deps fails when apps/web imports the database client, naming the rule`
-- no reference name — `scripts/check-project-name.test.mjs::flags a file whose content names the reference project`, and `scripts/check-project-name.mjs` run by `pnpm run lint`
+| Criterion | Proof |
+|---|---|
+| 1. install, db:up, migrate, seed; seed book exists | `apps/api/test/books.e2e-spec.ts::seed exists: the seeded book is in the database with its listing` (global setup runs `prisma migrate deploy` + `prisma db seed` on a fresh `binah_test`); `pnpm db:up && pnpm db:migrate && pnpm db:seed` also run by hand on the dev database (outside verify) |
+| 2. GET 200 with title, author, Page 237, 7500, condition, quantity 3 | `apps/api/test/books.e2e-spec.ts::returns the seeded book with its listing` |
+| 3. unknown slug → 404 | `apps/api/test/books.e2e-spec.ts::404 on unknown slug` |
+| 4. page shows Les Impatientes, Page 237, 7 500 F | `apps/web/__tests__/book-page.test.tsx::shows title store price` and `apps/web/__tests__/books-client.test.ts::returns null when the API answers 404`; real API + `next dev` checked in Chrome (outside verify) |
+| 5. web importing the database fails lint:deps naming the rule | `scripts/lint-deps.test.mjs::lint:deps fails when apps/web imports @prisma/client, naming the rule` (+ generated client and SQL driver cases) |
+| 6. no reference-project name outside docs/ and epics/ | `scripts/check-project-name.test.mjs::flags a file whose content names the reference project`, and `scripts/check-project-name.mjs` run by `pnpm run lint` |
 
 ## Commands
 
@@ -62,3 +64,16 @@ pnpm run test
 ## Rollback
 
 Greenfield: revert the story branch.
+
+## Review findings
+
+### Round 1 — FAIL (adversarial, 2 P1)
+
+- [x] P1 `turbo.json` (task `test`) — turbo strict env drops `DATABASE_URL`/`TEST_DATABASE_URL`; in CI (no `.env`) `apps/api/vitest.config.ts` throws "DATABASE_URL is missing" before any test — fix: declare `env: ["DATABASE_URL","TEST_DATABASE_URL"]` on `test`, `passThroughEnv: ["DATABASE_URL"]` on `generate:openapi`; load `testDatabaseUrl()` only in the e2e config so unit tests need no database. Prove it with `env -u` / no `.env` run of `pnpm turbo run test --filter @binah/api` (DATABASE_URL exported only in the shell). — done: `env` on `test`, `passThroughEnv` on `generate:openapi`; unit config uses a closed-port URL and no longer loads the test database; regression `scripts/turbo-env.test.mjs`.
+- [x] P1 `.dependency-cruiser.cjs:11,48` — `exclude: generated/` removes generated modules from the graph, so `apps/web` importing `../api/src/generated/prisma/client`, `@prisma/client/runtime` or `postgres` passes `lint:deps` — fix: drop `generated` from `exclude` (use `doNotFollow` if needed), widen the unresolved pattern to `^(@prisma/.+|prisma|pg|postgres|pg-.+|drizzle-orm.*|kysely|@neondatabase/.+)$`, and add fixtures in `scripts/lint-deps.test.mjs` for the relative generated-client import and `postgres`. — done: generated code moved from `exclude` to `doNotFollow`, rule lists Prisma, Neon, pg, postgres, drizzle, kysely, mysql, sqlite (resolved or bare; regexes kept safe-regex compliant); fixtures for the generated client and `postgres` in `scripts/lint-deps.test.mjs`.
+- [x] P2 `spec.md:15,36` — AC6 says "outside `docs/`" but the check also exempts `epics/` (planning files cite the reference project by design) — fix: amend requirement and AC6 to "outside `docs/` and `epics/`", decision already in Decisions (orchestrator: accepted, not a product rule). — done: requirement and AC6 amended (`docs/` and `epics/`).
+- [x] P2 `apps/api/src/prisma/prisma.service.ts:10` — edge case "DATABASE_URL missing → clear refusal" untested — fix: unit test constructing `PrismaService` without the variable. — done: `src/prisma/prisma.service.spec.ts`.
+- [x] P2 `apps/web/lib/books.ts:10-13` — 404→null / error→throw untested (page test mocks it) — fix: test `getBookPage` with an injected `fetch`. — done: `getBookPage(slug, client)` with an injectable client; `__tests__/books-client.test.ts` (200, 404, 500).
+- [x] P2 `apps/api/src/books/books.service.ts:22-24` — oldest listing chosen even at quantity 0 — fix: prefer listings with `quantity > 0` (then oldest), test it; P5 rule stays for epic 06, note the remaining risk in Result. — done (file is `src/catalog/books.service.ts`): oldest listing with stock, else oldest; e2e `prefers a listing with stock over an older sold-out one`; P5 risk noted in Result.
+- [x] P2 `plan.md` Acceptance Traceability — bullets not bound to criteria by the proof scan — fix: use the format the scan reads (one row per criterion in order, see `node ~/.claude/workflows/lib/proof-scan.mjs` source for the expected shape); if the tool cannot read a reasonable format, add a row to `docs/DOGFOODING.md`. — done: traceability is now a table, one row per criterion in order.
+- [x] P2 `scripts/db-guard.test.mjs:12` — depends on the local `apps/api/.env` (`DIRECT_URL`) — fix: make the guard's env source injectable or run the test with an isolated cwd/env. — done: `checkDatabaseTargets(env, envFile)` exported and tested with its own files; the command keeps reading `apps/api/.env` only (no env override that could bypass the guard).
