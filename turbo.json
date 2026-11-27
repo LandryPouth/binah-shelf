@@ -1,30 +1,84 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "ui": "tui",
-  "globalPassThroughEnv": ["CI"],
+  "globalPassThroughEnv": [
+    "CI"
+  ],
   "tasks": {
     "build": {
-      "dependsOn": ["^build"],
-      "inputs": ["$TURBO_DEFAULT$", ".env", ".env.local", "next.config.*", "tsconfig.json"],
-      "outputs": [".next/**", "dist/**", "!.next/cache/**"]
+      "dependsOn": [
+        "^build"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        ".env",
+        ".env.local",
+        "next.config.*",
+        "tsconfig.json"
+      ],
+      "outputs": [
+        ".next/**",
+        "dist/**",
+        "!.next/cache/**"
+      ]
     },
-    "lint": { "dependsOn": ["^build"] },
-    "typecheck": { "dependsOn": ["^build"] },
+    "lint": {
+      "dependsOn": [
+        "^build"
+      ]
+    },
+    "typecheck": {
+      "dependsOn": [
+        "^build"
+      ]
+    },
     "test": {
-      "dependsOn": ["^build"],
-      "inputs": ["$TURBO_DEFAULT$", "src/**", "test/**", "__tests__/**", "*.spec.ts", "*.test.ts"]
+      "dependsOn": [
+        "^build"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "src/**",
+        "test/**",
+        "__tests__/**",
+        "*.spec.ts",
+        "*.test.ts"
+      ],
+      "env": [
+        "DATABASE_URL",
+        "TEST_DATABASE_URL"
+      ]
     },
     "generate:openapi": {
-      "dependsOn": ["^build"],
-      "inputs": ["src/**/*.ts"],
-      "outputs": ["openapi.json"],
-      "cache": false
+      "dependsOn": [
+        "^build"
+      ],
+      "inputs": [
+        "src/**/*.ts"
+      ],
+      "outputs": [
+        "openapi.json"
+      ],
+      "cache": false,
+      "passThroughEnv": [
+        "DATABASE_URL"
+      ]
     },
     "generate:api-client": {
-      "dependsOn": ["@binah/api#generate:openapi"],
-      "inputs": ["../../apps/api/openapi.json", "src/**/*.ts"],
-      "outputs": ["src/schema.ts"]
+      "dependsOn": [
+        "@binah/api#generate:openapi"
+      ],
+      "inputs": [
+        "../../apps/api/openapi.json",
+        "src/**/*.ts"
+      ],
+      "outputs": [
+        "src/schema.ts"
+      ]
     },
-    "dev": { "cache": false, "persistent": true }
+    "dev": {
+      "cache": false,
+      "persistent": true
+    }
   }
 }
