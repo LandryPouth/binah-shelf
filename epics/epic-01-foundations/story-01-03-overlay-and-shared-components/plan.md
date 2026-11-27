@@ -63,6 +63,8 @@ Validation run by the reviewer: typecheck, test (ui 28, web 10, shared 5, api 7,
 
 Orchestrator decision: fix P1-1, P1-2, P2-1, P2-2, P2-3, P2-4, P2-6 (cover name); P2-5 left as is (rule of three); P2-6 preventDefault left (browser-only behaviour, checked in Chrome).
 
+Fixed: a5f8c5d (P1-1 mobile confirm test, P1-2 reduced-motion rule + `src/styles/reduced-motion.test.ts`, P2-1 close button `size-11`), fcfd036 (P2-3 tokens `radius-tile`, `radius-cover` 5 px, `radius-cover-spine`, `radius-check`; check-tokens rules `radius`, `css-variable`, `boxShadow` shorthand; P2-4 `data-variant` on both tile branches; P2-6 cover title/author outside `aria-hidden`), 88c39f8 (P2-2 `/design` is `page.dev.tsx`, a route only outside production via `pageExtensions`; real `next build` lists no `/design` and no chunk contains the gallery; `next dev` still serves it, 200). Each fix fails its test when reverted. P2-5 and the jsdom-only `preventDefault` stay as decided above.
+
 ## Commands
 
 ```bash
