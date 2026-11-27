@@ -14,10 +14,17 @@ docs/design              maquette (cible visuelle), tokens, règles d'interface
 docs/product             dossier technique, règles métier, étude initiale
 ```
 
-Base de départ : la configuration de BeThl (`~/dev/saas/bethl`) — `turbo.json`,
-`pnpm-workspace.yaml`, tsconfig, ESLint, `compose.yaml`, `scripts/db-guard.mjs`,
-`packages/ui` (shadcn), `packages/openapi-client`, le module `auth` de l'API. On copie
-puis on retire ce qui est propre à l'immobilier ; on ne garde aucun nom « bethl ».
+Outillage : les dernières versions stables de chaque outil, sans épingle (`pnpm up
+--latest` pour renouveler). BeThl (`~/dev/saas/bethl`) sert de référence pour savoir
+quoi installer (auth, throttling, OpenAPI, shadcn, i18n) ; les configurations sont
+écrites pour ce projet avec les générateurs officiels, jamais copiées.
+
+| Zone | Choix |
+|---|---|
+| API | NestJS 12 (ESM, Vitest), paquets officiels (`authentication`, `authorization`, `idempotency`, `webhooks`, `terminus`), Prisma 7 + `@prisma/adapter-pg`, Zod pour la validation partagée |
+| Web | Next 16, React 19, Tailwind 4, next-intl, shadcn (style `new-york`) dans `packages/ui`, TanStack Query, react-hook-form + Zod |
+| Qualité | TypeScript 7 (`tsc`), oxlint (type-aware), Vitest, dependency-cruiser |
+| Écarts connus | le CLI Nest ne supporte pas encore TS 7 (build par `tsc`, dev par `node --watch`) ; Prisma 8 est en RC, on reste sur la 7 stable |
 
 ## Boundaries
 

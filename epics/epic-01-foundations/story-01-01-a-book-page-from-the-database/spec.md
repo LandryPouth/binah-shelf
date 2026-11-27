@@ -9,7 +9,7 @@ story only enriches this path.
 
 ## Requirements
 
-- pnpm + turbo monorepo copied from BeThl's tooling (Node 22, pnpm 10): `apps/web`,
+- pnpm + turbo monorepo on the latest stable tooling (Node LTS, pnpm), script names as in BeThl: `apps/web`,
   `apps/api`, `packages/ui`, `packages/shared`, `packages/openapi-client`, named
   `@binah/*`; no file or identifier keeps the name "bethl".
 - Postgres 16 in `compose.yaml` on port 5433 (`binah-postgres`), `pnpm db:up`,
