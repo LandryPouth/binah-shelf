@@ -20,6 +20,18 @@ Avoid: BeThl modules property, visit, agent, geo, clips, chat, socket, cloudinar
 
 - Start from BeThl's script names and CI shape (same agent habits), but write every config for this project with the official generators (shadcn init/add, Prisma, Next) and current docs; do not copy BeThl's files.
 - Port 5433 to run alongside BeThl's Postgres.
+- `catalog` owns Book, and for now Listing and Store; they become their own modules in epics 03–04 when they gain behaviour.
+- `GET /v1/books/:slug` returns the book with **one** listing (`listing`, the oldest, or `null`), not a list: which shop a page shows (rule P5) is epic 06's decision. Internal ids never leave the API (tested).
+- The database holds the listing rules it can: `priceXaf > 0` and `quantity >= 0` are CHECK constraints in the first migration.
+- `/v1` comes from one `configureApp()` shared by `main.ts`, the tests and the OpenAPI export, so all three see the same routes.
+- TypeScript 7 (`tsc`) emits decorator metadata (`design:paramtypes` checked in `dist/`); Vite 8 reads `emitDecoratorMetadata` from tsconfig, so Vitest needs no SWC plugin (constructor injection works in the e2e tests).
+- The OpenAPI export runs on the compiled API (`tsc` then `node dist/openapi/export.js`), because Node's type stripping and esbuild do not emit decorator metadata. `PrismaService` connects lazily, so the export needs no database.
+- `openapi-typescript` needs the TypeScript 5 compiler API, absent from TypeScript 7.0 (it returns in 7.1). A pnpm override does not reach a peer dependency, so `tools/openapi-typegen` is a private workspace package that pins `typescript@^5` for the generator alone. Remove it once openapi-typescript runs on the workspace TypeScript.
+- `packages/shared` and `packages/openapi-client` are consumed as source by bundlers, so their relative imports end in `.ts` (`allowImportingTsExtensions`; `.js` breaks Turbopack). The API keeps `.js` (compiled ESM).
+- `prisma.config.ts` reads `process.env.DATABASE_URL ?? ''` instead of `env()`: `prisma generate` runs at `postinstall`, before any `.env` exists, and needs no database.
+- Seed and the test DB: the seed runs with `tsx` (Node's type stripping does not map the generated client's `.js` imports to `.ts`). `pnpm test` runs the API e2e suite on `<db>_test` (created, migrated and seeded by `test/global-setup.ts`, after `db-guard`), never on the dev database.
+- `db-guard` treated a missing `DIRECT_URL` as an error, which blocked `db:migrate`; it is now checked only when set (tested).
+- The "no reference project name" check skips planning documents (`docs/`, `epics/`), which cite it as a source; it covers every other tracked file, paths included. It is named `scripts/check-project-name.mjs` rather than `check-no-bethl.mjs`, since a file named after the project would fail its own check.
 
 ## Test Plan
 
@@ -30,14 +42,12 @@ Avoid: BeThl modules property, visit, agent, geo, clips, chat, socket, cloudinar
 
 ## Acceptance Traceability
 
-| Criterion | Proof |
-| --- | --- |
-| install/migrate/seed | CI job log + `apps/api/test/books.e2e-spec.ts::seed exists` |
-| GET 200 | `apps/api/test/books.e2e-spec.ts::returns the seeded book` |
-| GET 404 | `apps/api/test/books.e2e-spec.ts::404 on unknown slug` |
-| web page | `apps/web/__tests__/book-page.test.tsx::shows title store price` |
-| boundary | `pnpm run lint:deps` on fixture |
-| no "bethl" | `scripts/check-no-bethl.mjs` in `lint` |
+- install/migrate/seed — `apps/api/test/books.e2e-spec.ts::seed exists: the seeded book is in the database with its listing` (the global setup runs `prisma migrate deploy` and `prisma db seed` on a fresh `binah_test`); `pnpm db:up && pnpm db:migrate && pnpm db:seed` also run by hand on the dev database (outside verify)
+- GET 200 — `apps/api/test/books.e2e-spec.ts::returns the seeded book with its listing`
+- GET 404 — `apps/api/test/books.e2e-spec.ts::404 on unknown slug`
+- web page — `apps/web/__tests__/book-page.test.tsx::shows title store price` (mocked client); real API + `next dev` checked in Chrome on `/books/les-impatientes` (outside verify)
+- boundary — `scripts/lint-deps.test.mjs::lint:deps fails when apps/web imports the database client, naming the rule`
+- no reference name — `scripts/check-project-name.test.mjs::flags a file whose content names the reference project`, and `scripts/check-project-name.mjs` run by `pnpm run lint`
 
 ## Commands
 
