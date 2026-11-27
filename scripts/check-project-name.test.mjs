@@ -17,3 +17,8 @@ test('lets planning documents cite the reference project', () => {
   const files = { 'docs/architecture.md': NAME, 'epics/epic-01/plan.md': NAME };
   assert.deepEqual(findOffenders(Object.keys(files), (f) => files[f]), []);
 });
+
+test("ignores the workflow tool's run records", () => {
+  const files = { '.coding-flow/runs/2026-11-27-verify.json': `{"cwd":"~/dev/saas/${NAME}"}` };
+  assert.deepEqual(findOffenders(Object.keys(files), (f) => files[f]), []);
+});

@@ -44,3 +44,7 @@ test('the command exits 1 and runs nothing on a remote target', () => {
   assert.equal(r.status, 1);
   assert.match(r.stderr, /aucune commande db:\* n’a été lancée/);
 });
+
+test('accepts the IPv6 loopback, written in brackets in a URL', () => {
+  assert.deepEqual(checkDatabaseTargets({ DATABASE_URL: 'postgresql://u:p@[::1]:5433/binah' }, NO_ENV_FILE), []);
+});

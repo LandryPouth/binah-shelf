@@ -49,6 +49,24 @@
         "TEST_DATABASE_URL"
       ]
     },
+    "@binah/api#test": {
+      "dependsOn": [
+        "^build"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "src/**",
+        "test/**",
+        "__tests__/**",
+        "*.spec.ts",
+        "*.test.ts"
+      ],
+      "env": [
+        "DATABASE_URL",
+        "TEST_DATABASE_URL"
+      ],
+      "cache": false
+    },
     "generate:openapi": {
       "dependsOn": [
         "^build"

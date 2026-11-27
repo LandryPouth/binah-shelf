@@ -62,7 +62,8 @@ export function checkDatabaseTargets(env = process.env, envFile = API_ENV) {
     }
     let host;
     try {
-      host = new URL(url).hostname;
+      // WHATWG keeps the brackets of an IPv6 host (`[::1]`): compare it bare.
+      host = new URL(url).hostname.replace(/^\[(.*)\]$/, '$1');
     } catch {
       errors.push(`db-guard: ${name} illisible.`);
       continue;

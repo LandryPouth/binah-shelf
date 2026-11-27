@@ -29,3 +29,10 @@ test('the OpenAPI export receives DATABASE_URL from the environment', () => {
   const declared = [...(env.env ?? []), ...(env.passThroughEnv ?? [])];
   assert.ok(declared.includes('DATABASE_URL'), JSON.stringify(env));
 });
+
+test('the API tests are never served from the turbo cache (database state is not in the hash)', () => {
+  const r = spawnSync(TURBO, ['run', 'test', '--filter', '@binah/api', '--dry=json'], { cwd: ROOT, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  const task = JSON.parse(r.stdout).tasks.find((t) => t.taskId === '@binah/api#test');
+  assert.equal(task.resolvedTaskDefinition.cache, false);
+});
