@@ -1,0 +1,15 @@
+node_modules/
+.next/
+dist/
+coverage/
+.turbo/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+.DS_Store
+.coding-flow/runs/*.png
+.coding-flow/guard-unchecked.jsonl
+.coding-flow/denials.jsonl
+.coding-flow/active-story.json
+.claude/settings.local.json
