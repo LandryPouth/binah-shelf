@@ -15,6 +15,11 @@ Avoid: a second overlay implementation; feature logic inside these components.
 - Mode chosen by `matchMedia('(max-width: 700px)')` on the client, SSR defaults to drawer markup hidden until hydration — record the chosen hydration approach here.
 - vaul for the drawer, as shadcn's Drawer.
 
+### From 01-02 review (to do in this story)
+
+- Shadows: Tailwind's default shadows are still live (`shadow-md` in `packages/ui/src/components/popover.tsx` and `select.tsx`, `shadow-sm` in `tabs.tsx`, all `rgb(0 0 0 / 0.1)`). Add the mockup's shadow tokens (`docs/design/maquette/binah.css:49-68` and `:344`) to `tokens.css` and `tokens.md`, reset the defaults (`--shadow-*: initial`), and move the components to them.
+- Radii: `--radius` derives from `radius-field` (14 px), so `rounded-lg` is 14 px where buttons need `radius-button` (16 px) and `rounded-xl` is 19.6 px where dialogs need `radius-dialog` (22 px). Map the overlay, dialog, drawer and button radii to the named tokens.
+
 ## Test Plan
 
 - Vitest + Testing Library: each criterion with `matchMedia` mocked at 390 and 1440.
