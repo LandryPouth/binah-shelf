@@ -5,8 +5,11 @@ import { runWithRequestContext } from './request-context.js';
 
 export const REQUEST_ID_HEADER = 'x-request-id';
 
-/** A caller's id is kept only when it is short and plain, so it cannot forge log lines. */
-const ACCEPTED_ID = /^[A-Za-z0-9._:-]{1,128}$/;
+/**
+ * A caller's id is kept only when it is short and plain, so it cannot forge log
+ * lines, and not all digits, which would read as a phone number.
+ */
+const ACCEPTED_ID = /^(?!\d+$)[A-Za-z0-9._:-]{1,128}$/;
 
 export function resolveRequestId(
   incoming: string | string[] | undefined,
@@ -17,14 +20,23 @@ export function resolveRequestId(
 
 const logger = new Logger('Http');
 
-/** The path without its query string, percent-decoded so the log scrubber sees `@` in an email. */
-function readablePath(url: string | undefined): string {
-  const path = (url ?? '').split('?')[0] ?? '';
-  try {
-    return decodeURIComponent(path);
-  } catch {
-    return path;
+/**
+ * The path without its query string, percent-decoded (up to three times, for a
+ * double-encoded `%2540`) so the log scrubber sees `@` in an email.
+ */
+export function readablePath(url: string | undefined): string {
+  let path = (url ?? '').split('?')[0] ?? '';
+  for (let i = 0; i < 3; i++) {
+    let decoded: string;
+    try {
+      decoded = decodeURIComponent(path);
+    } catch {
+      break;
+    }
+    if (decoded === path) break;
+    path = decoded;
   }
+  return path;
 }
 
 /**

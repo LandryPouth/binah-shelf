@@ -1,5 +1,16 @@
-import { Injectable, type LoggerService, type LogLevel } from '@nestjs/common';
-import { redact, scrubText } from './redact.js';
+import {
+  HttpException,
+  Injectable,
+  type LoggerService,
+  type LogLevel,
+} from '@nestjs/common';
+import {
+  describeError,
+  REDACTED,
+  redact,
+  scrubText,
+  stackFrames,
+} from './redact.js';
 import { currentRequestId } from './request-context.js';
 
 /** Where log lines go; replaced in tests to read them back. */
@@ -20,7 +31,9 @@ function isMeta(value: unknown): value is Record<string, unknown> {
 
 /**
  * The API's only logger: one JSON object per line, carrying the request id of the
- * request being served, with personal data removed (see `redact`).
+ * request being served, with personal data removed (see `redact`: structured
+ * fields are an allowlist). An `Error` that is not an HttpException is reduced to
+ * its type, library code and V8 frames, never its message. It never throws.
  *
  * Registered with `app.useLogger()`, so every `new Logger(Context)` of the code base
  * and Nest's own messages go through it. Accepts Nest's call shapes —
@@ -51,6 +64,32 @@ export class AppLogger implements LoggerService {
   }
 
   private write(level: LogLevel, message: unknown, params: unknown[]): void {
+    let line: string;
+    try {
+      line = JSON.stringify(
+        this.record(level, message, params),
+        (_k, v: unknown) => (typeof v === 'bigint' ? v.toString() : v),
+      );
+    } catch {
+      // A value JSON cannot hold (a cycle): still write a line, without the fields.
+      line = JSON.stringify({
+        level,
+        time: new Date().toISOString(),
+        msg: 'log fields could not be serialised',
+      });
+    }
+    try {
+      this.sink(`${line}\n`);
+    } catch {
+      // Logging never breaks the request that logs.
+    }
+  }
+
+  private record(
+    level: LogLevel,
+    message: unknown,
+    params: unknown[],
+  ): Record<string, unknown> {
     const rest = [...params];
     const metaIndex = rest.findIndex(isMeta);
     const meta =
@@ -69,36 +108,49 @@ export class AppLogger implements LoggerService {
         if (strings[0]!.includes('\n')) stack = strings[0];
         else context = strings[0];
       }
-      if (!stack && message instanceof Error) stack = message.stack;
     } else {
       context = strings[strings.length - 1];
     }
 
+    let errorFields: Record<string, unknown> = {};
+    let msg: string;
+    if (message instanceof HttpException) {
+      msg = message.message;
+      stack ??= message.stack;
+    } else if (message instanceof Error) {
+      // A library error may print user data in its message (Prisma prints the query).
+      errorFields = describeError(message);
+      msg = message.name;
+    } else if (typeof message === 'string') {
+      msg = message;
+    } else if (isMeta(message) && typeof message.msg === 'string') {
+      msg = message.msg;
+    } else {
+      msg = JSON.stringify(redact(message));
+    }
     const fields = isMeta(message) ? message : {};
-    const msg =
-      typeof message === 'string'
-        ? message
-        : message instanceof Error
-          ? message.message
-          : typeof fields.msg === 'string'
-            ? fields.msg
-            : JSON.stringify(redact(message));
 
     const own = {
       level,
       time: new Date().toISOString(),
-      ...(context ? { context } : {}),
+      ...(context
+        ? { context: IDENTIFIER.test(context) ? context : REDACTED }
+        : {}),
       requestId: currentRequestId(),
     };
     // The logger's own fields are written last, so metadata cannot forge them.
+    const { msg: _ignored, ...structured } = { ...fields, ...meta };
     const record: Record<string, unknown> = {
-      ...own,
-      ...(redact({ ...fields, ...meta }) as Record<string, unknown>),
+      ...(redact(structured) as Record<string, unknown>),
+      ...errorFields,
       msg: scrubText(msg),
       ...own,
     };
-    if (stack) record.stack = scrubText(stack);
+    if (stack) record.stack = stackFrames(stack);
     if (record.requestId === undefined) delete record.requestId;
-    this.sink(`${JSON.stringify(record)}\n`);
+    return record;
   }
 }
+
+/** A logging context is a class or module name, never free text. */
+const IDENTIFIER = /^[A-Za-z_$][\w$.:-]{0,63}$/;

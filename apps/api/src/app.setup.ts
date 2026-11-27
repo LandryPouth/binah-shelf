@@ -12,6 +12,12 @@ import {
 export const API_PREFIX = 'v1';
 
 /**
+ * Root paths served outside `/v1` (none yet). A later route mounted at the root —
+ * Swagger UI, a payment provider's callback — is added here, or it answers 404.
+ */
+export const ROOT_ROUTES: readonly string[] = [];
+
+/**
  * Nest answers unknown routes under the prefix itself; anything outside it would get
  * the HTTP server's HTML page, so it gets the API error shape here.
  */
@@ -22,6 +28,8 @@ function outsidePrefixNotFound(
 ): void {
   const path = (req.url ?? '').split('?')[0] ?? '';
   if (path === `/${API_PREFIX}` || path.startsWith(`/${API_PREFIX}/`))
+    return next();
+  if (ROOT_ROUTES.some((root) => path === root || path.startsWith(`${root}/`)))
     return next();
   const { status, ...error } = toApiError(new NotFoundException());
   const requestId = String(res.getHeader(REQUEST_ID_HEADER) ?? '');

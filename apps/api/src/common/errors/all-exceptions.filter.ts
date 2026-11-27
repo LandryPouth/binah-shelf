@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import type { ServerResponse } from 'node:http';
+import { describeError } from '../logging/redact.js';
 import { currentRequestId } from '../logging/request-context.js';
 import { REQUEST_ID_HEADER } from '../logging/request-id.middleware.js';
 import { type ApiErrorBody, toApiError } from './api-error.js';
@@ -49,20 +50,15 @@ export class AllExceptionsFilter implements ExceptionFilter {
       this.logger.error(exception.message, exception.stack, { code, status });
       return;
     }
-    const isError = exception instanceof Error;
-    const errorType = isError ? exception.name : typeof exception;
-    const libraryCode = (exception as { code?: unknown } | null)?.code;
-    const frames = isError
-      ? (exception.stack ?? '')
-          .split('\n')
-          .filter((line) => /^\s+at /.test(line))
-          .join('\n')
-      : '';
-    this.logger.error('Unhandled error', `${errorType}\n${frames}`, {
-      code,
-      status,
-      errorType,
-      ...(typeof libraryCode === 'string' ? { errorCode: libraryCode } : {}),
-    });
+    const reduced =
+      exception instanceof Error
+        ? describeError(exception)
+        : { errorType: typeof exception };
+    const { stack, ...fields } = reduced;
+    this.logger.error(
+      'Unhandled error',
+      `${String(fields.errorType)}\n${typeof stack === 'string' ? stack : ''}`,
+      { code, status, ...fields },
+    );
   }
 }

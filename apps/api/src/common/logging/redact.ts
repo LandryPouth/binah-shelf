@@ -1,129 +1,124 @@
 /**
- * Removes personal data from what is about to be logged (Cameroon law 2024/017:
- * names, phones, addresses and payout numbers never reach the logs).
+ * Removes personal data and secrets from what is about to be logged (Cameroon law
+ * 2024/017: names, phones, addresses and payout numbers never reach the logs).
  *
- * Two layers: a value under a sensitive key is replaced whatever it is, and every
- * other string is scrubbed of what looks like an email, a phone number or the
- * credentials of a connection string. A free
- * postal address can only be caught by its key, so code logs addresses under one.
+ * Structured fields are an ALLOWLIST: a key is written only when it is listed in
+ * `SAFE_KEYS` below, and then only as a primitive; any other key's value becomes
+ * `[redacted]`, whatever its name. Two review rounds showed that a list of
+ * sensitive key names always misses one (plurals, compounds, synonyms, numbers).
+ * Free text (the message, the path, a stack) is scrubbed of what looks like an
+ * email, a phone number, connection credentials or a secret in a query string;
+ * it cannot catch a name, so code never interpolates user data into a message.
+ *
+ * To log a new field, add its key here (in camelCase, as written by the code),
+ * only if its value can never be personal data or a secret. Review it like code.
  */
-const SENSITIVE_KEYS = new Set([
-  'mobile',
-  'msisdn',
-  'tel',
-  'street',
-  'setcookie',
-  'deliverycode',
-  'payoutnumber',
-  // French keys used by forms and seeds
-  'prenom',
-  'quartier',
-  'ville',
-]);
-
-/**
- * A key ending in one of these is sensitive (`buyerName`, `newPassword`,
- * `x-api-key`, `sessionToken`, `proxy-authorization`, `numeroPaiement`…).
- */
-const SENSITIVE_SUFFIXES = [
-  'email',
-  'phone',
-  'phonenumber',
-  'telephone',
-  'address',
-  'adresse',
-  'name',
-  'nom',
-  'numero',
-  'password',
-  'passwd',
-  'secret',
-  'token',
-  'jwt',
-  'apikey',
-  'authorization',
-  'cookie',
-  'otp',
-  'pin',
-];
-
-/** French keys put the noun first: `numeroPaiement`, `adresseLivraison`, `motDePasseNouveau`. */
-const SENSITIVE_PREFIXES = ['numero', 'telephone', 'adresse', 'motdepasse'];
-
-/**
- * Keys ending in `code` are sensitive (a delivery code, an OTP), except when the
- * value is a code constant of ours or of a library: `INTERNAL`, `NOT_FOUND`, `P2002`.
- */
-const CODE_CONSTANT = /^(?:[A-Z][A-Z0-9_]*|P\d{4})$/;
-
-/**
- * Top-level keys the logger writes itself; their primitive values are kept as they
- * are (a uuid would look like a phone number to the text scrubber).
- */
-const TRUSTED_KEYS = new Set([
+export const SAFE_KEYS = new Set([
+  // written by the logger and the request middleware
   'level',
   'time',
-  'context',
   'requestId',
   'method',
+  'path',
   'status',
   'durationMs',
+  'context',
+  // errors: constants only (see CODE_KEYS)
+  'code',
+  'errorCode',
+  'errorType',
+  // catalogue identifiers and numbers, never personal
+  'bookSlug',
+  'storeSlug',
+  'listingSlug',
+  'isbn',
+  'priceXaf',
+  'quantity',
+  'count',
 ]);
 
-/** `scheme://user:password@` in a connection string or URL. */
-const URL_CREDENTIALS = /([a-z][a-z0-9+.-]*:\/\/)[^\s:@/]+:[^\s@/]+@/gi;
-const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
-/** Nine digits or more, optionally after + or 00, with spaces, dots or dashes between them. */
-const PHONE = /(?<![\w-])(?:\+|00)?\d(?:[\s.-]?\d){8,}(?![\w-])/g;
+/** Keys whose value is kept only when it is a code constant of ours or of a library. */
+const CODE_KEYS = new Set(['code', 'errorCode']);
+const CODE_CONSTANT = /^(?:[A-Z][A-Z0-9_]*|P\d{4})$/;
 
 export const REDACTED = '[redacted]';
 
-function normalize(key: string): string {
-  return key
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, '')
-    .replace(/\d+$/, '');
-}
-
-export function isSensitiveKey(key: string): boolean {
-  const k = normalize(key);
-  return (
-    SENSITIVE_KEYS.has(k) ||
-    SENSITIVE_SUFFIXES.some((s) => k.endsWith(s)) ||
-    SENSITIVE_PREFIXES.some((p) => k.startsWith(p))
-  );
-}
-
-function isSensitiveEntry(key: string, value: unknown): boolean {
-  if (isSensitiveKey(key)) return true;
-  if (!normalize(key).endsWith('code')) return false;
-  return !(typeof value === 'string' && CODE_CONSTANT.test(value));
-}
+/** `scheme://user:password@` up to the last `@` before the host, whatever the password holds. */
+const URL_CREDENTIALS = /([a-z][a-z0-9+.-]*:\/\/)[^\s'"<>]*@/gi;
+/** A secret passed in a query string. */
+const QUERY_SECRET =
+  /([?&;](?:password|passwd|pwd|mdp|token|access_token|refresh_token|id_token|secret|client_secret|api_?key|apikey|otp|code)=)[^&\s#]*/gi;
+const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+/** Nine digits or more, optionally after + or 00, with spaces, dots or dashes between them. */
+const PHONE = /(?<![\w-])(?:\+|00)?\d(?:[\s.-]?\d){8,}(?![\w-])/g;
+/** An ISBN-13 is a 978/979 number of 13 digits: a book, not a phone. */
+const ISBN13 = /^97[89]\d{10}$/;
+const ZERO_WIDTH = /[​-‍⁠﻿]/g;
+/** A V8 stack frame: `at fn (file:line:col)` or `at file:line:col`. */
+const V8_FRAME = /^\s+at (?:[^()\n]+ \()?[^\s()]+:\d+:\d+\)?$/;
+/** The first line of a reduced stack: an error type alone, never a message. */
+const ERROR_TYPE = /^[A-Za-z_$][\w$.]*$/;
 
 export function scrubText(text: string): string {
   return text
+    .replace(ZERO_WIDTH, '')
     .replace(URL_CREDENTIALS, '$1[credentials]@')
+    .replace(QUERY_SECRET, `$1${REDACTED}`)
     .replace(EMAIL, '[email]')
-    .replace(PHONE, '[phone]');
+    .replace(PHONE, (match) =>
+      ISBN13.test(match.replace(/\D/g, '')) ? match : '[phone]',
+    );
 }
 
+/** Only the V8 frames of a stack (and an error type alone on the first line). */
+export function stackFrames(stack: string): string {
+  const lines = stack.split('\n');
+  const kept = lines.filter((line) => V8_FRAME.test(line));
+  const head = lines[0] && ERROR_TYPE.test(lines[0]) ? [lines[0]] : [];
+  return [...head, ...kept].join('\n');
+}
+
+/** An error reduced to what cannot carry user data: its type, its library code, its frames. */
+export function describeError(error: Error): Record<string, unknown> {
+  const code = (error as { code?: unknown }).code;
+  return {
+    errorType: error.name,
+    ...(typeof code === 'string' && CODE_CONSTANT.test(code)
+      ? { errorCode: code }
+      : {}),
+    stack: stackFrames(error.stack ?? ''),
+  };
+}
+
+function safePrimitive(key: string, value: unknown): unknown {
+  if (CODE_KEYS.has(key))
+    return typeof value === 'string' && CODE_CONSTANT.test(value)
+      ? value
+      : REDACTED;
+  if (typeof value === 'string') return scrubText(value);
+  if (typeof value === 'number' || typeof value === 'boolean') return value;
+  if (typeof value === 'bigint') return value.toString();
+  if (value === null || value === undefined) return value;
+  if (value instanceof Date) return value.toISOString();
+  return REDACTED;
+}
+
+/**
+ * Structured fields: allowlisted keys keep a scrubbed primitive, every other key is
+ * `[redacted]`. A string is scrubbed, an array is redacted element by element, an
+ * Error is reduced by `describeError`.
+ */
 export function redact(value: unknown, depth = 0): unknown {
   if (typeof value === 'string') return scrubText(value);
+  if (typeof value === 'bigint') return value.toString();
   if (value === null || typeof value !== 'object') return value;
   if (depth > 6) return '[truncated]';
-  if (value instanceof Error)
-    return { name: value.name, message: scrubText(value.message) };
+  if (value instanceof Date) return value.toISOString();
+  if (value instanceof Error) return describeError(value);
   if (Array.isArray(value)) return value.map((v) => redact(v, depth + 1));
   const out: Record<string, unknown> = {};
   for (const [key, v] of Object.entries(value)) {
-    if (isSensitiveEntry(key, v)) out[key] = REDACTED;
-    else if (
-      depth === 0 &&
-      TRUSTED_KEYS.has(key) &&
-      (v === null || typeof v !== 'object')
-    )
-      out[key] = v;
-    else out[key] = redact(v, depth + 1);
+    out[key] = SAFE_KEYS.has(key) ? safePrimitive(key, v) : REDACTED;
   }
   return out;
 }
