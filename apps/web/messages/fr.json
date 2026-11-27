@@ -20,18 +20,22 @@
     "home": "Binah Shelf, accueil",
     "books": "Livres",
     "stores": "Libraires",
-    "sell": "Vendre sur Binah Shelf",
+    "sell": "Vendre",
     "search": "Rechercher",
     "shelf": "Mon étagère",
-    "cart": "Panier, {count, plural, =0 {aucun livre} one {# livre} other {# livres}}",
+    "cart": "Mon sac, {count, plural, =0 {aucun livre} one {# livre} other {# livres}}",
     "mobile": "Navigation mobile",
     "tabs": {
       "home": "Accueil",
       "search": "Chercher",
       "stores": "Libraires",
-      "cart": "Panier",
+      "cart": "Sac",
       "me": "Moi"
-    }
+    },
+    "searchField": "Rechercher un livre, un auteur, un ISBN",
+    "searchPlaceholder": "Que voulez-vous lire ?",
+    "account": "Mon compte",
+    "cartCount": ", {count, plural, one {# livre} other {# livres}}"
   },
   "sellerNav": {
     "label": "Espace vendeur",
@@ -53,7 +57,9 @@
       "orders": "Colis",
       "money": "Argent",
       "settings": "Réglages"
-    }
+    },
+    "ordersCount": "{count, plural, one {# à préparer} other {# à préparer}}",
+    "ordersCountShort": ", {count, plural, one {# à préparer} other {# à préparer}}"
   },
   "adminNav": {
     "title": "Guichet",

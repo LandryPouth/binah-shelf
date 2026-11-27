@@ -8,8 +8,8 @@ import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { activeReaderLink, activeReaderTab, routes } from "@/lib/navigation";
 
-// The cart arrives with epic 07; until then it is empty.
-const CART_COUNT = 0;
+// The bag (cart) arrives with epic 07; until then it is empty.
+const BAG_COUNT = 0;
 
 export function ReaderTopNav() {
   const t = useTranslations("nav");
@@ -24,10 +24,16 @@ export function ReaderTopNav() {
         { key: "stores", href: routes.stores, label: t("stores") },
       ]}
       active={activeReaderLink(pathname)}
+      search={{
+        action: routes.search,
+        label: t("searchField"),
+        placeholder: t("searchPlaceholder"),
+        iconLabel: t("search"),
+      }}
       sell={{ href: routes.seller, label: t("sell") }}
-      search={{ href: routes.search, label: t("search") }}
       shelf={{ href: routes.shelf, label: t("shelf") }}
-      cart={{ href: routes.cart, label: t("cart", { count: CART_COUNT }), count: CART_COUNT }}
+      bag={{ href: routes.cart, label: t("cart", { count: BAG_COUNT }), count: BAG_COUNT }}
+      account={{ href: routes.account, label: t("account") }}
     />
   );
 }
@@ -44,7 +50,14 @@ export function ReaderTabBar() {
         { key: "home", href: routes.home, label: t("tabs.home"), icon: <HomeIcon /> },
         { key: "search", href: routes.search, label: t("tabs.search"), icon: <SearchIcon /> },
         { key: "stores", href: routes.stores, label: t("tabs.stores"), icon: <StoreIcon /> },
-        { key: "cart", href: routes.cart, label: t("tabs.cart"), icon: <CartIcon />, badge: CART_COUNT },
+        {
+          key: "cart",
+          href: routes.cart,
+          label: t("tabs.cart"),
+          icon: <CartIcon />,
+          count: BAG_COUNT,
+          countLabel: t("cartCount", { count: BAG_COUNT }),
+        },
         { key: "me", href: routes.account, label: t("tabs.me"), icon: <PersonIcon /> },
       ]}
     />

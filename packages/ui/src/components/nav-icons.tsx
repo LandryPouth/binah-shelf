@@ -56,32 +56,39 @@ export const PersonIcon = (p: IconProps) => (
 );
 export const ShelfIcon = (p: IconProps) => (
   <Icon {...p}>
-    <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z" />
+    <path d="M5 4v15M9 4v15M14 5.5l3.5 13.5" />
+    <path d="M3 20h18" />
+  </Icon>
+);
+/** The seller's storefront (board `SellerTabbar`). */
+export const ShowcaseIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <rect x="3" y="4" width="18" height="16" rx="2" />
+    <path d="M3 9h18" />
   </Icon>
 );
 export const StockIcon = (p: IconProps) => (
   <Icon {...p}>
-    <path d="M5 4v16M9 6v14M13 4v16M16.5 6.5l3.5 13" />
+    <path d="M5 4v15M9 4v15M14 5.5l3.5 13.5" />
     <path d="M3 20h18" />
   </Icon>
 );
 export const ParcelIcon = (p: IconProps) => (
   <Icon {...p}>
-    <path d="M4 8 12 4l8 4v8l-8 4-8-4Z" />
-    <path d="m4 8 8 4 8-4M12 12v8" />
+    <path d="m3 7 9-4 9 4-9 4-9-4Z" />
+    <path d="M3 7v10l9 4 9-4V7M12 11v10" />
   </Icon>
 );
 export const MoneyIcon = (p: IconProps) => (
   <Icon {...p}>
-    <rect x="3" y="6" width="18" height="13" rx="2.5" />
-    <path d="M3 10h18" />
-    <circle cx="16" cy="14.5" r="1.4" />
+    <rect x="3" y="6" width="18" height="12" rx="2" />
+    <circle cx="12" cy="12" r="2.5" />
   </Icon>
 );
 export const SettingsIcon = (p: IconProps) => (
   <Icon {...p}>
     <circle cx="12" cy="12" r="3" />
-    <path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8" />
+    <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" />
   </Icon>
 );
 export const PlusIcon = (p: IconProps) => (

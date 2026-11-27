@@ -33,7 +33,7 @@ describe("reader shell", () => {
     const tabs = screen.getByRole("navigation", { name: "Navigation mobile" });
     expect(tabs).toHaveClass("fixed", "bottom-[calc(14px+env(safe-area-inset-bottom))]");
     expect(within(tabs).getByRole("link", { name: "Accueil" })).toHaveAttribute("aria-current", "page");
-    for (const name of ["Chercher", "Libraires", "Panier", "Moi"]) {
+    for (const name of ["Chercher", "Libraires", "Sac", "Moi"]) {
       expect(within(tabs).getByRole("link", { name })).not.toHaveAttribute("aria-current");
     }
   });
@@ -44,13 +44,17 @@ describe("reader shell", () => {
     expect(within(tabs).getByRole("link", { name: "Chercher" })).toHaveAttribute("aria-current", "page");
     const main = screen.getByRole("navigation", { name: "Principale" });
     expect(within(main).getByRole("link", { name: "Livres" })).toHaveAttribute("aria-current", "page");
+    // One signet per bar, on the current item only.
+    expect(main.querySelectorAll("[data-signet]")).toHaveLength(1);
+    expect(within(main).getByRole("link", { name: "Livres" }).querySelector("[data-signet]")).not.toBeNull();
+    expect(tabs.querySelectorAll("[data-signet]")).toHaveLength(1);
   });
 
-  it("an empty cart shows no badge and says so", async () => {
+  it("an empty bag shows no count pill and says so", async () => {
     await renderReader("/");
-    expect(screen.getByRole("link", { name: "Panier, aucun livre" })).toHaveAttribute("href", "/cart");
+    expect(screen.getByRole("link", { name: "Mon sac, aucun livre" })).toHaveAttribute("href", "/cart");
     const tabs = screen.getByRole("navigation", { name: "Navigation mobile" });
-    expect(within(tabs).getByRole("link", { name: "Panier" }).textContent).toBe("Panier");
+    expect(within(tabs).getByRole("link", { name: "Sac" }).querySelector("[data-count]")).toBeNull();
   });
 
   it("the footer writes the name in full, with the slogan and its sub-line", async () => {
@@ -67,6 +71,18 @@ describe("reader shell", () => {
     const clone = container.cloneNode(true) as HTMLElement;
     clone.querySelectorAll("[data-wordmark]").forEach((node) => node.remove());
     expect(clone.textContent).not.toMatch(/BiShlf/);
+  });
+
+  it("the search field sends the query to the search page", async () => {
+    await renderReader("/");
+    const field = screen.getByRole("searchbox", { name: "Rechercher un livre, un auteur, un ISBN" });
+    expect(field).toHaveAttribute("name", "q");
+    expect(field).toHaveAttribute("placeholder", "Que voulez-vous lire ?");
+    expect(screen.getByRole("search")).toHaveAttribute("action", "/search");
+    const header = screen.getByRole("banner");
+    for (const name of ["Vendre", "Mon étagère", "Mon compte"]) {
+      expect(within(header).getByRole("link", { name })).toBeInTheDocument();
+    }
   });
 });
 
