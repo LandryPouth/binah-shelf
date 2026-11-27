@@ -12,7 +12,7 @@ component fails the build.
 - shadcn theme variables (`--primary`, `--background`, `--ring`…) mapped onto these tokens, so stock shadcn components already look right.
 - Fonts via `next/font/google`: Instrument Serif (400, italic), Geist, Geist Mono, as `--font-serif`, `--font-sans`, `--font-mono`.
 - `<Logo>` in `packages/ui`: mark (three books, left one tilted, blue waves, red dot) + wordmark "Bi" ink / "Shlf" accent-strong; props `size`, `variant: full|mark|mono`, `onDark`; built from `docs/design/brand/*.svg` with unique clip ids per instance. Below 24 px it uses the flat favicon mark.
-- `apps/web/app/icon.svg` and `apple-icon` from the favicon; `<title>` "Binah Shelf".
+- `apps/web/app/icon.svg` from the favicon and `apple-icon` from the wave mark on white (Logo board « iOS · 180 px »); `<title>` "Binah Shelf".
 - `/books/[slug]` from 01-01 restyled with tokens only (title in serif, price, muted meta).
 - Drift check `pnpm run lint:tokens` (in `lint`): fails on a hex/rgb/hsl colour, `font-family` or `box-shadow` literal in `apps/web/**` and in `packages/ui/src/components/**` outside `tokens.css`; and checks AA contrast of the text/background token pairs listed in `tokens.md`.
 
