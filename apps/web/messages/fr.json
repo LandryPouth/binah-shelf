@@ -14,5 +14,161 @@
       "GOOD": "Bon état",
       "FAIR": "État correct"
     }
+  },
+  "nav": {
+    "main": "Principale",
+    "home": "Binah Shelf, accueil",
+    "books": "Livres",
+    "stores": "Libraires",
+    "sell": "Vendre sur Binah Shelf",
+    "search": "Rechercher",
+    "shelf": "Mon étagère",
+    "cart": "Panier, {count, plural, =0 {aucun livre} one {# livre} other {# livres}}",
+    "mobile": "Navigation mobile",
+    "tabs": {
+      "home": "Accueil",
+      "search": "Chercher",
+      "stores": "Libraires",
+      "cart": "Panier",
+      "me": "Moi"
+    }
+  },
+  "sellerNav": {
+    "label": "Espace vendeur",
+    "space": "Espace vendeur",
+    "home": "Espace vendeur, accueil",
+    "mobile": "Espace vendeur, navigation mobile",
+    "addBook": "Ajouter un livre",
+    "addBookShort": "Ajouter",
+    "items": {
+      "storefront": "Ma vitrine",
+      "stock": "Mon étagère",
+      "orders": "Colis",
+      "money": "Mon argent",
+      "settings": "Réglages"
+    },
+    "tabs": {
+      "storefront": "Vitrine",
+      "stock": "Étagère",
+      "orders": "Colis",
+      "money": "Argent",
+      "settings": "Réglages"
+    }
+  },
+  "adminNav": {
+    "title": "Guichet",
+    "home": "Binah Shelf, accueil"
+  },
+  "footer": {
+    "label": "Pied de page",
+    "slogan": "Acquiers l’intelligence, un livre à la fois.",
+    "subline": "Binah : l’intelligence qui discerne. Chaque livre en donne une part.",
+    "read": {
+      "title": "Lire",
+      "catalogue": "Catalogue",
+      "stores": "Libraires",
+      "orders": "Mes commandes"
+    },
+    "sell": {
+      "title": "Vendre",
+      "openStore": "Ouvrir une boutique"
+    },
+    "about": {
+      "title": "Binah Shelf",
+      "help": "Aide",
+      "disputes": "Litiges & retours"
+    }
+  },
+  "states": {
+    "backHome": "Retour à l’accueil",
+    "searchBook": "Chercher un livre",
+    "notFound": {
+      "label": "Page introuvable · 404",
+      "title": "Cette page a été rangée ailleurs.",
+      "description": "Le lien est peut-être ancien, ou le livre a été retiré par la boutique."
+    },
+    "error": {
+      "label": "Erreur serveur",
+      "title": "Quelque chose a coincé de notre côté.",
+      "description": "Ce n’est pas vous. Vos commandes et votre argent ne sont pas touchés. Réessayez dans un instant.",
+      "retry": "Réessayer",
+      "reference": "réf. {digest}"
+    },
+    "offline": {
+      "message": "Pas de connexion. Vérifiez votre réseau, puis réessayez.",
+      "retry": "Réessayer"
+    }
+  },
+  "pages": {
+    "home": {
+      "label": "À venir",
+      "title": "Les étagères de Yaoundé, bientôt ici.",
+      "description": "Ici : les livres fraîchement posés par les libraires, les sélections et les boutiques près de chez vous."
+    },
+    "search": {
+      "label": "À venir",
+      "title": "Chercher un livre",
+      "description": "Ici : la recherche par titre, auteur ou ISBN, avec les filtres de prix, d’état et de quartier."
+    },
+    "stores": {
+      "label": "À venir",
+      "title": "Les libraires",
+      "description": "Ici : les librairies partenaires, leur quartier et leurs livres."
+    },
+    "store": {
+      "label": "À venir",
+      "title": "Cette boutique ouvre bientôt.",
+      "description": "Ici : la vitrine du libraire, ses livres et ses modes de remise."
+    },
+    "shelf": {
+      "label": "À venir",
+      "title": "Votre étagère attend son premier livre.",
+      "description": "Ici : les livres que vous gardez de côté, avec une alerte quand leur prix baisse."
+    },
+    "cart": {
+      "label": "À venir",
+      "title": "Votre panier attend son premier livre.",
+      "description": "Ici : les livres d’une même boutique, prêts à commander."
+    },
+    "account": {
+      "label": "À venir",
+      "title": "Votre compte arrive bientôt.",
+      "description": "Ici : la connexion, vos commandes, vos adresses et vos notifications."
+    },
+    "help": {
+      "label": "À venir",
+      "title": "L’aide arrive bientôt.",
+      "description": "Ici : les réponses sur les commandes, la remise par code et les litiges."
+    },
+    "sellerStorefront": {
+      "label": "À venir",
+      "title": "Votre vitrine se prépare.",
+      "description": "Ici : ce que les lecteurs voient de votre boutique, et ce qui se vend."
+    },
+    "sellerStock": {
+      "label": "À venir",
+      "title": "Votre étagère de libraire",
+      "description": "Ici : vos livres, leur stock et ses mouvements."
+    },
+    "sellerOrders": {
+      "label": "À venir",
+      "title": "Vos colis",
+      "description": "Ici : les commandes à préparer et à remettre."
+    },
+    "sellerMoney": {
+      "label": "À venir",
+      "title": "Votre argent",
+      "description": "Ici : vos ventes, la commission et vos reversements."
+    },
+    "sellerSettings": {
+      "label": "À venir",
+      "title": "Vos réglages",
+      "description": "Ici : vos modes de remise, vos frais et votre numéro de reversement."
+    },
+    "admin": {
+      "label": "À venir",
+      "title": "Le guichet",
+      "description": "Ici : la validation des boutiques, la modération des livres et les litiges."
+    }
   }
 }

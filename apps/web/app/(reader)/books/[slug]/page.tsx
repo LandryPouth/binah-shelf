@@ -18,7 +18,7 @@ function BookDetails({ book }: { book: BookPageData }) {
   const t = useTranslations("book");
   const { listing } = book;
   return (
-    <main className="mx-auto w-full max-w-3xl px-5 py-10 desktop:px-8 desktop:py-16">
+    <article className="mx-auto w-full max-w-3xl">
       <h1 className="font-serif text-4xl leading-tight tracking-[-0.012em] text-ink desktop:text-5xl">{book.title}</h1>
       <p className="mt-2 text-muted">{book.author}</p>
       {listing ? (
@@ -46,6 +46,6 @@ function BookDetails({ book }: { book: BookPageData }) {
       ) : (
         <p className="mt-8 text-muted">{t("noListing")}</p>
       )}
-    </main>
+    </article>
   );
 }

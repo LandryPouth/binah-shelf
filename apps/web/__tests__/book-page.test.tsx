@@ -12,7 +12,7 @@ const notFound = vi.fn(() => {
 });
 vi.mock("next/navigation", () => ({ notFound: () => notFound() }));
 
-const { default: BookPage } = await import("@/app/books/[slug]/page");
+const { default: BookPage } = await import("@/app/(reader)/books/[slug]/page");
 
 const seeded: BookPageData = {
   slug: "les-impatientes",

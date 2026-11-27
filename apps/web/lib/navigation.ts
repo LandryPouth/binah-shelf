@@ -1,0 +1,68 @@
+/**
+ * The routes of the app shell and which navigation item each one lights up. The
+ * navigation components in packages/ui are presentational: this module is the one
+ * place that maps a pathname to the active item.
+ */
+
+export type ReaderTab = "home" | "search" | "stores" | "cart" | "me";
+export type ReaderLink = "books" | "stores";
+export type SellerTab = "storefront" | "stock" | "orders" | "money" | "settings";
+
+export const routes = {
+  home: "/",
+  search: "/search",
+  stores: "/stores",
+  shelf: "/shelf",
+  cart: "/cart",
+  account: "/account",
+  help: "/help",
+  seller: "/seller",
+  sellerStock: "/seller/stock",
+  sellerOrders: "/seller/orders",
+  sellerMoney: "/seller/money",
+  sellerSettings: "/seller/settings",
+  admin: "/admin",
+} as const;
+
+type Rule<K> = { key: K; exact?: string[]; prefixes?: string[] };
+
+function pathOf(url: string): string {
+  const path = url.split(/[?#]/)[0] || "/";
+  return path.length > 1 ? path.replace(/\/+$/, "") : path;
+}
+
+function underPrefix(path: string, prefix: string): boolean {
+  return path === prefix || path.startsWith(`${prefix}/`);
+}
+
+function match<K>(rules: Rule<K>[], url: string): K | undefined {
+  const path = pathOf(url);
+  return rules.find(
+    (rule) => rule.exact?.includes(path) || rule.prefixes?.some((prefix) => underPrefix(path, prefix)),
+  )?.key;
+}
+
+const READER_TABS: Rule<ReaderTab>[] = [
+  { key: "home", exact: [routes.home] },
+  { key: "search", prefixes: [routes.search, "/books"] },
+  { key: "stores", prefixes: [routes.stores] },
+  { key: "cart", prefixes: [routes.cart] },
+  { key: "me", prefixes: [routes.account, routes.shelf, routes.help] },
+];
+
+const READER_LINKS: Rule<ReaderLink>[] = [
+  { key: "books", prefixes: [routes.search, "/books"] },
+  { key: "stores", prefixes: [routes.stores] },
+];
+
+const SELLER_TABS: Rule<SellerTab>[] = [
+  { key: "storefront", exact: [routes.seller] },
+  { key: "stock", prefixes: [routes.sellerStock] },
+  { key: "orders", prefixes: [routes.sellerOrders] },
+  { key: "money", prefixes: [routes.sellerMoney] },
+  { key: "settings", prefixes: [routes.sellerSettings] },
+];
+
+export const activeReaderTab = (url: string) => match(READER_TABS, url);
+export const activeReaderLink = (url: string) => match(READER_LINKS, url);
+export const activeSellerTab = (url: string) => match(SELLER_TABS, url);
