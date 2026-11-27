@@ -59,10 +59,17 @@ Gaps against the boards:
 - No shop name, avatar, delivery-area chip, "Se connecter", "Sorties" (Phase 2) or dead footer links (see plan Decisions); the account is an icon link to `/account`.
 - The error boundary was not triggered by a real throwing route in the browser; proven at component level.
 
+Mockups v64 / v66 and 01-03 merge (2026-11-28, `cdt` at 1440, `next dev` :3104):
+
+- `/search` and `/`: the search is a white 560×52 island centred in the bar (centre = viewport centre), computed shadow = `shadow-float`, serif italic placeholder; clearly visible on the paper. Its 42 px button (v67) is mist `rgb(227 232 238)` / muted at rest with « / » shown and the magnifier at opacity 0; after « / » it is accent `rgb(37 99 166)` / white, « / » at 0, magnifier at 1. Capsule white 52 px, three 44 px buttons, no cart pill at 0.
+- `/`: bar transparent (`data-over`) at the top; the bar's search visible, since the placeholder home has no hero search.
+- Key « / » on `/`: focus lands in `q`.
+- check-tokens (01-03's stricter rules) and check-messages pass; `findMotionGaps` now accepts 01-03's `[class*="animate-bs-"]` reduced-motion rule (test added).
+
 Remaining risks / follow-ups:
 
-- `StateAction` pill classes in `states.tsx` and the « Ajouter un livre » pill overlap 01-03's buttons; unify once 01-03 lands (rule of three).
-- The home hero sliding under the transparent bar is for the home story; the bar side is ready (`overlay`).
+- The home hero (sliding under the transparent bar, its search marked `data-hero-search`) is for the home story; the bar side is ready (`overlay`, the hidden search, « / »). The hide/show was proven in jsdom with a stand-in IntersectionObserver, not in a browser, since no page has a hero search yet.
+- The capsule's hover is `mist`: the mockup's `paper-2` has no token.
 - Access control for `/seller` and `/admin` must live in pages / Server Actions and the API, not the layouts.
 - The missing-key check does not follow a translator destructured or passed as a parameter.
 - `pages.*` placeholder copy is replaced story by story as each page is built.

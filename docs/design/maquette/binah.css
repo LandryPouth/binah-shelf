@@ -415,16 +415,51 @@ a.tile:hover { box-shadow: 0 0 0 1px rgb(17 21 27 / .1), 0 14px 30px -18px rgb(1
    le verre n'apparaît qu'une fois la page défilée. */
 .topbar { transition: background-color .3s ease, box-shadow .3s ease, backdrop-filter .3s ease; }
 .topbar.is-over { background: transparent; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
-.bsearch { width: 100%; display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 4px 0 20px; border-radius: 999px; background: rgb(17 21 27 / .055); color: var(--muted); transition: background-color .2s; }
-.bsearch:hover { background: rgb(17 21 27 / .08); }
-.bsearch:focus-within { background: #fff; box-shadow: 0 0 0 2px var(--laterite); }
-.bsearch-go { width: 38px; height: 38px; flex: none; border: 0; border-radius: 99px; background: var(--laterite); color: #fff; display: grid; place-items: center; cursor: pointer; }
+/* Deux « îlots » blancs qui flottent sur la barre : la recherche au centre, et la capsule
+   étagère · panier · compte à droite. Pas de bordure : c'est l'ombre qui les détache, sur
+   le fond papier comme sur le hero. */
+.bsearch, .capsule { background: #fff; box-shadow: 0 1px 2px rgb(17 21 27 / .07), 0 10px 26px -14px rgb(17 21 27 / .32), 0 0 0 1px rgb(17 21 27 / .04); }
+.bsearch { width: 100%; display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 6px 0 22px; border-radius: 999px; color: var(--muted); transition: box-shadow .2s; }
+.bsearch:hover { box-shadow: 0 1px 2px rgb(17 21 27 / .08), 0 14px 30px -14px rgb(17 21 27 / .4), 0 0 0 1px rgb(17 21 27 / .06); }
+.bsearch:focus-within { box-shadow: 0 0 0 2px var(--laterite), 0 14px 30px -14px rgb(37 99 166 / .45); }
+.bsearch input::placeholder { font-size: 19px; }
+.bsearch { transition: opacity .25s ease, transform .25s ease, box-shadow .2s; }
+/* Accueil : la recherche du hero suffit ; celle de la barre apparaît une fois le hero dépassé */
+.bsearch.is-hidden { opacity: 0; transform: translateY(-6px) scale(.98); pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .bsearch { transition: none; } }
+/* Un seul signe à droite de la recherche. Au repos : la touche « / » (le raccourci), discrète.
+   Dès que la recherche est active (raccourci, clic ou texte tapé) : le « / » pivote et cède la place
+   à la loupe sur un disque accent, le bouton qui lance la recherche. */
+.bsearch-go { position: relative; width: 42px; height: 42px; flex: none; border: 0; border-radius: 99px; background: var(--paper-2); color: var(--muted); display: grid; place-items: center; cursor: pointer; overflow: hidden; transition: background-color .22s ease, color .22s ease; }
+.bsearch-go > * { grid-area: 1 / 1; transition: opacity .22s ease, transform .3s cubic-bezier(.2,.9,.25,1); }
+.bsearch-go .slash { font: 500 16px/1 var(--mono); }
+.bsearch-go svg { opacity: 0; transform: rotate(-90deg) scale(.6); }
+.bsearch:focus-within .bsearch-go, .bsearch:has(input:not(:placeholder-shown)) .bsearch-go { background: var(--laterite); color: #fff; }
+.bsearch:focus-within .bsearch-go .slash, .bsearch:has(input:not(:placeholder-shown)) .bsearch-go .slash { opacity: 0; transform: rotate(90deg) scale(.6); }
+.bsearch:focus-within .bsearch-go svg, .bsearch:has(input:not(:placeholder-shown)) .bsearch-go svg { opacity: 1; transform: none; }
+.bsearch:focus-within .bsearch-go:hover { background: var(--laterite-d); }
+@media (prefers-reduced-motion: reduce) { .bsearch-go, .bsearch-go > * { transition: none; } }
+.capsule { background: #fff; box-shadow: 0 1px 2px rgb(17 21 27 / .07), 0 10px 26px -14px rgb(17 21 27 / .32), 0 0 0 1px rgb(17 21 27 / .04); }
+.bsearch { width: 100%; display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 6px 0 22px; border-radius: 999px; color: var(--muted); transition: box-shadow .2s; }
+.bsearch:hover { box-shadow: 0 1px 2px rgb(17 21 27 / .08), 0 14px 30px -14px rgb(17 21 27 / .4), 0 0 0 1px rgb(17 21 27 / .06); }
+.bsearch:focus-within { box-shadow: 0 0 0 2px var(--laterite), 0 14px 30px -14px rgb(37 99 166 / .45); }
+.bsearch input::placeholder { font-size: 19px; }
+.bsearch { transition: opacity .25s ease, transform .25s ease, box-shadow .2s; }
+/* Accueil : la recherche du hero suffit ; celle de la barre apparaît une fois le hero dépassé */
+.bsearch.is-hidden { opacity: 0; transform: translateY(-6px) scale(.98); pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .bsearch { transition: none; } }
+.bsearch-go { width: 42px; height: 42px; flex: none; border: 0; border-radius: 99px; background: var(--laterite); color: #fff; display: grid; place-items: center; cursor: pointer; }
 .bsearch-go:hover { background: var(--laterite-d); }
-.is-over .bsearch { background: rgb(255 255 255 / .62); }
-.is-over .bsearch:hover { background: rgb(255 255 255 / .82); }
+.capsule { display: flex; align-items: center; gap: 2px; height: 52px; padding: 0 5px; border-radius: 999px; }
+.capsule > a, .capsule sc-if > a { position: relative; display: grid; place-items: center; min-width: 44px; height: 44px; border-radius: 99px; color: var(--ink); text-decoration: none; }
+.capsule > a:hover, .capsule sc-if > a:hover { background: var(--paper-2); }
+.capsule .sep { width: 1px; height: 22px; background: var(--line-2); margin: 0 3px; }
+.capsule .cnt { position: absolute; top: 4px; right: 2px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: var(--laterite); color: #fff; font: 400 13px/18px var(--serif); text-align: center; box-shadow: 0 0 0 2px #fff; }
+.capsule .login { padding: 0 14px; font: 500 14px var(--sans); }
 @media (max-width: 700px) {
   .nav3 { display: flex !important; }
   .nav-l { flex: 1; }
+  .capsule { height: 46px; box-shadow: none; background: transparent; }
 }
 .bsearch input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; font: 15px var(--sans); color: var(--ink); }
 .bsearch input::placeholder { font: italic 17px var(--serif); color: var(--muted); }
