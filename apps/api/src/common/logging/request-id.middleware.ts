@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Logger } from '@nestjs/common';
+import { scrubPath } from './redact.js';
 import { runWithRequestContext } from './request-context.js';
 
 export const REQUEST_ID_HEADER = 'x-request-id';
@@ -54,8 +55,11 @@ export function requestIdMiddleware(
   res.setHeader(REQUEST_ID_HEADER, requestId);
   const started = performance.now();
   // Read now: the router rewrites req.url once the request reaches a handler.
-  const path = readablePath(
-    (req as IncomingMessage & { originalUrl?: string }).originalUrl ?? req.url,
+  const path = scrubPath(
+    readablePath(
+      (req as IncomingMessage & { originalUrl?: string }).originalUrl ??
+        req.url,
+    ),
   );
   res.on('finish', () => {
     logger.log({

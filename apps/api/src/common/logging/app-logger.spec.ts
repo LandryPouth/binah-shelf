@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { AppLogger } from './app-logger.js';
-import { REDACTED, redact, scrubText } from './redact.js';
+import { REDACTED, redact, scrubPath, scrubText } from './redact.js';
 import { runWithRequestContext } from './request-context.js';
 import { readablePath, resolveRequestId } from './request-id.middleware.js';
 
@@ -445,5 +445,74 @@ describe('readablePath', () => {
     expect(
       scrubText(readablePath('/v1/books/awa.ngono%2540example.cm?x=1')),
     ).toBe('/v1/books/[email]');
+  });
+});
+
+describe('review round 3', () => {
+  it('a phone glued to letters, dashes or underscores in a path segment is scrubbed; ISBNs and UUIDs stay', () => {
+    expect(scrubPath('/v1/lookup/tel-699112233')).toBe('/v1/lookup/[phone]');
+    expect(scrubPath('/v1/books/jean-699112233x')).toBe('/v1/books/[phone]');
+    expect(scrubPath('/v1/u/699_112_233')).toBe('/v1/u/[phone]');
+    expect(scrubPath('/v1/books/9782253183372')).toBe('/v1/books/9782253183372');
+    expect(scrubPath('/v1/books/les-impatientes-978-2-253-18337-2')).toBe(
+      '/v1/books/les-impatientes-978-2-253-18337-2',
+    );
+    expect(
+      scrubPath('/v1/orders/550e8400-e29b-41d4-a716-446655440000'),
+    ).toBe('/v1/orders/550e8400-e29b-41d4-a716-446655440000');
+  });
+
+  it('message lines that look like real frames are never kept from an error', () => {
+    const { logger, lines, records } = capture();
+    logger.error(new Error('boom\n    at Jean Dupont (Douala:1:2)'));
+    expect(lines.join('')).not.toContain('Jean Dupont');
+    // Nest's error(message, stack): the message is skipped in the stack it heads.
+    const message = 'boom\n    at Jean Dupont (Douala:1:2)';
+    logger.error(message, `Error: ${message}\n    at fn (/srv/app.js:1:2)`, 'Errors');
+    expect(records()[1]!.stack).toBe('    at fn (/srv/app.js:1:2)');
+  });
+
+  it('an error name that is not a type identifier is redacted', () => {
+    const { logger, lines, records } = capture();
+    const e = new Error('x');
+    e.name = 'awa@ex.cm';
+    logger.error(e);
+    expect(lines.join('')).not.toContain('awa');
+    expect(records()[0]!.errorType).toBe(REDACTED);
+  });
+
+  it('a context passed as a field obeys the identifier rule', () => {
+    const { logger, lines, records } = capture();
+    logger.log('m', { context: 'Jean Dupont 699112233' });
+    logger.log('m', { context: 'BooksService' });
+    expect(lines.join('')).not.toContain('Jean');
+    expect(records()[0]!.context).toBe(REDACTED);
+    expect(records()[1]!.context).toBe('BooksService');
+  });
+
+  it('the fallback line keeps the request id, the context and the message', () => {
+    const { logger, records } = capture();
+    const hostile = {
+      get count() {
+        throw new Error('no');
+      },
+    };
+    runWithRequestContext({ requestId: 'req-9' }, () =>
+      logger.log('stock checked', hostile, 'StockService'),
+    );
+    expect(records()[0]).toMatchObject({
+      msg: 'stock checked',
+      requestId: 'req-9',
+      context: 'StockService',
+      fieldsDropped: true,
+    });
+  });
+
+  it('a Date logged alone or in a list becomes its ISO string', () => {
+    expect(redact(new Date(0))).toBe('1970-01-01T00:00:00.000Z');
+    expect(redact([new Date(0)])).toEqual(['1970-01-01T00:00:00.000Z']);
+    const { logger, records } = capture();
+    logger.log(new Date(0));
+    expect(records()[0]!.msg).toContain('1970-01-01T00:00:00.000Z');
   });
 });

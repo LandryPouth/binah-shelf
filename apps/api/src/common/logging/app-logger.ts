@@ -6,6 +6,8 @@ import {
 } from '@nestjs/common';
 import {
   describeError,
+  errorTypeOf,
+  messageLines,
   REDACTED,
   redact,
   scrubText,
@@ -66,17 +68,11 @@ export class AppLogger implements LoggerService {
   private write(level: LogLevel, message: unknown, params: unknown[]): void {
     let line: string;
     try {
-      line = JSON.stringify(
-        this.record(level, message, params),
-        (_k, v: unknown) => (typeof v === 'bigint' ? v.toString() : v),
-      );
+      // `redact` already turns a BigInt into a string; a cycle or a throwing getter lands below.
+      line = JSON.stringify(this.record(level, message, params));
     } catch {
-      // A value JSON cannot hold (a cycle): still write a line, without the fields.
-      line = JSON.stringify({
-        level,
-        time: new Date().toISOString(),
-        msg: 'log fields could not be serialised',
-      });
+      // Still write a line, without the fields but with what finds the request back.
+      line = JSON.stringify(fallbackRecord(level, message, params));
     }
     try {
       this.sink(`${line}\n`);
@@ -112,6 +108,10 @@ export class AppLogger implements LoggerService {
       context = strings[strings.length - 1];
     }
 
+    // A context passed as a field obeys the same rule as one passed as a string.
+    if (context === undefined && typeof meta.context === 'string')
+      context = meta.context;
+
     let errorFields: Record<string, unknown> = {};
     let msg: string;
     if (message instanceof HttpException) {
@@ -120,7 +120,7 @@ export class AppLogger implements LoggerService {
     } else if (message instanceof Error) {
       // A library error may print user data in its message (Prisma prints the query).
       errorFields = describeError(message);
-      msg = message.name;
+      msg = errorTypeOf(message);
     } else if (typeof message === 'string') {
       msg = message;
     } else if (isMeta(message) && typeof message.msg === 'string') {
@@ -139,14 +139,22 @@ export class AppLogger implements LoggerService {
       requestId: currentRequestId(),
     };
     // The logger's own fields are written last, so metadata cannot forge them.
-    const { msg: _ignored, ...structured } = { ...fields, ...meta };
+    const {
+      msg: _ignored,
+      context: _context,
+      ...structured
+    } = { ...fields, ...meta };
     const record: Record<string, unknown> = {
       ...(redact(structured) as Record<string, unknown>),
       ...errorFields,
       msg: scrubText(msg),
       ...own,
     };
-    if (stack) record.stack = stackFrames(stack);
+    if (stack)
+      record.stack = stackFrames(
+        stack,
+        messageLines(stack, typeof message === 'string' ? message : msg),
+      );
     if (record.requestId === undefined) delete record.requestId;
     return record;
   }
@@ -154,3 +162,31 @@ export class AppLogger implements LoggerService {
 
 /** A logging context is a class or module name, never free text. */
 const IDENTIFIER = /^[A-Za-z_$][\w$.:-]{0,63}$/;
+
+/** The line written when the fields cannot be serialised: level, time, request id, context, message. */
+function fallbackRecord(
+  level: LogLevel,
+  message: unknown,
+  params: unknown[],
+): Record<string, unknown> {
+  const context = params
+    .filter((p): p is string => typeof p === 'string')
+    .at(-1);
+  const record: Record<string, unknown> = {
+    level,
+    time: new Date().toISOString(),
+    msg:
+      typeof message === 'string'
+        ? scrubText(message)
+        : 'log fields could not be serialised',
+    fieldsDropped: true,
+  };
+  if (context && IDENTIFIER.test(context)) record.context = context;
+  try {
+    const requestId = currentRequestId();
+    if (requestId !== undefined) record.requestId = requestId;
+  } catch {
+    // no request context
+  }
+  return record;
+}

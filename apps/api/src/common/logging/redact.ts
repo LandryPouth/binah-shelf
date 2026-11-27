@@ -59,6 +59,27 @@ const V8_FRAME = /^\s+at (?:[^()\n]+ \()?[^\s()]+:\d+:\d+\)?$/;
 /** The first line of a reduced stack: an error type alone, never a message. */
 const ERROR_TYPE = /^[A-Za-z_$][\w$.]*$/;
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * A path whose segments may hide a phone glued to letters or underscores
+ * (`tel-699112233`, `699_112_233`): a segment holding nine digits or more is
+ * replaced whole, unless it is an ISBN-13 or a UUID (our ids).
+ */
+export function scrubPath(path: string): string {
+  return scrubText(
+    path
+      .split('/')
+      .map((segment) => {
+        const digits = segment.replace(/\D/g, '');
+        if (digits.length < 9 || ISBN13.test(digits) || UUID.test(segment))
+          return segment;
+        return '[phone]';
+      })
+      .join('/'),
+  );
+}
+
 export function scrubText(text: string): string {
   return text
     .replace(ZERO_WIDTH, '')
@@ -70,23 +91,48 @@ export function scrubText(text: string): string {
     );
 }
 
-/** Only the V8 frames of a stack (and an error type alone on the first line). */
-export function stackFrames(stack: string): string {
+/**
+ * How many leading lines of a stack hold the error's message (`Name: message`, the
+ * message possibly spanning lines). Those lines are user text, even when one of them
+ * looks like a frame, so `stackFrames` skips them.
+ */
+export function messageLines(stack: string, message: string | undefined): number {
+  if (!message) return 1;
+  const at = stack.indexOf(message);
+  if (at < 0) return 1;
+  return stack.slice(0, at + message.length).split('\n').length;
+}
+
+/**
+ * Only the V8 frames of a stack (and an error type alone on the first line). The
+ * first `headerLines` lines are the message and are never kept.
+ */
+export function stackFrames(stack: string, headerLines = 1): string {
   const lines = stack.split('\n');
-  const kept = lines.filter((line) => V8_FRAME.test(line));
   const head = lines[0] && ERROR_TYPE.test(lines[0]) ? [lines[0]] : [];
+  const kept = lines
+    .slice(Math.max(headerLines, 1))
+    .filter((line) => V8_FRAME.test(line));
   return [...head, ...kept].join('\n');
+}
+
+/** An error's name when it is a type identifier; anything else is redacted. */
+export function errorTypeOf(error: Error): string {
+  return ERROR_TYPE.test(error.name) ? error.name : REDACTED;
 }
 
 /** An error reduced to what cannot carry user data: its type, its library code, its frames. */
 export function describeError(error: Error): Record<string, unknown> {
   const code = (error as { code?: unknown }).code;
   return {
-    errorType: error.name,
+    errorType: errorTypeOf(error),
     ...(typeof code === 'string' && CODE_CONSTANT.test(code)
       ? { errorCode: code }
       : {}),
-    stack: stackFrames(error.stack ?? ''),
+    stack: stackFrames(
+      error.stack ?? '',
+      messageLines(error.stack ?? '', error.message),
+    ),
   };
 }
 
@@ -99,7 +145,6 @@ function safePrimitive(key: string, value: unknown): unknown {
   if (typeof value === 'number' || typeof value === 'boolean') return value;
   if (typeof value === 'bigint') return value.toString();
   if (value === null || value === undefined) return value;
-  if (value instanceof Date) return value.toISOString();
   return REDACTED;
 }
 

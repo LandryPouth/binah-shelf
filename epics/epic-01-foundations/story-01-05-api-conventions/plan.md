@@ -81,6 +81,18 @@ Avoid: `catalog` behaviour beyond adding a DTO for the validation test.
 - The export (`OPENAPI_OUT`) can write elsewhere than `apps/api/openapi.json`, for
   `api:check`.
 
+- 2026-11-27, review round 3 (P2-6, limit, no code): `api:check` names some real
+  breaking changes badly (an `allOf` of two refs losing a field, `additionalProperties`
+  changing type, `bearer|cookie → cookie`, an added security scope); it never calls
+  them non-breaking, since strict equality still fails as "stale". Once
+  `generate:api` is committed, any break passes: there is no comparison with the
+  base branch. The 200 of `/v1/health` has no schema, so its shape is not under
+  contract. Revisit when a client depends on the contract (epic 02+).
+- 2026-11-27, review round 3: the access line still logs the scrubbed raw path, not
+  the route template (the `platform-node` adapter's matched route is not exposed to
+  the middleware); a path segment holding nine digits or more is replaced whole,
+  except an ISBN-13 or a UUID.
+
 ## Test Plan
 
 Supertest e2e on the real test database for each criterion; health down simulated with a bad datasource in a dedicated test module.
@@ -141,3 +153,27 @@ Orchestrator decision: two rounds of key-name denylists still leak (plurals, com
 - [x] P2 URL credentials with `/` or `@` in the password, `?password=`, `mysql://` — fix: generic `scheme://user:pass@` scrub to the last `@` before host, query `password|token|secret=` scrub.
 - [x] P2 "OpenAPI regenerated on build" not literal — fix: record in Decisions that `api:check` (in lint) rebuilds and compares.
 - [x] P2 `app.setup.ts:19-31` outside-prefix 404 will block future root routes (Swagger, payment callbacks) — fix: explicit allowlist constant, documented in docs/architecture.md.
+
+### Round 3 — PASS (fresh adversarial reviewer, 7 P2)
+
+1. P2 — a phone glued to a letter, dash or `_` in a path segment escaped scrubbing
+   (`tel-699112233`, `699_112_233`). Fixed: `scrubPath` replaces any segment with ≥ 9
+   digits that is not an ISBN-13 or a UUID.
+2. P2 — a message line shaped like a real frame (`at Jean Dupont (Douala:1:2)`) was
+   kept in the stack. Fixed: `messageLines` skips the message's lines before filtering.
+3. P2 — `errorType` came from `error.name` unchecked. Fixed: `errorTypeOf` keeps only a
+   type identifier, else `[redacted]` (also for `msg`).
+4. P2 — `context` passed as a metadata field skipped the identifier rule. Fixed: it is
+   read as the context and follows the same rule.
+5. P2 — the fallback line lost `requestId`, `msg` and `context`. Fixed:
+   `fallbackRecord` keeps them, with `fieldsDropped: true`.
+6. P2 — `api:check` misnames some breaking changes; no base-branch comparison. Recorded
+   as a limit in Decisions, no code.
+7. P2 — the Date → ISO and BigInt fixes were held by no test. Fixed: the dead Date
+   branch of allowlisted keys and the redundant BigInt replacer are removed; Date
+   alone or in a list is tested; BigInt stays tested through `count`.
+
+Each fix has a test in `app-logger.spec.ts` (`review round 3`) that fails on the
+previous code (5 of 6 checked by reverting the sources; the Date test covers existing
+behaviour). Out of scale: a caller `x-request-id` such as `237-699-112-233` is kept,
+negligible (the caller's own data).
