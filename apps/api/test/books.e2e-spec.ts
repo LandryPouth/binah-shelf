@@ -47,7 +47,7 @@ describe('GET /v1/books/:slug', () => {
 
   it('404 on unknown slug', async () => {
     const res = await request(app.getHttpServer()).get('/v1/books/nope').expect(404);
-    expect(res.body.message).toBe('Book not found');
+    expect(res.body.error).toMatchObject({ code: 'NOT_FOUND', message: 'Ressource introuvable.' });
   });
 
   it('does not expose internal ids', async () => {
