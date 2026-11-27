@@ -55,6 +55,16 @@ describe("/books/[slug]", () => {
     expect(screen.getByText("Neuf")).toBeInTheDocument();
   });
 
+  it("title uses serif token", async () => {
+    getBookPage.mockResolvedValue(seeded);
+    await renderPage("les-impatientes");
+
+    const title = screen.getByRole("heading", { level: 1, name: "Les Impatientes" });
+    expect(title).toHaveClass("font-serif", "text-ink");
+    expect(screen.getByText("Djaïli Amadou Amal")).toHaveClass("text-muted");
+    expect(screen.getByText("7\u202F500\u202FF", { normalizer: (text) => text })).toHaveClass("font-serif");
+  });
+
   it("says when no shop sells the book", async () => {
     getBookPage.mockResolvedValue({ ...seeded, listing: null });
     await renderPage("les-impatientes");

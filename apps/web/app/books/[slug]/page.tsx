@@ -18,20 +18,28 @@ function BookDetails({ book }: { book: BookPageData }) {
   const t = useTranslations("book");
   const { listing } = book;
   return (
-    <main>
-      <h1>{book.title}</h1>
-      <p>{book.author}</p>
+    <main className="mx-auto w-full max-w-3xl px-5 py-10 desktop:px-8 desktop:py-16">
+      <h1 className="font-serif text-4xl leading-tight tracking-[-0.012em] text-ink desktop:text-5xl">{book.title}</h1>
+      <p className="mt-2 text-muted">{book.author}</p>
       {listing ? (
-        <dl>
-          <dt>{t("store")}</dt>
-          <dd>{listing.store.name}</dd>
-          <dt>{t("price")}</dt>
-          <dd>{formatXaf(listing.priceXaf)}</dd>
-          <dt>{t("condition")}</dt>
-          <dd>{t(`conditions.${listing.condition satisfies BookCondition}`)}</dd>
+        <dl className="mt-8 divide-y divide-line border-y border-line">
+          <div className="flex items-baseline justify-between gap-4 py-4">
+            <dt className="text-muted">{t("price")}</dt>
+            <dd className="font-serif text-3xl text-ink">{formatXaf(listing.priceXaf)}</dd>
+          </div>
+          <div className="flex items-baseline justify-between gap-4 py-4">
+            <dt className="text-muted">{t("store")}</dt>
+            <dd className="text-ink">{listing.store.name}</dd>
+          </div>
+          <div className="flex items-baseline justify-between gap-4 py-4">
+            <dt className="text-muted">{t("condition")}</dt>
+            <dd className="rounded-full bg-ok-soft px-2.5 py-0.5 text-sm text-ok">
+              {t(`conditions.${listing.condition satisfies BookCondition}`)}
+            </dd>
+          </div>
         </dl>
       ) : (
-        <p>{t("noListing")}</p>
+        <p className="mt-8 text-muted">{t("noListing")}</p>
       )}
     </main>
   );
