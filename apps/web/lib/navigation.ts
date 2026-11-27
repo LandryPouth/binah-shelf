@@ -5,7 +5,8 @@
  */
 
 export type ReaderTab = "home" | "search" | "stores" | "cart" | "me";
-export type ReaderLink = "books" | "stores";
+/** The desktop bar: its two main links, and the shelf, bag and account icons. */
+export type ReaderLink = "books" | "stores" | "shelf" | "cart" | "account";
 export type SellerTab = "storefront" | "stock" | "orders" | "money" | "settings";
 
 export const routes = {
@@ -53,6 +54,9 @@ const READER_TABS: Rule<ReaderTab>[] = [
 const READER_LINKS: Rule<ReaderLink>[] = [
   { key: "books", prefixes: [routes.search, "/books"] },
   { key: "stores", prefixes: [routes.stores] },
+  { key: "shelf", prefixes: [routes.shelf] },
+  { key: "cart", prefixes: [routes.cart] },
+  { key: "account", prefixes: [routes.account] },
 ];
 
 const SELLER_TABS: Rule<SellerTab>[] = [
@@ -66,3 +70,9 @@ const SELLER_TABS: Rule<SellerTab>[] = [
 export const activeReaderTab = (url: string) => match(READER_TABS, url);
 export const activeReaderLink = (url: string) => match(READER_LINKS, url);
 export const activeSellerTab = (url: string) => match(SELLER_TABS, url);
+
+/** The path of a URL, as navigation items compare it with their href. */
+export const currentPathOf = pathOf;
+
+/** The home page draws its hero under a transparent top bar. */
+export const isHome = (url: string) => pathOf(url) === routes.home;

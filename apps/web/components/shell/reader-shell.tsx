@@ -1,4 +1,5 @@
 import { SiteFooter } from "@binah/ui/components/site-footer";
+import { SkipLink } from "@binah/ui/components/skip-link";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { routes } from "@/lib/navigation";
@@ -9,8 +10,10 @@ import { ReaderTabBar, ReaderTopNav } from "./reader-navigation";
 export function ReaderShell({ children }: { children: React.ReactNode }) {
   const t = useTranslations("footer");
   const app = useTranslations("app");
+  const shell = useTranslations("shell");
   return (
     <>
+      <SkipLink label={shell("skip")} />
       <ReaderTopNav />
       <main id="contenu" className={pageFrame}>
         {children}

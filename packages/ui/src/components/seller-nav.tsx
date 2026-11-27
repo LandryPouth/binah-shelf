@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
+import { focusRing } from "../lib/focus.ts";
 import { cn } from "../lib/utils.ts";
 import type { LinkComponent } from "../lib/link.ts";
 import { Logo } from "./logo.tsx";
 import { PlusIcon } from "./nav-icons.tsx";
-import { Signet, barLinkClass, countPillClass, signetLabelClass } from "./signet.tsx";
+import { Signet, currentAttr, barLinkClass, countPillClass, signetLabelClass } from "./signet.tsx";
 import { navLinkClass } from "./top-nav.tsx";
 
 /**
@@ -30,6 +31,8 @@ export type SellerNavProps = {
   storeName?: string;
   items: SellerNavItem[];
   active?: string;
+  /** The URL's path: `aria-current` says "page" only on the item's own page. */
+  currentPath?: string;
   navLabel: string;
   /** `label` on desktop, `shortLabel` on mobile ("Ajouter un livre" / "Ajouter"). */
   addBook: Target & { shortLabel: string };
@@ -45,6 +48,7 @@ export function SellerNav({
   storeName,
   items,
   active,
+  currentPath,
   navLabel,
   addBook,
   storefront,
@@ -54,7 +58,7 @@ export function SellerNav({
   return (
     <header data-slot="seller-nav" className="sticky top-0 z-50 border-b border-line bg-paper/75 backdrop-blur-lg">
       <div className="mx-auto flex h-15 max-w-[1320px] items-center gap-2.5 px-[18px] desktop:h-[70px] desktop:gap-4 desktop:px-10">
-        <A href={home.href} aria-label={home.label} className="flex min-h-11 items-center gap-2.5 text-ink no-underline">
+        <A href={home.href} aria-label={home.label} className={cn("flex min-h-11 items-center gap-2.5 rounded-full text-ink no-underline", focusRing)}>
           <Logo size={34} variant="mark" />
           <span className="flex flex-col leading-[1.05]">
             <span className="font-serif text-[22px]">{storeName ?? spaceLabel}</span>
@@ -67,7 +71,7 @@ export function SellerNav({
           {items.map((item) => {
             const on = item.key === active;
             return (
-              <A key={item.key} href={item.href} className={barLinkClass(on)} aria-current={on ? "page" : undefined}>
+              <A key={item.key} href={item.href} className={barLinkClass(on)} aria-current={currentAttr(on, item.href, currentPath)}>
                 {on ? <Signet /> : null}
                 <span className={signetLabelClass(on)}>{item.label}</span>{" "}
                 {item.count && item.count > 0 ? (
@@ -90,6 +94,7 @@ export function SellerNav({
           className={cn(
             "inline-flex h-11 items-center gap-2 rounded-full bg-accent px-4 text-[13.5px] font-medium text-surface no-underline",
             "hover:bg-accent-strong",
+            focusRing,
           )}
         >
           <PlusIcon />

@@ -6,7 +6,7 @@ import { TopNav } from "@binah/ui/components/top-nav";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { activeReaderLink, activeReaderTab, routes } from "@/lib/navigation";
+import { activeReaderLink, activeReaderTab, currentPathOf, isHome, routes } from "@/lib/navigation";
 
 // The bag (cart) arrives with epic 07; until then it is empty.
 const BAG_COUNT = 0;
@@ -24,11 +24,13 @@ export function ReaderTopNav() {
         { key: "stores", href: routes.stores, label: t("stores") },
       ]}
       active={activeReaderLink(pathname)}
+      currentPath={currentPathOf(pathname)}
+      overlay={isHome(pathname)}
       search={{
         action: routes.search,
         label: t("searchField"),
         placeholder: t("searchPlaceholder"),
-        iconLabel: t("search"),
+        submitLabel: t("search"),
       }}
       sell={{ href: routes.seller, label: t("sell") }}
       shelf={{ href: routes.shelf, label: t("shelf") }}
@@ -46,6 +48,7 @@ export function ReaderTabBar() {
       linkAs={Link}
       label={t("mobile")}
       active={activeReaderTab(pathname)}
+      currentPath={currentPathOf(pathname)}
       items={[
         { key: "home", href: routes.home, label: t("tabs.home"), icon: <HomeIcon /> },
         { key: "search", href: routes.search, label: t("tabs.search"), icon: <SearchIcon /> },

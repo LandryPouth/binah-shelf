@@ -3,18 +3,26 @@ import { describe, expect, it, vi } from "vitest";
 import messages from "../messages/fr.json";
 import { renderWithIntl } from "./intl";
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/nope", useRouter: () => ({ refresh: vi.fn() }) }));
+const notFound = vi.fn(() => {
+  throw new Error("NEXT_HTTP_ERROR_FALLBACK;404");
+});
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/nope",
+  useRouter: () => ({ refresh: vi.fn() }),
+  notFound: () => notFound(),
+}));
 
 const { default: NotFound } = await import("@/app/not-found");
 const { ErrorScreen } = await import("@/components/shell/error-screen");
 const { OfflineNotice } = await import("@/components/shell/offline-notice");
 const { PLACEHOLDER_PAGES, PlaceholderPage } = await import("@/components/shell/placeholder-page");
+const { default: StorePage } = await import("@/app/(reader)/stores/[slug]/page");
 
 describe("states", () => {
   // The 404 status of an unknown URL is Next's; checked with curl on `next dev` (tasks.md Result).
   it("not found state", async () => {
     renderWithIntl(<NotFound />);
-    expect(screen.getByRole("heading", { level: 2, name: "Cette page a été rangée ailleurs." })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Cette page a été rangée ailleurs." })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Retour à l’accueil" })).toHaveAttribute("href", "/");
     expect(screen.getByRole("link", { name: "Chercher un livre" })).toHaveAttribute("href", "/search");
     // Inside the reader's frame, like every board of `Etats`.
@@ -36,12 +44,18 @@ describe("states", () => {
     expect(screen.queryByText(/réf\./)).not.toBeInTheDocument();
   });
 
+  it("a bookshop address is a real 404 until shops exist (epic 03)", () => {
+    expect(() => StorePage()).toThrow("NEXT_HTTP_ERROR_FALLBACK;404");
+    expect(notFound).toHaveBeenCalledOnce();
+  });
+
   it.each(PLACEHOLDER_PAGES)("placeholder %s names its future content in French", async (page) => {
     const copy = (messages.pages as Record<string, { label: string; title: string; description: string }>)[page];
     expect(copy?.description).toMatch(/^Ici : /);
     renderWithIntl(<PlaceholderPage page={page} />);
-    expect(screen.getByRole("heading", { level: 2, name: copy!.title })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: copy!.title })).toBeInTheDocument();
     expect(screen.getByText(copy!.description)).toBeInTheDocument();
+    expect(screen.getByText(copy!.label)).toBeInTheDocument();
   });
 
   it("offline notice appears while the network is gone, and leaves when it returns", () => {

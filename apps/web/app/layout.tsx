@@ -1,9 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
 import { Geist, Geist_Mono, Instrument_Serif } from "next/font/google";
 import "@binah/ui/globals.css";
 import { cn } from "@binah/ui/lib/utils";
+import { ClientMessages } from "@/components/shell/client-messages";
 
 // The three typefaces of docs/design/tokens.md, exposed as the CSS variables that
 // packages/ui maps to `font-sans`, `font-serif` and `font-mono`.
@@ -23,7 +23,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang={locale} className={cn("font-sans antialiased", fontSans.variable, fontSerif.variable, fontMono.variable)}>
       <body>
-        <NextIntlClientProvider>{children}</NextIntlClientProvider>
+        <ClientMessages segment="root">{children}</ClientMessages>
       </body>
     </html>
   );

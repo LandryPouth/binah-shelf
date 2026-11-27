@@ -6,7 +6,7 @@ import { TabBar } from "@binah/ui/components/tab-bar";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { activeSellerTab, routes } from "@/lib/navigation";
+import { activeSellerTab, currentPathOf, routes } from "@/lib/navigation";
 
 const SECTIONS = [
   { key: "storefront", href: routes.seller, Icon: ShowcaseIcon },
@@ -37,6 +37,7 @@ export function SellerTopNav() {
           : {}),
       }))}
       active={activeSellerTab(pathname)}
+      currentPath={currentPathOf(pathname)}
       addBook={{ href: routes.sellerStock, label: t("addBook"), shortLabel: t("addBookShort") }}
     />
   );
@@ -50,6 +51,7 @@ export function SellerTabBar() {
       linkAs={Link}
       label={t("mobile")}
       active={activeSellerTab(pathname)}
+      currentPath={currentPathOf(pathname)}
       items={SECTIONS.map(({ key, href, Icon }) => ({
         key,
         href,

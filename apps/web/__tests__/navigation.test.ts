@@ -32,7 +32,10 @@ describe("reader top bar link by route", () => {
     ["/search", "books"],
     ["/books/les-impatientes", "books"],
     ["/stores/page-237", "stores"],
-    ["/cart", undefined],
+    ["/cart", "cart"],
+    ["/shelf", "shelf"],
+    ["/account", "account"],
+    ["/help", undefined],
   ])("%s → %s", (path, link) => {
     expect(activeReaderLink(path)).toBe(link);
   });

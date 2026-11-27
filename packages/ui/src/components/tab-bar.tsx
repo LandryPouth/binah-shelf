@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
+import { focusRing } from "../lib/focus.ts";
 import { cn } from "../lib/utils.ts";
 import type { LinkComponent } from "../lib/link.ts";
-import { Signet, countPillClass, signetLabelClass } from "./signet.tsx";
+import { Signet, currentAttr, countPillClass, signetLabelClass } from "./signet.tsx";
 
 /**
  * The thumb tab bar of the mobile boards (`Tabbar` for readers, `SellerTabbar` for
@@ -26,10 +27,12 @@ export type TabBarProps = {
   active?: string;
   /** Accessible name of the `<nav>`, e.g. "Navigation mobile". */
   label: string;
+  /** The URL's path: `aria-current` says "page" only on the item's own page. */
+  currentPath?: string;
   linkAs?: LinkComponent;
 };
 
-export function TabBar({ items, active, label, linkAs: A = "a" }: TabBarProps) {
+export function TabBar({ items, active, label, currentPath, linkAs: A = "a" }: TabBarProps) {
   return (
     <nav
       data-slot="tab-bar"
@@ -47,9 +50,10 @@ export function TabBar({ items, active, label, linkAs: A = "a" }: TabBarProps) {
           <A
             key={item.key}
             href={item.href}
-            aria-current={on ? "page" : undefined}
+            aria-current={currentAttr(on, item.href, currentPath)}
             className={cn(
-              "relative inline-flex min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[10.5px] font-medium no-underline",
+              "relative inline-flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-button text-[10.5px] font-medium no-underline",
+              focusRing,
               on ? "text-ink" : "text-muted",
             )}
           >

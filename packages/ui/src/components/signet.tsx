@@ -1,3 +1,4 @@
+import { focusRing } from "../lib/focus.ts";
 import { cn } from "../lib/utils.ts";
 
 /**
@@ -32,9 +33,20 @@ export const signetLabelClass = (on: boolean, size: "bar" | "tab" = "bar") =>
 export const barLinkClass = (on: boolean) =>
   cn(
     "relative inline-flex h-full items-center gap-1.5 px-3.5 text-[14.5px] font-medium whitespace-nowrap no-underline",
+    focusRing,
     on ? "text-ink" : "text-ink-2 hover:text-ink",
   );
 
 /** The accent count pill (bag, parcels); its accessible text is given by the item. */
 export const countPillClass =
   "inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent px-[5px] font-serif text-[13px] leading-[18px] text-surface";
+
+/**
+ * `aria-current` of a navigation item: `"page"` when the URL is the item's own page,
+ * `"true"` when it is a page inside the item's section (a book under « Livres »), and
+ * nothing for the other items. Without `currentPath` the active item says `"page"`.
+ */
+export function currentAttr(on: boolean, href: string, currentPath?: string): "page" | "true" | undefined {
+  if (!on) return undefined;
+  return currentPath === undefined || currentPath === href ? "page" : "true";
+}

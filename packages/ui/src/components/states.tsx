@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { focusRing } from "../lib/focus.ts";
 import { cn } from "../lib/utils.ts";
 import type { LinkComponent } from "../lib/link.ts";
 import { OfflineIcon } from "./nav-icons.tsx";
@@ -18,6 +19,7 @@ const actionClass = (variant: StateAction["variant"] = "line") =>
   cn(
     "inline-flex h-12 items-center justify-center gap-2 rounded-full px-[22px] text-[14.5px] font-medium whitespace-nowrap no-underline",
     "transition-colors active:translate-y-px desktop:h-[46px]",
+    focusRing,
     variant === "ink" && "bg-ink text-paper hover:bg-ink-2 hover:text-paper",
     variant === "accent" && "bg-accent text-surface hover:bg-accent-strong hover:text-surface",
     variant === "line" && "bg-transparent text-ink ring-1 ring-line ring-inset hover:bg-surface",
@@ -49,15 +51,18 @@ type FrameProps = {
   art?: ReactNode;
   children?: ReactNode;
   role?: "alert" | "status";
+  /** `1` when the state is the page itself (a placeholder, the 404); `2` inside a page. */
+  level?: 1 | 2;
   className?: string;
 };
 
-function Frame({ label, title, description, art, children, role, className }: FrameProps) {
+function Frame({ label, title, description, art, children, role, level = 2, className }: FrameProps) {
+  const Heading = level === 1 ? "h1" : "h2";
   return (
     <section role={role} className={cn("border-t-2 border-ink pt-11 pb-12", className)}>
       {label ? <span className="font-mono text-xs font-medium tracking-[0.04em] text-muted uppercase">{label}</span> : null}
       {art}
-      <h2 className="mt-[22px] font-serif text-[32px] leading-none font-normal text-ink desktop:text-[40px]">{title}</h2>
+      <Heading className="mt-[22px] font-serif text-[32px] leading-none font-normal text-ink desktop:text-[40px]">{title}</Heading>
       {description ? <p className="mt-3 max-w-[440px] text-ink-2">{description}</p> : null}
       {children}
     </section>
@@ -98,13 +103,16 @@ export type EmptyStateProps = {
   actions?: StateAction[];
   /** `books`: a shelf with a gap; `empty`: outlines only; `none`: no drawing. */
   art?: "books" | "empty" | "none";
+  /** Heading level: `1` when the state is the whole page. */
+  level?: 1 | 2;
   linkAs?: LinkComponent;
   className?: string;
 };
 
-export function EmptyState({ label, title, description, actions, art = "books", linkAs, className }: EmptyStateProps) {
+export function EmptyState({ label, title, description, actions, art = "books", level, linkAs, className }: EmptyStateProps) {
   return (
     <Frame
+      level={level}
       label={label}
       title={title}
       description={description}
@@ -118,9 +126,10 @@ export function EmptyState({ label, title, description, actions, art = "books", 
 
 export type NotFoundStateProps = Omit<EmptyStateProps, "art">;
 
-export function NotFoundState({ label, title, description, actions, linkAs, className }: NotFoundStateProps) {
+export function NotFoundState({ label, title, description, actions, level = 1, linkAs, className }: NotFoundStateProps) {
   return (
     <Frame
+      level={level}
       label={label}
       title={title}
       description={description}

@@ -1,0 +1,43 @@
+import { describe, expect, it } from "vitest";
+import messages from "../messages/fr.json";
+import { CLIENT_NAMESPACES, pickMessages } from "@/lib/client-messages";
+
+describe("messages sent to the browser", () => {
+  it("every page gets the reader bar, the shell and the states, never the seller's or admin's copy", () => {
+    const root = pickMessages(messages, CLIENT_NAMESPACES.root);
+    expect(Object.keys(root).sort()).toEqual(["app", "nav", "shell", "states"]);
+    expect(root).not.toHaveProperty("sellerNav");
+    expect(root).not.toHaveProperty("adminNav");
+    expect(root).not.toHaveProperty("pages");
+  });
+
+  it("seller pages get the seller bar instead of the reader's", () => {
+    const seller = pickMessages(messages, CLIENT_NAMESPACES.seller);
+    expect(seller).toHaveProperty("sellerNav", messages.sellerNav);
+    expect(seller).not.toHaveProperty("nav");
+  });
+
+  it("a group missing from the messages is left out, not sent as undefined", () => {
+    expect(pickMessages({ app: { name: "x" } }, ["app", "ghost"])).toEqual({ app: { name: "x" } });
+  });
+});
+
+describe("copy decisions of 28/11", () => {
+  const text = JSON.stringify(messages);
+
+  it("the cart is « panier » everywhere, never « sac »", () => {
+    expect(text).not.toMatch(/\bsac\b/i);
+    expect(messages.nav.tabs.cart).toBe("Panier");
+    expect(messages.nav.cart).toMatch(/^Mon panier, /);
+  });
+
+  it("« Mon étagère » is the reader's wish list only; the seller's stock is « Mes livres »", () => {
+    expect(messages.nav.shelf).toBe("Mon étagère");
+    expect(messages.sellerNav.items.stock).toBe("Mes livres");
+    expect(messages.sellerNav.tabs.stock).toBe("Livres");
+  });
+
+  it("the error page promises nothing it cannot check", () => {
+    expect(messages.states.error.description).toBe("Rien n’a été validé pendant l’erreur. Réessayez, ou revenez à l’accueil.");
+  });
+});

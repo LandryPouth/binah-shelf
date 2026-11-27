@@ -3,6 +3,9 @@
     "name": "Binah Shelf",
     "tagline": "Acquiers l'intelligence, un livre à la fois."
   },
+  "shell": {
+    "skip": "Aller au contenu"
+  },
   "book": {
     "store": "Librairie",
     "price": "Prix",
@@ -23,13 +26,13 @@
     "sell": "Vendre",
     "search": "Rechercher",
     "shelf": "Mon étagère",
-    "cart": "Mon sac, {count, plural, =0 {aucun livre} one {# livre} other {# livres}}",
+    "cart": "Mon panier, {count, plural, =0 {aucun livre} one {# livre} other {# livres}}",
     "mobile": "Navigation mobile",
     "tabs": {
       "home": "Accueil",
       "search": "Chercher",
       "stores": "Libraires",
-      "cart": "Sac",
+      "cart": "Panier",
       "me": "Moi"
     },
     "searchField": "Rechercher un livre, un auteur, un ISBN",
@@ -46,14 +49,14 @@
     "addBookShort": "Ajouter",
     "items": {
       "storefront": "Ma vitrine",
-      "stock": "Mon étagère",
+      "stock": "Mes livres",
       "orders": "Colis",
       "money": "Mon argent",
       "settings": "Réglages"
     },
     "tabs": {
       "storefront": "Vitrine",
-      "stock": "Étagère",
+      "stock": "Livres",
       "orders": "Colis",
       "money": "Argent",
       "settings": "Réglages"
@@ -96,7 +99,7 @@
     "error": {
       "label": "Erreur serveur",
       "title": "Quelque chose a coincé de notre côté.",
-      "description": "Ce n’est pas vous. Vos commandes et votre argent ne sont pas touchés. Réessayez dans un instant.",
+      "description": "Rien n’a été validé pendant l’erreur. Réessayez, ou revenez à l’accueil.",
       "retry": "Réessayer",
       "reference": "réf. {digest}"
     },
@@ -120,11 +123,6 @@
       "label": "À venir",
       "title": "Les libraires",
       "description": "Ici : les librairies partenaires, leur quartier et leurs livres."
-    },
-    "store": {
-      "label": "À venir",
-      "title": "Cette boutique ouvre bientôt.",
-      "description": "Ici : la vitrine du libraire, ses livres et ses modes de remise."
     },
     "shelf": {
       "label": "À venir",
