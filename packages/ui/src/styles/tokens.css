@@ -1,0 +1,87 @@
+/*
+ * Binah Shelf design tokens — the only colour, radius and motion values the app may
+ * use. Source of truth: docs/design/tokens.md (values checked by `pnpm run lint:tokens`).
+ *
+ * Tailwind's default palette is removed (`--color-*: initial`): `bg-paper`, `text-ink`,
+ * `text-muted`, `bg-accent`, `border-line`… are the only colour utilities. Fonts are
+ * loaded by next/font in apps/web and mapped in globals.css.
+ */
+@theme static {
+  --color-*: initial;
+
+  /* Interface: white, blue, grey */
+  --color-paper: #F7F8FA;
+  --color-surface: #FFFFFF;
+  --color-ink: #11151B;
+  --color-ink-2: #343B46;
+  --color-muted: #5D6673;
+  --color-line: #DDE2E9;
+  --color-mist: #E3E8EE;
+  --color-accent: #2563A6;
+  --color-accent-strong: #1A4F86;
+  --color-accent-deep: #123A66;
+  --color-accent-soft: #E4EEF9;
+  --color-sky: #A9CBEE;
+  --color-ok: #2C6A3E;
+  --color-ok-soft: #E1EEDD;
+  --color-danger: #B4261B;
+  --color-dot: #D93A26;
+  --color-phase2: #6E56CF;
+  --color-phase2-soft: #EFEBFB;
+  --color-overlay: rgb(10 14 20 / 0.42);
+
+  /* Illustration only (blurred backgrounds, book walls, generated covers) */
+  --color-illustration-rose: #F09BBE;
+  --color-illustration-indigo: #B7C6E0;
+  --color-illustration-sage: #BCD0A4;
+
+  /* Logo waves, darkest to lightest */
+  --color-logo-wave-1: #0B2545;
+  --color-logo-wave-2: #123A66;
+  --color-logo-wave-3: #1A4F86;
+  --color-logo-wave-4: #2563A6;
+  --color-logo-wave-5: #3A7DC0;
+  --color-logo-wave-6: #5E9AD3;
+  --color-logo-wave-7: #8DBAE3;
+  --color-logo-wave-8: #C4DCF1;
+
+  /* Shape */
+  --radius-dialog: 22px;
+  --radius-drawer: 24px;
+  --radius-field: 14px;
+  --radius-button: 16px;
+  --radius-cover: 4px;
+
+  /* Above 700 px the Drawer becomes a Dialog: `desktop:` is the wide layout. */
+  --breakpoint-desktop: 701px;
+
+  /* Motion (≤ 240 ms, switched off under prefers-reduced-motion) */
+  --animate-bs-fade: bs-fade 0.2s both;
+  --animate-bs-pop: bs-pop 0.22s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+  --animate-bs-up: bs-up 0.24s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+
+  @keyframes bs-fade {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes bs-pop {
+    from {
+      opacity: 0;
+      transform: translateY(8px) scale(0.98);
+    }
+  }
+  @keyframes bs-up {
+    from {
+      transform: translateY(100%);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-bs-fade,
+  .animate-bs-pop,
+  .animate-bs-up {
+    animation: none;
+  }
+}

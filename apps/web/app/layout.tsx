@@ -1,13 +1,15 @@
 import type { Metadata, Viewport } from "next";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist, Geist_Mono, Instrument_Serif } from "next/font/google";
 import "@binah/ui/globals.css";
 import { cn } from "@binah/ui/lib/utils";
 
-// Polices provisoires : la story 01-02 les remplace par celles des tokens.
+// The three typefaces of docs/design/tokens.md, exposed as the CSS variables that
+// packages/ui maps to `font-sans`, `font-serif` and `font-mono`.
 const fontSans = Geist({ subsets: ["latin"], variable: "--font-sans" });
-const fontMono = Geist_Mono({ subsets: ["latin"], variable: "--font-mono" });
+const fontSerif = Instrument_Serif({ subsets: ["latin"], weight: "400", style: ["normal", "italic"], variable: "--font-serif" });
+const fontMono = Geist_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-mono" });
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("app");
@@ -19,7 +21,7 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, view
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const locale = await getLocale();
   return (
-    <html lang={locale} className={cn("font-sans antialiased", fontSans.variable, fontMono.variable)}>
+    <html lang={locale} className={cn("font-sans antialiased", fontSans.variable, fontSerif.variable, fontMono.variable)}>
       <body>
         <NextIntlClientProvider>{children}</NextIntlClientProvider>
       </body>
