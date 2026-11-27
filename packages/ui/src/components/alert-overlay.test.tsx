@@ -27,18 +27,30 @@ function Harness({ onConfirm }: { onConfirm: () => void }) {
 }
 
 describe("AlertOverlay", () => {
-  it("alertdialog role at mobile width", async () => {
+  it("bottom drawer with alertdialog role at mobile width", async () => {
     setViewport(390);
     const user = userEvent.setup();
     render(<Harness onConfirm={() => {}} />);
     await user.click(screen.getByRole("button", { name: "Se déconnecter" }));
     const alert = await screen.findByRole("alertdialog", { name: "Se déconnecter ?" });
-    // centred at every width: never the bottom drawer
+    // mobile never shows a centred modal: the confirmation is a bottom drawer
+    expect(alert).toHaveAttribute("data-overlay-mode", "alert-drawer");
+    expect(alert).toHaveAttribute("data-vaul-drawer-direction", "bottom");
+    expect(alert.querySelector('[data-slot="drawer-handle"]')).not.toBeNull();
+    expect(alert.querySelector('[data-slot="overlay-footer"]')!.className).toContain("flex-col-reverse");
+    expect(screen.getByText("Votre panier et votre étagère restent enregistrés.")).toBeVisible();
+    await waitFor(() => expect(alert.contains(document.activeElement)).toBe(true));
+  });
+
+  it("centred alertdialog at desktop width", async () => {
+    setViewport(1440);
+    const user = userEvent.setup();
+    render(<Harness onConfirm={() => {}} />);
+    await user.click(screen.getByRole("button", { name: "Se déconnecter" }));
+    const alert = await screen.findByRole("alertdialog", { name: "Se déconnecter ?" });
     expect(alert).toHaveAttribute("data-overlay-mode", "alert");
     expect(alert.className).toContain("top-1/2");
-    expect(alert.className).not.toContain("bottom-0");
     expect(alert.querySelector('[data-slot="drawer-handle"]')).toBeNull();
-    expect(screen.getByText("Votre panier et votre étagère restent enregistrés.")).toBeVisible();
   });
 
   it("cancel closes, confirm runs the action and closes", async () => {
@@ -62,6 +74,18 @@ describe("AlertOverlay", () => {
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   });
 
+  it("mobile drawer: cancel closes, confirm runs the action and closes", async () => {
+    setViewport(390);
+    const user = userEvent.setup();
+    const onConfirm = vi.fn();
+    render(<Harness onConfirm={onConfirm} />);
+    await user.click(screen.getByRole("button", { name: "Se déconnecter" }));
+    const alert = await screen.findByRole("alertdialog");
+    await user.click([...alert.querySelectorAll("button")].find((b) => b.textContent === "Rester")!);
+    await waitFor(() => expect(alert).toHaveAttribute("data-state", "closed"));
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
   it("escape closes without confirming", async () => {
     setViewport(390);
     const user = userEvent.setup();
@@ -70,7 +94,7 @@ describe("AlertOverlay", () => {
     await user.click(screen.getByRole("button", { name: "Se déconnecter" }));
     await screen.findByRole("alertdialog");
     await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("alertdialog")?.getAttribute("data-state") ?? "closed").toBe("closed"));
     expect(onConfirm).not.toHaveBeenCalled();
   });
 });

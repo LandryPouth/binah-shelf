@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { useIsDesktop } from "../hooks/use-is-desktop.ts";
 import { useReturnFocus } from "../hooks/use-return-focus.ts";
 import { cn } from "../lib/utils.ts";
 import {
@@ -11,6 +12,8 @@ import {
   AlertDialogDescription,
   AlertDialogTitle,
 } from "./alert-dialog.tsx";
+import { Button } from "./button.tsx";
+import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "./drawer.tsx";
 
 export type AlertOverlayProps = {
   open: boolean;
@@ -26,9 +29,10 @@ export type AlertOverlayProps = {
 };
 
 /**
- * A confirmation (`.overlay.alert` of binah.css): a small centred window at every
- * width, even on mobile, with `role="alertdialog"`. The warning lives here, at the
- * moment of the risky action — never as a permanent banner.
+ * A confirmation (`.overlay.alert` of binah.css) with `role="alertdialog"`: a centred
+ * window above 700 px, a bottom drawer at ≤ 700 px — mobile never shows a centred
+ * modal (user decision, 2026-11-27). The warning lives here, at the moment of the
+ * risky action — never as a permanent banner.
  */
 export function AlertOverlay({
   open,
@@ -41,29 +45,67 @@ export function AlertOverlay({
   destructive,
   className,
 }: AlertOverlayProps) {
+  const desktop = useIsDesktop();
   const returnFocus = useReturnFocus(open);
+  const confirmVariant = destructive ? "destructive" : "default";
+
+  if (desktop) {
+    return (
+      <AlertDialog open={open} onOpenChange={onOpenChange}>
+        <AlertDialogContent
+          data-overlay-mode="alert"
+          onCloseAutoFocus={returnFocus}
+          {...(description ? {} : { "aria-describedby": undefined })}
+          className={cn(
+            "w-[calc(100%-44px)] gap-0 bg-surface p-6.5 shadow-dialog ring-0 data-[size=default]:max-w-[min(520px,calc(100%-44px))] data-[size=default]:sm:max-w-[min(520px,calc(100%-44px))] data-open:animate-bs-pop",
+            className,
+          )}
+        >
+          <AlertDialogTitle className={TITLE}>{title}</AlertDialogTitle>
+          {description ? <AlertDialogDescription className={DESCRIPTION}>{description}</AlertDialogDescription> : null}
+          <div data-slot="overlay-footer" className="mt-5.5 flex justify-end gap-2.5 *:h-11.5">
+            <AlertDialogCancel variant="outline" className="px-5.5">
+              {cancelLabel}
+            </AlertDialogCancel>
+            <AlertDialogAction variant={confirmVariant} className="px-5.5" onClick={onConfirm}>
+              {confirmLabel}
+            </AlertDialogAction>
+          </div>
+        </AlertDialogContent>
+      </AlertDialog>
+    );
+  }
+
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent
-        data-overlay-mode="alert"
+    <Drawer open={open} onOpenChange={onOpenChange} autoFocus>
+      <DrawerContent
+        role="alertdialog"
+        aria-modal="true"
+        data-overlay-mode="alert-drawer"
         onCloseAutoFocus={returnFocus}
         {...(description ? {} : { "aria-describedby": undefined })}
-        className={cn(
-          "w-[calc(100%-44px)] max-w-130 gap-0 bg-surface p-5.5 shadow-dialog ring-0 data-[size=default]:max-w-[min(520px,calc(100%-44px))] data-[size=default]:sm:max-w-[min(520px,calc(100%-44px))] desktop:p-6.5 data-open:animate-bs-pop",
-          className,
-        )}
+        className={cn("rounded-t-drawer bg-surface px-4.5 pt-2.5 pb-5.5 shadow-dialog", className)}
       >
-        <AlertDialogTitle className="font-serif text-[26px] leading-[1.05] font-normal tracking-[-0.01em]">{title}</AlertDialogTitle>
-        {description ? <AlertDialogDescription className="mt-1.5 text-sm text-muted">{description}</AlertDialogDescription> : null}
-        <div data-slot="overlay-footer" className="mt-5.5 flex flex-col-reverse gap-2.5 *:h-11.5 *:w-full desktop:flex-row desktop:justify-end desktop:*:w-auto">
-          <AlertDialogCancel variant="outline" className="px-5.5">
+        <DrawerTitle className={TITLE}>{title}</DrawerTitle>
+        {description ? <DrawerDescription className={DESCRIPTION}>{description}</DrawerDescription> : null}
+        <div data-slot="overlay-footer" className="mt-5.5 flex flex-col-reverse gap-2.5 *:h-11.5 *:w-full">
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
             {cancelLabel}
-          </AlertDialogCancel>
-          <AlertDialogAction variant={destructive ? "destructive" : "default"} className="px-5.5" onClick={onConfirm}>
+          </Button>
+          <Button
+            variant={confirmVariant}
+            onClick={() => {
+              onConfirm();
+              onOpenChange(false);
+            }}
+          >
             {confirmLabel}
-          </AlertDialogAction>
+          </Button>
         </div>
-      </AlertDialogContent>
-    </AlertDialog>
+      </DrawerContent>
+    </Drawer>
   );
 }
+
+const TITLE = "font-serif text-[26px] leading-[1.05] font-normal tracking-[-0.01em]";
+const DESCRIPTION = "mt-1.5 text-sm text-muted";

@@ -41,8 +41,9 @@ export function Overlay({ open, onOpenChange, title, description, footer, childr
           closeLabel={closeLabel}
           {...(description ? {} : { "aria-describedby": undefined })}
           className={cn(
-            "flex max-h-[calc(100%-48px)] w-full max-w-[calc(100%-48px)] flex-col gap-0 bg-surface p-6.5 shadow-dialog ring-0 data-open:animate-bs-pop",
-            wide ? "desktop:max-w-170" : "desktop:max-w-130",
+            "flex max-h-[calc(100%-48px)] w-full flex-col gap-0 bg-surface p-6.5 shadow-dialog ring-0 data-open:animate-bs-pop",
+            // sm: overrides the shadcn default (sm:max-w-sm)
+            wide ? "max-w-[min(680px,calc(100%-48px))] sm:max-w-[min(680px,calc(100%-48px))]" : "max-w-[min(520px,calc(100%-48px))] sm:max-w-[min(520px,calc(100%-48px))]",
             className,
           )}
         >
@@ -50,7 +51,7 @@ export function Overlay({ open, onOpenChange, title, description, footer, childr
             <DialogTitle className="font-serif text-[30px] leading-[1.05] font-normal tracking-[-0.01em]">{title}</DialogTitle>
             {description ? <DialogDescription className="mt-1.5 text-sm text-muted">{description}</DialogDescription> : null}
           </div>
-          <div data-slot="overlay-body" className="mt-4 min-h-0 overflow-y-auto overscroll-contain">
+          <div data-slot="overlay-body" className="mt-4 min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain">
             {children}
           </div>
           {footer ? (
@@ -68,11 +69,11 @@ export function Overlay({ open, onOpenChange, title, description, footer, childr
       <DrawerContent
         data-overlay-mode="drawer"
         onCloseAutoFocus={returnFocus}
-        className={cn("max-h-[88%] rounded-t-drawer bg-surface px-4.5 pt-2.5 pb-5.5 shadow-dialog", className)}
+        className={cn("data-[vaul-drawer-direction=bottom]:max-h-[88%] rounded-t-drawer bg-surface px-4.5 pt-2.5 pb-5.5 shadow-dialog", className)}
       >
         <DrawerTitle className="font-serif text-[30px] leading-[1.05] font-normal tracking-[-0.01em]">{title}</DrawerTitle>
         {description ? <DrawerDescription className="mt-1.5 text-sm text-muted">{description}</DrawerDescription> : null}
-        <div data-slot="overlay-body" className="mt-4 min-h-0 overflow-y-auto overscroll-contain">
+        <div data-slot="overlay-body" className="mt-4 min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain">
           {children}
         </div>
         {footer ? (
