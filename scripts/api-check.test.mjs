@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -91,6 +91,36 @@ test('a removed success status or a new required parameter is breaking', () => {
   assert.ok(findBreakingChanges(before, param).some((c) => /GET \/v1\/a: new required query parameter q/.test(c)));
 });
 
+test('review round 1: narrowed query enum, widened response enum, request body format or optionality changed', () => {
+  const withParam = (values) => {
+    const d = spec({ A: obj({}) }, { '/v1/a': getOk('A') });
+    d.paths['/v1/a'].get.parameters = [{ name: 'sort', in: 'query', required: false, schema: { type: 'string', enum: values } }];
+    return d;
+  };
+  assert.ok(
+    findBreakingChanges(withParam(['new', 'used']), withParam(['new'])).some((c) =>
+      /GET \/v1\/a: query parameter sort: value "used" no longer accepted/.test(c),
+    ),
+  );
+
+  const withState = (values) => spec({ A: obj({ state: { type: 'string', enum: values } }) }, { '/v1/a': getOk('A') });
+  assert.ok(
+    findBreakingChanges(withState(['NEW']), withState(['NEW', 'USED'])).some((c) =>
+      /GET \/v1\/a 200: A\.state: new value "USED" clients do not know/.test(c),
+    ),
+  );
+
+  const before = spec({ B: obj({ a: { type: 'string' } }) }, { '/v1/b': postBody('B') });
+  const multipart = structuredClone(before);
+  multipart.paths['/v1/b'].post.requestBody.content = { 'multipart/form-data': { schema: { type: 'object' } } };
+  assert.ok(findBreakingChanges(before, multipart).some((c) => /POST \/v1\/b: JSON request body no longer accepted/.test(c)));
+
+  const optional = structuredClone(before);
+  optional.paths['/v1/b'].post.requestBody.required = false;
+  const required = structuredClone(before);
+  assert.ok(findBreakingChanges(optional, required).some((c) => /POST \/v1\/b: request body became required/.test(c)));
+});
+
 test('pnpm run api:check fails naming the breaking change when a response field is removed', () => {
   const dir = mkdtempSync(join(tmpdir(), 'api-check-'));
   const fresh = committed();
@@ -109,6 +139,20 @@ test('api:check passes when the fresh spec matches the committed one and the cli
     encoding: 'utf8',
   });
   assert.equal(r.status, 0, r.stdout + r.stderr);
+});
+
+test('api:check leaves no temporary directory behind, passing or failing', () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'api-check-tmp-'));
+  const env = { ...process.env, TMPDIR: tmp };
+  const ok = spawnSync(process.execPath, ['scripts/api-check.mjs', '--fresh', join(ROOT, 'apps/api/openapi.json')], { cwd: ROOT, encoding: 'utf8', env });
+  assert.equal(ok.status, 0, ok.stdout + ok.stderr);
+  const broken = committed();
+  delete broken.components.schemas.BookPageDto.properties.title;
+  const brokenPath = join(tmpdir(), `api-check-broken-${process.pid}.json`);
+  writeFileSync(brokenPath, JSON.stringify(broken));
+  const ko = spawnSync(process.execPath, ['scripts/api-check.mjs', '--fresh', brokenPath], { cwd: ROOT, encoding: 'utf8', env });
+  assert.equal(ko.status, 1);
+  assert.deepEqual(readdirSync(tmp), []);
 });
 
 test('api:check fails on a non-breaking but uncommitted change, asking to regenerate', () => {

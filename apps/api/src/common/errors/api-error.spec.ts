@@ -1,4 +1,5 @@
 import {
+  HttpException,
   BadRequestException,
   HttpStatus,
   NotFoundException,
@@ -47,6 +48,14 @@ describe('toApiError', () => {
       status: 503,
       code: 'SERVICE_UNAVAILABLE',
       message: 'Le service est momentanément indisponible.',
+    });
+  });
+
+  it('a status without a French default gets a code derived from it, never another status code', () => {
+    expect(toApiError(new HttpException('Gone away', 410))).toEqual({
+      status: 410,
+      code: 'HTTP_410',
+      message: 'La requête ne peut pas aboutir.',
     });
   });
 

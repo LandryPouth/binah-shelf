@@ -123,7 +123,10 @@ export function toApiError(exception: unknown): {
       DEFAULTS[status] ??
       (status >= 500
         ? INTERNAL
-        : { code: 'BAD_REQUEST', message: DEFAULTS[400]!.message });
+        : {
+            code: `HTTP_${status}`,
+            message: 'La requête ne peut pas aboutir.',
+          });
     return { status, ...known };
   }
   return { status: HttpStatus.INTERNAL_SERVER_ERROR, ...INTERNAL };

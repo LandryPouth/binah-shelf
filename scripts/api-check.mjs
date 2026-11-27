@@ -8,7 +8,7 @@
 //    the committed client types (`packages/openapi-client/src/schema.ts`, or
 //    `--client <file>`) are not what the committed document generates.
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,6 +23,7 @@ const REGENERATE = 'run `pnpm run generate:api` and commit apps/api/openapi.json
 
 const { values } = parseArgs({ options: { fresh: { type: 'string' }, client: { type: 'string' } } });
 const work = mkdtempSync(join(tmpdir(), 'api-check-'));
+process.on('exit', () => rmSync(work, { recursive: true, force: true }));
 
 function run(command, args, options = {}) {
   const r = spawnSync(command, args, { cwd: ROOT, encoding: 'utf8', ...options });

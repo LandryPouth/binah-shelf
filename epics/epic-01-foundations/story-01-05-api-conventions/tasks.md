@@ -46,6 +46,18 @@ in-progress
 - Touched outside the story's folders, minimally: the 01-01 e2e 404 assertion (new error
   shape), `books.controller.ts` 404 documented with `ApiErrorDto`, `export.ts`
   (`OPENAPI_OUT`).
+- Review round 1 (FAIL, 1 P1 + 11 P2) fixed: redaction by suffix/French prefix, secrets
+  and one-time codes (a code constant such as `P2002` stays), trusted keys keep
+  primitives only and cannot be overwritten, array messages redacted, unhandled errors
+  logged by type/library code/stack frames (never the library message); 404 in the
+  error shape outside `/v1`; access path kept as requested and percent-decoded before
+  scrubbing; `BOOK_NOT_FOUND`; `HTTP_<status>` for statuses without a French default;
+  `api:check` catches narrowed query enums, widened response enums, a dropped JSON body,
+  a body turned required, and cleans its temp dirs; DTO and logging conventions in
+  `docs/architecture.md`. Regression tests for each.
+- Remaining risk: the redactor is key-based plus email/phone/credential text patterns —
+  a free-text name or address in a message of ours is not caught; `api:check` does not
+  compare against the base branch nor cover oneOf/anyOf and tightened constraints.
 - Follow-ups: trust-proxy for throttling behind the host (deploy epic); Sentry wiring
   (Human to-do above).
 

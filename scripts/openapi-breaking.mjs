@@ -3,9 +3,14 @@
  * the clients already built on the old one (the web app and its generated client).
  *
  * Responses (what clients read): a removed operation, success status or field,
- * a changed type, a field that becomes optional or nullable.
+ * a changed type, a field that becomes optional or nullable, an enum that gains a
+ * value (an exhaustive switch on the web side no longer covers it).
  * Requests (what clients send): a new required field or parameter, a removed field
- * (the API rejects unknown fields), a changed type.
+ * (the API rejects unknown fields), a changed type, an enum value or a JSON body no
+ * longer accepted, a body that becomes required.
+ *
+ * Not covered (reviewed by hand): oneOf/anyOf reshaping, tightened formats and
+ * length/range constraints.
  *
  * Returns one human-readable line per change, naming the operation and the field.
  */
@@ -29,6 +34,11 @@ export function findBreakingChanges(before, after) {
         compareSchemas(`${label} request`, 'request', before, after, oldBody, newBody, refName(oldBody) ?? 'body', changes, new Set());
       } else if (!oldBody && newBody && newOp.requestBody?.required) {
         changes.push(`${label}: new required request body`);
+      } else if (oldBody && !newBody && newOp.requestBody) {
+        changes.push(`${label}: JSON request body no longer accepted`);
+      }
+      if (oldOp.requestBody && newOp.requestBody?.required && !oldOp.requestBody.required) {
+        changes.push(`${label}: request body became required`);
       }
       for (const [status, oldRes] of Object.entries(oldOp.responses ?? {})) {
         if (!/^2\d\d$/.test(status)) continue;
@@ -98,6 +108,9 @@ function compareSchemas(label, direction, before, after, oldRaw, newRaw, name, c
   if (oldS.enum && newS.enum && direction === 'request') {
     for (const v of oldS.enum) if (!newS.enum.includes(v)) changes.push(`${label}: ${name}: value ${JSON.stringify(v)} no longer accepted`);
   }
+  if (oldS.enum && newS.enum && direction === 'response') {
+    for (const v of newS.enum) if (!oldS.enum.includes(v)) changes.push(`${label}: ${name}: new value ${JSON.stringify(v)} clients do not know`);
+  }
 
   if (oldType === 'array' || newType === 'array') {
     compareSchemas(label, direction, before, after, oldS.items, newS.items, `${name}[]`, changes, seen);
@@ -135,6 +148,11 @@ function compareParameters(label, oldParams, newParams, changes) {
     if (p.required && (!old || !old.required)) changes.push(`${label}: new required ${p.in} parameter ${p.name}`);
     if (old?.schema?.type && p.schema?.type && old.schema.type !== p.schema.type) {
       changes.push(`${label}: ${p.in} parameter ${p.name}: type changed from ${old.schema.type} to ${p.schema.type}`);
+    }
+    if (old?.schema?.enum && p.schema?.enum) {
+      for (const v of old.schema.enum) {
+        if (!p.schema.enum.includes(v)) changes.push(`${label}: ${p.in} parameter ${p.name}: value ${JSON.stringify(v)} no longer accepted`);
+      }
     }
   }
 }

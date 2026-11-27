@@ -45,6 +45,17 @@ Enforced by dependency-cruiser (`pnpm run lint:deps`), wired in story 01-01.
 
 - REST, versioned under `/v1`; OpenAPI written by the API, client types generated —
   a breaking diff fails `pnpm run api:check`.
+- Errors: one shape `{ error: { code, message, details?, requestId } }`. Raise
+  `ApiError(status, 'STABLE_CODE', 'Message en français.')` for an expected failure;
+  any other exception gets the French default of its status.
+- Request DTOs: the global pipe rejects unknown fields (`whitelist` +
+  `forbidNonWhitelisted`), but class-validator only sees fields that carry a
+  decorator — a nested object or array must be declared with `@ValidateNested()` and
+  `@Type(() => ChildDto)`, otherwise its contents pass unchecked.
+- Logs: JSON through `AppLogger` (`new Logger(Context)` writes through it). Log
+  personal data only under a key the redactor knows (`…Name`, `…Email`, `…Phone`,
+  `…Address`, `adresse…`, `numero…`, secrets and codes); never log a raw exception
+  message of a library.
 - Money: integer XAF (`number` of francs), never floats; formatting `7 500 F` in
   `packages/shared`.
 - Every write to stock or money is a transaction; idempotency keys on payment and
