@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { focusRing } from "../lib/focus.ts";
 import { cn } from "../lib/utils.ts";
 import type { LinkComponent } from "../lib/link.ts";
+import { buttonVariants } from "./button.tsx";
 import { Logo } from "./logo.tsx";
 import { PlusIcon } from "./nav-icons.tsx";
 import { Signet, currentAttr, barLinkClass, countPillClass, signetLabelClass } from "./signet.tsx";
@@ -56,7 +57,7 @@ export function SellerNav({
   linkAs: A = "a",
 }: SellerNavProps) {
   return (
-    <header data-slot="seller-nav" className="sticky top-0 z-50 border-b border-line bg-paper/75 backdrop-blur-lg">
+    <header data-slot="seller-nav" className="sticky top-0 z-50 bg-paper/75 shadow-bar backdrop-blur-lg">
       <div className="mx-auto flex h-15 max-w-[1320px] items-center gap-2.5 px-[18px] desktop:h-[70px] desktop:gap-4 desktop:px-10">
         <A href={home.href} aria-label={home.label} className={cn("flex min-h-11 items-center gap-2.5 rounded-full text-ink no-underline", focusRing)}>
           <Logo size={34} variant="mark" />
@@ -91,11 +92,7 @@ export function SellerNav({
         ) : null}
         <A
           href={addBook.href}
-          className={cn(
-            "inline-flex h-11 items-center gap-2 rounded-full bg-accent px-4 text-[13.5px] font-medium text-surface no-underline",
-            "hover:bg-accent-strong",
-            focusRing,
-          )}
+          className={buttonVariants({ className: "h-11 gap-2 px-4 text-[13.5px] no-underline" })}
         >
           <PlusIcon />
           <span className="hidden desktop:inline">{addBook.label}</span>

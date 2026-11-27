@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
-import { focusRing } from "../lib/focus.ts";
 import { cn } from "../lib/utils.ts";
 import type { LinkComponent } from "../lib/link.ts";
+import { buttonVariants } from "./button.tsx";
 import { OfflineIcon } from "./nav-icons.tsx";
 
 /**
@@ -15,15 +15,13 @@ export type StateAction = { label: string; variant?: "ink" | "accent" | "line" }
   | { onClick: () => void; href?: never }
 );
 
+/** The state actions are the shared buttons (01-03), at the boards' 48 / 46 px height. */
+const ACTION_VARIANT = { ink: "ink", accent: "default", line: "outline" } as const;
 const actionClass = (variant: StateAction["variant"] = "line") =>
-  cn(
-    "inline-flex h-12 items-center justify-center gap-2 rounded-full px-[22px] text-[14.5px] font-medium whitespace-nowrap no-underline",
-    "transition-colors active:translate-y-px desktop:h-[46px]",
-    focusRing,
-    variant === "ink" && "bg-ink text-paper hover:bg-ink-2 hover:text-paper",
-    variant === "accent" && "bg-accent text-surface hover:bg-accent-strong hover:text-surface",
-    variant === "line" && "bg-transparent text-ink ring-1 ring-line ring-inset hover:bg-surface",
-  );
+  buttonVariants({
+    variant: ACTION_VARIANT[variant],
+    className: "h-12 gap-2 px-[22px] text-[14.5px] no-underline desktop:h-[46px]",
+  });
 
 function Actions({ actions, linkAs: A = "a" }: { actions?: StateAction[]; linkAs?: LinkComponent }) {
   if (!actions?.length) return null;

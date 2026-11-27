@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SellerNav } from "./seller-nav.tsx";
 import { TabBar } from "./tab-bar.tsx";
 import { TopNav, type TopNavProps } from "./top-nav.tsx";
@@ -98,24 +98,85 @@ describe("TopNav", () => {
     search: { action: "/search", label: "Rechercher un livre", placeholder: "Que voulez-vous lire ?", submitLabel: "Rechercher" },
     sell: { href: "/seller", label: "Vendre" },
     shelf: { href: "/shelf", label: "Mon étagère" },
-    bag: { href: "/cart", label: "Mon panier, aucun livre", count: 0 },
+    cart: { href: "/cart", label: "Mon panier, vide", count: 0 },
+    account: { href: "/account", label: "Mon compte" },
   };
+
+  // jsdom has no IntersectionObserver: a controllable one stands in for it.
+  let observed: { callback: IntersectionObserverCallback; target?: Element } | undefined;
+  class FakeObserver {
+    constructor(callback: IntersectionObserverCallback) {
+      observed = { callback };
+    }
+    observe(target: Element) {
+      observed!.target = target;
+    }
+    disconnect() {}
+  }
+  const heroGoes = (bottom: number, isIntersecting: boolean) =>
+    act(() => {
+      observed!.callback(
+        [{ isIntersecting, boundingClientRect: { bottom } } as IntersectionObserverEntry],
+        {} as IntersectionObserver,
+      );
+    });
+
+  beforeEach(() => {
+    observed = undefined;
+    vi.stubGlobal("IntersectionObserver", FakeObserver);
+  });
 
   afterEach(() => {
     Object.defineProperty(window, "scrollY", { configurable: true, value: 0 });
+    vi.unstubAllGlobals();
+    document.querySelectorAll("[data-hero-search]").forEach((n) => n.remove());
   });
 
-  it("the search is the field alone, ended by a round accent submit button", () => {
+  it("the search is a white island: the field, then one round submit button", () => {
     render(<TopNav {...props} />);
     const form = screen.getByRole("search");
     expect(form.firstElementChild).toBe(screen.getByRole("searchbox", { name: "Rechercher un livre" }));
+    expect(form).toHaveClass("bg-surface", "shadow-float", "h-[52px]", "focus-within:ring-accent");
+    expect(form.className).not.toMatch(/(^|\s)(border|ring-1)(\s|$)|bg-surface\//);
+    expect(form.querySelector("kbd")).toBeNull();
+    expect(within(form).getAllByRole("button")).toHaveLength(1);
     const submit = within(form).getByRole("button", { name: "Rechercher" });
     expect(submit).toHaveAttribute("type", "submit");
-    expect(submit).toHaveClass("size-[38px]", "rounded-full", "bg-accent", "text-surface");
-    expect(form.querySelectorAll("svg")).toHaveLength(1);
-    // No border: a light fill, and the accent ring only on focus.
-    expect(form.className).not.toMatch(/(^|\s)ring-1(\s|$)|(^|\s)border(\s|$)/);
-    expect(form).toHaveClass("bg-ink/5", "focus-within:ring-accent");
+    expect(submit).toHaveAttribute("aria-keyshortcuts", "/");
+    expect(submit).toHaveClass("size-[42px]", "rounded-full", "motion-reduce:transition-none");
+  });
+
+  it("at rest the button shows « / » on mist; active, the magnifier on an accent disc", () => {
+    render(<TopNav {...props} />);
+    const submit = screen.getByRole("button", { name: "Rechercher" });
+    const slash = submit.querySelector('[data-slot="search-slash"]')!;
+    const glass = submit.querySelector('[data-slot="search-glass"]')!;
+    const field = screen.getByRole("searchbox", { name: "Rechercher un livre" });
+    // Rest
+    expect(submit).not.toHaveAttribute("data-active");
+    expect(submit).toHaveClass("bg-mist", "text-muted");
+    expect(submit).not.toHaveClass("bg-accent");
+    expect(slash).toHaveTextContent("/");
+    expect(slash).not.toHaveClass("opacity-0");
+    expect(glass).toHaveClass("opacity-0", "-rotate-90", "scale-60");
+    // Focused (here by the « / » shortcut)
+    fireEvent.keyDown(document.body, { key: "/" });
+    expect(field).toHaveFocus();
+    expect(submit).toHaveAttribute("data-active");
+    expect(submit).toHaveClass("bg-accent", "text-surface");
+    expect(submit).not.toHaveClass("bg-mist");
+    expect(slash).toHaveClass("opacity-0", "rotate-90", "scale-60");
+    expect(glass).toHaveClass("opacity-100");
+    expect(glass).not.toHaveClass("opacity-0");
+    // Focus moving to the button keeps it active; leaving the form with no text rests it.
+    act(() => submit.focus());
+    expect(submit).toHaveAttribute("data-active");
+    act(() => submit.blur());
+    expect(submit).not.toHaveAttribute("data-active");
+    // Holding text keeps it active without focus.
+    fireEvent.input(field, { target: { value: "Mongo Beti" } });
+    expect(submit).toHaveAttribute("data-active");
+    expect(glass).toHaveClass("opacity-100");
   });
 
   it("is laid out in three columns on desktop, the search in the middle", () => {
@@ -125,18 +186,53 @@ describe("TopNav", () => {
     expect([...row.children].indexOf(screen.getByRole("search"))).toBe(1);
   });
 
+  it("the capsule holds shelf, cart and account; the cart pill is hidden when empty", () => {
+    const { rerender } = render(<TopNav {...props} />);
+    const capsule = document.querySelector('[data-slot="top-nav-capsule"]')!;
+    expect(capsule).toHaveClass("desktop:bg-surface", "desktop:shadow-float");
+    expect(within(capsule as HTMLElement).getAllByRole("link").map((a) => a.getAttribute("aria-label"))).toEqual([
+      "Mon étagère",
+      "Mon panier, vide",
+      "Mon compte",
+    ]);
+    expect(screen.getByRole("link", { name: "Mon panier, vide" }).querySelector("[data-count]")).toBeNull();
+    rerender(<TopNav {...props} cart={{ href: "/cart", label: "Mon panier, 2 livres", count: 2 }} />);
+    const pill = screen.getByRole("link", { name: "Mon panier, 2 livres" }).querySelector("[data-count]");
+    expect(pill).toHaveTextContent("2");
+    expect(pill).toHaveClass("bg-accent", "font-serif");
+    expect(pill).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("« / » puts the focus in the search, unless the person is typing in a field", () => {
+    render(
+      <>
+        <input aria-label="ailleurs" />
+        <TopNav {...props} />
+      </>,
+    );
+    const field = screen.getByRole("searchbox", { name: "Rechercher un livre" });
+    fireEvent.keyDown(document.body, { key: "/" });
+    expect(field).toHaveFocus();
+    const other = screen.getByRole("textbox", { name: "ailleurs" });
+    other.focus();
+    fireEvent.keyDown(other, { key: "/" });
+    expect(other).toHaveFocus();
+    other.blur();
+    fireEvent.keyDown(document.body, { key: "/", ctrlKey: true });
+    expect(field).not.toHaveFocus();
+  });
+
   it("over the hero it has no surface until the page scrolls, then the glass comes back", () => {
     render(<TopNav {...props} overlay />);
     const header = screen.getByRole("banner");
     expect(header).toHaveAttribute("data-over");
-    expect(header).toHaveClass("bg-transparent", "border-transparent");
-    expect(screen.getByRole("search")).toHaveClass("bg-surface/62");
+    expect(header).toHaveClass("bg-transparent", "shadow-none");
     act(() => {
       Object.defineProperty(window, "scrollY", { configurable: true, value: 40 });
       fireEvent.scroll(window);
     });
     expect(header).not.toHaveAttribute("data-over");
-    expect(header).toHaveClass("bg-paper/75", "backdrop-blur-lg", "border-line");
+    expect(header).toHaveClass("bg-paper/75", "backdrop-blur-lg", "shadow-bar");
     act(() => {
       Object.defineProperty(window, "scrollY", { configurable: true, value: 0 });
       fireEvent.scroll(window);
@@ -144,10 +240,56 @@ describe("TopNav", () => {
     expect(header).toHaveAttribute("data-over");
   });
 
+  it("the island looks the same over the hero and elsewhere", () => {
+    render(<TopNav {...props} overlay />);
+    expect(screen.getByRole("search")).toHaveClass("bg-surface", "shadow-float");
+  });
+
+  it("on the home page the bar's search waits until the hero search has gone under the bar", () => {
+    const hero = document.createElement("div");
+    hero.setAttribute("data-hero-search", "");
+    const heroField = document.createElement("input");
+    heroField.setAttribute("aria-label", "recherche du hero");
+    hero.append(heroField);
+    document.body.append(hero);
+    render(<TopNav {...props} overlay />);
+    const form = screen.getByRole("search", { hidden: true });
+    expect(observed?.target).toBe(hero);
+    expect(form).toHaveAttribute("aria-hidden", "true");
+    expect(form).toHaveAttribute("inert");
+    expect(form).toHaveClass("opacity-0", "pointer-events-none", "motion-reduce:transition-none");
+    // « / » goes to the hero's search meanwhile.
+    fireEvent.keyDown(document.body, { key: "/" });
+    expect(heroField).toHaveFocus();
+    heroField.blur();
+    heroGoes(40, false);
+    expect(form).not.toHaveAttribute("aria-hidden");
+    expect(form).not.toHaveAttribute("inert");
+    expect(form).not.toHaveClass("opacity-0");
+    fireEvent.keyDown(document.body, { key: "/" });
+    expect(screen.getByRole("searchbox", { name: "Rechercher un livre" })).toHaveFocus();
+    heroGoes(400, true);
+    expect(form).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("a home page without a hero search shows the bar's search at once", () => {
+    render(<TopNav {...props} overlay />);
+    expect(screen.getByRole("search")).not.toHaveAttribute("aria-hidden");
+  });
+
+  it("other pages always show the bar's search, even with a hero search on the page", () => {
+    const hero = document.createElement("div");
+    hero.setAttribute("data-hero-search", "");
+    document.body.append(hero);
+    render(<TopNav {...props} />);
+    expect(screen.getByRole("search")).not.toHaveAttribute("aria-hidden");
+    expect(observed).toBeUndefined();
+  });
+
   it("without overlay the bar keeps the glass at the top of the page", () => {
     render(<TopNav {...props} />);
     expect(screen.getByRole("banner")).not.toHaveAttribute("data-over");
-    expect(screen.getByRole("banner")).toHaveClass("bg-paper/75");
+    expect(screen.getByRole("banner")).toHaveClass("bg-paper/75", "shadow-bar");
   });
 
   it("its colour change is a 300 ms transition, cut under reduced motion", () => {

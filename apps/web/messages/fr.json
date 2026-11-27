@@ -26,7 +26,7 @@
     "sell": "Vendre",
     "search": "Rechercher",
     "shelf": "Mon étagère",
-    "cart": "Mon panier, {count, plural, =0 {aucun livre} one {# livre} other {# livres}}",
+    "cart": "Mon panier, {count, plural, =0 {vide} one {# livre} other {# livres}}",
     "mobile": "Navigation mobile",
     "tabs": {
       "home": "Accueil",

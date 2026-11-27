@@ -69,14 +69,14 @@ describe("reader shell", () => {
   });
 
   it.each([
-    ["/cart", "Mon panier, aucun livre"],
+    ["/cart", "Mon panier, vide"],
     ["/shelf", "Mon étagère"],
     ["/account", "Mon compte"],
   ])("desktop marks the bag, shelf and account icons on their page (%s)", async (path, name) => {
     await renderReader(path);
     const header = screen.getByRole("banner");
     expect(within(header).getByRole("link", { name })).toHaveAttribute("aria-current", "page");
-    const others = ["Mon panier, aucun livre", "Mon étagère", "Mon compte"].filter((n) => n !== name);
+    const others = ["Mon panier, vide", "Mon étagère", "Mon compte"].filter((n) => n !== name);
     for (const other of others) expect(within(header).getByRole("link", { name: other })).not.toHaveAttribute("aria-current");
   });
 
@@ -92,18 +92,18 @@ describe("reader shell", () => {
   it("on the home page the bar sits over the hero, other pages keep the glass", async () => {
     await renderReader("/");
     expect(screen.getByRole("banner")).toHaveAttribute("data-over");
-    expect(screen.getByRole("banner")).toHaveClass("bg-transparent", "border-transparent");
+    expect(screen.getByRole("banner")).toHaveClass("bg-transparent", "shadow-none");
   });
 
   it("other pages keep the glass bar", async () => {
     await renderReader("/search");
     expect(screen.getByRole("banner")).not.toHaveAttribute("data-over");
-    expect(screen.getByRole("banner")).toHaveClass("bg-paper/75", "backdrop-blur-lg", "border-line");
+    expect(screen.getByRole("banner")).toHaveClass("bg-paper/75", "backdrop-blur-lg", "shadow-bar");
   });
 
   it("an empty bag shows no count pill and says so", async () => {
     await renderReader("/");
-    expect(screen.getByRole("link", { name: "Mon panier, aucun livre" })).toHaveAttribute("href", "/cart");
+    expect(screen.getByRole("link", { name: "Mon panier, vide" })).toHaveAttribute("href", "/cart");
     const tabs = screen.getByRole("navigation", { name: "Navigation mobile" });
     expect(within(tabs).getByRole("link", { name: "Panier" }).querySelector("[data-count]")).toBeNull();
   });
@@ -130,10 +130,11 @@ describe("reader shell", () => {
     expect(field).toHaveAttribute("name", "q");
     expect(field).toHaveAttribute("placeholder", "Que voulez-vous lire ?");
     expect(screen.getByRole("search")).toHaveAttribute("action", "/search");
-    // Mockup v62: no magnifier before the field, a round accent submit at the end.
+    // Mockup v67: no magnifier before the field; one round submit at the end, « / » at rest.
     const submit = within(screen.getByRole("search")).getByRole("button", { name: "Rechercher" });
     expect(submit).toHaveAttribute("type", "submit");
-    expect(submit).toHaveClass("bg-accent", "rounded-full");
+    expect(submit).toHaveClass("rounded-full", "size-[42px]");
+    expect(submit).toHaveAttribute("aria-keyshortcuts", "/");
     const header = screen.getByRole("banner");
     for (const name of ["Vendre", "Mon étagère", "Mon compte"]) {
       expect(within(header).getByRole("link", { name })).toBeInTheDocument();

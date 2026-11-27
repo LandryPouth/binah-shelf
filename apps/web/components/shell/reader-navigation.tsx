@@ -8,8 +8,8 @@ import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { activeReaderLink, activeReaderTab, currentPathOf, isHome, routes } from "@/lib/navigation";
 
-// The bag (cart) arrives with epic 07; until then it is empty.
-const BAG_COUNT = 0;
+// The cart arrives with epic 07; until then it is empty.
+const CART_COUNT = 0;
 
 export function ReaderTopNav() {
   const t = useTranslations("nav");
@@ -34,7 +34,7 @@ export function ReaderTopNav() {
       }}
       sell={{ href: routes.seller, label: t("sell") }}
       shelf={{ href: routes.shelf, label: t("shelf") }}
-      bag={{ href: routes.cart, label: t("cart", { count: BAG_COUNT }), count: BAG_COUNT }}
+      cart={{ href: routes.cart, label: t("cart", { count: CART_COUNT }), count: CART_COUNT }}
       account={{ href: routes.account, label: t("account") }}
     />
   );
@@ -58,8 +58,8 @@ export function ReaderTabBar() {
           href: routes.cart,
           label: t("tabs.cart"),
           icon: <CartIcon />,
-          count: BAG_COUNT,
-          countLabel: t("cartCount", { count: BAG_COUNT }),
+          count: CART_COUNT,
+          countLabel: t("cartCount", { count: CART_COUNT }),
         },
         { key: "me", href: routes.account, label: t("tabs.me"), icon: <PersonIcon /> },
       ]}
