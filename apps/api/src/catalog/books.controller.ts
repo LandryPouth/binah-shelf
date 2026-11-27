@@ -1,5 +1,6 @@
-import { Controller, Get, NotFoundException, Param } from '@nestjs/common';
+import { Controller, Get, HttpStatus, Param } from '@nestjs/common';
 import { ApiNotFoundResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import { ApiError, ApiErrorDto } from '../common/errors/api-error.js';
 import { BookPageDto } from './book-page.dto.js';
 import { BooksService } from './books.service.js';
 
@@ -10,10 +11,15 @@ export class BooksController {
 
   @Get(':slug')
   @ApiOkResponse({ type: BookPageDto })
-  @ApiNotFoundResponse({ description: 'Unknown book' })
+  @ApiNotFoundResponse({ description: 'Unknown book', type: ApiErrorDto })
   async getBookPage(@Param('slug') slug: string): Promise<BookPageDto> {
     const page = await this.books.findBookPage(slug);
-    if (!page) throw new NotFoundException('Book not found');
+    if (!page)
+      throw new ApiError(
+        HttpStatus.NOT_FOUND,
+        'BOOK_NOT_FOUND',
+        'Ce livre est introuvable.',
+      );
     return page;
   }
 }

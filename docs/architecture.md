@@ -45,6 +45,23 @@ Enforced by dependency-cruiser (`pnpm run lint:deps`), wired in story 01-01.
 
 - REST, versioned under `/v1`; OpenAPI written by the API, client types generated —
   a breaking diff fails `pnpm run api:check`.
+- Errors: one shape `{ error: { code, message, details?, requestId } }`. Raise
+  `ApiError(status, 'STABLE_CODE', 'Message en français.')` for an expected failure;
+  any other exception gets the French default of its status.
+- Request DTOs: the global pipe rejects unknown fields (`whitelist` +
+  `forbidNonWhitelisted`), but class-validator only sees fields that carry a
+  decorator — a nested object or array must be declared with `@ValidateNested()` and
+  `@Type(() => ChildDto)`, otherwise its contents pass unchecked.
+- Logs: JSON through `AppLogger` (`new Logger(Context)` writes through it).
+  Structured fields are an **allowlist**: only the keys of `SAFE_KEYS`
+  (`apps/api/src/common/logging/redact.ts`) are written, as primitives; any other key
+  is `[redacted]`. To log a new field, add its key there, only if its value can never be
+  personal data or a secret, and say why in the story. Never interpolate user data into
+  a message (free text is scrubbed of emails, phones and credentials, not of names).
+  Pass an `Error` itself (`logger.error(err)`): the logger keeps its type, code and
+  frames, never a library's message.
+- Routes outside `/v1`: none; a root route (Swagger UI, payment callback) is added to
+  `ROOT_ROUTES` in `apps/api/src/app.setup.ts`, otherwise it answers 404.
 - Money: integer XAF (`number` of francs), never floats; formatting `7 500 F` in
   `packages/shared`.
 - Every write to stock or money is a transaction; idempotency keys on payment and
