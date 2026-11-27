@@ -8,7 +8,19 @@ module.exports = {
       from: { path: '^apps/web' },
       // Resolved (node_modules/…) or not (a bare package name when the app does not
       // depend on it): either way the import itself is the violation.
-      to: { path: '(^|/)node_modules/(@prisma|prisma|pg)(/|$)|^(@prisma/[^/]+|prisma|pg)$|/generated/prisma' },
+      to: {
+        path: [
+          // the API's generated Prisma client, wherever it is reached from
+          '(^|/)generated/prisma(/|$)',
+          // database clients and SQL drivers, resolved in node_modules…
+          '(^|/)node_modules/(@prisma|@neondatabase|prisma|pg|postgres|drizzle-orm|kysely|mysql|mysql2|better-sqlite3)/',
+          '(^|/)node_modules/pg-[a-z-]+/',
+          // …or unresolved (a bare name the app does not depend on)
+          '^(@prisma|@neondatabase)/',
+          '^(prisma|pg|postgres|drizzle-orm|kysely|mysql|mysql2|better-sqlite3)($|/)',
+          '^pg-[a-z-]+$',
+        ],
+      },
     },
     {
       name: 'web-no-api',
@@ -45,8 +57,10 @@ module.exports = {
     { name: 'no-circular', severity: 'error', from: {}, to: { circular: true } },
   ],
   options: {
-    doNotFollow: { path: 'node_modules' },
+    // Generated code stays in the graph (so rules see imports of it) but is not
+    // walked: its internals are not ours to lint.
+    doNotFollow: { path: '(^|/)(node_modules|generated)/' },
     tsPreCompilationDeps: true,
-    exclude: { path: '(^|/)(dist|\\.next|generated)/' },
+    exclude: { path: '(^|/)(dist|\\.next)/' },
   },
 };
