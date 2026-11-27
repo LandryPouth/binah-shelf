@@ -50,7 +50,10 @@
   --radius-drawer: 24px;
   --radius-field: 14px;
   --radius-button: 16px;
-  --radius-cover: 4px;
+  --radius-tile: 18px;
+  --radius-cover: 5px;
+  --radius-cover-spine: 2px;
+  --radius-check: 4px;
 
   /* Shadows (binah.css): Tailwind's defaults are removed, only these exist. */
   --shadow-*: initial;

@@ -9,6 +9,9 @@ describe("BookCover", () => {
     expect(cover).toHaveAttribute("data-cover", "generated");
     expect(screen.getByText("Les Impatientes")).toBeVisible();
     expect(screen.getByText("Djaïli Amadou Amal")).toBeVisible();
+    // title and author are read by screen readers: never inside an aria-hidden layer
+    expect(screen.getByText("Les Impatientes").closest('[aria-hidden="true"]')).toBeNull();
+    expect(screen.getByText("Djaïli Amadou Amal").closest('[aria-hidden="true"]')).toBeNull();
     expect(container.querySelector("img")).toBeNull();
     // a motif is drawn behind the title
     expect(cover.querySelector('[data-slot="book-cover-motif"]')).not.toBeNull();

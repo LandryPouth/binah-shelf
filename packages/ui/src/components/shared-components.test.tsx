@@ -40,6 +40,7 @@ describe("BentoGrid and Tile", () => {
           <TileLabel>En route</TileLabel>
         </Tile>
         <Tile href="/shelf">Étagère</Tile>
+        <Tile href="/orders" variant="ink">Commandes</Tile>
       </BentoGrid>,
     );
     const bento = screen.getByTestId("bento");
@@ -51,6 +52,11 @@ describe("BentoGrid and Tile", () => {
     expect(ink.className).toContain("row-span-2");
     expect(ink).toHaveAttribute("data-variant", "ink");
     expect(screen.getByRole("link", { name: "Étagère" })).toHaveAttribute("href", "/shelf");
+    // a tile that is a link keeps its slot and variant, so variant styling works on both branches
+    expect(screen.getByRole("link", { name: "Commandes" })).toHaveAttribute("data-variant", "ink");
+    expect(screen.getByRole("link", { name: "Étagère" })).toHaveAttribute("data-slot", "tile");
+    // the label of an ink tile turns sky through data-variant, never through a colour class
+    expect(screen.getByText("En route").className).toContain("group-data-[variant=ink]/tile:text-sky");
   });
 });
 

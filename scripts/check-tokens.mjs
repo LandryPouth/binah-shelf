@@ -73,7 +73,27 @@ const RULES = [
   {
     rule: 'shadow',
     hint: TOKEN_HINT,
-    test: (line) => /box-shadow\s*:|boxShadow\s*:|\bshadow-\[|text-shadow\s*:|textShadow\s*:|drop-shadow\(/.test(line),
+    test: (line) =>
+      /box-shadow\s*:|boxShadow\s*[:,}]|\bshadow-\[|text-shadow\s*:|textShadow\s*[:,}]|drop-shadow\(/.test(line),
+  },
+  {
+    // A raw length in a radius (`rounded-[18px]`, `rounded-l-[2px]`, `border-radius: 4px`): radii are tokens too.
+    // `rounded-[inherit]` and shadcn's `rounded-[min(var(--radius-md),10px)]` derive from a token and pass.
+    rule: 'radius',
+    hint: TOKEN_HINT,
+    test: (line) =>
+      /\brounded(?:-[a-z]{1,2})?-\[\d/.test(line) || /border(?:-[a-z]+)*-radius\s*:\s*\d/.test(line) || /\bborderRadius\s*:\s*['"\x60]?\d/.test(line),
+  },
+  {
+    // Tailwind 4's `utility-(--var)` form reaches any CSS variable and skips the token utilities:
+    // `bg-(--x)`, `shadow-(--x)`, `font-(family-name:--x)`, `rounded-(--x)`. Radix's own
+    // `origin-(--radix-…)` / `max-h-(--radix-…)` sizing variables are not design values.
+    rule: 'css-variable',
+    hint: TOKEN_HINT,
+    test: (line) =>
+      /(?:^|[\s"'\x60:])(?:bg|text|border(?:-[a-z]{1,2})?|fill|stroke|ring|outline|decoration|shadow|inset-shadow|drop-shadow|font|rounded(?:-[a-z]{1,2})?|from|via|to|accent|caret|placeholder)-\((?!--radix-)/.test(
+        line,
+      ),
   },
   {
     // `muted` (secondary text grey) and `accent` (the one action colour) are Binah tokens, not shadcn's

@@ -23,7 +23,7 @@ const VARIANT = {
   sky: "bg-accent-soft",
 } as const;
 
-type LinkProps = { href: string; className?: string; children?: ReactNode };
+type LinkProps = { href: string; className?: string; children?: ReactNode; "data-slot"?: string; "data-variant"?: string };
 
 export type TileProps = {
   w?: keyof typeof WIDTH;
@@ -38,7 +38,7 @@ export type TileProps = {
 
 export function Tile({ w = 1, h = 1, variant = "default", href, linkAs, className, children }: TileProps) {
   const classes = cn(
-    "group/tile relative flex min-w-0 flex-col overflow-hidden rounded-[18px] p-3.5 text-inherit no-underline desktop:rounded-dialog desktop:p-5",
+    "group/tile relative flex min-w-0 flex-col overflow-hidden rounded-tile p-3.5 text-inherit no-underline desktop:rounded-dialog desktop:p-5",
     WIDTH[w],
     HEIGHT[h],
     VARIANT[variant],
@@ -48,7 +48,7 @@ export function Tile({ w = 1, h = 1, variant = "default", href, linkAs, classNam
   if (href) {
     const Link = linkAs ?? "a";
     return (
-      <Link href={href} className={classes}>
+      <Link href={href} data-slot="tile" data-variant={variant} className={classes}>
         {children}
       </Link>
     );
@@ -64,7 +64,7 @@ export function Tile({ w = 1, h = 1, variant = "default", href, linkAs, classNam
 export function TileLabel({ className, ...props }: ComponentProps<"span">) {
   return (
     <span
-      className={cn("text-[11px] font-semibold tracking-[0.1em] text-muted uppercase group-[.bg-accent-deep]/tile:text-sky", className)}
+      className={cn("text-[11px] font-semibold tracking-[0.1em] text-muted uppercase group-data-[variant=ink]/tile:text-sky", className)}
       {...props}
     />
   );

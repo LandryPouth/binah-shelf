@@ -54,7 +54,7 @@ export type BookCoverProps = {
  * scales with the cover width.
  */
 export function BookCover({ title, author, photo, className, style }: BookCoverProps) {
-  const base = "relative aspect-[2/3] overflow-hidden rounded-l-[2px] rounded-r-[5px] shadow-cover @container";
+  const base = "relative aspect-[2/3] overflow-hidden rounded-l-cover-spine rounded-r-cover shadow-cover @container";
   if (photo) {
     return (
       <div data-slot="book-cover" data-cover="photo" className={cn(base, "bg-mist", className)} style={style}>
