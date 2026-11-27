@@ -9,8 +9,12 @@
  * (the API rejects unknown fields), a changed type, an enum value or a JSON body no
  * longer accepted, a body that becomes required.
  *
+ * Error responses (4xx/5xx, `default`) are compared like success responses: the web
+ * reads `error.code`. Security that an operation did not require before is breaking.
+ *
  * Not covered (reviewed by hand): oneOf/anyOf reshaping, tightened formats and
- * length/range constraints.
+ * length/range constraints, changes to security schemes themselves. The list is not
+ * exhaustive, so `api:check` never calls an unclassified change "non-breaking".
  *
  * Returns one human-readable line per change, naming the operation and the field.
  */
@@ -27,6 +31,7 @@ export function findBreakingChanges(before, after) {
         changes.push(`${label}: operation removed`);
         continue;
       }
+      compareSecurity(label, before, after, oldOp, newOp, changes);
       compareParameters(label, oldOp.parameters ?? [], newOp.parameters ?? [], changes);
       const oldBody = jsonSchema(oldOp.requestBody);
       const newBody = jsonSchema(newOp.requestBody);
@@ -41,10 +46,11 @@ export function findBreakingChanges(before, after) {
         changes.push(`${label}: request body became required`);
       }
       for (const [status, oldRes] of Object.entries(oldOp.responses ?? {})) {
-        if (!/^2\d\d$/.test(status)) continue;
+        const success = /^2\d\d$/.test(status);
         const newRes = newOp.responses?.[status];
         if (!newRes) {
-          changes.push(`${label}: response ${status} removed`);
+          // A documented error that disappears is a documentation change; a success one is not.
+          if (success) changes.push(`${label}: response ${status} removed`);
           continue;
         }
         const oldSchema = jsonSchema(oldRes);
@@ -63,8 +69,20 @@ function jsonSchema(holder) {
   return holder?.content?.['application/json']?.schema;
 }
 
+/** Only annotations (description, title, example…), no shape of its own. */
+function isAnnotation(schema) {
+  return !schema.$ref && !schema.type && !schema.properties && !schema.items && !schema.allOf && !schema.oneOf && !schema.anyOf && !schema.enum;
+}
+
+/** The `$ref` an `allOf` stands for, when it is one ref plus annotation elements (how Nest describes a ref). */
+function singleRefOfAllOf(schema) {
+  if (!Array.isArray(schema?.allOf) || schema.properties) return undefined;
+  const refs = schema.allOf.filter((s) => !isAnnotation(s));
+  return refs.length === 1 ? refs[0] : undefined;
+}
+
 function refName(schema) {
-  const ref = schema?.$ref ?? (schema?.allOf?.length === 1 ? schema.allOf[0].$ref : undefined);
+  const ref = schema?.$ref ?? singleRefOfAllOf(schema)?.$ref;
   return ref ? ref.split('/').pop() : undefined;
 }
 
@@ -75,8 +93,8 @@ function resolve(doc, schema) {
   for (let i = 0; i < 20; i++) {
     if (current.$ref) {
       current = doc.components?.schemas?.[current.$ref.split('/').pop()] ?? {};
-    } else if (current.allOf?.length === 1 && !current.properties) {
-      current = current.allOf[0];
+    } else if (singleRefOfAllOf(current)) {
+      current = singleRefOfAllOf(current);
     } else break;
     nullable ||= Boolean(current.nullable);
   }
@@ -90,10 +108,17 @@ function typeOf(schema) {
   return undefined;
 }
 
-function compareSchemas(label, direction, before, after, oldRaw, newRaw, name, changes, seen) {
-  const key = `${name}|${direction}`;
-  if (seen.has(key)) return;
-  seen.add(key);
+function compareSchemas(label, direction, before, after, oldRaw, newRaw, name, changes, seen, depth = 0) {
+  // Deduplicate by the pair of schemas compared, never by name alone: the same component
+  // can be compared to different ones under different properties.
+  const oldRef = refName(oldRaw);
+  const newRef = refName(newRaw);
+  if (oldRef && newRef) {
+    const key = `${direction}|${label}|${oldRef}>${newRef}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+  }
+  if (depth > 32) return;
   const { schema: oldS, nullable: oldNull } = resolve(before, oldRaw);
   const { schema: newS, nullable: newNull } = resolve(after, newRaw);
   const oldType = typeOf(oldS);
@@ -113,7 +138,7 @@ function compareSchemas(label, direction, before, after, oldRaw, newRaw, name, c
   }
 
   if (oldType === 'array' || newType === 'array') {
-    compareSchemas(label, direction, before, after, oldS.items, newS.items, `${name}[]`, changes, seen);
+    compareSchemas(label, direction, before, after, oldS.items, newS.items, `${name}[]`, changes, seen, depth + 1);
     return;
   }
 
@@ -129,7 +154,7 @@ function compareSchemas(label, direction, before, after, oldRaw, newRaw, name, c
     }
     if (direction === 'response' && oldReq.has(prop) && !newReq.has(prop)) changes.push(`${label}: ${childName}: no longer required`);
     const nested = refName(oldProp);
-    compareSchemas(label, direction, before, after, oldProp, newProps[prop], nested && nested !== name ? nested : childName, changes, seen);
+    compareSchemas(label, direction, before, after, oldProp, newProps[prop], nested && nested !== name ? nested : childName, changes, seen, depth + 1);
   }
   if (direction === 'request') {
     for (const prop of newReq) {
@@ -155,4 +180,22 @@ function compareParameters(label, oldParams, newParams, changes) {
       }
     }
   }
+}
+
+/** Security an operation requires: its own, else the document's. An empty list means none. */
+function requiredSecurity(doc, op) {
+  const reqs = op.security ?? doc.security ?? [];
+  if (reqs.some((r) => Object.keys(r).length === 0)) return []; // `{}` = anonymous allowed
+  return reqs;
+}
+
+function compareSecurity(label, before, after, oldOp, newOp, changes) {
+  const oldReqs = requiredSecurity(before, oldOp);
+  const newReqs = requiredSecurity(after, newOp);
+  if (!newReqs.length) return;
+  const key = (r) => Object.keys(r).sort().join('+');
+  const oldKeys = new Set(oldReqs.map(key));
+  // A client that satisfied an old requirement still passes if it is still offered.
+  if (oldReqs.length && newReqs.some((r) => oldKeys.has(key(r)))) return;
+  changes.push(`${label}: now requires security (${newReqs.map(key).join(' or ')})`);
 }

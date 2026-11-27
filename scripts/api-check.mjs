@@ -55,7 +55,10 @@ if (breaking.length) {
       `If the break is intended (the web app is updated in the same change), ${REGENERATE}, and record it in the story's Decisions.`,
   );
 } else if (!isDeepStrictEqual(committed, fresh)) {
-  failures.push(`apps/api/openapi.json is stale (the API changed without breaking clients): ${REGENERATE}.`);
+  failures.push(
+    `apps/api/openapi.json is stale: the API changed in a way this check does not classify as breaking.\n` +
+      `The check is not exhaustive (see scripts/openapi-breaking.mjs): review \`git diff apps/api/openapi.json\` after regenerating, then ${REGENERATE}.`,
+  );
 }
 
 const clientPath = values.client ?? COMMITTED_CLIENT;

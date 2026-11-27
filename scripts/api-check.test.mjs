@@ -178,3 +178,61 @@ test('api:check fails when the committed client types are stale', () => {
   assert.equal(r.status, 1);
   assert.match(r.stderr, /client.*stale/i);
 });
+
+// Round 2 review: cases the differ used to call non-breaking.
+const okWith = (schema, extra = {}) => ({
+  get: { responses: { 200: { content: { 'application/json': { schema } } }, ...extra } },
+});
+const ref = (name) => ({ $ref: `#/components/schemas/${name}` });
+
+test('a shared component changed under one of its uses is breaking (seen is keyed by the pair, not the name)', () => {
+  const schemas = {
+    Money: obj({ amount: { type: 'integer' }, currency: { type: 'string' } }),
+    Price: obj({ value: { type: 'integer' } }),
+    Pair: obj({ a: ref('Money'), b: ref('Money') }),
+  };
+  const before = spec(schemas, { '/v1/p': getOk('Pair') });
+  const after = structuredClone(before);
+  after.components.schemas.Pair.properties.b = ref('Price');
+  const changes = findBreakingChanges(before, after);
+  assert.ok(changes.some((c) => /amount: removed/.test(c)), changes.join('\n') || 'no change found');
+});
+
+test('a ref wrapped in allOf with an annotation element, then pointed elsewhere, is breaking', () => {
+  const schemas = { A: obj({ a: { type: 'string' } }), B: obj({ b: { type: 'string' } }) };
+  const wrap = (name) => ({ allOf: [ref(name), { description: 'the thing' }] });
+  const before = spec(schemas, { '/v1/x': okWith(obj({ thing: wrap('A') })) });
+  const after = spec(schemas, { '/v1/x': okWith(obj({ thing: wrap('B') })) });
+  const changes = findBreakingChanges(before, after);
+  assert.ok(changes.some((c) => /\.a: removed/.test(c)), changes.join('\n') || 'no change found');
+});
+
+test('a field removed from an error response is breaking (the web reads error.code)', () => {
+  const err = { ApiErrorDto: obj({ code: { type: 'string' }, message: { type: 'string' } }) };
+  const errRes = { 404: { content: { 'application/json': { schema: ref('ApiErrorDto') } } } };
+  const before = spec(structuredClone(err), { '/v1/x': okWith({ type: 'string' }, errRes) });
+  const after = structuredClone(before);
+  delete after.components.schemas.ApiErrorDto.properties.code;
+  const changes = findBreakingChanges(before, after);
+  assert.ok(changes.some((c) => /404/.test(c) && /ApiErrorDto\.code: removed/.test(c)), changes.join('\n') || 'no change found');
+});
+
+test('security added to an operation is breaking', () => {
+  const before = spec({}, { '/v1/x': okWith({ type: 'string' }) });
+  const after = structuredClone(before);
+  after.paths['/v1/x'].get.security = [{ bearer: [] }];
+  assert.deepEqual(findBreakingChanges(before, after), ['GET /v1/x: now requires security (bearer)']);
+});
+
+test('security added globally is breaking for operations that do not opt out', () => {
+  const before = spec({}, { '/v1/x': okWith({ type: 'string' }), '/v1/open': okWith({ type: 'string' }) });
+  const after = structuredClone(before);
+  after.security = [{ bearer: [] }];
+  after.paths['/v1/open'].get.security = [];
+  assert.deepEqual(findBreakingChanges(before, after), ['GET /v1/x: now requires security (bearer)']);
+});
+
+test('the stale message does not claim the change is non-breaking', () => {
+  const src = readFileSync(join(ROOT, 'scripts/api-check.mjs'), 'utf8');
+  assert.doesNotMatch(src, /without breaking clients/);
+});
