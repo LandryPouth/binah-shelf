@@ -6,11 +6,19 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-const { default: DesignPage } = await import("@/app/(dev)/design/page");
+const { default: DesignPage } = await import("@/app/(dev)/design/page.dev");
+const { pageExtensions } = await import("@/lib/page-extensions");
 
 describe("dev-only routes", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
+  });
+
+  it("a production build does not read page.dev.tsx as a route", () => {
+    expect(pageExtensions("production")).not.toContain("dev.tsx");
+    expect(pageExtensions("production")).toContain("tsx");
+    expect(pageExtensions("development")).toContain("dev.tsx");
+    expect(pageExtensions(undefined)).toContain("dev.tsx");
   });
 
   it("design route hidden in production", () => {
