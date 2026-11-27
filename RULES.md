@@ -95,7 +95,9 @@ Design rules every UI story must respect (details in `docs/design/ui-rules.md`):
   never a raw hex, font or shadow in an app component.
 - Minimal first: show what the decision needs; details open on tap.
 - One overlay component: a Drawer on mobile (≤ 700 px) is the same Dialog on
-  desktop. Confirmations use an AlertDialog, never a permanent warning banner.
+  desktop. Mobile never shows a centred modal, confirmations included: an
+  AlertOverlay is a bottom drawer on mobile and a centred AlertDialog on desktop,
+  never a permanent warning banner.
 - No cards, except the bento tiles of the signed-in home.
 - Every screen ships both widths: 390 px mobile and 1440 px desktop.
 - French copy, from the mockup, through `next-intl` messages.

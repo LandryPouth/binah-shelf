@@ -227,3 +227,90 @@ test('names a motion token the reduced-motion block forgets', () => {
   ].join('\n');
   assert.deepEqual(findMotionGaps(css), ['bs-signet']);
 });
+
+test('a reduced-motion rule on every animate-bs class covers all motion tokens', () => {
+  const css = [
+    '@theme { --animate-bs-fade: bs-fade .2s; --animate-bs-signet: bs-signet .22s; }',
+    '@media (prefers-reduced-motion: reduce) {',
+    '  [class*="animate-bs-"] {',
+    '    animation: none !important;',
+    '  }',
+    '}',
+  ].join('\n');
+  assert.deepEqual(findMotionGaps(css), []);
+});
+
+test('flags raw radii, the css-variable utility form and the boxShadow shorthand (review 01-03)', () => {
+  const drift = scan({
+    'packages/ui/src/components/r.tsx': [
+      '<div className="rounded-[18px]" />',
+      '<div className="rounded-l-[2px] rounded-r-[5px]" />',
+      '<div style={{ borderRadius: 4 }} />',
+      '<div className="shadow-(--x)" />',
+      '<div className="bg-(--x)" />',
+      '<div className="font-(family-name:--x)" />',
+      '<div className="rounded-(--radius-dialog)" />',
+      'const s = { boxShadow };',
+      'const t = { ...base, boxShadow, color };',
+    ].join('\n'),
+    'apps/web/app/r.css': '.a { border-radius: 18px; }',
+  });
+  assert.deepEqual(
+    drift.map((d) => `${d.file}:${d.line} ${d.rule}`),
+    [
+      'packages/ui/src/components/r.tsx:1 radius',
+      'packages/ui/src/components/r.tsx:2 radius',
+      'packages/ui/src/components/r.tsx:3 radius',
+      'packages/ui/src/components/r.tsx:4 css-variable',
+      'packages/ui/src/components/r.tsx:5 css-variable',
+      'packages/ui/src/components/r.tsx:6 css-variable',
+      'packages/ui/src/components/r.tsx:7 css-variable',
+      'packages/ui/src/components/r.tsx:8 shadow',
+      'packages/ui/src/components/r.tsx:9 shadow',
+      'apps/web/app/r.css:1 radius',
+    ],
+  );
+});
+
+test('lets radius tokens, token-derived radii and Radix sizing variables through', () => {
+  const drift = scan({
+    'packages/ui/src/components/ok.tsx': [
+      '<div className="rounded-tile desktop:rounded-dialog rounded-l-cover-spine rounded-r-cover rounded-check" />',
+      '<div className="rounded-[inherit] rounded-[min(var(--radius-md),10px)] rounded-full" />',
+      '<div className="origin-(--radix-popover-content-transform-origin) max-h-(--radix-select-content-available-height)" />',
+      '<div className="min-w-(--radix-select-trigger-width) gap-[--spacing(var(--gap))]" />',
+    ].join('\n'),
+  });
+  assert.deepEqual(drift, []);
+});
+
+test('closes the remaining token escapes (review 01-03, round 2)', () => {
+  const lines = [
+    '<div className="bg-[var(--x)]" />',
+    '<div className="divide-(--x)" />',
+    '<div className="ring-offset-(--x)" />',
+    '<div className="inset-ring-(--x)" />',
+    '<div className="text-shadow-(--x)" />',
+    '<div className="!bg-(--x)" />',
+    '<div className="rounded-[.5rem]" />',
+    '<div style={{ borderRadius: ".5rem" }} />',
+    '<div className="rounded-[var(--r)]" />',
+    '<div className="hover:shadow-[color:var(--x)]" />',
+  ];
+  const drift = scan({ 'packages/ui/src/components/e.tsx': lines.join('\n') });
+  assert.deepEqual(
+    [...new Set(drift.map((d) => d.line))],
+    lines.map((_, i) => i + 1),
+  );
+});
+
+test('keeps token-derived arbitrary values and Radix variables in brackets', () => {
+  const drift = scan({
+    'packages/ui/src/components/ok2.tsx': [
+      '<div className="w-[var(--radix-popover-trigger-width)] max-h-[var(--radix-select-content-available-height)]" />',
+      '<div className="bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] rounded-[min(var(--radius-md),10px)]" />',
+      '<div className="h-[var(--x)] rounded-[var(--radius-tile)] bg-[var(--color-paper)]" />',
+    ].join('\n'),
+  });
+  assert.deepEqual(drift, []);
+});

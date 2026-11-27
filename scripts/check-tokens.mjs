@@ -9,7 +9,8 @@
  *    (4.5:1) with the values of `tokens.css`.
  * 3. `tokens.css` carries the values written in `tokens.md`.
  * 4. Every `--animate-bs-*` motion token of `tokens.css` is switched off in its
- *    `prefers-reduced-motion: reduce` block (`.animate-bs-<name> { animation: none }`).
+ *    `prefers-reduced-motion: reduce` block (`.animate-bs-<name>`, or
+ *    `[class*="animate-bs-"]` for all of them, with `animation: none`).
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -59,6 +60,11 @@ const mixesARawColour = (line) =>
     m[1].split(/[\s,_()]+/).some((word) => NAMED_COLOURS.has(word.toLowerCase()) || /^#[0-9a-f]{3,8}$/i.test(word)),
   );
 
+// Utilities that carry a design value (colour, shadow, radius, font), with an optional `!` (important)
+// and after a variant (`hover:`) or at a class boundary.
+const DESIGN_UTILITY =
+  '(?:^|[\\s"\'\\x60:!])(?:bg|text|text-shadow|border(?:-[a-z]{1,2})?|divide|fill|stroke|ring|ring-offset|inset-ring|outline|decoration|shadow|inset-shadow|drop-shadow|font|rounded(?:-[a-z]{1,2})?|from|via|to|accent|caret|placeholder)';
+
 const TOKEN_HINT = `use a token from ${TOKENS_CSS}`;
 const RULES = [
   {
@@ -75,7 +81,35 @@ const RULES = [
   {
     rule: 'shadow',
     hint: TOKEN_HINT,
-    test: (line) => /box-shadow\s*:|boxShadow\s*:|\bshadow-\[|text-shadow\s*:|textShadow\s*:|drop-shadow\(/.test(line),
+    test: (line) =>
+      /box-shadow\s*:|boxShadow\s*[:,}]|\bshadow-\[|text-shadow\s*:|textShadow\s*[:,}]|drop-shadow\(/.test(line),
+  },
+  {
+    // A raw length in a radius (`rounded-[18px]`, `rounded-l-[2px]`, `border-radius: 4px`): radii are tokens too.
+    // `rounded-[inherit]` and shadcn's `rounded-[min(var(--radius-md),10px)]` derive from a token and pass.
+    rule: 'radius',
+    hint: TOKEN_HINT,
+    test: (line) =>
+      /\brounded(?:-[a-z]{1,2})?-\[[\d.]/.test(line) ||
+      /border(?:-[a-z]+)*-radius\s*:\s*[\d.]/.test(line) ||
+      /\bborderRadius\s*:\s*['"\x60]?[\d.]/.test(line),
+  },
+  {
+    // Tailwind 4's `utility-(--var)` form reaches any CSS variable and skips the token utilities:
+    // `bg-(--x)`, `shadow-(--x)`, `font-(family-name:--x)`, `rounded-(--x)`. Radix's own
+    // `origin-(--radix-…)` / `max-h-(--radix-…)` sizing variables are not design values.
+    rule: 'css-variable',
+    hint: TOKEN_HINT,
+    test: (line) => new RegExp(`${DESIGN_UTILITY}-\\((?!--radix-)`).test(line),
+  },
+  {
+    // The arbitrary-value spelling of the same escape: `bg-[var(--x)]`, `rounded-[var(--r)]`,
+    // `shadow-[color:var(--x)]`. Token-derived expressions (`rounded-[min(var(--radius-md),10px)]`,
+    // `bg-[color-mix(…var(--secondary)…)]`) start with a function and pass, and so does a token
+    // variable itself (`bg-[var(--color-accent)]`).
+    rule: 'css-variable',
+    hint: TOKEN_HINT,
+    test: (line) => new RegExp(`${DESIGN_UTILITY}-\\[(?:[a-z-]+:)?var\\(--(?!radix-|color-|shadow-|radius-|font-)`).test(line),
   },
   {
     // `muted` (secondary text grey) and `accent` (the one action colour) are Binah tokens, not shadcn's
@@ -187,6 +221,8 @@ export function findMotionGaps(css) {
   const reduced = new Set();
   for (const block of css.matchAll(/@media\s*\(\s*prefers-reduced-motion\s*:\s*reduce\s*\)\s*\{([\s\S]*?)\}\s*\}/g)) {
     for (const m of block[1].matchAll(/\.animate-(bs-[\w-]+)/g)) reduced.add(m[1]);
+    // `[class*="animate-bs-"]` switches every Binah animation off, variants included.
+    if (/\[class\*=["']animate-bs-["']\][^{]*\{[^}]*animation\s*:\s*none/.test(block[1])) return [];
   }
   return [...new Set(declared)].filter((name) => !reduced.has(name));
 }

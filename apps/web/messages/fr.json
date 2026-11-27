@@ -174,5 +174,8 @@
       "title": "Le guichet",
       "description": "Ici : la validation des boutiques, la modération des livres et les litiges."
     }
+  },
+  "overlay": {
+    "close": "Fermer"
   }
 }

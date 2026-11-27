@@ -12,6 +12,9 @@ Décisions de l'utilisateur (27/11/2026), reprises de la page « 7 · Identité 
   (adresse, numéro, moyen de paiement : préremplis, modifiables dans un drawer).
 - **Modales, pas d'alarmes.** Pas de bandeau d'avertissement permanent : la mise en
   garde apparaît dans une AlertDialog au moment de l'action risquée.
+- **Mobile : jamais de modale, toujours un drawer.** À ≤ 700 px, tout ce qui s'ouvre
+  par-dessus l'écran (détail, choix, confirmation) monte par le bas ; la fenêtre
+  centrée n'existe que sur ordinateur (décision de l'utilisateur, 27/11/2026).
 - **Pas de cartes**, sauf les tuiles bento de l'accueil connecté. Les listes sont des
   lignes séparées par des filets.
 - **Blanc, bleu, gris.** Une seule couleur d'action (`accent`). Les couvertures de
@@ -26,7 +29,7 @@ Décisions de l'utilisateur (27/11/2026), reprises de la page « 7 · Identité 
 | Composant | Rôle | Référence maquette |
 |---|---|---|
 | `Overlay` (Dialog ≥ 701 px / Drawer ≤ 700 px) | un seul composant, poignée visible et bouton fermer masqué en mobile, pied de boutons en colonne inversée pleine largeur | `.overlay`, `.dialog`, `.handle` de `binah.css` ; boards de la page 1b |
-| `AlertOverlay` | confirmation ; reste centrée même en mobile ; `role="alertdialog"` | `Compte-deconnexion-mobile`, `Vendeur-reglages-numero-mobile` |
+| `AlertOverlay` | confirmation ; drawer par le bas en mobile (poignée, boutons en colonne inversée pleine largeur), fenêtre centrée sur ordinateur ; `role="alertdialog"` partout | `Compte-deconnexion-mobile`, `Vendeur-reglages-numero-mobile` |
 | `TapRow` | ligne résumé (clé, valeur, extra, chevron) qui ouvre un Overlay | `.tap` ; `Livre-mobile`, `Checkout-mobile`, `Compte-mobile` |
 | `BookCover` | couverture : photo réelle ou couverture générée (couleur, motif, titre) | `.cov` ; `Identite` (système photo) |
 | `MatchPill` | « 94 % pour vous » | `.match` |
