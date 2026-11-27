@@ -12,33 +12,41 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@300..700&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
 <style>body{margin:0;background:#F7F8FA}</style>
 </helmet>
-<header class="k topbar glass-bar">
-  <div class="wrap in" style="gap: 16px">
+<header class="k topbar {{ barCls }}">
+  <div class="wrap in nav3">
+    <div class="nav-l">
     <a class="logo" href="Main.dc.html" aria-label="Binah Shelf, accueil"><svg viewBox="0 0 100 100" width="34" height="34" aria-hidden="true"><g transform="translate(-0.5 0.5)"><defs><clipPath id="bsm-nav"><rect x="25" y="26" width="16" height="60" rx="3" transform="rotate(-12 25 86)"/><rect x="44" y="22" width="16" height="64" rx="3"/><rect x="65" y="34" width="16" height="52" rx="3"/></clipPath></defs><g clip-path="url(#bsm-nav)"><circle cx="25" cy="86" r="104" fill="#0B2545"/><circle cx="25" cy="86" r="90" fill="#123A66"/><circle cx="25" cy="86" r="76" fill="#1A4F86"/><circle cx="25" cy="86" r="62" fill="#2563A6"/><circle cx="25" cy="86" r="49" fill="#3A7DC0"/><circle cx="25" cy="86" r="37" fill="#5E9AD3"/><circle cx="25" cy="86" r="25" fill="#8DBAE3"/><circle cx="25" cy="86" r="13" fill="#C4DCF1"/></g><circle cx="82" cy="20" r="7" fill="#D93A26"/></g></svg><span class="serif" style="font-size: 28px; line-height: 1"><span>Bi</span><span style="color: #1A4F86">Shlf</span></span></a>
     <nav class="bnav hide-sm" aria-label="Principale">
       <a href="Recherche.dc.html" aria-current="{{ a.livres }}"><span class="lbl">Livres</span></a>
       <a href="Libraires.dc.html" aria-current="{{ a.libraires }}"><span class="lbl">Libraires</span></a>
       <a href="Agenda.dc.html" aria-current="{{ a.sorties }}"><span class="lbl">Sorties</span> <span class="p2">P2</span></a>
     </nav>
-    <form class="bsearch hide-sm" role="search" action="Recherche.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg><input type="search" name="q" aria-label="Rechercher un livre, un auteur, un ISBN" placeholder="Que voulez-vous lire ?"><sc-if value="{{ signedIn }}" hint-placeholder-val="{{ true }}"><button type="button" class="zone" aria-label="Livraison à Bastos, Yaoundé : changer"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Z"></path><circle cx="12" cy="9.5" r="2.5"></circle></svg><b>Bastos</b>, Yaoundé</button></sc-if></form>
-    <div class="show-sm" style="flex: 1"></div>
-    <a class="navl hide-sm" href="Vendre.dc.html" style="margin-left: auto">Vendre</a>
+    </div>
+    <form class="bsearch hide-sm" role="search" action="Recherche.dc.html"><input type="search" name="q" aria-label="Rechercher un livre, un auteur, un ISBN" placeholder="Que voulez-vous lire ?"><button type="submit" class="bsearch-go" aria-label="Rechercher"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg></button></form>
+    <div class="nav-r">
+    <a class="navl hide-sm" href="Vendre.dc.html">Vendre</a>
     <a class="iconbtn show-sm" href="Recherche.dc.html" aria-label="Rechercher"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg></a>
     <a class="iconbtn hide-sm" href="Favoris.dc.html" aria-label="Mon étagère"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 4v15M9 4v15M14 5.5l3.5 13.5"></path><path d="M3 20h18"></path></svg></a>
-    <a class="bag" href="Panier.dc.html" aria-label="Mon sac, {{ cart }} livres"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8L5 8Z"></path><path d="M9 10V6a3 3 0 0 1 6 0v4"></path></svg><span class="n">{{ cart }}</span></a>
+    <a class="bag" href="Panier.dc.html" aria-label="Mon panier, {{ cart }} livres"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8L5 8Z"></path><path d="M9 10V6a3 3 0 0 1 6 0v4"></path></svg><span class="n">{{ cart }}</span></a>
     <sc-if value="{{ signedIn }}" hint-placeholder-val="{{ true }}"><a class="avatar hide-sm" href="Compte.dc.html" aria-label="Mon compte, Aïcha Ngono" style="width: 40px; height: 40px; background: #A9CBEE; text-decoration: none">AN</a></sc-if>
     <sc-if value="{{ signedOut }}" hint-placeholder-val="{{ false }}"><a class="btn btn-ink btn-sm hide-sm" href="Connexion.dc.html">Se connecter</a></sc-if>
+    </div>
   </div>
 </header>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","options":["","livres","libraires","sorties"],"default":"livres"},"cart":{"editor":"int","default":2},"signedIn":{"editor":"boolean","default":true},"$preview":{"width":1440,"height":72}}'>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","options":["","livres","libraires","sorties"],"default":"livres"},"cart":{"editor":"int","default":2},"signedIn":{"editor":"boolean","default":true},"overlay":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":72}}'>
 class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { scrolled: false }; this.onScroll = this.onScroll.bind(this); }
+  onScroll() { var s = (window.scrollY || document.documentElement.scrollTop || 0) > 8; if (s !== this.state.scrolled) this.setState({ scrolled: s }); }
+  componentDidMount() { window.addEventListener('scroll', this.onScroll, { passive: true }); this.onScroll(); }
+  componentWillUnmount() { window.removeEventListener('scroll', this.onScroll); }
   renderVals() {
     var act = this.props.active ?? 'livres';
     var signed = this.props.signedIn ?? true;
     var a = {};
     ['livres', 'libraires', 'sorties'].forEach(function (k) { a[k] = k === act ? 'page' : 'false'; });
-    return { a: a, cart: this.props.cart ?? 2, signedIn: signed, signedOut: !signed };
+    var over = (this.props.overlay ?? false) && !this.state.scrolled;
+    return { barCls: over ? 'is-over' : 'glass-bar', a: a, cart: this.props.cart ?? 2, signedIn: signed, signedOut: !signed };
   }
 }
 </script>

@@ -407,11 +407,28 @@ a.tile:hover { box-shadow: 0 0 0 1px rgb(17 21 27 / .1), 0 14px 30px -18px rgb(1
 .bnav a[aria-current="page"] .lbl { font: italic 400 20px/1 var(--serif); letter-spacing: -.005em; }
 .bnav a[aria-current="page"]::before,
 .btab a[aria-current="page"]::before { content: ""; position: absolute; top: 0; left: 50%; width: 12px; height: 22px; margin-left: -6px; background: var(--laterite); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 74%, 0 100%); animation: bs-signet .22s cubic-bezier(.2,.9,.25,1) both; }
-.bsearch { flex: 1; max-width: 560px; display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 5px 0 16px; border-radius: 999px; background: #fff; box-shadow: inset 0 0 0 1px var(--line-2); color: var(--muted); }
-.bsearch:focus-within { box-shadow: inset 0 0 0 2px var(--laterite); }
+/* Desktop : trois colonnes, la recherche au centre exact de la barre */
+.nav3 { display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 560px) minmax(0, 1fr); }
+.nav-l { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.nav-r { display: flex; align-items: center; justify-content: flex-end; gap: 10px; min-width: 0; }
+/* Sur le hero (comme bethl) : pas de surface ni de filet, la barre et le hero ne font qu'un bloc ;
+   le verre n'apparaît qu'une fois la page défilée. */
+.topbar { transition: background-color .3s ease, box-shadow .3s ease, backdrop-filter .3s ease; }
+.topbar.is-over { background: transparent; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.bsearch { width: 100%; display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 4px 0 20px; border-radius: 999px; background: rgb(17 21 27 / .055); color: var(--muted); transition: background-color .2s; }
+.bsearch:hover { background: rgb(17 21 27 / .08); }
+.bsearch:focus-within { background: #fff; box-shadow: 0 0 0 2px var(--laterite); }
+.bsearch-go { width: 38px; height: 38px; flex: none; border: 0; border-radius: 99px; background: var(--laterite); color: #fff; display: grid; place-items: center; cursor: pointer; }
+.bsearch-go:hover { background: var(--laterite-d); }
+.is-over .bsearch { background: rgb(255 255 255 / .62); }
+.is-over .bsearch:hover { background: rgb(255 255 255 / .82); }
+@media (max-width: 700px) {
+  .nav3 { display: flex !important; }
+  .nav-l { flex: 1; }
+}
 .bsearch input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; font: 15px var(--sans); color: var(--ink); }
 .bsearch input::placeholder { font: italic 17px var(--serif); color: var(--muted); }
-.zone { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px 0 10px; border: 0; border-radius: 999px; background: var(--paper-2); font: 500 13px var(--sans); color: var(--ink-2); cursor: pointer; white-space: nowrap; }
+.zone { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px 0 10px; border: 0; border-radius: 999px; background: #fff; font: 500 13px var(--sans); color: var(--ink-2); cursor: pointer; white-space: nowrap; }
 .zone:hover { background: var(--paper-3); }
 .zone b { font-weight: 600; color: var(--ink); }
 .bag { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 15px 0 13px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--line-2); color: var(--ink); text-decoration: none; }
@@ -426,3 +443,4 @@ a.tile:hover { box-shadow: 0 0 0 1px rgb(17 21 27 / .1), 0 14px 30px -18px rgb(1
 .btab .cnt { position: absolute; top: 10px; left: calc(50% + 5px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: var(--laterite); color: #fff; font: 400 13px/18px var(--serif); text-align: center; }
 .btab .me { width: 24px; height: 24px; border-radius: 99px; background: var(--mangue); color: var(--ink); font: 600 9.5px/24px var(--sans); text-align: center; }
 .btab a[aria-current="page"] .me { box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px var(--ink); }
+@media (prefers-reduced-motion: reduce) { .bnav a::before, .btab a::before { animation: none !important; } .topbar { transition: none; } }

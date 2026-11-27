@@ -45,6 +45,14 @@ Browser check (`cdt`, `next dev` :3104 + API :8104, stopped after):
 - Signet navigation (after the v60 boards): 1440 `/books/les-impatientes`: signet at the top of the bar, 12×22, accent, `bs-signet`, label Instrument Serif italic 20 px; search form shown, submitting « amal » lands on `/search?q=amal`. 1440 `/seller/orders`: signet on « Colis ». 390 `/cart` with reduced motion: signet 10×18 at the top of the 68 px tab bar on « Sac », animation `none`, label italic 14.5 px, search form hidden. 390 `/seller/money`: signet on « Argent », animated. No target under 44 px, no horizontal scroll, no console error.
 - Offline (simulated `navigator.onLine=false` + `offline` event; CDP offline did not flip `onLine`): dark pill shown above the tab bar (752 < 766), gone on `online`.
 
+Review round 1 fixes and mockup v62 (2026-11-28, `cdt`, `next dev` :3104, stopped after):
+
+- 1440 `/`: bar `data-over`, background and rule transparent; search 560 px wide, centred at 720 of 1440; no border, translucent white fill, 20 px left padding, one icon (the 38 px accent submit « Rechercher »). Scrolled 200 px: glass back (paper 75 %, blur 16 px, rule `line`), 0.3 s; back to the top: transparent again. No horizontal scroll, no console error.
+- 1440 `/search`: glass bar, `Livres` and `Chercher` `aria-current="page"`.
+- 390 `/`: search form hidden, tab bar Accueil (page) / Chercher / Libraires / Panier / Moi; no target under 44 px (the skip link is 1×1 until focused); no horizontal scroll.
+- 390 `/seller/stock`: tab « Livres » `page`.
+- `/stores/page-237`: HTTP 404. HTML of `/` holds no seller copy; « Aller au contenu » present.
+
 Gaps against the boards:
 
 - No shadows on the bars or the tab bar (no shadow tokens before 01-03).
@@ -53,7 +61,10 @@ Gaps against the boards:
 
 Remaining risks / follow-ups:
 
-- `StateAction` pill classes in `states.tsx` overlap 01-03's buttons; unify once 01-03 lands (rule of three).
+- `StateAction` pill classes in `states.tsx` and the « Ajouter un livre » pill overlap 01-03's buttons; unify once 01-03 lands (rule of three).
+- The home hero sliding under the transparent bar is for the home story; the bar side is ready (`overlay`).
+- Access control for `/seller` and `/admin` must live in pages / Server Actions and the API, not the layouts.
+- The missing-key check does not follow a translator destructured or passed as a parameter.
 - `pages.*` placeholder copy is replaced story by story as each page is built.
 
 ### Rollback Notes
