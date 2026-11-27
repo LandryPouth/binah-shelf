@@ -50,10 +50,23 @@ describe("Overlay", () => {
     const { dialog } = await openOverlay();
     expect(dialog).toHaveAttribute("data-overlay-mode", "drawer");
     expect(dialog.querySelector('[data-slot="drawer-handle"]')).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Fermer" })).toBeNull();
+    // no visible close button: the handle and the backdrop close (AC1, amended 2026-11-28)
+    expect(screen.getByRole("button", { name: "Fermer" }).className.split(/\s+/)).toContain("sr-only");
     // footer buttons stack full width, last one first (column-reverse)
     expect(dialog.querySelector('[data-slot="overlay-footer"]')?.className).toContain("flex-col-reverse");
     expect(screen.getByText("Maison · Bastos")).toBeVisible();
+  });
+
+  it("drawer close button is reachable by keyboard and closes", async () => {
+    setViewport(390);
+    render(<Harness />);
+    const { user, trigger, dialog } = await openOverlay();
+    const close = screen.getByRole("button", { name: "Fermer" });
+    for (let i = 0; i < 10 && document.activeElement !== close; i += 1) await user.tab();
+    expect(document.activeElement).toBe(close);
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(dialog).toHaveAttribute("data-state", "closed"));
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
   });
 
   it("renders dialog on desktop", async () => {

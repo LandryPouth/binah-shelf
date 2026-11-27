@@ -14,5 +14,8 @@
       "GOOD": "Bon état",
       "FAIR": "État correct"
     }
+  },
+  "overlay": {
+    "close": "Fermer"
   }
 }

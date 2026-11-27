@@ -28,7 +28,7 @@ What changed:
 
 Browser check (`cdt`, `/design`, 390×844 and 1440×900, text findings, no screenshot committed):
 
-- 390: Overlay = drawer from the bottom, 24 px top radius, handle 44×5, no close button, footer column-reverse full width (354 px), focus inside, Escape and backdrop close and focus returns to the row. Long content: the sheet stops at 88 % and scrolls inside, the page behind stays fixed (`body` overflow hidden).
+- 390: Overlay = drawer from the bottom, 24 px top radius, handle 44×5, no visible close button (an `sr-only` « Fermer » shows on keyboard focus, added after review round 2), footer column-reverse full width (354 px), focus inside, Escape and backdrop close and focus returns to the row. Long content: the sheet stops at 88 % and scrolls inside, the page behind stays fixed (`body` overflow hidden).
 - 390: AlertOverlay = drawer, `role="alertdialog"`, handle, buttons stacked full width with the main action on top, focus trapped (Tab stays inside), Escape returns focus to the opener.
 - 1440: Overlay = centred dialog 520 px, radius 22, close button « Fermer », footer row aligned right; AlertOverlay centred 520 px, buttons in a row.
 - No console error at either width.
@@ -39,7 +39,6 @@ Gaps against the boards:
 - Mockup alert on mobile is centred (`Compte-deconnexion-mobile`); built as a drawer per the new rule.
 - Buttons are 16 px radius (`radius-button`), the mockup `.btn` is a pill.
 - `ink` / `sky` tiles use `accent-deep` / `accent-soft` instead of the mockup's ink and raw `#EAF1FA`.
-- vaul's slide transition still runs under `prefers-reduced-motion`.
 
 Validation: `vitest` packages/ui 28/28, apps/web dev-routes 2/2, `tsc`, `oxlint`, `lint:tokens` green; `next build` + `next start` → `/design` 404. Verify: see the report.
 

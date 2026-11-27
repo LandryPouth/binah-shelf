@@ -22,7 +22,8 @@ Avoid: a second overlay implementation; feature logic inside these components.
 - Radii: buttons use `radius-button` (16 px, per `tokens.md`) although the mockup's `.btn` is a pill — kept the documented token, flagged below.
 - Tiles: `ink` tile = `accent-deep` + `paper` text, `sky` tile = `accent-soft` (tokens) — the mockup uses `--ink` and a raw `#EAF1FA`.
 - Generated covers: palette and motif derive from a hash of the title (same book, same cover everywhere), tokens only (illustration colours allowed on covers by `tokens.md`).
-- Known gap: vaul animates its slide with inline transitions that `prefers-reduced-motion` does not stop; the pop/fade of our tokens (`animate-bs-*`) are already disabled by the reduced-motion block.
+- Reduced motion (review round 1, 2026-11-27): one `@media (prefers-reduced-motion: reduce)` block in `tokens.css` stops every `animate-bs-*` class (variants included, by `[class*="animate-bs-"]`), vaul's injected slide (`[data-vaul-drawer]`, `[data-vaul-overlay]`) and shadcn's exit animations (`[data-slot$="-content"]`, `[data-slot$="-overlay"]`); vaul closes on a timer, so closing still works.
+- **Drawer close button for keyboards and screen readers (2026-11-28, orchestrator decision on review round 2 P2-E).** A screen reader on a phone cannot drag the handle nor reach the backdrop, and VoiceOver does not send Escape reliably. In drawer mode `Overlay` renders a `DrawerClose` with `closeLabel`, last in the tab order, `sr-only` until it is focused (then a 44 px pill, top right). AC1 is amended from « no close button » to « no visible close button ». The web label is `overlay.close` (« Fermer ») in `fr.json`.
 
 ### From 01-02 review (to do in this story)
 
@@ -38,7 +39,7 @@ Avoid: a second overlay implementation; feature logic inside these components.
 
 | Criterion | Proof |
 | --- | --- |
-| 1. drawer at 390 (handle, no close button) | `packages/ui/src/components/overlay.test.tsx::renders drawer on mobile` |
+| 1. drawer at 390 (handle, no visible close button) | `packages/ui/src/components/overlay.test.tsx::renders drawer on mobile`, `::drawer close button is reachable by keyboard and closes` |
 | 2. dialog at 1440 (close button) | `packages/ui/src/components/overlay.test.tsx::renders dialog on desktop` |
 | 3. Escape / backdrop close + focus return | `packages/ui/src/components/overlay.test.tsx::escape and backdrop close and restore focus` (390 and 1440 px) |
 | 4. AlertOverlay at 390 = bottom drawer, `role="alertdialog"` (amended 2026-11-27) | `packages/ui/src/components/alert-overlay.test.tsx::bottom drawer with alertdialog role at mobile width` |
@@ -64,6 +65,20 @@ Validation run by the reviewer: typecheck, test (ui 28, web 10, shared 5, api 7,
 Orchestrator decision: fix P1-1, P1-2, P2-1, P2-2, P2-3, P2-4, P2-6 (cover name); P2-5 left as is (rule of three); P2-6 preventDefault left (browser-only behaviour, checked in Chrome).
 
 Fixed: a5f8c5d (P1-1 mobile confirm test, P1-2 reduced-motion rule + `src/styles/reduced-motion.test.ts`, P2-1 close button `size-11`), fcfd036 (P2-3 tokens `radius-tile`, `radius-cover` 5 px, `radius-cover-spine`, `radius-check`; check-tokens rules `radius`, `css-variable`, `boxShadow` shorthand; P2-4 `data-variant` on both tile branches; P2-6 cover title/author outside `aria-hidden`), 88c39f8 (P2-2 `/design` is `page.dev.tsx`, a route only outside production via `pageExtensions`; real `next build` lists no `/design` and no chunk contains the gallery; `next dev` still serves it, 200). Each fix fails its test when reverted. P2-5 and the jsdom-only `preventDefault` stay as decided above.
+
+### Round 2 — PASS (0 P0/P1, 5 P2), fresh subagent reviewer, 2026-11-28
+
+Validation run by the reviewer at ba971ed: typecheck, test (ui 34, web 11, shared 5, api 74+18, scripts), lint (check-tokens, api:check), lint:deps — all exit 0. Every round-1 finding verified fixed and held by a test that fails under mutation (sandbox copy without `.git`).
+
+- **P2-A** `apps/web/next.config.ts:8` — the mutation `pageExtensions("development")` survived every web test; only `notFound()` would still guard the gallery. Fix: a test imports `next.config.ts` under `NODE_ENV=production`.
+- **P2-B** `scripts/check-tokens.mjs:85-103` — still passed: `bg-[var(--x)]`, `divide-(--x)`, `ring-offset-(--x)`, `inset-ring-(--x)`, `text-shadow-(--x)`, `!bg-(--x)`, `rounded-[.5rem]`, `borderRadius: ".5rem"`, `rounded-[var(--r)]`.
+- **P2-C** `tokens.css:94-99` — `.animate-bs-*` does not match variant classes (`data-open:animate-bs-pop`); future uses would animate under reduced motion. Fix: `[class*="animate-bs-"]`.
+- **P2-D** stale docs: the « vaul slide still runs under reduced motion » gap in `tasks.md` Result and `plan.md` Decisions.
+- **P2-E** a mobile `Overlay` without footer has no accessible close on a touch screen with a screen reader (no close button by AC1, backdrop not focusable, drag not accessible, Escape unreliable on VoiceOver). Product decision.
+
+Orchestrator decision: fix all five; P2-E = an `sr-only` close button in drawer mode, visible on focus, AC1 amended (see Decisions).
+
+Fixed: 447d84b (P2-A test on `next.config.ts`, P2-B `DESIGN_UTILITY` prefixes + `!` + decimal radii + non-token `var()` in arbitrary values, P2-C), and the P2-D/P2-E commit that follows. Each fix fails its test when reverted (mutations run: `pageExtensions("development")`, `.animate-bs-pop` selector, `check-tokens.mjs` reverted, `DrawerClose` removed).
 
 ## Commands
 

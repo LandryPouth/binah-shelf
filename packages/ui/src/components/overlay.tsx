@@ -5,7 +5,7 @@ import { useReturnFocus } from "../hooks/use-return-focus.ts";
 import { useIsDesktop } from "../hooks/use-is-desktop.ts";
 import { cn } from "../lib/utils.ts";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./dialog.tsx";
-import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "./drawer.tsx";
+import { Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerTitle } from "./drawer.tsx";
 
 export type OverlayProps = {
   open: boolean;
@@ -15,7 +15,10 @@ export type OverlayProps = {
   /** Buttons. On mobile they stack full width, the last one (the main action) on top. */
   footer?: ReactNode;
   children?: ReactNode;
-  /** Accessible name of the desktop close button (hidden on mobile, where the handle and backdrop close). */
+  /**
+   * Label of the close button: visible on desktop; on mobile it is not drawn (the handle and the
+   * backdrop close) but stays reachable for keyboards and screen readers, and shows when focused.
+   */
   closeLabel: string;
   /** Wider dialog on desktop (680 px instead of 520 px). */
   wide?: boolean;
@@ -81,6 +84,13 @@ export function Overlay({ open, onOpenChange, title, description, footer, childr
             {footer}
           </div>
         ) : null}
+        {/* Last in the tab order: a screen reader on a phone cannot drag the handle or reach the backdrop. */}
+        <DrawerClose
+          data-slot="overlay-drawer-close"
+          className="sr-only rounded-full bg-mist font-medium text-ink focus-visible:not-sr-only focus-visible:absolute focus-visible:top-3 focus-visible:right-3 focus-visible:inline-flex focus-visible:h-11 focus-visible:items-center focus-visible:px-4 focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          {closeLabel}
+        </DrawerClose>
       </DrawerContent>
     </Drawer>
   );
