@@ -1,0 +1,59 @@
+import { describe, expect, it } from "vitest";
+import { activeReaderLink, activeReaderTab, activeSellerTab } from "@/lib/navigation";
+
+describe("reader tab by route", () => {
+  it.each([
+    ["/", "home"],
+    ["/search", "search"],
+    ["/search?q=amal", "search"],
+    ["/books/les-impatientes", "search"],
+    ["/stores", "stores"],
+    ["/stores/page-237", "stores"],
+    ["/cart", "cart"],
+    ["/account", "me"],
+    ["/shelf", "me"],
+    ["/help", "me"],
+  ])("%s → %s", (path, tab) => {
+    expect(activeReaderTab(path)).toBe(tab);
+  });
+
+  it("a prefix is a whole segment: /storesx is not /stores", () => {
+    expect(activeReaderTab("/storesx")).toBeUndefined();
+  });
+
+  it("an unknown route marks no tab", () => {
+    expect(activeReaderTab("/nope")).toBeUndefined();
+  });
+});
+
+describe("reader top bar link by route", () => {
+  it.each([
+    ["/", undefined],
+    ["/search", "books"],
+    ["/books/les-impatientes", "books"],
+    ["/stores/page-237", "stores"],
+    ["/cart", "cart"],
+    ["/shelf", "shelf"],
+    ["/account", "account"],
+    ["/help", undefined],
+  ])("%s → %s", (path, link) => {
+    expect(activeReaderLink(path)).toBe(link);
+  });
+});
+
+describe("seller tab by route", () => {
+  it.each([
+    ["/seller", "storefront"],
+    ["/seller/stock", "stock"],
+    ["/seller/orders", "orders"],
+    ["/seller/orders/42", "orders"],
+    ["/seller/money", "money"],
+    ["/seller/settings", "settings"],
+  ])("%s → %s", (path, tab) => {
+    expect(activeSellerTab(path)).toBe(tab);
+  });
+
+  it("/seller is exact: /seller/unknown marks no tab", () => {
+    expect(activeSellerTab("/seller/unknown")).toBeUndefined();
+  });
+});

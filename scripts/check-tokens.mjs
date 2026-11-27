@@ -8,6 +8,9 @@
  * 2. Every text/background pair listed in `docs/design/tokens.md` reaches WCAG AA
  *    (4.5:1) with the values of `tokens.css`.
  * 3. `tokens.css` carries the values written in `tokens.md`.
+ * 4. Every `--animate-bs-*` motion token of `tokens.css` is switched off in its
+ *    `prefers-reduced-motion: reduce` block (`.animate-bs-<name>`, or
+ *    `[class*="animate-bs-"]` for all of them, with `animation: none`).
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -212,6 +215,18 @@ export function findDocMismatches(markdown, tokens) {
   return mismatches;
 }
 
+/** `--animate-bs-*` tokens that the `prefers-reduced-motion: reduce` blocks of `css` do not switch off. */
+export function findMotionGaps(css) {
+  const declared = [...css.matchAll(/--animate-(bs-[\w-]+)\s*:/g)].map((m) => m[1]);
+  const reduced = new Set();
+  for (const block of css.matchAll(/@media\s*\(\s*prefers-reduced-motion\s*:\s*reduce\s*\)\s*\{([\s\S]*?)\}\s*\}/g)) {
+    for (const m of block[1].matchAll(/\.animate-(bs-[\w-]+)/g)) reduced.add(m[1]);
+    // `[class*="animate-bs-"]` switches every Binah animation off, variants included.
+    if (/\[class\*=["']animate-bs-["']\][^{]*\{[^}]*animation\s*:\s*none/.test(block[1])) return [];
+  }
+  return [...new Set(declared)].filter((name) => !reduced.has(name));
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const files = execFileSync('git', ['ls-files', '-co', '--exclude-standard', '-z', ...SCOPES], { encoding: 'utf8' })
     .split('\0')
@@ -219,7 +234,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const problems = findDrift(files, (f) => readFileSync(f, 'utf8')).map(
     (d) => `${d.file}:${d.line} ${d.rule} — ${d.hint}: ${d.text}`,
   );
-  const tokens = parseTokens(readFileSync(TOKENS_CSS, 'utf8'));
+  const css = readFileSync(TOKENS_CSS, 'utf8');
+  const tokens = parseTokens(css);
+  for (const name of findMotionGaps(css)) {
+    problems.push(`motion animate-${name} — add .animate-${name} to the prefers-reduced-motion block of ${TOKENS_CSS}`);
+  }
   const markdown = readFileSync(TOKENS_MD, 'utf8');
   for (const failure of findContrastFailures(parsePairs(markdown), tokens)) {
     problems.push(`contrast ${failure.pair}: ${failure.reason}`);

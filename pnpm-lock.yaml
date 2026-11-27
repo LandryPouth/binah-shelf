@@ -8,6 +8,9 @@ importers:
 
   .:
     devDependencies:
+      '@babel/parser':
+        specifier: 7.29.15
+        version: 7.29.15
       dependency-cruiser:
         specifier: ^17.4.3
         version: 17.4.3

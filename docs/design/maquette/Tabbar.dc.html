@@ -9,28 +9,24 @@
 <body>
 <x-dc>
 <helmet>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&amp;display=swap">
-<style>body{margin:0}</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@300..700&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>body{margin:0;background:#F7F8FA}</style>
 </helmet>
-<nav class="k tabbar glass" aria-label="Navigation mobile" style="background-color: rgb(255 255 255 / .62)">
-  <a class="{{ c0 }}" href="Main.dc.html" aria-current="{{ a0 }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 11 12 4l8 7v9H4Z"></path></svg>Accueil</a>
-  <a class="{{ c1 }}" href="Recherche.dc.html" aria-current="{{ a1 }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>Chercher</a>
-  <a class="{{ c2 }}" href="Libraires.dc.html" aria-current="{{ a2 }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 9h16l-1-4H5Z"></path><path d="M5 9v11h14V9"></path><path d="M10 20v-6h4v6"></path></svg>Libraires</a>
-  <a class="{{ c3 }}" href="Panier.dc.html" aria-current="{{ a3 }}" style="position: relative"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8L5 8Z"></path><path d="M9 10V6a3 3 0 0 1 6 0v4"></path></svg><span class="badge" style="position: absolute; top: 0; right: 8px; min-width: 18px; height: 18px; font-size: 10px">2</span>Panier</a>
-  <a class="{{ c4 }}" href="Compte.dc.html" aria-current="{{ a4 }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg>Moi</a>
+<nav class="k tabbar btab glass" aria-label="Navigation mobile">
+  <a href="Main.dc.html" aria-current="{{ a.accueil }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 11 12 4l8 7v9H4Z"></path></svg><span class="lbl">Accueil</span></a>
+  <a href="Recherche.dc.html" aria-current="{{ a.chercher }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m22 22-3.5-3.5"></path></svg><span class="lbl">Chercher</span></a>
+  <a href="Libraires.dc.html" aria-current="{{ a.libraires }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 9h16l-1-4H5Z"></path><path d="M5 9v11h14V9"></path><path d="M10 20v-6h4v6"></path></svg><span class="lbl">Libraires</span></a>
+  <a href="Panier.dc.html" aria-current="{{ a.panier }}"><span style="position: relative; display: inline-grid"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8L5 8Z"></path><path d="M9 10V6a3 3 0 0 1 6 0v4"></path></svg><span class="cnt" aria-hidden="true" style="top: -6px; left: 13px">2</span></span><span class="lbl">Panier<span class="sr">, 2 livres</span></span></a>
+  <a href="Compte.dc.html" aria-current="{{ a.moi }}"><span class="me" aria-hidden="true">AN</span><span class="lbl">Moi</span></a>
 </nav>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","options":["accueil","chercher","libraires","panier","moi"],"default":"accueil"},"$preview":{"width":390,"height":96}}'>
 class Component extends DCLogic {
   renderVals() {
-    var keys = ['accueil', 'chercher', 'libraires', 'panier', 'moi'];
-    var a = this.props.active ?? 'accueil';
-    var out = {};
-    keys.forEach(function (k, i) {
-      out['c' + i] = k === a ? 'on' : '';
-      out['a' + i] = k === a ? 'page' : 'false';
-    });
-    return out;
+    var act = this.props.active ?? 'accueil';
+    var a = {};
+    ['accueil', 'chercher', 'libraires', 'panier', 'moi'].forEach(function (k) { a[k] = k === act ? 'page' : 'false'; });
+    return { a: a };
   }
 }
 </script>

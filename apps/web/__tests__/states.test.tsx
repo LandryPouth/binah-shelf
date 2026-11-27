@@ -1,0 +1,78 @@
+import { act, fireEvent, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import messages from "../messages/fr.json";
+import { renderWithIntl } from "./intl";
+
+const notFound = vi.fn(() => {
+  throw new Error("NEXT_HTTP_ERROR_FALLBACK;404");
+});
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/nope",
+  useRouter: () => ({ refresh: vi.fn() }),
+  notFound: () => notFound(),
+}));
+
+const { default: NotFound } = await import("@/app/not-found");
+const { ErrorScreen } = await import("@/components/shell/error-screen");
+const { OfflineNotice } = await import("@/components/shell/offline-notice");
+const { PLACEHOLDER_PAGES, PlaceholderPage } = await import("@/components/shell/placeholder-page");
+const { default: StorePage } = await import("@/app/(reader)/stores/[slug]/page");
+
+describe("states", () => {
+  // The 404 status of an unknown URL is Next's; checked with curl on `next dev` (tasks.md Result).
+  it("not found state", async () => {
+    renderWithIntl(<NotFound />);
+    expect(screen.getByRole("heading", { level: 1, name: "Cette page a été rangée ailleurs." })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Retour à l’accueil" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "Chercher un livre" })).toHaveAttribute("href", "/search");
+    // Inside the reader's frame, like every board of `Etats`.
+    expect(screen.getByRole("navigation", { name: "Principale" })).toBeInTheDocument();
+  });
+
+  it("error boundary shows retry", () => {
+    const reset = vi.fn();
+    renderWithIntl(<ErrorScreen error={Object.assign(new Error("boom"), { digest: "7f3a" })} reset={reset} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Quelque chose a coincé de notre côté.");
+    expect(screen.getByText("réf. 7f3a")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Réessayer" }));
+    expect(reset).toHaveBeenCalledOnce();
+  });
+
+  it("the error state never shows the error message", () => {
+    renderWithIntl(<ErrorScreen error={new Error("database password=hunter2")} reset={() => {}} />);
+    expect(screen.getByRole("alert")).not.toHaveTextContent("hunter2");
+    expect(screen.queryByText(/réf\./)).not.toBeInTheDocument();
+  });
+
+  it("a bookshop address is a real 404 until shops exist (epic 03)", () => {
+    expect(() => StorePage()).toThrow("NEXT_HTTP_ERROR_FALLBACK;404");
+    expect(notFound).toHaveBeenCalledOnce();
+  });
+
+  it.each(PLACEHOLDER_PAGES)("placeholder %s names its future content in French", async (page) => {
+    const copy = (messages.pages as Record<string, { label: string; title: string; description: string }>)[page];
+    expect(copy?.description).toMatch(/^Ici : /);
+    renderWithIntl(<PlaceholderPage page={page} />);
+    expect(screen.getByRole("heading", { level: 1, name: copy!.title })).toBeInTheDocument();
+    expect(screen.getByText(copy!.description)).toBeInTheDocument();
+    expect(screen.getByText(copy!.label)).toBeInTheDocument();
+  });
+
+  it("offline notice appears while the network is gone, and leaves when it returns", () => {
+    const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
+    renderWithIntl(<OfflineNotice />);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    act(() => {
+      onLine.mockReturnValue(false);
+      window.dispatchEvent(new Event("offline"));
+    });
+    expect(screen.getByRole("status")).toHaveTextContent("Pas de connexion.");
+    expect(screen.getByRole("button", { name: "Réessayer" })).toBeInTheDocument();
+    act(() => {
+      onLine.mockReturnValue(true);
+      window.dispatchEvent(new Event("online"));
+    });
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    onLine.mockRestore();
+  });
+});

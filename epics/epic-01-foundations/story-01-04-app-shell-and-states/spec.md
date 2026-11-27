@@ -16,12 +16,12 @@ a proper empty, error, offline or 404 state — so feature epics only fill pages
 
 ## Acceptance Criteria
 
-- [ ] Given a 1440 px viewport on `/`, when the page loads, then `TopNav` is visible and `TabBar` is not.
-- [ ] Given a 390 px viewport on `/`, when the page loads, then `TabBar` is fixed at the bottom with the current tab marked `aria-current="page"`.
-- [ ] Given any `/seller/*` route, when it loads, then the seller navigation replaces the reader navigation.
-- [ ] Given an unknown URL, when it is opened, then the 404 state of the `Etats` board is shown with a link home and status 404.
-- [ ] Given a page component that throws, when it renders, then `error.tsx` shows the error state with a retry button.
-- [ ] Given a message key used in code but absent from `fr.json`, when `pnpm run lint` runs, then it fails naming the key.
+- [x] Given a 1440 px viewport on `/`, when the page loads, then `TopNav` is visible and `TabBar` is not.
+- [x] Given a 390 px viewport on `/`, when the page loads, then `TabBar` is fixed at the bottom with the current tab marked `aria-current="page"`.
+- [x] Given any `/seller/*` route, when it loads, then the seller navigation replaces the reader navigation.
+- [x] Given an unknown URL, when it is opened, then the 404 state of the `Etats` board is shown with a link home and status 404.
+- [x] Given a page component that throws, when it renders, then `error.tsx` shows the error state with a retry button.
+- [x] Given a message key used in code but absent from `fr.json`, when `pnpm run lint` runs, then it fails naming the key.
 
 ## Edge Cases
 

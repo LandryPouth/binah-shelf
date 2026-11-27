@@ -1,0 +1,17 @@
+import type { AbstractIntlMessages } from "next-intl";
+
+/**
+ * The message groups the browser receives. Server components read every message on
+ * the server; only what a client component needs is sent down, per segment, so the
+ * seller's and the admin's copy never reach an anonymous reader's page.
+ */
+export const CLIENT_NAMESPACES = {
+  /** Every page: the reader bar, the offline pill and the error boundaries. */
+  root: ["app", "shell", "nav", "states"],
+  /** /seller/*: the seller bar replaces the reader's. */
+  seller: ["app", "shell", "sellerNav", "states"],
+} as const;
+
+export function pickMessages(messages: AbstractIntlMessages, namespaces: readonly string[]): AbstractIntlMessages {
+  return Object.fromEntries(namespaces.filter((ns) => ns in messages).map((ns) => [ns, messages[ns]!]));
+}

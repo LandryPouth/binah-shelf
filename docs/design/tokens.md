@@ -82,7 +82,7 @@ Chargées avec `next/font/google`, jamais par `<link>`.
 | `radius-cover` / `radius-cover-spine` | 5 px côté tranche ouverte / 2 px côté dos (`.cov` de `binah.css`) |
 | `radius-check` | 4 px (case à cocher) |
 | `breakpoint-mobile` | ≤ 700 px : Dialog → Drawer |
-| animations | `bs-fade`, `bs-pop`, `bs-up` de `binah.css`, ≤ 240 ms, désactivées si `prefers-reduced-motion` |
+| animations | `bs-fade`, `bs-pop`, `bs-up`, `bs-signet` (signet de la navigation) de `binah.css`, ≤ 240 ms, désactivées si `prefers-reduced-motion` |
 
 ## Ombres
 
@@ -99,3 +99,4 @@ reprises de `binah.css`.
 | `tile` / `tile-hover` | `.tile`, `a.tile:hover` | tuiles du bento |
 | `cover` | `.cov` | couvertures de livres |
 | `line` | `.match` | contour d'une pastille (filet `line`) |
+| `float` / `float-hover` | `.bsearch`, `.capsule` (v64) | îlots blancs de la barre : la recherche et la capsule étagère · panier · compte |

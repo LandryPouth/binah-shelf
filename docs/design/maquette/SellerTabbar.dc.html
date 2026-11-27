@@ -9,28 +9,24 @@
 <body>
 <x-dc>
 <helmet>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&amp;display=swap">
-<style>body{margin:0}</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@300..700&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>body{margin:0;background:#F7F8FA}</style>
 </helmet>
-<nav class="k tabbar glass" aria-label="Espace vendeur, navigation mobile" style="background-color: rgb(255 255 255 / .62)">
-  <a class="{{ c0 }}" href="Vendeur-vitrine.dc.html" aria-current="{{ a0 }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 9h16l-1-4H5Z"></path><path d="M5 9v11h14V9"></path><path d="M10 20v-6h4v6"></path></svg>Vitrine</a>
-  <a class="{{ c1 }}" href="Vendeur-stock.dc.html" aria-current="{{ a1 }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 4v16M9 6v14M13 4v16M16.5 6.5l3.5 13"></path><path d="M3 20h18"></path></svg>Étagère</a>
-  <a class="{{ c2 }}" href="Vendeur-colis.dc.html" aria-current="{{ a2 }}" style="position: relative"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 8 12 4l8 4v8l-8 4-8-4Z"></path><path d="m4 8 8 4 8-4M12 12v8"></path></svg><span class="badge" style="position: absolute; top: 0; right: 8px; min-width: 18px; height: 18px; font-size: 10px">3</span>Colis</a>
-  <a class="{{ c3 }}" href="Vendeur-releves.dc.html" aria-current="{{ a3 }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2.5"></rect><path d="M3 10h18"></path><circle cx="16" cy="14.5" r="1.4"></circle></svg>Argent</a>
-  <a class="{{ c4 }}" href="Vendeur-reglages.dc.html" aria-current="{{ a4 }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"></path></svg>Réglages</a>
+<nav class="k tabbar btab glass" aria-label="Navigation mobile">
+  <a href="Vendeur-vitrine.dc.html" aria-current="{{ a.vitrine }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M3 9h18"></path></svg><span class="lbl">Vitrine</span></a>
+  <a href="Vendeur-stock.dc.html" aria-current="{{ a.etagere }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 4v15M9 4v15M14 5.5l3.5 13.5"></path><path d="M3 20h18"></path></svg><span class="lbl">Livres</span></a>
+  <a href="Vendeur-colis.dc.html" aria-current="{{ a.colis }}"><span style="position: relative; display: inline-grid"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m3 7 9-4 9 4-9 4-9-4Z"></path><path d="M3 7v10l9 4 9-4V7M12 11v10"></path></svg><span class="cnt" aria-hidden="true" style="top: -6px; left: 13px">3</span></span><span class="lbl">Colis<span class="sr">, 3 à préparer</span></span></a>
+  <a href="Vendeur-releves.dc.html" aria-current="{{ a.argent }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"></rect><circle cx="12" cy="12" r="2.5"></circle></svg><span class="lbl">Argent</span></a>
+  <a href="Vendeur-reglages.dc.html" aria-current="{{ a.reglages }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"></path></svg><span class="lbl">Réglages</span></a>
 </nav>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","options":["vitrine","etagere","colis","argent","reglages"],"default":"vitrine"},"$preview":{"width":390,"height":96}}'>
 class Component extends DCLogic {
   renderVals() {
-    var keys = ['vitrine', 'etagere', 'colis', 'argent', 'reglages'];
-    var a = this.props.active ?? 'vitrine';
-    var out = {};
-    keys.forEach(function (k, i) {
-      out['c' + i] = k === a ? 'on' : '';
-      out['a' + i] = k === a ? 'page' : 'false';
-    });
-    return out;
+    var act = this.props.active ?? 'vitrine';
+    var a = {};
+    ['vitrine', 'etagere', 'colis', 'argent', 'reglages'].forEach(function (k) { a[k] = k === act ? 'page' : 'false'; });
+    return { a: a };
   }
 }
 </script>

@@ -1,0 +1,156 @@
+import { screen, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { renderWithIntl } from "./intl";
+
+const pathname = vi.fn(() => "/");
+vi.mock("next/navigation", () => ({
+  usePathname: () => pathname(),
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
+
+// The server-only message filter (`getMessages`) is proven in client-messages.test.ts; here it passes through.
+vi.mock("@/components/shell/client-messages", () => ({ ClientMessages: ({ children }: { children: React.ReactNode }) => children }));
+
+const { ReaderShell } = await import("@/components/shell/reader-shell");
+const { default: SellerLayout } = await import("@/app/(seller)/seller/layout");
+
+async function renderReader(path: string) {
+  pathname.mockReturnValue(path);
+  return renderWithIntl(<ReaderShell><p>page</p></ReaderShell>);
+}
+
+describe("reader shell", () => {
+  beforeEach(() => pathname.mockReset());
+
+  // The viewport switch itself (701 px) is CSS: proven in Chrome at 390 and 1440 px (tasks.md Result).
+  it("desktop shows top nav", async () => {
+    await renderReader("/");
+    const header = screen.getByRole("banner");
+    expect(header).not.toHaveClass("hidden");
+    expect(within(header).getByRole("navigation", { name: "Principale" })).toHaveClass("desktop:flex");
+    expect(screen.getByRole("navigation", { name: "Navigation mobile" })).toHaveClass("desktop:hidden");
+  });
+
+  it("mobile shows tab bar with aria-current", async () => {
+    await renderReader("/");
+    const tabs = screen.getByRole("navigation", { name: "Navigation mobile" });
+    expect(tabs).toHaveClass("fixed", "bottom-[calc(14px+env(safe-area-inset-bottom))]");
+    expect(within(tabs).getByRole("link", { name: "Accueil" })).toHaveAttribute("aria-current", "page");
+    for (const name of ["Chercher", "Libraires", "Panier", "Moi"]) {
+      expect(within(tabs).getByRole("link", { name })).not.toHaveAttribute("aria-current");
+    }
+  });
+
+  it("the active tab follows the route", async () => {
+    await renderReader("/books/les-impatientes");
+    const tabs = screen.getByRole("navigation", { name: "Navigation mobile" });
+    // A book is inside the "Livres" section, not the search page itself: "true", not "page".
+    expect(within(tabs).getByRole("link", { name: "Chercher" })).toHaveAttribute("aria-current", "true");
+    const main = screen.getByRole("navigation", { name: "Principale" });
+    expect(within(main).getByRole("link", { name: "Livres" })).toHaveAttribute("aria-current", "true");
+    // One signet per bar, on the current item only.
+    expect(main.querySelectorAll("[data-signet]")).toHaveLength(1);
+    expect(within(main).getByRole("link", { name: "Livres" }).querySelector("[data-signet]")).not.toBeNull();
+    expect(tabs.querySelectorAll("[data-signet]")).toHaveLength(1);
+  });
+
+  it("on the search page itself the item says page", async () => {
+    await renderReader("/search");
+    const main = screen.getByRole("navigation", { name: "Principale" });
+    expect(within(main).getByRole("link", { name: "Livres" })).toHaveAttribute("aria-current", "page");
+    const tabs = screen.getByRole("navigation", { name: "Navigation mobile" });
+    expect(within(tabs).getByRole("link", { name: "Chercher" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("the shelf and help pages sit under « Moi », which is not their own page", async () => {
+    await renderReader("/shelf");
+    const tabs = screen.getByRole("navigation", { name: "Navigation mobile" });
+    expect(within(tabs).getByRole("link", { name: "Moi" })).toHaveAttribute("aria-current", "true");
+  });
+
+  it.each([
+    ["/cart", "Mon panier, vide"],
+    ["/shelf", "Mon étagère"],
+    ["/account", "Mon compte"],
+  ])("desktop marks the bag, shelf and account icons on their page (%s)", async (path, name) => {
+    await renderReader(path);
+    const header = screen.getByRole("banner");
+    expect(within(header).getByRole("link", { name })).toHaveAttribute("aria-current", "page");
+    const others = ["Mon panier, vide", "Mon étagère", "Mon compte"].filter((n) => n !== name);
+    for (const other of others) expect(within(header).getByRole("link", { name: other })).not.toHaveAttribute("aria-current");
+  });
+
+  it("a skip link jumps over the navigation to the page", async () => {
+    await renderReader("/");
+    const skip = screen.getByRole("link", { name: "Aller au contenu" });
+    expect(skip).toHaveAttribute("href", "#contenu");
+    expect(screen.getByRole("main")).toHaveAttribute("id", "contenu");
+    // First in the document, before the bar.
+    expect(skip.compareDocumentPosition(screen.getByRole("banner")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("on the home page the bar sits over the hero, other pages keep the glass", async () => {
+    await renderReader("/");
+    expect(screen.getByRole("banner")).toHaveAttribute("data-over");
+    expect(screen.getByRole("banner")).toHaveClass("bg-transparent", "shadow-none");
+  });
+
+  it("other pages keep the glass bar", async () => {
+    await renderReader("/search");
+    expect(screen.getByRole("banner")).not.toHaveAttribute("data-over");
+    expect(screen.getByRole("banner")).toHaveClass("bg-paper/75", "backdrop-blur-lg", "shadow-bar");
+  });
+
+  it("an empty bag shows no count pill and says so", async () => {
+    await renderReader("/");
+    expect(screen.getByRole("link", { name: "Mon panier, vide" })).toHaveAttribute("href", "/cart");
+    const tabs = screen.getByRole("navigation", { name: "Navigation mobile" });
+    expect(within(tabs).getByRole("link", { name: "Panier" }).querySelector("[data-count]")).toBeNull();
+  });
+
+  it("the footer writes the name in full, with the slogan and its sub-line", async () => {
+    await renderReader("/");
+    const footer = screen.getByRole("contentinfo");
+    // The heading of the brand block, not the "Binah Shelf" column title.
+    expect(within(footer).getAllByText("Binah Shelf").some((el) => el.classList.contains("font-serif"))).toBe(true);
+    expect(within(footer).getByText("Acquiers l’intelligence, un livre à la fois.")).toBeInTheDocument();
+    expect(within(footer).getByText(/Binah : l’intelligence qui discerne/)).toBeInTheDocument();
+  });
+
+  it("visible text never says BiShlf outside the logo", async () => {
+    const { container } = await renderReader("/");
+    const clone = container.cloneNode(true) as HTMLElement;
+    clone.querySelectorAll("[data-wordmark]").forEach((node) => node.remove());
+    expect(clone.textContent).not.toMatch(/BiShlf/);
+  });
+
+  it("the search field sends the query to the search page", async () => {
+    await renderReader("/");
+    const field = screen.getByRole("searchbox", { name: "Rechercher un livre, un auteur, un ISBN" });
+    expect(field).toHaveAttribute("name", "q");
+    expect(field).toHaveAttribute("placeholder", "Que voulez-vous lire ?");
+    expect(screen.getByRole("search")).toHaveAttribute("action", "/search");
+    // Mockup v67: no magnifier before the field; one round submit at the end, « / » at rest.
+    const submit = within(screen.getByRole("search")).getByRole("button", { name: "Rechercher" });
+    expect(submit).toHaveAttribute("type", "submit");
+    expect(submit).toHaveClass("rounded-full", "size-[42px]");
+    expect(submit).toHaveAttribute("aria-keyshortcuts", "/");
+    const header = screen.getByRole("banner");
+    for (const name of ["Vendre", "Mon étagère", "Mon compte"]) {
+      expect(within(header).getByRole("link", { name })).toBeInTheDocument();
+    }
+  });
+});
+
+describe("seller shell", () => {
+  it("seller routes use seller nav", async () => {
+    pathname.mockReturnValue("/seller/stock");
+    renderWithIntl(<SellerLayout>page</SellerLayout>);
+    expect(screen.getByRole("navigation", { name: "Espace vendeur" })).toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Principale" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Navigation mobile" })).not.toBeInTheDocument();
+    const tabs = screen.getByRole("navigation", { name: "Espace vendeur, navigation mobile" });
+    expect(within(tabs).getByRole("link", { name: "Livres" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Aller au contenu" })).toHaveAttribute("href", "#contenu");
+  });
+});

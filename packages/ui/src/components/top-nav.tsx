@@ -1,0 +1,257 @@
+"use client";
+
+import { useCallback, useRef, useState, type ReactNode } from "react";
+import { heroSearchField, useHeroSearchPassed } from "../hooks/use-hero-search.ts";
+import { useScrolled } from "../hooks/use-scrolled.ts";
+import { useSlashFocus } from "../hooks/use-slash-focus.ts";
+import { focusRing } from "../lib/focus.ts";
+import { cn } from "../lib/utils.ts";
+import type { LinkComponent } from "../lib/link.ts";
+import { Logo } from "./logo.tsx";
+import { CartIcon, PersonIcon, SearchIcon, ShelfIcon } from "./nav-icons.tsx";
+import { Signet, barLinkClass, countPillClass, currentAttr, signetLabelClass } from "./signet.tsx";
+
+/**
+ * The reader's top bar (board `Nav`, mockup v66). Desktop is three columns with the
+ * search at the exact centre:
+ *
+ * - left: logo and main links, the current one carrying the signet;
+ * - centre: the search, a white "island" lifted by `shadow-float` (no border), a serif
+ *   italic placeholder and one round 42 px submit button (mockup v67): at rest it shows
+ *   « / » on mist, the keyboard shortcut; once the search is active (focused, or
+ *   holding text) the « / » turns away and the magnifier turns in on an accent disc.
+ *   « / » puts the focus in it (unless the person is already typing in a field);
+ * - right: « Vendre », then a white capsule of the same shadow: shelf, cart (accent pill
+ *   with the count, hidden when empty), a hairline, account.
+ *
+ * `overlay` (the home page): the bar has no surface and no rule while the page sits at
+ * its top, so it reads as one block with the hero; the glass comes back once the page
+ * scrolls. On that page the hero has its own search (`data-hero-search`): the bar's
+ * search stays hidden (`aria-hidden`, `inert`) until the hero search has gone under the
+ * bar, and « / » goes to the hero's meanwhile.
+ *
+ * Mobile keeps the logo, a search icon and the cart, without the capsule's surface.
+ * Presentational: the app passes hrefs, translated labels and the active item.
+ */
+export type TopNavLink = { key: string; href: string; label: string };
+type Target = { href: string; label: string };
+
+export type TopNavProps = {
+  home: Target;
+  links: TopNavLink[];
+  /** A key of `links`, or `shelf`, `cart`, `account` when the page is one of those. */
+  active?: string;
+  /** The URL's path: `aria-current` says "page" only on the item's own page. */
+  currentPath?: string;
+  /** Accessible name of the main `<nav>`. */
+  navLabel: string;
+  /**
+   * The search submits `q` to `action`. `label` names the field, `placeholder` invites,
+   * `submitLabel` names the round button (desktop) and the search icon (mobile).
+   */
+  search: { action: string; label: string; placeholder: string; submitLabel: string };
+  sell: Target;
+  shelf: Target;
+  /** `label` is the accessible name with the count, e.g. "Mon panier, 2 livres". */
+  cart: Target & { count: number };
+  account?: Target;
+  /** The home page: transparent bar over the hero, bar search after the hero's. */
+  overlay?: boolean;
+  end?: ReactNode;
+  linkAs?: LinkComponent;
+};
+
+/** Text link of the bar's right side ("Vendre", "Voir ma boutique"). */
+export const navLinkClass = (on: boolean) =>
+  cn(
+    "inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-ink-2 no-underline",
+    "hover:bg-ink/6 hover:text-ink",
+    focusRing,
+    on && "bg-ink/6 text-ink",
+  );
+
+export const iconButtonClass = (extra?: string, on = false) =>
+  cn(
+    "inline-flex size-11 items-center justify-center rounded-full text-ink no-underline hover:bg-ink/6",
+    focusRing,
+    on && "bg-ink/6",
+    extra,
+  );
+
+/** A button of the capsule: 44 px, mist on hover and on its own page. */
+const capsuleButton = (on: boolean, extra?: string) =>
+  cn(
+    "relative inline-flex size-11 items-center justify-center rounded-full text-ink no-underline hover:bg-mist",
+    focusRing,
+    on && "bg-mist",
+    extra,
+  );
+
+export function TopNav({
+  home,
+  links,
+  active,
+  currentPath,
+  navLabel,
+  search,
+  sell,
+  shelf,
+  cart,
+  account,
+  overlay = false,
+  end,
+  linkAs: A = "a",
+}: TopNavProps) {
+  const scrolled = useScrolled();
+  const heroPassed = useHeroSearchPassed(overlay);
+  const over = overlay && !scrolled;
+  const searchHidden = !heroPassed;
+  const field = useRef<HTMLInputElement>(null);
+  // Active = focused or holding text: the « / » of the button turns into the magnifier.
+  const [focused, setFocused] = useState(false);
+  const [typed, setTyped] = useState(false);
+  const searchActive = focused || typed;
+  useSlashFocus(useCallback(() => (searchHidden ? heroSearchField() : field.current), [searchHidden]));
+  const mark = (key: string, href: string) => currentAttr(active === key, href, currentPath);
+  const counted = cart.count > 0;
+  return (
+    <header
+      data-slot="top-nav"
+      data-over={over ? "" : undefined}
+      className={cn(
+        "sticky top-0 z-50 transition-[background-color,box-shadow,backdrop-filter] duration-300 motion-reduce:transition-none",
+        over ? "bg-transparent shadow-none" : "bg-paper/75 shadow-bar backdrop-blur-lg",
+      )}
+    >
+      <div className="mx-auto flex h-15 max-w-[1320px] items-center gap-2.5 px-[18px] desktop:grid desktop:h-[70px] desktop:grid-cols-[minmax(0,1fr)_minmax(0,560px)_minmax(0,1fr)] desktop:gap-5 desktop:px-10">
+        <div className="flex min-w-0 flex-1 items-center desktop:h-full">
+          <A
+            href={home.href}
+            aria-label={home.label}
+            className={cn("flex min-h-11 items-center rounded-full text-ink no-underline", focusRing)}
+          >
+            <Logo size={34} />
+          </A>
+          <nav aria-label={navLabel} className="ml-2.5 hidden h-full items-stretch desktop:flex">
+            {links.map((link) => {
+              const on = link.key === active;
+              return (
+                <A key={link.key} href={link.href} className={barLinkClass(on)} aria-current={mark(link.key, link.href)}>
+                  {on ? <Signet /> : null}
+                  <span className={signetLabelClass(on)}>{link.label}</span>
+                </A>
+              );
+            })}
+          </nav>
+        </div>
+        <form
+          role="search"
+          action={search.action}
+          aria-hidden={searchHidden || undefined}
+          inert={searchHidden || undefined}
+          data-hidden={searchHidden ? "" : undefined}
+          onFocus={() => setFocused(true)}
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false);
+          }}
+          className={cn(
+            "hidden h-[52px] w-full items-center gap-2 rounded-full bg-surface pr-1.5 pl-[22px] shadow-float desktop:flex",
+            "transition-[opacity,translate,scale,box-shadow] duration-250 motion-reduce:transition-none",
+            "hover:shadow-float-hover focus-within:ring-2 focus-within:ring-accent",
+            searchHidden && "pointer-events-none -translate-y-1.5 scale-98 opacity-0",
+          )}
+        >
+          <input
+            ref={field}
+            type="search"
+            name="q"
+            aria-label={search.label}
+            placeholder={search.placeholder}
+            onInput={(event) => setTyped(event.currentTarget.value !== "")}
+            className="h-full min-w-0 flex-1 border-0 bg-transparent text-[15px] text-ink outline-none placeholder:font-serif placeholder:text-[19px] placeholder:text-muted placeholder:italic"
+          />
+          <button
+            type="submit"
+            aria-label={search.submitLabel}
+            aria-keyshortcuts="/"
+            data-active={searchActive ? "" : undefined}
+            className={cn(
+              "relative grid size-[42px] shrink-0 place-items-center overflow-hidden rounded-full",
+              "transition-colors duration-220 motion-reduce:transition-none",
+              searchActive ? "bg-accent text-surface hover:bg-accent-strong" : "bg-mist text-muted",
+              focusRing,
+            )}
+          >
+            <span
+              aria-hidden="true"
+              data-slot="search-slash"
+              className={cn(
+                "col-start-1 row-start-1 font-mono text-base leading-none font-medium transition-[opacity,rotate,scale] duration-300 ease-[cubic-bezier(.2,.9,.25,1)] motion-reduce:transition-none",
+                searchActive && "scale-60 rotate-90 opacity-0",
+              )}
+            >
+              /
+            </span>
+            <span
+              aria-hidden="true"
+              data-slot="search-glass"
+              className={cn(
+                "col-start-1 row-start-1 transition-[opacity,rotate,scale] duration-300 ease-[cubic-bezier(.2,.9,.25,1)] motion-reduce:transition-none",
+                searchActive ? "opacity-100" : "scale-60 -rotate-90 opacity-0",
+              )}
+            >
+              <SearchIcon size={18} />
+            </span>
+          </button>
+        </form>
+        <div className="flex items-center justify-end gap-2.5 desktop:min-w-0">
+          <A href={sell.href} className={cn(navLinkClass(false), "hidden desktop:inline-flex")}>
+            {sell.label}
+          </A>
+          <A href={search.action} aria-label={search.submitLabel} className={iconButtonClass("desktop:hidden")}>
+            <SearchIcon size={20} />
+          </A>
+          <div
+            data-slot="top-nav-capsule"
+            className="flex h-[46px] items-center gap-0.5 rounded-full desktop:h-[52px] desktop:bg-surface desktop:px-[5px] desktop:shadow-float"
+          >
+            <A
+              href={shelf.href}
+              aria-label={shelf.label}
+              aria-current={mark("shelf", shelf.href)}
+              className={capsuleButton(active === "shelf", "hidden desktop:inline-flex")}
+            >
+              <ShelfIcon size={21} />
+            </A>
+            <A href={cart.href} aria-label={cart.label} aria-current={mark("cart", cart.href)} className={capsuleButton(active === "cart")}>
+              <CartIcon size={21} />
+              {counted ? (
+                <span
+                  aria-hidden="true"
+                  data-count=""
+                  className={cn(countPillClass, "absolute top-1 right-0.5 ring-2 ring-surface")}
+                >
+                  {cart.count}
+                </span>
+              ) : null}
+            </A>
+            {account ? (
+              <>
+                <span aria-hidden="true" className="mx-[3px] hidden h-[22px] w-px bg-line desktop:block" />
+                <A
+                  href={account.href}
+                  aria-label={account.label}
+                  aria-current={mark("account", account.href)}
+                  className={capsuleButton(active === "account", "hidden desktop:inline-flex")}
+                >
+                  <PersonIcon size={21} />
+                </A>
+              </>
+            ) : null}
+          </div>
+          {end}
+        </div>
+      </div>
+    </header>
+  );
+}
