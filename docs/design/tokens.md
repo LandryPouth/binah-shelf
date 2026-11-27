@@ -32,6 +32,29 @@ Couleurs d'illustration (fonds flous, murs de livres, couvertures générées) :
 `#F09BBE`, `#B7C6E0`, `#BCD0A4`, plus les couleurs de couverture — jamais pour un
 élément d'interface.
 
+## Paires de contraste
+
+Vérifiées par `pnpm run lint:tokens` avec les valeurs de `packages/ui/src/styles/tokens.css` :
+chaque paire texte / fond utilisée dans l'interface atteint 4,5:1 (WCAG AA). Une nouvelle
+paire s'ajoute ici avant d'être utilisée.
+
+| Texte | Fond | Usage |
+|---|---|---|
+| `ink` | `paper` | texte courant |
+| `ink` | `surface` | texte dans dialog, drawer, champ |
+| `ink-2` | `paper` | texte secondaire fort |
+| `muted` | `paper` | légendes |
+| `muted` | `surface` | légendes dans un dialog |
+| `surface` | `accent` | bouton principal |
+| `accent` | `paper` | lien actif |
+| `accent-strong` | `paper` | texte d'accent |
+| `accent-strong` | `accent-soft` | état sélectionné, pastille |
+| `ok` | `ok-soft` | statut « Neuf » |
+| `danger` | `surface` | erreur |
+| `paper` | `accent-deep` | tuile « ink » du bento |
+| `ink` | `sky` | tuile « sky » |
+| `phase2` | `phase2-soft` | badge « Phase 2 » |
+
 ## Logo
 
 Vagues (du plus foncé au plus clair) : `#0B2545`, `#123A66`, `#1A4F86`, `#2563A6`,
