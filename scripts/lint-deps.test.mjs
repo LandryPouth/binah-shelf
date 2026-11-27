@@ -18,11 +18,12 @@ for (const [file, what] of [
   ['apps/web/reads-the-database.ts', '@prisma/client'],
   ['apps/web/imports-the-generated-client.ts', 'the API generated Prisma client'],
   ['apps/web/imports-a-sql-driver.ts', 'a SQL driver (postgres)'],
+  ['apps/web/reaches-a-driver-through-a-package.ts', 'a package that opens a connection (pg)'],
 ]) {
   test(`lint:deps fails when apps/web imports ${what}, naming the rule`, () => {
     const r = cruiseFixture(file);
     assert.notEqual(r.status, 0, r.stdout);
-    assert.match(r.stdout, /web-no-database/);
+    assert.match(r.stdout, /(web|packages)-no-database/);
   });
 }
 
