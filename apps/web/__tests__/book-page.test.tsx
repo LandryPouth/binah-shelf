@@ -65,6 +65,20 @@ describe("/books/[slug]", () => {
     expect(screen.getByText("7\u202F500\u202FF", { normalizer: (text) => text })).toHaveClass("font-serif");
   });
 
+  it("keeps the positive ok badge for a new book only", async () => {
+    getBookPage.mockResolvedValue(seeded);
+    const { unmount } = await renderPage("les-impatientes");
+    expect(screen.getByText("Neuf")).toHaveClass("bg-ok-soft", "text-ok");
+    unmount();
+
+    getBookPage.mockResolvedValue({ ...seeded, listing: { ...seeded.listing!, condition: "GOOD" } });
+    await renderPage("les-impatientes");
+    const badge = screen.getByText(messages.book.conditions.GOOD);
+    expect(badge).toHaveClass("bg-mist", "text-ink-2");
+    expect(badge).not.toHaveClass("bg-ok-soft");
+    expect(badge).not.toHaveClass("text-ok");
+  });
+
   it("says when no shop sells the book", async () => {
     getBookPage.mockResolvedValue({ ...seeded, listing: null });
     await renderPage("les-impatientes");

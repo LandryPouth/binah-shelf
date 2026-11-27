@@ -33,7 +33,12 @@ function BookDetails({ book }: { book: BookPageData }) {
           </div>
           <div className="flex items-baseline justify-between gap-4 py-4">
             <dt className="text-muted">{t("condition")}</dt>
-            <dd className="rounded-full bg-ok-soft px-2.5 py-0.5 text-sm text-ok">
+            <dd
+              className={`rounded-full px-2.5 py-0.5 text-sm ${
+                // `ok` is reserved to the positive status "Neuf" (tokens.md); other conditions stay neutral.
+                listing.condition === "NEW" ? "bg-ok-soft text-ok" : "bg-mist text-ink-2"
+              }`}
+            >
               {t(`conditions.${listing.condition satisfies BookCondition}`)}
             </dd>
           </div>
