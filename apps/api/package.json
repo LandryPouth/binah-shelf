@@ -5,6 +5,7 @@
   "license": "UNLICENSED",
   "type": "module",
   "scripts": {
+    "postinstall": "prisma generate",
     "build": "tsc -p tsconfig.build.json",
     "start": "node --env-file-if-exists=.env dist/main.js",
     "dev": "tsc -p tsconfig.build.json --watch --preserveWatchOutput & node --watch --env-file-if-exists=.env dist/main.js",
@@ -12,10 +13,11 @@
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "lint": "oxlint --type-aware src/ test/",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "vitest run && vitest run --config ./vitest.config.e2e.ts",
     "test:watch": "vitest",
-    "test:e2e": "node ../../scripts/db-guard.mjs && vitest run --config ./vitest.config.e2e.ts",
-    "generate:openapi": "node --experimental-strip-types scripts/generate-openapi.ts"
+    "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
+    "generate:openapi": "tsc -p tsconfig.build.json && node --env-file-if-exists=.env dist/openapi/export.js",
+    "test:unit": "vitest run"
   },
   "dependencies": {
     "@nestjs/authentication": "^0.1.8",
@@ -39,6 +41,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@binah/typescript-config": "workspace:*",
     "@nestjs/cli": "^12.0.15",
     "@nestjs/schematics": "^12.0.17",
     "@nestjs/testing": "^12.6.3",
@@ -53,9 +56,9 @@
     "prisma": "^7.10.1",
     "source-map-support": "^0.5.21",
     "supertest": "^7.3.2",
+    "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vite": "^8.4.0",
-    "vitest": "^5.1.2",
-    "@binah/typescript-config": "workspace:*"
+    "vitest": "^5.1.2"
   }
 }
