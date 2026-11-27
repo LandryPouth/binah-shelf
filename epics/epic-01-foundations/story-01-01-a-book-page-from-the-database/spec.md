@@ -26,12 +26,12 @@ story only enriches this path.
 
 ## Acceptance Criteria
 
-- [ ] Given a fresh clone, when `pnpm install && pnpm db:up && pnpm db:migrate && pnpm db:seed` run, then they succeed and the seed book exists.
-- [ ] Given the seed, when `GET /v1/books/les-impatientes` is called, then it returns 200 with title, author, store name "Page 237", priceXaf 7500, condition and quantity 3.
-- [ ] Given an unknown slug, when `GET /v1/books/nope` is called, then it returns 404.
-- [ ] Given the API and web running, when `/books/les-impatientes` is opened, then the page shows "Les Impatientes", "Page 237" and "7 500 F".
-- [ ] Given an import from `apps/web` to `@prisma/client`, when `pnpm run lint:deps` runs, then it fails naming the forbidden rule.
-- [ ] Given the repository, when searched for "bethl" (case-insensitive) outside `docs/`, then nothing is found.
+- [x] Given a fresh clone, when `pnpm install && pnpm db:up && pnpm db:migrate && pnpm db:seed` run, then they succeed and the seed book exists.
+- [x] Given the seed, when `GET /v1/books/les-impatientes` is called, then it returns 200 with title, author, store name "Page 237", priceXaf 7500, condition and quantity 3.
+- [x] Given an unknown slug, when `GET /v1/books/nope` is called, then it returns 404.
+- [x] Given the API and web running, when `/books/les-impatientes` is opened, then the page shows "Les Impatientes", "Page 237" and "7 500 F".
+- [x] Given an import from `apps/web` to `@prisma/client`, when `pnpm run lint:deps` runs, then it fails naming the forbidden rule.
+- [x] Given the repository, when searched for "bethl" (case-insensitive) outside `docs/`, then nothing is found.
 
 ## Edge Cases
 
