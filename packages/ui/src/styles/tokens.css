@@ -50,7 +50,24 @@
   --radius-drawer: 24px;
   --radius-field: 14px;
   --radius-button: 16px;
-  --radius-cover: 4px;
+  --radius-tile: 18px;
+  --radius-cover: 5px;
+  --radius-cover-spine: 2px;
+  --radius-check: 4px;
+
+  /* Shadows (binah.css): Tailwind's defaults are removed, only these exist. */
+  --shadow-*: initial;
+  --inset-shadow-*: initial;
+  --drop-shadow-*: initial;
+  --text-shadow-*: initial;
+  --shadow-hairline: 0 1px 2px rgb(17 21 27 / 0.06);
+  --shadow-raised: inset 0 0 0 1px rgb(17 21 27 / 0.08), 0 1px 2px rgb(17 21 27 / 0.06), 0 18px 40px -18px rgb(17 21 27 / 0.35);
+  --shadow-bar: 0 1px 0 rgb(17 21 27 / 0.08), 0 10px 24px -20px rgb(17 21 27 / 0.5);
+  --shadow-dialog: 0 0 0 1px rgb(17 21 27 / 0.06), 0 30px 60px -20px rgb(17 21 27 / 0.38);
+  --shadow-tile: 0 0 0 1px rgb(17 21 27 / 0.06), 0 1px 2px rgb(17 21 27 / 0.04);
+  --shadow-tile-hover: 0 0 0 1px rgb(17 21 27 / 0.1), 0 14px 30px -18px rgb(17 21 27 / 0.35);
+  --shadow-cover: 0 1px 1px rgb(0 0 0 / 0.15), 0 20px 34px -18px rgb(0 0 0 / 0.65);
+  --shadow-line: inset 0 0 0 1px var(--color-line);
 
   /* Above 700 px the Drawer becomes a Dialog: `desktop:` is the wide layout. */
   --breakpoint-desktop: 701px;
@@ -79,9 +96,19 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-bs-fade,
-  .animate-bs-pop,
-  .animate-bs-up {
-    animation: none;
+  /* Every Binah keyframe utility, variants included (`data-open:animate-bs-pop`,
+     `desktop:animate-bs-up`), whose class name is not `.animate-bs-…`. */
+  [class*="animate-bs-"] {
+    animation: none !important;
+  }
+  /* vaul injects its own slide (transition + keyframes) and shadcn its exit zoom/fade:
+     no slide or pop at all when the system asks for less motion. vaul closes on a timer,
+     not on animationend, so closing still works. */
+  [data-vaul-drawer],
+  [data-vaul-overlay],
+  [data-slot$="-content"],
+  [data-slot$="-overlay"] {
+    animation: none !important;
+    transition: none !important;
   }
 }
