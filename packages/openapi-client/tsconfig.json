@@ -1,5 +1,10 @@
 {
   "extends": "@binah/typescript-config/base.json",
-  "compilerOptions": { "noEmit": true },
-  "include": ["src"]
+  "compilerOptions": {
+    "noEmit": true,
+    "allowImportingTsExtensions": true
+  },
+  "include": [
+    "src"
+  ]
 }

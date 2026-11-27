@@ -1,0 +1,11 @@
+{
+  "name": "@binah/openapi-typegen",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Runs openapi-typescript with the TypeScript 5 compiler API it needs (TypeScript 7.0 ships no compiler API; it returns in 7.1). Remove once openapi-typescript runs on the workspace TypeScript.",
+  "bin": { "binah-openapi-typegen": "./generate.mjs" },
+  "dependencies": {
+    "openapi-typescript": "^7.13.0",
+    "typescript": "^5"
+  }
+}

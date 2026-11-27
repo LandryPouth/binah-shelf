@@ -16,7 +16,14 @@ ligne et confirment la remise avec un code à 4 chiffres.
 pnpm install
 cp apps/api/.env.example apps/api/.env
 pnpm db:up          # Postgres sur le port 5433
+pnpm db:migrate
+pnpm db:seed        # Les Impatientes chez Page 237
 pnpm dev            # web :3000, api :8000
 ```
+
+Puis <http://localhost:3000/books/les-impatientes>. Après un changement de route
+de l'API : `pnpm generate:api` (régénère `apps/api/openapi.json` et le client typé).
+`pnpm test` lance aussi les tests d'intégration de l'API sur une base `binah_test`
+créée à côté de la base de dev.
 
 Contrôles : `pnpm typecheck`, `pnpm lint`, `pnpm lint:deps`, `pnpm test`, `pnpm build`.

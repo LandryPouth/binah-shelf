@@ -1,0 +1,148 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/v1/books/{slug}": {
+      "get": {
+        "operationId": "BooksController_getBookPage",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookPageDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown book"
+          }
+        },
+        "tags": [
+          "books"
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "Binah Shelf API",
+    "description": "Marketplace of physical books, new and used.",
+    "version": "1",
+    "contact": {}
+  },
+  "tags": [],
+  "servers": [],
+  "components": {
+    "schemas": {
+      "StoreSummaryDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "example": "page-237"
+          },
+          "name": {
+            "type": "string",
+            "example": "Page 237"
+          },
+          "district": {
+            "type": "string",
+            "example": "Bastos"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "district"
+        ]
+      },
+      "BookCondition": {
+        "type": "string",
+        "enum": [
+          "NEW",
+          "LIKE_NEW",
+          "GOOD",
+          "FAIR"
+        ]
+      },
+      "ListingDto": {
+        "type": "object",
+        "properties": {
+          "store": {
+            "$ref": "#/components/schemas/StoreSummaryDto"
+          },
+          "priceXaf": {
+            "type": "number",
+            "description": "Price in whole CFA francs (XAF)",
+            "example": 7500
+          },
+          "condition": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookCondition"
+              }
+            ]
+          },
+          "quantity": {
+            "type": "number",
+            "example": 3
+          }
+        },
+        "required": [
+          "store",
+          "priceXaf",
+          "condition",
+          "quantity"
+        ]
+      },
+      "BookPageDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "example": "les-impatientes"
+          },
+          "title": {
+            "type": "string",
+            "example": "Les Impatientes"
+          },
+          "author": {
+            "type": "string",
+            "example": "Djaïli Amadou Amal"
+          },
+          "isbn": {
+            "type": "string",
+            "nullable": true
+          },
+          "listing": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ListingDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "author",
+          "isbn",
+          "listing"
+        ]
+      }
+    }
+  }
+}

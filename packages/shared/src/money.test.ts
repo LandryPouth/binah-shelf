@@ -1,0 +1,28 @@
+import { describe, expect, it } from 'vitest';
+import { formatXaf } from './money.ts';
+
+const NNBSP = '\u202F';
+
+describe('formatXaf', () => {
+  it('groups thousands with a narrow no-break space and ends with F', () => {
+    expect(formatXaf(7500)).toBe(`7${NNBSP}500${NNBSP}F`);
+  });
+
+  it('keeps small amounts ungrouped', () => {
+    expect(formatXaf(0)).toBe(`0${NNBSP}F`);
+    expect(formatXaf(950)).toBe(`950${NNBSP}F`);
+  });
+
+  it('groups millions', () => {
+    expect(formatXaf(1250000)).toBe(`1${NNBSP}250${NNBSP}000${NNBSP}F`);
+  });
+
+  it('formats a negative amount with a leading minus sign', () => {
+    expect(formatXaf(-2500)).toBe(`-2${NNBSP}500${NNBSP}F`);
+  });
+
+  it('refuses a non-integer amount (XAF has no decimals)', () => {
+    expect(() => formatXaf(7500.5)).toThrow(RangeError);
+    expect(() => formatXaf(Number.NaN)).toThrow(RangeError);
+  });
+});

@@ -1,5 +1,4 @@
 // Schéma Binah Shelf. Montants en XAF entiers, jamais de décimaux.
-// Les modèles du domaine arrivent avec la story 01-01 puis les epics suivantes.
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
@@ -7,4 +6,51 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+/// Une librairie qui possède ses exemplaires (la plateforme ne détient aucun stock).
+model Store {
+  id        String    @id @default(uuid()) @db.Uuid
+  slug      String    @unique
+  name      String
+  district  String
+  listings  Listing[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+/// La référence partagée d'un livre ; chaque boutique le vend via sa propre annonce.
+model Book {
+  id        String    @id @default(uuid()) @db.Uuid
+  slug      String    @unique
+  title     String
+  author    String
+  isbn      String?   @unique
+  listings  Listing[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+enum BookCondition {
+  NEW
+  LIKE_NEW
+  GOOD
+  FAIR
+}
+
+/// L'annonce d'une boutique pour un livre : son prix, son état, son stock.
+model Listing {
+  id        String        @id @default(uuid()) @db.Uuid
+  bookId    String        @db.Uuid
+  storeId   String        @db.Uuid
+  book      Book          @relation(fields: [bookId], references: [id])
+  store     Store         @relation(fields: [storeId], references: [id])
+  priceXaf  Int
+  condition BookCondition
+  quantity  Int           @default(0)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  @@index([bookId])
+  @@index([storeId])
 }
