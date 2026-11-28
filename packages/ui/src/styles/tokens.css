@@ -107,34 +107,6 @@
       transform: translateY(-100%);
     }
   }
-
-  /* The footer's shelf, played once when it comes into view (the only motion longer
-     than 240 ms: it is the page's closing, not a response to a tap). The books are
-     shelved from the left (`bs-rise`), one is picked out (`bs-pick`) and the logo's red
-     dot lands on it (`bs-dot`). */
-  @keyframes bs-dot {
-    0% {
-      opacity: 0;
-      transform: translateY(-60px);
-    }
-    60% {
-      opacity: 1;
-      transform: translateY(3px);
-    }
-    80% {
-      transform: translateY(-1.5px);
-    }
-  }
-  @keyframes bs-pick {
-    to {
-      transform: translateY(-14px);
-    }
-  }
-  @keyframes bs-rise {
-    from {
-      transform: translateY(105%);
-    }
-  }
 }
 
 /*
@@ -161,6 +133,38 @@
 @utility glass-dark {
   background-color: color-mix(in oklab, var(--color-ink) 62%, transparent);
   backdrop-filter: blur(12px) saturate(1.4);
+}
+
+/* The footer's drawing (the only motion longer than 240 ms: it is the page's
+   closing, not a response to a tap). Once in view, the shelf of the home page draws
+   itself in ink lines (`bs-draw`); then, slowly and on a loop, one book comes out of
+   the row and goes back (`bs-lift`) and its ribbon sways (`bs-sway`).
+   Outside `@theme`: Tailwind only emits the theme's keyframes that an `--animate-*`
+   token uses, and the footer sets these inline. */
+@keyframes bs-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes bs-lift {
+  0%,
+  55%,
+  100% {
+    transform: translateY(0);
+  }
+  70%,
+  85% {
+    transform: translateY(-22px);
+  }
+}
+@keyframes bs-sway {
+  0%,
+  100% {
+    transform: rotate(-1.5deg);
+  }
+  50% {
+    transform: rotate(1.5deg);
+  }
 }
 
 /* The footer's pieces wait at their first frame until the footer has come into view
