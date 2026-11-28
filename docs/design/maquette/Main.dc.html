@@ -46,6 +46,26 @@ a{color:#11151B}a:hover{color:#1A4F86}
 .seller{border-radius:32px;background:#11151B;color:#F7F8FA;padding:64px;position:relative;overflow:hidden}
 @media (max-width:900px){.herogrid{grid-template-columns:minmax(0,1fr);gap:22px}.offer{grid-template-columns:40px minmax(0,1fr) auto}.offer .hide-md{display:none}.p2band,.seller{padding:32px 22px;border-radius:24px}}
 @media (max-width:700px){.hero{margin-top:-60px;padding-top:88px}.tip{width:210px}.step{min-height:0}.stepn{font-size:72px}}
+/* Pied de page : un écran entier, papier uni ; l'étagère du hero au trait fin (bs-draw), un livre sort du rang (bs-lift), son signet bleu ondule (bs-sway). */
+.colophon{min-height:100svh;display:flex;flex-direction:column;background:#F7F8FA;overflow:hidden}
+.colo-top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:96px;padding-top:96px}
+.colo-slogan{margin-top:24px;max-width:16ch;font-size:clamp(44px,4.4vw,64px);line-height:1.02;text-wrap:balance}
+.colo-nav{display:grid;grid-template-columns:repeat(3,auto);gap:32px 64px;font-size:15px}
+.colo-nav div{display:flex;flex-direction:column;gap:10px}.colo-nav a{color:#343B46;text-decoration:none}.colo-nav a:hover{color:#1A4F86;text-decoration:underline}
+.colo-shelf{display:flex;justify-content:flex-end;overflow:hidden}
+.colo-shelf svg{display:block;width:max(100%,720px);flex-shrink:0;overflow:visible;fill:none;stroke-linejoin:round;stroke-linecap:round}
+.fdraw{fill:#F7F8FA;stroke:rgb(17 21 27/.6);stroke-width:1.6;stroke-dasharray:1;animation:bs-draw 1.2s cubic-bezier(.22,1,.36,1) both}
+.fband{stroke:rgb(17 21 27/.25);stroke-width:1.2;animation:bs-fade .8s ease-out both}
+.flift{animation:bs-lift 7s ease-in-out 2.6s infinite}
+.fribbon{stroke:#2563A6;stroke-width:1.4;stroke-dasharray:1;transform-box:view-box;transform-origin:847px 54px;animation:bs-draw 1s cubic-bezier(.22,1,.36,1) 1.6s both,bs-sway 4s ease-in-out 2.6s infinite}
+.colo-bottom{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 24px;padding-block:20px;font-size:13px;color:#5D6673}
+.colo-bottom a{display:inline-flex;align-items:center;gap:6px;color:#343B46;text-decoration:none;min-height:44px}
+@keyframes bs-draw{from{stroke-dashoffset:1}}
+@keyframes bs-fade{from{opacity:0}}
+@keyframes bs-lift{0%,55%,100%{transform:translateY(0)}70%,85%{transform:translateY(-22px)}}
+@keyframes bs-sway{0%,100%{transform:rotate(-1.5deg)}50%{transform:rotate(1.5deg)}}
+@media (max-width:900px){.colo-top{grid-template-columns:minmax(0,1fr);gap:40px;padding-top:56px}.colo-slogan{font-size:34px}.colo-nav{grid-template-columns:repeat(2,auto);gap:32px}}
+@media (prefers-reduced-motion:reduce){.colophon *{animation:none!important}}
 </style>
 </helmet>
 <div class="k">
@@ -351,18 +371,40 @@ a{color:#11151B}a:hover{color:#1A4F86}
   </div>
 </section>
 
-<footer style="border-top: 1px solid #DDE2E9; padding: 48px 0 40px">
-  <div class="wrap" style="display: flex; flex-wrap: wrap; gap: 40px; justify-content: space-between; align-items: flex-end">
+<footer class="colophon">
+  <div class="wrap colo-top">
     <div>
-      <div style="display: flex; align-items: center; gap: 12px"><svg viewBox="0 0 100 100" width="64" height="64" aria-hidden="true"><g transform="translate(-0.5 0.5)"><defs><clipPath id="bsm-foot"><rect x="25" y="26" width="16" height="60" rx="3" transform="rotate(-12 25 86)"/><rect x="44" y="22" width="16" height="64" rx="3"/><rect x="65" y="34" width="16" height="52" rx="3"/></clipPath></defs><g clip-path="url(#bsm-foot)"><circle cx="25" cy="86" r="104" fill="#0B2545"/><circle cx="25" cy="86" r="90" fill="#123A66"/><circle cx="25" cy="86" r="76" fill="#1A4F86"/><circle cx="25" cy="86" r="62" fill="#2563A6"/><circle cx="25" cy="86" r="49" fill="#3A7DC0"/><circle cx="25" cy="86" r="37" fill="#5E9AD3"/><circle cx="25" cy="86" r="25" fill="#8DBAE3"/><circle cx="25" cy="86" r="13" fill="#C4DCF1"/></g><circle cx="82" cy="20" r="7" fill="#D93A26"/></g></svg><span class="serif" style="font-size: 64px; line-height: .9">Binah Shelf</span></div>
-      <p class="serif" style="font-size: 24px; margin-top: 14px"><em>Acquiers l’intelligence, un livre à la fois.</em></p>
-      <p style="color: #5D6673; margin-top: 6px; font-size: 13.5px">Binah : l’intelligence qui discerne. Chaque livre en donne une part.</p>
+      <p class="serif" style="font-size: 26px; line-height: 1">Binah Shelf</p>
+      <p class="serif colo-slogan">Acquiers l’intelligence, un livre à la fois.</p>
+      <p style="color: #5D6673; margin-top: 16px; font-size: 14.5px; max-width: 46ch">Binah : l’intelligence qui discerne. Chaque livre en donne une part.</p>
     </div>
-    <nav aria-label="Pied de page" style="display: flex; gap: 48px; flex-wrap: wrap; font-size: 14px">
-      <div style="display: flex; flex-direction: column; gap: 8px"><span class="eyebrow">Lire</span><a href="Recherche.dc.html">Catalogue</a><a href="Boutique.dc.html">Libraires</a><a href="Commandes.dc.html">Mes commandes</a><a href="Demande.dc.html">Demander un livre</a></div>
-      <div style="display: flex; flex-direction: column; gap: 8px"><span class="eyebrow">Vendre</span><a href="Vendeur-inscription.dc.html">Ouvrir une boutique</a><a href="Vendre.dc.html">Tarifs du pilote</a><a href="Identite.dc.html">Règles des photos</a></div>
-      <div style="display: flex; flex-direction: column; gap: 8px"><span class="eyebrow">Binah Shelf</span><a href="Aide.dc.html">Aide</a><a href="Aide.dc.html">Litiges &amp; retours</a><a href="#">Données personnelles</a></div>
+    <nav aria-label="Pied de page" class="colo-nav">
+      <div><span class="eyebrow">Lire</span><a href="Recherche.dc.html">Catalogue</a><a href="Boutique.dc.html">Libraires</a><a href="Commandes.dc.html">Mes commandes</a><a href="Demande.dc.html">Demander un livre</a></div>
+      <div><span class="eyebrow">Vendre</span><a href="Vendeur-inscription.dc.html">Ouvrir une boutique</a><a href="Vendre.dc.html">Tarifs du pilote</a><a href="Identite.dc.html">Règles des photos</a></div>
+      <div><span class="eyebrow">Binah Shelf</span><a href="Aide.dc.html">Aide</a><a href="Aide.dc.html">Litiges &amp; retours</a><a href="#">Données personnelles</a></div>
     </nav>
+  </div>
+  <div style="flex: 1; min-height: 40px" aria-hidden="true"></div>
+  <!-- L'étagère du hero, au repos : les mêmes livres au trait fin, sans couleur ; le signet est le seul bleu. -->
+  <div class="wrap colo-shelf">
+    <svg viewBox="0 0 1200 240" aria-hidden="true">
+      <path pathLength="1" class="fdraw" style="animation-delay:0.05s" d="M120 240V214H310V240Z"/>
+      <path pathLength="1" class="fdraw" style="animation-delay:0.15s" d="M138 214V192H298V214Z"/>
+      <g><path pathLength="1" class="fdraw" style="animation-delay:0.15s" d="M330 240V104H374V240Z"/><g class="fband" style="animation-delay:1.30s"><line x1="330" x2="374" y1="120" y2="120"/><line x1="330" x2="374" y1="222" y2="222"/></g></g>
+      <g><path pathLength="1" class="fdraw" style="animation-delay:0.24s" d="M374 240V128H410V240Z"/><g class="fband" style="animation-delay:1.35s"><line x1="374" x2="410" y1="144" y2="144"/><line x1="374" x2="410" y1="222" y2="222"/></g></g>
+      <g><path pathLength="1" class="fdraw" style="animation-delay:0.33s" d="M410 240V86H462V240Z"/><g class="fband" style="animation-delay:1.40s"><line x1="410" x2="462" y1="102" y2="102"/><line x1="410" x2="462" y1="222" y2="222"/></g></g>
+      <g transform="rotate(12 774 240)"><path pathLength="1" class="fdraw" style="animation-delay:0.42s" d="M734 240V96H774V240Z"/><g class="fband" style="animation-delay:1.45s"><line x1="734" x2="774" y1="112" y2="112"/><line x1="734" x2="774" y1="222" y2="222"/></g></g>
+      <g class="flift"><g><path pathLength="1" class="fdraw" style="animation-delay:0.51s" d="M806 240V64H862V240Z"/><g class="fband" style="animation-delay:1.50s"><line x1="806" x2="862" y1="80" y2="80"/><line x1="806" x2="862" y1="222" y2="222"/></g></g><path pathLength="1" class="fribbon" d="M838 64C838 48 856 46 856 60V140L852 133L848 140V64"/></g>
+      <g><path pathLength="1" class="fdraw" style="animation-delay:0.60s" d="M862 240V112H900V240Z"/><g class="fband" style="animation-delay:1.55s"><line x1="862" x2="900" y1="128" y2="128"/><line x1="862" x2="900" y1="222" y2="222"/></g></g>
+      <g><path pathLength="1" class="fdraw" style="animation-delay:0.69s" d="M900 240V88H950V240Z"/><g class="fband" style="animation-delay:1.60s"><line x1="900" x2="950" y1="104" y2="104"/><line x1="900" x2="950" y1="222" y2="222"/></g></g>
+      <g><path pathLength="1" class="fdraw" style="animation-delay:0.78s" d="M950 240V130H984V240Z"/><g class="fband" style="animation-delay:1.65s"><line x1="950" x2="984" y1="146" y2="146"/><line x1="950" x2="984" y1="222" y2="222"/></g></g>
+      <g><path pathLength="1" class="fdraw" style="animation-delay:0.87s" d="M984 240V78H1038V240Z"/><g class="fband" style="animation-delay:1.70s"><line x1="984" x2="1038" y1="94" y2="94"/><line x1="984" x2="1038" y1="222" y2="222"/></g></g>
+    </svg>
+  </div>
+  <div style="border-bottom: 1px solid #DDE2E9" aria-hidden="true"></div>
+  <div class="wrap colo-bottom">
+    <span>© 2026 Binah Shelf · Fait au Cameroun</span>
+    <a href="#">Haut de page <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></a>
   </div>
 </footer>
 

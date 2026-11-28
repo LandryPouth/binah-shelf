@@ -9,10 +9,20 @@ the proof-derived state comes from `ai-flow status`.
 
 ### Epic 01 — Fondations (`epics/epic-01-foundations/`)
 
-- 01-01 · Une fiche livre lue depuis la base · planned
-- 01-02 · Tokens, polices et logo · planned
-- 01-03 · L'overlay unique et les composants partagés · planned
-- 01-04 · Navigation, pied de page, routes et états · planned
-- 01-05 · Conventions de l'API · planned
+- 01-01 · Une fiche livre lue depuis la base · done
+- 01-02 · Tokens, polices et logo · done
+- 01-03 · L'overlay unique et les composants partagés · done
+- 01-04 · Navigation, pied de page, routes et états · done
+- 01-05 · Conventions de l'API · done
+
+### Epic 02 — Comptes (`epics/epic-02-accounts/`)
+
+- 02-01 · Créer un compte et se connecter par email · planned
+- 02-02 · Rester connecté, se déconnecter · planned
+- 02-03 · Rôles : lecteur, vendeur, admin · planned
+- 02-04 · Mot de passe oublié et confirmation de l'email · planned
+- 02-05 · Se connecter avec Google ou Facebook · planned
+- 02-06 · Mon compte · planned
+- 02-07 · Des logs en couleur en développement · planned
 
 <!-- coding-flow:index:end -->
