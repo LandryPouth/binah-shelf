@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import { Geist, Geist_Mono, Instrument_Serif } from "next/font/google";
 import "@binah/ui/globals.css";
+import { Toaster } from "@binah/ui/components/sonner";
 import { cn } from "@binah/ui/lib/utils";
 import { GlobalOverlays } from "@/components/overlays/global-overlays";
 import { ClientMessages } from "@/components/shell/client-messages";
@@ -29,6 +30,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           {children}
           <GlobalOverlays signedIn={user !== null} />
         </ClientMessages>
+        {/* One toaster for the whole app (packages/ui sonner.tsx). */}
+        <Toaster />
       </body>
     </html>
   );

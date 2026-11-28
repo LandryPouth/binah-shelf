@@ -94,6 +94,14 @@ function Mark({ size, kind }: { size: number; kind: "waves" | "flat" | "mono" })
   );
 }
 
+/**
+ * The mark alone, in one colour (`currentColor`) and hidden from screen readers:
+ * for a tile that already says « Binah Shelf » next to it (a toast).
+ */
+export function LogoMark({ size = 20 }: { size?: number }) {
+  return <Mark size={size} kind="mono" />;
+}
+
 export function Logo({ size = 36, variant = "full", onDark = false, className }: LogoProps) {
   const mono = variant === "mono";
   const kind = mono ? "mono" : size < FLAT_BELOW ? "flat" : "waves";

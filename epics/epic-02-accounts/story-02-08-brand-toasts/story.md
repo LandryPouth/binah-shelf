@@ -17,10 +17,10 @@ planned
 
 ## Acceptance Criteria
 
-- [ ] Given any page, when the app calls sonner's `toast.info(message, { description })`, then a toast appears top-centre on desktop and at the top on mobile: the logo mark, white, in a blue (accent) tile, then « Binah Shelf », the message and the description, on the surface colour.
-- [ ] Given `toast.success`, `toast.error`, `toast.warning`, when they show, then the tile is green (ok), red (danger) and ink, the logo always inside it; a loading toast shows a spinner in an ink tile.
-- [ ] Given a toast, when it is read by a screen reader or the keyboard, then sonner's live region announces it, its close button has the French label « Fermer », and its action button (if any) is reachable with Tab.
-- [ ] Given the app, when it renders, then one Toaster is mounted once in the root layout, and every colour comes from the tokens (`check-tokens` passes).
+- [x] Given any page, when the app calls sonner's `toast.info(message, { description })`, then a toast appears top-centre on desktop and at the top on mobile: the logo mark, white, in a blue (accent) tile, then « Binah Shelf », the message and the description, on the surface colour.
+- [x] Given `toast.success`, `toast.error`, `toast.warning`, when they show, then the tile is green (ok), red (danger) and ink, the logo always inside it; a loading toast shows a spinner in an ink tile.
+- [x] Given a toast, when it is read by a screen reader or the keyboard, then sonner's live region announces it, its close button has the French label « Fermer », and its action button (if any) is reachable with Tab.
+- [x] Given the app, when it renders, then one Toaster is mounted once in the root layout, and every colour comes from the tokens (`check-tokens` passes).
 
 ## Commands
 
@@ -31,3 +31,9 @@ pnpm run test
 ```
 
 ## Result
+
+- `packages/ui/src/components/sonner.tsx`: the stock Toaster becomes Binah Shelf's, following the toaster of the human's other project: sonner unstyled, the logo mark (new `LogoMark`, mono) white in a tile — accent blue for info, ok green, danger red, ink for a warning or a wait (spinner) — then « Binah Shelf » (CSS `before:`), the message and the description, on a near-opaque frosted surface (`bg-surface/95`, `shadow-glass`, blur). Top-centre, 16 px from the sides on mobile, below the safe area. Close button « Fermer », region « Notifications ». The app keeps calling `toast.info(…)`.
+- Mounted once in `apps/web/app/layout.tsx`; a « Toasts » section in the dev gallery `/design` fires each kind.
+- `sonner.test.tsx` (6 tests): tile colour and logo per kind, brand line, message and description, spinner, French close label, action button, live region.
+- Checked in Chrome (2026-11-28): at 1440 px info, success and error show their tile and text; at 390 px the toast sits 16 px from each side, 12 px from the top, no horizontal scroll, « Voir » reachable. No console error.
+- No toast board in the mockup before this story; one is added to the design artifact (Toasts board).

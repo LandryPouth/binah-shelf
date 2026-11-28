@@ -17,6 +17,7 @@ import { Switch } from "@binah/ui/components/switch";
 import { TapRow } from "@binah/ui/components/tap-row";
 import { ToggleGroup, ToggleGroupItem } from "@binah/ui/components/toggle-group";
 import { useState, type ReactNode } from "react";
+import { toast } from "sonner";
 
 type Sheet = "filters" | "receive" | "copy" | "pay" | "notifications" | "addresses" | "long" | "logout" | "number" | null;
 
@@ -125,6 +126,32 @@ export function DesignGallery() {
             <p className="mt-auto text-sm text-muted">Tuile large</p>
           </Tile>
         </BentoGrid>
+      </Section>
+
+      <Section title="Toasts — le logo dans une tuile, bleu pour une information">
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={() => toast.info("Vous êtes déconnecté.", { description: "À bientôt parmi les livres." })}>
+            Information
+          </Button>
+          <Button variant="outline" onClick={() => toast.success("Compte créé.", { description: "Bienvenue, Aïcha." })}>
+            Réussite
+          </Button>
+          <Button variant="outline" onClick={() => toast.error("Connexion impossible.", { description: "Vérifiez votre connexion internet." })}>
+            Échec
+          </Button>
+          <Button variant="outline" onClick={() => toast.warning("Votre panier expire dans 2 min.")}>
+            Avertissement
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => toast.info("Livre ajouté à votre étagère.", { action: { label: "Voir", onClick: () => {} } })}
+          >
+            Avec action
+          </Button>
+          <Button variant="outline" onClick={() => toast.loading("Envoi de la commande…")}>
+            Attente
+          </Button>
+        </div>
       </Section>
 
       <Section title="GlassBar — barre fixe en verre">
