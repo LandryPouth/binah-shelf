@@ -1,6 +1,6 @@
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
-import { configureApp } from './app.setup.js';
+import { configureApp, frontendOrigins } from './app.setup.js';
 import { AppLogger } from './common/logging/app-logger.js';
 
 async function bootstrap() {
@@ -10,7 +10,7 @@ async function bootstrap() {
   );
   app.useLogger(new AppLogger());
   app.enableCors({
-    origin: (process.env.FRONTEND_URL ?? 'http://localhost:3000').split(','),
+    origin: frontendOrigins(),
     credentials: true,
     exposedHeaders: ['x-request-id'],
   });

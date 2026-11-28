@@ -16,6 +16,9 @@ export const routes = {
   shelf: "/shelf",
   cart: "/cart",
   account: "/account",
+  login: "/login",
+  signup: "/signup",
+  forgotPassword: "/forgot-password",
   help: "/help",
   seller: "/seller",
   sellerStock: "/seller/stock",
@@ -48,7 +51,7 @@ const READER_TABS: Rule<ReaderTab>[] = [
   { key: "search", prefixes: [routes.search, "/books"] },
   { key: "stores", prefixes: [routes.stores] },
   { key: "cart", prefixes: [routes.cart] },
-  { key: "me", prefixes: [routes.account, routes.shelf, routes.help] },
+  { key: "me", prefixes: [routes.account, routes.shelf, routes.help, routes.forgotPassword] },
 ];
 
 const READER_LINKS: Rule<ReaderLink>[] = [

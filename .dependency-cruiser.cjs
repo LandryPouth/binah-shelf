@@ -63,6 +63,20 @@ module.exports = {
       from: { path: '^apps/api' },
       to: { path: '^packages/ui' },
     },
+    {
+      name: 'identity-public-only',
+      comment: 'Les autres modules de l\'API n\'utilisent que identity/public (gardes, @CurrentUser, SessionUser) — epic 02.',
+      severity: 'error',
+      from: { path: '^apps/api/(src|test)/', pathNot: '^apps/api/(src/identity/|src/app\\.module|test/identity/)' },
+      to: { path: '^apps/api/src/identity/', pathNot: '^apps/api/src/identity/public/' },
+    },
+    {
+      name: 'identity-no-domain',
+      comment: 'identity ne dépend que de prisma, common et packages/shared — jamais du catalogue ni d\'un autre domaine.',
+      severity: 'error',
+      from: { path: '^apps/api/src/identity/' },
+      to: { path: '^apps/api/src/', pathNot: '^apps/api/src/(identity|prisma|common|generated)/' },
+    },
     { name: 'no-circular', severity: 'error', from: {}, to: { circular: true } },
   ],
   options: {

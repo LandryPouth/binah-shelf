@@ -6,8 +6,8 @@ import type { AbstractIntlMessages } from "next-intl";
  * seller's and the admin's copy never reach an anonymous reader's page.
  */
 export const CLIENT_NAMESPACES = {
-  /** Every page: the reader bar, the offline pill and the error boundaries. */
-  root: ["app", "shell", "nav", "states"],
+  /** Every page: the reader bar, the offline pill, the error boundaries and the global overlays (auth modal). */
+  root: ["app", "shell", "nav", "states", "auth"],
   /** /seller/*: the seller bar replaces the reader's. */
   seller: ["app", "shell", "sellerNav", "states"],
 } as const;

@@ -36,6 +36,16 @@ Validation focus:
 - **Sessions in httpOnly cookies, through a same-origin rewrite.** Cookies set by the API on `/api/v1/*` of the web origin are first-party. That avoids Bethl's `SameSite=None` cross-site cookies, and the page never holds a token. The rewrite is the assumption this story tests.
 - **Access tokens are short, refresh tokens rotate.** The access JWT lasts 15 min. The refresh token is opaque, stored hashed per `Session` row, so the account page (02-06) can list and revoke devices. Rotation and reuse detection come in 02-02.
 - **Login timing.** An unknown email still runs one hash verification against a fixed dummy hash (Bethl `auth.timing.spec`).
+- **Library: `@nestjs/authentication` 0.1.8.** JWT access cookie plus rotating refresh-token families, cookie mode, CSRF through `app.enableCsrfProtection({ trustedOrigins })`. Passwords use its scrypt hasher (`$scrypt$`), not argon2: one dependency less, and the library verifies and rehashes itself.
+- **A `RefreshToken` table besides `Session`.** One `Session` row is one token family (a signed-in device); each rotated token is its own hashed row. Revocation sits on the session, so a successor saved after a revoke is revoked too.
+- **No foreign key from `Session.userId` to `User`.** The library writes the family before the app can attach it; the cleanup of a deleted user's sessions is done in code (`afterAll` in the e2e, the delete in 02-06).
+- **Login limiter per email, on top of the IP throttle.** Five failures per minute per lower-cased email answer 429; another email from the same client is not blocked.
+- **CSRF: origin check on every state-changing request.** `FRONTEND_URL` lists every web origin (comma-separated); any other origin is refused with 403. The emulator's `http://10.0.2.2:3100` must be listed when testing on Android.
+- **Sessions end 180 days after sign-in at the latest**, whatever the use (the family's absolute end); 30 days without use end it earlier.
+- **Avatar: the reader's initials** (`lib/initials.ts`), on the round avatar of the bar; signed out, the icon opens the sign-in modal.
+- **Auth in a modal, not on pages (user, 2026-11-28).** A global overlay model driven by the address (`?modal=` for dialogs, `?sheet=` for side panels), mounted once in the root layout, opened and closed with `router.push(…, { scroll: false })` so back closes it. `Overlay` (packages/ui) gained `placement="center" | "side"`: a dialog or a right-hand panel on desktop, the same bottom drawer on mobile. `/login` and `/signup` remain as redirects to `/?modal=…&next=…`, so old links and private pages keep working. Already signed in: the redirect goes straight to `next`, and the modal never opens.
+- **No visible close button on global overlays (user, 2026-11-28).** Escape, the backdrop and the drawer handle close them; a close button stays for the keyboard and screen readers, drawn only when it has focus.
+- **One set of rules, shared.** Name, email and password rules live in `packages/shared/src/accounts.ts` (zod) and are read by the API DTOs and the web forms alike.
 - **Roles.** `role` is a single enum on `User` (`READER`, `SELLER`, `ADMIN`): rule C3 names three roles and no one holds two at once. A seller still reads and buys.
 
 ## Test Plan
@@ -52,12 +62,12 @@ Validation focus:
 | 2 | sign-in, `/me` | `apps/api/test/auth.e2e-spec.ts::login then me` |
 | 3 | no enumeration | `apps/api/test/auth.e2e-spec.ts::unknown email and wrong password answer alike`; `apps/api/src/identity/auth.timing.spec.ts` |
 | 4 | email taken | `apps/api/test/auth.e2e-spec.ts::409 EMAIL_TAKEN` |
-| 5 | short password | `apps/api/test/auth.e2e-spec.ts::400 naming password`; `apps/web/__tests__/auth-forms.test.tsx` |
+| 5 | short password | `apps/api/test/auth.e2e-spec.ts::400 naming password`; `apps/web/__tests__/auth-modal.test.tsx::a 7-character password is refused under the field…` |
 | 6 | throttling | `apps/api/test/auth.e2e-spec.ts::429 after five failures` |
 | 7 | tokens never readable | `apps/api/test/auth.e2e-spec.ts::no token in bodies, cookies httpOnly` |
-| 8 | `next` stays on site | `apps/web/__tests__/safe-next.test.ts` |
+| 8 | `next` stays on site | `apps/web/__tests__/safe-next.test.ts`; `apps/web/__tests__/auth-modal.test.tsx`; `apps/web/__tests__/auth-redirect.test.ts` |
 | 9 | no email or password in logs | `apps/api/test/auth.e2e-spec.ts::credentials never logged` |
-| 10 | boards at both widths, keyboard | `cdt` + emulator check, recorded in `## Result` |
+| 10 | boards at both widths, keyboard | `apps/web/__tests__/auth-modal.test.tsx` (dialog / drawer); `packages/ui/src/components/overlay.test.tsx`; `cdt` + emulator check, recorded in `## Result` |
 
 ## Commands
 

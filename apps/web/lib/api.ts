@@ -1,4 +1,15 @@
-import { createApiClient } from "@binah/openapi-client";
+import { type ApiClient, createApiClient } from "@binah/openapi-client";
+import { cookies } from "next/headers";
+import { apiUrl } from "./api-url";
 
-/** Server-side client of the Binah Shelf API (`API_URL`, the NestJS app on port 8000 in dev). */
-export const api = createApiClient(process.env.API_URL ?? "http://localhost:8000");
+/** Server-side client of the Binah Shelf API, for public data. */
+export const api = createApiClient(apiUrl());
+
+/**
+ * A server-side client that speaks for the visitor: it forwards their cookies, so the
+ * API sees their session. Never pass its answers' cookies or tokens to the page.
+ */
+export async function visitorApi(): Promise<ApiClient> {
+  const cookie = (await cookies()).toString();
+  return createApiClient(apiUrl(), cookie ? { headers: { cookie } } : undefined);
+}

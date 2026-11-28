@@ -16,38 +16,41 @@ A reader creates an account with a name, an email and a password, and is signed 
 - Web:
   - `next.config` rewrites `/api/v1/:path*` to `${API_URL}/v1/:path*`, so the cookies are first-party;
   - server components forward the incoming `cookie` header when they call the API (`apps/web/lib/api.ts`).
-- Pages `/login` and `/signup`:
-  - built on the boards Connexion, Connexion-mobile and Connexion-inscription-mobile: one page, the two forms (« Bon retour » / « Première fois ») side by side on desktop, a switch on mobile;
+- Sign-in and sign-up in a modal over the current page, not on pages of their own (user, 2026-11-28):
+  - opened by the address, `?modal=login|signup&next=/path`, through the global overlay model (`apps/web/lib/overlays.ts`, mounted once in the root layout); back closes it;
+  - a centred dialog on desktop, a bottom drawer on mobile, with no visible close button (Escape, the backdrop or the handle close it); built on the boards Connexion, Connexion-mobile and Connexion-inscription-mobile, redrawn as the modal on 2026-11-28;
+  - the two forms (« Bon retour » / « Première fois ») swap inside the modal;
   - client validation mirrors the server's, but the server decides;
-  - after success, go to `next` (a same-site path only) or `/`.
+  - after success, go to `next` (a same-site path only) or stay on the page, signed in;
+  - `/login` and `/signup` stay as addresses: they redirect to `/?modal=…&next=…`.
 - The bar's account icon: once signed in, it shows the reader's initial on the round avatar; signed out, it leads to `/login`.
 - Login is throttled (Nest throttler, stricter than the default: 5 attempts per minute per IP and email).
 - French messages through next-intl.
 
 ## Acceptance Criteria
 
-- [ ] Given no account for `aicha@example.com`, when the reader submits the sign-up form with a name, that email and an 8-character password, then a `User` exists with a hashed password (never the plain one), the response sets httpOnly `access_token` and `refresh_token` cookies, and the browser lands on `/` signed in.
-- [ ] Given an existing account, when the reader signs in with the right email (any case) and password, then they are signed in and `GET /v1/auth/me` answers their name, email and role `READER`.
-- [ ] Given a wrong password or an unknown email, when the reader signs in, then the API answers 401 `INVALID_CREDENTIALS` with the same message and a similar response time for both cases (no account enumeration).
-- [ ] Given an email already used, when someone signs up with it, then the API answers 409 `EMAIL_TAKEN` and no second user is created.
-- [ ] Given a password of 7 characters, when submitted, then the API answers 400 `VALIDATION_FAILED` naming `password`, and the form shows the French message under the field.
-- [ ] Given six failed logins within a minute for one email, when a sixth is tried, then the API answers 429.
-- [ ] Given a signed-in reader, when the page reads `document.cookie`, then neither token is visible (httpOnly), and no token appears in any response body.
-- [ ] Given `/login?next=https://evil.example`, when the reader signs in, then they land on `/`, not on the outside URL.
-- [ ] Given a sign-up or login request, when it is logged, then neither the email nor the password appears in the log output.
-- [ ] Given `/login` at 390 px and 1440 px, when rendered, then it matches the Connexion boards and every field and button is reachable with the keyboard; on the Android emulator the virtual keyboard does not hide the submit button.
+- [x] Given no account for `aicha@example.com`, when the reader submits the sign-up form with a name, that email and an 8-character password, then a `User` exists with a hashed password (never the plain one), the response sets httpOnly `access_token` and `refresh_token` cookies, and the reader stays on the page they were on, signed in.
+- [x] Given an existing account, when the reader signs in with the right email (any case) and password, then they are signed in and `GET /v1/auth/me` answers their name, email and role `READER`.
+- [x] Given a wrong password or an unknown email, when the reader signs in, then the API answers 401 `INVALID_CREDENTIALS` with the same message and a similar response time for both cases (no account enumeration).
+- [x] Given an email already used, when someone signs up with it, then the API answers 409 `EMAIL_TAKEN` and no second user is created.
+- [x] Given a password of 7 characters, when submitted, then the API answers 400 `VALIDATION_FAILED` naming `password`, and the form shows the French message under the field.
+- [x] Given six failed logins within a minute for one email, when a sixth is tried, then the API answers 429.
+- [x] Given a signed-in reader, when the page reads `document.cookie`, then neither token is visible (httpOnly), and no token appears in any response body.
+- [x] Given `/login?next=https://evil.example` (or `?modal=login&next=https://evil.example`), when the reader signs in, then they stay on this site, never on the outside URL.
+- [x] Given a sign-up or login request, when it is logged, then neither the email nor the password appears in the log output.
+- [x] Given the sign-in modal at 390 px and 1440 px, when rendered, then it matches the Connexion boards (dialog on desktop, drawer on mobile) and every field and button is reachable with the keyboard; on the Android emulator the virtual keyboard does not hide the submit button.
 
 ## Edge Cases
 
 - Email with spaces or capitals → trimmed and lower-cased before checking and storing.
-- Sign-up while already signed in → `/login` and `/signup` redirect to `/`.
+- Already signed in → `/login` and `/signup` redirect to `next` (or `/`), and `?modal=login|signup` sends the reader on without opening the modal.
 - Name: 1–80 characters, trimmed; emoji allowed.
 - Password longer than 128 characters → 400. The cap keeps hashing bounded.
 - The access token signing secret is missing from `.env` → the API refuses to start, with a clear message.
 
 ## UX
 
-Boards: Connexion, Connexion-mobile, Connexion-inscription-mobile. The Google and Facebook buttons of the boards are not rendered yet (story 02-05). « Mot de passe oublié ? » links to `/forgot-password`, a full-height « à venir » state until story 02-04.
+Boards: Connexion, Connexion-mobile, Connexion-inscription-mobile. The Google and Facebook buttons of the boards are not rendered yet (story 02-05). « Mot de passe oublié ? » (in the modal) links to `/forgot-password`, a full-height « à venir » state until story 02-04.
 
 ## Out of Scope
 

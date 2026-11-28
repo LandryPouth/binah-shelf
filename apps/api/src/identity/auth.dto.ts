@@ -1,0 +1,49 @@
+import { ApiProperty } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import { IsEmail, IsString, Length, MaxLength } from 'class-validator';
+
+const trim = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim() : value;
+const normaliseEmail = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim().toLowerCase() : value;
+
+export const PASSWORD_MIN = 8;
+/** Bounds the hashing work a request can ask for. */
+export const PASSWORD_MAX = 128;
+export const NAME_MAX = 80;
+
+export class LoginDto {
+  @ApiProperty({ example: 'aicha@example.com' })
+  @Transform(normaliseEmail)
+  @IsEmail()
+  @MaxLength(254)
+  email: string;
+
+  @ApiProperty({ minLength: PASSWORD_MIN, maxLength: PASSWORD_MAX })
+  @IsString()
+  @Length(PASSWORD_MIN, PASSWORD_MAX)
+  password: string;
+}
+
+export class RegisterDto extends LoginDto {
+  @ApiProperty({ example: 'Aïcha Bello', minLength: 1, maxLength: NAME_MAX })
+  @Transform(trim)
+  @IsString()
+  @Length(1, NAME_MAX)
+  name: string;
+}
+
+export enum UserRoleDto {
+  READER = 'READER',
+  SELLER = 'SELLER',
+  ADMIN = 'ADMIN',
+}
+
+/** The signed-in user: what `/v1/auth/me`, sign-up and sign-in answer. Never a token. */
+export class SessionUserDto {
+  @ApiProperty({ format: 'uuid' }) id: string;
+  @ApiProperty({ example: 'Aïcha Bello' }) name: string;
+  @ApiProperty({ example: 'aicha@example.com' }) email: string;
+  @ApiProperty({ enum: UserRoleDto, enumName: 'UserRole' }) role: UserRoleDto;
+  @ApiProperty() emailVerified: boolean;
+}

@@ -7,11 +7,16 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { activeReaderLink, activeReaderTab, currentPathOf, isHome, routes } from "@/lib/navigation";
+import { initialsOf } from "@/lib/initials";
+import { modalHref } from "@/lib/overlays";
+
+/** What the bars show of the signed-in reader: never more than their name. */
+export type ShellUser = { name: string };
 
 // The cart arrives with epic 07; until then it is empty.
 const CART_COUNT = 0;
 
-export function ReaderTopNav() {
+export function ReaderTopNav({ user = null }: { user?: ShellUser | null }) {
   const t = useTranslations("nav");
   const pathname = usePathname();
   return (
@@ -36,12 +41,16 @@ export function ReaderTopNav() {
       sell={{ href: routes.seller, label: t("sell") }}
       shelf={{ href: routes.shelf, label: t("shelf") }}
       cart={{ href: routes.cart, label: t("cart", { count: CART_COUNT }), count: CART_COUNT }}
-      account={{ href: routes.account, label: t("account") }}
+      account={
+        user
+          ? { href: routes.account, label: t("accountOf", { name: user.name }), initials: initialsOf(user.name) }
+          : { href: modalHref(currentPathOf(pathname), "", "login"), label: t("signIn") }
+      }
     />
   );
 }
 
-export function ReaderTabBar() {
+export function ReaderTabBar({ user = null }: { user?: ShellUser | null }) {
   const t = useTranslations("nav");
   const pathname = usePathname();
   return (
@@ -62,7 +71,7 @@ export function ReaderTabBar() {
           count: CART_COUNT,
           countLabel: t("cartCount", { count: CART_COUNT }),
         },
-        { key: "me", href: routes.account, label: t("tabs.me"), icon: <PersonIcon /> },
+        { key: "me", href: user ? routes.account : modalHref(currentPathOf(pathname), "", "login"), label: t("tabs.me"), icon: <PersonIcon /> },
       ]}
     />
   );

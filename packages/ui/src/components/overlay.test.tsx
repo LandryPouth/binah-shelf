@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { setViewport } from "../test/viewport.ts";
 import { Overlay } from "./overlay.tsx";
 
-function Harness() {
+function Harness({ placement }: { placement?: "center" | "side" }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -18,6 +18,7 @@ function Harness() {
         title="Adresses"
         description="Vos adresses de livraison"
         closeLabel="Fermer"
+        placement={placement}
         footer={<button type="button">Ajouter une adresse</button>}
       >
         <p>Maison · Bastos</p>
@@ -57,8 +58,8 @@ describe("Overlay", () => {
     expect(screen.getByText("Maison · Bastos")).toBeVisible();
   });
 
-  it("drawer close button is reachable by keyboard and closes", async () => {
-    setViewport(390);
+  it.each([390, 1440])("the hidden close button is reachable by keyboard and closes (%i px)", async (width) => {
+    setViewport(width);
     render(<Harness />);
     const { user, trigger, dialog } = await openOverlay();
     const close = screen.getByRole("button", { name: "Fermer" });
@@ -69,17 +70,27 @@ describe("Overlay", () => {
     await waitFor(() => expect(document.activeElement).toBe(trigger));
   });
 
+  it("placement side: a full-height panel on the right on desktop, the same drawer on mobile", async () => {
+    setViewport(1440);
+    const { unmount } = render(<Harness placement="side" />);
+    const { dialog } = await openOverlay();
+    expect(dialog).toHaveAttribute("data-overlay-mode", "panel");
+    expect(dialog).toHaveClass("right-0", "h-full", "rounded-l-dialog");
+    unmount();
+    setViewport(390);
+    render(<Harness placement="side" />);
+    const opened = await openOverlay();
+    expect(opened.dialog).toHaveAttribute("data-overlay-mode", "drawer");
+  });
+
   it("renders dialog on desktop", async () => {
     setViewport(1440);
     render(<Harness />);
     const { dialog } = await openOverlay();
     expect(dialog).toHaveAttribute("data-overlay-mode", "dialog");
     expect(dialog.querySelector('[data-slot="drawer-handle"]')).toBeNull();
-    const close = screen.getByRole("button", { name: "Fermer" });
-    expect(close).toBeVisible();
-    // 44 px touch target: a 768 px tablet gets the dialog, by finger
-    expect(close.className.split(/\s+/)).toContain("size-11");
-    expect(close.className.split(/\s+/)).not.toContain("size-7");
+    // No close button drawn at any width (2026-11-28): Escape and the backdrop close.
+    expect(screen.getByRole("button", { name: "Fermer" }).className.split(/\s+/)).toContain("sr-only");
     expect(screen.getByText("Vos adresses de livraison")).toBeVisible();
   });
 

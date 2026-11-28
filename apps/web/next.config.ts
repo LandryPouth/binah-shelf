@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
+import { apiUrl } from "./lib/api-url.ts";
 import { pageExtensions } from "./lib/page-extensions.ts";
 
 const withNextIntl = createNextIntlPlugin();
@@ -11,6 +12,11 @@ const nextConfig: NextConfig = {
   // Dev only: the Android emulator reaches the dev server through 10.0.2.2. Without this, Next
   // refuses its dev resources and the page never hydrates (no tap works). Ignored by `next build`.
   allowedDevOrigins: ["10.0.2.2"],
+  // The browser calls the API on the site's own origin, so its session cookies are
+  // first-party (httpOnly, SameSite=Lax) and the page never holds a token.
+  async rewrites() {
+    return [{ source: "/api/v1/:path*", destination: `${apiUrl()}/v1/:path*` }];
+  },
 };
 
 export default withNextIntl(nextConfig);

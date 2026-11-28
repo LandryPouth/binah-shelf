@@ -3,7 +3,9 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { Geist, Geist_Mono, Instrument_Serif } from "next/font/google";
 import "@binah/ui/globals.css";
 import { cn } from "@binah/ui/lib/utils";
+import { GlobalOverlays } from "@/components/overlays/global-overlays";
 import { ClientMessages } from "@/components/shell/client-messages";
+import { getSessionUser } from "@/lib/session";
 
 // The three typefaces of docs/design/tokens.md, exposed as the CSS variables that
 // packages/ui maps to `font-sans`, `font-serif` and `font-mono`.
@@ -19,11 +21,14 @@ export async function generateMetadata(): Promise<Metadata> {
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const locale = await getLocale();
+  const [locale, user] = await Promise.all([getLocale(), getSessionUser()]);
   return (
     <html lang={locale} className={cn("font-sans antialiased", fontSans.variable, fontSerif.variable, fontMono.variable)}>
       <body>
-        <ClientMessages segment="root">{children}</ClientMessages>
+        <ClientMessages segment="root">
+          {children}
+          <GlobalOverlays signedIn={user !== null} />
+        </ClientMessages>
       </body>
     </html>
   );
