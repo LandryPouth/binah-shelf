@@ -49,3 +49,29 @@ approved by: Landry Pouth
 ## Readiness
 
 ready — boundaries approved; commission (10 %) and auth (BeThl model) decided on 27/11/2026, neither touched by this epic.
+
+## Exécution
+
+Lancée le 27/11/2026 avec `/epic-run` (jusqu'à 4 agents), close le 28/11/2026. Chaque story : implémenteur,
+relecteur adversarial neuf, correcteur, re-relecture, clôture, PR fusionnée sur `develop` après CI verte.
+
+| Story | PR | Relecture | Fait marquant |
+|---|---|---|---|
+| 01-01 | #3 | 2 tours (tour 1 : 2 P1 turbo/dependency-cruiser) | squelette bout en bout : page livre servie par l'API |
+| 01-02 | #4 | 1 tour, 8 P2 | tokens, polices, logo ; `check-tokens` |
+| 01-05 | #5 | 3 tours (logs en liste blanche, différenciateur OpenAPI maison) | conventions `/v1`, `requestId`, logs sans données personnelles |
+| 01-03 | #6 | 2 tours (confirmation mobile non testée, mouvement réduit) | un seul overlay : drawer en mobile, fenêtre sur PC |
+| 01-04 | #7 | 1 tour, 10 P2 | coquilles, navigation « signet », recherche en îlots, états |
+
+Décisions de l'humain pendant l'epic (27–28/11) : jamais de modale sur mobile (confirmations comprises),
+navigation « signet » et recherche centrée sans bordure, « Panier » partout, « Mes livres » côté vendeur,
+texte de la page d'erreur, recherche en direct (liste déroulante PC, drawer mobile) pour l'epic 06.
+
+Contrôle sur émulateur Android (Pixel 8, Chrome) le 28/11 : accueil, page livre, espace vendeur, 404,
+galerie `/design` (drawer, confirmation en drawer) — rendu et taps corrects, aucune barre de défilement
+horizontale. En dev, l'émulateur exige `allowedDevOrigins: ["10.0.2.2"]` (ajouté), sinon la page ne
+s'hydrate pas. Aucun champ de saisie n'existe encore en mobile : le test du clavier virtuel est reporté à
+la première story qui en ajoute un (recherche, epic 06), avec la barre d'onglets masquée clavier levé.
+
+Reste à faire par un humain : DSN Sentry avant tout déploiement (carte Trello « Vos actions »), valider le
+rayon des boutons (16 px) et les couleurs des tuiles bento.
