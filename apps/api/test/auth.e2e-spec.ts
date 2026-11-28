@@ -278,7 +278,10 @@ describe('/v1/auth', () => {
       .send({ name: 'Awa', email: address, password: READER_PASS })
       .expect(201);
     const from = (ip: string) =>
-      http().post('/v1/auth/login').set('x-forwarded-for', ip);
+      http()
+        .post('/v1/auth/login')
+        .set('x-binah-client-ip', ip)
+        .set('x-binah-edge', 'test-only-edge-proof');
     for (let i = 0; i < 5; i++)
       await from('203.0.113.7')
         .send({ email: address, password: 'wrong-password' })

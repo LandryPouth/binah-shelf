@@ -9,6 +9,8 @@ const MAX_KEYS = 50_000;
  * Failed sign-ins, counted per client address and email (spec: « per IP and email »).
  * Only failures count, so a reader signing in again and again is never blocked, and
  * junk attempts from elsewhere cannot lock the owner out from their own address.
+ * An attempt is counted when it starts, before the slow password check, and forgiven
+ * when it succeeds: parallel requests cannot all slip past the limit.
  * In memory, like the throttler's storage: one API instance.
  */
 export class LoginFailures {
@@ -23,18 +25,22 @@ export class LoginFailures {
     return createHash('sha256').update(`${ip}\n${email}`).digest('base64url');
   }
 
-  isBlocked(key: string, now = Date.now()): boolean {
+  /** Counts an attempt starting now; false when the limit is already reached. */
+  begin(key: string, now = Date.now()): boolean {
     const window = this.current(key, now);
-    return window !== undefined && window.count >= this.limit;
-  }
-
-  recordFailure(key: string, now = Date.now()): void {
-    const window = this.current(key, now);
+    if (window && window.count >= this.limit) return false;
     if (window) window.count += 1;
     else {
       if (this.windows.size >= MAX_KEYS) this.prune(now);
       this.windows.set(key, { count: 1, until: now + this.windowMs });
     }
+    return true;
+  }
+
+  /** The attempt succeeded: it was not a failure after all. */
+  forgive(key: string, now = Date.now()): void {
+    const window = this.current(key, now);
+    if (window && window.count > 0) window.count -= 1;
   }
 
   private current(key: string, now: number) {

@@ -12,7 +12,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
-import { SkipThrottle, Throttle } from '@nestjs/throttler';
+import { Throttle } from '@nestjs/throttler';
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
@@ -100,9 +100,6 @@ export class AuthController {
   }
 
   @Get('me')
-  // Asked by the web server on every page it renders, from its own address: under the
-  // per-client limit, all visitors would share one bucket. A cookie-checked read.
-  @SkipThrottle()
   @UseGuards(JwtAuthGuard)
   @ApiOkResponse({ type: SessionUserDto })
   @ApiUnauthorizedResponse({

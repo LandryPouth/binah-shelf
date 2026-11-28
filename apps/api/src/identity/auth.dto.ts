@@ -15,7 +15,8 @@ export const NAME_MAX = 80;
 class EmailDto {
   @ApiProperty({ example: 'aicha@example.com' })
   @Transform(normaliseEmail)
-  @IsEmail()
+  // ASCII local part: what the database's lower() and JS agree on (User_email_lower_check).
+  @IsEmail({ allow_utf8_local_part: false })
   @MaxLength(254)
   email: string;
 }

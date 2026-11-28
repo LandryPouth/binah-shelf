@@ -38,11 +38,17 @@ Independent STRICT review (2026-11-28): fail, 1 P0, 4 P1, 8 P2, 1 P3 — all fix
 - P2 scrypt memory → recorded in Decisions, open for the user (Human to-do).
 - P3 `API_URL` read at build time → documented in `apps/web/.env.example`.
 
+Independent STRICT review, round 2 (2026-11-28): fail, 1 P0, 1 P1, 3 P2, 6 P3.
+- P0, round 1's address fix did not hold: Next's rewrite appends nothing to `X-Forwarded-For`, so honest visitors still shared one bucket and a forged header picked a fresh one → the web names the visitor with a shared proof (`EDGE_PROXY_SECRET`, `proxy.ts`, `lib/edge.ts`), the API trusts only that; checked through the real rewrite.
+- P1, the throttler wiring had no test → `test/identity/rate-limits.e2e-spec.ts` (own app with low limits): two visitors, two buckets; an address claimed without proof picks none; the login cap per address.
+- P2: attempts counted before the password check (parallel attempts cannot pass the limit); IPv6 /64, ports and IPv4-mapped addresses normalised; every page renders per request (recorded in Decisions).
+- P3: `/me` throttled again (now per visitor); `TRUST_PROXY_HOPS` must be a whole number (refused at startup); ASCII-only email local part (agrees with the lower-case check); plan text corrected (close with replace, shared rules). Left: closing leaves an equal history entry (Back then stays on the page once); eviction past 50 000 keys scans the map; no negative fixtures for the dependency-cruiser rules (the identity rule was shown to fire by hand); server renders of public data (`api`) still share the web server's bucket.
+
 Known for 02-02: the refresh cookie is scoped to `/api/v1/auth`, so a server render of a page never receives it; the silent refresh has to run through the `/api/v1/auth/refresh` route (client) or the cookie path has to change.
 
 ## Human to-do
 
-- [ ] (before: deploy) Set `TRUST_PROXY_HOPS` on the production API to the number of proxies in front of it (measure the `X-Forwarded-For` chain first); left at 0, every visitor shares one rate limit.
+- [ ] (before: deploy) Set the same `EDGE_PROXY_SECRET` on the web (Vercel) and the API (Render); without it every visitor shares one rate limit. On Render, `TRUST_PROXY_HOPS=1` for direct calls (check the `X-Forwarded-For` chain first).
 - [ ] (before: deploy) Confirm the password hashing cost: scrypt logN 17 needs an API instance of at least 1 GB, or switch to logN 16.
 - [ ] (before: deploy) `FRONTEND_URL` lists every web origin; `NODE_ENV=production` and `API_URL` set before `next build`.
 - [ ] (before: next-story) In the main checkout, `apps/api/.env`: `JWT_SECRET` of at least 32 bytes (`openssl rand -base64 48`), or the API refuses to start.
@@ -52,4 +58,4 @@ Known for 02-02: the refresh cookie is scoped to `/api/v1/auth`, so a server ren
 - Code: revert the merge commit.
 - Data: the migrations only add objects. Down script (dev or test database only):
   `DROP TABLE "RefreshToken", "Session", "User"; DROP TYPE "Role";` then delete the two rows of `_prisma_migrations` (`20261128120000_accounts`, `20261128160000_accounts_hardening`).
-- Config: `JWT_SECRET`, `TRUST_PROXY_HOPS`, `LOGIN_IP_LIMIT` can stay; nothing reads them after a revert.
+- Config: `JWT_SECRET`, `EDGE_PROXY_SECRET`, `TRUST_PROXY_HOPS`, `LOGIN_IP_LIMIT` can stay; nothing reads them after a revert.

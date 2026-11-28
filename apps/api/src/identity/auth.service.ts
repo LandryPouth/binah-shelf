@@ -79,15 +79,13 @@ export class AuthService {
     userAgent?: string,
   ): Promise<SignedIn> {
     const attempt = LoginFailures.key(clientIp, email);
-    if (this.failures.isBlocked(attempt)) throw new ThrottlerException();
+    if (!this.failures.begin(attempt)) throw new ThrottlerException();
     const user = await this.prisma.user.findFirst({
       where: { email, deletedAt: null },
     });
     const valid = await this.passwords.verify(password, user?.passwordHash);
-    if (!user || !valid) {
-      this.failures.recordFailure(attempt);
-      throw invalidCredentials();
-    }
+    if (!user || !valid) throw invalidCredentials();
+    this.failures.forgive(attempt);
     if (user.passwordHash && this.passwords.needsRehash(user.passwordHash)) {
       await this.prisma.user.update({
         where: { id: user.id },
