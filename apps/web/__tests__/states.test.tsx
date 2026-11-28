@@ -8,6 +8,7 @@ const notFound = vi.fn(() => {
 });
 vi.mock("next/navigation", () => ({
   usePathname: () => "/nope",
+  useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ refresh: vi.fn() }),
   notFound: () => notFound(),
 }));

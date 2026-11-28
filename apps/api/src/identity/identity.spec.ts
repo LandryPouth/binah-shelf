@@ -12,7 +12,7 @@ describe('readIdentityConfig', () => {
     ).toThrow(/32 bytes/);
   });
 
-  it('uses Secure cookies everywhere but development and tests', () => {
+  it('uses Secure cookies everywhere but development and tests, an unset NODE_ENV included', () => {
     expect(
       readIdentityConfig({ JWT_SECRET: signingKey, NODE_ENV: 'production' })
         .secureCookies,
@@ -25,8 +25,13 @@ describe('readIdentityConfig', () => {
       readIdentityConfig({ JWT_SECRET: signingKey, NODE_ENV: 'development' })
         .secureCookies,
     ).toBe(false);
+    expect(
+      readIdentityConfig({ JWT_SECRET: signingKey, NODE_ENV: 'test' })
+        .secureCookies,
+    ).toBe(false);
+    // `node dist/main.js` without NODE_ENV is a deploy: fail closed.
     expect(readIdentityConfig({ JWT_SECRET: signingKey }).secureCookies).toBe(
-      false,
+      true,
     );
   });
 });

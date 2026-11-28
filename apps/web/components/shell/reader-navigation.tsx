@@ -4,7 +4,7 @@ import { CartIcon, HomeIcon, PersonIcon, SearchIcon, StoreIcon } from "@binah/ui
 import { TabBar } from "@binah/ui/components/tab-bar";
 import { TopNav } from "@binah/ui/components/top-nav";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { activeReaderLink, activeReaderTab, currentPathOf, isHome, routes } from "@/lib/navigation";
 import { initialsOf } from "@/lib/initials";
@@ -19,6 +19,7 @@ const CART_COUNT = 0;
 export function ReaderTopNav({ user = null }: { user?: ShellUser | null }) {
   const t = useTranslations("nav");
   const pathname = usePathname();
+  const search = useSearchParams().toString();
   return (
     <TopNav
       linkAs={Link}
@@ -44,7 +45,7 @@ export function ReaderTopNav({ user = null }: { user?: ShellUser | null }) {
       account={
         user
           ? { href: routes.account, label: t("accountOf", { name: user.name }), initials: initialsOf(user.name) }
-          : { href: modalHref(currentPathOf(pathname), "", "login"), label: t("signIn") }
+          : { href: modalHref(currentPathOf(pathname), search, "login"), label: t("signIn") }
       }
     />
   );
@@ -53,6 +54,8 @@ export function ReaderTopNav({ user = null }: { user?: ShellUser | null }) {
 export function ReaderTabBar({ user = null }: { user?: ShellUser | null }) {
   const t = useTranslations("nav");
   const pathname = usePathname();
+  // The page's own query stays under the modal and after sign-in (`/search?q=amal`).
+  const search = useSearchParams().toString();
   return (
     <TabBar
       linkAs={Link}
@@ -71,7 +74,7 @@ export function ReaderTabBar({ user = null }: { user?: ShellUser | null }) {
           count: CART_COUNT,
           countLabel: t("cartCount", { count: CART_COUNT }),
         },
-        { key: "me", href: user ? routes.account : modalHref(currentPathOf(pathname), "", "login"), label: t("tabs.me"), icon: <PersonIcon /> },
+        { key: "me", href: user ? routes.account : modalHref(currentPathOf(pathname), search, "login"), label: t("tabs.me"), icon: <PersonIcon /> },
       ]}
     />
   );

@@ -32,6 +32,13 @@ module.exports = {
       to: { path: DATABASE_CLIENTS },
     },
     {
+      name: 'auth-library-in-identity-only',
+      comment: 'Epic 02 : seuls les internes de identity parlent à @nestjs/authentication ; les autres modules passent par identity/public.',
+      severity: 'error',
+      from: { path: '^apps/api/(src|test)/', pathNot: '^apps/api/(src|test)/identity/' },
+      to: { path: ['(^|/)node_modules/@nestjs/authentication/', '^@nestjs/authentication($|/)'] },
+    },
+    {
       name: 'web-no-api',
       severity: 'error',
       from: { path: '^apps/web' },
@@ -84,6 +91,6 @@ module.exports = {
     // walked: its internals are not ours to lint.
     doNotFollow: { path: '(^|/)(node_modules|generated)/' },
     tsPreCompilationDeps: true,
-    exclude: { path: '(^|/)(dist|\\.next)/' },
+    exclude: { path: '^(apps|packages)/[^/]+/(dist|\\.next)/' },
   },
 };

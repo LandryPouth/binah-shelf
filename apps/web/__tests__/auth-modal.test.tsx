@@ -68,10 +68,12 @@ describe("AuthModal", () => {
     );
   });
 
-  it("closing removes the modal and its next from the address", async () => {
+  it("closing removes the modal and its next from the address, without a history entry", async () => {
     openAt("q=amal&modal=login&next=%2Fcart");
     fireEvent.keyDown(await screen.findByRole("dialog"), { key: "Escape" });
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/books/les-impatientes?q=amal", { scroll: false }));
+    // Replaced, not pushed: Back after closing never reopens the modal.
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/books/les-impatientes?q=amal", { scroll: false }));
+    expect(push).not.toHaveBeenCalled();
   });
 
   it("a 7-character password is refused under the field, in French, without calling the API", async () => {

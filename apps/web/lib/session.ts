@@ -1,6 +1,10 @@
 import type { ApiClient, SessionUser } from "@binah/openapi-client";
+import { cookies } from "next/headers";
 import { cache } from "react";
 import { visitorApi } from "./api";
+
+/** Set by the API (httpOnly); only its presence is read here, never its value. */
+const ACCESS_COOKIE = "access_token";
 
 /**
  * The signed-in reader, from `/v1/auth/me` with the visitor's cookies, or null when
@@ -12,8 +16,14 @@ export async function getSessionUser(client?: ApiClient): Promise<SessionUser | 
   return fetchMe(client);
 }
 
-/** Once per request: the root layout and the reader layout both ask. */
-const currentUser = cache(async () => fetchMe(await visitorApi()));
+/**
+ * Once per request: the root layout and the reader layout both ask. No access cookie,
+ * no call: a signed-out visitor costs the API nothing.
+ */
+const currentUser = cache(async () => {
+  if (!(await cookies()).has(ACCESS_COOKIE)) return null;
+  return fetchMe(await visitorApi());
+});
 
 async function fetchMe(client: ApiClient): Promise<SessionUser | null> {
   try {

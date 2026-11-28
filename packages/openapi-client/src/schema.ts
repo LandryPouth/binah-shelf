@@ -300,7 +300,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description RATE_LIMITED: five attempts a minute per email */
+            /** @description RATE_LIMITED: five failures a minute per address and email, 30 attempts a minute per address */
             429: {
                 headers: {
                     [name: string]: unknown;

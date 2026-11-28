@@ -2,7 +2,7 @@
 export interface IdentityConfig {
   /** HS256 secret of the access tokens, 32 bytes or more. */
   accessTokenSecret: string;
-  /** `Secure` cookies everywhere but development and tests (plain http on localhost). */
+  /** `Secure` cookies everywhere but development and tests (plain http on localhost); an unset NODE_ENV counts as production. */
   secureCookies: boolean;
 }
 
@@ -24,7 +24,7 @@ export function readIdentityConfig(
       `JWT_SECRET is missing or shorter than ${MIN_SECRET_BYTES} bytes: set it in apps/api/.env (openssl rand -base64 48)`,
     );
   }
-  const mode = env.NODE_ENV ?? 'development';
+  const mode = env.NODE_ENV;
   return {
     accessTokenSecret: secret,
     secureCookies: mode !== 'development' && mode !== 'test',

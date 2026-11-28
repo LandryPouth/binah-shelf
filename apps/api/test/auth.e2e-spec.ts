@@ -258,6 +258,52 @@ describe('/v1/auth', () => {
       .expect(401);
   }, 30_000);
 
+  it('a short wrong password is a 401 like any wrong one, not a 400', async () => {
+    const address = email('short-login');
+    await http()
+      .post('/v1/auth/register')
+      .send({ name: 'Awa', email: address, password: READER_PASS })
+      .expect(201);
+    const res = await http()
+      .post('/v1/auth/login')
+      .send({ email: address, password: 'mauvais' })
+      .expect(401);
+    expect(res.body.error.code).toBe('INVALID_CREDENTIALS');
+  });
+
+  it('the failure limit is per address and email: the owner still signs in from elsewhere', async () => {
+    const address = email('locked');
+    await http()
+      .post('/v1/auth/register')
+      .send({ name: 'Awa', email: address, password: READER_PASS })
+      .expect(201);
+    const from = (ip: string) =>
+      http().post('/v1/auth/login').set('x-forwarded-for', ip);
+    for (let i = 0; i < 5; i++)
+      await from('203.0.113.7')
+        .send({ email: address, password: 'wrong-password' })
+        .expect(401);
+    await from('203.0.113.7')
+      .send({ email: address, password: READER_PASS })
+      .expect(429);
+    await from('198.51.100.20')
+      .send({ email: address, password: READER_PASS })
+      .expect(200);
+  }, 30_000);
+
+  it('signing in successfully never counts toward the limit', async () => {
+    const address = email('often');
+    await http()
+      .post('/v1/auth/register')
+      .send({ name: 'Awa', email: address, password: READER_PASS })
+      .expect(201);
+    for (let i = 0; i < 7; i++)
+      await http()
+        .post('/v1/auth/login')
+        .send({ email: address, password: READER_PASS })
+        .expect(200);
+  }, 30_000);
+
   it('no token in bodies, cookies httpOnly', async () => {
     const address = email('tokens');
     const register = await http()

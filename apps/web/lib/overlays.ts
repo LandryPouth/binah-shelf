@@ -45,8 +45,11 @@ export function useOverlays() {
   const pathname = usePathname();
   const params = useSearchParams();
   const search = params.toString();
+  // Opening adds a history entry, so Back closes the overlay; closing replaces it, so
+  // Back afterwards never reopens what was just closed.
   const go = useCallback(
-    (changes: Changes) => router.push(withParams(pathname, search, changes), { scroll: false }),
+    (changes: Changes, how: "push" | "replace" = "push") =>
+      router[how](withParams(pathname, search, changes), { scroll: false }),
     [router, pathname, search],
   );
   const raw = params.get("modal");
@@ -59,8 +62,8 @@ export function useOverlays() {
     /** Opens (or switches to) a modal; `extra` adds its own parameters, e.g. `{ next: "/cart" }`. */
     openModal: (name: ModalName, extra: Changes = {}) => go({ ...extra, modal: name }),
     openSheet: (name: SheetName) => go({ sheet: name }),
-    closeModal: () => go(Object.fromEntries(MODAL_PARAMS.map((name) => [name, null]))),
-    closeSheet: () => go(Object.fromEntries(SHEET_PARAMS.map((name) => [name, null]))),
+    closeModal: () => go(Object.fromEntries(MODAL_PARAMS.map((name) => [name, null])), "replace"),
+    closeSheet: () => go(Object.fromEntries(SHEET_PARAMS.map((name) => [name, null])), "replace"),
     /** The current address without the modal's parameters. */
     hrefWithoutModal: () => withParams(pathname, search, Object.fromEntries(MODAL_PARAMS.map((name) => [name, null]))),
   };

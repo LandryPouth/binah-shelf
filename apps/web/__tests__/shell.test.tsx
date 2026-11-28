@@ -3,8 +3,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithIntl } from "./intl";
 
 const pathname = vi.fn(() => "/");
+let search = new URLSearchParams();
 vi.mock("next/navigation", () => ({
   usePathname: () => pathname(),
+  useSearchParams: () => search,
   useRouter: () => ({ refresh: vi.fn() }),
 }));
 
@@ -17,8 +19,9 @@ const { default: SellerLayout } = await import("@/app/(seller)/seller/layout");
 const READER = { name: "Aïcha Ngono" };
 const ACCOUNT = "Mon compte, Aïcha Ngono";
 
-async function renderReader(path: string, user: { name: string } | null = READER) {
+async function renderReader(path: string, user: { name: string } | null = READER, query = "") {
   pathname.mockReturnValue(path);
+  search = new URLSearchParams(query);
   return renderWithIntl(<ReaderShell user={user}><p>page</p></ReaderShell>);
 }
 
@@ -154,6 +157,14 @@ describe("reader shell", () => {
     expect(signIn.querySelector('[data-slot="avatar"]')).toBeNull();
     const tabs = screen.getByRole("navigation", { name: "Navigation mobile" });
     expect(within(tabs).getByRole("link", { name: "Moi" })).toHaveAttribute("href", "/?modal=login");
+  });
+
+  it("signing in from a search keeps the query under the modal and after it", async () => {
+    await renderReader("/search", null, "q=amal");
+    const signIn = within(screen.getByRole("banner")).getByRole("link", { name: "Se connecter" });
+    expect(signIn).toHaveAttribute("href", "/search?q=amal&modal=login");
+    const tabs = screen.getByRole("navigation", { name: "Navigation mobile" });
+    expect(within(tabs).getByRole("link", { name: "Moi" })).toHaveAttribute("href", "/search?q=amal&modal=login");
   });
 });
 

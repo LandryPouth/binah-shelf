@@ -1,23 +1,20 @@
-import { createHash } from 'node:crypto';
-import { HttpStatus, Inject, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable } from '@nestjs/common';
 import {
   PasswordHasher,
   type TokenPair,
   TokenService,
 } from '@nestjs/authentication';
-import { ThrottlerException, ThrottlerStorage } from '@nestjs/throttler';
+import { ThrottlerException } from '@nestjs/throttler';
 import { Prisma } from '../generated/prisma/client.js';
 import { ApiError } from '../common/errors/api-error.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { toSessionUser } from './access-token.provider.js';
 import type { LoginDto, RegisterDto } from './auth.dto.js';
 import { deviceLabel } from './device-label.js';
+import { LoginFailures } from './login-failures.js';
 import type { SessionUser } from './public/session-user.js';
 import { SessionStore } from './session.store.js';
 
-/** Five sign-in attempts a minute per email (on top of the per-client limit of every route). */
-export const LOGIN_LIMIT = 5;
-const LOGIN_WINDOW_MS = 60_000;
 
 export interface SignedIn {
   user: SessionUser;
@@ -38,7 +35,7 @@ export class AuthService {
     private readonly passwords: PasswordHasher,
     private readonly tokens: TokenService,
     private readonly sessions: SessionStore,
-    @Inject(ThrottlerStorage) private readonly throttle: ThrottlerStorage,
+    private readonly failures: LoginFailures,
   ) {}
 
   async register(
@@ -78,14 +75,19 @@ export class AuthService {
   /** Same answer, and the same hashing work, for an unknown email and a wrong password. */
   async login(
     { email, password }: LoginDto,
+    clientIp: string,
     userAgent?: string,
   ): Promise<SignedIn> {
-    await this.countAttempt(email);
+    const attempt = LoginFailures.key(clientIp, email);
+    if (this.failures.isBlocked(attempt)) throw new ThrottlerException();
     const user = await this.prisma.user.findFirst({
       where: { email, deletedAt: null },
     });
     const valid = await this.passwords.verify(password, user?.passwordHash);
-    if (!user || !valid) throw invalidCredentials();
+    if (!user || !valid) {
+      this.failures.recordFailure(attempt);
+      throw invalidCredentials();
+    }
     if (user.passwordHash && this.passwords.needsRehash(user.passwordHash)) {
       await this.prisma.user.update({
         where: { id: user.id },
@@ -105,17 +107,5 @@ export class AuthService {
       deviceLabel(userAgent),
     );
     return { user, tokens };
-  }
-
-  private async countAttempt(email: string): Promise<void> {
-    const key = `login:${createHash('sha256').update(email).digest('base64url')}`;
-    const { isBlocked } = await this.throttle.increment(
-      key,
-      LOGIN_WINDOW_MS,
-      LOGIN_LIMIT,
-      LOGIN_WINDOW_MS,
-      'login',
-    );
-    if (isBlocked) throw new ThrottlerException();
   }
 }

@@ -7,10 +7,12 @@ import {
   HttpStatus,
   Inject,
   Post,
+  Req,
   Res,
   UseGuards,
 } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
+import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
@@ -20,6 +22,7 @@ import {
   ApiTooManyRequestsResponse,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
+import { clientIp } from '../common/client-ip.js';
 import { ApiErrorDto } from '../common/errors/api-error.js';
 import {
   ACCESS_COOKIE,
@@ -66,6 +69,14 @@ export class AuthController {
 
   @Post('login')
   @HttpCode(HttpStatus.OK)
+  // A stricter per-address cap than the routes' 120 a minute: one address cannot try
+  // email after email. LOGIN_IP_LIMIT lifts it for the e2e suite (one address).
+  @Throttle({
+    default: {
+      ttl: 60_000,
+      limit: () => Number(process.env.LOGIN_IP_LIMIT) || 30,
+    },
+  })
   @ApiOkResponse({
     type: SessionUserDto,
     description: 'Signed in: sets the session cookies',
@@ -76,17 +87,22 @@ export class AuthController {
   })
   @ApiTooManyRequestsResponse({
     type: ApiErrorDto,
-    description: 'RATE_LIMITED: five attempts a minute per email',
+    description:
+      'RATE_LIMITED: five failures a minute per address and email, 30 attempts a minute per address',
   })
   async login(
     @Body() dto: LoginDto,
     @Headers('user-agent') userAgent: string | undefined,
+    @Req() req: Parameters<typeof clientIp>[0],
     @Res({ passthrough: true }) res: unknown,
   ): Promise<SessionUserDto> {
-    return this.answer(res, await this.auth.login(dto, userAgent));
+    return this.answer(res, await this.auth.login(dto, clientIp(req), userAgent));
   }
 
   @Get('me')
+  // Asked by the web server on every page it renders, from its own address: under the
+  // per-client limit, all visitors would share one bucket. A cookie-checked read.
+  @SkipThrottle()
   @UseGuards(JwtAuthGuard)
   @ApiOkResponse({ type: SessionUserDto })
   @ApiUnauthorizedResponse({

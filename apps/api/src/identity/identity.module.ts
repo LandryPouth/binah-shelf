@@ -12,6 +12,7 @@ import {
   TOKEN_ISSUER,
 } from './identity.config.js';
 import { IDENTITY_CONFIG } from './identity.tokens.js';
+import { LoginFailures } from './login-failures.js';
 import { SessionStore } from './session.store.js';
 
 /**
@@ -40,6 +41,7 @@ import { SessionStore } from './session.store.js';
   providers: [
     { provide: IDENTITY_CONFIG, useFactory: () => readIdentityConfig() },
     SessionStore,
+    { provide: LoginFailures, useValue: new LoginFailures() },
     AccessTokenCookieProvider,
     AuthService,
   ],

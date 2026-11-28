@@ -12,20 +12,28 @@ export const PASSWORD_MIN = 8;
 export const PASSWORD_MAX = 128;
 export const NAME_MAX = 80;
 
-export class LoginDto {
+class EmailDto {
   @ApiProperty({ example: 'aicha@example.com' })
   @Transform(normaliseEmail)
   @IsEmail()
   @MaxLength(254)
   email: string;
+}
 
+/** Any password up to the cap: a short wrong one is a 401, like any wrong one. */
+export class LoginDto extends EmailDto {
+  @ApiProperty({ minLength: 1, maxLength: PASSWORD_MAX })
+  @IsString()
+  @Length(1, PASSWORD_MAX)
+  password: string;
+}
+
+export class RegisterDto extends EmailDto {
   @ApiProperty({ minLength: PASSWORD_MIN, maxLength: PASSWORD_MAX })
   @IsString()
   @Length(PASSWORD_MIN, PASSWORD_MAX)
   password: string;
-}
 
-export class RegisterDto extends LoginDto {
   @ApiProperty({ example: 'Aïcha Bello', minLength: 1, maxLength: NAME_MAX })
   @Transform(trim)
   @IsString()

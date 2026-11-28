@@ -152,7 +152,7 @@
             }
           },
           "429": {
-            "description": "RATE_LIMITED: five attempts a minute per email",
+            "description": "RATE_LIMITED: five failures a minute per address and email, 30 attempts a minute per address",
             "content": {
               "application/json": {
                 "schema": {
@@ -423,7 +423,7 @@
           },
           "password": {
             "type": "string",
-            "minLength": 8,
+            "minLength": 1,
             "maxLength": 128
           }
         },
