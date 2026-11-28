@@ -83,6 +83,7 @@ Chargées avec `next/font/google`, jamais par `<link>`.
 | `radius-check` | 4 px (case à cocher) |
 | `breakpoint-mobile` | ≤ 700 px : Dialog → Drawer |
 | animations | `bs-fade`, `bs-pop`, `bs-up`, `bs-signet` (signet de la navigation) de `binah.css`, ≤ 240 ms, désactivées si `prefers-reduced-motion` |
+| animations du pied de page | `bs-rise` (livres rangés, nom), `bs-pick` (le livre choisi se soulève), `bs-dot` (le point rouge s’y pose) : jouées une fois à l’arrivée du pied de page (seule exception aux 240 ms : c’est la fin de la page, pas une réponse à un geste), désactivées si `prefers-reduced-motion` |
 
 ## Ombres
 
@@ -100,3 +101,17 @@ reprises de `binah.css`.
 | `cover` | `.cov` | couvertures de livres |
 | `line` | `.match` | contour d'une pastille (filet `line`) |
 | `float` / `float-hover` | `.bsearch`, `.capsule` (v64) | îlots blancs de la barre : la recherche et la capsule étagère · panier · compte |
+| `glass` | `.glass` | bord clair du verre des îlots flottants |
+
+## Verre
+
+Le verre de `binah.css` (flou + saturation + ombre), en utilitaires de `tokens.css`. Il ne
+se voit que sur du contenu : sur le papier uni, il se lit comme du blanc. Sous
+`prefers-reduced-transparency`, les mêmes surfaces deviennent pleines.
+
+| Utilitaire | Source maquette | Usage |
+|---|---|---|
+| `glass` | `.glass` | îlots flottants : recherche et capsule de la barre, barre d’onglets mobile |
+| `glass-bar` | `.glass-bar` | barres de navigation collantes (lecteur, vendeur, admin) |
+| `glass-panel` | `.glass-panel` | barre fixe du bas (`GlassBar`) |
+| `glass-dark` | `.glass-dark` | pastilles sombres posées sur la page (hors ligne) |

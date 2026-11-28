@@ -4,7 +4,8 @@
     "tagline": "Acquiers l'intelligence, un livre à la fois."
   },
   "shell": {
-    "skip": "Aller au contenu"
+    "skip": "Aller au contenu",
+    "backToTop": "Haut de page"
   },
   "book": {
     "store": "Librairie",
@@ -86,7 +87,9 @@
       "title": "Binah Shelf",
       "help": "Aide",
       "disputes": "Litiges & retours"
-    }
+    },
+    "colophon": "© {year} Binah Shelf · Fait au Cameroun",
+    "toTop": "Haut de page"
   },
   "states": {
     "backHome": "Retour à l’accueil",

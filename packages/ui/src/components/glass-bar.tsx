@@ -11,7 +11,7 @@ export function GlassBar({ className, ...props }: ComponentProps<"div">) {
     <div
       data-slot="glass-bar"
       className={cn(
-        "fixed inset-x-0 bottom-0 z-40 flex items-center gap-3 bg-surface/82 px-4.5 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] shadow-raised backdrop-blur-[18px] backdrop-saturate-150",
+        "fixed inset-x-0 bottom-0 z-40 flex items-center gap-3 glass-panel px-4.5 pt-3 pb-[max(12px,env(safe-area-inset-bottom))]",
         className,
       )}
       {...props}

@@ -89,16 +89,10 @@ describe("reader shell", () => {
     expect(skip.compareDocumentPosition(screen.getByRole("banner")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("on the home page the bar sits over the hero, other pages keep the glass", async () => {
-    await renderReader("/");
+  it.each(["/", "/search"])("at the top of %s the bar is one block with the page", async (path) => {
+    await renderReader(path);
     expect(screen.getByRole("banner")).toHaveAttribute("data-over");
     expect(screen.getByRole("banner")).toHaveClass("bg-transparent", "shadow-none");
-  });
-
-  it("other pages keep the glass bar", async () => {
-    await renderReader("/search");
-    expect(screen.getByRole("banner")).not.toHaveAttribute("data-over");
-    expect(screen.getByRole("banner")).toHaveClass("bg-paper/75", "backdrop-blur-lg", "shadow-bar");
   });
 
   it("an empty bag shows no count pill and says so", async () => {

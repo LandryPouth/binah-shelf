@@ -54,36 +54,69 @@ type FrameProps = {
   className?: string;
 };
 
+/**
+ * A state that is the whole page (`level` 1) fills the screen under the bar: the label
+ * stays at the top, the drawing grows into the free height and the words sit at the
+ * bottom, so an empty page has the height of a real one instead of a strip of text.
+ * Mobile also keeps clear of the tab bar (60 px bar + 24 + 64 px of page padding + the
+ * 92 px tab bar; desktop: 70 + 48 + 96).
+ */
+export const fullPageHeight = "min-h-[calc(100svh-240px)] desktop:min-h-[calc(100svh-214px)]";
+
 function Frame({ label, title, description, art, children, role, level = 2, className }: FrameProps) {
   const Heading = level === 1 ? "h1" : "h2";
+  const page = level === 1;
   return (
-    <section role={role} className={cn("border-t-2 border-ink pt-11 pb-12", className)}>
+    <section
+      role={role}
+      data-page-state={page ? "" : undefined}
+      className={cn("border-t-2 border-ink pt-11 pb-12", page && cn("flex flex-col", fullPageHeight), className)}
+    >
       {label ? <span className="font-mono text-xs font-medium tracking-[0.04em] text-muted uppercase">{label}</span> : null}
-      {art}
-      <Heading className="mt-[22px] font-serif text-[32px] leading-none font-normal text-ink desktop:text-[40px]">{title}</Heading>
+      {page ? <div className="flex flex-1 flex-col justify-end">{art}</div> : art}
+      <Heading
+        className={cn(
+          "mt-[22px] font-serif leading-none font-normal text-ink",
+          page ? "text-[40px] desktop:text-[64px]" : "text-[32px] desktop:text-[40px]",
+        )}
+      >
+        {title}
+      </Heading>
       {description ? <p className="mt-3 max-w-[440px] text-ink-2">{description}</p> : null}
       {children}
     </section>
   );
 }
 
+// Heights as a share of the shelf (170 px in a page, up to 460 px when the state is the page).
 const SPINES = [
-  { height: 120, className: "bg-illustration-rose" },
-  { height: 96, className: "bg-illustration-indigo" },
-  { height: 140, ghost: true },
-  { height: 110, className: "bg-sky" },
+  { height: 0.7, className: "bg-illustration-rose" },
+  { height: 0.56, className: "bg-illustration-indigo" },
+  { height: 0.82, ghost: true },
+  { height: 0.65, className: "bg-sky" },
 ] as const;
 
-/** A shelf of books with a gap where the missing one would stand; `empty` leaves only outlines. */
-export function ShelfArt({ empty = false }: { empty?: boolean }) {
+/**
+ * A shelf of books with a gap where the missing one would stand; `empty` leaves only
+ * outlines. `tall`: the state is the page, the shelf takes the screen's free height.
+ */
+export function ShelfArt({ empty = false, tall = false }: { empty?: boolean; tall?: boolean }) {
   return (
-    <div aria-hidden="true" className="relative mt-[18px] flex h-[170px] items-end gap-2 border-b-8 border-ink pl-2">
+    <div
+      aria-hidden="true"
+      className={cn(
+        "relative mt-[18px] flex items-end gap-2 border-b-8 border-ink pl-2 [--shelf:170px]",
+        tall && "gap-3 [--shelf:clamp(170px,calc(100svh-560px),460px)] desktop:gap-4",
+      )}
+      style={{ height: "var(--shelf)" }}
+    >
       {SPINES.map((spine, index) => (
         <span
           key={index}
-          style={{ height: spine.height }}
+          style={{ height: `calc(var(--shelf) * ${spine.height})` }}
           className={cn(
             "w-10 rounded-t-cover",
+            tall && "w-[clamp(40px,7vw,88px)]",
             empty || "ghost" in spine
               ? "border-[1.5px] border-b-0 border-dashed border-ink/25"
               : cn("ring-[1.5px] ring-ink/50 ring-inset", "className" in spine && spine.className),
@@ -114,7 +147,7 @@ export function EmptyState({ label, title, description, actions, art = "books", 
       label={label}
       title={title}
       description={description}
-      art={art === "none" ? null : <ShelfArt empty={art === "empty"} />}
+      art={art === "none" ? null : <ShelfArt empty={art === "empty"} tall={level === 1} />}
       className={className}
     >
       <Actions actions={actions} linkAs={linkAs} />
@@ -133,7 +166,13 @@ export function NotFoundState({ label, title, description, actions, level = 1, l
       description={description}
       className={className}
       art={
-        <div aria-hidden="true" className="mt-[18px] font-serif text-[130px] leading-[0.8] tracking-[-0.04em] text-ink desktop:text-[190px]">
+        <div
+          aria-hidden="true"
+          className={cn(
+            "mt-[18px] font-serif leading-[0.8] tracking-[-0.04em] text-ink",
+            level === 1 ? "text-[clamp(130px,min(42vw,40svh),360px)]" : "text-[130px] desktop:text-[190px]",
+          )}
+        >
           4<em className="text-accent">0</em>4
         </div>
       }
@@ -150,12 +189,14 @@ export type ErrorStateProps = {
   retry: { label: string; onClick: () => void };
   /** A short reference the support can search for (e.g. the error digest). */
   reference?: string;
+  /** `1` when the error replaces the whole page (`error.tsx`). */
+  level?: 1 | 2;
   className?: string;
 };
 
-export function ErrorState({ label, title, description, retry, reference, className }: ErrorStateProps) {
+export function ErrorState({ label, title, description, retry, reference, level, className }: ErrorStateProps) {
   return (
-    <Frame label={label} title={title} description={description} role="alert" className={className}>
+    <Frame level={level} label={label} title={title} description={description} role="alert" className={className}>
       <div className="mt-[22px] flex flex-wrap items-center gap-2.5">
         <button type="button" onClick={retry.onClick} className={actionClass("ink")}>
           {retry.label}
@@ -178,7 +219,7 @@ export function OfflineState({ message, retry, className }: OfflineStateProps) {
     <div
       role="status"
       className={cn(
-        "flex max-w-[440px] items-center gap-3 rounded-full bg-ink/88 py-2.5 pr-3 pl-[18px] text-surface backdrop-blur-md",
+        "flex max-w-[440px] items-center gap-3 rounded-full glass-dark py-2.5 pr-3 pl-[18px] text-surface",
         className,
       )}
     >

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { focusRing } from "../lib/focus.ts";
 import { cn } from "../lib/utils.ts";
 import type { LinkComponent } from "../lib/link.ts";
+import { BarFrame } from "./bar-frame.tsx";
 import { buttonVariants } from "./button.tsx";
 import { Logo } from "./logo.tsx";
 import { PlusIcon } from "./nav-icons.tsx";
@@ -57,7 +58,7 @@ export function SellerNav({
   linkAs: A = "a",
 }: SellerNavProps) {
   return (
-    <header data-slot="seller-nav" className="sticky top-0 z-50 bg-paper/75 shadow-bar backdrop-blur-lg">
+    <BarFrame slot="seller-nav">
       <div className="mx-auto flex h-15 max-w-[1320px] items-center gap-2.5 px-[18px] desktop:h-[70px] desktop:gap-4 desktop:px-10">
         <A href={home.href} aria-label={home.label} className={cn("flex min-h-11 items-center gap-2.5 rounded-full text-ink no-underline", focusRing)}>
           <Logo size={34} variant="mark" />
@@ -100,6 +101,6 @@ export function SellerNav({
         </A>
         {end}
       </div>
-    </header>
+    </BarFrame>
   );
 }

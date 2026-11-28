@@ -136,7 +136,7 @@ describe("TopNav", () => {
     render(<TopNav {...props} />);
     const form = screen.getByRole("search");
     expect(form.firstElementChild).toBe(screen.getByRole("searchbox", { name: "Rechercher un livre" }));
-    expect(form).toHaveClass("bg-surface", "shadow-float", "h-[52px]", "focus-within:ring-accent");
+    expect(form).toHaveClass("glass", "h-[52px]", "focus-within:ring-accent");
     expect(form.className).not.toMatch(/(^|\s)(border|ring-1)(\s|$)|bg-surface\//);
     expect(form.querySelector("kbd")).toBeNull();
     expect(within(form).getAllByRole("button")).toHaveLength(1);
@@ -189,7 +189,7 @@ describe("TopNav", () => {
   it("the capsule holds shelf, cart and account; the cart pill is hidden when empty", () => {
     const { rerender } = render(<TopNav {...props} />);
     const capsule = document.querySelector('[data-slot="top-nav-capsule"]')!;
-    expect(capsule).toHaveClass("desktop:bg-surface", "desktop:shadow-float");
+    expect(capsule).toHaveClass("desktop:glass");
     expect(within(capsule as HTMLElement).getAllByRole("link").map((a) => a.getAttribute("aria-label"))).toEqual([
       "Mon étagère",
       "Mon panier, vide",
@@ -243,7 +243,7 @@ describe("TopNav", () => {
       fireEvent.scroll(window);
     });
     expect(header).not.toHaveAttribute("data-over");
-    expect(header).toHaveClass("bg-paper/75", "backdrop-blur-lg", "shadow-bar");
+    expect(header).toHaveClass("glass-bar");
     act(() => {
       Object.defineProperty(window, "scrollY", { configurable: true, value: 0 });
       fireEvent.scroll(window);
@@ -253,7 +253,7 @@ describe("TopNav", () => {
 
   it("the island looks the same over the hero and elsewhere", () => {
     render(<TopNav {...props} overlay />);
-    expect(screen.getByRole("search")).toHaveClass("bg-surface", "shadow-float");
+    expect(screen.getByRole("search")).toHaveClass("glass");
   });
 
   it("on the home page the bar's search waits until the hero search has gone under the bar", () => {
@@ -297,10 +297,34 @@ describe("TopNav", () => {
     expect(observed).toBeUndefined();
   });
 
-  it("without overlay the bar keeps the glass at the top of the page", () => {
+  it("without overlay too, the bar is one block with the page at its top, glass once it scrolls", () => {
     render(<TopNav {...props} />);
-    expect(screen.getByRole("banner")).not.toHaveAttribute("data-over");
-    expect(screen.getByRole("banner")).toHaveClass("bg-paper/75", "shadow-bar");
+    const header = screen.getByRole("banner");
+    expect(header).toHaveAttribute("data-over");
+    expect(header).toHaveClass("bg-transparent", "shadow-none");
+    act(() => {
+      Object.defineProperty(window, "scrollY", { configurable: true, value: 40 });
+      fireEvent.scroll(window);
+    });
+    expect(header).not.toHaveAttribute("data-over");
+    expect(header).toHaveClass("glass-bar");
+    act(() => {
+      Object.defineProperty(window, "scrollY", { configurable: true, value: 0 });
+      fireEvent.scroll(window);
+    });
+  });
+
+  it("the seller bar follows the same rule", () => {
+    render(
+      <SellerNav
+        home={{ href: "/seller", label: "Espace vendeur, accueil" }}
+        spaceLabel="Espace vendeur"
+        navLabel="Espace vendeur"
+        addBook={{ href: "/seller/stock", label: "Ajouter un livre", shortLabel: "Ajouter" }}
+        items={[{ key: "storefront", href: "/seller", label: "Ma vitrine" }]}
+      />,
+    );
+    expect(screen.getByRole("banner")).toHaveAttribute("data-over");
   });
 
   it("its colour change is a 300 ms transition, cut under reduced motion", () => {

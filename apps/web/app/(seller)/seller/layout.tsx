@@ -1,3 +1,4 @@
+import { BackToTop } from "@binah/ui/components/back-to-top";
 import { SkipLink } from "@binah/ui/components/skip-link";
 import { cn } from "@binah/ui/lib/utils";
 import { useTranslations } from "next-intl";
@@ -16,6 +17,7 @@ export default function SellerLayout({ children }: { children: React.ReactNode }
       <main id="contenu" className={cn(pageFrame, "pb-[calc(110px+env(safe-area-inset-bottom))] desktop:pb-24")}>
         {children}
       </main>
+      <BackToTop label={shell("backToTop")} />
       <OfflineNotice />
       <SellerTabBar />
     </ClientMessages>

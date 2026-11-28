@@ -10,6 +10,7 @@ export function ErrorScreen({ error, reset }: ErrorScreenProps) {
   const t = useTranslations("states.error");
   return (
     <ErrorState
+      level={1}
       label={t("label")}
       title={t("title")}
       description={t("description")}
