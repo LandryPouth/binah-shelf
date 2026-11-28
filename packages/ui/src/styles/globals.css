@@ -80,6 +80,15 @@
     @apply font-sans;
   }
 
+  /* A field Chrome fills from its history keeps the page's colours: its pale blue
+     fill is held off by a transition that never ends. */
+  input:-webkit-autofill,
+  input:autofill {
+    -webkit-text-fill-color: var(--color-ink);
+    caret-color: var(--color-ink);
+    transition: background-color 600000s 0s, color 600000s 0s;
+  }
+
   /* The scrollbar: a thin rounded thumb over no track, the ink barely there; darker
      under the mouse. Firefox gets the same through `scrollbar-color` (Chrome would
      ignore the `::-webkit-scrollbar` rules if it were set for it too). */
