@@ -234,9 +234,9 @@ export function DesignGallery() {
         open={sheet === "number"}
         onOpenChange={close}
         title="Changer de numéro ?"
-        description="Pour protéger votre argent, on envoie un code SMS au numéro actuel (6 99 •• •• 21). Ensuite, les versements sont suspendus 48 h et l’équipe Binah Shelf vous appelle pour confirmer."
+        description="Pour protéger votre argent, on envoie un code à 6 chiffres sur WhatsApp, au numéro actuel (6 99 •• •• 21). Ensuite, les versements sont suspendus 48 h et l’équipe Binah Shelf vous appelle pour confirmer."
         cancelLabel="Garder ce numéro"
-        confirmLabel="Recevoir le code"
+        confirmLabel="Recevoir le code sur WhatsApp"
         onConfirm={() => setSheet(null)}
       />
     </main>
