@@ -73,6 +73,8 @@
      them off the paper and the hero alike (mockup v64). */
   --shadow-float: 0 1px 2px rgb(17 21 27 / 0.07), 0 10px 26px -14px rgb(17 21 27 / 0.32), 0 0 0 1px rgb(17 21 27 / 0.04);
   --shadow-float-hover: 0 1px 2px rgb(17 21 27 / 0.08), 0 14px 30px -14px rgb(17 21 27 / 0.4), 0 0 0 1px rgb(17 21 27 / 0.06);
+  /* `.glass` of binah.css: a white inner edge catches the light, the drop lifts it. */
+  --shadow-glass: inset 0 0 0 1px rgb(255 255 255 / 0.55), 0 1px 2px rgb(17 21 27 / 0.08), 0 12px 30px -14px rgb(17 21 27 / 0.4);
 
   /* Above 700 px the Drawer becomes a Dialog: `desktop:` is the wide layout. */
   --breakpoint-desktop: 701px;
@@ -105,6 +107,84 @@
       transform: translateY(-100%);
     }
   }
+
+  /* The footer's shelf, played once when it comes into view (the only motion longer
+     than 240 ms: it is the page's closing, not a response to a tap). The books are
+     shelved from the left (`bs-rise`), one is picked out (`bs-pick`) and the logo's red
+     dot lands on it (`bs-dot`). */
+  @keyframes bs-dot {
+    0% {
+      opacity: 0;
+      transform: translateY(-60px);
+    }
+    60% {
+      opacity: 1;
+      transform: translateY(3px);
+    }
+    80% {
+      transform: translateY(-1.5px);
+    }
+  }
+  @keyframes bs-pick {
+    to {
+      transform: translateY(-14px);
+    }
+  }
+  @keyframes bs-rise {
+    from {
+      transform: translateY(105%);
+    }
+  }
+}
+
+/*
+ * Glass, from binah.css: blur + saturation + a light edge, only over content (on plain
+ * paper it reads as white). `glass` for the floating islands (search, capsule, tab
+ * bar), `glass-bar` for the sticky navigation bars, `glass-panel` for the fixed bottom
+ * bar, `glass-dark` for the dark pills over a page.
+ */
+@utility glass {
+  background-color: color-mix(in oklab, var(--color-surface) 62%, transparent);
+  backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow: var(--shadow-glass);
+}
+@utility glass-bar {
+  background-color: color-mix(in oklab, var(--color-paper) 72%, transparent);
+  backdrop-filter: blur(16px) saturate(1.5);
+  box-shadow: var(--shadow-bar);
+}
+@utility glass-panel {
+  background-color: color-mix(in oklab, var(--color-surface) 80%, transparent);
+  backdrop-filter: blur(18px) saturate(1.5);
+  box-shadow: var(--shadow-raised);
+}
+@utility glass-dark {
+  background-color: color-mix(in oklab, var(--color-ink) 62%, transparent);
+  backdrop-filter: blur(12px) saturate(1.4);
+}
+
+/* The footer's pieces wait at their first frame until the footer has come into view
+   (`ColophonFrame` sets `data-shown`). Their animation is an inline shorthand, which
+   would otherwise reset the play state to running. */
+[data-slot="site-footer"]:not([data-shown]) [data-colophon] {
+  animation-play-state: paused !important;
+}
+
+/* Less transparency asked by the system: the same surfaces, solid. */
+@media (prefers-reduced-transparency: reduce) {
+  .glass,
+  .glass-panel {
+    background-color: var(--color-surface);
+    backdrop-filter: none;
+  }
+  .glass-bar {
+    background-color: var(--color-paper);
+    backdrop-filter: none;
+  }
+  .glass-dark {
+    background-color: color-mix(in oklab, var(--color-ink) 92%, transparent);
+    backdrop-filter: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -120,6 +200,11 @@
   [data-vaul-overlay],
   [data-slot$="-content"],
   [data-slot$="-overlay"] {
+    animation: none !important;
+    transition: none !important;
+  }
+  /* The footer's colophon: everything shows at rest, nothing draws, drops or ripples. */
+  [data-slot="site-footer"] * {
     animation: none !important;
     transition: none !important;
   }

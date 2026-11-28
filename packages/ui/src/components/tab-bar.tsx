@@ -39,7 +39,10 @@ export function TabBar({ items, active, label, currentPath, linkAs: A = "a" }: T
       aria-label={label}
       className={cn(
         "fixed inset-x-3.5 bottom-[calc(14px+env(safe-area-inset-bottom))] z-40 flex h-[68px] items-stretch px-1.5",
-        "rounded-dialog bg-surface/62 ring-1 ring-line/70 backdrop-blur-xl backdrop-saturate-150",
+        "rounded-dialog glass",
+        // The footer fills the screen: the tab bar slides away, and comes back on focus.
+        "transition-[translate] duration-300 motion-reduce:transition-none",
+        "[html[data-footer-on]_&]:translate-y-[calc(100%+40px)] [html[data-footer-on]_&]:focus-within:translate-y-0",
         "desktop:hidden",
       )}
     >
