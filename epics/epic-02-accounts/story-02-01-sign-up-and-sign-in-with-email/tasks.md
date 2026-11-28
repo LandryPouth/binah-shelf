@@ -44,6 +44,10 @@ Independent STRICT review, round 2 (2026-11-28): fail, 1 P0, 1 P1, 3 P2, 6 P3.
 - P2: attempts counted before the password check (parallel attempts cannot pass the limit); IPv6 /64, ports and IPv4-mapped addresses normalised; every page renders per request (recorded in Decisions).
 - P3: `/me` throttled again (now per visitor); `TRUST_PROXY_HOPS` must be a whole number (refused at startup); ASCII-only email local part (agrees with the lower-case check); plan text corrected (close with replace, shared rules). Left: closing leaves an equal history entry (Back then stays on the page once); eviction past 50 000 keys scans the map; no negative fixtures for the dependency-cruiser rules (the identity rule was shown to fire by hand); server renders of public data (`api`) still share the web server's bucket.
 
+Independent STRICT review, round 3 (2026-11-28): **pass**, 0 P0, 0 P1, 1 P2, 3 P3.
+- P2, rewrites matched any case (`/API/v1/…`) while the proxy matched exactly → `caseSensitiveRoutes`, and `edge.test.ts` checks with Next's own matcher that the proxy covers the API paths.
+- P3: a success forgives only in the window it was counted in (unit test, shown red without the check); outside Vercel in production the web names no one rather than trusting the browser's `x-forwarded-for`. Left: the email syntax difference between `IsEmail` and zod (Decisions).
+
 Known for 02-02: the refresh cookie is scoped to `/api/v1/auth`, so a server render of a page never receives it; the silent refresh has to run through the `/api/v1/auth/refresh` route (client) or the cookie path has to change.
 
 ## Human to-do

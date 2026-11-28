@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-11-28T11:37:44.694Z",
+  "story": "epics/epic-02-accounts/story-02-01-sign-up-and-sign-in-with-email",
+  "ok": false,
+  "verdict": "fail",
+  "round": 2,
+  "dimensions": {
+    "architecture": "deep",
+    "tests": "deep",
+    "security": "deep",
+    "quality": "quick",
+    "e2e": "quick"
+  },
+  "findingCounts": {
+    "p0": 1,
+    "p1": 1,
+    "p2": 3,
+    "p3": 6
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-11-28T11:37:43.241Z",
+    "git": {
+      "commit": "481dbb9e0cc326e76beb05aa82d1d4b6061e87b5",
+      "shortCommit": "481dbb9",
+      "branch": "story-02-01-sign-up-and-sign-in-with-email",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "06e76b817d342b9934a29cba8a7d8471413e6cdc"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

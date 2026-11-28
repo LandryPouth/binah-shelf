@@ -10,9 +10,11 @@ export const EDGE_PROOF_HEADER = "x-binah-edge";
 /**
  * The visitor's address, as the hosting platform reports it. Vercel overwrites
  * `x-real-ip` and `x-forwarded-for` with the real client, so a browser cannot forge
- * them there; without such a platform (local development) they are the browser's word.
+ * them there. Anywhere else in production they are the browser's word: no one is
+ * named. In development they are read, to try the limits locally.
  */
-export function visitorAddress(headers: Headers): string | null {
+export function visitorAddress(headers: Headers, env: NodeJS.ProcessEnv = process.env): string | null {
+  if (!env.VERCEL && env.NODE_ENV === "production") return null;
   const real = headers.get("x-real-ip")?.trim();
   if (real) return real;
   return headers.get("x-forwarded-for")?.split(",")[0]?.trim() || null;
@@ -22,11 +24,15 @@ export function visitorAddress(headers: Headers): string | null {
  * The headers that name the visitor, replacing whatever the browser sent under those
  * names. Without `EDGE_PROXY_SECRET`, none: the API then keys on this server's address.
  */
-export function edgeHeaders(incoming: Headers, secret = process.env.EDGE_PROXY_SECRET): Headers {
+export function edgeHeaders(
+  incoming: Headers,
+  secret = process.env.EDGE_PROXY_SECRET,
+  env: NodeJS.ProcessEnv = process.env,
+): Headers {
   const headers = new Headers(incoming);
   headers.delete(CLIENT_IP_HEADER);
   headers.delete(EDGE_PROOF_HEADER);
-  const address = visitorAddress(incoming);
+  const address = visitorAddress(incoming, env);
   if (secret && address) {
     headers.set(CLIENT_IP_HEADER, address);
     headers.set(EDGE_PROOF_HEADER, secret);

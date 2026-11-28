@@ -78,8 +78,8 @@ export class AuthService {
     clientIp: string,
     userAgent?: string,
   ): Promise<SignedIn> {
-    const attempt = LoginFailures.key(clientIp, email);
-    if (!this.failures.begin(attempt)) throw new ThrottlerException();
+    const attempt = this.failures.begin(LoginFailures.key(clientIp, email));
+    if (!attempt) throw new ThrottlerException();
     const user = await this.prisma.user.findFirst({
       where: { email, deletedAt: null },
     });

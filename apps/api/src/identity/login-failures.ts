@@ -25,22 +25,26 @@ export class LoginFailures {
     return createHash('sha256').update(`${ip}\n${email}`).digest('base64url');
   }
 
-  /** Counts an attempt starting now; false when the limit is already reached. */
-  begin(key: string, now = Date.now()): boolean {
-    const window = this.current(key, now);
-    if (window && window.count >= this.limit) return false;
+  /**
+   * Counts an attempt starting now. Returns the attempt (to `forgive` it), or null
+   * when the limit is already reached.
+   */
+  begin(key: string, now = Date.now()): { key: string; until: number } | null {
+    let window = this.current(key, now);
+    if (window && window.count >= this.limit) return null;
     if (window) window.count += 1;
     else {
       if (this.windows.size >= MAX_KEYS) this.prune(now);
-      this.windows.set(key, { count: 1, until: now + this.windowMs });
+      window = { count: 1, until: now + this.windowMs };
+      this.windows.set(key, window);
     }
-    return true;
+    return { key, until: window.until };
   }
 
-  /** The attempt succeeded: it was not a failure after all. */
-  forgive(key: string, now = Date.now()): void {
-    const window = this.current(key, now);
-    if (window && window.count > 0) window.count -= 1;
+  /** The attempt succeeded: it was not a failure after all, in the window it was counted in. */
+  forgive(attempt: { key: string; until: number }, now = Date.now()): void {
+    const window = this.current(attempt.key, now);
+    if (window && window.until === attempt.until && window.count > 0) window.count -= 1;
   }
 
   private current(key: string, now: number) {
