@@ -13,6 +13,12 @@ import {
   scrubText,
   stackFrames,
 } from './redact.js';
+import {
+  formatPretty,
+  type LogFormat,
+  resolveColour,
+  resolveLogFormat,
+} from './pretty-format.js';
 import { currentRequestId } from './request-context.js';
 
 /** Where log lines go; replaced in tests to read them back. */
@@ -32,7 +38,8 @@ function isMeta(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * The API's only logger: one JSON object per line, carrying the request id of the
+ * The API's only logger: one JSON object per line (a Nest-like coloured line in
+ * development, see `formatPretty`), carrying the request id of the
  * request being served, with personal data removed (see `redact`: structured
  * fields are an allowlist). An `Error` that is not an HttpException is reduced to
  * its type, library code and V8 frames, never its message. It never throws.
@@ -44,7 +51,21 @@ function isMeta(value: unknown): value is Record<string, unknown> {
  */
 @Injectable()
 export class AppLogger implements LoggerService {
-  constructor(private readonly sink: LogSink = toStdout) {}
+  private readonly format: LogFormat;
+  private readonly colour: boolean;
+
+  /**
+   * The format follows `LOG_FORMAT`, else `NODE_ENV` (development is pretty, the
+   * rest JSON); colours need a TTY and no `NO_COLOR`. Only the final line differs:
+   * both formats print the same redacted record.
+   */
+  constructor(
+    private readonly sink: LogSink = toStdout,
+    options: { format?: LogFormat; colour?: boolean } = {},
+  ) {
+    this.format = options.format ?? resolveLogFormat();
+    this.colour = options.colour ?? resolveColour();
+  }
 
   log(message: unknown, ...params: unknown[]): void {
     this.write('log', message, params);
@@ -69,16 +90,22 @@ export class AppLogger implements LoggerService {
     let line: string;
     try {
       // `redact` already turns a BigInt into a string; a cycle or a throwing getter lands below.
-      line = JSON.stringify(this.record(level, message, params));
+      line = this.serialise(this.record(level, message, params));
     } catch {
       // Still write a line, without the fields but with what finds the request back.
-      line = JSON.stringify(fallbackRecord(level, message, params));
+      line = this.serialise(fallbackRecord(level, message, params));
     }
     try {
       this.sink(`${line}\n`);
     } catch {
       // Logging never breaks the request that logs.
     }
+  }
+
+  private serialise(record: Record<string, unknown>): string {
+    return this.format === 'pretty'
+      ? formatPretty(record, this.colour)
+      : JSON.stringify(record);
   }
 
   private record(

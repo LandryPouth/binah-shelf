@@ -8,7 +8,15 @@ export default defineConfig({
     root: './',
     include: ['test/**/*.e2e-spec.ts'],
     globalSetup: ['./test/global-setup.ts'],
-    env: { DATABASE_URL: testDatabaseUrl() },
+    env: {
+      // Test-only signing secret (never a real one); the API refuses to start without JWT_SECRET.
+      JWT_SECRET: 'test-only-secret-of-at-least-thirty-two-bytes!!',
+      DATABASE_URL: testDatabaseUrl(),
+      // Tests name their client as the web server does: x-binah-client-ip with this proof.
+      EDGE_PROXY_SECRET: 'test-only-edge-proof',
+      // The suite signs in many times from one address within a minute.
+      LOGIN_IP_LIMIT: '1000',
+    },
     fileParallelism: false,
   },
 });

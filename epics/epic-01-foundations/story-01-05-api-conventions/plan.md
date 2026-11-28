@@ -18,6 +18,9 @@ Avoid: `catalog` behaviour beyond adding a DTO for the validation test.
   behind `app.useLogger()` so every `new Logger(Ctx)` is structured, a request context in
   `AsyncLocalStorage`, a catch-all filter that never leaks internals.
 - Logs are JSON in every environment (no pretty mode): one format to test and to query.
+  Superseded for development only by `epics/epic-02-accounts/story-02-07-coloured-dev-logs`:
+  `NODE_ENV=development` or `LOG_FORMAT=pretty` prints Nest-like coloured lines from the
+  same redacted record; production stays JSON, byte for byte.
 - Error messages: only `ApiError` (code + French message raised on purpose) keeps its
   message; any other `HttpException` gets the French default of its status, so an English
   or internal message (`Book not found`, Terminus' failing-check details) never reaches a

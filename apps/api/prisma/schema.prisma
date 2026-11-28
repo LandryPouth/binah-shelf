@@ -54,3 +54,57 @@ model Listing {
   @@index([bookId])
   @@index([storeId])
 }
+
+/// Un seul rôle par compte (règle C3) : un vendeur lit et achète aussi.
+enum Role {
+  READER
+  SELLER
+  ADMIN
+}
+
+/// Un compte. L'email est stocké en minuscules ; `passwordHash` est vide pour un compte
+/// ouvert par Google ou Facebook (epic 02, story 05).
+model User {
+  id              String    @id @default(uuid()) @db.Uuid
+  name            String
+  /// Toujours en minuscules (contrainte `User_email_lower_check` de la migration).
+  email           String    @unique
+  passwordHash    String?
+  emailVerifiedAt DateTime?
+  role            Role      @default(READER)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  deletedAt       DateTime?
+}
+
+/// Un appareil connecté : une famille de jetons de rafraîchissement, née d'une connexion.
+/// `userId` n'a pas de clé étrangère : la table suit le contrat de stockage de
+/// `@nestjs/authentication`, testé avec des identifiants synthétiques ; la suppression
+/// d'un compte révoque ses sessions explicitement.
+model Session {
+  id            String         @id
+  userId        String
+  deviceLabel   String?
+  createdAt     DateTime       @default(now())
+  lastUsedAt    DateTime       @default(now())
+  /// Fin absolue de la famille, quelle que soit la fréquence des rotations.
+  expiresAt     DateTime
+  revokedAt     DateTime?
+  refreshTokens RefreshToken[]
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+/// Un jeton de rafraîchissement, à usage unique, stocké haché (SHA-256).
+model RefreshToken {
+  id        String    @id
+  sessionId String
+  session   Session   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  createdAt DateTime
+  expiresAt DateTime
+  usedAt    DateTime?
+  claims    Json?
+
+  @@index([sessionId])
+}

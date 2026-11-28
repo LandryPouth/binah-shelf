@@ -35,9 +35,11 @@ Backbone: sign up → sign in → stay signed in → be let in by role → recov
 s1 ── s2 ── s3 ── s4 ── s5 ── s6
 
 s7
+
+s8
 ```
 
-The chain is deliberate: stories 01–06 all touch the `identity` module (`auth.controller`, `auth.service`, the session tables), so they run one after another. Story 07 (coloured logs) touches only `common/logging` and can run beside any of them.
+The chain is deliberate: stories 01–06 all touch the `identity` module (`auth.controller`, `auth.service`, the session tables), so they run one after another. Story 07 (coloured logs) touches only `common/logging` and story 08 (toasts) only the toaster and the root layout: each can run beside any of them.
 
 ## Boundaries
 
@@ -58,6 +60,7 @@ approved by: Landry Pouth
 5. [story-02-05-google-and-facebook](story-02-05-google-and-facebook/spec.md) — sign in with Google or Facebook (server flow), linked to an existing account by verified email, shown only when configured *(STRICT)*
 6. [story-02-06-my-account](story-02-06-my-account/spec.md) — `/account`: identity, password, connected devices, sign out, delete my account, the rest « à venir » *(STANDARD)*
 7. [story-02-07-coloured-dev-logs](story-02-07-coloured-dev-logs/story.md) — the API logs in colour in development, JSON in production, redaction unchanged *(QUICK)*
+8. [story-02-08-brand-toasts](story-02-08-brand-toasts/story.md) — toasts with the logo in a coloured tile, blue for information *(QUICK)*
 
 ## Context Strategy
 

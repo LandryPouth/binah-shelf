@@ -3,9 +3,9 @@ import messages from "../messages/fr.json";
 import { CLIENT_NAMESPACES, pickMessages } from "@/lib/client-messages";
 
 describe("messages sent to the browser", () => {
-  it("every page gets the reader bar, the shell and the states, never the seller's or admin's copy", () => {
+  it("every page gets the reader bar, the shell, the states and the auth modal, never the seller's or admin's copy", () => {
     const root = pickMessages(messages, CLIENT_NAMESPACES.root);
-    expect(Object.keys(root).sort()).toEqual(["app", "nav", "shell", "states"]);
+    expect(Object.keys(root).sort()).toEqual(["app", "auth", "nav", "shell", "states"]);
     expect(root).not.toHaveProperty("sellerNav");
     expect(root).not.toHaveProperty("adminNav");
     expect(root).not.toHaveProperty("pages");

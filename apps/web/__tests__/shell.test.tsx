@@ -3,8 +3,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithIntl } from "./intl";
 
 const pathname = vi.fn(() => "/");
+let search = new URLSearchParams();
 vi.mock("next/navigation", () => ({
   usePathname: () => pathname(),
+  useSearchParams: () => search,
   useRouter: () => ({ refresh: vi.fn() }),
 }));
 
@@ -14,9 +16,13 @@ vi.mock("@/components/shell/client-messages", () => ({ ClientMessages: ({ childr
 const { ReaderShell } = await import("@/components/shell/reader-shell");
 const { default: SellerLayout } = await import("@/app/(seller)/seller/layout");
 
-async function renderReader(path: string) {
+const READER = { name: "Aïcha Ngono" };
+const ACCOUNT = "Mon compte, Aïcha Ngono";
+
+async function renderReader(path: string, user: { name: string } | null = READER, query = "") {
   pathname.mockReturnValue(path);
-  return renderWithIntl(<ReaderShell><p>page</p></ReaderShell>);
+  search = new URLSearchParams(query);
+  return renderWithIntl(<ReaderShell user={user}><p>page</p></ReaderShell>);
 }
 
 describe("reader shell", () => {
@@ -71,12 +77,12 @@ describe("reader shell", () => {
   it.each([
     ["/cart", "Mon panier, vide"],
     ["/shelf", "Mon étagère"],
-    ["/account", "Mon compte"],
+    ["/account", ACCOUNT],
   ])("desktop marks the bag, shelf and account icons on their page (%s)", async (path, name) => {
     await renderReader(path);
     const header = screen.getByRole("banner");
     expect(within(header).getByRole("link", { name })).toHaveAttribute("aria-current", "page");
-    const others = ["Mon panier, vide", "Mon étagère", "Mon compte"].filter((n) => n !== name);
+    const others = ["Mon panier, vide", "Mon étagère", ACCOUNT].filter((n) => n !== name);
     for (const other of others) expect(within(header).getByRole("link", { name: other })).not.toHaveAttribute("aria-current");
   });
 
@@ -130,9 +136,35 @@ describe("reader shell", () => {
     expect(submit).toHaveClass("rounded-full", "size-[42px]");
     expect(submit).toHaveAttribute("aria-keyshortcuts", "/");
     const header = screen.getByRole("banner");
-    for (const name of ["Vendre", "Mon étagère", "Mon compte"]) {
+    for (const name of ["Vendre", "Mon étagère", ACCOUNT]) {
       expect(within(header).getByRole("link", { name })).toBeInTheDocument();
     }
+  });
+
+  it("signed in, the account icon is the reader's initials and leads to the account", async () => {
+    await renderReader("/");
+    const account = within(screen.getByRole("banner")).getByRole("link", { name: ACCOUNT });
+    expect(account).toHaveAttribute("href", "/account");
+    expect(account).toHaveTextContent("AN");
+    const tabs = screen.getByRole("navigation", { name: "Navigation mobile" });
+    expect(within(tabs).getByRole("link", { name: "Moi" })).toHaveAttribute("href", "/account");
+  });
+
+  it("signed out, the account icon and « Moi » open the sign-in modal over the page", async () => {
+    await renderReader("/", null);
+    const signIn = within(screen.getByRole("banner")).getByRole("link", { name: "Se connecter" });
+    expect(signIn).toHaveAttribute("href", "/?modal=login");
+    expect(signIn.querySelector('[data-slot="avatar"]')).toBeNull();
+    const tabs = screen.getByRole("navigation", { name: "Navigation mobile" });
+    expect(within(tabs).getByRole("link", { name: "Moi" })).toHaveAttribute("href", "/?modal=login");
+  });
+
+  it("signing in from a search keeps the query under the modal and after it", async () => {
+    await renderReader("/search", null, "q=amal");
+    const signIn = within(screen.getByRole("banner")).getByRole("link", { name: "Se connecter" });
+    expect(signIn).toHaveAttribute("href", "/search?q=amal&modal=login");
+    const tabs = screen.getByRole("navigation", { name: "Navigation mobile" });
+    expect(within(tabs).getByRole("link", { name: "Moi" })).toHaveAttribute("href", "/search?q=amal&modal=login");
   });
 });
 

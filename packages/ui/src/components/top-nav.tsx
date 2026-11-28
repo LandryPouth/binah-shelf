@@ -58,7 +58,8 @@ export type TopNavProps = {
   shelf: Target;
   /** `label` is the accessible name with the count, e.g. "Mon panier, 2 livres". */
   cart: Target & { count: number };
-  account?: Target;
+  /** The account: with `initials` (signed in), a round avatar in place of the person icon. */
+  account?: Target & { initials?: string };
   /** The home page: the bar's search waits until the hero's has gone under the bar. */
   overlay?: boolean;
   end?: ReactNode;
@@ -266,7 +267,17 @@ export function TopNav({
                   aria-current={mark("account", account.href)}
                   className={capsuleButton(active === "account", "hidden desktop:inline-flex")}
                 >
-                  <PersonIcon size={21} />
+                  {account.initials ? (
+                    <span
+                      aria-hidden="true"
+                      data-slot="avatar"
+                      className="inline-flex size-9 items-center justify-center rounded-full bg-sky text-[12px] font-semibold text-ink"
+                    >
+                      {account.initials}
+                    </span>
+                  ) : (
+                    <PersonIcon size={21} />
+                  )}
                 </A>
               </>
             ) : null}

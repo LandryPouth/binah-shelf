@@ -11,6 +11,14 @@ import {
 
 export const API_PREFIX = 'v1';
 
+/** The web origins allowed to call the API from a browser (CORS and CSRF). */
+export function frontendOrigins(): string[] {
+  return (process.env.FRONTEND_URL ?? 'http://localhost:3000')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+}
+
 /**
  * Root paths served outside `/v1` (none yet). A later route mounted at the root —
  * Swagger UI, a payment provider's callback — is added here, or it answers 404.
@@ -43,6 +51,9 @@ function outsidePrefixNotFound(
  * the same routes and behaviour: `/v1`, request ids, validation and one error shape.
  */
 export function configureApp<T extends INestApplication>(app: T): T {
+  // Cookie sessions (epic 02): a state-changing request from another site is refused,
+  // forged sign-ins included, which SameSite=Lax alone does not stop.
+  app.enableCsrfProtection({ trustedOrigins: frontendOrigins() });
   app.use(requestIdMiddleware);
   app.use(outsidePrefixNotFound);
   app.setGlobalPrefix(API_PREFIX);

@@ -9,6 +9,10 @@ export default defineConfig({
     globals: true,
     root: './',
     include: ['src/**/*.spec.ts'],
-    env: { DATABASE_URL: 'postgresql://unit-tests:never@127.0.0.1:1/no_database' },
+    env: {
+      // Test-only signing secret (never a real one); the API refuses to start without JWT_SECRET.
+      JWT_SECRET: 'test-only-secret-of-at-least-thirty-two-bytes!!',
+      DATABASE_URL: 'postgresql://unit-tests:never@127.0.0.1:1/no_database',
+    },
   },
 });

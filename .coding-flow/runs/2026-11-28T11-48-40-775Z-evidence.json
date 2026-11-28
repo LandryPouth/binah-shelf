@@ -1,0 +1,92 @@
+{
+  "generatedAt": "2026-11-28T11:48:39.018Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-02-01-sign-up-and-sign-in-with-email",
+  "policyFingerprint": "7d62cc833d33de1eaeb2426136c605a71c946aab",
+  "provenance": {
+    "capturedAt": "2026-11-28T11:48:39.018Z",
+    "git": {
+      "commit": "de1958a0a3eeae1fa88b31aa7156ffbe852eb391",
+      "shortCommit": "de1958a",
+      "branch": "story-02-01-sign-up-and-sign-in-with-email",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "3fe86fc85a1927d4f468788bf9abc90f8b00cf4b"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-02-accounts/story-02-01-sign-up-and-sign-in-with-email",
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "82cc92446bd7d0d507d8b82167bd010f48c0b8e2",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "auth",
+      "role",
+      "admin",
+      "secret",
+      "token",
+      "password",
+      "migration",
+      "database"
+    ],
+    "matchedPaths": [
+      "apps/api/prisma/migrations/20261128120000_accounts/migration.sql",
+      "apps/api/prisma/migrations/20261128160000_accounts_hardening/migration.sql",
+      "apps/api/prisma/schema.prisma",
+      "apps/api/src/identity/auth.controller.ts",
+      "apps/api/src/identity/auth.dto.ts",
+      "apps/api/src/identity/auth.service.ts",
+      "apps/api/src/identity/public/session-user.ts",
+      "apps/api/src/identity/session.store.ts",
+      "apps/api/test/auth.e2e-spec.ts",
+      "apps/api/test/identity/session-store.e2e-spec.ts",
+      "apps/web/__tests__/session.test.ts",
+      "apps/web/components/auth/auth-form.tsx",
+      "apps/web/components/auth/auth-modal.tsx",
+      "apps/web/lib/session.ts"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/prisma/migrations/20261128120000_accounts/migration.sql, apps/api/prisma/migrations/20261128160000_accounts_hardening/migration.sql, apps/api/prisma/schema.prisma, …."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "- Code: revert the merge commit.\n- Data: the migrations only add objects. Down script (dev or test database only):\n  `DROP TABLE \"RefreshToken\", \"Session\", \"User\"; DROP TYPE \"Role\";` then delete the two rows of `_prisma_migrations` (`20261128120000_accounts`, `20261128160000_accounts_hardening`).\n- Config: `JWT_SECRET`, `EDGE_PROXY_SECRET`, `TRUST_PROXY_HOPS`, `LOGIN_IP_LIMIT` can stay; nothing reads them after a revert.",
+  "remainingRisks": []
+}

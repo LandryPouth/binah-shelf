@@ -84,6 +84,9 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
+      '@binah/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       '@binah/typescript-config':
         specifier: workspace:*
         version: link:../../packages/typescript-config

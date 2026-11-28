@@ -5,17 +5,17 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { routes } from "@/lib/navigation";
 import { OfflineNotice } from "./offline-notice";
-import { ReaderTabBar, ReaderTopNav } from "./reader-navigation";
+import { ReaderTabBar, ReaderTopNav, type ShellUser } from "./reader-navigation";
 
 /** The reader's frame: top bar, page, footer, and the thumb tab bar on mobile. */
-export function ReaderShell({ children }: { children: React.ReactNode }) {
+export function ReaderShell({ children, user = null }: { children: React.ReactNode; user?: ShellUser | null }) {
   const t = useTranslations("footer");
   const app = useTranslations("app");
   const shell = useTranslations("shell");
   return (
     <>
       <SkipLink label={shell("skip")} />
-      <ReaderTopNav />
+      <ReaderTopNav user={user} />
       <main id="contenu" className={pageFrame}>
         {children}
       </main>
@@ -48,7 +48,7 @@ export function ReaderShell({ children }: { children: React.ReactNode }) {
         />
       <BackToTop label={shell("backToTop")} />
       <OfflineNotice />
-      <ReaderTabBar />
+      <ReaderTabBar user={user} />
     </>
   );
 }

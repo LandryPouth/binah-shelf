@@ -5,7 +5,8 @@
   },
   "shell": {
     "skip": "Aller au contenu",
-    "backToTop": "Haut de page"
+    "backToTop": "Haut de page",
+    "close": "Fermer"
   },
   "book": {
     "store": "Librairie",
@@ -40,7 +41,9 @@
     "searchPlaceholder": "Que voulez-vous lire ?",
     "searchClear": "Effacer la recherche",
     "account": "Mon compte",
-    "cartCount": ", {count, plural, one {# livre} other {# livres}}"
+    "cartCount": ", {count, plural, one {# livre} other {# livres}}",
+    "accountOf": "Mon compte, {name}",
+    "signIn": "Se connecter"
   },
   "sellerNav": {
     "label": "Espace vendeur",
@@ -177,9 +180,59 @@
       "label": "À venir",
       "title": "Le guichet",
       "description": "Ici : la validation des boutiques, la modération des livres et les litiges."
+    },
+    "forgotPassword": {
+      "label": "À venir",
+      "title": "La réinitialisation du mot de passe arrive bientôt.",
+      "description": "Ici : un lien envoyé par email pour choisir un nouveau mot de passe."
     }
   },
   "overlay": {
     "close": "Fermer"
+  },
+  "auth": {
+    "login": {
+      "title": "Bon retour",
+      "titleEm": "parmi les livres.",
+      "submit": "Se connecter",
+      "forgot": "Mot de passe oublié ?",
+      "swap": "Pas encore de compte ?",
+      "swapAction": "Créer un compte"
+    },
+    "signup": {
+      "title": "Première fois",
+      "titleEm": "sur l’étagère ?",
+      "submit": "Créer mon compte",
+      "swap": "Déjà un compte ?",
+      "swapAction": "Se connecter",
+      "legal": "En continuant, vous acceptez les <terms>conditions</terms> et la <privacy>politique de confidentialité</privacy>. Votre numéro vous sera demandé à la première commande, pour la livraison.",
+      "sell": "Vous vendez des livres ?",
+      "sellAction": "Ouvrir une boutique"
+    },
+    "fields": {
+      "name": "Prénom et nom",
+      "namePlaceholder": "Aïcha Ngono",
+      "email": "Email",
+      "emailPlaceholder": "vous@exemple.com",
+      "password": "Mot de passe",
+      "newPasswordPlaceholder": "8 caractères minimum",
+      "show": "Afficher",
+      "hide": "Masquer",
+      "showLabel": "Afficher le mot de passe",
+      "hideLabel": "Masquer le mot de passe"
+    },
+    "errors": {
+      "email": "Saisissez une adresse email valide.",
+      "passwordMissing": "Saisissez votre mot de passe.",
+      "passwordShort": "8 caractères minimum.",
+      "passwordLong": "128 caractères maximum.",
+      "nameMissing": "Indiquez votre prénom et votre nom.",
+      "nameLong": "80 caractères maximum.",
+      "invalidCredentials": "Email ou mot de passe incorrect.",
+      "emailTaken": "Un compte existe déjà avec cet email.",
+      "rateLimited": "Trop d’essais. Réessayez dans une minute.",
+      "failed": "La connexion n’a pas abouti. Vérifiez votre réseau et réessayez."
+    },
+    "pending": "Un instant…"
   }
 }

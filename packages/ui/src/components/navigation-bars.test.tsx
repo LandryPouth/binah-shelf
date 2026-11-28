@@ -220,6 +220,17 @@ describe("TopNav", () => {
     expect(pill).toHaveAttribute("aria-hidden", "true");
   });
 
+  it("signed in, the account shows the reader's initials on a round avatar", () => {
+    const { rerender } = render(<TopNav {...props} />);
+    expect(document.querySelector('[data-slot="avatar"]')).toBeNull();
+    rerender(<TopNav {...props} account={{ href: "/account", label: "Mon compte, Aïcha Ngono", initials: "AN" }} />);
+    const link = screen.getByRole("link", { name: "Mon compte, Aïcha Ngono" });
+    const avatar = link.querySelector('[data-slot="avatar"]');
+    expect(avatar).toHaveTextContent("AN");
+    expect(avatar).toHaveClass("rounded-full", "bg-sky");
+    expect(link.querySelector("svg")).toBeNull();
+  });
+
   it("« / » puts the focus in the search, unless the person is typing in a field", () => {
     render(
       <>

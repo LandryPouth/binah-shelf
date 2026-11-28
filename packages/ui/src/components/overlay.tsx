@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { useReturnFocus } from "../hooks/use-return-focus.ts";
 import { useIsDesktop } from "../hooks/use-is-desktop.ts";
 import { cn } from "../lib/utils.ts";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./dialog.tsx";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "./dialog.tsx";
 import { Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerTitle } from "./drawer.tsx";
 
 export type OverlayProps = {
@@ -16,14 +16,35 @@ export type OverlayProps = {
   footer?: ReactNode;
   children?: ReactNode;
   /**
-   * Label of the close button: visible on desktop; on mobile it is not drawn (the handle and the
-   * backdrop close) but stays reachable for keyboards and screen readers, and shows when focused.
+   * Label of the close button. It is never drawn (Escape, the backdrop and the drawer's handle
+   * close) but stays reachable for keyboards and screen readers, and shows when focused.
    */
   closeLabel: string;
   /** Wider dialog on desktop (680 px instead of 520 px). */
   wide?: boolean;
+  /**
+   * Desktop only: `center`, the dialog (a decision, a form); `side`, a full-height panel
+   * against the right edge (a list to keep beside the page: the shelf, the cart). Mobile
+   * is the same bottom drawer either way.
+   */
+  placement?: "center" | "side";
   className?: string;
 };
+
+/** The title of every overlay: the serif of the boards, large, with room to breathe. */
+const titleClass = "font-serif text-[34px] leading-[1.02] font-normal tracking-[-0.01em] text-balance text-ink desktop:text-[38px]";
+/**
+ * The body scrolls, so it clips: `-mx-2 px-2 py-1` leaves the focus rings of its fields
+ * room to show whole, without moving the content off the title's edge.
+ */
+const bodyClass = "min-h-0 -mx-2 overflow-x-hidden overflow-y-auto overscroll-contain px-2 py-1";
+const descriptionClass = "mt-2.5 text-[14.5px] text-muted";
+/**
+ * No close button is drawn (Escape, the backdrop and, on mobile, the handle close). One
+ * stays last in the tab order for keyboards and screen readers, and shows when focused.
+ */
+const hiddenClose =
+  "sr-only rounded-full bg-mist font-medium text-ink focus-visible:not-sr-only focus-visible:absolute focus-visible:top-3 focus-visible:right-3 focus-visible:inline-flex focus-visible:h-11 focus-visible:items-center focus-visible:px-4 focus-visible:ring-2 focus-visible:ring-accent";
 
 /**
  * The one overlay of Binah Shelf (`.overlay` / `.dialog` / `.handle` of binah.css): a
@@ -31,7 +52,18 @@ export type OverlayProps = {
  * both widths, so a screen never picks between them. Focus is trapped while open and
  * returns to the element that had it; Escape and the backdrop close it.
  */
-export function Overlay({ open, onOpenChange, title, description, footer, children, closeLabel, wide, className }: OverlayProps) {
+export function Overlay({
+  open,
+  onOpenChange,
+  title,
+  description,
+  footer,
+  children,
+  closeLabel,
+  wide,
+  placement = "center",
+  className,
+}: OverlayProps) {
   const desktop = useIsDesktop();
   const returnFocus = useReturnFocus(open);
 
@@ -39,29 +71,43 @@ export function Overlay({ open, onOpenChange, title, description, footer, childr
     return (
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent
-          data-overlay-mode="dialog"
+          data-overlay-mode={placement === "side" ? "panel" : "dialog"}
           onCloseAutoFocus={returnFocus}
-          closeLabel={closeLabel}
+          showCloseButton={false}
           {...(description ? {} : { "aria-describedby": undefined })}
           className={cn(
-            "flex max-h-[calc(100%-48px)] w-full flex-col gap-0 bg-surface p-6.5 shadow-dialog ring-0 data-open:animate-bs-pop",
+            "flex w-full flex-col gap-0 bg-surface px-10 pt-10 pb-9 shadow-dialog ring-0",
+            placement === "side"
+              ? // Against the right edge, full height, sliding in.
+                "top-0 right-0 left-auto h-full max-h-none translate-x-0 translate-y-0 rounded-none rounded-l-dialog data-open:animate-in data-open:slide-in-from-right data-closed:animate-out data-closed:slide-out-to-right"
+              : "max-h-[calc(100%-48px)] data-open:animate-bs-pop",
             // sm: overrides the shadcn default (sm:max-w-sm)
-            wide ? "max-w-[min(680px,calc(100%-48px))] sm:max-w-[min(680px,calc(100%-48px))]" : "max-w-[min(520px,calc(100%-48px))] sm:max-w-[min(520px,calc(100%-48px))]",
+            placement === "side"
+              ? "max-w-[min(440px,calc(100%-48px))] sm:max-w-[min(440px,calc(100%-48px))]"
+              : wide
+                ? "max-w-[min(680px,calc(100%-48px))] sm:max-w-[min(680px,calc(100%-48px))]"
+                : "max-w-[min(520px,calc(100%-48px))] sm:max-w-[min(520px,calc(100%-48px))]",
             className,
           )}
         >
-          <div className="pr-12">
-            <DialogTitle className="font-serif text-[30px] leading-[1.05] font-normal tracking-[-0.01em]">{title}</DialogTitle>
-            {description ? <DialogDescription className="mt-1.5 text-sm text-muted">{description}</DialogDescription> : null}
+          <div>
+            <DialogTitle className={titleClass}>{title}</DialogTitle>
+            {description ? <DialogDescription className={descriptionClass}>{description}</DialogDescription> : null}
           </div>
-          <div data-slot="overlay-body" className="mt-4 min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain">
+          <div
+            data-slot="overlay-body"
+            className={cn("mt-7", bodyClass, placement === "side" && "flex-1")}
+          >
             {children}
           </div>
           {footer ? (
-            <div data-slot="overlay-footer" className="mt-5.5 flex justify-end gap-2.5">
+            <div data-slot="overlay-footer" className="mt-7 flex justify-end gap-2.5">
               {footer}
             </div>
           ) : null}
+          <DialogClose data-slot="overlay-close" className={hiddenClose}>
+            {closeLabel}
+          </DialogClose>
         </DialogContent>
       </Dialog>
     );
@@ -72,23 +118,23 @@ export function Overlay({ open, onOpenChange, title, description, footer, childr
       <DrawerContent
         data-overlay-mode="drawer"
         onCloseAutoFocus={returnFocus}
-        className={cn("data-[vaul-drawer-direction=bottom]:max-h-[88%] rounded-t-drawer bg-surface px-4.5 pt-2.5 pb-5.5 shadow-dialog", className)}
+        className={cn(
+          "data-[vaul-drawer-direction=bottom]:max-h-[90%] rounded-t-drawer bg-surface px-6 pt-3 pb-[calc(28px+env(safe-area-inset-bottom))] shadow-dialog",
+          className,
+        )}
       >
-        <DrawerTitle className="font-serif text-[30px] leading-[1.05] font-normal tracking-[-0.01em]">{title}</DrawerTitle>
-        {description ? <DrawerDescription className="mt-1.5 text-sm text-muted">{description}</DrawerDescription> : null}
-        <div data-slot="overlay-body" className="mt-4 min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain">
+        <DrawerTitle className={cn(titleClass, "mt-3")}>{title}</DrawerTitle>
+        {description ? <DrawerDescription className={descriptionClass}>{description}</DrawerDescription> : null}
+        <div data-slot="overlay-body" className={cn("mt-6", bodyClass)}>
           {children}
         </div>
         {footer ? (
-          <div data-slot="overlay-footer" className="mt-5.5 flex flex-col-reverse gap-2.5 *:w-full">
+          <div data-slot="overlay-footer" className="mt-6 flex flex-col-reverse gap-2.5 *:w-full">
             {footer}
           </div>
         ) : null}
         {/* Last in the tab order: a screen reader on a phone cannot drag the handle or reach the backdrop. */}
-        <DrawerClose
-          data-slot="overlay-drawer-close"
-          className="sr-only rounded-full bg-mist font-medium text-ink focus-visible:not-sr-only focus-visible:absolute focus-visible:top-3 focus-visible:right-3 focus-visible:inline-flex focus-visible:h-11 focus-visible:items-center focus-visible:px-4 focus-visible:ring-2 focus-visible:ring-accent"
-        >
+        <DrawerClose data-slot="overlay-drawer-close" className={hiddenClose}>
           {closeLabel}
         </DrawerClose>
       </DrawerContent>
