@@ -38,6 +38,7 @@
     },
     "searchField": "Rechercher un livre, un auteur, un ISBN",
     "searchPlaceholder": "Que voulez-vous lire ?",
+    "searchClear": "Effacer la recherche",
     "account": "Mon compte",
     "cartCount": ", {count, plural, one {# livre} other {# livres}}"
   },

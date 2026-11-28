@@ -31,6 +31,7 @@ export function ReaderTopNav() {
         label: t("searchField"),
         placeholder: t("searchPlaceholder"),
         submitLabel: t("search"),
+        clearLabel: t("searchClear"),
       }}
       sell={{ href: routes.seller, label: t("sell") }}
       shelf={{ href: routes.shelf, label: t("shelf") }}

@@ -1,5 +1,6 @@
 "use client";
 
+import { XIcon } from "lucide-react";
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import { heroSearchField, useHeroSearchPassed } from "../hooks/use-hero-search.ts";
 import { useSlashFocus } from "../hooks/use-slash-focus.ts";
@@ -49,9 +50,10 @@ export type TopNavProps = {
   navLabel: string;
   /**
    * The search submits `q` to `action`. `label` names the field, `placeholder` invites,
-   * `submitLabel` names the round button (desktop) and the search icon (mobile).
+   * `submitLabel` names the round button (desktop) and the search icon (mobile);
+   * `clearLabel` the small cross that empties the field once something is typed.
    */
-  search: { action: string; label: string; placeholder: string; submitLabel: string };
+  search: { action: string; label: string; placeholder: string; submitLabel: string; clearLabel: string };
   sell: Target;
   shelf: Target;
   /** `label` is the accessible name with the count, e.g. "Mon panier, 2 livres". */
@@ -150,7 +152,8 @@ export function TopNav({
           className={cn(
             "hidden h-[52px] w-full items-center gap-2 rounded-full pr-1.5 pl-[22px] glass-soft desktop:flex",
             "transition-[opacity,translate,scale,box-shadow] duration-250 motion-reduce:transition-none",
-            "focus-within:ring-2 focus-within:ring-accent",
+            // Focused: a fine accent line and a soft accent halo around the pill.
+            "focus-within:ring-1 focus-within:ring-accent/50 focus-within:outline-4 focus-within:outline-offset-1 focus-within:outline-accent-soft",
             searchHidden && "pointer-events-none -translate-y-1.5 scale-98 opacity-0",
           )}
         >
@@ -168,8 +171,27 @@ export function TopNav({
               event.preventDefault();
               event.currentTarget.blur();
             }}
-            className="h-full min-w-0 flex-1 border-0 bg-transparent text-[15px] text-ink outline-none placeholder:font-serif placeholder:text-[19px] placeholder:text-muted placeholder:italic"
+            // Chrome's own clear button is replaced by ours, below.
+            className="h-full min-w-0 flex-1 appearance-none border-0 bg-transparent text-[15px] text-ink outline-none placeholder:font-serif placeholder:text-[19px] placeholder:text-muted placeholder:italic [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none"
           />
+          <button
+            type="button"
+            aria-label={search.clearLabel}
+            hidden={!typed}
+            onClick={() => {
+              const input = field.current;
+              if (!input) return;
+              input.value = "";
+              setTyped(false);
+              input.focus();
+            }}
+            className={cn(
+              "grid size-8 shrink-0 place-items-center rounded-full text-muted transition-colors duration-150 hover:bg-mist hover:text-ink motion-reduce:transition-none",
+              focusRing,
+            )}
+          >
+            <XIcon size={16} strokeWidth={1.8} aria-hidden="true" />
+          </button>
           <button
             type="submit"
             aria-label={search.submitLabel}

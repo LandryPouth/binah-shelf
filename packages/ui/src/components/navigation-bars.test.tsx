@@ -95,7 +95,7 @@ describe("TopNav", () => {
     home: { href: "/", label: "Binah Shelf, accueil" },
     links: [{ key: "books", href: "/search", label: "Livres" }],
     navLabel: "Principale",
-    search: { action: "/search", label: "Rechercher un livre", placeholder: "Que voulez-vous lire ?", submitLabel: "Rechercher" },
+    search: { action: "/search", label: "Rechercher un livre", placeholder: "Que voulez-vous lire ?", submitLabel: "Rechercher", clearLabel: "Effacer la recherche" },
     sell: { href: "/seller", label: "Vendre" },
     shelf: { href: "/shelf", label: "Mon étagère" },
     cart: { href: "/cart", label: "Mon panier, vide", count: 0 },
@@ -136,7 +136,8 @@ describe("TopNav", () => {
     render(<TopNav {...props} />);
     const form = screen.getByRole("search");
     expect(form.firstElementChild).toBe(screen.getByRole("searchbox", { name: "Rechercher un livre" }));
-    expect(form).toHaveClass("glass-soft", "h-[52px]", "focus-within:ring-accent");
+    // Focused: a fine accent line and a soft halo, not a thick ring.
+    expect(form).toHaveClass("glass-soft", "h-[52px]", "focus-within:ring-1", "focus-within:ring-accent/50", "focus-within:outline-accent-soft");
     expect(form.className).not.toMatch(/(^|\s)(border|ring-1)(\s|$)|bg-surface\//);
     expect(form.querySelector("kbd")).toBeNull();
     expect(within(form).getAllByRole("button")).toHaveLength(1);
@@ -144,6 +145,22 @@ describe("TopNav", () => {
     expect(submit).toHaveAttribute("type", "submit");
     expect(submit).toHaveAttribute("aria-keyshortcuts", "/");
     expect(submit).toHaveClass("size-[42px]", "rounded-full", "motion-reduce:transition-none");
+  });
+
+  it("once something is typed, a quiet cross empties the field and keeps the focus in it", () => {
+    render(<TopNav {...props} />);
+    const form = screen.getByRole("search");
+    const field = screen.getByRole("searchbox", { name: "Rechercher un livre" });
+    // Chrome's own clear button is switched off: ours replaces it.
+    expect(field).toHaveClass("[&::-webkit-search-cancel-button]:appearance-none");
+    expect(within(form).queryByRole("button", { name: "Effacer la recherche" })).toBeNull();
+    fireEvent.input(field, { target: { value: "Ville cruelle" } });
+    const clear = within(form).getByRole("button", { name: "Effacer la recherche" });
+    expect(clear).toHaveAttribute("type", "button");
+    fireEvent.click(clear);
+    expect(field).toHaveValue("");
+    expect(field).toHaveFocus();
+    expect(within(form).queryByRole("button", { name: "Effacer la recherche" })).toBeNull();
   });
 
   it("at rest the button shows « / » on mist; active, the magnifier on an accent disc", () => {
