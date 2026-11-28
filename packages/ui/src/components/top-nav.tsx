@@ -20,7 +20,8 @@ import { Signet, barLinkClass, countPillClass, currentAttr, signetLabelClass } f
  *   italic placeholder and one round 42 px submit button (mockup v67): at rest it shows
  *   « / » on mist, the keyboard shortcut; once the search is active (focused, or
  *   holding text) the « / » turns away and the magnifier turns in on an accent disc.
- *   « / » puts the focus in it (unless the person is already typing in a field);
+ *   « / » puts the focus in it (unless the person is already typing in a field), and
+ *   Escape takes it out, keeping the text;
  * - right: « Vendre », then a white capsule of the same shadow: shelf, cart (accent pill
  *   with the count, hidden when empty), a hairline, account.
  *
@@ -168,6 +169,13 @@ export function TopNav({
             aria-label={search.label}
             placeholder={search.placeholder}
             onInput={(event) => setTyped(event.currentTarget.value !== "")}
+            onKeyDown={(event) => {
+              // Escape leaves the search, the way « / » enters it. preventDefault keeps
+              // what was typed: Chrome would otherwise clear a search field on Escape.
+              if (event.key !== "Escape") return;
+              event.preventDefault();
+              event.currentTarget.blur();
+            }}
             className="h-full min-w-0 flex-1 border-0 bg-transparent text-[15px] text-ink outline-none placeholder:font-serif placeholder:text-[19px] placeholder:text-muted placeholder:italic"
           />
           <button

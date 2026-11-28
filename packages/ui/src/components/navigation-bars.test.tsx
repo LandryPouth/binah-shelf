@@ -222,6 +222,17 @@ describe("TopNav", () => {
     expect(field).not.toHaveFocus();
   });
 
+  it("Escape leaves the search and keeps what was typed", () => {
+    render(<TopNav {...props} />);
+    const field = screen.getByRole<HTMLInputElement>("searchbox", { name: "Rechercher un livre" });
+    fireEvent.keyDown(document.body, { key: "/" });
+    fireEvent.input(field, { target: { value: "Mongo Beti" } });
+    expect(field).toHaveFocus();
+    fireEvent.keyDown(field, { key: "Escape" });
+    expect(field).not.toHaveFocus();
+    expect(field.value).toBe("Mongo Beti");
+  });
+
   it("over the hero it has no surface until the page scrolls, then the glass comes back", () => {
     render(<TopNav {...props} overlay />);
     const header = screen.getByRole("banner");
