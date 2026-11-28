@@ -39,6 +39,21 @@ export function scrollBackToTop() {
 }
 
 /**
+ * The footer's « Haut de page »: a button, not a `#` link, so the address keeps no
+ * anchor. It goes up the way the pill does (`scrollBackToTop`).
+ */
+export function ToTopButton({ label, className }: { label: string; className?: string }) {
+  return (
+    <button type="button" onClick={scrollBackToTop} className={className}>
+      {label}
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+        <path d="M12 19V5M6 11l6-6 6 6" />
+      </svg>
+    </button>
+  );
+}
+
+/**
  * The floating glass pill at the bottom centre of the screen: « ↑ Haut de page » once
  * the page is well past its first screen. On a phone it floats above the tab bar. It
  * fades away under the footer (`data-footer-on`, which has its own way up) and behind

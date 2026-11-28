@@ -14,7 +14,6 @@ export function ReaderShell({ children }: { children: React.ReactNode }) {
   const shell = useTranslations("shell");
   return (
     <>
-      <div id="haut" />
       <SkipLink label={shell("skip")} />
       <ReaderTopNav />
       <main id="contenu" className={pageFrame}>
@@ -27,7 +26,7 @@ export function ReaderShell({ children }: { children: React.ReactNode }) {
           subline={t("subline")}
           navLabel={t("label")}
           colophon={t("colophon", { year: currentYear() })}
-          toTop={{ href: "#haut", label: t("toTop") }}
+          toTopLabel={t("toTop")}
           columns={[
             {
               title: t("read.title"),

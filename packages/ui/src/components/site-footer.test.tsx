@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BackToTop, nextAway, scrollBackToTop } from "./back-to-top.tsx";
 import { EmptyState, ErrorState } from "./states.tsx";
@@ -10,22 +10,30 @@ const props: SiteFooterProps = {
   subline: "Binah : l’intelligence qui discerne.",
   navLabel: "Pied de page",
   colophon: "© 2026 Binah Shelf · Fait au Cameroun",
-  toTop: { href: "#haut", label: "Haut de page" },
+  toTopLabel: "Haut de page",
   columns: [{ title: "Lire", links: [{ href: "/search", label: "Catalogue" }] }],
 };
 
-type Reading = { height: number };
+/** `height` px of the target on a 800 px screen; the target is the footer unless `shelf` (its 240 px drawing). */
+type Reading = { height: number; shelf?: boolean };
 let report: ((reading: Reading) => void) | undefined;
 
-/** An IntersectionObserver whose readings the test writes: the footer covers `height` px of a 800 px screen. */
+/** An IntersectionObserver whose readings the test writes. */
 function stubObserver() {
   vi.stubGlobal(
     "IntersectionObserver",
     class {
       constructor(callback: IntersectionObserverCallback) {
-        report = ({ height }) =>
+        report = ({ height, shelf }) =>
           callback(
-            [{ intersectionRect: { height }, rootBounds: { height: 800 } } as unknown as IntersectionObserverEntry],
+            [
+              {
+                target: document.querySelector(shelf ? '[data-slot="colophon-shelf"]' : '[data-slot="site-footer"]'),
+                intersectionRect: { height },
+                boundingClientRect: { height: shelf ? 240 : 1000 },
+                rootBounds: { height: 800 },
+              } as unknown as IntersectionObserverEntry,
+            ],
             this as unknown as IntersectionObserver,
           );
       }
@@ -48,7 +56,9 @@ describe("SiteFooter", () => {
     expect(footer).toHaveClass("min-h-svh");
     expect(screen.getByText("Binah Shelf")).toHaveClass("font-serif");
     expect(screen.getByRole("navigation", { name: "Pied de page" })).toContainElement(screen.getByRole("link", { name: "Catalogue" }));
-    expect(screen.getByRole("link", { name: "Haut de page" })).toHaveAttribute("href", "#haut");
+    // A button, not a `#` link: going up leaves no anchor in the address.
+    expect(screen.queryByRole("link", { name: "Haut de page" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Haut de page" })).toBeInTheDocument();
     expect(screen.getByText("© 2026 Binah Shelf · Fait au Cameroun")).toBeInTheDocument();
   });
 
@@ -67,6 +77,21 @@ describe("SiteFooter", () => {
     expect(footer).toHaveAttribute("data-shown");
     act(() => report!({ height: 0 }));
     expect(footer).toHaveAttribute("data-shown");
+  });
+
+  it("plays its drawing only once the drawing itself is almost wholly on screen", () => {
+    stubObserver();
+    render(<SiteFooter {...props} />);
+    const footer = screen.getByRole("contentinfo");
+    act(() => report!({ height: 600 }));
+    act(() => report!({ height: 120, shelf: true }));
+    // The footer plays, its drawing still waits below the fold.
+    expect(footer).toHaveAttribute("data-shown");
+    expect(footer).not.toHaveAttribute("data-shelf-shown");
+    act(() => report!({ height: 200, shelf: true }));
+    expect(footer).toHaveAttribute("data-shelf-shown");
+    act(() => report!({ height: 0, shelf: true }));
+    expect(footer).toHaveAttribute("data-shelf-shown");
   });
 
   it("tells the bars to step aside only while it fills most of the screen", () => {
@@ -88,6 +113,7 @@ describe("SiteFooter", () => {
     vi.stubGlobal("IntersectionObserver", undefined);
     render(<SiteFooter {...props} />);
     expect(screen.getByRole("contentinfo")).toHaveAttribute("data-shown");
+    expect(screen.getByRole("contentinfo")).toHaveAttribute("data-shelf-shown");
   });
 });
 
@@ -141,5 +167,23 @@ describe("BackToTop", () => {
     scrollBackToTop();
     expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: "smooth" });
     expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+  });
+
+  it("the footer's « Haut de page » glides up the same way, without touching the address", () => {
+    const scrollTo = vi.fn();
+    vi.stubGlobal("scrollTo", scrollTo);
+    const before = window.location.href;
+    render(
+      <>
+        <main>
+          <h1>Chercher un livre</h1>
+        </main>
+        <SiteFooter {...props} />
+      </>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Haut de page" }));
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: "smooth" });
+    expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+    expect(window.location.href).toBe(before);
   });
 });

@@ -16,7 +16,7 @@ import { Signet, barLinkClass, countPillClass, currentAttr, signetLabelClass } f
  * search at the exact centre:
  *
  * - left: logo and main links, the current one carrying the signet;
- * - centre: the search, a glass "island" (`glass`: blur, saturation, a light edge), a serif
+ * - centre: the search, a glass "island" (`glass-soft`: blur, saturation, a light edge, a light shadow), a serif
  *   italic placeholder and one round 42 px submit button (mockup v67): at rest it shows
  *   « / » on mist, the keyboard shortcut; once the search is active (focused, or
  *   holding text) the « / » turns away and the magnifier turns in on an accent disc.
@@ -148,7 +148,7 @@ export function TopNav({
             if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false);
           }}
           className={cn(
-            "hidden h-[52px] w-full items-center gap-2 rounded-full pr-1.5 pl-[22px] glass desktop:flex",
+            "hidden h-[52px] w-full items-center gap-2 rounded-full pr-1.5 pl-[22px] glass-soft desktop:flex",
             "transition-[opacity,translate,scale,box-shadow] duration-250 motion-reduce:transition-none",
             "focus-within:ring-2 focus-within:ring-accent",
             searchHidden && "pointer-events-none -translate-y-1.5 scale-98 opacity-0",
@@ -213,7 +213,7 @@ export function TopNav({
           </A>
           <div
             data-slot="top-nav-capsule"
-            className="flex h-[46px] items-center gap-0.5 rounded-full desktop:h-[52px] desktop:px-[5px] desktop:glass"
+            className="flex h-[46px] items-center gap-0.5 rounded-full desktop:h-[52px] desktop:px-[5px] desktop:glass-soft"
           >
             <A
               href={shelf.href}

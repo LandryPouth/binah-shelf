@@ -75,6 +75,8 @@
   --shadow-float-hover: 0 1px 2px rgb(17 21 27 / 0.08), 0 14px 30px -14px rgb(17 21 27 / 0.4), 0 0 0 1px rgb(17 21 27 / 0.06);
   /* `.glass` of binah.css: a white inner edge catches the light, the drop lifts it. */
   --shadow-glass: inset 0 0 0 1px rgb(255 255 255 / 0.55), 0 1px 2px rgb(17 21 27 / 0.08), 0 12px 30px -14px rgb(17 21 27 / 0.4);
+  /* The bar's islands (search, capsule): the same glass, lifted less, they sit in the bar. */
+  --shadow-glass-soft: inset 0 0 0 1px rgb(255 255 255 / 0.55), 0 1px 2px rgb(17 21 27 / 0.05), 0 8px 20px -14px rgb(17 21 27 / 0.22);
 
   /* Above 700 px the Drawer becomes a Dialog: `desktop:` is the wide layout. */
   --breakpoint-desktop: 701px;
@@ -111,14 +113,19 @@
 
 /*
  * Glass, from binah.css: blur + saturation + a light edge, only over content (on plain
- * paper it reads as white). `glass` for the floating islands (search, capsule, tab
- * bar), `glass-bar` for the sticky navigation bars, `glass-panel` for the fixed bottom
+ * paper it reads as white). `glass` for the floating islands (tab bar, back-to-top
+ * pill), `glass-soft` for the islands inside the bar (search, capsule), `glass-bar` for the sticky navigation bars, `glass-panel` for the fixed bottom
  * bar, `glass-dark` for the dark pills over a page.
  */
 @utility glass {
   background-color: color-mix(in oklab, var(--color-surface) 62%, transparent);
   backdrop-filter: blur(20px) saturate(1.6);
   box-shadow: var(--shadow-glass);
+}
+@utility glass-soft {
+  background-color: color-mix(in oklab, var(--color-surface) 62%, transparent);
+  backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow: var(--shadow-glass-soft);
 }
 @utility glass-bar {
   background-color: color-mix(in oklab, var(--color-paper) 72%, transparent);
@@ -171,6 +178,11 @@
    (`ColophonFrame` sets `data-shown`). Their animation is an inline shorthand, which
    would otherwise reset the play state to running. */
 [data-slot="site-footer"]:not([data-shown]) [data-colophon] {
+  animation-play-state: paused !important;
+}
+/* The drawing at the foot of the footer waits until it is almost wholly on screen
+   (`data-shelf-shown`), so it is never played below the fold. */
+[data-slot="site-footer"]:not([data-shelf-shown]) [data-slot="colophon-shelf"] [data-colophon] {
   animation-play-state: paused !important;
 }
 

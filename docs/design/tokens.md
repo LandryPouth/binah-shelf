@@ -102,6 +102,7 @@ reprises de `binah.css`.
 | `line` | `.match` | contour d'une pastille (filet `line`) |
 | `float` / `float-hover` | `.bsearch`, `.capsule` (v64) | îlots blancs de la barre : la recherche et la capsule étagère · panier · compte |
 | `glass` | `.glass` | bord clair du verre des îlots flottants |
+| `glass-soft` | — | même verre, ombre plus légère : îlots posés dans la barre |
 
 ## Verre
 
@@ -111,7 +112,8 @@ se voit que sur du contenu : sur le papier uni, il se lit comme du blanc. Sous
 
 | Utilitaire | Source maquette | Usage |
 |---|---|---|
-| `glass` | `.glass` | îlots flottants : recherche et capsule de la barre, barre d’onglets mobile |
+| `glass` | `.glass` | îlots flottants : barre d’onglets mobile, pilule « Haut de page » |
+| `glass-soft` | — | îlots de la barre : recherche et capsule (ombre plus légère) |
 | `glass-bar` | `.glass-bar` | barres de navigation collantes (lecteur, vendeur, admin) |
 | `glass-panel` | `.glass-panel` | barre fixe du bas (`GlassBar`) |
 | `glass-dark` | `.glass-dark` | pastilles sombres posées sur la page (hors ligne) |
