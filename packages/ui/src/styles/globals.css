@@ -79,4 +79,39 @@
   html {
     @apply font-sans;
   }
+
+  /* The scrollbar: a thin rounded thumb over no track, the ink barely there; darker
+     under the mouse. Firefox gets the same through `scrollbar-color` (Chrome would
+     ignore the `::-webkit-scrollbar` rules if it were set for it too). */
+  ::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background-color: color-mix(in oklab, var(--color-ink) 22%, transparent);
+    border-radius: 20px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: color-mix(in oklab, var(--color-ink) 40%, transparent);
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    html {
+      scrollbar-width: thin;
+      scrollbar-color: color-mix(in oklab, var(--color-ink) 22%, transparent) transparent;
+    }
+  }
+
+  /* A phone or a touch screen scrolls with the finger: no scrollbar at all. */
+  @media (max-width: 700px), (pointer: coarse) {
+    html,
+    * {
+      scrollbar-width: none;
+    }
+    ::-webkit-scrollbar {
+      display: none;
+    }
+  }
 }

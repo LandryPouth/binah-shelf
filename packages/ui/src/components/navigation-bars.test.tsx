@@ -136,7 +136,7 @@ describe("TopNav", () => {
     render(<TopNav {...props} />);
     const form = screen.getByRole("search");
     expect(form.firstElementChild).toBe(screen.getByRole("searchbox", { name: "Rechercher un livre" }));
-    expect(form).toHaveClass("glass", "h-[52px]", "focus-within:ring-accent");
+    expect(form).toHaveClass("glass-soft", "h-[52px]", "focus-within:ring-accent");
     expect(form.className).not.toMatch(/(^|\s)(border|ring-1)(\s|$)|bg-surface\//);
     expect(form.querySelector("kbd")).toBeNull();
     expect(within(form).getAllByRole("button")).toHaveLength(1);
@@ -189,7 +189,7 @@ describe("TopNav", () => {
   it("the capsule holds shelf, cart and account; the cart pill is hidden when empty", () => {
     const { rerender } = render(<TopNav {...props} />);
     const capsule = document.querySelector('[data-slot="top-nav-capsule"]')!;
-    expect(capsule).toHaveClass("desktop:glass");
+    expect(capsule).toHaveClass("desktop:glass-soft");
     expect(within(capsule as HTMLElement).getAllByRole("link").map((a) => a.getAttribute("aria-label"))).toEqual([
       "Mon étagère",
       "Mon panier, vide",
@@ -253,7 +253,7 @@ describe("TopNav", () => {
 
   it("the island looks the same over the hero and elsewhere", () => {
     render(<TopNav {...props} overlay />);
-    expect(screen.getByRole("search")).toHaveClass("glass");
+    expect(screen.getByRole("search")).toHaveClass("glass-soft");
   });
 
   it("on the home page the bar's search waits until the hero search has gone under the bar", () => {
