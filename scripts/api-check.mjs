@@ -38,8 +38,14 @@ function freshSpecPath() {
   if (values.fresh) return values.fresh;
   const out = join(work, 'openapi.json');
   run('pnpm', ['--filter', '@binah/api', 'run', 'build']);
-  // The export builds the Nest app without querying the database; it only needs a URL to construct the client.
-  const env = { ...process.env, OPENAPI_OUT: out, DATABASE_URL: process.env.DATABASE_URL || 'postgresql://openapi@127.0.0.1:1/none' };
+  // The export builds the Nest app without querying the database or signing a token: it only needs a URL to
+  // construct the client and a secret the identity module accepts at startup (CI has no apps/api/.env).
+  const env = {
+    ...process.env,
+    OPENAPI_OUT: out,
+    DATABASE_URL: process.env.DATABASE_URL || 'postgresql://openapi@127.0.0.1:1/none',
+    JWT_SECRET: process.env.JWT_SECRET || 'openapi-export-only-never-signs-a-token',
+  };
   run(process.execPath, ['dist/openapi/export.js'], { cwd: join(ROOT, 'apps/api'), env });
   return out;
 }
