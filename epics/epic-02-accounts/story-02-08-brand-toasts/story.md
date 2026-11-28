@@ -2,9 +2,7 @@
 
 Asked by the human on 28/11/2026: « fais des toast custom pour cette app. Le bleu étant la couleur dominante, il faut un toast info bleu (et le logo doit être dans le toast) ». Story 02-02 (sign-out) and the following ones need them to confirm what happened.
 
-## Status
-
-planned
+## Status: done
 
 ## Context
 
