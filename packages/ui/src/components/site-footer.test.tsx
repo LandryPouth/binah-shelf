@@ -57,8 +57,11 @@ describe("SiteFooter", () => {
     render(<SiteFooter {...props} />);
     const footer = screen.getByRole("contentinfo");
     // tokens.css pauses every `[data-colophon]` piece while the footer has no `data-shown`.
-    expect(screen.getByText("Binah Shelf")).toHaveAttribute("data-colophon");
-    expect(footer.querySelectorAll("[data-colophon]").length).toBeGreaterThan(20);
+    expect(screen.getByText("Binah Shelf").closest("[data-colophon]")).not.toBeNull();
+    const shelf = footer.querySelector('[data-slot="colophon-shelf"]')!;
+    // Nine standing books and two lying flat, each drawn, and the one that comes out of the row.
+    expect(shelf.querySelectorAll("path[pathLength][data-colophon]").length).toBe(12);
+    expect(shelf.querySelectorAll("[data-picked]")).toHaveLength(1);
     expect(footer).not.toHaveAttribute("data-shown");
     act(() => report!({ height: 200 }));
     expect(footer).toHaveAttribute("data-shown");

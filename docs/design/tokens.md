@@ -83,7 +83,7 @@ Chargées avec `next/font/google`, jamais par `<link>`.
 | `radius-check` | 4 px (case à cocher) |
 | `breakpoint-mobile` | ≤ 700 px : Dialog → Drawer |
 | animations | `bs-fade`, `bs-pop`, `bs-up`, `bs-signet` (signet de la navigation) de `binah.css`, ≤ 240 ms, désactivées si `prefers-reduced-motion` |
-| animations du pied de page | `bs-rise` (livres rangés, nom), `bs-pick` (le livre choisi se soulève), `bs-dot` (le point rouge s’y pose) : jouées une fois à l’arrivée du pied de page (seule exception aux 240 ms : c’est la fin de la page, pas une réponse à un geste), désactivées si `prefers-reduced-motion` |
+| animations du pied de page | `bs-draw` (l’étagère de l’accueil se dessine au trait), `bs-lift` (un livre sort du rang et y revient, en boucle lente), `bs-sway` (son signet bleu ondule) : lancées à l’arrivée du pied de page (seule exception aux 240 ms : c’est la fin de la page, pas une réponse à un geste), désactivées si `prefers-reduced-motion` |
 
 ## Ombres
 
