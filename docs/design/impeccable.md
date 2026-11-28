@@ -38,3 +38,16 @@ npx impeccable detect apps/web packages/ui --json
 Puis dans Claude Code : `/impeccable audit` (rapport P0–P3) et `/impeccable critique` (revue UX notée)
 sur les écrans visés. Pour un audit au fil de l'eau, rallumer le hook le temps de la session (tableau
 ci-dessus), puis le recouper.
+
+## Quand rallumer le hook, et ce que l'humain fait
+
+Seulement pour une session d'audit design dédiée, à la demande de l'humain (règle globale de Claude :
+`~/.claude/rules/impeccable.md`) :
+
+1. Claude prévient : le hook analysera chaque fichier UI édité, dans tous les projets, et téléchargera son
+   moteur au premier usage ; il sera recoupé à la fin.
+2. Claude réinstalle avec le hook ; **l'humain recharge Claude Code** (les hooks se lisent au démarrage).
+3. Fin de l'audit : Claude réinstalle avec `--no-hooks`, vérifie `~/.claude/settings.json` ; **l'humain
+   recharge Claude Code**.
+
+Jamais pendant une epic ni une session non surveillée.

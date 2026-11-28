@@ -1,0 +1,9 @@
+# Idées
+
+Idées venues pendant les epics, pas encore planifiées. Chacune dit d'où elle vient.
+
+- **Messagerie lecteur ↔ libraire en bulle flottante** (maquette « Messages », 27/11) : une bulle par libraire, le livre ou la commande épinglé en tête du fil, rappel du code de remise. Pas dans l'epic 01 ; à placer dans la roadmap (après la commande, epic 07+).
+- **Quartier de livraison dans la barre** (maquette Nav v60) : chip « Bastos, Yaoundé » à côté de la recherche, seulement quand le lecteur l'a donné (jamais une valeur par défaut).
+- **Contrôle des clés i18n** : suivre aussi un traducteur déstructuré ou passé en paramètre (limite connue de 01-04).
+- **Messages next-intl filtrés par segment** pour ne pas envoyer les textes vendeur/admin aux visiteurs (01-04, P2-10).
+- **Coque du drawer factorisée** si un troisième overlay la répète (01-03, P2-5).
