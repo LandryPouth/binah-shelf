@@ -1,0 +1,84 @@
+import { screen } from "@testing-library/react";
+import type { ReactElement, ReactNode } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { renderWithIntl } from "./intl";
+
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/seller",
+  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ refresh: vi.fn(), replace: vi.fn() }),
+}));
+vi.mock("@/components/shell/client-messages", () => ({
+  ClientMessages: ({ children }: { children: ReactNode }) => children,
+}));
+const SessionRefresh = vi.fn<(props: { next?: string }) => null>(() => null);
+vi.mock("@/components/auth/session-refresh", () => ({ SessionRefresh }));
+
+type Access = { kind: string; user?: unknown; next?: string };
+const requireRole = vi.fn<(section: string, roles: readonly string[]) => Promise<Access>>();
+vi.mock("@/lib/session", () => ({ requireRole: (s: string, r: readonly string[]) => requireRole(s, r) }));
+
+const { RoleSection } = await import("@/components/auth/role-section");
+const { SellerShell } = await import("@/components/shell/seller-shell");
+const { default: SellerLayout } = await import("@/app/(seller)/seller/layout");
+const { default: AdminLayout } = await import("@/app/(admin)/admin/layout");
+
+const as = (role: string) => ({ id: "u1", name: "Aïcha Ngono", email: "a@b.c", role, emailVerified: true });
+
+/** Renders a layout the way Next does: the async gate resolved first. */
+async function renderLayout(Layout: (props: { children: ReactNode }) => ReactElement) {
+  const tree = Layout({ children: <p>page du vendeur</p> }) as ReactElement<{ children: ReactNode }>;
+  const gate = tree.type as (props: unknown) => Promise<ReactNode>;
+  return renderWithIntl(<>{await gate(tree.props)}</>);
+}
+
+describe("seller and admin layouts gate by role on the server", () => {
+  beforeEach(() => {
+    requireRole.mockReset();
+    SessionRefresh.mockClear();
+  });
+
+  it("the seller layout asks for SELLER or ADMIN on /seller; the admin layout for ADMIN on /admin", () => {
+    const seller = SellerLayout({ children: <p /> }) as ReactElement<{ section: string; roles: string[]; children: ReactElement }>;
+    expect(seller.type).toBe(RoleSection);
+    expect(seller.props).toMatchObject({ section: "/seller", roles: ["SELLER", "ADMIN"], space: "seller" });
+    expect(seller.props.children.type).toBe(SellerShell);
+    const admin = AdminLayout({ children: <p /> }) as ReactElement<{ section: string; roles: string[] }>;
+    expect(admin.type).toBe(RoleSection);
+    expect(admin.props).toMatchObject({ section: "/admin", roles: ["ADMIN"], space: "admin" });
+  });
+
+  it("a reader on /seller sees the full-height « réservé aux libraires » state, without the seller navigation", async () => {
+    requireRole.mockResolvedValue({ kind: "forbidden", user: as("READER") });
+    await renderLayout(SellerLayout);
+    expect(screen.getByRole("heading", { level: 1, name: "Cet espace est réservé aux libraires." })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Retour à l’accueil" })).toHaveAttribute("href", "/");
+    expect(document.querySelector("[data-page-state]")).not.toBeNull();
+    expect(screen.queryByRole("navigation", { name: "Espace vendeur" })).not.toBeInTheDocument();
+    expect(screen.queryByText("page du vendeur")).not.toBeInTheDocument();
+    // The reader keeps their own frame: the reader bar, signed in.
+    expect(screen.getByRole("navigation", { name: "Principale" })).toBeInTheDocument();
+  });
+
+  it("a seller on /admin sees « réservé à l’équipe Binah Shelf »", async () => {
+    requireRole.mockResolvedValue({ kind: "forbidden", user: as("SELLER") });
+    await renderLayout(AdminLayout);
+    expect(screen.getByRole("heading", { level: 1, name: "Cet espace est réservé à l’équipe Binah Shelf." })).toBeInTheDocument();
+    expect(screen.queryByText("page du vendeur")).not.toBeInTheDocument();
+  });
+
+  it("a seller enters: the seller navigation and the page, no « réservé » state", async () => {
+    requireRole.mockResolvedValue({ kind: "allowed", user: as("SELLER") });
+    await renderLayout(SellerLayout);
+    expect(screen.getByRole("navigation", { name: "Espace vendeur" })).toBeInTheDocument();
+    expect(screen.getByText("page du vendeur")).toBeInTheDocument();
+    expect(screen.queryByText("Cet espace est réservé aux libraires.")).not.toBeInTheDocument();
+  });
+
+  it("signed out with a session to renew: a quiet refresh back to the same page, nothing of the space", async () => {
+    requireRole.mockResolvedValue({ kind: "refresh", next: "/seller/stock" });
+    await renderLayout(SellerLayout);
+    expect(SessionRefresh).toHaveBeenCalledWith({ next: "/seller/stock" }, undefined);
+    expect(screen.queryByText("page du vendeur")).not.toBeInTheDocument();
+  });
+});

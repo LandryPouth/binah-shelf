@@ -6,15 +6,28 @@ import { cn } from "@binah/ui/lib/utils";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { RoleSection } from "@/components/auth/role-section";
 import { pageFrame } from "@/components/shell/reader-shell";
 import { routes } from "@/lib/navigation";
 
-// The desk is never indexed. Access control lives in each page and in the API (epic 10),
-// not in this layout: a layout does not run again on client-side navigation.
+// The desk is never indexed.
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
-/** The admin desk: a plain bar until epic 10 gives it its own navigation. */
+/**
+ * The admin desk, for admins only. This gate is UX: a layout is not rendered again on
+ * client-side navigation inside the desk, so the real check is `@Roles('ADMIN')` on
+ * every admin API route, which each page calls.
+ */
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <RoleSection section={routes.admin} roles={["ADMIN"]} space="admin">
+      <AdminShell>{children}</AdminShell>
+    </RoleSection>
+  );
+}
+
+/** A plain bar until epic 10 gives the desk its own navigation. */
+function AdminShell({ children }: { children: React.ReactNode }) {
   const t = useTranslations("adminNav");
   const shell = useTranslations("shell");
   return (

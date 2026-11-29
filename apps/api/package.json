@@ -17,7 +17,9 @@
     "test:watch": "vitest",
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
     "generate:openapi": "tsc -p tsconfig.build.json && node --env-file-if-exists=.env dist/openapi/export.js",
-    "test:unit": "vitest run"
+    "test:unit": "vitest run",
+    "admin:grant": "tsx --env-file-if-exists=.env src/identity/scripts/grant-role.ts admin",
+    "seller:grant": "tsx --env-file-if-exists=.env src/identity/scripts/grant-role.ts seller"
   },
   "dependencies": {
     "@nestjs/authentication": "^0.1.8",

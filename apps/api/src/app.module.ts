@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { AdminModule } from './admin/admin.module.js';
 import { CatalogModule } from './catalog/catalog.module.js';
 import { clientIp, trustedHops } from './common/client-ip.js';
 
@@ -11,6 +12,7 @@ trustedHops();
 import { HealthModule } from './health/health.module.js';
 import { IdentityModule } from './identity/identity.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { SellerModule } from './seller/seller.module.js';
 
 @Module({
   imports: [
@@ -30,6 +32,8 @@ import { PrismaModule } from './prisma/prisma.module.js';
     HealthModule,
     CatalogModule,
     IdentityModule,
+    SellerModule,
+    AdminModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })

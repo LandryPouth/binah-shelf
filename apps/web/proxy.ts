@@ -15,4 +15,4 @@ export function proxy(request: NextRequest) {
   return NextResponse.next({ request: { headers } });
 }
 
-export const config = { matcher: ["/api/v1/:path*", "/account/:path*", "/shelf/:path*", "/cart/:path*"] };
+export const config = { matcher: ["/api/v1/:path*", "/account/:path*", "/shelf/:path*", "/cart/:path*", "/seller/:path*", "/admin/:path*"] };
