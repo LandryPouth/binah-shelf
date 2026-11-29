@@ -6,6 +6,8 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: {
+      // The package's "./globals.css" export, ahead of the source alias below.
+      "@binah/ui/globals.css": path.resolve(__dirname, "../../packages/ui/src/styles/globals.css"),
       "@": path.resolve(__dirname, "."),
       "@binah/shared": path.resolve(__dirname, "../../packages/shared/src"),
       "@binah/ui": path.resolve(__dirname, "../../packages/ui/src"),

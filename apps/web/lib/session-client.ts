@@ -39,7 +39,7 @@ export async function fetchWithSession(
   return send(input, init);
 }
 
-/** Ends this device's session (cookies cleared by the API). `false` only when unreachable. */
+/** Ends this device's session (cookies cleared by the API). `false` when the API is unreachable or answers anything but 2xx. */
 export async function signOut(send: typeof fetch = fetch): Promise<boolean> {
   try {
     const res = await send(LOGOUT_URL, { method: "POST", credentials: "same-origin" });

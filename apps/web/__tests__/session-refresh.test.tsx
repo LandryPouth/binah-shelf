@@ -1,6 +1,6 @@
 import { act, screen, waitFor } from "@testing-library/react";
 import { use, useState, useTransition } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithIntl } from "./intl";
 
 const router = { refresh: vi.fn(), replace: vi.fn() };
@@ -11,6 +11,9 @@ vi.mock("@/lib/session-client", () => ({ refreshSession: () => refreshSession() 
 const { SessionRefresh } = await import("@/components/auth/session-refresh");
 
 describe("SessionRefresh (an expired access token on a page load)", () => {
+  // A failing test must not leave fake timers to the next ones.
+  afterEach(() => vi.useRealTimers());
+
   beforeEach(() => {
     router.refresh.mockReset();
     router.replace.mockReset();
@@ -61,7 +64,6 @@ describe("SessionRefresh (an expired access token on a page load)", () => {
     await act(async () => arrive());
     await waitFor(() => expect(screen.getByText("Mon compte")).toBeInTheDocument());
     expect(router.replace).not.toHaveBeenCalled();
-    vi.useRealTimers();
   });
 
   it("like Next, the renewed page comes back in its own transition: the gate waits for it, no /login", async () => {

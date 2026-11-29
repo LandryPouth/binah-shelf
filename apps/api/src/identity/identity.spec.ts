@@ -100,5 +100,6 @@ describe('account rules', () => {
       max: ACCOUNT_RULES.passwordMax,
       name: ACCOUNT_RULES.nameMax,
     });
-  });
+    // Two cold dynamic imports: past the 5 s default when the machine is loaded.
+  }, 20_000);
 });
