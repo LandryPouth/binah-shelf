@@ -24,6 +24,15 @@ the proof-derived state comes from `ai-flow status`.
 - 02-05 · Se connecter avec Google ou Facebook · planned
 - 02-06 · Mon compte · planned
 - 02-07 · Des logs en couleur en développement · done
-- 02-08 · Des toasts aux couleurs de Binah Shelf · planned
+- 02-08 · Des toasts aux couleurs de Binah Shelf · done
+
+### Epic 06 — Découverte (`epics/epic-06-discovery/`)
+
+- 06-01 · Chercher un livre · planned
+- 06-02 · Filtrer et trier les résultats · planned
+- 06-03 · L'exemplaire d'une boutique · planned
+- 06-04 · L'accueil public · planned
+- 06-05 · La recherche en direct · planned
+- 06-06 · Mon étagère · planned
 
 <!-- coding-flow:index:end -->
