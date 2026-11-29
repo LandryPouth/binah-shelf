@@ -1,4 +1,5 @@
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
+import { use, useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithIntl } from "./intl";
 
@@ -16,13 +17,51 @@ describe("SessionRefresh (an expired access token on a page load)", () => {
     refreshSession.mockReset();
   });
 
+  /** The private layout: the gate until the server renders the reader, then the page. */
+  function PrivateLayout() {
+    const [signedIn, setSignedIn] = useState(false);
+    router.refresh.mockImplementation(() => setSignedIn(true));
+    return signedIn ? <p>Mon compte</p> : <SessionRefresh next="/account" />;
+  }
+
   it("expired access refreshes once: renewed, the private page renders again signed in", async () => {
     refreshSession.mockResolvedValue(true);
-    renderWithIntl(<SessionRefresh next="/account" />);
+    renderWithIntl(<PrivateLayout />);
     expect(screen.getByRole("status")).toHaveTextContent("Un instant, on vous reconnecte…");
-    await waitFor(() => expect(router.refresh).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByText("Mon compte")).toBeInTheDocument());
+    expect(router.refresh).toHaveBeenCalledTimes(1);
     expect(router.replace).not.toHaveBeenCalled();
     expect(refreshSession).toHaveBeenCalledTimes(1);
+  });
+
+  it("a slow renewal is waited for, however long: no /login while the page is still coming", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    refreshSession.mockResolvedValue(true);
+    let arrive = () => {};
+    const page = new Promise<void>((resolve) => {
+      arrive = resolve;
+    });
+    /** The server's answer, still on the way: suspends inside the refresh transition. */
+    function Account() {
+      use(page);
+      return <p>Mon compte</p>;
+    }
+    function SlowLayout() {
+      const [signedIn, setSignedIn] = useState(false);
+      router.refresh.mockImplementation(() => setSignedIn(true));
+      return signedIn ? <Account /> : <SessionRefresh next="/account" />;
+    }
+    renderWithIntl(<SlowLayout />);
+    await waitFor(() => expect(router.refresh).toHaveBeenCalled());
+    await act(async () => {
+      vi.advanceTimersByTime(30_000);
+    });
+    expect(screen.getByRole("status")).toBeInTheDocument();
+    expect(router.replace).not.toHaveBeenCalled();
+    await act(async () => arrive());
+    await waitFor(() => expect(screen.getByText("Mon compte")).toBeInTheDocument());
+    expect(router.replace).not.toHaveBeenCalled();
+    vi.useRealTimers();
   });
 
   it("refused on a private page: to /login with the page as next", async () => {
@@ -32,15 +71,12 @@ describe("SessionRefresh (an expired access token on a page load)", () => {
     expect(router.refresh).not.toHaveBeenCalled();
   });
 
-  it("renewed but still not signed in on the server: to /login after a while, never a loop", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
+  it("renewed but still not signed in on the server: to /login once the page came back, never a loop", async () => {
     refreshSession.mockResolvedValue(true);
     renderWithIntl(<SessionRefresh next="/shelf" />);
-    await waitFor(() => expect(router.refresh).toHaveBeenCalled());
-    vi.advanceTimersByTime(8_000);
-    expect(router.replace).toHaveBeenCalledWith("/login?next=%2Fshelf");
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/login?next=%2Fshelf"));
+    expect(router.refresh).toHaveBeenCalledTimes(1);
     expect(refreshSession).toHaveBeenCalledTimes(1);
-    vi.useRealTimers();
   });
 
   it("on a public page: renders nothing, refreshes in the background, never redirects", async () => {

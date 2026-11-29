@@ -4,39 +4,47 @@ import { fullPageHeight } from "@binah/ui/components/states";
 import { cn } from "@binah/ui/lib/utils";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useEffect } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { loginHref } from "@/lib/safe-next";
 import { refreshSession } from "@/lib/session-client";
-
-/** Still on this screen this long after a successful refresh: the server could not use it. */
-const STUCK_MS = 8_000;
 
 /**
  * Renews an expired session from the browser, which alone holds the refresh cookie.
  * Renewed: the page renders again, signed in. Refused: with `next` (a private page),
  * to `/login?next=…`; without it (a public page), nothing, the page stays signed out.
+ * Renewed but the server still answers with this gate once the page came back (it could
+ * not use the new cookies): to `/login` too, never a second refresh. However slow the
+ * page is to come back, the gate waits for it: no timer.
  */
 export function SessionRefresh({ next }: { next?: string }) {
   const router = useRouter();
   const t = useTranslations("auth.session");
+  const [coming, startTransition] = useTransition();
+  const [renewed, setRenewed] = useState(false);
 
   useEffect(() => {
     let live = true;
-    let stuck: ReturnType<typeof setTimeout> | undefined;
-    void refreshSession().then((renewed) => {
+    void refreshSession().then((ok) => {
       if (!live) return;
-      if (renewed) {
-        router.refresh();
-        if (next) stuck = setTimeout(() => router.replace(loginHref(next)), STUCK_MS);
+      if (ok) {
+        // Committed together with the server's new answer, never before it.
+        startTransition(() => {
+          setRenewed(true);
+          router.refresh();
+        });
       } else if (next) {
         router.replace(loginHref(next));
       }
     });
     return () => {
       live = false;
-      clearTimeout(stuck);
     };
   }, [next, router]);
+
+  // Still mounted once the renewed page came back: the server kept the gate.
+  useEffect(() => {
+    if (next && renewed && !coming) router.replace(loginHref(next));
+  }, [next, renewed, coming, router]);
 
   if (!next) return null;
   return (
