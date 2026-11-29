@@ -25,6 +25,8 @@
 
 ## Result
 
+Review round 2 (dac6920, 861e144): gate tested against a Next-like refresh transition; a sign-out racing a refresh no longer mints an access token; the grace window re-checks the account and the session's absolute end; deterministic in-flight test. No change to the gate's runtime behaviour (a dead check removed), so the browser check of round 1 still stands.
+
 What changed:
 
 - API (`apps/api/src/identity`):
