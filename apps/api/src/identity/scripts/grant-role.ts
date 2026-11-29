@@ -6,8 +6,8 @@ export interface UserTable {
   user: {
     findFirst(args: {
       where: { email: string; deletedAt: null };
-      select: { id: true };
-    }): Promise<{ id: string } | null>;
+      select: { id: true; createdAt: true; emailVerifiedAt: true };
+    }): Promise<AccountFacts | null>;
     update(args: {
       where: { id: string };
       data: { role: UserRole };
@@ -15,27 +15,50 @@ export interface UserTable {
   };
 }
 
+/** What the operator sees about the account, so a look-alike sign-up stands out. Never the email. */
+export interface AccountFacts {
+  id: string;
+  createdAt: Date;
+  emailVerifiedAt: Date | null;
+}
+
 export type GrantResult =
-  | { ok: true; userId: string }
-  | { ok: false; reason: 'unknown-email' };
+  | { ok: true; account: AccountFacts }
+  | { ok: false; reason: 'unknown-email' }
+  | { ok: false; reason: 'unverified-email'; account: AccountFacts };
 
 /**
  * Sets `role` on the existing account of `email` (stored lowercase). An unknown or
  * deleted account changes nothing. There is no HTTP endpoint for this: granting a role
  * is an operator action (story 02-03).
+ *
+ * ADMIN needs a proven email: anyone can sign up first with the operator's address,
+ * and a grant matched on the email alone would hand them the desk. Until email
+ * confirmation ships (story 02-04), `allowUnverified` is the operator's explicit
+ * override, after checking the printed creation date.
  */
 export async function grantRole(
   db: UserTable,
   email: string,
   role: UserRole,
+  { allowUnverified = false }: { allowUnverified?: boolean } = {},
 ): Promise<GrantResult> {
-  const user = await db.user.findFirst({
+  const account = await db.user.findFirst({
     where: { email: email.trim().toLowerCase(), deletedAt: null },
-    select: { id: true },
+    select: { id: true, createdAt: true, emailVerifiedAt: true },
   });
-  if (!user) return { ok: false, reason: 'unknown-email' };
-  await db.user.update({ where: { id: user.id }, data: { role } });
-  return { ok: true, userId: user.id };
+  if (!account) return { ok: false, reason: 'unknown-email' };
+  if (role === 'ADMIN' && !account.emailVerifiedAt && !allowUnverified)
+    return { ok: false, reason: 'unverified-email', account };
+  await db.user.update({ where: { id: account.id }, data: { role } });
+  return { ok: true, account };
+}
+
+function accountLine(account: AccountFacts): string {
+  const verified = account.emailVerifiedAt
+    ? `email verified ${account.emailVerifiedAt.toISOString()}`
+    : 'email NOT verified';
+  return `account ${account.id}, created ${account.createdAt.toISOString()}, ${verified}`;
 }
 
 const GRANTABLE: Record<string, UserRole> = {
@@ -45,27 +68,35 @@ const GRANTABLE: Record<string, UserRole> = {
 };
 
 /**
- * `grant-role <admin|seller|reader> <email>`, as `pnpm run admin:grant <email>` and
- * `seller:grant`. Logs the account id, never the email. Exit 0 on success, 1 on an
- * unknown email, 2 on a bad call.
+ * `grant-role <admin|seller|reader> <email> [--unverified]`, as `pnpm run admin:grant
+ * <email>` and `seller:grant`. Logs the account id, creation date and verified status,
+ * never the email. Exit 0 on success, 1 on an unknown email or an unverified one for
+ * ADMIN, 2 on a bad call.
  */
 export async function main(
   argv: string[],
   db: UserTable,
   log: (line: string) => void = (line) => process.stdout.write(`${line}\n`),
 ): Promise<number> {
-  const [kind, email] = argv;
+  const allowUnverified = argv.includes('--unverified');
+  const positional = argv.filter((arg) => arg !== '--unverified');
+  const [kind, email] = positional;
   const role = kind ? GRANTABLE[kind] : undefined;
-  if (!role || !email || argv.length !== 2) {
-    log('Usage: grant-role <admin|seller|reader> <email>');
+  if (!role || !email || positional.length !== 2 || email.startsWith('-')) {
+    log('Usage: grant-role <admin|seller|reader> <email> [--unverified]');
     return 2;
   }
-  const result = await grantRole(db, email, role);
-  if (!result.ok) {
+  const result = await grantRole(db, email, role, { allowUnverified });
+  if (!result.ok && result.reason === 'unknown-email') {
     log('No account with this email: nothing changed.');
     return 1;
   }
-  log(`Role ${role} granted to account ${result.userId}.`);
+  if (!result.ok) {
+    log(`Refused: ${accountLine(result.account)}. ADMIN needs a verified email.`);
+    log('If you created this account yourself, check the date above, then add --unverified.');
+    return 1;
+  }
+  log(`Role ${role} granted to ${accountLine(result.account)}.`);
   return 0;
 }
 

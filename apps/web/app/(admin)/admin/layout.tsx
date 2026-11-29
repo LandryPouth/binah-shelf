@@ -15,8 +15,10 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 /**
  * The admin desk, for admins only. This gate is UX: a layout is not rendered again on
- * client-side navigation inside the desk, so the real check is `@Roles('ADMIN')` on
- * every admin API route, which each page calls.
+ * client-side navigation inside the desk, and the page segment renders apart from it
+ * (its output still reaches the RSC payload when the gate refuses). The real check is
+ * `@Roles('ADMIN')` on every admin API route: a desk page shows only data fetched with
+ * the visitor's cookies from those routes, or calls `requireRole` itself (RULES.md).
  */
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (

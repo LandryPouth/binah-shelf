@@ -107,7 +107,8 @@
       "label": "Accès réservé · 403",
       "seller": {
         "title": "Cet espace est réservé aux libraires.",
-        "description": "Votre compte est un compte lecteur. L’espace vendeur s’ouvre quand la boutique d’un libraire est validée par l’équipe Binah Shelf."
+        "description": "Votre compte est un compte lecteur. L’espace vendeur s’ouvre quand la boutique d’un libraire est validée par l’équipe Binah Shelf.",
+        "soon": "L’ouverture des boutiques en ligne arrive bientôt."
       },
       "admin": {
         "title": "Cet espace est réservé à l’équipe Binah Shelf.",

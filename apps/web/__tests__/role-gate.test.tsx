@@ -25,7 +25,11 @@ const { default: AdminLayout } = await import("@/app/(admin)/admin/layout");
 
 const as = (role: string) => ({ id: "u1", name: "Aïcha Ngono", email: "a@b.c", role, emailVerified: true });
 
-/** Renders a layout the way Next does: the async gate resolved first. */
+/**
+ * Renders a layout with its async gate resolved first. This models the layout only:
+ * Next renders the page segment apart from it, so these tests prove what the layout
+ * shows, not that a page under a refused layout never runs (see RULES.md).
+ */
 async function renderLayout(Layout: (props: { children: ReactNode }) => ReactElement) {
   const tree = Layout({ children: <p>page du vendeur</p> }) as ReactElement<{ children: ReactNode }>;
   const gate = tree.type as (props: unknown) => Promise<ReactNode>;
@@ -56,6 +60,8 @@ describe("seller and admin layouts gate by role on the server", () => {
     expect(document.querySelector("[data-page-state]")).not.toBeNull();
     expect(screen.queryByRole("navigation", { name: "Espace vendeur" })).not.toBeInTheDocument();
     expect(screen.queryByText("page du vendeur")).not.toBeInTheDocument();
+    // The sell links lead here until epic 03: the state says the shop sign-up is coming.
+    expect(screen.getByText(/L’ouverture des boutiques en ligne arrive bientôt\./)).toBeInTheDocument();
     // The reader keeps their own frame: the reader bar, signed in.
     expect(screen.getByRole("navigation", { name: "Principale" })).toBeInTheDocument();
   });
@@ -67,6 +73,23 @@ describe("seller and admin layouts gate by role on the server", () => {
     expect(screen.queryByText("page du vendeur")).not.toBeInTheDocument();
   });
 
+  it("a reader on /admin sees « réservé à l’équipe Binah Shelf », without the desk bar", async () => {
+    requireRole.mockResolvedValue({ kind: "forbidden", user: as("READER") });
+    await renderLayout(AdminLayout);
+    expect(screen.getByRole("heading", { level: 1, name: "Cet espace est réservé à l’équipe Binah Shelf." })).toBeInTheDocument();
+    expect(screen.queryByText("Guichet")).not.toBeInTheDocument();
+    expect(screen.queryByText(/arrive bientôt/)).not.toBeInTheDocument();
+    expect(screen.queryByText("page du vendeur")).not.toBeInTheDocument();
+  });
+
+  it("an admin enters the desk: its bar and the page, no « réservé » state", async () => {
+    requireRole.mockResolvedValue({ kind: "allowed", user: as("ADMIN") });
+    await renderLayout(AdminLayout);
+    expect(screen.getByText("Guichet")).toBeInTheDocument();
+    expect(screen.getByRole("main")).toHaveTextContent("page du vendeur");
+    expect(screen.queryByText(/réservé/)).not.toBeInTheDocument();
+  });
+
   it("a seller enters: the seller navigation and the page, no « réservé » state", async () => {
     requireRole.mockResolvedValue({ kind: "allowed", user: as("SELLER") });
     await renderLayout(SellerLayout);
@@ -75,7 +98,7 @@ describe("seller and admin layouts gate by role on the server", () => {
     expect(screen.queryByText("Cet espace est réservé aux libraires.")).not.toBeInTheDocument();
   });
 
-  it("signed out with a session to renew: a quiet refresh back to the same page, nothing of the space", async () => {
+  it("signed out with a session to renew: a quiet refresh back to the same page, the layout shows nothing of the space", async () => {
     requireRole.mockResolvedValue({ kind: "refresh", next: "/seller/stock" });
     await renderLayout(SellerLayout);
     expect(SessionRefresh).toHaveBeenCalledWith({ next: "/seller/stock" }, undefined);

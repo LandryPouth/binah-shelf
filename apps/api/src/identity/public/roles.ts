@@ -36,7 +36,7 @@ export const ROLES_KEY = 'binah:roles';
 export function Roles(...roles: [UserRole, ...UserRole[]]) {
   return applyDecorators(
     SetMetadata(ROLES_KEY, roles),
-    UseGuards(AuthenticationGuard, RolesGuard),
+    UseGuards(...ROLE_GUARDS),
     ApiUnauthorizedResponse({ type: ApiErrorDto, description: 'UNAUTHENTICATED' }),
     ApiForbiddenResponse({ type: ApiErrorDto, description: 'FORBIDDEN' }),
   );
@@ -66,3 +66,10 @@ export class RolesGuard implements CanActivate {
     return true;
   }
 }
+
+/**
+ * The guards `@Roles(...)` applies, in order: sign-in, then role. Exported so the
+ * coverage test can check a privileged route carries both without importing the
+ * authentication library outside `identity` (dependency rule).
+ */
+export const ROLE_GUARDS = [AuthenticationGuard, RolesGuard] as const;

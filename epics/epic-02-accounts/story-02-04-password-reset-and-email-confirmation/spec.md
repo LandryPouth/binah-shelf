@@ -6,6 +6,8 @@ A reader who forgot their password gets back in from their inbox. A new reader c
 
 ## Requirements
 
+- Dependency from 02-03 (review round 1): once email confirmation ships, `@Roles('ADMIN')` should require a verified email, and `admin:grant` can drop its `--unverified` override.
+
 - Mail adapter `MailSender` in `apps/api/src/notifications/mail/` (or `common/mail`):
   - `ResendMailSender` when `RESEND_API_KEY` is set;
   - otherwise `DevMailSender`, which writes the email's subject and link to the dev log. Production refuses to start without a key.

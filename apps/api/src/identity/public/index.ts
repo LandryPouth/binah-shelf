@@ -16,4 +16,4 @@ export {
   CurrentUser,
 } from '@nestjs/authentication';
 export type { SessionUser, UserRole } from './session-user.js';
-export { Roles, RolesGuard, ROLES_KEY } from './roles.js';
+export { Roles, RolesGuard, ROLE_GUARDS, ROLES_KEY } from './roles.js';

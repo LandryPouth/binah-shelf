@@ -3,11 +3,11 @@
 ## Implementation Context
 
 Likely files:
-- `apps/api/src/identity/public/{roles.decorator,roles.guard}.ts`;
+- `apps/api/src/identity/public/roles.ts` (`Roles`, `RolesGuard`);
 - `apps/api/src/identity/scripts/grant-role.ts` (+ `package.json` scripts);
 - `apps/api/src/{admin,seller}/ping.controller.ts`;
-- `apps/api/test/roles.e2e-spec.ts`;
-- `apps/api/src/identity/roles-coverage.spec.ts`;
+- `apps/api/test/identity/roles.e2e-spec.ts`;
+- `apps/api/src/roles-coverage.spec.ts`;
 - `apps/web/app/(seller)/seller/layout.tsx`, `apps/web/app/(admin)/admin/layout.tsx`;
 - `apps/web/lib/session.ts`;
 - `apps/web/messages/fr.json`.
@@ -28,15 +28,41 @@ Validation focus: 401 vs 403, every privileged controller guarded, the script's 
 - **`RolePingDto` shared** by the two ping controllers (seller imports it from admin): both are throwaway proofs, replaced by epics 03 and 10.
 - **Web gate: `RoleSection`**, the seller/admin twin of `PrivateSection` (02-02): allowed → the space's own shell; signed in without the role → `SpaceForbidden`, the `EmptyState` page state (board Etats, level 1, books art) inside the *reader's* frame, so the seller navigation is never rendered and the reader keeps a way around; signed out → `SessionRefresh` or `/login?next=…` (same as `requireSession`). The seller shell moved to `components/shell/seller-shell.tsx` so the layout is only the gate. The proxy matcher now covers `/seller` and `/admin` so `next` keeps the exact page.
 - **Copy for the 403 state** (« Accès réservé · 403 », « Cet espace est réservé aux libraires. » / « … à l’équipe Binah Shelf. ») is not on a board: the Etats board has no 403. Written in the board's voice, through `states.forbidden` in `fr.json`.
-- **The coverage test.** A unit test walks the Nest module metadata and fails if a controller under `admin/` or `seller/` lacks `@Roles`. That turns "never forget the guard" into a check.
-- **No HTTP endpoint to grant a role.** Granting a role is an operator action (CLI), recorded in the logs without the email (id only).
+- **The coverage test** (reworked in review round 1). A unit test walks the module graph Nest registers from `AppModule` (module metadata, every module, no folder or file-name filter) and checks every handler, inherited ones included, of any controller declared in `AdminModule`/`SellerModule` or whose controller or handler path starts with `admin`/`seller`: roles resolve to exactly `ADMIN` on admin routes and to a subset of `SELLER, ADMIN` on seller routes, and the handler carries `AuthenticationGuard` and `RolesGuard`. Self-tests prove it catches a forgotten `@Roles`, a handler widened to `READER`, roles metadata set by hand without the guards, and an inherited admin handler.
+- **No HTTP endpoint to grant a role.** Granting a role is an operator action (CLI). The script prints the account id, creation date and verified status on the operator's terminal only (stdout), never the email; no audit row or application log is kept yet (epic 10 adds the audit trail).
+- **ADMIN needs a verified email** (review round 1). Anyone can sign up first with the operator's address while email confirmation (02-04) is not shipped, and a grant matched on the email alone would hand them the desk. `admin:grant` refuses an account whose `emailVerifiedAt` is null unless `--unverified` is passed, after the operator checked the printed creation date. 02-04 carries the follow-up (require a verified email in `@Roles('ADMIN')`).
+- **Sell links stay, the seller 403 says what is coming** (review round 1). « Vendre », « Ouvrir une boutique » (footer, sign-up form) lead a reader to the seller 403 until epic 03 replaces that wall with the shop sign-up. The state adds « L’ouverture des boutiques en ligne arrive bientôt. »; no link to a placeholder page (`/help` is still empty).
+- **The layout gate is UX; the page segment still renders** (review round 1). Next renders a page apart from its layout, so a page under a refused layout still runs and its output reaches the RSC payload, even if not the HTML. Rule added to `RULES.md`: a seller or admin page shows only data fetched with the visitor's cookies from `@Roles` routes, or calls `requireRole` itself. Both seller and admin layouts set `robots: noindex`.
+- **Accepted risk: an access token outlives sign-out up to 15 min, admins included** (review round 1). `AccessTokenCookieProvider` re-reads the account but not the session's `revokedAt` (02-02's choice for readers). A stolen admin access cookie keeps working until it expires. Revisit in epic 10 (check the session by its `sid` on `@Roles('ADMIN')` routes) before real admin actions ship.
+
+## Review findings
+
+### Round 1 (fresh reviewers, 2026-11-29)
+
+Security and authorization: **PASS**, no P1.
+- P2 coverage test scoped by folder and file name, not by the registered routes; misses inherited handlers and privileged paths elsewhere → fixed (module graph walk).
+- P2 `admin:grant` can promote an account whose email was never proven → fixed (`--unverified` override; dependency noted in 02-04).
+- P3 a handler can widen the class roles; the test only checked "non-empty" → fixed (exact roles per space).
+- P3 the layout gate can be bypassed by partial rendering → documented, rule in `RULES.md`.
+- P3 an access token survives sign-out up to 15 min, now with admin power → accepted risk (Decisions).
+- P3 the 403 answers HTTP 200 and `/seller` is indexable → `robots: noindex` on the seller layout; 200 kept.
+- P3 "recorded in the logs" overclaims → reworded (stdout only).
+
+Tests, spec and UI: **PASS**, no P1.
+- P2 proxy matcher change untested → fixed (`edge.test.ts` positives and negatives).
+- P2 every sell link ends on the 403 wall → decision, the seller state says shop opening is coming.
+- P2 the layout gate does not stop the page from rendering; comments overclaim → reworded, rule in `RULES.md`.
+- P3 the coverage test checks metadata, not guards → fixed (guards asserted).
+- P3 admin allowed path and reader on `/admin` untested → tests added.
+- P3 a seller on `/admin` loses the seller navigation → accepted (the 403 sits in the reader's frame, as for readers).
+- P3 Likely-files paths stale → fixed. Human to-do missing the CLI's needs → added.
 
 ## Security Questions
 
 - **Who may perform this action, and where is that enforced server-side?** `GET /v1/admin/ping`: `ADMIN`; `GET /v1/seller/ping`: `SELLER` or `ADMIN`. Enforced by `@Roles` (`apps/api/src/identity/public/roles.ts`), which runs `AuthenticationGuard` then `RolesGuard` on the controller. The web layouts' check is UX only. Granting a role has no HTTP surface: only `grant-role` run by an operator with database access.
 - **What input is hostile, and where is it validated?** The access cookie (verified JWT, then the account re-read, deleted ones refused, in `AccessTokenCookieProvider`); the role is taken from the database row, never from the token or the request. The script's arguments: role from a fixed table (`admin|seller|reader`), email trimmed and lowercased, unknown or deleted account → exit 1, nothing written.
 - **What private data could leak?** The ping answers only the caller's own role. The 403 body is the generic `FORBIDDEN` envelope: it does not say which role is needed. The script logs the account id, never the email. The 403 page shows only the signed-in user's own name in the reader bar.
-- **What proves the boundary holds?** `test/identity/roles.e2e-spec.ts` (401/403/200 per role, promotion and demotion on the next request, deleted account), mutation-checked: making `RolesGuard` accept any role turns 4 of its 6 tests red. `src/roles-coverage.spec.ts` fails on any `admin/` or `seller/` controller handler without `@Roles` (and is itself tested on a forgetful controller). Web: `__tests__/role-gate.test.tsx`, mutation-checked (dropping the forbidden branch turns 2 red).
+- **What proves the boundary holds?** `test/identity/roles.e2e-spec.ts` (401/403/200 per role, promotion and demotion on the next request, deleted account), mutation-checked: making `RolesGuard` accept any role turns 4 of its 6 tests red. `src/roles-coverage.spec.ts` walks every registered controller and fails on a privileged handler without the exact roles and both guards (mutation-checked: widening the seller ping to `READER` turns it red). `grant-role.spec.ts` proves ADMIN is refused on an unverified email. Web: `__tests__/role-gate.test.tsx`, mutation-checked (dropping the forbidden branch turns 2 red); `__tests__/edge.test.ts` proves the proxy covers `/seller` and `/admin` (mutation-checked: dropping them from the matcher turns it red).
 
 ## Test Plan
 

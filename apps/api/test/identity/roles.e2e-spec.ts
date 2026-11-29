@@ -105,8 +105,18 @@ describe('roles (rule C3): the API decides who reaches the seller and admin spac
     const reader = await signedIn('promoted', 'READER');
     await http().get('/v1/admin/ping').set('Cookie', reader.cookie).expect(403);
 
-    const granted = await grantRole(prisma, reader.email.toUpperCase(), 'ADMIN');
-    expect(granted).toEqual({ ok: true, userId: expect.any(String) });
+    // Signed up by email, not yet confirmed (02-04): ADMIN is refused without the override.
+    const refused = await grantRole(prisma, reader.email.toUpperCase(), 'ADMIN');
+    expect(refused).toMatchObject({ ok: false, reason: 'unverified-email' });
+    await http().get('/v1/admin/ping').set('Cookie', reader.cookie).expect(403);
+
+    const granted = await grantRole(prisma, reader.email.toUpperCase(), 'ADMIN', {
+      allowUnverified: true,
+    });
+    expect(granted).toMatchObject({
+      ok: true,
+      account: { id: expect.any(String), emailVerifiedAt: null },
+    });
     await http().get('/v1/admin/ping').set('Cookie', reader.cookie).expect(200);
 
     const before = await prisma.user.count({ where: { role: 'ADMIN' } });

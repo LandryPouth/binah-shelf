@@ -1,13 +1,24 @@
 import { grantRole, main, type UserTable } from './grant-role.js';
 
 /** An in-memory user table: the unit tests never reach a database. */
-function table(users: { id: string; email: string; deleted?: boolean }[]) {
+const CREATED = new Date('2026-11-29T10:00:00.000Z');
+const VERIFIED = new Date('2026-11-29T10:05:00.000Z');
+
+function table(
+  users: { id: string; email: string; deleted?: boolean; verified?: boolean }[],
+) {
   const updates: { id: string; role: string }[] = [];
   const db: UserTable = {
     user: {
       findFirst: async ({ where }) => {
         const found = users.find((u) => u.email === where.email && !u.deleted);
-        return found ? { id: found.id } : null;
+        return found
+          ? {
+              id: found.id,
+              createdAt: CREATED,
+              emailVerifiedAt: found.verified === false ? null : VERIFIED,
+            }
+          : null;
       },
       update: async ({ where, data }) => {
         updates.push({ id: where.id, role: data.role });
@@ -23,7 +34,7 @@ describe('grant-role (admin:grant / seller:grant)', () => {
     const { db, updates } = table([{ id: 'u1', email: 'aicha@example.com' }]);
     expect(await grantRole(db, '  AICHA@example.com ', 'ADMIN')).toEqual({
       ok: true,
-      userId: 'u1',
+      account: { id: 'u1', createdAt: CREATED, emailVerifiedAt: VERIFIED },
     });
     expect(updates).toEqual([{ id: 'u1', role: 'ADMIN' }]);
   });
@@ -44,14 +55,58 @@ describe('grant-role (admin:grant / seller:grant)', () => {
     expect(updates).toEqual([]);
   });
 
-  it('logs the account id, never the email', async () => {
+  it('logs the account id, creation date and verified status, never the email', async () => {
     const { db } = table([{ id: 'u1', email: 'aicha@example.com' }]);
     const lines: string[] = [];
     expect(await main(['seller', 'aicha@example.com'], db, (l) => lines.push(l))).toBe(0);
-    expect(lines).toEqual(['Role SELLER granted to account u1.']);
+    expect(lines).toEqual([
+      'Role SELLER granted to account u1, created 2026-11-29T10:00:00.000Z, email verified 2026-11-29T10:05:00.000Z.',
+    ]);
   });
 
-  it.each([[[]], [['owner', 'a@b.c']], [['admin']], [['admin', 'a@b.c', 'extra']]])(
+  describe('ADMIN needs a verified email (a look-alike sign-up must not get the desk)', () => {
+    it('refuses an unverified account, changes nothing, and says why without the email', async () => {
+      const { db, updates } = table([
+        { id: 'u1', email: 'founder@example.com', verified: false },
+      ]);
+      const lines: string[] = [];
+      expect(await main(['admin', 'founder@example.com'], db, (l) => lines.push(l))).toBe(1);
+      expect(updates).toEqual([]);
+      expect(lines[0]).toBe(
+        'Refused: account u1, created 2026-11-29T10:00:00.000Z, email NOT verified. ADMIN needs a verified email.',
+      );
+      expect(lines.join('\n')).not.toContain('founder@example.com');
+    });
+
+    it('grants it with the explicit --unverified override, in any position', async () => {
+      const { db, updates } = table([
+        { id: 'u1', email: 'founder@example.com', verified: false },
+      ]);
+      expect(await main(['admin', '--unverified', 'founder@example.com'], db, () => {})).toBe(0);
+      expect(updates).toEqual([{ id: 'u1', role: 'ADMIN' }]);
+    });
+
+    it('SELLER and READER do not need a verified email', async () => {
+      const { db, updates } = table([
+        { id: 'u1', email: 'shop@example.com', verified: false },
+      ]);
+      expect(await main(['seller', 'shop@example.com'], db, () => {})).toBe(0);
+      expect(await main(['reader', 'shop@example.com'], db, () => {})).toBe(0);
+      expect(updates).toEqual([
+        { id: 'u1', role: 'SELLER' },
+        { id: 'u1', role: 'READER' },
+      ]);
+    });
+  });
+
+  it.each([
+    [[]],
+    [['owner', 'a@b.c']],
+    [['admin']],
+    [['admin', 'a@b.c', 'extra']],
+    [['admin', '--unverified']],
+    [['admin', '--force', 'a@b.c']],
+  ])(
     'a bad call %j exits 2 and changes nothing',
     async (argv) => {
       const { db, updates } = table([{ id: 'u1', email: 'a@b.c' }]);
