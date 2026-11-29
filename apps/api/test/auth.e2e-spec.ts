@@ -321,11 +321,9 @@ describe('/v1/auth', () => {
     for (const res of [register, login]) {
       const pairs = setCookies(res).map((c) => c.split(';')[0]!.split('='));
       // Two tokens, plus the `signed_in=1` hint (02-02), which carries no secret.
-      expect(pairs.map(([name]) => name).sort()).toEqual([
-        'access_token',
-        'refresh_token',
-        'signed_in',
-      ]);
+      expect(
+        pairs.map(([name]) => name!).sort((a, b) => a.localeCompare(b)),
+      ).toEqual(['access_token', 'refresh_token', 'signed_in']);
       expect(pairs.find(([name]) => name === 'signed_in')![1]).toBe('1');
       const tokens = pairs
         .filter(([name]) => name !== 'signed_in')

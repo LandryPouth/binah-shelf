@@ -67,7 +67,8 @@ describe('/v1/auth sessions: refresh, sign-out, expiry', () => {
   const realNow = Date.now.bind(Date);
 
   /** Moves the clock forward: the refresh grace window and token lifetimes read Date.now. */
-  const later = (ms: number) => vi.spyOn(Date, 'now').mockImplementation(() => realNow() + ms);
+  const later = (ms: number) =>
+    vi.spyOn(Date, 'now').mockImplementation(() => realNow() + ms);
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -91,7 +92,9 @@ describe('/v1/auth sessions: refresh, sign-out, expiry', () => {
     await app.close();
   });
 
-  async function signUp(label: string): Promise<{ device: Device; address: string }> {
+  async function signUp(
+    label: string,
+  ): Promise<{ device: Device; address: string }> {
     const address = email(label);
     const res = await http()
       .post('/v1/auth/register')
@@ -134,7 +137,7 @@ describe('/v1/auth sessions: refresh, sign-out, expiry', () => {
   it('refresh rotates: new cookies, the session marked used, the reader still signed in', async () => {
     const { device } = await signUp('rotate');
     const before = await sessionOf(device.refresh);
-    const old = { ...Object.fromEntries(device.jar) };
+    const old = Object.fromEntries(device.jar);
     later(5_000);
 
     const res = await refresh(device.header('refresh_token')).expect(200);
@@ -147,7 +150,9 @@ describe('/v1/auth sessions: refresh, sign-out, expiry', () => {
     expect(device.jar.get('signed_in')).toBe('1');
     const after = await sessionOf(device.refresh);
     expect(after.id).toBe(before.id);
-    expect(after.lastUsedAt.getTime()).toBeGreaterThan(before.lastUsedAt.getTime());
+    expect(after.lastUsedAt.getTime()).toBeGreaterThan(
+      before.lastUsedAt.getTime(),
+    );
     await http()
       .get('/v1/auth/me')
       .set('cookie', device.header('access_token'))
@@ -176,7 +181,9 @@ describe('/v1/auth sessions: refresh, sign-out, expiry', () => {
     const [a, b] = await Promise.all([refresh(cookie), refresh(cookie)]);
 
     expect([a.status, b.status]).toEqual([200, 200]);
-    expect(cookieValue(a, 'refresh_token')).toBe(cookieValue(b, 'refresh_token'));
+    expect(cookieValue(a, 'refresh_token')).toBe(
+      cookieValue(b, 'refresh_token'),
+    );
     const successor = cookieValue(a, 'refresh_token')!;
     expect((await sessionOf(successor)).revokedAt).toBeNull();
     await refresh(`refresh_token=${successor}`).expect(200);
@@ -188,7 +195,9 @@ describe('/v1/auth sessions: refresh, sign-out, expiry', () => {
     const one = await refresh(`refresh_token=${first}`).expect(200);
     later(15_000);
     const two = await refresh(`refresh_token=${first}`).expect(200);
-    expect(cookieValue(two, 'refresh_token')).toBe(cookieValue(one, 'refresh_token'));
+    expect(cookieValue(two, 'refresh_token')).toBe(
+      cookieValue(one, 'refresh_token'),
+    );
     expect(
       await prisma.refreshToken.count({
         where: { sessionId: (await sessionOf(first)).id },
@@ -208,7 +217,9 @@ describe('/v1/auth sessions: refresh, sign-out, expiry', () => {
 
     for (const name of ['access_token', 'refresh_token', 'signed_in'])
       expect(cookieValue(res, name)).toBe('');
-    const cleared = setCookies(res).find((c) => c.startsWith('refresh_token='))!;
+    const cleared = setCookies(res).find((c) =>
+      c.startsWith('refresh_token='),
+    )!;
     expect(cleared).toMatch(/Path=\/api\/v1\/auth/);
     expect((await sessionOf(oldRefresh)).revokedAt).not.toBeNull();
 
@@ -308,7 +319,9 @@ describe('/v1/auth sessions: refresh, sign-out, expiry', () => {
 
   it('access tokens allow 30 s of clock skew, not more', async () => {
     const { address } = await signUp('skew');
-    const user = await prisma.user.findUniqueOrThrow({ where: { email: address } });
+    const user = await prisma.user.findUniqueOrThrow({
+      where: { email: address },
+    });
     const signAt = (ms: number) =>
       new JwtSigner({
         key: process.env.JWT_SECRET!,
@@ -326,7 +339,9 @@ describe('/v1/auth sessions: refresh, sign-out, expiry', () => {
 
   it('the daily job deletes sessions revoked or expired for more than 30 days, nothing else', async () => {
     const { address } = await signUp('cleanup');
-    const user = await prisma.user.findUniqueOrThrow({ where: { email: address } });
+    const user = await prisma.user.findUniqueOrThrow({
+      where: { email: address },
+    });
     const now = realNow();
     const make = (data: {
       revokedAt?: Date;
@@ -355,9 +370,14 @@ describe('/v1/auth sessions: refresh, sign-out, expiry', () => {
     const left = await prisma.session.findMany({
       where: {
         id: {
-          in: [revokedLongAgo, revokedRecently, endedLongAgo, idleLongAgo, idleRecently, active].map(
-            (s) => s.id,
-          ),
+          in: [
+            revokedLongAgo,
+            revokedRecently,
+            endedLongAgo,
+            idleLongAgo,
+            idleRecently,
+            active,
+          ].map((s) => s.id),
         },
       },
       select: { id: true },

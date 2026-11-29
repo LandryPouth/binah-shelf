@@ -19,26 +19,32 @@ Validation focus: rotation and reuse detection under concurrency, the redirect's
 
 ## Decisions
 
-- **Rotation with reuse detection, per session.** A stolen refresh token used after its owner has rotated it kills that session, not every session of the user. That keeps another device signed in, matching criterion 5.
-- **Concurrent refresh.** The previous refresh token stays valid for a 20 s grace window after rotation, and only within the same session. Simpler than a lock, and enough for two tabs.
-- **Where the guard runs.** The guard sits in the private routes' layouts (server components), not in a Next middleware. The middleware cannot call the API with the Nest error shape cleanly, and the layout already has the session.
+- **Rotation with reuse detection, per session.** `@nestjs/authentication`'s `TokenService.refresh()` does the rotation; a refresh-token family is one `Session` row. A stolen refresh token used after its owner has rotated it revokes that session only, not every session of the user. That keeps another device signed in (criterion 5).
+- **Concurrent refresh: single-flight with a 20 s memo, in the API process** (`AuthService.rotations`). The first refresh of a token runs; a second one arriving during it, or within 20 s after it, gets the **same** successor pair instead of a new rotation. Both tabs end up with identical cookies. It is not done in the store: `authenticationStoreContract()` (test/identity/session-store.e2e-spec.ts) requires two parallel spends of one token to revoke the family, and that test stays. Trade-off: someone holding the spent token within those 20 s gets the same pair as its owner, the same exposure as any grace window. A sign-out drops the memo entries of its session, so the spent token is refused at once. Limit: the memo lives in one process. With several API instances, two tabs reaching two instances would count as reuse; see `## Human to-do`.
+- **Expiry.** Each refresh token lives 30 days from its creation (`REFRESH_TOKEN_TTL`) and every rotation issues a fresh one, so 30 days without use = refused (`expired`). Absolute session lifetime stays 180 days (02-01).
+- **The `signed_in` hint cookie** (`signed_in=1`, httpOnly, `Path=/`, 30 days, no secret). The refresh cookie travels on `/api/v1/auth` only (02-01, unchanged), so a page request never carries it, and a server component cannot set cookies anyway. Without the hint the server could not tell a visitor with a session to renew from a stranger. It is set with the tokens and cleared with them (sign-out, refused refresh). Adding it changes no 02-01 cookie name or flag.
+- **Where the refresh runs.** In the browser, which alone holds the refresh cookie: the private layouts call `requireSession()` (`lib/session.ts`). Signed in: the page. No hint: a server `redirect('/login?next=…')`. Hint present: `<SessionRefresh next>` posts `/api/v1/auth/refresh` (one per tab, `lib/session-client.ts`), then `router.refresh()` (signed in) or `router.replace('/login?next=…')`. The root layout mounts the same component without `next` on any page with the hint and no reader: public pages first render signed out, then quietly come back signed in. The guard stays in layouts, not in the proxy (plan decision kept); the proxy only writes the page's path (`x-binah-path`) on `/account`, `/shelf` and `/cart`, so the guard knows `next`. "The server helper tries one refresh" from the spec becomes: the server treats a 401 as signed out and leaves the refresh to the browser, since it has neither the refresh cookie nor a way to set the new ones. The browser helper `fetchWithSession()` does the refresh-once-then-retry on client calls.
+- **Stuck guard.** If a refresh succeeded but the server still renders the gate 8 s later, the gate goes to `/login` instead of refreshing again: no loop.
+- **Clock skew.** Access tokens are verified with `clockTolerance: '30s'`.
+- **Cleanup.** `SessionCleanup` (`@nestjs/schedule`, daily at 03:00) deletes sessions revoked, past their absolute end, or idle until their last token expired, more than 30 days ago. Their refresh tokens go with them (cascade). It is idempotent, so no lock is needed if two instances run it.
+- **E2e file under `test/identity/`.** The boundary rule `identity-public-only` lets only identity's own tests import its internals, like the 02-01 store test, so `sessions.e2e-spec.ts` lives there and not at `test/`.
 
 ## Test Plan
 
-- API: Supertest e2e on the real test database for criteria 1–3, 5 and 6, plus the concurrency case (two parallel refreshes).
-- Web: Vitest for the redirect helper.
+- API: Supertest e2e on the real test database for criteria 1–3, 5 and 6, plus the concurrency case (two parallel refreshes), the grace window, idempotent logout, clock skew and the cleanup job (`test/identity/sessions.e2e-spec.ts`).
+- Web: Vitest for the guard (`session.test.ts`), the browser helpers (`session-client.test.ts`), the gate (`session-refresh.test.tsx`) and the proxy's path header (`edge.test.ts`).
 - Browser: `cdt` for the `/cart` round trip.
 
 ## Acceptance Traceability
 
 | # | Criterion | Proof |
 |---|---|---|
-| 1 | silent refresh | `apps/web/__tests__/session.test.ts::expired access refreshes once`; `cdt` check in `## Result` |
-| 2 | reuse revokes the session | `apps/api/test/sessions.e2e-spec.ts::reused refresh token revokes its session` |
-| 3 | sign-out | `apps/api/test/sessions.e2e-spec.ts::logout clears cookies and revokes` |
-| 4 | redirect and back | `apps/web/__tests__/session.test.ts::private page redirects with next`; `cdt` round trip |
-| 5 | other devices stay | `apps/api/test/sessions.e2e-spec.ts::logout on one device keeps the other` |
-| 6 | 30-day expiry | `apps/api/test/sessions.e2e-spec.ts::stale session refused` |
+| 1 | silent refresh | `apps/web/__tests__/session.test.ts::expired access refreshes once: with the session hint, the page asks the browser to refresh instead of redirecting`; `apps/web/__tests__/session-refresh.test.tsx::expired access refreshes once: renewed, the private page renders again signed in`; `apps/api/test/identity/sessions.e2e-spec.ts::refresh rotates: new cookies, the session marked used, the reader still signed in`. Browser check not run (Chrome unreachable through `cdt`); HTTP check by hand: `/cart` with `signed_in=1` renders the gate (200). |
+| 2 | reuse revokes the session | `apps/api/test/identity/sessions.e2e-spec.ts::reused refresh token revokes its session` |
+| 3 | sign-out | `apps/api/test/identity/sessions.e2e-spec.ts::logout clears cookies and revokes` |
+| 4 | redirect and back | `apps/web/__tests__/session.test.ts::private page redirects with next: signed out, no session hint, straight to /login`; back to `next` after signing in: `apps/web/__tests__/auth-redirect.test.ts::signed out: the home page with the modal open, a same-site next kept` and the 02-01 modal tests. HTTP check by hand: `GET /cart` → 307 `/login?next=%2Fcart`; browser round trip not run (no existing account in the dev database, and none may be created). |
+| 5 | other devices stay | `apps/api/test/identity/sessions.e2e-spec.ts::logout on one device keeps the other` |
+| 6 | 30-day expiry | `apps/api/test/identity/sessions.e2e-spec.ts::stale session refused: unused for more than 30 days` |
 
 ## Commands
 
@@ -51,4 +57,4 @@ pnpm run test
 
 ## Rollback
 
-Revert the merge; no schema change.
+Revert the merge; no schema change, no migration.

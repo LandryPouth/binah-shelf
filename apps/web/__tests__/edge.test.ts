@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 import nextConfig from "../next.config";
-import { config } from "../proxy";
+import { NextRequest } from "next/server";
+import { config, proxy } from "../proxy";
 import { edgeHeaders, visitorAddress } from "@/lib/edge";
 
 describe("naming the visitor to the API", () => {
@@ -36,5 +37,16 @@ describe("naming the visitor to the API", () => {
     for (const url of ["/api/v1/auth/login", "/api/v1/books?page=2"])
       expect(unstable_doesMiddlewareMatch({ config, nextConfig, url })).toBe(true);
     expect(unstable_doesMiddlewareMatch({ config, nextConfig, url: "/books/les-impatientes" })).toBe(false);
+  });
+
+  it("a private page learns its own address; a forged one is replaced", () => {
+    for (const url of ["/account", "/account/orders", "/cart", "/shelf"])
+      expect(unstable_doesMiddlewareMatch({ config, nextConfig, url })).toBe(true);
+    for (const url of ["/", "/accounting", "/books/les-impatientes"])
+      expect(unstable_doesMiddlewareMatch({ config, nextConfig, url })).toBe(false);
+
+    const request = new NextRequest("http://localhost/cart?coupon=1", { headers: { "x-binah-path": "//evil.example" } });
+    const forwarded = proxy(request).headers.get("x-middleware-request-x-binah-path");
+    expect(forwarded).toBe("/cart?coupon=1");
   });
 });
