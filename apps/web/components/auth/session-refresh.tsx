@@ -19,7 +19,7 @@ import { refreshSession } from "@/lib/session-client";
 export function SessionRefresh({ next }: { next?: string }) {
   const router = useRouter();
   const t = useTranslations("auth.session");
-  const [coming, startTransition] = useTransition();
+  const [, startTransition] = useTransition();
   const [renewed, setRenewed] = useState(false);
 
   useEffect(() => {
@@ -41,10 +41,11 @@ export function SessionRefresh({ next }: { next?: string }) {
     };
   }, [next, router]);
 
-  // Still mounted once the renewed page came back: the server kept the gate.
+  // `renewed` commits with the server's answer (same transition), so this runs only once
+  // the renewed page came back and the gate is still here: the server kept it.
   useEffect(() => {
-    if (next && renewed && !coming) router.replace(loginHref(next));
-  }, [next, renewed, coming, router]);
+    if (next && renewed) router.replace(loginHref(next));
+  }, [next, renewed, router]);
 
   if (!next) return null;
   return (

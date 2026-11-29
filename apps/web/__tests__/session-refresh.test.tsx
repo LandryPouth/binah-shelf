@@ -1,5 +1,5 @@
 import { act, screen, waitFor } from "@testing-library/react";
-import { use, useState } from "react";
+import { use, useState, useTransition } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithIntl } from "./intl";
 
@@ -62,6 +62,35 @@ describe("SessionRefresh (an expired access token on a page load)", () => {
     await waitFor(() => expect(screen.getByText("Mon compte")).toBeInTheDocument());
     expect(router.replace).not.toHaveBeenCalled();
     vi.useRealTimers();
+  });
+
+  it("like Next, the renewed page comes back in its own transition: the gate waits for it, no /login", async () => {
+    refreshSession.mockResolvedValue(true);
+    let arrive = () => {};
+    const page = new Promise<void>((resolve) => {
+      arrive = resolve;
+    });
+    function Account() {
+      use(page);
+      return <p>Mon compte</p>;
+    }
+    /** `router.refresh()` returns at once and delivers the server's answer in a transition. */
+    function NextLikeLayout() {
+      const [signedIn, setSignedIn] = useState(false);
+      const [, startRouterTransition] = useTransition();
+      router.refresh.mockImplementation(() => startRouterTransition(() => setSignedIn(true)));
+      return signedIn ? <Account /> : <SessionRefresh next="/account" />;
+    }
+    renderWithIntl(<NextLikeLayout />);
+    await waitFor(() => expect(router.refresh).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(screen.getByRole("status")).toBeInTheDocument();
+    expect(router.replace).not.toHaveBeenCalled();
+    await act(async () => arrive());
+    await waitFor(() => expect(screen.getByText("Mon compte")).toBeInTheDocument());
+    expect(router.replace).not.toHaveBeenCalled();
   });
 
   it("refused on a private page: to /login with the page as next", async () => {
