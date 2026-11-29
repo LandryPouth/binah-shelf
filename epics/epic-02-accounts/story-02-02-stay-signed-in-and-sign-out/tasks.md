@@ -20,12 +20,16 @@
 
 ## Human to-do
 
-- [ ] (before: later) Keep the API on a single instance, or move the refresh grace memo (`AuthService.rotations`) to a shared store (Postgres or Redis) before running several instances: otherwise two tabs refreshing at once on two instances count as reuse and sign the reader out.
+- [ ] (before: later) Keep the API on a single instance, or move the refresh grace memo (`AuthService.rotations`) to a shared store (Postgres or Redis) before running several instances: otherwise two tabs refreshing at once on two instances count as reuse and sign the reader out, and a sign-out no longer waits for a refresh running on another instance (the device can keep a 15-minute access cookie after « Vous êtes déconnecté »).
 - [ ] (before: next-story) Restart your dev API and web servers to pick up the new endpoints and cookies; the user can sign out from `/account`.
 
 ## Result
 
-Review round 3 (965c0a9, e8f6613): clock-skew test fixed (it signed a token not yet expired); a sign-out waits for the refreshes it races; the daily job also purges spent refresh tokens of live sessions; the reuse test pins that the other device stays signed in; private layouts, the root renewal and the sign-out button are tested where they are mounted; the account-rules parity test (02-01) gets a 20 s timeout, its two cold dynamic imports passed 5 s on a loaded machine (assertion unchanged), and the API e2e suite gets a 20 s `testTimeout` (1007de9): with 06-01's suite running beside it (load ~24), scrypt-bound sign-in tests timed out at 5 s (`credentials never logged`); assertions unchanged. No runtime change to the gate, so the round 1 browser check still stands.
+Review round 4 (2aa042c), PASS from both reviewers: the daily job keeps the spent tokens of live sessions again (reuse detection needs their rows; reverses the round 3 purge); a sign-out that fails on the server still clears the device's cookies; the racing-sign-out ordering is documented as best effort and its untested extra macrotask dropped; the session absolute-end cutoff is pinned. Red→green: live token purge restored → `the daily job keeps every spent token…` red; `expiresAt: { lt: now }` → `the daily job deletes sessions…` red (ended-recently purged); logout without `finally` → `a sign-out that fails on the server…` red; each restored by editing.
+
+Browser check, 29/11, orchestrator, web 3100 / API 8100 from this worktree, account test.reader@binah.local: 1440 px — signed-out /cart → /?modal=login&next=%2Fcart, sign-in → back on /cart signed in (« Mon compte, Lecteur Test »), no console error; /account → Se déconnecter → /, then /account → /?modal=login&next=%2Faccount. 390 px — same /cart round trip and sign-out, no horizontal scroll (scrollWidth 390). Servers stopped.
+
+Review round 3 (965c0a9, e8f6613): clock-skew test fixed (it signed a token not yet expired); a sign-out waits for the refreshes it races; the daily job also purged spent refresh tokens of live sessions (reverted in round 4); the reuse test pins that the other device stays signed in; private layouts, the root renewal and the sign-out button are tested where they are mounted; the account-rules parity test (02-01) gets a 20 s timeout, its two cold dynamic imports passed 5 s on a loaded machine (assertion unchanged), and the API e2e suite gets a 20 s `testTimeout` (1007de9): with 06-01's suite running beside it (load ~24), scrypt-bound sign-in tests timed out at 5 s (`credentials never logged`); assertions unchanged. No runtime change to the gate, so the round 1 browser check still stands.
 
 Review round 2 (dac6920, 861e144): gate tested against a Next-like refresh transition; a sign-out racing a refresh no longer mints an access token; the grace window re-checks the account and the session's absolute end; deterministic in-flight test. No change to the gate's runtime behaviour (a dead check removed), so the browser check of round 1 still stands.
 
@@ -33,7 +37,7 @@ What changed:
 
 - API (`apps/api/src/identity`):
   - `POST /v1/auth/refresh`: rotation through `TokenService.refresh()`, and the same successor within 20 s (single-flight memo);
-  - `POST /v1/auth/logout`: always 204, clears the 3 cookies on their paths;
+  - `POST /v1/auth/logout`: 204 (500 if the revocation fails), clears the 3 cookies on their paths either way;
   - `signed_in` hint cookie; 30 s JWT leeway;
   - `SessionCleanup`, a daily job, with `ScheduleModule.forRoot()` in `AppModule`;
   - OpenAPI document and client regenerated.
@@ -54,7 +58,7 @@ Proof:
 - Review round 3 mutation probes, each applied by editing, run, then restored by editing back:
   - without `clockTolerance`: `access tokens allow 30 s of clock skew, not more` red;
   - without `@Cron(...)`, or without `ScheduleModule.forRoot()`: `the cleanup runs every day at 3 am…` red;
-  - purge cutoff set to the epoch: `the daily job also deletes the refresh tokens expired more than 30 days ago…` red;
+  - purge cutoff set to the epoch: the round 3 token-purge test red (that purge and its test were replaced in round 4, see above);
   - without logout's wait for racing rotations: `a refresh past its last check when the sign-out lands answers first…` red;
   - family revocation widened to all the user's sessions: `reused refresh token revokes its session, and only that one` red (`revokedAt` set on the other device);
   - `/cart` layout without `PrivateSection`, `/account` with the wrong section, root layout without `SessionRefresh`, sign-out without `replace("/")`, sign-out failure without its error toast: each turns its `session-wiring.test.tsx` test red.
