@@ -25,7 +25,7 @@
 
 ## Result
 
-Review round 3 (965c0a9, e8f6613): clock-skew test fixed (it signed a token not yet expired); a sign-out waits for the refreshes it races; the daily job also purges spent refresh tokens of live sessions; the reuse test pins that the other device stays signed in; private layouts, the root renewal and the sign-out button are tested where they are mounted; the account-rules parity test (02-01) gets a 20 s timeout, its two cold dynamic imports passed 5 s on a loaded machine (assertion unchanged). No runtime change to the gate, so the round 1 browser check still stands.
+Review round 3 (965c0a9, e8f6613): clock-skew test fixed (it signed a token not yet expired); a sign-out waits for the refreshes it races; the daily job also purges spent refresh tokens of live sessions; the reuse test pins that the other device stays signed in; private layouts, the root renewal and the sign-out button are tested where they are mounted; the account-rules parity test (02-01) gets a 20 s timeout, its two cold dynamic imports passed 5 s on a loaded machine (assertion unchanged), and the API e2e suite gets a 20 s `testTimeout` (1007de9): with 06-01's suite running beside it (load ~24), scrypt-bound sign-in tests timed out at 5 s (`credentials never logged`); assertions unchanged. No runtime change to the gate, so the round 1 browser check still stands.
 
 Review round 2 (dac6920, 861e144): gate tested against a Next-like refresh transition; a sign-out racing a refresh no longer mints an access token; the grace window re-checks the account and the session's absolute end; deterministic in-flight test. No change to the gate's runtime behaviour (a dead check removed), so the browser check of round 1 still stands.
 
