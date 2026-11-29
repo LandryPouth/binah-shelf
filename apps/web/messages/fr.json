@@ -233,7 +233,13 @@
       "rateLimited": "Trop d’essais. Réessayez dans une minute.",
       "failed": "La connexion n’a pas abouti. Vérifiez votre réseau et réessayez."
     },
-    "pending": "Un instant…"
+    "pending": "Un instant…",
+    "session": {
+      "restoring": "Un instant, on vous reconnecte…",
+      "signOut": "Se déconnecter",
+      "signedOut": "Vous êtes déconnecté.",
+      "signOutFailed": "Déconnexion impossible. Vérifiez votre connexion internet."
+      }
   },
   "search": {
     "eyebrow": "Catalogue · livres en stock",

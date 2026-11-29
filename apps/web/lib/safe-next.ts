@@ -15,3 +15,9 @@ export function safeNext(next: string | string[] | undefined | null): string {
   if (path === "/login" || path === "/signup") return "/";
   return value;
 }
+
+/** The sign-in address that brings the reader back to `next` (a path of this site). */
+export function loginHref(next: string): string {
+  const path = safeNext(next);
+  return path === "/" ? "/login" : `/login?next=${encodeURIComponent(path)}`;
+}

@@ -61,6 +61,7 @@ whatever the roadmap says.
 
 | Date | Surface | Problem | Severity | Workaround | Resolution |
 |---|---|---|---|---|---|
+| 2026-11-29 | verify (`pnpm run test`) while two stories run in parallel | With 06-01's suite running beside 02-02's (load ~24), scrypt-bound API e2e tests and a cold-import unit test timed out at vitest's 5 s default, so verify went red with no assertion failing; the pre-commit hook hid which test (`tests failed`) | medium | Raised `testTimeout` to 20 s in `apps/api/vitest.config.e2e.ts` and one unit test to 20 s; assertions unchanged. verify then reported `policy changed` on the config | Relaxed (timeout only). Parallel stories need their own test DB (06 uses `binah_e06_test`) and a timeout that survives load |
 
 ## Sending it upstream
 

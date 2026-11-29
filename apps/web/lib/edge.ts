@@ -6,6 +6,8 @@
  */
 export const CLIENT_IP_HEADER = "x-binah-client-ip";
 export const EDGE_PROOF_HEADER = "x-binah-edge";
+/** A private page's own path and query, written by `proxy.ts` for its guard (`lib/session.ts`). */
+export const PATH_HEADER = "x-binah-path";
 
 /**
  * The visitor's address, as the hosting platform reports it. Vercel overwrites
