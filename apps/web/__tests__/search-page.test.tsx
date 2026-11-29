@@ -1,0 +1,123 @@
+import type { SearchResults } from "@binah/openapi-client";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import messages from "../messages/fr.json";
+
+const searchListings = vi.fn();
+vi.mock("@/lib/search", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/search")>()),
+  searchListings: (q: string, page: number) => searchListings(q, page),
+}));
+const refresh = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
+
+const { default: SearchPage } = await import("@/app/(reader)/search/page");
+
+const results: SearchResults = {
+  query: "Oyono",
+  page: 1,
+  pageSize: 24,
+  total: 3,
+  books: 2,
+  shops: 2,
+  items: [
+    {
+      listingId: "11111111-1111-4111-8111-111111111111",
+      book: { slug: "une-vie-de-boy", title: "Une vie de boy", author: "Ferdinand Oyono" },
+      store: { slug: "kiosque-mokolo", name: "Kiosque Mokolo", district: "Mokolo" },
+      condition: "GOOD",
+      priceXaf: 3000,
+    },
+    {
+      listingId: "22222222-2222-4222-8222-222222222222",
+      book: { slug: "une-vie-de-boy", title: "Une vie de boy", author: "Ferdinand Oyono" },
+      store: { slug: "page-237", name: "Page 237", district: "Bastos" },
+      condition: "NEW",
+      priceXaf: 4500,
+    },
+    {
+      listingId: "33333333-3333-4333-8333-333333333333",
+      book: { slug: "chemin-d-europe", title: "Chemin d’Europe", author: "Ferdinand Oyono" },
+      store: { slug: "les-bouquins-d-essos", name: "Les Bouquins d’Essos", district: "Essos" },
+      condition: "FAIR",
+      priceXaf: 2800,
+    },
+  ],
+};
+
+async function renderPage(params: { q?: string; page?: string }) {
+  const element = await SearchPage({ searchParams: Promise.resolve(params) });
+  return render(
+    <NextIntlClientProvider locale="fr" messages={messages}>
+      {element}
+    </NextIntlClientProvider>,
+  );
+}
+
+describe("/search", () => {
+  beforeEach(() => {
+    searchListings.mockReset();
+    refresh.mockClear();
+  });
+
+  it("cards link to the copy", async () => {
+    searchListings.mockResolvedValue(results);
+    await renderPage({ q: "  Oyono " });
+
+    expect(searchListings).toHaveBeenCalledWith("Oyono", 1);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Résultats pour « Oyono »");
+    expect(screen.getByText(/exemplaires dans/)).toHaveTextContent("2 livres · 3 exemplaires dans 2 boutiques");
+    expect(screen.getByText("Seuls les livres en stock sont affichés")).toBeInTheDocument();
+
+    // One item per copy: the same book at two shops is two links, each naming its shop.
+    const list = screen.getByRole("list", { name: "Exemplaires trouvés" });
+    const links = within(list).getAllByRole("link");
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([
+      "/books/une-vie-de-boy?listing=11111111-1111-4111-8111-111111111111",
+      "/books/une-vie-de-boy?listing=22222222-2222-4222-8222-222222222222",
+      "/books/chemin-d-europe?listing=33333333-3333-4333-8333-333333333333",
+    ]);
+    expect(within(links[0]!).getAllByText("Kiosque Mokolo").length).toBeGreaterThan(0);
+    expect(within(links[0]!).getAllByText("Bon état").length).toBeGreaterThan(0);
+    expect(within(links[1]!).getAllByText("Neuf").length).toBeGreaterThan(0);
+    expect(within(links[1]!).getAllByText("4 500 F").length).toBeGreaterThan(0);
+    // Covers are generated from the title, never a stock photo.
+    expect(links[0]!.querySelector('[data-cover="generated"]')).not.toBeNull();
+    // Three copies fit one page: no pagination.
+    expect(screen.queryByRole("navigation", { name: "Pages de résultats" })).not.toBeInTheDocument();
+  });
+
+  it("pages by 24 with links that keep the query", async () => {
+    searchListings.mockResolvedValue({ ...results, page: 2, total: 50 });
+    await renderPage({ q: "Oyono", page: "2" });
+    expect(searchListings).toHaveBeenCalledWith("Oyono", 2);
+    const pages = screen.getByRole("navigation", { name: "Pages de résultats" });
+    expect(within(pages).getByText("Page 2 sur 3")).toBeInTheDocument();
+    expect(within(pages).getByRole("link", { name: "Page précédente" })).toHaveAttribute("href", "/search?q=Oyono&page=1");
+    expect(within(pages).getByRole("link", { name: "Page suivante" })).toHaveAttribute("href", "/search?q=Oyono&page=3");
+  });
+
+  it("empty and error states", async () => {
+    searchListings.mockResolvedValue({ ...results, query: "zzzz", total: 0, books: 0, shops: 0, items: [] });
+    const empty = await renderPage({ q: "zzzz" });
+    expect(screen.getByRole("heading", { level: 1, name: "Aucun livre en stock pour « zzzz »." })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Nouvelle recherche" })).toHaveAttribute("href", "/search");
+    empty.unmount();
+
+    searchListings.mockRejectedValue(new Error("GET /v1/search failed with status 503"));
+    await renderPage({ q: "Oyono" });
+    expect(screen.getByRole("heading", { level: 1, name: "Quelque chose a coincé de notre côté." })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Réessayer" }));
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it("without a query the page keeps its placeholder", async () => {
+    for (const q of [undefined, "", "   ", "a".repeat(101)]) {
+      const view = await renderPage(q === undefined ? {} : { q });
+      expect(screen.getByRole("heading", { level: 1, name: "Chercher un livre" })).toBeInTheDocument();
+      view.unmount();
+    }
+    expect(searchListings).not.toHaveBeenCalled();
+  });
+});

@@ -1,0 +1,49 @@
+import type { BookCondition, SearchItem } from "@binah/openapi-client";
+import { formatXaf } from "@binah/shared";
+import { BookCover } from "@binah/ui/components/book-cover";
+import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { listingHref } from "@/lib/search";
+
+/** `ok` is reserved to the positive status « Neuf » (tokens.md); other conditions stay neutral. */
+const conditionTone = (condition: BookCondition) => (condition === "NEW" ? "bg-ok-soft text-ok" : "bg-mist text-ink-2");
+
+/**
+ * One copy in stock, naming its own shop (rule P5). Desktop: a tile of the `Recherche`
+ * grid (cover, title, author, price and shop). Mobile: a row of `Recherche-resultats-mobile`
+ * (cover | title, « author · shop », condition | price). One element, two layouts.
+ */
+export function ListingCard({ item }: { item: SearchItem }) {
+  const t = useTranslations("book");
+  const condition = t(`conditions.${item.condition satisfies BookCondition}`);
+  return (
+    <Link
+      href={listingHref(item.book.slug, item.listingId)}
+      className="group grid grid-cols-[58px_minmax(0,1fr)_auto] items-center gap-3.5 rounded-sm py-3 outline-offset-4 desktop:grid-cols-1 desktop:items-start desktop:gap-3 desktop:py-0"
+    >
+      <div className="relative">
+        <BookCover title={item.book.title} author={item.book.author} className="transition-transform duration-200 group-hover:-translate-y-0.5" />
+        <span
+          className={`absolute top-2 left-2 hidden rounded-full px-2.5 py-0.5 text-xs desktop:inline-block ${conditionTone(item.condition)}`}
+        >
+          {condition}
+        </span>
+      </div>
+      <div className="min-w-0">
+        <p className="truncate font-serif text-xl leading-tight text-ink desktop:text-lg">{item.book.title}</p>
+        <p className="mt-0.5 truncate text-sm text-muted">
+          {item.book.author}
+          <span className="desktop:hidden"> · {item.store.name}</span>
+        </p>
+        <p className="mt-1.5 desktop:hidden">
+          <span className={`rounded-full px-2.5 py-0.5 text-xs ${conditionTone(item.condition)}`}>{condition}</span>
+        </p>
+        <p className="mt-1.5 hidden items-baseline justify-between gap-2 desktop:flex">
+          <span className="font-mono text-sm text-ink">{formatXaf(item.priceXaf)}</span>
+          <span className="truncate text-xs text-muted">{item.store.name}</span>
+        </p>
+      </div>
+      <span className="font-mono text-sm text-ink desktop:hidden">{formatXaf(item.priceXaf)}</span>
+    </Link>
+  );
+}

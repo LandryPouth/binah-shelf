@@ -234,5 +234,24 @@
       "failed": "La connexion n’a pas abouti. Vérifiez votre réseau et réessayez."
     },
     "pending": "Un instant…"
+  },
+  "search": {
+    "eyebrow": "Catalogue · livres en stock",
+    "title": "Résultats pour <q>« {query} »</q>",
+    "count": "<strong>{books, plural, one {# livre} other {# livres}}</strong> · {total, plural, one {# exemplaire} other {# exemplaires}} dans {shops, plural, one {# boutique} other {# boutiques}}",
+    "countMobile": "{total, plural, one {# exemplaire} other {# exemplaires}} · {shops, plural, one {# boutique} other {# boutiques}}",
+    "inStockOnly": "Seuls les livres en stock sont affichés",
+    "back": "← Chercher",
+    "results": "Exemplaires trouvés",
+    "pages": "Pages de résultats",
+    "previous": "Page précédente",
+    "next": "Page suivante",
+    "pageOf": "Page {page} sur {pages}",
+    "empty": {
+      "label": "Aucun résultat",
+      "title": "Aucun livre en stock pour « {query} ».",
+      "description": "Vérifiez l’orthographe, essayez le nom de l’auteur, ou un ISBN à 13 chiffres.",
+      "action": "Nouvelle recherche"
+    }
   }
 }
