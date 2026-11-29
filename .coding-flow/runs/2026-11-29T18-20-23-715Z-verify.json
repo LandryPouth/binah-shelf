@@ -1,0 +1,254 @@
+{
+  "generatedAt": "2026-11-29T18:20:23.715Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-02-02-stay-signed-in-and-sign-out",
+  "provenance": {
+    "capturedAt": "2026-11-29T18:20:19.052Z",
+    "git": {
+      "commit": "f96e5687bdca553b878f34f7d6557572decd151f",
+      "shortCommit": "f96e568",
+      "branch": "story-02-02-stay-signed-in-and-sign-out",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "fc3c24958fa4ce162f79ca9291ee015b35c532c4"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-02-accounts/story-02-02-stay-signed-in-and-sign-out",
+  "commandSource": "config",
+  "commandsFound": 4,
+  "commandsFingerprint": "2c53e2a5dd98a1d3310fd007b79fe22d46e3a277",
+  "coverageFloor": {
+    "high": "evidence",
+    "medium": "evidence",
+    "low": "not-required"
+  },
+  "policyFingerprint": "7d62cc833d33de1eaeb2426136c605a71c946aab",
+  "untrackedDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4",
+  "storyDigest": "08ca7d4213a94ad7639ceb4e3fc5efdd363c7836",
+  "environment": {
+    "node": "v22.15.1",
+    "platform": "linux",
+    "arch": "x64",
+    "lockfile": {
+      "name": "pnpm-lock.yaml",
+      "sha256": "39fbf1ece1428eae6c238093ad83f65a3dcb4f116dd3e54290eb12046c4d914e"
+    }
+  },
+  "unattended": true,
+  "commandsOk": true,
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "d50c237ed32aa7a8cf553d0184ebf93d7b4633da",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "coverage": {
+    "required": true,
+    "ok": true,
+    "mode": "test-file",
+    "reason": "8 test file(s) strengthened alongside 24 behavior file(s)",
+    "riskSource": "diff",
+    "changedFiles": [
+      "apps/api/openapi.json",
+      "apps/api/src/app.module.ts",
+      "apps/api/src/identity/access-token.provider.ts",
+      "apps/api/src/identity/auth-cookies.ts",
+      "apps/api/src/identity/auth.controller.ts",
+      "apps/api/src/identity/auth.service.ts",
+      "apps/api/src/identity/identity.config.ts",
+      "apps/api/src/identity/identity.module.ts",
+      "apps/api/src/identity/identity.spec.ts",
+      "apps/api/src/identity/session-cleanup.service.ts",
+      "apps/api/test/auth.e2e-spec.ts",
+      "apps/api/test/identity/sessions.e2e-spec.ts",
+      "apps/api/vitest.config.e2e.ts",
+      "apps/web/__tests__/edge.test.ts",
+      "apps/web/__tests__/session-client.test.ts",
+      "apps/web/__tests__/session-refresh.test.tsx",
+      "apps/web/__tests__/session-wiring.test.tsx",
+      "apps/web/__tests__/session.test.ts",
+      "apps/web/app/(reader)/account/layout.tsx",
+      "apps/web/app/(reader)/account/page.tsx",
+      "apps/web/app/(reader)/cart/layout.tsx",
+      "apps/web/app/(reader)/shelf/layout.tsx",
+      "apps/web/app/layout.tsx",
+      "apps/web/components/auth/private-section.tsx",
+      "apps/web/components/auth/session-refresh.tsx",
+      "apps/web/components/auth/sign-out-button.tsx",
+      "apps/web/lib/edge.ts",
+      "apps/web/lib/safe-next.ts",
+      "apps/web/lib/session-client.ts",
+      "apps/web/lib/session.ts",
+      "apps/web/messages/fr.json",
+      "apps/web/proxy.ts",
+      "apps/web/vitest.config.ts",
+      "docs/DOGFOODING.md",
+      "epics/epic-02-accounts/story-02-02-stay-signed-in-and-sign-out/plan.md",
+      "epics/epic-02-accounts/story-02-02-stay-signed-in-and-sign-out/spec.md",
+      "epics/epic-02-accounts/story-02-02-stay-signed-in-and-sign-out/tasks.md",
+      "epics/epic-02-accounts/story-02-06-my-account/tasks.md",
+      "packages/openapi-client/src/schema.ts"
+    ],
+    "testFiles": [
+      "apps/api/src/identity/identity.spec.ts",
+      "apps/api/test/auth.e2e-spec.ts",
+      "apps/api/test/identity/sessions.e2e-spec.ts",
+      "apps/web/__tests__/edge.test.ts",
+      "apps/web/__tests__/session-client.test.ts",
+      "apps/web/__tests__/session-refresh.test.tsx",
+      "apps/web/__tests__/session-wiring.test.tsx",
+      "apps/web/__tests__/session.test.ts"
+    ],
+    "tier": "evidence"
+  },
+  "acceptanceCriteria": {
+    "total": 6,
+    "unchecked": [],
+    "deferred": []
+  },
+  "contraryPolicy": {
+    "strict": false,
+    "failOnContrarySignals": false,
+    "riskTerms": [
+      "auth",
+      "authorization",
+      "permission",
+      "role",
+      "admin",
+      "payment",
+      "stripe",
+      "secret",
+      "token",
+      "password",
+      "upload",
+      "migration",
+      "database",
+      "sensitive",
+      "private data",
+      "external api",
+      "webhook"
+    ],
+    "riskPaths": [
+      "**/auth/**",
+      "**/*auth.*",
+      "**/*authoriz*",
+      "**/*permission*",
+      "**/*session*",
+      "**/*rbac*",
+      "**/*acl.*",
+      "**/policies/**",
+      "**/*policy.*",
+      "**/middleware.*",
+      "**/migrations/**",
+      "**/migrate/**",
+      "**/*.sql",
+      "**/schema.prisma",
+      "**/*.schema.*",
+      "**/payments/**",
+      "**/*payment*",
+      "**/billing/**",
+      "**/*stripe*",
+      "**/*checkout*",
+      "**/*credential*",
+      "**/*secret*",
+      "**/webhooks/**",
+      "**/*webhook*"
+    ],
+    "policyGlobs": [
+      "**/.eslintrc*",
+      "**/eslint.config.*",
+      "**/.prettierrc*",
+      "**/tsconfig*.json",
+      "**/jest.config.*",
+      "**/vitest.config.*",
+      "**/.c8rc*",
+      "**/.nycrc*",
+      "**/.dependency-cruiser.*",
+      "**/.importlinter*",
+      "**/importlinter*",
+      "**/pyproject.toml",
+      "**/setup.cfg",
+      ".coding-flow/harness.json",
+      ".coding-flow/config.json"
+    ]
+  },
+  "contrary": {
+    "enforced": false,
+    "ok": true,
+    "failures": [],
+    "warnings": {
+      "deletedTests": [],
+      "openCriteria": [],
+      "assertionsRemoved": [],
+      "criteriaChanged": [
+        "Given a signed-in reader whose access token has expired, when they load `/account`, then the page renders signed-in (a silent refresh happened) and the response carries new cookies. → Given a signed-in reader whose access token has expired, when they load `/account`, then the page renders signed-in after a silent refresh, whose response carries new cookies."
+      ],
+      "specInDiff": false,
+      "policyChanged": [
+        "apps/api/vitest.config.e2e.ts",
+        "apps/web/vitest.config.ts"
+      ]
+    }
+  },
+  "ok": true,
+  "results": [
+    {
+      "command": "pnpm run typecheck",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 2064,
+      "cache": "partial",
+      "cached": 7,
+      "total": 8,
+      "stdoutTail": "\n> binah-shelf@ typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-02-02-stay-signed-in-and-sign-out\n> turbo typecheck\n\n\n   • turbo 2.11.13\n   • Packages in scope: @binah/api, @binah/openapi-client, @binah/openapi-typegen, @binah/shared, @binah/typescript-config, @binah/ui, @binah/web\n   • Running typecheck in 7 packages\n   • Remote caching disabled, using shared worktree cache\n\n@binah/openapi-client:build: cache hit, replaying logs aa217f7af3a3c401\n@binah/openapi-client:build: \n@binah/openapi-client:build: > @binah/openapi-client@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-02-02-stay-signed-in-and-sign-out/packages/openapi-client\n@binah/openapi-client:build: > tsc --noEmit\n@binah/openapi-client:build: \n@binah/ui:build: cache hit, replaying logs 6a0d5744820cc7eb\n@binah/ui:build: \n@binah/ui:build: > @binah/ui@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-02-08-brand-toasts/packages/ui\n@binah/ui:build: > tsc --noEmit\n@binah/ui:build: \n@binah/shared:build: cache hit, replaying logs 1230edf839461980\n@binah/shared:build: \n@binah/shared:build: > @binah/shared@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-02-01-sign-up-and-sign-in-with-email/packages/shared\n@binah/shared:build: > tsc --noEmit\n@binah/shared:build: \n@binah/openapi-client:typecheck: cache hit, replaying logs 566908be768880ea\n@binah/ui:typecheck: cache hit, replaying logs 5e28166527161b27\n@binah/shared:typecheck: cache hit, replaying logs 610316fca968d0a6\n@binah/ui:typecheck: \n@binah/ui:typecheck: > @binah/ui@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-02-08-brand-toasts/packages/ui\n@binah/ui:typecheck: > tsc --noEmit\n@binah/ui:typecheck: \n@binah/api:typecheck: cache miss, executing c1ace517dac06718\n@binah/shared:typecheck: \n@binah/shared:typecheck: > @binah/shared@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-02-01-sign-up-and-sign-in-with-email/packages/shared\n@binah/shared:typecheck: > tsc --noEmit\n@binah/shared:typecheck: \n@binah/web:typecheck: cache hit, replaying logs 6e91272775be93a3\n@binah/web:typecheck: \n@binah/web:typecheck: > @binah/web@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-02-02-stay-signed-in-and-sign-out/apps/web\n@binah/web:typecheck: > tsc --noEmit\n@binah/web:typecheck: \n@binah/openapi-client:typecheck: \n@binah/openapi-client:typecheck: > @binah/openapi-client@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-02-02-stay-signed-in-and-sign-out/packages/openapi-client\n@binah/openapi-client:typecheck: > tsc --noEmit\n@binah/openapi-client:typecheck: \n@binah/api:typecheck: \n@binah/api:typecheck: > @binah/api@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-02-02-stay-signed-in-and-sign-out/apps/api\n@binah/api:typecheck: > tsc --noEmit\n@binah/api:typecheck: \n\n Tasks:    8 successful, 8 total\nCached:    7 cached, 8 total\n  Time:    1.429s \n\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run test",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 126358,
+      "cache": "partial",
+      "cached": 7,
+      "total": 8,
+      "stdoutTail": " motion tokens\nok 63 - a reduced-motion rule on every animate-bs class covers all motion tokens\n  ---\n  duration_ms: 0.288766\n  type: 'test'\n  ...\n# Subtest: flags raw radii, the css-variable utility form and the boxShadow shorthand (review 01-03)\nok 64 - flags raw radii, the css-variable utility form and the boxShadow shorthand (review 01-03)\n  ---\n  duration_ms: 16.919189\n  type: 'test'\n  ...\n# Subtest: lets radius tokens, token-derived radii and Radix sizing variables through\nok 65 - lets radius tokens, token-derived radii and Radix sizing variables through\n  ---\n  duration_ms: 0.565816\n  type: 'test'\n  ...\n# Subtest: closes the remaining token escapes (review 01-03, round 2)\nok 66 - closes the remaining token escapes (review 01-03, round 2)\n  ---\n  duration_ms: 0.5722\n  type: 'test'\n  ...\n# Subtest: keeps token-derived arbitrary values and Radix variables in brackets\nok 67 - keeps token-derived arbitrary values and Radix variables in brackets\n  ---\n  duration_ms: 0.375992\n  type: 'test'\n  ...\n# Subtest: accepts a local DATABASE_URL without DIRECT_URL\nok 68 - accepts a local DATABASE_URL without DIRECT_URL\n  ---\n  duration_ms: 29.853573\n  type: 'test'\n  ...\n# Subtest: refuses a missing DATABASE_URL\nok 69 - refuses a missing DATABASE_URL\n  ---\n  duration_ms: 0.646613\n  type: 'test'\n  ...\n# Subtest: refuses a remote DATABASE_URL\nok 70 - refuses a remote DATABASE_URL\n  ---\n  duration_ms: 0.500628\n  type: 'test'\n  ...\n# Subtest: refuses a remote DIRECT_URL when it is set\nok 71 - refuses a remote DIRECT_URL when it is set\n  ---\n  duration_ms: 0.65083\n  type: 'test'\n  ...\n# Subtest: reads the API env file when the variables are not exported\nok 72 - reads the API env file when the variables are not exported\n  ---\n  duration_ms: 0.700777\n  type: 'test'\n  ...\n# Subtest: the command exits 1 and runs nothing on a remote target\nok 73 - the command exits 1 and runs nothing on a remote target\n  ---\n  duration_ms: 450.430095\n  type: 'test'\n  ...\n# Subtest: accepts the IPv6 loopback, written in brackets in a URL\nok 74 - accepts the IPv6 loopback, written in brackets in a URL\n  ---\n  duration_ms: 0.750015\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports @prisma/client, naming the rule\nok 75 - lint:deps fails when apps/web imports @prisma/client, naming the rule\n  ---\n  duration_ms: 3087.184574\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports the API generated Prisma client, naming the rule\nok 76 - lint:deps fails when apps/web imports the API generated Prisma client, naming the rule\n  ---\n  duration_ms: 3601.698438\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports a SQL driver (postgres), naming the rule\nok 77 - lint:deps fails when apps/web imports a SQL driver (postgres), naming the rule\n  ---\n  duration_ms: 4487.489608\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports a package that opens a connection (pg), naming the rule\nok 78 - lint:deps fails when apps/web imports a package that opens a connection (pg), naming the rule\n  ---\n  duration_ms: 4062.401968\n  type: 'test'\n  ...\n# Subtest: lint:deps passes on the real tree\nok 79 - lint:deps passes on the real tree\n  ---\n  duration_ms: 7739.064263\n  type: 'test'\n  ...\n# Subtest: the API test task receives the database URLs from the environment\nok 80 - the API test task receives the database URLs from the environment\n  ---\n  duration_ms: 668.950592\n  type: 'test'\n  ...\n# Subtest: the OpenAPI export receives DATABASE_URL from the environment\nok 81 - the OpenAPI export receives DATABASE_URL from the environment\n  ---\n  duration_ms: 518.484792\n  type: 'test'\n  ...\n# Subtest: the API tests are never served from the turbo cache (database state is not in the hash)\nok 82 - the API tests are never served from the turbo cache (database state is not in the hash)\n  ---\n  duration_ms: 600.460595\n  type: 'test'\n  ...\n1..82\n# tests 82\n# suites 0\n# pass 82\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 31011.239368\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 17953,
+      "cache": "full",
+      "cached": 8,
+      "total": 8,
+      "stdoutTail": "\n> binah-shelf@ lint /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-02-02-stay-signed-in-and-sign-out\n> turbo lint && node scripts/check-project-name.mjs && node scripts/check-tokens.mjs && node scripts/check-messages.mjs && node scripts/api-check.mjs\n\n\n   • turbo 2.11.13\n   • Packages in scope: @binah/api, @binah/openapi-client, @binah/openapi-typegen, @binah/shared, @binah/typescript-config, @binah/ui, @binah/web\n   • Running lint in 7 packages\n   • Remote caching disabled, using shared worktree cache\n\n@binah/openapi-client:build: cache hit, replaying logs aa217f7af3a3c401\n@binah/openapi-client:build: \n@binah/openapi-client:build: > @binah/openapi-client@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-02-02-stay-signed-in-and-sign-out/packages/openapi-client\n@binah/openapi-client:build: > tsc --noEmit\n@binah/openapi-client:build: \n@binah/openapi-client:lint: cache hit, replaying logs 3e80d24aca3abbba\n@binah/openapi-client:lint: \n@binah/openapi-client:lint: > @binah/openapi-client@0.0.0 lint /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-02-02-stay-signed-in-and-sign-out/packages/openapi-client\n@binah/openapi-client:lint: > oxlint --type-aware src\n@binah/openapi-client:lint: \n@binah/openapi-client:lint: Found 0 warnings and 0 errors.\n@binah/openapi-client:lint: Finished in 290ms on 2 files with 111 rules using 8 threads.\n@binah/shared:lint: cache hit, replaying logs b179fc884beb681a\n@binah/shared:lint: \n@binah/shared:lint: > @binah/shared@0.0.0 lint /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-02-01-sign-up-and-sign-in-with-email/packages/shared\n@binah/shared:lint: > oxlint --type-aware src\n@binah/shared:lint: \n@binah/shared:lint: Found 0 warnings and 0 errors.\n@binah/shared:lint: Finished in 706ms on 5 files with 111 rules using 8 threads.\n@binah/ui:lint: cache hit, replaying logs e565497817d1ddab\n@binah/ui:lint: \n@binah/ui:lint: > @binah/ui@0.0.0 lint /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-02-08-brand-toasts/packages/ui\n@binah/ui:lint: > oxlint --type-aware src\n@binah/ui:lint: \n@binah/ui:lint: Found 0 warnings and 0 errors.\n@binah/ui:lint: Finished in 706ms on 61 files with 111 rules using 8 threads.\n@binah/shared:build: cache hit, replaying logs 1230edf839461980\n@binah/shared:build: \n@binah/shared:build: > @binah/shared@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-02-01-sign-up-and-sign-in-with-email/packages/shared\n@binah/shared:build: > tsc --noEmit\n@binah/shared:build: \n@binah/api:lint: cache hit, replaying logs 82862284c21ff0b0\n@binah/api:lint: \n@binah/api:lint: > @binah/api@0.0.1 lint /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-02-02-stay-signed-in-and-sign-out/apps/api\n@binah/api:lint: > oxlint --type-aware src/ test/\n@binah/api:lint: \n@binah/api:lint: Found 0 warnings and 0 errors.\n@binah/api:lint: Finished in 2.2s on 53 files with 111 rules using 8 threads.\n@binah/ui:build: cache hit, replaying logs 6a0d5744820cc7eb\n@binah/ui:build: \n@binah/ui:build: > @binah/ui@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-02-08-brand-toasts/packages/ui\n@binah/ui:build: > tsc --noEmit\n@binah/ui:build: \n@binah/web:lint: cache hit, replaying logs 8722cf87be67657b\n@binah/web:lint: \n@binah/web:lint: > @binah/web@0.0.1 lint /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-02-02-stay-signed-in-and-sign-out/apps/web\n@binah/web:lint: > oxlint --type-aware .\n@binah/web:lint: \n@binah/web:lint: Found 0 warnings and 0 errors.\n@binah/web:lint: Finished in 4.1s on 81 files with 171 rules using 8 threads.\n\n Tasks:    8 successful, 8 total\nCached:    8 cached, 8 total\n  Time:    304ms >>> FULL TURBO\n\napi:check: no breaking change, openapi.json and client types up to date\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint:deps",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 10080,
+      "cache": "unknown",
+      "stdoutTail": "\n> binah-shelf@ lint:deps /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-02-02-stay-signed-in-and-sign-out\n> depcruise apps packages --config .dependency-cruiser.cjs\n\n\n✔ no dependency violations found (326 modules, 700 dependencies cruised)\n\n",
+      "stderrTail": ""
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-11-29T18:20:42.271Z",
+  "story": "epics/epic-02-accounts/story-02-02-stay-signed-in-and-sign-out",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "deep",
+    "tests": "deep",
+    "security": "deep",
+    "quality": "skipped",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 6,
+    "p3": 0
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-11-29T18:20:38.048Z",
+    "git": {
+      "commit": "f96e5687bdca553b878f34f7d6557572decd151f",
+      "shortCommit": "f96e568",
+      "branch": "story-02-02-stay-signed-in-and-sign-out",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "fc3c24958fa4ce162f79ca9291ee015b35c532c4"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

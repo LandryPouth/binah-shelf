@@ -13,6 +13,7 @@ import {
 } from './identity.config.js';
 import { IDENTITY_CONFIG } from './identity.tokens.js';
 import { LoginFailures } from './login-failures.js';
+import { SessionCleanup } from './session-cleanup.service.js';
 import { SessionStore } from './session.store.js';
 
 /**
@@ -44,6 +45,7 @@ import { SessionStore } from './session.store.js';
     { provide: LoginFailures, useValue: new LoginFailures() },
     AccessTokenCookieProvider,
     AuthService,
+    SessionCleanup,
   ],
 })
 export class IdentityModule {}

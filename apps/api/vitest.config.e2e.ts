@@ -18,5 +18,8 @@ export default defineConfig({
       LOGIN_IP_LIMIT: '1000',
     },
     fileParallelism: false,
+    // Real database and scrypt hashing: 5 s is too short when two stories run their
+    // suites at once (02-02 beside 06-01 on 29/11, load ~24). Assertions are unchanged.
+    testTimeout: 20_000,
   },
 });
