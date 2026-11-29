@@ -163,14 +163,24 @@ export class AuthService {
   }
 
   /**
-   * A grace-window answer, only while its session lives: revoked meanwhile (reuse seen
-   * elsewhere, a sign-out that missed the entry), the spent token is refused.
+   * A grace-window answer, only while what the library checked still holds: its session
+   * not revoked meanwhile (reuse seen elsewhere, a sign-out that missed the entry) nor past
+   * its absolute end, its account not deleted. Otherwise the spent token is refused.
    */
   private async stillLive(rotation: Rotation): Promise<SignedIn> {
     const signedIn = await rotation.result;
+    const successor = await this.sessions.getRefreshToken(
+      refreshTokenId(signedIn.tokens.refreshToken),
+    );
     if (
       !rotation.sessionId ||
-      (await this.sessions.isRefreshTokenFamilyRevoked(rotation.sessionId))
+      !successor ||
+      successor.familyExpiresAt.getTime() <= Date.now() ||
+      (await this.sessions.isRefreshTokenFamilyRevoked(rotation.sessionId)) ||
+      !(await this.prisma.user.findFirst({
+        where: { id: successor.userId, deletedAt: null },
+        select: { id: true },
+      }))
     )
       throw unauthenticated();
     return signedIn;
@@ -196,6 +206,10 @@ export class AuthService {
       await this.tokens.revoke(tokens.refreshToken);
       throw unauthenticated();
     }
+    // Signed out (or revoked for reuse) while this rotation ran, after the library's own
+    // check: the successor is already dead, and no fresh access token is handed out.
+    if (await this.sessions.isRefreshTokenFamilyRevoked(record.familyId))
+      throw unauthenticated();
     return { user: toSessionUser(user), tokens };
   }
 

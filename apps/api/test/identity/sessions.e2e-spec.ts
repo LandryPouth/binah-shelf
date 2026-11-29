@@ -223,6 +223,10 @@ describe('/v1/auth sessions: refresh, sign-out, expiry', () => {
       c.startsWith('refresh_token='),
     )!;
     expect(cleared).toMatch(/Path=\/api\/v1\/auth/);
+    for (const name of ['access_token', 'signed_in'])
+      expect(
+        setCookies(res).find((c) => c.startsWith(`${name}=`)),
+      ).toMatch(/Path=\/(;|$)/);
     expect((await sessionOf(oldRefresh)).revokedAt).not.toBeNull();
 
     // The refresh token dies at once.
@@ -337,13 +341,62 @@ describe('/v1/auth sessions: refresh, sign-out, expiry', () => {
     await refresh(`refresh_token=${first}`).expect(401);
   });
 
-  it('logout while a refresh of the same token is in flight: the spent token is refused after', async () => {
+  it('logout while a refresh of the same token is in flight: that refresh is refused and clears the cookies, the spent token too', async () => {
     const { device } = await signUp('logout-inflight');
     const first = device.refresh;
-    await Promise.all([
-      refresh(`refresh_token=${first}`),
-      http().post('/v1/auth/logout').set('cookie', `refresh_token=${first}`),
-    ]);
+    const store = app.get(SessionStore);
+    const save = store.saveRefreshToken.bind(store);
+    // Hold the rotation right after the library checked the session, before it returns.
+    let reached = () => {};
+    const atSave = new Promise<void>((resolve) => {
+      reached = resolve;
+    });
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.spyOn(store, 'saveRefreshToken').mockImplementationOnce(async (record) => {
+      reached();
+      await held;
+      return save(record);
+    });
+
+    const inflight = refresh(`refresh_token=${first}`).then((res) => res);
+    await atSave;
+    await http()
+      .post('/v1/auth/logout')
+      .set('cookie', `refresh_token=${first}`)
+      .expect(204);
+    release();
+
+    const res = await inflight;
+    expect(res.status).toBe(401);
+    for (const name of ['access_token', 'refresh_token', 'signed_in'])
+      expect(cookieValue(res, name)).toBe('');
+    later(5_000);
+    await refresh(`refresh_token=${first}`).expect(401);
+  });
+
+  it('inside the grace window, a spent token of a deleted account is refused', async () => {
+    const { device, address } = await signUp('grace-deleted');
+    const first = device.refresh;
+    await refresh(`refresh_token=${first}`).expect(200);
+    await prisma.user.update({
+      where: { email: address },
+      data: { deletedAt: new Date() },
+    });
+    later(5_000);
+    await refresh(`refresh_token=${first}`).expect(401);
+  });
+
+  it('inside the grace window, a spent token of a session past its absolute end is refused', async () => {
+    const { device } = await signUp('grace-ended');
+    const first = device.refresh;
+    await refresh(`refresh_token=${first}`).expect(200);
+    await prisma.session.update({
+      where: { id: (await sessionOf(first)).id },
+      data: { expiresAt: new Date(realNow() - 1_000) },
+    });
     later(5_000);
     await refresh(`refresh_token=${first}`).expect(401);
   });
