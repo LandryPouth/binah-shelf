@@ -142,6 +142,11 @@ describe('grant-role (admin:grant / seller:grant)', () => {
   it.each([
     [[]],
     [['owner', 'a@b.c']],
+    // Object.prototype names are not roles.
+    [['constructor', 'a@b.c']],
+    [['__proto__', 'a@b.c']],
+    [['toString', 'a@b.c']],
+    [['hasOwnProperty', 'a@b.c']],
     [['admin']],
     [['admin', 'a@b.c', 'extra']],
     [['admin', '--unverified']],

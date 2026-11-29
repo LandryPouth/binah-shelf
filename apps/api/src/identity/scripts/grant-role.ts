@@ -77,11 +77,12 @@ function accountLine(account: AccountFacts, withRole = true): string {
   return withRole ? `${base}, current role ${account.role}` : base;
 }
 
-const GRANTABLE: Record<string, UserRole> = {
-  admin: 'ADMIN',
-  seller: 'SELLER',
-  reader: 'READER',
-};
+/** A Map, not an object literal: `constructor` or `__proto__` must not pass as a role. */
+const GRANTABLE: ReadonlyMap<string, UserRole> = new Map([
+  ['admin', 'ADMIN'],
+  ['seller', 'SELLER'],
+  ['reader', 'READER'],
+]);
 
 /**
  * `grant-role <admin|seller|reader> <email> [--unverified] [--allow-downgrade]`, as
@@ -99,7 +100,7 @@ export async function main(
   const allowDowngrade = argv.includes('--allow-downgrade');
   const positional = argv.filter((arg) => arg !== '--unverified' && arg !== '--allow-downgrade');
   const [kind, email] = positional;
-  const role = kind ? GRANTABLE[kind] : undefined;
+  const role = kind ? GRANTABLE.get(kind) : undefined;
   if (!role || !email || positional.length !== 2 || email.startsWith('-')) {
     log('Usage: grant-role <admin|seller|reader> <email> [--unverified] [--allow-downgrade]');
     return 2;
