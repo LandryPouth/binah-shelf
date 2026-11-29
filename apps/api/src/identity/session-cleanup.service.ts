@@ -14,11 +14,12 @@ export const SESSION_CLEANUP_JOB = 'session-cleanup';
 /**
  * Once a day, deletes the sessions that ended more than 30 days ago: revoked (signed
  * out, or a stolen token), past their absolute end, or idle until their last refresh
- * token expired. Their refresh tokens go with them (cascade). In the sessions that live
- * on, it deletes the refresh tokens expired more than 30 days ago: a device refreshing
- * every 15 minutes leaves about 100 spent rows a day, and an expired token is refused
- * whether its row is there or not. Idempotent, so two instances running it at once only
- * delete twice nothing.
+ * token expired. Their refresh tokens go with them (cascade). The spent tokens of a
+ * session that lives on are kept: a replayed spent token is recognised as a reuse (the
+ * session is revoked) only while its row exists, so they go with their session. A
+ * device refreshing every 15 minutes keeps about 100 rows a day, for at most the
+ * session's 180 days. Idempotent, so two instances running it at once only delete
+ * twice nothing.
  */
 @Injectable()
 export class SessionCleanup {
@@ -28,11 +29,11 @@ export class SessionCleanup {
 
   @Cron(CronExpression.EVERY_DAY_AT_3AM, { name: SESSION_CLEANUP_JOB })
   async run(): Promise<void> {
-    const { sessions, tokens } = await this.purge();
-    this.logger.log(`Sessions purged: ${sessions}, refresh tokens purged: ${tokens}`);
+    const { sessions } = await this.purge();
+    this.logger.log(`Sessions purged: ${sessions}`);
   }
 
-  async purge(now = new Date()): Promise<{ sessions: number; tokens: number }> {
+  async purge(now = new Date()): Promise<{ sessions: number }> {
     const cutoff = new Date(now.getTime() - SESSION_RETENTION_DAYS * DAY_MS);
     // A session's newest token dies REFRESH_TOKEN_TTL after its last use.
     const idleCutoff = new Date(
@@ -47,9 +48,6 @@ export class SessionCleanup {
         ],
       },
     });
-    const tokens = await this.prisma.refreshToken.deleteMany({
-      where: { expiresAt: { lt: cutoff } },
-    });
-    return { sessions: sessions.count, tokens: tokens.count };
+    return { sessions: sessions.count };
   }
 }

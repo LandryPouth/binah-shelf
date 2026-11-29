@@ -155,9 +155,11 @@ export class AuthService {
     await this.tokens.revoke(refreshToken);
     // Rotations of this token (one still in flight has no session id yet) or of its
     // session. Their entries go: `stillLive` would refuse them now anyway, they only
-    // take memory. And this sign-out answers after them: a refresh that passed its last
-    // check just before the revocation sends its fresh cookies first, so the clearing
-    // ones of this response arrive last and the browser ends signed out.
+    // take memory. And this sign-out answers after them, best effort: a refresh that
+    // passed its last check just before the revocation writes its fresh cookies first.
+    // The two answers travel on separate connections and another instance's rotations
+    // are not in this map, so a lost race can still leave the access cookie (15 min at
+    // most) and the hint behind: see plan.md Decisions.
     const racing: Promise<unknown>[] = [];
     for (const [key, rotation] of this.rotations)
       if (key === id || (sessionId && rotation.sessionId === sessionId)) {
@@ -166,8 +168,6 @@ export class AuthService {
       }
     if (racing.length === 0) return;
     await Promise.allSettled(racing);
-    // One macrotask more: the refresh's controller writes its response first.
-    await new Promise((resolve) => setImmediate(resolve));
   }
 
   /**

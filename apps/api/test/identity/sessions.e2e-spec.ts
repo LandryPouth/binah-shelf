@@ -402,6 +402,19 @@ describe('/v1/auth sessions: refresh, sign-out, expiry', () => {
     await refresh(`refresh_token=${first}`).expect(401);
   });
 
+  it('a sign-out that fails on the server still clears the cookies of this device', async () => {
+    const { device } = await signUp('logout-blip');
+    vi.spyOn(app.get(SessionStore), 'getRefreshToken').mockRejectedValueOnce(
+      new Error('database unreachable'),
+    );
+    const failed = await http()
+      .post('/v1/auth/logout')
+      .set('cookie', device.header('access_token', 'refresh_token', 'signed_in'))
+      .expect(500);
+    for (const name of ['access_token', 'refresh_token', 'signed_in'])
+      expect(cookieValue(failed, name)).toBe('');
+  });
+
   it('a refresh past its last check when the sign-out lands answers first: the sign-out clears last', async () => {
     const { device } = await signUp('logout-last');
     const first = device.refresh;
@@ -537,11 +550,13 @@ describe('/v1/auth sessions: refresh, sign-out, expiry', () => {
     const revokedLongAgo = await make({ revokedAt: new Date(now - 31 * DAY) });
     const revokedRecently = await make({ revokedAt: new Date(now - 2 * DAY) });
     const endedLongAgo = await make({ expiresAt: new Date(now - 31 * DAY) });
+    const endedRecently = await make({ expiresAt: new Date(now - 2 * DAY) });
     // Its last token died 30 days after its last use, more than 30 days ago.
     const idleLongAgo = await make({ lastUsedAt: new Date(now - 61 * DAY) });
     const idleRecently = await make({ lastUsedAt: new Date(now - 45 * DAY) });
     const active = await make({});
 
+    // purge() runs over the whole test database: the assertions only read this test's ids.
     await app.get(SessionCleanup).purge(new Date(now));
 
     const left = await prisma.session.findMany({
@@ -551,6 +566,7 @@ describe('/v1/auth sessions: refresh, sign-out, expiry', () => {
             revokedLongAgo,
             revokedRecently,
             endedLongAgo,
+            endedRecently,
             idleLongAgo,
             idleRecently,
             active,
@@ -560,11 +576,11 @@ describe('/v1/auth sessions: refresh, sign-out, expiry', () => {
       select: { id: true },
     });
     expect(left.map((s) => s.id).sort()).toEqual(
-      [revokedRecently.id, idleRecently.id, active.id].sort(),
+      [revokedRecently.id, endedRecently.id, idleRecently.id, active.id].sort(),
     );
   });
 
-  it('the daily job also deletes the refresh tokens expired more than 30 days ago in live sessions, nothing else', async () => {
+  it('the daily job keeps every spent token of a live session, so a replay is still caught as a reuse', async () => {
     const { address } = await signUp('cleanup-tokens');
     const user = await prisma.user.findUniqueOrThrow({
       where: { email: address },
@@ -588,19 +604,19 @@ describe('/v1/auth sessions: refresh, sign-out, expiry', () => {
           usedAt,
         },
       });
-    await token(new Date(now - 31 * DAY), new Date(now - 60 * DAY));
+    const spentLongAgo = await token(new Date(now - 31 * DAY), new Date(now - 60 * DAY));
     const spentRecently = await token(new Date(now - 2 * DAY), new Date(now - 31 * DAY));
     const newest = await token(new Date(now + 30 * DAY), null);
 
-    const { tokens } = await app.get(SessionCleanup).purge(new Date(now));
+    // purge() runs over the whole test database: the assertions only read this test's ids.
+    await app.get(SessionCleanup).purge(new Date(now));
 
-    expect(tokens).toBeGreaterThanOrEqual(1);
     const left = await prisma.refreshToken.findMany({
       where: { sessionId: session.id },
       select: { id: true },
     });
     expect(left.map((t) => t.id).sort()).toEqual(
-      [spentRecently.id, newest.id].sort(),
+      [spentLongAgo.id, spentRecently.id, newest.id].sort(),
     );
   });
 

@@ -137,7 +137,9 @@ export class AuthController {
 
   /**
    * Signs this device out: revokes its session and clears the cookies. Keyed on the
-   * refresh cookie, so an expired access token does not matter. Always 204.
+   * refresh cookie, so an expired access token does not matter. 204, or 500 when the
+   * revocation fails (database unreachable): the cookies are cleared either way, so a
+   * shared computer always ends signed out locally.
    */
   @Post('logout')
   @HttpCode(HttpStatus.NO_CONTENT)
@@ -146,8 +148,11 @@ export class AuthController {
     @Headers('cookie') cookie: string | undefined,
     @Res({ passthrough: true }) res: unknown,
   ): Promise<void> {
-    await this.auth.logout(readCookie(cookie, REFRESH_COOKIE));
-    this.clear(res);
+    try {
+      await this.auth.logout(readCookie(cookie, REFRESH_COOKIE));
+    } finally {
+      this.clear(res);
+    }
   }
 
   @Get('me')
