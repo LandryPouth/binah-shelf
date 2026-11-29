@@ -25,6 +25,8 @@
 
 ## Result
 
+Review round 3 (965c0a9, e8f6613): clock-skew test fixed (it signed a token not yet expired); a sign-out waits for the refreshes it races; the daily job also purges spent refresh tokens of live sessions; the reuse test pins that the other device stays signed in; private layouts, the root renewal and the sign-out button are tested where they are mounted; the account-rules parity test (02-01) gets a 20 s timeout, its two cold dynamic imports passed 5 s on a loaded machine (assertion unchanged). No runtime change to the gate, so the round 1 browser check still stands.
+
 Review round 2 (dac6920, 861e144): gate tested against a Next-like refresh transition; a sign-out racing a refresh no longer mints an access token; the grace window re-checks the account and the session's absolute end; deterministic in-flight test. No change to the gate's runtime behaviour (a dead check removed), so the browser check of round 1 still stands.
 
 What changed:
@@ -45,11 +47,18 @@ What changed:
 
 Proof:
 
-- `apps/api/test/identity/sessions.e2e-spec.ts`: 15 tests on the real test database.
+- `apps/api/test/identity/sessions.e2e-spec.ts`: 24 tests on the real test database.
 - Mutation probes:
   - without the grace lookup, `two tabs…` and `within the grace window…` go red;
-  - without the memo eviction on logout, `logout right after a refresh…` goes red.
-- Web: `session.test.ts`, `session-client.test.ts`, `session-refresh.test.tsx`, `edge.test.ts`.
+  - removing the memo eviction on logout breaks no test: since round 1, `stillLive` refuses a spent token of a revoked session on its own, so the eviction only frees memory (see plan Decisions, Concurrent refresh).
+- Review round 3 mutation probes, each applied by editing, run, then restored by editing back:
+  - without `clockTolerance`: `access tokens allow 30 s of clock skew, not more` red;
+  - without `@Cron(...)`, or without `ScheduleModule.forRoot()`: `the cleanup runs every day at 3 am…` red;
+  - purge cutoff set to the epoch: `the daily job also deletes the refresh tokens expired more than 30 days ago…` red;
+  - without logout's wait for racing rotations: `a refresh past its last check when the sign-out lands answers first…` red;
+  - family revocation widened to all the user's sessions: `reused refresh token revokes its session, and only that one` red (`revokedAt` set on the other device);
+  - `/cart` layout without `PrivateSection`, `/account` with the wrong section, root layout without `SessionRefresh`, sign-out without `replace("/")`, sign-out failure without its error toast: each turns its `session-wiring.test.tsx` test red.
+- Web: `session.test.ts`, `session-client.test.ts`, `session-refresh.test.tsx`, `session-wiring.test.tsx`, `edge.test.ts`.
 - By hand over HTTP, API on 8100 and web on 3100 against the dev database:
   - `GET /cart` → 307 `/login?next=%2Fcart`;
   - `GET /cart` with `signed_in=1` → 200 (the gate);
