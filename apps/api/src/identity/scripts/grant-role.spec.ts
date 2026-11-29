@@ -67,7 +67,7 @@ describe('grant-role (admin:grant / seller:grant)', () => {
     const lines: string[] = [];
     expect(await main(['seller', 'aicha@example.com'], db, (l) => lines.push(l))).toBe(0);
     expect(lines).toEqual([
-      'Role READER → SELLER granted to account u1, created 2026-11-29T10:00:00.000Z, email verified 2026-11-29T10:05:00.000Z, role READER.',
+      'Role READER → SELLER granted to account u1, created 2026-11-29T10:00:00.000Z, email verified 2026-11-29T10:05:00.000Z.',
     ]);
   });
 
@@ -80,7 +80,7 @@ describe('grant-role (admin:grant / seller:grant)', () => {
       expect(await main(['admin', 'founder@example.com'], db, (l) => lines.push(l))).toBe(1);
       expect(updates).toEqual([]);
       expect(lines[0]).toBe(
-        'Refused: account u1, created 2026-11-29T10:00:00.000Z, email NOT verified, role READER. ADMIN needs a verified email.',
+        'Refused: account u1, created 2026-11-29T10:00:00.000Z, email NOT verified, current role READER. ADMIN needs a verified email.',
       );
       expect(lines.join('\n')).not.toContain('founder@example.com');
     });
@@ -113,7 +113,7 @@ describe('grant-role (admin:grant / seller:grant)', () => {
       expect(await main(['seller', 'boss@example.com'], db, (l) => lines.push(l))).toBe(1);
       expect(updates).toEqual([]);
       expect(lines[0]).toBe(
-        'Refused: account u1, created 2026-11-29T10:00:00.000Z, email verified 2026-11-29T10:05:00.000Z, role ADMIN. ADMIN → SELLER lowers the role.',
+        'Refused: account u1, created 2026-11-29T10:00:00.000Z, email verified 2026-11-29T10:05:00.000Z, current role ADMIN. ADMIN → SELLER lowers the role.',
       );
       expect(lines.join('\n')).not.toContain('boss@example.com');
     });

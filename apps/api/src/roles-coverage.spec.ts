@@ -45,33 +45,41 @@ async function resolveImport(ref: unknown): Promise<{ module: Type; extra?: Reco
   return typeof value === 'function' ? { module: value as Type } : undefined;
 }
 
+const RANK: Record<Space, number> = { seller: 1, admin: 2 };
+const rank = (space?: Space): number => (space ? RANK[space] : 0);
+/** The stricter of two spaces: admin wins over seller, any space over none. */
+const stricter = (a?: Space, b?: Space): Space | undefined => (rank(a) >= rank(b) ? a : b);
+
 /**
  * Every controller registered under `root`, with the module that declares it. A module
  * reachable from AdminModule or SellerModule belongs to that space, so a sub-module's
- * controller is checked whatever its path.
+ * controller is checked whatever its path. Modules are keyed by their import entry, as
+ * Nest does: the same class imported statically and as `X.register()` (or as two
+ * dynamic forms) is two modules, and each one's extra controllers are walked. A module
+ * reached again from a stricter space is walked again, so admin wins whatever the
+ * import order.
  */
 async function registeredControllers(
   root: unknown,
   owners: ReadonlyMap<unknown, Space> = OWNER_MODULES,
 ): Promise<Registered[]> {
   const seen = new Map<unknown, Space | undefined>();
-  const found: Registered[] = [];
+  const found = new Map<Type, Registered>();
   const visit = async (ref: unknown, inherited?: Space): Promise<void> => {
     const resolved = await resolveImport(ref);
     if (!resolved) return;
     const { module, extra } = resolved;
-    const space = owners.get(module) ?? inherited;
-    // Revisit a module first seen outside a space once it is reached from inside one.
-    if (seen.has(module) && (seen.get(module) || !space)) return;
-    seen.set(module, space);
+    const entry = extra ?? module;
+    const space = stricter(owners.get(module), inherited);
+    if (seen.has(entry) && rank(seen.get(entry)) >= rank(space)) return;
+    seen.set(entry, space);
     const controllers = [
       ...((Reflect.getMetadata(MODULE_METADATA.CONTROLLERS, module) as Type[] | undefined) ?? []),
       ...((extra?.controllers as Type[] | undefined) ?? []),
     ];
     for (const controller of controllers) {
-      const known = found.findIndex((r) => r.controller === controller);
-      if (known >= 0) found.splice(known, 1);
-      found.push({ controller, module, space });
+      const known = found.get(controller);
+      found.set(controller, { controller, module, space: stricter(known?.space, space) });
     }
     const imports = [
       ...((Reflect.getMetadata(MODULE_METADATA.IMPORTS, module) as unknown[] | undefined) ?? []),
@@ -80,7 +88,7 @@ async function registeredControllers(
     for (const child of imports) await visit(child, space);
   };
   await visit(root);
-  return found;
+  return [...found.values()];
 }
 
 function paths(target: object): string[] {
@@ -285,6 +293,78 @@ describe('every admin and seller route answers only to its role (rule C3)', () =
         'Later.list: no @Roles',
       ]);
     });
+
+    it('walks every dynamic form of the same module class', async () => {
+      @Controller('admin/a')
+      class A {
+        @Get()
+        list() {
+          return [];
+        }
+      }
+      @Controller('seller/b')
+      class B {
+        @Get()
+        list() {
+          return [];
+        }
+      }
+      @Module({})
+      class X {}
+      @Module({ imports: [{ module: X, controllers: [A] }, { module: X, controllers: [B] }] })
+      class Root {}
+      const found = await registeredControllers(Root, new Map());
+      expect(found.flatMap((r) => violations(r.controller, r.space)).sort()).toEqual([
+        'A.list: no @Roles',
+        'B.list: no @Roles',
+      ]);
+    });
+
+    it('walks the extra controllers of X.register() after a static X', async () => {
+      @Controller('seller/b')
+      class B {
+        @Get()
+        list() {
+          return [];
+        }
+      }
+      @Module({})
+      class X {}
+      @Module({ imports: [X, { module: X, controllers: [B] }] })
+      class Root {}
+      const found = await registeredControllers(Root, new Map());
+      expect(found.flatMap((r) => violations(r.controller, r.space))).toEqual(['B.list: no @Roles']);
+    });
+
+    it.each(['seller first', 'admin first'])(
+      'holds a module shared by both spaces to the admin rule (%s)',
+      async (order) => {
+        @Roles('SELLER', 'ADMIN')
+        @Controller('reports')
+        class Reports {
+          @Get()
+          list() {
+            return [];
+          }
+        }
+        @Module({ controllers: [Reports] })
+        class Shared {}
+        @Module({ imports: [Shared] })
+        class FakeAdmin {}
+        @Module({ imports: [Shared] })
+        class FakeSeller {}
+        @Module({ imports: order === 'seller first' ? [FakeSeller, FakeAdmin] : [FakeAdmin, FakeSeller] })
+        class Root {}
+        const owners = new Map<unknown, Space>([
+          [FakeAdmin, 'admin'],
+          [FakeSeller, 'seller'],
+        ]);
+        const found = await registeredControllers(Root, owners);
+        expect(found.flatMap((r) => violations(r.controller, r.space))).toEqual([
+          'Reports.list: admin route opened to SELLER, ADMIN',
+        ]);
+      },
+    );
 
     it('accepts a correctly guarded controller', () => {
       @Roles('SELLER', 'ADMIN')

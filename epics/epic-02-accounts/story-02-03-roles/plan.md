@@ -70,6 +70,15 @@ Verdict PASS, no P1 or P2: every Round 1 fix checked in the code. At the user's 
 
 Mutation check: removing the space inheritance and the `forwardRef` unwrap turns the two new self-tests red.
 
+### Round 3 (fresh confirmation reviewer on the Round 2 fixes, 2026-11-30)
+
+Verdict PASS, one P2 and three P3s, all fixed:
+
+- P2 the coverage walk keyed modules by class, so a second dynamic form of the same class (or `X.register()` after a static `X`) had its extra controllers skipped → fixed (keyed by import entry like Nest; self-tests for both shapes, red when keyed by class).
+- P3 a module imported by both spaces was held to the first space reached → fixed (a module reached from a stricter space is walked again, admin wins; self-test in both import orders, red without the revisit).
+- P3 `docs/architecture.md` new bullet split the Prisma bullet → fixed (bullet rejoined, admin ↔ seller line after it).
+- P3 the grant success line ended with the old role, read as the new one; the admin ↔ seller rule had no scripted test → fixed (success line: previous → new role, id, creation date, email status; refusals say « current role »; `scripts/lint-deps.test.mjs` fails on seller → admin and admin → seller fixtures, naming `privileged-spaces-separate`).
+
 ## Security Questions
 
 - **Who may perform this action, and where is that enforced server-side?** `GET /v1/admin/ping`: `ADMIN`; `GET /v1/seller/ping`: `SELLER` or `ADMIN`. Enforced by `@Roles` (`apps/api/src/identity/public/roles.ts`), which runs `AuthenticationGuard` then `RolesGuard` on the controller. The web layouts' check is UX only. Granting a role has no HTTP surface: only `grant-role` run by an operator with database access.

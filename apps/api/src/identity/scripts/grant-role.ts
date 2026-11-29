@@ -68,11 +68,13 @@ export async function grantRole(
   return { ok: true, account };
 }
 
-function accountLine(account: AccountFacts): string {
+/** Who the account is, never its email: id, creation date, email status (and its current role on a refusal). */
+function accountLine(account: AccountFacts, withRole = true): string {
   const verified = account.emailVerifiedAt
     ? `email verified ${account.emailVerifiedAt.toISOString()}`
     : 'email NOT verified';
-  return `account ${account.id}, created ${account.createdAt.toISOString()}, ${verified}, role ${account.role}`;
+  const base = `account ${account.id}, created ${account.createdAt.toISOString()}, ${verified}`;
+  return withRole ? `${base}, current role ${account.role}` : base;
 }
 
 const GRANTABLE: Record<string, UserRole> = {
@@ -117,7 +119,7 @@ export async function main(
     log('If you created this account yourself, check the date above, then add --unverified.');
     return 1;
   }
-  log(`Role ${result.account.role} → ${role} granted to ${accountLine(result.account)}.`);
+  log(`Role ${result.account.role} → ${role} granted to ${accountLine(result.account, false)}.`);
   return 0;
 }
 
