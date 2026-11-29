@@ -5,7 +5,13 @@ const CREATED = new Date('2026-11-29T10:00:00.000Z');
 const VERIFIED = new Date('2026-11-29T10:05:00.000Z');
 
 function table(
-  users: { id: string; email: string; deleted?: boolean; verified?: boolean }[],
+  users: {
+    id: string;
+    email: string;
+    deleted?: boolean;
+    verified?: boolean;
+    role?: 'READER' | 'SELLER' | 'ADMIN';
+  }[],
 ) {
   const updates: { id: string; role: string }[] = [];
   const db: UserTable = {
@@ -17,6 +23,7 @@ function table(
               id: found.id,
               createdAt: CREATED,
               emailVerifiedAt: found.verified === false ? null : VERIFIED,
+              role: found.role ?? 'READER',
             }
           : null;
       },
@@ -34,7 +41,7 @@ describe('grant-role (admin:grant / seller:grant)', () => {
     const { db, updates } = table([{ id: 'u1', email: 'aicha@example.com' }]);
     expect(await grantRole(db, '  AICHA@example.com ', 'ADMIN')).toEqual({
       ok: true,
-      account: { id: 'u1', createdAt: CREATED, emailVerifiedAt: VERIFIED },
+      account: { id: 'u1', createdAt: CREATED, emailVerifiedAt: VERIFIED, role: 'READER' },
     });
     expect(updates).toEqual([{ id: 'u1', role: 'ADMIN' }]);
   });
@@ -55,12 +62,12 @@ describe('grant-role (admin:grant / seller:grant)', () => {
     expect(updates).toEqual([]);
   });
 
-  it('logs the account id, creation date and verified status, never the email', async () => {
+  it('logs the account id, creation date, verified status and previous → new role, never the email', async () => {
     const { db } = table([{ id: 'u1', email: 'aicha@example.com' }]);
     const lines: string[] = [];
     expect(await main(['seller', 'aicha@example.com'], db, (l) => lines.push(l))).toBe(0);
     expect(lines).toEqual([
-      'Role SELLER granted to account u1, created 2026-11-29T10:00:00.000Z, email verified 2026-11-29T10:05:00.000Z.',
+      'Role READER → SELLER granted to account u1, created 2026-11-29T10:00:00.000Z, email verified 2026-11-29T10:05:00.000Z, role READER.',
     ]);
   });
 
@@ -73,7 +80,7 @@ describe('grant-role (admin:grant / seller:grant)', () => {
       expect(await main(['admin', 'founder@example.com'], db, (l) => lines.push(l))).toBe(1);
       expect(updates).toEqual([]);
       expect(lines[0]).toBe(
-        'Refused: account u1, created 2026-11-29T10:00:00.000Z, email NOT verified. ADMIN needs a verified email.',
+        'Refused: account u1, created 2026-11-29T10:00:00.000Z, email NOT verified, role READER. ADMIN needs a verified email.',
       );
       expect(lines.join('\n')).not.toContain('founder@example.com');
     });
@@ -95,6 +102,39 @@ describe('grant-role (admin:grant / seller:grant)', () => {
       expect(updates).toEqual([
         { id: 'u1', role: 'SELLER' },
         { id: 'u1', role: 'READER' },
+      ]);
+    });
+  });
+
+  describe('a grant that lowers the role needs --allow-downgrade (a typo must not demote an admin)', () => {
+    it('refuses seller:grant on an admin, changes nothing, and names both roles', async () => {
+      const { db, updates } = table([{ id: 'u1', email: 'boss@example.com', role: 'ADMIN' }]);
+      const lines: string[] = [];
+      expect(await main(['seller', 'boss@example.com'], db, (l) => lines.push(l))).toBe(1);
+      expect(updates).toEqual([]);
+      expect(lines[0]).toBe(
+        'Refused: account u1, created 2026-11-29T10:00:00.000Z, email verified 2026-11-29T10:05:00.000Z, role ADMIN. ADMIN → SELLER lowers the role.',
+      );
+      expect(lines.join('\n')).not.toContain('boss@example.com');
+    });
+
+    it('downgrades with the explicit flag, in any position', async () => {
+      const { db, updates } = table([{ id: 'u1', email: 'boss@example.com', role: 'ADMIN' }]);
+      const lines: string[] = [];
+      expect(
+        await main(['reader', '--allow-downgrade', 'boss@example.com'], db, (l) => lines.push(l)),
+      ).toBe(0);
+      expect(updates).toEqual([{ id: 'u1', role: 'READER' }]);
+      expect(lines[0]).toMatch(/^Role ADMIN → READER granted to account u1/);
+    });
+
+    it('a same-rank or higher grant needs no flag', async () => {
+      const { db, updates } = table([{ id: 'u1', email: 'shop@example.com', role: 'SELLER' }]);
+      expect(await main(['seller', 'shop@example.com'], db, () => {})).toBe(0);
+      expect(await main(['admin', 'shop@example.com'], db, () => {})).toBe(0);
+      expect(updates).toEqual([
+        { id: 'u1', role: 'SELLER' },
+        { id: 'u1', role: 'ADMIN' },
       ]);
     });
   });

@@ -57,6 +57,19 @@ Tests, spec and UI: **PASS**, no P1.
 - P3 a seller on `/admin` loses the seller navigation → accepted (the 403 sits in the reader's frame, as for readers).
 - P3 Likely-files paths stale → fixed. Human to-do missing the CLI's needs → added.
 
+### Round 2 (fresh confirmation reviewer, 2026-11-29)
+
+Verdict PASS, no P1 or P2: every Round 1 fix checked in the code. At the user's request (« fais tous les points, même les mineurs ») every P3 is fixed, not left as a follow-up:
+
+- P3 controllers of sub-modules imported by `SellerModule`/`AdminModule` are not given the space by the coverage test → fixed (`registeredControllers` carries the owning space down the import tree; self-test with a fake seller module importing an unguarded `@Controller('orders')`).
+- P3 `forwardRef` and promised dynamic imports are not walked → fixed (`resolveImport` unwraps both; self-test with an unguarded admin controller behind `forwardRef` and a seller one behind a promise).
+- P3 every ADMIN grant needs `--unverified` and a manual date check until 02-04 → fixed as far as this story can: refusal and success lines print the account id, creation date, verified status and current role; the Human to-do says exactly what to compare. The 02-04 dependency line stays.
+- P3 `seller:grant` on an admin demotes silently → fixed (a grant that lowers the role is refused unless `--allow-downgrade`; every line prints previous → new role; unit and e2e tests).
+- P3 `seller/` imports `RolePingDto` from `admin/` → fixed (DTO moved to `identity/public`; dependency-cruiser rule `privileged-spaces-separate` forbids admin ↔ seller imports, red on the old import, green after the move).
+- P3 the coverage test over-reports a base handler overridden without a route → fixed (the most-derived definition decides, as in Nest's scanner; self-test). The guard requirement on real routes is unchanged.
+
+Mutation check: removing the space inheritance and the `forwardRef` unwrap turns the two new self-tests red.
+
 ## Security Questions
 
 - **Who may perform this action, and where is that enforced server-side?** `GET /v1/admin/ping`: `ADMIN`; `GET /v1/seller/ping`: `SELLER` or `ADMIN`. Enforced by `@Roles` (`apps/api/src/identity/public/roles.ts`), which runs `AuthenticationGuard` then `RolesGuard` on the controller. The web layouts' check is UX only. Granting a role has no HTTP surface: only `grant-role` run by an operator with database access.

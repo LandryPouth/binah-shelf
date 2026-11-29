@@ -1,8 +1,8 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
-import { RolePingDto } from '../admin/ping.controller.js';
 import {
   CurrentUser,
+  RolePingDto,
   Roles,
   type SessionUser,
 } from '../identity/public/index.js';

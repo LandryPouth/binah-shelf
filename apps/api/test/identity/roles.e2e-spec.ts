@@ -119,6 +119,14 @@ describe('roles (rule C3): the API decides who reaches the seller and admin spac
     });
     await http().get('/v1/admin/ping').set('Cookie', reader.cookie).expect(200);
 
+    // seller:grant on this admin would lower the role: refused without the explicit flag.
+    expect(await grantRole(prisma, reader.email, 'SELLER')).toMatchObject({
+      ok: false,
+      reason: 'downgrade',
+      account: { role: 'ADMIN' },
+    });
+    await http().get('/v1/admin/ping').set('Cookie', reader.cookie).expect(200);
+
     const before = await prisma.user.count({ where: { role: 'ADMIN' } });
     expect(await grantRole(prisma, email('nobody'), 'ADMIN')).toEqual({
       ok: false,

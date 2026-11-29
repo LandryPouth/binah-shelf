@@ -22,9 +22,9 @@ in-progress
 
 ## Human to-do
 
-- First admin, once the API runs against the target database: sign up first, then `pnpm --filter @binah/api run admin:grant <your email>`. Until email confirmation ships (02-04) the script refuses an unverified account: check that the printed creation date is your own sign-up, then add `--unverified`. If the date is not yours, someone registered your address first: do not grant, delete that account. On production this waits for the explicit go of epic 12.
+- First admin, once the API runs against the target database: sign up first, then `pnpm --filter @binah/api run admin:grant <your email>`. Until email confirmation ships (02-04) the script refuses an unverified account: compare the printed line (`account <id>, created <date>, email NOT verified, role READER`) with your own sign-up: the creation date must be the minute you signed up and the role READER; only then add `--unverified`. If the date is not yours, someone registered your address first: do not grant, delete that account. On production this waits for the explicit go of epic 12.
 - The grant CLI needs `DATABASE_URL` (from `apps/api/.env`) and the dev dependencies (`tsx`): run it from a checkout with dev dependencies installed, pointed at the target database, never from the pruned production image.
-- Pilot sellers until epic 03 validates shops: `pnpm --filter @binah/api run seller:grant <email>`.
+- Pilot sellers until epic 03 validates shops: `pnpm --filter @binah/api run seller:grant <email>`. A grant that would lower a role (an admin given `seller:grant`) is refused; add `--allow-downgrade` only when that is intended.
 
 ## Result
 

@@ -6,7 +6,7 @@ export interface UserTable {
   user: {
     findFirst(args: {
       where: { email: string; deletedAt: null };
-      select: { id: true; createdAt: true; emailVerifiedAt: true };
+      select: { id: true; createdAt: true; emailVerifiedAt: true; role: true };
     }): Promise<AccountFacts | null>;
     update(args: {
       where: { id: string };
@@ -20,12 +20,18 @@ export interface AccountFacts {
   id: string;
   createdAt: Date;
   emailVerifiedAt: Date | null;
+  /** The role before this grant. */
+  role: UserRole;
 }
 
 export type GrantResult =
   | { ok: true; account: AccountFacts }
   | { ok: false; reason: 'unknown-email' }
-  | { ok: false; reason: 'unverified-email'; account: AccountFacts };
+  | { ok: false; reason: 'unverified-email'; account: AccountFacts }
+  | { ok: false; reason: 'downgrade'; account: AccountFacts };
+
+/** Higher means more power: a grant to a lower rank is a downgrade. */
+const RANK: Record<UserRole, number> = { READER: 0, SELLER: 1, ADMIN: 2 };
 
 /**
  * Sets `role` on the existing account of `email` (stored lowercase). An unknown or
@@ -36,20 +42,28 @@ export type GrantResult =
  * and a grant matched on the email alone would hand them the desk. Until email
  * confirmation ships (story 02-04), `allowUnverified` is the operator's explicit
  * override, after checking the printed creation date.
+ *
+ * A grant that lowers the account's role (`seller:grant` on an admin) is refused
+ * unless `allowDowngrade`: a typo must not silently take the desk away from an admin.
  */
 export async function grantRole(
   db: UserTable,
   email: string,
   role: UserRole,
-  { allowUnverified = false }: { allowUnverified?: boolean } = {},
+  {
+    allowUnverified = false,
+    allowDowngrade = false,
+  }: { allowUnverified?: boolean; allowDowngrade?: boolean } = {},
 ): Promise<GrantResult> {
   const account = await db.user.findFirst({
     where: { email: email.trim().toLowerCase(), deletedAt: null },
-    select: { id: true, createdAt: true, emailVerifiedAt: true },
+    select: { id: true, createdAt: true, emailVerifiedAt: true, role: true },
   });
   if (!account) return { ok: false, reason: 'unknown-email' };
   if (role === 'ADMIN' && !account.emailVerifiedAt && !allowUnverified)
     return { ok: false, reason: 'unverified-email', account };
+  if (RANK[role] < RANK[account.role] && !allowDowngrade)
+    return { ok: false, reason: 'downgrade', account };
   await db.user.update({ where: { id: account.id }, data: { role } });
   return { ok: true, account };
 }
@@ -58,7 +72,7 @@ function accountLine(account: AccountFacts): string {
   const verified = account.emailVerifiedAt
     ? `email verified ${account.emailVerifiedAt.toISOString()}`
     : 'email NOT verified';
-  return `account ${account.id}, created ${account.createdAt.toISOString()}, ${verified}`;
+  return `account ${account.id}, created ${account.createdAt.toISOString()}, ${verified}, role ${account.role}`;
 }
 
 const GRANTABLE: Record<string, UserRole> = {
@@ -68,10 +82,11 @@ const GRANTABLE: Record<string, UserRole> = {
 };
 
 /**
- * `grant-role <admin|seller|reader> <email> [--unverified]`, as `pnpm run admin:grant
- * <email>` and `seller:grant`. Logs the account id, creation date and verified status,
- * never the email. Exit 0 on success, 1 on an unknown email or an unverified one for
- * ADMIN, 2 on a bad call.
+ * `grant-role <admin|seller|reader> <email> [--unverified] [--allow-downgrade]`, as
+ * `pnpm run admin:grant <email>` and `seller:grant`. Logs the account id, creation
+ * date, verified status and role (previous → new), never the email. Exit 0 on
+ * success, 1 on an unknown email, an unverified one for ADMIN or a refused
+ * downgrade, 2 on a bad call.
  */
 export async function main(
   argv: string[],
@@ -79,16 +94,22 @@ export async function main(
   log: (line: string) => void = (line) => process.stdout.write(`${line}\n`),
 ): Promise<number> {
   const allowUnverified = argv.includes('--unverified');
-  const positional = argv.filter((arg) => arg !== '--unverified');
+  const allowDowngrade = argv.includes('--allow-downgrade');
+  const positional = argv.filter((arg) => arg !== '--unverified' && arg !== '--allow-downgrade');
   const [kind, email] = positional;
   const role = kind ? GRANTABLE[kind] : undefined;
   if (!role || !email || positional.length !== 2 || email.startsWith('-')) {
-    log('Usage: grant-role <admin|seller|reader> <email> [--unverified]');
+    log('Usage: grant-role <admin|seller|reader> <email> [--unverified] [--allow-downgrade]');
     return 2;
   }
-  const result = await grantRole(db, email, role, { allowUnverified });
+  const result = await grantRole(db, email, role, { allowUnverified, allowDowngrade });
   if (!result.ok && result.reason === 'unknown-email') {
     log('No account with this email: nothing changed.');
+    return 1;
+  }
+  if (!result.ok && result.reason === 'downgrade') {
+    log(`Refused: ${accountLine(result.account)}. ${result.account.role} → ${role} lowers the role.`);
+    log('If this is intended, add --allow-downgrade.');
     return 1;
   }
   if (!result.ok) {
@@ -96,7 +117,7 @@ export async function main(
     log('If you created this account yourself, check the date above, then add --unverified.');
     return 1;
   }
-  log(`Role ${role} granted to ${accountLine(result.account)}.`);
+  log(`Role ${result.account.role} → ${role} granted to ${accountLine(result.account)}.`);
   return 0;
 }
 
