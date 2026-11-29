@@ -150,16 +150,24 @@ export class AuthService {
   /** Signs this device out: revokes its session. Unknown or missing token: nothing, quietly. */
   async logout(refreshToken: string | undefined): Promise<void> {
     if (!refreshToken) return;
-    const sessionId = (
-      await this.sessions.getRefreshToken(refreshTokenId(refreshToken))
-    )?.familyId;
+    const id = refreshTokenId(refreshToken);
+    const sessionId = (await this.sessions.getRefreshToken(id))?.familyId;
     await this.tokens.revoke(refreshToken);
-    // A spent token inside its grace window must not hand the successor out any more:
-    // its own entry (a rotation still in flight has no session id yet), and its session's.
-    this.rotations.delete(refreshTokenId(refreshToken));
+    // Rotations of this token (one still in flight has no session id yet) or of its
+    // session. Their entries go: `stillLive` would refuse them now anyway, they only
+    // take memory. And this sign-out answers after them: a refresh that passed its last
+    // check just before the revocation sends its fresh cookies first, so the clearing
+    // ones of this response arrive last and the browser ends signed out.
+    const racing: Promise<unknown>[] = [];
     for (const [key, rotation] of this.rotations)
-      if (sessionId && rotation.sessionId === sessionId)
+      if (key === id || (sessionId && rotation.sessionId === sessionId)) {
+        racing.push(rotation.result);
         this.rotations.delete(key);
+      }
+    if (racing.length === 0) return;
+    await Promise.allSettled(racing);
+    // One macrotask more: the refresh's controller writes its response first.
+    await new Promise((resolve) => setImmediate(resolve));
   }
 
   /**

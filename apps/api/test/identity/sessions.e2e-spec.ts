@@ -1,3 +1,4 @@
+import { CronExpression, SchedulerRegistry } from '@nestjs/schedule';
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -5,7 +6,10 @@ import { JwtSigner } from '@nestjs/authentication';
 import request from 'supertest';
 import { AppModule } from '../../src/app.module.js';
 import { configureApp } from '../../src/app.setup.js';
-import { SessionCleanup } from '../../src/identity/session-cleanup.service.js';
+import {
+  SESSION_CLEANUP_JOB,
+  SessionCleanup,
+} from '../../src/identity/session-cleanup.service.js';
 import { SessionStore, refreshTokenId } from '../../src/identity/session.store.js';
 import {
   TOKEN_AUDIENCE,
@@ -116,6 +120,15 @@ describe('/v1/auth sessions: refresh, sign-out, expiry', () => {
   const refresh = (cookie: string) =>
     http().post('/v1/auth/refresh').set('cookie', cookie);
 
+  /** Waits until the sign-out's revocation of this token's session is committed. */
+  const revoked = async (refreshToken: string) => {
+    for (let i = 0; i < 200; i++) {
+      if ((await sessionOf(refreshToken)).revokedAt) return;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    throw new Error('the session was never revoked');
+  };
+
   const sessionOf = async (refreshToken: string) =>
     (
       await prisma.refreshToken.findUniqueOrThrow({
@@ -161,8 +174,9 @@ describe('/v1/auth sessions: refresh, sign-out, expiry', () => {
       .expect(200);
   });
 
-  it('reused refresh token revokes its session', async () => {
-    const { device } = await signUp('reuse');
+  it('reused refresh token revokes its session, and only that one', async () => {
+    const { device, address } = await signUp('reuse');
+    const laptop = await signIn(address);
     const first = device.refresh;
     device.take(await refresh(device.header('refresh_token')).expect(200));
     const newest = device.refresh;
@@ -174,6 +188,14 @@ describe('/v1/auth sessions: refresh, sign-out, expiry', () => {
 
     expect((await sessionOf(newest)).revokedAt).not.toBeNull();
     await refresh(`refresh_token=${newest}`).expect(401);
+
+    // The reader's other device is another session: it stays signed in.
+    expect((await sessionOf(laptop.refresh)).revokedAt).toBeNull();
+    laptop.take(await refresh(laptop.header('refresh_token')).expect(200));
+    await http()
+      .get('/v1/auth/me')
+      .set('cookie', laptop.header('access_token'))
+      .expect(200);
   });
 
   it('two tabs refreshing with the same token at once both stay signed in', async () => {
@@ -363,18 +385,79 @@ describe('/v1/auth sessions: refresh, sign-out, expiry', () => {
 
     const inflight = refresh(`refresh_token=${first}`).then((res) => res);
     await atSave;
-    await http()
+    // The sign-out revokes at once, then waits for the held rotation before answering.
+    const signOut = http()
       .post('/v1/auth/logout')
       .set('cookie', `refresh_token=${first}`)
-      .expect(204);
+      .then((res) => res);
+    await revoked(first);
     release();
 
     const res = await inflight;
     expect(res.status).toBe(401);
     for (const name of ['access_token', 'refresh_token', 'signed_in'])
       expect(cookieValue(res, name)).toBe('');
+    expect((await signOut).status).toBe(204);
     later(5_000);
     await refresh(`refresh_token=${first}`).expect(401);
+  });
+
+  it('a refresh past its last check when the sign-out lands answers first: the sign-out clears last', async () => {
+    const { device } = await signUp('logout-last');
+    const first = device.refresh;
+    const store = app.get(SessionStore);
+    const save = store.saveRefreshToken.bind(store);
+    const isRevoked = store.isRefreshTokenFamilyRevoked.bind(store);
+    // Hold the rotation after its own last revocation check said "live" (the one after
+    // the successor is saved), as if the sign-out's revocation landed right then.
+    let saved = false;
+    vi.spyOn(store, 'saveRefreshToken').mockImplementationOnce(async (record) => {
+      await save(record);
+      saved = true;
+    });
+    let reached = () => {};
+    const atLastCheck = new Promise<void>((resolve) => {
+      reached = resolve;
+    });
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const spy = vi
+      .spyOn(store, 'isRefreshTokenFamilyRevoked')
+      .mockImplementation(async (familyId) => {
+        const answer = await isRevoked(familyId);
+        if (saved) {
+          saved = false;
+          reached();
+          await held;
+        }
+        return answer;
+      });
+
+    const inflight = refresh(`refresh_token=${first}`).then((res) => res);
+    await atLastCheck;
+    let signedOut = false;
+    const signOut = http()
+      .post('/v1/auth/logout')
+      .set('cookie', `refresh_token=${first}`)
+      .then((res) => {
+        signedOut = true;
+        return res;
+      });
+    await revoked(first);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    // The session is revoked, yet the sign-out has not answered: it waits for the refresh.
+    expect(signedOut).toBe(false);
+    release();
+
+    const res = await inflight;
+    expect(res.status).toBe(200);
+    const out = await signOut;
+    expect(out.status).toBe(204);
+    for (const name of ['access_token', 'refresh_token', 'signed_in'])
+      expect(cookieValue(out, name)).toBe('');
+    spy.mockRestore();
   });
 
   it('inside the grace window, a spent token of a deleted account is refused', async () => {
@@ -427,7 +510,7 @@ describe('/v1/auth sessions: refresh, sign-out, expiry', () => {
     const me = (token: string) =>
       http().get('/v1/auth/me').set('cookie', `access_token=${token}`);
 
-    await me(signAt(-15 * 60 * 1000 + 20_000)).expect(200); // expired 20 s ago
+    await me(signAt(-15 * 60 * 1000 - 20_000)).expect(200); // expired 20 s ago, within the 30 s leeway
     await me(signAt(-15 * 60 * 1000 - 40_000)).expect(401); // expired 40 s ago
   });
 
@@ -479,5 +562,50 @@ describe('/v1/auth sessions: refresh, sign-out, expiry', () => {
     expect(left.map((s) => s.id).sort()).toEqual(
       [revokedRecently.id, idleRecently.id, active.id].sort(),
     );
+  });
+
+  it('the daily job also deletes the refresh tokens expired more than 30 days ago in live sessions, nothing else', async () => {
+    const { address } = await signUp('cleanup-tokens');
+    const user = await prisma.user.findUniqueOrThrow({
+      where: { email: address },
+    });
+    const now = realNow();
+    const session = await prisma.session.create({
+      data: {
+        id: randomUUID(),
+        userId: user.id,
+        expiresAt: new Date(now + 100 * DAY),
+        lastUsedAt: new Date(now),
+      },
+    });
+    const token = (expiresAt: Date, usedAt: Date | null) =>
+      prisma.refreshToken.create({
+        data: {
+          id: randomUUID(),
+          sessionId: session.id,
+          createdAt: new Date(expiresAt.getTime() - 30 * DAY),
+          expiresAt,
+          usedAt,
+        },
+      });
+    await token(new Date(now - 31 * DAY), new Date(now - 60 * DAY));
+    const spentRecently = await token(new Date(now - 2 * DAY), new Date(now - 31 * DAY));
+    const newest = await token(new Date(now + 30 * DAY), null);
+
+    const { tokens } = await app.get(SessionCleanup).purge(new Date(now));
+
+    expect(tokens).toBeGreaterThanOrEqual(1);
+    const left = await prisma.refreshToken.findMany({
+      where: { sessionId: session.id },
+      select: { id: true },
+    });
+    expect(left.map((t) => t.id).sort()).toEqual(
+      [spentRecently.id, newest.id].sort(),
+    );
+  });
+
+  it('the cleanup runs every day at 3 am: the job is registered with the scheduler', () => {
+    const job = app.get(SchedulerRegistry).getCronJob(SESSION_CLEANUP_JOB);
+    expect(String(job.cronTime.source)).toBe(CronExpression.EVERY_DAY_AT_3AM);
   });
 });
