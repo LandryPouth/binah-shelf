@@ -65,6 +65,60 @@
         ]
       }
     },
+    "/v1/search": {
+      "get": {
+        "operationId": "SearchController_search",
+        "parameters": [
+          {
+            "name": "q",
+            "required": true,
+            "in": "query",
+            "description": "Title, author or ISBN; trimmed, 1 to 100 characters",
+            "schema": {
+              "maxLength": 100,
+              "example": "Oyono",
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 1,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResultsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`INVALID_QUERY`, or `VALIDATION_FAILED` for an unknown field or a bad page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "search"
+        ]
+      }
+    },
     "/v1/auth/register": {
       "post": {
         "operationId": "AuthController_register",
@@ -345,6 +399,111 @@
           "author",
           "isbn",
           "listing"
+        ]
+      },
+      "SearchBookDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "example": "une-vie-de-boy"
+          },
+          "title": {
+            "type": "string",
+            "example": "Une vie de boy"
+          },
+          "author": {
+            "type": "string",
+            "example": "Ferdinand Oyono"
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "author"
+        ]
+      },
+      "SearchItemDto": {
+        "type": "object",
+        "properties": {
+          "listingId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The listing: `/books/{slug}?listing={listingId}` opens this copy"
+          },
+          "book": {
+            "$ref": "#/components/schemas/SearchBookDto"
+          },
+          "store": {
+            "$ref": "#/components/schemas/StoreSummaryDto"
+          },
+          "condition": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookCondition"
+              }
+            ]
+          },
+          "priceXaf": {
+            "type": "number",
+            "description": "Price in whole CFA francs (XAF)",
+            "example": 3000
+          }
+        },
+        "required": [
+          "listingId",
+          "book",
+          "store",
+          "condition",
+          "priceXaf"
+        ]
+      },
+      "SearchResultsDto": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "The query as searched: trimmed, spaces collapsed",
+            "example": "Oyono"
+          },
+          "page": {
+            "type": "number",
+            "example": 1
+          },
+          "pageSize": {
+            "type": "number",
+            "example": 24
+          },
+          "total": {
+            "type": "number",
+            "description": "Copies in stock that match",
+            "example": 38
+          },
+          "books": {
+            "type": "number",
+            "description": "Distinct books among them",
+            "example": 20
+          },
+          "shops": {
+            "type": "number",
+            "description": "Distinct shops among them",
+            "example": 9
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchItemDto"
+            }
+          }
+        },
+        "required": [
+          "query",
+          "page",
+          "pageSize",
+          "total",
+          "books",
+          "shops",
+          "items"
         ]
       },
       "RegisterDto": {

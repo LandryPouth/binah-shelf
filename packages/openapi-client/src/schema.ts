@@ -32,6 +32,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SearchController_search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/register": {
         parameters: {
             query?: never;
@@ -137,6 +153,56 @@ export interface components {
             isbn: string | null;
             listing: components["schemas"]["ListingDto"] | null;
         };
+        SearchBookDto: {
+            /** @example une-vie-de-boy */
+            slug: string;
+            /** @example Une vie de boy */
+            title: string;
+            /** @example Ferdinand Oyono */
+            author: string;
+        };
+        SearchItemDto: {
+            /**
+             * Format: uuid
+             * @description The listing: `/books/{slug}?listing={listingId}` opens this copy
+             */
+            listingId: string;
+            book: components["schemas"]["SearchBookDto"];
+            store: components["schemas"]["StoreSummaryDto"];
+            condition: components["schemas"]["BookCondition"];
+            /**
+             * @description Price in whole CFA francs (XAF)
+             * @example 3000
+             */
+            priceXaf: number;
+        };
+        SearchResultsDto: {
+            /**
+             * @description The query as searched: trimmed, spaces collapsed
+             * @example Oyono
+             */
+            query: string;
+            /** @example 1 */
+            page: number;
+            /** @example 24 */
+            pageSize: number;
+            /**
+             * @description Copies in stock that match
+             * @example 38
+             */
+            total: number;
+            /**
+             * @description Distinct books among them
+             * @example 20
+             */
+            books: number;
+            /**
+             * @description Distinct shops among them
+             * @example 9
+             */
+            shops: number;
+            items: components["schemas"]["SearchItemDto"][];
+        };
         RegisterDto: {
             /** @example aicha@example.com */
             email: string;
@@ -218,6 +284,38 @@ export interface operations {
             };
             /** @description Unknown book */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SearchController_search: {
+        parameters: {
+            query: {
+                /** @description Title, author or ISBN; trimmed, 1 to 100 characters */
+                q: string;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchResultsDto"];
+                };
+            };
+            /** @description `INVALID_QUERY`, or `VALIDATION_FAILED` for an unknown field or a bad page */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
