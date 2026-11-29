@@ -21,7 +21,7 @@ A reader stays signed in for weeks without retyping their password. Signing out 
 
 ## Acceptance Criteria
 
-- [x] Given a signed-in reader whose access token has expired, when they load `/account`, then the page renders signed-in (a silent refresh happened) and the response carries new cookies.
+- [x] Given a signed-in reader whose access token has expired, when they load `/account`, then the page renders signed-in after a silent refresh, whose response carries new cookies.
 - [x] Given a refresh token that was already rotated, when it is presented again, then the API answers 401 and the session it belonged to is revoked: its newest refresh token no longer works either.
 - [x] Given a signed-in reader, when they sign out, then both cookies are cleared, the session is revoked, and `GET /v1/auth/me` answers 401 with the old access token after it expires and immediately with the old refresh token.
 - [x] Given a signed-out visitor, when they open `/cart`, then they land on `/login?next=%2Fcart`, and after signing in they are back on `/cart`.

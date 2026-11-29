@@ -16,7 +16,7 @@
 ## Validation
 
 - [x] Commands of `plan.md` green
-- [~] `/cart` → `/login` → `/cart` round trip in `cdt`, at 390 px and 1440 px — not run: Chrome unreachable through `cdt` (« Browser was closed while initializing »), and the dev database holds no account to sign in with (none may be created). Covered by the tests in `plan.md` and by hand over HTTP (see Result).
+- [x] `/cart` → `/login` → `/cart` round trip in `cdt`, at 390 px and 1440 px, with the dev test account (review round 1, see Result)
 
 ## Human to-do
 
@@ -53,7 +53,34 @@ Proof:
   - `GET /cart` with `signed_in=1` → 200 (the gate);
   - `POST /api/v1/auth/logout` → 204;
   - `POST /api/v1/auth/refresh` with no cookie → 401 `UNAUTHENTICATED`.
-- Browser (`cdt`) not run: the daemon could not reach Chrome.
+- Review round 1, servers from this worktree (API on 8100, web on 3100) against the dev database:
+  - Dev test account: one account, `test.reader@binah.local`, created through the app's own sign-up (allowed by the user on 29/11). Its password is kept outside the repository.
+  - HTTP through the web rewrite:
+    - sign in → three cookies (`access_token` and `signed_in` on `/`, `refresh_token` on `/api/v1/auth`);
+    - `access_token` dropped → `/me` 401;
+    - `POST /api/v1/auth/refresh` → 200, three `Set-Cookie` lines on their paths, refresh token rotated;
+    - `/me` → 200.
+  - Browser (`cdt`), 1440 px:
+    - signed out, `/cart` → 307 `/login?next=%2Fcart` → sign-in modal on `/?modal=login&next=%2Fcart`;
+    - signed in → back on `/cart`;
+    - 16 min later (access token expired), `/account` reloaded → signed in after `POST /api/v1/auth/refresh` 200 setting a new `access_token`;
+    - « Se déconnecter » → `/`; `/account` → `/?modal=login&next=%2Faccount`.
+  - Browser, 390 px (a separate, signed-out browser context):
+    - same `/cart` → modal → back on `/cart`;
+    - `/account` signed in;
+    - sign-out → `/`, then `/account` → sign-in modal;
+    - no horizontal scroll (scroll width 390).
+  - Servers stopped afterwards, ports 3100 and 8100 checked free, test tabs closed.
+- Review round 1 fixes, red first:
+  - API e2e (`sessions.e2e-spec.ts`):
+    - a leftover hint is cleared;
+    - a server error keeps the cookies;
+    - a spent token of a session revoked inside the grace window is refused;
+    - sign-out while a refresh is in flight. This one was already green before the fix, because it depends on timing.
+  - Web (`session-refresh.test.tsx`), both red on the old 8 s timer:
+    - a slow renewal is waited for;
+    - a gate the server keeps goes to `/login` once the page came back.
+  - E2e test files clean up only their own users (prefixes `sessions-`, `auth-`).
 
 Environment: Docker Desktop was stopped (the dev and test Postgres on 5433 did not answer). It was started, along with the existing `binah-postgres` container.
 
