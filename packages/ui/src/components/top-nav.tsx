@@ -1,7 +1,7 @@
 "use client";
 
 import { XIcon } from "lucide-react";
-import { useCallback, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { heroSearchField, useHeroSearchPassed } from "../hooks/use-hero-search.ts";
 import { useSlashFocus } from "../hooks/use-slash-focus.ts";
 import { focusRing } from "../lib/focus.ts";
@@ -53,7 +53,15 @@ export type TopNavProps = {
    * `submitLabel` names the round button (desktop) and the search icon (mobile);
    * `clearLabel` the small cross that empties the field once something is typed.
    */
-  search: { action: string; label: string; placeholder: string; submitLabel: string; clearLabel: string };
+  search: {
+    action: string;
+    label: string;
+    placeholder: string;
+    submitLabel: string;
+    clearLabel: string;
+    /** What the page is showing results for (`/search?q=`): the field keeps it, editable. Empty elsewhere. */
+    value?: string;
+  };
   sell: Target;
   shelf: Target;
   /** `label` is the accessible name with the count, e.g. "Mon panier, 2 livres". */
@@ -112,7 +120,10 @@ export function TopNav({
   const field = useRef<HTMLInputElement>(null);
   // Active = focused or holding text: the « / » of the button turns into the magnifier.
   const [focused, setFocused] = useState(false);
-  const [typed, setTyped] = useState(false);
+  const value = search.value ?? "";
+  const [typed, setTyped] = useState(value !== "");
+  // A new search, or leaving the results: the field shows what the page now searches.
+  useEffect(() => setTyped(value !== ""), [value]);
   const searchActive = focused || typed;
   useSlashFocus(useCallback(() => (searchHidden ? heroSearchField() : field.current), [searchHidden]));
   const mark = (key: string, href: string) => currentAttr(active === key, href, currentPath);
@@ -160,6 +171,9 @@ export function TopNav({
         >
           <input
             ref={field}
+            // Remounted when the page's query changes, so the field shows it again (or empties).
+            key={value}
+            defaultValue={value}
             type="search"
             name="q"
             aria-label={search.label}

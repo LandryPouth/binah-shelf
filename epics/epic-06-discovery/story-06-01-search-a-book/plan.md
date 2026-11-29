@@ -77,6 +77,8 @@ Validation focus:
 - « Neuf » overlapped the generated cover's title: moved beside the price.
 - Two photos showed the book only at the edge, two showed blank books: replaced (6 photos, README).
 - 401 in the console for a signed-out visitor: renewal through `/api/v1/auth/renew`, refused = 204.
+- The bar's search field went back empty after a search: on `/search` it now shows the page's `q` (`TopNav` `search.value`, read from the URL by `ReaderTopNav`), editable, remounted when `q` changes, empty elsewhere; « / » and the loupe unchanged. Mobile has no field in the bar yet (its icon opens `/search`; the live mobile search is 06-05).
+- Two neighbouring cards showed the same photo: the seed now gives each used copy in stock its own photo, chosen so neighbours (and cards one apart) in common searches differ.
 
 ## Test Plan
 

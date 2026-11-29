@@ -19,7 +19,8 @@ const CART_COUNT = 0;
 export function ReaderTopNav({ user = null }: { user?: ShellUser | null }) {
   const t = useTranslations("nav");
   const pathname = usePathname();
-  const search = useSearchParams().toString();
+  const params = useSearchParams();
+  const search = params.toString();
   return (
     <TopNav
       linkAs={Link}
@@ -38,6 +39,7 @@ export function ReaderTopNav({ user = null }: { user?: ShellUser | null }) {
         placeholder: t("searchPlaceholder"),
         submitLabel: t("search"),
         clearLabel: t("searchClear"),
+        value: pathname === routes.search ? (params.get("q") ?? "") : "",
       }}
       sell={{ href: routes.seller, label: t("sell") }}
       shelf={{ href: routes.shelf, label: t("shelf") }}

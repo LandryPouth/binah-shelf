@@ -83,9 +83,11 @@ const BOOKS: Array<{ slug: string; title: string; author: string; isbn?: string;
 
 /**
  * Stand-ins for a seller's photo of a used copy on a table (`apps/web/public/seed/listings/`,
- * sources and licences in its README). Used copies get one, in turn; new copies keep the
- * generated cover (a new copy's photo may be the edition's cover, FAQ of `Aide`), so the
- * results read as the mix the product will have.
+ * sources and licences in its README). New copies keep the generated cover (a new copy's
+ * photo may be the edition's cover, FAQ of `Aide`), so results read as the mix the product
+ * will have. Each used copy in stock has its own photo, picked so that two copies side by
+ * side (or one apart) in the results of common searches (oyono, beyala, amal, mongo, « l »,
+ * « de »…) never show the same one; a copy not listed takes the next photo in turn.
  */
 const SEED_PHOTOS = [
   'used-book-and-coffee',
@@ -94,7 +96,30 @@ const SEED_PHOTOS = [
   'open-old-book-on-desk',
   'spines-stack-by-window',
   'open-book-apples',
-].map((name) => `/seed/listings/${name}.webp`);
+] as const;
+type SeedPhoto = (typeof SEED_PHOTOS)[number];
+
+/** `book|shop|condition` → its photo. */
+const PHOTO_OF: Record<string, SeedPhoto> = {
+  'chemin-d-europe|les-bouquins-d-essos|GOOD': 'old-books-tape-measure',
+  'l-enfant-noir|rive-du-wouri|GOOD': 'used-book-and-coffee',
+  'le-pauvre-christ-de-bomba|l-escale|GOOD': 'used-book-and-coffee',
+  'le-vieux-negre-et-la-medaille|feuillets|GOOD': 'spines-stack-by-window',
+  'le-vieux-negre-et-la-medaille|les-bouquins-d-essos|FAIR': 'paperback-stack-on-wood',
+  'mission-terminee|kiosque-mokolo|GOOD': 'old-books-tape-measure',
+  'munyal|rive-du-wouri|LIKE_NEW': 'paperback-stack-on-wood',
+  'sous-la-cendre-le-feu|feuillets|GOOD': 'open-old-book-on-desk',
+  'temps-de-chien|feuillets|LIKE_NEW': 'open-book-apples',
+  'trois-pretendants-un-mari|kiosque-mokolo|FAIR': 'used-book-and-coffee',
+  'trois-pretendants-un-mari|la-petite-bibliotheque|GOOD': 'open-book-apples',
+  'tu-t-appelleras-tanga|la-petite-bibliotheque|LIKE_NEW': 'open-old-book-on-desk',
+  'une-si-longue-lettre|les-bouquins-d-essos|GOOD': 'old-books-tape-measure',
+  'une-vie-de-boy|feuillets|FAIR': 'open-old-book-on-desk',
+  'une-vie-de-boy|kiosque-mokolo|GOOD': 'paperback-stack-on-wood',
+  'ville-cruelle|les-bouquins-d-essos|LIKE_NEW': 'spines-stack-by-window',
+};
+
+const seedPhotoUrl = (name: SeedPhoto) => `/seed/listings/${name}.webp`;
 
 /**
  * The seed overwrites names, prices and stock of whatever shares its slugs (« page-237 »
@@ -134,7 +159,10 @@ async function main(): Promise<void> {
       });
       for (const [storeSlug, priceXaf, condition, quantity] of listings) {
         const storeId = storeIds.get(storeSlug)!;
-        const photoUrl = condition === NEW ? null : SEED_PHOTOS[usedCopies++ % SEED_PHOTOS.length]!;
+        const photoUrl =
+          condition === NEW
+            ? null
+            : seedPhotoUrl(PHOTO_OF[`${slug}|${storeSlug}|${condition}`] ?? SEED_PHOTOS[usedCopies++ % SEED_PHOTOS.length]!);
         const existing = await prisma.listing.findFirst({ where: { bookId: book.id, storeId, condition } });
         if (existing) await prisma.listing.update({ where: { id: existing.id }, data: { priceXaf, quantity, photoUrl } });
         else await prisma.listing.create({ data: { bookId: book.id, storeId, priceXaf, condition, quantity, photoUrl } });
