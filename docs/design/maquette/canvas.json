@@ -810,6 +810,24 @@
    "title": "Créer un compte — mobile",
    "page": "compte",
    "is_interactive": true
+  },
+  "Recherche-live.dc.html": {
+   "x": 1520,
+   "y": 2740,
+   "w": 1440,
+   "h": 900,
+   "title": "Recherche en direct — liste déroulante (PC)",
+   "page": "identite",
+   "is_interactive": true
+  },
+  "Recherche-live-mobile.dc.html": {
+   "x": 1520,
+   "y": 3720,
+   "w": 390,
+   "h": 844,
+   "title": "Recherche en direct — drawer au-dessus du clavier (mobile)",
+   "page": "identite",
+   "is_interactive": true
   }
  },
  "order": [

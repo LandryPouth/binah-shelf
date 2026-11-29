@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Binah Shelf — Recherche, résultats en liste déroulante</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./binah.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@300..700&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>body{margin:0;background:#F7F8FA}</style>
+</helmet>
+<div class="k" style="position: relative; min-height: 900px">
+  <dc-import name="Nav" active="livres" cart="{{ 2 }}" hint-size="100%,70px"></dc-import>
+  <div class="sr-scrim" aria-hidden="true"></div>
+  <div class="sr-drop" role="listbox" aria-label="Résultats pour « mongo »">
+    <div class="sr-sec"><span class="sr-h">Livres</span><sc-for list="{{ books }}" as="b" hint-placeholder-count="4">
+          <a class="sr-row" href="Livre.dc.html"><span class="sr-cov" style="background: {{ b.cov }}"></span><span class="sr-t"><b>{{ b.t }}</b><span>{{ b.a }} · chez {{ b.shop }}</span></span><span class="sr-p"><b class="num">{{ b.price }}</b> FCFA<span>{{ b.state }}</span></span></a>
+        </sc-for></div>
+    <div class="sr-side">
+      <div class="sr-sec"><span class="sr-h">Auteur</span><a class="sr-chip" href="Recherche.dc.html"><span class="avatar" style="width: 34px; height: 34px; background: #E3E8EE; font-size: 12px">MB</span><span><b>Mongo Beti</b><span>9 livres · 5 libraires</span></span></a></div>
+      <div class="sr-sec"><span class="sr-h">Recherches proches</span><div style="display: flex; flex-wrap: wrap; gap: 6px"><a class="chip" href="Recherche.dc.html">mongo beti occasion</a><a class="chip" href="Recherche.dc.html">mongo beti poche</a><a class="chip" href="Recherche.dc.html">romans camerounais</a></div></div>
+    </div>
+    <a class="sr-all" href="Recherche.dc.html"><span>Voir les 37 résultats pour « mongo »</span><kbd>Entrée ↵</kbd></a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return { books: [
+      { t: 'Ville cruelle', a: 'Mongo Beti', shop: 'Les Bouquins d’Essos', price: '2 000', state: 'Occasion', cov: '#D8572F' },
+      { t: 'Le Pauvre Christ de Bomba', a: 'Mongo Beti', shop: 'Page 237', price: '6 500', state: 'Neuf', cov: '#1F2C4F' },
+      { t: 'Mission terminée', a: 'Mongo Beti', shop: 'Kiosque Mokolo', price: '3 000', state: 'Occasion', cov: '#BCD0A4' },
+      { t: 'Perpétue et l’habitude du malheur', a: 'Mongo Beti', shop: 'Feuillets', price: '4 200', state: 'Très bon état', cov: '#A9CBEE' }
+    ] }; }
+}
+</script>
+</body>
+</html>
