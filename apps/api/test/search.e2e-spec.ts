@@ -3,6 +3,8 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
+import { readSearchQuery } from '../src/catalog/search-query.js';
+import { SearchService } from '../src/catalog/search.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
 /** Everything this file creates starts with this prefix and is deleted by it. */
@@ -119,6 +121,21 @@ describe('GET /v1/search', () => {
     expect(spaces.items.map((i) => i.listingId)).toEqual(hyphens.items.map((i) => i.listingId));
   });
 
+  it('one edit in a word of 5+ letters is tolerated: wrong, extra, missing or swapped letter', async () => {
+    const authors = async (q: string) => new Set((await search(q)).items.map((i) => i.book.author));
+    // A wrong letter, the commonest typo on a phone keyboard.
+    expect(await authors('oyxno')).toContain('Ferdinand Oyono');
+    expect(await authors('beyela')).toContain('Calixthe Beyala');
+    // A letter too many, a letter missing, two neighbours swapped.
+    expect(await authors('beyalla')).toContain('Calixthe Beyala');
+    const titles = new Set((await search('medalle')).items.map((i) => i.book.title));
+    expect(titles).toContain('Le Vieux Nègre et la médaille');
+    expect(await authors('oyoon')).toContain('Ferdinand Oyono');
+    // Two edits is too far: nothing comes back.
+    expect((await search('oyxnp')).total).toBe(0);
+    expect((await search('bexyla')).total).toBe(0);
+  });
+
   it('a one-letter typo is not tolerated in a short word', async () => {
     // « boi » is 3 letters: no fuzzy match, so « boy » is not found by it.
     const res = await search('boi');
@@ -133,6 +150,8 @@ describe('GET /v1/search', () => {
     for (const text of texts) {
       expect(text.normalize('NFD').replace(/\p{Diacritic}/gu, '')).toMatch(/(^|[\s'’-])ma/);
     }
+    // After an apostrophe or a hyphen a word starts too: « at » finds « l’Atlantique ».
+    expect((await search('at')).items.map((i) => i.book.title)).toContain('Le Ventre de l’Atlantique');
   });
 
   it('empty, blank or 101-character query is refused', async () => {
@@ -175,6 +194,9 @@ describe('GET /v1/search', () => {
     expect((await search("l'hotel")).items.map((i) => i.book.slug)).toContain(book.slug);
     await search("'; DROP TABLE \"Book\"; --");
     await search('\\');
+    // Full-width ％ and ＿ become % and _ once accents go: they must stay literal, not match everything.
+    expect((await search('％')).total).toBe(0);
+    expect((await search('＿＿')).total).toBe(0);
     expect(await prisma.book.count({ where: { slug: book.slug } })).toBe(1);
   });
 
@@ -227,15 +249,31 @@ describe('GET /v1/search', () => {
     expect(await prisma.listing.count({ where: { book: { slug: { startsWith: `${PREFIX}perf-` } } } })).toBe(1000);
 
     const queries = ['soleil', 'pirogue fleuve', 'harmatan', 'ecrivain baobab', 'savane', 'oyono', 'lagune colline', 'tambour', 'marche', 'numero 12'];
-    await search('soleil'); // warm-up: the first query compiles the plan
+    // Timed at the search service (both its SQL round trips), not through HTTP: Nest and
+    // supertest add load-dependent overhead that says nothing about the search itself.
+    const service = app.get(SearchService);
+    const run = (q: string) => service.search(readSearchQuery(q)!, 1);
+    await run('soleil'); // warm-up: the first query compiles the plan
     const timings: number[] = [];
-    for (let run = 0; run < 20; run++) {
+    for (let i = 0; i < 20; i++) {
       const started = performance.now();
-      await search(queries[run % queries.length]!);
+      const results = await run(queries[i % queries.length]!);
       timings.push(performance.now() - started);
+      if (i === 0) expect(results.total).toBeGreaterThan(0);
     }
     timings.sort((a, b) => a - b);
     const p95 = timings[Math.ceil(0.95 * timings.length) - 1]!;
     expect(p95, `search p95 over 20 runs on 1 000 copies: ${p95.toFixed(1)} ms`).toBeLessThan(100);
+  });
+
+  it('the search index survives a restricted search_path (pg_restore, PG17+ maintenance)', async () => {
+    await expect(
+      prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SET LOCAL search_path = pg_catalog, pg_temp`;
+        await tx.$executeRaw`REINDEX INDEX public."Book_search_text_idx"`;
+        await tx.$executeRaw`SELECT public.binah_book_search_text('Titre', 'Auteur', '978-2')`;
+        throw new Error('rollback');
+      }),
+    ).rejects.toThrow('rollback');
   });
 });

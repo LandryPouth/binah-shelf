@@ -253,6 +253,16 @@
     "previous": "Page précédente",
     "next": "Page suivante",
     "pageOf": "Page {page} sur {pages}",
+    "card": {
+      "photoTag": "Photo de l’exemplaire",
+      "photoAlt": "Photo de l’exemplaire de « {title} » chez {shop}"
+    },
+    "pastLast": {
+      "label": "Fin des résultats",
+      "title": "Il n’y a que {pages, plural, one {# page} other {# pages}} pour « {query} ».",
+      "description": "Les exemplaires en stock pour cette recherche sont sur les pages précédentes.",
+      "action": "Revenir à la page 1"
+    },
     "empty": {
       "label": "Aucun résultat",
       "title": "Aucun livre en stock pour « {query} ».",

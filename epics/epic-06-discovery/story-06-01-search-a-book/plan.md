@@ -38,6 +38,34 @@ Validation focus:
 - **Postgres, not a search engine**, for the MVP: a few thousand copies, one database already operated, no new service to pay for and run. Revisit when the catalogue or the latency budget says so.
 - **Results are listings.** A search answers « who has it, in what condition, at what price », which only a listing knows (rules P3, P5).
 - **The book page address gains `?listing=<id>`** rather than a new route: `/books/[slug]` stays valid and shareable (epic 01), and the parameter picks the copy (06-03).
+- **An expression index, not a generated column** (implementation). `binah_book_search_text(title, author, isbn)` is an `IMMUTABLE` SQL function over `binah_normalise` (lower + `unaccent` with its dictionary named, the usual wrapper since `unaccent` is only `STABLE`; typographic apostrophes folded to `'`). The GIN `gin_trgm_ops` index is on that expression. Same guarantee as a generated column (nothing to forget on a write, epic 04) without a column Prisma would have to model. Prisma does not know the index or the functions: `prisma migrate diff` against the schema is empty today (checked), but a future `migrate dev` could offer to drop `Book_search_text_idx`; the reviewer of such a migration must refuse that line.
+- **Word matching by length** (`src/catalog/search-query.ts`, one place): every meaningful word must match (AND); French linking words (« de », « la »…) are dropped unless nothing else is left; at most 6 words. 1–2 letters match a word start only (start of the text, or after a space, `'` or `-`); 3–4 letters match anywhere (`LIKE`, no typo); 5 to 30 letters match anywhere, or within exactly one edit: one letter wrong, one too many, one missing, or two neighbours swapped (`oneEditPatterns`: `LIKE ANY` over the escaped variants, `_` standing for the unknown letter). Past 30 letters a word matches exactly (bounds the patterns: at most ~4 per letter, ~120 per word). A query of 13 digits once hyphens and spaces are removed is an ISBN, matched on the book's ISBN digits. Words are normalised by `binah_normalise` in SQL first (one round trip), then escaped, so `unaccent` cannot turn a full-width ％ or ＿ back into a wildcard; every value is a bound parameter (`Prisma.sql`). Round 1 replaced `word_similarity ≥ 0.5`, which missed a wrong letter in a 5–6 letter word (« oyxno » 0.33).
+- **The fuzzy arm reads the Book table** (`LIKE ANY` over several patterns cannot use a GIN index; one 3–4 letter pattern can). Accepted for the MVP catalogue: the book filter runs once per book before the join, and the search service's p95 on 1 000 copies is measured in the e2e (Result). A large catalogue would want a stored, indexed column of words. `word_similarity` stays only to order books of the same rank, never as a filter.
+- **Functions schema-qualified** (`public.binah_normalise` inside `binah_book_search_text`): pg_restore and, from PG17, VACUUM/ANALYZE/REINDEX run with a restricted `search_path`; an e2e REINDEXes the index under `pg_catalog, pg_temp`.
+- **Ranking**: exact normalised title (0), the query inside the title (1), inside the author (2), the rest (3); then `word_similarity` of the whole query, then price, then listing id, so the order is stable across pages. `total`, `books` and `shops` are counted from the same CTE as the page, in the same statement; a page past the end keeps its totals.
+- **The web asks through `visitorApi()`**, not the shared `api` client: the API throttles per client address, and the shared client would put every reader's searches in the web server's one bucket.
+- **One element, two layouts** for a result (`components/catalog/listing-card.tsx`): the `Recherche` grid tile on desktop, the `Recherche-resultats-mobile` row on mobile, switched by `desktop:` classes. As on the board, the desktop tile tags only a new copy (« Neuf ») and a copy shown by its photo (« Photo de l'exemplaire »); a used copy's condition is in the mobile row and on the book page. The heart (06-06), filters (06-02) and « Le demander aux libraires » are out of scope.
+- **Seller photo or generated cover** (user request, 2026-11-29: « un mélange de photos prises avec décor […] ou la cover direct »): `Listing.photoUrl` (nullable, added by this story's migration) is the seller's photo of that copy; the card shows it through `BookCover`'s `photo` (same 2:3 frame, `object-cover`, alt naming the book and the shop), else the generated cover. Sellers upload photos in epic 04 (Cloudinary); later versions add an ISBN scan and an online cover lookup for new copies (epic 04 / phase 2). The dev seed gives every used copy one of 7 free-licence stand-in photos (Wikimedia Commons, CC0 / CC BY 2.0, `apps/web/public/seed/listings/README.md`) and leaves new copies on their cover, so the results show the mix. A stand-in shows *a* book on a table, never the seeded title.
+- **Mobile header, deliberate deviation**: the board's bare query at 40 px and « N exemplaires · Yaoundé · neuf et occasion » become « Résultats pour « q » » and « N exemplaires · Y boutiques »: the second half of the board's line summarises filters that arrive with 06-02 and is not known from the data before.
+- **A page past the last** (old link, typed URL) shows an `EmptyState` « Il n'y a que N pages… » with a link to page 1, not an empty list under « Page 5 sur 2 ».
+- **Seed guard**: `prisma/seed.ts` refuses a non-local database or `NODE_ENV=production` unless `SEED_ALLOW=1`, and no longer nulls an ISBN it does not know.
+- **A query out of bounds on the web** (blank or over 100 characters) shows the page's placeholder, as `/search` without `q`; the API's `INVALID_QUERY` stays the server-side guard.
+
+## Review findings
+
+### Round 1 (2026-11-29) — FAIL ×2 (security/data; tests/spec/UI)
+
+- P1 `binah_book_search_text` called `binah_normalise` unqualified: REINDEX under a restricted `search_path` (PG17+ maintenance, pg_restore) failed. Fixed: `public.` prefix + e2e REINDEX under `pg_catalog, pg_temp`.
+- P1 one typo in a 5+ letter word missed wrong letters (`word_similarity` 0.33 for « oyxno »), and nothing pinned the threshold. Fixed: one-edit `LIKE` variants; e2e for wrong / extra / missing / swapped letter and two-typo negatives.
+- P2 fuzzy arm never used the index, cost unbounded on 100-letter words. Fixed: words over 30 letters match exactly; comments now say the arm reads the table; decision recorded.
+- P2 escape before `unaccent` let ％ / ＿ become wildcards. Fixed: normalise, then escape; e2e for ％ and ＿＿.
+- P2 seed could rewrite a remote database and nulled ISBNs. Fixed: guard + unit test (`seed-guard.e2e-spec.ts`), ISBN kept.
+- P2 rollback left `_prisma_migrations` stale. Fixed: rollback adds `prisma migrate resolve --rolled-back`.
+- P2 latency test timed HTTP under load. Fixed: timed at the search service (both SQL round trips).
+- P2 1–2 letter words matched only after a space. Fixed: also after `'` and `-` (e2e « at » → « l'Atlantique »).
+- P2 desktop tag on every card, mobile header differs from the board. Fixed: « Neuf » only on new copies; mobile header kept as a recorded deviation (Decisions).
+- P2 a page past the last rendered an empty list. Fixed: empty state with a link to page 1.
+- P3 removing the swap variants broke no e2e; partial hyphenated ISBN goes the word path. Covered by the one-edit e2e; ISBN-13 only, stated in the spec.
 
 ## Test Plan
 
@@ -55,8 +83,8 @@ Validation focus:
 | 3 | one item per shop's copy | `apps/api/test/search.e2e-spec.ts::two shops give two items` |
 | 4 | typo and ISBN | `apps/api/test/search.e2e-spec.ts::one typo and ISBN with or without hyphens` |
 | 5 | invalid query | `apps/api/test/search.e2e-spec.ts::empty, blank or 101-character query is refused` |
-| 6 | boards, link to the copy | `apps/web/__tests__/search-page.test.tsx::cards link to the copy`; `cdt` at 390 and 1440 px |
-| 7 | empty and error states | `apps/web/__tests__/search-page.test.tsx::empty and error states` |
+| 6 | boards, link to the copy | `apps/web/__tests__/search-page.test.tsx::cards link to the copy`, `::a copy with the seller's photo shows it…`; outside verify: `curl` of the rendered page (tasks.md Result) — `cdt` at 390 and 1440 px not run |
+| 7 | empty and error states | `apps/web/__tests__/search-page.test.tsx::empty and error states`; outside verify: `curl` with the API stopped (tasks.md Result) |
 | 8 | latency | `apps/api/test/search.e2e-spec.ts::p95 under 100 ms on 1 000 copies` |
 
 ## Commands
@@ -70,4 +98,4 @@ pnpm run test
 
 ## Rollback
 
-Revert the merge, then a down migration that drops the search column, its index and function. The extensions can stay (harmless); `migrate reset` on a shared database is the human's call.
+Revert the merge, then a down migration: `DROP INDEX "Book_search_text_idx"; DROP FUNCTION binah_book_search_text(text, text, text); DROP FUNCTION binah_normalise(text); ALTER TABLE "Listing" DROP COLUMN "photoUrl";`, then `pnpm --filter @binah/api exec prisma migrate resolve --rolled-back 20261129120000_book_search` so `_prisma_migrations` agrees. The extensions can stay (harmless); `migrate reset` on a shared database is the human's call.

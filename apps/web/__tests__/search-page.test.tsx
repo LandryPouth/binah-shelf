@@ -27,6 +27,7 @@ const results: SearchResults = {
       book: { slug: "une-vie-de-boy", title: "Une vie de boy", author: "Ferdinand Oyono" },
       store: { slug: "kiosque-mokolo", name: "Kiosque Mokolo", district: "Mokolo" },
       condition: "GOOD",
+      photoUrl: null,
       priceXaf: 3000,
     },
     {
@@ -34,6 +35,7 @@ const results: SearchResults = {
       book: { slug: "une-vie-de-boy", title: "Une vie de boy", author: "Ferdinand Oyono" },
       store: { slug: "page-237", name: "Page 237", district: "Bastos" },
       condition: "NEW",
+      photoUrl: null,
       priceXaf: 4500,
     },
     {
@@ -41,6 +43,7 @@ const results: SearchResults = {
       book: { slug: "chemin-d-europe", title: "Chemin d’Europe", author: "Ferdinand Oyono" },
       store: { slug: "les-bouquins-d-essos", name: "Les Bouquins d’Essos", district: "Essos" },
       condition: "FAIR",
+      photoUrl: "/seed/listings/open-book-apples.webp",
       priceXaf: 2800,
     },
   ],
@@ -82,10 +85,39 @@ describe("/search", () => {
     expect(within(links[0]!).getAllByText("Bon état").length).toBeGreaterThan(0);
     expect(within(links[1]!).getAllByText("Neuf").length).toBeGreaterThan(0);
     expect(within(links[1]!).getAllByText("4 500 F").length).toBeGreaterThan(0);
-    // Covers are generated from the title, never a stock photo.
+    // Without a seller's photo the cover is generated from the title, never a stock image.
     expect(links[0]!.querySelector('[data-cover="generated"]')).not.toBeNull();
     // Three copies fit one page: no pagination.
     expect(screen.queryByRole("navigation", { name: "Pages de résultats" })).not.toBeInTheDocument();
+  });
+
+  it("a copy with the seller's photo shows it, the others a generated cover; « Neuf » only on new copies", async () => {
+    searchListings.mockResolvedValue(results);
+    await renderPage({ q: "Oyono" });
+    const links = within(screen.getByRole("list", { name: "Exemplaires trouvés" })).getAllByRole("link");
+
+    const photo = within(links[2]!).getByRole("img", { name: "Photo de l’exemplaire de « Chemin d’Europe » chez Les Bouquins d’Essos" });
+    expect(photo).toHaveAttribute("src", "/seed/listings/open-book-apples.webp");
+    expect(links[2]!.querySelector('[data-cover="photo"]')).not.toBeNull();
+    expect(within(links[2]!).getByText("Photo de l’exemplaire")).toBeInTheDocument();
+    for (const link of links.slice(0, 2)) {
+      expect(link.querySelector('[data-cover="generated"]')).not.toBeNull();
+      expect(within(link).queryByText("Photo de l’exemplaire")).not.toBeInTheDocument();
+    }
+
+    // The tile's tag: « Neuf » on the new copy only (the used ones show their condition in the mobile row).
+    const tileTag = (link: HTMLElement) => link.querySelector('[data-slot="book-cover"] ~ span.text-ok');
+    expect(tileTag(links[1]!)).toHaveTextContent("Neuf");
+    expect(tileTag(links[0]!)).toBeNull();
+    expect(tileTag(links[2]!)).toBeNull();
+  });
+
+  it("a page past the last one leads back to page 1", async () => {
+    searchListings.mockResolvedValue({ ...results, page: 5, total: 30, items: [] });
+    await renderPage({ q: "Oyono", page: "5" });
+    expect(screen.getByRole("heading", { level: 1, name: "Il n’y a que 2 pages pour « Oyono »." })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Revenir à la page 1" })).toHaveAttribute("href", "/search?q=Oyono&page=1");
+    expect(screen.queryByText(/Page 5 sur/)).not.toBeInTheDocument();
   });
 
   it("pages by 24 with links that keep the query", async () => {

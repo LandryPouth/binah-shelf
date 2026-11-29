@@ -12,22 +12,40 @@ const conditionTone = (condition: BookCondition) => (condition === "NEW" ? "bg-o
  * One copy in stock, naming its own shop (rule P5). Desktop: a tile of the `Recherche`
  * grid (cover, title, author, price and shop). Mobile: a row of `Recherche-resultats-mobile`
  * (cover | title, « author · shop », condition | price). One element, two layouts.
+ *
+ * The picture is the seller's photo of this copy when there is one (« Photo de
+ * l'exemplaire », as on the board), else the generated cover: results mix both.
+ * On the desktop tile only a new copy carries a condition tag (« Neuf », board).
  */
 export function ListingCard({ item }: { item: SearchItem }) {
   const t = useTranslations("book");
+  const tCard = useTranslations("search.card");
   const condition = t(`conditions.${item.condition satisfies BookCondition}`);
+  const photo = item.photoUrl
+    ? { src: item.photoUrl, alt: tCard("photoAlt", { title: item.book.title, shop: item.store.name }) }
+    : undefined;
   return (
     <Link
       href={listingHref(item.book.slug, item.listingId)}
       className="group grid grid-cols-[58px_minmax(0,1fr)_auto] items-center gap-3.5 rounded-sm py-3 outline-offset-4 desktop:grid-cols-1 desktop:items-start desktop:gap-3 desktop:py-0"
     >
       <div className="relative">
-        <BookCover title={item.book.title} author={item.book.author} className="transition-transform duration-200 group-hover:-translate-y-0.5" />
-        <span
-          className={`absolute top-2 left-2 hidden rounded-full px-2.5 py-0.5 text-xs desktop:inline-block ${conditionTone(item.condition)}`}
-        >
-          {condition}
-        </span>
+        <BookCover
+          title={item.book.title}
+          author={item.book.author}
+          photo={photo}
+          className="transition-transform duration-200 group-hover:-translate-y-0.5"
+        />
+        {photo ? (
+          <span className="absolute bottom-2 left-2 hidden rounded-full px-2.5 py-0.5 text-xs text-paper glass-dark desktop:inline-block">
+            {tCard("photoTag")}
+          </span>
+        ) : null}
+        {item.condition === "NEW" ? (
+          <span className="absolute top-2 left-2 hidden rounded-full px-2.5 py-0.5 text-xs text-ok glass desktop:inline-block">
+            {condition}
+          </span>
+        ) : null}
       </div>
       <div className="min-w-0">
         <p className="truncate font-serif text-xl leading-tight text-ink desktop:text-lg">{item.book.title}</p>

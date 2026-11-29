@@ -203,6 +203,11 @@ export interface components {
             store: components["schemas"]["StoreSummaryDto"];
             condition: components["schemas"]["BookCondition"];
             /**
+             * @description The seller's photo of this copy (a path or an URL); null: the web draws a cover
+             * @example /seed/listings/open-book-apples.webp
+             */
+            photoUrl: string | null;
+            /**
              * @description Price in whole CFA francs (XAF)
              * @example 3000
              */

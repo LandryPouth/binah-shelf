@@ -28,7 +28,26 @@ export default async function SearchPage({ searchParams }: Props) {
     return <SearchError />;
   }
   if (results.total === 0) return <NoResults query={results.query} />;
+  if (results.items.length === 0) return <PastLastPage results={results} />;
   return <Results results={results} />;
+}
+
+const pageHref = (query: string, page: number) => `${routes.search}?${new URLSearchParams({ q: query, page: String(page) })}`;
+
+/** A page number past the last one (an old link, a typed URL): say so and lead back to page 1. */
+function PastLastPage({ results }: { results: SearchResults }) {
+  const t = useTranslations("search.pastLast");
+  const pages = Math.ceil(results.total / results.pageSize);
+  return (
+    <EmptyState
+      linkAs={Link}
+      level={1}
+      label={t("label")}
+      title={t("title", { pages, query: results.query })}
+      description={t("description")}
+      actions={[{ href: pageHref(results.query, 1), label: t("action"), variant: "ink" }]}
+    />
+  );
 }
 
 function NoResults({ query }: { query: string }) {
@@ -49,7 +68,6 @@ function Results({ results }: { results: SearchResults }) {
   const t = useTranslations("search");
   const { query, total, books, shops } = results;
   const pages = Math.ceil(total / results.pageSize);
-  const pageHref = (page: number) => `${routes.search}?${new URLSearchParams({ q: query, page: String(page) })}`;
   return (
     <section className="mx-auto w-full max-w-6xl">
       <header>
@@ -81,7 +99,7 @@ function Results({ results }: { results: SearchResults }) {
       {pages > 1 && (
         <nav aria-label={t("pages")} className="mt-10 flex items-center justify-between gap-4 text-sm">
           {results.page > 1 ? (
-            <Link href={pageHref(results.page - 1)} className="text-ink underline-offset-4 hover:underline">
+            <Link href={pageHref(query, results.page - 1)} className="text-ink underline-offset-4 hover:underline">
               {t("previous")}
             </Link>
           ) : (
@@ -89,7 +107,7 @@ function Results({ results }: { results: SearchResults }) {
           )}
           <span className="text-muted">{t("pageOf", { page: results.page, pages })}</span>
           {results.page < pages ? (
-            <Link href={pageHref(results.page + 1)} className="text-ink underline-offset-4 hover:underline">
+            <Link href={pageHref(query, results.page + 1)} className="text-ink underline-offset-4 hover:underline">
               {t("next")}
             </Link>
           ) : (

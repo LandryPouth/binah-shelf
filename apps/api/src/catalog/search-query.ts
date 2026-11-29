@@ -36,18 +36,28 @@ export function escapeLike(text: string): string {
   return text.replace(/[\\%_]/g, (char) => `\\${char}`);
 }
 
+/** Past this length a word is matched exactly: its one-edit variants would cost more than they find. */
+export const FUZZY_MAX_LENGTH = 30;
+
 /**
- * The word with two neighbouring letters swapped (« oyoon » → « oyono »): trigrams
- * alone do not bring a swap close enough, so each variant is tried as an exact match.
+ * `LIKE` patterns, already escaped, for a normalised word and every word one edit away
+ * from it — one letter wrong, one too many, one missing, or two neighbours swapped
+ * (« oyxno », « oyonno », « oyno », « oyoon » all lead to « oyono »). Words shorter than
+ * FUZZY_MIN_LENGTH or longer than FUZZY_MAX_LENGTH only give the word itself.
  */
-export function swappedLetters(word: string): string[] {
-  const letters = Array.from(word);
-  const variants = new Set<string>();
-  for (let i = 0; i < letters.length - 1; i++) {
-    const swapped = [...letters];
-    [swapped[i], swapped[i + 1]] = [swapped[i + 1]!, swapped[i]!];
-    variants.add(swapped.join(''));
+export function oneEditPatterns(word: string): string[] {
+  const letters = Array.from(word); // in letters, so « é » is one, not its UTF-16 units
+  const literal = (parts: string[]) => escapeLike(parts.join(''));
+  const patterns = new Set([escapeLike(word)]);
+  if (letters.length < FUZZY_MIN_LENGTH || letters.length > FUZZY_MAX_LENGTH) return [...patterns];
+  for (let i = 0; i < letters.length; i++) {
+    const before = literal(letters.slice(0, i));
+    patterns.add(`${before}_${literal(letters.slice(i + 1))}`); // a wrong letter
+    patterns.add(before + literal(letters.slice(i + 1))); // a letter too many
+    if (i > 0) patterns.add(`${before}_${literal(letters.slice(i))}`); // a letter missing (inside the word; at its ends the substring match covers it)
+    if (i < letters.length - 1 && letters[i] !== letters[i + 1]) {
+      patterns.add(before + literal([letters[i + 1]!, letters[i]!]) + literal(letters.slice(i + 2))); // two neighbours swapped
+    }
   }
-  variants.delete(word);
-  return [...variants];
+  return [...patterns];
 }

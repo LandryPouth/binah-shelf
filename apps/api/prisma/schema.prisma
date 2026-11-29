@@ -48,6 +48,8 @@ model Listing {
   priceXaf  Int
   condition BookCondition
   quantity  Int           @default(0)
+  /// The seller's photo of this copy (path or URL); none: a cover is generated.
+  photoUrl  String?
   createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
 

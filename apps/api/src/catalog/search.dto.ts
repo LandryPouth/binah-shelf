@@ -37,6 +37,13 @@ export class SearchItemDto {
   @ApiProperty({ type: SearchBookDto }) book: SearchBookDto;
   @ApiProperty({ type: StoreSummaryDto }) store: StoreSummaryDto;
   @ApiProperty({ enum: BookCondition, enumName: 'BookCondition' }) condition: BookCondition;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: "The seller's photo of this copy (a path or an URL); null: the web draws a cover",
+    example: '/seed/listings/open-book-apples.webp',
+  })
+  photoUrl: string | null;
   @ApiProperty({ description: 'Price in whole CFA francs (XAF)', example: 3000 }) priceXaf: number;
 }
 

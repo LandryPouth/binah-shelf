@@ -489,6 +489,12 @@
               }
             ]
           },
+          "photoUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "The seller's photo of this copy (a path or an URL); null: the web draws a cover",
+            "example": "/seed/listings/open-book-apples.webp"
+          },
           "priceXaf": {
             "type": "number",
             "description": "Price in whole CFA francs (XAF)",
@@ -500,6 +506,7 @@
           "book",
           "store",
           "condition",
+          "photoUrl",
           "priceXaf"
         ]
       },

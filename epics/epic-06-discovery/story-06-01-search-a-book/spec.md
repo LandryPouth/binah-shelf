@@ -17,6 +17,7 @@ A visitor types a title, an author or an ISBN and sees the copies in stock that 
   - desktop: the result grid of board Recherche (cover, title, author, price, shop) under « Résultats pour « q » »; mobile: the list of board Recherche-resultats-mobile (cover, title, author · shop, condition, price) with « ← Chercher »;
   - each card links to the copy's book page, `/books/[slug]?listing=<id>` (story 06-03 reads the parameter; until then the page ignores it and still shows a copy of that book);
   - copies without photos show the generated cover of `BookCover` (title, colour derived from the slug), never an image from elsewhere;
+  - a copy with the seller's photo (`Listing.photoUrl`, a book on a table with its surroundings) shows that photo with the « Photo de l'exemplaire » tag of the board, so results mix photos and covers (user-stated, 2026-11-29; ISBN scan and online cover lookup come in later versions);
   - « Seuls les livres en stock sont affichés » under the count;
   - no result: the `EmptyState` of board Etats with the query and a way back, filling the results' place;
   - API down: the `ErrorState` of board Etats, not a crash;

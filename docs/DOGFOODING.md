@@ -62,6 +62,7 @@ whatever the roadmap says.
 | Date | Surface | Problem | Severity | Workaround | Resolution |
 |---|---|---|---|---|---|
 | 2026-11-29 | verify (`pnpm run test`) while two stories run in parallel | With 06-01's suite running beside 02-02's (load ~24), scrypt-bound API e2e tests and a cold-import unit test timed out at vitest's 5 s default, so verify went red with no assertion failing; the pre-commit hook hid which test (`tests failed`) | medium | Raised `testTimeout` to 20 s in `apps/api/vitest.config.e2e.ts` and one unit test to 20 s; assertions unchanged. verify then reported `policy changed` on the config | Relaxed (timeout only). Parallel stories need their own test DB (06 uses `binah_e06_test`) and a timeout that survives load |
+| 2026-11-29 | pre-commit hook (`npm test`) | The hook runs the whole suite with its output sent to `/dev/null`, and says only « tests failed, run npm test ». Under machine load (load average ~20, other sessions' suites), an unrelated test (`identity.spec.ts › match the ones the web forms check`, a cold dynamic import) passes its 5 s timeout and blocks every commit; finding which test took a separate full run. A console-statement warning also fails the commit when no `/dev/tty` exists (agent sessions). | medium | Reran `npm test` by hand to read the failure; waited for the load to drop and committed then; removed the new console statements. No test or hook changed, no `--no-verify`. | open: print the failing test names, and treat a no-tty warning as a warning |
 
 ## Sending it upstream
 

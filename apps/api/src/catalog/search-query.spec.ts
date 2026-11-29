@@ -1,4 +1,4 @@
-import { escapeLike, readSearchQuery, swappedLetters } from './search-query.js';
+import { escapeLike, oneEditPatterns, readSearchQuery } from './search-query.js';
 
 describe('readSearchQuery', () => {
   it('refuses empty, blank, too long and non-string queries', () => {
@@ -46,10 +46,36 @@ describe('escapeLike', () => {
   });
 });
 
-describe('swappedLetters', () => {
-  it('lists each swap of two neighbouring letters, never the word itself', () => {
-    expect(swappedLetters('oyoon')).toContain('oyono');
-    expect(swappedLetters('abc')).toEqual(['bac', 'acb']);
-    expect(swappedLetters('aa')).toEqual([]);
+describe('oneEditPatterns', () => {
+  /** Postgres `LIKE` with `\` as escape character, enough to read the patterns back. */
+  const like = (pattern: string, text: string) => {
+    let source = '^';
+    for (let i = 0; i < pattern.length; i++) {
+      const char = pattern[i]!;
+      const literal = char === '\\' ? pattern[++i]! : null;
+      if (literal !== null) source += literal.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      else source += char === '%' ? '.*' : char === '_' ? '.' : char.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+    return new RegExp(`${source}$`, 'u').test(text);
+  };
+  const finds = (typed: string, target: string) => oneEditPatterns(typed).some((p) => like(`%${p}%`, target));
+
+  it('finds the word one edit away: wrong, extra, missing or swapped letter', () => {
+    expect(finds('oyxno', 'oyono')).toBe(true);
+    expect(finds('oyonno', 'oyono')).toBe(true);
+    expect(finds('medalle', 'medaille')).toBe(true);
+    expect(finds('oyoon', 'oyono')).toBe(true);
+  });
+
+  it('does not reach two edits', () => {
+    expect(finds('oyxnp', 'oyono')).toBe(false);
+    expect(finds('bexyla', 'beyala')).toBe(false);
+  });
+
+  it('gives only the word below 5 letters or above 30, escaped', () => {
+    expect(oneEditPatterns('boi')).toEqual(['boi']);
+    expect(oneEditPatterns('a'.repeat(31))).toEqual(['a'.repeat(31)]);
+    expect(oneEditPatterns('r%c_t')).toContain('r\\%c\\_t');
+    expect(oneEditPatterns('r%c_t').every((p) => !/(^|[^\\])%/.test(p))).toBe(true);
   });
 });

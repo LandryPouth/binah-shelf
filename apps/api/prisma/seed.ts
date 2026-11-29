@@ -1,3 +1,4 @@
+import { pathToFileURL } from 'node:url';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { BookCondition, PrismaClient } from '../src/generated/prisma/client.js';
 
@@ -80,9 +81,43 @@ const BOOKS: Array<{ slug: string; title: string; author: string; isbn?: string;
   { slug: 'temps-de-chien', title: 'Temps de chien', author: 'Patrice Nganang', copies: [['feuillets', 4200, LIKE_NEW, 1]] },
 ];
 
+/**
+ * Stand-ins for a seller's photo of a used copy on a table (`apps/web/public/seed/listings/`,
+ * sources and licences in its README). Used copies get one, in turn; new copies keep the
+ * generated cover (a new copy's photo may be the edition's cover, FAQ of `Aide`), so the
+ * results read as the mix the product will have.
+ */
+const SEED_PHOTOS = [
+  'blank-book-on-wood',
+  'old-books-tape-measure',
+  'open-book-apples',
+  'books-beside-roses',
+  'book-stack-on-wood',
+  'books-under-teacup',
+  'open-book-coffee-table',
+].map((name) => `/seed/listings/${name}.webp`);
+
+/**
+ * The seed overwrites names, prices and stock of whatever shares its slugs (« page-237 »
+ * is a real shop's name): it only runs on a local database, or when SEED_ALLOW=1 says so.
+ */
+export function seedRefusal(connectionString: string, env: NodeJS.ProcessEnv): string | null {
+  if (env.SEED_ALLOW === '1') return null;
+  if (env.NODE_ENV === 'production') return 'NODE_ENV is production';
+  let host: string;
+  try {
+    host = new URL(connectionString).hostname;
+  } catch {
+    return 'DATABASE_URL is not a URL';
+  }
+  return ['localhost', '127.0.0.1', '::1', '[::1]'].includes(host) ? null : `database host ${host} is not local`;
+}
+
 async function main(): Promise<void> {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) throw new Error('DATABASE_URL is missing');
+  const refusal = seedRefusal(connectionString, process.env);
+  if (refusal) throw new Error(`Seed refused: ${refusal} (set SEED_ALLOW=1 to seed anyway)`);
   const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
   try {
     const storeIds = new Map<string, string>();
@@ -90,17 +125,20 @@ async function main(): Promise<void> {
       const store = await prisma.store.upsert({ where: { slug }, update: { name, district }, create: { slug, name, district } });
       storeIds.set(slug, store.id);
     }
-    for (const { slug, title, author, isbn = null, copies: listings } of BOOKS) {
+    let usedCopies = 0;
+    for (const { slug, title, author, isbn, copies: listings } of BOOKS) {
+      // A book the seed gives no ISBN keeps the one it already has.
       const book = await prisma.book.upsert({
         where: { slug },
-        update: { title, author, isbn },
-        create: { slug, title, author, isbn },
+        update: isbn === undefined ? { title, author } : { title, author, isbn },
+        create: { slug, title, author, isbn: isbn ?? null },
       });
       for (const [storeSlug, priceXaf, condition, quantity] of listings) {
         const storeId = storeIds.get(storeSlug)!;
+        const photoUrl = condition === NEW ? null : SEED_PHOTOS[usedCopies++ % SEED_PHOTOS.length]!;
         const existing = await prisma.listing.findFirst({ where: { bookId: book.id, storeId, condition } });
-        if (existing) await prisma.listing.update({ where: { id: existing.id }, data: { priceXaf, quantity } });
-        else await prisma.listing.create({ data: { bookId: book.id, storeId, priceXaf, condition, quantity } });
+        if (existing) await prisma.listing.update({ where: { id: existing.id }, data: { priceXaf, quantity, photoUrl } });
+        else await prisma.listing.create({ data: { bookId: book.id, storeId, priceXaf, condition, quantity, photoUrl } });
       }
     }
   } finally {
@@ -108,4 +146,5 @@ async function main(): Promise<void> {
   }
 }
 
-await main();
+// Run only as a script (`prisma db seed`), not when a test imports seedRefusal.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();
