@@ -95,3 +95,15 @@ Round 2 fixes (commits dac6920, 861e144), each shown red on its mutant then gree
 - In-flight sign-out: the test holds the successor's `saveRefreshToken` until the logout has landed (deterministic); `rotate()` re-checks the family after the library and refuses (401, cookies cleared). Red without the check.
 - Grace window: `stillLive()` also refuses a deleted account and a session past its absolute end; two tests, both red on the round-1 code.
 - Logout: the cleared `access_token` and `signed_in` are asserted with `Path=/`.
+
+### Round 3 — FAIL (security: PASS, 2 P2; tests vs spec: FAIL, 1 P1)
+
+- [ ] P1 apps/api/test/identity/sessions.e2e-spec.ts:430 — `signAt(-15 * 60 * 1000 + 20_000)` signs a token that expires 20 s in the FUTURE; removing `clockTolerance` (access-token.provider.ts:45) keeps every test green — fix: `signAt(-15 * 60 * 1000 - 20_000)` (and check the 40 s refusal case the same way); show red without `clockTolerance`
+- [ ] P2 tasks.md Result "Mutation probes" + plan.md "Concurrent refresh" — the claim that removing the logout memo eviction goes red is stale (stillLive's revocation check now covers it); the own-token eviction is tested by nothing — fix: drop the eviction as redundant (and say why), or add a test only it makes pass; correct the claims
+- [ ] P2 sessions.e2e-spec.ts:164 — spec says reuse revokes only that session; not pinned — fix: in the reuse test, sign in a second device and assert it can still refresh and call /me
+- [ ] P2 wiring untested — removing `PrivateSection` from app/(reader)/{cart,account,shelf}/layout.tsx, or `<SessionRefresh/>` from the root layout, breaks no test; `SignOutButton` untested — fix: a test that each private layout renders PrivateSection with its routes.*, and a SignOutButton test (success → replace("/") + refresh; failure → error toast)
+- [ ] P2 session-cleanup scheduling untested (deleting `@Cron` or `ScheduleModule.forRoot()` breaks nothing) — fix: assert the job is registered via SchedulerRegistry.getCronJobs()
+- [ ] P2 apps/api/src/identity/auth.service.ts logout() vs rotate()/stillLive() last revocation check — a refresh past its last check whose Set-Cookie lands after the logout's clearing leaves a 15-min access JWT — fix: in logout(), await the in-flight rotations for this token/session (Promise.allSettled on rotation.result) before revoking, so the clearing response is always last; or record the remaining window in Decisions
+- [ ] P2 apps/api/src/identity/session-cleanup.service.ts:29-45 — spent RefreshToken rows of live sessions are never purged (~100/day/device) — fix: also delete RefreshToken rows with expiresAt older than the 30-day retention in live sessions (test it), or record as accepted
+- [ ] nit apps/web/lib/session-client.ts signOut() comment says false only when unreachable — it is any non-2xx — fix the comment
+- [ ] nit apps/web/__tests__/session-refresh.test.tsx:91-118 — `vi.useRealTimers()` not in afterEach — fix: move to afterEach
