@@ -79,3 +79,12 @@ Revert the merge; no schema change, no migration.
 - [~] P2 sign-out has no confirmation Drawer/Dialog (board Compte-deconnexion-mobile) — fix: acceptable here per spec; add an explicit line to story 02-06's spec/tasks so it is not forgotten — already there: 02-06 spec.md:17 and its criterion spec.md:34 (bottom drawer at 390 px, centred dialog at 1440 px); nothing to add
 - [x] P2 guard in layout only — fix: record in Decisions that pages carrying data must re-check auth next to the data (02-06 onward)
 - [x] P2 refresh/logout under global 120/min only — fix: record the reason in Decisions (high-entropy token)
+
+### Round 2 — FAIL (security: PASS, 2 P2; tests vs spec: FAIL, 1 P1)
+
+- [ ] P1 apps/web/__tests__/session-refresh.test.tsx:21-25,47-51 — the `router.refresh` mock sets state synchronously inside the caller's transition, unlike Next (returns at once, delivers the page in its own transition); removing `startTransition` around `setRenewed(true); router.refresh()` in components/auth/session-refresh.tsx:31-34 keeps all tests green while the real app sends the reader to /login before the refreshed page arrives — fix: mock `router.refresh` as `() => startTransition(() => setSignedIn(true))` with the signed-in child suspending on `use(page)`; assert no `replace` before `arrive()`, then « Mon compte » and still no `replace`; show it red on that mutant
+- [ ] P2 components/auth/session-refresh.tsx:46 `!coming` — no test needs it — fix: drop it, or add a test that goes red without it, and keep plan.md "Stuck guard, no timer" accurate
+- [ ] P2 apps/api/test/identity/sessions.e2e-spec.ts:340 — timing-dependent test, green before the fix — fix: make it deterministic (hold the store's refresh-token read on a deferred promise) or stop citing it as proof
+- [ ] P2 sessions.e2e-spec.ts:226 — only the cleared refresh cookie's path is checked — fix: also assert `access_token` and `signed_in` cleared with `Path=/`
+- [ ] P2 apps/api/src/identity/auth.service.ts refresh()/rotate() — a logout racing an in-flight refresh still returns, and the controller sets a fresh 15-min access token after « Vous êtes déconnecté » — fix: at the end of the primary path re-check `isRefreshTokenFamilyRevoked(sessionId)` (as `stillLive` does), throw `unauthenticated()` so the cookies are cleared; assert the in-flight response in the test
+- [ ] P2 auth.service.ts stillLive() — the grace hit checks only revocation, not a deleted user or the session's absolute end — fix: add the user check `rotate()` does (and absolute end), or record why not in Decisions
