@@ -24,7 +24,7 @@ import {
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import { clientIp } from '../common/client-ip.js';
-import { ApiErrorDto } from '../common/errors/api-error.js';
+import { ApiError, ApiErrorDto } from '../common/errors/api-error.js';
 import {
   ACCESS_COOKIE,
   readCookie,
@@ -104,8 +104,9 @@ export class AuthController {
 
   /**
    * Renews the session from the `refresh_token` cookie: new access and refresh tokens
-   * (rotation). Refused (unknown, reused, revoked, unused for 30 days): 401, and the
-   * cookies are cleared so the browser stops trying.
+   * (rotation). Refused (unknown, reused, revoked, unused for 30 days, or no refresh
+   * cookie beside a leftover hint): 401, and the cookies are cleared so the browser stops
+   * trying. Any other failure (the database unreachable) keeps them: the session lives on.
    */
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
@@ -125,7 +126,11 @@ export class AuthController {
     try {
       return this.answer(res, await this.auth.refresh(token));
     } catch (error) {
-      if (token) this.clear(res);
+      const refused =
+        error instanceof ApiError &&
+        error.getStatus() === HttpStatus.UNAUTHORIZED;
+      if (refused && (token || readCookie(cookie, SESSION_HINT_COOKIE)))
+        this.clear(res);
       throw error;
     }
   }

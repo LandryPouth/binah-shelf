@@ -10,8 +10,9 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
 const READER_PASS = 'lecture8';
 
 /** A fresh address per test: the database and the login limiter are shared by the file. */
+const PREFIX = 'auth-';
 const email = (label: string) =>
-  `${label}-${randomUUID().slice(0, 8)}@example.com`;
+  `${PREFIX}${label}-${randomUUID().slice(0, 8)}@example.com`;
 
 function setCookies(res: request.Response): string[] {
   const raw = res.headers['set-cookie'] as unknown;
@@ -46,7 +47,7 @@ describe('/v1/auth', () => {
 
   afterAll(async () => {
     const users = await prisma.user.findMany({
-      where: { email: { endsWith: '@example.com' } },
+      where: { email: { startsWith: PREFIX, endsWith: '@example.com' } },
       select: { id: true },
     });
     const userIds = users.map((u) => u.id);

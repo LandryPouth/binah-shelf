@@ -6,7 +6,7 @@ import request from 'supertest';
 import { AppModule } from '../../src/app.module.js';
 import { configureApp } from '../../src/app.setup.js';
 import { SessionCleanup } from '../../src/identity/session-cleanup.service.js';
-import { refreshTokenId } from '../../src/identity/session.store.js';
+import { SessionStore, refreshTokenId } from '../../src/identity/session.store.js';
 import {
   TOKEN_AUDIENCE,
   TOKEN_ISSUER,
@@ -15,8 +15,10 @@ import { PrismaService } from '../../src/prisma/prisma.service.js';
 
 const READER_PASS = 'lecture8';
 const DAY = 24 * 60 * 60 * 1000;
+/** This file's own prefix: test files sharing the database clean up only their own users. */
+const PREFIX = 'sessions-';
 const email = (label: string) =>
-  `${label}-${randomUUID().slice(0, 8)}@example.com`;
+  `${PREFIX}${label}-${randomUUID().slice(0, 8)}@example.com`;
 
 function setCookies(res: request.Response): string[] {
   const raw = res.headers['set-cookie'] as unknown;
@@ -83,7 +85,7 @@ describe('/v1/auth sessions: refresh, sign-out, expiry', () => {
 
   afterAll(async () => {
     const users = await prisma.user.findMany({
-      where: { email: { endsWith: '@example.com' } },
+      where: { email: { startsWith: PREFIX, endsWith: '@example.com' } },
       select: { id: true },
     });
     const userIds = users.map((u) => u.id);
@@ -301,10 +303,49 @@ describe('/v1/auth sessions: refresh, sign-out, expiry', () => {
   it('a refused refresh clears the cookies, a missing one is a plain 401', async () => {
     const missing = await http().post('/v1/auth/refresh').expect(401);
     expect(missing.body.error.code).toBe('UNAUTHENTICATED');
+    expect(setCookies(missing)).toEqual([]);
 
     const bad = await refresh('refresh_token=forged-value').expect(401);
     for (const name of ['access_token', 'refresh_token', 'signed_in'])
       expect(cookieValue(bad, name)).toBe('');
+  });
+
+  it('a leftover signed_in hint without a refresh cookie is cleared, so the browser stops trying', async () => {
+    const res = await refresh('signed_in=1').expect(401);
+    expect(cookieValue(res, 'signed_in')).toBe('');
+  });
+
+  it('a server error during refresh keeps the cookies: the session is still alive', async () => {
+    const { device } = await signUp('blip');
+    vi.spyOn(app.get(SessionStore), 'getRefreshToken').mockRejectedValueOnce(
+      new Error('database unreachable'),
+    );
+    const failed = await refresh(device.header('refresh_token', 'signed_in')).expect(500);
+    for (const name of ['access_token', 'refresh_token', 'signed_in'])
+      expect(cookieValue(failed, name)).toBeUndefined();
+    await refresh(device.header('refresh_token')).expect(200);
+  });
+
+  it('inside the grace window, a spent token of a session revoked meanwhile is refused', async () => {
+    const { device } = await signUp('grace-revoked');
+    const first = device.refresh;
+    await refresh(`refresh_token=${first}`).expect(200);
+    await app
+      .get(SessionStore)
+      .revokeRefreshTokenFamily((await sessionOf(first)).id);
+    later(5_000);
+    await refresh(`refresh_token=${first}`).expect(401);
+  });
+
+  it('logout while a refresh of the same token is in flight: the spent token is refused after', async () => {
+    const { device } = await signUp('logout-inflight');
+    const first = device.refresh;
+    await Promise.all([
+      refresh(`refresh_token=${first}`),
+      http().post('/v1/auth/logout').set('cookie', `refresh_token=${first}`),
+    ]);
+    later(5_000);
+    await refresh(`refresh_token=${first}`).expect(401);
   });
 
   it('a deleted account cannot refresh', async () => {

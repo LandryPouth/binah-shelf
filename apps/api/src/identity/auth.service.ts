@@ -130,7 +130,8 @@ export class AuthService {
     const now = Date.now();
     this.forgetOldRotations(now);
     const recent = this.rotations.get(id);
-    if (recent && now - recent.startedAt <= REFRESH_GRACE_MS) return recent.result;
+    if (recent && now - recent.startedAt <= REFRESH_GRACE_MS)
+      return this.stillLive(recent);
 
     // Recorded before the first await: a second request arriving meanwhile waits on it.
     const rotation: Rotation = { sessionId: undefined, startedAt: now, result: Promise.resolve(null as never) };
@@ -153,10 +154,26 @@ export class AuthService {
       await this.sessions.getRefreshToken(refreshTokenId(refreshToken))
     )?.familyId;
     await this.tokens.revoke(refreshToken);
-    // A spent token inside its grace window must not hand the successor out any more.
+    // A spent token inside its grace window must not hand the successor out any more:
+    // its own entry (a rotation still in flight has no session id yet), and its session's.
+    this.rotations.delete(refreshTokenId(refreshToken));
     for (const [key, rotation] of this.rotations)
       if (sessionId && rotation.sessionId === sessionId)
         this.rotations.delete(key);
+  }
+
+  /**
+   * A grace-window answer, only while its session lives: revoked meanwhile (reuse seen
+   * elsewhere, a sign-out that missed the entry), the spent token is refused.
+   */
+  private async stillLive(rotation: Rotation): Promise<SignedIn> {
+    const signedIn = await rotation.result;
+    if (
+      !rotation.sessionId ||
+      (await this.sessions.isRefreshTokenFamilyRevoked(rotation.sessionId))
+    )
+      throw unauthenticated();
+    return signedIn;
   }
 
   private async rotate(refreshToken: string): Promise<SignedIn> {
