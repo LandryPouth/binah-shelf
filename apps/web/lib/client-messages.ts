@@ -8,6 +8,8 @@ import type { AbstractIntlMessages } from "next-intl";
 export const CLIENT_NAMESPACES = {
   /** Every page: the reader bar, the offline pill, the error boundaries and the global overlays (auth modal). */
   root: ["app", "shell", "nav", "states", "auth"],
+  /** /search: the result cards and the grid's next pages, rendered in the browser after the first. */
+  search: ["book", "search"],
   /** /seller/*: the seller bar replaces the reader's. */
   seller: ["app", "shell", "sellerNav", "states"],
 } as const;

@@ -19,6 +19,7 @@ A visitor types a title, an author or an ISBN and sees the copies in stock that 
   - copies without photos show the generated cover of `BookCover` (title, colour derived from the slug), never an image from elsewhere;
   - a copy with the seller's photo (`Listing.photoUrl`, a book on a table with its surroundings) shows that photo with the « Photo de l'exemplaire » tag of the board, so results mix photos and covers (user-stated, 2026-11-29; ISBN scan and online cover lookup come in later versions);
   - « Seuls les livres en stock sont affichés » under the count;
+  - the results continue as the reader scrolls (user-stated, 2026-11-29): the first 24 come rendered by the server, each next 24 load before the reader reaches the end; the footer waits until nothing is left to load; a list that needed more than one page ends on a thin rule and « Vous avez vu les N exemplaires »; a page that fails keeps what is shown and offers « Réessayer »; `?page=N` still opens that page (no-JS links);
   - no result: the `EmptyState` of board Etats with the query and a way back, filling the results' place;
   - API down: the `ErrorState` of board Etats, not a crash;
   - `/search` without `q`: the existing « à venir » placeholder stays until story 06-05 builds the idle search page.

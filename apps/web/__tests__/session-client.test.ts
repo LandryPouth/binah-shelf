@@ -14,12 +14,12 @@ describe("browser session helpers", () => {
       .mockResolvedValueOnce(reply(200)); // the retry
     const res = await fetchWithSession("/api/v1/cart", { method: "GET" }, send);
     expect(res.status).toBe(200);
-    expect(send.mock.calls.map(([url]) => url)).toEqual(["/api/v1/cart", "/api/v1/auth/refresh", "/api/v1/cart"]);
+    expect(send.mock.calls.map(([url]) => url)).toEqual(["/api/v1/cart", "/api/v1/auth/renew", "/api/v1/cart"]);
     expect(send.mock.calls[1]![1]).toMatchObject({ method: "POST", credentials: "same-origin" });
   });
 
   it("a refused refresh returns the first 401, and never loops", async () => {
-    const send = vi.fn<typeof fetch>().mockResolvedValueOnce(reply(401)).mockResolvedValueOnce(reply(401));
+    const send = vi.fn<typeof fetch>().mockResolvedValueOnce(reply(401)).mockResolvedValueOnce(reply(204));
     const res = await fetchWithSession("/api/v1/cart", undefined, send);
     expect(res.status).toBe(401);
     expect(send).toHaveBeenCalledTimes(2);
@@ -43,6 +43,11 @@ describe("browser session helpers", () => {
     release(reply(200));
     expect(await Promise.all([a, b])).toEqual([true, true]);
     expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("nothing to renew (204) or a server error is not a renewal", async () => {
+    expect(await refreshSession(vi.fn<typeof fetch>().mockResolvedValue(reply(204)))).toBe(false);
+    expect(await refreshSession(vi.fn<typeof fetch>().mockResolvedValue(reply(500)))).toBe(false);
   });
 
   it("an unreachable API is a failed refresh, not a crash", async () => {

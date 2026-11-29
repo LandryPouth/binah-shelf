@@ -3,19 +3,21 @@
  * these helpers only ask the API, through the site's own origin, to renew or end them.
  */
 
-const REFRESH_URL = "/api/v1/auth/refresh";
+/** Served by `app/api/v1/auth/renew/route.ts`: the API's refresh, with « nothing to renew » as a 204. */
+const REFRESH_URL = "/api/v1/auth/renew";
 const LOGOUT_URL = "/api/v1/auth/logout";
 
 let inflight: Promise<boolean> | null = null;
 
 /**
  * One refresh at a time per tab: calls made meanwhile share its answer. `true` when the
- * API renewed the session (new cookies set), `false` when it refused or is unreachable.
+ * API renewed the session (200, new cookies set); `false` when there was nothing to
+ * renew (204), it failed, or it is unreachable.
  */
 export function refreshSession(send: typeof fetch = fetch): Promise<boolean> {
   inflight ??= send(REFRESH_URL, { method: "POST", credentials: "same-origin" })
     .then(
-      (res) => res.ok,
+      (res) => res.status === 200,
       () => false,
     )
     .finally(() => {

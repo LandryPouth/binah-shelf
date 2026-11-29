@@ -9,6 +9,9 @@ vi.mock("@/lib/search", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/search")>()),
   searchListings: (q: string, page: number) => searchListings(q, page),
 }));
+vi.mock("@/lib/api", () => ({ visitorApi: async () => ({}) }));
+// The page hands the grid its client messages (next-intl/server); here the test's provider has them all.
+vi.mock("@/components/shell/client-messages", () => ({ ClientMessages: ({ children }: { children: React.ReactNode }) => children }));
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 
@@ -87,8 +90,9 @@ describe("/search", () => {
     expect(within(links[1]!).getAllByText("4 500 F").length).toBeGreaterThan(0);
     // Without a seller's photo the cover is generated from the title, never a stock image.
     expect(links[0]!.querySelector('[data-cover="generated"]')).not.toBeNull();
-    // Three copies fit one page: no pagination.
-    expect(screen.queryByRole("navigation", { name: "Pages de résultats" })).not.toBeInTheDocument();
+    // Three copies fit one page: nothing more to load, so neither the footer hold nor the end line.
+    expect(document.querySelector("[data-footer-held]")).toBeNull();
+    expect(screen.queryByText(/Vous avez vu/)).not.toBeInTheDocument();
   });
 
   it("a copy with the seller's photo shows it, the others a generated cover; « Neuf » only on new copies", async () => {
@@ -106,10 +110,10 @@ describe("/search", () => {
     }
 
     // The tile's tag: « Neuf » on the new copy only (the used ones show their condition in the mobile row).
-    const tileTag = (link: HTMLElement) => link.querySelector('[data-slot="book-cover"] ~ span.text-ok');
-    expect(tileTag(links[1]!)).toHaveTextContent("Neuf");
-    expect(tileTag(links[0]!)).toBeNull();
-    expect(tileTag(links[2]!)).toBeNull();
+    const tileTags = (link: HTMLElement) => [...link.querySelectorAll('[data-slot="cover-tag"]')].map((tag) => tag.textContent);
+    expect(tileTags(links[1]!)).toEqual(["Neuf"]);
+    expect(tileTags(links[0]!)).toEqual([]);
+    expect(tileTags(links[2]!)).toEqual(["Photo de l’exemplaire"]);
   });
 
   it("a page past the last one leads back to page 1", async () => {
@@ -120,14 +124,12 @@ describe("/search", () => {
     expect(screen.queryByText(/Page 5 sur/)).not.toBeInTheDocument();
   });
 
-  it("pages by 24 with links that keep the query", async () => {
+  it("a page opened by its address starts there, with a link to the results before it", async () => {
     searchListings.mockResolvedValue({ ...results, page: 2, total: 50 });
     await renderPage({ q: "Oyono", page: "2" });
     expect(searchListings).toHaveBeenCalledWith("Oyono", 2);
-    const pages = screen.getByRole("navigation", { name: "Pages de résultats" });
-    expect(within(pages).getByText("Page 2 sur 3")).toBeInTheDocument();
-    expect(within(pages).getByRole("link", { name: "Page précédente" })).toHaveAttribute("href", "/search?q=Oyono&page=1");
-    expect(within(pages).getByRole("link", { name: "Page suivante" })).toHaveAttribute("href", "/search?q=Oyono&page=3");
+    expect(screen.getByRole("link", { name: "← Résultats précédents" })).toHaveAttribute("href", "/search?q=Oyono&page=1");
+    expect(screen.queryByText(/Page 2 sur/)).not.toBeInTheDocument();
   });
 
   it("empty and error states", async () => {

@@ -252,7 +252,12 @@
     "pages": "Pages de résultats",
     "previous": "Page précédente",
     "next": "Page suivante",
-    "pageOf": "Page {page} sur {pages}",
+    "earlier": "← Résultats précédents",
+    "more": {
+      "failed": "La suite des résultats n’a pas pu se charger.",
+      "retry": "Réessayer",
+      "end": "Vous avez vu {count, plural, one {le seul exemplaire} other {les # exemplaires}}"
+    },
     "card": {
       "photoTag": "Photo de l’exemplaire",
       "photoAlt": "Photo de l’exemplaire de « {title} » chez {shop}"

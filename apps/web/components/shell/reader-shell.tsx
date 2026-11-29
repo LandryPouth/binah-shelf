@@ -19,6 +19,8 @@ export function ReaderShell({ children, user = null }: { children: React.ReactNo
       <main id="contenu" className={pageFrame}>
         {children}
       </main>
+      {/* Held back while a page still has content to load below (`data-footer-held`, e.g. the search's next results). */}
+      <div className="contents [body:has([data-footer-held])_&]:hidden">
       <SiteFooter
           linkAs={Link}
           name={app("name")}
@@ -46,6 +48,7 @@ export function ReaderShell({ children, user = null }: { children: React.ReactNo
             },
           ]}
         />
+      </div>
       <BackToTop label={shell("backToTop")} />
       <OfflineNotice />
       <ReaderTabBar user={user} />

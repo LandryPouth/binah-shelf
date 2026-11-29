@@ -14,7 +14,7 @@ Likely files:
 
 Search anchors: `findBookPage` in `apps/api/src/catalog/books.service.ts` (select shape, stable ordering), `apps/api/test/books.e2e-spec.ts` (e2e setup on the test database), `getBookPage` in `apps/web/lib/books.ts` (client call, 404/error handling), `packages/ui/src/components/{book-cover,states}.tsx`.
 
-Reference: `rg -n "unaccent|pg_trgm|similarity|to_tsvector" ~/dev/saas/bethl/apps/api` — reuse BeThl's search approach if it has one.
+Reference: the search of the user's earlier project (see `docs/architecture.md`), reused where it fits.
 
 Execution mode: `STRICT` (a migration that adds database extensions and a column). Scout pre-step: `no`.
 
@@ -45,7 +45,11 @@ Validation focus:
 - **Ranking**: exact normalised title (0), the query inside the title (1), inside the author (2), the rest (3); then `word_similarity` of the whole query, then price, then listing id, so the order is stable across pages. `total`, `books` and `shops` are counted from the same CTE as the page, in the same statement; a page past the end keeps its totals.
 - **The web asks through `visitorApi()`**, not the shared `api` client: the API throttles per client address, and the shared client would put every reader's searches in the web server's one bucket.
 - **One element, two layouts** for a result (`components/catalog/listing-card.tsx`): the `Recherche` grid tile on desktop, the `Recherche-resultats-mobile` row on mobile, switched by `desktop:` classes. As on the board, the desktop tile tags only a new copy (« Neuf ») and a copy shown by its photo (« Photo de l'exemplaire »); a used copy's condition is in the mobile row and on the book page. The heart (06-06), filters (06-02) and « Le demander aux libraires » are out of scope.
-- **Seller photo or generated cover** (user request, 2026-11-29: « un mélange de photos prises avec décor […] ou la cover direct »): `Listing.photoUrl` (nullable, added by this story's migration) is the seller's photo of that copy; the card shows it through `BookCover`'s `photo` (same 2:3 frame, `object-cover`, alt naming the book and the shop), else the generated cover. Sellers upload photos in epic 04 (Cloudinary); later versions add an ISBN scan and an online cover lookup for new copies (epic 04 / phase 2). The dev seed gives every used copy one of 7 free-licence stand-in photos (Wikimedia Commons, CC0 / CC BY 2.0, `apps/web/public/seed/listings/README.md`) and leaves new copies on their cover, so the results show the mix. A stand-in shows *a* book on a table, never the seeded title.
+- **Seller photo or generated cover** (user request, 2026-11-29: « un mélange de photos prises avec décor […] ou la cover direct »): `Listing.photoUrl` (nullable, added by this story's migration) is the seller's photo of that copy; the card shows it through `BookCover`'s `photo` (same 2:3 frame, `object-cover`, alt naming the book and the shop), else the generated cover. Sellers upload photos in epic 04 (Cloudinary); later versions add an ISBN scan and an online cover lookup for new copies (epic 04 / phase 2). The dev seed gives every used copy one of 6 free-licence stand-in photos of a real, used book on a table (Wikimedia Commons, CC0 / CC BY 2.0 / public domain, `apps/web/public/seed/listings/README.md`) and leaves new copies on their cover, so the results show the mix. A stand-in shows *a* book on a table, never the seeded title.
+- **« Neuf » beside the price, not over the cover** (user, 2026-11-29: the tag hid the first line of a generated cover's title, whose title sits at the top and author at the foot): the desktop tile shows « Neuf » next to the price; « Photo de l'exemplaire » stays over the photo's foot, where no generated text is.
+- **Infinite scroll** (user, 2026-11-29), `components/catalog/search-listings.tsx`: the server renders the page asked for (24 copies, SEO and no-JS); the browser loads the next ones through `/api` (the typed client, so each reader keeps their own rate limit) when a 1 px sentinel after the grid comes within 1 400 px of the screen. A loading guard and the observer being off while a request runs or after a failure keep it from looping; « Réessayer » resumes. Items are de-duplicated by listing id (a copy can shift pages while stock moves). `?page=N` opens page N with a « ← Résultats précédents » link; `<noscript>` keeps « Page précédente / suivante ». The old « Page X sur Y » nav is gone.
+- **Footer held by CSS, not a client store**: the grid renders `<span data-footer-held hidden>` while a page can still load, and the reader shell hides the footer's wrapper under `body:has([data-footer-held])`. It is right from the server's first HTML (no footer flash before hydration) and needs no provider; any later list does the same by rendering the marker.
+- **Session renewal without a failed request on public pages** (user, 2026-11-29: a signed-out visitor with a leftover `signed_in` hint got a 401 in the console): the browser now renews through `POST /api/v1/auth/renew`, a Next route handler under the refresh cookie's path that forwards to the API's `POST /v1/auth/refresh` (cookies, origin, visitor headers) and turns its 401 into a 204 that still carries the cleared cookies. The API contract (02-02) is unchanged; `refreshSession` counts only a 200 as renewed.
 - **Mobile header, deliberate deviation**: the board's bare query at 40 px and « N exemplaires · Yaoundé · neuf et occasion » become « Résultats pour « q » » and « N exemplaires · Y boutiques »: the second half of the board's line summarises filters that arrive with 06-02 and is not known from the data before.
 - **A page past the last** (old link, typed URL) shows an `EmptyState` « Il n'y a que N pages… » with a link to page 1, not an empty list under « Page 5 sur 2 ».
 - **Seed guard**: `prisma/seed.ts` refuses a non-local database or `NODE_ENV=production` unless `SEED_ALLOW=1`, and no longer nulls an ISBN it does not know.
@@ -67,6 +71,13 @@ Validation focus:
 - P2 a page past the last rendered an empty list. Fixed: empty state with a link to page 1.
 - P3 removing the swap variants broke no e2e; partial hyphenated ISBN goes the word path. Covered by the one-edit e2e; ISBN-13 only, stated in the spec.
 
+### Round 1 bis — user requests (2026-11-29, browser at 1440 px)
+
+- Infinite scroll, footer held while more can load, end line: done (Decisions).
+- « Neuf » overlapped the generated cover's title: moved beside the price.
+- Two photos showed the book only at the edge, two showed blank books: replaced (6 photos, README).
+- 401 in the console for a signed-out visitor: renewal through `/api/v1/auth/renew`, refused = 204.
+
 ## Test Plan
 
 - API: Supertest e2e on the real test database for criteria 1–5 and 8, with the seed's catalogue and a generated 1 000-copy fixture for 8.
@@ -84,7 +95,7 @@ Validation focus:
 | 4 | typo and ISBN | `apps/api/test/search.e2e-spec.ts::one typo and ISBN with or without hyphens` |
 | 5 | invalid query | `apps/api/test/search.e2e-spec.ts::empty, blank or 101-character query is refused` |
 | 6 | boards, link to the copy | `apps/web/__tests__/search-page.test.tsx::cards link to the copy`, `::a copy with the seller's photo shows it…`; outside verify: `curl` of the rendered page (tasks.md Result) — `cdt` at 390 and 1440 px not run |
-| 7 | empty and error states | `apps/web/__tests__/search-page.test.tsx::empty and error states`; outside verify: `curl` with the API stopped (tasks.md Result) |
+| 7 | empty and error states | `apps/web/__tests__/search-page.test.tsx::empty and error states`, `apps/web/__tests__/search-listings.test.tsx` (next pages, failure and retry, footer hold, end line); outside verify: `curl` with the API stopped (tasks.md Result) |
 | 8 | latency | `apps/api/test/search.e2e-spec.ts::p95 under 100 ms on 1 000 copies` |
 
 ## Commands

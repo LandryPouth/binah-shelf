@@ -5,7 +5,7 @@
 ## Pre-Implementation
 
 - [x] Read `RULES.md`, this story's `spec.md` and `plan.md`, the epic `index.md`, boards Recherche, Recherche-resultats-mobile, Etats
-- [x] `rg` BeThl's search approach; record what is reused
+- [x] Look up the earlier project's search approach; record what is reused
 - [x] `ai-flow harness preflight --story` (STRICT)
 
 ## Implementation
@@ -40,8 +40,9 @@
 Round 1 fixes (2026-11-29, plan.md `## Review findings`):
 - Search: `public.`-qualified functions (e2e REINDEX under `pg_catalog, pg_temp`); one-edit tolerance by `LIKE ANY` variants (`oneEditPatterns`, 5–30 letters; e2e « oyxno », « beyela », « beyalla », « medalle », « oyoon » found, « oyxnp », « bexyla » not); normalise then escape (e2e ％, ＿＿); 1–2 letter words after `'` and `-`.
 - Latency (criterion 8) now timed at the search service: p95 **59.0 ms** over 20 runs on 1 000 copies, load average ~27.
-- Seller photo or cover (user request): `Listing.photoUrl` in the migration, DTO, OpenAPI and client; card shows the photo with « Photo de l'exemplaire », else the generated cover; « Neuf » tag only on new copies. Seed: 7 free-licence stand-in photos (`apps/web/public/seed/listings/`, 14–81 KB WebP, sources in its README) on every used copy.
+- Seller photo or cover (user request): `Listing.photoUrl` in the migration, DTO, OpenAPI and client; card shows the photo with « Photo de l'exemplaire », else the generated cover; « Neuf » tag only on new copies. Seed: 6 free-licence stand-in photos of used books on a table (`apps/web/public/seed/listings/`, 14–34 KB WebP, sources in its README) on every used copy.
 - Page past the last: empty state with « Revenir à la page 1 ». Seed guard: refuses a non-local database or production unless `SEED_ALLOW=1`.
+- User requests of the same round: infinite scroll on `/search` (`search-listings.tsx`, footer held by `data-footer-held`, end line, « Réessayer »), « Neuf » beside the price, weak photos replaced, session renewal via `/api/v1/auth/renew` so a signed-out visitor with a leftover hint logs no 401 (`session-renew-route.test.ts`, `session-client.test.ts`). Reproduced first in the browser: a leftover `signed_in` cookie gave `POST /api/v1/auth/refresh [401]` and « Failed to load resource » in the console.
 - Tests run: `search.e2e-spec.ts` + `seed-guard.e2e-spec.ts` 15/15 (fresh `binah_e06b_test`: `prisma migrate reset` is refused to agents, so the edited migration was applied to a new test database); `search-page.test.tsx` 6/6.
 
 ### Rollback Notes

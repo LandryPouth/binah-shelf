@@ -2,11 +2,13 @@ import type { SearchResults } from "@binah/openapi-client";
 import { EmptyState } from "@binah/ui/components/states";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { ListingCard } from "@/components/catalog/listing-card";
+import { SearchListings } from "@/components/catalog/search-listings";
 import { SearchError } from "@/components/catalog/search-error";
+import { ClientMessages } from "@/components/shell/client-messages";
 import { PlaceholderPage } from "@/components/shell/placeholder-page";
 import { routes } from "@/lib/navigation";
-import { searchListings } from "@/lib/search";
+import { visitorApi } from "@/lib/api";
+import { searchListings, searchPageHref } from "@/lib/search";
 
 type Props = { searchParams: Promise<{ q?: string | string[]; page?: string | string[] }> };
 
@@ -23,7 +25,7 @@ export default async function SearchPage({ searchParams }: Props) {
 
   let results: SearchResults;
   try {
-    results = await searchListings(query, page);
+    results = await searchListings(query, page, await visitorApi());
   } catch {
     return <SearchError />;
   }
@@ -31,8 +33,6 @@ export default async function SearchPage({ searchParams }: Props) {
   if (results.items.length === 0) return <PastLastPage results={results} />;
   return <Results results={results} />;
 }
-
-const pageHref = (query: string, page: number) => `${routes.search}?${new URLSearchParams({ q: query, page: String(page) })}`;
 
 /** A page number past the last one (an old link, a typed URL): say so and lead back to page 1. */
 function PastLastPage({ results }: { results: SearchResults }) {
@@ -45,7 +45,7 @@ function PastLastPage({ results }: { results: SearchResults }) {
       label={t("label")}
       title={t("title", { pages, query: results.query })}
       description={t("description")}
-      actions={[{ href: pageHref(results.query, 1), label: t("action"), variant: "ink" }]}
+      actions={[{ href: searchPageHref(results.query, 1), label: t("action"), variant: "ink" }]}
     />
   );
 }
@@ -67,7 +67,6 @@ function NoResults({ query }: { query: string }) {
 function Results({ results }: { results: SearchResults }) {
   const t = useTranslations("search");
   const { query, total, books, shops } = results;
-  const pages = Math.ceil(total / results.pageSize);
   return (
     <section className="mx-auto w-full max-w-6xl">
       <header>
@@ -86,35 +85,14 @@ function Results({ results }: { results: SearchResults }) {
           <p className="hidden desktop:block">{t("inStockOnly")}</p>
         </div>
       </header>
-      <ul
-        aria-label={t("results")}
-        className="mt-4 divide-y divide-line desktop:mt-6 desktop:grid desktop:grid-cols-5 desktop:gap-x-6 desktop:gap-y-10 desktop:divide-y-0"
-      >
-        {results.items.map((item) => (
-          <li key={item.listingId}>
-            <ListingCard item={item} />
-          </li>
-        ))}
-      </ul>
-      {pages > 1 && (
-        <nav aria-label={t("pages")} className="mt-10 flex items-center justify-between gap-4 text-sm">
-          {results.page > 1 ? (
-            <Link href={pageHref(query, results.page - 1)} className="text-ink underline-offset-4 hover:underline">
-              {t("previous")}
-            </Link>
-          ) : (
-            <span />
-          )}
-          <span className="text-muted">{t("pageOf", { page: results.page, pages })}</span>
-          {results.page < pages ? (
-            <Link href={pageHref(query, results.page + 1)} className="text-ink underline-offset-4 hover:underline">
-              {t("next")}
-            </Link>
-          ) : (
-            <span />
-          )}
-        </nav>
-      )}
+      {results.page > 1 ? (
+        <Link href={searchPageHref(query, results.page - 1)} className="mt-4 inline-block text-sm text-muted hover:text-ink">
+          {t("earlier")}
+        </Link>
+      ) : null}
+      <ClientMessages segment="search">
+        <SearchListings initial={results} />
+      </ClientMessages>
     </section>
   );
 }

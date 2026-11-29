@@ -88,13 +88,12 @@ const BOOKS: Array<{ slug: string; title: string; author: string; isbn?: string;
  * results read as the mix the product will have.
  */
 const SEED_PHOTOS = [
-  'blank-book-on-wood',
+  'used-book-and-coffee',
   'old-books-tape-measure',
+  'paperback-stack-on-wood',
+  'open-old-book-on-desk',
+  'spines-stack-by-window',
   'open-book-apples',
-  'books-beside-roses',
-  'book-stack-on-wood',
-  'books-under-teacup',
-  'open-book-coffee-table',
 ].map((name) => `/seed/listings/${name}.webp`);
 
 /**

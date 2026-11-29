@@ -15,7 +15,8 @@ const conditionTone = (condition: BookCondition) => (condition === "NEW" ? "bg-o
  *
  * The picture is the seller's photo of this copy when there is one (« Photo de
  * l'exemplaire », as on the board), else the generated cover: results mix both.
- * On the desktop tile only a new copy carries a condition tag (« Neuf », board).
+ * On the desktop tile only a new copy carries a condition tag (« Neuf », board), beside
+ * its price rather than over the cover, where it hid the generated cover's title.
  */
 export function ListingCard({ item }: { item: SearchItem }) {
   const t = useTranslations("book");
@@ -37,13 +38,8 @@ export function ListingCard({ item }: { item: SearchItem }) {
           className="transition-transform duration-200 group-hover:-translate-y-0.5"
         />
         {photo ? (
-          <span className="absolute bottom-2 left-2 hidden rounded-full px-2.5 py-0.5 text-xs text-paper glass-dark desktop:inline-block">
+          <span data-slot="cover-tag" className="absolute bottom-2 left-2 hidden rounded-full px-2.5 py-0.5 text-xs text-paper glass-dark desktop:inline-block">
             {tCard("photoTag")}
-          </span>
-        ) : null}
-        {item.condition === "NEW" ? (
-          <span className="absolute top-2 left-2 hidden rounded-full px-2.5 py-0.5 text-xs text-ok glass desktop:inline-block">
-            {condition}
           </span>
         ) : null}
       </div>
@@ -57,7 +53,14 @@ export function ListingCard({ item }: { item: SearchItem }) {
           <span className={`rounded-full px-2.5 py-0.5 text-xs ${conditionTone(item.condition)}`}>{condition}</span>
         </p>
         <p className="mt-1.5 hidden items-baseline justify-between gap-2 desktop:flex">
-          <span className="font-mono text-sm text-ink">{formatXaf(item.priceXaf)}</span>
+          <span className="flex items-baseline gap-2">
+            <span className="font-mono text-sm text-ink">{formatXaf(item.priceXaf)}</span>
+            {item.condition === "NEW" ? (
+              <span data-slot="cover-tag" className={`rounded-full px-2 py-px text-xs ${conditionTone(item.condition)}`}>
+                {condition}
+              </span>
+            ) : null}
+          </span>
           <span className="truncate text-xs text-muted">{item.store.name}</span>
         </p>
       </div>
