@@ -58,3 +58,19 @@ pnpm run test
 ## Rollback
 
 Revert the merge; no schema change, no migration.
+
+## Review findings
+
+### Round 1 — FAIL (security: PASS; tests vs spec: FAIL, 1 P1)
+
+- [ ] P1 spec.md:24,27 / plan.md traceability rows 1,4 — criteria 1 and 4 ticked with no end-to-end proof (rewrite forwarding the three Set-Cookie headers, `router.refresh()` re-rendering `PrivateSection`, /cart → /login → /cart) — fix: browser round trip at 390 and 1440 with a dev test account (now allowed by the user, e.g. `test.reader@binah.local`, password never committed), plus an HTTP-level check through the running web server (register/sign in, drop `access_token`, POST refresh via the web port, GET `/account` signed in); reword criterion 1 to the real behaviour (a later request carries the new cookies) if needed
+- [ ] P2 apps/api/src/identity/auth.controller.ts refresh() catch — any error (a 500 from a DB blip) clears all cookies — fix: clear only on the UNAUTHENTICATED ApiError; test with the store throwing
+- [ ] P2 auth.controller.ts refresh() `if (token) this.clear(res)` — hint present without refresh cookie is never cleared, every page fires a refused refresh — fix: clear the hint when the token is missing; update the `a missing one is a plain 401` test
+- [ ] P2 apps/api/src/identity/auth.service.ts grace-memo hit — returns cached pair without checking the session is still live (revoked by reuse detection) — fix: on a hit, check the family is not revoked, else unauthenticated()
+- [ ] P2 auth.service.ts logout — misses an in-flight rotation whose sessionId is not yet set — fix: evict by token id too, or await in-flight rotations
+- [ ] P2 apps/web session-refresh.tsx:12,29 — 8 s fallback to /login is a time guess, a slow successful refresh lands on /login — fix: start the fallback after the refresh transition settles (useTransition) or allow one renewed attempt per page load
+- [ ] P2 apps/api/test/identity/sessions.e2e-spec.ts:84-91 — afterAll deletes every `@example.com` user, cross-suite flakiness on the shared test DB — fix: per-file email prefix and delete by it (also in test/auth.e2e-spec.ts if it does the same)
+- [ ] P2 tasks.md:19 — user-only actions in prose without `## Human to-do` — fix: the browser check is now done by us; leave no prose-only user action
+- [ ] P2 sign-out has no confirmation Drawer/Dialog (board Compte-deconnexion-mobile) — fix: acceptable here per spec; add an explicit line to story 02-06's spec/tasks so it is not forgotten
+- [ ] P2 guard in layout only — fix: record in Decisions that pages carrying data must re-check auth next to the data (02-06 onward)
+- [ ] P2 refresh/logout under global 120/min only — fix: record the reason in Decisions (high-entropy token)
