@@ -1,6 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import {
   PasswordHasher,
+  RefreshTokenError,
   type TokenPair,
   TokenService,
 } from '@nestjs/authentication';
@@ -11,14 +12,30 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { toSessionUser } from './access-token.provider.js';
 import type { LoginDto, RegisterDto } from './auth.dto.js';
 import { deviceLabel } from './device-label.js';
+import { REFRESH_GRACE_MS } from './identity.config.js';
 import { LoginFailures } from './login-failures.js';
 import type { SessionUser } from './public/session-user.js';
-import { SessionStore } from './session.store.js';
+import { refreshTokenId, SessionStore } from './session.store.js';
 
 
 export interface SignedIn {
   user: SessionUser;
   tokens: TokenPair;
+}
+
+/** Any refused refresh: unknown, spent, revoked, expired. The reader signs in again. */
+export const unauthenticated = () =>
+  new ApiError(
+    HttpStatus.UNAUTHORIZED,
+    'UNAUTHENTICATED',
+    'Vous devez être connecté.',
+  );
+
+/** A rotation in flight or just done, keyed by the spent token's id. */
+interface Rotation {
+  sessionId: string | undefined;
+  startedAt: number;
+  result: Promise<SignedIn>;
 }
 
 const invalidCredentials = () =>
@@ -37,6 +54,13 @@ export class AuthService {
     private readonly sessions: SessionStore,
     private readonly failures: LoginFailures,
   ) {}
+
+  /**
+   * Rotations of the last `REFRESH_GRACE_MS`, in this process. Two tabs sending the
+   * same refresh token at once, or a retry right after, get the same successor: the
+   * library alone would take the second one for a theft and sign the reader out.
+   */
+  private readonly rotations = new Map<string, Rotation>();
 
   async register(
     { name, email, password }: RegisterDto,
@@ -93,6 +117,74 @@ export class AuthService {
       });
     }
     return this.signIn(toSessionUser(user), userAgent);
+  }
+
+  /**
+   * Spends the refresh token for a new pair (rotation). A token already spent, past the
+   * grace window, revokes its session (reuse); a token unused for 30 days, or of a
+   * revoked session or a deleted account, is refused. Every refusal is a 401.
+   */
+  async refresh(refreshToken: string | undefined): Promise<SignedIn> {
+    if (!refreshToken) throw unauthenticated();
+    const id = refreshTokenId(refreshToken);
+    const now = Date.now();
+    this.forgetOldRotations(now);
+    const recent = this.rotations.get(id);
+    if (recent && now - recent.startedAt <= REFRESH_GRACE_MS) return recent.result;
+
+    // Recorded before the first await: a second request arriving meanwhile waits on it.
+    const rotation: Rotation = { sessionId: undefined, startedAt: now, result: Promise.resolve(null as never) };
+    rotation.result = (async () => {
+      rotation.sessionId = (await this.sessions.getRefreshToken(id))?.familyId;
+      return this.rotate(refreshToken);
+    })();
+    this.rotations.set(id, rotation);
+    // A failure is not kept: a retry must be judged again, not answered from memory.
+    rotation.result.catch(() => {
+      if (this.rotations.get(id) === rotation) this.rotations.delete(id);
+    });
+    return rotation.result;
+  }
+
+  /** Signs this device out: revokes its session. Unknown or missing token: nothing, quietly. */
+  async logout(refreshToken: string | undefined): Promise<void> {
+    if (!refreshToken) return;
+    const sessionId = (
+      await this.sessions.getRefreshToken(refreshTokenId(refreshToken))
+    )?.familyId;
+    await this.tokens.revoke(refreshToken);
+    // A spent token inside its grace window must not hand the successor out any more.
+    for (const [key, rotation] of this.rotations)
+      if (sessionId && rotation.sessionId === sessionId)
+        this.rotations.delete(key);
+  }
+
+  private async rotate(refreshToken: string): Promise<SignedIn> {
+    let tokens: TokenPair;
+    try {
+      tokens = await this.tokens.refresh(refreshToken);
+    } catch (error) {
+      if (error instanceof RefreshTokenError) throw unauthenticated();
+      throw error;
+    }
+    const record = await this.sessions.getRefreshToken(
+      refreshTokenId(tokens.refreshToken),
+    );
+    const user =
+      record &&
+      (await this.prisma.user.findFirst({
+        where: { id: record.userId, deletedAt: null },
+      }));
+    if (!user) {
+      await this.tokens.revoke(tokens.refreshToken);
+      throw unauthenticated();
+    }
+    return { user: toSessionUser(user), tokens };
+  }
+
+  private forgetOldRotations(now: number): void {
+    for (const [key, rotation] of this.rotations)
+      if (now - rotation.startedAt > REFRESH_GRACE_MS) this.rotations.delete(key);
   }
 
   private async signIn(

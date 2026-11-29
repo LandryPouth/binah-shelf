@@ -11,6 +11,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { ACCESS_COOKIE, readCookie } from './auth-cookies.js';
 import { IDENTITY_CONFIG } from './identity.tokens.js';
 import {
+  ACCESS_TOKEN_CLOCK_TOLERANCE,
   type IdentityConfig,
   TOKEN_AUDIENCE,
   TOKEN_ISSUER,
@@ -41,6 +42,7 @@ export class AccessTokenCookieProvider extends AuthenticationProvider<
       key: config.accessTokenSecret,
       issuer: TOKEN_ISSUER,
       audience: TOKEN_AUDIENCE,
+      clockTolerance: ACCESS_TOKEN_CLOCK_TOLERANCE,
     });
     registry.registerProvider(this);
   }

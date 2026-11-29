@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
+import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { CatalogModule } from './catalog/catalog.module.js';
 import { clientIp, trustedHops } from './common/client-ip.js';
@@ -14,6 +15,8 @@ import { PrismaModule } from './prisma/prisma.module.js';
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
+    // Daily jobs (identity/session-cleanup.service.ts).
+    ScheduleModule.forRoot(),
     // 120 requests a minute per client; THROTTLE_LIMIT raises it for load scripts.
     // Per client (common/client-ip.ts): without it, every visitor coming through the web
     // server would share one bucket.
