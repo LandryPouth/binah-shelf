@@ -2,7 +2,9 @@ import { Module } from '@nestjs/common';
 import { AuthenticationModule } from '@nestjs/authentication';
 import { AccessTokenCookieProvider } from './access-token.provider.js';
 import { AuthController } from './auth.controller.js';
+import { AccountEmails } from './account-emails.service.js';
 import { AuthService } from './auth.service.js';
+import { MailModule } from '../common/mail/mail.module.js';
 import {
   ACCESS_TOKEN_TTL_SECONDS,
   readIdentityConfig,
@@ -13,6 +15,8 @@ import {
 } from './identity.config.js';
 import { IDENTITY_CONFIG } from './identity.tokens.js';
 import { LoginFailures } from './login-failures.js';
+import { MailRequestLimits } from './mail-request-limits.js';
+import { OneTimeTokens } from './one-time-tokens.js';
 import { SessionCleanup } from './session-cleanup.service.js';
 import { SessionStore } from './session.store.js';
 
@@ -22,6 +26,7 @@ import { SessionStore } from './session.store.js';
  */
 @Module({
   imports: [
+    MailModule,
     AuthenticationModule.forRootAsync({
       globalGuard: false,
       useFactory: () => ({
@@ -45,6 +50,9 @@ import { SessionStore } from './session.store.js';
     { provide: LoginFailures, useValue: new LoginFailures() },
     AccessTokenCookieProvider,
     AuthService,
+    OneTimeTokens,
+    { provide: MailRequestLimits, useValue: new MailRequestLimits() },
+    AccountEmails,
     SessionCleanup,
   ],
 })

@@ -80,6 +80,8 @@ Chargées avec `next/font/google`, jamais par `<link>`.
 | `radius-field` / `radius-button` | 14 px / 16 px |
 | `radius-tile` | 18 px (tuile du bento sur mobile ; `radius-dialog` sur desktop) |
 | `radius-cover` / `radius-cover-spine` | 5 px côté tranche ouverte / 2 px côté dos (`.cov` de `binah.css`) |
+| `radius-sheet` | 30 px (feuille de verre du formulaire, `.sheet` des planches Connexion) |
+| `radius-wall-spine` | 6 px (dos du mur de livres derrière la feuille, `.wall span` des planches Connexion) |
 | `radius-check` | 4 px (case à cocher) |
 | `breakpoint-mobile` | ≤ 700 px : Dialog → Drawer |
 | animations | `bs-fade`, `bs-pop`, `bs-up`, `bs-signet` (signet de la navigation) de `binah.css`, ≤ 240 ms, désactivées si `prefers-reduced-motion` |

@@ -21,5 +21,8 @@ export const signupSchema = z.object({
   password,
 });
 
+/** « Mot de passe oublié », same rule as `POST /v1/auth/password/forgot`. */
+export const forgotPasswordSchema = z.object({ email });
+
 export type LoginInput = z.infer<typeof loginSchema>;
 export type SignupInput = z.infer<typeof signupSchema>;

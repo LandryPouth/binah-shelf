@@ -72,6 +72,16 @@ export class AccessTokenCookieProvider extends AuthenticationProvider<
       throw new AuthenticationError('Unknown account', {
         code: 'invalid_token',
       });
+    // Issued before a password reset (story 02-04): the reset revoked its session, and
+    // the access token goes with it rather than living out its 15 minutes.
+    if (
+      user.credentialsChangedAt &&
+      (typeof claims.iat !== 'number' ||
+        claims.iat * 1000 < user.credentialsChangedAt.getTime())
+    )
+      throw new AuthenticationError('Access token predates a password change', {
+        code: 'invalid_token',
+      });
     return { user: toSessionUser(user), session: claims };
   }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loginSchema, signupSchema } from './accounts.ts';
+import { forgotPasswordSchema, loginSchema, signupSchema } from './accounts.ts';
 
 describe('account rules', () => {
   it('trims and lower-cases the email', () => {
@@ -14,5 +14,10 @@ describe('account rules', () => {
     expect(signupSchema.safeParse({ ...base, name: '   ' }).error?.issues[0]?.path).toEqual(['name']);
     expect(signupSchema.safeParse({ ...base, name: 'é'.repeat(81) }).success).toBe(false);
     expect(signupSchema.safeParse({ ...base, email: 'pas-un-email' }).error?.issues[0]?.path).toEqual(['email']);
+  });
+
+  it('« mot de passe oublié » wants a valid address, normalised like sign-in', () => {
+    expect(forgotPasswordSchema.parse({ email: ' A@Example.com ' }).email).toBe('a@example.com');
+    expect(forgotPasswordSchema.safeParse({ email: 'pas-un-email' }).success).toBe(false);
   });
 });

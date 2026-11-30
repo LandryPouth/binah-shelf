@@ -43,10 +43,17 @@ describe("seller and admin layouts gate by role on the server", () => {
   });
 
   it("the seller layout asks for SELLER or ADMIN on /seller; the admin layout for ADMIN on /admin", () => {
-    const seller = SellerLayout({ children: <p /> }) as ReactElement<{ section: string; roles: string[]; children: ReactElement }>;
+    const seller = SellerLayout({ children: <p /> }) as ReactElement<{
+      section: string;
+      roles: string[];
+      children: (user: ReturnType<typeof as>) => ReactElement<{ emailUnconfirmed: boolean }>;
+    }>;
     expect(seller.type).toBe(RoleSection);
     expect(seller.props).toMatchObject({ section: "/seller", roles: ["SELLER", "ADMIN"], space: "seller" });
-    expect(seller.props.children.type).toBe(SellerShell);
+    const shell = seller.props.children(as("SELLER"));
+    expect(shell.type).toBe(SellerShell);
+    expect(shell.props.emailUnconfirmed).toBe(false);
+    expect(seller.props.children({ ...as("SELLER"), emailVerified: false }).props.emailUnconfirmed).toBe(true);
     const admin = AdminLayout({ children: <p /> }) as ReactElement<{ section: string; roles: string[] }>;
     expect(admin.type).toBe(RoleSection);
     expect(admin.props).toMatchObject({ section: "/admin", roles: ["ADMIN"], space: "admin" });
