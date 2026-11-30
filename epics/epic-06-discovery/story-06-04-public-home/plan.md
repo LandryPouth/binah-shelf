@@ -29,6 +29,9 @@ Validation focus:
 ## Decisions
 
 - **One endpoint for the home** instead of four calls: one round trip on 3G, one cache entry.
+- **Arrivals and the example reuse `SearchItemDto`** (implementation): the web reuses the search's `ListingCard` (with a `tile` layout for the rail) instead of a second card for the same copy.
+- **The web asks `/v1/home` with its own client, not the visitor's** (implementation): the answer is the same for everyone and cached 60 s, so per-visitor throttling buys nothing; no cookie is forwarded.
+- **The week boundary is computed in TypeScript** (`weekStart`, Douala is UTC+1 without DST) and compared in memory on the ≤ 12 newest copies: testable at a chosen « now » without touching the database clock.
 - **Every data section has a drawn fallback** (vault rule *ui-never-empty*): the sections shrink to a real alternative, never a hole or zeros.
 
 ## Test Plan

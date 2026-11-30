@@ -139,6 +139,27 @@
         ]
       }
     },
+    "/v1/home": {
+      "get": {
+        "operationId": "HomeController_home",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Cached for 60 s (Cache-Control)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "home"
+        ]
+      }
+    },
     "/v1/auth/register": {
       "post": {
         "operationId": "AuthController_register",
@@ -665,6 +686,114 @@
           "shops",
           "next",
           "items"
+        ]
+      },
+      "HomeBookDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "example": "les-impatientes"
+          },
+          "title": {
+            "type": "string",
+            "example": "Les Impatientes"
+          },
+          "author": {
+            "type": "string",
+            "example": "Djaïli Amadou Amal"
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "author"
+        ]
+      },
+      "HomeArrivalsDto": {
+        "type": "object",
+        "properties": {
+          "thisWeek": {
+            "type": "boolean",
+            "description": "True: every item was published in the last 7 days (Africa/Douala calendar days, today included) and there are at least 4. False: the most recent copies, whatever their week"
+          },
+          "items": {
+            "description": "Copies in stock, one per book (its newest copy), newest first, at most 12",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchItemDto"
+            }
+          }
+        },
+        "required": [
+          "thisWeek",
+          "items"
+        ]
+      },
+      "HomeStoreDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "example": "page-237"
+          },
+          "name": {
+            "type": "string",
+            "example": "Page 237"
+          },
+          "district": {
+            "type": "string",
+            "example": "Bastos"
+          },
+          "inStock": {
+            "type": "number",
+            "description": "Copies in stock at this shop (always ≥ 1)",
+            "example": 12
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "district",
+          "inStock"
+        ]
+      },
+      "HomeDto": {
+        "type": "object",
+        "properties": {
+          "shelf": {
+            "description": "Up to 6 books in stock, most recently stocked first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HomeBookDto"
+            }
+          },
+          "arrivals": {
+            "$ref": "#/components/schemas/HomeArrivalsDto"
+          },
+          "example": {
+            "nullable": true,
+            "description": "A used copy in stock (one with a photo first), the example of « Le principe »; null when there is none",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SearchItemDto"
+              }
+            ]
+          },
+          "stores": {
+            "description": "Up to 6 shops with copies in stock, most copies first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HomeStoreDto"
+            }
+          }
+        },
+        "required": [
+          "shelf",
+          "arrivals",
+          "example",
+          "stores"
         ]
       },
       "RegisterDto": {
