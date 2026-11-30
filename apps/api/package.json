@@ -17,7 +17,10 @@
     "test:watch": "vitest",
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
     "generate:openapi": "tsc -p tsconfig.build.json && node --env-file-if-exists=.env dist/openapi/export.js",
-    "test:unit": "vitest run"
+    "test:unit": "vitest run",
+    "admin:grant": "tsx --env-file-if-exists=.env src/identity/scripts/grant-role.ts admin",
+    "seller:grant": "tsx --env-file-if-exists=.env src/identity/scripts/grant-role.ts seller",
+    "role:grant": "tsx --env-file-if-exists=.env src/identity/scripts/grant-role.ts"
   },
   "dependencies": {
     "@nestjs/authentication": "^0.1.8",
@@ -55,6 +58,7 @@
     "@vitest/coverage-v8": "^5.1.2",
     "oxlint": "^1.95.0",
     "oxlint-tsgolint": "^7.0.2009",
+    "path-to-regexp": "^8.4.2",
     "prettier": "^3.10.1",
     "prisma": "^7.10.1",
     "source-map-support": "^0.5.21",

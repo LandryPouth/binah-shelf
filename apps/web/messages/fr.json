@@ -102,6 +102,18 @@
       "title": "Cette page a été rangée ailleurs.",
       "description": "Le lien est peut-être ancien, ou le livre a été retiré par la boutique."
     },
+    "forbidden": {
+      "label": "Accès réservé · 403",
+      "seller": {
+        "title": "Cet espace est réservé aux libraires.",
+        "description": "Votre compte est un compte lecteur. L’espace vendeur s’ouvre quand la boutique d’un libraire est validée par l’équipe Binah Shelf.",
+        "soon": "L’ouverture des boutiques en ligne arrive bientôt."
+      },
+      "admin": {
+        "title": "Cet espace est réservé à l’équipe Binah Shelf.",
+        "description": "Votre compte n’y a pas accès. Si vous faites partie de l’équipe, demandez à l’équipe technique de Binah Shelf de vous l’ouvrir."
+      }
+    },
     "error": {
       "label": "Erreur serveur",
       "title": "Quelque chose a coincé de notre côté.",

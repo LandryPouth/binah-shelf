@@ -14,7 +14,8 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/components/shell/client-messages", () => ({ ClientMessages: ({ children }: { children: React.ReactNode }) => children }));
 
 const { ReaderShell } = await import("@/components/shell/reader-shell");
-const { default: SellerLayout } = await import("@/app/(seller)/seller/layout");
+// The seller layout gates by role first (role-gate.test.tsx); its frame is SellerShell.
+const { SellerShell } = await import("@/components/shell/seller-shell");
 
 const READER = { name: "Aïcha Ngono" };
 const ACCOUNT = "Mon compte, Aïcha Ngono";
@@ -180,7 +181,7 @@ describe("reader shell", () => {
 describe("seller shell", () => {
   it("seller routes use seller nav", async () => {
     pathname.mockReturnValue("/seller/stock");
-    renderWithIntl(<SellerLayout>page</SellerLayout>);
+    renderWithIntl(<SellerShell>page</SellerShell>);
     expect(screen.getByRole("navigation", { name: "Espace vendeur" })).toBeInTheDocument();
     expect(screen.queryByRole("navigation", { name: "Principale" })).not.toBeInTheDocument();
     expect(screen.queryByRole("navigation", { name: "Navigation mobile" })).not.toBeInTheDocument();

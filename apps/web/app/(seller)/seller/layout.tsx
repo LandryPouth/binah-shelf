@@ -1,25 +1,21 @@
-import { BackToTop } from "@binah/ui/components/back-to-top";
-import { SkipLink } from "@binah/ui/components/skip-link";
-import { cn } from "@binah/ui/lib/utils";
-import { useTranslations } from "next-intl";
-import { ClientMessages } from "@/components/shell/client-messages";
-import { pageFrame } from "@/components/shell/reader-shell";
-import { OfflineNotice } from "@/components/shell/offline-notice";
-import { SellerTabBar, SellerTopNav } from "@/components/shell/seller-navigation";
+import type { Metadata } from "next";
+import { RoleSection } from "@/components/auth/role-section";
+import { SellerShell } from "@/components/shell/seller-shell";
+import { routes } from "@/lib/navigation";
 
-/** Every /seller/* route: the seller navigation replaces the reader's. */
+// The seller space is private: never indexed, « réservé » state included.
+export const metadata: Metadata = { robots: { index: false, follow: false } };
+
+/**
+ * Every /seller/* route, for sellers and admins only. This layout check is UX; the real
+ * one is `@Roles` on each seller API route, and a seller page shows only data fetched
+ * from those routes with the visitor's cookies (RULES.md). Anyone else signed in sees
+ * the « réservé aux libraires » state, without the seller navigation.
+ */
 export default function SellerLayout({ children }: { children: React.ReactNode }) {
-  const shell = useTranslations("shell");
   return (
-    <ClientMessages segment="seller">
-      <SkipLink label={shell("skip")} />
-      <SellerTopNav />
-      <main id="contenu" className={cn(pageFrame, "pb-[calc(110px+env(safe-area-inset-bottom))] desktop:pb-24")}>
-        {children}
-      </main>
-      <BackToTop label={shell("backToTop")} />
-      <OfflineNotice />
-      <SellerTabBar />
-    </ClientMessages>
+    <RoleSection section={routes.seller} roles={["SELLER", "ADMIN"]} space="seller">
+      <SellerShell>{children}</SellerShell>
+    </RoleSection>
   );
 }

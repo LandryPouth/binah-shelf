@@ -74,3 +74,24 @@ function pagePath(raw: string | null, section: string): string {
   const pathname = path.split(/[?#]/)[0]!;
   return pathname === section || pathname.startsWith(`${section}/`) ? path : section;
 }
+
+export type Role = SessionUser["role"];
+
+export type RoleAccess =
+  | { kind: "allowed"; user: SessionUser }
+  | { kind: "refresh"; next: string }
+  | { kind: "forbidden"; user: SessionUser };
+
+/**
+ * The gate of the seller and admin spaces, called by their layouts. Signed out: as
+ * `requireSession` (refresh, or `/login?next=…`). Signed in without one of `roles`:
+ * `forbidden`, and the layout shows the full-height « réservé » state instead of the
+ * space. This is UX only: every seller and admin API route carries its own `@Roles`.
+ */
+export async function requireRole(section: string, roles: readonly Role[]): Promise<RoleAccess> {
+  const access = await requireSession(section);
+  if (!access.user) return { kind: "refresh", next: access.next };
+  return roles.includes(access.user.role)
+    ? { kind: "allowed", user: access.user }
+    : { kind: "forbidden", user: access.user };
+}
