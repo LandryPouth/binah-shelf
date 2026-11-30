@@ -5,7 +5,7 @@ import { cn } from "@binah/ui/lib/utils";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useMemo, useSyncExternalStore } from "react";
-import { searchHref } from "@/lib/home";
+import { searchHref } from "@/lib/search";
 import { clearRecentSearches, parseRecentSearches, recentSearchesSnapshot, subscribeRecentSearches } from "@/lib/recent-searches";
 
 /**

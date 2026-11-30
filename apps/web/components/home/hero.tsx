@@ -17,6 +17,8 @@ const CHIPS = ["school", "cameroon", "selfHelp", "comics", "english"] as const;
  */
 export function Hero({ shelf, failed }: { shelf: HomeBook[] | null; failed: boolean }) {
   const t = useTranslations("home.hero");
+  const tNav = useTranslations("nav");
+  const tLive = useTranslations("liveSearch");
   return (
     <section aria-labelledby="accueil-titre" className="relative isolate">
       {/* The lamp behind the hero, clipped to the page's width (gutters included) so it never widens the page. */}
@@ -39,7 +41,18 @@ export function Hero({ shelf, failed }: { shelf: HomeBook[] | null; failed: bool
         <div className="desktop:pb-2.5">
           <p className="max-w-[470px] text-[17px] leading-[1.55] text-ink-2">{t("lede")}</p>
           <search className="mt-[26px] block">
-            <HeroSearch label={t("searchLabel")} placeholder={t("placeholder")} submit={t("submit")} />
+            <HeroSearch
+              labels={{
+                title: tNav("search"),
+                label: t("searchLabel"),
+                placeholder: t("placeholder"),
+                submit: t("submit"),
+                submitLabel: tNav("search"),
+                clearLabel: tNav("searchClear"),
+                closeLabel: tNav("searchClose"),
+                hint: tLive("hint"),
+              }}
+            />
           </search>
           <nav aria-label={t("chipsLabel")} className="mt-4 flex flex-wrap gap-2">
             {CHIPS.map((chip) => (

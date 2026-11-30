@@ -282,7 +282,6 @@
     },
     "idle": {
       "title": "Chercher",
-      "hint": "Un titre, un auteur, une matière… ou une simple envie.",
       "suggestions": "Suggestions",
       "chips": {
         "school": {
@@ -445,6 +444,7 @@
   },
   "liveSearch": {
     "list": "Résultats pour « {query} »",
+    "hint": "Un titre, un auteur, une matière… ou une simple envie.",
     "books": "Livres",
     "authors": "{count, plural, one {Auteur} other {Auteurs}}",
     "byline": "{author} · chez {shop}",

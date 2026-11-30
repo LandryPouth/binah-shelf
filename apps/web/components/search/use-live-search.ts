@@ -8,9 +8,8 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useMemo } from "react";
 import { initialsOf } from "@/lib/initials";
-import { searchHref } from "@/lib/home";
 import { addRecentSearch } from "@/lib/recent-searches";
-import { listingHref, suggestListings } from "@/lib/search";
+import { listingHref, searchHref, suggestListings } from "@/lib/search";
 
 /** The browser's client of the API, on the site's own origin (`/api`, next.config rewrites). */
 const browserApi = createApiClient("/api");

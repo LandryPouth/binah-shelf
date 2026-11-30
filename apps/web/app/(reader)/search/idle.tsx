@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { RecentSearches } from "@/components/search/recent-searches";
 import { ClientMessages } from "@/components/shell/client-messages";
-import { searchHref } from "@/lib/home";
+import { searchHref } from "@/lib/search";
 
 /**
  * The board's three rows of suggestions (Recherche-mobile, idle part), each opening its
@@ -28,13 +28,14 @@ const ROWS = [
  */
 export function SearchIdle() {
   const t = useTranslations("search.idle");
+  const tLive = useTranslations("liveSearch");
   return (
     <section aria-labelledby="chercher-titre" className="mx-auto w-full max-w-6xl">
       <header className="pt-6 desktop:pt-4">
         <h1 id="chercher-titre" className="font-serif text-[58px] leading-[0.9] font-normal tracking-[-0.02em] text-ink desktop:text-7xl">
           {t("title")}
         </h1>
-        <p className="mt-2.5 max-w-[280px] text-sm text-muted desktop:max-w-none desktop:text-base">{t("hint")}</p>
+        <p className="mt-2.5 max-w-[280px] text-sm text-muted desktop:max-w-none desktop:text-base">{tLive("hint")}</p>
       </header>
       <nav
         aria-label={t("suggestions")}

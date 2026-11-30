@@ -1,8 +1,10 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { useState } from "react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setViewport } from "../test/viewport.ts";
 import { LiveSearch, type LiveSearchAnswer, type LiveSearchSource } from "./live-search.tsx";
+import { SearchDrawer } from "./search-drawer.tsx";
 import { TopNav } from "./top-nav.tsx";
 
 const books = ["Ville cruelle", "Le Pauvre Christ de Bomba", "Mission terminée", "Perpétue"].map((title, index) => ({
@@ -231,18 +233,61 @@ describe("LiveSearch requests", () => {
   });
 });
 
-describe("LiveSearch on a phone", () => {
+describe("SearchDrawer on a phone", () => {
   beforeEach(() => setViewport(390));
 
-  it("the results sit in a drawer with « Voir les N résultats » as its foot, books only", async () => {
+  const labels = {
+    title: "Rechercher",
+    label: "Rechercher un livre",
+    placeholder: "Que voulez-vous lire ?",
+    submitLabel: "Rechercher",
+    clearLabel: "Effacer la recherche",
+    closeLabel: "Fermer la recherche",
+    hint: "Un titre, un auteur, une matière… ou une simple envie.",
+  };
+
+  function Harness({ live }: { live: LiveSearchSource }) {
+    const [open, setOpen] = useState(false);
+    return (
+      <>
+        <button type="button" onClick={() => setOpen(true)}>
+          Ouvrir
+        </button>
+        <SearchDrawer open={open} onOpenChange={setOpen} source={live} action="/search" labels={labels} />
+      </>
+    );
+  }
+
+  it("the trigger opens the drawer: field focused at its top, the results right under it, books only", async () => {
     const user = userEvent.setup();
-    render(<Field live={source()} />);
-    await user.type(screen.getByRole("combobox"), "mongo");
-    const list = await screen.findByRole("listbox");
-    expect(list.closest("[data-slot='live-search-drawer']")).not.toBeNull();
-    expect(screen.getAllByRole("option")).toHaveLength(4);
-    expect(screen.getByRole("link", { name: "Voir les 37 résultats" })).toHaveAttribute("href", "/search?q=mongo");
-    expect(screen.getByRole("combobox")).toHaveFocus();
+    render(<Harness live={source()} />);
+    await user.click(screen.getByRole("button", { name: "Ouvrir" }));
+    const drawer = await screen.findByRole("dialog", { name: "Rechercher" });
+    expect(drawer).toHaveAttribute("data-overlay-mode", "drawer");
+    const input = within(drawer).getByRole("combobox", { name: "Rechercher un livre" });
+    await waitFor(() => expect(input).toHaveFocus());
+    // Before an answer, never an empty box: the hint.
+    expect(within(drawer).getByText(labels.hint)).toBeInTheDocument();
+    await user.type(input, "mongo");
+    const list = await within(drawer).findByRole("listbox", { name: "Résultats pour « mongo »" });
+    // Under the field, in the drawer's flow (not a dropdown, not a portal of its own).
+    expect(input.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(list.closest("[data-slot=live-search-results]")).not.toBeNull();
+    expect(within(list).getAllByRole("option")).toHaveLength(4);
+    expect(within(drawer).getByRole("link", { name: "Voir les 37 résultats" })).toHaveAttribute("href", "/search?q=mongo");
+    expect(input.closest("form")).toHaveAttribute("action", "/search");
+    expect(input).toHaveFocus();
+  });
+
+  it("Escape closes the drawer and gives the focus back to the trigger", async () => {
+    const user = userEvent.setup();
+    render(<Harness live={source()} />);
+    const trigger = screen.getByRole("button", { name: "Ouvrir" });
+    await user.click(trigger);
+    const drawer = await screen.findByRole("dialog", { name: "Rechercher" });
+    await waitFor(() => expect(within(drawer).getByRole("combobox")).toHaveFocus());
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(trigger).toHaveFocus());
   });
 });
 
@@ -280,18 +325,23 @@ describe("TopNav with the live search", () => {
     expect(input).not.toHaveFocus();
   });
 
-  it("at 390 px, the search icon unfolds the field in the bar; the chevron folds it", async () => {
+  it("at 390 px, the search icon is only a trigger: it opens the search drawer with the field inside", async () => {
     setViewport(390);
     const user = userEvent.setup();
     render(<TopNav {...props} search={{ ...search, live: source() }} />);
-    const form = screen.getByRole("search", { hidden: true });
-    expect(form.className).toMatch(/(^|\s)hidden(\s|$)/);
-    await user.click(screen.getByRole("link", { name: "Rechercher" }));
-    expect(form.className).toMatch(/(^|\s)flex(\s|$)/);
-    const input = screen.getByRole("combobox", { name: "Rechercher un livre" });
-    expect(input).toHaveFocus();
-    expect(screen.queryByRole("link", { name: "Accueil" })?.closest("div")?.className).toMatch(/(^|\s)hidden(\s|$)/);
-    await user.click(screen.getByRole("button", { name: "Fermer la recherche" }));
-    expect(form.className).toMatch(/(^|\s)hidden(\s|$)/);
+    const icon = screen.getByRole("link", { name: "Rechercher" });
+    // Without JavaScript it is still the search page.
+    expect(icon).toHaveAttribute("href", "/search");
+    expect(icon).toHaveAttribute("aria-haspopup", "dialog");
+    await user.click(icon);
+    const drawer = await screen.findByRole("dialog", { name: "Rechercher" });
+    const input = within(drawer).getByRole("combobox", { name: "Rechercher un livre" });
+    await waitFor(() => expect(input).toHaveFocus());
+    await user.type(input, "mongo");
+    expect(await within(drawer).findByRole("listbox", { name: "Résultats pour « mongo »" })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    // Closed: vaul keeps it mounted in its closed state for the exit animation.
+    await waitFor(() => expect(screen.queryByRole("dialog")?.getAttribute("data-state") ?? "closed").toBe("closed"));
+    await waitFor(() => expect(icon).toHaveFocus());
   });
 });

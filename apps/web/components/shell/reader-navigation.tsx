@@ -24,6 +24,7 @@ export function ReaderTopNav({ user = null }: { user?: ShellUser | null }) {
   const params = useSearchParams();
   const search = params.toString();
   const live = useLiveSearchSource();
+  const tLive = useTranslations("liveSearch");
   return (
     <TopNav
       linkAs={Link}
@@ -43,6 +44,7 @@ export function ReaderTopNav({ user = null }: { user?: ShellUser | null }) {
         submitLabel: t("search"),
         clearLabel: t("searchClear"),
         closeLabel: t("searchClose"),
+        hint: tLive("hint"),
         live,
         // Read like the results' heading (trimmed, same bounds), so the bar shows only what the page searched.
         value: pathname === routes.search ? (searchQueryText(params.get("q")) ?? "") : "",

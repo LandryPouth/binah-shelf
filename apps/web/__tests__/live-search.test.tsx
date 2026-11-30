@@ -145,18 +145,35 @@ describe("the hero's search at 1440 px", () => {
 describe("the live search at 390 px", () => {
   beforeEach(() => setViewport(390));
 
-  it("the bar's search icon unfolds the field; results in a drawer with « Voir les N résultats »", async () => {
+  it("the bar's search icon and the hero's field are triggers: each opens the drawer, field focused, results under it", async () => {
     const user = userEvent.setup();
-    render(withIntl(<ReaderTopNav />));
-    await user.click(screen.getByRole("link", { name: "Rechercher" }));
-    const field = screen.getByRole("combobox", { name: "Rechercher un livre, un auteur, un ISBN" });
-    expect(field).toHaveFocus();
+    const view = render(withIntl(<ReaderTopNav />));
+    const icon = screen.getByRole("link", { name: "Rechercher" });
+    await user.click(icon);
+    let drawer = await screen.findByRole("dialog", { name: "Rechercher" });
+    let field = within(drawer).getByRole("combobox", { name: "Rechercher un livre, un auteur, un ISBN" });
+    await waitFor(() => expect(field).toHaveFocus());
+    expect(within(drawer).getByText("Un titre, un auteur, une matière… ou une simple envie.")).toBeInTheDocument();
     await user.type(field, "mongo");
-    const list = await screen.findByRole("listbox");
-    expect(list.closest("[data-slot=live-search-drawer]")).not.toBeNull();
-    expect(screen.getByRole("link", { name: "Voir les 37 résultats" })).toHaveAttribute("href", "/search?q=mongo");
-    await user.click(screen.getByRole("button", { name: "Fermer la recherche" }));
-    expect(screen.getByRole("link", { name: "Rechercher" })).toBeInTheDocument();
+    const list = await within(drawer).findByRole("listbox", { name: "Résultats pour « mongo »" });
+    expect(within(list).getAllByRole("option")).toHaveLength(4);
+    expect(within(drawer).getByRole("link", { name: "Voir les 37 résultats" })).toHaveAttribute("href", "/search?q=mongo");
+    expect(field.closest("form")).toHaveAttribute("action", "/search");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(icon).toHaveFocus());
+    view.unmount();
+
+    // The home's hero field: on a phone a trigger too, which links to /search without JavaScript.
+    render(withIntl(<Hero shelf={null} failed={false} />));
+    const trigger = screen.getByRole("link", { name: "Rechercher un livre" });
+    expect(trigger).toHaveAttribute("href", "/search");
+    expect(trigger).toHaveAttribute("aria-haspopup", "dialog");
+    await user.click(trigger);
+    drawer = await screen.findByRole("dialog", { name: "Rechercher" });
+    field = within(drawer).getByRole("combobox", { name: "Rechercher un livre" });
+    await waitFor(() => expect(field).toHaveFocus());
+    await user.type(field, "mongo");
+    expect(await within(drawer).findByRole("listbox", { name: "Résultats pour « mongo »" })).toBeInTheDocument();
   });
 
   it("idle page chips and recent searches, storage blocked", async () => {

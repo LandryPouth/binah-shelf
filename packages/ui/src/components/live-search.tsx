@@ -4,19 +4,14 @@ import {
   useCallback,
   useEffect,
   useId,
-  useLayoutEffect,
   useRef,
   useState,
   type FocusEvent,
   type FormEvent,
   type KeyboardEvent,
-  type MouseEvent,
   type ReactElement,
-  type ReactNode,
 } from "react";
-import { createPortal } from "react-dom";
 import { useIsDesktop } from "../hooks/use-is-desktop.ts";
-import { useKeyboardInset } from "../hooks/use-keyboard-open.ts";
 import { focusRing } from "../lib/focus.ts";
 import type { LinkComponent } from "../lib/link.ts";
 import { cn } from "../lib/utils.ts";
@@ -31,9 +26,9 @@ import { Popover, PopoverAnchor } from "./popover.tsx";
  * - Desktop (> 700 px): a wide dropdown under the field (a `Popover`): « Livres » rows,
  *   « Auteur » rows beside them, and the foot « Voir les N résultats pour « q » » with the
  *   « Entrée ↵ » hint.
- * - Mobile (≤ 700 px): the results sit in a drawer between the field and the keyboard
- *   (visual viewport), « Voir les N résultats » as its foot button. The drawer is not modal:
- *   the field keeps the focus and the keyboard stays up while the reader types.
+ * - Mobile (≤ 700 px, `inline`): the results are drawn right under the field, inside the
+ *   search drawer (`SearchDrawer`), « Voir les N résultats » as their foot button. The
+ *   fields of the page are only triggers there (decision of 30/11/2026).
  *
  * The field is an ARIA combobox: ↑/↓ move through the rows (`aria-activedescendant`, the
  * focus stays in the field), Enter opens the active row or, with none, submits the form
@@ -182,12 +177,17 @@ type Option = { id: string; href: string; kind: "book" | "author"; search?: stri
 export type LiveSearchProps = {
   source: LiveSearchSource;
   /** Where the desktop dropdown lines up with the field. */
-  align?: "start" | "center";
+  align?: "start" | "center" | "end";
+  /**
+   * The results right under the field, in the flow (the phone's search drawer), instead of
+   * the desktop dropdown. Shown while there is an answer, the field having the focus or not.
+   */
+  inline?: boolean;
   /** Renders the field's form (one element: the dropdown is anchored to it). */
   children: (field: LiveSearchField) => ReactElement;
 };
 
-export function LiveSearch({ source, align = "center", children }: LiveSearchProps) {
+export function LiveSearch({ source, align = "center", inline = false, children }: LiveSearchProps) {
   const desktop = useIsDesktop();
   const id = useId();
   const listId = `${id}-list`;
@@ -200,14 +200,15 @@ export function LiveSearch({ source, align = "center", children }: LiveSearchPro
   const [active, setActive] = useState(-1);
   const query = source.read(text);
   const { answer, pending } = useLiveAnswer(query, source.fetch, source.delay);
-  const open = focused && !dismissed && query !== null && answer !== null;
+  const open = (inline || focused) && !dismissed && query !== null && answer !== null;
+  // The board's dropdown (« Livres » and « Auteur ») on a computer; the drawer's list (« Livres » only, board Recherche-live-mobile) inline.
+  const wide = desktop && !inline;
   const stale = pending || (answer !== null && answer.query !== query);
 
-  // Mobile shows the board's « Livres » only; desktop adds the authors beside them.
   const options: Option[] = answer
     ? [
         ...answer.books.map((book) => ({ id: book.id, href: book.href, kind: "book" as const })),
-        ...(desktop ? answer.authors.map((author) => ({ id: author.id, href: author.href, kind: "author" as const, search: author.name })) : []),
+        ...(wide ? answer.authors.map((author) => ({ id: author.id, href: author.href, kind: "author" as const, search: author.name })) : []),
       ]
     : [];
   const activeOption = open && active >= 0 ? options[active] : undefined;
@@ -290,7 +291,7 @@ export function LiveSearch({ source, align = "center", children }: LiveSearchPro
   const results = answer ? (
     <Results
       answer={answer}
-      desktop={desktop}
+      wide={wide}
       listId={listId}
       optionId={optionId}
       active={open ? active : -1}
@@ -308,6 +309,25 @@ export function LiveSearch({ source, align = "center", children }: LiveSearchPro
       setActive={setActive}
     />
   ) : null;
+
+  const status = (
+    <span aria-live="polite" role="status" className="sr-only">
+      {answer && query !== null && !pending ? source.labels.announce(answer.total, answer.query) : ""}
+    </span>
+  );
+
+  if (inline)
+    return (
+      <>
+        {children(field)}
+        {open ? (
+          <div data-slot="live-search-results" className="mt-3 min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            {results}
+          </div>
+        ) : null}
+        {status}
+      </>
+    );
 
   return (
     <>
@@ -330,7 +350,7 @@ export function LiveSearch({ source, align = "center", children }: LiveSearchPro
                 if (target && anchor.current?.contains(target)) event.preventDefault();
                 else close();
               }}
-              // A press inside keeps the focus in the field (the keyboard stays, the row's link still opens).
+              // A press inside keeps the focus in the field (the row's link still opens).
               onMouseDown={(event) => event.preventDefault()}
               data-slot="live-search"
               className="z-50 flex w-[min(760px,calc(100vw-48px))] flex-col rounded-dialog text-ink outline-hidden glass-panel data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:slide-in-from-top-2 motion-reduce:animate-none"
@@ -340,70 +360,14 @@ export function LiveSearch({ source, align = "center", children }: LiveSearchPro
           </PopoverPrimitive.Portal>
         ) : null}
       </Popover>
-      {!desktop && open ? (
-        <MobileDrawer anchor={anchor} onMouseDown={(event) => event.preventDefault()}>
-          {results}
-        </MobileDrawer>
-      ) : null}
-      <span aria-live="polite" role="status" className="sr-only">
-        {answer && query !== null && !pending ? source.labels.announce(answer.total, answer.query) : ""}
-      </span>
+      {status}
     </>
-  );
-}
-
-/**
- * The phone's drawer: from just under the field down to the keyboard's top edge, both read
- * from the visual viewport, so it follows the keyboard and a rotation. In a portal: the
- * bar's glass (a backdrop filter) would otherwise hold a fixed element inside it.
- */
-function MobileDrawer({
-  anchor,
-  onMouseDown,
-  children,
-}: {
-  anchor: { current: HTMLElement | null };
-  onMouseDown: (event: MouseEvent) => void;
-  children: ReactNode;
-}) {
-  const keyboard = useKeyboardInset();
-  const [top, setTop] = useState<number | null>(null);
-  useLayoutEffect(() => {
-    const measure = () => {
-      const rect = anchor.current?.getBoundingClientRect();
-      setTop(rect ? Math.round(rect.bottom + 8) : null);
-    };
-    measure();
-    const viewport = window.visualViewport;
-    viewport?.addEventListener("resize", measure);
-    viewport?.addEventListener("scroll", measure);
-    window.addEventListener("scroll", measure, { passive: true });
-    window.addEventListener("resize", measure);
-    return () => {
-      viewport?.removeEventListener("resize", measure);
-      viewport?.removeEventListener("scroll", measure);
-      window.removeEventListener("scroll", measure);
-      window.removeEventListener("resize", measure);
-    };
-  }, [anchor, keyboard]);
-  if (top === null) return null;
-  return createPortal(
-    <div
-      data-slot="live-search-drawer"
-      onMouseDown={onMouseDown}
-      style={{ top, bottom: keyboard }}
-      className="fixed inset-x-0 z-50 flex flex-col overflow-hidden rounded-t-drawer pt-2.5 text-ink shadow-dialog glass-panel"
-    >
-      <span aria-hidden="true" className="mx-auto mb-2 h-1 w-10 shrink-0 rounded-full bg-line" />
-      {children}
-    </div>,
-    document.body,
   );
 }
 
 function Results({
   answer,
-  desktop,
+  wide,
   listId,
   optionId,
   active,
@@ -415,7 +379,8 @@ function Results({
   setActive,
 }: {
   answer: LiveSearchAnswer;
-  desktop: boolean;
+  /** The desktop dropdown; otherwise the drawer's list. */
+  wide: boolean;
   listId: string;
   optionId: (index: number) => string;
   active: number;
@@ -428,7 +393,7 @@ function Results({
 }) {
   const { labels } = source;
   const A = source.linkAs ?? "a";
-  const authors = desktop ? answer.authors : [];
+  const authors = wide ? answer.authors : [];
   const headingBooks = `${listId}-books`;
   const headingAuthors = `${listId}-authors`;
   const allHref = source.resultsHref(answer.query);
@@ -437,7 +402,7 @@ function Results({
 
   if (answer.total === 0)
     return (
-      <div className="flex flex-col gap-3 px-6 py-6 desktop:px-7">
+      <div className={cn("flex flex-col gap-3", wide ? "px-7 py-6" : "px-[18px] py-4")}>
         <p className="text-[15px] text-ink-2">{labels.empty(answer.query)}</p>
         <button
           type="button"
@@ -458,8 +423,9 @@ function Results({
         aria-busy={stale || undefined}
         data-stale={stale ? "" : undefined}
         className={cn(
-          "min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-2 transition-opacity duration-150 motion-reduce:transition-none desktop:grid desktop:gap-6 desktop:px-4 desktop:pt-4",
-          authors.length > 0 && "desktop:grid-cols-[minmax(0,1fr)_248px]",
+          "transition-opacity duration-150 motion-reduce:transition-none",
+          wide ? "grid min-h-0 gap-6 overflow-y-auto px-4 pt-4 pb-2" : "px-2 pb-1",
+          authors.length > 0 && "grid-cols-[minmax(0,1fr)_248px]",
           stale && "opacity-55",
         )}
       >
@@ -494,7 +460,7 @@ function Results({
           ))}
         </div>
         {authors.length > 0 ? (
-          <div role="group" aria-labelledby={headingAuthors} className="mt-2 desktop:mt-0">
+          <div role="group" aria-labelledby={headingAuthors}>
             <span id={headingAuthors} className="block px-3 pt-1 pb-2 text-[11.5px] font-semibold tracking-[0.12em] text-muted uppercase">
               {labels.authors(authors.length)}
             </span>
@@ -528,7 +494,7 @@ function Results({
           </div>
         ) : null}
       </div>
-      {desktop ? (
+      {wide ? (
         <A
           href={allHref}
           onClick={onSeeAll}
@@ -542,7 +508,7 @@ function Results({
           <kbd className="shrink-0 rounded-md bg-mist px-2 py-0.5 font-mono text-xs text-muted">{labels.enterHint}</kbd>
         </A>
       ) : (
-        <div className="shrink-0 px-[18px] pt-2.5 pb-3.5">
+        <div className="px-[18px] pt-2.5 pb-3.5">
           <A
             href={allHref}
             onClick={onSeeAll}

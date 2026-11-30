@@ -1,7 +1,4 @@
-"use client";
-
 import type { ReactNode } from "react";
-import { useKeyboardOpen } from "../hooks/use-keyboard-open.ts";
 import { focusRing } from "../lib/focus.ts";
 import { cn } from "../lib/utils.ts";
 import type { LinkComponent } from "../lib/link.ts";
@@ -12,9 +9,7 @@ import { Signet, currentAttr, countPillClass, signetLabelClass } from "./signet.
  * sellers, "signet" version of 27/11): five items, the current one marked
  * `aria-current="page"` with the signet and a serif italic label, an optional count
  * pill in the accent. Fixed at the bottom above the safe area, hidden from 701 px
- * where the top bar carries the navigation. Readers and sellers share it. While a phone's
- * keyboard is up the bar steps aside (`data-keyboard`, invisible and out of the tab order),
- * and comes back when the keyboard goes down (story 06-05).
+ * where the top bar carries the navigation. Readers and sellers share it.
  */
 export type TabBarItem = {
   key: string;
@@ -38,11 +33,9 @@ export type TabBarProps = {
 };
 
 export function TabBar({ items, active, label, currentPath, linkAs: A = "a" }: TabBarProps) {
-  const keyboard = useKeyboardOpen();
   return (
     <nav
       data-slot="tab-bar"
-      data-keyboard={keyboard ? "" : undefined}
       aria-label={label}
       className={cn(
         // A floating pill, 16 px off the screen's edges, no wider than a phone (user, 2026-11-30).
@@ -54,8 +47,6 @@ export function TabBar({ items, active, label, currentPath, linkAs: A = "a" }: T
         // The footer fills the screen: the tab bar slides away, and comes back on focus.
         "transition-[translate] duration-300 motion-reduce:transition-none",
         "[html[data-footer-on]_&]:translate-y-[calc(100%+2rem+env(safe-area-inset-bottom))] [html[data-footer-on]_&]:focus-within:translate-y-0",
-        // The keyboard is up: hidden at once, nothing to slide behind the keyboard.
-        keyboard && "invisible",
         "desktop:hidden",
       )}
     >

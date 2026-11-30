@@ -1,8 +1,7 @@
 "use client";
 
-import { ChevronLeftIcon, XIcon } from "lucide-react";
+import { XIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { flushSync } from "react-dom";
 import { heroSearchField, useHeroSearchPassed } from "../hooks/use-hero-search.ts";
 import { useSlashFocus } from "../hooks/use-slash-focus.ts";
 import { focusRing } from "../lib/focus.ts";
@@ -11,6 +10,7 @@ import type { LinkComponent } from "../lib/link.ts";
 import { BarFrame } from "./bar-frame.tsx";
 import { LiveSearch, type LiveSearchField, type LiveSearchSource } from "./live-search.tsx";
 import { Logo } from "./logo.tsx";
+import { SearchDrawer } from "./search-drawer.tsx";
 import { CartIcon, PersonIcon, SearchIcon, ShelfIcon } from "./nav-icons.tsx";
 import { Signet, barLinkClass, countPillClass, currentAttr, signetLabelClass } from "./signet.tsx";
 
@@ -35,12 +35,12 @@ import { Signet, barLinkClass, countPillClass, currentAttr, signetLabelClass } f
  * search stays hidden (`aria-hidden`, `inert`) until the hero search has gone under the
  * bar, and « / » goes to the hero's meanwhile.
  *
- * Mobile keeps the logo, a search icon and the cart, without the capsule's surface. The
- * search icon unfolds the field inside the bar (a back chevron folds it again); without
- * JavaScript it is a link to the search page.
+ * Mobile keeps the logo, a search icon and the cart, without the capsule's surface.
  *
- * `search.live` (story 06-05): the results show while the reader types, a dropdown under
- * the field on a computer and a drawer above the keyboard on a phone (`LiveSearch`).
+ * `search.live` (story 06-05): on a computer the results show in a dropdown under the field
+ * while the reader types (`LiveSearch`); on a phone the search icon only opens the search
+ * drawer, the field and its results inside (`SearchDrawer`). Without JavaScript the icon is
+ * a link to the search page.
  * Presentational: the app passes hrefs, translated labels and the active item.
  */
 export type TopNavLink = { key: string; href: string; label: string };
@@ -68,8 +68,10 @@ export type TopNavProps = {
     clearLabel: string;
     /** What the page is showing results for (`/search?q=`): the field keeps it, editable. Empty elsewhere. */
     value?: string;
-    /** Names the chevron that folds the unfolded field on a phone. */
+    /** Names the search drawer's close button (phone). */
     closeLabel?: string;
+    /** Under the drawer's field before any answer (phone). */
+    hint?: string;
     /** Results while typing; without it the field only submits. */
     live?: LiveSearchSource;
   };
@@ -127,9 +129,9 @@ export function TopNav({
   linkAs: A = "a",
 }: TopNavProps) {
   const heroPassed = useHeroSearchPassed(overlay);
-  // Phone: the search icon unfolded the field inside the bar.
-  const [unfolded, setUnfolded] = useState(false);
-  const searchHidden = !heroPassed && !unfolded;
+  const searchHidden = !heroPassed;
+  // Phone: the search icon opened the search drawer.
+  const [drawer, setDrawer] = useState(false);
   const field = useRef<HTMLInputElement>(null);
   // Active = focused or holding text: the « / » of the button turns into the magnifier.
   const [focused, setFocused] = useState(false);
@@ -137,8 +139,8 @@ export function TopNav({
   const [typed, setTyped] = useState(value !== "");
   // A new search, or leaving the results: the field shows what the page now searches.
   useEffect(() => setTyped(value !== ""), [value]);
-  // Another page, or another search: the bar folds back.
-  useEffect(() => setUnfolded(false), [value, currentPath]);
+  // Another page, or another search: the drawer closes.
+  useEffect(() => setDrawer(false), [value, currentPath]);
   const searchActive = focused || typed;
   useSlashFocus(useCallback(() => (searchHidden ? heroSearchField() : field.current), [searchHidden]));
   const mark = (key: string, href: string) => currentAttr(active === key, href, currentPath);
@@ -155,8 +157,7 @@ export function TopNav({
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false);
       }}
       className={cn(
-        unfolded ? "flex" : "hidden",
-        "h-12 w-full items-center gap-2 rounded-full pr-1.5 pl-[22px] glass-soft desktop:flex desktop:h-[52px]",
+        "hidden h-[52px] w-full items-center gap-2 rounded-full pr-1.5 pl-[22px] glass-soft desktop:flex",
         "transition-[opacity,translate,scale,box-shadow] duration-250 motion-reduce:transition-none",
         // Focused: a fine accent line and a soft accent halo around the pill.
         "focus-within:ring-1 focus-within:ring-accent/50 focus-within:outline-4 focus-within:outline-offset-1 focus-within:outline-accent-soft",
@@ -183,13 +184,11 @@ export function TopNav({
         onKeyDown={(event) => {
           // The live results first: Escape there closes them and keeps the focus.
           live?.input.onKeyDown(event);
-          // Escape leaves the search, the way « / » enters it (and folds it on a phone).
-          // preventDefault keeps what was typed: Chrome would otherwise clear a search
-          // field on Escape.
+          // Escape leaves the search, the way « / » enters it. preventDefault keeps what
+          // was typed: Chrome would otherwise clear a search field on Escape.
           if (event.key !== "Escape" || event.defaultPrevented) return;
           event.preventDefault();
           event.currentTarget.blur();
-          setUnfolded(false);
         }}
         // Chrome's own clear button is replaced by ours, below.
         className="h-full min-w-0 flex-1 appearance-none border-0 bg-transparent text-[15px] text-ink outline-none placeholder:font-serif placeholder:text-[19px] placeholder:text-muted placeholder:italic [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none"
@@ -254,7 +253,7 @@ export function TopNav({
   return (
     <BarFrame slot="top-nav">
       <div className="mx-auto flex h-15 max-w-[1320px] items-center gap-2.5 px-[18px] desktop:grid desktop:h-[70px] desktop:grid-cols-[minmax(0,1fr)_minmax(0,560px)_minmax(0,1fr)] desktop:gap-5 desktop:px-10">
-        <div className={cn("min-w-0 flex-1 items-center desktop:flex desktop:h-full", unfolded ? "hidden" : "flex")}>
+        <div className="flex min-w-0 flex-1 items-center desktop:h-full">
           <A
             href={home.href}
             aria-label={home.label}
@@ -274,31 +273,20 @@ export function TopNav({
             })}
           </nav>
         </div>
-        {unfolded ? (
-          <button
-            type="button"
-            aria-label={search.closeLabel ?? search.clearLabel}
-            onClick={() => setUnfolded(false)}
-            className={iconButtonClass("-ml-2 shrink-0 desktop:hidden")}
-          >
-            <ChevronLeftIcon size={20} strokeWidth={1.8} aria-hidden="true" />
-          </button>
-        ) : null}
         {search.live ? <LiveSearch source={search.live}>{renderForm}</LiveSearch> : renderForm(null)}
-        <div className={cn("items-center justify-end gap-2.5 desktop:flex desktop:min-w-0", unfolded ? "hidden" : "flex")}>
+        <div className="flex items-center justify-end gap-2.5 desktop:min-w-0">
           <A href={sell.href} className={cn(navLinkClass(false), "hidden desktop:inline-flex")}>
             {sell.label}
           </A>
           <A
             href={search.action}
             aria-label={search.submitLabel}
+            aria-haspopup={search.live ? "dialog" : undefined}
             onClick={(event) => {
-              // With JavaScript the field unfolds in the bar; without, the link opens the search page.
-              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+              // With JavaScript the search drawer opens; without, the link opens the search page.
+              if (!search.live || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
               event.preventDefault();
-              flushSync(() => setUnfolded(true));
-              // In the tap itself, so a phone opens its keyboard.
-              field.current?.focus();
+              setDrawer(true);
             }}
             className={iconButtonClass("desktop:hidden")}
           >
@@ -355,6 +343,24 @@ export function TopNav({
           {end}
         </div>
       </div>
+      {search.live ? (
+        <SearchDrawer
+          open={drawer}
+          onOpenChange={setDrawer}
+          source={search.live}
+          action={search.action}
+          defaultValue={value}
+          labels={{
+            title: search.submitLabel,
+            label: search.label,
+            placeholder: search.placeholder,
+            submitLabel: search.submitLabel,
+            clearLabel: search.clearLabel,
+            closeLabel: search.closeLabel ?? search.clearLabel,
+            hint: search.hint,
+          }}
+        />
+      ) : null}
     </BarFrame>
   );
 }

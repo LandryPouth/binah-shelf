@@ -30,3 +30,10 @@ if (typeof window !== "undefined") {
 afterEach(() => {
   cleanup();
 });
+
+// jsdom has no pointer capture; vaul calls it when a press starts inside a drawer (the search drawer).
+if (typeof Element !== "undefined" && !Element.prototype.setPointerCapture) {
+  Element.prototype.setPointerCapture = () => {};
+  Element.prototype.releasePointerCapture = () => {};
+  Element.prototype.hasPointerCapture = () => false;
+}

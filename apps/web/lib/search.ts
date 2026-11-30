@@ -34,6 +34,11 @@ export function listingHref(bookSlug: string, listingId: string): string {
   return `/books/${encodeURIComponent(bookSlug)}?listing=${encodeURIComponent(listingId)}`;
 }
 
+/** A search for `query`, as the hero's chips and field, the live search and the idle page open it. */
+export function searchHref(query: string): string {
+  return `${routes.search}?${new URLSearchParams({ q: query })}`;
+}
+
 /** A page of the results, for links that work without JavaScript. */
 export function searchPageHref(query: string, page: number): string {
   return `${routes.search}?${new URLSearchParams({ q: query, page: String(page) })}`;
