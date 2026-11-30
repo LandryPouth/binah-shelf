@@ -65,6 +65,80 @@
         ]
       }
     },
+    "/v1/search": {
+      "get": {
+        "operationId": "SearchController_search",
+        "parameters": [
+          {
+            "name": "q",
+            "required": true,
+            "in": "query",
+            "description": "Title, author or ISBN; trimmed, 1 to 100 characters",
+            "schema": {
+              "maxLength": 100,
+              "example": "Oyono",
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "after",
+            "required": false,
+            "in": "query",
+            "description": "The `next` of the previous page: continue right after its last copy (the continued list). Not with `page`.",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResultsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`INVALID_QUERY`, `INVALID_CURSOR` (an `after` that is not a `next`, or with `page`), or `VALIDATION_FAILED` for an unknown field or a bad page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`SEARCH_TOO_SLOW`: the database stopped the search at its time limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "search"
+        ]
+      }
+    },
     "/v1/auth/register": {
       "post": {
         "operationId": "AuthController_register",
@@ -472,6 +546,125 @@
           "author",
           "isbn",
           "listing"
+        ]
+      },
+      "SearchBookDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "example": "une-vie-de-boy"
+          },
+          "title": {
+            "type": "string",
+            "example": "Une vie de boy"
+          },
+          "author": {
+            "type": "string",
+            "example": "Ferdinand Oyono"
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "author"
+        ]
+      },
+      "SearchItemDto": {
+        "type": "object",
+        "properties": {
+          "listingId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The listing: `/books/{slug}?listing={listingId}` opens this copy"
+          },
+          "book": {
+            "$ref": "#/components/schemas/SearchBookDto"
+          },
+          "store": {
+            "$ref": "#/components/schemas/StoreSummaryDto"
+          },
+          "condition": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookCondition"
+              }
+            ]
+          },
+          "photoUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "The seller's photo of this copy: an uploaded image of the platform's Cloudinary cloud (https://res.cloudinary.com/<cloud>/image/upload/…), or a dev-seed file (/seed/listings/<name>.webp, development only), nothing else; null: the web draws a cover",
+            "example": "/seed/listings/open-book-apples.webp"
+          },
+          "priceXaf": {
+            "type": "number",
+            "description": "Price in whole CFA francs (XAF)",
+            "example": 3000
+          }
+        },
+        "required": [
+          "listingId",
+          "book",
+          "store",
+          "condition",
+          "photoUrl",
+          "priceXaf"
+        ]
+      },
+      "SearchResultsDto": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "The query as searched: trimmed, spaces collapsed",
+            "example": "Oyono"
+          },
+          "page": {
+            "type": "number",
+            "example": 1,
+            "description": "This page's number: the one asked for, or the one after the cursor's"
+          },
+          "pageSize": {
+            "type": "number",
+            "example": 24
+          },
+          "total": {
+            "type": "number",
+            "description": "Copies in stock that match",
+            "example": 38
+          },
+          "books": {
+            "type": "number",
+            "description": "Distinct books among them",
+            "example": 20
+          },
+          "shops": {
+            "type": "number",
+            "description": "Distinct shops among them",
+            "example": 9
+          },
+          "next": {
+            "type": "string",
+            "nullable": true,
+            "description": "Pass as `after` for the page that follows; null on the last page"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchItemDto"
+            }
+          }
+        },
+        "required": [
+          "query",
+          "page",
+          "pageSize",
+          "total",
+          "books",
+          "shops",
+          "next",
+          "items"
         ]
       },
       "RegisterDto": {

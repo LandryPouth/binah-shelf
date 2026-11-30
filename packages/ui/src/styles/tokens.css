@@ -74,9 +74,9 @@
   --shadow-float: 0 1px 2px rgb(17 21 27 / 0.07), 0 10px 26px -14px rgb(17 21 27 / 0.32), 0 0 0 1px rgb(17 21 27 / 0.04);
   --shadow-float-hover: 0 1px 2px rgb(17 21 27 / 0.08), 0 14px 30px -14px rgb(17 21 27 / 0.4), 0 0 0 1px rgb(17 21 27 / 0.06);
   /* `.glass` of binah.css: a white inner edge catches the light, the drop lifts it. */
-  --shadow-glass: inset 0 0 0 1px rgb(255 255 255 / 0.55), 0 1px 2px rgb(17 21 27 / 0.08), 0 12px 30px -14px rgb(17 21 27 / 0.4);
-  /* The bar's islands (search, capsule): the same glass, lifted less, they sit in the bar. */
-  --shadow-glass-soft: inset 0 0 0 1px rgb(255 255 255 / 0.55), 0 1px 2px rgb(17 21 27 / 0.05), 0 8px 20px -14px rgb(17 21 27 / 0.22);
+  --shadow-glass: 0 0 0 1px rgb(17 21 27 / 0.12), 0 1px 2px rgb(17 21 27 / 0.05), 0 10px 26px -14px rgb(17 21 27 / 0.22);
+  /* Same clean edge, quieter lift: the islands inside the bar. */
+  --shadow-glass-soft: 0 0 0 1px rgb(17 21 27 / 0.1), 0 1px 2px rgb(17 21 27 / 0.04), 0 8px 20px -14px rgb(17 21 27 / 0.16);
 
   /* Above 700 px the Drawer becomes a Dialog: `desktop:` is the wide layout. */
   --breakpoint-desktop: 701px;
@@ -117,29 +117,80 @@
  * pill), `glass-soft` for the islands inside the bar (search, capsule), `glass-bar` for the sticky navigation bars, `glass-panel` for the fixed bottom
  * bar, `glass-dark` for the dark pills over a page.
  */
+/* Binah is mostly white and blue: its glass is a near-white frost, not a tint (user,
+   2026-11-30). 86–92 % surface keeps labels crisp over dark covers, the blur only softens
+   what shows through, and the edge is a light ink hairline with a soft lift (--shadow-glass),
+   never a dark rim. The -webkit- prefix is what iOS Safari reads. No backdrop-filter: 95 %;
+   less transparency asked by the system: opaque, no blur. */
 @utility glass {
-  background-color: color-mix(in oklab, var(--color-surface) 62%, transparent);
-  backdrop-filter: blur(20px) saturate(1.6);
+  background-color: color-mix(in oklab, var(--color-surface) 88%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  backdrop-filter: blur(20px) saturate(1.4);
   box-shadow: var(--shadow-glass);
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    background-color: color-mix(in oklab, var(--color-surface) 95%, transparent);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--color-surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 @utility glass-soft {
-  background-color: color-mix(in oklab, var(--color-surface) 62%, transparent);
-  backdrop-filter: blur(20px) saturate(1.6);
+  background-color: color-mix(in oklab, var(--color-surface) 88%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  backdrop-filter: blur(20px) saturate(1.4);
   box-shadow: var(--shadow-glass-soft);
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    background-color: color-mix(in oklab, var(--color-surface) 95%, transparent);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--color-surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 @utility glass-bar {
-  background-color: color-mix(in oklab, var(--color-paper) 72%, transparent);
-  backdrop-filter: blur(16px) saturate(1.5);
+  background-color: color-mix(in oklab, var(--color-paper) 90%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+  backdrop-filter: blur(16px) saturate(1.4);
   box-shadow: var(--shadow-bar);
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    background-color: color-mix(in oklab, var(--color-paper) 95%, transparent);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--color-paper);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 @utility glass-panel {
-  background-color: color-mix(in oklab, var(--color-surface) 80%, transparent);
-  backdrop-filter: blur(18px) saturate(1.5);
+  background-color: color-mix(in oklab, var(--color-surface) 92%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  backdrop-filter: blur(18px) saturate(1.4);
   box-shadow: var(--shadow-raised);
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    background-color: color-mix(in oklab, var(--color-surface) 95%, transparent);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--color-surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 @utility glass-dark {
-  background-color: color-mix(in oklab, var(--color-ink) 62%, transparent);
+  /* The same opaque direction in ink: a dark pill reads as ink, not as a smoked window. */
+  background-color: color-mix(in oklab, var(--color-ink) 86%, transparent);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
   backdrop-filter: blur(12px) saturate(1.4);
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    background-color: color-mix(in oklab, var(--color-ink) 95%, transparent);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--color-ink);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 
 /* The footer's drawing (the only motion longer than 240 ms: it is the page's

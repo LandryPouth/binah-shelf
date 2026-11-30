@@ -1,0 +1,87 @@
+{
+  "generatedAt": "2026-11-30T06:57:28.472Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-06-01-search-a-book",
+  "policyFingerprint": "7d62cc833d33de1eaeb2426136c605a71c946aab",
+  "provenance": {
+    "capturedAt": "2026-11-30T06:57:28.472Z",
+    "git": {
+      "commit": "5ae08108a84453593c8f05ecbbec81fa5c9c10c5",
+      "shortCommit": "5ae0810",
+      "branch": "story-06-01-search-a-book",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "2ec1373a29aa31b0c87d703bfad74266f7c3f73c"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-06-discovery/story-06-01-search-a-book",
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "1146f70b1a214d85ad0a7f271d7d2dbe6c5774dc",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "auth",
+      "role",
+      "upload",
+      "migration",
+      "database"
+    ],
+    "matchedPaths": [
+      "apps/api/prisma/migrations/20261129120000_book_search/migration.sql",
+      "apps/api/prisma/schema.prisma",
+      "apps/web/__tests__/session-client.test.ts",
+      "apps/web/__tests__/session-renew-route.test.ts",
+      "apps/web/app/api/v1/auth/renew/route.ts",
+      "apps/web/lib/session-client.ts",
+      "apps/web/public/seed/listings/paperback-stack-on-wood.webp"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/prisma/migrations/20261129120000_book_search/migration.sql, apps/api/prisma/schema.prisma, apps/web/__tests__/session-client.test.ts, …."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [
+    "apps/api/test/search.e2e-spec.ts",
+    "docs/DOGFOODING.md",
+    "epics/epic-06-discovery/story-06-01-search-a-book/plan.md",
+    "epics/epic-06-discovery/story-06-01-search-a-book/tasks.md"
+  ],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "Revert the commits, then in one transaction: `DROP INDEX \"Book_searchText_idx\"; ALTER TABLE \"Book\" DROP COLUMN \"searchText\", DROP COLUMN \"searchTitle\"; DROP FUNCTION public.binah_book_search_text(text, text, text); DROP FUNCTION public.binah_normalise(text); ALTER TABLE \"Listing\" DROP COLUMN \"photoUrl\"; DELETE FROM \"_prisma_migrations\" WHERE migration_name = '20261129120000_book_search';` (the extensions can stay; `prisma migrate resolve --rolled-back` refuses an applied migration). Delete `apps/web/public/seed/listings/` with the revert; the revert also brings back the footer's « Haut de page ». The seed's extra books and shops are harmless rows on a dev database.",
+  "remainingRisks": []
+}

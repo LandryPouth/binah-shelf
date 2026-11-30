@@ -2,6 +2,7 @@
 
 import { CartIcon, HomeIcon, PersonIcon, SearchIcon, StoreIcon } from "@binah/ui/components/nav-icons";
 import { TabBar } from "@binah/ui/components/tab-bar";
+import { searchQueryText } from "@binah/shared";
 import { TopNav } from "@binah/ui/components/top-nav";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -19,7 +20,8 @@ const CART_COUNT = 0;
 export function ReaderTopNav({ user = null }: { user?: ShellUser | null }) {
   const t = useTranslations("nav");
   const pathname = usePathname();
-  const search = useSearchParams().toString();
+  const params = useSearchParams();
+  const search = params.toString();
   return (
     <TopNav
       linkAs={Link}
@@ -38,6 +40,8 @@ export function ReaderTopNav({ user = null }: { user?: ShellUser | null }) {
         placeholder: t("searchPlaceholder"),
         submitLabel: t("search"),
         clearLabel: t("searchClear"),
+        // Read like the results' heading (trimmed, same bounds), so the bar shows only what the page searched.
+        value: pathname === routes.search ? (searchQueryText(params.get("q")) ?? "") : "",
       }}
       sell={{ href: routes.seller, label: t("sell") }}
       shelf={{ href: routes.shelf, label: t("shelf") }}
@@ -74,7 +78,12 @@ export function ReaderTabBar({ user = null }: { user?: ShellUser | null }) {
           count: CART_COUNT,
           countLabel: t("cartCount", { count: CART_COUNT }),
         },
-        { key: "me", href: user ? routes.account : modalHref(currentPathOf(pathname), search, "login"), label: t("tabs.me"), icon: <PersonIcon /> },
+        {
+          key: "me",
+          href: user ? routes.account : modalHref(currentPathOf(pathname), search, "login"),
+          label: t("tabs.me"),
+          icon: <PersonIcon />,
+        },
       ]}
     />
   );

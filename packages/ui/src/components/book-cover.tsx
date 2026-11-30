@@ -58,7 +58,7 @@ export function BookCover({ title, author, photo, className, style }: BookCoverP
   if (photo) {
     return (
       <div data-slot="book-cover" data-cover="photo" className={cn(base, "bg-mist", className)} style={style}>
-        <img src={photo.src} alt={photo.alt} loading="lazy" className="size-full object-cover" />
+        <img src={photo.src} alt={photo.alt} loading="lazy" referrerPolicy="no-referrer" className="size-full object-cover" />
       </div>
     );
   }

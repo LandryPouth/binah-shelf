@@ -15,7 +15,9 @@ export function Signet({ size = "bar" }: { size?: "bar" | "tab" }) {
       className={cn(
         "pointer-events-none absolute top-0 left-1/2 bg-accent animate-bs-signet",
         "[clip-path:polygon(0_0,100%_0,100%_100%,50%_74%,0_100%)]",
-        size === "bar" ? "-ml-1.5 h-[22px] w-3" : "-ml-[5px] h-[18px] w-2.5",
+        // In the round dock the items sit 6 px inside the pill (`p-1.5`): the tab's signet starts
+        // 6 px above its item, on the dock's top edge, and is short enough to stop above the icon.
+        size === "bar" ? "-ml-1.5 h-[22px] w-3" : "-top-1.5 -ml-1 h-[13px] w-2",
       )}
     />
   );

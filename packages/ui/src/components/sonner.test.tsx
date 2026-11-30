@@ -24,6 +24,9 @@ describe("Binah Shelf toasts", () => {
     expect(item.querySelector('[data-content]')!.className).toContain("before:content-['Binah_Shelf']");
     expect(within(item).getByText("Vous êtes déconnecté.")).toBeInTheDocument();
     expect(within(item).getByText("À bientôt parmi les livres.")).toBeInTheDocument();
+    // The toast's surface is the shared opaque glass, never a hand-made translucent one.
+    expect(item).toHaveClass("glass");
+    expect(item.className).not.toMatch(/backdrop-blur|bg-surface\/\d/);
   });
 
   it.each([

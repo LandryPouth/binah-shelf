@@ -10,12 +10,11 @@ const props: SiteFooterProps = {
   subline: "Binah : l’intelligence qui discerne.",
   navLabel: "Pied de page",
   colophon: "© 2026 Binah Shelf · Fait au Cameroun",
-  toTopLabel: "Haut de page",
   columns: [{ title: "Lire", links: [{ href: "/search", label: "Catalogue" }] }],
 };
 
-/** `height` px of the target on a 800 px screen; the target is the footer unless `shelf` (its 240 px drawing). */
-type Reading = { height: number; shelf?: boolean };
+/** `height` px of the target on a 800 px screen; the target is the footer unless `shelf` (its 240 px drawing) or `line` (its last line). */
+type Reading = { height: number; shelf?: boolean; line?: boolean };
 let report: ((reading: Reading) => void) | undefined;
 
 /** An IntersectionObserver whose readings the test writes. */
@@ -24,11 +23,14 @@ function stubObserver() {
     "IntersectionObserver",
     class {
       constructor(callback: IntersectionObserverCallback) {
-        report = ({ height, shelf }) =>
+        report = ({ height, shelf, line }) =>
           callback(
             [
               {
-                target: document.querySelector(shelf ? '[data-slot="colophon-shelf"]' : '[data-slot="site-footer"]'),
+                target: document.querySelector(
+                  shelf ? '[data-slot="colophon-shelf"]' : line ? '[data-slot="colophon-line"]' : '[data-slot="site-footer"]',
+                ),
+                isIntersecting: height > 0,
                 intersectionRect: { height },
                 boundingClientRect: { height: shelf ? 240 : 1000 },
                 rootBounds: { height: 800 },
@@ -43,22 +45,39 @@ function stubObserver() {
   );
 }
 
+/** A page scrolled well past its first screens, so the pill is offered. */
+function stubAway() {
+  vi.stubGlobal("scrollY", 3000);
+  vi.stubGlobal("innerHeight", 800);
+}
+
 afterEach(() => {
   vi.unstubAllGlobals();
   report = undefined;
   document.documentElement.removeAttribute("data-footer-on");
+  document.documentElement.removeAttribute("data-footer-end");
 });
 
 describe("SiteFooter", () => {
-  it("is one screen tall, with the name, the slogan, the links and the way back up", () => {
+  it("is one screen tall, with the name, the slogan and the links; the way back up is the floating pill, not the footer", () => {
     render(<SiteFooter {...props} />);
     const footer = screen.getByRole("contentinfo");
-    expect(footer).toHaveClass("min-h-svh");
+    // The whole screen, at its largest: on a phone whose toolbar hides at the page's end
+    // (lvh, not svh), no strip of the page shows above the footer.
+    expect(footer).toHaveClass("min-h-lvh");
+    expect(footer).not.toHaveClass("min-h-svh");
     expect(screen.getByText("Binah Shelf")).toHaveClass("font-serif");
     expect(screen.getByRole("navigation", { name: "Pied de page" })).toContainElement(screen.getByRole("link", { name: "Catalogue" }));
-    // A button, not a `#` link: going up leaves no anchor in the address.
+    // Lists continue as the reader scrolls: the footer is not where a long page ends, so it
+    // has no « Haut de page » of its own, neither a button nor a `#` link.
     expect(screen.queryByRole("link", { name: "Haut de page" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Haut de page" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Haut de page" })).toBeNull();
+    expect(screen.getByRole("contentinfo").querySelector("button")).toBeNull();
+    // The pill rests at the screen's foot over the footer: the last line keeps room for it, at
+    // every width (just above 700 px the centred pill meets the left-aligned line).
+    const line = screen.getByText("© 2026 Binah Shelf · Fait au Cameroun").parentElement!;
+    expect(line).toHaveClass("pb-[calc(84px+env(safe-area-inset-bottom))]", "desktop:pt-5");
+    expect(line.className).not.toMatch(/desktop:(py|pb)-/);
     expect(screen.getByText("© 2026 Binah Shelf · Fait au Cameroun")).toBeInTheDocument();
   });
 
@@ -109,6 +128,23 @@ describe("SiteFooter", () => {
     expect(root).not.toHaveAttribute("data-footer-on");
   });
 
+  it("says when its last line is on screen, where the pill may go down (not while its links are at the foot)", () => {
+    stubObserver();
+    const { unmount } = render(<SiteFooter {...props} />);
+    const root = document.documentElement;
+    // Most of the screen, but the last line still below: the links may be at the screen's foot.
+    act(() => report!({ height: 600 }));
+    expect(root).toHaveAttribute("data-footer-on");
+    expect(root).not.toHaveAttribute("data-footer-end");
+    act(() => report!({ height: 40, line: true }));
+    expect(root).toHaveAttribute("data-footer-end");
+    act(() => report!({ height: 0, line: true }));
+    expect(root).not.toHaveAttribute("data-footer-end");
+    act(() => report!({ height: 40, line: true }));
+    unmount();
+    expect(root).not.toHaveAttribute("data-footer-end");
+  });
+
   it("plays at once where IntersectionObserver does not exist", () => {
     vi.stubGlobal("IntersectionObserver", undefined);
     render(<SiteFooter {...props} />);
@@ -148,12 +184,35 @@ describe("BackToTop", () => {
     expect(nextAway(true, 700, 800)).toBe(false);
   });
 
-  it("is a glass pill, out of the tab order until the page is far down, hidden under the footer", () => {
+  it("is a glass pill, out of the tab order until the page is far down, hidden only behind a dialog", () => {
     render(<BackToTop label="Haut de page" />);
     const pill = screen.getByRole("button", { name: "Haut de page", hidden: true });
     expect(pill).toHaveClass("glass", "rounded-full", "opacity-0");
     expect(pill).toHaveAttribute("tabindex", "-1");
-    expect(pill.className).toContain("[html[data-footer-on]_&]:opacity-0");
+    const wrapper = pill.parentElement!;
+    // Clicks go through the wrapper: only the pill takes them, the footer's links stay usable.
+    expect(wrapper).toHaveClass("pointer-events-none");
+    expect(wrapper.className).toContain("[body:has([role=dialog][data-state=open])_&]:invisible");
+  });
+
+  it("stays over the footer: it is the only way back up", () => {
+    stubAway();
+    render(<BackToTop label="Haut de page" />);
+    document.documentElement.setAttribute("data-footer-on", "");
+    const pill = screen.getByRole("button", { name: "Haut de page" });
+    expect(pill).toHaveAttribute("data-away");
+    expect(pill).toHaveClass("pointer-events-auto", "opacity-100");
+    // Not hidden there; it only goes down into the tab bar's place, which steps aside.
+    expect(pill.className).not.toContain("data-footer-on");
+    expect(pill.parentElement!.className).not.toMatch(/data-footer-on[^ ]*_&\]:(opacity|invisible|hidden|translate|pointer-events)/);
+    // On a phone it goes down into the tab bar's place only at the footer's last line, by
+    // translate (no layout per frame), and stays up while the tab bar is back (focus inside).
+    const wrapper = pill.parentElement!;
+    expect(wrapper).toHaveClass(
+      "transition-[translate]",
+      "max-desktop:[html[data-footer-end]:not(:has([data-slot=tab-bar]:focus-within))_&]:translate-y-[72px]",
+    );
+    expect(wrapper.className).not.toMatch(/transition-\[bottom\]|data-footer-on\]_&\]:bottom/);
   });
 
   it("glides back up and puts the focus on the page's heading", () => {
@@ -169,16 +228,17 @@ describe("BackToTop", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
   });
 
-  it("the footer's « Haut de page » glides up the same way, without touching the address", () => {
+  it("going up leaves the address untouched", () => {
     const scrollTo = vi.fn();
     vi.stubGlobal("scrollTo", scrollTo);
+    stubAway();
     const before = window.location.href;
     render(
       <>
         <main>
           <h1>Chercher un livre</h1>
         </main>
-        <SiteFooter {...props} />
+        <BackToTop label="Haut de page" />
       </>,
     );
     fireEvent.click(screen.getByRole("button", { name: "Haut de page" }));

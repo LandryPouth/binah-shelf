@@ -16,6 +16,8 @@ export default defineConfig({
       EDGE_PROXY_SECRET: 'test-only-edge-proof',
       // The suite signs in many times from one address within a minute.
       LOGIN_IP_LIMIT: '1000',
+      // The platform's Cloudinary cloud, as the photo allow-list reads it (never a real account's name).
+      CLOUDINARY_CLOUD_NAME: 'binah-test',
     },
     fileParallelism: false,
     // Real database and scrypt hashing: 5 s is too short when two stories run their

@@ -40,6 +40,18 @@ Décisions de l'utilisateur (27/11/2026), reprises de la page « 7 · Identité 
 | `EmptyState` / `ErrorState` / `OfflineState` | états vides, erreur, hors ligne, 404 | `Etats` |
 | `GlassBar` | barre fixe en verre (achat, recherche au pouce, paiement) | `.glass-panel` |
 
+**Verre opaque** : les surfaces en verre restent à ~85–90 % de blanc (ou d’encre pour les
+pastilles sombres), flou léger, bord clair net. L’app est blanche et bleue : la
+transparence ne se voit pas et salit les bords. Une surface translucide passe par les
+utilitaires `glass*` de `tokens.css` (valeurs dans `tokens.md`, section Verre), jamais par
+un `backdrop-blur` ou un `bg-*/NN` posé à la main ; seuls les voiles des Overlays
+(`bg-overlay`) restent transparents, ce sont des fonds, pas des surfaces.
+
+**Barre d’onglets mobile** : une pilule ronde (`rounded-full`) qui flotte à 16 px des bords,
+420 px au plus ; le signet de l’onglet courant pend du bord haut de la pilule, court (13 px),
+au-dessus de l’icône, dans la partie droite du bord (12 px de marge intérieure sur les côtés),
+jamais sur l’arrondi.
+
 shadcn/ui est la base (Dialog, Drawer via vaul, AlertDialog, Switch, Slider,
 ToggleGroup) ; on l'habille avec les tokens, on ne la réécrit pas.
 
