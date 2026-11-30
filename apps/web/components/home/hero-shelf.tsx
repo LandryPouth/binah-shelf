@@ -22,8 +22,13 @@ const HEIGHTS = ["h-[77%]", "h-[67%]", "h-[56%]", "h-[70%]", "h-[52%]", "h-[62%]
 const SHELF_HEIGHT = "min-h-[260px] max-h-[340px] grow basis-0 desktop:h-[340px] desktop:max-h-none desktop:grow-0 desktop:basis-auto";
 /** How far the phone's shelf rises behind the search and the chips (desktop: the board's 44 px gap). */
 const RISE = "-mt-[120px] desktop:mt-11";
-/** A spine's width: wider on a phone, so six books span the row. */
-const SPINE_WIDTH = "w-12 desktop:w-14";
+/**
+ * A spine's size: 48 px wide on a phone, the row spread from gutter to gutter. On a phone a
+ * spine stops 72 px under the shelf room's top, so its top stays hidden behind the chips
+ * (the room rises 120 px; the search ends 68 px above the chips' row): never a sliver in the
+ * gap between the search and the chips.
+ */
+const SPINE_SIZE = "w-12 max-h-[calc(100%-72px)] desktop:w-14 desktop:max-h-none";
 
 /** The board's `.lift`: a spring as the spine comes out of the row (hover, keyboard focus). */
 const LIFT =
@@ -77,10 +82,10 @@ export function HeroShelfLoading() {
   const t = useTranslations("home");
   return (
     <ShelfFrame hint={false}>
-      <output data-slot="shelf-room" className={cn("flex items-end justify-end gap-1.5 desktop:gap-2.5", SHELF_HEIGHT)}>
+      <output data-slot="shelf-room" className={cn("flex items-end justify-between desktop:justify-end desktop:gap-2.5", SHELF_HEIGHT)}>
         <span className="sr-only">{t("loading")}</span>
         {HEIGHTS.map((height, index) => (
-          <span key={index} aria-hidden="true" data-slot="placeholder" className={cn("rounded-t-cover", SPINE_WIDTH, placeholder, height)} />
+          <span key={index} aria-hidden="true" data-slot="placeholder" className={cn("rounded-t-cover", SPINE_SIZE, placeholder, height)} />
         ))}
       </output>
     </ShelfFrame>
@@ -138,7 +143,7 @@ function Shelf({ books }: { books: HomeBook[] }) {
           ))}
         </text>
       </svg>
-      <ul aria-label={t("label")} className="ml-auto flex h-full items-end gap-1.5 desktop:gap-2.5">
+      <ul aria-label={t("label")} className="flex h-full w-full items-end justify-between desktop:ml-auto desktop:w-auto desktop:justify-start desktop:gap-2.5">
         {books.map((book, index) => {
           const look = coverStyle(book.title);
           // The bubble opens towards the page's middle, so it never leaves the screen.
@@ -150,7 +155,7 @@ function Shelf({ books }: { books: HomeBook[] }) {
                 data-slot="shelf-spine"
                 className={cn(
                   "group relative flex items-center justify-center rounded-t-cover px-1 py-3 no-underline ring-[1.5px] ring-ink ring-inset",
-                  SPINE_WIDTH,
+                  SPINE_SIZE,
                   LIFT,
                   look.surface,
                   look.text,
@@ -171,10 +176,12 @@ function Shelf({ books }: { books: HomeBook[] }) {
                 >
                   {book.title}
                 </span>
+                {/* Opaque surface, not glass: the bubble sits over the hero's words, and the
+                    92 % glass let the paragraph read through it as noise (« Verre opaque »). */}
                 <span
                   data-slot="shelf-tip"
                   className={cn(
-                    "pointer-events-none absolute bottom-full mb-3 w-[210px] rounded-tile px-4 py-3.5 text-left opacity-0 glass-panel desktop:w-[260px]",
+                    "pointer-events-none absolute bottom-full mb-3 w-[210px] rounded-tile px-4 py-3.5 text-left opacity-0 bg-surface shadow-raised desktop:w-[260px]",
                     "group-hover:opacity-100 group-focus-visible:opacity-100",
                     side,
                   )}
@@ -190,7 +197,7 @@ function Shelf({ books }: { books: HomeBook[] }) {
         {books.length < SHELF_MAX ? <InviteSpine index={books.length} /> : null}
         {Array.from({ length: Math.max(0, SHELF_MAX - books.length - 1) }, (_, offset) => (
           <li key={`place-${offset}`} aria-hidden="true" data-slot="shelf-place" className="flex h-full items-end">
-            <span className={cn("block rounded-t-cover border border-dashed border-line", SPINE_WIDTH, HEIGHTS[(books.length + 1 + offset) % HEIGHTS.length])} />
+            <span className={cn("block rounded-t-cover border border-dashed border-line", SPINE_SIZE, HEIGHTS[(books.length + 1 + offset) % HEIGHTS.length])} />
           </li>
         ))}
       </ul>
@@ -212,7 +219,7 @@ function InviteSpine({ index }: { index: number }) {
         data-slot="shelf-invite"
         className={cn(
           "group relative flex items-center justify-center rounded-t-cover border-[1.5px] border-dashed border-ink bg-paper px-1 py-3 text-ink-2 no-underline",
-          SPINE_WIDTH,
+          SPINE_SIZE,
           LIFT,
           HEIGHTS[index % HEIGHTS.length],
           SPINE_FOCUS,
@@ -223,7 +230,7 @@ function InviteSpine({ index }: { index: number }) {
         </span>
         <span
           data-slot="shelf-tip"
-          className="pointer-events-none absolute right-0 bottom-full mb-3 w-[210px] rounded-tile px-4 py-3.5 text-left opacity-0 glass-panel group-hover:opacity-100 group-focus-visible:opacity-100 desktop:w-[260px]"
+          className="pointer-events-none absolute right-0 bottom-full mb-3 w-[210px] rounded-tile px-4 py-3.5 text-left opacity-0 bg-surface shadow-raised group-hover:opacity-100 group-focus-visible:opacity-100 desktop:w-[260px]"
         >
           <span className="block font-serif text-2xl leading-[1.05] text-ink">{t("title")}</span>
           <span className="mt-1 block text-[12.5px] text-muted">{t("body")}</span>

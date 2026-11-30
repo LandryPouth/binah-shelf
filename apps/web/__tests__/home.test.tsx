@@ -460,6 +460,14 @@ describe("/ (public home)", () => {
       expect(hero()).toHaveClass("min-h-[calc(100svh-84px)]", "pb-[calc(92px+env(safe-area-inset-bottom))]", "desktop:min-h-0");
       // A book the reader points at, or reaches with the keyboard, comes in front of the chips.
       for (const place of within(list).getAllByRole("listitem")) expect(place).toHaveClass("hover:z-20", "focus-within:z-20");
+      // The row runs from gutter to gutter, and no spine's top shows between the search and the chips.
+      expect(list).toHaveClass("w-full", "justify-between");
+      for (const spine of within(list).getAllByRole("link")) expect(spine).toHaveClass("max-h-[calc(100%-72px)]", "desktop:max-h-none");
+      // The bubble over the hero's words is opaque: the paragraph never reads through it.
+      for (const tip of list.querySelectorAll("[data-slot=shelf-tip]")) {
+        expect(tip).toHaveClass("bg-surface");
+        expect(tip.className).not.toMatch(/glass/);
+      }
     });
 
     it("the lamp follows the mouse, not a finger, and lets go when it leaves", async () => {
