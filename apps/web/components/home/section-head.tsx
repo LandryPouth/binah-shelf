@@ -10,7 +10,7 @@ export const eyebrowClass = "text-xs font-semibold tracking-[0.12em] text-muted 
 export const sectionTitleClass = "font-serif text-[42px] leading-[0.95] font-normal tracking-[-0.02em] desktop:text-[clamp(42px,5.2vw,76px)]";
 
 /** A home section's head (`.sechead`): eyebrow, title, and its « … → » link. */
-export function SectionHead({ eyebrow, title, more, id }: { eyebrow: string; title: ReactNode; more?: { href: string; label: string }; id: string }) {
+export function SectionHead({ eyebrow, title, more, id }: { eyebrow: ReactNode; title: ReactNode; more?: { href: string; label: string }; id: string }) {
   return (
     <div className="mb-6 flex flex-col items-start gap-6 desktop:mb-9 desktop:flex-row desktop:items-end desktop:justify-between">
       <div>

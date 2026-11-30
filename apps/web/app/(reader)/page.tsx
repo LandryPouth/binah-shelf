@@ -1,37 +1,75 @@
 import type { HomeData } from "@binah/openapi-client";
-import { Arrivals } from "@/components/home/arrivals";
-import { Bookshops } from "@/components/home/bookshops";
+import { Suspense, use } from "react";
+import { Arrivals, ArrivalsLoading } from "@/components/home/arrivals";
+import { Bookshops, BookshopsLoading } from "@/components/home/bookshops";
 import { Hero } from "@/components/home/hero";
+import { HeroShelf, HeroShelfLoading } from "@/components/home/hero-shelf";
 import { HowItWorks } from "@/components/home/how-it-works";
 import { PhaseTwo } from "@/components/home/phase-two";
 import { Principle } from "@/components/home/principle";
 import { SellerCall } from "@/components/home/seller-call";
 import { getHome } from "@/lib/home";
 
+/** The home's data, or `null` when the API failed (the server log says why). */
+type HomeAnswer = Promise<HomeData | null>;
+
+function loadHome(): HomeAnswer {
+  return getHome().catch((error: unknown) => {
+    console.error("home: GET /v1/home failed", error);
+    return null;
+  });
+}
+
 /**
  * The public home (boards Main and Accueil-mobile), signed out and, until epic 11 builds
- * the connected home, signed in too. One API call feeds the data sections; each has its
- * own fallback, so none is ever an empty box. The API down: the static sections still
- * render, and the error state takes the place of each data section (shelf, arrivals, shops).
+ * the connected home, signed in too. One API call feeds the data sections, streamed in:
+ * the static sections render at once, each data section shows its placeholders while the
+ * call runs, then its data, its drawn fallback for little or no data, or — the API down —
+ * the error state in its place (shelf, arrivals, shops). Never an empty box.
  */
-export default async function HomePage() {
-  let home: HomeData | null = null;
-  try {
-    home = await getHome();
-  } catch (error) {
-    // The page still renders (static sections, error states); the server log says why.
-    console.error("home: GET /v1/home failed", error);
-    home = null;
-  }
+export default function HomePage() {
+  const home = loadHome();
   return (
     <>
-      <Hero shelf={home?.shelf ?? null} failed={home === null} />
-      <Arrivals arrivals={home?.arrivals ?? null} />
-      <Principle example={home?.example ?? null} />
+      <Hero
+        shelf={
+          <Suspense fallback={<HeroShelfLoading />}>
+            <ShelfData home={home} />
+          </Suspense>
+        }
+      />
+      <Suspense fallback={<ArrivalsLoading />}>
+        <ArrivalsData home={home} />
+      </Suspense>
+      <Suspense fallback={<Principle example={null} loading />}>
+        <PrincipleData home={home} />
+      </Suspense>
       <HowItWorks />
-      {home === null ? <Bookshops stores={null} /> : home.stores.length > 0 ? <Bookshops stores={home.stores} /> : null}
+      <Suspense fallback={<BookshopsLoading />}>
+        <BookshopsData home={home} />
+      </Suspense>
       <PhaseTwo />
       <SellerCall />
     </>
   );
+}
+
+function ShelfData({ home }: { home: HomeAnswer }) {
+  const data = use(home);
+  return <HeroShelf books={data?.shelf ?? null} failed={data === null} />;
+}
+
+function ArrivalsData({ home }: { home: HomeAnswer }) {
+  return <Arrivals arrivals={use(home)?.arrivals ?? null} />;
+}
+
+function PrincipleData({ home }: { home: HomeAnswer }) {
+  return <Principle example={use(home)?.example ?? null} />;
+}
+
+/** No shop at all: the section is left out (the arrivals already invite bookshops). */
+function BookshopsData({ home }: { home: HomeAnswer }) {
+  const data = use(home);
+  if (data === null) return <Bookshops stores={null} />;
+  return data.stores.length > 0 ? <Bookshops stores={data.stores} /> : null;
 }

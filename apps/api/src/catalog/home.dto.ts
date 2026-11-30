@@ -35,7 +35,8 @@ export class HomeStoreDto {
 export class HomeDto {
   @ApiProperty({
     type: [HomeBookDto],
-    description: 'Up to 6 books in stock, most recently stocked first',
+    description:
+      'Up to 6 books in stock, the day’s mix (Africa/Douala calendar day): at most 2 per shop while other shops can fill the shelf, titles in stock at several shops first, then those with a photo, the rest in a turn that changes each day',
   })
   shelf: HomeBookDto[];
   @ApiProperty({ type: HomeArrivalsDto }) arrivals: HomeArrivalsDto;
@@ -47,7 +48,7 @@ export class HomeDto {
   example: SearchItemDto | null;
   @ApiProperty({
     type: [HomeStoreDto],
-    description: 'Up to 6 shops with copies in stock, most copies first',
+    description: 'Up to 6 shops with copies in stock, in a turn that changes each Africa/Douala calendar day (not always the biggest)',
   })
   stores: HomeStoreDto[];
 }

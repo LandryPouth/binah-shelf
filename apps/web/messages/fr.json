@@ -288,7 +288,7 @@
   "home": {
     "hero": {
       "eyebrow": "Livres neufs & d’occasion · Yaoundé et Douala",
-      "title": "Tous les livres du pays, <em>sur une seule étagère.</em>",
+      "title": "Les livres de vos libraires, <em>sur une seule étagère.</em>",
       "lede": "Les librairies et bouquinistes publient leurs vrais exemplaires, avec leurs photos et leurs prix. Vous voyez l’exemplaire que vous recevrez, vous commandez à la boutique, vous payez sur Binah Shelf.",
       "searchLabel": "Rechercher un livre",
       "placeholder": "Titre, auteur, ISBN, éditeur…",
@@ -322,7 +322,13 @@
       "word": "Binah",
       "open": "Voir le livre →",
       "hint": "Passez sur l’étagère : chaque livre sort du rayon.",
-      "scroll": "Faites défiler"
+      "scroll": "Faites défiler",
+      "invite": {
+        "spine": "Votre livre ici",
+        "title": "Vous êtes libraire ?",
+        "body": "Posez vos livres sur cette étagère.",
+        "action": "Ouvrir ma boutique →"
+      }
     },
     "arrivals": {
       "week": "Arrivés cette semaine",
@@ -334,6 +340,11 @@
         "label": "Étagères vides",
         "title": "Les premiers livres arrivent bientôt.",
         "description": "Libraires, bouquinistes, revendeurs : publiez vos exemplaires, ils apparaîtront ici.",
+        "action": "Ouvrir ma boutique"
+      },
+      "tile": {
+        "title": "D’autres exemplaires arrivent chaque semaine.",
+        "body": "Libraires, bouquinistes : vos livres ont leur place ici.",
         "action": "Ouvrir ma boutique"
       }
     },
@@ -374,7 +385,13 @@
       "eyebrow": "Ils vendent sur Binah Shelf",
       "title": "Les libraires",
       "all": "Toutes les boutiques →",
-      "count": "{count, plural, one {# livre} other {# livres}}"
+      "count": "{count, plural, one {# livre} other {# livres}}",
+      "tile": {
+        "label": "Une place sur l’étagère",
+        "title": "Votre boutique ici.",
+        "body": "Publiez vos exemplaires : vos lecteurs vous trouvent à côté des autres libraires.",
+        "action": "Ouvrir ma boutique"
+      }
     },
     "phase2": {
       "badge": "Phase 2",
@@ -399,6 +416,7 @@
       "commission": "10 % de commission, seulement sur les livres remis.",
       "control": "Vos photos, vos prix, votre stock. Vous gardez la main.",
       "action": "Ouvrir ma boutique"
-    }
+    },
+    "loading": "Chargement…"
   }
 }

@@ -86,6 +86,6 @@ not ready — blocking items:
 2. Story 06-02: `Assumption (unconfirmed):` the list of rayons.
 3. Story 06-03: `Assumption (unconfirmed):` what the purchase bar shows before the cart exists (epic 07).
 4. Story 06-03: `Assumption (unconfirmed):` « Me prévenir s'il revient » and « Demander ce livre » before epic 11.
-5. Story 06-04: `Assumption (unconfirmed):` the commission figure of the seller block (the board says 5 %, rule A1 says 10 %).
+5. Story 06-04: commission figure confirmed by the human on 30/11/2026: 10 % (rule A1).
 
-Stories 06-01 and 06-05 rest on no open question; 06-04 has only its commission line open. Story 06-01 adds no module: it can start as soon as the human says go, before the `shelf` boundary is approved (only 06-06 needs it).
+Stories 06-01 and 06-05 rest on no open question; 06-04 has no open question (commission confirmed at 10 %). Story 06-01 adds no module: it can start as soon as the human says go, before the `shelf` boundary is approved (only 06-06 needs it).

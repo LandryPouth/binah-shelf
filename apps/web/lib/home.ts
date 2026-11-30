@@ -8,8 +8,8 @@ export const HOME_REVALIDATE_S = 60;
 /** Longest the page waits for the home's data before it shows the error state instead. */
 export const HOME_FETCH_TIMEOUT_MS = 3_000;
 
-/** The hero shelf is drawn only with at least this many books in stock. */
-export const SHELF_MIN_BOOKS = 3;
+/** The places on the hero shelf (the API sends at most this many books). */
+export const SHELF_MAX = 6;
 
 /**
  * The public home's data in one call (`GET /v1/home`), shared by every visitor for 60 s:

@@ -321,12 +321,12 @@ export interface components {
             inStock: number;
         };
         HomeDto: {
-            /** @description Up to 6 books in stock, most recently stocked first */
+            /** @description Up to 6 books in stock, the day’s mix (Africa/Douala calendar day): at most 2 per shop while other shops can fill the shelf, titles in stock at several shops first, then those with a photo, the rest in a turn that changes each day */
             shelf: components["schemas"]["HomeBookDto"][];
             arrivals: components["schemas"]["HomeArrivalsDto"];
             /** @description A used copy in stock (one with a photo first), the example of « Le principe »; null when there is none */
             example: components["schemas"]["SearchItemDto"] | null;
-            /** @description Up to 6 shops with copies in stock, most copies first */
+            /** @description Up to 6 shops with copies in stock, in a turn that changes each Africa/Douala calendar day (not always the biggest) */
             stores: components["schemas"]["HomeStoreDto"][];
         };
         RegisterDto: {
