@@ -1,3 +1,5 @@
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { grantRole, main, type UserTable } from './grant-role.js';
 
 /** An in-memory user table: the unit tests never reach a database. */
@@ -159,4 +161,27 @@ describe('grant-role (admin:grant / seller:grant)', () => {
       expect(updates).toEqual([]);
     },
   );
+
+  it('validates the call before opening the database: the factory runs only for a valid call', async () => {
+    const { db } = table([{ id: 'u1', email: 'a@b.c' }]);
+    const open = vi.fn(() => db);
+    expect(await main(['owner', 'a@b.c'], open, () => {})).toBe(2);
+    expect(open).not.toHaveBeenCalled();
+    expect(await main(['seller', 'a@b.c'], open, () => {})).toBe(0);
+    expect(open).toHaveBeenCalledOnce();
+  });
+
+  it('run as a script without DATABASE_URL, a bad call prints the usage and exits 2', () => {
+    const script = fileURLToPath(new URL('./grant-role.ts', import.meta.url));
+    const env = { ...process.env };
+    delete env.DATABASE_URL;
+    const run = spawnSync(process.execPath, ['--import', 'tsx', script, 'reader'], {
+      env,
+      encoding: 'utf8',
+      timeout: 60_000,
+    });
+    expect(run.stderr).not.toContain('DATABASE_URL is missing');
+    expect(run.stdout).toContain('Usage: grant-role');
+    expect(run.status).toBe(2);
+  }, 60_000);
 });

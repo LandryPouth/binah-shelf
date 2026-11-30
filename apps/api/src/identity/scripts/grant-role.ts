@@ -89,11 +89,12 @@ const GRANTABLE: ReadonlyMap<string, UserRole> = new Map([
  * `pnpm run admin:grant <email>` and `seller:grant`. Logs the account id, creation
  * date, verified status and role (previous → new), never the email. Exit 0 on
  * success, 1 on an unknown email, an unverified one for ADMIN or a refused
- * downgrade, 2 on a bad call.
+ * downgrade, 2 on a bad call. `db` may be a factory, called only once the call is
+ * valid: a bad call prints the usage without needing `DATABASE_URL`.
  */
 export async function main(
   argv: string[],
-  db: UserTable,
+  db: UserTable | (() => UserTable),
   log: (line: string) => void = (line) => process.stdout.write(`${line}\n`),
 ): Promise<number> {
   const allowUnverified = argv.includes('--unverified');
@@ -105,7 +106,8 @@ export async function main(
     log('Usage: grant-role <admin|seller|reader> <email> [--unverified] [--allow-downgrade]');
     return 2;
   }
-  const result = await grantRole(db, email, role, { allowUnverified, allowDowngrade });
+  const table = typeof db === 'function' ? db() : db;
+  const result = await grantRole(table, email, role, { allowUnverified, allowDowngrade });
   if (!result.ok && result.reason === 'unknown-email') {
     log('No account with this email: nothing changed.');
     return 1;
@@ -126,10 +128,11 @@ export async function main(
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const { PrismaService } = await import('../../prisma/prisma.service.js');
-  const prisma = new PrismaService();
+  // Built only once the arguments are valid (see `main`).
+  let prisma: InstanceType<typeof PrismaService> | undefined;
   try {
-    process.exitCode = await main(process.argv.slice(2), prisma);
+    process.exitCode = await main(process.argv.slice(2), () => (prisma = new PrismaService()));
   } finally {
-    await prisma.$disconnect();
+    await prisma?.$disconnect();
   }
 }

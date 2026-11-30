@@ -78,6 +78,11 @@ describe("seller and admin layouts gate by role on the server", () => {
     await renderLayout(AdminLayout);
     expect(screen.getByRole("heading", { level: 1, name: "Cet espace est réservé à l’équipe Binah Shelf." })).toBeInTheDocument();
     expect(screen.queryByText("Guichet")).not.toBeInTheDocument();
+    // No admin can grant a role from the app: the way in is the technical team (the CLI).
+    expect(
+      screen.getByText(/demandez à l’équipe technique de Binah Shelf de vous l’ouvrir/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/administrateur/)).not.toBeInTheDocument();
     expect(screen.queryByText(/arrive bientôt/)).not.toBeInTheDocument();
     expect(screen.queryByText("page du vendeur")).not.toBeInTheDocument();
   });

@@ -1,6 +1,10 @@
+import { readdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   Controller,
   Get,
+  Global,
   Module,
   SetMetadata,
   UseGuards,
@@ -9,31 +13,52 @@ import {
   type Type,
 } from '@nestjs/common';
 import {
+  CONTROLLER_WATERMARK,
   GUARDS_METADATA,
   MODULE_METADATA,
+  MODULE_PATH,
   PATH_METADATA,
 } from '@nestjs/common/constants.js';
-import { Reflector } from '@nestjs/core';
+import {
+  ApplicationConfig,
+  MetadataScanner,
+  ModulesContainer,
+  type NestContainer,
+  Reflector,
+  RouterModule,
+} from '@nestjs/core';
+import type { Module as NestModule } from '@nestjs/core/injector/module.js';
+import { PathsExplorer } from '@nestjs/core/router/paths-explorer.js';
+import { RoutePathFactory } from '@nestjs/core/router/route-path-factory.js';
+import { Test } from '@nestjs/testing';
 import { AppModule } from './app.module.js';
 import { AdminModule } from './admin/admin.module.js';
 import { SellerModule } from './seller/seller.module.js';
 import { ROLE_GUARDS, ROLES_KEY, Roles } from './identity/public/index.js';
 
 /**
- * Rule C3: every route of a privileged space answers only to its role. The check walks
- * the module graph Nest itself registers from `AppModule` (not a folder), so a seller
- * route added in another module, in a file of any name, is still checked.
+ * Rule C3: every route of a privileged space answers only to its role. The check reads
+ * what Nest itself registers: `AppModule` is compiled (not initialised: no database
+ * connection, no `onModuleInit`), and every module of its `ModulesContainer` gives its
+ * controllers. Routes are built as Nest's `RoutesResolver` builds them: the module path
+ * set by `RouterModule.register` (`MODULE_PATH` + the container's application id), then
+ * the controller path, then the handler path (Nest's own `PathsExplorer` and
+ * `RoutePathFactory`, so inherited handlers count and the most-derived definition decides).
  *
- * A route belongs to a space by ownership (declared in a module reachable from
- * AdminModule/SellerModule) or by path. Paths are matched lowercased, as Nest routes
- * are case-insensitive. Limit of the path match: only the first segment is read. A
- * first segment that is not a plain literal (a parameter `:x`, a wildcard `*x`, an
- * optional group `{…}`, any pattern syntax) could match `/admin`, so it is held to the
- * admin rule: such a route needs `@Roles('ADMIN')`, or a literal first segment. A literal
- * prefix that only looks like a space (`administration`) is not one. An empty path
- * array registers no route in Nest; it is checked as the bare path, to err on the safe
- * side. The global prefix and URI versioning (`/v1`) are outside the route metadata and
- * not read.
+ * A route belongs to a space by any of:
+ * - ownership: its module is AdminModule/SellerModule or reachable down their imports
+ *   (a global module only when the space module imports it by name: every module is
+ *   bound to the global ones);
+ * - folder: its controller class is exported from a file under `src/admin/` or
+ *   `src/seller/` (spec edge case);
+ * - path: the first segment of the full route path, lowercased. A first segment that is
+ *   not a plain literal (a parameter `:x`, a wildcard `*x`, an optional group `{…}`)
+ *   could match `/admin`, so it is held to the admin rule. `administration` is no space.
+ *   An empty path array registers no route in Nest; it is checked as the bare path.
+ *
+ * The global prefix and URI versioning (`/v1`) are not part of these paths: the e2e
+ * `test/identity/privileged-routes.e2e-spec.ts` reads the routes the HTTP adapter
+ * really serves and calls each one.
  */
 type Space = 'admin' | 'seller';
 const ALLOWED: Record<Space, readonly string[]> = {
@@ -45,225 +70,254 @@ const OWNER_MODULES: ReadonlyMap<unknown, Space> = new Map<unknown, Space>([
   [SellerModule, 'seller'],
 ]);
 
-interface Registered {
-  controller: Type;
-  module: Type;
-  /** The privileged space that owns the module, inherited from AdminModule/SellerModule down the import tree. */
-  space?: Space;
-}
-
-/** Resolves an import entry: a module class, a dynamic module, a `forwardRef`, or a promise of one. */
-async function resolveImport(ref: unknown): Promise<{ module: Type; extra?: Record<string, unknown> } | undefined> {
-  let value = await ref; // promised dynamic modules
-  if (value && typeof value === 'object' && 'forwardRef' in value)
-    value = await (value as { forwardRef: () => unknown }).forwardRef();
-  if (!value) return undefined;
-  if (typeof value === 'object' && 'module' in value) {
-    const extra = value as Record<string, unknown> & { module: Type };
-    return { module: extra.module, extra };
-  }
-  return typeof value === 'function' ? { module: value as Type } : undefined;
-}
-
-/** A stable number per class or promise, for `moduleKey`. */
-interface Identities {
-  byObject: WeakMap<object, number>;
-  last: number;
-}
-
-/**
- * The key of a module in the walk, as Nest's module token: a static module is its
- * class; a dynamic one is its class plus its serialised metadata (classes and promises
- * by identity, other functions by source, as Nest's deep-hashed key factory does), so
- * `forwardRef(() => X.register())`, a new object at each call, is the same module every
- * time and a cycle of them closes. Metadata that cannot be serialised falls back to the
- * entry's identity.
- */
-function moduleKey(module: Type, extra: Record<string, unknown> | undefined, ids: Identities): unknown {
-  if (!extra) return module;
-  const idOf = (value: object): number => {
-    let id = ids.byObject.get(value);
-    if (id === undefined) ids.byObject.set(value, (id = ++ids.last));
-    return id;
-  };
-  try {
-    return `${idOf(module)}:${JSON.stringify(extra, (_key, value: unknown) => {
-      if (typeof value === 'function') {
-        const source = Function.prototype.toString.call(value);
-        return source.startsWith('class') ? { class: idOf(value) } : { fn: source };
-      }
-      if (value instanceof Promise) return { promise: idOf(value) };
-      return value;
-    })}`;
-  } catch {
-    return extra;
-  }
-}
-
-/** Loud stop for a module graph the key cannot close (a dynamic module made anew at each import). */
-const MAX_VISITS = 10_000;
-
 const RANK: Record<Space, number> = { seller: 1, admin: 2 };
 const rank = (space?: Space): number => (space ? RANK[space] : 0);
 /** The stricter of two spaces: admin wins over seller, any space over none. */
 const stricter = (a?: Space, b?: Space): Space | undefined => (rank(a) >= rank(b) ? a : b);
 
-/**
- * Every controller registered under `root`, with the module that declares it. A module
- * reachable from AdminModule or SellerModule belongs to that space, so a sub-module's
- * controller is checked whatever its path. Modules are keyed like Nest's module token
- * (`moduleKey`): the same class imported statically and as `X.register()` (or as two
- * different dynamic forms) is two modules, and each one's extra controllers are walked. A module
- * reached again from a stricter space is walked again, so admin wins whatever the
- * import order.
- */
-async function registeredControllers(
-  root: unknown,
-  owners: ReadonlyMap<unknown, Space> = OWNER_MODULES,
-): Promise<Registered[]> {
-  const seen = new Map<unknown, Space | undefined>();
-  const found = new Map<Type, Registered>();
-  const ids: Identities = { byObject: new WeakMap(), last: 0 };
-  let visits = 0;
-  const visit = async (ref: unknown, inherited?: Space): Promise<void> => {
-    if (++visits > MAX_VISITS)
-      throw new Error(
-        `roles coverage: more than ${MAX_VISITS} module visits from ${String((root as Type).name)}; ` +
-          'a dynamic module cycle the walk cannot close. Fix the walk, do not raise the cap.',
-      );
-    const resolved = await resolveImport(ref);
-    if (!resolved) return;
-    const { module, extra } = resolved;
-    const entry = moduleKey(module, extra, ids);
-    const space = stricter(owners.get(module), inherited);
-    if (seen.has(entry) && rank(seen.get(entry)) >= rank(space)) return;
-    seen.set(entry, space);
-    const controllers = [
-      ...((Reflect.getMetadata(MODULE_METADATA.CONTROLLERS, module) as Type[] | undefined) ?? []),
-      ...((extra?.controllers as Type[] | undefined) ?? []),
-    ];
-    for (const controller of controllers) {
-      const known = found.get(controller);
-      found.set(controller, { controller, module, space: stricter(known?.space, space) });
-    }
-    const imports = [
-      ...((Reflect.getMetadata(MODULE_METADATA.IMPORTS, module) as unknown[] | undefined) ?? []),
-      ...((extra?.imports as unknown[] | undefined) ?? []),
-    ];
-    for (const child of imports) await visit(child, space);
-  };
-  await visit(root);
-  return [...found.values()];
+/** One route handler as Nest registers it. */
+interface Route {
+  label: string;
+  controller: Type;
+  handler: object;
+  /** Full route paths (module + controller + handler), lowercased, without `/v1`. */
+  paths: string[];
+  /** The space given by ownership or folder, if any. */
+  space?: Space;
 }
 
-/** The route paths of a controller or handler, lowercased: Nest matches routes case-insensitively. */
-function paths(target: object): string[] {
-  const path = Reflect.getMetadata(PATH_METADATA, target) as string | string[] | undefined;
-  const list = Array.isArray(path) ? path : [path ?? ''];
-  // `[]` registers no route in Nest; checked as the bare path, to err on the safe side.
-  return (list.length ? list : ['']).map((p) => p.replace(/^\/+/, '').toLowerCase());
+/** The module classes a module declares in its `imports` (static and dynamic), unwrapped as Nest does. */
+async function declaredImports(module: NestModule): Promise<unknown[]> {
+  // Private in the typings, set by Nest on every module: the container keeps the dynamic metadata.
+  const { container } = module as unknown as { container: NestContainer };
+  const entries = [
+    ...((Reflect.getMetadata(MODULE_METADATA.IMPORTS, module.metatype) as unknown[] | undefined) ?? []),
+    ...((container.getDynamicMetadataByToken(module.token, 'imports') as unknown[] | undefined) ?? []),
+  ];
+  const classes: unknown[] = [];
+  for (const entry of entries) {
+    let value = await entry;
+    if (value && typeof value === 'object' && 'forwardRef' in value)
+      value = await (value as { forwardRef: () => unknown }).forwardRef();
+    classes.push(value && typeof value === 'object' && 'module' in value ? value.module : value);
+  }
+  return classes;
+}
+
+/**
+ * The space each registered module owes to AdminModule/SellerModule, down the import
+ * tree Nest resolved (forwardRef, dynamic and promised modules included). A module
+ * reached from both spaces gets the stricter one. Each module is revisited at most once
+ * more (seller → admin), so the walk ends.
+ */
+async function ownership(
+  container: ModulesContainer,
+  owners: ReadonlyMap<unknown, Space>,
+): Promise<Map<NestModule, Space>> {
+  const spaces = new Map<NestModule, Space>();
+  const visit = async (module: NestModule, inherited: Space): Promise<void> => {
+    const space = stricter(owners.get(module.metatype), inherited) ?? inherited;
+    if (rank(spaces.get(module)) >= rank(space)) return;
+    spaces.set(module, space);
+    const declared = await declaredImports(module);
+    for (const child of module.imports)
+      if (!child.isGlobal || declared.includes(child.metatype)) await visit(child, space);
+  };
+  for (const module of container.values()) {
+    const space = owners.get(module.metatype);
+    if (space) await visit(module, space);
+  }
+  return spaces;
+}
+
+const reflector = new Reflector();
+const [AUTH_GUARD, ROLES_GUARD] = ROLE_GUARDS;
+
+const pathsExplorer = new PathsExplorer(new MetadataScanner());
+const pathFactory = new RoutePathFactory(new ApplicationConfig());
+
+/** `@Controller([])` / `@Get([])` registers nothing in Nest; checked as the bare path. */
+const orBare = (list: string[]): string[] => (list.length ? list : ['/']);
+
+/** Every route handler of every controller in the container, with its full paths and space. */
+async function routesOf(
+  container: ModulesContainer,
+  owners: ReadonlyMap<unknown, Space>,
+  folders: ReadonlyMap<unknown, Space>,
+): Promise<Route[]> {
+  const owned = await ownership(container, owners);
+  const routes: Route[] = [];
+  for (const module of container.values()) {
+    // As RoutesResolver.getModulePathMetadata.
+    const modulePath = (Reflect.getMetadata(MODULE_PATH + container.applicationId, module.metatype) ??
+      Reflect.getMetadata(MODULE_PATH, module.metatype)) as string | undefined;
+    for (const { metatype } of module.controllers.values()) {
+      const controller = metatype as Type;
+      const raw = Reflect.getMetadata(PATH_METADATA, controller) as string | string[] | undefined;
+      const controllerPaths = orBare(Array.isArray(raw) ? raw : [raw ?? '/']);
+      const space = stricter(owned.get(module), folders.get(controller));
+      const prototype = controller.prototype as object;
+      for (const definition of pathsExplorer.scanForPaths(prototype as never, prototype)) {
+        const paths = controllerPaths.flatMap((ctrlPath) =>
+          orBare(definition.path).flatMap((methodPath) =>
+            pathFactory.create({ modulePath, ctrlPath, methodPath }),
+          ),
+        );
+        routes.push({
+          label: `${controller.name}.${definition.methodName}`,
+          controller,
+          handler: definition.targetCallback,
+          paths: paths.map((p) => p.replace(/^\/+/, '').toLowerCase()),
+          space,
+        });
+      }
+    }
+  }
+  return routes;
+}
+
+/**
+ * Compiles `root` as Nest would (no init) and lists its routes. A throwaway graph has
+ * no authentication registry, so its `AuthenticationGuard` instance is stubbed: the
+ * guard metadata the check reads is untouched.
+ */
+async function registeredRoutes(
+  root: Type | DynamicModule,
+  owners: ReadonlyMap<unknown, Space> = new Map(),
+  folders: ReadonlyMap<unknown, Space> = new Map(),
+): Promise<Route[]> {
+  const builder = Test.createTestingModule({ imports: [root] });
+  if (root !== AppModule) builder.overrideGuard(AUTH_GUARD).useValue({ canActivate: () => false });
+  const moduleRef = await builder.compile();
+  try {
+    return await routesOf(moduleRef.get(ModulesContainer), owners, folders);
+  } finally {
+    await moduleRef.close();
+  }
 }
 
 /** A first segment made only of plain URL characters: no parameter, wildcard or group. */
 const LITERAL_SEGMENT = /^[a-z0-9._~-]*$/;
 
-/**
- * The space a route path falls in, from its first segment. A segment with pattern
- * syntax could match `/admin`, so it is held to the stricter rule (see the header).
- */
+/** The space a route path falls in, from its first segment (see the header). */
 function spaceOf(path: string): Space | undefined {
   const first = path.split('/')[0] ?? '';
   if (!LITERAL_SEGMENT.test(first)) return 'admin';
   return first === 'admin' || first === 'seller' ? first : undefined;
 }
 
-/**
- * Route handlers of a controller, inherited ones included. Like Nest's own scanner, the
- * most-derived definition of a name decides: an override without a route decorator
- * hides the base route.
- */
-function handlers(controller: Type): Array<{ name: string; fn: object }> {
-  const seen = new Set<string>();
-  const out: Array<{ name: string; fn: object }> = [];
-  for (let proto = controller.prototype; proto && proto !== Object.prototype; proto = Object.getPrototypeOf(proto))
-    for (const name of Object.getOwnPropertyNames(proto)) {
-      if (name === 'constructor' || seen.has(name)) continue;
-      seen.add(name);
-      const fn = (controller.prototype as Record<string, unknown>)[name];
-      if (typeof fn === 'function' && Reflect.getMetadata(PATH_METADATA, fn) !== undefined) out.push({ name, fn });
-    }
-  return out;
-}
 
-const reflector = new Reflector();
-const [AUTH_GUARD, ROLES_GUARD] = ROLE_GUARDS;
-
-/** What is wrong with each privileged handler of a controller, as readable lines. */
-function violations(controller: Type, ownerSpace?: Space): string[] {
+/** What is wrong with a route, as readable lines (none when it is not privileged or is right). */
+function violations({ label, controller, handler, paths, space: given }: Route): string[] {
+  const space = paths.reduce<Space | undefined>((s, p) => stricter(s, spaceOf(p)), given);
+  if (!space) return [];
+  const roles = reflector.getAllAndOverride<string[] | undefined>(ROLES_KEY, [handler as never, controller]) ?? [];
+  if (!roles.length) return [`${label}: no @Roles`];
   const problems: string[] = [];
-  for (const { name, fn } of handlers(controller)) {
-    const spaces = new Set<Space>();
-    if (ownerSpace) spaces.add(ownerSpace);
-    for (const base of paths(controller))
-      for (const sub of paths(fn)) {
-        const full = [base, sub].filter(Boolean).join('/');
-        const space = spaceOf(base) ?? spaceOf(full);
-        if (space) spaces.add(space);
-      }
-    if (!spaces.size) continue;
-    const roles =
-      reflector.getAllAndOverride<string[] | undefined>(ROLES_KEY, [fn as never, controller]) ?? [];
-    const guards = [
-      ...((Reflect.getMetadata(GUARDS_METADATA, controller) as unknown[] | undefined) ?? []),
-      ...((Reflect.getMetadata(GUARDS_METADATA, fn) as unknown[] | undefined) ?? []),
-    ];
-    const label = `${controller.name}.${name}`;
-    // A route in both spaces must satisfy the stricter one (admin).
-    const space: Space = spaces.has('admin') ? 'admin' : 'seller';
-    const allowed = ALLOWED[space];
-    if (!roles.length) {
-      problems.push(`${label}: no @Roles`);
-      continue;
-    }
-    if (space === 'admin' && !(roles.length === 1 && roles[0] === 'ADMIN'))
-      problems.push(`${label}: admin route opened to ${roles.join(', ')}`);
-    else if (!roles.every((r) => allowed.includes(r)))
-      problems.push(`${label}: seller route opened to ${roles.join(', ')}`);
-    if (!ROLE_GUARDS.every((guard) => guards.includes(guard)))
-      problems.push(`${label}: roles set without AuthenticationGuard + RolesGuard`);
-    // Nest runs class guards, then handler guards, each list in order: sign-in must come first.
-    else if (guards.indexOf(ROLES_GUARD) < guards.indexOf(AUTH_GUARD))
-      problems.push(`${label}: RolesGuard runs before AuthenticationGuard`);
-  }
+  if (space === 'admin' && !(roles.length === 1 && roles[0] === 'ADMIN'))
+    problems.push(`${label}: admin route opened to ${roles.join(', ')}`);
+  else if (!roles.every((r) => ALLOWED[space].includes(r)))
+    problems.push(`${label}: seller route opened to ${roles.join(', ')}`);
+  // Nest runs class guards, then handler guards, each list in order: sign-in must come first.
+  const guards = [
+    ...((Reflect.getMetadata(GUARDS_METADATA, controller) as unknown[] | undefined) ?? []),
+    ...((Reflect.getMetadata(GUARDS_METADATA, handler) as unknown[] | undefined) ?? []),
+  ];
+  if (!ROLE_GUARDS.every((guard) => guards.includes(guard)))
+    problems.push(`${label}: roles set without AuthenticationGuard + RolesGuard`);
+  else if (guards.indexOf(ROLES_GUARD) < guards.indexOf(AUTH_GUARD))
+    problems.push(`${label}: RolesGuard runs before AuthenticationGuard`);
   return problems;
 }
 
+const SRC = dirname(fileURLToPath(import.meta.url));
+
+/** Every controller class exported from a file under `src/admin/` or `src/seller/`, with its folder's space. */
+async function folderControllers(): Promise<Map<unknown, Space>> {
+  const found = new Map<unknown, Space>();
+  for (const space of ['admin', 'seller'] as const)
+    for (const file of readdirSync(join(SRC, space), { recursive: true, encoding: 'utf8' })) {
+      if (!file.endsWith('.ts') || file.endsWith('.spec.ts') || file.endsWith('.d.ts')) continue;
+      const exported = (await import(pathToFileURL(join(SRC, space, file)).href)) as Record<string, unknown>;
+      for (const value of Object.values(exported))
+        if (typeof value === 'function' && Reflect.getMetadata(CONTROLLER_WATERMARK, value) === true)
+          found.set(value, space);
+    }
+  return found;
+}
+
+/** Folder controllers that no module registers (dead, or registered by a path the check cannot see). */
+function unregistered(folders: ReadonlyMap<unknown, Space>, routes: Route[]): string[] {
+  const registered = new Set(routes.map((r) => r.controller));
+  return [...folders.keys()].filter((c) => !registered.has(c as Type)).map((c) => (c as Type).name);
+}
+
+/** The violations of a throwaway module graph. */
+async function check(
+  root: Type | DynamicModule,
+  owners: ReadonlyMap<unknown, Space> = new Map(),
+  folders: ReadonlyMap<unknown, Space> = new Map(),
+): Promise<string[]> {
+  return (await registeredRoutes(root, owners, folders)).flatMap(violations).sort();
+}
+
+/** A throwaway root module declaring `controllers`. */
+function rootOf(...controllers: Type[]): Type {
+  class Root {}
+  Module({ controllers })(Root);
+  return Root;
+}
+
 describe('every admin and seller route answers only to its role (rule C3)', () => {
-  let registered: Registered[] = [];
+  let routes: Route[] = [];
+  let folders = new Map<unknown, Space>();
   beforeAll(async () => {
-    registered = await registeredControllers(AppModule);
+    folders = await folderControllers();
+    routes = await registeredRoutes(AppModule, OWNER_MODULES, folders);
   });
 
-  it('walks the registered module graph and finds the privileged controllers', () => {
-    const names = registered.map((r) => r.controller.name);
-    expect(names).toEqual(expect.arrayContaining(['AdminPingController', 'SellerPingController']));
-    // Unprivileged controllers are walked too (the check is not folder-scoped).
-    expect(registered.length).toBeGreaterThan(2);
+  it('reads the routes Nest registers from AppModule, privileged and not', () => {
+    const labels = routes.map((r) => r.label);
+    expect(labels).toEqual(expect.arrayContaining(['AdminPingController.ping', 'SellerPingController.ping']));
+    expect(routes.find((r) => r.label === 'AdminPingController.ping')?.paths).toEqual(['admin/ping']);
+    // Unprivileged controllers are read too (the check is not folder-scoped).
+    expect(new Set(routes.map((r) => r.controller)).size).toBeGreaterThan(2);
   });
 
-  it('gives the real ping controllers their space by module ownership, not by path', () => {
-    // `space` comes from AdminModule/SellerModule alone: a route moved to a neutral path
-    // in those modules is still held to the space's rule.
-    const spaces = Object.fromEntries(registered.map((r) => [r.controller.name, r.space]));
-    expect(spaces).toMatchObject({ AdminPingController: 'admin', SellerPingController: 'seller' });
+  it('gives the real ping controllers their space by module ownership alone', async () => {
+    const byOwnership = await registeredRoutes(AppModule, OWNER_MODULES);
+    const spaces = Object.fromEntries(byOwnership.map((r) => [r.label, r.space]));
+    expect(spaces).toMatchObject({ 'AdminPingController.ping': 'admin', 'SellerPingController.ping': 'seller' });
   });
 
-  it('no registered controller has a privileged handler without the right role and guards', () => {
-    expect(registered.flatMap((r) => violations(r.controller, r.space))).toEqual([]);
+  it('finds every controller of src/admin and src/seller, registered and held to its folder space', () => {
+    expect(Object.fromEntries([...folders].map(([c, s]) => [(c as Type).name, s]))).toMatchObject({
+      AdminPingController: 'admin',
+      SellerPingController: 'seller',
+    });
+    expect(unregistered(folders, routes)).toEqual([]);
+    for (const [controller, space] of folders)
+      for (const route of routes.filter((r) => r.controller === controller))
+        expect(rank(route.space)).toBeGreaterThanOrEqual(rank(space));
   });
 
-  describe('the check itself', () => {
-    it('catches a handler without @Roles, wherever the controller lives', () => {
+  it('no registered route of a privileged space lacks the right role and guards', () => {
+    expect(routes.flatMap(violations)).toEqual([]);
+  });
+
+  describe('the check itself (throwaway modules compiled by Nest)', () => {
+    it('compiles without initialising: no onModuleInit runs (so no database connection)', async () => {
+      const init = vi.fn();
+      class Connects {
+        onModuleInit = init;
+      }
+      @Module({ providers: [Connects] })
+      class Root {}
+      await registeredRoutes(Root);
+      expect(init).not.toHaveBeenCalled();
+    });
+
+    it('catches a handler without @Roles, wherever the controller lives', async () => {
       @Controller('seller/listings')
       class Forgotten {
         @Get()
@@ -271,10 +325,10 @@ describe('every admin and seller route answers only to its role (rule C3)', () =
           return [];
         }
       }
-      expect(violations(Forgotten)).toEqual(['Forgotten.list: no @Roles']);
+      expect(await check(rootOf(Forgotten))).toEqual(['Forgotten.list: no @Roles']);
     });
 
-    it('catches a handler that widens an admin controller to readers', () => {
+    it('catches a handler that widens an admin controller to readers', async () => {
       @Roles('ADMIN')
       @Controller('admin/users')
       class Widened {
@@ -288,10 +342,22 @@ describe('every admin and seller route answers only to its role (rule C3)', () =
           return {};
         }
       }
-      expect(violations(Widened)).toEqual(['Widened.mine: admin route opened to READER']);
+      expect(await check(rootOf(Widened))).toEqual(['Widened.mine: admin route opened to READER']);
     });
 
-    it('catches roles metadata set by hand without the guards', () => {
+    it('catches a seller route opened to readers', async () => {
+      @Roles('READER')
+      @Controller('seller/stock')
+      class Open {
+        @Get()
+        list() {
+          return [];
+        }
+      }
+      expect(await check(rootOf(Open))).toEqual(['Open.list: seller route opened to READER']);
+    });
+
+    it('catches roles metadata set by hand without the guards', async () => {
       @SetMetadata(ROLES_KEY, ['ADMIN'])
       @Controller('admin/raw')
       class Raw {
@@ -300,10 +366,10 @@ describe('every admin and seller route answers only to its role (rule C3)', () =
           return [];
         }
       }
-      expect(violations(Raw)).toEqual(['Raw.list: roles set without AuthenticationGuard + RolesGuard']);
+      expect(await check(rootOf(Raw))).toEqual(['Raw.list: roles set without AuthenticationGuard + RolesGuard']);
     });
 
-    it('checks inherited handlers and handler paths under a neutral controller', () => {
+    it('checks inherited handlers and handler paths under a neutral controller', async () => {
       class Base {
         @Get('admin/export')
         exportAll() {
@@ -312,10 +378,10 @@ describe('every admin and seller route answers only to its role (rule C3)', () =
       }
       @Controller()
       class Child extends Base {}
-      expect(violations(Child)).toEqual(['Child.exportAll: no @Roles']);
+      expect(await check(rootOf(Child))).toEqual(['Child.exportAll: no @Roles']);
     });
 
-    it('lets an override without a route decorator hide the base route, like Nest does', () => {
+    it('lets an override without a route decorator hide the base route, like Nest does', async () => {
       class Base {
         @Get('admin/export')
         exportAll() {
@@ -328,7 +394,47 @@ describe('every admin and seller route answers only to its role (rule C3)', () =
           return [];
         }
       }
-      expect(violations(Child)).toEqual([]);
+      expect(await check(rootOf(Child))).toEqual([]);
+    });
+
+    it('reports a neutral controller mounted at admin by RouterModule.register', async () => {
+      @Controller('desk')
+      class Desk {
+        @Get()
+        list() {
+          return [];
+        }
+      }
+      @Module({ controllers: [Desk] })
+      class DeskModule {}
+      @Module({ imports: [DeskModule, RouterModule.register([{ path: 'admin', module: DeskModule }])] })
+      class Root {}
+      const found = await registeredRoutes(Root);
+      expect(found.find((r) => r.label === 'Desk.list')?.paths).toEqual(['admin/desk']);
+      expect(found.flatMap(violations)).toEqual(['Desk.list: no @Roles']);
+    });
+
+    it('reads RouterModule children paths too', async () => {
+      @Controller()
+      class Nested {
+        @Get('x')
+        list() {
+          return [];
+        }
+      }
+      @Module({ controllers: [Nested] })
+      class NestedModule {}
+      @Module({})
+      class Parent {}
+      @Module({
+        imports: [
+          Parent,
+          NestedModule,
+          RouterModule.register([{ path: 'Seller', module: Parent, children: [{ path: 'orders', module: NestedModule }] }]),
+        ],
+      })
+      class Root {}
+      expect(await check(Root)).toEqual(['Nested.list: no @Roles']);
     });
 
     it('gives the space to controllers of sub-modules imported by a space module', async () => {
@@ -345,11 +451,60 @@ describe('every admin and seller route answers only to its role (rule C3)', () =
       class FakeSellerModule {}
       @Module({ imports: [FakeSellerModule, OrdersModule] })
       class Root {}
-      const found = await registeredControllers(Root, new Map([[FakeSellerModule, 'seller' as const]]));
-      expect(found.flatMap((r) => violations(r.controller, r.space))).toEqual(['Orders.list: no @Roles']);
+      expect(await check(Root, new Map([[FakeSellerModule, 'seller' as const]]))).toEqual([
+        'Orders.list: no @Roles',
+      ]);
     });
 
-    it('follows forwardRef and promised dynamic imports', async () => {
+    it('follows global modules only when the space module imports them by name', async () => {
+      @Controller('reports')
+      class Reports {
+        @Get()
+        list() {
+          return [];
+        }
+      }
+      @Global()
+      @Module({ controllers: [Reports] })
+      class GlobalReports {}
+      @Controller('stats')
+      class Stats {
+        @Get()
+        list() {
+          return [];
+        }
+      }
+      @Global()
+      @Module({ controllers: [Stats] })
+      class GlobalStats {}
+      @Controller('audit')
+      class Audit {
+        @Get()
+        list() {
+          return [];
+        }
+      }
+      @Global()
+      @Module({ controllers: [Audit] })
+      class GlobalAudit {}
+      // Nest binds every global module to every module: GlobalStats is in FakeAdmin's
+      // imports too, but FakeAdmin never asked for it. GlobalAudit is asked for in the
+      // dynamic form's imports.
+      @Module({ imports: [GlobalReports] })
+      class FakeAdmin {
+        static register(): DynamicModule {
+          return { module: FakeAdmin, imports: [GlobalAudit] };
+        }
+      }
+      @Module({ imports: [FakeAdmin.register(), GlobalStats] })
+      class Root {}
+      expect(await check(Root, new Map([[FakeAdmin, 'admin' as const]]))).toEqual([
+        'Audit.list: no @Roles',
+        'Reports.list: no @Roles',
+      ]);
+    });
+
+    it('covers registrations Nest resolves: forwardRef, dynamic and promised modules', async () => {
       @Controller('admin/hidden')
       class Hidden {
         @Get()
@@ -359,11 +514,24 @@ describe('every admin and seller route answers only to its role (rule C3)', () =
       }
       @Module({ controllers: [Hidden] })
       class HiddenModule {}
-      @Controller('seller/later')
+      @Controller('later')
       class Later {
         @Get()
         list() {
           return [];
+        }
+      }
+      @Controller('extra')
+      class Extra {
+        @Get()
+        list() {
+          return [];
+        }
+      }
+      @Module({})
+      class Dyn {
+        static register(): DynamicModule {
+          return { module: Dyn, controllers: [Extra] };
         }
       }
       @Module({})
@@ -372,56 +540,15 @@ describe('every admin and seller route answers only to its role (rule C3)', () =
         imports: [
           forwardRef(() => HiddenModule),
           Promise.resolve({ module: LaterModule, controllers: [Later] }) as never,
+          forwardRef(() => Dyn.register()),
         ],
       })
-      class Root {}
-      const found = await registeredControllers(Root, new Map());
-      expect(found.flatMap((r) => violations(r.controller, r.space)).sort()).toEqual([
+      class FakeSeller {}
+      expect(await check(FakeSeller, new Map([[FakeSeller, 'seller' as const]]))).toEqual([
+        'Extra.list: no @Roles',
         'Hidden.list: no @Roles',
         'Later.list: no @Roles',
       ]);
-    });
-
-    it('walks every dynamic form of the same module class', async () => {
-      @Controller('admin/a')
-      class A {
-        @Get()
-        list() {
-          return [];
-        }
-      }
-      @Controller('seller/b')
-      class B {
-        @Get()
-        list() {
-          return [];
-        }
-      }
-      @Module({})
-      class X {}
-      @Module({ imports: [{ module: X, controllers: [A] }, { module: X, controllers: [B] }] })
-      class Root {}
-      const found = await registeredControllers(Root, new Map());
-      expect(found.flatMap((r) => violations(r.controller, r.space)).sort()).toEqual([
-        'A.list: no @Roles',
-        'B.list: no @Roles',
-      ]);
-    });
-
-    it('walks the extra controllers of X.register() after a static X', async () => {
-      @Controller('seller/b')
-      class B {
-        @Get()
-        list() {
-          return [];
-        }
-      }
-      @Module({})
-      class X {}
-      @Module({ imports: [X, { module: X, controllers: [B] }] })
-      class Root {}
-      const found = await registeredControllers(Root, new Map());
-      expect(found.flatMap((r) => violations(r.controller, r.space))).toEqual(['B.list: no @Roles']);
     });
 
     it.each(['seller first', 'admin first'])(
@@ -447,14 +574,44 @@ describe('every admin and seller route answers only to its role (rule C3)', () =
           [FakeAdmin, 'admin'],
           [FakeSeller, 'seller'],
         ]);
-        const found = await registeredControllers(Root, owners);
-        expect(found.flatMap((r) => violations(r.controller, r.space))).toEqual([
-          'Reports.list: admin route opened to SELLER, ADMIN',
-        ]);
+        expect(await check(Root, owners)).toEqual(['Reports.list: admin route opened to SELLER, ADMIN']);
       },
     );
 
-    it('matches paths case-insensitively, as Nest routes do', () => {
+    it('holds a controller exported from a space folder to that space, whatever its module and path', async () => {
+      @Roles('SELLER', 'ADMIN')
+      @Controller('desk')
+      class Desk {
+        @Get()
+        list() {
+          return [];
+        }
+      }
+      @Controller('stock')
+      class Stock {
+        @Get()
+        list() {
+          return [];
+        }
+      }
+      const folderMap = new Map<unknown, Space>([
+        [Desk, 'admin'],
+        [Stock, 'seller'],
+      ]);
+      expect(await check(rootOf(Desk, Stock), new Map(), folderMap)).toEqual([
+        'Desk.list: admin route opened to SELLER, ADMIN',
+        'Stock.list: no @Roles',
+      ]);
+    });
+
+    it('reports a space-folder controller no module registers', async () => {
+      @Controller('seller/lost')
+      class Lost {}
+      const found = await registeredRoutes(rootOf());
+      expect(unregistered(new Map([[Lost, 'seller' as const]]), found)).toEqual(['Lost']);
+    });
+
+    it('matches paths case-insensitively', async () => {
       @Controller('Seller')
       class Shouting {
         @Get()
@@ -478,40 +635,38 @@ describe('every admin and seller route answers only to its role (rule C3)', () =
           return [];
         }
       }
-      expect([...violations(Shouting), ...violations(Mixed), ...violations(SellerCased)]).toEqual([
-        'Shouting.list: no @Roles',
+      expect(await check(rootOf(Shouting, Mixed, SellerCased))).toEqual([
         'Mixed.exportAll: no @Roles',
+        'Shouting.list: no @Roles',
       ]);
     });
 
-    it.each([
-      [':space/ping'],
-      ['*rest'],
-      ['{:space}/ping'],
-      ['{admin}'],
-    ])('holds a first segment %j that could match /admin to the admin rule', (path) => {
-      @Controller()
-      class Open {
-        @Get(path)
-        list() {
-          return [];
+    it.each([[':space/ping'], ['*rest'], ['{:space}/ping'], ['{admin}']])(
+      'holds a first segment %j that could match /admin to the admin rule',
+      async (path) => {
+        @Controller()
+        class Open {
+          @Get(path)
+          list() {
+            return [];
+          }
         }
-      }
-      @Roles('SELLER', 'ADMIN')
-      @Controller()
-      class Wide {
-        @Get(path)
-        list() {
-          return [];
+        @Roles('SELLER', 'ADMIN')
+        @Controller()
+        class Wide {
+          @Get(path)
+          list() {
+            return [];
+          }
         }
-      }
-      expect([...violations(Open), ...violations(Wide)]).toEqual([
-        'Open.list: no @Roles',
-        'Wide.list: admin route opened to SELLER, ADMIN',
-      ]);
-    });
+        expect(await check(rootOf(Open, Wide))).toEqual([
+          'Open.list: no @Roles',
+          'Wide.list: admin route opened to SELLER, ADMIN',
+        ]);
+      },
+    );
 
-    it('holds a parameter controller path to the admin rule', () => {
+    it('holds a parameter controller path, or a parameter module path, to the admin rule', async () => {
       @Controller(':space')
       class Param {
         @Get('ping')
@@ -519,10 +674,24 @@ describe('every admin and seller route answers only to its role (rule C3)', () =
           return {};
         }
       }
-      expect(violations(Param)).toEqual(['Param.ping: no @Roles']);
+      @Controller('ping')
+      class Mounted {
+        @Get()
+        ping() {
+          return {};
+        }
+      }
+      @Module({ controllers: [Mounted] })
+      class MountedModule {}
+      @Module({
+        imports: [MountedModule, RouterModule.register([{ path: ':space', module: MountedModule }])],
+        controllers: [Param],
+      })
+      class Root {}
+      expect(await check(Root)).toEqual(['Mounted.ping: no @Roles', 'Param.ping: no @Roles']);
     });
 
-    it('checks an empty path array as the bare path, on the controller and the handler', () => {
+    it('checks an empty path array as the bare path, on the controller and the handler', async () => {
       @Controller('admin')
       class EmptyHandler {
         @Get([])
@@ -537,13 +706,13 @@ describe('every admin and seller route answers only to its role (rule C3)', () =
           return [];
         }
       }
-      expect([...violations(EmptyHandler), ...violations(EmptyController)]).toEqual([
-        'EmptyHandler.list: no @Roles',
+      expect(await check(rootOf(EmptyHandler, EmptyController))).toEqual([
         'EmptyController.list: no @Roles',
+        'EmptyHandler.list: no @Roles',
       ]);
     });
 
-    it('catches RolesGuard running before AuthenticationGuard (class guards run first)', () => {
+    it('catches RolesGuard running before AuthenticationGuard (class guards run first)', async () => {
       const [AuthGuard, RoleGuard] = ROLE_GUARDS;
       @UseGuards(RoleGuard)
       @SetMetadata(ROLES_KEY, ['ADMIN'])
@@ -555,46 +724,12 @@ describe('every admin and seller route answers only to its role (rule C3)', () =
           return [];
         }
       }
-      expect(violations(Backwards)).toEqual(['Backwards.list: RolesGuard runs before AuthenticationGuard']);
-    });
-
-    it('terminates on a cycle of dynamic modules behind forwardRef, and still reports', async () => {
-      @Controller('admin/a')
-      class CA {
-        @Get()
-        list() {
-          return [];
-        }
-      }
-      @Controller('seller/b')
-      class CB {
-        @Get()
-        list() {
-          return [];
-        }
-      }
-      @Module({})
-      class A {
-        static register(): DynamicModule {
-          return { module: A, controllers: [CA], imports: [forwardRef(() => B.register())] };
-        }
-      }
-      @Module({})
-      class B {
-        static register(): DynamicModule {
-          return { module: B, controllers: [CB], imports: [forwardRef(() => A.register())] };
-        }
-      }
-      @Module({ imports: [forwardRef(() => A.register())] })
-      class Root {}
-      const found = await registeredControllers(Root, new Map());
-      expect(found.flatMap((r) => violations(r.controller, r.space)).sort()).toEqual([
-        'CA.list: no @Roles',
-        'CB.list: no @Roles',
+      expect(await check(rootOf(Backwards))).toEqual([
+        'Backwards.list: RolesGuard runs before AuthenticationGuard',
       ]);
     });
 
-    it('accepts a correctly guarded controller', () => {
+    it('accepts a correctly guarded controller, and leaves a neutral one alone', async () => {
       @Roles('SELLER', 'ADMIN')
       @Controller('seller/orders')
       class Guarded {
@@ -603,10 +738,17 @@ describe('every admin and seller route answers only to its role (rule C3)', () =
           return [];
         }
       }
-      expect(violations(Guarded)).toEqual([]);
+      @Controller('administration')
+      class Neutral {
+        @Get()
+        list() {
+          return [];
+        }
+      }
+      expect(await check(rootOf(Guarded, Neutral))).toEqual([]);
     });
 
-    it('counts a controller of AdminModule as admin whatever its path', () => {
+    it('counts a controller of an admin module as admin whatever its path', async () => {
       @Roles('SELLER', 'ADMIN')
       @Controller('desk')
       class Desk {
@@ -615,7 +757,10 @@ describe('every admin and seller route answers only to its role (rule C3)', () =
           return [];
         }
       }
-      expect(violations(Desk, 'admin')).toEqual(['Desk.list: admin route opened to SELLER, ADMIN']);
+      const Root = rootOf(Desk);
+      expect(await check(Root, new Map([[Root, 'admin' as const]]))).toEqual([
+        'Desk.list: admin route opened to SELLER, ADMIN',
+      ]);
     });
   });
 });
