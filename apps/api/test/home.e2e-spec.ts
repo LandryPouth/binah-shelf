@@ -52,7 +52,7 @@ describe('GET /v1/home', () => {
 
     // No cookie, no session: the home answers, and may be cached 60 s.
     const res = await request(app.getHttpServer()).get('/v1/home').expect(200);
-    expect(res.headers['cache-control']).toBe('public, max-age=60');
+    expect(res.headers['cache-control']).toBe('public, max-age=60, s-maxage=60');
     expect(res.headers['set-cookie']).toBeUndefined();
     const body = res.body as HomeDto;
     expect(Object.keys(body).sort()).toEqual(['arrivals', 'example', 'shelf', 'stores']);
@@ -77,6 +77,45 @@ describe('GET /v1/home', () => {
     const example = await prisma.listing.findUniqueOrThrow({ where: { id: body.example!.listingId } });
     expect(example.condition).not.toBe('NEW');
     expect(example.quantity).toBeGreaterThan(0);
+  });
+
+  it('the example is a used copy whose photo the reader may see, before a newer one whose photo is refused', async () => {
+    const shop = await prisma.store.create({ data: { slug: `${PREFIX}photos`, name: 'Rayon Photos', district: 'Akwa' } });
+    const book = await prisma.book.create({ data: { slug: `${PREFIX}photos`, title: 'Livre Photo Témoin', author: 'Auteur Témoin' } });
+    const soon = Date.now() + 60_000;
+    const shown = await prisma.listing.create({
+      data: { bookId: book.id, storeId: shop.id, priceXaf: 3000, condition: 'GOOD', quantity: 1, photoUrl: '/seed/listings/temoin.webp', createdAt: new Date(soon - 1000) },
+    });
+    // Newer, with a photo of another Cloudinary cloud: the mapper would drop it, so it is not the example.
+    await prisma.listing.create({
+      data: { bookId: book.id, storeId: shop.id, priceXaf: 2500, condition: 'FAIR', quantity: 1, photoUrl: 'https://res.cloudinary.com/not-ours/image/upload/v1/x.jpg', createdAt: new Date(soon) },
+    });
+    const { example } = await home.home();
+    expect(example).toMatchObject({ listingId: shown.id, photoUrl: '/seed/listings/temoin.webp' });
+  });
+
+  it('stopped at its time limit: 503 HOME_TOO_SLOW, never a hung connection', async () => {
+    const limit = home.statementTimeoutMs;
+    home.statementTimeoutMs = 1;
+    try {
+      await expect(home.home()).rejects.toMatchObject({ status: 503, code: 'HOME_TOO_SLOW' });
+    } finally {
+      home.statementTimeoutMs = limit;
+    }
+  });
+
+  it('the route reuses one read for 60 s, and reads again after', async () => {
+    const read = vi.spyOn(home, 'home');
+    try {
+      const start = Date.now() + 10 * 60_000;
+      const first = await home.cached(start);
+      expect(await home.cached(start + 59_000)).toBe(first);
+      expect(read).toHaveBeenCalledTimes(1);
+      await home.cached(start + 60_000);
+      expect(read).toHaveBeenCalledTimes(2);
+    } finally {
+      read.mockRestore();
+    }
   });
 
   describe('this week, in Douala days', () => {

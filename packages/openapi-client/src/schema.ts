@@ -478,13 +478,22 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Cached for 60 s (Cache-Control) */
+            /** @description Cached for 60 s (Cache-Control, shared caches included). Not rate-limited. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HomeDto"];
+                };
+            };
+            /** @description `HOME_TOO_SLOW`: the database stopped the home at its time limit */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
         };

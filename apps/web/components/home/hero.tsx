@@ -19,7 +19,7 @@ const CHIPS = ["school", "cameroon", "selfHelp", "comics", "english"] as const;
  * bar, epic 01) and its chips, then the shelf of books in stock. A plain GET form: it
  * works without JavaScript.
  */
-export function Hero({ shelf }: { shelf: HomeBook[] | null }) {
+export function Hero({ shelf, failed }: { shelf: HomeBook[] | null; failed: boolean }) {
   const t = useTranslations("home.hero");
   return (
     <section aria-labelledby="accueil-titre" className="relative isolate">
@@ -84,7 +84,7 @@ export function Hero({ shelf }: { shelf: HomeBook[] | null }) {
           </nav>
         </div>
       </div>
-      <HeroShelf books={shelf} />
+      <HeroShelf books={shelf} failed={failed} />
     </section>
   );
 }

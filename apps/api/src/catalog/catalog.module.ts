@@ -8,9 +8,8 @@ import { SearchService } from './search.service.js';
 
 /**
  * Books, and for now the listings and stores that sell them (split out in epics 03–04). The
- * search reads copies and shops only through `inStockCopies` (in-stock-copies.ts), the seam
- * those epics move behind their own interface. The public home (`HomeService`) reads the
- * same tables for its own lists (newest copies, shops in stock) until then.
+ * search and the public home read copies and shops only through in-stock-copies.ts, the seam
+ * those epics move behind their own interface.
  */
 @Module({
   controllers: [BooksController, SearchController, HomeController],

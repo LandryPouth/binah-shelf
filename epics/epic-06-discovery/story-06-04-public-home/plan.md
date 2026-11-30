@@ -33,6 +33,8 @@ Validation focus:
 - **The web asks `/v1/home` with its own client, not the visitor's** (implementation): the answer is the same for everyone and cached 60 s, so per-visitor throttling buys nothing; no cookie is forwarded.
 - **The week boundary is computed in TypeScript** (`weekStart`, Douala is UTC+1 without DST) and compared in memory on the ≤ 12 newest copies: testable at a chosen « now » without touching the database clock.
 - **Every data section has a drawn fallback** (vault rule *ui-never-empty*): the sections shrink to a real alternative, never a hole or zeros.
+- **`GET /v1/home` is unthrottled, memoised 60 s in process, and time-limited** (review round 1): the web server asks it for every visitor from one address, so the global per-client throttle would 429 a cold home under load; instead `HomeService.cached` reads the database at most once a minute per process (failures not kept), the three reads run in one transaction with `statement_timeout` 2 s (503 `HOME_TOO_SLOW`), and `s-maxage=60` lets a shared cache hold it. A partial index `Listing(createdAt DESC) WHERE quantity > 0` was considered and not added: `DISTINCT ON (bookId)` still reads every in-stock copy, the memo bounds that to one read a minute, and a migration is out of this story's scope; revisit if the catalogue grows past the search's p95 scale.
+- **The home reads copies and shops only through in-stock-copies.ts** (review round 1): `inStockCopyDetails` and `shopsInStock` join `inStockCopies` / `copyDetails` there; the in-stock rule (`quantity > 0`) and the shop's columns are written once in that file.
 
 ## Test Plan
 
@@ -60,6 +62,33 @@ pnpm run lint
 pnpm run lint:deps
 pnpm run test
 ```
+
+## Review findings
+
+### Round 1
+
+Security/API (no P1):
+
+- **P2-1** unbounded public reads, no timeout → the three reads in one batched `$transaction` with `set_config('statement_timeout', 2000, true)`; a timeout answers 503 `HOME_TOO_SLOW` (OpenAPI documented, client regenerated); `Cache-Control: public, max-age=60, s-maxage=60`; 60 s in-process memo (`HomeService.cached`). Index: considered, not added (Decisions). Tests: `home.e2e-spec.ts` « stopped at its time limit », « the route reuses one read for 60 s »; red without `set_config` and without the memo, green with them.
+- **P2-2** home bypassed the seam → `inStockCopyDetails()` and `shopsInStock()` added to `in-stock-copies.ts`, with `IN_STOCK` and `STORE_COLUMNS` shared by every fragment; `home.service.ts` has no `quantity` nor store column left; module comment back to one seam. Red: `quantity >= 0` in `IN_STOCK` turns « public, in stock, one copy per book » red.
+- **P3-1** shared rate-limit bucket → `@SkipThrottle()` on `GET /v1/home`, made safe by the memo and the timeout; `rate-limits.e2e-spec.ts` « the public home is not throttled » (6 calls past a limit of 4; red with the guard back).
+- **P3-2** no fetch timeout → `signal: AbortSignal.timeout(3000)` (`HOME_FETCH_TIMEOUT_MS`); `home-client.test.ts`. Seen in the browser: API stopped, the page gave up at 3 s and showed the error states.
+- **P3-3** silent `catch {}` → `console.error("home: GET /v1/home failed", error)` (the web has no logger; the server log); asserted in « the API down ».
+- **P3-4** example could carry a refused photo → 5 used candidates, the first whose photo `allowedPhotoUrl` keeps wins, else the newest; e2e « the example is a used copy whose photo the reader may see… » (red without the pick).
+- **P3-5** OpenAPI documented only 200 → 503 `HOME_TOO_SLOW` with `ApiErrorDto`; no 429 since the route is no longer throttled (said in the 200's description); client regenerated, `api:check` green.
+
+Tests/spec/UI (no P1):
+
+- **P2-1** shops linked to `/stores/<slug>` (404 until epic 03) → no link per shop; « Toutes les boutiques → » (`/stores`, a placeholder page) stays; the test asserts it is the section's only link (red with the per-shop link back).
+- **P2-2** « `next.revalidate` is dropped by openapi-fetch » → settled by `apps/web/__tests__/home-client.test.ts`: openapi-fetch 0.17 copies an option the `Request` does not know onto the Request (`request.next`), and Next 16.4's patched fetch reads `init.next ?? input.next` (`patch-fetch.js`, `getNextField`). The test reads the stub fetch's arguments the same way: `revalidate` 60 reaches fetch. The security reviewer was right; no code change was needed beyond the test (red with the option removed).
+- **P3-1** keyboard test only re-read classes → it now Tabs from the last chip to the first spine, then the next; the lift and focus are guarded by computed style in the browser (`cdt`: `translate: 0px -40px`, outline solid accent), noted in tasks.md.
+- **P3-2** fewer than 3 books lost the shelf line and « Faites défiler » → the room keeps its height and the line and row stay; the hint text is kept invisible (its place kept) since there are no books to pass over.
+- **P3-3** `aria-labelledby="arrivages"` pointed at nothing when the API is down → `HomeError` takes a `titleId`; the test checks every `aria-labelledby` resolves.
+- **P3-4** API down left a blank shelf and silently dropped « Les libraires » → the error state stands in the shelf's room and in the shops' section too (three data sections, three error states), as the spec's edge case says.
+- **P3-5** storefront radius and desktop columns → `rounded-none` (board `.k .storefront`), 4 columns on desktop (board), checked by computed style.
+- **P3-6** « Livraison · 1 500 F » had no rule behind it → « Livraison »; test asserts no amount.
+- **P3-7** spine focus ring hidden under the inset ring → outline focus (`outline-solid outline-2 outline-offset-2 outline-accent`); seen in `cdt` (Tailwind 4 needs `outline-solid` after `outline-none`, caught there).
+- **P3-8** criterion 4 said « titled » → spec criterion 4 now says the eyebrow switches, the title stays.
 
 ## Rollback
 

@@ -360,7 +360,7 @@
       "order": {
         "title": "Commandez à une boutique",
         "body": "Un panier, une boutique. Vous choisissez la livraison ou le retrait, et vous payez sur Binah Shelf. L’argent attend que vous ayez votre livre.",
-        "delivery": "Livraison · 1 500 F",
+        "delivery": "Livraison",
         "pickup": "Retrait en boutique"
       },
       "code": {

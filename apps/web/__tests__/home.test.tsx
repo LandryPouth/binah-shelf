@@ -93,7 +93,9 @@ describe("/ (public home)", () => {
     expect(cards[0]).toHaveTextContent(/2\s000\sF/);
 
     const shops = screen.getByRole("heading", { name: "Les libraires" }).closest("section")!;
-    expect(within(shops).getByRole("link", { name: /Page 237/ })).toHaveAttribute("href", "/stores/page-237");
+    // A shop is not a link until epic 03 builds its page (/stores/<slug> is a 404 until then).
+    expect(within(shops).getByText("Page 237")).toBeInTheDocument();
+    expect(within(shops).queryAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/stores"]);
     expect(within(shops).getByText("14 livres")).toBeInTheDocument();
     expect(within(shops).getByText("Bastos")).toBeInTheDocument();
     expect(within(shops).getByRole("link", { name: "Toutes les boutiques →" })).toHaveAttribute("href", "/stores");
@@ -108,6 +110,10 @@ describe("/ (public home)", () => {
       "href",
       "/books/livre-1?listing=00000000-0000-4000-8000-000000000001",
     );
+
+    // No delivery fee is written: no rule backs an amount.
+    expect(screen.getByText("Livraison")).toBeInTheDocument();
+    expect(screen.queryByText(/Livraison ·/)).toBeNull();
 
     expect(screen.getByText("Phase 2")).toBeInTheDocument();
     expect(screen.getByText("10 % de commission, seulement sur les livres remis.")).toBeInTheDocument();
@@ -179,18 +185,39 @@ describe("/ (public home)", () => {
     const data = home({ count: 2 });
     data.example = { ...data.arrivals.items[1]!, photoUrl: null };
     getHome.mockResolvedValue(data);
-    await renderHome();
+    const { container } = await renderHome();
     expect(screen.queryByRole("list", { name: "L’étagère : des livres en stock" })).toBeNull();
+    // The hero keeps its height and its shelf's line and « Faites défiler » under the empty room.
+    const room = container.querySelector("[data-slot=shelf-room]")!;
+    expect(room).not.toBeNull();
+    expect(room.nextElementSibling).toHaveClass("bg-ink");
+    expect(screen.getByRole("link", { name: "Faites défiler" })).toHaveAttribute("href", "#semaine");
     expect(screen.getByRole("link", { name: "Voir ce livre" })).toBeInTheDocument();
     expect(screen.queryByText("Les photos")).toBeNull();
   });
 
   it("the API down: static sections stay, the error state takes the data's place", async () => {
-    getHome.mockRejectedValue(new Error("GET /v1/home failed with status 500"));
-    await renderHome();
+    const failure = new Error("GET /v1/home failed with status 500");
+    getHome.mockRejectedValue(failure);
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { container } = await renderHome();
+    // The failure is logged on the server, not swallowed.
+    expect(logged).toHaveBeenCalledWith(expect.stringContaining("/v1/home"), failure);
+    logged.mockRestore();
     expect(screen.getByRole("searchbox", { name: "Rechercher un livre" })).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent("Quelque chose a coincé de notre côté.");
-    await userEvent.click(screen.getByRole("button", { name: "Réessayer" }));
+    // Each data section (shelf, arrivals, shops) shows the error state in its place: no blank box.
+    const alerts = screen.getAllByRole("alert");
+    expect(alerts).toHaveLength(3);
+    for (const alert of alerts) expect(alert).toHaveTextContent("Quelque chose a coincé de notre côté.");
+    expect(container.querySelector("[data-slot=shelf-room]")).toContainElement(alerts[0]!);
+    // Every section is named by a title that exists.
+    for (const section of container.querySelectorAll("section[aria-labelledby]")) {
+      const id = section.getAttribute("aria-labelledby")!;
+      expect(container.querySelector(`#${id}`), id).not.toBeNull();
+    }
+    expect(container.querySelector("#semaine")).toHaveAttribute("aria-labelledby", "arrivages");
+    expect(container.querySelector("#arrivages")).toHaveTextContent("Quelque chose a coincé de notre côté.");
+    await userEvent.click(screen.getAllByRole("button", { name: "Réessayer" })[0]!);
     expect(refresh).toHaveBeenCalled();
     expect(screen.getByRole("heading", { name: "Commander, sans envoyer dix messages" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Ouvrez votre boutique en une après-midi." })).toBeInTheDocument();
@@ -204,8 +231,11 @@ describe("/ (public home)", () => {
     const spines = within(shelf).getAllByRole("link");
     expect(spines).toHaveLength(6);
 
-    // Tab from the hero's search reaches the spines, each a link to its book (its default copy).
-    spines[0]!.focus();
+    // Tab from the last chip reaches the first spine, then the next: each a link to its book (its default copy).
+    const chips = within(screen.getByRole("navigation", { name: "Suggestions de recherche" })).getAllByRole("link");
+    chips.at(-1)!.focus();
+    await userEvent.tab();
+    expect(spines[0]).toHaveFocus();
     await userEvent.tab();
     expect(spines[1]).toHaveFocus();
     expect(spines[1]).toHaveAttribute("href", "/books/livre-1");
@@ -217,5 +247,10 @@ describe("/ (public home)", () => {
     const moves = spines[1]!.className.split(/\s+/).filter((name) => name.includes("translate") || name.includes("transition"));
     expect(moves.length).toBeGreaterThan(0);
     for (const name of moves) expect(name.startsWith("motion-safe:")).toBe(true);
+    // Its focus is an outline, not a ring: the ring is the spine's own border. (The real lift
+    // and focus are checked by computed style in the browser, cdt; jsdom has no CSS.)
+    expect(spines[1]!.className).toContain("focus-visible:outline-solid");
+    expect(spines[1]!.className).toContain("focus-visible:outline-accent");
+    expect(spines[1]!.className).not.toContain("focus-visible:ring");
   });
 });

@@ -27,11 +27,11 @@ in-progress
 
 ## Result
 
-**API.** `GET /v1/home` (catalog module, public, `Cache-Control: public, max-age=60`, throttled by the global guard, no session read, no user data): `shelf` (≤ 6 books, most recently stocked first), `arrivals` (`thisWeek` + ≤ 12 copies in stock, one per book — its newest copy), `example` (a used copy in stock, one with a photo first, or null), `stores` (≤ 6 shops with `inStock` = their copies in stock, most first). Three read-only raw statements in `home.service.ts`, every value bound; photos pass through the search's `allowedPhotoUrl`. « This week » = the last 7 Douala calendar days, today included (`home-week.ts`, `weekStart`, UTC+1 with no DST); fewer than 4 copies this week → the latest 12, `thisWeek: false`. Arrivals items and the example reuse `SearchItemDto`, so the web reuses `ListingCard`.
+**API.** `GET /v1/home` (catalog module, public, `Cache-Control: public, max-age=60, s-maxage=60`, not throttled but memoised 60 s in process (review round 1), no session read, no user data): `shelf` (≤ 6 books, most recently stocked first), `arrivals` (`thisWeek` + ≤ 12 copies in stock, one per book — its newest copy), `example` (a used copy in stock, one with a photo first, or null), `stores` (≤ 6 shops with `inStock` = their copies in stock, most first). Three read-only raw statements in one transaction limited to 2 s (503 `HOME_TOO_SLOW`), all through the seam `in-stock-copies.ts`, every value bound; photos pass through the search's `allowedPhotoUrl`. « This week » = the last 7 Douala calendar days, today included (`home-week.ts`, `weekStart`, UTC+1 with no DST); fewer than 4 copies this week → the latest 12, `thisWeek: false`. Arrivals items and the example reuse `SearchItemDto`, so the web reuses `ListingCard`.
 
 **Web.** `/` replaces the placeholder (and `pages.home` messages): `components/home/{hero,hero-shelf,arrivals,principle,how-it-works,bookshops,phase-two,seller-call,section-head,home-error}.tsx`, `lib/home.ts` (`getHome`, `revalidate: 60`, the server's own client: the data is the same for everyone). All server components except the error state's retry; the hero search is a plain GET form in a `<search>` landmark with `data-hero-search` (the bar's search keeps waiting, epic 01 code untouched); the shelf's lift and bubble are CSS only (`motion-safe:` lift, `group-focus-visible` bubble). `ListingCard` gained `layout="tile"` (the desktop tile at every width, for the rail); the search keeps the default.
 
-**Fallbacks.** Shelf < 3 books: not drawn, its height kept (`data-slot=shelf-room`). No copy: arrivals → bookshop invitation (EmptyState, « Ouvrir ma boutique »). No used copy: the principle's text alone, same height. No shop: « Les libraires » left out. API down: hero, principle text, steps, Phase 2 and seller block render; the server-error state (retry = `router.refresh`) takes the arrivals' place, shelf and shops are left out.
+**Fallbacks.** Shelf < 3 books: not drawn, its height kept (`data-slot=shelf-room`). No copy: arrivals → bookshop invitation (EmptyState, « Ouvrir ma boutique »). No used copy: the principle's text alone, same height. No shop: « Les libraires » left out. API down: hero, principle text, steps, Phase 2 and seller block render; the server-error state (retry = `router.refresh`) takes the place of the shelf, the arrivals and the shops (review round 1).
 
 **Tests.** `apps/api/src/catalog/home-week.spec.ts` (Douala day boundaries); `apps/api/test/home.e2e-spec.ts` (criterion 7: no session, cache header, no cookie, stores `inStock ≥ 1`, sold-out shop absent, arrivals in stock and one per book with the newest copy; criterion 4: 2 + 10 → latest, 5 → this week's 5; boundary at Douala midnight − 1 ms). Red seen: with `>` instead of `>=` at the week start, the boundary test fails. `apps/web/__tests__/home.test.tsx` (criteria 1, 2, 4, 5, 6 with 0/2/5/12-copy fixtures, no used copy, no shop, a photo-less example, API down).
 
@@ -45,6 +45,15 @@ in-progress
 - The board's shop tags (« Littérature · Jeunesse »), the copy's readiness (« prêt aujourd'hui »), the condition note and the « Défaut signalé » panel have no data yet: left out. « Les photos » shows « La photo de l'exemplaire, prise par la boutique » (one photo per listing until epic 04).
 - The shelf's word is « Binah » in ink outline (desktop only); the board's letters were from an older name. The pointer-following lamp and the drop-in animation are left out: a static lamp, so nothing moves without a hover/focus.
 - Store cards' coloured spines are drawn from the shop's slug (decoration, not data).
+
+**Review round 1 (deviations).**
+- The 60 s cache is now also an in-process memo (`HomeService.cached`), against plan.md's Technical Notes (« not an in-process store »): the route is unthrottled (the web server is one client for every visitor), and the memo is what bounds its database cost. Decisions has it.
+- Shops are not links until epic 03 (`/stores/<slug>` is a 404 until then); « Toutes les boutiques → » keeps `/stores`.
+- API down: three error states (shelf room, arrivals, shops), each section named by its own error title.
+- Fewer than 3 books: the shelf's line and « Faites défiler » stay; the hint text keeps its place, invisible.
+- « Comment ça marche »: « Livraison » without an amount (no delivery-fee rule).
+- The shelf's keyboard test now Tabs from the last chip; jsdom has no CSS, so the lift and the outline focus are proven by `cdt` computed style (1440: `translate: 0px -40px`, `outline: solid accent`, border ring kept). Screenshots (not committed): scratchpad `home-r1-1440.png`, `home-r1-390.png`, `home-r1-1440-spine-focus.png`, `home-r1-390-api-down.png`, `home-r1-1440-api-down.png`.
+- `next.revalidate` through openapi-fetch: proven to reach Next by `__tests__/home-client.test.ts` (see plan.md, Review findings).
 
 ### Rollback Notes
 

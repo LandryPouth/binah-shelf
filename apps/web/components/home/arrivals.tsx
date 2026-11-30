@@ -19,7 +19,7 @@ export function Arrivals({ arrivals }: { arrivals: HomeData["arrivals"] | null }
   return (
     <section id="semaine" aria-labelledby="arrivages" className="scroll-mt-24 pt-20 pb-10 desktop:pt-[110px]">
       {arrivals === null ? (
-        <HomeError />
+        <HomeError titleId="arrivages" />
       ) : arrivals.items.length === 0 ? (
         <EmptyState
           linkAs={Link}

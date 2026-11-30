@@ -145,11 +145,21 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "Cached for 60 s (Cache-Control)",
+            "description": "Cached for 60 s (Cache-Control, shared caches included). Not rate-limited.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HomeDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`HOME_TOO_SLOW`: the database stopped the home at its time limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
                 }
               }
             }

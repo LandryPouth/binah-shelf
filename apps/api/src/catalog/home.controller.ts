@@ -1,21 +1,26 @@
 import { Controller, Get, Header } from '@nestjs/common';
-import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import { ApiOkResponse, ApiServiceUnavailableResponse, ApiTags } from '@nestjs/swagger';
+import { SkipThrottle } from '@nestjs/throttler';
+import { ApiErrorDto } from '../common/errors/api-error.js';
 import { HomeDto } from './home.dto.js';
-import { HomeService } from './home.service.js';
-
-/** Seconds the home's data may be reused: the same for every visitor (it holds no user data). */
-export const HOME_MAX_AGE_S = 60;
+import { HOME_MAX_AGE_S, HomeService } from './home.service.js';
 
 @ApiTags('home')
 @Controller('home')
 export class HomeController {
   constructor(private readonly homeService: HomeService) {}
 
-  /** Public, throttled like every route (global guard), the same answer for everyone. */
+  /**
+   * Public, the same answer for everyone, reused 60 s by the browser, any shared cache
+   * (`s-maxage`) and this process (`HomeService.cached`). Not throttled: the web server asks
+   * it for every visitor from one address, and a burst costs the database one read a minute.
+   */
   @Get()
-  @Header('Cache-Control', `public, max-age=${HOME_MAX_AGE_S}`)
-  @ApiOkResponse({ type: HomeDto, description: 'Cached for 60 s (Cache-Control)' })
+  @SkipThrottle()
+  @Header('Cache-Control', `public, max-age=${HOME_MAX_AGE_S}, s-maxage=${HOME_MAX_AGE_S}`)
+  @ApiOkResponse({ type: HomeDto, description: 'Cached for 60 s (Cache-Control, shared caches included). Not rate-limited.' })
+  @ApiServiceUnavailableResponse({ description: '`HOME_TOO_SLOW`: the database stopped the home at its time limit', type: ApiErrorDto })
   home(): Promise<HomeDto> {
-    return this.homeService.home();
+    return this.homeService.cached();
   }
 }

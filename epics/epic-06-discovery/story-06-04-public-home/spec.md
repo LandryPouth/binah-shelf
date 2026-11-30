@@ -26,7 +26,7 @@ Assumption (unconfirmed): the seller block's commission line follows rule A1 (de
 - [x] Given the seed, when `/` renders at 1440 px and 390 px, then its sections follow boards Main and Accueil-mobile in order, with real copies and shops from the API and no figure, name or price written in a component.
 - [x] Given the hero search, when « oyono » is submitted, then `/search?q=oyono` opens; given a chip, then its search opens.
 - [x] Given the page scrolled until the hero search is under the bar, when the bar is looked at, then its search field appears; above, it stays hidden (epic 01 behaviour kept).
-- [x] Given 2 copies published this week and 10 older ones, when the home renders, then the rail is titled « Derniers arrivés » and shows the most recent copies; given 5 this week, it is « Arrivés cette semaine » with those 5.
+- [x] Given 2 copies published this week and 10 older ones, when the home renders, then the rail's eyebrow reads « Derniers arrivés » (its title stays « Fraîchement posés sur les étagères ») and it shows the most recent copies; given 5 this week, the eyebrow is « Arrivés cette semaine » with those 5.
 - [x] Given a catalogue with no copy in stock, when the home renders, then the arrivals section is the bookshop invitation, the shelf and « Les libraires » are left out, and no section is an empty box.
 - [x] Given the hero shelf, when a spine is focused with the keyboard, then it comes out with its title and « Voir le livre → », which opens that book's default copy; with `prefers-reduced-motion`, nothing moves.
 - [x] Given `GET /v1/home`, when called, then it answers without a session, its stores have `inStock ≥ 1`, and its arrivals are in stock and one per book.

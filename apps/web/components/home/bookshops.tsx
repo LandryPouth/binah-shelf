@@ -1,10 +1,9 @@
 import type { HomeStore } from "@binah/openapi-client";
-import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
-import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { initialsOf } from "@/lib/initials";
 import { routes } from "@/lib/navigation";
+import { HomeError } from "./home-error";
 import { SectionHead } from "./section-head";
 
 /** Illustration colours only (tokens.md): the storefront's spines and the shop's initials. */
@@ -25,7 +24,7 @@ function Storefront({ slug }: { slug: string }) {
     <div
       aria-hidden="true"
       className={cn(
-        "relative flex h-[120px] items-end gap-[5px] overflow-hidden rounded-t-tile border-b-8 border-ink px-[18px] desktop:h-[150px]",
+        "relative flex h-[120px] items-end gap-[5px] overflow-hidden border-b-8 border-ink px-[18px] desktop:h-[150px]",
         FRONTS[seed % FRONTS.length],
       )}
     >
@@ -45,18 +44,26 @@ function Storefront({ slug }: { slug: string }) {
 
 /**
  * « Les libraires » (board Main): real shops with copies in stock, at most 6, laid on the
- * shelf without a frame (`.k .scard`). « Suivre » is Phase 2: not shown. No shop: the page
- * leaves the section out.
+ * shelf without a frame (`.k .scard`), four to a row on desktop as on the board. « Suivre »
+ * is Phase 2: not shown. A shop is not a link until epic 03 builds its page (`/stores/<slug>`
+ * is a 404 until then). No shop: the page leaves the section out. `null` (the API down):
+ * the error state in the section's place.
  */
-export function Bookshops({ stores }: { stores: HomeStore[] }) {
+export function Bookshops({ stores }: { stores: HomeStore[] | null }) {
   const t = useTranslations("home.stores");
+  if (stores === null)
+    return (
+      <section aria-labelledby="libraires" className="pb-20 desktop:pb-[110px]">
+        <HomeError titleId="libraires" />
+      </section>
+    );
   return (
     <section aria-labelledby="libraires" className="pb-20 desktop:pb-[110px]">
       <SectionHead id="libraires" eyebrow={t("eyebrow")} title={t("title")} more={{ href: routes.stores, label: t("all") }} />
-      <ul className="grid grid-cols-2 gap-x-3.5 gap-y-8 desktop:grid-cols-3 desktop:gap-x-6 desktop:gap-y-9">
+      <ul className="grid grid-cols-2 gap-x-3.5 gap-y-8 desktop:grid-cols-4 desktop:gap-x-6 desktop:gap-y-9">
         {stores.map((store) => (
           <li key={store.slug}>
-            <Link href={`${routes.stores}/${encodeURIComponent(store.slug)}`} className={cn("group block rounded-tile text-ink no-underline", focusRing)}>
+            <div data-slot="shop" className="group text-ink">
               <Storefront slug={store.slug} />
               <div className="flex items-center gap-2.5 pt-4">
                 <span aria-hidden="true" className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-sky text-[13px] font-semibold text-ink">
@@ -68,7 +75,7 @@ export function Bookshops({ stores }: { stores: HomeStore[] }) {
                 </span>
               </div>
               <p className="mt-2.5 font-mono text-[13px] text-ink">{t("count", { count: store.inStock })}</p>
-            </Link>
+            </div>
           </li>
         ))}
       </ul>
