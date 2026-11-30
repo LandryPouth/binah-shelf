@@ -1,6 +1,9 @@
-import { PlaceholderPage } from "@/components/shell/placeholder-page";
+import type { Metadata } from "next";
+import { ForgotPasswordForm } from "@/components/account/forgot-password-form";
 
-/** « Mot de passe oublié ? » leads here until story 02-04 sends the reset link. */
+export const metadata: Metadata = { robots: { index: false } };
+
+/** « Mot de passe oublié ? » of the sign-in form (story 02-04). */
 export default function ForgotPasswordPage() {
-  return <PlaceholderPage page="forgotPassword" />;
+  return <ForgotPasswordForm />;
 }

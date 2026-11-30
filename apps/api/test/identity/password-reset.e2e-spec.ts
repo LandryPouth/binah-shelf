@@ -1,0 +1,244 @@
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { AppModule } from '../../src/app.module.js';
+import { configureApp } from '../../src/app.setup.js';
+import { MailSender } from '../../src/common/mail/mail-sender.js';
+import { AccountEmails } from '../../src/identity/account-emails.service.js';
+import { PrismaService } from '../../src/prisma/prisma.service.js';
+import {
+  cookieHeader,
+  emailWith,
+  FakeMailSender,
+  nextIp,
+  refreshCookie,
+  tokenOf,
+} from './account-email-helpers.js';
+
+const OLD_PASS = 'lecture8';
+const NEW_PASS = 'nouveau8';
+const PREFIX = 'reset-';
+const email = emailWith(PREFIX);
+const PROOF = process.env.EDGE_PROXY_SECRET!;
+
+describe('password reset: POST /v1/auth/password/forgot and /reset', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  let emails: AccountEmails;
+  const mail = new FakeMailSender();
+  const http = () => request(app.getHttpServer());
+
+  const register = async (address: string) =>
+    http().post('/v1/auth/register').send({ name: 'Lectrice', email: address, password: OLD_PASS }).expect(201);
+  const login = (address: string, password: string) =>
+    http().post('/v1/auth/login').send({ email: address, password });
+  const forgot = (address: string, ip = nextIp()) =>
+    http()
+      .post('/v1/auth/password/forgot')
+      .set('x-binah-client-ip', ip)
+      .set('x-binah-edge', PROOF)
+      .send({ email: address });
+  const reset = (token: string, password = NEW_PASS) =>
+    http().post('/v1/auth/password/reset').send({ token, password });
+  /** Asks for a link and returns its token, once the background send has run. */
+  async function resetToken(address: string): Promise<string> {
+    await forgot(address).expect(202);
+    await emails.idle();
+    return tokenOf(mail.to(address).at(-1), '/reset-password');
+  }
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(MailSender)
+      .useValue(mail)
+      .compile();
+    app = configureApp(moduleRef.createNestApplication());
+    await app.init();
+    prisma = app.get(PrismaService);
+    emails = app.get(AccountEmails);
+  });
+
+  beforeEach(() => {
+    mail.failing = false;
+  });
+
+  afterAll(async () => {
+    const users = await prisma.user.findMany({
+      where: { email: { startsWith: PREFIX, endsWith: '@example.com' } },
+      select: { id: true },
+    });
+    const userIds = users.map((u) => u.id);
+    await prisma.session.deleteMany({ where: { userId: { in: userIds } } });
+    await prisma.user.deleteMany({ where: { id: { in: userIds } } });
+    await app.close();
+  });
+
+  it('existing account receives one link', async () => {
+    const address = email('known');
+    await register(address);
+    await emails.idle();
+    const before = mail.to(address).length; // the confirmation email of the sign-up
+    const res = await forgot(address.toUpperCase()).expect(202);
+    expect(res.body).toEqual({});
+    await emails.idle();
+    const sent = mail.to(address).slice(before);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.subject).toBe('Choisir un nouveau mot de passe');
+    const token = tokenOf(sent[0], '/reset-password');
+    expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(sent[0]!.text).toContain(sent[0]!.link);
+    expect(sent[0]!.html).toContain('Binah Shelf');
+
+    // Stored hashed, valid 30 minutes.
+    const user = await prisma.user.findUniqueOrThrow({ where: { email: address } });
+    const rows = await prisma.oneTimeToken.findMany({ where: { userId: user.id, purpose: 'PASSWORD_RESET' } });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.hash).not.toContain(token);
+    expect(rows[0]!.hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(rows[0]!.expiresAt.getTime() - rows[0]!.createdAt.getTime()).toBe(30 * 60_000);
+  });
+
+  it('unknown email: same 202, nothing sent', async () => {
+    const known = email('twin');
+    await register(known);
+    await emails.idle();
+    const count = mail.sent.length;
+    const unknown = email('nobody');
+    const a = await forgot(unknown).expect(202);
+    const b = await forgot(known).expect(202);
+    expect(a.body).toEqual(b.body);
+    expect(Object.keys(a.headers).sort()).toEqual(Object.keys(b.headers).sort());
+    await emails.idle();
+    expect(mail.to(unknown)).toHaveLength(0);
+    expect(mail.sent.length).toBe(count + 1);
+    // A deleted account is unknown too.
+    await prisma.user.update({ where: { email: known }, data: { deletedAt: new Date() } });
+    await forgot(known).expect(202);
+    await emails.idle();
+    expect(mail.sent.length).toBe(count + 1);
+  });
+
+  it('new password works, old fails, sessions revoked', async () => {
+    const address = email('reset');
+    const signUp = await register(address);
+    const other = await login(address, OLD_PASS).expect(200);
+    const token = await resetToken(address);
+
+    await reset(token, NEW_PASS).expect(204);
+
+    await login(address, OLD_PASS).expect(401);
+    await login(address, NEW_PASS).expect(200);
+    // Every earlier session: refresh refused, and the access cookie no longer opens /me.
+    for (const res of [signUp, other]) {
+      await http().post('/v1/auth/refresh').set('Cookie', refreshCookie(res)).expect(401);
+      await http().get('/v1/auth/me').set('Cookie', cookieHeader(res)).expect(401);
+    }
+    const user = await prisma.user.findUniqueOrThrow({ where: { email: address } });
+    const live = await prisma.session.count({ where: { userId: user.id, revokedAt: null } });
+    expect(live).toBe(1); // only the sign-in made with the new password
+    // Following the link proved the inbox.
+    expect(user.emailVerifiedAt).not.toBeNull();
+  });
+
+  it('used and expired tokens refused', async () => {
+    const address = email('spent');
+    await register(address);
+    const token = await resetToken(address);
+    await reset(token).expect(204);
+    const used = await reset(token, 'encore888').expect(400);
+    expect(used.body.error.code).toBe('RESET_TOKEN_INVALID');
+
+    // 31 minutes old.
+    const stale = await resetToken(address);
+    const user = await prisma.user.findUniqueOrThrow({ where: { email: address } });
+    const ago = (min: number) => new Date(Date.now() - min * 60_000);
+    await prisma.oneTimeToken.updateMany({
+      where: { userId: user.id, usedAt: null },
+      data: { createdAt: ago(31), expiresAt: ago(1) },
+    });
+    expect((await reset(stale).expect(400)).body.error.code).toBe('RESET_TOKEN_INVALID');
+
+    expect((await reset('x'.repeat(43)).expect(400)).body.error.code).toBe('RESET_TOKEN_INVALID');
+  });
+
+  it('a new request voids the previous link; a confirmation token is not a reset token', async () => {
+    const address = email('twice');
+    await register(address);
+    const first = await resetToken(address);
+    const second = await resetToken(address);
+    expect((await reset(first).expect(400)).body.error.code).toBe('RESET_TOKEN_INVALID');
+    const confirmation = tokenOf(mail.to(address).find((m) => m.link.includes('/confirm-email')), '/confirm-email');
+    expect((await reset(confirmation).expect(400)).body.error.code).toBe('RESET_TOKEN_INVALID');
+    await login(address, OLD_PASS).expect(200);
+    await reset(second).expect(204);
+    await login(address, NEW_PASS).expect(200);
+  });
+
+  it('a short password is refused before the token is spent', async () => {
+    const address = email('short');
+    await register(address);
+    const token = await resetToken(address);
+    const res = await reset(token, '7lettre').expect(400);
+    expect(res.body.error.code).toBe('VALIDATION_FAILED');
+    await reset(token).expect(204);
+  });
+
+  it('two resets racing with one token: only one wins', async () => {
+    const address = email('race');
+    await register(address);
+    const token = await resetToken(address);
+    const statuses = (await Promise.all([reset(token, 'premier8'), reset(token, 'second88')])).map((r) => r.status);
+    expect(statuses.sort()).toEqual([204, 400]);
+  });
+
+  it('opened while signed in as someone else: the token owner is reset, this browser is signed out', async () => {
+    const owner = email('owner');
+    await register(owner);
+    const token = await resetToken(owner);
+    const someone = await register(email('someone'));
+
+    const res = await reset(token).set('Cookie', cookieHeader(someone)).expect(204);
+    const cleared = (res.headers['set-cookie'] as unknown as string[]).map((c) => c.split('=')[0]);
+    expect(cleared).toEqual(expect.arrayContaining(['access_token', 'refresh_token', 'signed_in']));
+    await http().post('/v1/auth/refresh').set('Cookie', refreshCookie(someone)).expect(401);
+    await login(owner, NEW_PASS).expect(200);
+  });
+
+  it('a social-only account is offered its provider, with no reset link', async () => {
+    const address = email('social');
+    await prisma.user.create({ data: { name: 'Sociale', email: address } });
+    await forgot(address).expect(202);
+    await emails.idle();
+    const [sent] = mail.to(address);
+    expect(sent!.subject).toBe('Votre compte Binah Shelf');
+    expect(sent!.text).toMatch(/Google ou Facebook/);
+    expect(new URL(sent!.link).pathname).toBe('/login');
+    expect(sent!.link).not.toContain('token');
+    expect(await prisma.oneTimeToken.count({ where: { user: { email: address } } })).toBe(0);
+  });
+
+  it('Resend down: forgot still answers 202', async () => {
+    const address = email('down');
+    await register(address);
+    mail.failing = true;
+    await forgot(address).expect(202);
+    await emails.idle();
+    expect(mail.to(address).filter((m) => m.subject.includes('mot de passe'))).toHaveLength(0);
+  });
+
+  it('429 on the fourth request', async () => {
+    // Per email, whichever address asks, known or not.
+    const known = email('limited');
+    await register(known);
+    for (const address of [known, email('unknown')]) {
+      for (let i = 0; i < 3; i++) await forgot(address).expect(202);
+      const res = await forgot(address).expect(429);
+      expect(res.body.error.code).toBe('RATE_LIMITED');
+    }
+    // Per address, whatever the email.
+    const ip = nextIp();
+    for (let i = 0; i < 3; i++) await forgot(email(`ip${i}`), ip).expect(202);
+    await forgot(email('ip3'), ip).expect(429);
+    await forgot(email('ip4')).expect(202);
+  });
+});

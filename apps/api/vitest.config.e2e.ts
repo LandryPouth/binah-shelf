@@ -16,6 +16,8 @@ export default defineConfig({
       EDGE_PROXY_SECRET: 'test-only-edge-proof',
       // The suite signs in many times from one address within a minute.
       LOGIN_IP_LIMIT: '1000',
+      // Never a real email from a test, even with a key in apps/api/.env: the dev sink, or a fake.
+      RESEND_API_KEY: '',
     },
     fileParallelism: false,
     // Real database and scrypt hashing: 5 s is too short when two stories run their

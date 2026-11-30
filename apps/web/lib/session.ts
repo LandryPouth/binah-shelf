@@ -85,13 +85,16 @@ export type RoleAccess =
 /**
  * The gate of the seller and admin spaces, called by their layouts. Signed out: as
  * `requireSession` (refresh, or `/login?next=…`). Signed in without one of `roles`:
- * `forbidden`, and the layout shows the full-height « réservé » state instead of the
+ * `forbidden` (an ADMIN with an unconfirmed address too), and the layout shows the full-height « réservé » state instead of the
  * space. This is UX only: every seller and admin API route carries its own `@Roles`.
  */
 export async function requireRole(section: string, roles: readonly Role[]): Promise<RoleAccess> {
   const access = await requireSession(section);
   if (!access.user) return { kind: "refresh", next: access.next };
-  return roles.includes(access.user.role)
+  const { user } = access;
+  // As `@Roles` on the API: an ADMIN whose address is not confirmed holds no role power (story 02-04).
+  const empowered = user.role !== "ADMIN" || user.emailVerified;
+  return roles.includes(user.role) && empowered
     ? { kind: "allowed", user: access.user }
     : { kind: "forbidden", user: access.user };
 }

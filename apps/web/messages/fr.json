@@ -192,11 +192,6 @@
       "label": "À venir",
       "title": "Le guichet",
       "description": "Ici : la validation des boutiques, la modération des livres et les litiges."
-    },
-    "forgotPassword": {
-      "label": "À venir",
-      "title": "La réinitialisation du mot de passe arrive bientôt.",
-      "description": "Ici : un lien envoyé par email pour choisir un nouveau mot de passe."
     }
   },
   "overlay": {
@@ -252,5 +247,57 @@
       "signedOut": "Vous êtes déconnecté.",
       "signOutFailed": "Déconnexion impossible. Vérifiez votre connexion internet."
     }
+  },
+  "accountEmails": {
+    "forgot": {
+      "title": "Mot de passe",
+      "titleEm": "oublié ?",
+      "intro": "Indiquez l’email de votre compte : nous vous envoyons un lien pour choisir un nouveau mot de passe.",
+      "submit": "Recevoir le lien",
+      "sentTitle": "Regardez",
+      "sentTitleEm": "votre boîte mail.",
+      "sent": "Si un compte existe pour cette adresse, un lien vient de partir. Il est valable 30 minutes.",
+      "back": "Retour à la connexion"
+    },
+    "reset": {
+      "title": "Un nouveau",
+      "titleEm": "mot de passe.",
+      "intro": "Choisissez-le : vous serez déconnecté de tous vos appareils, puis vous vous connecterez avec.",
+      "submit": "Enregistrer le mot de passe",
+      "doneTitle": "Mot de passe",
+      "doneTitleEm": "changé.",
+      "done": "Connectez-vous avec votre nouveau mot de passe.",
+      "login": "Se connecter"
+    },
+    "confirm": {
+      "pendingTitle": "Un instant,",
+      "pendingTitleEm": "on confirme votre adresse…",
+      "doneTitle": "Adresse",
+      "doneTitleEm": "confirmée.",
+      "done": "Merci. Vous pourrez commander dès que vous le souhaitez.",
+      "invalidTitle": "Ce lien",
+      "invalidTitleEm": "n’est plus valable.",
+      "invalid": "Il a déjà servi ou il a expiré. Connectez-vous pour en recevoir un nouveau.",
+      "home": "Continuer vers l’accueil"
+    },
+    "notice": {
+      "message": "Confirmez votre adresse email",
+      "resend": "Renvoyer le lien",
+      "sent": "Lien envoyé. Regardez votre boîte mail.",
+      "dismiss": "Masquer le rappel"
+    },
+    "errors": {
+      "email": "Saisissez une adresse email valide.",
+      "passwordShort": "8 caractères minimum.",
+      "passwordLong": "128 caractères maximum.",
+      "linkInvalid": "Ce lien n’est plus valable. Demandez-en un nouveau.",
+      "rateLimited": "Trop de demandes. Réessayez dans un quart d’heure.",
+      "failed": "La demande n’a pas abouti. Vérifiez votre réseau et réessayez."
+    },
+    "askAgain": "Demander un nouveau lien",
+    "fields": {
+      "email": "Email"
+    },
+    "pending": "Un instant…"
   }
 }

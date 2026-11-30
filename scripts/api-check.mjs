@@ -45,6 +45,9 @@ function freshSpecPath() {
     OPENAPI_OUT: out,
     DATABASE_URL: process.env.DATABASE_URL || 'postgresql://openapi@127.0.0.1:1/none',
     JWT_SECRET: process.env.JWT_SECRET || 'openapi-export-only-never-signs-a-token',
+    // Outside development the API also wants these at startup (story 02-04); the export never sends an email.
+    FRONTEND_URL: process.env.FRONTEND_URL || 'http://localhost:3000',
+    RESEND_API_KEY: process.env.RESEND_API_KEY || 'openapi-export-never-sends',
   };
   run(process.execPath, ['dist/openapi/export.js'], { cwd: join(ROOT, 'apps/api'), env });
   return out;
