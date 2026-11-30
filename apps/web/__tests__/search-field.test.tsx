@@ -21,7 +21,7 @@ function renderBar(pathname: string, query = "") {
     </NextIntlClientProvider>,
   );
 }
-const field = () => screen.getByRole("searchbox", { name: "Rechercher un livre, un auteur, un ISBN" });
+const field = () => screen.getByRole("combobox", { name: "Rechercher un livre, un auteur, un ISBN" });
 
 describe("the bar's search field after a search", () => {
   beforeEach(() => {

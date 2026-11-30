@@ -209,10 +209,11 @@ describe("/search", () => {
     expect(refresh).toHaveBeenCalledOnce();
   });
 
-  it("without a query the page keeps its placeholder", async () => {
+  it("without a query the page is the search's start (idle page, story 06-05)", async () => {
     for (const q of [undefined, "", "   ", "a".repeat(101)]) {
       const view = await renderPage(q === undefined ? {} : { q });
-      expect(screen.getByRole("heading", { level: 1, name: "Chercher un livre" })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { level: 1, name: "Chercher" })).toBeInTheDocument();
+      expect(screen.getByRole("navigation", { name: "Suggestions" })).toBeInTheDocument();
       view.unmount();
     }
     expect(searchListings).not.toHaveBeenCalled();

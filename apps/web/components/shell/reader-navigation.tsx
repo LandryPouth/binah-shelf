@@ -10,6 +10,7 @@ import { useTranslations } from "next-intl";
 import { activeReaderLink, activeReaderTab, currentPathOf, isHome, routes } from "@/lib/navigation";
 import { initialsOf } from "@/lib/initials";
 import { modalHref } from "@/lib/overlays";
+import { useLiveSearchSource } from "@/components/search/use-live-search";
 
 /** What the bars show of the signed-in reader: never more than their name. */
 export type ShellUser = { name: string };
@@ -22,6 +23,7 @@ export function ReaderTopNav({ user = null }: { user?: ShellUser | null }) {
   const pathname = usePathname();
   const params = useSearchParams();
   const search = params.toString();
+  const live = useLiveSearchSource();
   return (
     <TopNav
       linkAs={Link}
@@ -40,6 +42,8 @@ export function ReaderTopNav({ user = null }: { user?: ShellUser | null }) {
         placeholder: t("searchPlaceholder"),
         submitLabel: t("search"),
         clearLabel: t("searchClear"),
+        closeLabel: t("searchClose"),
+        live,
         // Read like the results' heading (trimmed, same bounds), so the bar shows only what the page searched.
         value: pathname === routes.search ? (searchQueryText(params.get("q")) ?? "") : "",
       }}

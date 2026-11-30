@@ -6,9 +6,12 @@ import type { AbstractIntlMessages } from "next-intl";
  * seller's and the admin's copy never reach an anonymous reader's page.
  */
 export const CLIENT_NAMESPACES = {
-  /** Every page: the reader bar, the offline pill, the error boundaries and the global overlays (auth modal). */
-  root: ["app", "shell", "nav", "states", "auth"],
-  /** /search: the result cards and the grid's next pages, rendered in the browser after the first. */
+  /**
+   * Every page: the reader bar and its live search (with the books' condition names), the
+   * offline pill, the error boundaries and the global overlays (auth modal).
+   */
+  root: ["app", "shell", "nav", "liveSearch", "book", "states", "auth"],
+  /** /search: the result cards and the grid's next pages, rendered in the browser after the first; the idle page's recent searches. */
   search: ["book", "search"],
   /** /seller/*: the seller bar replaces the reader's. */
   seller: ["app", "shell", "sellerNav", "states"],

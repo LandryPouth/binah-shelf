@@ -1,4 +1,4 @@
-import type { ApiClient, SearchResults } from "@binah/openapi-client";
+import type { ApiClient, SearchResults, SuggestResults } from "@binah/openapi-client";
 import { SEARCH_RULES } from "@binah/shared";
 import { routes } from "./navigation";
 
@@ -16,6 +16,16 @@ export async function searchListings(q: string, from: number | { after: string }
     cache: "no-store",
   });
   if (error !== undefined || !data) throw new Error(`GET /v1/search failed with status ${response.status}`);
+  return data;
+}
+
+/**
+ * What the live search shows for `q` (story 06-05), from the browser through the site's
+ * own `/api`. `signal` aborts it when the reader types on. Throws when the API fails.
+ */
+export async function suggestListings(q: string, signal: AbortSignal, client: ApiClient): Promise<SuggestResults> {
+  const { data, error, response } = await client.GET("/v1/search/suggest", { params: { query: { q } }, signal, cache: "no-store" });
+  if (error !== undefined || !data) throw new Error(`GET /v1/search/suggest failed with status ${response.status}`);
   return data;
 }
 

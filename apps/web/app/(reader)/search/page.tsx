@@ -5,11 +5,11 @@ import { useTranslations } from "next-intl";
 import { SearchListings } from "@/components/catalog/search-listings";
 import { SearchError } from "@/components/catalog/search-error";
 import { ClientMessages } from "@/components/shell/client-messages";
-import { PlaceholderPage } from "@/components/shell/placeholder-page";
 import { routes } from "@/lib/navigation";
 import { visitorApi } from "@/lib/api";
 import { SEARCH_RULES, searchQueryText } from "@binah/shared";
 import { lastSearchPage, searchListings, searchPageHref } from "@/lib/search";
+import { SearchIdle } from "./idle";
 
 type Props = { searchParams: Promise<{ q?: string | string[]; page?: string | string[] }> };
 
@@ -19,7 +19,7 @@ export default async function SearchPage({ searchParams }: Props) {
   const params = await searchParams;
   // The API's bounds (`INVALID_QUERY`, page cap), shared: out of them, the page stays the search's start.
   const query = searchQueryText(first(params.q));
-  if (query === null) return <PlaceholderPage page="search" />;
+  if (query === null) return <SearchIdle />;
   const page = Math.min(Math.max(Number.parseInt(first(params.page) ?? "1", 10) || 1, 1), SEARCH_RULES.maxPage);
 
   let results: SearchResults;

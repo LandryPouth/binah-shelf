@@ -22,13 +22,13 @@ Decided by the human on 28/11/2026 (`docs/roadmap.md`, epic 06):
 
 ## Acceptance Criteria
 
-- [ ] Given `q=mo`, when `GET /v1/search/suggest` is called, then at most 4 in-stock copies, at most 2 authors and the full search's `total` come back; given `q=m`, then 400 `INVALID_QUERY`.
+- [x] Given `q=mo`, when `GET /v1/search/suggest` is called, then at most 4 in-stock copies, at most 2 authors and the full search's `total` come back; given `q=m`, then 400 `INVALID_QUERY`.
 - [ ] Given the bar's search at 1440 px, when « mongo » is typed, then the dropdown of board Recherche-live shows the copies, the author row and « Voir les N résultats pour « mongo » », where N equals the results page's count.
-- [ ] Given the dropdown open, when ↓ ↓ Enter is pressed, then the second copy's page opens; when Échap is pressed, then the dropdown closes and the text stays; when Enter is pressed with no active row, then `/search?q=mongo` opens.
+- [x] Given the dropdown open, when ↓ ↓ Enter is pressed, then the second copy's page opens; when Échap is pressed, then the dropdown closes and the text stays; when Enter is pressed with no active row, then `/search?q=mongo` opens.
 - [ ] Given the home at 1440 px, when the hero search is typed in, then the same dropdown opens under the hero field.
 - [ ] Given a phone (Android emulator, Chrome), when the bar's search icon is tapped and « mongo » typed, then the field unfolds in the bar, the results drawer sits above the keyboard, the tab bar is hidden, and « Voir les N résultats » opens the full results; when the keyboard is closed, the tab bar comes back.
-- [ ] Given `/search` without `q` at 390 px, when rendered, then the chips and the last searches of this browser show, and a chip opens its search; with storage blocked, the page renders without « Récentes ».
-- [ ] Given fast typing of « mongo beti », when the requests are counted, then no request is sent for « m », at most one is in flight at a time, and only the last answer is drawn.
+- [x] Given `/search` without `q` at 390 px, when rendered, then the chips and the last searches of this browser show, and a chip opens its search; with storage blocked, the page renders without « Récentes ».
+- [x] Given fast typing of « mongo beti », when the requests are counted, then no request is sent for « m », at most one is in flight at a time, and only the last answer is drawn.
 
 ## Edge Cases
 

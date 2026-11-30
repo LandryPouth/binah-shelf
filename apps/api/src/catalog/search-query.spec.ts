@@ -1,11 +1,11 @@
-import { decodeCursor, encodeCursor, escapeLike, oneEditAnchors, oneEditPatterns, QUERY_MAX_LENGTH, readSearchQuery, SEARCH_MAX_PAGE, SEARCH_PAGE_SIZE } from './search-query.js';
+import { decodeCursor, encodeCursor, escapeLike, oneEditAnchors, oneEditPatterns, QUERY_MAX_LENGTH, readSearchQuery, SEARCH_MAX_PAGE, SEARCH_PAGE_SIZE, SUGGEST_MIN_LENGTH } from './search-query.js';
 
 describe('search bounds', () => {
   it('match the ones the web reads (packages/shared)', async () => {
     // A variable specifier, as for the account rules: the API's build never compiles packages/shared.
     const shared = '@binah/shared';
-    const { SEARCH_RULES } = (await import(shared)) as { SEARCH_RULES: { queryMax: number; pageSize: number; maxPage: number } };
-    expect({ queryMax: QUERY_MAX_LENGTH, pageSize: SEARCH_PAGE_SIZE, maxPage: SEARCH_MAX_PAGE }).toEqual(SEARCH_RULES);
+    const { SEARCH_RULES } = (await import(shared)) as { SEARCH_RULES: { queryMax: number; suggestMin: number; pageSize: number; maxPage: number } };
+    expect({ queryMax: QUERY_MAX_LENGTH, suggestMin: SUGGEST_MIN_LENGTH, pageSize: SEARCH_PAGE_SIZE, maxPage: SEARCH_MAX_PAGE }).toEqual(SEARCH_RULES);
   }, 20_000);
 });
 

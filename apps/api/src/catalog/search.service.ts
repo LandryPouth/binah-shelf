@@ -11,10 +11,12 @@ import {
   oneEditPatterns,
   PREFIX_MAX_LENGTH,
   SEARCH_PAGE_SIZE,
+  SUGGEST_AUTHORS,
+  SUGGEST_SIZE,
   type SearchCursor,
   type SearchQuery,
 } from './search-query.js';
-import type { SearchItemDto, SearchResultsDto } from './search.dto.js';
+import type { SearchItemDto, SearchResultsDto, SuggestResultsDto } from './search.dto.js';
 
 /**
  * What a book is searched by: title, author and ISBN digits, normalised. A column Postgres
@@ -147,6 +149,66 @@ type Row = {
   }>;
 };
 
+type SuggestRow = {
+  total: number;
+  items: Row['items'];
+  authors: Array<{ name: string; books: number; shops: number }>;
+};
+
+/** The results' order: relevance, then price, then the listing id so the order is total. */
+const PAGE_ORDER = Prisma.sql`"rank", "score" DESC, "priceXaf", "listingId"`;
+
+/**
+ * The copies of the CTE `page` (from `matches`) read in full, in the page order, as one
+ * JSON array (`[]` when empty). Only the page's copies are read in full.
+ */
+function pageItems(): Prisma.Sql {
+  return Prisma.sql`COALESCE((
+            SELECT json_agg(json_build_object(
+                'rank', p."rank", 'score', p."score",
+                'listingId', p."listingId", 'priceXaf', p."priceXaf", 'condition', d."condition",
+                'photoUrl', d."photoUrl", 'bookSlug', b."slug", 'title', b."title", 'author', b."author",
+                'storeSlug', d."storeSlug", 'storeName', d."storeName", 'district', d."district")
+              ORDER BY p."rank", p."score" DESC, p."priceXaf", p."listingId")
+            FROM page p
+            JOIN "Book" b ON b."id" = p."bookId"
+            JOIN (${copyDetails(cte('page'))}) d ON d."listingId" = p."listingId"
+          ), '[]'::json)`;
+}
+
+function toItem(item: Row['items'][number]): SearchItemDto {
+  return {
+    listingId: item.listingId,
+    book: { slug: item.bookSlug, title: item.title, author: item.author },
+    store: { slug: item.storeSlug, name: item.storeName, district: item.district },
+    condition: item.condition,
+    photoUrl: allowedPhotoUrl(item.photoUrl),
+    priceXaf: item.priceXaf,
+  };
+}
+
+/**
+ * The book's author (read from `b`, the part of `searchText` after the title) holds every
+ * word of the query, the way a word matches (1–2 letters: a word start; longer: anywhere),
+ * without the typo tolerance: an author row names the author the reader is typing. Never
+ * for an ISBN.
+ */
+function authorMatches(query: SearchQuery, normalised: Normalised): Prisma.Sql {
+  const words = normalised.words.filter((word) => word.length > 0);
+  if (query.kind === 'isbn' || words.length === 0) return Prisma.sql`FALSE`;
+  const author = Prisma.sql`substr(b."searchText", char_length(b."searchTitle") + 2)`;
+  return Prisma.join(
+    words.map((word) => {
+      const patterns =
+        Array.from(word).length <= PREFIX_MAX_LENGTH
+          ? WORD_STARTS.map((start) => `${start}${escapeLike(word)}%`)
+          : [`%${escapeLike(word)}%`];
+      return Prisma.sql`(${Prisma.join(patterns.map((pattern) => Prisma.sql`${author} LIKE ${pattern}`), ' OR ')})`;
+    }),
+    ' AND ',
+  );
+}
+
 @Injectable()
 export class SearchService {
   /** Overridable by a test, to see a stopped search answer cleanly. */
@@ -171,25 +233,8 @@ export class SearchService {
     const offset = typeof from === 'number' ? (from - 1) * SEARCH_PAGE_SIZE : 0;
     const after =
       typeof from === 'number' ? Prisma.sql`TRUE` : afterCursor(from);
-    let row: Row;
-    try {
-      const normalised = await this.normalise(query);
-      // The limit and the search in one transaction (`SET LOCAL` lasts until its end), sent as
-      // a batch: an interactive transaction doubled the p95 under load (measured, Decisions).
-      const [, rows] = await this.prisma.$transaction([
-        this.prisma
-          .$executeRaw`SELECT set_config('statement_timeout', ${String(this.statementTimeoutMs)}, true)`,
-        this.prisma.$queryRaw<Row[]>(Prisma.sql`
-        WITH ranked AS (
-          -- Books first, so the text is matched once per book, not once per copy.
-          SELECT b."id", b."searchText", ${rank(query, normalised)} AS "rank"
-          FROM "Book" b
-          WHERE ${matches(query, normalised)}
-        ), found AS (
-          SELECT r."id", r."rank", ${score(query, normalised)} AS "score" FROM ranked r
-        ),
-        -- Narrow: ids, price and rank are all that counting and ordering need.
-        matches AS (${inStockCopies(cte('found'), Prisma.sql`f."rank", f."score"`)}),
+    const row = await this.inTimeLimit(query, (found) => this.prisma.$queryRaw<Row[]>(Prisma.sql`
+        ${found},
         counts AS (
           SELECT count(*)::int AS "total",
                  (SELECT count(*) FROM (SELECT DISTINCT "bookId" FROM matches) d)::int AS "books",
@@ -200,36 +245,12 @@ export class SearchService {
           -- One more than a page: whether it exists says if there is a next page.
           SELECT * FROM matches
           WHERE ${after}
-          ORDER BY "rank", "score" DESC, "priceXaf", "listingId"
+          ORDER BY ${PAGE_ORDER}
           LIMIT ${SEARCH_PAGE_SIZE + 1} OFFSET ${offset}
-        ),
-        details AS (${copyDetails(cte('page'))})
-        SELECT c."total", c."books", c."shops",
-          COALESCE((
-            -- Only the page's copies are read in full.
-            SELECT json_agg(json_build_object(
-                'rank', p."rank", 'score', p."score",
-                'listingId', p."listingId", 'priceXaf', p."priceXaf", 'condition', d."condition",
-                'photoUrl', d."photoUrl", 'bookSlug', b."slug", 'title', b."title", 'author', b."author",
-                'storeSlug', d."storeSlug", 'storeName', d."storeName", 'district', d."district")
-              ORDER BY p."rank", p."score" DESC, p."priceXaf", p."listingId")
-            FROM page p
-            JOIN "Book" b ON b."id" = p."bookId"
-            JOIN details d ON d."listingId" = p."listingId"
-          ), '[]'::json) AS "items"
+        )
+        SELECT c."total", c."books", c."shops", ${pageItems()} AS "items"
         FROM counts c
-      `),
-      ]);
-      row = rows[0]!;
-    } catch (error) {
-      if (stoppedByTimeout(error))
-        throw new ApiError(
-          HttpStatus.SERVICE_UNAVAILABLE,
-          'SEARCH_TOO_SLOW',
-          'La recherche a pris trop de temps. Essayez des mots plus précis.',
-        );
-      throw error;
-    }
+      `));
     const items = row.items.slice(0, SEARCH_PAGE_SIZE);
     const last = items.at(-1);
     return {
@@ -249,19 +270,75 @@ export class SearchService {
               listingId: last.listingId,
             })
           : null,
-      items: items.map((item): SearchItemDto => ({
-        listingId: item.listingId,
-        book: { slug: item.bookSlug, title: item.title, author: item.author },
-        store: {
-          slug: item.storeSlug,
-          name: item.storeName,
-          district: item.district,
-        },
-        condition: item.condition,
-        photoUrl: allowedPhotoUrl(item.photoUrl),
-        priceXaf: item.priceXaf,
-      })),
+      items: items.map(toItem),
     };
+  }
+
+  /**
+   * What the live search shows while the reader types (story 06-05): the first
+   * SUGGEST_SIZE copies of the full search's first page (same matches, same order), the
+   * full search's `total` (so « Voir les N résultats » says what the page will show), and
+   * up to SUGGEST_AUTHORS authors whose name holds every word of the query, with how many
+   * books in stock and shops they have among those matches. No facets, no cursor.
+   */
+  async suggest(query: SearchQuery): Promise<SuggestResultsDto> {
+    const row = await this.inTimeLimit(query, (found, normalised) => this.prisma.$queryRaw<SuggestRow[]>(Prisma.sql`
+        ${found},
+        page AS (SELECT * FROM matches ORDER BY ${PAGE_ORDER} LIMIT ${SUGGEST_SIZE}),
+        authors AS (
+          SELECT b."author" AS "name", count(DISTINCT m."bookId")::int AS "books", count(DISTINCT m."storeId")::int AS "shops"
+          FROM matches m
+          JOIN "Book" b ON b."id" = m."bookId"
+          WHERE ${authorMatches(query, normalised)}
+          GROUP BY b."author"
+          ORDER BY "books" DESC, "shops" DESC, b."author"
+          LIMIT ${SUGGEST_AUTHORS}
+        )
+        SELECT (SELECT count(*) FROM matches)::int AS "total", ${pageItems()} AS "items",
+          COALESCE((SELECT json_agg(a ORDER BY a."books" DESC, a."shops" DESC, a."name") FROM authors a), '[]'::json) AS "authors"
+      `));
+    return { query: query.text, total: row.total, items: row.items.map(toItem), authors: row.authors };
+  }
+
+  /**
+   * Runs `statement` — which starts with the CTEs `ranked`, `found` and `matches` (every
+   * copy in stock that matches, narrow) handed to it — in one transaction with the search's
+   * time limit, and answers its one row. A statement Postgres stopped is `SEARCH_TOO_SLOW`.
+   */
+  private async inTimeLimit<T>(
+    query: SearchQuery,
+    statement: (found: Prisma.Sql, normalised: Normalised) => Prisma.PrismaPromise<T[]>,
+  ): Promise<T> {
+    try {
+      const normalised = await this.normalise(query);
+      const found = Prisma.sql`
+        WITH ranked AS (
+          -- Books first, so the text is matched once per book, not once per copy.
+          SELECT b."id", b."searchText", ${rank(query, normalised)} AS "rank"
+          FROM "Book" b
+          WHERE ${matches(query, normalised)}
+        ), found AS (
+          SELECT r."id", r."rank", ${score(query, normalised)} AS "score" FROM ranked r
+        ),
+        -- Narrow: ids, price and rank are all that counting and ordering need.
+        matches AS (${inStockCopies(cte('found'), Prisma.sql`f."rank", f."score"`)})`;
+      // The limit and the search in one transaction (`SET LOCAL` lasts until its end), sent as
+      // a batch: an interactive transaction doubled the p95 under load (measured, Decisions).
+      const [, rows] = await this.prisma.$transaction([
+        this.prisma
+          .$executeRaw`SELECT set_config('statement_timeout', ${String(this.statementTimeoutMs)}, true)`,
+        statement(found, normalised),
+      ]);
+      return rows[0]!;
+    } catch (error) {
+      if (stoppedByTimeout(error))
+        throw new ApiError(
+          HttpStatus.SERVICE_UNAVAILABLE,
+          'SEARCH_TOO_SLOW',
+          'La recherche a pris trop de temps. Essayez des mots plus précis.',
+        );
+      throw error;
+    }
   }
 
   /** One round trip so the words are normalised by the SQL function the index uses, not by a JS copy of it. */

@@ -6,6 +6,8 @@
 export const SEARCH_RULES = {
   /** A query, trimmed and with its spaces collapsed, has 1 to this many characters. */
   queryMax: 100,
+  /** The live search (story 06-05) asks from this many characters; below, it sends nothing. */
+  suggestMin: 2,
   /** Copies per page. */
   pageSize: 24,
   /** Far beyond any real catalogue; bounds the OFFSET a `?page=` request can ask for. */
@@ -16,4 +18,10 @@ export const SEARCH_RULES = {
 export function searchQueryText(raw: string | null | undefined): string | null {
   const text = (raw ?? '').trim().replace(/\s+/g, ' ');
   return text.length === 0 || text.length > SEARCH_RULES.queryMax ? null : text;
+}
+
+/** The query the live search asks about: the search's own reading, from `suggestMin` characters; null below or out of bounds. */
+export function suggestQueryText(raw: string | null | undefined): string | null {
+  const text = searchQueryText(raw);
+  return text !== null && text.length >= SEARCH_RULES.suggestMin ? text : null;
 }

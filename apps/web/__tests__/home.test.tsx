@@ -129,7 +129,7 @@ describe("/ (public home)", () => {
     expect(search).not.toBeNull();
     expect(search).toHaveAttribute("action", "/search");
     expect(search).toHaveAttribute("method", "get");
-    const field = within(search).getByRole("searchbox", { name: "Rechercher un livre" });
+    const field = within(search).getByRole("combobox", { name: "Rechercher un livre" });
     expect(field).toHaveAttribute("name", "q");
     // A GET form sends `?q=<field>`: « oyono » opens /search?q=oyono.
     await userEvent.type(field, "oyono");
@@ -204,7 +204,7 @@ describe("/ (public home)", () => {
     // The failure is logged on the server, not swallowed.
     expect(logged).toHaveBeenCalledWith(expect.stringContaining("/v1/home"), failure);
     logged.mockRestore();
-    expect(screen.getByRole("searchbox", { name: "Rechercher un livre" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Rechercher un livre" })).toBeInTheDocument();
     // Each data section (shelf, arrivals, shops) shows the error state in its place: no blank box.
     const alerts = screen.getAllByRole("alert");
     expect(alerts).toHaveLength(3);

@@ -1,13 +1,10 @@
 import type { HomeBook } from "@binah/openapi-client";
-import { SEARCH_RULES } from "@binah/shared";
-import { buttonVariants } from "@binah/ui/components/button";
-import { SearchIcon } from "@binah/ui/components/nav-icons";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { searchHref } from "@/lib/home";
-import { routes } from "@/lib/navigation";
+import { HeroSearch } from "./hero-search";
 import { HeroShelf } from "./hero-shelf";
 
 /** The board's suggestion chips; « En anglais » is left out on a phone, as on the board. */
@@ -15,9 +12,8 @@ const CHIPS = ["school", "cameroon", "selfHelp", "comics", "english"] as const;
 
 /**
  * The hero of boards Main and Accueil-mobile: eyebrow, title, sentence, the page's own
- * search (`data-hero-search`: the bar's search waits until this one has gone under the
- * bar, epic 01) and its chips, then the shelf of books in stock. A plain GET form: it
- * works without JavaScript.
+ * search (`HeroSearch`, with the live results) and its chips, then the shelf of books in
+ * stock.
  */
 export function Hero({ shelf, failed }: { shelf: HomeBook[] | null; failed: boolean }) {
   const t = useTranslations("home.hero");
@@ -43,29 +39,7 @@ export function Hero({ shelf, failed }: { shelf: HomeBook[] | null; failed: bool
         <div className="desktop:pb-2.5">
           <p className="max-w-[470px] text-[17px] leading-[1.55] text-ink-2">{t("lede")}</p>
           <search className="mt-[26px] block">
-          <form
-            action={routes.search}
-            method="get"
-            data-hero-search=""
-            className="flex h-16 items-center gap-3 rounded-full py-2 pr-2 pl-[22px] glass focus-within:ring-2 focus-within:ring-accent"
-          >
-            <SearchIcon size={20} className="shrink-0 text-ink" />
-            <label htmlFor="hero-q" className="sr-only">
-              {t("searchLabel")}
-            </label>
-            <input
-              id="hero-q"
-              name="q"
-              type="search"
-              required
-              maxLength={SEARCH_RULES.queryMax}
-              placeholder={t("placeholder")}
-              className="min-w-0 flex-1 border-0 bg-transparent text-[15.5px] text-ink outline-none placeholder:text-muted"
-            />
-            <button type="submit" className={buttonVariants({ className: "h-12 rounded-full px-5 text-[14.5px]" })}>
-              {t("submit")}
-            </button>
-          </form>
+            <HeroSearch label={t("searchLabel")} placeholder={t("placeholder")} submit={t("submit")} />
           </search>
           <nav aria-label={t("chipsLabel")} className="mt-4 flex flex-wrap gap-2">
             {CHIPS.map((chip) => (

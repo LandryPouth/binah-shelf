@@ -136,7 +136,7 @@ describe("reader shell", () => {
 
   it("the search field sends the query to the search page", async () => {
     await renderReader("/");
-    const field = screen.getByRole("searchbox", { name: "Rechercher un livre, un auteur, un ISBN" });
+    const field = screen.getByRole("combobox", { name: "Rechercher un livre, un auteur, un ISBN" });
     expect(field).toHaveAttribute("name", "q");
     expect(field).toHaveAttribute("placeholder", "Que voulez-vous lire ?");
     expect(screen.getByRole("search")).toHaveAttribute("action", "/search");

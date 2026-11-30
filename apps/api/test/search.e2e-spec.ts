@@ -406,4 +406,69 @@ describe('GET /v1/search', () => {
     }
     await search('oyono');
   });
+
+  describe('GET /v1/search/suggest', () => {
+    type Suggest = { query: string; total: number; items: Item[]; authors: Array<{ name: string; books: number; shops: number }> };
+    const suggest = async (q: string) =>
+      (await request(app.getHttpServer()).get('/v1/search/suggest').query({ q }).expect(200)).body as Suggest;
+
+    it('suggest returns 4 copies, 2 authors, total; one character refused', async () => {
+      // Two authors whose names hold « Zorvak », and a third book whose title does: three shops.
+      const shops = [await store('Suggest Un'), await store('Suggest Deux'), await store('Suggest Trois')];
+      const titles = ['Premier Fleuve', 'Second Fleuve', 'Troisième Fleuve', 'Quatrième Fleuve'];
+      for (const [n, title] of titles.entries()) {
+        const book = await prisma.book.create({ data: { slug: `${PREFIX}suggest-${n}`, title, author: 'Amina Zorvakian' } });
+        for (const shop of shops.slice(0, n === 0 ? 3 : 1))
+          await prisma.listing.create({ data: { bookId: book.id, storeId: shop.id, priceXaf: 1000 + n * 100, condition: 'GOOD', quantity: 1 } });
+      }
+      const other = await prisma.book.create({ data: { slug: `${PREFIX}suggest-other`, title: 'Le Cinquième Pont', author: 'Pierre Zorvak' } });
+      await prisma.listing.create({ data: { bookId: other.id, storeId: shops[1]!.id, priceXaf: 900, condition: 'NEW', quantity: 2 } });
+      const titled = await prisma.book.create({ data: { slug: `${PREFIX}suggest-titled`, title: 'Zorvak le Grand', author: 'Personne Autre' } });
+      await prisma.listing.create({ data: { bookId: titled.id, storeId: shops[2]!.id, priceXaf: 800, condition: 'NEW', quantity: 1 } });
+      // Sold out: never counted, for the copies nor the authors.
+      const gone = await prisma.book.create({ data: { slug: `${PREFIX}suggest-gone`, title: 'Fleuve Épuisé', author: 'Jean Zorvakis' } });
+      await prisma.listing.create({ data: { bookId: gone.id, storeId: shops[0]!.id, priceXaf: 500, condition: 'GOOD', quantity: 0 } });
+
+      const full = await search('zorvak');
+      const live = await suggest('  ZORVAK ');
+      expect(live.query).toBe('ZORVAK');
+      expect(live.total).toBe(full.total);
+      expect(full.total).toBe(8);
+      // The full search's first four copies, in its order, as its items.
+      expect(live.items).toEqual(full.items.slice(0, 4));
+      expect(live.authors).toEqual([
+        { name: 'Amina Zorvakian', books: 4, shops: 3 },
+        { name: 'Pierre Zorvak', books: 1, shops: 1 },
+      ]);
+      // Small payload: no facets, no paging.
+      expect(Object.keys(live).sort()).toEqual(['authors', 'items', 'query', 'total']);
+
+      // Two characters are enough: word starts, as the search reads them.
+      const two = await suggest('zo');
+      expect(two.items.length).toBeLessThanOrEqual(4);
+      expect(two.authors.length).toBeLessThanOrEqual(2);
+      expect(two.total).toBe((await search('zo')).total);
+
+      // A word of the title only: copies, no author row.
+      const title = await suggest('fleuve');
+      expect(title.items.length).toBe(4);
+      expect(title.authors).toEqual([]);
+
+      for (const q of ['m', ' m ', '', 'a'.repeat(101)]) {
+        const res = await request(app.getHttpServer()).get('/v1/search/suggest').query({ q }).expect(400);
+        expect(res.body.error).toMatchObject({ code: 'INVALID_QUERY', message: expect.stringMatching(/entre 2 et 100/) });
+      }
+      expect((await request(app.getHttpServer()).get('/v1/search/suggest').expect(400)).body.error.code).toBe('INVALID_QUERY');
+      expect((await request(app.getHttpServer()).get('/v1/search/suggest').query({ q: 'mo', page: 2 }).expect(400)).body.error.code).toBe('VALIDATION_FAILED');
+    });
+
+    it('an ISBN suggests its copies and no author; LIKE characters are literal', async () => {
+      const isbn = await suggest('978-2-266-01232-0');
+      expect(isbn.authors).toEqual([]);
+      const like = await suggest('%_');
+      expect(like.total).toBe(0);
+      expect(like.items).toEqual([]);
+      expect(like.authors).toEqual([]);
+    });
+  });
 });

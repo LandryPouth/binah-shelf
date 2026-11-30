@@ -24,6 +24,56 @@ describe("TabBar", () => {
     expect(within(bag).getByText("Panier")).not.toHaveClass("italic");
   });
 
+  it("steps aside while a phone's keyboard is up over a field, and comes back when it goes down", () => {
+    const listeners = new Set<() => void>();
+    const viewport = {
+      height: 844,
+      offsetTop: 0,
+      scale: 1,
+      addEventListener: (_: string, listener: () => void) => listeners.add(listener),
+      removeEventListener: (_: string, listener: () => void) => listeners.delete(listener),
+    };
+    const original = Object.getOwnPropertyDescriptor(window, "visualViewport");
+    Object.defineProperty(window, "visualViewport", { configurable: true, value: viewport });
+    vi.spyOn(document.documentElement, "clientHeight", "get").mockReturnValue(844);
+    try {
+      render(
+        <>
+          <input aria-label="Recherche" />
+          <TabBar label="Navigation mobile" items={items} active="home" />
+        </>,
+      );
+      const dock = screen.getByRole("navigation", { name: "Navigation mobile" });
+      const resize = (height: number) =>
+        act(() => {
+          viewport.height = height;
+          for (const listener of listeners) listener();
+        });
+      expect(dock).not.toHaveAttribute("data-keyboard");
+      act(() => screen.getByRole("textbox", { name: "Recherche" }).focus());
+      resize(520);
+      expect(dock).toHaveAttribute("data-keyboard");
+      expect(dock).toHaveClass("invisible");
+      // A browser bar moving is not a keyboard.
+      resize(800);
+      expect(dock).not.toHaveAttribute("data-keyboard");
+      resize(520);
+      expect(dock).toHaveAttribute("data-keyboard");
+      // The keyboard goes down: the tab bar is back.
+      resize(844);
+      expect(dock).not.toHaveAttribute("data-keyboard");
+      expect(dock).not.toHaveClass("invisible");
+      // No field focused, no keyboard: a pinch-zoom shrinks the visual viewport too.
+      act(() => screen.getByRole("textbox", { name: "Recherche" }).blur());
+      resize(400);
+      expect(dock).not.toHaveAttribute("data-keyboard");
+    } finally {
+      if (original) Object.defineProperty(window, "visualViewport", original);
+      else delete (window as { visualViewport?: unknown }).visualViewport;
+      vi.restoreAllMocks();
+    }
+  });
+
   it("is a floating glass pill on a phone, phone-wide at most, that steps aside under the footer", () => {
     render(<TabBar label="Navigation mobile" items={items} active="home" />);
     const dock = screen.getByRole("navigation", { name: "Navigation mobile" });
@@ -162,7 +212,7 @@ describe("TopNav", () => {
     const form = screen.getByRole("search");
     expect(form.firstElementChild).toBe(screen.getByRole("searchbox", { name: "Rechercher un livre" }));
     // Focused: a fine accent line and a soft halo, not a thick ring.
-    expect(form).toHaveClass("glass-soft", "h-[52px]", "focus-within:ring-1", "focus-within:ring-accent/50", "focus-within:outline-accent-soft");
+    expect(form).toHaveClass("glass-soft", "desktop:h-[52px]", "focus-within:ring-1", "focus-within:ring-accent/50", "focus-within:outline-accent-soft");
     expect(form.className).not.toMatch(/(^|\s)(border|ring-1)(\s|$)|bg-surface\//);
     expect(form.querySelector("kbd")).toBeNull();
     expect(within(form).getAllByRole("button")).toHaveLength(1);

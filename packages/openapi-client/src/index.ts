@@ -7,6 +7,7 @@ export type BookCondition = components['schemas']['BookCondition'];
 /** A page of `GET /v1/search`: copies in stock, one item per listing. */
 export type SearchResults = components['schemas']['SearchResultsDto'];
 export type SearchItem = components['schemas']['SearchItemDto'];
+export type SuggestResults = components['schemas']['SuggestResultsDto'];
 /** `GET /v1/home`: the public home's shelf, arrivals, example copy and shops. */
 export type HomeData = components['schemas']['HomeDto'];
 export type HomeBook = components['schemas']['HomeBookDto'];

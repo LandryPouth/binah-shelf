@@ -34,6 +34,14 @@ Validation focus:
 - **A dedicated `suggest` route** rather than `search?limit=4`: no facets, a smaller payload on 3G, and its own throttle budget.
 - **No « Recherches proches » / trending** until search statistics exist (vault rule *ui-no-fake-data*); noted as an idea, not built.
 - **The dropdown is a `Popover`, the mobile results the shared `Overlay`** (RULES: one overlay component; mobile never a centred modal).
+- **Implemented (06-05 run): the mobile results are a non-modal drawer, not the modal `Overlay` component.** The `Overlay` (vaul Drawer) traps the focus: the field would lose it, the keyboard would close, and the reader could not type on — the very case of this board. The results are the list of an ARIA combobox whose focus stays in the field, so `LiveSearch` draws its own bottom drawer with the Overlay's look (`rounded-t-drawer`, handle, `shadow-dialog`, opaque glass), placed between the field and the keyboard from the visual viewport, in a portal (the bar's backdrop filter would hold a fixed child). Still never a centred modal on mobile; the desktop dropdown is Radix's Popover (non-modal, its dismiss events routed to the combobox's state).
+- **Author rows**: an author whose name (the part of `searchText` after the title) holds every word of the query — 1–2 letters as a word start, longer anywhere, no typo tolerance — among the copies the full search matches, grouped by the name as spelled, most books first. « 9 livres » counts distinct books in stock, « 5 libraires » distinct shops.
+- **Same statement as the full search**: `suggest` and `search` share the `ranked / found / matches` CTEs and the page order (`SearchService.inTimeLimit`, `PAGE_ORDER`), so the 4 copies are the full search's first 4 and `total` is its count, under the same time limit.
+- **Throttle**: the global guard already counts per route (`ThrottlerGuard` keys on the handler), so `suggest` has its own 120/min budget without a decorator.
+- **The bar's field is now `role="combobox"`** (was the implicit `searchbox`) wherever the live search is wired; tests that queried `searchbox` query `combobox`.
+- **Mobile shows « Livres » only** (board Recherche-live-mobile); the author rows are desktop's.
+- **The tab bar hides while a text field has the focus and the visual viewport is ≥ 120 px shorter than the layout viewport** (`useKeyboardInset`; not when pinch-zoomed), for every page, not only the search.
+- **Recent searches** are written on a full search (Enter, the magnifier, « Voir les N résultats », an author row), kept as typed (newest first, 5, case-insensitive once), read through `useSyncExternalStore` so a blocked storage renders the page without « Récentes ».
 
 ## Test Plan
 

@@ -6,6 +6,12 @@
  */
 export const SEARCH_PAGE_SIZE = 24;
 export const QUERY_MAX_LENGTH = 100;
+/** The live search (story 06-05) answers from this many characters: one letter matches too much to help. */
+export const SUGGEST_MIN_LENGTH = 2;
+/** Copies the live search shows, the first of the full search's first page. */
+export const SUGGEST_SIZE = 4;
+/** Author rows the live search shows at most. */
+export const SUGGEST_AUTHORS = 2;
 /** Far beyond any real catalogue; bounds the OFFSET a `?page=` request can ask for. */
 export const SEARCH_MAX_PAGE = 1000;
 /** Words beyond this are ignored: each one adds a condition to the query. */
