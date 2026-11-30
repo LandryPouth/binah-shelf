@@ -36,6 +36,7 @@ quoi installer (auth, throttling, OpenAPI, shadcn, i18n) ; les configurations so
 - forbidden: `apps/api` → `apps/web`, `packages/ui`
 - forbidden: inside `apps/api`, a module reading another module's Prisma models
   directly (go through its service)
+- forbidden: `apps/api/src/admin` ↔ `apps/api/src/seller` (story 02-03: what they share goes through `identity/public` or `common`)
 
 approved by: Landry Pouth (27/11/2026)
 

@@ -58,6 +58,7 @@ and `/flow-review`, loaded only when used. Never write a rule in both places.
 - Never expose secrets.
 - Never bypass authentication or authorization checks.
 - Check permissions server-side.
+- A seller or admin page shows only data fetched with the visitor's cookies from `@Roles` API routes, or calls `requireRole` itself: its layout's gate is UX, the page segment still renders.
 - Avoid leaking private admin data into public surfaces.
 - Treat file uploads, user content, and external inputs as hostile.
 

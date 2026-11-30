@@ -18,12 +18,12 @@ Each part of the app answers only to the people it is for: the seller space to s
 
 ## Acceptance Criteria
 
-- [ ] Given a signed-in reader, when they call `GET /v1/admin/ping`, then the API answers 403 `FORBIDDEN`; signed out, it answers 401.
-- [ ] Given an admin, when they call `GET /v1/admin/ping` and `GET /v1/seller/ping`, then both answer 200.
-- [ ] Given a seller, when they call `GET /v1/seller/ping`, then it answers 200, and `GET /v1/admin/ping` answers 403.
-- [ ] Given a signed-in reader, when they open `/seller`, then they see the full-height « réservé aux libraires » state with « Retour à l'accueil », and the seller navigation is not rendered.
-- [ ] Given `admin:grant` run on an existing email, when that user next refreshes their session, then `/admin` opens for them; given an unknown email, the script exits non-zero and changes nothing.
-- [ ] Given a user demoted from admin, when 15 minutes have passed (or at their next refresh), then `/v1/admin/ping` answers 403.
+- [x] Given a signed-in reader, when they call `GET /v1/admin/ping`, then the API answers 403 `FORBIDDEN`; signed out, it answers 401.
+- [x] Given an admin, when they call `GET /v1/admin/ping` and `GET /v1/seller/ping`, then both answer 200.
+- [x] Given a seller, when they call `GET /v1/seller/ping`, then it answers 200, and `GET /v1/admin/ping` answers 403.
+- [x] Given a signed-in reader, when they open `/seller`, then they see the full-height « réservé aux libraires » state with « Retour à l'accueil », and the seller navigation is not rendered.
+- [x] Given `admin:grant` run on an existing email, when that user next refreshes their session, then `/admin` opens for them; given an unknown email, the script exits non-zero and changes nothing.
+- [x] Given a user demoted from admin, when 15 minutes have passed (or at their next refresh), then `/v1/admin/ping` answers 403.
 
 ## Edge Cases
 

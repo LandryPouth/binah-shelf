@@ -40,9 +40,9 @@ describe("naming the visitor to the API", () => {
   });
 
   it("a private page learns its own address; a forged one is replaced", () => {
-    for (const url of ["/account", "/account/orders", "/cart", "/shelf"])
+    for (const url of ["/account", "/account/orders", "/cart", "/shelf", "/seller", "/seller/stock?x=1", "/admin"])
       expect(unstable_doesMiddlewareMatch({ config, nextConfig, url })).toBe(true);
-    for (const url of ["/", "/accounting", "/books/les-impatientes"])
+    for (const url of ["/", "/accounting", "/books/les-impatientes", "/sellers", "/administration"])
       expect(unstable_doesMiddlewareMatch({ config, nextConfig, url })).toBe(false);
 
     const request = new NextRequest("http://localhost/cart?coupon=1", { headers: { "x-binah-path": "//evil.example" } });

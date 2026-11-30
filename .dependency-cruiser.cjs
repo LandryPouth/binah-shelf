@@ -84,6 +84,13 @@ module.exports = {
       from: { path: '^apps/api/src/identity/' },
       to: { path: '^apps/api/src/', pathNot: '^apps/api/src/(identity|prisma|common|generated)/' },
     },
+    {
+      name: 'privileged-spaces-separate',
+      comment: 'Story 02-03 : les espaces admin et vendeur ne dépendent pas l\'un de l\'autre ; ce qu\'ils partagent passe par identity/public ou common.',
+      severity: 'error',
+      from: { path: '^apps/api/(src|test)/(admin|seller)/' },
+      to: { path: '^apps/api/src/(admin|seller)/', pathNot: '^apps/api/src/$2/' },
+    },
     { name: 'no-circular', severity: 'error', from: {}, to: { circular: true } },
   ],
   options: {

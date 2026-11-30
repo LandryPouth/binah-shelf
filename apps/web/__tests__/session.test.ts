@@ -13,7 +13,7 @@ const redirect = vi.fn((to: string) => {
 });
 vi.mock("next/navigation", () => ({ redirect }));
 
-const { getSessionUser, requireSession, canRefreshSession } = await import("@/lib/session");
+const { getSessionUser, requireSession, requireRole, canRefreshSession } = await import("@/lib/session");
 
 describe("getSessionUser", () => {
   beforeEach(() => {
@@ -82,5 +82,41 @@ describe("private pages (requireSession)", () => {
     jar.set("signed_in", "1");
     expect(await canRefreshSession(null)).toBe(true);
     expect(await canRefreshSession(reader as never)).toBe(false);
+  });
+});
+
+describe("seller and admin spaces (requireRole)", () => {
+  const as = (role: string) => ({ id: "u1", name: "Aïcha", email: "a@b.c", role, emailVerified: true });
+  const SELLER_SPACE = ["SELLER", "ADMIN"] as const;
+
+  beforeEach(() => {
+    GET.mockReset();
+    redirect.mockClear();
+    jar = new Map();
+    requestHeaders = new Headers();
+  });
+
+  it("a reader is forbidden, not redirected: no loop through /login", async () => {
+    jar.set("access_token", "x");
+    GET.mockResolvedValueOnce({ data: as("READER") });
+    expect(await requireRole("/seller", SELLER_SPACE)).toEqual({ kind: "forbidden", user: as("READER") });
+    expect(redirect).not.toHaveBeenCalled();
+  });
+
+  it("a seller and an admin enter the seller space; only an admin enters the admin one", async () => {
+    jar.set("access_token", "x");
+    GET.mockResolvedValueOnce({ data: as("SELLER") });
+    expect((await requireRole("/seller", SELLER_SPACE)).kind).toBe("allowed");
+    GET.mockResolvedValueOnce({ data: as("ADMIN") });
+    expect((await requireRole("/seller", SELLER_SPACE)).kind).toBe("allowed");
+    GET.mockResolvedValueOnce({ data: as("SELLER") });
+    expect((await requireRole("/admin", ["ADMIN"])).kind).toBe("forbidden");
+  });
+
+  it("signed out: /login?next=<the page>, or a refresh when the session hint is there", async () => {
+    requestHeaders.set("x-binah-path", "/seller/stock");
+    await expect(requireRole("/seller", SELLER_SPACE)).rejects.toThrow("redirect:/login?next=%2Fseller%2Fstock");
+    jar.set("signed_in", "1");
+    expect(await requireRole("/seller", SELLER_SPACE)).toEqual({ kind: "refresh", next: "/seller/stock" });
   });
 });

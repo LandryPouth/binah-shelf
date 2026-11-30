@@ -27,6 +27,17 @@ for (const [file, what] of [
   });
 }
 
+for (const [file, what] of [
+  ['apps/api/src/seller/imports-admin.ts', 'the seller space imports the admin space'],
+  ['apps/api/src/admin/imports-seller.ts', 'the admin space imports the seller space'],
+]) {
+  test(`lint:deps fails when ${what}, naming the rule`, () => {
+    const r = cruiseFixture(file);
+    assert.notEqual(r.status, 0, r.stdout);
+    assert.match(r.stdout, /privileged-spaces-separate/);
+  });
+}
+
 test('lint:deps passes on the real tree', () => {
   const r = spawnSync(DEPCRUISE, ['apps', 'packages', '--config', '.dependency-cruiser.cjs'], {
     cwd: ROOT,
