@@ -1,5 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
-import { JwtSigner, PasswordHasher } from '@nestjs/authentication';
+import { JwtSigner, PasswordHasher, TokenService } from '@nestjs/authentication';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../../src/app.module.js';
@@ -45,6 +45,7 @@ describe('password reset: POST /v1/auth/password/forgot and /reset', () => {
     http().post('/v1/auth/password/reset').send({ token, password });
   /** Asks for a link and returns its token, once the background send has run. */
   async function resetToken(address: string): Promise<string> {
+    await emails.idle(); // the sign-up's confirmation email first: the link is the last one
     await forgot(address).expect(202);
     await emails.idle();
     return tokenOf(mail.to(address).at(-1), '/reset-password');
@@ -171,6 +172,94 @@ describe('password reset: POST /v1/auth/password/forgot and /reset', () => {
       vi.useRealTimers();
     }
     await http().get('/v1/auth/me').set('Cookie', `access_token=${minted}`).expect(401);
+  });
+
+  /**
+   * A sign-in whose password check ran before a reset: `onChecked` runs right after the
+   * old password verified (the user row already read), `onIssued` right after its session
+   * was created. Returns the refresh token that session got, whatever the answer was.
+   */
+  async function loginRacing(
+    address: string,
+    onChecked: () => Promise<void>,
+    onIssued: () => void = () => {},
+  ): Promise<{ status: number; refreshToken: string }> {
+    const hasher = app.get(PasswordHasher);
+    const tokenService = app.get(TokenService);
+    const verify = hasher.verify.bind(hasher);
+    const issueReal = tokenService.issue.bind(tokenService);
+    let refreshToken: string | undefined;
+    const verifySpy = vi.spyOn(hasher, 'verify').mockImplementation(async (...args) => {
+      const ok = await verify(...args);
+      verifySpy.mockRestore();
+      await onChecked();
+      return ok;
+    });
+    const issueSpy = vi.spyOn(tokenService, 'issue').mockImplementation(async (...args) => {
+      const pair = await issueReal(...args);
+      issueSpy.mockRestore();
+      refreshToken = pair.refreshToken;
+      onIssued();
+      return pair;
+    });
+    try {
+      const res = await login(address, OLD_PASS);
+      if (!refreshToken) throw new Error('no session was created');
+      return { status: res.status, refreshToken };
+    } finally {
+      verifySpy.mockRestore();
+      issueSpy.mockRestore();
+    }
+  }
+
+  it('a sign-in with the old password racing the reset keeps no session', async () => {
+    const address = email('login-race');
+    await register(address);
+    const token = await resetToken(address);
+    // Old password checked → the reset commits (and revokes every session) → the sign-in
+    // creates its session.
+    const { status, refreshToken } = await loginRacing(address, async () => {
+      await reset(token, NEW_PASS).expect(204);
+    });
+    await http().post('/v1/auth/refresh').set('Cookie', `refresh_token=${refreshToken}`).expect(401);
+    expect(status).toBe(401);
+    const user = await prisma.user.findUniqueOrThrow({ where: { email: address } });
+    expect(await prisma.session.count({ where: { userId: user.id, revokedAt: null } })).toBe(0);
+    await login(address, NEW_PASS).expect(200);
+  });
+
+  it('a sign-in creating its session while the reset is still committing keeps no session', async () => {
+    const address = email('login-race-open');
+    await register(address);
+    const user = await prisma.user.findUniqueOrThrow({ where: { email: address } });
+    const passwordHash = await app.get(PasswordHasher).hash(NEW_PASS);
+    // The reset's own writes, in its order, held open: its session revocation runs before
+    // the sign-in's session exists, its commit lands after the sign-in re-reads the user.
+    let written!: () => void;
+    const writesDone = new Promise<void>((resolve) => (written = resolve));
+    let commit!: () => void;
+    const gate = new Promise<void>((resolve) => (commit = resolve));
+    let resetTx: Promise<void> | undefined;
+    const { status, refreshToken } = await loginRacing(
+      address,
+      async () => {
+        resetTx = prisma.$transaction(async (tx) => {
+          await tx.user.update({
+            where: { id: user.id },
+            data: { passwordHash, credentialsChangedAt: new Date(Math.ceil(Date.now() / 1000) * 1000) },
+          });
+          await tx.session.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } });
+          written();
+          await gate;
+        });
+        await writesDone;
+      },
+      () => setTimeout(commit, 300),
+    );
+    await resetTx;
+    await http().post('/v1/auth/refresh').set('Cookie', `refresh_token=${refreshToken}`).expect(401);
+    expect(status).toBe(401);
+    expect(await prisma.session.count({ where: { userId: user.id, revokedAt: null } })).toBe(0);
   });
 
   it('an unknown token is refused before the new password is hashed', async () => {

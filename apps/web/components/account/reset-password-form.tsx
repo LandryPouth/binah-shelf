@@ -10,13 +10,14 @@ import { useTranslations } from "next-intl";
 import { type FormEvent, useId, useState } from "react";
 import { type AccountEmailError, resetPassword } from "@/lib/account-emails-client";
 import { routes } from "@/lib/navigation";
-import { AccountEmailFrame, fieldClass, linkClass, submitClass, useDropTokenFromAddress } from "./account-email-frame";
+import { AccountEmailFrame, fieldClass, linkClass, submitClass, useLinkToken } from "./account-email-frame";
 
 /**
  * `/reset-password?token=…`: the new password. Once saved, every session of the
  * account is gone, this browser's included, and the reader signs in again.
  */
-export function ResetPasswordForm({ token }: { token: string }) {
+export function ResetPasswordForm({ token: linkToken }: { token: string }) {
+  const token = useLinkToken(linkToken);
   const t = useTranslations("accountEmails");
   const auth = useTranslations("auth.fields");
   const router = useRouter();
@@ -27,7 +28,6 @@ export function ResetPasswordForm({ token }: { token: string }) {
   const [pending, setPending] = useState(false);
   const [shown, setShown] = useState(false);
   const [done, setDone] = useState(false);
-  useDropTokenFromAddress();
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

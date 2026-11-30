@@ -1,6 +1,8 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
-import { StrictMode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { NextIntlClientProvider } from "next-intl";
+import { type ReactNode, StrictMode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import messages from "../messages/fr.json";
 import { renderWithIntl } from "./intl";
 
 const refresh = vi.fn();
@@ -194,5 +196,81 @@ describe("/confirm-email", () => {
     fireEvent.click(screen.getByRole("button", { name: "Réessayer" }));
     expect(await screen.findByText("Merci. Vous pourrez commander dès que vous le souhaitez.")).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});
+
+/**
+ * Next's app router as of 16.4 (`next/dist/client/components/app-router.js`): it owns the
+ * history entries whose state has `__NA`, a `replaceState` carrying `__NA` is taken for its
+ * own and leaves its URL as it was, any other one gives it the new URL; `router.refresh()`
+ * writes its URL back to the address bar.
+ */
+function withNextRouter() {
+  const original = window.history.replaceState.bind(window.history);
+  let routerUrl = window.location.href;
+  original({ __NA: true }, "", routerUrl);
+  const patched = vi
+    .spyOn(window.history, "replaceState")
+    .mockImplementation((data: unknown, unused: string, url?: string | URL | null) => {
+      const ours = (data as { __NA?: boolean } | null)?.__NA === true;
+      if (!ours && url) routerUrl = new URL(url, window.location.href).href;
+      original(ours ? data : { ...(data as object | null), __NA: true }, unused, url);
+    });
+  refresh.mockImplementation(() => original({ __NA: true }, "", routerUrl));
+  return patched;
+}
+
+describe("the link's token, once dropped, does not come back", () => {
+  let patched: ReturnType<typeof withNextRouter> | undefined;
+  afterEach(() => patched?.mockRestore());
+  const withIntl = (ui: ReactNode) => (
+    <NextIntlClientProvider locale="fr" messages={messages}>
+      {ui}
+    </NextIntlClientProvider>
+  );
+
+  it("/reset-password: not after the refresh that follows the new password", async () => {
+    openLink("/reset-password?token=tok_789");
+    patched = withNextRouter();
+    const { rerender } = renderWithIntl(<ResetPasswordForm token="tok_789" />);
+    expect(window.location.search).toBe("");
+    answer(204);
+    fireEvent.change(screen.getByLabelText("Mot de passe"), { target: { value: "nouveau8" } });
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer le mot de passe" }));
+    await screen.findByText("Connectez-vous avec votre nouveau mot de passe.");
+    expect(refresh).toHaveBeenCalled();
+    expect(window.location.search).toBe("");
+    // The refreshed page, rendered for an address without the token, still says it is done.
+    rerender(withIntl(<ResetPasswordForm token="" />));
+    expect(screen.getByText("Connectez-vous avec votre nouveau mot de passe.")).toBeInTheDocument();
+  });
+
+  it("/confirm-email: not after the refresh that follows the confirmation", async () => {
+    openLink("/confirm-email?token=confirm_ok");
+    patched = withNextRouter();
+    const { rerender } = renderWithIntl(<ConfirmEmail token="confirm_ok" />);
+    expect(window.location.search).toBe("");
+    answer(204);
+    fireEvent.click(screen.getByRole("button", { name: "Confirmer mon adresse" }));
+    await screen.findByText("Merci. Vous pourrez commander dès que vous le souhaitez.");
+    expect(refresh).toHaveBeenCalled();
+    expect(window.location.search).toBe("");
+    rerender(withIntl(<ConfirmEmail token="" />));
+    expect(screen.getByText("Merci. Vous pourrez commander dès que vous le souhaitez.")).toBeInTheDocument();
+  });
+
+  it("/confirm-email: another link opened in the same page starts over", async () => {
+    openLink("/confirm-email?token=confirm_a");
+    patched = withNextRouter();
+    answer(204);
+    const { rerender } = renderWithIntl(<ConfirmEmail token="confirm_a" />);
+    fireEvent.click(screen.getByRole("button", { name: "Confirmer mon adresse" }));
+    await screen.findByText("Merci. Vous pourrez commander dès que vous le souhaitez.");
+    rerender(withIntl(<ConfirmEmail token="confirm_b" />));
+    expect(screen.getByRole("button", { name: "Confirmer mon adresse" })).toBeInTheDocument();
+    answer(204);
+    fireEvent.click(screen.getByRole("button", { name: "Confirmer mon adresse" }));
+    await screen.findByText("Merci. Vous pourrez commander dès que vous le souhaitez.");
+    expect(sentBody(1)).toEqual({ token: "confirm_b" });
   });
 });

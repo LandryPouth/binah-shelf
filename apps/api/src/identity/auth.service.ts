@@ -123,13 +123,43 @@ export class AuthService {
     if (!user || !valid) throw invalidCredentials();
     this.failures.forgive(attempt);
     await afterCredentialsChange(user.credentialsChangedAt);
+    let checked = { passwordHash: user.passwordHash, credentialsChangedAt: user.credentialsChangedAt };
     if (user.passwordHash && this.passwords.needsRehash(user.passwordHash)) {
-      await this.prisma.user.update({
-        where: { id: user.id },
-        data: { passwordHash: await this.passwords.hash(password) },
+      // Only over the hash just checked: a reset committed meanwhile keeps its password.
+      const rehashed = await this.passwords.hash(password);
+      const { count } = await this.prisma.user.updateMany({
+        where: { id: user.id, passwordHash: user.passwordHash },
+        data: { passwordHash: rehashed },
       });
+      if (count === 1) checked = { ...checked, passwordHash: rehashed };
     }
-    return this.signIn(toSessionUser(user), userAgent);
+    const signedIn = await this.signIn(toSessionUser(user), userAgent);
+    if (!(await this.credentialsUnchanged(user.id, checked))) {
+      await this.tokens.revoke(signedIn.tokens.refreshToken);
+      throw invalidCredentials();
+    }
+    return signedIn;
+  }
+
+  /**
+   * A password reset racing this sign-in: the password was checked against the row read
+   * before it, the session created after its revocation. Read after the session exists,
+   * under a share lock: a reset still committing (it holds the row) is waited for, and one
+   * that starts later revokes this session itself. See plan.md Decisions.
+   */
+  private async credentialsUnchanged(
+    userId: string,
+    checked: { passwordHash: string | null; credentialsChangedAt: Date | null },
+  ): Promise<boolean> {
+    const [now] = await this.prisma.$queryRaw<
+      { passwordHash: string | null; credentialsChangedAt: Date | null }[]
+    >`SELECT "passwordHash", "credentialsChangedAt" FROM "User"
+      WHERE id = ${userId}::uuid AND "deletedAt" IS NULL FOR SHARE`;
+    return (
+      !!now &&
+      now.passwordHash === checked.passwordHash &&
+      now.credentialsChangedAt?.getTime() === checked.credentialsChangedAt?.getTime()
+    );
   }
 
   /**

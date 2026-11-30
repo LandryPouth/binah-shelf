@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 /** The title of the Connexion sheet: the boards' serif, 46 px at both widths. */
 const titleClass = "font-serif text-[46px] leading-[0.98] font-normal tracking-[-0.012em] text-balance text-ink";
@@ -45,14 +45,22 @@ export const submitClass = "mt-7 h-12 w-full rounded-button text-[15px]";
 export const linkClass = "text-accent-strong underline underline-offset-2";
 
 /**
- * The token of an emailed link leaves the address bar once the page has read it: it
- * would otherwise stay in the history and on a shared screen. The page keeps it in memory.
+ * The token of the emailed link this page opened with. It leaves the address bar once
+ * read (history, a shared screen) and the page keeps it in memory: rendered again for
+ * the address without it (`router.refresh()`), the page gets an empty `token` and keeps
+ * the one it read. Another link's token replaces it.
+ *
+ * The address is rewritten with a history state Next does not own (no `__NA`): Next then
+ * takes the new address as its own, and its next refresh does not write the token back.
  */
-export function useDropTokenFromAddress() {
+export function useLinkToken(token: string): string {
+  const [kept, setKept] = useState(token);
+  if (token && token !== kept) setKept(token);
   useEffect(() => {
     const url = new URL(window.location.href);
     if (!url.searchParams.has("token")) return;
     url.searchParams.delete("token");
-    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
-  }, []);
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+  }, [token]);
+  return token || kept;
 }

@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import { confirmEmail } from "@/lib/account-emails-client";
 import { routes } from "@/lib/navigation";
-import { AccountEmailFrame, submitClass, useDropTokenFromAddress } from "./account-email-frame";
+import { AccountEmailFrame, submitClass, useLinkToken } from "./account-email-frame";
 
 type State = "idle" | "pending" | "done" | "invalid" | "failed";
 
@@ -18,12 +18,17 @@ type State = "idle" | "pending" | "done" | "invalid" | "failed";
  * expired link.
  */
 export function ConfirmEmail({ token }: { token: string }) {
+  const link = useLinkToken(token);
+  // Another link starts over; the same one, rendered again without its token, does not.
+  return <ConfirmEmailStep key={link} token={link} />;
+}
+
+function ConfirmEmailStep({ token }: { token: string }) {
   const t = useTranslations("accountEmails");
   const router = useRouter();
   const [state, setState] = useState<State>(token ? "idle" : "invalid");
   // Set at once, before React re-renders: a second click in the same frame sends nothing.
   const sending = useRef(false);
-  useDropTokenFromAddress();
 
   async function confirm() {
     if (sending.current) return;
