@@ -92,8 +92,7 @@
       "help": "Aide",
       "disputes": "Litiges & retours"
     },
-    "colophon": "© {year} Binah Shelf · Fait au Cameroun",
-    "toTop": "Haut de page"
+    "colophon": "© {year} Binah Shelf · Fait au Cameroun"
   },
   "states": {
     "backHome": "Retour à l’accueil",
@@ -246,6 +245,44 @@
       "signOut": "Se déconnecter",
       "signedOut": "Vous êtes déconnecté.",
       "signOutFailed": "Déconnexion impossible. Vérifiez votre connexion internet."
+      }
+  },
+  "search": {
+    "eyebrow": "Catalogue · livres en stock",
+    "title": "Résultats pour <q>« {query} »</q>",
+    "count": "<strong>{books, plural, one {# livre} other {# livres}}</strong> · {total, plural, one {# exemplaire} other {# exemplaires}} dans {shops, plural, one {# boutique} other {# boutiques}}",
+    "countMobile": "{total, plural, one {# exemplaire} other {# exemplaires}} · {shops, plural, one {# boutique} other {# boutiques}}",
+    "inStockOnly": "Seuls les livres en stock sont affichés",
+    "back": "← Chercher",
+    "results": "Exemplaires trouvés",
+    "pages": "Pages de résultats",
+    "previous": "Page précédente",
+    "next": "Page suivante",
+    "earlier": "← Résultats précédents",
+    "more": {
+      "failed": "La suite des résultats n’a pas pu se charger.",
+      "retry": "Réessayer",
+      "end": "Vous avez vu {count, plural, one {le seul exemplaire} other {les # exemplaires}}",
+      "loaded": "{count, plural, =0 {Aucun nouvel exemplaire} one {# exemplaire de plus} other {# exemplaires de plus}}, {shown, plural, one {# affiché} other {# affichés}}",
+      "loading": "Chargement de la suite…",
+      "showMore": "Voir la suite"
+    },
+    "card": {
+      "photoTag": "Photo de l’exemplaire",
+      "photoAlt": "Photo d’un exemplaire",
+      "photoChip": "Photo"
+    },
+    "pastLast": {
+      "label": "Fin des résultats",
+      "title": "Il n’y a que {pages, plural, one {# page} other {# pages}} pour « {query} ».",
+      "description": "Les exemplaires en stock pour cette recherche sont sur les pages précédentes.",
+      "action": "Revenir à la page 1"
+    },
+    "empty": {
+      "label": "Aucun résultat",
+      "title": "Aucun livre en stock pour « {query} ».",
+      "description": "Vérifiez l’orthographe, essayez le nom de l’auteur, ou un ISBN à 13 chiffres.",
+      "action": "Nouvelle recherche"
     }
   },
   "accountEmails": {

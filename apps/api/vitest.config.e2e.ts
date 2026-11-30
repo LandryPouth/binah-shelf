@@ -18,6 +18,8 @@ export default defineConfig({
       LOGIN_IP_LIMIT: '1000',
       // Never a real email from a test, even with a key in apps/api/.env: the dev sink, or a fake.
       RESEND_API_KEY: '',
+      // The platform's Cloudinary cloud, as the photo allow-list reads it (never a real account's name).
+      CLOUDINARY_CLOUD_NAME: 'binah-test',
     },
     fileParallelism: false,
     // Real database and scrypt hashing: 5 s is too short when two stories run their

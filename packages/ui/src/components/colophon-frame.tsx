@@ -12,7 +12,10 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
  * - `data-shelf-shown` once the drawing at its foot (`colophon-shelf`) is almost wholly
  *   on screen: the drawing waits for that, or it would play below the fold, unseen;
  * - `data-footer-on` on `<html>` while it fills most of the screen: the top bar and the
- *   tab bar step aside.
+ *   tab bar step aside (the floating « Haut de page » pill stays: it is the way up);
+ * - `data-footer-end` on `<html>` while its last line (`colophon-line`) is on screen: only
+ *   then does the pill go down into the room kept under that line. Before, the footer's
+ *   links can be at the screen's foot, and the pill stays where it was (review round 3).
  */
 
 /** Share of the screen the panel covers to count as "the footer is the screen". */
@@ -36,6 +39,7 @@ export function ColophonFrame({ className, children }: { className?: string; chi
       return;
     }
     const shelf = footer.querySelector('[data-slot="colophon-shelf"]');
+    const line = footer.querySelector('[data-slot="colophon-line"]');
     const root = document.documentElement;
     const observer = new IntersectionObserver(
       (entries) => {
@@ -48,6 +52,8 @@ export function ColophonFrame({ className, children }: { className?: string; chi
           if (covered >= screen * IN_VIEW) setShown(true);
           root.toggleAttribute("data-footer-on", covered >= screen * ON_SCREEN);
         }
+        const end = last(line);
+        if (end) root.toggleAttribute("data-footer-end", end.isIntersecting);
         const drawing = last(shelf);
         // Its height, not its ratio: on a phone the drawing is wider than the screen.
         if (drawing && drawing.intersectionRect.height >= drawing.boundingClientRect.height * SHELF_IN_VIEW) setShelfShown(true);
@@ -57,15 +63,21 @@ export function ColophonFrame({ className, children }: { className?: string; chi
     observer.observe(footer);
     if (shelf) observer.observe(shelf);
     else setShelfShown(true);
+    if (line) observer.observe(line);
     return () => {
       observer.disconnect();
       root.removeAttribute("data-footer-on");
+      root.removeAttribute("data-footer-end");
     };
   }, []);
   return (
-    <footer ref={ref} data-slot="site-footer" data-shown={shown ? "" : undefined}
+    <footer
+      ref={ref}
+      data-slot="site-footer"
+      data-shown={shown ? "" : undefined}
       data-shelf-shown={shelfShown ? "" : undefined}
-      className={className}>
+      className={className}
+    >
       {children}
     </footer>
   );

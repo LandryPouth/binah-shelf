@@ -26,9 +26,16 @@ model Book {
   title     String
   author    String
   isbn      String?   @unique
+  /// Title, author and ISBN digits, normalised: a column Postgres generates and stores
+  /// (migration 20261129120000_book_search). Never written by the app; search reads it.
+  searchText String? @default(dbgenerated("binah_book_search_text(title, author, isbn)")) @ignore
+  /// The title alone, normalised the same way (generated, stored); ranks title matches.
+  searchTitle String? @default(dbgenerated("binah_normalise(title)")) @ignore
   listings  Listing[]
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
+
+  @@index([searchText(ops: raw("gin_trgm_ops"))], type: Gin, map: "Book_searchText_idx")
 }
 
 enum BookCondition {
@@ -48,6 +55,8 @@ model Listing {
   priceXaf  Int
   condition BookCondition
   quantity  Int           @default(0)
+  /// The seller's photo of this copy (path or URL); none: a cover is generated.
+  photoUrl  String?
   createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
 

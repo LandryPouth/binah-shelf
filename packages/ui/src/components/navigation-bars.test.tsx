@@ -24,6 +24,31 @@ describe("TabBar", () => {
     expect(within(bag).getByText("Panier")).not.toHaveClass("italic");
   });
 
+  it("is a floating glass pill on a phone, phone-wide at most, that steps aside under the footer", () => {
+    render(<TabBar label="Navigation mobile" items={items} active="home" />);
+    const dock = screen.getByRole("navigation", { name: "Navigation mobile" });
+    expect(dock).toHaveClass(
+      "fixed",
+      "inset-x-4",
+      "bottom-[calc(1rem+env(safe-area-inset-bottom))]",
+      "mx-auto",
+      "max-w-[420px]",
+      "h-[68px]",
+      "px-3",
+      "py-1.5",
+      "overflow-hidden",
+      "rounded-full",
+      "glass",
+      "desktop:hidden",
+      "[html[data-footer-on]_&]:translate-y-[calc(100%+2rem+env(safe-area-inset-bottom))]",
+      "[html[data-footer-on]_&]:focus-within:translate-y-0",
+    );
+    expect(dock).not.toHaveClass("rounded-dialog");
+    for (const link of within(dock).getAllByRole("link")) expect(link).toHaveClass("rounded-full");
+    // The signet hangs from the dock's top edge (6 px above its item), short enough to stop above the icon.
+    expect(screen.getByRole("link", { name: "Accueil" }).querySelector("[data-signet]")).toHaveClass("-top-1.5", "h-[13px]", "w-2", "animate-bs-signet");
+  });
+
   it("shows the count in an accent pill read with its label", () => {
     render(<TabBar label="Navigation mobile" items={items} active="home" />);
     const pill = screen.getByRole("link", { name: "Panier, 2 livres" }).querySelector("[data-count]");

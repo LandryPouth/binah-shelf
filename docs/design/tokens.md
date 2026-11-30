@@ -103,19 +103,25 @@ reprises de `binah.css`.
 | `cover` | `.cov` | couvertures de livres |
 | `line` | `.match` | contour d'une pastille (filet `line`) |
 | `float` / `float-hover` | `.bsearch`, `.capsule` (v64) | îlots blancs de la barre : la recherche et la capsule étagère · panier · compte |
-| `glass` | `.glass` | bord clair du verre des îlots flottants |
+| `glass` | `.glass` | bord du verre des îlots flottants : filet d’encre net, ombre de flottement douce |
 | `glass-soft` | — | même verre, ombre plus légère : îlots posés dans la barre |
 
 ## Verre
 
 Le verre de `binah.css` (flou + saturation + ombre), en utilitaires de `tokens.css`. Il ne
-se voit que sur du contenu : sur le papier uni, il se lit comme du blanc. Sous
-`prefers-reduced-transparency`, les mêmes surfaces deviennent pleines.
+se voit que sur du contenu : sur le papier uni, il se lit comme du blanc.
+
+**Verre opaque** (direction du 30/11/2026) : l'app est blanche et bleue, la transparence ne
+s'y voit pas et salit les bords. Chaque verre garde 86 à 92 % de sa surface (`surface`,
+`paper` ou `ink`), un flou léger (12 à 20 px, saturation 1,4) et un bord clair net
+(`--shadow-glass` : filet d'encre à 12 %, ombre de flottement douce, jamais de liseré blanc
+ni de bord sombre). Toujours le préfixe `-webkit-backdrop-filter` (iOS Safari). Sans
+`backdrop-filter` : 95 % ; sous `prefers-reduced-transparency` : surface pleine, sans flou.
 
 | Utilitaire | Source maquette | Usage |
 |---|---|---|
-| `glass` | `.glass` | îlots flottants : barre d’onglets mobile, pilule « Haut de page » |
-| `glass-soft` | — | îlots de la barre : recherche et capsule (ombre plus légère) |
-| `glass-bar` | `.glass-bar` | barres de navigation collantes (lecteur, vendeur, admin) |
-| `glass-panel` | `.glass-panel` | barre fixe du bas (`GlassBar`) |
-| `glass-dark` | `.glass-dark` | pastilles sombres posées sur la page (hors ligne) |
+| `glass` | `.glass` | îlots flottants : barre d’onglets mobile (pilule ronde), pilule « Haut de page » — 88 % |
+| `glass-soft` | — | îlots de la barre : recherche et capsule (ombre plus légère) — 88 % |
+| `glass-bar` | `.glass-bar` | barres de navigation collantes (lecteur, vendeur, admin) — 90 % de `paper` |
+| `glass-panel` | `.glass-panel` | barre fixe du bas (`GlassBar`) — 92 % |
+| `glass-dark` | `.glass-dark` | pastilles sombres posées sur la page (hors ligne, « Photo de l’exemplaire ») — 86 % d’`ink` |

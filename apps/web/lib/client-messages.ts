@@ -11,6 +11,8 @@ export const CLIENT_NAMESPACES = {
    * overlays (auth modal), and the emailed-link pages with the « confirmez » reminder.
    */
   root: ["app", "shell", "nav", "states", "auth", "accountEmails"],
+  /** /search: the result cards and the grid's next pages, rendered in the browser after the first. */
+  search: ["book", "search"],
   /** /seller/*: the seller bar replaces the reader's; the « confirmez » reminder stays. */
   seller: ["app", "shell", "sellerNav", "states", "accountEmails"],
 } as const;

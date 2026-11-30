@@ -41,7 +41,7 @@ describe("reader shell", () => {
   it("mobile shows tab bar with aria-current", async () => {
     await renderReader("/");
     const tabs = screen.getByRole("navigation", { name: "Navigation mobile" });
-    expect(tabs).toHaveClass("fixed", "bottom-[calc(14px+env(safe-area-inset-bottom))]");
+    expect(tabs).toHaveClass("fixed", "bottom-[calc(1rem+env(safe-area-inset-bottom))]", "rounded-full");
     expect(within(tabs).getByRole("link", { name: "Accueil" })).toHaveAttribute("aria-current", "page");
     for (const name of ["Chercher", "Libraires", "Panier", "Moi"]) {
       expect(within(tabs).getByRole("link", { name })).not.toHaveAttribute("aria-current");
@@ -116,6 +116,15 @@ describe("reader shell", () => {
     expect(within(footer).getAllByText("Binah Shelf").some((el) => el.classList.contains("font-serif"))).toBe(true);
     expect(within(footer).getByText("Acquiers l’intelligence, un livre à la fois.")).toBeInTheDocument();
     expect(within(footer).getByText(/Binah : l’intelligence qui discerne/)).toBeInTheDocument();
+  });
+
+  it("the footer sits in the hold a page sets while it still loads content (scripting on only)", async () => {
+    await renderReader("/search", READER, "q=oyono");
+    const hold = screen.getByRole("contentinfo").closest('[data-slot="footer-hold"]');
+    expect(hold).not.toBeNull();
+    // jsdom computes neither `:has()` nor `@media (scripting)`: the rule itself is pinned
+    // here, its effect in Chrome (tasks.md Result, 1440 and 390 px).
+    expect(hold!.className.split(" ")).toContain("[@media(scripting:enabled)]:[body:has([data-footer-held])_&]:hidden");
   });
 
   it("visible text never says BiShlf outside the logo", async () => {
