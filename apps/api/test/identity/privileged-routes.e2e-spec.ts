@@ -1,10 +1,19 @@
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { compile, parse, type Token } from 'path-to-regexp';
 import request from 'supertest';
-import { AppModule } from '../../src/app.module.js';
 import { API_PREFIX, configureApp } from '../../src/app.setup.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
+
+// The sweep calls every privileged route twice, and more each epic: the global throttler
+// (120 a minute per client) would answer 429 halfway. Raised for this file only, before
+// the app module is loaded (its throttler reads the limit once); nothing here tests it.
+const throttleLimit = process.env.THROTTLE_LIMIT;
+process.env.THROTTLE_LIMIT = '1000000';
+const { AppModule } = await import('../../src/app.module.js');
+if (throttleLimit === undefined) delete process.env.THROTTLE_LIMIT;
+else process.env.THROTTLE_LIMIT = throttleLimit;
 
 /** This file's own prefix: test files sharing the database clean up only their own users. */
 const PREFIX = 'privileged-routes-';
@@ -20,8 +29,20 @@ interface ExpressApp {
   router?: {
     stack: Array<{
       route?: { path: string | string[]; methods: Record<string, boolean> };
+      /** The path a layer was mounted on, routes and middleware alike (`router@2.3`). */
+      rawPath?: unknown;
     }>;
   };
+}
+
+/** The router stack, or a loud failure when the adapter no longer exposes it. */
+function routerStack(app: INestApplication) {
+  const express = app.getHttpAdapter().getInstance() as ExpressApp;
+  if (!Array.isArray(express.router?.stack))
+    throw new Error(
+      'the HTTP adapter has no Express router stack: the route enumeration needs updating',
+    );
+  return express.router.stack;
 }
 
 /**
@@ -31,31 +52,87 @@ interface ExpressApp {
  * `app.router.stack` with a `route`; middleware layers have none.
  */
 function servedRoutes(app: INestApplication): ServedRoute[] {
-  const express = app.getHttpAdapter().getInstance() as ExpressApp;
-  if (!Array.isArray(express.router?.stack))
-    throw new Error(
-      'the HTTP adapter has no Express router stack: the route enumeration needs updating',
-    );
-  return express.router.stack.flatMap(({ route }) =>
+  return routerStack(app).flatMap(({ route }) =>
     route
-      ? [route.path]
-          .flat()
-          .flatMap((path) =>
-            Object.keys(route.methods).map((m) => ({
-              method: m === '_all' ? null : m.toUpperCase(),
-              path,
-            })),
-          )
+      ? [route.path].flat().flatMap((path) =>
+          Object.keys(route.methods).map((m) => ({
+            method: m === '_all' ? null : m.toUpperCase(),
+            path,
+          })),
+        )
       : [],
   );
 }
 
-/** A concrete URL for a route pattern: optional groups kept, parameters and wildcards filled in. */
-const concrete = (path: string): string =>
-  path.replace(/[{}]/g, '').replace(/[:*][A-Za-z0-9_]+/g, 'x');
+/**
+ * The paths of the middleware layers (no `route`) other than the root ones: Nest mounts
+ * a module's middleware there with `use()`, which runs before any guard.
+ */
+function middlewarePaths(app: INestApplication): string[] {
+  return routerStack(app).flatMap(({ route, rawPath }) => {
+    if (route) return [];
+    const paths = [rawPath].flat();
+    if (!paths.every((p): p is string => typeof p === 'string'))
+      throw new Error(
+        `a middleware is mounted on a non-string path (${String(rawPath)}): this sweep cannot call it`,
+      );
+    return paths.filter((p) => p !== '/');
+  });
+}
 
-/** `/v1/admin/…` or `/v1/seller/…`, case-insensitively as Express matches routes. */
-const PRIVILEGED = new RegExp(`^/${API_PREFIX}/(admin|seller)(/|$)`, 'i');
+/** The parameter and wildcard names of a parsed path, groups included. */
+const keysOf = (tokens: Token[]): Token[] =>
+  tokens.flatMap((t) =>
+    t.type === 'group' ? keysOf(t.tokens) : t.type === 'text' ? [] : [t],
+  );
+
+/**
+ * A concrete URL for a route pattern, built by the router's own `path-to-regexp`: every
+ * parameter is `x`, every wildcard one `x` segment, optional groups kept (quoted names
+ * and escaped characters read as Express 5 reads them).
+ */
+const concrete = (path: string): string =>
+  compile(path)(
+    Object.fromEntries(
+      keysOf(parse(path).tokens).map((k) => [
+        (k as { name: string }).name,
+        k.type === 'wildcard' ? ['x'] : 'x',
+      ]),
+    ),
+  );
+
+/**
+ * `/v1/admin/…` or `/v1/seller/…`, case-insensitively as Express matches routes; with
+ * an optional `v<n>` segment, so a version enabled later still lands in the sweep.
+ */
+const PRIVILEGED = new RegExp(
+  `^/${API_PREFIX}/(?:v\\d+/)?(admin|seller)(/|$)`,
+  'i',
+);
+
+describe('the sweep helpers', () => {
+  it('fills quoted parameters, wildcards and optional groups, and keeps escaped characters', () => {
+    expect(concrete('/v1/admin/:"user id"/{*rest}')).toBe('/v1/admin/x/x');
+    expect(concrete('/v1/seller/:id{.:ext}')).toBe('/v1/seller/x.x');
+    expect(concrete('/v1/admin/\\:literal/*all')).toBe('/v1/admin/:literal/x');
+  });
+
+  it('holds admin and seller as first segment after the prefix, versioned or not', () => {
+    for (const path of [
+      '/v1/admin',
+      '/v1/Seller/x',
+      '/v1/v2/admin/users',
+      '/v1/V10/seller',
+    ])
+      expect(PRIVILEGED.test(path)).toBe(true);
+    for (const path of [
+      '/v1/administration',
+      '/v1/books/admin',
+      '/v1/v2x/admin',
+    ])
+      expect(PRIVILEGED.test(path)).toBe(false);
+  });
+});
 
 describe('every served /v1/admin and /v1/seller route refuses the signed-out and readers (rule C3)', () => {
   let app: INestApplication;
@@ -93,7 +170,7 @@ describe('every served /v1/admin and /v1/seller route refuses the signed-out and
     );
   });
 
-  it('answers 401 signed out and 403 to a reader, on every one of them', async () => {
+  async function readerCookie(): Promise<string> {
     const register = await request(app.getHttpServer())
       .post(`/${API_PREFIX}/auth/register`)
       .send({
@@ -103,10 +180,13 @@ describe('every served /v1/admin and /v1/seller route refuses the signed-out and
       })
       .expect(201);
     const raw = register.headers['set-cookie'] as unknown;
-    const cookie = (Array.isArray(raw) ? (raw as string[]) : [String(raw)])
+    return (Array.isArray(raw) ? (raw as string[]) : [String(raw)])
       .map((c) => c.split(';')[0])
       .join('; ');
+  }
 
+  it('answers 401 signed out and 403 to a reader, on every one of them', async () => {
+    const cookie = await readerCookie();
     const seen: string[] = [];
     for (const route of routes) {
       const method = (route.method ?? 'GET').toLowerCase() as 'get';
@@ -122,5 +202,37 @@ describe('every served /v1/admin and /v1/seller route refuses the signed-out and
     expect(seen).toEqual(
       routes.map((r) => `${r.method ?? 'ALL'} ${r.path}: 401 / 403`),
     );
+  });
+
+  it('never answers a middleware mount or an unknown path of a space before the guards', async () => {
+    const cookie = await readerCookie();
+    const probes = [
+      ...middlewarePaths(app)
+        .map(concrete)
+        .filter((p) => PRIVILEGED.test(p)),
+      `/${API_PREFIX}/admin/${randomUUID()}`,
+      `/${API_PREFIX}/seller/${randomUUID()}`,
+      `/${API_PREFIX}/admin/${randomUUID()}/${randomUUID()}`,
+      `/${API_PREFIX}/seller/${randomUUID()}/${randomUUID()}`,
+    ];
+    for (const url of probes) {
+      const anonymous = await request(app.getHttpServer()).get(url);
+      const reader = await request(app.getHttpServer())
+        .get(url)
+        .set('Cookie', cookie);
+      // 404 when nothing is served there; the guards' 401 / 403 when a route is.
+      expect([401, 404], `${url} signed out`).toContain(anonymous.status);
+      expect([403, 404], `${url} as a reader`).toContain(reader.status);
+    }
+  });
+
+  it('is not throttled: the sweep grows with every privileged route', async () => {
+    const statuses = new Set<number>();
+    for (let i = 0; i < 130; i++)
+      statuses.add(
+        (await request(app.getHttpServer()).get(`/${API_PREFIX}/admin/ping`))
+          .status,
+      );
+    expect([...statuses]).toEqual([401]);
   });
 });

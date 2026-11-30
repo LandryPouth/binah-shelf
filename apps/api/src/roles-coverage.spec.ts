@@ -1,4 +1,4 @@
-import { readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
@@ -6,10 +6,13 @@ import {
   Get,
   Global,
   Module,
+  RequestMethod,
   SetMetadata,
   UseGuards,
   forwardRef,
   type DynamicModule,
+  type MiddlewareConsumer,
+  type NestModule as ConfiguresMiddleware,
   type Type,
 } from '@nestjs/common';
 import {
@@ -28,6 +31,7 @@ import {
   RouterModule,
 } from '@nestjs/core';
 import type { Module as NestModule } from '@nestjs/core/injector/module.js';
+import { RoutesMapper } from '@nestjs/core/middleware/routes-mapper.js';
 import { PathsExplorer } from '@nestjs/core/router/paths-explorer.js';
 import { RoutePathFactory } from '@nestjs/core/router/route-path-factory.js';
 import { Test } from '@nestjs/testing';
@@ -46,19 +50,35 @@ import { ROLE_GUARDS, ROLES_KEY, Roles } from './identity/public/index.js';
  * `RoutePathFactory`, so inherited handlers count and the most-derived definition decides).
  *
  * A route belongs to a space by any of:
- * - ownership: its module is AdminModule/SellerModule or reachable down their imports
- *   (a global module only when the space module imports it by name: every module is
- *   bound to the global ones);
+ * - ownership: its module is AdminModule/SellerModule, or a module class exported from
+ *   a file under `src/admin/` or `src/seller/`, or reachable down their imports (a
+ *   global module only when the space module imports it by name: every module is bound
+ *   to the global ones);
  * - folder: its controller class is exported from a file under `src/admin/` or
- *   `src/seller/` (spec edge case);
+ *   `src/seller/`, or registered by a module exported from there (spec edge case). Each
+ *   file must give as many controllers as it has `@Controller(` decorators, so a
+ *   controller the scan cannot reach fails loudly;
  * - path: the first segment of the full route path, lowercased. A first segment that is
  *   not a plain literal (a parameter `:x`, a wildcard `*x`, an optional group `{…}`)
  *   could match `/admin`, so it is held to the admin rule. `administration` is no space.
  *   An empty path array registers no route in Nest; it is checked as the bare path.
  *
- * The global prefix and URI versioning (`/v1`) are not part of these paths: the e2e
- * `test/identity/privileged-routes.e2e-spec.ts` reads the routes the HTTP adapter
- * really serves and calls each one.
+ * Middleware runs before guards, so a middleware bound in a space could answer there
+ * unguarded: every module's `configure()` is run on a recording consumer and each
+ * binding in a space fails unless allow-listed (`ALLOWED_MIDDLEWARE`). A plain-string
+ * binding is mounted with `use()`, which also matches the paths below it, so the root
+ * `/` counts as every space.
+ *
+ * `/v1` is the global prefix (`setGlobalPrefix` in `configureApp`), not part of these
+ * paths. The e2e `test/identity/privileged-routes.e2e-spec.ts` reads what the HTTP
+ * adapter really serves and calls every route whose first segment after `/v1` (and an
+ * optional `v<n>` version segment) is `admin` or `seller`, every middleware mount there,
+ * and random paths under both; a route whose first segment is not a literal is checked
+ * here only, by the admin rule.
+ *
+ * Limit: a middleware mounted at `/` outside the modules (`app.use` in `configureApp`)
+ * that answers on some paths only, or a handler set on the raw HTTP server, is seen by
+ * neither layer, except where the e2e's random paths happen to hit it.
  */
 type Space = 'admin' | 'seller';
 const ALLOWED: Record<Space, readonly string[]> = {
@@ -87,10 +107,14 @@ interface Route {
   space?: Space;
 }
 
+/** The container a module belongs to (private in the typings, set by Nest on every module). */
+const nestContainerOf = (module: NestModule): NestContainer =>
+  (module as unknown as { container: NestContainer }).container;
+
 /** The module classes a module declares in its `imports` (static and dynamic), unwrapped as Nest does. */
 async function declaredImports(module: NestModule): Promise<unknown[]> {
-  // Private in the typings, set by Nest on every module: the container keeps the dynamic metadata.
-  const { container } = module as unknown as { container: NestContainer };
+  // The container keeps the dynamic metadata.
+  const container = nestContainerOf(module);
   const entries = [
     ...((Reflect.getMetadata(MODULE_METADATA.IMPORTS, module.metatype) as
       unknown[] | undefined) ?? []),
@@ -191,25 +215,103 @@ async function routesOf(
   return routes;
 }
 
+/** A middleware binding a module's `configure()` sets up: the paths it runs on, without `/v1`. */
+interface Binding {
+  label: string;
+  /** Lowercased, without leading or trailing slashes (the root is empty). */
+  paths: string[];
+  /** The space of the controller it is bound to, if it is bound to one. */
+  space?: Space;
+}
+
 /**
- * Compiles `root` as Nest would (no init) and lists its routes. A throwaway graph has
- * no authentication registry, so its `AuthenticationGuard` instance is stubbed: the
- * guard metadata the check reads is untouched.
+ * Every middleware binding of the container, read as Nest's `MiddlewareModule` reads it
+ * at `init()`: each module's `configure()` runs, here on a recording consumer, and
+ * every `forRoutes` target is mapped by Nest's own `RoutesMapper` (a controller gives
+ * its routes, module path included). `exclude()` is ignored: a binding is judged on
+ * everything it names.
  */
-async function registeredRoutes(
+async function middlewareOf(
+  container: ModulesContainer,
+  routes: Route[],
+): Promise<Binding[]> {
+  const bindings: Binding[] = [];
+  for (const module of container.values()) {
+    const instance = module.instance as Partial<ConfiguresMiddleware>;
+    if (typeof instance.configure !== 'function') continue;
+    // `MiddlewareConfigProxy` is not exported by @nestjs/common: the type `apply()` returns.
+    type Proxy = ReturnType<MiddlewareConsumer['apply']>;
+    const targets: Parameters<Proxy['forRoutes']> = [];
+    const consumer: MiddlewareConsumer = {
+      apply: () => {
+        const proxy: Proxy = {
+          exclude: () => proxy,
+          forRoutes: (...named) => {
+            targets.push(...named);
+            return consumer;
+          },
+        };
+        return proxy;
+      },
+    };
+    await instance.configure(consumer);
+    const mapper = new RoutesMapper(
+      nestContainerOf(module),
+      new ApplicationConfig(),
+    );
+    for (const target of targets)
+      bindings.push({
+        label: `${module.metatype.name}.configure`,
+        paths: mapper
+          .mapRouteToRouteInfo(target as never)
+          .map((info) => info.path.replace(/^\/+|\/+$/g, '').toLowerCase()),
+        space: routes
+          .filter((r) => r.controller === target)
+          .reduce<Space | undefined>(
+            (s, r) => stricter(s, routeSpace(r)),
+            undefined,
+          ),
+      });
+  }
+  return bindings;
+}
+
+/** What Nest registers from a module graph: its routes and its middleware bindings. */
+interface Registered {
+  routes: Route[];
+  middleware: Binding[];
+}
+
+/**
+ * Compiles `root` as Nest would (no init) and reads its routes and middleware. A
+ * throwaway graph has no authentication registry, so its `AuthenticationGuard` instance
+ * is stubbed: the guard metadata the check reads is untouched.
+ */
+async function analyse(
   root: Type | DynamicModule,
   owners: ReadonlyMap<unknown, Space> = new Map(),
   folders: ReadonlyMap<unknown, Space> = new Map(),
-): Promise<Route[]> {
+): Promise<Registered> {
   const builder = Test.createTestingModule({ imports: [root] });
   if (root !== AppModule)
     builder.overrideGuard(AUTH_GUARD).useValue({ canActivate: () => false });
   const moduleRef = await builder.compile();
   try {
-    return await routesOf(moduleRef.get(ModulesContainer), owners, folders);
+    const container = moduleRef.get(ModulesContainer);
+    const routes = await routesOf(container, owners, folders);
+    return { routes, middleware: await middlewareOf(container, routes) };
   } finally {
     await moduleRef.close();
   }
+}
+
+/** The routes of a compiled module graph (see `analyse`). */
+async function registeredRoutes(
+  root: Type | DynamicModule,
+  owners: ReadonlyMap<unknown, Space> = new Map(),
+  folders: ReadonlyMap<unknown, Space> = new Map(),
+): Promise<Route[]> {
+  return (await analyse(root, owners, folders)).routes;
 }
 
 /** A first segment made only of plain URL characters: no parameter, wildcard or group. */
@@ -222,18 +324,14 @@ function spaceOf(path: string): Space | undefined {
   return first === 'admin' || first === 'seller' ? first : undefined;
 }
 
+/** The space of a route: the stricter of its ownership or folder space and its paths' spaces. */
+const routeSpace = ({ paths, space }: Route): Space | undefined =>
+  paths.reduce<Space | undefined>((s, p) => stricter(s, spaceOf(p)), space);
+
 /** What is wrong with a route, as readable lines (none when it is not privileged or is right). */
-function violations({
-  label,
-  controller,
-  handler,
-  paths,
-  space: given,
-}: Route): string[] {
-  const space = paths.reduce<Space | undefined>(
-    (s, p) => stricter(s, spaceOf(p)),
-    given,
-  );
+function violations(route: Route): string[] {
+  const { label, controller, handler } = route;
+  const space = routeSpace(route);
   if (!space) return [];
   const roles =
     reflector.getAllAndOverride<string[] | undefined>(ROLES_KEY, [
@@ -262,13 +360,62 @@ function violations({
   return problems;
 }
 
-const SRC = dirname(fileURLToPath(import.meta.url));
+/**
+ * Middleware bindings allowed in a space, as the violation line they would raise
+ * (`Module.configure: middleware on /path`). Each needs a reason: it must never answer.
+ */
+const ALLOWED_MIDDLEWARE: ReadonlySet<string> = new Set<string>();
 
-/** Every controller class exported from a file under `src/admin/` or `src/seller/`, with its folder's space. */
-async function folderControllers(): Promise<Map<unknown, Space>> {
-  const found = new Map<unknown, Space>();
-  for (const space of ['admin', 'seller'] as const)
-    for (const file of readdirSync(join(SRC, space), {
+/** A middleware path's space: as a route's, and the root `/` (every path below it) as admin. */
+const middlewareSpaceOf = (path: string): Space | undefined =>
+  (path.split('/')[0] ?? '') === '' ? 'admin' : spaceOf(path);
+
+/** The middleware bindings that sit in a space without being allow-listed. */
+const middlewareViolations = ({ label, paths, space }: Binding): string[] =>
+  paths
+    .filter((p) => stricter(space, middlewareSpaceOf(p)))
+    .map((p) => `${label}: middleware on /${p}`)
+    .filter((line) => !ALLOWED_MIDDLEWARE.has(line));
+
+const SRC = dirname(fileURLToPath(import.meta.url));
+/** Self-test folders: `admin/desk.module.ts` (hidden controller), `admin/hidden.ts` (unreachable one). */
+const FIXTURES = join(SRC, '..', 'test', 'fixtures', 'roles-coverage');
+
+/** What the space folders hold (see the header). */
+interface FolderScan {
+  /** Controllers exported from a space folder, or registered by a module exported from there. */
+  controllers: Map<unknown, Space>;
+  /** Module classes exported from a space folder: owners of that space. */
+  modules: Map<unknown, Space>;
+  /** Files with more `@Controller(` decorators than controllers the scan reached. */
+  unreached: string[];
+}
+
+const isController = (value: unknown): value is Type =>
+  typeof value === 'function' &&
+  Reflect.getMetadata(CONTROLLER_WATERMARK, value) === true;
+const MODULE_KEYS = [
+  MODULE_METADATA.CONTROLLERS,
+  MODULE_METADATA.IMPORTS,
+  MODULE_METADATA.PROVIDERS,
+  MODULE_METADATA.EXPORTS,
+];
+const isModule = (value: unknown): value is Type =>
+  typeof value === 'function' &&
+  MODULE_KEYS.some((key) => Reflect.hasOwnMetadata(key, value));
+const CONTROLLER_DECORATOR = /@Controller\s*\(/g;
+
+/** Scans `root/admin/**` and `root/seller/**` (`root` is `src/` but for the self-tests). */
+async function folderScan(root = SRC): Promise<FolderScan> {
+  const scan: FolderScan = {
+    controllers: new Map(),
+    modules: new Map(),
+    unreached: [],
+  };
+  for (const space of ['admin', 'seller'] as const) {
+    const dir = join(root, space);
+    if (!existsSync(dir)) continue;
+    for (const file of readdirSync(dir, {
       recursive: true,
       encoding: 'utf8',
     })) {
@@ -278,17 +425,33 @@ async function folderControllers(): Promise<Map<unknown, Space>> {
         file.endsWith('.d.ts')
       )
         continue;
-      const exported = (await import(
-        pathToFileURL(join(SRC, space, file)).href
-      )) as Record<string, unknown>;
-      for (const value of Object.values(exported))
-        if (
-          typeof value === 'function' &&
-          Reflect.getMetadata(CONTROLLER_WATERMARK, value) === true
-        )
-          found.set(value, space);
+      const path = join(dir, file);
+      const exported = Object.values(
+        (await import(pathToFileURL(path).href)) as Record<string, unknown>,
+      );
+      const reached = new Set(exported.filter(isController));
+      for (const module of exported.filter(isModule)) {
+        scan.modules.set(module, space);
+        for (const controller of (Reflect.getMetadata(
+          MODULE_METADATA.CONTROLLERS,
+          module,
+        ) as unknown[] | undefined) ?? [])
+          if (isController(controller)) reached.add(controller);
+      }
+      for (const controller of reached) scan.controllers.set(controller, space);
+      // Only the controllers declared in this file answer for its decorators.
+      const source = readFileSync(path, 'utf8');
+      const declared = source.match(CONTROLLER_DECORATOR)?.length ?? 0;
+      const own = [...reached].filter((c) =>
+        new RegExp(`\\bclass\\s+${c.name}\\b`).test(source),
+      ).length;
+      if (own < declared)
+        scan.unreached.push(
+          `${space}/${file}: ${declared} @Controller, ${own} reached`,
+        );
     }
-  return found;
+  }
+  return scan;
 }
 
 /** Folder controllers that no module registers (dead, or registered by a path the check cannot see). */
@@ -302,15 +465,17 @@ function unregistered(
     .map((c) => (c as Type).name);
 }
 
-/** The violations of a throwaway module graph. */
+/** The violations of a throwaway module graph: its routes, then its middleware. */
 async function check(
   root: Type | DynamicModule,
   owners: ReadonlyMap<unknown, Space> = new Map(),
   folders: ReadonlyMap<unknown, Space> = new Map(),
 ): Promise<string[]> {
-  return (await registeredRoutes(root, owners, folders))
-    .flatMap(violations)
-    .sort();
+  const { routes, middleware } = await analyse(root, owners, folders);
+  return [
+    ...routes.flatMap(violations),
+    ...middleware.flatMap(middlewareViolations),
+  ].sort();
 }
 
 /** A throwaway root module declaring `controllers`. */
@@ -322,10 +487,17 @@ function rootOf(...controllers: Type[]): Type {
 
 describe('every admin and seller route answers only to its role (rule C3)', () => {
   let routes: Route[] = [];
+  let middleware: Binding[] = [];
+  let scan: FolderScan;
   let folders = new Map<unknown, Space>();
   beforeAll(async () => {
-    folders = await folderControllers();
-    routes = await registeredRoutes(AppModule, OWNER_MODULES, folders);
+    scan = await folderScan();
+    folders = scan.controllers;
+    ({ routes, middleware } = await analyse(
+      AppModule,
+      new Map([...OWNER_MODULES, ...scan.modules]),
+      folders,
+    ));
   });
 
   it('reads the routes Nest registers from AppModule, privileged and not', () => {
@@ -362,6 +534,12 @@ describe('every admin and seller route answers only to its role (rule C3)', () =
       SellerPingController: 'seller',
     });
     expect(unregistered(folders, routes)).toEqual([]);
+    expect(scan.unreached).toEqual([]);
+    expect(
+      Object.fromEntries(
+        [...scan.modules].map(([m, s]) => [(m as Type).name, s]),
+      ),
+    ).toMatchObject({ AdminModule: 'admin', SellerModule: 'seller' });
     for (const [controller, space] of folders)
       for (const route of routes.filter((r) => r.controller === controller))
         expect(rank(route.space)).toBeGreaterThanOrEqual(rank(space));
@@ -369,6 +547,10 @@ describe('every admin and seller route answers only to its role (rule C3)', () =
 
   it('no registered route of a privileged space lacks the right role and guards', () => {
     expect(routes.flatMap(violations)).toEqual([]);
+  });
+
+  it('no module binds middleware in a privileged space', () => {
+    expect(middleware.flatMap(middlewareViolations)).toEqual([]);
   });
 
   describe('the check itself (throwaway modules compiled by Nest)', () => {
@@ -868,6 +1050,94 @@ describe('every admin and seller route answers only to its role (rule C3)', () =
       const Root = rootOf(Desk);
       expect(await check(Root, new Map([[Root, 'admin' as const]]))).toEqual([
         'Desk.list: admin route opened to SELLER, ADMIN',
+      ]);
+    });
+
+    it('owns the hidden controller of a module exported from a space folder, imported outside AdminModule', async () => {
+      const fixture = await folderScan(FIXTURES);
+      const { DeskModule } =
+        await import('../test/fixtures/roles-coverage/admin/desk.module.js');
+      expect(fixture.modules.get(DeskModule)).toBe('admin');
+      expect(
+        [...fixture.controllers].map(([c, s]) => [(c as Type).name, s]),
+      ).toEqual([['DeskController', 'admin']]);
+      // Served at /desk/users, imported by the root module alone: only the folder knows.
+      @Module({ imports: [DeskModule] })
+      class Root {}
+      expect(await check(Root)).toEqual([]);
+      expect(await check(Root, fixture.modules)).toEqual([
+        'DeskController.list: no @Roles',
+      ]);
+      expect(await check(Root, new Map(), fixture.controllers)).toEqual([
+        'DeskController.list: no @Roles',
+      ]);
+    });
+
+    it('fails loudly on a space-folder controller the scan cannot reach', async () => {
+      expect((await folderScan(FIXTURES)).unreached).toEqual([
+        'admin/hidden.ts: 1 @Controller, 0 reached',
+      ]);
+    });
+
+    it('catches middleware bound in a space: by path, by RouteInfo, on a space controller, or everywhere', async () => {
+      const answer = (_req: unknown, res: { json: (body: unknown) => void }) =>
+        res.json({});
+      @Roles('ADMIN')
+      @Controller('desk')
+      class Desk {
+        @Get()
+        list() {
+          return [];
+        }
+      }
+      @Module({ controllers: [Desk] })
+      class Owned implements ConfiguresMiddleware {
+        configure(consumer: MiddlewareConsumer) {
+          consumer.apply(answer).forRoutes('Admin/export');
+          consumer
+            .apply(answer)
+            .exclude('seller/public')
+            .forRoutes(
+              { path: 'seller/stock', method: RequestMethod.GET },
+              Desk,
+            );
+          consumer.apply(answer).forRoutes('/');
+          consumer.apply(answer).forRoutes(':space/x', 'health');
+        }
+      }
+      expect(await check(Owned, new Map([[Owned, 'admin' as const]]))).toEqual([
+        'Owned.configure: middleware on /',
+        'Owned.configure: middleware on /:space/x',
+        'Owned.configure: middleware on /admin/export',
+        'Owned.configure: middleware on /desk',
+        'Owned.configure: middleware on /seller/stock',
+      ]);
+    });
+
+    it('reads the path a RouterModule mount gives a controller middleware is bound to', async () => {
+      @Roles('SELLER', 'ADMIN')
+      @Controller('stock')
+      class Listed {
+        @Get()
+        list() {
+          return [];
+        }
+      }
+      @Module({ controllers: [Listed] })
+      class ListedModule implements ConfiguresMiddleware {
+        configure(consumer: MiddlewareConsumer) {
+          consumer.apply(() => undefined).forRoutes(Listed);
+        }
+      }
+      @Module({
+        imports: [
+          ListedModule,
+          RouterModule.register([{ path: 'seller', module: ListedModule }]),
+        ],
+      })
+      class Mounted {}
+      expect(await check(Mounted)).toEqual([
+        'ListedModule.configure: middleware on /seller/stock',
       ]);
     });
   });
