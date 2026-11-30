@@ -19,13 +19,16 @@
 ## Validation
 
 - [x] Commands of `plan.md` green
-- [ ] `cdt` at 390 px and 1440 px — **not done**: the `cdt` daemon timed out on `open` twice (Chrome not reachable from WSL this session); replaced by a `curl` check of the server-rendered page (Result)
+- [x] `cdt` at 390 px and 1440 px — done in rounds 2 and 3 (Result); the first attempt had failed on the daemon
 
 ## Human to-do
 
 - [ ] (before: deploy) Confirm that Render's managed Postgres lets the app's database user run `CREATE EXTENSION IF NOT EXISTS "unaccent"` and `"pg_trgm"` (migration `20261129120000_book_search`); otherwise enable both extensions from the Render dashboard before `prisma migrate deploy` (epic 12).
-- [ ] (later) The 06-01 migration was edited in place after review round 1 (never deployed). If you applied it to your own dev database before, drop and recreate that database (`pnpm run db:reset`) before migrating; the old test databases `binah_e06_test` and `binah_e06b_test` can be dropped (tests now use `binah_e06c_test`, set in your local `apps/api/.env`).
+- [ ] (later) The 06-01 migration was edited in place after review round 1 (never deployed). If you applied it to your own dev database before, drop and recreate that database (`pnpm run db:reset`) before migrating; edited again in round 3 (CHECK and `public.` functions): recreate it once more. The old test databases `binah_e06_test`, `binah_e06b_test`, `binah_e06c_test` and the preview database `binah_e06_preview` can be dropped (tests now use `binah_e06d_test`, set in your local `apps/api/.env`).
 - [ ] (later) Run `pnpm run db:migrate && pnpm run db:seed` on your own dev database to see the mockup's catalogue at `/search?q=oyono` (the seed upserts; Les Impatientes keeps its single copy).
+
+- [ ] (before: deploy) Confirm the platform's Cloudinary cloud name and set `CLOUDINARY_CLOUD_NAME` in the API's environment (a value exists in your local `.env`, none in the repository): unset, no seller photo is shown. Optionally pin it in the CHECK `Listing_photoUrl_allowed` with a one-line migration (epic 04).
+- [ ] (note) Seeding a production database now needs `SEED_ALLOW_PRODUCTION=1`, separate from `SEED_ALLOW=1`.
 
 ## Result
 
@@ -58,6 +61,20 @@ Round 2 fixes (2026-11-30, plan.md `### Round 2`):
   - Way back up at the end of the scroll: footer on, the footer has no « Haut de page », the pill visible (opacity 1) at 1440 px (y 828–876 of 900) and 390 px (y 772–820 of 844, the tab bar stepped aside), no footer link under it and every footer link the topmost element at its centre; on a phone it first sat over « Mes commandes », then over the colophon line: fixed by the drop into the tab bar's place and the colophon's room. Click: scrollY 0, focus on the h1 « Résultats pour « oyono » ».
   - No console error at either width.
 
+Round 3 fixes (2026-11-30, plan.md `### Round 3`):
+- Search: keyset continuation (`next` / `after=`, `400 INVALID_CURSOR`), `?page=` up to 1000; anchors ≥ 3 letters from 6 letters (swap anchor), the 5-letter limit proved and recorded; 2 s `statement_timeout` in a batch transaction (`503 SEARCH_TOO_SLOW`); `copyDetails` projection; bounds in `@binah/shared`.
+- `photoUrl`: strict CHECK (our delivery type, charset, no `..`, 512), mapper pinned to `CLOUDINARY_CLOUD_NAME` and seed files only in development/test.
+- Renew route: 5 s timeout, 502 `UPSTREAM_UNAVAILABLE`, `sec-fetch-site`. Seed guard: `SEED_ALLOW_PRODUCTION`, `host=` refused.
+- Web: running-count announcements, « Retour » restores pages and position, visible loading line, buttons kept while loading, de-duplicated count and focus fallback, no-JS « Page suivante » only, bar bounded, 160 px room while the footer is held.
+- Shell (user requests): round floating dock with the signet above the active icon, near-opaque glass everywhere (86–92 %, light hairline edge, `-webkit-` prefix, fallbacks), pill lowered only at the footer's end and by `translate`, footer `min-h-lvh`. Rule « Verre opaque » in `docs/design/ui-rules.md` and `tokens.md`.
+- Latency (criterion 8), p95 of 20 runs on 20 000 books (5+ letters / 1–2 / six words / 3–4): with the batch transaction **59 / 77 / 52 / 42 ms** then **39 / 55 / 39 / 41 ms** at load ~16–19; an interactive transaction measured 62 / 122 / 130 / 59 against 34 / 50 / 48 / 27 without one (load ~25), so it was dropped. Bound unchanged (< 100 ms).
+- Mutation checks (fix undone, tests red, fix restored): photo mapper + old CHECK, keyset, `set_config`, seed guard, renew route, swap anchor and n = 6 branch, same announcement text, no restore, no loading guard, buttons unmounted, raw count, no focus fallback, key on page only, tokens.css at HEAD (plan.md Round 3).
+- Tests run: API unit 127, `search.e2e-spec.ts` + `seed-guard.e2e-spec.ts` on `binah_e06d_test` (photo, continuation, cursor refusal, 503, perf), web 180 (20 files), `packages/ui` 92, typecheck, lint 0 warnings.
+- Browser, `cdt`, web 3200 / API 8200 on `binah_e06_preview4` (seeded + 70 Oyono copies, 82 results), started only for each check and stopped right after, ports checked free, database dropped, tab closed:
+  - 1440 px: 24 → 48 → 72 → 82 copies, announced « 24 exemplaires de plus, 48 affichés », « …, 72 affichés », « 10 exemplaires de plus, 82 affichés. Vous avez vu les 82 exemplaires »; back from copy #61: 82 copies, scrollY 5305 restored; pill 828–876, no link covered, colophon clear; tab bar hidden; glass bar 90 % paper, pill 88 % surface, blur 20 px saturate 1.4, hairline edge; no console error; scrollWidth 1435.
+  - 720 px: pill 828–876, no link covered, colophon clear.
+  - 390 px: loading line visible under Slow 3G (`aria-busy`); while held, last row ends at 583, pill top 700, tab bar top 762 (main pb 160 px); at the end: footer fills 912 px of 844 (on `/search` and `/`), pill 772–820 (translated 72 px), nothing covered; tab bar focused: tab 760–828, pill 700–748; dock 16–374, round, 88 % surface, blur 20 px saturate 1.4; signet 8 × 13 px above the icon on Accueil (41–49), Chercher, Panier, Moi (310–318), all inside the straight edge (34–324), labels not clipped. Built CSS: the hold rule is under `@media (scripting: enabled)`.
+
 ### Rollback Notes
 
-Revert the commits, then in one transaction: `DROP INDEX "Book_searchText_idx"; ALTER TABLE "Book" DROP COLUMN "searchText", DROP COLUMN "searchTitle"; DROP FUNCTION binah_book_search_text(text, text, text); DROP FUNCTION binah_normalise(text); ALTER TABLE "Listing" DROP COLUMN "photoUrl"; DELETE FROM "_prisma_migrations" WHERE migration_name = '20261129120000_book_search';` (the extensions can stay; `prisma migrate resolve --rolled-back` refuses an applied migration). Delete `apps/web/public/seed/listings/` with the revert; the revert also brings back the footer's « Haut de page ». The seed's extra books and shops are harmless rows on a dev database.
+Revert the commits, then in one transaction: `DROP INDEX "Book_searchText_idx"; ALTER TABLE "Book" DROP COLUMN "searchText", DROP COLUMN "searchTitle"; DROP FUNCTION public.binah_book_search_text(text, text, text); DROP FUNCTION public.binah_normalise(text); ALTER TABLE "Listing" DROP COLUMN "photoUrl"; DELETE FROM "_prisma_migrations" WHERE migration_name = '20261129120000_book_search';` (the extensions can stay; `prisma migrate resolve --rolled-back` refuses an applied migration). Delete `apps/web/public/seed/listings/` with the revert; the revert also brings back the footer's « Haut de page ». The seed's extra books and shops are harmless rows on a dev database.

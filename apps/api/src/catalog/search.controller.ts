@@ -1,7 +1,7 @@
 import { Controller, Get, HttpStatus, Query } from '@nestjs/common';
-import { ApiBadRequestResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import { ApiBadRequestResponse, ApiOkResponse, ApiServiceUnavailableResponse, ApiTags } from '@nestjs/swagger';
 import { ApiError, ApiErrorDto } from '../common/errors/api-error.js';
-import { QUERY_MAX_LENGTH, readSearchQuery } from './search-query.js';
+import { decodeCursor, QUERY_MAX_LENGTH, readSearchQuery } from './search-query.js';
 import { SearchQueryDto, SearchResultsDto } from './search.dto.js';
 import { SearchService } from './search.service.js';
 
@@ -13,7 +13,11 @@ export class SearchController {
   /** Public, throttled like every route (global guard). */
   @Get()
   @ApiOkResponse({ type: SearchResultsDto })
-  @ApiBadRequestResponse({ description: '`INVALID_QUERY`, or `VALIDATION_FAILED` for an unknown field or a bad page', type: ApiErrorDto })
+  @ApiBadRequestResponse({
+    description: '`INVALID_QUERY`, `INVALID_CURSOR` (an `after` that is not a `next`, or with `page`), or `VALIDATION_FAILED` for an unknown field or a bad page',
+    type: ApiErrorDto,
+  })
+  @ApiServiceUnavailableResponse({ description: '`SEARCH_TOO_SLOW`: the database stopped the search at its time limit', type: ApiErrorDto })
   async search(@Query() params: SearchQueryDto): Promise<SearchResultsDto> {
     const query = readSearchQuery(params.q);
     if (!query)
@@ -22,6 +26,9 @@ export class SearchController {
         'INVALID_QUERY',
         `La recherche doit faire entre 1 et ${QUERY_MAX_LENGTH} caractères.`,
       );
-    return this.searchService.search(query, params.page ?? 1);
+    if (params.after === undefined) return this.searchService.search(query, params.page ?? 1);
+    const cursor = params.page === undefined ? decodeCursor(params.after) : null;
+    if (!cursor) throw new ApiError(HttpStatus.BAD_REQUEST, 'INVALID_CURSOR', 'Cette suite de résultats n’est plus valable : relancez la recherche.');
+    return this.searchService.search(query, cursor);
   }
 }

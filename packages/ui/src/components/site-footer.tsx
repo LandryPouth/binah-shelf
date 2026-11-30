@@ -96,8 +96,10 @@ function Spine({ book, index }: { book: Book; index: number }) {
 }
 
 export function SiteFooter({ name, slogan, subline, columns, navLabel, colophon, linkAs: A = "a" }: SiteFooterProps) {
+  // At least the largest screen (`lvh`): on a phone the browser's toolbar hides at the page's
+  // end and the screen grows; with `svh` a strip of the page would show above the footer.
   return (
-    <ColophonFrame className="relative isolate flex min-h-svh flex-col overflow-hidden bg-paper pb-[env(safe-area-inset-bottom)]">
+    <ColophonFrame className="relative isolate flex min-h-lvh flex-col overflow-hidden bg-paper pb-[env(safe-area-inset-bottom)]">
       <div className="mx-auto grid w-full max-w-[1320px] gap-10 px-[18px] pt-14 desktop:grid-cols-[minmax(0,1fr)_auto] desktop:gap-24 desktop:px-10 desktop:pt-24">
         <div data-colophon="" style={play(`bs-pop 0.8s ${EASE} 0.1s both`)}>
           <p className="font-serif text-[26px] leading-none text-ink">{name}</p>
@@ -181,11 +183,12 @@ export function SiteFooter({ name, slogan, subline, columns, navLabel, colophon,
       </div>
       <div aria-hidden="true" className="border-b border-line" />
 
-      {/* On a phone the floating « Haut de page » rests at the screen's foot once the tab bar
-          steps aside: the line keeps room below for it, so the pill never covers its words. */}
+      {/* The floating « Haut de page » rests at the screen's foot here (on a phone once the tab
+          bar steps aside): the line keeps room below for it at every width, so the pill never
+          covers its words, even where the centred pill meets the left-aligned line (~720 px). */}
       <div
         data-slot="colophon-line"
-        className="mx-auto flex w-full max-w-[1320px] flex-wrap items-center justify-between gap-x-6 gap-y-1 px-[18px] pt-3 pb-[calc(84px+env(safe-area-inset-bottom))] text-[13px] text-muted desktop:px-10 desktop:py-5"
+        className="mx-auto flex w-full max-w-[1320px] flex-wrap items-center justify-between gap-x-6 gap-y-1 px-[18px] pt-3 pb-[calc(84px+env(safe-area-inset-bottom))] text-[13px] text-muted desktop:px-10 desktop:pt-5"
       >
         <p>{colophon}</p>
       </div>

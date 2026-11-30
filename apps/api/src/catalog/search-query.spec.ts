@@ -1,4 +1,13 @@
-import { escapeLike, oneEditAnchors, oneEditPatterns, readSearchQuery } from './search-query.js';
+import { decodeCursor, encodeCursor, escapeLike, oneEditAnchors, oneEditPatterns, QUERY_MAX_LENGTH, readSearchQuery, SEARCH_MAX_PAGE, SEARCH_PAGE_SIZE } from './search-query.js';
+
+describe('search bounds', () => {
+  it('match the ones the web reads (packages/shared)', async () => {
+    // A variable specifier, as for the account rules: the API's build never compiles packages/shared.
+    const shared = '@binah/shared';
+    const { SEARCH_RULES } = (await import(shared)) as { SEARCH_RULES: { queryMax: number; pageSize: number; maxPage: number } };
+    expect({ queryMax: QUERY_MAX_LENGTH, pageSize: SEARCH_PAGE_SIZE, maxPage: SEARCH_MAX_PAGE }).toEqual(SEARCH_RULES);
+  }, 20_000);
+});
 
 describe('readSearchQuery', () => {
   it('refuses empty, blank, too long and non-string queries', () => {
@@ -72,9 +81,9 @@ describe('oneEditPatterns', () => {
     expect(finds('bexyla', 'beyala')).toBe(false);
   });
 
-  it('every text one edit away keeps one of the two anchors (the prefilter never drops a match)', () => {
+  it('every text one edit away keeps one of the anchors (the prefilter never drops a match)', () => {
     const alphabet = 'abcdeéz';
-    for (const word of ['oyono', 'beyala', 'medaille', 'harmattan', 'abcdefghijklmnopqrstuvwxyzabcd']) {
+    for (const word of ['oyono', 'beyala', 'mongob', 'medaille', 'harmattan', 'abcdefghijklmnopqrstuvwxyzabcd']) {
       const letters = Array.from(word);
       const variants = new Set<string>();
       for (let i = 0; i <= letters.length; i++) {
@@ -86,7 +95,7 @@ describe('oneEditPatterns', () => {
         if (i < letters.length - 1) variants.add([...letters.slice(0, i), letters[i + 1]!, letters[i]!, ...letters.slice(i + 2)].join('')); // swap
       }
       const anchors = oneEditAnchors(word);
-      expect(anchors).toHaveLength(2);
+      expect(anchors.length).toBeGreaterThanOrEqual(2);
       for (const variant of variants) {
         const text = `x ${variant} y`;
         // The variant is found by the patterns of the word typed with that edit, and the
@@ -95,6 +104,18 @@ describe('oneEditPatterns', () => {
         expect(anchors.some((anchor) => like(`%${anchor}%`, text)), `${word} → ${variant}`).toBe(true);
       }
     }
+  });
+
+  it('anchors have 3 letters or more from 6 letters on, so the trigram index can serve them', () => {
+    for (const word of ['beyala', 'mongob', 'aabbcc', 'medaille', 'harmattan', 'abcdefghijklmnopqrstuvwxyzabcd']) {
+      for (const anchor of oneEditAnchors(word)) expect(Array.from(anchor).length, `${word}: ${anchor}`).toBeGreaterThanOrEqual(3);
+    }
+    // 6 letters: both halves, plus the middle swap (the one edit that breaks both halves).
+    expect(oneEditAnchors('beyala')).toEqual(['bey', 'ala', 'beayla']);
+    // Two equal middle letters: swapping them changes nothing, no third anchor.
+    expect(oneEditAnchors('aabbcc')).toEqual(['aab', 'bcc', 'aabbcc'].slice(0, 2));
+    // 5 letters cannot have 3-letter anchors (a wrong middle letter leaves 2 on each side).
+    expect(oneEditAnchors('oyono')).toEqual(['oy', 'no']);
   });
 
   it('has no anchors for a word matched exactly', () => {
@@ -107,5 +128,32 @@ describe('oneEditPatterns', () => {
     expect(oneEditPatterns('a'.repeat(31))).toEqual(['a'.repeat(31)]);
     expect(oneEditPatterns('r%c_t')).toContain('r\\%c\\_t');
     expect(oneEditPatterns('r%c_t').every((p) => !/(^|[^\\])%/.test(p))).toBe(true);
+  });
+});
+
+describe('search cursor', () => {
+  const cursor = { page: 2, rank: 3, score: 0.4545454680919647, priceXaf: 3500, listingId: '0b9f3c1e-2d4a-4c6b-8e1f-9a7d5c3b1e2f' };
+
+  it('round-trips, the score to the last bit (it is compared for equality)', () => {
+    expect(decodeCursor(encodeCursor(cursor))).toEqual(cursor);
+  });
+
+  it('refuses anything that is not one of ours', () => {
+    const forge = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
+    for (const raw of [
+      '',
+      'not base64!',
+      'a'.repeat(201),
+      forge({ page: 2 }),
+      forge([2, 3, 0.5, 3500]),
+      forge([0, 3, 0.5, 3500, cursor.listingId]),
+      forge([2, 4, 0.5, 3500, cursor.listingId]),
+      forge([2, 3, 2, 3500, cursor.listingId]),
+      forge([2, 3, 0.5, -1, cursor.listingId]),
+      forge([2, 3, 0.5, 3500, "x' OR 1=1 --"]),
+      forge([2.5, 3, 0.5, 3500, cursor.listingId]),
+    ]) {
+      expect(decodeCursor(raw), raw).toBeNull();
+    }
   });
 });

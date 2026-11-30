@@ -43,8 +43,11 @@ export function scrollBackToTop() {
  * the page is well past its first screen, the site's only way back up. Lists continue as
  * the reader scrolls (the search, 06-01), so the footer is no longer where a long page
  * ends: the pill stays over the footer too, and the footer has no button of its own.
- * On a phone it floats above the tab bar, and goes down into its place when the tab bar
- * steps aside under the footer, so it rests on the colophon's line, not on a link. It hides only behind an open dialog or drawer. Its wrapper lets
+ * On a phone it floats above the tab bar, and goes down into its place only once the
+ * footer's last line is on screen (`data-footer-end`), into the room that line keeps below
+ * it: never over a footer link, and back up whenever the tab bar returns (a keyboard focus
+ * inside it), so the two never overlap. It moves by `translate`, not by `bottom`: no layout
+ * on every frame. It hides only behind an open dialog or drawer. Its wrapper lets
  * clicks through (`pointer-events-none`): only the pill itself takes them, so the footer's
  * links around it stay usable. When the messaging arrives (epic 07), its « Messages »
  * segment joins this same pill, before the arrow.
@@ -73,9 +76,10 @@ export function BackToTop({ label }: { label: string }) {
       data-slot="back-to-top"
       className={cn(
         "pointer-events-none fixed inset-x-0 bottom-[calc(96px+env(safe-area-inset-bottom))] z-40 flex justify-center desktop:bottom-[calc(24px+env(safe-area-inset-bottom))]",
-        // Under the footer the tab bar steps aside: the pill goes down into its place, onto
-        // the colophon's line, off the footer's links.
-        "transition-[bottom] duration-300 ease-out motion-reduce:transition-none [html[data-footer-on]_&]:bottom-[calc(24px+env(safe-area-inset-bottom))]",
+        // At the footer's last line the tab bar has stepped aside: the pill goes down 72 px
+        // into its place, the room under that line, unless the tab bar is back (focus).
+        "transition-[translate] duration-300 ease-out motion-reduce:transition-none",
+        "max-desktop:[html[data-footer-end]:not(:has([data-slot=tab-bar]:focus-within))_&]:translate-y-[72px]",
         "[body:has([role=dialog][data-state=open])_&]:invisible",
       )}
     >
@@ -86,7 +90,7 @@ export function BackToTop({ label }: { label: string }) {
         tabIndex={away ? 0 : -1}
         data-away={away ? "" : undefined}
         className={cn(
-          "group/top inline-flex h-12 items-center gap-2 rounded-full px-5 text-sm font-medium text-ink glass ring-1 ring-ink/15",
+          "group/top inline-flex h-12 items-center gap-2 rounded-full px-5 text-sm font-medium text-ink glass",
           "transition-[translate,opacity,background-color] duration-300 ease-out hover:bg-surface active:translate-y-0.5 motion-reduce:transition-none",
           focusRing,
           away ? "pointer-events-auto translate-y-0 opacity-100" : "translate-y-4 opacity-0",

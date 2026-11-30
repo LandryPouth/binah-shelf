@@ -40,7 +40,7 @@ describe("reader shell", () => {
   it("mobile shows tab bar with aria-current", async () => {
     await renderReader("/");
     const tabs = screen.getByRole("navigation", { name: "Navigation mobile" });
-    expect(tabs).toHaveClass("fixed", "bottom-[calc(14px+env(safe-area-inset-bottom))]");
+    expect(tabs).toHaveClass("fixed", "bottom-[calc(1rem+env(safe-area-inset-bottom))]", "rounded-full");
     expect(within(tabs).getByRole("link", { name: "Accueil" })).toHaveAttribute("aria-current", "page");
     for (const name of ["Chercher", "Libraires", "Panier", "Moi"]) {
       expect(within(tabs).getByRole("link", { name })).not.toHaveAttribute("aria-current");

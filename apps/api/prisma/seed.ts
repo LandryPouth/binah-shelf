@@ -123,25 +123,33 @@ const seedPhotoUrl = (name: SeedPhoto) => `/seed/listings/${name}.webp`;
 
 /**
  * The seed overwrites names, prices and stock of whatever shares its slugs (« page-237 »
- * is a real shop's name): it only runs on a local database, or when SEED_ALLOW=1 says so.
+ * is a real shop's name): it only runs on a local database. A remote one needs
+ * SEED_ALLOW=1; production needs its own SEED_ALLOW_PRODUCTION=1 on top, checked first, so
+ * the flag a developer sets for a remote dev database never opens production. The host is
+ * the one the driver connects to: a `host=` (or `hostaddr=`) parameter, which libpq and
+ * node-postgres let override the URL's host, is refused outright.
  */
 export function seedRefusal(connectionString: string, env: NodeJS.ProcessEnv): string | null {
-  if (env.SEED_ALLOW === '1') return null;
-  if (env.NODE_ENV === 'production') return 'NODE_ENV is production';
-  let host: string;
+  if (env.NODE_ENV === 'production' && env.SEED_ALLOW_PRODUCTION !== '1') return 'NODE_ENV is production (SEED_ALLOW_PRODUCTION=1 to seed it anyway)';
+  let url: URL;
   try {
-    host = new URL(connectionString).hostname;
+    url = new URL(connectionString);
   } catch {
     return 'DATABASE_URL is not a URL';
   }
-  return ['localhost', '127.0.0.1', '::1', '[::1]'].includes(host) ? null : `database host ${host} is not local`;
+  for (const name of url.searchParams.keys()) {
+    if (['host', 'hostaddr'].includes(name.toLowerCase())) return `DATABASE_URL sets the host through ?${name}=`;
+  }
+  if (env.SEED_ALLOW === '1') return null;
+  const host = url.hostname;
+  return ['localhost', '127.0.0.1', '::1', '[::1]'].includes(host) ? null : `database host ${host} is not local (SEED_ALLOW=1 to seed it anyway)`;
 }
 
 async function main(): Promise<void> {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) throw new Error('DATABASE_URL is missing');
   const refusal = seedRefusal(connectionString, process.env);
-  if (refusal) throw new Error(`Seed refused: ${refusal} (set SEED_ALLOW=1 to seed anyway)`);
+  if (refusal) throw new Error(`Seed refused: ${refusal}`);
   const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
   try {
     const storeIds = new Map<string, string>();

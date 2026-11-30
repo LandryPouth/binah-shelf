@@ -10,7 +10,10 @@ import { CLIENT_IP_HEADER, EDGE_PROOF_HEADER } from "@/lib/edge";
  * failed request in the console, on a public page they never asked to sign in on. The
  * cookies the API clears in that answer still reach the browser, so it stops trying.
  */
-const FORWARDED = ["cookie", "origin", "user-agent", "x-request-id", CLIENT_IP_HEADER, EDGE_PROOF_HEADER];
+const FORWARDED = ["cookie", "origin", "sec-fetch-site", "user-agent", "x-request-id", CLIENT_IP_HEADER, EDGE_PROOF_HEADER];
+
+/** Longest the renewal waits for the API before answering 502: a hung API never holds the browser's request. */
+export const RENEW_TIMEOUT_MS = 5_000;
 
 /** The API's request id, kept on the answer so a failed renewal can be found in its logs. */
 const REQUEST_ID = "x-request-id";
@@ -21,7 +24,18 @@ export async function POST(request: Request): Promise<Response> {
     const value = request.headers.get(name);
     if (value) headers.set(name, value);
   }
-  const upstream = await fetch(`${apiUrl()}/v1/auth/refresh`, { method: "POST", headers, cache: "no-store" });
+  let upstream: Response;
+  try {
+    upstream = await fetch(`${apiUrl()}/v1/auth/refresh`, {
+      method: "POST",
+      headers,
+      cache: "no-store",
+      signal: AbortSignal.timeout(RENEW_TIMEOUT_MS),
+    });
+  } catch {
+    // API down, unreachable or too slow: the error shape of the API, never a raw crash.
+    return unreachable(request.headers.get(REQUEST_ID));
+  }
   const refused = upstream.status === 401;
   const answer = new Response(refused ? null : upstream.body, {
     status: refused ? 204 : upstream.status,
@@ -32,4 +46,13 @@ export async function POST(request: Request): Promise<Response> {
   if (requestId) answer.headers.set(REQUEST_ID, requestId);
   answer.headers.set("cache-control", "no-store");
   return answer;
+}
+
+/** The API could not be reached: 502 in the API's error shape, uncached, with the request id when there is one. */
+function unreachable(requestId: string | null): Response {
+  const id = requestId ?? crypto.randomUUID();
+  return Response.json(
+    { error: { code: "UPSTREAM_UNAVAILABLE", message: "Le service est momentanément indisponible.", requestId: id } },
+    { status: 502, headers: { "cache-control": "no-store", [REQUEST_ID]: id } },
+  );
 }

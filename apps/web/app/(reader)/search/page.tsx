@@ -8,20 +8,19 @@ import { ClientMessages } from "@/components/shell/client-messages";
 import { PlaceholderPage } from "@/components/shell/placeholder-page";
 import { routes } from "@/lib/navigation";
 import { visitorApi } from "@/lib/api";
-import { searchListings, searchPageHref } from "@/lib/search";
+import { SEARCH_RULES, searchQueryText } from "@binah/shared";
+import { lastSearchPage, searchListings, searchPageHref } from "@/lib/search";
 
 type Props = { searchParams: Promise<{ q?: string | string[]; page?: string | string[] }> };
-
-/** Same bounds as the API (`INVALID_QUERY`): out of them, the page stays the search's start. */
-const QUERY_MAX_LENGTH = 100;
 
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
 export default async function SearchPage({ searchParams }: Props) {
   const params = await searchParams;
-  const query = (first(params.q) ?? "").trim().replace(/\s+/g, " ");
-  if (query.length === 0 || query.length > QUERY_MAX_LENGTH) return <PlaceholderPage page="search" />;
-  const page = Math.min(Math.max(Number.parseInt(first(params.page) ?? "1", 10) || 1, 1), 1000);
+  // The API's bounds (`INVALID_QUERY`, page cap), shared: out of them, the page stays the search's start.
+  const query = searchQueryText(first(params.q));
+  if (query === null) return <PlaceholderPage page="search" />;
+  const page = Math.min(Math.max(Number.parseInt(first(params.page) ?? "1", 10) || 1, 1), SEARCH_RULES.maxPage);
 
   let results: SearchResults;
   try {
@@ -37,7 +36,7 @@ export default async function SearchPage({ searchParams }: Props) {
 /** A page number past the last one (an old link, a typed URL): say so and lead back to page 1. */
 function PastLastPage({ results }: { results: SearchResults }) {
   const t = useTranslations("search.pastLast");
-  const pages = Math.ceil(results.total / results.pageSize);
+  const pages = lastSearchPage(results);
   return (
     <EmptyState
       linkAs={Link}

@@ -1,10 +1,16 @@
 /** What a search accepts and how a typed query is read, before any SQL. */
 
+/*
+ * The bounds are the ones of `SEARCH_RULES` in packages/shared, which the web reads (the
+ * API's build does not compile that package; search-query.spec.ts checks they agree).
+ */
 export const SEARCH_PAGE_SIZE = 24;
 export const QUERY_MAX_LENGTH = 100;
+/** Far beyond any real catalogue; bounds the OFFSET a `?page=` request can ask for. */
+export const SEARCH_MAX_PAGE = 1000;
 /** Words beyond this are ignored: each one adds a condition to the query. */
 const MAX_WORDS = 6;
-/** From this length a word tolerates one typo; shorter words resemble too many others. */
+/** From this length, counted on the word as typed, a word tolerates one typo; shorter words resemble too many others. */
 export const FUZZY_MIN_LENGTH = 5;
 /** Up to this length a word only matches the start of a word (« ma » → « Mariama », not « Amal »). */
 export const PREFIX_MAX_LENGTH = 2;
@@ -40,26 +46,42 @@ export function escapeLike(text: string): string {
 export const FUZZY_MAX_LENGTH = 30;
 
 /**
- * `LIKE` patterns, already escaped, for a normalised word and every word one edit away
- * from it — one letter wrong, one too many, one missing, or two neighbours swapped
- * (« oyxno », « oyonno », « oyno », « oyoon » all lead to « oyono »). Words shorter than
- * FUZZY_MIN_LENGTH or longer than FUZZY_MAX_LENGTH only give the word itself.
- */
-/**
- * Two pieces of the word, at least one of which survives any single edit: the letters
- * before its middle and the letters after it (an edit at or after the middle leaves the
- * first intact, one before it leaves the second). A book whose text has neither cannot
- * match any one-edit pattern, so the search checks these two cheap patterns first and the
- * variants only on what remains; both can be served by the trigram index. Already escaped.
+ * Pieces of the typed word, already escaped, at least one of which the real word keeps
+ * whatever the single edit: a book whose text has none of them cannot match any one-edit
+ * pattern, so the search checks these first and the ~4n variants only on what remains.
  * Empty for a word matched exactly (outside the fuzzy lengths).
+ *
+ * - 7 letters or more: the letters before the middle and the letters after it, 3 or more
+ *   each (an edit at or after the middle leaves the first intact, one before it the second);
+ *   both can be served by the trigram index.
+ * - 6 letters: the first three and the last three, plus the word with its two middle
+ *   letters swapped, the one edit that touches both halves; all three are index-servable.
+ * - 5 letters: the letters before the middle and after it, 2 each. No set of 3-letter
+ *   pieces exists here: a wrong middle letter leaves only 2 letters on each side, and a
+ *   2-letter piece has no trigram. Such a word is filtered on the table (the stored text,
+ *   bounded by the statement timeout and the p95 test), never through the index.
  */
 export function oneEditAnchors(word: string): string[] {
   const letters = Array.from(word);
-  if (letters.length < FUZZY_MIN_LENGTH || letters.length > FUZZY_MAX_LENGTH) return [];
-  const middle = Math.floor((letters.length - 1) / 2);
-  return [escapeLike(letters.slice(0, middle).join('')), escapeLike(letters.slice(middle + 1).join(''))];
+  const n = letters.length;
+  if (n < FUZZY_MIN_LENGTH || n > FUZZY_MAX_LENGTH) return [];
+  const piece = (from: number, to: number) => escapeLike(letters.slice(from, to).join(''));
+  if (n === 6) {
+    const anchors = [piece(0, 3), piece(3, 6)];
+    if (letters[2] !== letters[3]) anchors.push(escapeLike([...letters.slice(0, 2), letters[3]!, letters[2]!, ...letters.slice(4)].join('')));
+    return anchors;
+  }
+  const middle = Math.floor((n - 1) / 2);
+  return [piece(0, middle), piece(middle + 1, n)];
 }
 
+/**
+ * `LIKE` patterns, already escaped, for a normalised word and every word one edit away
+ * from it — one letter wrong, one too many, one missing, or two neighbours swapped
+ * (« oyxno », « oyonno », « oyoon » all lead to « oyono »). Words shorter than
+ * FUZZY_MIN_LENGTH or longer than FUZZY_MAX_LENGTH, as typed, only give the word itself:
+ * « oyno » (4 letters) is matched exactly and does not find « oyono ».
+ */
 export function oneEditPatterns(word: string): string[] {
   const letters = Array.from(word); // in letters, so « é » is one, not its UTF-16 units
   const literal = (parts: string[]) => escapeLike(parts.join(''));
@@ -75,4 +97,39 @@ export function oneEditPatterns(word: string): string[] {
     }
   }
   return [...patterns];
+}
+
+/**
+ * Where a page of results ends, so the next one starts right after it (keyset, review
+ * round 3): a copy that sells out between two pages leaves no gap and one that appears
+ * leaves no duplicate, which an offset could not promise. The sort key of the page's last
+ * copy, plus the page's number (shown, never used to skip). Opaque to the client.
+ */
+export type SearchCursor = { page: number; rank: number; score: number; priceXaf: number; listingId: string };
+
+/** A cursor is short; anything longer is not one of ours. */
+export const CURSOR_MAX_LENGTH = 200;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+export function encodeCursor(cursor: SearchCursor): string {
+  const { page, rank, score, priceXaf, listingId } = cursor;
+  return Buffer.from(JSON.stringify([page, rank, score, priceXaf, listingId])).toString('base64url');
+}
+
+/** The cursor a client sent back, checked field by field (it is hostile input); null when it is not one. */
+export function decodeCursor(raw: string): SearchCursor | null {
+  if (raw.length > CURSOR_MAX_LENGTH || !/^[A-Za-z0-9_-]+$/.test(raw)) return null;
+  let value: unknown;
+  try {
+    value = JSON.parse(Buffer.from(raw, 'base64url').toString('utf8'));
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(value) || value.length !== 5) return null;
+  const [page, rank, score, priceXaf, listingId] = value as unknown[];
+  const isInt = (n: unknown, min: number, max: number): n is number => Number.isInteger(n) && (n as number) >= min && (n as number) <= max;
+  if (!isInt(page, 1, 1_000_000) || !isInt(rank, 0, 3) || !isInt(priceXaf, 0, 2_147_483_647)) return null;
+  if (typeof score !== 'number' || !Number.isFinite(score) || score < 0 || score > 1) return null;
+  if (typeof listingId !== 'string' || !UUID.test(listingId)) return null;
+  return { page, rank, score, priceXaf, listingId };
 }

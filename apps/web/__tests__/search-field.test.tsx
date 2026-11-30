@@ -63,4 +63,12 @@ describe("the bar's search field after a search", () => {
     );
     expect(field()).toHaveValue("");
   });
+
+  it("shows only a query the page searches: blank or over 100 characters, the page shows its placeholder, the bar stays empty", () => {
+    const view = renderBar("/search", `q=${"a".repeat(101)}`);
+    expect(field()).toHaveValue("");
+    view.unmount();
+    renderBar("/search", `q=${encodeURIComponent(`  ${"a".repeat(100)}  `)}`);
+    expect(field()).toHaveValue("a".repeat(100));
+  });
 });

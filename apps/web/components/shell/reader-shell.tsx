@@ -1,4 +1,5 @@
 import { BackToTop } from "@binah/ui/components/back-to-top";
+import { cn } from "@binah/ui/lib/utils";
 import { SiteFooter } from "@binah/ui/components/site-footer";
 import { SkipLink } from "@binah/ui/components/skip-link";
 import Link from "next/link";
@@ -16,14 +17,14 @@ export function ReaderShell({ children, user = null }: { children: React.ReactNo
     <>
       <SkipLink label={shell("skip")} />
       <ReaderTopNav user={user} />
-      <main id="contenu" className={pageFrame}>
+      <main id="contenu" className={cn(pageFrame, heldRoom)}>
         {children}
       </main>
       {/* Held back while a page still has content to load below (`data-footer-held`, e.g. the
           search's next results), and only when scripting is on: without JavaScript nothing
           loads below, so the footer stays. */}
       <div data-slot="footer-hold" className={footerHold}>
-      <SiteFooter
+        <SiteFooter
           linkAs={Link}
           name={app("name")}
           slogan={t("slogan")}
@@ -62,6 +63,13 @@ export const footerHold = "contents [@media(scripting:enabled)]:[body:has([data-
 
 /** The year of the footer's colophon, read when the page is rendered. */
 const currentYear = () => new Date().getFullYear();
+
+/**
+ * While the footer is held, the page's end is the screen's end: on a phone the last row needs
+ * room above the tab bar (82 px) and the pill over it (to 144 px), or they cover it.
+ */
+export const heldRoom =
+  "[body:has([data-footer-held])_&]:pb-[calc(160px+env(safe-area-inset-bottom))] desktop:[body:has([data-footer-held])_&]:pb-24";
 
 /** Width and gutters of a page, shared by every shell. */
 export const pageFrame = "mx-auto w-full max-w-[1320px] px-[18px] pt-6 pb-16 desktop:px-10 desktop:pt-12 desktop:pb-24";

@@ -25,9 +25,7 @@ export function ListingCard({ item }: { item: SearchItem }) {
   const t = useTranslations("book");
   const tCard = useTranslations("search.card");
   const condition = t(`conditions.${item.condition satisfies BookCondition}`);
-  const photo = item.photoUrl
-    ? { src: item.photoUrl, alt: tCard("photoAlt") }
-    : undefined;
+  const photo = item.photoUrl ? { src: item.photoUrl, alt: tCard("photoAlt") } : undefined;
   return (
     <Link
       href={listingHref(item.book.slug, item.listingId)}
@@ -41,7 +39,10 @@ export function ListingCard({ item }: { item: SearchItem }) {
           className="transition-transform duration-200 group-hover:-translate-y-0.5"
         />
         {photo ? (
-          <span data-slot="photo-tag" className="absolute bottom-2 left-2 hidden rounded-full px-2.5 py-0.5 text-xs text-paper glass-dark desktop:inline-block">
+          <span
+            data-slot="photo-tag"
+            className="absolute bottom-2 left-2 hidden rounded-full px-2.5 py-0.5 text-xs text-paper glass-dark desktop:inline-block"
+          >
             {tCard("photoTag")}
           </span>
         ) : null}

@@ -38,11 +38,15 @@ export function TabBar({ items, active, label, currentPath, linkAs: A = "a" }: T
       data-slot="tab-bar"
       aria-label={label}
       className={cn(
-        "fixed inset-x-3.5 bottom-[calc(14px+env(safe-area-inset-bottom))] z-40 flex h-[68px] items-stretch px-1.5",
-        "rounded-dialog glass",
+        // A floating pill, 16 px off the screen's edges, no wider than a phone (user, 2026-11-30).
+        // 12 px inside on the sides: the first and last tabs' signet hangs from the straight part
+        // of the top edge, never from the curve. `overflow-hidden`: the signet drops in from that
+        // edge (bs-signet), clipped by the pill's outline, never seen outside it.
+        "fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-40 mx-auto flex h-[68px] max-w-[420px] items-stretch gap-0.5 overflow-hidden px-3 py-1.5",
+        "rounded-full glass",
         // The footer fills the screen: the tab bar slides away, and comes back on focus.
         "transition-[translate] duration-300 motion-reduce:transition-none",
-        "[html[data-footer-on]_&]:translate-y-[calc(100%+40px)] [html[data-footer-on]_&]:focus-within:translate-y-0",
+        "[html[data-footer-on]_&]:translate-y-[calc(100%+2rem+env(safe-area-inset-bottom))] [html[data-footer-on]_&]:focus-within:translate-y-0",
         "desktop:hidden",
       )}
     >
@@ -55,7 +59,7 @@ export function TabBar({ items, active, label, currentPath, linkAs: A = "a" }: T
             href={item.href}
             aria-current={currentAttr(on, item.href, currentPath)}
             className={cn(
-              "relative inline-flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-button text-[10.5px] font-medium no-underline",
+              "relative inline-flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-full text-[10.5px] font-medium no-underline",
               focusRing,
               on ? "text-ink" : "text-muted",
             )}

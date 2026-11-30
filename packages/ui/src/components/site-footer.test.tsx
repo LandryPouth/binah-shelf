@@ -13,8 +13,8 @@ const props: SiteFooterProps = {
   columns: [{ title: "Lire", links: [{ href: "/search", label: "Catalogue" }] }],
 };
 
-/** `height` px of the target on a 800 px screen; the target is the footer unless `shelf` (its 240 px drawing). */
-type Reading = { height: number; shelf?: boolean };
+/** `height` px of the target on a 800 px screen; the target is the footer unless `shelf` (its 240 px drawing) or `line` (its last line). */
+type Reading = { height: number; shelf?: boolean; line?: boolean };
 let report: ((reading: Reading) => void) | undefined;
 
 /** An IntersectionObserver whose readings the test writes. */
@@ -23,11 +23,14 @@ function stubObserver() {
     "IntersectionObserver",
     class {
       constructor(callback: IntersectionObserverCallback) {
-        report = ({ height, shelf }) =>
+        report = ({ height, shelf, line }) =>
           callback(
             [
               {
-                target: document.querySelector(shelf ? '[data-slot="colophon-shelf"]' : '[data-slot="site-footer"]'),
+                target: document.querySelector(
+                  shelf ? '[data-slot="colophon-shelf"]' : line ? '[data-slot="colophon-line"]' : '[data-slot="site-footer"]',
+                ),
+                isIntersecting: height > 0,
                 intersectionRect: { height },
                 boundingClientRect: { height: shelf ? 240 : 1000 },
                 rootBounds: { height: 800 },
@@ -52,13 +55,17 @@ afterEach(() => {
   vi.unstubAllGlobals();
   report = undefined;
   document.documentElement.removeAttribute("data-footer-on");
+  document.documentElement.removeAttribute("data-footer-end");
 });
 
 describe("SiteFooter", () => {
   it("is one screen tall, with the name, the slogan and the links; the way back up is the floating pill, not the footer", () => {
     render(<SiteFooter {...props} />);
     const footer = screen.getByRole("contentinfo");
-    expect(footer).toHaveClass("min-h-svh");
+    // The whole screen, at its largest: on a phone whose toolbar hides at the page's end
+    // (lvh, not svh), no strip of the page shows above the footer.
+    expect(footer).toHaveClass("min-h-lvh");
+    expect(footer).not.toHaveClass("min-h-svh");
     expect(screen.getByText("Binah Shelf")).toHaveClass("font-serif");
     expect(screen.getByRole("navigation", { name: "Pied de page" })).toContainElement(screen.getByRole("link", { name: "Catalogue" }));
     // Lists continue as the reader scrolls: the footer is not where a long page ends, so it
@@ -66,11 +73,11 @@ describe("SiteFooter", () => {
     expect(screen.queryByRole("link", { name: "Haut de page" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Haut de page" })).toBeNull();
     expect(screen.getByRole("contentinfo").querySelector("button")).toBeNull();
-    // On a phone the pill rests at the screen's foot over the footer: the last line keeps room for it.
-    expect(screen.getByText("© 2026 Binah Shelf · Fait au Cameroun").parentElement).toHaveClass(
-      "pb-[calc(84px+env(safe-area-inset-bottom))]",
-      "desktop:py-5",
-    );
+    // The pill rests at the screen's foot over the footer: the last line keeps room for it, at
+    // every width (just above 700 px the centred pill meets the left-aligned line).
+    const line = screen.getByText("© 2026 Binah Shelf · Fait au Cameroun").parentElement!;
+    expect(line).toHaveClass("pb-[calc(84px+env(safe-area-inset-bottom))]", "desktop:pt-5");
+    expect(line.className).not.toMatch(/desktop:(py|pb)-/);
     expect(screen.getByText("© 2026 Binah Shelf · Fait au Cameroun")).toBeInTheDocument();
   });
 
@@ -119,6 +126,23 @@ describe("SiteFooter", () => {
     act(() => report!({ height: 700 }));
     unmount();
     expect(root).not.toHaveAttribute("data-footer-on");
+  });
+
+  it("says when its last line is on screen, where the pill may go down (not while its links are at the foot)", () => {
+    stubObserver();
+    const { unmount } = render(<SiteFooter {...props} />);
+    const root = document.documentElement;
+    // Most of the screen, but the last line still below: the links may be at the screen's foot.
+    act(() => report!({ height: 600 }));
+    expect(root).toHaveAttribute("data-footer-on");
+    expect(root).not.toHaveAttribute("data-footer-end");
+    act(() => report!({ height: 40, line: true }));
+    expect(root).toHaveAttribute("data-footer-end");
+    act(() => report!({ height: 0, line: true }));
+    expect(root).not.toHaveAttribute("data-footer-end");
+    act(() => report!({ height: 40, line: true }));
+    unmount();
+    expect(root).not.toHaveAttribute("data-footer-end");
   });
 
   it("plays at once where IntersectionObserver does not exist", () => {
@@ -181,7 +205,14 @@ describe("BackToTop", () => {
     // Not hidden there; it only goes down into the tab bar's place, which steps aside.
     expect(pill.className).not.toContain("data-footer-on");
     expect(pill.parentElement!.className).not.toMatch(/data-footer-on[^ ]*_&\]:(opacity|invisible|hidden|translate|pointer-events)/);
-    expect(pill.parentElement).toHaveClass("[html[data-footer-on]_&]:bottom-[calc(24px+env(safe-area-inset-bottom))]");
+    // On a phone it goes down into the tab bar's place only at the footer's last line, by
+    // translate (no layout per frame), and stays up while the tab bar is back (focus inside).
+    const wrapper = pill.parentElement!;
+    expect(wrapper).toHaveClass(
+      "transition-[translate]",
+      "max-desktop:[html[data-footer-end]:not(:has([data-slot=tab-bar]:focus-within))_&]:translate-y-[72px]",
+    );
+    expect(wrapper.className).not.toMatch(/transition-\[bottom\]|data-footer-on\]_&\]:bottom/);
   });
 
   it("glides back up and puts the focus on the page's heading", () => {

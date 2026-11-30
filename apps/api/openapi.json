@@ -90,6 +90,16 @@
               "default": 1,
               "type": "number"
             }
+          },
+          {
+            "name": "after",
+            "required": false,
+            "in": "query",
+            "description": "The `next` of the previous page: continue right after its last copy (the continued list). Not with `page`.",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -104,7 +114,17 @@
             }
           },
           "400": {
-            "description": "`INVALID_QUERY`, or `VALIDATION_FAILED` for an unknown field or a bad page",
+            "description": "`INVALID_QUERY`, `INVALID_CURSOR` (an `after` that is not a `next`, or with `page`), or `VALIDATION_FAILED` for an unknown field or a bad page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`SEARCH_TOO_SLOW`: the database stopped the search at its time limit",
             "content": {
               "application/json": {
                 "schema": {
@@ -492,7 +512,7 @@
           "photoUrl": {
             "type": "string",
             "nullable": true,
-            "description": "The seller's photo of this copy: an image-host URL (https://res.cloudinary.com/…) or a dev-seed path (/seed/listings/…), nothing else; null: the web draws a cover",
+            "description": "The seller's photo of this copy: an uploaded image of the platform's Cloudinary cloud (https://res.cloudinary.com/<cloud>/image/upload/…), or a dev-seed file (/seed/listings/<name>.webp, development only), nothing else; null: the web draws a cover",
             "example": "/seed/listings/open-book-apples.webp"
           },
           "priceXaf": {
@@ -520,7 +540,8 @@
           },
           "page": {
             "type": "number",
-            "example": 1
+            "example": 1,
+            "description": "This page's number: the one asked for, or the one after the cursor's"
           },
           "pageSize": {
             "type": "number",
@@ -541,6 +562,11 @@
             "description": "Distinct shops among them",
             "example": 9
           },
+          "next": {
+            "type": "string",
+            "nullable": true,
+            "description": "Pass as `after` for the page that follows; null on the last page"
+          },
           "items": {
             "type": "array",
             "items": {
@@ -555,6 +581,7 @@
           "total",
           "books",
           "shops",
+          "next",
           "items"
         ]
       },

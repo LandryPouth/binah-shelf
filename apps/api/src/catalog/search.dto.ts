@@ -1,12 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import { IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 import { BookCondition } from '../generated/prisma/enums.js';
 import { StoreSummaryDto } from './book-page.dto.js';
-import { QUERY_MAX_LENGTH, SEARCH_PAGE_SIZE } from './search-query.js';
+import { CURSOR_MAX_LENGTH, QUERY_MAX_LENGTH, SEARCH_MAX_PAGE, SEARCH_PAGE_SIZE } from './search-query.js';
 
-/** Far beyond any real catalogue; bounds the OFFSET a request can ask for. */
-export const SEARCH_MAX_PAGE = 1000;
+export { SEARCH_MAX_PAGE };
 
 /** `GET /v1/search?q=&page=`. `q` is checked by the controller, so a bad one is `INVALID_QUERY`. */
 export class SearchQueryDto {
@@ -22,6 +21,15 @@ export class SearchQueryDto {
   @Min(1)
   @Max(SEARCH_MAX_PAGE)
   page?: number;
+
+  @ApiPropertyOptional({
+    description: 'The `next` of the previous page: continue right after its last copy (the continued list). Not with `page`.',
+    maxLength: CURSOR_MAX_LENGTH,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(CURSOR_MAX_LENGTH)
+  after?: string;
 }
 
 export class SearchBookDto {
@@ -41,7 +49,7 @@ export class SearchItemDto {
     type: String,
     nullable: true,
     description:
-      "The seller's photo of this copy: an image-host URL (https://res.cloudinary.com/…) or a dev-seed path (/seed/listings/…), nothing else; null: the web draws a cover",
+      "The seller's photo of this copy: an uploaded image of the platform's Cloudinary cloud (https://res.cloudinary.com/<cloud>/image/upload/…), or a dev-seed file (/seed/listings/<name>.webp, development only), nothing else; null: the web draws a cover",
     example: '/seed/listings/open-book-apples.webp',
   })
   photoUrl: string | null;
@@ -50,10 +58,16 @@ export class SearchItemDto {
 
 export class SearchResultsDto {
   @ApiProperty({ description: 'The query as searched: trimmed, spaces collapsed', example: 'Oyono' }) query: string;
-  @ApiProperty({ example: 1 }) page: number;
+  @ApiProperty({ example: 1, description: 'This page\'s number: the one asked for, or the one after the cursor\'s' }) page: number;
   @ApiProperty({ example: SEARCH_PAGE_SIZE }) pageSize: number;
   @ApiProperty({ description: 'Copies in stock that match', example: 38 }) total: number;
   @ApiProperty({ description: 'Distinct books among them', example: 20 }) books: number;
   @ApiProperty({ description: 'Distinct shops among them', example: 9 }) shops: number;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Pass as `after` for the page that follows; null on the last page',
+  })
+  next: string | null;
   @ApiProperty({ type: [SearchItemDto] }) items: SearchItemDto[];
 }

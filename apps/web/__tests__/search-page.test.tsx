@@ -24,6 +24,7 @@ const results: SearchResults = {
   total: 3,
   books: 2,
   shops: 2,
+  next: null,
   items: [
     {
       listingId: "11111111-1111-4111-8111-111111111111",
@@ -145,6 +146,37 @@ describe("/search", () => {
       .map((link) => link.querySelector("p")!.textContent);
     expect(titles).toEqual(["Une vie de boy", "Une vie de boy", "Chemin d’Europe"]);
     expect(screen.queryByRole("link", { name: "← Résultats précédents" })).not.toBeInTheDocument();
+
+    // Same page number, another query (the bar's field on /search): the grid starts again too.
+    const beti = {
+      ...results,
+      query: "Beti",
+      total: 1,
+      items: [
+        {
+          ...results.items[0]!,
+          listingId: "44444444-4444-4444-8444-444444444444",
+          book: { slug: "ville-cruelle", title: "Ville cruelle", author: "Mongo Beti" },
+        },
+      ],
+    };
+    searchListings.mockResolvedValue(beti);
+    const other = await SearchPage({ searchParams: Promise.resolve({ q: "Beti", page: "1" }) });
+    view.rerender(
+      <NextIntlClientProvider locale="fr" messages={messages}>
+        {other}
+      </NextIntlClientProvider>,
+    );
+    const betiTitles = within(screen.getByRole("list", { name: "Exemplaires trouvés" }))
+      .getAllByRole("link")
+      .map((link) => link.querySelector("p")!.textContent);
+    expect(betiTitles).toEqual(["Ville cruelle"]);
+  });
+
+  it("a page number past the API's bound asks for the last page the API serves", async () => {
+    searchListings.mockResolvedValue({ ...results, page: 1000, total: 3, items: [] });
+    await renderPage({ q: "Oyono", page: "5000" });
+    expect(searchListings).toHaveBeenCalledWith("Oyono", 1000);
   });
 
   it("a page past the last one leads back to page 1", async () => {

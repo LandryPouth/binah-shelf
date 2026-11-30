@@ -203,7 +203,7 @@ export interface components {
             store: components["schemas"]["StoreSummaryDto"];
             condition: components["schemas"]["BookCondition"];
             /**
-             * @description The seller's photo of this copy: an image-host URL (https://res.cloudinary.com/…) or a dev-seed path (/seed/listings/…), nothing else; null: the web draws a cover
+             * @description The seller's photo of this copy: an uploaded image of the platform's Cloudinary cloud (https://res.cloudinary.com/<cloud>/image/upload/…), or a dev-seed file (/seed/listings/<name>.webp, development only), nothing else; null: the web draws a cover
              * @example /seed/listings/open-book-apples.webp
              */
             photoUrl: string | null;
@@ -219,7 +219,10 @@ export interface components {
              * @example Oyono
              */
             query: string;
-            /** @example 1 */
+            /**
+             * @description This page's number: the one asked for, or the one after the cursor's
+             * @example 1
+             */
             page: number;
             /** @example 24 */
             pageSize: number;
@@ -238,6 +241,8 @@ export interface components {
              * @example 9
              */
             shops: number;
+            /** @description Pass as `after` for the page that follows; null on the last page */
+            next: string | null;
             items: components["schemas"]["SearchItemDto"][];
         };
         RegisterDto: {
@@ -336,6 +341,8 @@ export interface operations {
                 /** @description Title, author or ISBN; trimmed, 1 to 100 characters */
                 q: string;
                 page?: number;
+                /** @description The `next` of the previous page: continue right after its last copy (the continued list). Not with `page`. */
+                after?: string;
             };
             header?: never;
             path?: never;
@@ -351,8 +358,17 @@ export interface operations {
                     "application/json": components["schemas"]["SearchResultsDto"];
                 };
             };
-            /** @description `INVALID_QUERY`, or `VALIDATION_FAILED` for an unknown field or a bad page */
+            /** @description `INVALID_QUERY`, `INVALID_CURSOR` (an `after` that is not a `next`, or with `page`), or `VALIDATION_FAILED` for an unknown field or a bad page */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description `SEARCH_TOO_SLOW`: the database stopped the search at its time limit */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

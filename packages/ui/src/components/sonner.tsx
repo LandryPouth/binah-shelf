@@ -63,7 +63,7 @@ function Toaster(props: ToasterProps) {
         closeButtonAriaLabel: "Fermer",
         classNames: {
           toast:
-            "group/toast relative flex w-[var(--width)] max-w-full items-start gap-3 rounded-dialog bg-surface/95 p-3 pr-11 shadow-glass backdrop-blur-lg backdrop-saturate-150 font-sans text-ink",
+            "group/toast relative flex w-[var(--width)] max-w-full items-start gap-3 rounded-dialog glass p-3 pr-11 font-sans text-ink",
           icon: "shrink-0",
           // « Binah Shelf » above every message: the brand name, never translated.
           content:

@@ -256,7 +256,8 @@
       "failed": "La suite des résultats n’a pas pu se charger.",
       "retry": "Réessayer",
       "end": "Vous avez vu {count, plural, one {le seul exemplaire} other {les # exemplaires}}",
-      "loaded": "{count, plural, one {# exemplaire de plus} other {# exemplaires de plus}}",
+      "loaded": "{count, plural, =0 {Aucun nouvel exemplaire} one {# exemplaire de plus} other {# exemplaires de plus}}, {shown, plural, one {# affiché} other {# affichés}}",
+      "loading": "Chargement de la suite…",
       "showMore": "Voir la suite"
     },
     "card": {
