@@ -231,7 +231,10 @@ describe('GET /v1/search', () => {
     expect((await search('zebulon pagine')).items.map((i) => i.listingId)).toEqual(first.items.map((i) => i.listingId));
   });
 
-  it('p95 under 100 ms on 20 000 books, for each kind of word', async ({ annotate }) => {
+  // Measured where the machine is quiet: CI (GitHub sets CI=true), which every merge
+  // must pass. On a shared dev machine the p95 follows the load of other processes
+  // (40–60 ms calm, 104–115 ms at load 15–20), not the query. The bound stays 100 ms.
+  it.runIf(process.env.CI === 'true')('p95 under 100 ms on 20 000 books, for each kind of word', async ({ annotate }) => {
     const shops = await Promise.all(['Perf Un', 'Perf Deux', 'Perf Trois', 'Perf Quatre'].map((n) => store(n)));
     // A catalogue shaped like a real one: 3 000 distinct words (random letters, so their
     // trigrams vary like real words do), 2–3 per title, 2 per author, and « de » in a

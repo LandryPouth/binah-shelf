@@ -35,6 +35,7 @@ Validation focus:
 
 ## Decisions
 
+- **The p95 latency test runs in CI only** (30/11, the user's choice). On the shared dev machine the p95 follows other processes' load (40–60 ms calm, 104–115 ms at load 15–20) and kept the local verify and the pre-push hook red for hours with no change to the query. `it.runIf(process.env.CI === 'true')`: the bound stays 100 ms, every merge needs a green CI run on GitHub's runner, and locally the test shows as skipped. Logged in `docs/DOGFOODING.md`.
 - **Postgres, not a search engine**, for the MVP: a few thousand copies, one database already operated, no new service to pay for and run. Revisit when the catalogue or the latency budget says so.
 - **Results are listings.** A search answers « who has it, in what condition, at what price », which only a listing knows (rules P3, P5).
 - **The book page address gains `?listing=<id>`** rather than a new route: `/books/[slug]` stays valid and shareable (epic 01), and the parameter picks the copy (06-03).
