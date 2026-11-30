@@ -73,7 +73,8 @@ const OWNER_MODULES: ReadonlyMap<unknown, Space> = new Map<unknown, Space>([
 const RANK: Record<Space, number> = { seller: 1, admin: 2 };
 const rank = (space?: Space): number => (space ? RANK[space] : 0);
 /** The stricter of two spaces: admin wins over seller, any space over none. */
-const stricter = (a?: Space, b?: Space): Space | undefined => (rank(a) >= rank(b) ? a : b);
+const stricter = (a?: Space, b?: Space): Space | undefined =>
+  rank(a) >= rank(b) ? a : b;
 
 /** One route handler as Nest registers it. */
 interface Route {
@@ -91,15 +92,21 @@ async function declaredImports(module: NestModule): Promise<unknown[]> {
   // Private in the typings, set by Nest on every module: the container keeps the dynamic metadata.
   const { container } = module as unknown as { container: NestContainer };
   const entries = [
-    ...((Reflect.getMetadata(MODULE_METADATA.IMPORTS, module.metatype) as unknown[] | undefined) ?? []),
-    ...((container.getDynamicMetadataByToken(module.token, 'imports') as unknown[] | undefined) ?? []),
+    ...((Reflect.getMetadata(MODULE_METADATA.IMPORTS, module.metatype) as
+      unknown[] | undefined) ?? []),
+    ...((container.getDynamicMetadataByToken(module.token, 'imports') as
+      unknown[] | undefined) ?? []),
   ];
   const classes: unknown[] = [];
   for (const entry of entries) {
     let value = await entry;
     if (value && typeof value === 'object' && 'forwardRef' in value)
       value = await (value as { forwardRef: () => unknown }).forwardRef();
-    classes.push(value && typeof value === 'object' && 'module' in value ? value.module : value);
+    classes.push(
+      value && typeof value === 'object' && 'module' in value
+        ? value.module
+        : value,
+    );
   }
   return classes;
 }
@@ -121,7 +128,8 @@ async function ownership(
     spaces.set(module, space);
     const declared = await declaredImports(module);
     for (const child of module.imports)
-      if (!child.isGlobal || declared.includes(child.metatype)) await visit(child, space);
+      if (!child.isGlobal || declared.includes(child.metatype))
+        await visit(child, space);
   };
   for (const module of container.values()) {
     const space = owners.get(module.metatype);
@@ -149,15 +157,22 @@ async function routesOf(
   const routes: Route[] = [];
   for (const module of container.values()) {
     // As RoutesResolver.getModulePathMetadata.
-    const modulePath = (Reflect.getMetadata(MODULE_PATH + container.applicationId, module.metatype) ??
-      Reflect.getMetadata(MODULE_PATH, module.metatype)) as string | undefined;
+    const modulePath = (Reflect.getMetadata(
+      MODULE_PATH + container.applicationId,
+      module.metatype,
+    ) ?? Reflect.getMetadata(MODULE_PATH, module.metatype)) as
+      string | undefined;
     for (const { metatype } of module.controllers.values()) {
       const controller = metatype as Type;
-      const raw = Reflect.getMetadata(PATH_METADATA, controller) as string | string[] | undefined;
+      const raw = Reflect.getMetadata(PATH_METADATA, controller) as
+        string | string[] | undefined;
       const controllerPaths = orBare(Array.isArray(raw) ? raw : [raw ?? '/']);
       const space = stricter(owned.get(module), folders.get(controller));
       const prototype = controller.prototype as object;
-      for (const definition of pathsExplorer.scanForPaths(prototype as never, prototype)) {
+      for (const definition of pathsExplorer.scanForPaths(
+        prototype as never,
+        prototype,
+      )) {
         const paths = controllerPaths.flatMap((ctrlPath) =>
           orBare(definition.path).flatMap((methodPath) =>
             pathFactory.create({ modulePath, ctrlPath, methodPath }),
@@ -187,7 +202,8 @@ async function registeredRoutes(
   folders: ReadonlyMap<unknown, Space> = new Map(),
 ): Promise<Route[]> {
   const builder = Test.createTestingModule({ imports: [root] });
-  if (root !== AppModule) builder.overrideGuard(AUTH_GUARD).useValue({ canActivate: () => false });
+  if (root !== AppModule)
+    builder.overrideGuard(AUTH_GUARD).useValue({ canActivate: () => false });
   const moduleRef = await builder.compile();
   try {
     return await routesOf(moduleRef.get(ModulesContainer), owners, folders);
@@ -206,12 +222,24 @@ function spaceOf(path: string): Space | undefined {
   return first === 'admin' || first === 'seller' ? first : undefined;
 }
 
-
 /** What is wrong with a route, as readable lines (none when it is not privileged or is right). */
-function violations({ label, controller, handler, paths, space: given }: Route): string[] {
-  const space = paths.reduce<Space | undefined>((s, p) => stricter(s, spaceOf(p)), given);
+function violations({
+  label,
+  controller,
+  handler,
+  paths,
+  space: given,
+}: Route): string[] {
+  const space = paths.reduce<Space | undefined>(
+    (s, p) => stricter(s, spaceOf(p)),
+    given,
+  );
   if (!space) return [];
-  const roles = reflector.getAllAndOverride<string[] | undefined>(ROLES_KEY, [handler as never, controller]) ?? [];
+  const roles =
+    reflector.getAllAndOverride<string[] | undefined>(ROLES_KEY, [
+      handler as never,
+      controller,
+    ]) ?? [];
   if (!roles.length) return [`${label}: no @Roles`];
   const problems: string[] = [];
   if (space === 'admin' && !(roles.length === 1 && roles[0] === 'ADMIN'))
@@ -220,11 +248,15 @@ function violations({ label, controller, handler, paths, space: given }: Route):
     problems.push(`${label}: seller route opened to ${roles.join(', ')}`);
   // Nest runs class guards, then handler guards, each list in order: sign-in must come first.
   const guards = [
-    ...((Reflect.getMetadata(GUARDS_METADATA, controller) as unknown[] | undefined) ?? []),
-    ...((Reflect.getMetadata(GUARDS_METADATA, handler) as unknown[] | undefined) ?? []),
+    ...((Reflect.getMetadata(GUARDS_METADATA, controller) as
+      unknown[] | undefined) ?? []),
+    ...((Reflect.getMetadata(GUARDS_METADATA, handler) as
+      unknown[] | undefined) ?? []),
   ];
   if (!ROLE_GUARDS.every((guard) => guards.includes(guard)))
-    problems.push(`${label}: roles set without AuthenticationGuard + RolesGuard`);
+    problems.push(
+      `${label}: roles set without AuthenticationGuard + RolesGuard`,
+    );
   else if (guards.indexOf(ROLES_GUARD) < guards.indexOf(AUTH_GUARD))
     problems.push(`${label}: RolesGuard runs before AuthenticationGuard`);
   return problems;
@@ -236,20 +268,38 @@ const SRC = dirname(fileURLToPath(import.meta.url));
 async function folderControllers(): Promise<Map<unknown, Space>> {
   const found = new Map<unknown, Space>();
   for (const space of ['admin', 'seller'] as const)
-    for (const file of readdirSync(join(SRC, space), { recursive: true, encoding: 'utf8' })) {
-      if (!file.endsWith('.ts') || file.endsWith('.spec.ts') || file.endsWith('.d.ts')) continue;
-      const exported = (await import(pathToFileURL(join(SRC, space, file)).href)) as Record<string, unknown>;
+    for (const file of readdirSync(join(SRC, space), {
+      recursive: true,
+      encoding: 'utf8',
+    })) {
+      if (
+        !file.endsWith('.ts') ||
+        file.endsWith('.spec.ts') ||
+        file.endsWith('.d.ts')
+      )
+        continue;
+      const exported = (await import(
+        pathToFileURL(join(SRC, space, file)).href
+      )) as Record<string, unknown>;
       for (const value of Object.values(exported))
-        if (typeof value === 'function' && Reflect.getMetadata(CONTROLLER_WATERMARK, value) === true)
+        if (
+          typeof value === 'function' &&
+          Reflect.getMetadata(CONTROLLER_WATERMARK, value) === true
+        )
           found.set(value, space);
     }
   return found;
 }
 
 /** Folder controllers that no module registers (dead, or registered by a path the check cannot see). */
-function unregistered(folders: ReadonlyMap<unknown, Space>, routes: Route[]): string[] {
+function unregistered(
+  folders: ReadonlyMap<unknown, Space>,
+  routes: Route[],
+): string[] {
   const registered = new Set(routes.map((r) => r.controller));
-  return [...folders.keys()].filter((c) => !registered.has(c as Type)).map((c) => (c as Type).name);
+  return [...folders.keys()]
+    .filter((c) => !registered.has(c as Type))
+    .map((c) => (c as Type).name);
 }
 
 /** The violations of a throwaway module graph. */
@@ -258,7 +308,9 @@ async function check(
   owners: ReadonlyMap<unknown, Space> = new Map(),
   folders: ReadonlyMap<unknown, Space> = new Map(),
 ): Promise<string[]> {
-  return (await registeredRoutes(root, owners, folders)).flatMap(violations).sort();
+  return (await registeredRoutes(root, owners, folders))
+    .flatMap(violations)
+    .sort();
 }
 
 /** A throwaway root module declaring `controllers`. */
@@ -278,20 +330,34 @@ describe('every admin and seller route answers only to its role (rule C3)', () =
 
   it('reads the routes Nest registers from AppModule, privileged and not', () => {
     const labels = routes.map((r) => r.label);
-    expect(labels).toEqual(expect.arrayContaining(['AdminPingController.ping', 'SellerPingController.ping']));
-    expect(routes.find((r) => r.label === 'AdminPingController.ping')?.paths).toEqual(['admin/ping']);
+    expect(labels).toEqual(
+      expect.arrayContaining([
+        'AdminPingController.ping',
+        'SellerPingController.ping',
+      ]),
+    );
+    expect(
+      routes.find((r) => r.label === 'AdminPingController.ping')?.paths,
+    ).toEqual(['admin/ping']);
     // Unprivileged controllers are read too (the check is not folder-scoped).
     expect(new Set(routes.map((r) => r.controller)).size).toBeGreaterThan(2);
   });
 
   it('gives the real ping controllers their space by module ownership alone', async () => {
     const byOwnership = await registeredRoutes(AppModule, OWNER_MODULES);
-    const spaces = Object.fromEntries(byOwnership.map((r) => [r.label, r.space]));
-    expect(spaces).toMatchObject({ 'AdminPingController.ping': 'admin', 'SellerPingController.ping': 'seller' });
+    const spaces = Object.fromEntries(
+      byOwnership.map((r) => [r.label, r.space]),
+    );
+    expect(spaces).toMatchObject({
+      'AdminPingController.ping': 'admin',
+      'SellerPingController.ping': 'seller',
+    });
   });
 
   it('finds every controller of src/admin and src/seller, registered and held to its folder space', () => {
-    expect(Object.fromEntries([...folders].map(([c, s]) => [(c as Type).name, s]))).toMatchObject({
+    expect(
+      Object.fromEntries([...folders].map(([c, s]) => [(c as Type).name, s])),
+    ).toMatchObject({
       AdminPingController: 'admin',
       SellerPingController: 'seller',
     });
@@ -325,7 +391,9 @@ describe('every admin and seller route answers only to its role (rule C3)', () =
           return [];
         }
       }
-      expect(await check(rootOf(Forgotten))).toEqual(['Forgotten.list: no @Roles']);
+      expect(await check(rootOf(Forgotten))).toEqual([
+        'Forgotten.list: no @Roles',
+      ]);
     });
 
     it('catches a handler that widens an admin controller to readers', async () => {
@@ -342,7 +410,9 @@ describe('every admin and seller route answers only to its role (rule C3)', () =
           return {};
         }
       }
-      expect(await check(rootOf(Widened))).toEqual(['Widened.mine: admin route opened to READER']);
+      expect(await check(rootOf(Widened))).toEqual([
+        'Widened.mine: admin route opened to READER',
+      ]);
     });
 
     it('catches a seller route opened to readers', async () => {
@@ -354,7 +424,9 @@ describe('every admin and seller route answers only to its role (rule C3)', () =
           return [];
         }
       }
-      expect(await check(rootOf(Open))).toEqual(['Open.list: seller route opened to READER']);
+      expect(await check(rootOf(Open))).toEqual([
+        'Open.list: seller route opened to READER',
+      ]);
     });
 
     it('catches roles metadata set by hand without the guards', async () => {
@@ -366,7 +438,9 @@ describe('every admin and seller route answers only to its role (rule C3)', () =
           return [];
         }
       }
-      expect(await check(rootOf(Raw))).toEqual(['Raw.list: roles set without AuthenticationGuard + RolesGuard']);
+      expect(await check(rootOf(Raw))).toEqual([
+        'Raw.list: roles set without AuthenticationGuard + RolesGuard',
+      ]);
     });
 
     it('checks inherited handlers and handler paths under a neutral controller', async () => {
@@ -378,7 +452,9 @@ describe('every admin and seller route answers only to its role (rule C3)', () =
       }
       @Controller()
       class Child extends Base {}
-      expect(await check(rootOf(Child))).toEqual(['Child.exportAll: no @Roles']);
+      expect(await check(rootOf(Child))).toEqual([
+        'Child.exportAll: no @Roles',
+      ]);
     });
 
     it('lets an override without a route decorator hide the base route, like Nest does', async () => {
@@ -407,10 +483,17 @@ describe('every admin and seller route answers only to its role (rule C3)', () =
       }
       @Module({ controllers: [Desk] })
       class DeskModule {}
-      @Module({ imports: [DeskModule, RouterModule.register([{ path: 'admin', module: DeskModule }])] })
+      @Module({
+        imports: [
+          DeskModule,
+          RouterModule.register([{ path: 'admin', module: DeskModule }]),
+        ],
+      })
       class Root {}
       const found = await registeredRoutes(Root);
-      expect(found.find((r) => r.label === 'Desk.list')?.paths).toEqual(['admin/desk']);
+      expect(found.find((r) => r.label === 'Desk.list')?.paths).toEqual([
+        'admin/desk',
+      ]);
       expect(found.flatMap(violations)).toEqual(['Desk.list: no @Roles']);
     });
 
@@ -430,7 +513,13 @@ describe('every admin and seller route answers only to its role (rule C3)', () =
         imports: [
           Parent,
           NestedModule,
-          RouterModule.register([{ path: 'Seller', module: Parent, children: [{ path: 'orders', module: NestedModule }] }]),
+          RouterModule.register([
+            {
+              path: 'Seller',
+              module: Parent,
+              children: [{ path: 'orders', module: NestedModule }],
+            },
+          ]),
         ],
       })
       class Root {}
@@ -451,9 +540,9 @@ describe('every admin and seller route answers only to its role (rule C3)', () =
       class FakeSellerModule {}
       @Module({ imports: [FakeSellerModule, OrdersModule] })
       class Root {}
-      expect(await check(Root, new Map([[FakeSellerModule, 'seller' as const]]))).toEqual([
-        'Orders.list: no @Roles',
-      ]);
+      expect(
+        await check(Root, new Map([[FakeSellerModule, 'seller' as const]])),
+      ).toEqual(['Orders.list: no @Roles']);
     });
 
     it('follows global modules only when the space module imports them by name', async () => {
@@ -498,10 +587,9 @@ describe('every admin and seller route answers only to its role (rule C3)', () =
       }
       @Module({ imports: [FakeAdmin.register(), GlobalStats] })
       class Root {}
-      expect(await check(Root, new Map([[FakeAdmin, 'admin' as const]]))).toEqual([
-        'Audit.list: no @Roles',
-        'Reports.list: no @Roles',
-      ]);
+      expect(
+        await check(Root, new Map([[FakeAdmin, 'admin' as const]])),
+      ).toEqual(['Audit.list: no @Roles', 'Reports.list: no @Roles']);
     });
 
     it('covers registrations Nest resolves: forwardRef, dynamic and promised modules', async () => {
@@ -539,12 +627,17 @@ describe('every admin and seller route answers only to its role (rule C3)', () =
       @Module({
         imports: [
           forwardRef(() => HiddenModule),
-          Promise.resolve({ module: LaterModule, controllers: [Later] }) as never,
+          Promise.resolve({
+            module: LaterModule,
+            controllers: [Later],
+          }) as never,
           forwardRef(() => Dyn.register()),
         ],
       })
       class FakeSeller {}
-      expect(await check(FakeSeller, new Map([[FakeSeller, 'seller' as const]]))).toEqual([
+      expect(
+        await check(FakeSeller, new Map([[FakeSeller, 'seller' as const]])),
+      ).toEqual([
         'Extra.list: no @Roles',
         'Hidden.list: no @Roles',
         'Later.list: no @Roles',
@@ -568,13 +661,20 @@ describe('every admin and seller route answers only to its role (rule C3)', () =
         class FakeAdmin {}
         @Module({ imports: [Shared] })
         class FakeSeller {}
-        @Module({ imports: order === 'seller first' ? [FakeSeller, FakeAdmin] : [FakeAdmin, FakeSeller] })
+        @Module({
+          imports:
+            order === 'seller first'
+              ? [FakeSeller, FakeAdmin]
+              : [FakeAdmin, FakeSeller],
+        })
         class Root {}
         const owners = new Map<unknown, Space>([
           [FakeAdmin, 'admin'],
           [FakeSeller, 'seller'],
         ]);
-        expect(await check(Root, owners)).toEqual(['Reports.list: admin route opened to SELLER, ADMIN']);
+        expect(await check(Root, owners)).toEqual([
+          'Reports.list: admin route opened to SELLER, ADMIN',
+        ]);
       },
     );
 
@@ -608,7 +708,9 @@ describe('every admin and seller route answers only to its role (rule C3)', () =
       @Controller('seller/lost')
       class Lost {}
       const found = await registeredRoutes(rootOf());
-      expect(unregistered(new Map([[Lost, 'seller' as const]]), found)).toEqual(['Lost']);
+      expect(unregistered(new Map([[Lost, 'seller' as const]]), found)).toEqual(
+        ['Lost'],
+      );
     });
 
     it('matches paths case-insensitively', async () => {
@@ -684,11 +786,17 @@ describe('every admin and seller route answers only to its role (rule C3)', () =
       @Module({ controllers: [Mounted] })
       class MountedModule {}
       @Module({
-        imports: [MountedModule, RouterModule.register([{ path: ':space', module: MountedModule }])],
+        imports: [
+          MountedModule,
+          RouterModule.register([{ path: ':space', module: MountedModule }]),
+        ],
         controllers: [Param],
       })
       class Root {}
-      expect(await check(Root)).toEqual(['Mounted.ping: no @Roles', 'Param.ping: no @Roles']);
+      expect(await check(Root)).toEqual([
+        'Mounted.ping: no @Roles',
+        'Param.ping: no @Roles',
+      ]);
     });
 
     it('checks an empty path array as the bare path, on the controller and the handler', async () => {

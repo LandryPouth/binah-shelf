@@ -99,30 +99,45 @@ export async function main(
 ): Promise<number> {
   const allowUnverified = argv.includes('--unverified');
   const allowDowngrade = argv.includes('--allow-downgrade');
-  const positional = argv.filter((arg) => arg !== '--unverified' && arg !== '--allow-downgrade');
+  const positional = argv.filter(
+    (arg) => arg !== '--unverified' && arg !== '--allow-downgrade',
+  );
   const [kind, email] = positional;
   const role = kind ? GRANTABLE.get(kind) : undefined;
   if (!role || !email || positional.length !== 2 || email.startsWith('-')) {
-    log('Usage: grant-role <admin|seller|reader> <email> [--unverified] [--allow-downgrade]');
+    log(
+      'Usage: grant-role <admin|seller|reader> <email> [--unverified] [--allow-downgrade]',
+    );
     return 2;
   }
   const table = typeof db === 'function' ? db() : db;
-  const result = await grantRole(table, email, role, { allowUnverified, allowDowngrade });
+  const result = await grantRole(table, email, role, {
+    allowUnverified,
+    allowDowngrade,
+  });
   if (!result.ok && result.reason === 'unknown-email') {
     log('No account with this email: nothing changed.');
     return 1;
   }
   if (!result.ok && result.reason === 'downgrade') {
-    log(`Refused: ${accountLine(result.account)}. ${result.account.role} → ${role} lowers the role.`);
+    log(
+      `Refused: ${accountLine(result.account)}. ${result.account.role} → ${role} lowers the role.`,
+    );
     log('If this is intended, add --allow-downgrade.');
     return 1;
   }
   if (!result.ok) {
-    log(`Refused: ${accountLine(result.account)}. ADMIN needs a verified email.`);
-    log('If you created this account yourself, check the date above, then add --unverified.');
+    log(
+      `Refused: ${accountLine(result.account)}. ADMIN needs a verified email.`,
+    );
+    log(
+      'If you created this account yourself, check the date above, then add --unverified.',
+    );
     return 1;
   }
-  log(`Role ${result.account.role} → ${role} granted to ${accountLine(result.account, false)}.`);
+  log(
+    `Role ${result.account.role} → ${role} granted to ${accountLine(result.account, false)}.`,
+  );
   return 0;
 }
 
@@ -131,7 +146,10 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   // Built only once the arguments are valid (see `main`).
   let prisma: InstanceType<typeof PrismaService> | undefined;
   try {
-    process.exitCode = await main(process.argv.slice(2), () => (prisma = new PrismaService()));
+    process.exitCode = await main(
+      process.argv.slice(2),
+      () => (prisma = new PrismaService()),
+    );
   } finally {
     await prisma?.$disconnect();
   }

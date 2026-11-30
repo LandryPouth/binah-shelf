@@ -17,7 +17,11 @@ interface ServedRoute {
 
 /** The slice of an Express 5 application (`router@2`) this test reads. */
 interface ExpressApp {
-  router?: { stack: Array<{ route?: { path: string | string[]; methods: Record<string, boolean> } }> };
+  router?: {
+    stack: Array<{
+      route?: { path: string | string[]; methods: Record<string, boolean> };
+    }>;
+  };
 }
 
 /**
@@ -29,13 +33,18 @@ interface ExpressApp {
 function servedRoutes(app: INestApplication): ServedRoute[] {
   const express = app.getHttpAdapter().getInstance() as ExpressApp;
   if (!Array.isArray(express.router?.stack))
-    throw new Error('the HTTP adapter has no Express router stack: the route enumeration needs updating');
+    throw new Error(
+      'the HTTP adapter has no Express router stack: the route enumeration needs updating',
+    );
   return express.router.stack.flatMap(({ route }) =>
     route
       ? [route.path]
           .flat()
           .flatMap((path) =>
-            Object.keys(route.methods).map((m) => ({ method: m === '_all' ? null : m.toUpperCase(), path })),
+            Object.keys(route.methods).map((m) => ({
+              method: m === '_all' ? null : m.toUpperCase(),
+              path,
+            })),
           )
       : [],
   );
@@ -54,7 +63,9 @@ describe('every served /v1/admin and /v1/seller route refuses the signed-out and
   let routes: ServedRoute[] = [];
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    const moduleRef = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
     app = configureApp(moduleRef.createNestApplication());
     await app.init();
     prisma = app.get(PrismaService);
@@ -85,19 +96,31 @@ describe('every served /v1/admin and /v1/seller route refuses the signed-out and
   it('answers 401 signed out and 403 to a reader, on every one of them', async () => {
     const register = await request(app.getHttpServer())
       .post(`/${API_PREFIX}/auth/register`)
-      .send({ name: 'reader', email: `${PREFIX}${randomUUID().slice(0, 8)}@example.com`, password: 'lecture8' })
+      .send({
+        name: 'reader',
+        email: `${PREFIX}${randomUUID().slice(0, 8)}@example.com`,
+        password: 'lecture8',
+      })
       .expect(201);
     const raw = register.headers['set-cookie'] as unknown;
-    const cookie = (Array.isArray(raw) ? (raw as string[]) : [String(raw)]).map((c) => c.split(';')[0]).join('; ');
+    const cookie = (Array.isArray(raw) ? (raw as string[]) : [String(raw)])
+      .map((c) => c.split(';')[0])
+      .join('; ');
 
     const seen: string[] = [];
     for (const route of routes) {
       const method = (route.method ?? 'GET').toLowerCase() as 'get';
       const url = concrete(route.path);
       const anonymous = await request(app.getHttpServer())[method](url);
-      const reader = await request(app.getHttpServer())[method](url).set('Cookie', cookie);
-      seen.push(`${route.method ?? 'ALL'} ${route.path}: ${anonymous.status} / ${reader.status}`);
+      const reader = await request(app.getHttpServer())
+        [method](url)
+        .set('Cookie', cookie);
+      seen.push(
+        `${route.method ?? 'ALL'} ${route.path}: ${anonymous.status} / ${reader.status}`,
+      );
     }
-    expect(seen).toEqual(routes.map((r) => `${r.method ?? 'ALL'} ${r.path}: 401 / 403`));
+    expect(seen).toEqual(
+      routes.map((r) => `${r.method ?? 'ALL'} ${r.path}: 401 / 403`),
+    );
   });
 });

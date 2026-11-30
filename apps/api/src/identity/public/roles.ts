@@ -8,10 +8,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import {
-  ApiForbiddenResponse,
-  ApiUnauthorizedResponse,
-} from '@nestjs/swagger';
+import { ApiForbiddenResponse, ApiUnauthorizedResponse } from '@nestjs/swagger';
 import { AuthenticationGuard } from '@nestjs/authentication';
 import { ApiError, ApiErrorDto } from '../../common/errors/api-error.js';
 import type { SessionUser, UserRole } from './session-user.js';
@@ -37,7 +34,10 @@ export function Roles(...roles: [UserRole, ...UserRole[]]) {
   return applyDecorators(
     SetMetadata(ROLES_KEY, roles),
     UseGuards(...ROLE_GUARDS),
-    ApiUnauthorizedResponse({ type: ApiErrorDto, description: 'UNAUTHENTICATED' }),
+    ApiUnauthorizedResponse({
+      type: ApiErrorDto,
+      description: 'UNAUTHENTICATED',
+    }),
     ApiForbiddenResponse({ type: ApiErrorDto, description: 'FORBIDDEN' }),
   );
 }
@@ -55,8 +55,9 @@ export class RolesGuard implements CanActivate {
       ROLES_KEY,
       [context.getHandler(), context.getClass()],
     );
-    const user = context.switchToHttp().getRequest<{ user?: SessionUser | null }>()
-      .user;
+    const user = context
+      .switchToHttp()
+      .getRequest<{ user?: SessionUser | null }>().user;
     if (!required?.length || !user || !required.includes(user.role))
       throw new ApiError(
         HttpStatus.FORBIDDEN,

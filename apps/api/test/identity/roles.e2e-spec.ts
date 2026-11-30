@@ -74,7 +74,10 @@ describe('roles (rule C3): the API decides who reaches the seller and admin spac
       .set('Cookie', reader.cookie)
       .expect(403);
     expect(forbidden.body.error.code).toBe('FORBIDDEN');
-    await http().get('/v1/seller/ping').set('Cookie', reader.cookie).expect(403);
+    await http()
+      .get('/v1/seller/ping')
+      .set('Cookie', reader.cookie)
+      .expect(403);
 
     const anonymous = await http().get('/v1/admin/ping').expect(401);
     expect(anonymous.body.error.code).toBe('UNAUTHENTICATED');
@@ -106,13 +109,22 @@ describe('roles (rule C3): the API decides who reaches the seller and admin spac
     await http().get('/v1/admin/ping').set('Cookie', reader.cookie).expect(403);
 
     // Signed up by email, not yet confirmed (02-04): ADMIN is refused without the override.
-    const refused = await grantRole(prisma, reader.email.toUpperCase(), 'ADMIN');
+    const refused = await grantRole(
+      prisma,
+      reader.email.toUpperCase(),
+      'ADMIN',
+    );
     expect(refused).toMatchObject({ ok: false, reason: 'unverified-email' });
     await http().get('/v1/admin/ping').set('Cookie', reader.cookie).expect(403);
 
-    const granted = await grantRole(prisma, reader.email.toUpperCase(), 'ADMIN', {
-      allowUnverified: true,
-    });
+    const granted = await grantRole(
+      prisma,
+      reader.email.toUpperCase(),
+      'ADMIN',
+      {
+        allowUnverified: true,
+      },
+    );
     expect(granted).toMatchObject({
       ok: true,
       account: { id: expect.any(String), emailVerifiedAt: null },
