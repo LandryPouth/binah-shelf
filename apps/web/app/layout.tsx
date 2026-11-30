@@ -8,6 +8,7 @@ import { GlobalOverlays } from "@/components/overlays/global-overlays";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { SessionRefresh } from "@/components/auth/session-refresh";
 import { canRefreshSession, getSessionUser } from "@/lib/session";
+import { getSocialProviders } from "@/lib/social-providers";
 
 // The three typefaces of docs/design/tokens.md, exposed as the CSS variables that
 // packages/ui maps to `font-sans`, `font-serif` and `font-mono`.
@@ -23,7 +24,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [locale, user] = await Promise.all([getLocale(), getSessionUser()]);
+  const [locale, user, providers] = await Promise.all([getLocale(), getSessionUser(), getSocialProviders()]);
   // The 15-minute access cookie is gone but the session may live on: renew it quietly.
   const renew = await canRefreshSession(user);
   return (
@@ -31,7 +32,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         <ClientMessages segment="root">
           {children}
-          <GlobalOverlays signedIn={user !== null} />
+          <GlobalOverlays signedIn={user !== null} providers={providers} />
           {renew ? <SessionRefresh /> : null}
         </ClientMessages>
         {/* One toaster for the whole app (packages/ui sonner.tsx). */}

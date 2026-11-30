@@ -5,13 +5,11 @@ import {
   Headers,
   HttpCode,
   HttpStatus,
-  Inject,
   Post,
   Req,
   Res,
   UseGuards,
 } from '@nestjs/common';
-import { HttpAdapterHost } from '@nestjs/core';
 import { Throttle } from '@nestjs/throttler';
 import {
   ApiAcceptedResponse,
@@ -26,13 +24,7 @@ import {
 } from '@nestjs/swagger';
 import { clientIp } from '../common/client-ip.js';
 import { ApiError, ApiErrorDto } from '../common/errors/api-error.js';
-import {
-  ACCESS_COOKIE,
-  readCookie,
-  REFRESH_COOKIE,
-  SESSION_HINT_COOKIE,
-  sessionCookies,
-} from './auth-cookies.js';
+import { readCookie, REFRESH_COOKIE, SESSION_HINT_COOKIE } from './auth-cookies.js';
 import {
   ConfirmEmailDto,
   ForgotPasswordDto,
@@ -41,24 +33,18 @@ import {
 import { AccountEmails } from './account-emails.service.js';
 import { LoginDto, RegisterDto, SessionUserDto } from './auth.dto.js';
 import { AuthService, type SignedIn } from './auth.service.js';
-import type { IdentityConfig } from './identity.config.js';
-import { IDENTITY_CONFIG } from './identity.tokens.js';
 import { CurrentUser, JwtAuthGuard, type SessionUser } from './public/index.js';
+import { SessionResponses } from './session-responses.js';
 
 /** Sign-up and sign-in by email. The tokens travel only in httpOnly cookies, never in a body. */
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
-  private readonly cookies: ReturnType<typeof sessionCookies>;
-
   constructor(
     private readonly auth: AuthService,
     private readonly emails: AccountEmails,
-    private readonly adapterHost: HttpAdapterHost,
-    @Inject(IDENTITY_CONFIG) config: IdentityConfig,
-  ) {
-    this.cookies = sessionCookies(config.secureCookies);
-  }
+    private readonly responses: SessionResponses,
+  ) {}
 
   @Post('register')
   @ApiCreatedResponse({
@@ -250,32 +236,11 @@ export class AuthController {
     return user as SessionUserDto;
   }
 
-  private answer(res: unknown, { user, tokens }: SignedIn): SessionUserDto {
-    const adapter = this.adapterHost.httpAdapter;
-    adapter.setCookie(
-      res,
-      ACCESS_COOKIE,
-      tokens.accessToken,
-      this.cookies.access,
-    );
-    adapter.setCookie(
-      res,
-      REFRESH_COOKIE,
-      tokens.refreshToken,
-      this.cookies.refresh,
-    );
-    adapter.setCookie(res, SESSION_HINT_COOKIE, '1', this.cookies.hint);
-    return user as SessionUserDto;
+  private answer(res: unknown, signedIn: SignedIn): SessionUserDto {
+    return this.responses.signedIn(res, signedIn);
   }
 
-  /** Clears each cookie on the path it was set on, or the browser keeps it. */
   private clear(res: unknown): void {
-    const adapter = this.adapterHost.httpAdapter;
-    const { maxAge: _a, ...access } = this.cookies.access;
-    const { maxAge: _r, ...refresh } = this.cookies.refresh;
-    const { maxAge: _h, ...hint } = this.cookies.hint;
-    adapter.clearCookie(res, ACCESS_COOKIE, access);
-    adapter.clearCookie(res, REFRESH_COOKIE, refresh);
-    adapter.clearCookie(res, SESSION_HINT_COOKIE, hint);
+    this.responses.clear(res);
   }
 }

@@ -1,17 +1,29 @@
 import { redirect } from "next/navigation";
 import type { ModalName } from "./overlays";
 import { safeNext } from "./safe-next";
+import { socialNotice } from "./social";
 import { getSessionUser } from "./session";
 
 /**
  * `/login` and `/signup` are not pages: signing in happens in a modal over the site.
  * An old link, or a private page sending a visitor to sign in, lands on the home page
- * with the modal open and `next` kept. Already signed in: straight to `next`.
+ * with the modal open and `next` kept (and `social`/`provider`, the reason a Google or
+ * Facebook sign-in came back). Already signed in: straight to `next`.
  */
-export async function toAuthModal(modal: ModalName, searchParams: Promise<{ next?: string | string[] }>): Promise<never> {
-  const next = safeNext((await searchParams).next);
+export async function toAuthModal(
+  modal: ModalName,
+  searchParams: Promise<{ next?: string | string[]; social?: string | string[]; provider?: string | string[] }>,
+): Promise<never> {
+  const query = await searchParams;
+  const next = safeNext(query.next);
   if (await getSessionUser()) redirect(next);
   const params = new URLSearchParams({ modal });
   if (next !== "/") params.set("next", next);
+  // A Google or Facebook sign-in sent back here by the API: the modal says why.
+  const notice = socialNotice(query.social, query.provider);
+  if (notice) {
+    params.set("social", notice.failure);
+    params.set("provider", notice.provider);
+  }
   redirect(`/?${params.toString()}`);
 }

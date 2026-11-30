@@ -88,6 +88,28 @@ model User {
   /// émis avant n'est plus accepté, en plus des sessions révoquées.
   credentialsChangedAt DateTime?
   oneTimeTokens   OneTimeToken[]
+  socialAccounts  SocialAccount[]
+}
+
+/// Les services de connexion proposés (story 02-05).
+enum SocialProvider {
+  google
+  facebook
+}
+
+/// Un compte Google ou Facebook relié à un compte Binah Shelf : un seul par service et
+/// par compte, et un identifiant de service ne sert qu'un compte (pas de bascule muette).
+model SocialAccount {
+  id             String         @id @default(uuid()) @db.Uuid
+  userId         String         @db.Uuid
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider       SocialProvider
+  /// L'identifiant du compte chez le service (`sub` de Google, `id` de Facebook).
+  providerUserId String
+  createdAt      DateTime       @default(now())
+
+  @@unique([provider, providerUserId])
+  @@unique([userId, provider])
 }
 
 /// Ce à quoi sert un lien envoyé par email (story 02-04).

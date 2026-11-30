@@ -12,7 +12,7 @@ A reader signs in with one tap through Google or Facebook, as on Bethl (rule C1)
 - `SocialAccount` (provider, providerUserId unique per provider, userId), one migration. After the callback, the account is found or created in this order:
   1. a known `(provider, providerUserId)` signs that user in;
   2. otherwise, an existing user with the same email is linked, **only if the provider says the email is verified**;
-  3. otherwise a new user is created (no password, `emailVerifiedAt` set when the provider verified it).
+  3. otherwise a new user is created (no password, its address verified). An address the provider does not vouch for (Facebook's, always) is first confirmed through the link below (decision of 30/11/2026, plan.md).
 - Then the same cookies as 02-01, and a redirect to the `next` kept in the state (same-site paths only).
 - A provider without an email (Facebook allows that) → a page asks for an email, then confirms it through the 02-04 link before linking.
 - Configuration:
@@ -23,12 +23,12 @@ A reader signs in with one tap through Google or Facebook, as on Bethl (rule C1)
 
 ## Acceptance Criteria
 
-- [ ] Given Google configured and a mocked provider returning a verified email unknown to Binah, when the callback completes, then a user is created without a password, signed in with the session cookies, and redirected to `next`.
-- [ ] Given an existing email account and a mocked Google profile with the same verified email, when the callback completes, then the `SocialAccount` is linked to that user (no second user) and they are signed in.
-- [ ] Given a mocked profile whose email is **not** verified and matches an existing account, when the callback completes, then no link is made: the reader is asked to sign in with their password first.
-- [ ] Given a callback whose `state` does not match the cookie, when it arrives, then the API refuses it and the reader lands on `/login` with « La connexion avec Google n'a pas abouti ».
-- [ ] Given no provider keys in `.env`, when `/login` renders, then no social button is shown and `GET /v1/auth/social/google` answers 404.
-- [ ] Given Google configured, when `/login` renders at 390 px and 1440 px, then the « Continuer avec Google » button matches the Connexion boards.
+- [x] Given Google configured and a mocked provider returning a verified email unknown to Binah, when the callback completes, then a user is created without a password, signed in with the session cookies, and redirected to `next`.
+- [x] Given an existing email account and a mocked Google profile with the same verified email, when the callback completes, then the `SocialAccount` is linked to that user (no second user) and they are signed in.
+- [x] Given a mocked profile whose email is **not** verified and matches an existing account, when the callback completes, then no link is made: the reader is asked to sign in with their password first.
+- [x] Given a callback whose `state` does not match the cookie, when it arrives, then the API refuses it and the reader lands on `/login` with « La connexion avec Google n'a pas abouti ».
+- [x] Given no provider keys in `.env`, when `/login` renders, then no social button is shown and `GET /v1/auth/social/google` answers 404.
+- [x] Given Google configured, when `/login` renders at 390 px and 1440 px, then the « Continuer avec Google » button matches the Connexion boards.
 
 ## Edge Cases
 
