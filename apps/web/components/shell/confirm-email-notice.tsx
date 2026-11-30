@@ -1,8 +1,9 @@
 "use client";
 
-import { MailIcon, XIcon } from "lucide-react";
+import { NoticePill } from "@binah/ui/components/states";
+import { MailIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { resendConfirmation } from "@/lib/account-emails-client";
 
 const DISMISSED_KEY = "binah:confirm-email-dismissed";
@@ -21,11 +22,20 @@ function readDismissed(): boolean {
   }
 }
 
+/** After the reminder closes, focus goes to the page rather than falling to the body. */
+function focusPage() {
+  const page = document.getElementById("contenu");
+  if (!page) return;
+  if (!page.hasAttribute("tabindex")) page.setAttribute("tabindex", "-1");
+  page.focus({ preventScroll: true });
+}
+
 /**
  * The quiet reminder of the signed-in pages while the address is not confirmed (story
- * 02-04): one line, « Renvoyer le lien », and a close button that hides it for this
- * browser session. Not a warning: nothing is blocked until the first order (epic 07).
- * The server stops rendering it once `/v1/auth/me` says `emailVerified`.
+ * 02-04): the dark pill of the `Etats` board, « Renvoyer le lien », and a close button
+ * that hides it for this browser session. Not a warning: nothing is blocked until the
+ * first order (epic 07). The server stops rendering it once `/v1/auth/me` says
+ * `emailVerified`.
  */
 export function ConfirmEmailNotice() {
   const t = useTranslations("accountEmails");
@@ -33,6 +43,12 @@ export function ConfirmEmailNotice() {
   const stored = useSyncExternalStore(subscribe, readDismissed, () => false);
   const [closed, setClosed] = useState(false);
   const [state, setState] = useState<"idle" | "pending" | "sent" | "rateLimited" | "failed">("idle");
+  const closeRef = useRef<HTMLButtonElement>(null);
+
+  // « Renvoyer le lien » had focus and is gone once sent: focus the close button beside it.
+  useEffect(() => {
+    if (state === "sent") closeRef.current?.focus();
+  }, [state]);
 
   if (stored || closed) return null;
 
@@ -50,39 +66,29 @@ export function ConfirmEmailNotice() {
       // Storage refused: hidden until the next page load.
     }
     for (const listener of listeners) listener();
+    focusPage();
   }
 
+  const message =
+    state === "sent"
+      ? t("notice.sent")
+      : state === "rateLimited"
+        ? t("errors.rateLimited")
+        : state === "failed"
+          ? t("notice.failed")
+          : t("notice.message");
   return (
-    <aside
-      aria-label={t("notice.message")}
-      data-slot="confirm-email-notice"
-      className="mb-6 flex items-center gap-3 border-b border-line pb-2 text-[13.5px] text-ink-2 desktop:mb-8"
-    >
-      <MailIcon aria-hidden className="size-4 shrink-0 text-muted" />
-      <output className="block min-w-0 flex-1">
-        {state === "sent" ? t("notice.sent") : t("notice.message")}
-        {state === "rateLimited" ? <span className="text-danger"> · {t("errors.rateLimited")}</span> : null}
-        {state === "failed" ? <span className="text-danger"> · {t("errors.failed")}</span> : null}
-      </output>
-      {state === "sent" ? null : (
-        <button
-          type="button"
-          onClick={resend}
-          disabled={state === "pending"}
-          aria-busy={state === "pending" || undefined}
-          className="min-h-11 shrink-0 cursor-pointer rounded-button px-2 font-medium text-accent-strong underline-offset-2 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:opacity-60"
-        >
-          {t("notice.resend")}
-        </button>
-      )}
-      <button
-        type="button"
-        onClick={dismiss}
-        aria-label={t("notice.dismiss")}
-        className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-button text-muted hover:text-ink focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-      >
-        <XIcon aria-hidden className="size-4" />
-      </button>
-    </aside>
+    <NoticePill
+      label={t("notice.message")}
+      icon={<MailIcon aria-hidden className="size-[18px] shrink-0 max-[379px]:hidden" />}
+      message={message}
+      action={
+        state === "sent" || state === "rateLimited"
+          ? undefined
+          : { label: t("notice.resend"), onClick: resend, busy: state === "pending" }
+      }
+      dismiss={{ label: t("notice.dismiss"), onClick: dismiss, ref: closeRef }}
+      className="desktop:max-w-[520px]"
+    />
   );
 }

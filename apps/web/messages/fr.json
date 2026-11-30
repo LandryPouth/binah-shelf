@@ -249,6 +249,15 @@
     }
   },
   "accountEmails": {
+    "page": {
+      "logo": "Binah Shelf, accueil",
+      "withoutAccount": "Continuer sans compte",
+      "home": "Retour à l’accueil"
+    },
+    "link": {
+      "invalidTitle": "Ce lien",
+      "invalidTitleEm": "n’est plus valable."
+    },
     "forgot": {
       "title": "Mot de passe",
       "titleEm": "oublié ?",
@@ -267,16 +276,18 @@
       "doneTitle": "Mot de passe",
       "doneTitleEm": "changé.",
       "done": "Connectez-vous avec votre nouveau mot de passe.",
-      "login": "Se connecter"
+      "login": "Se connecter",
+      "invalid": "Il a déjà servi, il a expiré ou il est incomplet. Demandez-en un nouveau : il arrive en quelques secondes."
     },
     "confirm": {
-      "pendingTitle": "Un instant,",
-      "pendingTitleEm": "on confirme votre adresse…",
+      "title": "Confirmer",
+      "titleEm": "votre adresse.",
+      "intro": "Un clic, et cette adresse est confirmée comme la vôtre. Vous n’avez pas créé de compte Binah Shelf ? Fermez simplement cette page.",
+      "submit": "Confirmer mon adresse",
+      "retry": "Réessayer",
       "doneTitle": "Adresse",
       "doneTitleEm": "confirmée.",
       "done": "Merci. Vous pourrez commander dès que vous le souhaitez.",
-      "invalidTitle": "Ce lien",
-      "invalidTitleEm": "n’est plus valable.",
       "invalid": "Il a déjà servi ou il a expiré. Connectez-vous pour en recevoir un nouveau.",
       "home": "Continuer vers l’accueil"
     },
@@ -284,7 +295,8 @@
       "message": "Confirmez votre adresse email",
       "resend": "Renvoyer le lien",
       "sent": "Lien envoyé. Regardez votre boîte mail.",
-      "dismiss": "Masquer le rappel"
+      "dismiss": "Masquer le rappel",
+      "failed": "Envoi impossible. Réessayez."
     },
     "errors": {
       "email": "Saisissez une adresse email valide.",

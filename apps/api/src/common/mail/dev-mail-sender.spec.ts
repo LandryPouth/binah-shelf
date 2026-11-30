@@ -29,9 +29,21 @@ describe('DevMailSender', () => {
 
 describe('createMailSender', () => {
   it('Resend when the key is set; the dev sink without it in development and tests', () => {
-    expect(createMailSender({ NODE_ENV: 'production', RESEND_API_KEY: 're_x' })).toBeInstanceOf(ResendMailSender);
+    expect(
+      createMailSender({ NODE_ENV: 'production', RESEND_API_KEY: 're_x', EMAIL_FROM: 'Binah Shelf <bonjour@example.com>' }),
+    ).toBeInstanceOf(ResendMailSender);
     expect(createMailSender({ NODE_ENV: 'development' })).toBeInstanceOf(DevMailSender);
     expect(createMailSender({ NODE_ENV: 'test', RESEND_API_KEY: '  ' })).toBeInstanceOf(DevMailSender);
+  });
+
+  it('production refuses to start without EMAIL_FROM: no fallback to the sandbox sender', () => {
+    expect(() => createMailSender({ NODE_ENV: 'production', RESEND_API_KEY: 're_x' })).toThrow(/EMAIL_FROM is missing/);
+    expect(() => createMailSender({ RESEND_API_KEY: 're_x', EMAIL_FROM: ' ' })).toThrow(/EMAIL_FROM is missing/);
+    expect(
+      createMailSender({ NODE_ENV: 'production', RESEND_API_KEY: 're_x', EMAIL_FROM: 'Binah Shelf <bonjour@example.com>' }),
+    ).toBeInstanceOf(ResendMailSender);
+    // Development may still try a key with Resend's sandbox sender.
+    expect(createMailSender({ NODE_ENV: 'development', RESEND_API_KEY: 're_x' })).toBeInstanceOf(ResendMailSender);
   });
 
   it('production refuses to start without a key', () => {

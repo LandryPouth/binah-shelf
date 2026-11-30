@@ -15,6 +15,8 @@ export function ForgotPasswordForm() {
   const t = useTranslations("accountEmails");
   const id = useId();
   const [error, setError] = useState<AccountEmailError>();
+  // Each try mounts a new alert, so the same error is announced again.
+  const [attempt, setAttempt] = useState(0);
   const [pending, setPending] = useState(false);
   const [sent, setSent] = useState(false);
 
@@ -25,6 +27,7 @@ export function ForgotPasswordForm() {
     setPending(true);
     const outcome = await requestPasswordReset(typeof email === "string" ? email : "");
     setPending(false);
+    setAttempt((n) => n + 1);
     if (outcome.ok) setSent(true);
     else setError(outcome.error);
   }
@@ -39,7 +42,7 @@ export function ForgotPasswordForm() {
 
   if (sent)
     return (
-      <AccountEmailFrame title={t("forgot.sentTitle")} titleEm={t("forgot.sentTitleEm")}>
+      <AccountEmailFrame title={t("forgot.sentTitle")} titleEm={t("forgot.sentTitleEm")} focusTitle>
         <output className="block text-[15px] leading-relaxed text-ink-2">
           {t("forgot.sent")}
         </output>
@@ -63,10 +66,11 @@ export function ForgotPasswordForm() {
           autoComplete="email"
           aria-invalid={fieldError || undefined}
           aria-describedby={fieldError ? `${id}-error` : undefined}
+          onChange={() => setError(undefined)}
           className={fieldClass}
         />
         {error ? (
-          <p id={`${id}-error`} role="alert" className="mt-1.5 text-[13px] text-danger">
+          <p key={attempt} id={`${id}-error`} role="alert" className="mt-1.5 text-[13px] text-danger">
             {/* check-messages-ignore: AccountEmailError is the union of the keys of accountEmails.errors (lib/account-emails-client.ts) */}
             {t(`errors.${error}`)}
           </p>

@@ -1,4 +1,5 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { StrictMode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithIntl } from "./intl";
 
@@ -12,6 +13,7 @@ vi.mock("next/navigation", () => ({
 const { ForgotPasswordForm } = await import("@/components/account/forgot-password-form");
 const { ResetPasswordForm } = await import("@/components/account/reset-password-form");
 const { ConfirmEmail } = await import("@/components/account/confirm-email");
+const { resetPassword } = await import("@/lib/account-emails-client");
 
 const fetchMock = vi.fn<typeof fetch>();
 const answer = (status: number, body: unknown = {}) =>
@@ -27,7 +29,11 @@ beforeEach(() => {
   fetchMock.mockReset();
   refresh.mockReset();
   vi.stubGlobal("fetch", fetchMock);
+  window.history.replaceState(null, "", "/");
 });
+
+/** The address bar as the emailed link opens it. */
+const openLink = (path: string) => window.history.replaceState(null, "", path);
 
 describe("/forgot-password", () => {
   it("sends the address and answers the same « regardez votre boîte mail » for any of them", async () => {
@@ -40,6 +46,26 @@ describe("/forgot-password", () => {
     ).toBeInTheDocument();
     expect(fetchMock.mock.calls[0]![0]).toBe("/api/v1/auth/password/forgot");
     expect(sentBody()).toEqual({ email: "aicha@example.com" });
+    // The form is gone: focus moves to the new title, which screen readers then read.
+    expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+  });
+
+  it("clears the error once the address is edited, and says the same error again on the next try", async () => {
+    renderWithIntl(<ForgotPasswordForm />);
+    const field = screen.getByLabelText("Email");
+    fireEvent.change(field, { target: { value: "pas-un-email" } });
+    fireEvent.click(screen.getByRole("button", { name: "Recevoir le lien" }));
+    const first = await screen.findByRole("alert");
+    fireEvent.change(field, { target: { value: "pas-un-email-non-plus" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(field).not.toHaveAttribute("aria-invalid");
+    fireEvent.click(screen.getByRole("button", { name: "Recevoir le lien" }));
+    const second = await screen.findByRole("alert");
+    expect(second).toHaveTextContent("Saisissez une adresse email valide.");
+    // Sent again unchanged: a new alert node, so assistive technologies announce it again.
+    fireEvent.click(screen.getByRole("button", { name: "Recevoir le lien" }));
+    await waitFor(() => expect(screen.getByRole("alert")).not.toBe(second));
+    expect(first).not.toBe(second);
   });
 
   it("checks the address first, and says when the limit is reached", async () => {
@@ -84,20 +110,89 @@ describe("/reset-password", () => {
   });
 });
 
-describe("/confirm-email", () => {
-  it("confirms on arrival, once, and refreshes the page so the reminder goes", async () => {
+describe("/reset-password, the link", () => {
+  it("a link without its token says at once it is no longer valid, and offers a new one", async () => {
+    renderWithIntl(<ResetPasswordForm token="" />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Ce lien n’est plus valable.");
+    expect(screen.getByRole("link", { name: "Demander un nouveau lien" })).toHaveAttribute("href", "/forgot-password");
+    expect(screen.queryByLabelText("Mot de passe")).toBeNull();
+    expect(await resetPassword("", "nouveau8")).toEqual({ ok: false, error: "linkInvalid" });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("drops the token from the address bar once read, and still sends it", async () => {
+    openLink("/reset-password?token=tok_456");
+    renderWithIntl(<ResetPasswordForm token="tok_456" />);
+    expect(window.location.pathname).toBe("/reset-password");
+    expect(window.location.search).toBe("");
     answer(204);
+    fireEvent.change(screen.getByLabelText("Mot de passe"), { target: { value: "nouveau8" } });
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer le mot de passe" }));
+    await screen.findByText("Connectez-vous avec votre nouveau mot de passe.");
+    expect(sentBody()).toEqual({ token: "tok_456", password: "nouveau8" });
+    expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+  });
+});
+
+describe("/confirm-email", () => {
+  it("does nothing on arrival: a link scanner opening the page confirms nothing", async () => {
+    openLink("/confirm-email?token=confirm_ok");
     renderWithIntl(<ConfirmEmail token="confirm_ok" />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Confirmer votre adresse.");
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+    // The token leaves the address bar (history, shared screens) once read.
+    expect(window.location.search).toBe("");
+  });
+
+  it("« Confirmer mon adresse » sends one request, even clicked twice under StrictMode, then refreshes the page", async () => {
+    answer(204);
+    renderWithIntl(
+      <StrictMode>
+        <ConfirmEmail token="confirm_ok" />
+      </StrictMode>,
+    );
+    const button = screen.getByRole("button", { name: "Confirmer mon adresse" });
+    // Two clicks in the same frame, before React disables the button.
+    act(() => {
+      button.click();
+      button.click();
+    });
+    fireEvent.click(button);
     expect(await screen.findByText("Merci. Vous pourrez commander dès que vous le souhaitez.")).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0]![0]).toBe("/api/v1/auth/email/confirm");
     expect(sentBody()).toEqual({ token: "confirm_ok" });
-    expect(refresh).toHaveBeenCalled();
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
   });
 
   it("a used or expired link says so", async () => {
     answer(400, { error: { code: "CONFIRM_TOKEN_INVALID" } });
     renderWithIntl(<ConfirmEmail token="confirm_spent" />);
+    fireEvent.click(screen.getByRole("button", { name: "Confirmer mon adresse" }));
     expect(await screen.findByText(/Il a déjà servi ou il a expiré/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Ce lien n’est plus valable.");
     await waitFor(() => expect(refresh).not.toHaveBeenCalled());
+  });
+
+  it("a link without its token says at once it is no longer valid", () => {
+    renderWithIntl(<ConfirmEmail token="" />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Ce lien n’est plus valable.");
+    expect(screen.queryByRole("button", { name: "Confirmer mon adresse" })).toBeNull();
+  });
+
+  it("a network failure is not an expired link: it says so and lets the reader try again", async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    renderWithIntl(<ConfirmEmail token="confirm_ok" />);
+    fireEvent.click(screen.getByRole("button", { name: "Confirmer mon adresse" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("La demande n’a pas abouti.");
+    expect(screen.queryByText(/Il a déjà servi/)).toBeNull();
+    answer(204);
+    fireEvent.click(screen.getByRole("button", { name: "Réessayer" }));
+    expect(await screen.findByText("Merci. Vous pourrez commander dès que vous le souhaitez.")).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

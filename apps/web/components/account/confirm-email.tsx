@@ -4,60 +4,74 @@ import { Button } from "@binah/ui/components/button";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
-import { confirmEmail, type Outcome } from "@/lib/account-emails-client";
+import { useRef, useState } from "react";
+import { confirmEmail } from "@/lib/account-emails-client";
 import { routes } from "@/lib/navigation";
-import { AccountEmailFrame, submitClass } from "./account-email-frame";
+import { AccountEmailFrame, submitClass, useDropTokenFromAddress } from "./account-email-frame";
+
+type State = "idle" | "pending" | "done" | "invalid" | "failed";
 
 /**
- * One request per token and per page load: React's development double effect, or a
- * re-render, must not spend the link twice (the second answer would say « expired »).
+ * `/confirm-email?token=…`: the address is confirmed by « Confirmer mon adresse », never
+ * on arrival, so a mail scanner opening the link (and running its scripts) confirms
+ * nothing. One request per click; a network failure offers to try again, it is not an
+ * expired link.
  */
-const attempts = new Map<string, Promise<Outcome>>();
-function confirmOnce(token: string): Promise<Outcome> {
-  let attempt = attempts.get(token);
-  if (!attempt) {
-    attempt = confirmEmail(token);
-    attempts.set(token, attempt);
-  }
-  return attempt;
-}
-
-/** `/confirm-email?token=…`: confirms on arrival, then says so. */
 export function ConfirmEmail({ token }: { token: string }) {
-  const t = useTranslations("accountEmails.confirm");
+  const t = useTranslations("accountEmails");
   const router = useRouter();
-  const [state, setState] = useState<"pending" | "done" | "invalid">("pending");
+  const [state, setState] = useState<State>(token ? "idle" : "invalid");
+  // Set at once, before React re-renders: a second click in the same frame sends nothing.
+  const sending = useRef(false);
+  useDropTokenFromAddress();
 
-  useEffect(() => {
-    let live = true;
-    void confirmOnce(token).then((outcome) => {
-      if (!live) return;
-      setState(outcome.ok ? "done" : "invalid");
-      // The reminder banner goes once the address is confirmed.
-      if (outcome.ok) router.refresh();
-    });
-    return () => {
-      live = false;
-    };
-  }, [token, router]);
+  async function confirm() {
+    if (sending.current) return;
+    sending.current = true;
+    setState("pending");
+    const outcome = await confirmEmail(token);
+    sending.current = false;
+    if (outcome.ok) {
+      setState("done");
+      // The reminder pill goes once the address is confirmed.
+      router.refresh();
+    } else setState(outcome.error === "linkInvalid" ? "invalid" : "failed");
+  }
 
-  if (state === "pending")
+  if (state === "done" || state === "invalid") {
+    const done = state === "done";
     return (
-      <AccountEmailFrame title={t("pendingTitle")} titleEm={t("pendingTitleEm")}>
-        <output className="sr-only">
-          {t("pendingTitleEm")}
-        </output>
+      <AccountEmailFrame
+        title={done ? t("confirm.doneTitle") : t("link.invalidTitle")}
+        titleEm={done ? t("confirm.doneTitleEm") : t("link.invalidTitleEm")}
+        focusTitle={done || token !== ""}
+      >
+        <p className="text-[15px] leading-relaxed text-ink-2">{done ? t("confirm.done") : t("confirm.invalid")}</p>
+        <Button asChild variant="ink" className={submitClass}>
+          <Link href={routes.home}>{t("confirm.home")}</Link>
+        </Button>
       </AccountEmailFrame>
     );
-  const done = state === "done";
+  }
+
+  const pending = state === "pending";
   return (
-    <AccountEmailFrame title={done ? t("doneTitle") : t("invalidTitle")} titleEm={done ? t("doneTitleEm") : t("invalidTitleEm")}>
-      <output className="block text-[15px] leading-relaxed text-ink-2">
-        {done ? t("done") : t("invalid")}
-      </output>
-      <Button asChild variant="ink" className={submitClass}>
-        <Link href={routes.home}>{t("home")}</Link>
+    <AccountEmailFrame title={t("confirm.title")} titleEm={t("confirm.titleEm")}>
+      <p className="text-[15px] leading-relaxed text-ink-2">{t("confirm.intro")}</p>
+      {state === "failed" ? (
+        <p role="alert" className="mt-4 text-[13px] text-danger">
+          {t("errors.failed")}
+        </p>
+      ) : null}
+      <Button
+        type="button"
+        variant="ink"
+        onClick={confirm}
+        disabled={pending}
+        aria-busy={pending || undefined}
+        className={submitClass}
+      >
+        {pending ? t("pending") : state === "failed" ? t("confirm.retry") : t("confirm.submit")}
       </Button>
     </AccountEmailFrame>
   );

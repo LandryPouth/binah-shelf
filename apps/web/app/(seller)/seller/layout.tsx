@@ -15,7 +15,7 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 export default function SellerLayout({ children }: { children: React.ReactNode }) {
   return (
     <RoleSection section={routes.seller} roles={["SELLER", "ADMIN"]} space="seller">
-      <SellerShell>{children}</SellerShell>
+      {(user) => <SellerShell emailUnconfirmed={!user.emailVerified}>{children}</SellerShell>}
     </RoleSection>
   );
 }

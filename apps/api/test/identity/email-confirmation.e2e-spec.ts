@@ -65,6 +65,8 @@ describe('email confirmation: sent at sign-up, resent on request, confirmed by l
     const sent = mail.to(address);
     expect(sent).toHaveLength(1);
     expect(sent[0]!.subject).toBe('Confirmez votre adresse email');
+    // Someone may have signed up with this address: the owner is told to ignore it.
+    expect(sent[0]!.text).toContain('Si vous n’avez pas créé ce compte, ignorez cet email.');
     const token = tokenOf(sent[0], '/confirm-email');
 
     const cookie = cookieHeader(signUp);

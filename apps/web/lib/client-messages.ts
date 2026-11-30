@@ -11,8 +11,8 @@ export const CLIENT_NAMESPACES = {
    * overlays (auth modal), and the emailed-link pages with the « confirmez » reminder.
    */
   root: ["app", "shell", "nav", "states", "auth", "accountEmails"],
-  /** /seller/*: the seller bar replaces the reader's. */
-  seller: ["app", "shell", "sellerNav", "states"],
+  /** /seller/*: the seller bar replaces the reader's; the « confirmez » reminder stays. */
+  seller: ["app", "shell", "sellerNav", "states", "accountEmails"],
 } as const;
 
 export function pickMessages(messages: AbstractIntlMessages, namespaces: readonly string[]): AbstractIntlMessages {

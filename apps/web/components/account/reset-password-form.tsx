@@ -10,7 +10,7 @@ import { useTranslations } from "next-intl";
 import { type FormEvent, useId, useState } from "react";
 import { type AccountEmailError, resetPassword } from "@/lib/account-emails-client";
 import { routes } from "@/lib/navigation";
-import { AccountEmailFrame, fieldClass, linkClass, submitClass } from "./account-email-frame";
+import { AccountEmailFrame, fieldClass, linkClass, submitClass, useDropTokenFromAddress } from "./account-email-frame";
 
 /**
  * `/reset-password?token=…`: the new password. Once saved, every session of the
@@ -22,9 +22,12 @@ export function ResetPasswordForm({ token }: { token: string }) {
   const router = useRouter();
   const id = useId();
   const [error, setError] = useState<AccountEmailError>();
+  // Each try mounts a new alert, so the same error is announced again.
+  const [attempt, setAttempt] = useState(0);
   const [pending, setPending] = useState(false);
   const [shown, setShown] = useState(false);
   const [done, setDone] = useState(false);
+  useDropTokenFromAddress();
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -33,6 +36,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
     setPending(true);
     const outcome = await resetPassword(token, typeof password === "string" ? password : "");
     setPending(false);
+    setAttempt((n) => n + 1);
     if (!outcome.ok) {
       setError(outcome.error);
       return;
@@ -42,9 +46,20 @@ export function ResetPasswordForm({ token }: { token: string }) {
     router.refresh();
   }
 
+  // A link cut short (no token): nothing to send, say so at once.
+  if (!token)
+    return (
+      <AccountEmailFrame title={t("link.invalidTitle")} titleEm={t("link.invalidTitleEm")}>
+        <p className="text-[15px] leading-relaxed text-ink-2">{t("reset.invalid")}</p>
+        <Button asChild variant="ink" className={submitClass}>
+          <Link href={routes.forgotPassword}>{t("askAgain")}</Link>
+        </Button>
+      </AccountEmailFrame>
+    );
+
   if (done)
     return (
-      <AccountEmailFrame title={t("reset.doneTitle")} titleEm={t("reset.doneTitleEm")}>
+      <AccountEmailFrame title={t("reset.doneTitle")} titleEm={t("reset.doneTitleEm")} focusTitle>
         <output className="block text-[15px] leading-relaxed text-ink-2">
           {t("reset.done")}
         </output>
@@ -71,6 +86,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
             placeholder={auth("newPasswordPlaceholder")}
             aria-invalid={fieldError || undefined}
             aria-describedby={error ? `${id}-error` : undefined}
+            onChange={() => setError(undefined)}
             className={cn(fieldClass, "pr-24")}
           />
           <button
@@ -84,7 +100,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
           </button>
         </div>
         {error ? (
-          <p id={`${id}-error`} role="alert" className="mt-1.5 text-[13px] text-danger">
+          <p key={attempt} id={`${id}-error`} role="alert" className="mt-1.5 text-[13px] text-danger">
             {/* check-messages-ignore: AccountEmailError is the union of the keys of accountEmails.errors (lib/account-emails-client.ts) */}
             {t(`errors.${error}`)}{" "}
             {error === "linkInvalid" ? (

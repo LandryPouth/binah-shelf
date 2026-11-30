@@ -1,10 +1,13 @@
 import type { INestApplication } from '@nestjs/common';
+import { JwtSigner, PasswordHasher } from '@nestjs/authentication';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../../src/app.module.js';
 import { configureApp } from '../../src/app.setup.js';
 import { MailSender } from '../../src/common/mail/mail-sender.js';
 import { AccountEmails } from '../../src/identity/account-emails.service.js';
+import { TOKEN_AUDIENCE, TOKEN_ISSUER } from '../../src/identity/identity.config.js';
+import { OneTimeTokens } from '../../src/identity/one-time-tokens.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import {
   cookieHeader,
@@ -138,6 +141,57 @@ describe('password reset: POST /v1/auth/password/forgot and /reset', () => {
     expect(live).toBe(1); // only the sign-in made with the new password
     // Following the link proved the inbox.
     expect(user.emailVerifiedAt).not.toBeNull();
+  });
+
+  it('an access token minted in the same second, just before the reset, is refused; a sign-in right after works', async () => {
+    const address = email('same-second');
+    await register(address);
+    const token = await resetToken(address);
+    const user = await prisma.user.findUniqueOrThrow({ where: { email: address } });
+    // The clock stops 400 ms into a second: a refresh signs its token at 300 ms, just
+    // before the reset (at 400 ms) revokes its session.
+    const second = Math.floor(Date.now() / 1000) * 1000;
+    const minted = new JwtSigner({
+      key: process.env.JWT_SECRET!,
+      issuer: TOKEN_ISSUER,
+      audience: TOKEN_AUDIENCE,
+      ttl: '15m',
+      now: () => second + 300,
+    }).sign({ sub: user.id });
+    vi.useFakeTimers({ toFake: ['Date'], now: second + 400 });
+    try {
+      await reset(token).expect(204);
+      // The reader signs in again at once, still in that second: the sign-in waits for it
+      // to pass, so its own fresh token is not caught by the reset.
+      vi.useRealTimers();
+      vi.useFakeTimers({ toFake: ['Date'], now: second + 500, shouldAdvanceTime: true });
+      const again = await login(address, NEW_PASS).expect(200);
+      await http().get('/v1/auth/me').set('Cookie', cookieHeader(again)).expect(200);
+    } finally {
+      vi.useRealTimers();
+    }
+    await http().get('/v1/auth/me').set('Cookie', `access_token=${minted}`).expect(401);
+  });
+
+  it('an unknown token is refused before the new password is hashed', async () => {
+    const hash = vi.spyOn(app.get(PasswordHasher), 'hash');
+    try {
+      expect((await reset('y'.repeat(43)).expect(400)).body.error.code).toBe('RESET_TOKEN_INVALID');
+      expect(hash).not.toHaveBeenCalled();
+    } finally {
+      hash.mockRestore();
+    }
+  });
+
+  it('two links asked at the same moment: only one stays live', async () => {
+    const address = email('concurrent');
+    await register(address);
+    const user = await prisma.user.findUniqueOrThrow({ where: { email: address } });
+    const tokens = app.get(OneTimeTokens);
+    for (let round = 0; round < 5; round++) {
+      await Promise.all([tokens.issue(user.id, 'PASSWORD_RESET'), tokens.issue(user.id, 'PASSWORD_RESET')]);
+      expect(await prisma.oneTimeToken.count({ where: { userId: user.id, purpose: 'PASSWORD_RESET' } })).toBe(1);
+    }
   });
 
   it('used and expired tokens refused', async () => {

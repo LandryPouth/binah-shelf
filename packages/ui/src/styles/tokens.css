@@ -53,6 +53,9 @@
   --radius-tile: 18px;
   --radius-cover: 5px;
   --radius-cover-spine: 2px;
+  /* The Connexion boards: the glass sheet of the form, the spines of the book wall behind it. */
+  --radius-sheet: 30px;
+  --radius-wall-spine: 6px;
   --radius-check: 4px;
 
   /* Shadows (binah.css): Tailwind's defaults are removed, only these exist. */

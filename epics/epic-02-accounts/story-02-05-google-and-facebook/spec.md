@@ -36,6 +36,7 @@ A reader signs in with one tap through Google or Facebook, as on Bethl (rule C1)
 - A social-only account asks for a password reset → handled in 02-04 (it is offered the provider).
 - Facebook with no email → ask for an email (above); it is never stored unverified as the account's email.
 - A provider id already linked to another user → refused (no silent account switch).
+- Linking a provider to an existing account that has a password (follow-up of 02-04 review round 1) → a password set by someone else must not survive: whoever pre-registered the address (an unconfirmed sign-up, before the owner) would otherwise keep a way in. Either require that password (sign in with it, then link), or, when linking by the provider's verified email, clear the password (`passwordHash` null, `credentialsChangedAt` set) and revoke every session of the account before signing in with the provider. A new sign-in path also waits out `credentialsChangedAt` as `AuthService.login` does (`afterCredentialsChange`), or its first token is refused.
 
 ## UX
 

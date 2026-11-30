@@ -45,6 +45,18 @@ const invalidCredentials = () =>
     'Email ou mot de passe incorrect.',
   );
 
+/**
+ * A password reset refuses every access token signed before the next whole second
+ * (`credentialsChangedAt`, rounded up). A sign-in in that same second waits for it to
+ * pass (one second at most), or its own fresh token would be refused.
+ */
+async function afterCredentialsChange(changedAt: Date | null): Promise<void> {
+  if (!changedAt) return;
+  const until = Math.min(changedAt.getTime(), Date.now() + 1_000);
+  while (Date.now() < until)
+    await new Promise((resolve) => setTimeout(resolve, until - Date.now()));
+}
+
 @Injectable()
 export class AuthService {
   constructor(
@@ -110,6 +122,7 @@ export class AuthService {
     const valid = await this.passwords.verify(password, user?.passwordHash);
     if (!user || !valid) throw invalidCredentials();
     this.failures.forgive(attempt);
+    await afterCredentialsChange(user.credentialsChangedAt);
     if (user.passwordHash && this.passwords.needsRehash(user.passwordHash)) {
       await this.prisma.user.update({
         where: { id: user.id },

@@ -14,6 +14,7 @@ describe("messages sent to the browser", () => {
   it("seller pages get the seller bar instead of the reader's", () => {
     const seller = pickMessages(messages, CLIENT_NAMESPACES.seller);
     expect(seller).toHaveProperty("sellerNav", messages.sellerNav);
+    expect(seller).toHaveProperty("accountEmails", messages.accountEmails);
     expect(seller).not.toHaveProperty("nav");
   });
 

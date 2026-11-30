@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { XIcon } from "lucide-react";
+import type { ReactNode, Ref } from "react";
 import { cn } from "../lib/utils.ts";
 import type { LinkComponent } from "../lib/link.ts";
 import { buttonVariants } from "./button.tsx";
@@ -207,31 +208,67 @@ export function ErrorState({ label, title, description, retry, reference, level,
   );
 }
 
+export type NoticePillProps = {
+  /** Read with the message by assistive technologies (`role="status"`). */
+  label?: string;
+  icon: ReactNode;
+  message: ReactNode;
+  /** The light button of the pill (« Réessayer », « Renvoyer le lien »). */
+  action?: { label: string; onClick: () => void; busy?: boolean };
+  /** A close button, for a notice the reader may put away. */
+  dismiss?: { label: string; onClick: () => void; ref?: Ref<HTMLButtonElement> };
+  className?: string;
+};
+
+/**
+ * The quiet dark pill of the `Etats` board (the offline one), for a notice that floats
+ * over the page instead of a warning banner: an icon, one line, a light button, and
+ * optionally a close button. It sits above the tab bar, placed by the app's shell.
+ */
+export function NoticePill({ label, icon, message, action, dismiss, className }: NoticePillProps) {
+  return (
+    <div
+      role="status"
+      aria-label={label}
+      className={cn(
+        "flex max-w-[440px] items-center gap-3 rounded-full glass-dark py-2.5 pr-3 pl-[18px] text-surface",
+        dismiss && "gap-2 pr-1.5 desktop:gap-3",
+        className,
+      )}
+    >
+      {icon}
+      <span className="min-w-0 flex-1 text-sm">{message}</span>
+      {action ? (
+        <button
+          type="button"
+          onClick={action.onClick}
+          disabled={action.busy}
+          aria-busy={action.busy || undefined}
+          className="inline-flex h-11 shrink-0 cursor-pointer items-center rounded-full bg-paper px-4 text-[13.5px] font-medium text-ink focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:opacity-70 desktop:h-[38px]"
+        >
+          {action.label}
+        </button>
+      ) : null}
+      {dismiss ? (
+        <button
+          ref={dismiss.ref}
+          type="button"
+          onClick={dismiss.onClick}
+          aria-label={dismiss.label}
+          className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-surface/80 hover:text-surface focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none desktop:size-[38px]"
+        >
+          <XIcon aria-hidden className="size-4" />
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 export type OfflineStateProps = {
   message: ReactNode;
   retry: { label: string; onClick: () => void };
   className?: string;
 };
-
-/** The dark pill shown while the network is gone. */
 export function OfflineState({ message, retry, className }: OfflineStateProps) {
-  return (
-    <div
-      role="status"
-      className={cn(
-        "flex max-w-[440px] items-center gap-3 rounded-full glass-dark py-2.5 pr-3 pl-[18px] text-surface",
-        className,
-      )}
-    >
-      <OfflineIcon />
-      <span className="flex-1 text-sm">{message}</span>
-      <button
-        type="button"
-        onClick={retry.onClick}
-        className="inline-flex h-11 items-center rounded-full bg-paper px-4 text-[13.5px] font-medium text-ink desktop:h-[38px]"
-      >
-        {retry.label}
-      </button>
-    </div>
-  );
+  return <NoticePill icon={<OfflineIcon />} message={message} action={retry} className={className} />;
 }

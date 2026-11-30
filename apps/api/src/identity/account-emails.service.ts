@@ -75,13 +75,18 @@ export class AccountEmails implements OnApplicationShutdown {
    * proves the inbox. 400 `RESET_TOKEN_INVALID` for an unknown, used or expired token.
    */
   async resetPassword(token: string, password: string): Promise<void> {
+    // A random token costs a lookup, not a password hash: the hash runs for a live link only.
+    if (!(await this.tokens.isLive(token, 'PASSWORD_RESET'))) throw invalid('RESET_TOKEN_INVALID');
     const passwordHash = await this.passwords.hash(password);
     const done = await this.prisma.$transaction(async (tx) => {
       const userId = await this.tokens.consume(token, 'PASSWORD_RESET', tx);
       if (!userId) return false;
       const now = new Date();
-      // Whole seconds: an access token's `iat` is in seconds (see AccessTokenCookieProvider).
-      const changedAt = new Date(Math.floor(now.getTime() / 1000) * 1000);
+      // Rounded UP to the next whole second: an access token's `iat` is in seconds, and one
+      // signed earlier in this same second (a refresh racing the reset) must be refused too
+      // (see AccessTokenCookieProvider). A sign-in made after the reset waits for that
+      // second to pass (AuthService.login).
+      const changedAt = new Date(Math.ceil(now.getTime() / 1000) * 1000);
       const { count } = await tx.user.updateMany({
         where: { id: userId, deletedAt: null },
         data: { passwordHash, credentialsChangedAt: changedAt },
@@ -147,7 +152,7 @@ export class AccountEmails implements OnApplicationShutdown {
     const token = await this.tokens.issue(user.id, 'EMAIL_CONFIRMATION');
     await this.send(user.email, {
       subject: 'Confirmez votre adresse email',
-      line: 'Bienvenue sur Binah Shelf. Confirmez votre adresse : elle sera demandée avant votre première commande. Ce lien est valable 48 heures.',
+      line: 'Bienvenue sur Binah Shelf. Confirmez votre adresse : elle sera demandée avant votre première commande. Ce lien est valable 48 heures. Si vous n’avez pas créé ce compte, ignorez cet email.',
       button: 'Confirmer mon adresse',
       link: this.webLink('/confirm-email', token),
     });

@@ -48,6 +48,7 @@ function freshSpecPath() {
     // Outside development the API also wants these at startup (story 02-04); the export never sends an email.
     FRONTEND_URL: process.env.FRONTEND_URL || 'http://localhost:3000',
     RESEND_API_KEY: process.env.RESEND_API_KEY || 'openapi-export-never-sends',
+    EMAIL_FROM: process.env.EMAIL_FROM || 'Binah Shelf <openapi-export@example.com>',
   };
   run(process.execPath, ['dist/openapi/export.js'], { cwd: join(ROOT, 'apps/api'), env });
   return out;

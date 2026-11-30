@@ -28,13 +28,16 @@ export class OneTimeTokens {
 
   async issue(userId: string, purpose: OneTimeTokenPurpose, now = new Date()): Promise<string> {
     const token = randomBytes(32).toString('base64url');
-    await this.prisma.$transaction([
-      this.prisma.oneTimeToken.deleteMany({ where: { userId, purpose } }),
+    await this.prisma.$transaction(async (tx) => {
+      // One issue at a time per user and purpose: two requests at the same moment would
+      // otherwise each delete before the other creates, and leave two live links.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`one-time-token:${userId}:${purpose}`}))`;
+      await tx.oneTimeToken.deleteMany({ where: { userId, purpose } });
       // Spent or expired tokens of anyone: the table stays bounded.
-      this.prisma.oneTimeToken.deleteMany({
+      await tx.oneTimeToken.deleteMany({
         where: { OR: [{ expiresAt: { lt: now } }, { usedAt: { not: null } }] },
-      }),
-      this.prisma.oneTimeToken.create({
+      });
+      await tx.oneTimeToken.create({
         data: {
           userId,
           purpose,
@@ -42,9 +45,18 @@ export class OneTimeTokens {
           createdAt: now,
           expiresAt: new Date(now.getTime() + ONE_TIME_TOKEN_TTL_MS[purpose]),
         },
-      }),
-    ]);
+      });
+    });
     return token;
+  }
+
+  /** Whether `token` is a live token of `purpose`, without spending it: a read, no lock. */
+  async isLive(token: string, purpose: OneTimeTokenPurpose, now = new Date()): Promise<boolean> {
+    const row = await this.prisma.oneTimeToken.findFirst({
+      where: { hash: hashOneTimeToken(token), purpose, usedAt: null, expiresAt: { gt: now } },
+      select: { userId: true },
+    });
+    return row !== null;
   }
 
   /**

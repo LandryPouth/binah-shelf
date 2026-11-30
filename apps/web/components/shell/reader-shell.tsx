@@ -4,13 +4,12 @@ import { SkipLink } from "@binah/ui/components/skip-link";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { routes } from "@/lib/navigation";
-import { ConfirmEmailNotice } from "./confirm-email-notice";
-import { OfflineNotice } from "./offline-notice";
+import { ShellNotices } from "./shell-notices";
 import { ReaderTabBar, ReaderTopNav, type ShellUser } from "./reader-navigation";
 
 /**
  * The reader's frame: top bar, page, footer, and the thumb tab bar on mobile. A
- * signed-in reader whose address is not confirmed sees the quiet reminder above the page.
+ * signed-in reader whose address is not confirmed sees the quiet reminder pill.
  */
 export function ReaderShell({
   children,
@@ -29,7 +28,6 @@ export function ReaderShell({
       <SkipLink label={shell("skip")} />
       <ReaderTopNav user={user} />
       <main id="contenu" className={pageFrame}>
-        {user && emailUnconfirmed ? <ConfirmEmailNotice /> : null}
         {children}
       </main>
       <SiteFooter
@@ -60,7 +58,7 @@ export function ReaderShell({
           ]}
         />
       <BackToTop label={shell("backToTop")} />
-      <OfflineNotice />
+      <ShellNotices emailUnconfirmed={user !== null && emailUnconfirmed} />
       <ReaderTabBar user={user} />
     </>
   );

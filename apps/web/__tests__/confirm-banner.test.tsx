@@ -11,12 +11,26 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/components/shell/client-messages", () => ({
   ClientMessages: ({ children }: { children: ReactNode }) => children,
 }));
+vi.mock("@/components/auth/session-refresh", () => ({ SessionRefresh: () => null }));
+const getSessionUser = vi.fn<() => Promise<unknown>>();
+vi.mock("@/lib/session", () => ({ getSessionUser: () => getSessionUser(), requireRole: vi.fn() }));
 
 const { ReaderShell } = await import("@/components/shell/reader-shell");
+const { SellerShell } = await import("@/components/shell/seller-shell");
+const { SpaceForbidden } = await import("@/components/auth/role-section");
+const { default: ReaderLayout } = await import("@/app/(reader)/layout");
+const { default: ConnexionLayout } = await import("@/app/(connexion)/layout");
 
 const fetchMock = vi.fn<typeof fetch>();
 const user = { name: "Aïcha Ngono" };
-const notice = () => screen.queryByRole("complementary", { name: "Confirmez votre adresse email" });
+const notice = () => screen.queryByRole("status", { name: "Confirmez votre adresse email" });
+const account = (emailVerified: boolean, role = "READER") => ({
+  id: "u1",
+  name: "Aïcha Ngono",
+  email: "a@example.com",
+  role,
+  emailVerified,
+});
 
 beforeEach(() => {
   fetchMock.mockReset();
@@ -65,6 +79,17 @@ describe("the « Confirmez votre adresse email » reminder", () => {
       expect.objectContaining({ method: "POST", credentials: "same-origin" }),
     );
     expect(screen.queryByRole("button", { name: "Renvoyer le lien" })).toBeNull();
+    // The focused button is gone: focus moves to the close button of the same reminder.
+    expect(screen.getByRole("button", { name: "Masquer le rappel" })).toHaveFocus();
+  });
+
+  it("is the quiet pill of the shell (board Etats), like the offline one", () => {
+    renderWithIntl(
+      <ReaderShell user={user} emailUnconfirmed>
+        <p>page</p>
+      </ReaderShell>,
+    );
+    expect(notice()).toHaveClass("rounded-full", "glass-dark");
   });
 
   it("can be dismissed for the session", () => {
@@ -76,9 +101,61 @@ describe("the « Confirmez votre adresse email » reminder", () => {
     const first = renderWithIntl(shell);
     fireEvent.click(screen.getByRole("button", { name: "Masquer le rappel" }));
     expect(notice()).toBeNull();
+    // Focus does not fall to the body: it goes to the page.
+    expect(document.getElementById("contenu")).toHaveFocus();
     first.unmount();
     // The next page of this browser session.
     renderWithIntl(shell);
     expect(notice()).toBeNull();
+  });
+});
+
+describe("the reminder in every signed-in frame", () => {
+  it("the reader layout shows it from /v1/auth/me: unconfirmed yes, confirmed no", async () => {
+    getSessionUser.mockResolvedValueOnce(account(false));
+    const unconfirmed = renderWithIntl(await ReaderLayout({ children: <p>page</p> }));
+    expect(notice()).toBeInTheDocument();
+    unconfirmed.unmount();
+    getSessionUser.mockResolvedValueOnce(account(true));
+    renderWithIntl(await ReaderLayout({ children: <p>page</p> }));
+    expect(notice()).toBeNull();
+    expect(screen.getByText("page")).toBeInTheDocument();
+  });
+
+  it("the seller frame shows it too", () => {
+    const shown = renderWithIntl(
+      <SellerShell emailUnconfirmed>
+        <p>stock</p>
+      </SellerShell>,
+    );
+    expect(notice()).toBeInTheDocument();
+    shown.unmount();
+    renderWithIntl(
+      <SellerShell emailUnconfirmed={false}>
+        <p>stock</p>
+      </SellerShell>,
+    );
+    expect(notice()).toBeNull();
+  });
+
+  it("an admin whose address is unconfirmed sees it on the « réservé » state, the way back in", () => {
+    renderWithIntl(<SpaceForbidden space="admin" user={account(false, "ADMIN") as never} />);
+    expect(screen.getByRole("heading", { level: 1, name: "Cet espace est réservé à l’équipe Binah Shelf." })).toBeInTheDocument();
+    expect(notice()).toBeInTheDocument();
+  });
+});
+
+describe("the pages an emailed link opens", () => {
+  it("are full pages of the Connexion board, outside the reader shell, with a way home", async () => {
+    getSessionUser.mockResolvedValueOnce(null);
+    const out = renderWithIntl(await ConnexionLayout({ children: <p>formulaire</p> }));
+    expect(screen.getByRole("main")).toHaveTextContent("formulaire");
+    expect(screen.getByRole("link", { name: "Continuer sans compte" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "Binah Shelf, accueil" })).toHaveAttribute("href", "/");
+    expect(screen.queryByRole("navigation", { name: "Principale" })).toBeNull();
+    out.unmount();
+    getSessionUser.mockResolvedValueOnce(account(false));
+    renderWithIntl(await ConnexionLayout({ children: <p>formulaire</p> }));
+    expect(screen.getByRole("link", { name: "Retour à l’accueil" })).toHaveAttribute("href", "/");
   });
 });

@@ -51,6 +51,8 @@ export function checkNewPassword(password: string): AccountEmailError | null {
 }
 
 export async function resetPassword(token: string, password: string, send: typeof fetch = fetch): Promise<Outcome> {
+  // A link cut short: the API would only answer VALIDATION_FAILED.
+  if (!token) return { ok: false, error: "linkInvalid" };
   const invalid = checkNewPassword(password);
   if (invalid) return { ok: false, error: invalid };
   return outcome(await post("password/reset", { token, password }, send), "RESET_TOKEN_INVALID");
