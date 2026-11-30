@@ -1,6 +1,7 @@
 import type { SearchItem, SearchResults } from "@binah/openapi-client";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import messages from "../messages/fr.json";
 
@@ -119,5 +120,59 @@ describe("search results, continued on scroll", () => {
     await sentinelNearScreen();
     await waitFor(() => expect(searchListings).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(cards()).toHaveLength(29));
+  });
+
+  it("each loaded page is announced politely, then the end line", async () => {
+    searchListings.mockResolvedValueOnce(page(2, 50)).mockResolvedValueOnce(page(3, 50));
+    renderGrid(page(1, 50));
+    const live = document.querySelector('[data-slot="search-announcement"]')!;
+    expect(live).toHaveAttribute("aria-live", "polite");
+    expect(live.textContent).toBe("");
+    await sentinelNearScreen();
+    await waitFor(() => expect(live.textContent).toBe("24 exemplaires de plus"));
+    await sentinelNearScreen();
+    await waitFor(() => expect(live.textContent).toBe("2 exemplaires de plus. Vous avez vu les 50 exemplaires"));
+  });
+
+  it("the end line counts the copies shown, and only when the list was read from page 1", async () => {
+    searchListings.mockResolvedValueOnce(page(3, 50));
+    renderGrid(page(2, 50));
+    await sentinelNearScreen();
+    await waitFor(() => expect(cards()).toHaveLength(26));
+    expect(screen.queryByText(/Vous avez vu/)).not.toBeInTheDocument();
+    expect(footerHeld()).toBe(false);
+  });
+
+  it("after a successful « Réessayer », focus moves to the first copy it brought", async () => {
+    searchListings.mockRejectedValueOnce(new Error("503")).mockResolvedValueOnce(page(2, 30));
+    renderGrid(page(1, 30));
+    await sentinelNearScreen();
+    const retry = await screen.findByRole("button", { name: "Réessayer" });
+    retry.focus();
+    fireEvent.click(retry);
+    await waitFor(() => expect(cards()).toHaveLength(30));
+    await waitFor(() => expect(document.activeElement).toBe(cards()[24]));
+  });
+
+  it("without IntersectionObserver, a « Voir la suite » button loads the next page and the footer is not held", async () => {
+    vi.stubGlobal("IntersectionObserver", undefined);
+    searchListings.mockResolvedValueOnce(page(2, 30));
+    renderGrid(page(1, 30));
+    const more = await screen.findByRole("button", { name: "Voir la suite" });
+    expect(footerHeld()).toBe(false);
+    fireEvent.click(more);
+    await waitFor(() => expect(cards()).toHaveLength(30));
+    expect(screen.queryByRole("button", { name: "Voir la suite" })).not.toBeInTheDocument();
+  });
+
+  it("without JavaScript, the server's HTML pages through the results with plain links", () => {
+    const html = renderToString(
+      <NextIntlClientProvider locale="fr" messages={messages}>
+        <SearchListings initial={page(2, 60)} />
+      </NextIntlClientProvider>,
+    );
+    const noscript = html.slice(html.indexOf("<noscript>"), html.indexOf("</noscript>"));
+    expect(noscript).toContain('href="/search?q=oyono&amp;page=1"');
+    expect(noscript).toContain('href="/search?q=oyono&amp;page=3"');
   });
 });

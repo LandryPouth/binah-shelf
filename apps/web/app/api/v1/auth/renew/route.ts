@@ -10,7 +10,10 @@ import { CLIENT_IP_HEADER, EDGE_PROOF_HEADER } from "@/lib/edge";
  * failed request in the console, on a public page they never asked to sign in on. The
  * cookies the API clears in that answer still reach the browser, so it stops trying.
  */
-const FORWARDED = ["cookie", "origin", "user-agent", CLIENT_IP_HEADER, EDGE_PROOF_HEADER];
+const FORWARDED = ["cookie", "origin", "user-agent", "x-request-id", CLIENT_IP_HEADER, EDGE_PROOF_HEADER];
+
+/** The API's request id, kept on the answer so a failed renewal can be found in its logs. */
+const REQUEST_ID = "x-request-id";
 
 export async function POST(request: Request): Promise<Response> {
   const headers = new Headers();
@@ -25,6 +28,8 @@ export async function POST(request: Request): Promise<Response> {
     headers: refused ? undefined : { "content-type": upstream.headers.get("content-type") ?? "application/json" },
   });
   for (const cookie of upstream.headers.getSetCookie()) answer.headers.append("set-cookie", cookie);
+  const requestId = upstream.headers.get(REQUEST_ID);
+  if (requestId) answer.headers.set(REQUEST_ID, requestId);
   answer.headers.set("cache-control", "no-store");
   return answer;
 }

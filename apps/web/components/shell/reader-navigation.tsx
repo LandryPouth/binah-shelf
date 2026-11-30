@@ -39,7 +39,8 @@ export function ReaderTopNav({ user = null }: { user?: ShellUser | null }) {
         placeholder: t("searchPlaceholder"),
         submitLabel: t("search"),
         clearLabel: t("searchClear"),
-        value: pathname === routes.search ? (params.get("q") ?? "") : "",
+        // Trimmed like the results' heading, so « Oyono » reads the same in both.
+        value: pathname === routes.search ? (params.get("q") ?? "").trim().replace(/\s+/g, " ") : "",
       }}
       sell={{ href: routes.seller, label: t("sell") }}
       shelf={{ href: routes.shelf, label: t("shelf") }}

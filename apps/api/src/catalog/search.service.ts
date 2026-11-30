@@ -2,11 +2,27 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
 import type { BookCondition } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { escapeLike, oneEditPatterns, PREFIX_MAX_LENGTH, SEARCH_PAGE_SIZE, type SearchQuery } from './search-query.js';
+import { copyDetails, inStockCopies } from './in-stock-copies.js';
+import { escapeLike, oneEditAnchors, oneEditPatterns, PREFIX_MAX_LENGTH, SEARCH_PAGE_SIZE, type SearchQuery } from './search-query.js';
 import type { SearchItemDto, SearchResultsDto } from './search.dto.js';
 
-/** What a book is searched by, normalised once in SQL (migration 20261129120000_book_search). */
-const SEARCH_TEXT = Prisma.sql`binah_book_search_text(b."title", b."author", b."isbn")`;
+/**
+ * What a book is searched by: title, author and ISBN digits, normalised. A column Postgres
+ * generates and stores on every write (migration 20261129120000_book_search), so a search
+ * reads it instead of normalising every book again.
+ */
+const SEARCH_TEXT = Prisma.sql`b."searchText"`;
+
+/**
+ * Where a copy's photo may come from: our image host, or the dev seed's own files. The
+ * database refuses anything else (CHECK `Listing_photoUrl_allowed`); checked again here so a
+ * row written around it never reaches a reader's browser.
+ */
+const ALLOWED_PHOTO = /^(https:\/\/res\.cloudinary\.com\/|\/seed\/listings\/)\S*$/;
+
+export function allowedPhotoUrl(value: string | null): string | null {
+  return value !== null && ALLOWED_PHOTO.test(value) ? value : null;
+}
 
 /** The query's text and words after `binah_normalise`, the same normalisation as the books'. */
 type Normalised = { text: string; words: string[] };
@@ -17,11 +33,10 @@ const WORD_STARTS = ['', '% ', "%'", '%-'];
 /**
  * The word is in the book's search text: as a word start (1–2 letters), anywhere (3–4),
  * or within one edit (5+). The word is normalised BEFORE it is escaped, so `unaccent`
- * cannot turn a full-width ％ or ＿ back into a wildcard. A single pattern (3–4 letters)
- * can be served by Book_search_text_idx; several go through `LIKE ANY`, which computes the
- * book's text once per row but reads the whole Book table: a GIN index cannot serve an
- * array of patterns. Fine at today's catalogue size (see the story's p95 test); a large
- * catalogue would want a stored, indexed column of words instead.
+ * cannot turn a full-width ％ or ＿ back into a wildcard. Every pattern can be served by
+ * Book_searchText_idx (trigrams); the planner reads the table instead when a word is too
+ * common for the index to help. Either way only the stored text is compared (the story's
+ * p95 test on 20 000 books bounds it).
  */
 function wordMatches(word: string): Prisma.Sql {
   const length = Array.from(word).length;
@@ -29,8 +44,20 @@ function wordMatches(word: string): Prisma.Sql {
     length <= PREFIX_MAX_LENGTH
       ? WORD_STARTS.map((start) => `${start}${escapeLike(word)}%`)
       : oneEditPatterns(word).map((pattern) => `%${pattern}%`);
-  if (patterns.length === 1) return Prisma.sql`${SEARCH_TEXT} LIKE ${patterns[0]}`;
-  return Prisma.sql`${SEARCH_TEXT} LIKE ANY (ARRAY[${Prisma.join(patterns)}]::text[])`;
+  // One LIKE per pattern, OR-ed, not `LIKE ANY (ARRAY[…])`: the planner can serve each
+  // pattern from Book_searchText_idx (a bitmap OR) when the words are selective, and still
+  // reads the table when they are not. An array of patterns can never use the index.
+  const anyOf = (list: string[]) =>
+    Prisma.sql`(${Prisma.join(
+      list.map((pattern) => Prisma.sql`${SEARCH_TEXT} LIKE ${pattern}`),
+      ' OR ',
+    )})`;
+  const anchors = length <= PREFIX_MAX_LENGTH ? [] : oneEditAnchors(word);
+  if (anchors.length === 0) return anyOf(patterns);
+  // A typo-tolerant word: the two anchors first (two LIKEs per book, index-servable), the
+  // ~4n one-edit variants only on the books that kept one (review round 2: 30 LIKEs per
+  // book on every search was the cost).
+  return Prisma.sql`(${anyOf(anchors.map((anchor) => `%${anchor}%`))} AND ${anyOf(patterns)})`;
 }
 
 function matches(query: SearchQuery, normalised: Normalised): Prisma.Sql {
@@ -40,21 +67,30 @@ function matches(query: SearchQuery, normalised: Normalised): Prisma.Sql {
   return Prisma.join(words.map(wordMatches), ' AND ');
 }
 
-/** Exact title first, then the query inside the title, then inside the author, then the rest. */
+/**
+ * Exact title first, then the query inside the title, then inside the author, then the rest.
+ * Read from the stored columns: `searchText` is the normalised title, a space, then the
+ * normalised author (and ISBN digits), so what follows the title is the author's part.
+ */
 function rank(query: SearchQuery, normalised: Normalised): Prisma.Sql {
   if (query.kind === 'isbn') return Prisma.sql`0`;
   const inside = `%${escapeLike(normalised.text)}%`;
   return Prisma.sql`CASE
-    WHEN binah_normalise(b."title") = ${normalised.text} THEN 0
-    WHEN binah_normalise(b."title") LIKE ${inside} THEN 1
-    WHEN binah_normalise(b."author") LIKE ${inside} THEN 2
+    WHEN b."searchTitle" = ${normalised.text} THEN 0
+    WHEN b."searchTitle" LIKE ${inside} THEN 1
+    WHEN substr(b."searchText", char_length(b."searchTitle") + 2) LIKE ${inside} THEN 2
     ELSE 3 END`;
 }
 
-/** Closeness to the whole query, to order books of the same rank (never a filter). */
+/**
+ * Closeness to the whole query, to order books of the same rank (never a filter). Only the
+ * books found through a typo (rank 3) need it: a book whose title or author contains the
+ * query scores 1 anyway, and skipping `word_similarity` there saves most of a broad search's
+ * time (review round 2: ~40 % on 6 000 matching books). Reads the rank `ranked` computed once.
+ */
 function score(query: SearchQuery, normalised: Normalised): Prisma.Sql {
   if (query.kind === 'isbn') return Prisma.sql`0::float8`;
-  return Prisma.sql`word_similarity(${normalised.text}, ${SEARCH_TEXT})`;
+  return Prisma.sql`CASE WHEN r."rank" < 3 THEN 1::float8 ELSE word_similarity(${normalised.text}, r."searchText") END`;
 }
 
 type Row = {
@@ -89,32 +125,40 @@ export class SearchService {
     const offset = (page - 1) * SEARCH_PAGE_SIZE;
     const normalised = await this.normalise(query);
     const rows = await this.prisma.$queryRaw<Row[]>(Prisma.sql`
-        WITH found AS (
+        WITH ranked AS (
           -- Books first, so the text is matched once per book, not once per copy.
-          SELECT b."id", b."slug", b."title", b."author", ${rank(query, normalised)} AS "rank", ${score(query, normalised)} AS "score"
+          SELECT b."id", b."searchText", ${rank(query, normalised)} AS "rank"
           FROM "Book" b
           WHERE ${matches(query, normalised)}
-        ), matches AS (
-          SELECT l."id" AS "listingId", l."priceXaf", l."condition", l."photoUrl", l."bookId", l."storeId",
-                 f."slug" AS "bookSlug", f."title", f."author",
-                 s."slug" AS "storeSlug", s."name" AS "storeName", s."district",
-                 f."rank", f."score"
-          FROM found f
-          JOIN "Listing" l ON l."bookId" = f."id" AND l."quantity" > 0
-          JOIN "Store" s ON s."id" = l."storeId"
+        ), found AS (
+          SELECT r."id", r."rank", ${score(query, normalised)} AS "score" FROM ranked r
+        ),
+        -- Narrow: ids, price and rank are all that counting and ordering need.
+        matches AS (${inStockCopies(Prisma.sql`f."rank", f."score"`)}),
+        counts AS (
+          SELECT count(*)::int AS "total",
+                 (SELECT count(*) FROM (SELECT DISTINCT "bookId" FROM matches) d)::int AS "books",
+                 (SELECT count(*) FROM (SELECT DISTINCT "storeId" FROM matches) d)::int AS "shops"
+          FROM matches
+        ),
+        page AS (
+          SELECT * FROM matches
+          ORDER BY "rank", "score" DESC, "priceXaf", "listingId"
+          LIMIT ${SEARCH_PAGE_SIZE} OFFSET ${offset}
         )
-        SELECT
-          (SELECT count(*) FROM matches)::int AS "total",
-          (SELECT count(DISTINCT "bookId") FROM matches)::int AS "books",
-          (SELECT count(DISTINCT "storeId") FROM matches)::int AS "shops",
+        SELECT c."total", c."books", c."shops",
           COALESCE((
-            SELECT json_agg(p ORDER BY p."rank", p."score" DESC, p."priceXaf", p."listingId")
-            FROM (
-              SELECT * FROM matches
-              ORDER BY "rank", "score" DESC, "priceXaf", "listingId"
-              LIMIT ${SEARCH_PAGE_SIZE} OFFSET ${offset}
-            ) p
+            -- Only the page's copies are read in full.
+            SELECT json_agg(json_build_object(
+                'listingId', p."listingId", 'priceXaf', p."priceXaf", 'condition', l."condition",
+                'photoUrl', l."photoUrl", 'bookSlug', b."slug", 'title', b."title", 'author', b."author",
+                'storeSlug', s."slug", 'storeName', s."name", 'district', s."district")
+              ORDER BY p."rank", p."score" DESC, p."priceXaf", p."listingId")
+            FROM page p
+            JOIN "Book" b ON b."id" = p."bookId"
+            ${copyDetails()}
           ), '[]'::json) AS "items"
+        FROM counts c
       `);
     const row = rows[0]!;
     return {
@@ -130,7 +174,7 @@ export class SearchService {
           book: { slug: item.bookSlug, title: item.title, author: item.author },
           store: { slug: item.storeSlug, name: item.storeName, district: item.district },
           condition: item.condition,
-          photoUrl: item.photoUrl,
+          photoUrl: allowedPhotoUrl(item.photoUrl),
           priceXaf: item.priceXaf,
         }),
       ),

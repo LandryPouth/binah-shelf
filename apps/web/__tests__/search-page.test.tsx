@@ -100,7 +100,8 @@ describe("/search", () => {
     await renderPage({ q: "Oyono" });
     const links = within(screen.getByRole("list", { name: "Exemplaires trouvés" })).getAllByRole("link");
 
-    const photo = within(links[2]!).getByRole("img", { name: "Photo de l’exemplaire de « Chemin d’Europe » chez Les Bouquins d’Essos" });
+    const photo = within(links[2]!).getByRole("img", { name: "Photo d’un exemplaire" });
+    expect(photo).toHaveAttribute("referrerpolicy", "no-referrer");
     expect(photo).toHaveAttribute("src", "/seed/listings/open-book-apples.webp");
     expect(links[2]!.querySelector('[data-cover="photo"]')).not.toBeNull();
     expect(within(links[2]!).getByText("Photo de l’exemplaire")).toBeInTheDocument();
@@ -109,11 +110,41 @@ describe("/search", () => {
       expect(within(link).queryByText("Photo de l’exemplaire")).not.toBeInTheDocument();
     }
 
-    // The tile's tag: « Neuf » on the new copy only (the used ones show their condition in the mobile row).
-    const tileTags = (link: HTMLElement) => [...link.querySelectorAll('[data-slot="cover-tag"]')].map((tag) => tag.textContent);
-    expect(tileTags(links[1]!)).toEqual(["Neuf"]);
-    expect(tileTags(links[0]!)).toEqual([]);
-    expect(tileTags(links[2]!)).toEqual(["Photo de l’exemplaire"]);
+    // The tile's tags: « Neuf » on the new copy only, beside the price, never over the cover
+    // (where it hid the generated cover's title); the photo label over the photo.
+    const slot = (link: HTMLElement, name: string) => [...link.querySelectorAll(`[data-slot="${name}"]`)];
+    expect(slot(links[1]!, "new-tag").map((tag) => tag.textContent)).toEqual(["Neuf"]);
+    expect(slot(links[1]!, "new-tag")[0]!.closest('[data-slot="book-cover"]')).toBeNull();
+    expect(slot(links[1]!, "new-tag")[0]!.parentElement!.textContent).toMatch(/4\s500/u);
+    expect(slot(links[0]!, "new-tag")).toEqual([]);
+    expect(slot(links[2]!, "new-tag")).toEqual([]);
+    expect(slot(links[2]!, "photo-tag").map((tag) => tag.textContent)).toEqual(["Photo de l’exemplaire"]);
+    // Mobile row: no room on the 58 px picture, so a short « Photo » chip beside the condition.
+    expect(slot(links[2]!, "photo-chip").map((tag) => tag.textContent)).toEqual(["Photo"]);
+    expect(slot(links[0]!, "photo-chip")).toEqual([]);
+    // The card's keyboard focus is the shell's accent ring.
+    expect(links[0]!.className).toContain("focus-visible:ring-accent");
+  });
+
+  it("a link that only changes the page or the query starts the grid again from the new results", async () => {
+    const second = { ...results, page: 2, total: 50, items: [results.items[2]!] };
+    searchListings.mockResolvedValue(second);
+    const view = await renderPage({ q: "Oyono", page: "2" });
+    expect(within(screen.getByRole("list", { name: "Exemplaires trouvés" })).getAllByRole("link")).toHaveLength(1);
+
+    // Next keeps the page mounted when only the search params change: same tree, new results.
+    searchListings.mockResolvedValue({ ...results, total: 50 });
+    const element = await SearchPage({ searchParams: Promise.resolve({ q: "Oyono", page: "1" }) });
+    view.rerender(
+      <NextIntlClientProvider locale="fr" messages={messages}>
+        {element}
+      </NextIntlClientProvider>,
+    );
+    const titles = within(screen.getByRole("list", { name: "Exemplaires trouvés" }))
+      .getAllByRole("link")
+      .map((link) => link.querySelector("p")!.textContent);
+    expect(titles).toEqual(["Une vie de boy", "Une vie de boy", "Chemin d’Europe"]);
+    expect(screen.queryByRole("link", { name: "← Résultats précédents" })).not.toBeInTheDocument();
   });
 
   it("a page past the last one leads back to page 1", async () => {

@@ -19,8 +19,10 @@ export function ReaderShell({ children, user = null }: { children: React.ReactNo
       <main id="contenu" className={pageFrame}>
         {children}
       </main>
-      {/* Held back while a page still has content to load below (`data-footer-held`, e.g. the search's next results). */}
-      <div className="contents [body:has([data-footer-held])_&]:hidden">
+      {/* Held back while a page still has content to load below (`data-footer-held`, e.g. the
+          search's next results), and only when scripting is on: without JavaScript nothing
+          loads below, so the footer stays. */}
+      <div data-slot="footer-hold" className={footerHold}>
       <SiteFooter
           linkAs={Link}
           name={app("name")}
@@ -28,7 +30,6 @@ export function ReaderShell({ children, user = null }: { children: React.ReactNo
           subline={t("subline")}
           navLabel={t("label")}
           colophon={t("colophon", { year: currentYear() })}
-          toTopLabel={t("toTop")}
           columns={[
             {
               title: t("read.title"),
@@ -55,6 +56,9 @@ export function ReaderShell({ children, user = null }: { children: React.ReactNo
     </>
   );
 }
+
+/** Hides the footer while the page holds it (see above); a reader without JavaScript always keeps it. */
+export const footerHold = "contents [@media(scripting:enabled)]:[body:has([data-footer-held])_&]:hidden";
 
 /** The year of the footer's colophon, read when the page is rendered. */
 const currentYear = () => new Date().getFullYear();

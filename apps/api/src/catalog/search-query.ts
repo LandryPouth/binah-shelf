@@ -45,6 +45,21 @@ export const FUZZY_MAX_LENGTH = 30;
  * (« oyxno », « oyonno », « oyno », « oyoon » all lead to « oyono »). Words shorter than
  * FUZZY_MIN_LENGTH or longer than FUZZY_MAX_LENGTH only give the word itself.
  */
+/**
+ * Two pieces of the word, at least one of which survives any single edit: the letters
+ * before its middle and the letters after it (an edit at or after the middle leaves the
+ * first intact, one before it leaves the second). A book whose text has neither cannot
+ * match any one-edit pattern, so the search checks these two cheap patterns first and the
+ * variants only on what remains; both can be served by the trigram index. Already escaped.
+ * Empty for a word matched exactly (outside the fuzzy lengths).
+ */
+export function oneEditAnchors(word: string): string[] {
+  const letters = Array.from(word);
+  if (letters.length < FUZZY_MIN_LENGTH || letters.length > FUZZY_MAX_LENGTH) return [];
+  const middle = Math.floor((letters.length - 1) / 2);
+  return [escapeLike(letters.slice(0, middle).join('')), escapeLike(letters.slice(middle + 1).join(''))];
+}
+
 export function oneEditPatterns(word: string): string[] {
   const letters = Array.from(word); // in letters, so « é » is one, not its UTF-16 units
   const literal = (parts: string[]) => escapeLike(parts.join(''));

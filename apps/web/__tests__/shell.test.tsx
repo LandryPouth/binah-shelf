@@ -117,6 +117,15 @@ describe("reader shell", () => {
     expect(within(footer).getByText(/Binah : l’intelligence qui discerne/)).toBeInTheDocument();
   });
 
+  it("the footer sits in the hold a page sets while it still loads content (scripting on only)", async () => {
+    await renderReader("/search", READER, "q=oyono");
+    const hold = screen.getByRole("contentinfo").closest('[data-slot="footer-hold"]');
+    expect(hold).not.toBeNull();
+    // jsdom computes neither `:has()` nor `@media (scripting)`: the rule itself is pinned
+    // here, its effect in Chrome (tasks.md Result, 1440 and 390 px).
+    expect(hold!.className.split(" ")).toContain("[@media(scripting:enabled)]:[body:has([data-footer-held])_&]:hidden");
+  });
+
   it("visible text never says BiShlf outside the logo", async () => {
     const { container } = await renderReader("/");
     const clone = container.cloneNode(true) as HTMLElement;

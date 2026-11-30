@@ -39,6 +39,18 @@ describe("POST /api/v1/auth/renew (the browser's session renewal)", () => {
     expect(res.headers.getSetCookie()).toEqual(cleared);
   });
 
+  it("keeps the request id both ways, so a failed renewal can be found in the API's logs", async () => {
+    const answer = upstream(401, '{"error":{}}', []);
+    answer.headers.set("x-request-id", "req-42");
+    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(answer);
+    vi.stubGlobal("fetch", fetch);
+    const res = await POST(
+      new Request("http://localhost:3000/api/v1/auth/renew", { method: "POST", headers: { cookie: "signed_in=1", "x-request-id": "req-41" } }),
+    );
+    expect(new Headers(fetch.mock.calls[0]![1]!.headers).get("x-request-id")).toBe("req-41");
+    expect(res.headers.get("x-request-id")).toBe("req-42");
+  });
+
   it("a server error stays an error, cookies kept", async () => {
     vi.stubGlobal("fetch", vi.fn<typeof globalThis.fetch>().mockResolvedValue(upstream(500, '{"error":{}}', [])));
     const res = await POST(new Request("http://localhost:3000/api/v1/auth/renew", { method: "POST" }));

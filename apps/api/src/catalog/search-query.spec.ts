@@ -1,4 +1,4 @@
-import { escapeLike, oneEditPatterns, readSearchQuery } from './search-query.js';
+import { escapeLike, oneEditAnchors, oneEditPatterns, readSearchQuery } from './search-query.js';
 
 describe('readSearchQuery', () => {
   it('refuses empty, blank, too long and non-string queries', () => {
@@ -70,6 +70,36 @@ describe('oneEditPatterns', () => {
   it('does not reach two edits', () => {
     expect(finds('oyxnp', 'oyono')).toBe(false);
     expect(finds('bexyla', 'beyala')).toBe(false);
+  });
+
+  it('every text one edit away keeps one of the two anchors (the prefilter never drops a match)', () => {
+    const alphabet = 'abcdeéz';
+    for (const word of ['oyono', 'beyala', 'medaille', 'harmattan', 'abcdefghijklmnopqrstuvwxyzabcd']) {
+      const letters = Array.from(word);
+      const variants = new Set<string>();
+      for (let i = 0; i <= letters.length; i++) {
+        for (const c of alphabet) {
+          if (i < letters.length) variants.add([...letters.slice(0, i), c, ...letters.slice(i + 1)].join('')); // wrong letter
+          variants.add([...letters.slice(0, i), c, ...letters.slice(i)].join('')); // extra letter
+        }
+        if (i < letters.length) variants.add([...letters.slice(0, i), ...letters.slice(i + 1)].join('')); // missing letter
+        if (i < letters.length - 1) variants.add([...letters.slice(0, i), letters[i + 1]!, letters[i]!, ...letters.slice(i + 2)].join('')); // swap
+      }
+      const anchors = oneEditAnchors(word);
+      expect(anchors).toHaveLength(2);
+      for (const variant of variants) {
+        const text = `x ${variant} y`;
+        // The variant is found by the patterns of the word typed with that edit, and the
+        // book's text (the real word) keeps an anchor of the typed word: check both ways.
+        expect(oneEditAnchors(variant).some((anchor) => like(`%${anchor}%`, `x ${word} y`)) || Array.from(variant).length < 5 || Array.from(variant).length > 30, `${variant} → ${word}`).toBe(true);
+        expect(anchors.some((anchor) => like(`%${anchor}%`, text)), `${word} → ${variant}`).toBe(true);
+      }
+    }
+  });
+
+  it('has no anchors for a word matched exactly', () => {
+    expect(oneEditAnchors('boi')).toEqual([]);
+    expect(oneEditAnchors('a'.repeat(31))).toEqual([]);
   });
 
   it('gives only the word below 5 letters or above 30, escaped', () => {

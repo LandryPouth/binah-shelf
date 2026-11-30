@@ -12,7 +12,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
  * - `data-shelf-shown` once the drawing at its foot (`colophon-shelf`) is almost wholly
  *   on screen: the drawing waits for that, or it would play below the fold, unseen;
  * - `data-footer-on` on `<html>` while it fills most of the screen: the top bar and the
- *   tab bar step aside.
+ *   tab bar step aside (the floating « Haut de page » pill stays: it is the way up).
  */
 
 /** Share of the screen the panel covers to count as "the footer is the screen". */

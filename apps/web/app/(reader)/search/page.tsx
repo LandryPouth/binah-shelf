@@ -91,7 +91,9 @@ function Results({ results }: { results: SearchResults }) {
         </Link>
       ) : null}
       <ClientMessages segment="search">
-        <SearchListings initial={results} />
+        {/* Keyed: a link that changes only `q` or `page` keeps this page mounted, and the
+            grid must start again from the new results, not keep the pages already loaded. */}
+        <SearchListings key={`${query}|${results.page}`} initial={results} />
       </ClientMessages>
     </section>
   );

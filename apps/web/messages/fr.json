@@ -92,8 +92,7 @@
       "help": "Aide",
       "disputes": "Litiges & retours"
     },
-    "colophon": "© {year} Binah Shelf · Fait au Cameroun",
-    "toTop": "Haut de page"
+    "colophon": "© {year} Binah Shelf · Fait au Cameroun"
   },
   "states": {
     "backHome": "Retour à l’accueil",
@@ -256,11 +255,14 @@
     "more": {
       "failed": "La suite des résultats n’a pas pu se charger.",
       "retry": "Réessayer",
-      "end": "Vous avez vu {count, plural, one {le seul exemplaire} other {les # exemplaires}}"
+      "end": "Vous avez vu {count, plural, one {le seul exemplaire} other {les # exemplaires}}",
+      "loaded": "{count, plural, one {# exemplaire de plus} other {# exemplaires de plus}}",
+      "showMore": "Voir la suite"
     },
     "card": {
       "photoTag": "Photo de l’exemplaire",
-      "photoAlt": "Photo de l’exemplaire de « {title} » chez {shop}"
+      "photoAlt": "Photo d’un exemplaire",
+      "photoChip": "Photo"
     },
     "pastLast": {
       "label": "Fin des résultats",

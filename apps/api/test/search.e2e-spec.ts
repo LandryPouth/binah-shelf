@@ -230,50 +230,93 @@ describe('GET /v1/search', () => {
     expect((await search('zebulon pagine')).items.map((i) => i.listingId)).toEqual(first.items.map((i) => i.listingId));
   });
 
-  it('p95 under 100 ms on 1 000 copies', async () => {
+  it('p95 under 100 ms on 20 000 books, for each kind of word', async ({ annotate }) => {
     const shops = await Promise.all(['Perf Un', 'Perf Deux', 'Perf Trois', 'Perf Quatre'].map((n) => store(n)));
-    const words = ['Soleil', 'Fleuve', 'Colline', 'Marché', 'Pirogue', 'Tambour', 'Savane', 'Lagune', 'Baobab', 'Harmattan'];
-    await prisma.book.createMany({
-      data: Array.from({ length: 250 }, (_, i) => ({
-        slug: `${PREFIX}perf-${i}`,
-        title: `${words[i % 10]} ${words[(i * 7) % 10]} numéro ${i}`,
-        author: `Écrivain ${words[(i * 3) % 10]}`,
-      })),
-    });
+    // A catalogue shaped like a real one: 3 000 distinct words (random letters, so their
+    // trigrams vary like real words do), 2–3 per title, 2 per author, and « de » in a
+    // quarter of the titles (the broad case). Seeded, so every run builds the same one.
+    let seed = 42;
+    const random = () => (seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648) / 2_147_483_648;
+    const letters = 'abcdefghijklmnopqrstuvwxyz';
+    const vocabulary = Array.from({ length: 3_000 }, () =>
+      Array.from({ length: 5 + Math.floor(random() * 5) }, () => letters[Math.floor(random() * 26)]).join(''),
+    );
+    const pick = () => vocabulary[Math.floor(random() * vocabulary.length)]!;
+    const BOOKS = 20_000;
+    for (let from = 0; from < BOOKS; from += 5_000) {
+      await prisma.book.createMany({
+        data: Array.from({ length: 5_000 }, (_, k) => {
+          const i = from + k;
+          const words = [pick(), ...(i % 4 === 0 ? ['de'] : []), pick(), ...(i % 3 === 0 ? [pick()] : [])];
+          return { slug: `${PREFIX}perf-${i}`, title: words.join(' '), author: `${pick()} ${pick()}` };
+        }),
+      });
+    }
     const books = await prisma.book.findMany({ where: { slug: { startsWith: `${PREFIX}perf-` } }, select: { id: true } });
     await prisma.listing.createMany({
-      data: books.flatMap((b, i) =>
-        shops.map((s, j) => ({ bookId: b.id, storeId: s.id, priceXaf: 1000 + ((i + j) % 40) * 100, condition: 'GOOD' as const, quantity: 1 + ((i + j) % 3) })),
-      ),
+      data: books.map((b, i) => ({ bookId: b.id, storeId: shops[i % 4]!.id, priceXaf: 1000 + (i % 40) * 100, condition: 'GOOD' as const, quantity: 1 + (i % 3) })),
     });
-    expect(await prisma.listing.count({ where: { book: { slug: { startsWith: `${PREFIX}perf-` } } } })).toBe(1000);
+    await prisma.$executeRaw`ANALYZE "Book"`;
+    await prisma.$executeRaw`ANALYZE "Listing"`;
 
-    const queries = ['soleil', 'pirogue fleuve', 'harmatan', 'ecrivain baobab', 'savane', 'oyono', 'lagune colline', 'tambour', 'marche', 'numero 12'];
     // Timed at the search service (both its SQL round trips), not through HTTP: Nest and
     // supertest add load-dependent overhead that says nothing about the search itself.
     const service = app.get(SearchService);
-    const run = (q: string) => service.search(readSearchQuery(q)!, 1);
-    await run('soleil'); // warm-up: the first query compiles the plan
-    const timings: number[] = [];
-    for (let i = 0; i < 20; i++) {
-      const started = performance.now();
-      const results = await run(queries[i % queries.length]!);
-      timings.push(performance.now() - started);
-      if (i === 0) expect(results.total).toBeGreaterThan(0);
+    const p95 = async (queries: string[]): Promise<number> => {
+      await service.search(readSearchQuery(queries[0]!)!, 1); // warm-up: the first query plans
+      const timings: number[] = [];
+      for (let i = 0; i < 20; i++) {
+        const started = performance.now();
+        const results = await service.search(readSearchQuery(queries[i % queries.length]!)!, 1);
+        timings.push(performance.now() - started);
+        expect(results.total, `results for « ${queries[i % queries.length]} »`).toBeGreaterThan(0);
+      }
+      timings.sort((a, b) => a - b);
+      return timings[Math.ceil(0.95 * timings.length) - 1]!;
+    };
+    const measured = {
+      // An exact word, the same with one typo (wrong, missing, swapped letter), title + author.
+      fiveLettersOrMore: await p95([
+        vocabulary[3]!,
+        `${vocabulary[7]!.slice(0, 2)}z${vocabulary[7]!.slice(3)}`,
+        vocabulary[12]!.slice(0, -1),
+        `${vocabulary[20]!.slice(0, 2)}${vocabulary[20]![3]}${vocabulary[20]![2]}${vocabulary[20]!.slice(4)}`,
+      ]),
+      oneOrTwoLetters: await p95(['de', 'a']),
+      threeOrFourLetters: await p95([vocabulary[3]!.slice(0, 4), vocabulary[40]!.slice(1, 4), vocabulary[50]!.slice(0, 3)]),
+    };
+    // Reported with the test, so a run's numbers can be recorded (tasks.md Result).
+    await annotate(`search p95 on ${BOOKS} books (ms): ${JSON.stringify(Object.fromEntries(Object.entries(measured).map(([k, v]) => [k, Math.round(v)])))}`);
+    for (const [kind, value] of Object.entries(measured)) {
+      expect(value, `search p95 (${kind}) over 20 runs on ${BOOKS} books: ${value.toFixed(1)} ms`).toBeLessThan(100);
     }
-    timings.sort((a, b) => a - b);
-    const p95 = timings[Math.ceil(0.95 * timings.length) - 1]!;
-    expect(p95, `search p95 over 20 runs on 1 000 copies: ${p95.toFixed(1)} ms`).toBeLessThan(100);
-  });
+  }, 180_000);
 
   it('the search index survives a restricted search_path (pg_restore, PG17+ maintenance)', async () => {
     await expect(
       prisma.$transaction(async (tx) => {
         await tx.$executeRaw`SET LOCAL search_path = pg_catalog, pg_temp`;
-        await tx.$executeRaw`REINDEX INDEX public."Book_search_text_idx"`;
+        await tx.$executeRaw`REINDEX INDEX public."Book_searchText_idx"`;
         await tx.$executeRaw`SELECT public.binah_book_search_text('Titre', 'Auteur', '978-2')`;
+        // A write recomputes the stored columns under the same restricted path (restore, upgrades).
+        await tx.$executeRaw`UPDATE public."Book" SET "title" = "title" WHERE "slug" LIKE ${`${PREFIX}%`}`;
         throw new Error('rollback');
       }),
     ).rejects.toThrow('rollback');
+  });
+
+  it('a copy photo can only come from the image host or the seed files', async () => {
+    const shop = await store('Photo Garde');
+    const b = await prisma.book.create({ data: { slug: `${PREFIX}photo-garde`, title: 'Photo Garde', author: 'Auteur Photo' } });
+    await expect(
+      prisma.listing.create({ data: { bookId: b.id, storeId: shop.id, priceXaf: 1000, condition: 'GOOD', quantity: 1, photoUrl: 'https://tracker.example/p.gif' } }),
+    ).rejects.toThrow(/Listing_photoUrl_allowed|check constraint/i);
+    await expect(
+      prisma.listing.create({ data: { bookId: b.id, storeId: shop.id, priceXaf: 1000, condition: 'GOOD', quantity: 1, photoUrl: '//evil.example/x.jpg' } }),
+    ).rejects.toThrow(/Listing_photoUrl_allowed|check constraint/i);
+    const ok = await prisma.listing.create({
+      data: { bookId: b.id, storeId: shop.id, priceXaf: 1000, condition: 'GOOD', quantity: 1, photoUrl: 'https://res.cloudinary.com/binah/image/upload/x.jpg' },
+    });
+    expect(ok.photoUrl).toMatch(/^https:\/\/res\.cloudinary\.com\//);
   });
 });

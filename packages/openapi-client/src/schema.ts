@@ -203,7 +203,7 @@ export interface components {
             store: components["schemas"]["StoreSummaryDto"];
             condition: components["schemas"]["BookCondition"];
             /**
-             * @description The seller's photo of this copy (a path or an URL); null: the web draws a cover
+             * @description The seller's photo of this copy: an image-host URL (https://res.cloudinary.com/…) or a dev-seed path (/seed/listings/…), nothing else; null: the web draws a cover
              * @example /seed/listings/open-book-apples.webp
              */
             photoUrl: string | null;
