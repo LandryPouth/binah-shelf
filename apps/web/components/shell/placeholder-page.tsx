@@ -8,7 +8,6 @@ export const PLACEHOLDER_PAGES = [
   "stores",
   "shelf",
   "cart",
-  "account",
   "help",
   "sellerStorefront",
   "sellerStock",

@@ -1,11 +1,11 @@
-import { CITIES, CONDITIONS, hasFilter, PRICE_MAX, RAYONS, readSearchFilters, SEARCH_SORTS, STORE_MAX_LENGTH } from './search-filters.js';
+import { CITIES, CONDITIONS, hasFilter, PRICE_MAX, RAYONS, readSearchFilters, SEARCH_SORTS, STORE_FACET_LIMIT, STORE_MAX_LENGTH } from './search-filters.js';
 
 describe('search filters', () => {
   it('match the ones the web builds its addresses from (packages/shared)', async () => {
     // A variable specifier: the API's build never compiles packages/shared.
     const shared = '@binah/shared';
     const { SEARCH_FILTERS } = (await import(shared)) as { SEARCH_FILTERS: Record<string, unknown> };
-    expect({ rayons: RAYONS, conditions: CONDITIONS, cities: CITIES, sorts: SEARCH_SORTS, priceMax: PRICE_MAX, storeMaxLength: STORE_MAX_LENGTH }).toEqual(SEARCH_FILTERS);
+    expect({ rayons: RAYONS, conditions: CONDITIONS, cities: CITIES, sorts: SEARCH_SORTS, priceMax: PRICE_MAX, storeMaxLength: STORE_MAX_LENGTH, storeFacetLimit: STORE_FACET_LIMIT }).toEqual(SEARCH_FILTERS);
   }, 20_000);
 
   it('reads every filter, repeated conditions once each; relevance by default', () => {
@@ -50,6 +50,11 @@ describe('search filters', () => {
       if (!read.ok) expect(read.message).toMatch(/filtre/);
     }
     expect(readSearchFilters({ priceMin: '5000', priceMax: '1000' })).toEqual({ ok: false, message: expect.stringMatching(/prix minimum/) });
+ 
+    // A price given twice says so, not that the filter does not exist (review 06-02, P3-9).
+    for (const raw of [{ priceMin: ['1000', '2000'] }, { priceMax: ['3000', '3000'] }]) {
+      expect(readSearchFilters(raw), JSON.stringify(raw)).toEqual({ ok: false, message: expect.stringMatching(/une seule fois/) });
+    }
   });
 
   it('a sort alone is not a filter', () => {

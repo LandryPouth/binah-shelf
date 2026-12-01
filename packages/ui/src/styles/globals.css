@@ -78,6 +78,24 @@
   }
   html {
     @apply font-sans;
+    /* A focus or an anchor scrolled to never lands under the sticky nav (60 px on a phone,
+       70 px from 701 px), which comes back on any move up (review 06-02 round 2, WCAG 2.4.11). */
+    scroll-padding-top: 60px;
+  }
+  @media (min-width: 701px) {
+    html {
+      scroll-padding-top: 70px;
+    }
+  }
+  /* The search's band holds under the nav too: the rayon strip on a phone (39 px), the
+     7rem band and its border from 701 px. */
+  html:has([data-slot="search-band"]) {
+    scroll-padding-top: calc(60px + 39px);
+  }
+  @media (min-width: 701px) {
+    html:has([data-slot="search-band"]) {
+      scroll-padding-top: calc(70px + 7rem + 1px);
+    }
   }
 
   /* A field Chrome fills from its history keeps the page's colours: its pale blue

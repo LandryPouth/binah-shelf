@@ -164,13 +164,15 @@ describe('password reset: POST /v1/auth/password/forgot and /reset', () => {
     // The clock stops 400 ms into a second: a refresh signs its token at 300 ms, just
     // before the reset (at 400 ms) revokes its session.
     const second = Math.floor(Date.now() / 1000) * 1000;
+    // It names its session (`sid`, story 02-06), as every token a refresh signs.
+    const session = await prisma.session.findFirstOrThrow({ where: { userId: user.id } });
     const minted = new JwtSigner({
       key: process.env.JWT_SECRET!,
       issuer: TOKEN_ISSUER,
       audience: TOKEN_AUDIENCE,
       ttl: '15m',
       now: () => second + 300,
-    }).sign({ sub: user.id });
+    }).sign({ sub: user.id, sid: session.id });
     vi.useFakeTimers({ toFake: ['Date'], now: second + 400 });
     try {
       await reset(token).expect(204);

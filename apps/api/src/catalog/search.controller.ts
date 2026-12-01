@@ -3,7 +3,7 @@ import { HttpAdapterHost } from '@nestjs/core';
 import { ApiBadRequestResponse, ApiOkResponse, ApiServiceUnavailableResponse, ApiTags } from '@nestjs/swagger';
 import { ApiError, ApiErrorDto } from '../common/errors/api-error.js';
 import { hasFilter, readSearchFilters } from './search-filters.js';
-import { decodeCursor, QUERY_MAX_LENGTH, readSearchQuery, SUGGEST_MIN_LENGTH } from './search-query.js';
+import { decodeCursor, QUERY_MAX_LENGTH, readSearchQuery, searchScope, SUGGEST_MIN_LENGTH } from './search-query.js';
 import { SearchQueryDto, SearchResultsDto, SuggestQueryDto, SuggestResultsDto } from './search.dto.js';
 import { SearchService } from './search.service.js';
 
@@ -42,8 +42,8 @@ export class SearchController {
       );
     if (params.after === undefined) return this.searchService.search(query, params.page ?? 1, { filters, sort });
     const cursor = params.page === undefined ? decodeCursor(params.after) : null;
-    // A cursor continues the order it was made in, never another one.
-    if (!cursor || cursor.sort !== sort)
+    // A cursor continues the order and the search (words, filters) it was made for, never another one.
+    if (!cursor || cursor.sort !== sort || cursor.scope !== searchScope(query, filters))
       throw new ApiError(HttpStatus.BAD_REQUEST, 'INVALID_CURSOR', 'Cette suite de résultats n’est plus valable : relancez la recherche.');
     return this.searchService.search(query, cursor, { filters, sort });
   }

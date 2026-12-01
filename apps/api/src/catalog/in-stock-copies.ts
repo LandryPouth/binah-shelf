@@ -31,14 +31,15 @@ export function cte(name: string): CteName {
 /**
  * The copies in stock (rule P3: quantity above zero) of the books in the CTE `books`, which
  * has an `id` column. Columns: `listingId`, `priceXaf`, `bookId`, `storeId`, `condition`,
- * `createdMs` (its publication, in whole milliseconds: a sort key exact in JSON), plus the
+ * `createdAt` (its publication: read as whole milliseconds only for the page, never for every
+ * copy, which cost the broadest searches their p95; review 06-02, P2-3), plus the
  * columns of `books` the caller lists in `bookColumns`, read from it as `f`. Each copy names
  * its own shop (rule P5).
  */
 export function inStockCopies(books: CteName, bookColumns: Prisma.Sql): Prisma.Sql {
   return Prisma.sql`
     SELECT l."id" AS "listingId", l."priceXaf", l."bookId", l."storeId", l."condition",
-           (extract(epoch FROM l."createdAt") * 1000)::bigint AS "createdMs", ${bookColumns}
+           l."createdAt", ${bookColumns}
     FROM ${books} f
     JOIN "Listing" l ON l."bookId" = f."id" AND ${IN_STOCK}`;
 }
@@ -59,16 +60,33 @@ export function shopIdsWhere(filter: ShopFilter): Prisma.Sql {
 }
 
 /**
- * The shops of the CTE `counts` (which has `storeId`), plus the shop of slug `selected` even
- * when it is not there: one row each, the columns of `counts` read as `g` (null for the added
- * shop), and the shop's `slug`, `name` and `city` (as text).
+ * The shops of the CTE `counts` (`storeId`, and the count `count` to rank them by), at most
+ * `limit` of them, the most first then by name, plus the shop of slug `selected` even when it
+ * is not among them or not in `counts` at all (its count then 0): one row each, `count`,
+ * `slug` and `name`. It reads only the shops in `counts`, plus one by its unique slug.
+ *
+ * Seam for epic 03: when a shop gets a visibility (suspended, closed), this, `shopIdsWhere`
+ * and `inStockCopies` must all leave a hidden shop out. Today `selected` echoes any shop's
+ * name, which is public (review 06-02, P3-5).
  */
-export function shopsOf(counts: CteName, selected: string | null): Prisma.Sql {
-  return Prisma.sql`
-    SELECT g.*, s."slug", s."name", s."city"::text AS "city"
-    FROM "Store" s
-    LEFT JOIN ${counts} g ON g."storeId" = s."id"
-    WHERE g."storeId" IS NOT NULL OR s."slug" = ${selected ?? ''}`;
+export function topShops(counts: CteName, limit: number, selected: string | null): Prisma.Sql {
+  const top = Prisma.sql`(SELECT g."count", s."slug", s."name"
+       FROM ${counts} g JOIN "Store" s ON s."id" = g."storeId"
+       ORDER BY g."count" DESC, s."name", s."slug"
+       LIMIT ${limit})`;
+  if (selected === null) return top;
+  return Prisma.sql`${top}
+     UNION
+     (SELECT COALESCE(g."count", 0), s."slug", s."name"
+       FROM "Store" s LEFT JOIN ${counts} g ON g."storeId" = s."id"
+       WHERE s."slug" = ${selected})`;
+}
+
+/** The copies of the CTE `counts` (`storeId`, `count`) summed per city of their shop: `city` (as text) and `count`. */
+export function countsByCity(counts: CteName): Prisma.Sql {
+  return Prisma.sql`SELECT s."city"::text AS "city", sum(g."count")::int AS "count"
+     FROM ${counts} g JOIN "Store" s ON s."id" = g."storeId"
+     GROUP BY s."city"`;
 }
 
 /** What `copyDetails` answers for each copy, under these column names. */

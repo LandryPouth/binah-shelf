@@ -66,7 +66,8 @@
   --text-shadow-*: initial;
   --shadow-hairline: 0 1px 2px rgb(17 21 27 / 0.06);
   --shadow-raised: inset 0 0 0 1px rgb(17 21 27 / 0.08), 0 1px 2px rgb(17 21 27 / 0.06), 0 18px 40px -18px rgb(17 21 27 / 0.35);
-  --shadow-bar: 0 1px 0 rgb(17 21 27 / 0.08), 0 10px 24px -20px rgb(17 21 27 / 0.5);
+  /* Softer (human request, 01/12/2026): a faint line and a long, low shade under the bar. */
+  --shadow-bar: 0 1px 0 rgb(17 21 27 / 0.045), 0 18px 36px -26px rgb(17 21 27 / 0.26);
   --shadow-dialog: 0 0 0 1px rgb(17 21 27 / 0.06), 0 30px 60px -20px rgb(17 21 27 / 0.38);
   --shadow-tile: 0 0 0 1px rgb(17 21 27 / 0.06), 0 1px 2px rgb(17 21 27 / 0.04);
   --shadow-tile-hover: 0 0 0 1px rgb(17 21 27 / 0.1), 0 14px 30px -18px rgb(17 21 27 / 0.35);
@@ -74,6 +75,8 @@
   --shadow-line: inset 0 0 0 1px var(--color-line);
   /* `.btn-line` of binah.css: an outlined button, its edge readable on glass. */
   --shadow-line-strong: inset 0 0 0 1px var(--color-line-strong);
+  /* A slider's thumb (the search's price, story 06-02): ringed inside in ink, set on the page by a hairline. */
+  --shadow-thumb: inset 0 0 0 1.5px var(--color-ink), 0 1px 2px rgb(17 21 27 / 0.06);
 
   /* Floating islands of the top bar (search, capsule): no border, a soft shadow lifts
      them off the paper and the hero alike (mockup v64). */
@@ -86,10 +89,19 @@
 
   /* Above 700 px the Drawer becomes a Dialog: `desktop:` is the wide layout. */
   --breakpoint-desktop: 701px;
+  /* Above 900 px the wide desktop layout: side table of contents, full-size header (Compte board). */
+  --breakpoint-wide: 901px;
 
   /* Motion (≤ 240 ms, switched off under prefers-reduced-motion) */
   --animate-bs-fade: bs-fade 0.2s both;
   --animate-bs-pop: bs-pop 0.22s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+  /* The search's dock on a phone (story 06-02): the ↑ bubble flies in, bumps the filter pill
+     and settles, or leaves. Scroll-driven arrivals, so past the 240 ms of a gesture's answer
+     (tokens.md, the exception). Only translate, scale and opacity move. */
+  --ease-spring: linear(0, 0.009, 0.035 2.1%, 0.141 4.4%, 0.723 12.9%, 0.938 16.7%, 1.017 19.4%, 1.067, 1.099 24.3%, 1.106 26.1%, 1.099 28%, 1.024 35%, 0.995 40.9%, 0.993 46%, 1.001 58%, 1);
+  --animate-bs-dock-join: bs-dock-join 0.46s linear both;
+  --animate-bs-dock-hit: bs-dock-hit 0.46s linear both;
+  --animate-bs-dock-leave: bs-dock-leave 0.26s ease-in both;
   --animate-bs-up: bs-up 0.24s cubic-bezier(0.2, 0.9, 0.25, 1) both;
   /* The bookmark of the active navigation item drops from the top of the bar. */
   --animate-bs-signet: bs-signet 0.22s cubic-bezier(0.2, 0.9, 0.25, 1) both;
@@ -105,6 +117,56 @@
 
   @keyframes bs-fade {
     from {
+      opacity: 0;
+    }
+  }
+  @keyframes bs-dock-join {
+    0% {
+      translate: 64px;
+      scale: 0.7;
+      opacity: 0;
+      animation-timing-function: ease-in;
+    }
+    40% {
+      translate: -8px;
+      scale: 0.84 1.08;
+      opacity: 1;
+      animation-timing-function: var(--ease-spring);
+    }
+    100% {
+      translate: 0;
+      scale: 1;
+      opacity: 1;
+    }
+  }
+  @keyframes bs-dock-hit {
+    0%,
+    38% {
+      scale: 1;
+      animation-timing-function: ease-out;
+    }
+    50% {
+      scale: 0.965 1.03;
+      animation-timing-function: var(--ease-spring);
+    }
+    100% {
+      scale: 1;
+    }
+  }
+  @keyframes bs-dock-leave {
+    0% {
+      translate: 0;
+      scale: 1;
+      opacity: 1;
+    }
+    30% {
+      translate: -4px;
+      scale: 1.05 0.96;
+      opacity: 1;
+    }
+    100% {
+      translate: 64px;
+      scale: 0.7;
       opacity: 0;
     }
   }
@@ -198,7 +260,8 @@
    never a dark rim. The -webkit- prefix is what iOS Safari reads. No backdrop-filter: 95 %;
    less transparency asked by the system: opaque, no blur. */
 @utility glass {
-  background-color: color-mix(in oklab, var(--color-surface) 88%, transparent);
+  /* 92 %: page text never reads through an island (human, 01/12/2026), still inside the 86–92 % rule. */
+  background-color: color-mix(in oklab, var(--color-surface) 92%, transparent);
   -webkit-backdrop-filter: blur(20px) saturate(1.4);
   backdrop-filter: blur(20px) saturate(1.4);
   box-shadow: var(--shadow-glass);

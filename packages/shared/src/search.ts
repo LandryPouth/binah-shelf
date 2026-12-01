@@ -49,6 +49,8 @@ export const SEARCH_FILTERS = {
   priceMax: 100_000_000,
   /** A shop's slug, as the address carries it. */
   storeMaxLength: 120,
+  /** The shop facet lists at most this many shops (the most copies first), plus the chosen one. */
+  storeFacetLimit: 30,
 } as const;
 
 export type Rayon = (typeof SEARCH_FILTERS.rayons)[number];

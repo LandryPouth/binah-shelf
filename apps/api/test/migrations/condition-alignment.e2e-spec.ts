@@ -92,6 +92,11 @@ describe(`migration ${MIGRATION}`, () => {
       searchAuthor: 'ferdinand oyono',
     });
 
+    // No index on the rayon: the filter is applied after the words' join and the facets need every
+    // rayon, so no plan could use one (review 06-02, P3-1).
+    const rayonIndexes = await db.query(`SELECT indexname FROM pg_indexes WHERE tablename = 'Book' AND indexdef LIKE '%(rayon)%'`);
+    expect(rayonIndexes.rows).toEqual([]);
+
     // The database refuses what the spec bounds: a summary over 1 200 characters, a language that is not ISO 639-1.
     await expect(db.query(`UPDATE "Book" SET "summary" = repeat('a', 1201)`)).rejects.toThrow(/Book_summary_length/);
     await expect(db.query(`UPDATE "Book" SET "language" = 'fra'`)).rejects.toThrow(/Book_language_iso/);

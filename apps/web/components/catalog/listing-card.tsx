@@ -22,9 +22,10 @@ const LAYOUT = {
 } as const;
 
 /**
- * One copy in stock, naming its own shop (rule P5). Desktop: a tile of the `Recherche`
- * grid (cover, title, author, price and shop). Mobile: a row of `Recherche-resultats-mobile`
- * (cover | title, « author · shop », condition | price). One element, two layouts.
+ * One copy in stock, naming its own shop and where it is (rule P5; « shop · district », story
+ * 06-02). Desktop: a tile of the `Recherche` grid (cover, title, author, the place, then the
+ * price). Mobile: a row of `Recherche-resultats-mobile` (cover | title, author, the place,
+ * condition | price). One element, two layouts.
  *
  * The picture is the seller's photo of this copy when there is one (« Photo de
  * l'exemplaire », as on the board), else the generated cover: results mix both.
@@ -65,9 +66,10 @@ export function ListingCard({ item, layout = "responsive" }: { item: SearchItem;
       </div>
       <div className="min-w-0">
         <p className={`truncate font-serif leading-tight text-ink ${l.title}`}>{item.book.title}</p>
-        <p className="mt-0.5 truncate text-sm text-muted">
-          {item.book.author}
-          <span className={l.rowOnly}> · {item.store.name}</span>
+        <p className="mt-0.5 truncate text-sm text-muted">{item.book.author}</p>
+        {/* The place: one line on a tile, wrapping on a phone's row rather than cut. */}
+        <p data-slot="listing-place" className={`mt-0.5 text-[13px] text-ink-2 ${layout === "tile" ? "truncate" : "desktop:truncate"}`}>
+          {item.store.name} · {item.store.district}
         </p>
         <p className={`mt-1.5 flex gap-1.5 ${l.rowOnly}`}>
           <span className={`rounded-full px-2.5 py-0.5 text-xs ${conditionTone(item.condition)}`}>{condition}</span>
@@ -77,19 +79,16 @@ export function ListingCard({ item, layout = "responsive" }: { item: SearchItem;
             </span>
           ) : null}
         </p>
-        <p className={`mt-1.5 items-baseline justify-between gap-2 ${l.tileFlex}`}>
-          <span className="flex items-baseline gap-2">
-            <span className="font-mono text-sm text-ink">{formatXaf(item.priceXaf)}</span>
-            {item.condition === "NEW" ? (
-              <span data-slot="new-tag" className={`rounded-full px-2 py-px text-xs ${conditionTone(item.condition)}`}>
-                {condition}
-              </span>
-            ) : null}
-          </span>
-          <span className="truncate text-xs text-muted">{item.store.name}</span>
+        <p className={`mt-1.5 items-baseline gap-2 ${l.tileFlex}`}>
+          <span className="shrink-0 font-mono text-sm whitespace-nowrap text-ink">{formatXaf(item.priceXaf)}</span>
+          {item.condition === "NEW" ? (
+            <span data-slot="new-tag" className={`rounded-full px-2 py-px text-xs ${conditionTone(item.condition)}`}>
+              {condition}
+            </span>
+          ) : null}
         </p>
       </div>
-      <span className={`font-mono text-sm text-ink ${l.rowOnly}`}>{formatXaf(item.priceXaf)}</span>
+      <span className={`font-mono text-sm whitespace-nowrap text-ink ${l.rowOnly}`}>{formatXaf(item.priceXaf)}</span>
     </Link>
   );
 }

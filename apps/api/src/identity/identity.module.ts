@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AuthenticationModule } from '@nestjs/authentication';
 import { AccessTokenCookieProvider } from './access-token.provider.js';
+import { AccountService } from './account.service.js';
 import { AuthController } from './auth.controller.js';
 import { AccountEmails } from './account-emails.service.js';
 import { AuthService } from './auth.service.js';
@@ -16,6 +17,7 @@ import {
 } from './identity.config.js';
 import { IDENTITY_CONFIG } from './identity.tokens.js';
 import { LoginFailures } from './login-failures.js';
+import { MeController } from './me.controller.js';
 import { MailRequestLimits } from './mail-request-limits.js';
 import { OneTimeTokens } from './one-time-tokens.js';
 import { SessionCleanup } from './session-cleanup.service.js';
@@ -52,7 +54,7 @@ import { SOCIAL_CONFIG, SOCIAL_COOKIE_KEY, SOCIAL_PROVIDERS_TOKEN } from './soci
       }),
     }),
   ],
-  controllers: [AuthController, SocialController],
+  controllers: [AuthController, MeController, SocialController],
   providers: [
     { provide: IDENTITY_CONFIG, useFactory: () => readIdentityConfig() },
     SessionStore,
@@ -78,6 +80,7 @@ import { SOCIAL_CONFIG, SOCIAL_COOKIE_KEY, SOCIAL_PROVIDERS_TOKEN } from './soci
     },
     SocialAccounts,
     SocialSignIn,
+    AccountService,
   ],
 })
 export class IdentityModule {}

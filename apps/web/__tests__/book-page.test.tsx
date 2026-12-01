@@ -294,7 +294,8 @@ describe("/books/[slug]", () => {
     });
     const rail = screen.getByRole("list", { name: "Livres du même rayon" });
     expect(within(rail).getByRole("link")).toHaveAttribute("href", "/books/munyal?listing=33333333-3333-4333-8333-333333333333");
-    expect(within(rail).getByText("Page 237")).toBeInTheDocument();
+    // Each copy names its own shop and where it is (rule P5; « shop · district » since 06-02).
+    expect(rail.querySelector("[data-slot=listing-place]")?.textContent).toBe("Page 237 · Bastos");
     expect(rail.textContent).not.toMatch(/dès/);
   });
 

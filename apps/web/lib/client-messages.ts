@@ -15,9 +15,12 @@ export const CLIENT_NAMESPACES = {
   root: ["app", "shell", "nav", "liveSearch", "book", "states", "auth", "accountEmails"],
   /**
    * /search: the result cards and the grid's next pages, rendered in the browser after the
-   * first; the filters, their drawer and the phone's floating bar (which names the search field).
+   * first; the filters, their drawer and the phone's dock (its ↑ bubble says « Haut de page »,
+   * the shell's own words).
    */
-  search: ["book", "search", "nav"],
+  search: ["book", "search", "nav", "shell"],
+  /** /account: its sections and forms, the password fields' labels, the sign-out toasts, « Renvoyer le lien ». */
+  account: ["myAccount", "auth", "accountEmails", "shell"],
   /** /seller/*: the seller bar replaces the reader's; the « confirmez » reminder stays. */
   seller: ["app", "shell", "sellerNav", "states", "accountEmails"],
 } as const;
