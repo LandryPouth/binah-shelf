@@ -10,8 +10,15 @@ import {
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import { ApiErrorDto } from '../common/errors/api-error.js';
-import { CurrentUser, JwtAuthGuard, type SessionUser } from '../identity/public/index.js';
-import { CreateShopApplicationDto, ShopApplicationDto } from './shop-application.dto.js';
+import {
+  CurrentUser,
+  JwtAuthGuard,
+  type SessionUser,
+} from '../identity/public/index.js';
+import {
+  CreateShopApplicationDto,
+  ShopApplicationDto,
+} from './shop-application.dto.js';
 import { ShopApplicationService } from './shop-application.service.js';
 
 /**
@@ -33,11 +40,27 @@ export class ShopApplicationController {
   }
 
   @Post()
-  @ApiCreatedResponse({ type: ShopApplicationDto, description: 'Sent: PENDING until an admin reviews it' })
-  @ApiBadRequestResponse({ type: ApiErrorDto, description: 'VALIDATION_FAILED; INVALID_SHOP_TEXT (a control or format character in name or district); INVALID_SHOP_NAME (no Latin letter or digit)' })
-  @ApiForbiddenResponse({ type: ApiErrorDto, description: 'EMAIL_NOT_CONFIRMED' })
-  @ApiConflictResponse({ type: ApiErrorDto, description: 'APPLICATION_EXISTS: one shop per account' })
-  create(@CurrentUser() user: SessionUser, @Body() dto: CreateShopApplicationDto): Promise<ShopApplicationDto> {
+  @ApiCreatedResponse({
+    type: ShopApplicationDto,
+    description: 'Sent: PENDING until an admin reviews it',
+  })
+  @ApiBadRequestResponse({
+    type: ApiErrorDto,
+    description:
+      'VALIDATION_FAILED; INVALID_SHOP_TEXT (a control or format character in name or district); INVALID_SHOP_NAME (no Latin letter or digit)',
+  })
+  @ApiForbiddenResponse({
+    type: ApiErrorDto,
+    description: 'EMAIL_NOT_CONFIRMED',
+  })
+  @ApiConflictResponse({
+    type: ApiErrorDto,
+    description: 'APPLICATION_EXISTS: one shop per account',
+  })
+  create(
+    @CurrentUser() user: SessionUser,
+    @Body() dto: CreateShopApplicationDto,
+  ): Promise<ShopApplicationDto> {
     return this.applications.create(user, dto);
   }
 }

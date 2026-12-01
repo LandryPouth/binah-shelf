@@ -3,7 +3,11 @@ import { ApiError } from '../common/errors/api-error.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { SessionUser } from '../identity/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { type CreateShopApplicationDto, SHOP_TEXT_FORBIDDEN, type ShopApplicationDto } from './shop-application.dto.js';
+import {
+  type CreateShopApplicationDto,
+  SHOP_TEXT_FORBIDDEN,
+  type ShopApplicationDto,
+} from './shop-application.dto.js';
 import { freeSlug, slugify } from './slug.js';
 
 const APPLICATION_COLUMNS = {
@@ -17,7 +21,9 @@ const APPLICATION_COLUMNS = {
   reviewedAt: true,
 } as const satisfies Prisma.StoreSelect;
 
-type ApplicationRow = Prisma.StoreGetPayload<{ select: typeof APPLICATION_COLUMNS }>;
+type ApplicationRow = Prisma.StoreGetPayload<{
+  select: typeof APPLICATION_COLUMNS;
+}>;
 
 /** The slug only once approved: before, its suffix would reveal another shop's slug (see the DTO). */
 const toDto = (row: ApplicationRow): ShopApplicationDto => ({
@@ -32,7 +38,11 @@ const SLUG_ATTEMPTS = 3;
 
 /** Which unique constraint a P2002 hit, as Prisma names its fields (driver adapter or not). */
 function uniqueTarget(error: unknown): string {
-  if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') return '';
+  if (
+    !(error instanceof Prisma.PrismaClientKnownRequestError) ||
+    error.code !== 'P2002'
+  )
+    return '';
   return JSON.stringify(error.meta ?? {});
 }
 
@@ -45,8 +55,16 @@ export class ShopApplicationService {
   constructor(private readonly prisma: PrismaService) {}
 
   async find(user: SessionUser): Promise<ShopApplicationDto> {
-    const row = await this.prisma.store.findUnique({ where: { ownerId: user.id }, select: APPLICATION_COLUMNS });
-    if (!row) throw new ApiError(HttpStatus.NOT_FOUND, 'NO_APPLICATION', 'Vous n’avez pas encore demandé de boutique.');
+    const row = await this.prisma.store.findUnique({
+      where: { ownerId: user.id },
+      select: APPLICATION_COLUMNS,
+    });
+    if (!row)
+      throw new ApiError(
+        HttpStatus.NOT_FOUND,
+        'NO_APPLICATION',
+        'Vous n’avez pas encore demandé de boutique.',
+      );
     return toDto(row);
   }
 
@@ -57,14 +75,19 @@ export class ShopApplicationService {
    * control or format character in the name or district, 400 `INVALID_SHOP_NAME` for a name
    * with no Latin letter or digit (its slug would be empty).
    */
-  async create(user: SessionUser, input: CreateShopApplicationDto): Promise<ShopApplicationDto> {
+  async create(
+    user: SessionUser,
+    input: CreateShopApplicationDto,
+  ): Promise<ShopApplicationDto> {
     if (!user.emailVerified)
       throw new ApiError(
         HttpStatus.FORBIDDEN,
         'EMAIL_NOT_CONFIRMED',
         'Confirmez d’abord votre adresse email : la réponse de l’équipe vous sera envoyée.',
       );
-    const hidden = (['name', 'district'] as const).filter((field) => SHOP_TEXT_FORBIDDEN.test(input[field]));
+    const hidden = (['name', 'district'] as const).filter((field) =>
+      SHOP_TEXT_FORBIDDEN.test(input[field]),
+    );
     if (hidden.length)
       throw new ApiError(
         HttpStatus.BAD_REQUEST,
@@ -80,7 +103,13 @@ export class ShopApplicationService {
         'Le nom de la boutique doit contenir au moins une lettre latine (a à z, accents compris) ou un chiffre.',
         [{ field: 'name', rules: ['hasLatinLetterOrDigit'] }],
       );
-    if (await this.prisma.store.findUnique({ where: { ownerId: user.id }, select: { id: true } })) throw applicationExists();
+    if (
+      await this.prisma.store.findUnique({
+        where: { ownerId: user.id },
+        select: { id: true },
+      })
+    )
+      throw applicationExists();
 
     for (let attempt = 1; ; attempt++) {
       const slug = await this.nextSlug(base);
@@ -123,5 +152,9 @@ export class ShopApplicationService {
 }
 
 function applicationExists(): ApiError {
-  return new ApiError(HttpStatus.CONFLICT, 'APPLICATION_EXISTS', 'Vous avez déjà demandé une boutique : un compte en a une seule.');
+  return new ApiError(
+    HttpStatus.CONFLICT,
+    'APPLICATION_EXISTS',
+    'Vous avez déjà demandé une boutique : un compte en a une seule.',
+  );
 }

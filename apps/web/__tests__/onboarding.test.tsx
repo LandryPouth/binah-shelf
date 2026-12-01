@@ -277,6 +277,33 @@ describe("/admin: the shops to validate", () => {
     expect(await approveShop("s-1", conflict)).toEqual({ ok: false, error: "notPending" });
   });
 
+  it("after a confirmed approval, focus moves to the next row's « Valider », else to the list heading", async () => {
+    const OTHER = { ...SHOP, id: "s-2", name: "Livres du Wouri" };
+    const approveVia = async (name: string) => {
+      fireEvent.click(screen.getByRole("button", { name: `Valider ${name}` }));
+      const dialog = await screen.findByRole("alertdialog", { name: `Valider ${name} ?` });
+      fireEvent.click(within(dialog).getByRole("button", { name: "Valider" }));
+      await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+      refresh.mockReset();
+    };
+    // Approved: the next row's « Valider ».
+    answers["/v1/admin/shop-applications"] = { status: 200, data: { items: [SHOP, OTHER] } };
+    let fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 200 }));
+    const { unmount } = renderWithIntl(await AdminPage());
+    await approveVia("Page Neuve");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Valider Livres du Wouri" })).toHaveFocus());
+    unmount();
+    fetchMock.mockRestore();
+    // Already reviewed (notPending), last row: the list heading.
+    fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json({ error: { code: "NOT_PENDING" } }, { status: 409 }));
+    renderWithIntl(await AdminPage());
+    await approveVia("Livres du Wouri");
+    const heading = screen.getByRole("heading", { level: 1, name: "Boutiques à valider" });
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(heading).toHaveAttribute("tabindex", "-1");
+    fetchMock.mockRestore();
+  });
+
   it("confirms in a bottom drawer at 390 px", async () => {
     setViewport(390);
     answers["/v1/admin/shop-applications"] = { status: 200, data: { items: [SHOP] } };

@@ -4,19 +4,42 @@ import { seedRefusal, seedShop } from '../prisma/seed.js';
 describe('development seed guard', () => {
   it('runs on a local database', () => {
     expect(seedRefusal('postgresql://u:p@localhost:5433/binah', {})).toBeNull();
-    expect(seedRefusal('postgresql://u:p@127.0.0.1:5432/binah_test', {})).toBeNull();
+    expect(
+      seedRefusal('postgresql://u:p@127.0.0.1:5432/binah_test', {}),
+    ).toBeNull();
   });
 
   it('refuses a remote database unless SEED_ALLOW=1', () => {
-    expect(seedRefusal('postgresql://u:p@dpg-abc.oregon-postgres.render.com/binah', {})).toMatch(/not local/);
+    expect(
+      seedRefusal(
+        'postgresql://u:p@dpg-abc.oregon-postgres.render.com/binah',
+        {},
+      ),
+    ).toMatch(/not local/);
     expect(seedRefusal('not a url', {})).toMatch(/not a URL/);
-    expect(seedRefusal('postgresql://u:p@db.example.com/binah', { SEED_ALLOW: '1' })).toBeNull();
+    expect(
+      seedRefusal('postgresql://u:p@db.example.com/binah', { SEED_ALLOW: '1' }),
+    ).toBeNull();
   });
 
   it('refuses production even with SEED_ALLOW=1: it has its own flag, checked first', () => {
-    expect(seedRefusal('postgresql://u:p@localhost:5433/binah', { NODE_ENV: 'production' })).toMatch(/production/);
-    expect(seedRefusal('postgresql://u:p@db.example.com/binah', { NODE_ENV: 'production', SEED_ALLOW: '1' })).toMatch(/production/);
-    expect(seedRefusal('postgresql://u:p@localhost:5433/binah', { NODE_ENV: 'production', SEED_ALLOW_PRODUCTION: '1' })).toBeNull();
+    expect(
+      seedRefusal('postgresql://u:p@localhost:5433/binah', {
+        NODE_ENV: 'production',
+      }),
+    ).toMatch(/production/);
+    expect(
+      seedRefusal('postgresql://u:p@db.example.com/binah', {
+        NODE_ENV: 'production',
+        SEED_ALLOW: '1',
+      }),
+    ).toMatch(/production/);
+    expect(
+      seedRefusal('postgresql://u:p@localhost:5433/binah', {
+        NODE_ENV: 'production',
+        SEED_ALLOW_PRODUCTION: '1',
+      }),
+    ).toBeNull();
   });
 
   it('refuses a host given as a parameter, which the driver would connect to instead', () => {
@@ -32,36 +55,98 @@ describe('development seed guard', () => {
 });
 
 describe('development seed shops', () => {
-  type Row = { id: string; slug: string; ownerId: string | null; name: string; status: string };
+  type Row = {
+    id: string;
+    slug: string;
+    ownerId: string | null;
+    name: string;
+    status: string;
+  };
   /** The three store calls the seed makes, on an in-memory table. */
   function table(rows: Row[]) {
     const store = {
-      findUnique: vi.fn(async ({ where }: { where: { slug: string } }) => rows.find((row) => row.slug === where.slug) ?? null),
-      create: vi.fn(async ({ data }: { data: { slug: string; name: string; status: string } }) => {
-        const row = { id: `new-${data.slug}`, ownerId: null, ...data };
-        rows.push(row);
-        return row;
-      }),
-      update: vi.fn(async ({ where, data }: { where: { id: string }; data: Partial<Row> }) => Object.assign(rows.find((row) => row.id === where.id)!, data)),
+      findUnique: vi.fn(
+        async ({ where }: { where: { slug: string } }) =>
+          rows.find((row) => row.slug === where.slug) ?? null,
+      ),
+      create: vi.fn(
+        async ({
+          data,
+        }: {
+          data: { slug: string; name: string; status: string };
+        }) => {
+          const row = { id: `new-${data.slug}`, ownerId: null, ...data };
+          rows.push(row);
+          return row;
+        },
+      ),
+      update: vi.fn(
+        async ({
+          where,
+          data,
+        }: {
+          where: { id: string };
+          data: Partial<Row>;
+        }) =>
+          Object.assign(
+            rows.find((row) => row.id === where.id)!,
+            data,
+          ),
+      ),
     };
     return store;
   }
-  const PAGE_237 = { slug: 'page-237', name: 'Page 237', district: 'Bastos', city: 'YAOUNDE' as const };
+  const PAGE_237 = {
+    slug: 'page-237',
+    name: 'Page 237',
+    district: 'Bastos',
+    city: 'YAOUNDE' as const,
+  };
 
   it('creates a missing shop, and brings an ownerless one back to the seed values', async () => {
-    const rows: Row[] = [{ id: 's-1', slug: 'page-237', ownerId: null, name: 'Ancien nom', status: 'APPROVED' }];
+    const rows: Row[] = [
+      {
+        id: 's-1',
+        slug: 'page-237',
+        ownerId: null,
+        name: 'Ancien nom',
+        status: 'APPROVED',
+      },
+    ];
     const store = table(rows);
     expect(await seedShop(store as never, PAGE_237)).toBe('s-1');
-    expect(rows[0]).toMatchObject({ name: 'Page 237', district: 'Bastos', status: 'APPROVED' });
-    expect(await seedShop(store as never, { ...PAGE_237, slug: 'feuillets', name: 'Feuillets' })).toBe('new-feuillets');
-    expect(rows[1]).toMatchObject({ slug: 'feuillets', ownerId: null, status: 'APPROVED' });
+    expect(rows[0]).toMatchObject({
+      name: 'Page 237',
+      district: 'Bastos',
+      status: 'APPROVED',
+    });
+    expect(
+      await seedShop(store as never, {
+        ...PAGE_237,
+        slug: 'feuillets',
+        name: 'Feuillets',
+      }),
+    ).toBe('new-feuillets');
+    expect(rows[1]).toMatchObject({
+      slug: 'feuillets',
+      ownerId: null,
+      status: 'APPROVED',
+    });
   });
 
   it('leaves a slug an account holds as it is, and warns', async () => {
-    const application = { id: 's-2', slug: 'page-237', ownerId: 'u-1', name: 'Page 237', status: 'PENDING' };
+    const application = {
+      id: 's-2',
+      slug: 'page-237',
+      ownerId: 'u-1',
+      name: 'Page 237',
+      status: 'PENDING',
+    };
     const store = table([{ ...application }]);
     const warn = vi.fn();
-    expect(await seedShop(store as never, { ...PAGE_237, name: 'Autre nom' }, warn)).toBeNull();
+    expect(
+      await seedShop(store as never, { ...PAGE_237, name: 'Autre nom' }, warn),
+    ).toBeNull();
     expect(store.update).not.toHaveBeenCalled();
     expect(store.create).not.toHaveBeenCalled();
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('page-237'));

@@ -22,7 +22,11 @@ const tidy = ({ value }: { value: unknown }) =>
  * or `slug` is refused by the pipe (unknown fields are refused, app.setup.ts).
  */
 export class CreateShopApplicationDto {
-  @ApiProperty({ example: 'Page Neuve', minLength: 1, maxLength: SHOP_NAME_MAX })
+  @ApiProperty({
+    example: 'Page Neuve',
+    minLength: 1,
+    maxLength: SHOP_NAME_MAX,
+  })
   @Transform(tidy)
   @IsString()
   @Length(1, SHOP_NAME_MAX)
@@ -32,7 +36,11 @@ export class CreateShopApplicationDto {
   @IsEnum(City)
   city: City;
 
-  @ApiProperty({ example: 'Bastos', minLength: 1, maxLength: SHOP_DISTRICT_MAX })
+  @ApiProperty({
+    example: 'Bastos',
+    minLength: 1,
+    maxLength: SHOP_DISTRICT_MAX,
+  })
   @Transform(tidy)
   @IsString()
   @Length(1, SHOP_DISTRICT_MAX)
@@ -46,12 +54,20 @@ export class CreateShopApplicationDto {
  */
 export class ShopApplicationDto {
   @ApiProperty({ format: 'uuid' }) id: string;
-  @ApiProperty({ type: String, example: 'page-neuve', nullable: true, description: 'Null until the shop is approved.' })
+  @ApiProperty({
+    type: String,
+    example: 'page-neuve',
+    nullable: true,
+    description: 'Null until the shop is approved.',
+  })
   slug: string | null;
   @ApiProperty({ example: 'Page Neuve' }) name: string;
   @ApiProperty({ enum: City, enumName: 'City' }) city: City;
   @ApiProperty({ example: 'Bastos' }) district: string;
-  @ApiProperty({ enum: StoreStatus, enumName: 'StoreStatus' }) status: StoreStatus;
-  @ApiProperty({ type: String, format: 'date-time', nullable: true }) submittedAt: string | null;
-  @ApiProperty({ type: String, format: 'date-time', nullable: true }) reviewedAt: string | null;
+  @ApiProperty({ enum: StoreStatus, enumName: 'StoreStatus' })
+  status: StoreStatus;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  submittedAt: string | null;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  reviewedAt: string | null;
 }

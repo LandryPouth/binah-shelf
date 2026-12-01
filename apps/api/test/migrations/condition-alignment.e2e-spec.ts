@@ -11,7 +11,8 @@ import { testDatabaseUrl } from '../test-database-url.js';
  */
 const MIGRATION = '20261201120000_catalogue_reference';
 const PRISMA_DIR = fileURLToPath(new URL('../../prisma/', import.meta.url));
-const migrationSql = (name: string) => readFileSync(`${PRISMA_DIR}migrations/${name}/migration.sql`, 'utf8');
+const migrationSql = (name: string) =>
+  readFileSync(`${PRISMA_DIR}migrations/${name}/migration.sql`, 'utf8');
 const before = readdirSync(`${PRISMA_DIR}migrations`, { withFileTypes: true })
   .filter((entry) => entry.isDirectory() && entry.name < MIGRATION)
   .map((entry) => entry.name)
@@ -74,41 +75,87 @@ describe(`migration ${MIGRATION}`, () => {
   });
 
   const conditions = async () =>
-    Object.fromEntries((await db.query<{ id: string; condition: string }>(`SELECT "id", "condition"::text FROM "Listing" ORDER BY "id"`)).rows.map((r) => [r.id.slice(-2), r.condition]));
+    Object.fromEntries(
+      (
+        await db.query<{ id: string; condition: string }>(
+          `SELECT "id", "condition"::text FROM "Listing" ORDER BY "id"`,
+        )
+      ).rows.map((r) => [r.id.slice(-2), r.condition]),
+    );
 
   it('FAIR becomes ACCEPTABLE, defaults set, no row lost; the rollback restores epic 01', async () => {
     await db.query(migrationSql(MIGRATION));
 
-    expect(await conditions()).toEqual({ '21': 'NEW', '22': 'ACCEPTABLE', '23': 'LIKE_NEW', '24': 'GOOD' });
-    const books = await db.query(`SELECT "slug", "rayon"::text, "language", "publisher", "summary" FROM "Book" ORDER BY "slug"`);
+    expect(await conditions()).toEqual({
+      '21': 'NEW',
+      '22': 'ACCEPTABLE',
+      '23': 'LIKE_NEW',
+      '24': 'GOOD',
+    });
+    const books = await db.query(
+      `SELECT "slug", "rayon"::text, "language", "publisher", "summary" FROM "Book" ORDER BY "slug"`,
+    );
     expect(books.rows).toEqual([
-      { slug: 'le-vieux-negre', rayon: 'ROMANS', language: 'fr', publisher: null, summary: null },
-      { slug: 'ville-cruelle', rayon: 'ROMANS', language: 'fr', publisher: null, summary: null },
+      {
+        slug: 'le-vieux-negre',
+        rayon: 'ROMANS',
+        language: 'fr',
+        publisher: null,
+        summary: null,
+      },
+      {
+        slug: 'ville-cruelle',
+        rayon: 'ROMANS',
+        language: 'fr',
+        publisher: null,
+        summary: null,
+      },
     ]);
     const stores = await db.query(`SELECT "city"::text FROM "Store"`);
     expect(stores.rows).toEqual([{ city: 'YAOUNDE' }, { city: 'YAOUNDE' }]);
-    const types = await db.query(`SELECT enum_range(NULL::"BookCondition")::text[] AS "values"`);
-    expect(types.rows[0].values).toEqual(['NEW', 'LIKE_NEW', 'VERY_GOOD', 'GOOD', 'ACCEPTABLE']);
+    const types = await db.query(
+      `SELECT enum_range(NULL::"BookCondition")::text[] AS "values"`,
+    );
+    expect(types.rows[0].values).toEqual([
+      'NEW',
+      'LIKE_NEW',
+      'VERY_GOOD',
+      'GOOD',
+      'ACCEPTABLE',
+    ]);
 
     // The publisher is searched; the author has its own normalised column; the ISBN's digits stay last.
-    await db.query(`UPDATE "Book" SET "publisher" = 'Éditions Julliard' WHERE "slug" = 'le-vieux-negre'`);
-    const text = await db.query(`SELECT "searchText", "searchAuthor" FROM "Book" WHERE "slug" = 'le-vieux-negre'`);
+    await db.query(
+      `UPDATE "Book" SET "publisher" = 'Éditions Julliard' WHERE "slug" = 'le-vieux-negre'`,
+    );
+    const text = await db.query(
+      `SELECT "searchText", "searchAuthor" FROM "Book" WHERE "slug" = 'le-vieux-negre'`,
+    );
     expect(text.rows[0]).toEqual({
-      searchText: 'le vieux negre et la medaille ferdinand oyono editions julliard 9782490155000',
+      searchText:
+        'le vieux negre et la medaille ferdinand oyono editions julliard 9782490155000',
       searchAuthor: 'ferdinand oyono',
     });
 
     // No index on the rayon: the filter is applied after the words' join and the facets need every
     // rayon, so no plan could use one (review 06-02, P3-1).
-    const rayonIndexes = await db.query(`SELECT indexname FROM pg_indexes WHERE tablename = 'Book' AND indexdef LIKE '%(rayon)%'`);
+    const rayonIndexes = await db.query(
+      `SELECT indexname FROM pg_indexes WHERE tablename = 'Book' AND indexdef LIKE '%(rayon)%'`,
+    );
     expect(rayonIndexes.rows).toEqual([]);
 
     // The database refuses what the spec bounds: a summary over 1 200 characters, a language that is not ISO 639-1.
-    await expect(db.query(`UPDATE "Book" SET "summary" = repeat('a', 1201)`)).rejects.toThrow(/Book_summary_length/);
-    await expect(db.query(`UPDATE "Book" SET "language" = 'fra'`)).rejects.toThrow(/Book_language_iso/);
+    await expect(
+      db.query(`UPDATE "Book" SET "summary" = repeat('a', 1201)`),
+    ).rejects.toThrow(/Book_summary_length/);
+    await expect(
+      db.query(`UPDATE "Book" SET "language" = 'fra'`),
+    ).rejects.toThrow(/Book_language_iso/);
 
     // Rollback: four conditions again, ACCEPTABLE back to FAIR, a VERY_GOOD copy to GOOD; nothing lost.
-    await db.query(`UPDATE "Listing" SET "condition" = 'VERY_GOOD' WHERE "id" = '00000000-0000-4000-8000-000000000023'`);
+    await db.query(
+      `UPDATE "Listing" SET "condition" = 'VERY_GOOD' WHERE "id" = '00000000-0000-4000-8000-000000000023'`,
+    );
     // The migration as `migrate deploy` records it (applied, finished), beside another one the rollback keeps.
     await db.query(PRISMA_MIGRATIONS_TABLE);
     await db.query(
@@ -116,15 +163,32 @@ describe(`migration ${MIGRATION}`, () => {
         (gen_random_uuid()::text, 'stub', now(), $1, 1), (gen_random_uuid()::text, 'stub', now(), $2, 1)`,
       [MIGRATION, before[before.length - 1]],
     );
-    await db.query(readFileSync(`${PRISMA_DIR}rollbacks/${MIGRATION}.down.sql`, 'utf8'));
+    await db.query(
+      readFileSync(`${PRISMA_DIR}rollbacks/${MIGRATION}.down.sql`, 'utf8'),
+    );
     // Prisma forgets the migration in the same transaction, so a later `migrate deploy` applies it again.
-    const recorded = await db.query(`SELECT "migration_name" FROM "_prisma_migrations" ORDER BY "migration_name"`);
-    expect(recorded.rows).toEqual([{ migration_name: before[before.length - 1] }]);
-    expect(await conditions()).toEqual({ '21': 'NEW', '22': 'FAIR', '23': 'GOOD', '24': 'GOOD' });
-    const columns = await db.query(`SELECT column_name FROM information_schema.columns WHERE table_name = 'Book' AND column_name IN ('rayon', 'publisher', 'searchAuthor')`);
+    const recorded = await db.query(
+      `SELECT "migration_name" FROM "_prisma_migrations" ORDER BY "migration_name"`,
+    );
+    expect(recorded.rows).toEqual([
+      { migration_name: before[before.length - 1] },
+    ]);
+    expect(await conditions()).toEqual({
+      '21': 'NEW',
+      '22': 'FAIR',
+      '23': 'GOOD',
+      '24': 'GOOD',
+    });
+    const columns = await db.query(
+      `SELECT column_name FROM information_schema.columns WHERE table_name = 'Book' AND column_name IN ('rayon', 'publisher', 'searchAuthor')`,
+    );
     expect(columns.rows).toEqual([]);
-    const restored = await db.query(`SELECT "searchText" FROM "Book" WHERE "slug" = 'le-vieux-negre'`);
-    expect(restored.rows[0].searchText).toBe('le vieux negre et la medaille ferdinand oyono 9782490155000');
+    const restored = await db.query(
+      `SELECT "searchText" FROM "Book" WHERE "slug" = 'le-vieux-negre'`,
+    );
+    expect(restored.rows[0].searchText).toBe(
+      'le vieux negre et la medaille ferdinand oyono 9782490155000',
+    );
     // And the migration applies again on the rolled-back database.
     await db.query(migrationSql(MIGRATION));
     expect((await conditions())['22']).toBe('ACCEPTABLE');

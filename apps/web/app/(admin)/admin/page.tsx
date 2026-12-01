@@ -26,7 +26,7 @@ export default async function AdminPage() {
 
   return (
     <section aria-labelledby="applications-title" className="flex max-w-[880px] flex-col gap-6">
-      <h1 id="applications-title" className="font-serif text-4xl leading-none font-normal text-ink desktop:text-[48px]">
+      <h1 id="applications-title" tabIndex={-1} className="font-serif text-4xl leading-none font-normal text-ink desktop:text-[48px]">
         {t("title")}
       </h1>
       {shops.length === 0 ? (

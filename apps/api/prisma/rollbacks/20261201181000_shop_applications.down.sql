@@ -7,8 +7,12 @@
 -- LOSSY: every shop not APPROVED is deleted first (applications, with their copies if any):
 -- before 03-01 every shop was public. Approved shops stay, without their owner, review or
 -- profile; the whole journal is dropped.
--- Promoted sellers keep their role: demote them with `role:grant reader` if needed. Say so
--- before running it on a shared database.
+-- Promoted sellers keep their role, and once this script has run nothing records who an approval
+-- promoted (owner and journal are dropped). So FIRST, before running it, list them and say so
+-- on a shared database:
+--   psql "$DATABASE_URL" -c "SELECT u.email FROM \"Store\" s JOIN \"User\" u ON u.id = s.\"ownerId\" WHERE s.status = 'APPROVED' AND u.role = 'SELLER'"
+-- then, after it, demote each one if needed (apps/api):
+--   pnpm role:grant reader <email> --allow-downgrade
 
 DELETE FROM "Listing" WHERE "storeId" IN (SELECT "id" FROM "Store" WHERE "status" <> 'APPROVED');
 DELETE FROM "Store" WHERE "status" <> 'APPROVED';
