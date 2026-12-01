@@ -25,6 +25,10 @@ export const CLIENT_NAMESPACES = {
   shelf: ["shelf", "search", "book"],
   /** The heart of a copy's page (story 06-06): its labels and error toasts only. */
   keepHeart: ["shelf"],
+  /** /sell/onboarding: the shop application form (story 03-01); 03-03 grows it. */
+  onboarding: ["onboarding"],
+  /** /admin: the guichet's « Valider » and its toasts. */
+  admin: ["adminDesk"],
   /** /seller/*: the seller bar replaces the reader's; the « confirmez » reminder stays. */
   seller: ["app", "shell", "sellerNav", "states", "accountEmails"],
 } as const;

@@ -20,6 +20,13 @@ export type HomeBook = components['schemas']['HomeBookDto'];
 export type HomeStore = components['schemas']['HomeStoreDto'];
 /** The signed-in user (`/v1/auth/me`, sign-up, sign-in). */
 export type SessionUser = components['schemas']['SessionUserDto'];
+/** A reader's own shop application (`/v1/shop-application`, story 03-01). */
+export type ShopApplication = components['schemas']['ShopApplicationDto'];
+/** A shop application as the admin desk sees it (`/v1/admin/shop-applications`). */
+export type ReviewedShop = components['schemas']['ReviewedShopDto'];
+/** What a visitor sees of an approved shop (`/v1/stores/{slug}`). */
+export type PublicStore = components['schemas']['PublicStoreDto'];
+export type City = components['schemas']['City'];
 /** The one error shape of the API: `{ error: { code, message, details?, requestId } }`. */
 export type ApiErrorBody = components['schemas']['ApiErrorDto'];
 

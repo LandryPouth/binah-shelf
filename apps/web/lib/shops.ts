@@ -1,0 +1,56 @@
+import type { ApiClient, PublicStore, ReviewedShop, ShopApplication } from "@binah/openapi-client";
+import { getTranslations } from "next-intl/server";
+import { api } from "./api";
+
+/**
+ * Shops read on the server (story 03-01). The reader's application and the admin's queue are
+ * fetched with the visitor's own client (`visitorApi()`): the API decides from their session.
+ */
+
+/** The approved shop of `slug`, or null when the API answers 404 (unknown, or not approved). */
+export async function getStore(slug: string, client: ApiClient = api): Promise<PublicStore | null> {
+  const { data, response } = await client.GET("/v1/stores/{slug}", { params: { path: { slug } }, cache: "no-store" });
+  if (response.status === 404) return null;
+  if (!data) throw new Error(`GET /v1/stores/${slug} failed with status ${response.status}`);
+  return data;
+}
+
+export type MyApplication =
+  | { kind: "none" }
+  | { kind: "signedOut" }
+  | { kind: "application"; application: ShopApplication };
+
+/** The visitor's own shop application: none yet (404), or signed out since the guard (401). */
+export async function getMyApplication(client: ApiClient): Promise<MyApplication> {
+  const { data, response } = await client.GET("/v1/shop-application", { cache: "no-store" });
+  if (response.status === 404) return { kind: "none" };
+  if (response.status === 401) return { kind: "signedOut" };
+  if (!data) throw new Error(`GET /v1/shop-application failed with status ${response.status}`);
+  return { kind: "application", application: data };
+}
+
+export type PendingShops =
+  | { kind: "signedOut" }
+  | { kind: "forbidden" }
+  | { kind: "queue"; shops: ReviewedShop[] };
+
+/**
+ * The shops waiting for the admin, oldest first; the session gone (401), or not an admin
+ * (403): the layout's gate already shows « réservé », so a refusal is an answer, not an error.
+ */
+export async function getPendingShops(client: ApiClient): Promise<PendingShops> {
+  const { data, response } = await client.GET("/v1/admin/shop-applications", {
+    params: { query: { status: "PENDING" } },
+    cache: "no-store",
+  });
+  if (response.status === 401) return { kind: "signedOut" };
+  if (response.status === 403) return { kind: "forbidden" };
+  if (!data) throw new Error(`GET /v1/admin/shop-applications failed with status ${response.status}`);
+  return { kind: "queue", shops: data.items };
+}
+
+/** The French name of a city (« Yaoundé »), from the search's filter labels: one list for both. */
+export async function cityNames(): Promise<(city: string) => string> {
+  const filters = await getTranslations("search.filters");
+  return (city) => filters(`cities.${city as "YAOUNDE"}`);
+}

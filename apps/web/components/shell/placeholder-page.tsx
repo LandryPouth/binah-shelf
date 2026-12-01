@@ -13,7 +13,6 @@ export const PLACEHOLDER_PAGES = [
   "sellerOrders",
   "sellerMoney",
   "sellerSettings",
-  "admin",
 ] as const;
 export type PlaceholderPageName = (typeof PLACEHOLDER_PAGES)[number];
 

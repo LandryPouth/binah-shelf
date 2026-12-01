@@ -14,6 +14,7 @@ import { IdentityModule } from './identity/identity.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { SellerModule } from './seller/seller.module.js';
 import { ShelfModule } from './shelf/shelf.module.js';
+import { ShopsModule } from './shops/shops.module.js';
 
 @Module({
   imports: [
@@ -34,6 +35,7 @@ import { ShelfModule } from './shelf/shelf.module.js';
     CatalogModule,
     IdentityModule,
     ShelfModule,
+    ShopsModule,
     SellerModule,
     AdminModule,
   ],
