@@ -11,6 +11,13 @@ describe("messages sent to the browser", () => {
     expect(root).not.toHaveProperty("pages");
   });
 
+  it("/account gets its own copy, the password fields and the « Renvoyer le lien » messages, never the seller's or admin's", () => {
+    const account = pickMessages(messages, CLIENT_NAMESPACES.account);
+    expect(Object.keys(account).sort()).toEqual(["accountEmails", "auth", "myAccount", "shell"]);
+    expect(account).not.toHaveProperty("sellerNav");
+    expect(account).not.toHaveProperty("adminNav");
+  });
+
   it("seller pages get the seller bar instead of the reader's", () => {
     const seller = pickMessages(messages, CLIENT_NAMESPACES.seller);
     expect(seller).toHaveProperty("sellerNav", messages.sellerNav);

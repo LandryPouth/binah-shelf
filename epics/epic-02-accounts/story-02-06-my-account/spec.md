@@ -25,14 +25,14 @@ The reader sees who they are on Binah Shelf and keeps control: they change their
 
 ## Acceptance Criteria
 
-- [ ] Given a signed-in reader, when they change their name, then `/account` and the bar's avatar show the new name after the save, and a name of 81 characters is refused with a French message.
-- [ ] Given the right current password, when the reader sets a new one, then they stay signed in on this device, and the other devices' sessions are revoked.
-- [ ] Given a wrong current password, when submitted, then the API answers 400 `INVALID_CREDENTIALS` and nothing changes.
-- [ ] Given three devices signed in, when the reader opens « Appareils connectés », then three rows appear with « cet appareil » on the current one. Signing out one row revokes only that session; « Déconnecter les autres » leaves only the current one.
-- [ ] Given a session id belonging to another user, when `DELETE /v1/me/sessions/:id` is called with it, then the API answers 404 and nothing is revoked.
-- [ ] Given the reader confirms deletion by typing « SUPPRIMER », when it completes, then they land on `/` signed out. Their old email can sign up again as a new account, and no guard accepts their old tokens.
-- [ ] Given `/account` at 390 px, when « Se déconnecter » is tapped, then the confirmation is a bottom drawer; at 1440 px, a centred dialog.
-- [ ] Given `/account` at 390 px and 1440 px, when rendered, then it matches the Compte boards, the three « à venir » sections fill their place at full height, and no figure is invented.
+- [x] Given a signed-in reader, when they change their name, then `/account` and the bar's avatar show the new name after the save, and a name of 81 characters is refused with a French message.
+- [x] Given the right current password, when the reader sets a new one, then they stay signed in on this device, and the other devices' sessions are revoked.
+- [x] Given a wrong current password, when submitted, then the API answers 400 `INVALID_CREDENTIALS` and nothing changes.
+- [x] Given three devices signed in, when the reader opens « Appareils connectés », then three rows appear with « cet appareil » on the current one. Signing out one row revokes only that session; « Déconnecter les autres » leaves only the current one.
+- [x] Given a session id belonging to another user, when `DELETE /v1/me/sessions/:id` is called with it, then the API answers 404 and nothing is revoked.
+- [x] Given the reader confirms deletion by typing « SUPPRIMER », when it completes, then they land on `/` signed out. Their old email can sign up again as a new account, and no guard accepts their old tokens.
+- [x] Given `/account` at 390 px, when « Se déconnecter » is tapped, then the confirmation is a bottom drawer; at 1440 px, a centred dialog.
+- [x] Given `/account` at 390 px and 1440 px, when rendered, then it matches the Compte boards, the three « à venir » sections fill their place at full height, and no figure is invented.
 
 ## Edge Cases
 

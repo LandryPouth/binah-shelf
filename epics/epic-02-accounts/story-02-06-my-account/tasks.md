@@ -2,24 +2,50 @@
 
 ## Status
 
-planned
+done
 
 ## Pre-Implementation
 
-- [ ] Read `RULES.md`, this story's `spec.md` and `plan.md`, the boards Compte*
+- [x] Read `RULES.md`, this story's `spec.md` and `plan.md`, the boards Compte* (`docs/design/maquette/Compte*.dc.html`; the online canvas answers a read with its loader only)
 
 ## Implementation
 
-- [ ] `/v1/me` (rename, delete), password change, sessions list and revocation
-- [ ] `/account` sections from the boards; « à venir » sections; no figures without data
-- [ ] Sign-out and delete confirmations through the shared overlays
-- [ ] Each private page re-checks the session next to its data (`requireSession()` in the page or the API's guard): the layout's guard alone does not re-run on a soft navigation (02-02 review)
+- [x] `/v1/me` (rename, delete), password change, sessions list and revocation
+- [x] `/account` sections from the boards; « à venir » sections; no figures without data
+- [x] Sign-out and delete confirmations through the shared overlays
+- [x] Each private page re-checks the session next to its data (`requireSession()` in the page or the API's guard): the layout's guard alone does not re-run on a soft navigation (02-02 review)
 
 ## Validation
 
-- [ ] Commands of `plan.md` green
-- [ ] `cdt` at 390 px and 1440 px; Android emulator for the drawers and the keyboard, then closed and checked empty
+- [x] Commands of `plan.md` green (`ai-flow verify --story` after merging `origin/develop`: typecheck, test, lint, lint:deps ok; `.coding-flow/runs/2026-12-01T04-15-42-046Z-verify.json`)
+- [x] `cdt` at 390 px and 1440 px
+- [~] Android emulator for the drawers and the keyboard: deferred by the coordinator (01/12/2026), `cdt` at 390 px covers the drawers and the drawer chain
 
 ## Result
 
+- API (`apps/api/src/identity/`): `me.controller.ts` (`GET`/`PATCH`/`DELETE /v1/me`, `GET /v1/me/sessions`, `DELETE /v1/me/sessions/:id`, `POST /v1/me/sessions/revoke-others`), `me.dto.ts`, `account.service.ts` (profile, rename, password change, devices, deletion by anonymisation); `POST /v1/auth/password/change` in `auth.controller.ts`. Access tokens carry `sid` (the session), written at sign-in and at the next rotation of older sessions (`auth.service.ts`); the guard refuses a token whose session is revoked, expired or another user's (`access-token.provider.ts`). No schema change.
+- Web: `app/(reader)/account/page.tsx` (re-checks the session, reads `/v1/me` and `/v1/me/sessions` with the visitor's cookies, formats dates on the server), `components/account/my-account/` (`AccountView`: header, desktop sections with the sticky table of contents, mobile tap rows and drawers; `NameOverlay`, `PasswordOverlay`, `DeleteOverlay` on the shared `Overlay`; sign-out on `AlertOverlay`), `lib/account-client.ts`; French copy in `messages/fr.json` (`myAccount`); the `account` placeholder removed.
+- Tests: API `test/identity/account.e2e-spec.ts` (14, criteria 1–6 plus the sign-out-ends-the-token, forged `sid` and pre-02-06 token cases) green on `binah_e02e_test`; `test/identity/sessions.e2e-spec.ts` updated to the stricter behaviour (plan.md Decisions) and green, with `session-store`, `password-reset`, `social`, `auth`, `conventions`, `privileged-routes` e2e and the API unit tests also green as single files. Web `__tests__/account.test.tsx` (13) green; `states`, `session-wiring`, `shell` still green. `check-messages`, `check-tokens`, `check-project-name`, oxlint on the changed files: clean. Red→green: plan.md Security Questions.
+- OpenAPI and client types regenerated (`pnpm generate:api`; `api:check`: no breaking change). `/account` gets its own client messages (`CLIENT_NAMESPACES.account`: `myAccount`, `auth`, `accountEmails`, `shell`), tested in `client-messages.test.ts`: the first browser run showed raw keys without it.
+- Browser (`cdt`, API on 4107 on `binah_e02e_test` with `FRONTEND_URL=http://localhost:3107`, web on 3107, servers stopped after; a test account with three sessions: this Chrome, Firefox · Windows, curl): at 1440 the Compte layout (avatar, name, « membre depuis décembre 2026 », « Modifier le profil », sticky table of contents, Profil, the three « À venir » sections with their outline shelf, Données & sécurité with « Cet appareil », « Appareil inconnu », « Déconnecter les autres », Supprimer, Se déconnecter), no figure anywhere; « Se déconnecter » → centred `alertdialog` (`data-overlay-mode=alert`). Rename: 81 characters → « 80 caractères maximum. »; « Aïcha Bello » → the page title and the bar's avatar « AB » / « Mon compte, Aïcha Bello » after the save. At 390: Compte-mobile tap rows (Profil, Acheter, Préférences, Aide & sécurité), « Se déconnecter » → bottom drawer with handle, buttons stacked full width (`alert-drawer`); « Données & sécurité » → drawer with the password row, devices (« il y a 2 minutes ») and « Supprimer mon compte »; deletion with « SUPPRIMER » → back on `/`, signed out, the old password refused (401). No console error. Screenshots in the session scratchpad, not committed.
+- Review round 1 (security and UI reviews, HEAD 33f6ee4; decisions in plan.md):
+  - API: first password and deletion need the current password or a Google/Facebook sign-in of less than 10 minutes on the token's own session (403 `REAUTH_REQUIRED`, `sid` required); notice emails for every password set or change and for a deletion (to the old address); `200 { staysSignedIn }` from the password change; kept session tied to `sid`; renewal re-rotated when the grace window hands back a pair signed before the change; deletion deletes the sessions; the guard reads account and session in one `LEFT JOIN` query, refuses a non-string `sid` and a token without `sid` signed after `SID_REQUIRED_AFTER`; `GET /v1/me/sessions` 401 without `sid`.
+  - Web: reauth message and « Se reconnecter avec Google / Facebook » (`next=/account`); password field and « SUPPRIMER » (no placeholder) in the deletion overlay; the security drawer reopens on its row when a form opened from it is put away; device list error state with « Réessayer »; `loading.tsx`; shared `TextField`/`PasswordField` with « Afficher / Masquer » (`components/auth/fields.tsx`, also used by sign-in/up and reset); `signupSchema` and `checkNewPassword` reused; 44 px ghost links; `wide` breakpoint token (72 px avatar from 701 to 900 px); `useFormatter().list`; à venir headings first at 32 px; row actions described by their row; focus kept after a resend and a device sign-out; « signedOut » for an unrenewable 401 (page reload) and an honest toast when the change could not keep this device; no « Déconnecter » when no row is this device; `SignOutButton` removed (trash); dead copy fixed.
+  - Tests: API `account.e2e-spec.ts` 14 → 25 (stale/fresh/no-`sid` first password, notice emails, deletion with password and recent social sign-in, no or foreign refresh cookie, grace-window race, `credentialsChangedAt` with the old access token, session past its end, missing or non-string `sid`, cut-over, one-query guard, one-time tokens and sessions deleted); `sessions` and `password-reset` e2e sign their minted tokens with `sid` (still green). Web `account.test.tsx` 13 → 29, new `account-page.test.tsx` (5).
+  - Mutation proof (each change applied alone, the single test file run, then reverted): API 19 mutants killed — reauth check, no-`sid` branch, 10-min window, both notice emails, deletion proof, sessions deleted, one-time tokens deleted, `credentialsChangedAt`, keep without cookie, keep a non-`sid` session, grace-window re-rotation, others not revoked on the social branch, `expiresAt`, cut-over, non-string `sid`, missing session (both of its clauses; each alone is an equivalent mutant: a `LEFT JOIN` miss fails `sessionUserId !== user.id` and `sessionExpiresAt === null`). Web 20 mutants killed — drawer chain (close and refocus), devices null in view and page, current device « maintenant », reveal toggle, 44 px, list formatter, à venir heading, social hint, placeholder, `aria-describedby`, focus after resend and after device sign-out, `signedOut`, `staysSignedIn`, no-current rows, reauth mapping and button, deletion password. Not mutable: `checkName`/`checkNewPassword` reuse (zod 4.6 counts code points like the former `Array.from`: same behaviour, held by an equivalence test), `loading.tsx` (render test), avatar sizes (checked in the browser).
+  - OpenAPI and client types regenerated (`pnpm generate:api`; `api:check`: no breaking change, up to date).
+  - Browser (`cdt`, API 4107 on `binah_e02e_test`, web 3107, servers stopped after): a social-only account whose session was 20 minutes old: « Choisir un mot de passe » (1440) and « Supprimer mon compte » (390) both answer « Pour des raisons de sécurité, reconnectez-vous avec Google ou Facebook, puis recommencez. » with « Se reconnecter avec Google » → `/api/v1/auth/social/google?next=%2Faccount`; the account stays. At 390, « Données & sécurité » → « Changer mon mot de passe » (two fields with « Afficher ») → Annuler, and → « Supprimer mon compte » → « Garder mon compte »: the security drawer is back, focus on the row that opened the form. Deletion with a password at 1440: wrong one → « Mot de passe actuel incorrect. », right one → « Votre compte est supprimé. » on `/`, the row anonymised; the notice email went through the mail adapter (the dev `.env` uses Resend, which refuses `@example.com` addresses: logged 422, not blocking, as for the sign-up confirmations). Avatar 72 px / 26 px at 800 px, 96 px / 34 px at 1440, table of contents hidden at 800; desktop row actions 44 px high. The sign-in form shows the shared password field with « Afficher le mot de passe ». Only console error: the expected 400 of the wrong password. Screenshots `0206-r1-*.png` in the session scratchpad, not committed.
+- Review round 2 (targeted, PASS, no P1; fixed under the convergence rule, no new round):
+  - P2-1: once a form handed back to « Données & sécurité », closing that drawer focuses the page's « Données & sécurité » row again (`data-focus-key="security-open"`), not `<body>`.
+  - P3-1: a token with no readable `iat` is not dated before the cut-over: without `sid` it is refused.
+  - P3-2: the reauth message names only the linked service(s) (« reconnectez-vous avec Google, puis recommencez. »).
+  - P3-3: the deletion email no longer says « répondez à cet email »: the account and its data cannot be restored; if it was not them, change the password of their mailbox, then create a new account if they wish.
+  - P3-4: the sign-out test asserts `router.refresh` once on success, and that after a failure the button works again (a second try signs out).
+  - Mutation proof (each alone, single file, reverted): 5 killed — undated token accepted, the old deletion copy, no return to the page row, providers not named, no refresh after sign-out. The « works again » assertion has no mutant: the confirmation keeps no pending state.
+  - Browser (`cdt` at 390, servers stopped after): « Données & sécurité » → « Changer mon mot de passe » → Annuler: the security drawer, focus on « Changer mon mot de passe »; Échap: no overlay open, focus on the page's « Données & sécurité » row. No console error.
+- Pending: none; the Android pass is deferred.
+
 ### Rollback Notes
+
+- Revert the story's commit. No migration, no data to undo: deleted accounts stay anonymised (intended, irreversible by design). Sessions opened meanwhile carry a `sid` claim the previous guard ignores; their refresh tokens keep working.
+- Config: none.

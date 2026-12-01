@@ -1,8 +1,6 @@
 "use client";
 
 import { Button } from "@binah/ui/components/button";
-import { Input } from "@binah/ui/components/input";
-import { Label } from "@binah/ui/components/label";
 import { cn } from "@binah/ui/lib/utils";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -10,6 +8,7 @@ import { type FormEvent, useId, useState } from "react";
 import { routes } from "@/lib/navigation";
 import { type AuthErrorKey, type AuthField, type AuthMode, submitAuth } from "@/lib/auth-client";
 import { PROVIDER_LABELS, type SocialNotice, type SocialProvider } from "@/lib/social";
+import { PasswordField, TextField } from "./fields";
 import { SocialButtons } from "./social-buttons";
 
 type Errors = Partial<Record<AuthField, AuthErrorKey>>;
@@ -82,7 +81,7 @@ export function AuthForm({
       <SocialButtons providers={providers} next={next} />
       <div className={cn("flex flex-col gap-5", providers.length > 0 && "mt-2.5")}>
         {login ? null : (
-          <TextField
+          <AuthTextField
             id={`${id}-name`}
             name="name"
             label={t("fields.name")}
@@ -91,7 +90,7 @@ export function AuthForm({
             error={errors.name}
           />
         )}
-        <TextField
+        <AuthTextField
           id={`${id}-email`}
           name="email"
           type="email"
@@ -101,7 +100,7 @@ export function AuthForm({
           placeholder={login ? undefined : t("fields.emailPlaceholder")}
           error={errors.email}
         />
-        <PasswordField
+        <AuthPasswordField
           id={`${id}-password`}
           login={login}
           error={errors.password}
@@ -152,8 +151,6 @@ export function AuthForm({
   );
 }
 
-const fieldClass = "h-12 rounded-field border-line bg-surface px-3.5 text-[15px] text-ink";
-
 function ErrorLine({ id, error }: { id: string; error?: AuthErrorKey }) {
   const t = useTranslations("auth.errors");
   if (!error) return null;
@@ -165,66 +162,34 @@ function ErrorLine({ id, error }: { id: string; error?: AuthErrorKey }) {
   );
 }
 
-function TextField({
-  id,
-  label,
-  error,
-  ...input
-}: { id: string; label: string; error?: AuthErrorKey } & React.ComponentProps<"input">) {
+function AuthTextField({ id, error, ...input }: { id: string; label: string; error?: AuthErrorKey } & React.ComponentProps<"input">) {
   return (
-    <div>
-      <Label htmlFor={id} className="mb-2 text-[13px] text-ink-2">
-        {label}
-      </Label>
-      <Input
-        id={id}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
-        className={fieldClass}
-        {...input}
-      />
+    <TextField id={id} invalid={Boolean(error)} describedBy={`${id}-error`} {...input}>
       <ErrorLine id={`${id}-error`} error={error} />
-    </div>
+    </TextField>
   );
 }
 
-function PasswordField({ id, login, error }: { id: string; login: boolean; error?: AuthErrorKey }) {
+function AuthPasswordField({ id, login, error }: { id: string; login: boolean; error?: AuthErrorKey }) {
   const t = useTranslations("auth");
-  const [shown, setShown] = useState(false);
   return (
-    <div>
-      <div className="mb-2 flex items-baseline justify-between">
-        <Label htmlFor={id} className="text-[13px] text-ink-2">
-          {t("fields.password")}
-        </Label>
-        {login ? (
+    <PasswordField
+      id={id}
+      name="password"
+      label={t("fields.password")}
+      autoComplete={login ? "current-password" : "new-password"}
+      placeholder={login ? undefined : t("fields.newPasswordPlaceholder")}
+      invalid={Boolean(error)}
+      describedBy={error ? `${id}-error` : undefined}
+      labelAside={
+        login ? (
           <Link href={routes.forgotPassword} className="text-[13px] text-ink underline-offset-2 hover:text-accent-strong hover:underline">
             {t("login.forgot")}
           </Link>
-        ) : null}
-      </div>
-      <div className="relative">
-        <Input
-          id={id}
-          name="password"
-          type={shown ? "text" : "password"}
-          autoComplete={login ? "current-password" : "new-password"}
-          placeholder={login ? undefined : t("fields.newPasswordPlaceholder")}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? `${id}-error` : undefined}
-          className={cn(fieldClass, "pr-24")}
-        />
-        <button
-          type="button"
-          onClick={() => setShown((value) => !value)}
-          aria-label={shown ? t("fields.hideLabel") : t("fields.showLabel")}
-          aria-pressed={shown}
-          className="absolute top-1/2 right-1 min-h-10 -translate-y-1/2 cursor-pointer rounded-button px-3 text-[12.5px] font-medium text-accent-strong focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-        >
-          {shown ? t("fields.hide") : t("fields.show")}
-        </button>
-      </div>
+        ) : null
+      }
+    >
       <ErrorLine id={`${id}-error`} error={error} />
-    </div>
+    </PasswordField>
   );
 }
