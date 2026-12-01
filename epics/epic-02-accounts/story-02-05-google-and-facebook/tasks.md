@@ -2,7 +2,7 @@
 
 ## Status
 
-in-progress
+done
 
 ## Pre-Implementation
 
@@ -16,7 +16,7 @@ in-progress
 
 ## Validation
 
-- [ ] Commands of `plan.md` green (`ai-flow verify`)
+- [x] Commands of `plan.md` green (`ai-flow verify`)
 - [x] `/login` with keys in `cdt` at 390 px and 1440 px
 
 ## Human to-do
