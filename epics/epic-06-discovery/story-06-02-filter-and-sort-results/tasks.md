@@ -29,6 +29,34 @@ in-progress
 
 Implemented. Slot 1: develop merged, `generate:api`, typecheck. Slot 3: the browser check of the column and the sticky head (below), then the commit and `ai-flow verify`. In slot 2, cdt confirmed the column, the chips, « Voir plus », the sort and the glass popover (computed: 92 % fill, `blur(18px) saturate(1.4)`), before the sticky request.
 
+### Review round 2 (third commit, `fix(search): review round 2 (story 06-02)`)
+
+The independent UI review of the second commit: FAIL, 3 P2 and 7 P3, no P1. All are fixed (Decisions in plan.md):
+
+| Point | Fix | Proof |
+|---|---|---|
+| P2-1 tab bar tappable when faded | `motion-reduce:` `pointer-events-none`, back on `focus-within` | class test plus focus test (`navigation-bars.test.tsx`); cdt at 390 with reduced motion (below) |
+| P2-2 dock over the focus-revealed tab bar | the dock's drop is guarded by `:not(:has([data-slot=tab-bar]:focus-within))` | class test (`search-filters.test.tsx`, old selector absent); cdt |
+| P2-3 focus under nav and band | global `scroll-padding-top`, larger with the search band | cdt Shift+Tab at 1440 (below) |
+| P3 band and column under a focused nav | guarded by `:not(:has([data-slot=top-nav]:focus-within))` | class test; cdt |
+| P3 nav does not fade under reduced motion | opacity fade, no tap, back on focus | class test |
+| P3 three scroll listeners | `useHtmlFlag`; BarFrame and BackToTop read `<html>` | one `scroll` listener with nav, pill and state mounted (fails with the old code: 3) |
+| P3 rayon count unread | count in `sr-only` text | `search-filters.test.tsx` (text read, no `aria-label`) |
+| P3 radios without a group | `radiogroup`, roving tab stop, arrows, Home/End | keyboard test (fails without: no `radiogroup`) |
+| P3 per-tick `aria-live` | `<output>` with the settled count | status test, no other `aria-live` |
+| P3 « F » hard-coded | `search.filters.currencyShort` | no failing test possible (the same text renders); `check-messages` keeps the key used |
+
+The CSS-only points (`:has`, `scroll-padding`, `pointer-events` under a media query) cannot be computed in jsdom. They are proven by this cdt check.
+
+**Browser check, round 2** (cdt, servers on 3108/4108 against `binah_e06e_test`, `/search?condition=GOOD`):
+- **1440, Shift+Tab** from the last tile back up. `scroll-padding-top` computes to 183 px. Each focused tile's top is 183 or 215 px with the nav back (nav bottom 70, band bottom 183), never under the glass. Then the focus goes on into the column.
+- **1440, focus in the nav while the bars are hidden.** Before: nav bottom 0, band top 0. After focusing the nav's first link: nav bottom 70, band top 70. The band is under the nav, not behind it.
+- **390, reduced motion, bars hidden mid-page.** Tab bar `opacity: 0`, `pointer-events: none`. `elementFromPoint` at its centre lands on the page, not a tab. Nav `opacity: 0`, `pointer-events: none`. `scroll-padding-top` is 99 px.
+- **390, reduced motion, focus into the tab bar.** It shows (`opacity: 1`, `pointer-events: auto`, 760–828). The dock stays at 696–748, so they don't overlap.
+- **390, full motion.** Hidden: tab bar at 860–928 (out), dock at 776–828 (in its place). Focus into the tab bar: tab bar 760–828, dock 696–748, no overlap.
+- **Found and fixed during this check:** the dock's reduced-motion reset (`[html[data-bars-hidden]_&]:translate-y-0`) was less specific than the new guarded drop, so under reduced motion the dock still jumped 80 px. The reset now carries the same guard, and the test asserts that pair. After the fix, at 390 with reduced motion, the dock stays at 696–748.
+- At 390, `data-footer-on` was set near the footer: there the footer's rule takes the tab bar out by translate, unchanged since before this story.
+
 ### Review round 1 and the approved design (second commit)
 
 The first commit was reviewed (PASS, 3 P2 and 9 P3). All are fixed, each with a test that fails without it:
@@ -169,5 +197,5 @@ New and adapted tests (targeted runs, all green):
 
 - Files: `apps/api/prisma/{schema.prisma,seed.ts}`, migration `20261201120000_catalogue_reference`, `apps/api/src/catalog/{search.service,search.controller,search.dto,search-query,search-filters,in-stock-copies}.ts`, `packages/shared/src/search.ts`, `packages/ui/src/components/slider.tsx` (`thumbLabels`), `apps/web/{app/(reader)/search/page.tsx,components/search/*,components/catalog/search-listings.tsx,lib/search.ts,lib/client-messages.ts,messages/fr.json}`, the generated `apps/api/openapi.json` and `packages/openapi-client/src/schema.ts`.
 - Data: revert the merge, then run `apps/api/prisma/rollbacks/20261201120000_catalogue_reference.down.sql` (`psql -1 -f`) and `prisma migrate resolve --rolled-back 20261201120000_catalogue_reference`. Lossy: the new reference fields and `Store.city` are dropped, `VERY_GOOD` copies become `GOOD` and `ACCEPTABLE` copies `FAIR`. Say so before running it on a shared database. The up and down steps are tested together (`test/migrations/condition-alignment.e2e-spec.ts`).
-- The design's shell changes revert with the merge: `packages/ui/src/{hooks/use-bars.ts,components/{bar-frame,tab-bar,back-to-top,scroll-area,slider}.tsx,styles/tokens.css}`, `docs/design/tokens.md`, `apps/web/components/shell/{reader-shell,seller-shell,reader-navigation}.tsx`, `apps/web/components/catalog/listing-card.tsx`.
+- The design's shell changes revert with the merge: `packages/ui/src/{hooks/use-bars.ts,hooks/use-scrolled.ts (removed in round 2),components/{bar-frame,tab-bar,back-to-top,scroll-area,slider}.tsx,styles/{tokens,globals}.css}`, `apps/web/app/(admin)/admin/layout.tsx`, `docs/design/tokens.md`, `apps/web/components/shell/{reader-shell,seller-shell,reader-navigation}.tsx`, `apps/web/components/catalog/listing-card.tsx`.
 - No feature flag; no config.

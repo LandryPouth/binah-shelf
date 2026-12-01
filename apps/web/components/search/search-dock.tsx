@@ -1,28 +1,15 @@
 "use client";
 
 import { scrollBackToTop } from "@binah/ui/components/back-to-top";
+import { useHtmlFlag } from "@binah/ui/hooks/use-bars";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 type Phase = "join" | "leave" | null;
 
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
-
-/** Whether the page is far enough down to offer the way back up (`data-away`, set by `useBars`). */
-function useAway(): boolean {
-  const [away, setAway] = useState(false);
-  useEffect(() => {
-    const html = document.documentElement;
-    const read = () => setAway(html.hasAttribute("data-away"));
-    read();
-    const observer = new MutationObserver(read);
-    observer.observe(html, { attributes: true, attributeFilter: ["data-away"] });
-    return () => observer.disconnect();
-  }, []);
-  return away;
-}
 
 /**
  * The search's dock on a phone (story 06-02, approved design): one glass « Filtres » pill
@@ -50,7 +37,7 @@ export function SearchDock({
 }) {
   const t = useTranslations("search.filters");
   const shell = useTranslations("shell");
-  const away = useAway();
+  const away = useHtmlFlag("data-away");
   const [phase, setPhase] = useState<Phase>(null);
   const [shown, setShown] = useState(away);
 
@@ -73,8 +60,11 @@ export function SearchDock({
       className={cn(
         "pointer-events-none fixed inset-x-0 bottom-[calc(96px+env(safe-area-inset-bottom))] z-40 flex justify-center desktop:hidden",
         // Down into the tab bar's place while the reader goes down; never moves with less motion.
-        "transition-[translate] duration-[420ms] ease-(--ease-spring) [html[data-bars-hidden]_&]:translate-y-[80px]",
-        "motion-reduce:transition-none motion-reduce:[html[data-bars-hidden]_&]:translate-y-0",
+        // Unless the tab bar is back because a focus is inside it: then the dock stays above it,
+        // never over the focused tab (review 06-02 round 2, WCAG 2.4.11).
+        "transition-[translate] duration-[420ms] ease-(--ease-spring) [html[data-bars-hidden]:not(:has([data-slot=tab-bar]:focus-within))_&]:translate-y-[80px]",
+        // The reset carries the same guard: a plainer selector would lose to the drop's.
+        "motion-reduce:transition-none motion-reduce:[html[data-bars-hidden]:not(:has([data-slot=tab-bar]:focus-within))_&]:translate-y-0",
         // The drawer open over it: the dock steps out of the way.
         "[body:has([data-slot=search-filter-drawer])_&]:invisible",
       )}

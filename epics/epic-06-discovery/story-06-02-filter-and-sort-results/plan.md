@@ -85,6 +85,17 @@ Validation focus:
 - **No index on the rayon (review 06-02, P3-1).** The rayon is filtered after the words' join (on the materialised `matches`), and the facets need every rayon, so no plan could use `Book_rayon_idx`. It was removed from the migration before merge, and a migration test pins its absence.
 - **A copy's publication is read in milliseconds only for the page (review 06-02, P2-3).** With a spread catalogue, the filter-only searches went over the p95 budget. Each of the 20 000 copies computed `extract(epoch …)` (numeric) only to be sorted. `matches` now carries `createdAt`. `newest` sorts on it, the page's JSON computes `createdMs`, and the cursor's milliseconds come back as a timestamp (`'epoch' + ms`), exact for a `timestamp(3)`.
 - **The live count asks nothing the API would refuse (review 06-02, P3-8).** On a filter-only address, unticking everything stages neither words nor a filter. The preview then sends no request, which would be `INVALID_QUERY`, and the drawer offers « Voir les exemplaires ».
+- **One scroll state, read where it is written (review 06-02 round 2).** `useBars` is the page's only scroll listener. `BarFrame` (the glass, `data-scrolled`), `BackToTop` and the dock (`data-away`) read the `<html>` attributes through `useHtmlFlag`. `useScrolled` is gone, and `nextAway` lives with `useBars` (re-exported by `back-to-top`). The admin shell mounts `BarsState hideBars={false}`: its bar keeps the glass and never steps aside.
+- **A bar brought back by focus is never covered (review 06-02 round 2).** The rules:
+  - Hidden under reduced motion, the nav and the tab bar fade in place and take no tap (`pointer-events-none`; not `invisible`, so a focus still brings them back).
+  - The dock only drops into the tab bar's place while no focus is inside the tab bar.
+  - The band and the column only follow the nav up while no focus is inside the nav.
+  - `scroll-padding-top` on `<html>`: 60/70 px for the nav on every page, and on the search 60 + 39 px (phone) or 70 px + 7rem + 1 px (computer), so a focused tile never lands under the glass.
+- **Assistive semantics (review 06-02 round 2).**
+  - A one-choice family (shop, city, sort) is a `radiogroup` named by its legend: one tab stop, the arrows and Home/End move, Space or Enter chooses. The arrows apply nothing, since a choice is a new search.
+  - The drawer's count is read once settled, from an `<output>` (`countStatus`); the button is no live region.
+  - An empty rayon is plain text with its 0 in an `sr-only` span.
+  - « F » comes from `search.filters.currencyShort`.
 - **The dev database stays unmigrated until merge.** The browser check runs the API against `binah_e06e_test`. Migrating the shared dev DB would remove `FAIR` under the main checkout's develop server.
 
 ## Test Plan

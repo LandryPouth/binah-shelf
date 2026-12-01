@@ -1,7 +1,22 @@
 "use client";
 
-import { useEffect } from "react";
-import { nextAway } from "../components/back-to-top.tsx";
+import { useEffect, useSyncExternalStore } from "react";
+
+/** From this many screens down, the way back up is offered… */
+export const SHOW_FROM = 1.5;
+/** …and it only leaves above this one: the gap keeps it from wavering at the edge. */
+export const HIDE_BELOW = 1;
+
+/**
+ * Whether the page is far enough down to offer the way back. It follows the position,
+ * never the direction: a control that came and went at each change of direction would
+ * flicker.
+ */
+export function nextAway(away: boolean, y: number, screen: number): boolean {
+  if (y > screen * SHOW_FROM) return true;
+  if (y < screen * HIDE_BELOW) return false;
+  return away;
+}
 
 /** Past this, the page counts as scrolled (`data-scrolled`): the bars take their glass. */
 export const SCROLLED_FROM = 8;
@@ -47,8 +62,11 @@ const toggle = (name: string, on: boolean) => {
  * - `data-bars-hidden`: the reader is going down (`nextBarsState`), the nav and tab bar step aside;
  * - `data-away`: far enough down to offer the way back up (`nextAway`).
  * Mounted once, by the shell. A keyboard focus inside a hidden bar brings it back (CSS).
+ * `hideBars: false` (the admin's shell) writes the two others only: its bars never step aside.
+ * The page's scroll is listened to here and nowhere else; a component that needs one of these
+ * states in script reads it with `useHtmlFlag` (review 06-02 round 2: one source).
  */
-export function useBars(): void {
+export function useBars({ hideBars = true }: { hideBars?: boolean } = {}): void {
   useEffect(() => {
     let state: BarsState = { ...INITIAL_BARS, last: window.scrollY, turnAt: window.scrollY };
     let away = false;
@@ -59,7 +77,7 @@ export function useBars(): void {
       state = nextBarsState(state, y);
       away = nextAway(away, y, window.innerHeight);
       toggle("data-scrolled", y > SCROLLED_FROM);
-      toggle("data-bars-hidden", state.hidden);
+      toggle("data-bars-hidden", hideBars && state.hidden);
       toggle("data-away", away);
     };
     const onScroll = () => {
@@ -72,11 +90,27 @@ export function useBars(): void {
       if (frame) cancelAnimationFrame(frame);
       for (const name of ["data-scrolled", "data-bars-hidden", "data-away"]) document.documentElement.removeAttribute(name);
     };
-  }, []);
+  }, [hideBars]);
 }
 
 /** `useBars` as a component, for a server-rendered shell to mount. */
-export function BarsState() {
-  useBars();
+export function BarsState({ hideBars = true }: { hideBars?: boolean }) {
+  useBars({ hideBars });
   return null;
+}
+
+/**
+ * Whether `<html>` carries the attribute `name` (`data-scrolled`, `data-away`…), as `useBars`
+ * writes it, followed as it changes. The server and the first paint read « not set ».
+ */
+export function useHtmlFlag(name: string): boolean {
+  return useSyncExternalStore(
+    (onChange) => {
+      const observer = new MutationObserver(onChange);
+      observer.observe(document.documentElement, { attributes: true, attributeFilter: [name] });
+      return () => observer.disconnect();
+    },
+    () => document.documentElement.hasAttribute(name),
+    () => false,
+  );
 }

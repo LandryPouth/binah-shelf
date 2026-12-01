@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useScrolled } from "../hooks/use-scrolled.ts";
+import { useHtmlFlag } from "../hooks/use-bars.ts";
 import { cn } from "../lib/utils.ts";
 
 /**
@@ -15,15 +15,21 @@ import { cn } from "../lib/utils.ts";
  * the search page the band below carries the shadow, so the two read as one surface.
  */
 export function BarFrame({ slot, className, children }: { slot: string; className?: string; children: ReactNode }) {
-  const over = !useScrolled();
+  // The page's scroll as `useBars` writes it (`data-scrolled`): no listener of its own.
+  const over = !useHtmlFlag("data-scrolled");
   return (
     <header
       data-slot={slot}
       data-over={over ? "" : undefined}
       className={cn(
-        "sticky top-0 z-50 transition-[background-color,box-shadow,backdrop-filter,translate] duration-300 ease-out motion-reduce:transition-none",
+        "sticky top-0 z-50 transition-[background-color,box-shadow,backdrop-filter,translate,opacity] duration-300 ease-out",
         // A focus inside brings it back: chained to each state, which outranks a plain `focus-within:`.
         "[html[data-bars-hidden]_&]:-translate-y-full [html[data-bars-hidden]_&]:focus-within:translate-y-0",
+        // Less motion: no slide, the bar fades where it is (150 ms), like the tab bar, and takes
+        // no tap while faded; a focus inside brings it back (review 06-02 round 2).
+        "motion-reduce:transition-opacity motion-reduce:duration-150 motion-reduce:ease-linear",
+        "motion-reduce:[html[data-bars-hidden]_&]:translate-y-0 motion-reduce:[html[data-bars-hidden]_&]:opacity-0 motion-reduce:[html[data-bars-hidden]_&]:pointer-events-none",
+        "motion-reduce:[html[data-bars-hidden]_&]:focus-within:opacity-100 motion-reduce:[html[data-bars-hidden]_&]:focus-within:pointer-events-auto",
         "[html[data-footer-on]_&]:-translate-y-[calc(100%+32px)] [html[data-footer-on]_&]:focus-within:translate-y-0",
         over ? "bg-transparent shadow-none" : "glass-bar",
         "[html:has([data-slot=search-band])_&]:shadow-none",

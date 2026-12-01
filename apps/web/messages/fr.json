@@ -361,7 +361,9 @@
       "summaryNone": "Aucun filtre",
       "moreActive": "{count, plural, one {# autre filtre actif} other {# autres filtres actifs}}",
       "more": "+{count}",
-      "storesLimited": "Les {shown} boutiques les mieux fournies, sur {total}"
+      "storesLimited": "Les {shown} boutiques les mieux fournies, sur {total}",
+      "currencyShort": "F",
+      "countStatus": "{count, plural, =0 {Aucun exemplaire} one {# exemplaire} other {# exemplaires}} avec ces filtres"
     }
   },
   "home": {

@@ -41,8 +41,11 @@ export function RayonChips({ address, counts }: { address: SearchAddress; counts
             if (count === 0 && !current)
               return (
                 <li key={key} className="shrink-0">
-                  <span aria-disabled="true" aria-label={described} className={cn(tab, "cursor-default text-line-strong")}>
+                  {/* Nowhere to go: plain text, read with its 0 (an `aria-label` on a role-less span is
+                      dropped by screen readers; review 06-02 round 2). */}
+                  <span className={cn(tab, "cursor-default text-line-strong")}>
                     {label}
+                    <span className="sr-only">, {t("rayonCount", { count })}</span>
                   </span>
                 </li>
               );

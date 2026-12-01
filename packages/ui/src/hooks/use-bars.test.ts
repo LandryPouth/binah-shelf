@@ -1,8 +1,8 @@
-import { act, render } from "@testing-library/react";
+import { act, render, renderHook } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { nextAway } from "../components/back-to-top.tsx";
-import { ALWAYS_SHOWN_ABOVE, BarsState, type BarsState as State, INITIAL_BARS, nextBarsState } from "./use-bars.ts";
+import { ALWAYS_SHOWN_ABOVE, BarsState, type BarsState as State, INITIAL_BARS, nextBarsState, useHtmlFlag } from "./use-bars.ts";
 
 /** The state after scrolling through `positions`, from the top. */
 const through = (positions: number[], from: State = INITIAL_BARS) => positions.reduce(nextBarsState, from);
@@ -81,5 +81,38 @@ describe("BarsState (mounted once by the shell)", () => {
     expect(html.hasAttribute("data-away")).toBe(true);
     unmount();
     expect(html.hasAttribute("data-scrolled") || html.hasAttribute("data-away")).toBe(false);
+  });
+});
+
+describe("the scroll state, read where it is written", () => {
+  afterEach(() => {
+    for (const name of ["data-scrolled", "data-bars-hidden", "data-away"]) document.documentElement.removeAttribute(name);
+  });
+  const scrollTo = async (y: number) => {
+    Object.defineProperty(window, "scrollY", { value: y, configurable: true });
+    await act(async () => {
+      window.dispatchEvent(new Event("scroll"));
+      await new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
+    });
+  };
+
+  it("useHtmlFlag follows an attribute of <html> as it comes and goes", async () => {
+    const { result } = renderHook(() => useHtmlFlag("data-away"));
+    expect(result.current).toBe(false);
+    await act(async () => document.documentElement.setAttribute("data-away", ""));
+    expect(result.current).toBe(true);
+    await act(async () => document.documentElement.removeAttribute("data-away"));
+    expect(result.current).toBe(false);
+  });
+
+  it("a shell whose bars never step aside (the admin's) still gets the glass and the way back up", async () => {
+    Object.defineProperty(window, "innerHeight", { value: 800, configurable: true });
+    await scrollTo(0);
+    render(createElement(BarsState, { hideBars: false }));
+    await scrollTo(1300);
+    const html = document.documentElement;
+    expect(html.hasAttribute("data-scrolled")).toBe(true);
+    expect(html.hasAttribute("data-away")).toBe(true);
+    expect(html.hasAttribute("data-bars-hidden")).toBe(false);
   });
 });

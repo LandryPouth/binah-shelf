@@ -168,17 +168,24 @@ describe("/search with filters", () => {
       "href",
       "/search?q=oyono&rayon=SCOLAIRE&condition=NEW",
     );
-    expect(within(rayons).getByText("Jeunesse").closest("[aria-disabled]")).not.toBeNull();
+    // An empty rayon: no link, plain text read with its 0, in the text itself (an `aria-label` on
+    // a role-less span is dropped by screen readers; review 06-02 round 2).
+    expect(within(rayons).queryByRole("link", { name: /Jeunesse/ })).toBeNull();
+    const empty = within(rayons).getByText("Jeunesse");
+    expect(empty).toHaveTextContent("Jeunesse, aucun exemplaire");
+    expect(empty.querySelector(".sr-only")).toHaveTextContent(", aucun exemplaire");
+    expect(empty).not.toHaveAttribute("aria-label");
+    expect(empty).not.toHaveAttribute("aria-disabled");
     // « Tout », the rayons with copies, then the empty ones, last.
     expect([...rayons.querySelectorAll("li")].map((li) => li.textContent)).toEqual([
       "Tout",
       "Romans30",
       "Scolaire8",
       "Essais1",
-      "Jeunesse",
-      "Business",
-      "BD & mangas",
-      "Religion",
+      "Jeunesse, aucun exemplaire",
+      "Business, aucun exemplaire",
+      "BD & mangas, aucun exemplaire",
+      "Religion, aucun exemplaire",
     ]);
     // Ticking another condition applies it at once: a new address, the results scrolled nowhere.
     await userEvent.click(within(column).getByRole("checkbox", { name: /Bon état/ }));
@@ -265,6 +272,34 @@ describe("/search with filters", () => {
     expect(push).toHaveBeenLastCalledWith("/search?q=oyono", { scroll: false });
   });
 
+  it("one choice is a radio group: one tab stop, the arrows move, Space chooses (review 06-02 round 2)", async () => {
+    const stores = Array.from({ length: 3 }, (_, n) => ({ slug: `boutique-${n + 1}`, name: `Boutique ${n + 1}`, count: 3 - n }));
+    searchListings.mockResolvedValue(results({ facets: { ...facets, stores } }));
+    await renderPage({ q: "oyono", store: "boutique-2" });
+    const column = screen.getByRole("complementary", { name: "Filtres" });
+    const group = within(column).getByRole("radiogroup", { name: "Boutique" });
+    const [first, second, third] = within(group).getAllByRole("radio");
+    // The chosen one is the group's only tab stop.
+    expect([first, second, third].map((radio) => radio!.tabIndex)).toEqual([-1, 0, -1]);
+    second!.focus();
+    await userEvent.keyboard("{ArrowDown}");
+    expect(third).toHaveFocus();
+    await userEvent.keyboard("{ArrowDown}");
+    expect(first).toHaveFocus();
+    await userEvent.keyboard("{ArrowUp}");
+    expect(third).toHaveFocus();
+    await userEvent.keyboard("{Home}");
+    expect(first).toHaveFocus();
+    // Moving applies nothing: a choice is a new search, made by Space or Enter.
+    expect(push).not.toHaveBeenCalled();
+    await userEvent.keyboard(" ");
+    expect(push).toHaveBeenLastCalledWith("/search?q=oyono&store=boutique-1", { scroll: false });
+    // Several choices stay checkboxes, each its own stop, with no radio group.
+    const conditions = within(column).getByRole("group", { name: "État" });
+    expect(within(conditions).queryByRole("radiogroup")).toBeNull();
+    expect(within(conditions).getAllByRole("checkbox").every((box) => box.tabIndex === 0)).toBe(true);
+  });
+
   it("drawer shows the count before applying", async () => {
     setViewport(390);
     searchListings.mockResolvedValue(results({ total: 38 }));
@@ -281,6 +316,10 @@ describe("/search with filters", () => {
     await userEvent.click(within(drawer).getByRole("checkbox", { name: /^Comme neuf/ }));
     // The count of the staged filters, asked once the ticking pauses, before anything is applied.
     await waitFor(() => expect(within(drawer).getByRole("button", { name: "Voir 20 exemplaires" })).toBeInTheDocument());
+    // Read once settled, from a status region: the button itself is no live region, so no
+    // « Calcul… » is read at each tick (review 06-02 round 2).
+    expect(within(drawer).getByRole("status")).toHaveTextContent("20 exemplaires avec ces filtres");
+    expect(drawer.querySelector("[aria-live]:not([role=status])")).toBeNull();
     expect(searchListings).toHaveBeenLastCalledWith("oyono", 1, expect.objectContaining({ conditions: ["NEW", "LIKE_NEW"], priceMax: 6000 }));
     expect(push).not.toHaveBeenCalled();
 
@@ -329,7 +368,15 @@ describe("/search with filters", () => {
     searchListings.mockResolvedValue(results());
     await renderPage({ q: "oyono" });
     const dock = document.querySelector<HTMLElement>("[data-slot=search-dock]")!;
-    expect(dock).toHaveClass("fixed", "bottom-[calc(96px+env(safe-area-inset-bottom))]", "[html[data-bars-hidden]_&]:translate-y-[80px]", "desktop:hidden");
+    // Down into the tab bar's place only while the tab bar is away: a focus inside it brings it
+    // back, and the dock stays above it, never over the focused tab (review 06-02 round 2).
+    expect(dock).toHaveClass(
+      "fixed",
+      "bottom-[calc(96px+env(safe-area-inset-bottom))]",
+      "[html[data-bars-hidden]:not(:has([data-slot=tab-bar]:focus-within))_&]:translate-y-[80px]",
+      "desktop:hidden",
+    );
+    expect(dock.className).not.toMatch(/\[html\[data-bars-hidden\]_&\]:translate-y-\[80px\]/);
     // Nothing selected: no badge, the summary says so.
     expect(dock.querySelector("[data-slot=search-filter-count]")).toBeNull();
     expect(dock.querySelector("[data-slot=search-dock-summary]")).toHaveTextContent("« oyono »");
@@ -393,7 +440,10 @@ describe("/search with filters", () => {
       expect(dock).not.toHaveAttribute("data-phase");
       expect(bubble.className).not.toMatch(/animate-bs-dock/);
       expect(bubble).toHaveClass("motion-reduce:translate-x-0", "motion-reduce:scale-100", "motion-reduce:duration-150", "motion-reduce:ease-linear");
-      expect(dock).toHaveClass("motion-reduce:transition-none", "motion-reduce:[html[data-bars-hidden]_&]:translate-y-0");
+      // The reset's selector is the drop's, so it is as specific and wins under the media query
+      // (a plain `[html[data-bars-hidden]_&]` reset lost to it: seen in cdt, review 06-02 round 2).
+      const drop = "[html[data-bars-hidden]:not(:has([data-slot=tab-bar]:focus-within))_&]";
+      expect(dock).toHaveClass("motion-reduce:transition-none", `${drop}:translate-y-[80px]`, `motion-reduce:${drop}:translate-y-0`);
     });
   });
 
@@ -428,8 +478,9 @@ describe("/search with filters", () => {
         // Moved by translate, never by `top`, with the nav's curve and time.
         "duration-300",
         "ease-out",
-        "[html[data-bars-hidden]_&]:-translate-y-[60px]",
-        "desktop:[html[data-bars-hidden]_&]:-translate-y-[70px]",
+        // Unless a focus inside the nav brought it back: then the band stays under it (review 06-02 round 2).
+        "[html[data-bars-hidden]:not(:has([data-slot=top-nav]:focus-within))_&]:-translate-y-[60px]",
+        "desktop:[html[data-bars-hidden]:not(:has([data-slot=top-nav]:focus-within))_&]:-translate-y-[70px]",
       );
       // Its one row: never grows (7rem, the border's pixel under the rayons' line).
       expect(band.firstElementChild).toHaveClass("desktop:h-[calc(7rem+1px)]", "desktop:grid-cols-[240px_minmax(0,1fr)]", "z-1");
@@ -445,9 +496,10 @@ describe("/search with filters", () => {
       const column = screen.getByRole("complementary", { name: "Filtres" });
       expect(column).toHaveClass("sticky", "top-[calc(70px+7rem)]", "h-[calc(100svh-70px-7rem)]");
       expect(column.className).not.toMatch(/border-r/);
-      expect(column).toHaveClass("[html[data-bars-hidden]_&]:-translate-y-[70px]", "[html[data-bars-hidden]_&]:h-[calc(100svh-7rem)]");
+      const away = "[html[data-bars-hidden]:not(:has([data-slot=top-nav]:focus-within))_&]";
+      expect(column).toHaveClass(`${away}:-translate-y-[70px]`, `${away}:h-[calc(100svh-7rem)]`);
       // The height steps once the slide is over, never animated.
-      expect(column).toHaveClass("[html[data-bars-hidden]_&]:[transition:translate_300ms_ease-out,height_0s_300ms]");
+      expect(column).toHaveClass(`${away}:[transition:translate_300ms_ease-out,height_0s_300ms]`);
       const scroll = column.querySelector<HTMLElement>("[data-slot=scroll-area]")!;
       expect(scroll).toHaveClass("h-full");
       expect(column.querySelector("[data-slot=scroll-area-viewport]")).toHaveClass("overscroll-contain");

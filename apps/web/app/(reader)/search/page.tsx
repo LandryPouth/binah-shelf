@@ -115,7 +115,8 @@ function Results({ results, address }: { results: SearchResults; address: Search
           data-slot="search-band"
           className={cn(
             "sticky top-15 z-40 transition-[translate] duration-300 ease-out motion-reduce:transition-none desktop:top-[70px]",
-            "[html[data-bars-hidden]_&]:-translate-y-[60px] desktop:[html[data-bars-hidden]_&]:-translate-y-[70px]",
+            // The nav back on a focus inside it: the band stays under it, not behind it.
+            "[html[data-bars-hidden]:not(:has([data-slot=top-nav]:focus-within))_&]:-translate-y-[60px] desktop:[html[data-bars-hidden]:not(:has([data-slot=top-nav]:focus-within))_&]:-translate-y-[70px]",
             "before:absolute before:inset-y-0 before:left-[calc(50%-50vw)] before:w-screen before:border-b before:border-line before:bg-paper before:transition-[background-color,box-shadow] before:duration-300",
             "[html[data-scrolled]_&]:before:border-transparent [html[data-scrolled]_&]:before:glass-bar",
           )}

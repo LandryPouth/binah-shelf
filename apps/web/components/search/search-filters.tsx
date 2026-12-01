@@ -11,7 +11,7 @@ import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
 import { SearchDock } from "@/components/search/search-dock";
 import { useFilterPreview } from "@/components/search/use-filter-preview";
 import { type SearchAddress, searchAddressHref } from "@/lib/search";
@@ -292,8 +292,9 @@ export function SearchFilterColumn({ address, facets }: Props) {
       className={cn(
         "sticky top-[calc(70px+7rem)] hidden h-[calc(100svh-70px-7rem)] pr-7 desktop:block",
         // The slide is the band's (same curve, same time); the height steps once the slide is over, never animated.
-        "[transition:translate_300ms_ease-out,height_0s] [html[data-bars-hidden]_&]:[transition:translate_300ms_ease-out,height_0s_300ms]",
-        "[html[data-bars-hidden]_&]:h-[calc(100svh-7rem)] [html[data-bars-hidden]_&]:-translate-y-[70px] motion-reduce:transition-none",
+        // Both follow the nav: back under it when a focus inside brings it back.
+        "[transition:translate_300ms_ease-out,height_0s] [html[data-bars-hidden]:not(:has([data-slot=top-nav]:focus-within))_&]:[transition:translate_300ms_ease-out,height_0s_300ms]",
+        "[html[data-bars-hidden]:not(:has([data-slot=top-nav]:focus-within))_&]:h-[calc(100svh-7rem)] [html[data-bars-hidden]:not(:has([data-slot=top-nav]:focus-within))_&]:-translate-y-[70px] motion-reduce:transition-none",
       )}
     >
       <ScrollArea className="h-full">
@@ -467,10 +468,11 @@ export function SearchFilterDrawer({ address, total, facets }: Props & { total: 
           </div>
         </ScrollArea>
         <div data-slot="overlay-footer" className="relative shrink-0 border-t border-line bg-surface px-5 pt-3 pb-[calc(16px+env(safe-area-inset-bottom))]">
+          {/* The settled count only, read once it is known: never each « Calcul… » while ticking. */}
+          <output className="sr-only">{preview.total !== null ? t("countStatus", { count: preview.total }) : ""}</output>
           <Button
             variant="ink"
             className="h-[50px] w-full rounded-button text-[15px]"
-            aria-live="polite"
             onClick={() => {
               setOpen(false);
               router.push(searchAddressHref(staged));
@@ -535,7 +537,7 @@ function PriceRange({
       />
       {/* « F » right after the number, as the prototype writes a price. */}
       <span aria-hidden="true" className="ml-1 font-sans text-muted">
-        F
+        {t("currencyShort")}
       </span>
     </label>
   );
@@ -606,10 +608,32 @@ function Choices({
     else onChange(multiple ? [...selected, value] : [value]);
   };
   const drawer = size === "drawer";
+  const legendId = useId();
+  // One choice: a radio group, one tab stop (the chosen one, else the first that can be
+  // chosen), the arrows moving the focus. A choice applies at once (a new search), so the
+  // arrows only move; Space or Enter chooses (review 06-02 round 2).
+  const radios = !multiple;
+  const stop = radios ? (shown.find((option) => selected.includes(option.value)) ?? shown.find((option) => option.count !== 0))?.value : undefined;
+  const moveFocus = (event: KeyboardEvent<HTMLDivElement>) => {
+    const keys: Record<string, number> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
+    if (!(event.key in keys || event.key === "Home" || event.key === "End")) return;
+    const items = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("[role=radio]:not(:disabled)")];
+    const at = items.indexOf(document.activeElement as HTMLButtonElement);
+    const next =
+      event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 : (Math.max(at, 0) + keys[event.key]! + items.length) % items.length;
+    event.preventDefault();
+    items[next]?.focus();
+  };
   return (
     <fieldset className={hideLegend ? undefined : drawer ? "pb-[22px]" : "pb-[26px]"}>
-      {hideLegend ? <legend className="sr-only">{label}</legend> : <FamilyHead label={label} size={size} onClear={selected.length ? onClear : undefined} />}
-      <div className="clear-both flex flex-col">
+      {hideLegend ? (
+        <legend id={legendId} className="sr-only">
+          {label}
+        </legend>
+      ) : (
+        <FamilyHead id={legendId} label={label} size={size} onClear={selected.length ? onClear : undefined} />
+      )}
+      <div className="clear-both flex flex-col" {...(radios ? { role: "radiogroup", "aria-labelledby": legendId, onKeyDown: moveFocus } : {})}>
         {shown.map(({ value, label: name, count, hint }) => {
           const on = selected.includes(value);
           const disabled = count === 0 && !on;
@@ -621,6 +645,7 @@ function Choices({
               aria-checked={on}
               disabled={disabled}
               data-value={value}
+              tabIndex={radios ? (value === stop ? 0 : -1) : undefined}
               // In the column the hint is a title; the drawer has room to say it.
               title={hint && !drawer ? `${typeof name === "string" ? name : ""} ${hint}` : undefined}
               onClick={() => toggle(value)}
@@ -660,11 +685,11 @@ function Choices({
  * A family's name (the fieldset's legend, a serif word, floated so it can share its line) and,
  * while the family is set, its « Effacer ».
  */
-function FamilyHead({ label, onClear, size }: { label: string; onClear: (() => void) | undefined; size: "column" | "drawer" }) {
+function FamilyHead({ id, label, onClear, size }: { id?: string; label: string; onClear: (() => void) | undefined; size: "column" | "drawer" }) {
   const t = useTranslations("search.filters");
   return (
     <>
-      <legend className={cn("float-left mb-1 font-serif leading-[1.1] text-ink", size === "drawer" ? "text-[23px]" : "text-[21px]")}>{label}</legend>
+      <legend id={id} className={cn("float-left mb-1 font-serif leading-[1.1] text-ink", size === "drawer" ? "text-[23px]" : "text-[21px]")}>{label}</legend>
       {onClear ? (
         <button type="button" aria-label={t("clearFamily", { family: label })} onClick={onClear} className={cn(linkClass, "float-right mt-1 text-xs")}>
           {t("clear")}

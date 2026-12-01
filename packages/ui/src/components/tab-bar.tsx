@@ -60,6 +60,9 @@ export function TabBar({ items, active, label, currentPath, linkAs: A = "a" }: T
         "[html[data-bars-hidden]_&]:translate-y-[calc(100%+2rem+env(safe-area-inset-bottom))] [html[data-bars-hidden]_&]:focus-within:translate-y-0",
         "motion-reduce:transition-opacity motion-reduce:duration-150 motion-reduce:ease-linear",
         "motion-reduce:[html[data-bars-hidden]_&]:translate-y-0 motion-reduce:[html[data-bars-hidden]_&]:opacity-0 motion-reduce:[html[data-bars-hidden]_&]:focus-within:opacity-100",
+        // Faded in place, it must not take a tap meant for the page under it (review 06-02 round 2);
+        // not `invisible`, which would stop a focus from bringing it back.
+        "motion-reduce:[html[data-bars-hidden]_&]:pointer-events-none motion-reduce:[html[data-bars-hidden]_&]:focus-within:pointer-events-auto",
         "desktop:hidden",
       )}
     >
