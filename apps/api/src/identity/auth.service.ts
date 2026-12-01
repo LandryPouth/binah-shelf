@@ -12,7 +12,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { toSessionUser } from './access-token.provider.js';
 import type { LoginDto, RegisterDto } from './auth.dto.js';
 import { deviceLabel } from './device-label.js';
-import { REFRESH_GRACE_MS } from './identity.config.js';
+import { REFRESH_GRACE_MS, SESSION_ID_CLAIM } from './identity.config.js';
 import { LoginFailures } from './login-failures.js';
 import type { SessionUser } from './public/session-user.js';
 import { refreshTokenId, SessionStore } from './session.store.js';
@@ -34,6 +34,12 @@ export const unauthenticated = () =>
     'Vous devez être connecté.',
   );
 
+
+const withSessionId =
+  (familyId: string) =>
+  (claims: Record<string, unknown>): Record<string, unknown> =>
+    claims[SESSION_ID_CLAIM] === familyId ? claims : { ...claims, [SESSION_ID_CLAIM]: familyId };
+
 /** A rotation in flight or just done, keyed by the spent token's id. */
 interface Rotation {
   sessionId: string | undefined;
@@ -53,7 +59,7 @@ const invalidCredentials = () =>
  * (`credentialsChangedAt`, rounded up). A sign-in in that same second waits for it to
  * pass (one second at most), or its own fresh token would be refused.
  */
-async function afterCredentialsChange(changedAt: Date | null): Promise<void> {
+export async function afterCredentialsChange(changedAt: Date | null): Promise<void> {
   if (!changedAt) return;
   const until = Math.min(changedAt.getTime(), Date.now() + 1_000);
   while (Date.now() < until)
@@ -243,7 +249,9 @@ export class AuthService {
   private async rotate(refreshToken: string): Promise<SignedIn> {
     let tokens: TokenPair;
     try {
-      tokens = await this.tokens.refresh(refreshToken);
+      // A family opened before story 02-06 gets its `sid` here, at its next rotation.
+      const family = (await this.sessions.getRefreshToken(refreshTokenId(refreshToken)))?.familyId;
+      tokens = await this.tokens.refresh(refreshToken, family ? { claims: withSessionId(family) } : undefined);
     } catch (error) {
       if (error instanceof RefreshTokenError) throw unauthenticated();
       throw error;
@@ -300,7 +308,11 @@ export class AuthService {
     userAgent?: string,
     method: SignInMethod = 'password',
   ): Promise<SignedIn> {
-    const tokens = await this.tokens.issue(user.id, { method });
+    const issued = await this.tokens.issue(user.id, { method });
+    // The family id is drawn by the library inside `issue`: one rotation at once writes it
+    // into the claims (`sid`), so every access token names its session (story 02-06).
+    const family = (await this.sessions.getRefreshToken(refreshTokenId(issued.refreshToken)))!.familyId;
+    const tokens = await this.tokens.refresh(issued.refreshToken, { claims: withSessionId(family) });
     await this.sessions.labelDevice(
       tokens.refreshToken,
       deviceLabel(userAgent),

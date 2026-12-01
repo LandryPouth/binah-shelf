@@ -222,11 +222,13 @@ describe('/v1/auth sessions: refresh, sign-out, expiry', () => {
     expect(cookieValue(two, 'refresh_token')).toBe(
       cookieValue(one, 'refresh_token'),
     );
+    // The sign-in's own token (spent at once to name the session, story 02-06), the
+    // register answer's, and one successor: no fourth.
     expect(
       await prisma.refreshToken.count({
         where: { sessionId: (await sessionOf(first)).id },
       }),
-    ).toBe(2);
+    ).toBe(3);
   });
 
   it('logout clears cookies and revokes', async () => {
@@ -253,12 +255,8 @@ describe('/v1/auth sessions: refresh, sign-out, expiry', () => {
 
     // The refresh token dies at once.
     await refresh(`refresh_token=${oldRefresh}`).expect(401);
-    // The access token is a signed JWT: it lives until it expires (15 min), then 401.
-    await http()
-      .get('/v1/auth/me')
-      .set('cookie', `access_token=${oldAccess}`)
-      .expect(200);
-    later(16 * 60 * 1000);
+    // The access token names its session (`sid`, story 02-06): it dies at once too,
+    // not 15 minutes later.
     await http()
       .get('/v1/auth/me')
       .set('cookie', `access_token=${oldAccess}`)

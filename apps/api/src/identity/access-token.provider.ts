@@ -12,6 +12,7 @@ import { ACCESS_COOKIE, readCookie } from './auth-cookies.js';
 import { IDENTITY_CONFIG } from './identity.tokens.js';
 import {
   ACCESS_TOKEN_CLOCK_TOLERANCE,
+  SESSION_ID_CLAIM,
   type IdentityConfig,
   TOKEN_AUDIENCE,
   TOKEN_ISSUER,
@@ -65,11 +66,31 @@ export class AccessTokenCookieProvider extends AuthenticationProvider<
       throw new AuthenticationError('Invalid access token', {
         code: 'invalid_token',
       });
-    const user = await this.prisma.user.findFirst({
-      where: { id, deletedAt: null },
-    });
+    const sid = claims[SESSION_ID_CLAIM];
+    const [user, session] = await Promise.all([
+      this.prisma.user.findFirst({ where: { id, deletedAt: null } }),
+      typeof sid === 'string'
+        ? this.prisma.session.findUnique({
+            where: { id: sid },
+            select: { userId: true, revokedAt: true, expiresAt: true },
+          })
+        : null,
+    ]);
     if (!user)
       throw new AuthenticationError('Unknown account', {
+        code: 'invalid_token',
+      });
+    // Its session signed out (this device, « Déconnecter », another device's password
+    // change) or gone: the access token ends with it (story 02-06). A token without `sid`
+    // was issued before that story and lives out its 15 minutes.
+    if (
+      sid !== undefined &&
+      (!session ||
+        session.userId !== user.id ||
+        session.revokedAt !== null ||
+        session.expiresAt.getTime() <= Date.now())
+    )
+      throw new AuthenticationError('Session signed out', {
         code: 'invalid_token',
       });
     // Issued before a password reset (story 02-04): the reset revoked its session, and

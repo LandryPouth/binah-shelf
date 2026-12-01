@@ -31,7 +31,9 @@ import {
   ResetPasswordDto,
 } from './account-emails.dto.js';
 import { AccountEmails } from './account-emails.service.js';
+import { AccountService } from './account.service.js';
 import { LoginDto, RegisterDto, SessionUserDto } from './auth.dto.js';
+import { ChangePasswordDto } from './me.dto.js';
 import { AuthService, type SignedIn } from './auth.service.js';
 import { CurrentUser, JwtAuthGuard, type SessionUser } from './public/index.js';
 import { SessionResponses } from './session-responses.js';
@@ -44,6 +46,7 @@ export class AuthController {
     private readonly auth: AuthService,
     private readonly emails: AccountEmails,
     private readonly responses: SessionResponses,
+    private readonly account: AccountService,
   ) {}
 
   @Post('register')
@@ -194,6 +197,43 @@ export class AuthController {
     } finally {
       this.clear(res);
     }
+  }
+
+  /**
+   * « Mot de passe » of `/account` (story 02-06): a new password, checked against the
+   * current one (an account opened with Google or Facebook sets its first one without).
+   * Every other device is signed out; this one keeps its session with fresh cookies. Under
+   * `/auth` because only these routes receive the refresh cookie that renews them.
+   */
+  @Post('password/change')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @UseGuards(JwtAuthGuard)
+  @ApiNoContentResponse({ description: 'Password set; the other sessions revoked, this one renewed' })
+  @ApiBadRequestResponse({
+    type: ApiErrorDto,
+    description: 'INVALID_CREDENTIALS (wrong current password), or VALIDATION_FAILED',
+  })
+  @ApiUnauthorizedResponse({ type: ApiErrorDto, description: 'UNAUTHENTICATED' })
+  @ApiTooManyRequestsResponse({
+    type: ApiErrorDto,
+    description: 'RATE_LIMITED: five wrong passwords a minute per address and email',
+  })
+  async changePassword(
+    @CurrentUser() user: SessionUser,
+    @Body() dto: ChangePasswordDto,
+    @Headers('cookie') cookie: string | undefined,
+    @Req() req: Parameters<typeof clientIp>[0],
+    @Res({ passthrough: true }) res: unknown,
+  ): Promise<void> {
+    const renewed = await this.account.changePassword(
+      user,
+      dto.current,
+      dto.new,
+      readCookie(cookie, REFRESH_COOKIE),
+      clientIp(req),
+    );
+    if (renewed) this.answer(res, renewed);
+    else this.clear(res);
   }
 
   /** « Renvoyer le lien » : a new confirmation link, unless the address is confirmed. Same limits as forgot. */

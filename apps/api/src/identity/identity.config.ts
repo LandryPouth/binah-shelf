@@ -55,3 +55,11 @@ export function readIdentityConfig(
     webOrigins: (origins.length ? origins : ['http://localhost:3000']).map((origin) => new URL(origin).origin),
   };
 }
+
+/**
+ * The claim naming the session (the refresh-token family) an access token belongs to, as
+ * OpenID's `sid`. The guard refuses a token whose session is revoked, so signing a device
+ * out ends its access token at once, not after its 15 minutes; the account page marks
+ * « cet appareil » with it. See story 02-06 Decisions.
+ */
+export const SESSION_ID_CLAIM = 'sid';
