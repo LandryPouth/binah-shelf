@@ -850,6 +850,232 @@
         ]
       }
     },
+    "/v1/shelf": {
+      "get": {
+        "operationId": "ShelfController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShelfDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: a field was sent (the reader comes from the session)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "shelf"
+        ]
+      }
+    },
+    "/v1/shelf/{listingId}": {
+      "get": {
+        "operationId": "ShelfController_kept",
+        "parameters": [
+          {
+            "name": "listingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeptDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: a field was sent (the reader comes from the session)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "LISTING_NOT_FOUND: not a listing id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "shelf"
+        ]
+      },
+      "put": {
+        "operationId": "ShelfController_keep",
+        "parameters": [
+          {
+            "name": "listingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoFieldsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Already kept: nothing changed"
+          },
+          "201": {
+            "description": "Kept"
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: a field was sent (the reader comes from the session)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "LISTING_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SHELF_FULL: 500 copies kept already",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "shelf"
+        ]
+      },
+      "delete": {
+        "operationId": "ShelfController_remove",
+        "parameters": [
+          {
+            "name": "listingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoFieldsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "No longer kept (also when it was not)"
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: a field was sent (the reader comes from the session)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "shelf"
+        ]
+      }
+    },
     "/v1/seller/ping": {
       "get": {
         "operationId": "SellerPingController_ping",
@@ -1728,6 +1954,84 @@
         "required": [
           "next"
         ]
+      },
+      "ListingCopyDto": {
+        "type": "object",
+        "properties": {
+          "listingId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The listing: `/books/{slug}?listing={listingId}` opens this copy"
+          },
+          "book": {
+            "$ref": "#/components/schemas/SearchBookDto"
+          },
+          "store": {
+            "$ref": "#/components/schemas/StoreSummaryDto"
+          },
+          "condition": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookCondition"
+              }
+            ]
+          },
+          "photoUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "The seller's photo of this copy: an uploaded image of the platform's Cloudinary cloud (https://res.cloudinary.com/<cloud>/image/upload/…), or a dev-seed file (/seed/listings/<name>.webp, development only), nothing else; null: the web draws a cover",
+            "example": "/seed/listings/open-book-apples.webp"
+          },
+          "priceXaf": {
+            "type": "number",
+            "description": "Price in whole CFA francs (XAF)",
+            "example": 3000
+          },
+          "inStock": {
+            "type": "boolean",
+            "description": "At least one copy left at this shop (rule P3); false: sold out, the copy still opens its page"
+          }
+        },
+        "required": [
+          "listingId",
+          "book",
+          "store",
+          "condition",
+          "photoUrl",
+          "priceXaf",
+          "inStock"
+        ]
+      },
+      "ShelfDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "The reader's kept copies, newest first; a sold-out one stays, `inStock: false`",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ListingCopyDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "KeptDto": {
+        "type": "object",
+        "properties": {
+          "kept": {
+            "type": "boolean",
+            "description": "This copy is on the reader's shelf"
+          }
+        },
+        "required": [
+          "kept"
+        ]
+      },
+      "NoFieldsDto": {
+        "type": "object",
+        "properties": {}
       },
       "RolePingDto": {
         "type": "object",

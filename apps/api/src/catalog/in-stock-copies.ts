@@ -121,3 +121,20 @@ export function shopsInStock(): Prisma.Sql {
     JOIN "Listing" l ON l."storeId" = s."id" AND ${IN_STOCK}
     GROUP BY s."id"`;
 }
+
+/** What `copiesWithStock` answers for each copy: `CopyDetails`, its book and price, and whether it is in stock. */
+export type CopyWithStock = CopyDetails & { bookId: string; priceXaf: number; inStock: boolean };
+
+/**
+ * The copies of the CTE `copies` (which has `listingId`), in stock or not, with the columns
+ * of `CopyWithStock`: for a list the reader built (story 06-06's shelf), where a sold-out copy
+ * stays and says so. `inStock` is rule P3, the same as everywhere else.
+ */
+export function copiesWithStock(copies: CteName): Prisma.Sql {
+  return Prisma.sql`
+    SELECT c."listingId", l."bookId", l."priceXaf", l."condition", l."photoUrl",
+           (${IN_STOCK}) AS "inStock", ${STORE_COLUMNS}
+    FROM ${copies} c
+    JOIN "Listing" l ON l."id" = c."listingId"
+    JOIN "Store" s ON s."id" = l."storeId"`;
+}

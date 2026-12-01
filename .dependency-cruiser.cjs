@@ -91,6 +91,23 @@ module.exports = {
       from: { path: '^apps/api/(src|test)/(admin|seller)/' },
       to: { path: '^apps/api/src/(admin|seller)/', pathNot: '^apps/api/src/$2/' },
     },
+    {
+      name: 'shelf-boundaries',
+      comment: 'Epic 06 : shelf n\'utilise que identity/public, le service exporté du catalogue (CatalogCopiesService, son DTO, et CatalogModule qui le fournit), prisma et common ; du client Prisma généré, seulement client et enums (jamais les modèles User ou Session).',
+      severity: 'error',
+      from: { path: '^apps/api/src/shelf/' },
+      to: {
+        path: '^apps/api/src/',
+        pathNot: '^apps/api/src/(shelf/|identity/public/|catalog/(catalog-copies\\.(service|dto)|catalog\\.module)\\.ts$|prisma/|common/|generated/prisma/(client|enums)\\.ts$)',
+      },
+    },
+    {
+      name: 'catalog-no-shelf-no-identity',
+      comment: 'Epic 06 : le catalogue ne dépend ni de shelf ni de identity.',
+      severity: 'error',
+      from: { path: '^apps/api/src/catalog/' },
+      to: { path: '^apps/api/src/(shelf|identity)/' },
+    },
     { name: 'no-circular', severity: 'error', from: {}, to: { circular: true } },
   ],
   options: {

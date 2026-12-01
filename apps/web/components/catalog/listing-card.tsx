@@ -2,6 +2,7 @@ import type { BookCondition, SearchItem } from "@binah/openapi-client";
 import { formatXaf } from "@binah/shared";
 import { BookCover } from "@binah/ui/components/book-cover";
 import { focusRing } from "@binah/ui/lib/focus";
+import { cn } from "@binah/ui/lib/utils";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { listingHref } from "@/lib/search";
@@ -35,8 +36,23 @@ const LAYOUT = {
  *
  * `tile`: the desktop tile at every width, for a rail (the home's arrivals), where a row
  * has no room.
+ *
+ * `soldOut` (a kept copy on « Mon étagère », story 06-06): the picture greyed and dimmed as on
+ * board Favoris (`.out`), « Plus en stock » over it (desktop) or in place of the condition
+ * (mobile); it still opens its page. `actionSpace`: the mobile row leaves room on its right for
+ * a button laid over the card (the shelf's heart), which a link cannot hold.
  */
-export function ListingCard({ item, layout = "responsive" }: { item: SearchItem; layout?: keyof typeof LAYOUT }) {
+export function ListingCard({
+  item,
+  layout = "responsive",
+  soldOut = false,
+  actionSpace = false,
+}: {
+  item: SearchItem;
+  layout?: keyof typeof LAYOUT;
+  soldOut?: boolean;
+  actionSpace?: boolean;
+}) {
   const l = LAYOUT[layout];
   const t = useTranslations("book");
   const tCard = useTranslations("search.card");
@@ -45,16 +61,24 @@ export function ListingCard({ item, layout = "responsive" }: { item: SearchItem;
   return (
     <Link
       href={listingHref(item.book.slug, item.listingId)}
-      className={`group grid rounded-sm ${l.link} ${focusRing}`}
+      data-sold-out={soldOut || undefined}
+      className={cn("group grid rounded-sm", l.link, actionSpace && "pr-12 desktop:pr-0", focusRing)}
     >
       <div className="relative">
         <BookCover
           title={item.book.title}
           author={item.book.author}
           photo={photo}
-          className="transition-transform duration-200 group-hover:-translate-y-0.5"
+          className={cn("transition-transform duration-200 group-hover:-translate-y-0.5", soldOut && "opacity-55 grayscale")}
         />
-        {photo ? (
+        {soldOut ? (
+          <span
+            data-slot="sold-out-tag"
+            className={`absolute inset-x-2 bottom-2 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-paper glass-dark ${l.tileOnly}`}
+          >
+            {tCard("soldOut")}
+          </span>
+        ) : photo ? (
           <span
             data-slot="photo-tag"
             className={`absolute bottom-2 left-2 rounded-full px-2.5 py-0.5 text-xs text-paper glass-dark ${l.tileOnly}`}
@@ -70,7 +94,13 @@ export function ListingCard({ item, layout = "responsive" }: { item: SearchItem;
           <span className={l.rowOnly}> · {item.store.name}</span>
         </p>
         <p className={`mt-1.5 flex gap-1.5 ${l.rowOnly}`}>
-          <span className={`rounded-full px-2.5 py-0.5 text-xs ${conditionTone(item.condition)}`}>{condition}</span>
+          {soldOut ? (
+            <span data-slot="sold-out-chip" className="rounded-full bg-ink px-2.5 py-0.5 text-xs text-paper">
+              {tCard("soldOut")}
+            </span>
+          ) : (
+            <span className={`rounded-full px-2.5 py-0.5 text-xs ${conditionTone(item.condition)}`}>{condition}</span>
+          )}
           {photo ? (
             <span data-slot="photo-chip" className="rounded-full bg-mist px-2.5 py-0.5 text-xs text-ink-2">
               {tCard("photoChip")}
@@ -79,8 +109,8 @@ export function ListingCard({ item, layout = "responsive" }: { item: SearchItem;
         </p>
         <p className={`mt-1.5 items-baseline justify-between gap-2 ${l.tileFlex}`}>
           <span className="flex items-baseline gap-2">
-            <span className="font-mono text-sm text-ink">{formatXaf(item.priceXaf)}</span>
-            {item.condition === "NEW" ? (
+            <span className={cn("font-mono text-sm", soldOut ? "text-muted" : "text-ink")}>{formatXaf(item.priceXaf)}</span>
+            {item.condition === "NEW" && !soldOut ? (
               <span data-slot="new-tag" className={`rounded-full px-2 py-px text-xs ${conditionTone(item.condition)}`}>
                 {condition}
               </span>
@@ -89,7 +119,7 @@ export function ListingCard({ item, layout = "responsive" }: { item: SearchItem;
           <span className="truncate text-xs text-muted">{item.store.name}</span>
         </p>
       </div>
-      <span className={`font-mono text-sm text-ink ${l.rowOnly}`}>{formatXaf(item.priceXaf)}</span>
+      <span className={cn("font-mono text-sm", soldOut ? "text-muted" : "text-ink", l.rowOnly)}>{formatXaf(item.priceXaf)}</span>
     </Link>
   );
 }

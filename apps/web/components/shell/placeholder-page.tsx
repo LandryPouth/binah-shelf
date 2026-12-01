@@ -6,7 +6,6 @@ import { routes } from "@/lib/navigation";
 /** The MVP routes not built yet, each naming what it will hold (`pages.<page>` in fr.json). */
 export const PLACEHOLDER_PAGES = [
   "stores",
-  "shelf",
   "cart",
   "account",
   "help",

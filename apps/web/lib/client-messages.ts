@@ -18,6 +18,8 @@ export const CLIENT_NAMESPACES = {
    * first; the filters, their drawer and the phone's floating bar (which names the search field).
    */
   search: ["book", "search", "nav"],
+  /** /shelf: the kept copies (their cards: condition names, « Plus en stock ») and the hearts that take one off, with their error toasts. */
+  shelf: ["shelf", "search", "book"],
   /** /seller/*: the seller bar replaces the reader's; the « confirmez » reminder stays. */
   seller: ["app", "shell", "sellerNav", "states", "accountEmails"],
 } as const;

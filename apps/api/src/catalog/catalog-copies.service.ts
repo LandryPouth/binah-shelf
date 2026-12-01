@@ -1,0 +1,49 @@
+import { Injectable } from '@nestjs/common';
+import { Prisma } from '../generated/prisma/client.js';
+import type { BookCondition } from '../generated/prisma/enums.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { copiesWithStock, type CopyWithStock, cte } from './in-stock-copies.js';
+import type { ListingCopyDto } from './catalog-copies.dto.js';
+import { allowedPhotoUrl } from './search.service.js';
+
+type CopyRow = CopyWithStock & { condition: BookCondition; bookSlug: string; title: string; author: string };
+
+/**
+ * What the catalog lets another module read of its copies (epic 06's `## Boundaries`: the
+ * shelf reads copies only through this service, never the catalog's tables). Read-only.
+ */
+@Injectable()
+export class CatalogCopiesService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  /**
+   * The copies of `listingIds` that exist, in the order given (an unknown or deleted one is
+   * left out), each naming its own shop (rule P5), sold out or not. One statement; every id
+   * is a bound parameter. Ids are matched without regard to case (Postgres answers in lower case).
+   */
+  async copies(listingIds: readonly string[]): Promise<ListingCopyDto[]> {
+    if (listingIds.length === 0) return [];
+    listingIds = listingIds.map((id) => id.toLowerCase());
+    const rows = await this.prisma.$queryRaw<CopyRow[]>(Prisma.sql`
+      WITH wanted AS (SELECT unnest(${[...listingIds]}::uuid[]) AS "listingId"),
+           copies AS (${copiesWithStock(cte('wanted'))})
+      SELECT c.*, b."slug" AS "bookSlug", b."title", b."author"
+      FROM copies c
+      JOIN "Book" b ON b."id" = c."bookId"`);
+    const byId = new Map(rows.map((row) => [row.listingId, row]));
+    return listingIds.flatMap((id) => {
+      const row = byId.get(id);
+      return row ? [toCopy(row)] : [];
+    });
+  }
+}
+
+const toCopy = (row: CopyRow): ListingCopyDto => ({
+  listingId: row.listingId,
+  book: { slug: row.bookSlug, title: row.title, author: row.author },
+  store: { slug: row.storeSlug, name: row.storeName, district: row.district },
+  condition: row.condition,
+  photoUrl: allowedPhotoUrl(row.photoUrl),
+  priceXaf: row.priceXaf,
+  inStock: row.inStock,
+});

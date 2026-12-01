@@ -11,6 +11,9 @@ export type SearchFacets = components['schemas']['SearchFacetsDto'];
 export type SearchFacetCount = components['schemas']['SearchFacetCountDto'];
 export type SearchFacetStore = components['schemas']['SearchFacetStoreDto'];
 export type SuggestResults = components['schemas']['SuggestResultsDto'];
+/** `GET /v1/shelf`: the signed-in reader's kept copies (story 06-06), sold out or not. */
+export type Shelf = components['schemas']['ShelfDto'];
+export type ShelfCopy = components['schemas']['ListingCopyDto'];
 /** `GET /v1/home`: the public home's shelf, arrivals, example copy and shops. */
 export type HomeData = components['schemas']['HomeDto'];
 export type HomeBook = components['schemas']['HomeBookDto'];

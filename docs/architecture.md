@@ -37,6 +37,7 @@ quoi installer (auth, throttling, OpenAPI, shadcn, i18n) ; les configurations so
 - forbidden: inside `apps/api`, a module reading another module's Prisma models
   directly (go through its service)
 - forbidden: `apps/api/src/admin` ↔ `apps/api/src/seller` (story 02-03: what they share goes through `identity/public` or `common`)
+- allowed: `apps/api/src/shelf` (story 06-06) → `identity/public`, the catalog's `CatalogCopiesService` and its DTO (`catalog-copies.{service,dto}.ts`, provided by `CatalogModule`), of the generated Prisma client only `client` and `enums`, `prisma`, `common`; forbidden: `apps/api/src/catalog` → `shelf`, `identity` (epic 06's `## Boundaries`, rules `shelf-boundaries` and `catalog-no-shelf-no-identity`)
 
 approved by: Landry Pouth (27/11/2026)
 

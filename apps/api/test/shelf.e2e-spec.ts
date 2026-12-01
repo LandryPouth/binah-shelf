@@ -1,0 +1,220 @@
+import { randomUUID } from 'node:crypto';
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { AppModule } from '../src/app.module.js';
+import { configureApp } from '../src/app.setup.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+import { SHELF_MAX } from '../src/shelf/shelf.dto.js';
+
+/** This file's own prefix: test files sharing the database clean up only their own rows. */
+const PREFIX = 'shelf-';
+const READER_PASS = 'lecture8';
+const SLUG = `${PREFIX}e2e`;
+
+function cookieHeader(res: request.Response): string {
+  const raw = res.headers['set-cookie'] as unknown;
+  const list = Array.isArray(raw) ? (raw as string[]) : typeof raw === 'string' ? [raw] : [];
+  return list.map((c) => c.split(';')[0]).join('; ');
+}
+
+describe('/v1/shelf (story 06-06): a reader keeps copies aside, their own only', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  const http = () => request(app.getHttpServer());
+  let storeId: string;
+  let bookId: string;
+  /** In stock, and sold out (quantity 0). */
+  let inStock: string;
+  let soldOut: string;
+
+  async function signedIn(label: string) {
+    const email = `${PREFIX}${label}-${randomUUID().slice(0, 8)}@example.com`;
+    const res = await http().post('/v1/auth/register').send({ name: `Aïcha ${label}`, email, password: READER_PASS }).expect(201);
+    const user = await prisma.user.findUniqueOrThrow({ where: { email }, select: { id: true } });
+    return { id: user.id, cookie: cookieHeader(res) };
+  }
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = configureApp(moduleRef.createNestApplication());
+    await app.init();
+    prisma = app.get(PrismaService);
+    const store = await prisma.store.create({ data: { slug: SLUG, name: 'Étagère e2e', district: 'Akwa' } });
+    const book = await prisma.book.create({ data: { slug: SLUG, title: 'Le Vieux Nègre et la Médaille', author: 'Ferdinand Oyono' } });
+    storeId = store.id;
+    bookId = book.id;
+    const copy = (quantity: number, priceXaf: number) =>
+      prisma.listing.create({ data: { bookId, storeId, priceXaf, condition: 'GOOD', quantity } });
+    inStock = (await copy(2, 3500)).id;
+    soldOut = (await copy(0, 2000)).id;
+  });
+
+  afterAll(async () => {
+    const users = await prisma.user.findMany({ where: { email: { startsWith: PREFIX, endsWith: '@example.com' } }, select: { id: true } });
+    const userIds = users.map((u) => u.id);
+    await prisma.shelfItem.deleteMany({ where: { userId: { in: userIds } } });
+    await prisma.session.deleteMany({ where: { userId: { in: userIds } } });
+    await prisma.user.deleteMany({ where: { id: { in: userIds } } });
+    await prisma.listing.deleteMany({ where: { storeId } });
+    await prisma.book.delete({ where: { id: bookId } });
+    await prisma.store.delete({ where: { id: storeId } });
+    await app.close();
+  });
+
+  it('keep is idempotent and listed once: 201 then 200, one row, with its shop, price and inStock', async () => {
+    const reader = await signedIn('idem');
+    await http().put(`/v1/shelf/${inStock}`).set('Cookie', reader.cookie).expect(201);
+    await http().put(`/v1/shelf/${inStock}`).set('Cookie', reader.cookie).expect(200);
+    expect(await prisma.shelfItem.count({ where: { userId: reader.id } })).toBe(1);
+    expect((await http().get(`/v1/shelf/${inStock}`).set('Cookie', reader.cookie).expect(200)).body).toEqual({ kept: true });
+    expect((await http().get(`/v1/shelf/${soldOut}`).set('Cookie', reader.cookie).expect(200)).body).toEqual({ kept: false });
+
+    const res = await http().get('/v1/shelf').set('Cookie', reader.cookie).expect(200);
+    expect(res.body).toEqual({
+      items: [
+        {
+          listingId: inStock,
+          book: { slug: SLUG, title: 'Le Vieux Nègre et la Médaille', author: 'Ferdinand Oyono' },
+          store: { slug: SLUG, name: 'Étagère e2e', district: 'Akwa' },
+          condition: 'GOOD',
+          photoUrl: null,
+          priceXaf: 3500,
+          inStock: true,
+        },
+      ],
+    });
+  });
+
+  it('lists newest first, a sold-out copy stays with inStock false, and a removed one goes (204 twice)', async () => {
+    const reader = await signedIn('order');
+    await http().put(`/v1/shelf/${inStock}`).set('Cookie', reader.cookie).expect(201);
+    await prisma.shelfItem.update({
+      where: { userId_listingId: { userId: reader.id, listingId: inStock } },
+      data: { createdAt: new Date(Date.now() - 60_000) },
+    });
+    await http().put(`/v1/shelf/${soldOut}`).set('Cookie', reader.cookie).expect(201);
+    const listed = await http().get('/v1/shelf').set('Cookie', reader.cookie).expect(200);
+    expect(listed.body.items.map((i: { listingId: string; inStock: boolean }) => [i.listingId, i.inStock])).toEqual([
+      [soldOut, false],
+      [inStock, true],
+    ]);
+
+    await http().delete(`/v1/shelf/${soldOut}`).set('Cookie', reader.cookie).expect(204);
+    await http().delete(`/v1/shelf/${soldOut}`).set('Cookie', reader.cookie).expect(204);
+    const after = await http().get('/v1/shelf').set('Cookie', reader.cookie).expect(200);
+    expect(after.body.items.map((i: { listingId: string }) => i.listingId)).toEqual([inStock]);
+  });
+
+  it("reader B never sees or removes A's copy", async () => {
+    const a = await signedIn('a');
+    const b = await signedIn('b');
+    await http().put(`/v1/shelf/${inStock}`).set('Cookie', a.cookie).expect(201);
+
+    const seen = await http().get('/v1/shelf').set('Cookie', b.cookie).expect(200);
+    expect(seen.body).toEqual({ items: [] });
+    expect((await http().get(`/v1/shelf/${inStock}`).set('Cookie', b.cookie).expect(200)).body).toEqual({ kept: false });
+    await http().delete(`/v1/shelf/${inStock}`).set('Cookie', b.cookie).expect(204);
+
+    const kept = await prisma.shelfItem.findMany({ where: { listingId: inStock, userId: { in: [a.id, b.id] } } });
+    expect(kept.map((row) => row.userId)).toEqual([a.id]);
+    const own = await http().get('/v1/shelf').set('Cookie', a.cookie).expect(200);
+    expect(own.body.items).toHaveLength(1);
+  });
+
+  it('401 without session, userId field refused', async () => {
+    for (const call of [
+      http().get('/v1/shelf'),
+      http().get(`/v1/shelf/${inStock}`),
+      http().put(`/v1/shelf/${inStock}`),
+      http().delete(`/v1/shelf/${inStock}`),
+    ]) {
+      const res = await call.expect(401);
+      expect(res.body.error.code).toBe('UNAUTHENTICATED');
+    }
+
+    const a = await signedIn('owner');
+    const b = await signedIn('intruder');
+    await http().put(`/v1/shelf/${inStock}`).set('Cookie', a.cookie).expect(201);
+    const refused = [
+      http().get(`/v1/shelf?userId=${a.id}`).set('Cookie', b.cookie),
+      http().get(`/v1/shelf/${inStock}?userId=${a.id}`).set('Cookie', b.cookie),
+      http().put(`/v1/shelf/${soldOut}?userId=${a.id}`).set('Cookie', b.cookie),
+      http().put(`/v1/shelf/${soldOut}`).set('Cookie', b.cookie).send({ userId: a.id }),
+      http().delete(`/v1/shelf/${inStock}`).set('Cookie', b.cookie).send({ userId: a.id }),
+      http().delete(`/v1/shelf/${inStock}?userId=${a.id}`).set('Cookie', b.cookie),
+    ];
+    for (const call of refused) {
+      const res = await call.expect(400);
+      expect(res.body.error.code).toBe('VALIDATION_FAILED');
+    }
+    expect(await prisma.shelfItem.findMany({ where: { userId: { in: [a.id, b.id] } }, select: { userId: true, listingId: true } })).toEqual([
+      { userId: a.id, listingId: inStock },
+    ]);
+  });
+
+  it('unknown listing 404, 501st copy 409', async () => {
+    const reader = await signedIn('full');
+    for (const id of [randomUUID(), 'not-a-uuid']) {
+      const res = await http().put(`/v1/shelf/${id}`).set('Cookie', reader.cookie).expect(404);
+      expect(res.body.error.code).toBe('LISTING_NOT_FOUND');
+    }
+    // The same pipe on every route: not a listing id, not a listing.
+    for (const call of [http().get('/v1/shelf/not-a-uuid'), http().delete('/v1/shelf/not-a-uuid')]) {
+      const res = await call.set('Cookie', reader.cookie).expect(404);
+      expect(res.body.error.code).toBe('LISTING_NOT_FOUND');
+    }
+
+    const extra = await prisma.listing.createManyAndReturn({
+      data: Array.from({ length: SHELF_MAX }, (_, i) => ({ bookId, storeId, priceXaf: 1000 + i, condition: 'GOOD' as const, quantity: 1 })),
+      select: { id: true },
+    });
+    await prisma.shelfItem.createMany({ data: extra.map((l) => ({ userId: reader.id, listingId: l.id })) });
+
+    const res = await http().put(`/v1/shelf/${inStock}`).set('Cookie', reader.cookie).expect(409);
+    expect(res.body.error).toMatchObject({ code: 'SHELF_FULL' });
+    expect(res.body.error.message).toMatch(/étagère est pleine/);
+    // Already kept: still idempotent on a full shelf.
+    await http().put(`/v1/shelf/${extra[0]!.id}`).set('Cookie', reader.cookie).expect(200);
+    expect(await prisma.shelfItem.count({ where: { userId: reader.id } })).toBe(SHELF_MAX);
+
+    // The copy deleted by its shop: its row goes with it (cascade).
+    await prisma.listing.delete({ where: { id: extra[1]!.id } });
+    expect(await prisma.shelfItem.count({ where: { userId: reader.id } })).toBe(SHELF_MAX - 1);
+  });
+
+  it('an upper-case id is the same copy on every route', async () => {
+    const reader = await signedIn('case');
+    const upper = inStock.toUpperCase();
+    await http().put(`/v1/shelf/${upper}`).set('Cookie', reader.cookie).expect(201);
+    await http().put(`/v1/shelf/${inStock}`).set('Cookie', reader.cookie).expect(200);
+    expect((await http().get(`/v1/shelf/${upper}`).set('Cookie', reader.cookie).expect(200)).body).toEqual({ kept: true });
+    await http().delete(`/v1/shelf/${upper}`).set('Cookie', reader.cookie).expect(204);
+    expect(await prisma.shelfItem.count({ where: { userId: reader.id } })).toBe(0);
+  });
+
+  it('parallel keeps never pass 500, and the same copy kept at once is one row', async () => {
+    const reader = await signedIn('race');
+    const fill = await prisma.listing.createManyAndReturn({
+      data: Array.from({ length: SHELF_MAX + 1 }, (_, i) => ({ bookId, storeId, priceXaf: 2000 + i, condition: 'GOOD' as const, quantity: 1 })),
+      select: { id: true },
+    });
+    const [first, second, ...rest] = fill.map((l) => l.id);
+    await prisma.shelfItem.createMany({ data: rest.slice(0, SHELF_MAX - 1).map((listingId) => ({ userId: reader.id, listingId })) });
+
+    // 499 kept: two different copies at once, only one fits.
+    const statuses = (
+      await Promise.all([first!, second!].map((id) => http().put(`/v1/shelf/${id}`).set('Cookie', reader.cookie)))
+    ).map((res) => res.status);
+    expect(statuses.sort((a, b) => a - b)).toEqual([201, 409]);
+    expect(await prisma.shelfItem.count({ where: { userId: reader.id } })).toBe(SHELF_MAX);
+
+    // Another reader, the same copy five times at once: one 201, four 200, one row.
+    const other = await signedIn('race-same');
+    const same = (
+      await Promise.all(Array.from({ length: 5 }, () => http().put(`/v1/shelf/${inStock}`).set('Cookie', other.cookie)))
+    ).map((res) => res.status);
+    expect(same.sort((a, b) => a - b)).toEqual([200, 200, 200, 200, 201]);
+    expect(await prisma.shelfItem.count({ where: { userId: other.id } })).toBe(1);
+  });
+});

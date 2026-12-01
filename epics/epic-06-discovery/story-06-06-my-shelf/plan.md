@@ -39,6 +39,13 @@ Validation focus:
 - **A kept item is a listing**, from the brief §7.1 (a favourite card is one shop's copy). When the copy sells out the reader still sees it, and 06-03's sold-out state offers the other shops.
 - **`/v1/shelf`, not `/v1/me/shelf`**: `/v1/me*` belongs to identity's controllers (02-06); a separate prefix keeps the two modules apart.
 - **No automatic keep after sign-in**: an intent carried across the sign-in redirect is more code and more surprise than one more tap.
+- **The catalog's interface for the shelf is `CatalogCopiesService.copies(ids)`** (`catalog-copies.service.ts`, exported by `CatalogModule`): the copies in the order asked, sold out or not, with `inStock` computed by the seam's `copiesWithStock` (rule P3 still written once in `in-stock-copies.ts`). Its DTO `ListingCopyDto` (`catalog-copies.dto.ts`) is 06-01's `SearchItemDto` plus `inStock`. The shelf checks a listing exists through it too, so it never reads `Listing`.
+- **Primary key (`userId`, `listingId`)** instead of a surrogate id: the pair is the identity of a kept copy, and the PK serves the reader's list (`WHERE userId`). `ShelfItem` → `User` is a cascade FK: an account is anonymised, never deleted (02-06), so rows stay until the follow-up below.
+- **500 checked under a per-reader advisory lock** (`pg_advisory_xact_lock(606, hashtext(userId))`, the shelf's own key space) in the keep's transaction: two parallel keeps cannot both pass at 499. Already kept → 200 even on a full shelf (idempotent).
+- **A `listingId` that is not a UUID answers 404 `LISTING_NOT_FOUND`** (not 400): for the reader it is the same thing, an unknown copy.
+- **`userId` refused by an empty DTO (`NoFieldsDto`) on the query and the body** of every route: the global pipe's `forbidNonWhitelisted` turns any field into 400 `VALIDATION_FAILED`.
+- **On `/shelf`, the heart of each copy takes it off at once** (optimistic, back in its place with an error toast if refused); the last one taken off shows the empty state. The listing card gained `soldOut` and `actionSpace` rather than a second card: the heart is a button laid over the card, since a link cannot hold one.
+- **Follow-up for 02-06** (edge case): deleting an account should remove its shelf rows through an explicit interface of `shelf`; not done here (identity may not reach into `shelf`).
 
 ## Test Plan
 

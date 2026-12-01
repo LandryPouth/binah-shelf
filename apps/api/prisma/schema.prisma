@@ -99,6 +99,8 @@ model Listing {
   photoUrl  String?
   createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
+  /// The readers keeping this copy (story 06-06); deleted with it.
+  keptBy    ShelfItem[]
 
   @@index([bookId])
   @@index([storeId])
@@ -129,6 +131,8 @@ model User {
   credentialsChangedAt DateTime?
   oneTimeTokens   OneTimeToken[]
   socialAccounts  SocialAccount[]
+  /// Owned by the `shelf` module (story 06-06): identity never reads it.
+  shelfItems      ShelfItem[]
 }
 
 /// Les services de connexion proposés (story 02-05).
@@ -205,4 +209,18 @@ model RefreshToken {
   claims    Json?
 
   @@index([sessionId])
+}
+
+/// A copy a reader keeps aside on « Mon étagère » (story 06-06): one shop's listing, not
+/// the book. Read and written only by the `shelf` module, always keyed on the session's
+/// user. At most 500 per reader (`SHELF_MAX`, checked under a per-reader lock).
+model ShelfItem {
+  userId    String   @db.Uuid
+  listingId String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listing   Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([userId, listingId])
+  @@index([listingId])
 }
