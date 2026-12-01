@@ -1,23 +1,19 @@
-import { SEARCH_RULES } from "@binah/shared";
-import { buttonVariants } from "@binah/ui/components/button";
-import { SearchIcon } from "@binah/ui/components/nav-icons";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
-import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
-import { searchHref } from "@/lib/home";
-import { routes } from "@/lib/navigation";
+import { SearchLink } from "@/components/search/search-link";
 import { HeroLamp } from "./hero-lamp";
+import { HeroSearch } from "./hero-search";
 
 /** The board's suggestion chips; « En anglais » is left out on a phone, as on the board. */
 const CHIPS = ["school", "cameroon", "selfHelp", "comics", "english"] as const;
 
 /**
  * The hero of boards Main and Accueil-mobile: eyebrow, title, sentence, the page's own
- * search (`data-hero-search`: the bar's search waits until this one has gone under the
- * bar, epic 01) and its chips, then the shelf of books in stock (`shelf`: the page streams
- * it in, the hero's words come first). A plain GET form: it works without JavaScript.
+ * search (`HeroSearch`, with the live results; on a phone a trigger of the search drawer) and
+ * its chips (kept as recent searches when opened), then the shelf of books in stock (`shelf`:
+ * the page streams it in, the hero's words come first).
  * Motion, as on the board (all `motion-safe:`, still with reduced motion): the lamp wanders
  * and follows the mouse, the eyebrow, title and search rise in (0, 80, 180 ms).
  */
@@ -55,29 +51,7 @@ export function Hero({ shelf }: { shelf: ReactNode }) {
         <div className="desktop:pb-2.5 motion-safe:animate-bs-rise motion-safe:[animation-delay:180ms]">
           <p className="max-w-[470px] text-base leading-normal text-ink-2 desktop:text-[17px] desktop:leading-[1.55]">{t("lede")}</p>
           <search className="mt-4 block desktop:mt-[26px]">
-          <form
-            action={routes.search}
-            method="get"
-            data-hero-search=""
-            className="flex h-16 items-center gap-3 rounded-full py-2 pr-2 pl-[22px] glass focus-within:ring-2 focus-within:ring-accent"
-          >
-            <SearchIcon size={20} className="shrink-0 text-ink" />
-            <label htmlFor="hero-q" className="sr-only">
-              {t("searchLabel")}
-            </label>
-            <input
-              id="hero-q"
-              name="q"
-              type="search"
-              required
-              maxLength={SEARCH_RULES.queryMax}
-              placeholder={t("placeholder")}
-              className="min-w-0 flex-1 border-0 bg-transparent text-[15.5px] text-ink outline-none placeholder:text-muted"
-            />
-            <button type="submit" className={buttonVariants({ className: "h-12 rounded-full px-5 text-[14.5px]" })}>
-              {t("submit")}
-            </button>
-          </form>
+            <HeroSearch labels={{ label: t("searchLabel"), placeholder: t("placeholder"), submit: t("submit") }} />
           </search>
           {/* On a phone the chips are one row that scrolls sideways, so the shelf's books fit above
               the dock on the first screen (human's request of 30/11/2026); wrapped on desktop. */}
@@ -86,9 +60,9 @@ export function Hero({ shelf }: { shelf: ReactNode }) {
             className="-mx-[18px] mt-2 flex gap-2 overflow-x-auto px-[18px] py-1 [scrollbar-width:none] desktop:mx-0 desktop:mt-3 desktop:flex-wrap desktop:overflow-visible desktop:px-0 desktop:py-1 [&::-webkit-scrollbar]:hidden"
           >
             {CHIPS.map((chip) => (
-              <Link
+              <SearchLink
                 key={chip}
-                href={searchHref(t(`chips.${chip}.query`))}
+                query={t(`chips.${chip}.query`)}
                 className={cn(
                   "inline-flex min-h-11 shrink-0 items-center rounded-full bg-surface px-3.5 text-[13.5px] text-ink-2 no-underline shadow-line hover:text-ink desktop:min-h-9",
                   chip === "english" && "hidden desktop:inline-flex",
@@ -96,7 +70,7 @@ export function Hero({ shelf }: { shelf: ReactNode }) {
                 )}
               >
                 {t(`chips.${chip}.label`)}
-              </Link>
+              </SearchLink>
             ))}
           </nav>
         </div>

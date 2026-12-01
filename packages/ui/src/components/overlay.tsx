@@ -114,25 +114,75 @@ export function Overlay({
   }
 
   return (
+    <OverlayDrawer
+      open={open}
+      onOpenChange={onOpenChange}
+      closeLabel={closeLabel}
+      title={title}
+      titleClassName={cn(titleClass, "mt-3")}
+      className={cn(
+        "data-[vaul-drawer-direction=bottom]:max-h-[90%] rounded-t-drawer bg-surface px-6 pt-3 pb-[calc(28px+env(safe-area-inset-bottom))] shadow-dialog",
+        className,
+      )}
+    >
+      {description ? <DrawerDescription className={descriptionClass}>{description}</DrawerDescription> : null}
+      <div data-slot="overlay-body" className={cn("mt-6", bodyClass)}>
+        {children}
+      </div>
+      {footer ? (
+        <div data-slot="overlay-footer" className="mt-6 flex flex-col-reverse gap-2.5 *:w-full">
+          {footer}
+        </div>
+      ) : null}
+    </OverlayDrawer>
+  );
+}
+
+export type OverlayDrawerProps = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** The drawer's name: drawn with `titleClassName`, or read only (`sr-only`). */
+  title: ReactNode;
+  titleClassName?: string;
+  /** Label of the close button, never drawn (see `OverlayProps.closeLabel`). */
+  closeLabel: string;
+  className?: string;
+  /** `data-slot` of the drawer's panel, for a drawer with a layout of its own. */
+  slot?: string;
+  /** Where the focus goes on open (by default the first focusable element). */
+  onOpenAutoFocus?: (event: Event) => void;
+  children?: ReactNode;
+};
+
+/**
+ * The mobile branch of `Overlay`, for a drawer that lays out its own content (the phone's
+ * search drawer, story 06-05): the same vaul bottom drawer with its handle, focus trapped,
+ * Escape, the backdrop and a swipe close it, focus back on the element that opened it, and
+ * the never-drawn close button last in the tab order. One implementation of those rules.
+ */
+export function OverlayDrawer({
+  open,
+  onOpenChange,
+  title,
+  titleClassName,
+  closeLabel,
+  className,
+  slot,
+  onOpenAutoFocus,
+  children,
+}: OverlayDrawerProps) {
+  const returnFocus = useReturnFocus(open);
+  return (
     <Drawer open={open} onOpenChange={onOpenChange} autoFocus>
       <DrawerContent
         data-overlay-mode="drawer"
+        {...(slot ? { "data-slot": slot } : {})}
+        onOpenAutoFocus={onOpenAutoFocus}
         onCloseAutoFocus={returnFocus}
-        className={cn(
-          "data-[vaul-drawer-direction=bottom]:max-h-[90%] rounded-t-drawer bg-surface px-6 pt-3 pb-[calc(28px+env(safe-area-inset-bottom))] shadow-dialog",
-          className,
-        )}
+        className={className}
       >
-        <DrawerTitle className={cn(titleClass, "mt-3")}>{title}</DrawerTitle>
-        {description ? <DrawerDescription className={descriptionClass}>{description}</DrawerDescription> : null}
-        <div data-slot="overlay-body" className={cn("mt-6", bodyClass)}>
-          {children}
-        </div>
-        {footer ? (
-          <div data-slot="overlay-footer" className="mt-6 flex flex-col-reverse gap-2.5 *:w-full">
-            {footer}
-          </div>
-        ) : null}
+        <DrawerTitle className={titleClassName}>{title}</DrawerTitle>
+        {children}
         {/* Last in the tab order: a screen reader on a phone cannot drag the handle or reach the backdrop. */}
         <DrawerClose data-slot="overlay-drawer-close" className={hiddenClose}>
           {closeLabel}

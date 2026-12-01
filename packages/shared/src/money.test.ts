@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatXaf } from './money.ts';
+import { formatXaf, xafDigits } from './money.ts';
 
 const NNBSP = '\u202F';
 
@@ -24,5 +24,14 @@ describe('formatXaf', () => {
   it('refuses a non-integer amount (XAF has no decimals)', () => {
     expect(() => formatXaf(7500.5)).toThrow(RangeError);
     expect(() => formatXaf(Number.NaN)).toThrow(RangeError);
+  });
+});
+
+describe('xafDigits', () => {
+  it('groups the amount like formatXaf, without the unit', () => {
+    expect(xafDigits(2000)).toBe('2\u202F000');
+    expect(xafDigits(950)).toBe('950');
+    expect(xafDigits(1250000)).toBe('1\u202F250\u202F000');
+    expect(() => xafDigits(1.5)).toThrow(RangeError);
   });
 });

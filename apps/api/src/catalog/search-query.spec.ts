@@ -1,11 +1,19 @@
-import { decodeCursor, encodeCursor, escapeLike, oneEditAnchors, oneEditPatterns, QUERY_MAX_LENGTH, readSearchQuery, SEARCH_MAX_PAGE, SEARCH_PAGE_SIZE } from './search-query.js';
+import { decodeCursor, encodeCursor, escapeLike, oneEditAnchors, oneEditPatterns, QUERY_MAX_LENGTH, readSearchQuery, SEARCH_MAX_PAGE, SEARCH_PAGE_SIZE, SUGGEST_MIN_LENGTH } from './search-query.js';
 
 describe('search bounds', () => {
   it('match the ones the web reads (packages/shared)', async () => {
     // A variable specifier, as for the account rules: the API's build never compiles packages/shared.
     const shared = '@binah/shared';
-    const { SEARCH_RULES } = (await import(shared)) as { SEARCH_RULES: { queryMax: number; pageSize: number; maxPage: number } };
-    expect({ queryMax: QUERY_MAX_LENGTH, pageSize: SEARCH_PAGE_SIZE, maxPage: SEARCH_MAX_PAGE }).toEqual(SEARCH_RULES);
+    const { SEARCH_RULES } = (await import(shared)) as { SEARCH_RULES: { queryMax: number; suggestMin: number; pageSize: number; maxPage: number } };
+    expect({ queryMax: QUERY_MAX_LENGTH, suggestMin: SUGGEST_MIN_LENGTH, pageSize: SEARCH_PAGE_SIZE, maxPage: SEARCH_MAX_PAGE }).toEqual(SEARCH_RULES);
+  }, 20_000);
+
+  it('the web refuses the queries the API refuses, control characters included', async () => {
+    const shared = '@binah/shared';
+    const { searchQueryText } = (await import(shared)) as { searchQueryText: (raw: string) => string | null };
+    for (const raw of ['ab\u0000', 'mongo\u001bbeti', 'oyono\u007f', 'oyono\tbeti', '   ', 'a'.repeat(101), 'vie de boy']) {
+      expect(searchQueryText(raw) === null, JSON.stringify(raw)).toBe(readSearchQuery(raw) === null);
+    }
   }, 20_000);
 });
 
@@ -17,6 +25,11 @@ describe('readSearchQuery', () => {
     expect(readSearchQuery(undefined)).toBeNull();
     expect(readSearchQuery(['oyono', 'beti'])).toBeNull();
     expect(readSearchQuery('a'.repeat(100))).not.toBeNull();
+  });
+
+  it('refuses a control character: a NUL byte is a Postgres error (22021), not a search', () => {
+    for (const raw of ['ab\u0000', '\u0000', 'mongo\u001bbeti', 'oyono\u007f']) expect(readSearchQuery(raw), JSON.stringify(raw)).toBeNull();
+    expect(readSearchQuery('oyono\t\r\nbeti')).toMatchObject({ text: 'oyono beti' });
   });
 
   it('counts the length after trimming', () => {

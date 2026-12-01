@@ -7,9 +7,13 @@ import { TopNav } from "@binah/ui/components/top-nav";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { useEffect } from "react";
 import { activeReaderLink, activeReaderTab, currentPathOf, isHome, routes } from "@/lib/navigation";
 import { initialsOf } from "@/lib/initials";
 import { modalHref } from "@/lib/overlays";
+import { SearchSuggestions } from "@/components/search/search-suggestions";
+import { useLiveSearchSource } from "@/components/search/use-live-search";
+import { closeSearchDrawer, openSearchDrawer, setSearchDrawerOpen, useSearchDrawerOpen } from "@/lib/search-drawer";
 
 /** What the bars show of the signed-in reader: never more than their name. */
 export type ShellUser = { name: string };
@@ -22,6 +26,11 @@ export function ReaderTopNav({ user = null }: { user?: ShellUser | null }) {
   const pathname = usePathname();
   const params = useSearchParams();
   const search = params.toString();
+  const live = useLiveSearchSource();
+  const tLive = useTranslations("liveSearch");
+  const drawerOpen = useSearchDrawerOpen();
+  // The drawer lives with this bar: gone with it (a seller page), it is not found open on the way back.
+  useEffect(() => closeSearchDrawer, []);
   return (
     <TopNav
       linkAs={Link}
@@ -40,6 +49,12 @@ export function ReaderTopNav({ user = null }: { user?: ShellUser | null }) {
         placeholder: t("searchPlaceholder"),
         submitLabel: t("search"),
         clearLabel: t("searchClear"),
+        closeLabel: t("searchClose"),
+        hint: tLive("hint"),
+        live,
+        // The page's one search drawer, which the tab bar's « Chercher » and the home's hero open too.
+        // Before typing it shows what the idle search page shows (decision of 30/11/2026).
+        drawer: { open: drawerOpen, onOpenChange: setSearchDrawerOpen, idle: <SearchSuggestions onPick={closeSearchDrawer} /> },
         // Read like the results' heading (trimmed, same bounds), so the bar shows only what the page searched.
         value: pathname === routes.search ? (searchQueryText(params.get("q")) ?? "") : "",
       }}
@@ -68,7 +83,8 @@ export function ReaderTabBar({ user = null }: { user?: ShellUser | null }) {
       currentPath={currentPathOf(pathname)}
       items={[
         { key: "home", href: routes.home, label: t("tabs.home"), icon: <HomeIcon /> },
-        { key: "search", href: routes.search, label: t("tabs.search"), icon: <SearchIcon /> },
+        // A search entry: on a phone it opens the search drawer (decision of 30/11/2026); `/search` without JavaScript.
+        { key: "search", href: routes.search, label: t("tabs.search"), icon: <SearchIcon />, onOpen: openSearchDrawer },
         { key: "stores", href: routes.stores, label: t("tabs.stores"), icon: <StoreIcon /> },
         {
           key: "cart",

@@ -100,13 +100,28 @@ describe('GET /v1/home', () => {
   });
 
   it('stopped at its time limit: 503 HOME_TOO_SLOW, never a hung connection', async () => {
+    // A read that is certain to outlast the limit, sent in the service's own time-limited
+    // transaction (it replaces the first of its four reads): a 1 ms limit on the real reads
+    // was a race the reads sometimes won on a small catalogue (flaky, review 06-05).
+    const SLEEP_S = 5;
+    const reads = home as unknown as { latestPerBook: () => unknown };
+    const slow = vi.spyOn(reads, 'latestPerBook').mockImplementation(() => prisma.$queryRaw`SELECT 1 AS "one" FROM pg_sleep(${SLEEP_S})`);
     const limit = home.statementTimeoutMs;
-    home.statementTimeoutMs = 1;
+    home.statementTimeoutMs = 200;
+    const started = performance.now();
     try {
       await expect(home.home()).rejects.toMatchObject({ status: 503, code: 'HOME_TOO_SLOW' });
+      // Postgres cancelled the statement at the limit: the answer did not wait for the sleep.
+      expect(performance.now() - started).toBeLessThan((SLEEP_S * 1000) / 2);
+      expect(slow).toHaveBeenCalledOnce();
     } finally {
+      slow.mockRestore();
       home.statementTimeoutMs = limit;
     }
+    // Nothing left running, and the connection serves the next read.
+    const sleeping = await prisma.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS "n" FROM pg_stat_activity WHERE query LIKE '%pg_sleep%' AND pid <> pg_backend_pid() AND state = 'active'`;
+    expect(sleeping[0]!.n).toBe(0);
+    await expect(home.home()).resolves.toHaveProperty('shelf');
   });
 
   it('the route reuses one read for 60 s, and reads again after', async () => {
@@ -303,6 +318,12 @@ describe('GET /v1/home', () => {
         JOIN "Store" s ON s."slug" = ${PREFIX} || 'masse-' || (1 + (abs(hashtext(b."slug")) + k * 13) % 50)
         WHERE b."slug" LIKE ${PREFIX + 'masse-%'}`;
       expect(await prisma.listing.count({ where: { book: { slug: { startsWith: `${PREFIX}masse-` } } } })).toBe(20_000);
+      // Fresh statistics, as a catalogue of this size has: 20 000 rows written in one go, and
+      // as many deleted by the previous run, otherwise leave the planner on stale counts (the
+      // answer then crossed the 2 s limit on back-to-back runs, review 06-05).
+      await prisma.$executeRaw`ANALYZE "Book"`;
+      await prisma.$executeRaw`ANALYZE "Listing"`;
+      await prisma.$executeRaw`ANALYZE "Store"`;
 
       const started = Date.now();
       const answer = await home.home(day);

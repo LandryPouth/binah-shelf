@@ -3,7 +3,7 @@ import { Type } from 'class-transformer';
 import { IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 import { BookCondition } from '../generated/prisma/enums.js';
 import { StoreSummaryDto } from './book-page.dto.js';
-import { CURSOR_MAX_LENGTH, QUERY_MAX_LENGTH, SEARCH_MAX_PAGE, SEARCH_PAGE_SIZE } from './search-query.js';
+import { CURSOR_MAX_LENGTH, QUERY_MAX_LENGTH, SEARCH_MAX_PAGE, SEARCH_PAGE_SIZE, SUGGEST_AUTHORS, SUGGEST_MIN_LENGTH, SUGGEST_SIZE } from './search-query.js';
 
 export { SEARCH_MAX_PAGE };
 
@@ -70,4 +70,34 @@ export class SearchResultsDto {
   })
   next: string | null;
   @ApiProperty({ type: [SearchItemDto] }) items: SearchItemDto[];
+}
+
+/** `GET /v1/search/suggest?q=`. `q` is checked by the controller, so a bad one is `INVALID_QUERY`. */
+export class SuggestQueryDto {
+  @ApiProperty({
+    description: `Title, author or ISBN; trimmed, ${SUGGEST_MIN_LENGTH} to ${QUERY_MAX_LENGTH} characters`,
+    minLength: SUGGEST_MIN_LENGTH,
+    maxLength: QUERY_MAX_LENGTH,
+    example: 'mongo',
+  })
+  @IsOptional()
+  @IsString()
+  q?: string;
+}
+
+/** An author whose name holds the query, among the copies in stock that match it. */
+export class SuggestAuthorDto {
+  @ApiProperty({ description: 'As the books spell it', example: 'Mongo Beti' }) name: string;
+  @ApiProperty({ description: 'Distinct books of theirs in stock among the matches', example: 9 }) books: number;
+  @ApiProperty({ description: 'Distinct shops that have them', example: 5 }) shops: number;
+}
+
+/** The live search: the full search's first copies and total, and the matching authors. No facets, no cursor. */
+export class SuggestResultsDto {
+  @ApiProperty({ description: 'The query as searched: trimmed, spaces collapsed', example: 'mongo' }) query: string;
+  @ApiProperty({ description: 'Copies in stock that match: the full search\'s `total`', example: 37 }) total: number;
+  @ApiProperty({ type: [SearchItemDto], description: `The first ${SUGGEST_SIZE} copies of the full search, in its order`, maxItems: SUGGEST_SIZE })
+  items: SearchItemDto[];
+  @ApiProperty({ type: [SuggestAuthorDto], description: `Up to ${SUGGEST_AUTHORS}, most books first`, maxItems: SUGGEST_AUTHORS })
+  authors: SuggestAuthorDto[];
 }

@@ -48,6 +48,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/search/suggest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SearchController_suggest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/home": {
         parameters: {
             query?: never;
@@ -453,6 +469,39 @@ export interface components {
             next: string | null;
             items: components["schemas"]["SearchItemDto"][];
         };
+        SuggestAuthorDto: {
+            /**
+             * @description As the books spell it
+             * @example Mongo Beti
+             */
+            name: string;
+            /**
+             * @description Distinct books of theirs in stock among the matches
+             * @example 9
+             */
+            books: number;
+            /**
+             * @description Distinct shops that have them
+             * @example 5
+             */
+            shops: number;
+        };
+        SuggestResultsDto: {
+            /**
+             * @description The query as searched: trimmed, spaces collapsed
+             * @example mongo
+             */
+            query: string;
+            /**
+             * @description Copies in stock that match: the full search's `total`
+             * @example 37
+             */
+            total: number;
+            /** @description The first 4 copies of the full search, in its order */
+            items: components["schemas"]["SearchItemDto"][];
+            /** @description Up to 2, most books first */
+            authors: components["schemas"]["SuggestAuthorDto"][];
+        };
         HomeBookDto: {
             /** @example les-impatientes */
             slug: string;
@@ -645,6 +694,47 @@ export interface operations {
                 };
             };
             /** @description `INVALID_QUERY`, `INVALID_CURSOR` (an `after` that is not a `next`, or with `page`), or `VALIDATION_FAILED` for an unknown field or a bad page */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description `SEARCH_TOO_SLOW`: the database stopped the search at its time limit */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SearchController_suggest: {
+        parameters: {
+            query: {
+                /** @description Title, author or ISBN; trimmed, 2 to 100 characters */
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cached for 30 s (Cache-Control, shared caches included). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestResultsDto"];
+                };
+            };
+            /** @description `INVALID_QUERY` (fewer than 2 or more than 100 characters), or `VALIDATION_FAILED` for an unknown field */
             400: {
                 headers: {
                     [name: string]: unknown;

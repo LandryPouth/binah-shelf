@@ -6,6 +6,12 @@
  */
 export const SEARCH_PAGE_SIZE = 24;
 export const QUERY_MAX_LENGTH = 100;
+/** The live search (story 06-05) answers from this many characters: one letter matches too much to help. */
+export const SUGGEST_MIN_LENGTH = 2;
+/** Copies the live search shows, the first of the full search's first page. */
+export const SUGGEST_SIZE = 4;
+/** Author rows the live search shows at most. */
+export const SUGGEST_AUTHORS = 2;
 /** Far beyond any real catalogue; bounds the OFFSET a `?page=` request can ask for. */
 export const SEARCH_MAX_PAGE = 1000;
 /** Words beyond this are ignored: each one adds a condition to the query. */
@@ -16,6 +22,15 @@ export const FUZZY_MIN_LENGTH = 5;
 export const PREFIX_MAX_LENGTH = 2;
 /** Linking words, worth nothing to find a book: « vie de boy » looks for « vie boy ». */
 const STOPWORDS = new Set('a à au aux avec d de des du en et l la le les par pour sur un une'.split(' '));
+
+/** A C0 control or DEL: never typed, and a NUL byte cannot even be sent to Postgres as text. */
+export function hasControlCharacter(text: string): boolean {
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    if (code < 0x20 || code === 0x7f) return true;
+  }
+  return false;
+}
 
 export type SearchQuery =
   /** 13 digits once hyphens and spaces are removed: an ISBN-13. */
@@ -28,6 +43,9 @@ export function readSearchQuery(raw: unknown): SearchQuery | null {
   if (typeof raw !== 'string') return null;
   const text = raw.trim().replace(/\s+/g, ' ');
   if (text.length === 0 || text.length > QUERY_MAX_LENGTH) return null;
+  // Tabs and line breaks are spaces by now; any other control character (a NUL byte, which
+  // Postgres refuses in text, an escape) is not a search (review 06-05: it was a 500).
+  if (hasControlCharacter(text)) return null;
   const digits = text.replace(/[\s-]/g, '');
   if (/^\d{13}$/.test(digits)) return { kind: 'isbn', text, digits };
   const all = text.split(' ');

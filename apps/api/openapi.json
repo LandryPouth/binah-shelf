@@ -139,6 +139,60 @@
         ]
       }
     },
+    "/v1/search/suggest": {
+      "get": {
+        "operationId": "SearchController_suggest",
+        "parameters": [
+          {
+            "name": "q",
+            "required": true,
+            "in": "query",
+            "description": "Title, author or ISBN; trimmed, 2 to 100 characters",
+            "schema": {
+              "minLength": 2,
+              "maxLength": 100,
+              "example": "mongo",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cached for 30 s (Cache-Control, shared caches included).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestResultsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`INVALID_QUERY` (fewer than 2 or more than 100 characters), or `VALIDATION_FAILED` for an unknown field",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`SEARCH_TOO_SLOW`: the database stopped the search at its time limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "search"
+        ]
+      }
+    },
     "/v1/home": {
       "get": {
         "operationId": "HomeController_home",
@@ -1052,6 +1106,68 @@
           "shops",
           "next",
           "items"
+        ]
+      },
+      "SuggestAuthorDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "As the books spell it",
+            "example": "Mongo Beti"
+          },
+          "books": {
+            "type": "number",
+            "description": "Distinct books of theirs in stock among the matches",
+            "example": 9
+          },
+          "shops": {
+            "type": "number",
+            "description": "Distinct shops that have them",
+            "example": 5
+          }
+        },
+        "required": [
+          "name",
+          "books",
+          "shops"
+        ]
+      },
+      "SuggestResultsDto": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "The query as searched: trimmed, spaces collapsed",
+            "example": "mongo"
+          },
+          "total": {
+            "type": "number",
+            "description": "Copies in stock that match: the full search's `total`",
+            "example": 37
+          },
+          "items": {
+            "description": "The first 4 copies of the full search, in its order",
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchItemDto"
+            }
+          },
+          "authors": {
+            "description": "Up to 2, most books first",
+            "maxItems": 2,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SuggestAuthorDto"
+            }
+          }
+        },
+        "required": [
+          "query",
+          "total",
+          "items",
+          "authors"
         ]
       },
       "HomeBookDto": {

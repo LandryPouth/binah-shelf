@@ -40,6 +40,7 @@
     "searchField": "Rechercher un livre, un auteur, un ISBN",
     "searchPlaceholder": "Que voulez-vous lire ?",
     "searchClear": "Effacer la recherche",
+    "searchClose": "Fermer la recherche",
     "account": "Mon compte",
     "cartCount": ", {count, plural, one {# livre} other {# livres}}",
     "accountOf": "Mon compte, {name}",
@@ -127,11 +128,6 @@
     }
   },
   "pages": {
-    "search": {
-      "label": "À venir",
-      "title": "Chercher un livre",
-      "description": "Ici : la recherche par titre, auteur ou ISBN, avec les filtres de prix, d’état et de quartier."
-    },
     "stores": {
       "label": "À venir",
       "title": "Les libraires",
@@ -288,6 +284,9 @@
       "title": "Aucun livre en stock pour « {query} ».",
       "description": "Vérifiez l’orthographe, essayez le nom de l’auteur, ou un ISBN à 13 chiffres.",
       "action": "Nouvelle recherche"
+    },
+    "idle": {
+      "title": "Chercher"
     }
   },
   "home": {
@@ -506,6 +505,66 @@
       "alreadyLinkedTitleEm": "déjà relié.",
       "alreadyLinked": "Ce compte Binah Shelf est déjà relié à un autre compte {provider, select, google {Google} facebook {Facebook} other {de ce service}}. Connectez-vous comme d’habitude : avec votre mot de passe, ou le service choisi à l’inscription.",
       "restart": "Retour à la connexion"
+    }
+  },
+  "liveSearch": {
+    "list": "Résultats pour « {query} »",
+    "hint": "Un titre, un auteur, une matière… ou une simple envie.",
+    "books": "Livres",
+    "authors": "{count, plural, one {Auteur} other {Auteurs}}",
+    "byline": "{author} · chez {shop}",
+    "price": "{price} FCFA",
+    "authorMeta": "{books, plural, one {# livre} other {# livres}} · {shops, plural, one {# libraire} other {# libraires}}",
+    "seeAll": "{total, plural, one {Voir le résultat pour « {query} »} other {Voir les # résultats pour « {query} »}}",
+    "seeAllShort": "{total, plural, one {Voir le résultat} other {Voir les # résultats}}",
+    "enterHint": "Entrée ↵",
+    "empty": "Aucun livre pour « {query} »",
+    "clear": "Effacer la recherche",
+    "announce": "{total, plural, =0 {Aucun livre} one {# résultat} other {# résultats}} pour « {query} »",
+    "idle": {
+      "suggestions": "Suggestions",
+      "chips": {
+        "school": {
+          "label": "Programme de 3e",
+          "query": "Programme de 3e"
+        },
+        "cameroon": {
+          "label": "Littérature camerounaise",
+          "query": "Littérature camerounaise"
+        },
+        "goncourt": {
+          "label": "Prix Goncourt",
+          "query": "Prix Goncourt"
+        },
+        "comics": {
+          "label": "BD & mangas",
+          "query": "BD mangas"
+        },
+        "shortNovels": {
+          "label": "Romans courts",
+          "query": "Romans courts"
+        },
+        "selfHelp": {
+          "label": "Développement personnel",
+          "query": "Développement personnel"
+        },
+        "mongoBeti": {
+          "label": "Mongo Beti",
+          "query": "Mongo Beti"
+        },
+        "tleC": {
+          "label": "Manuels Tle C",
+          "query": "Manuels Tle C"
+        },
+        "poetry": {
+          "label": "Poésie",
+          "query": "Poésie"
+        }
+      },
+      "recent": "Récentes",
+      "clearRecent": "Effacer",
+      "clearRecentLabel": "Effacer les recherches récentes",
+      "bar": "Titre, auteur, ISBN…"
     }
   }
 }

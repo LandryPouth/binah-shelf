@@ -166,6 +166,15 @@ describe('GET /v1/search', () => {
     await request(app.getHttpServer()).get('/v1/search').query({ q: 'a'.repeat(100) }).expect(200);
   });
 
+  it('a control character (a NUL byte, an escape) is refused, not a database error (review 06-05)', async () => {
+    for (const q of ['ab\u0000', '\u0000', 'mongo\u001bbeti', 'oyono\u007f']) {
+      const res = await request(app.getHttpServer()).get('/v1/search').query({ q }).expect(400);
+      expect(res.body.error.code).toBe('INVALID_QUERY');
+    }
+    // Tabs and line breaks are spaces, as before.
+    expect((await search('oyono\tbeti')).query).toBe('oyono beti');
+  });
+
   it('unknown fields and bad pages are refused', async () => {
     const unknown = await request(app.getHttpServer()).get('/v1/search').query({ q: 'oyono', sort: 'price' }).expect(400);
     expect(unknown.body.error.code).toBe('VALIDATION_FAILED');
@@ -270,18 +279,33 @@ describe('GET /v1/search', () => {
     // Timed at the search service (both its SQL round trips), not through HTTP: Nest and
     // supertest add load-dependent overhead that says nothing about the search itself.
     const service = app.get(SearchService);
-    const p95 = async (queries: string[]): Promise<number> => {
-      await service.search(readSearchQuery(queries[0]!)!, 1); // warm-up: the first query plans
+    // The full search, or the live search's suggest (review 06-05: asked at every pause in
+    // the typing, its 2-letter prefixes are the broadest of all).
+    const run = (kind: 'search' | 'suggest', q: string) =>
+      kind === 'search' ? service.search(readSearchQuery(q)!, 1) : service.suggest(readSearchQuery(q)!);
+    const p95 = async (queries: string[], kind: 'search' | 'suggest' = 'search'): Promise<number> => {
+      await run(kind, queries[0]!); // warm-up: the first query plans
       const timings: number[] = [];
       for (let i = 0; i < 20; i++) {
         const started = performance.now();
-        const results = await service.search(readSearchQuery(queries[i % queries.length]!)!, 1);
+        const results = await run(kind, queries[i % queries.length]!);
         timings.push(performance.now() - started);
         expect(results.total, `results for « ${queries[i % queries.length]} »`).toBeGreaterThan(0);
       }
       timings.sort((a, b) => a - b);
       return timings[Math.ceil(0.95 * timings.length) - 1]!;
     };
+    // The most a query asks: six words (the cap), all typo-tolerant, every other one typed
+    // with two letters swapped — the words of one title and its author, the first ones
+    // repeated up to six (each word is one more condition).
+    const sixWords = [0, 1, 2].map((k) => {
+      const words = [...books[k]!.title.split(' ').filter((w) => w !== 'de'), ...books[k]!.author.split(' ')];
+      while (words.length < 6) words.push(words[words.length % 2]!);
+      return words
+        .slice(0, 6)
+        .map((w, i) => (i % 2 === 0 ? `${w.slice(0, 2)}${w[3]}${w[2]}${w.slice(4)}` : w))
+        .join(' ');
+    });
     const measured = {
       // An exact word, the same with one typo (wrong, missing, swapped letter), title + author.
       fiveLettersOrMore: await p95([
@@ -291,25 +315,16 @@ describe('GET /v1/search', () => {
         `${vocabulary[20]!.slice(0, 2)}${vocabulary[20]![3]}${vocabulary[20]![2]}${vocabulary[20]!.slice(4)}`,
       ]),
       oneOrTwoLetters: await p95(['de', 'a']),
-      // The most a query asks: six words (the cap), all typo-tolerant, every other one typed
-      // with two letters swapped — the words of one title and its author, the first ones
-      // repeated up to six (each word is one more condition).
-      sixWords: await p95(
-        [0, 1, 2].map((k) => {
-          const words = [...books[k]!.title.split(' ').filter((w) => w !== 'de'), ...books[k]!.author.split(' ')];
-          while (words.length < 6) words.push(words[words.length % 2]!);
-          return words
-            .slice(0, 6)
-            .map((w, i) => (i % 2 === 0 ? `${w.slice(0, 2)}${w[3]}${w[2]}${w.slice(4)}` : w))
-            .join(' ');
-        }),
-      ),
+      sixWords: await p95(sixWords),
       threeOrFourLetters: await p95([vocabulary[3]!.slice(0, 4), vocabulary[40]!.slice(1, 4), vocabulary[50]!.slice(0, 3)]),
+      // The live search: the broad 2-letter prefixes a reader types first, and the six words.
+      suggestTwoLetters: await p95(['de', 'ma'], 'suggest'),
+      suggestSixWords: await p95(sixWords, 'suggest'),
     };
     // Reported with the test, so a run's numbers can be recorded (tasks.md Result).
     await annotate(`search p95 on ${BOOKS} books (ms): ${JSON.stringify(Object.fromEntries(Object.entries(measured).map(([k, v]) => [k, Math.round(v)])))}`);
     for (const [kind, value] of Object.entries(measured)) {
-      expect(value, `search p95 (${kind}) over 20 runs on ${BOOKS} books: ${value.toFixed(1)} ms`).toBeLessThan(100);
+      expect(value, `p95 (${kind}) over 20 runs on ${BOOKS} books: ${value.toFixed(1)} ms`).toBeLessThan(100);
     }
   }, 180_000);
 
@@ -405,5 +420,115 @@ describe('GET /v1/search', () => {
       service.statementTimeoutMs = limit;
     }
     await search('oyono');
+  });
+
+  describe('GET /v1/search/suggest', () => {
+    type Suggest = { query: string; total: number; items: Item[]; authors: Array<{ name: string; books: number; shops: number }> };
+    const suggest = async (q: string) =>
+      (await request(app.getHttpServer()).get('/v1/search/suggest').query({ q }).expect(200)).body as Suggest;
+
+    it('suggest returns 4 copies, 2 authors, total; one character refused', async () => {
+      // Two authors whose names hold « Zorvak », and a third book whose title does: three shops.
+      const shops = [await store('Suggest Un'), await store('Suggest Deux'), await store('Suggest Trois')];
+      const titles = ['Premier Fleuve', 'Second Fleuve', 'Troisième Fleuve', 'Quatrième Fleuve'];
+      for (const [n, title] of titles.entries()) {
+        const book = await prisma.book.create({ data: { slug: `${PREFIX}suggest-${n}`, title, author: 'Amina Zorvakian' } });
+        for (const shop of shops.slice(0, n === 0 ? 3 : 1))
+          await prisma.listing.create({ data: { bookId: book.id, storeId: shop.id, priceXaf: 1000 + n * 100, condition: 'GOOD', quantity: 1 } });
+      }
+      const other = await prisma.book.create({ data: { slug: `${PREFIX}suggest-other`, title: 'Le Cinquième Pont', author: 'Pierre Zorvak' } });
+      await prisma.listing.create({ data: { bookId: other.id, storeId: shops[1]!.id, priceXaf: 900, condition: 'NEW', quantity: 2 } });
+      const titled = await prisma.book.create({ data: { slug: `${PREFIX}suggest-titled`, title: 'Zorvak le Grand', author: 'Personne Autre' } });
+      await prisma.listing.create({ data: { bookId: titled.id, storeId: shops[2]!.id, priceXaf: 800, condition: 'NEW', quantity: 1 } });
+      // Sold out: never counted, for the copies nor the authors.
+      const gone = await prisma.book.create({ data: { slug: `${PREFIX}suggest-gone`, title: 'Fleuve Épuisé', author: 'Jean Zorvakis' } });
+      await prisma.listing.create({ data: { bookId: gone.id, storeId: shops[0]!.id, priceXaf: 500, condition: 'GOOD', quantity: 0 } });
+
+      const full = await search('zorvak');
+      const live = await suggest('  ZORVAK ');
+      expect(live.query).toBe('ZORVAK');
+      expect(live.total).toBe(full.total);
+      expect(full.total).toBe(8);
+      // The full search's first four copies, in its order, as its items.
+      expect(live.items).toEqual(full.items.slice(0, 4));
+      expect(live.authors).toEqual([
+        { name: 'Amina Zorvakian', books: 4, shops: 3 },
+        { name: 'Pierre Zorvak', books: 1, shops: 1 },
+      ]);
+      // Small payload: no facets, no paging.
+      expect(Object.keys(live).sort()).toEqual(['authors', 'items', 'query', 'total']);
+
+      // Two characters are enough: word starts, as the search reads them.
+      const two = await suggest('zo');
+      expect(two.items.length).toBeLessThanOrEqual(4);
+      expect(two.authors.length).toBeLessThanOrEqual(2);
+      expect(two.total).toBe((await search('zo')).total);
+
+      // A word of the title only: copies, no author row.
+      const title = await suggest('fleuve');
+      expect(title.items.length).toBe(4);
+      expect(title.authors).toEqual([]);
+
+      for (const q of ['m', ' m ', '', 'a'.repeat(101)]) {
+        const res = await request(app.getHttpServer()).get('/v1/search/suggest').query({ q }).expect(400);
+        expect(res.body.error).toMatchObject({ code: 'INVALID_QUERY', message: expect.stringMatching(/entre 2 et 100/) });
+      }
+      expect((await request(app.getHttpServer()).get('/v1/search/suggest').expect(400)).body.error.code).toBe('INVALID_QUERY');
+      expect((await request(app.getHttpServer()).get('/v1/search/suggest').query({ q: 'mo', page: 2 }).expect(400)).body.error.code).toBe('VALIDATION_FAILED');
+    });
+
+    it('a control character is refused (a NUL byte was a 500 and a server error log)', async () => {
+      for (const q of ['ab\u0000', 'mongo\u0000beti', 'ab\u001f']) {
+        const res = await request(app.getHttpServer()).get('/v1/search/suggest').query({ q }).expect(400);
+        expect(res.body.error.code).toBe('INVALID_QUERY');
+      }
+    });
+
+    it('an answer may be reused for 30 s by the browser and shared caches; a refusal is not', async () => {
+      const ok = await request(app.getHttpServer()).get('/v1/search/suggest').query({ q: 'zorvak' }).expect(200);
+      expect(ok.headers['cache-control']).toBe('public, max-age=30, s-maxage=30');
+      const refused = await request(app.getHttpServer()).get('/v1/search/suggest').query({ q: 'm' }).expect(400);
+      expect(refused.headers['cache-control'] ?? '').not.toMatch(/public|max-age/);
+    });
+
+    it('a suggestion the database stops at its own short limit answers 503, not a crash', async () => {
+      const service = app.get(SearchService);
+      expect(service.suggestTimeoutMs).toBeLessThan(service.statementTimeoutMs);
+      const limit = service.suggestTimeoutMs;
+      service.suggestTimeoutMs = 1;
+      try {
+        const res = await request(app.getHttpServer()).get('/v1/search/suggest').query({ q: 'oyonno beyalla medalle mongoo' });
+        expect(res.status).toBe(503);
+        expect(res.body.error).toMatchObject({ code: 'SEARCH_TOO_SLOW', message: expect.stringMatching(/recherche/i) });
+        expect(res.headers['cache-control'] ?? '').not.toMatch(/public|max-age/);
+      } finally {
+        service.suggestTimeoutMs = limit;
+      }
+      await suggest('zorvak');
+    });
+
+    it('an author row is a name: digits of an ISBN never make one', async () => {
+      const shop = await store('Suggest Isbn');
+      const book = await prisma.book.create({
+        data: { slug: `${PREFIX}suggest-isbn`, title: 'Le Livre Chiffré', author: 'Awa Ndiaye', isbn: '978-0-00-000977-1' },
+      });
+      await prisma.listing.create({ data: { bookId: book.id, storeId: shop.id, priceXaf: 1500, condition: 'GOOD', quantity: 1 } });
+      const digits = await suggest('97800');
+      expect(digits.items.map((i) => i.book.title)).toContain('Le Livre Chiffré');
+      expect(digits.authors).toEqual([]);
+      // Words of the name with digits of the ISBN: not this author either.
+      expect((await suggest('ndiaye 000977')).authors).toEqual([]);
+      // The name itself still is.
+      expect((await suggest('ndiaye')).authors).toEqual([{ name: 'Awa Ndiaye', books: 1, shops: 1 }]);
+    });
+
+    it('an ISBN suggests its copies and no author; LIKE characters are literal', async () => {
+      const isbn = await suggest('978-2-266-01232-0');
+      expect(isbn.authors).toEqual([]);
+      const like = await suggest('%_');
+      expect(like.total).toBe(0);
+      expect(like.items).toEqual([]);
+      expect(like.authors).toEqual([]);
+    });
   });
 });

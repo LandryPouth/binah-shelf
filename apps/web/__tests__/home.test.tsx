@@ -141,7 +141,7 @@ describe("/ (public home)", () => {
     expect(search).not.toBeNull();
     expect(search).toHaveAttribute("action", "/search");
     expect(search).toHaveAttribute("method", "get");
-    const field = within(search).getByRole("searchbox", { name: "Rechercher un livre" });
+    const field = within(search).getByRole("combobox", { name: "Rechercher un livre" });
     expect(field).toHaveAttribute("name", "q");
     // A GET form sends `?q=<field>`: « oyono » opens /search?q=oyono.
     await userEvent.type(field, "oyono");
@@ -222,7 +222,7 @@ describe("/ (public home)", () => {
     // The failure is logged on the server, not swallowed.
     expect(logged).toHaveBeenCalledWith(expect.stringContaining("/v1/home"), failure);
     logged.mockRestore();
-    expect(screen.getByRole("searchbox", { name: "Rechercher un livre" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Rechercher un livre" })).toBeInTheDocument();
     // Each data section (shelf, arrivals, shops) shows the error state in its place: no blank box.
     const alerts = screen.getAllByRole("alert");
     expect(alerts).toHaveLength(3);
@@ -279,7 +279,10 @@ describe("/ (public home)", () => {
       const loading = await screen.findAllByText("Chargement…");
       // The shelf, the arrivals, the principle's example and the shops.
       expect(loading).toHaveLength(4);
-      for (const status of screen.getAllByRole("status")) expect(status).toHaveTextContent("Chargement…");
+      // Every loading status says so (the hero's live search keeps its own, empty until an answer).
+      const statuses = screen.getAllByRole("status").filter((status) => status.dataset.slot !== "live-search-status");
+      expect(statuses).toHaveLength(4);
+      for (const status of statuses) expect(status).toHaveTextContent("Chargement…");
       expect(container.querySelector("[data-slot=shelf-room]")!.tagName).toBe("OUTPUT");
       expect(container.querySelectorAll("[data-slot=placeholder]").length).toBeGreaterThanOrEqual(6 + 6 + 1 + 2);
       expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument();

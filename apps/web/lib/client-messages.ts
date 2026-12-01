@@ -7,10 +7,12 @@ import type { AbstractIntlMessages } from "next-intl";
  */
 export const CLIENT_NAMESPACES = {
   /**
-   * Every page: the reader bar, the offline pill, the error boundaries, the global
-   * overlays (auth modal), and the emailed-link pages with the « confirmez » reminder.
+   * Every page: the reader bar and its live search (with the books' condition names, and the
+   * suggestions and recent searches its phone drawer shows before typing), the offline pill,
+   * the error boundaries, the global overlays (auth modal), and the emailed-link pages with
+   * the « confirmez » reminder.
    */
-  root: ["app", "shell", "nav", "states", "auth", "accountEmails"],
+  root: ["app", "shell", "nav", "liveSearch", "book", "states", "auth", "accountEmails"],
   /** /search: the result cards and the grid's next pages, rendered in the browser after the first. */
   search: ["book", "search"],
   /** /seller/*: the seller bar replaces the reader's; the « confirmez » reminder stays. */

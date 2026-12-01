@@ -1,6 +1,5 @@
 import type { ApiClient, HomeData } from "@binah/openapi-client";
 import { api } from "./api";
-import { routes } from "./navigation";
 
 /** Seconds the home's data is reused, as the API's `Cache-Control` says. */
 export const HOME_REVALIDATE_S = 60;
@@ -27,10 +26,8 @@ export async function getHome(client: ApiClient = api): Promise<HomeData> {
   return data;
 }
 
-/** A search for `query`, as the hero's chips and field open it. */
-export function searchHref(query: string): string {
-  return `${routes.search}?${new URLSearchParams({ q: query })}`;
-}
+/** Lives in lib/search.ts, which the browser may load (this file reads the server's API client). */
+export { searchHref } from "./search";
 
 /** A book's page: it opens on the book's default copy. */
 export function bookHref(slug: string): string {

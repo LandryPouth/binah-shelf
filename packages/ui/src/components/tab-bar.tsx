@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { focusRing } from "../lib/focus.ts";
 import { cn } from "../lib/utils.ts";
 import type { LinkComponent } from "../lib/link.ts";
@@ -20,6 +20,12 @@ export type TabBarItem = {
   count?: number;
   /** Read after the label when `count` is shown, e.g. ", 2 livres". */
   countLabel?: string;
+  /**
+   * The tab opens a dialog instead of a page (the reader's « Chercher » opens the search
+   * drawer, story 06-05): called on a plain click, which then does not follow `href`. A click
+   * with a modifier, or no JavaScript, still opens `href`. `aria-current` stays the page's.
+   */
+  onOpen?: () => void;
 };
 
 export type TabBarProps = {
@@ -58,6 +64,16 @@ export function TabBar({ items, active, label, currentPath, linkAs: A = "a" }: T
             key={item.key}
             href={item.href}
             aria-current={currentAttr(on, item.href, currentPath)}
+            aria-haspopup={item.onOpen ? "dialog" : undefined}
+            onClick={
+              item.onOpen
+                ? (event: MouseEvent) => {
+                    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                    event.preventDefault();
+                    item.onOpen?.();
+                  }
+                : undefined
+            }
             className={cn(
               "relative inline-flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-full text-[10.5px] font-medium no-underline",
               focusRing,
