@@ -3,7 +3,7 @@ import { Type } from 'class-transformer';
 import { IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 import { BookCondition, City, Rayon } from '../generated/prisma/enums.js';
 import { PRICE_MAX, SEARCH_SORTS, STORE_MAX_LENGTH } from './search-filters.js';
-import { StoreSummaryDto } from './book-page.dto.js';
+import { StoreSummaryDto } from './store-summary.dto.js';
 import { CURSOR_MAX_LENGTH, QUERY_MAX_LENGTH, SEARCH_MAX_PAGE, SEARCH_PAGE_SIZE, SUGGEST_AUTHORS, SUGGEST_MIN_LENGTH, SUGGEST_SIZE } from './search-query.js';
 
 export { SEARCH_MAX_PAGE };

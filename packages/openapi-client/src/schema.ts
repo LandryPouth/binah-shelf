@@ -378,43 +378,58 @@ export interface components {
         ApiErrorDto: {
             error: components["schemas"]["ApiErrorDetailDto"];
         };
-        StoreSummaryDto: {
+        /** @enum {string} */
+        Rayon: "ROMANS" | "SCOLAIRE" | "JEUNESSE" | "BUSINESS" | "BD_MANGAS" | "RELIGION" | "ESSAIS";
+        /** @enum {string} */
+        BookFormat: "BROCHE" | "POCHE" | "RELIE";
+        /** @enum {string} */
+        City: "YAOUNDE" | "DOUALA";
+        CopyStoreDto: {
             /** @example page-237 */
             slug: string;
             /** @example Page 237 */
             name: string;
             /** @example Bastos */
             district: string;
+            city: components["schemas"]["City"];
         };
         /** @enum {string} */
         BookCondition: "NEW" | "LIKE_NEW" | "VERY_GOOD" | "GOOD" | "ACCEPTABLE";
         ListingDto: {
-            store: components["schemas"]["StoreSummaryDto"];
+            /**
+             * Format: uuid
+             * @description The copy shown; the page's address names it (`?listing=`)
+             */
+            id: string;
+            store: components["schemas"]["CopyStoreDto"];
             /**
              * @description Price in whole CFA francs (XAF)
              * @example 7500
              */
             priceXaf: number;
             condition: components["schemas"]["BookCondition"];
-            /** @example 3 */
+            /**
+             * @description 0: sold out at this shop
+             * @example 3
+             */
             quantity: number;
+            /** @description The seller's photo of this copy, under the rules of `SearchItemDto.photoUrl`; null: the web draws a cover */
+            photoUrl: string | null;
         };
-        BookPageDto: {
-            /** @example les-impatientes */
-            slug: string;
-            /** @example Les Impatientes */
-            title: string;
-            /** @example Djaïli Amadou Amal */
-            author: string;
-            isbn: string | null;
-            listing: components["schemas"]["ListingDto"] | null;
+        OtherCopyDto: {
+            /**
+             * Format: uuid
+             * @description `/books/{slug}?listing={listingId}` opens this copy
+             */
+            listingId: string;
+            store: components["schemas"]["CopyStoreDto"];
+            condition: components["schemas"]["BookCondition"];
+            /**
+             * @description Price in whole CFA francs (XAF)
+             * @example 4500
+             */
+            priceXaf: number;
         };
-        /** @enum {string} */
-        Rayon: "ROMANS" | "SCOLAIRE" | "JEUNESSE" | "BUSINESS" | "BD_MANGAS" | "RELIGION" | "ESSAIS";
-        /** @enum {string} */
-        City: "YAOUNDE" | "DOUALA";
-        /** @enum {string} */
-        SearchSort: "relevance" | "price-asc" | "price-desc" | "newest";
         SearchBookDto: {
             /** @example une-vie-de-boy */
             slug: string;
@@ -422,6 +437,14 @@ export interface components {
             title: string;
             /** @example Ferdinand Oyono */
             author: string;
+        };
+        StoreSummaryDto: {
+            /** @example page-237 */
+            slug: string;
+            /** @example Page 237 */
+            name: string;
+            /** @example Bastos */
+            district: string;
         };
         SearchItemDto: {
             /**
@@ -443,6 +466,44 @@ export interface components {
              */
             priceXaf: number;
         };
+        BookPageDto: {
+            /** @example les-impatientes */
+            slug: string;
+            /** @example Les Impatientes */
+            title: string;
+            /** @example Djaïli Amadou Amal */
+            author: string;
+            isbn: string | null;
+            rayon: components["schemas"]["Rayon"];
+            /**
+             * @description ISO 639-1
+             * @example fr
+             */
+            language: string;
+            /** @example Emmanuelle Collas */
+            publisher: string | null;
+            /** @example 2020 */
+            publishedYear: number | null;
+            format: components["schemas"]["BookFormat"] | null;
+            /** @example 240 */
+            pages: number | null;
+            summary: string | null;
+            /** @description null: no shop has ever listed the book */
+            listing: components["schemas"]["ListingDto"] | null;
+            /** @description The copy shown is its shop's last one (quantity 1) */
+            lastCopy: boolean;
+            /**
+             * @description Only when `lastCopy`: how many OTHER shops have the book in stock
+             * @example 2
+             */
+            otherShopsCount?: number;
+            /** @description Only when the copy shown is sold out: other shops' copies in stock, cheapest first, at most 5 */
+            otherCopies?: components["schemas"]["OtherCopyDto"][];
+            /** @description Copies in stock of other books of the same rayon, one per book (its cheapest), each naming its shop; at most 8 */
+            sameRayon: components["schemas"]["SearchItemDto"][];
+        };
+        /** @enum {string} */
+        SearchSort: "relevance" | "price-asc" | "price-desc" | "newest";
         SearchFacetCountDto: {
             /** @example NEW */
             value: string;
@@ -679,7 +740,10 @@ export interface operations {
     };
     BooksController_getBookPage: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The copy to show. Unknown, of another book, or not a UUID: the default copy (in stock and cheapest, then the oldest; else the most recently sold out). The response's `listing.id` says which */
+                listing?: string;
+            };
             header?: never;
             path: {
                 slug: string;

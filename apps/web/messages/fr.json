@@ -9,9 +9,6 @@
     "close": "Fermer"
   },
   "book": {
-    "store": "Librairie",
-    "price": "Prix",
-    "condition": "État",
     "noListing": "Aucune librairie ne propose ce livre pour l'instant.",
     "conditions": {
       "NEW": "Neuf",
@@ -19,6 +16,68 @@
       "VERY_GOOD": "Très bon état",
       "GOOD": "Bon état",
       "ACCEPTABLE": "Acceptable"
+    },
+    "breadcrumb": "Où vous êtes",
+    "photosBy": "Photos publiées par {shop}. Pour un livre d'occasion, elles montrent l'exemplaire que vous recevrez.",
+    "photoAlt": "Photo de l'exemplaire, publiée par {shop}",
+    "soldBy": "Vendu par",
+    "where": "{district}, {city}",
+    "stock": "{count} en stock",
+    "lastCopy": "Dernier exemplaire",
+    "soldOut": "Épuisé",
+    "lastCopyEyebrow": "Dernier exemplaire ici",
+    "otherShops": "Si celui-ci part, {count, plural, one {# autre boutique l'a} other {# autres boutiques l'ont}}",
+    "shopHasNone": "{shop} n'en a plus.",
+    "elsewhere": {
+      "eyebrow": "Ailleurs sur Binah Shelf",
+      "title": "D'autres boutiques l'ont"
+    },
+    "noneLeft": {
+      "label": "Épuisé partout",
+      "title": "Plus aucune boutique ne l'a pour l'instant.",
+      "description": "Aucune boutique de Binah Shelf n'a d'exemplaire en rayon aujourd'hui.",
+      "action": "Voir les livres de {author}"
+    },
+    "conditionMeaning": "Ce que veut dire « {condition} »",
+    "conditionText": {
+      "NEW": "Exemplaire jamais lu, vendu tel qu'il sort de chez l'éditeur.",
+      "LIKE_NEW": "Le livre a peut-être été ouvert, mais il n'en garde aucune trace : couverture, tranche et pages comme au premier jour.",
+      "VERY_GOOD": "Le livre a été lu mais il est propre : pas de page cornée ni de tache. Les petites marques sont décrites et photographiées par la boutique.",
+      "GOOD": "Le livre a vécu : traces d'usage visibles (coins, couverture), mais toutes les pages sont là et lisibles.",
+      "ACCEPTABLE": "Le livre se lit d'un bout à l'autre, mais ses défauts se voient : annotations, taches, couverture ou reliure abîmée. La boutique les décrit."
+    },
+    "details": {
+      "label": "Le livre",
+      "publisher": "Éditeur",
+      "year": "Année",
+      "format": "Format",
+      "pages": "Pages",
+      "language": "Langue",
+      "isbn": "ISBN"
+    },
+    "formats": {
+      "BROCHE": "Broché",
+      "POCHE": "Poche",
+      "RELIE": "Relié"
+    },
+    "paidOnBinah": "Payé sur Binah Shelf, versé à la boutique seulement quand vous donnez le code de remise.",
+    "bar": {
+      "at": "Chez {shop} · {condition}"
+    },
+    "rows": {
+      "copy": "L’exemplaire",
+      "shop": "La boutique",
+      "summary": "Résumé"
+    },
+    "sheets": {
+      "close": "Fermer",
+      "understood": "Compris",
+      "shopKind": "Librairie · {district}, {city}"
+    },
+    "sameRayon": {
+      "title": "Du même rayon",
+      "more": "Voir le rayon →",
+      "rail": "Livres du même rayon"
     }
   },
   "nav": {

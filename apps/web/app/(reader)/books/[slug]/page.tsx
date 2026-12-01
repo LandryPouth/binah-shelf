@@ -1,51 +1,233 @@
-import { formatXaf } from "@binah/shared";
-import type { BookCondition } from "@binah/openapi-client";
-import { notFound } from "next/navigation";
-import { useTranslations } from "next-intl";
 import type { BookPage as BookPageData } from "@binah/openapi-client";
+import { formatXaf } from "@binah/shared";
+import { BookCover } from "@binah/ui/components/book-cover";
+import { GlassBar } from "@binah/ui/components/glass-bar";
+import { Rail, RailItem } from "@binah/ui/components/rail";
+import { focusRing } from "@binah/ui/lib/focus";
+import { cn } from "@binah/ui/lib/utils";
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { ListingCard } from "@/components/catalog/listing-card";
+import { SectionHead } from "@/components/home/section-head";
 import { getBookPage } from "@/lib/books";
+import { listingHref, NO_SEARCH_FILTERS, searchAddressHref } from "@/lib/search";
+import { BookSheets } from "./book-sheets";
+import { BookDetailsList, ConditionMeaning, ConditionTag, useLanguageName } from "./copy-details";
+import { LastCopyLine, OtherCopies, SoldOutLine, useWhere } from "./other-copies";
 
-type Props = { params: Promise<{ slug: string }> };
+type Props = {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
 
-export default async function BookPage({ params }: Props) {
+/**
+ * One shop's copy (story 06-03, boards Livre and Livre-mobile). The API decides which copy
+ * and what the page may say of other shops (rule P5); the page shows exactly that. The
+ * address is canonical: it always names the copy shown (`?listing=`), so a stale, foreign or
+ * malformed one is replaced by the API's choice.
+ */
+export default async function BookPage({ params, searchParams }: Props) {
   const { slug } = await params;
-  const book = await getBookPage(slug);
+  const { listing: requested } = await searchParams;
+  const book = await getBookPage(slug, Array.isArray(requested) ? requested[0] : requested);
   if (!book) notFound();
-  return <BookDetails book={book} />;
+  const shown = book.listing?.id;
+  if (requested !== shown) redirect(shown ? listingHref(book.slug, shown) : `/books/${encodeURIComponent(book.slug)}`);
+  return <BookView book={book} />;
 }
 
-function BookDetails({ book }: { book: BookPageData }) {
+function BookView({ book }: { book: BookPageData }) {
   const t = useTranslations("book");
+  const tFilters = useTranslations("search.filters");
+  const languageName = useLanguageName();
+  const where = useWhere();
   const { listing } = book;
+  const rayonHref = searchAddressHref({ ...NO_SEARCH_FILTERS, q: null, rayon: book.rayon });
   return (
-    <article className="mx-auto w-full max-w-3xl">
-      <h1 className="font-serif text-4xl leading-tight tracking-[-0.012em] text-ink desktop:text-5xl">{book.title}</h1>
-      <p className="mt-2 text-muted">{book.author}</p>
-      {listing ? (
-        <dl className="mt-8 divide-y divide-line border-y border-line">
-          <div className="flex items-baseline justify-between gap-4 py-4">
-            <dt className="text-muted">{t("price")}</dt>
-            <dd className="font-serif text-3xl text-ink">{formatXaf(listing.priceXaf)}</dd>
+    <article data-slot="book-page" className="pb-24 desktop:pb-0">
+      {listing ? <Breadcrumb book={book} shop={listing.store} rayonHref={rayonHref} /> : null}
+      <div className="desktop:mt-7 desktop:grid desktop:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] desktop:items-start desktop:gap-16">
+        <div className="desktop:sticky desktop:top-24">
+          {/* The cover's top-right corner stays free on the phone: the shelf heart (story 06-06) goes there. */}
+          <div data-slot="book-stand" className="relative flex aspect-[5/4] items-center justify-center overflow-hidden rounded-tile bg-mist desktop:aspect-[3/4] desktop:rounded-sheet">
+            <BookCover
+              title={book.title}
+              author={book.author}
+              photo={listing?.photoUrl ? { src: listing.photoUrl, alt: t("photoAlt", { shop: listing.store.name }) } : undefined}
+              className="w-[40%] desktop:w-[58%]"
+            />
           </div>
-          <div className="flex items-baseline justify-between gap-4 py-4">
-            <dt className="text-muted">{t("store")}</dt>
-            <dd className="text-ink">{listing.store.name}</dd>
+          {listing?.photoUrl ? <p className="mt-3.5 text-[12.5px] text-muted">{t("photosBy", { shop: listing.store.name })}</p> : null}
+        </div>
+
+        <div className="mt-6 desktop:mt-0">
+          <p className="flex flex-wrap gap-2">
+            <span className="rounded-full bg-mist px-3 py-1 text-[13px] text-ink-2">{tFilters(`rayonNames.${book.rayon}`)}</span>
+            <span className="rounded-full bg-mist px-3 py-1 text-[13px] text-ink-2">{languageName(book.language)}</span>
+          </p>
+          {/* The title's row keeps its right end free on desktop: the shelf heart (story 06-06) goes there. */}
+          <div data-slot="title-row" className="mt-4 flex items-start gap-4">
+            <h1 className="min-w-0 flex-1 font-serif text-[40px] leading-[0.98] tracking-[-0.02em] text-balance text-ink desktop:text-[clamp(52px,6vw,92px)] desktop:leading-[0.92] desktop:tracking-[-0.025em]">
+              {book.title}
+            </h1>
           </div>
-          <div className="flex items-baseline justify-between gap-4 py-4">
-            <dt className="text-muted">{t("condition")}</dt>
-            <dd
-              className={`rounded-full px-2.5 py-0.5 text-sm ${
-                // `ok` is reserved to the positive status "Neuf" (tokens.md); other conditions stay neutral.
-                listing.condition === "NEW" ? "bg-ok-soft text-ok" : "bg-mist text-ink-2"
-              }`}
-            >
-              {t(`conditions.${listing.condition satisfies BookCondition}`)}
-            </dd>
+          <p className="mt-2.5 text-muted desktop:text-lg desktop:text-ink">{book.author}</p>
+          {book.summary ? <p className="mt-5 hidden max-w-[600px] text-ink-2 desktop:block">{book.summary}</p> : null}
+          <div className="mt-6 hidden desktop:block">
+            <BookDetailsList book={book} layout="grid" />
           </div>
-        </dl>
-      ) : (
-        <p className="mt-8 text-muted">{t("noListing")}</p>
-      )}
+
+          {listing ? (
+            <>
+              <div data-slot="seller" className="mt-6 flex items-center gap-3.5 border-y border-line py-3.5 desktop:mt-10 desktop:border-t-2 desktop:border-t-ink desktop:py-4.5">
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[12.5px] text-muted">{t("soldBy")}</span>
+                  <span className="font-semibold text-ink desktop:text-[16.5px]">{listing.store.name}</span>
+                  <span className="text-[13px] text-muted"> · {where(listing.store)}</span>
+                </span>
+              </div>
+              <div data-slot="price-row" className="flex flex-wrap items-baseline gap-3 py-4 desktop:gap-3.5 desktop:border-b desktop:border-line desktop:pt-5">
+                <span className={cn("font-serif text-[30px] leading-none desktop:text-[40px]", listing.quantity === 0 ? "text-muted line-through" : "text-ink")}>
+                  {formatXaf(listing.priceXaf)}
+                </span>
+                <ConditionTag condition={listing.condition} />
+                <StockLine quantity={listing.quantity} />
+              </div>
+              <LastCopyLine book={book} />
+              {listing.quantity === 0 ? <SoldOutLine shop={listing.store.name} /> : null}
+
+              <BookSheets
+                closeLabel={t("sheets.close")}
+                sheets={[
+                  {
+                    key: "copy",
+                    label: t("rows.copy"),
+                    value: t(`conditions.${listing.condition}`),
+                    title: t("rows.copy"),
+                    description: t(`conditionText.${listing.condition}`),
+                    children: <BookDetailsList book={book} layout="list" />,
+                    action: { label: t("sheets.understood") },
+                  },
+                  {
+                    key: "shop",
+                    label: t("rows.shop"),
+                    value: `${listing.store.name} · ${listing.store.district}`,
+                    title: listing.store.name,
+                    description: t("sheets.shopKind", { district: listing.store.district, city: tFilters(`cities.${listing.store.city}`) }),
+                  },
+                  ...(book.summary
+                    ? [
+                        {
+                          key: "summary",
+                          label: t("rows.summary"),
+                          value: book.summary,
+                          title: t("rows.summary"),
+                          children: <p className="text-[15px] leading-relaxed text-ink">{book.summary}</p>,
+                        },
+                      ]
+                    : []),
+                ]}
+              />
+
+              <PriceBar book={book} />
+              <p className="mt-4 text-[12.5px] text-muted">{t("paidOnBinah")}</p>
+              <OtherCopies book={book} />
+              <div className="mt-12 hidden desktop:block">
+                <ConditionMeaning condition={listing.condition} />
+              </div>
+            </>
+          ) : (
+            <p className="mt-8 text-muted">{t("noListing")}</p>
+          )}
+        </div>
+      </div>
+      <SameRayon book={book} rayonHref={rayonHref} />
     </article>
+  );
+}
+
+function StockLine({ quantity }: { quantity: number }) {
+  const t = useTranslations("book");
+  const text = quantity === 0 ? t("soldOut") : quantity === 1 ? t("lastCopy") : t("stock", { count: quantity });
+  return <span className={cn("text-[13.5px]", quantity <= 1 ? "font-semibold text-accent-strong" : "text-muted")}>{text}</span>;
+}
+
+/** « Page 237 / Romans / Les Impatientes » (desktop): the shop's copies and the rayon, as searches. */
+function Breadcrumb({ book, shop, rayonHref }: { book: BookPageData; shop: { slug: string; name: string }; rayonHref: string }) {
+  const t = useTranslations("book");
+  const tFilters = useTranslations("search.filters");
+  const link = cn("text-muted no-underline hover:text-accent-strong", focusRing);
+  return (
+    <nav aria-label={t("breadcrumb")} className="hidden text-[13px] text-muted desktop:block">
+      <ol className="flex flex-wrap gap-1.5">
+        <li>
+          <Link href={searchAddressHref({ ...NO_SEARCH_FILTERS, q: null, store: shop.slug })} className={link}>
+            {shop.name}
+          </Link>
+          <span aria-hidden="true"> /</span>
+        </li>
+        <li>
+          <Link href={rayonHref} className={link}>
+            {tFilters(`rayonNames.${book.rayon}`)}
+          </Link>
+          <span aria-hidden="true"> /</span>
+        </li>
+        <li aria-current="page" className="text-ink">
+          {book.title}
+        </li>
+      </ol>
+    </nav>
+  );
+}
+
+/**
+ * The price bar (`GlassBar`): the price and the shop. No « Ajouter au panier » before the
+ * cart exists (epic 07, decision of 01/12/2026). A sold-out copy cannot be bought: the bar
+ * says « Épuisé », its price struck through (`data-purchase="disabled"`). Phone: floating above the tab bar, leaving with it
+ * when the footer comes. Desktop: sticky at the foot of the column (board Livre).
+ */
+function PriceBar({ book }: { book: BookPageData }) {
+  const t = useTranslations("book");
+  const listing = book.listing!;
+  const soldOut = listing.quantity === 0;
+  return (
+    <GlassBar
+      data-purchase={soldOut ? "disabled" : "open"}
+      className={cn(
+        "inset-x-4 bottom-[calc(68px+1rem+10px+env(safe-area-inset-bottom))] mx-auto max-w-[420px] rounded-dialog pb-3 pl-5",
+        "transition-[translate] duration-300 motion-reduce:transition-none [html[data-footer-on]_&]:translate-y-[calc(100%+68px+3rem+env(safe-area-inset-bottom))]",
+        "desktop:sticky desktop:inset-x-auto desktop:bottom-4 desktop:z-20 desktop:mx-0 desktop:mt-5 desktop:max-w-none desktop:translate-y-0! desktop:py-3",
+      )}
+    >
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-xs text-muted">
+          {t("bar.at", { shop: listing.store.name, condition: t(`conditions.${listing.condition}`) })}
+        </span>
+        <span className={cn("block font-serif text-[22px] leading-tight", soldOut ? "text-muted line-through" : "text-ink")}>
+          {formatXaf(listing.priceXaf)}
+        </span>
+      </span>
+      {soldOut ? <span className="text-[13.5px] font-semibold text-accent-strong">{t("soldOut")}</span> : null}
+    </GlassBar>
+  );
+}
+
+/** « Du même rayon »: other books of the rayon, each one shop's copy (rule P5: never « dès X F »). */
+function SameRayon({ book, rayonHref }: { book: BookPageData; rayonHref: string }) {
+  const t = useTranslations("book.sameRayon");
+  const tFilters = useTranslations("search.filters");
+  if (book.sameRayon.length === 0) return null;
+  return (
+    <section aria-labelledby="meme-rayon" className="pt-16 desktop:pt-24">
+      <SectionHead id="meme-rayon" eyebrow={tFilters(`rayonNames.${book.rayon}`)} title={t("title")} more={{ href: rayonHref, label: t("more") }} />
+      <Rail aria-label={t("rail")} className="-mx-[18px] scroll-px-[18px] px-[18px] desktop:mx-0 desktop:scroll-px-0 desktop:px-0">
+        {book.sameRayon.map((item) => (
+          <RailItem key={item.listingId} className="w-[150px] desktop:w-[196px]">
+            <ListingCard item={item} layout="tile" />
+          </RailItem>
+        ))}
+      </Rail>
+    </section>
   );
 }

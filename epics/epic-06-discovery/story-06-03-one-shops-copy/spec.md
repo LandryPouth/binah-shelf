@@ -32,14 +32,14 @@ Decision (confirmed by the human on 01/12/2026): « Me prévenir s'il revient »
 
 ## Acceptance Criteria
 
-- [ ] Given a copy with quantity 3 and two other shops with the same book in stock, when `GET /v1/books/{slug}?listing=<id>` is called, then the response has that copy and no other shop, count or copy.
-- [ ] Given a copy with quantity 1 and two other shops with the book in stock, when requested, then `lastCopy` is true, `otherShopsCount` is 2, and no other copy is listed.
-- [ ] Given a sold-out copy and three in-stock copies elsewhere, when requested, then `otherCopies` lists the three, cheapest first, each with its own listing id, and none from the same shop.
-- [ ] Given no `listing`, or a listing id of another book, when requested, then the default copy (in stock, cheapest) comes back and the web page's address names it.
-- [ ] Given the page of a last copy at 390 px and 1440 px, when rendered, then « Si celui-ci part, 2 autres boutiques l'ont » appears under the price; given a copy with stock 3, it does not.
-- [ ] Given a sold-out copy, when the page renders, then the purchase is disabled and « D'autres boutiques l'ont » lists the other copies, each opening its own page; with none left anywhere, the empty state shows.
-- [ ] Given the page at 390 px, when « L'exemplaire », « La boutique » or « Résumé » is tapped, then its content opens in a bottom drawer; at 1440 px the same content is on the page.
-- [ ] Given a book without publisher or pages, when rendered, then those rows are absent and no « [nombre] »-like placeholder appears.
+- [x] Given a copy with quantity 3 and two other shops with the same book in stock, when `GET /v1/books/{slug}?listing=<id>` is called, then the response has that copy and no other shop, count or copy.
+- [x] Given a copy with quantity 1 and two other shops with the book in stock, when requested, then `lastCopy` is true, `otherShopsCount` is 2, and no other copy is listed.
+- [x] Given a sold-out copy and three in-stock copies elsewhere, when requested, then `otherCopies` lists the three, cheapest first, each with its own listing id, and none from the same shop.
+- [x] Given no `listing`, or a listing id of another book, when requested, then the default copy (in stock, cheapest) comes back and the web page's address names it.
+- [x] Given the page of a last copy at 390 px and 1440 px, when rendered, then « Si celui-ci part, 2 autres boutiques l'ont » appears under the price; given a copy with stock 3, it does not.
+- [x] Given a sold-out copy, when the page renders, then the purchase is disabled and « D'autres boutiques l'ont » lists the other copies, each opening its own page; with none left anywhere, the empty state shows.
+- [x] Given the page at 390 px, when « L'exemplaire », « La boutique » or « Résumé » is tapped, then its content opens in a bottom drawer; at 1440 px the same content is on the page.
+- [x] Given a book without publisher or pages, when rendered, then those rows are absent and no « [nombre] »-like placeholder appears.
 
 ## Edge Cases
 

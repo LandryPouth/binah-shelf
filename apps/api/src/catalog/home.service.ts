@@ -72,14 +72,14 @@ export function pickShelf(rows: ShelfRow[]): HomeBookDto[] {
 }
 
 /** A copy in stock as the home reads it: what a listing card shows, and when it was published. */
-type CopyRow = InStockCopy & {
+export type CopyRow = InStockCopy & {
   condition: BookCondition;
   bookSlug: string;
   title: string;
   author: string;
 };
 
-const toItem = (row: CopyRow): SearchItemDto => ({
+export const toItem = (row: CopyRow): SearchItemDto => ({
   listingId: row.listingId,
   book: { slug: row.bookSlug, title: row.title, author: row.author },
   store: { slug: row.storeSlug, name: row.storeName, district: row.district },
@@ -89,7 +89,7 @@ const toItem = (row: CopyRow): SearchItemDto => ({
 });
 
 /** The copies in stock (`stock`, from the seam) with their book's slug, title and author. */
-const COPIES_WITH_BOOKS = Prisma.sql`
+export const COPIES_WITH_BOOKS = Prisma.sql`
   WITH stock AS (${inStockCopyDetails()})
   SELECT c.*, b."slug" AS "bookSlug", b."title", b."author"
   FROM stock c

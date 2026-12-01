@@ -31,18 +31,29 @@ describe('GET /v1/books/:slug', () => {
 
   it('returns the seeded book with its listing', async () => {
     const res = await request(app.getHttpServer()).get('/v1/books/les-impatientes').expect(200);
-    expect(res.body).toEqual({
+    expect(res.body).toMatchObject({
       slug: 'les-impatientes',
       title: 'Les Impatientes',
       author: 'Djaïli Amadou Amal',
       isbn: null,
+      rayon: 'ROMANS',
+      language: 'fr',
+      publisher: 'Emmanuelle Collas',
+      publishedYear: 2020,
+      format: 'BROCHE',
+      pages: null,
       listing: {
-        store: { slug: 'page-237', name: 'Page 237', district: 'Bastos' },
+        store: { slug: 'page-237', name: 'Page 237', district: 'Bastos', city: 'YAOUNDE' },
         priceXaf: 7500,
         condition: 'NEW',
         quantity: 3,
+        photoUrl: null,
       },
+      lastCopy: false,
     });
+    expect(res.body.listing.id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(res.body).not.toHaveProperty('otherShopsCount');
+    expect(res.body).not.toHaveProperty('otherCopies');
   });
 
   it('prefers a listing with stock over an older sold-out one', async () => {
@@ -73,8 +84,123 @@ describe('GET /v1/books/:slug', () => {
     expect(res.body.error).toMatchObject({ code: 'BOOK_NOT_FOUND', message: 'Ce livre est introuvable.' });
   });
 
-  it('does not expose internal ids', async () => {
-    const res = await request(app.getHttpServer()).get('/v1/books/les-impatientes').expect(200);
-    expect(JSON.stringify(res.body)).not.toMatch(/"id"|bookId|storeId|createdAt/);
+  it('exposes no internal id but the copies\' own', async () => {
+    const res = await request(app.getHttpServer()).get('/v1/books/une-vie-de-boy').expect(200);
+    const text = JSON.stringify(res.body);
+    expect(text).not.toMatch(/bookId|storeId|createdAt|updatedAt/);
+    // The only `id` is the copy shown (the page's address names it); others are `listingId`.
+    expect(text.match(/"id"/g)).toHaveLength(1);
+  });
+
+  describe('rule P5: what the page may say of other shops', () => {
+    type Fixture = { slug: string; listings: Record<string, string>; stores: Record<string, string> };
+    let created: { bookIds: string[]; storeIds: string[] };
+
+    beforeEach(() => {
+      created = { bookIds: [], storeIds: [] };
+    });
+
+    afterEach(async () => {
+      const prisma = app.get(PrismaService);
+      await prisma.listing.deleteMany({ where: { bookId: { in: created.bookIds } } });
+      await prisma.book.deleteMany({ where: { id: { in: created.bookIds } } });
+      await prisma.store.deleteMany({ where: { id: { in: created.storeIds } } });
+    });
+
+    /** A book in rayon RELIGION and its copies: `[key, shop, price, quantity]`; a shop key repeated is one shop. */
+    async function fixture(slug: string, copies: [key: string, shop: string, priceXaf: number, quantity: number][]): Promise<Fixture> {
+      const prisma = app.get(PrismaService);
+      const book = await prisma.book.create({ data: { slug, title: `Livre ${slug}`, author: 'Test', rayon: 'RELIGION' } });
+      created.bookIds.push(book.id);
+      const stores: Record<string, string> = {};
+      const listings: Record<string, string> = {};
+      let day = 1;
+      for (const [key, shop, priceXaf, quantity] of copies) {
+        if (!stores[shop]) {
+          const store = await prisma.store.create({ data: { slug: `${slug}-${shop}`, name: `Boutique ${shop}`, district: 'Bastos', city: 'DOUALA' } });
+          created.storeIds.push(store.id);
+          stores[shop] = store.id;
+        }
+        const listing = await prisma.listing.create({
+          data: { bookId: book.id, storeId: stores[shop], priceXaf, condition: 'GOOD', quantity, createdAt: new Date(`2026-01-${String(day++).padStart(2, '0')}`) },
+        });
+        listings[key] = listing.id;
+      }
+      return { slug, listings, stores };
+    }
+
+    const get = (slug: string, query = '') => request(app.getHttpServer()).get(`/v1/books/${slug}${query}`).expect(200);
+
+    it('no other shop with stock 3', async () => {
+      const f = await fixture('e2e-p5-three', [['shown', 'a', 5000, 3], ['b', 'b', 4000, 2], ['c', 'c', 3000, 1]]);
+      const res = await get(f.slug, `?listing=${f.listings.shown}`);
+      expect(res.body.listing.id).toBe(f.listings.shown);
+      expect(res.body.lastCopy).toBe(false);
+      expect(res.body).not.toHaveProperty('otherShopsCount');
+      expect(res.body).not.toHaveProperty('otherCopies');
+      expect(JSON.stringify(res.body)).not.toContain('Boutique b');
+      expect(JSON.stringify(res.body)).not.toContain('Boutique c');
+    });
+
+    it('last copy counts the other shops, lists none', async () => {
+      const f = await fixture('e2e-p5-last', [
+        ['shown', 'a', 5000, 1],
+        ['sameShop', 'a', 9000, 4],
+        ['b', 'b', 4000, 2],
+        ['c', 'c', 3000, 1],
+        ['soldOut', 'd', 3000, 0],
+      ]);
+      const res = await get(f.slug, `?listing=${f.listings.shown}`);
+      expect(res.body).toMatchObject({ lastCopy: true, otherShopsCount: 2 });
+      expect(res.body).not.toHaveProperty('otherCopies');
+      expect(JSON.stringify(res.body)).not.toContain('Boutique b');
+    });
+
+    it("sold out lists the other shops' copies, cheapest first", async () => {
+      const f = await fixture('e2e-p5-out', [
+        ['shown', 'a', 5000, 0],
+        ['sameShop', 'a', 1000, 3],
+        ['dear', 'b', 7800, 2],
+        ['cheap', 'c', 3800, 1],
+        ['middle', 'd', 4500, 1],
+      ]);
+      const res = await get(f.slug, `?listing=${f.listings.shown}`);
+      expect(res.body.listing).toMatchObject({ id: f.listings.shown, quantity: 0 });
+      expect(res.body.lastCopy).toBe(false);
+      expect(res.body).not.toHaveProperty('otherShopsCount');
+      expect(res.body.otherCopies).toEqual([
+        { listingId: f.listings.cheap, store: { slug: `${f.slug}-c`, name: 'Boutique c', district: 'Bastos', city: 'DOUALA' }, condition: 'GOOD', priceXaf: 3800 },
+        { listingId: f.listings.middle, store: { slug: `${f.slug}-d`, name: 'Boutique d', district: 'Bastos', city: 'DOUALA' }, condition: 'GOOD', priceXaf: 4500 },
+        { listingId: f.listings.dear, store: { slug: `${f.slug}-b`, name: 'Boutique b', district: 'Bastos', city: 'DOUALA' }, condition: 'GOOD', priceXaf: 7800 },
+      ]);
+    });
+
+    it('sold out with none left anywhere: an empty list', async () => {
+      const f = await fixture('e2e-p5-none', [['shown', 'a', 5000, 0], ['b', 'b', 4000, 0]]);
+      const res = await get(f.slug, `?listing=${f.listings.shown}`);
+      expect(res.body.otherCopies).toEqual([]);
+    });
+
+    it('no or foreign listing gives the default copy', async () => {
+      const f = await fixture('e2e-p5-default', [['dear', 'a', 6000, 2], ['cheapOut', 'b', 1000, 0], ['cheap', 'c', 4000, 3], ['cheapLater', 'd', 4000, 1]]);
+      const other = await fixture('e2e-p5-foreign', [['x', 'x', 2000, 1]]);
+      for (const query of ['', `?listing=${other.listings.x}`, '?listing=not-a-uuid', '?listing=00000000-0000-4000-8000-000000000000', `?listing=${f.listings.cheap}&listing=${f.listings.dear}`]) {
+        const res = await get(f.slug, query);
+        expect(res.body.listing.id, query).toBe(f.listings.cheap);
+      }
+    });
+
+    it('same rayon: other books, one copy each, naming its shop', async () => {
+      const f = await fixture('e2e-p5-rayon', [['shown', 'a', 5000, 2]]);
+      const g = await fixture('e2e-p5-rayon-g', [['dear', 'a', 6000, 2], ['cheap', 'b', 3000, 1], ['out', 'c', 1000, 0]]);
+      const res = await get(f.slug);
+      const items = res.body.sameRayon as { listingId: string; book: { slug: string }; store: { name: string } }[];
+      expect(items.length).toBeLessThanOrEqual(8);
+      expect(items.some((i) => i.book.slug === f.slug)).toBe(false);
+      const ofG = items.filter((i) => i.book.slug === g.slug);
+      expect(ofG).toHaveLength(1);
+      expect(ofG[0]).toMatchObject({ listingId: g.listings.cheap, store: { name: 'Boutique b' }, priceXaf: 3000 });
+      expect(new Set(items.map((i) => i.book.slug)).size).toBe(items.length);
+    });
   });
 });
