@@ -284,6 +284,9 @@ describe("/search with filters", () => {
     second!.focus();
     await userEvent.keyboard("{ArrowDown}");
     expect(third).toHaveFocus();
+    // The tab stop moves with the focus: Tab leaves the group from where the arrows left it
+    // (review 06-02 round 3).
+    expect([first, second, third].map((radio) => radio!.tabIndex)).toEqual([-1, -1, 0]);
     await userEvent.keyboard("{ArrowDown}");
     expect(first).toHaveFocus();
     await userEvent.keyboard("{ArrowUp}");

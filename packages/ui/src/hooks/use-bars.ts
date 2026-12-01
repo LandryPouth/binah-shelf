@@ -104,13 +104,20 @@ export function BarsState({ hideBars = true }: { hideBars?: boolean }) {
  * writes it, followed as it changes. The server and the first paint read « not set ».
  */
 export function useHtmlFlag(name: string): boolean {
-  return useSyncExternalStore(
-    (onChange) => {
+  return useSyncExternalStore(subscribeTo(name), () => document.documentElement.hasAttribute(name), () => false);
+}
+
+/** One subscribe per attribute, kept: a new one each render would rebuild the observer each time. */
+const subscribers = new Map<string, (onChange: () => void) => () => void>();
+function subscribeTo(name: string) {
+  let subscribe = subscribers.get(name);
+  if (!subscribe) {
+    subscribe = (onChange) => {
       const observer = new MutationObserver(onChange);
       observer.observe(document.documentElement, { attributes: true, attributeFilter: [name] });
       return () => observer.disconnect();
-    },
-    () => document.documentElement.hasAttribute(name),
-    () => false,
-  );
+    };
+    subscribers.set(name, subscribe);
+  }
+  return subscribe;
 }

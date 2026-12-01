@@ -613,7 +613,12 @@ function Choices({
   // chosen), the arrows moving the focus. A choice applies at once (a new search), so the
   // arrows only move; Space or Enter chooses (review 06-02 round 2).
   const radios = !multiple;
-  const stop = radios ? (shown.find((option) => selected.includes(option.value)) ?? shown.find((option) => option.count !== 0))?.value : undefined;
+  // The tab stop follows the focus the arrows moved (APG), until the group's options change.
+  const [focused, setFocused] = useState<string | null>(null);
+  const stop = radios
+    ? ((focused !== null && shown.some((option) => option.value === focused) ? focused : undefined) ??
+      (shown.find((option) => selected.includes(option.value)) ?? shown.find((option) => option.count !== 0))?.value)
+    : undefined;
   const moveFocus = (event: KeyboardEvent<HTMLDivElement>) => {
     const keys: Record<string, number> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
     if (!(event.key in keys || event.key === "Home" || event.key === "End")) return;
@@ -646,6 +651,7 @@ function Choices({
               disabled={disabled}
               data-value={value}
               tabIndex={radios ? (value === stop ? 0 : -1) : undefined}
+              onFocus={radios ? () => setFocused(value) : undefined}
               // In the column the hint is a title; the drawer has room to say it.
               title={hint && !drawer ? `${typeof name === "string" ? name : ""} ${hint}` : undefined}
               onClick={() => toggle(value)}

@@ -1,6 +1,6 @@
 import { act, render, renderHook } from "@testing-library/react";
 import { createElement } from "react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { nextAway } from "../components/back-to-top.tsx";
 import { ALWAYS_SHOWN_ABOVE, BarsState, type BarsState as State, INITIAL_BARS, nextBarsState, useHtmlFlag } from "./use-bars.ts";
 
@@ -103,6 +103,27 @@ describe("the scroll state, read where it is written", () => {
     expect(result.current).toBe(true);
     await act(async () => document.documentElement.removeAttribute("data-away"));
     expect(result.current).toBe(false);
+  });
+
+  it("useHtmlFlag keeps one observer across renders (review 06-02 round 3)", () => {
+    let made = 0;
+    const Real = window.MutationObserver;
+    vi.stubGlobal(
+      "MutationObserver",
+      class extends Real {
+        constructor(callback: MutationCallback) {
+          super(callback);
+          made += 1;
+        }
+      },
+    );
+    const { rerender, unmount } = renderHook(() => useHtmlFlag("data-scrolled"));
+    rerender();
+    rerender();
+    rerender();
+    expect(made).toBe(1);
+    unmount();
+    vi.unstubAllGlobals();
   });
 
   it("a shell whose bars never step aside (the admin's) still gets the glass and the way back up", async () => {

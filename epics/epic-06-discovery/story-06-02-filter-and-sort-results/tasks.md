@@ -29,6 +29,13 @@ in-progress
 
 Implemented. Slot 1: develop merged, `generate:api`, typecheck. Slot 3: the browser check of the column and the sticky head (below), then the commit and `ai-flow verify`. In slot 2, cdt confirmed the column, the chips, « Voir plus », the sort and the glass popover (computed: 92 % fill, `blur(18px) saturate(1.4)`), before the sticky request.
 
+### Review round 3 (targeted, on `b9a0608`): PASS, three P3 fixed
+
+- `useHtmlFlag` kept one `subscribe` per attribute (a module cache), so the MutationObserver is no longer rebuilt on every render. The test counts the observers made across three rerenders: it was 4 before, now 1.
+- In a radio group the tab stop follows the focus the arrows moved (APG roving tabindex), so Tab leaves from there. The keyboard test checks the tab indexes after an arrow; it failed before the fix. The arrows still choose nothing: that is deliberate, since each choice is a new search.
+- The `addEventListener` spy in `navigation-bars.test.tsx` is restored. The `home.focus()` check, which always passed in jsdom, is gone; the focus return is CSS, proven by the cdt check below.
+- develop (02-06 « Mon compte ») was merged in: one conflict, `apps/web/lib/client-messages.ts`, with both sides kept (`search` with `nav` and `shell`, and the new `account`).
+
 ### Review round 2 (third commit, `fix(search): review round 2 (story 06-02)`)
 
 The independent UI review of the second commit: FAIL, 3 P2 and 7 P3, no P1. All are fixed (Decisions in plan.md):

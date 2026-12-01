@@ -93,11 +93,9 @@ describe("TabBar", () => {
       "motion-reduce:[html[data-bars-hidden]_&]:pointer-events-none",
       "motion-reduce:[html[data-bars-hidden]_&]:focus-within:pointer-events-auto",
     );
-    // Not `invisible`: a hidden tab must still take the focus that brings the bar back.
+    // Not `invisible`: a hidden tab must still take the focus that brings the bar back (the
+    // focus return itself is CSS, checked in cdt: see the story's Result).
     expect(dock.className).not.toMatch(/data-bars-hidden\]_&\]:invisible/);
-    const home = screen.getByRole("link", { name: "Accueil" });
-    home.focus();
-    expect(home).toHaveFocus();
   });
 
   it("shows the count in an accent pill read with its label", () => {
@@ -482,6 +480,7 @@ describe("TopNav", () => {
       </>,
     );
     expect(listen.mock.calls.filter(([type]) => type === "scroll")).toHaveLength(1);
+    listen.mockRestore();
     // The nav's glass and the pill follow the attributes `BarsState` writes, in the same frame.
     await scrollTo(1300);
     expect(screen.getByRole("banner")).not.toHaveAttribute("data-over");
