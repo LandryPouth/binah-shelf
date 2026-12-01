@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Binah Shelf — Code WhatsApp, cas d’échec (mobile)</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./binah.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@300..700&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>body{margin:0;background:#F7F8FA}</style>
+</helmet>
+<div class="k" style="width: 1270px; height: 900px; display: flex; gap: 50px; padding: 28px 0; background: #F7F8FA">
+  <div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #F7F8FA; border-radius: 0; box-shadow: 0 0 0 1px var(--line)">
+    <div style="padding: 10px 6px 0"><span class="iconbtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></span></div>
+    <main style="padding: 6px 22px 0">
+      <div class="eyebrow">Code faux</div>
+      <h1 class="serif" style="font-size: 38px; line-height: 1; margin-top: 10px">Le code est<br>sur WhatsApp.</h1>
+      <p style="color: var(--ink-2); margin-top: 12px">Envoyé au <b class="mono num" style="font-weight: 500">+237 6 99 12 40 21</b>.</p>
+      <div class="otpw err" aria-hidden="true"><span class="b">4</span><span class="b">7</span><span class="b">1</span><span class="gap"></span><span class="b">9</span><span class="b">0</span><span class="b">3</span></div>
+      <p class="otp-msg err" role="alert">Ce code ne correspond pas. Encore 2 essais.</p>
+      <p style="font-size: 14px; color: var(--muted); margin-top: 18px">Les cases se vident au prochain chiffre tapé.</p>
+    </main>
+    <div class="kbd-num" aria-hidden="true"><span class="sugg">Depuis WhatsApp : 471 905</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span class="k0"></span><span>0</span><span class="k0">⌫</span></div>
+  </div>
+  <div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #F7F8FA; border-radius: 0; box-shadow: 0 0 0 1px var(--line)">
+    <div style="padding: 10px 6px 0"><span class="iconbtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></span></div>
+    <main style="padding: 6px 22px 0">
+      <div class="eyebrow">Code expiré ou 3 essais ratés</div>
+      <h1 class="serif" style="font-size: 38px; line-height: 1; margin-top: 10px">Ce code<br>ne marche plus.</h1>
+      <p style="color: var(--ink-2); margin-top: 12px">Il a expiré, ou il y a eu trop d’essais. Le nouveau code remplace l’ancien.</p>
+      <div class="otpw" aria-hidden="true" style="opacity: .45"><span class="b"></span><span class="b"></span><span class="b"></span><span class="gap"></span><span class="b"></span><span class="b"></span><span class="b"></span></div>
+      <div style="display: grid; gap: 10px; margin-top: 26px"><button type="button" class="btn btn-ink">Recevoir un nouveau code</button><a class="btn btn-line" href="Vendeur-reglages.dc.html">Changer de numéro</a></div>
+      <p style="font-size: 13.5px; color: var(--muted); margin-top: 16px">3 codes par heure au maximum, pour protéger votre compte.</p>
+    </main>
+  </div>
+  <div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #F7F8FA; border-radius: 0; box-shadow: 0 0 0 1px var(--line)">
+    <div style="padding: 10px 6px 0"><span class="iconbtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></span></div>
+    <main style="padding: 6px 22px 0">
+      <div class="eyebrow">Pas de WhatsApp sur ce numéro</div>
+      <h1 class="serif" style="font-size: 38px; line-height: 1; margin-top: 10px">Ce numéro n’a pas<br>WhatsApp.</h1>
+      <p style="color: var(--ink-2); margin-top: 12px">WhatsApp n’a pas pu remettre le code au <b class="mono num" style="font-weight: 500">+237 6 99 12 40 21</b>. Pour l’instant, le code ne part que par WhatsApp.</p>
+      <div style="display: grid; gap: 10px; margin-top: 26px"><a class="btn btn-ink" href="Vendeur-reglages.dc.html">Utiliser un autre numéro</a><a class="btn btn-line" href="Aide.dc.html">Être rappelé par l’équipe</a></div>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1270,"height":900}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>
