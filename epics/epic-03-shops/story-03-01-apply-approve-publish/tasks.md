@@ -1,8 +1,6 @@
 # Tasks — Story 03-01
 
-## Status
-
-in-progress
+## Status: done
 
 ## Pre-Implementation
 
