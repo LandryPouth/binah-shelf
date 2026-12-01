@@ -22,7 +22,7 @@ vi.mock("next/navigation", () => ({
   notFound: () => notFound(),
   redirect: (to: string) => redirect(to),
   usePathname: () => "/books/les-impatientes",
-  useRouter: () => ({ push, replace: vi.fn(), prefetch: vi.fn() }),
+  useRouter: () => ({ push, replace: vi.fn(), prefetch: vi.fn(), refresh: vi.fn() }),
   useSearchParams: () => new URLSearchParams(`listing=${ID}`),
 }));
 
@@ -44,6 +44,7 @@ vi.mock("sonner", () => ({ toast }));
 const fetchMock = vi.fn<typeof fetch>();
 
 const { default: BookPage } = await import("@/app/(reader)/books/[slug]/page");
+const { resetShelfSync } = await import("@/lib/shelf-sync");
 
 const ID = "8b0c7d7e-1c1f-4f63-9a43-1f0f3a4b5c6d";
 const NBSP = " ";
@@ -112,6 +113,8 @@ describe("/books/[slug]", () => {
     getBookPage.mockReset();
     notFound.mockClear();
     redirect.mockClear();
+    // Each test is a new tab: no copy turned yet.
+    resetShelfSync();
   });
 
   it("shows title, author, shop, price, condition and stock", async () => {

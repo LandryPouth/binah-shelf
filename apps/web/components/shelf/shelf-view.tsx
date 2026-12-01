@@ -5,15 +5,18 @@ import { coverStyle } from "@binah/ui/components/book-cover";
 import { EmptyState } from "@binah/ui/components/states";
 import { cn } from "@binah/ui/lib/utils";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { HeartButton } from "@/components/catalog/keep-heart";
 import { ListingCard } from "@/components/catalog/listing-card";
 import { eyebrowClass, sectionTitleClass } from "@/components/home/section-head";
 import { routes } from "@/lib/navigation";
 import { listingHref } from "@/lib/search";
-import { setKept, spineHeight } from "@/lib/shelf";
+import { useOverlays } from "@/lib/overlays";
+import { type ShelfError, spineHeight } from "@/lib/shelf";
+import { forgetSettled, keptState, useShelfSyncVersion, want } from "@/lib/shelf-sync";
 
 /** The spines drawn on the decorative row: more would only be clipped by its width. */
 const SPINES_MAX = 40;
@@ -24,20 +27,45 @@ const SPINES_MAX = 40;
  * spines, then the kept copies: a grid on desktop, a list on a phone, each opening its page,
  * a sold-out one dimmed with « Plus en stock ». The heart on each (« Retirer « titre » de mon
  * étagère ») takes it off at once, said aloud, the keyboard moving to the next heart; a
- * refused request puts it back in its place, with an error toast. The last one taken off
- * leaves the empty state, focused on its title.
+ * refused request puts it back in its place, with an error toast (a session gone opens the
+ * sign-in, back to `/shelf`). The last one taken off leaves the empty state, focused on its
+ * title. The list is the server's (`initial`, new after every `router.refresh()`), less the
+ * copies the copy's sync (`lib/shelf-sync.ts`) says are off: the same source as the book
+ * page's heart, so the order always comes from the server and a refusal puts a copy back where
+ * the server has it.
  */
 export function ShelfView({ firstName, items: initial }: { firstName: string; items: ShelfCopy[] }) {
   const t = useTranslations("shelf");
-  const [items, setItems] = useState(initial);
+  const router = useRouter();
+  const { openModal } = useOverlays();
+  // Re-rendered whenever a copy turns; every copy listed is kept on the server, so it shows
+  // unless a removal is on its way or done.
+  useShelfSyncVersion();
+  const items = initial.filter((copy) => keptState(copy.listingId, true));
   const [announcement, setAnnouncement] = useState("");
   /** Where the keyboard goes once a copy has left: the next heart, else the previous, else the list's heading. */
   const focusNext = useRef<string | null>(null);
   const hearts = useRef(new Map<string, HTMLButtonElement>());
   const heading = useRef<HTMLHeadingElement>(null);
   const empty = useRef<HTMLDivElement>(null);
-  /** The page's order (newest first): a copy put back after a refusal takes its own place again. */
-  const rank = useMemo(() => new Map(initial.map((copy, index) => [copy.listingId, index])), [initial]);
+
+  useEffect(() => {
+    const listed = new Set(initial.map((copy) => copy.listingId));
+    forgetSettled((id) => listed.has(id));
+  }, [initial]);
+
+  // What a refusal does, as of the latest render; `null` once the shelf is left (a toast only then).
+  const onRefused = useRef<((error: ShelfError) => void) | null>(null);
+  useEffect(() => {
+    onRefused.current = (error) => {
+      setAnnouncement("");
+      if (error === "signedOut") openModal("login", { next: routes.shelf });
+      else toast.error(t(`errors.${error}`));
+    };
+    return () => {
+      onRefused.current = null;
+    };
+  });
 
   useEffect(() => {
     const target = focusNext.current;
@@ -50,21 +78,15 @@ export function ShelfView({ firstName, items: initial }: { firstName: string; it
     } else (hearts.current.get(target) ?? heading.current)?.focus();
   }, [items]);
 
-  async function remove(copy: ShelfCopy) {
+  function remove(copy: ShelfCopy) {
     const at = items.findIndex((item) => item.listingId === copy.listingId);
     const neighbour = items[at + 1] ?? items[at - 1];
-    setItems((list) => list.filter((item) => item.listingId !== copy.listingId));
     focusNext.current = neighbour?.listingId ?? "";
     setAnnouncement(t("removed", { title: copy.book.title }));
-    const outcome = await setKept(copy.listingId, false);
-    if (outcome.ok) return;
-    setItems((list) =>
-      list.some((item) => item.listingId === copy.listingId)
-        ? list
-        : [...list, copy].sort((a, b) => rank.get(a.listingId)! - rank.get(b.listingId)!),
-    );
-    setAnnouncement("");
-    toast.error(t(`errors.${outcome.error}`));
+    want(copy.listingId, false, true, {
+      refused: (error) => (onRefused.current ?? ((e: ShelfError) => toast.error(t(`errors.${e}`))))(error),
+      changed: () => router.refresh(),
+    });
   }
 
   // One live region, outside both branches: it stays mounted when the last copy leaves, so that
@@ -105,7 +127,7 @@ export function ShelfView({ firstName, items: initial }: { firstName: string; it
                   }}
                   filled
                   label={t("removeNamed", { title: item.book.title })}
-                  onClick={() => void remove(item)}
+                  onClick={() => remove(item)}
                   className="absolute top-1/2 right-0 -translate-y-1/2 desktop:top-2.5 desktop:right-2.5 desktop:translate-y-0"
                 />
               </li>
