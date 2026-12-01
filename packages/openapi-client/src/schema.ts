@@ -400,6 +400,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/shelf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ShelfController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shelf/{listingId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ShelfController_kept"];
+        put: operations["ShelfController_keep"];
+        post?: never;
+        delete: operations["ShelfController_remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/phone-verifications": {
         parameters: {
             query?: never;
@@ -407,7 +439,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["PhoneVerificationController_mine"];
         put?: never;
         post: operations["PhoneVerificationController_request"];
         delete?: never;
@@ -950,6 +982,52 @@ export interface components {
             /** @example /books/le-ventre-de-l-atlantique */
             next: string;
         };
+        ListingCopyDto: {
+            /**
+             * Format: uuid
+             * @description The listing: `/books/{slug}?listing={listingId}` opens this copy
+             */
+            listingId: string;
+            book: components["schemas"]["SearchBookDto"];
+            condition: components["schemas"]["BookCondition"];
+            /**
+             * @description The seller's photo of this copy: an uploaded image of the platform's Cloudinary cloud (https://res.cloudinary.com/<cloud>/image/upload/…), or a dev-seed file (/seed/listings/<name>.webp, development only), nothing else; null: the web draws a cover
+             * @example /seed/listings/open-book-apples.webp
+             */
+            photoUrl: string | null;
+            /**
+             * @description Price in whole CFA francs (XAF)
+             * @example 3000
+             */
+            priceXaf: number;
+            /** @description The copy's shop; null: the shop is not approved (pending, refused…), never named, and the copy is not in stock */
+            store: components["schemas"]["StoreSummaryDto"] | null;
+            /** @description At least one copy left at this shop (rule P3), in an approved shop; false: sold out, or its shop is not approved; the copy still opens its page */
+            inStock: boolean;
+        };
+        ShelfDto: {
+            /** @description The reader's kept copies, newest first; a sold-out one stays, `inStock: false`, and so does one of a shop no longer approved (`inStock: false`, `store: null`) */
+            items: components["schemas"]["ListingCopyDto"][];
+        };
+        KeptDto: {
+            /** @description This copy is on the reader's shelf */
+            kept: boolean;
+        };
+        NoFieldsDto: Record<string, never>;
+        VerifiedPhoneDto: {
+            /**
+             * @description E.164, sent with the application.
+             * @example +237699124021
+             */
+            phone: string;
+            /** @example +237 6•• •• •• 21 */
+            phoneMasked: string;
+            /** Format: date-time */
+            verifiedAt: string;
+        };
+        MyPhoneDto: {
+            verified: components["schemas"]["VerifiedPhoneDto"] | null;
+        };
         RequestPhoneCodeDto: {
             /** @example 6 99 12 40 21 */
             phone: string;
@@ -981,6 +1059,12 @@ export interface components {
         PhoneCallbackDto: {
             /** @example 6 99 12 40 21 */
             phone: string;
+        };
+        PhoneCallbackRequestedDto: {
+            /** @example +237 6•• •• 00 00 */
+            phoneMasked: string;
+            /** @description true when it replaced the request of another number made the same day */
+            replaced: boolean;
         };
         /** @enum {string} */
         StoreStatus: "DRAFT" | "PENDING" | "APPROVED" | "REFUSED" | "CHANGES_REQUESTED";
@@ -2001,6 +2085,229 @@ export interface operations {
             };
         };
     };
+    ShelfController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShelfDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: a field was sent (the reader comes from the session) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    ShelfController_kept: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                listingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeptDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: a field was sent (the reader comes from the session) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description LISTING_NOT_FOUND: not a listing id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    ShelfController_keep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                listingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["NoFieldsDto"];
+            };
+        };
+        responses: {
+            /** @description Already kept: nothing changed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Kept */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description VALIDATION_FAILED: a field was sent (the reader comes from the session) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description LISTING_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description SHELF_FULL: 500 copies kept already */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    ShelfController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                listingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["NoFieldsDto"];
+            };
+        };
+        responses: {
+            /** @description No longer kept (also when it was not) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description VALIDATION_FAILED: a field was sent (the reader comes from the session) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    PhoneVerificationController_mine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The number this account verified within 30 days, or null */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyPhoneDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
     PhoneVerificationController_request: {
         parameters: {
             query?: never;
@@ -2041,6 +2348,15 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
+            /** @description EMAIL_NOT_CONFIRMED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
             /** @description PHONE_NOT_ON_WHATSAPP; PHONE_REFUSED (WhatsApp refuses the number) */
             422: {
                 headers: {
@@ -2050,7 +2366,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description TOO_MANY_CODES (3 an hour) or RESEND_TOO_SOON (60 s), with details.retryAfter in seconds; RATE_LIMITED */
+            /** @description TOO_MANY_CODES (3 an hour per account), NUMBER_TOO_MANY_CODES (5 an hour per number) or RESEND_TOO_SOON (60 s), with details.retryAfter in seconds; RATE_LIMITED */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -2059,7 +2375,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description PHONE_PROVIDER_UNAVAILABLE: not counted */
+            /** @description PHONE_PROVIDER_UNAVAILABLE: not counted, unless WhatsApp timed out (the code may have arrived) */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -2152,12 +2468,14 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Recorded for the team (once a day per account): « L’équipe vous rappelle sous 24 h. » */
-            204: {
+            /** @description Recorded for the team, one number a day per account (replaced: another number earlier that day): « L’équipe vous rappelle sous 24 h. » */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["PhoneCallbackRequestedDto"];
+                };
             };
             /** @description VALIDATION_FAILED; INVALID_PHONE */
             400: {
@@ -2170,6 +2488,24 @@ export interface operations {
             };
             /** @description UNAUTHENTICATED */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description EMAIL_NOT_CONFIRMED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description CALLBACK_NOT_NEEDED: no failed WhatsApp send to this number in 24 h */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

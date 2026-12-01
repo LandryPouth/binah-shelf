@@ -25,6 +25,11 @@ describe("messages sent to the browser", () => {
     expect(seller).not.toHaveProperty("nav");
   });
 
+  it("/shelf gets its own copy and what its cards read (condition names, « Plus en stock »)", () => {
+    const shelf = pickMessages(messages, CLIENT_NAMESPACES.shelf);
+    expect(Object.keys(shelf).sort()).toEqual(["book", "search", "shelf"]);
+  });
+
   it("/sell/onboarding gets the form's copy and its WhatsApp code step (story 03-02)", () => {
     const onboarding = pickMessages(messages, CLIENT_NAMESPACES.onboarding);
     expect(Object.keys(onboarding).sort()).toEqual(["onboarding", "phoneCode"]);

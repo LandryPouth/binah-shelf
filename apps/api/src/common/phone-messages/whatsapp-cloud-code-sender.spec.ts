@@ -77,7 +77,7 @@ describe('WhatsAppCloudCodeSender', () => {
     expect(String((error as Error).message)).not.toMatch(/699124021|471905|Recipient/);
   });
 
-  it('a 5xx, a non-JSON answer, a network failure or a timeout is PROVIDER_UNAVAILABLE', async () => {
+  it('a 5xx, a non-JSON answer or a network failure is PROVIDER_UNAVAILABLE; a timeout is PROVIDER_TIMEOUT (review 1)', async () => {
     const down = graph(503, '<html>');
     await expect(new WhatsAppCloudCodeSender(CONFIG, down.send).sendCode('+237699124021', '1', 'fr')).rejects.toMatchObject({
       code: 'PROVIDER_UNAVAILABLE',
@@ -88,14 +88,15 @@ describe('WhatsAppCloudCodeSender', () => {
     await expect(new WhatsAppCloudCodeSender(CONFIG, unreachable).sendCode('+237699124021', '1', 'fr')).rejects.toMatchObject({
       code: 'PROVIDER_UNAVAILABLE',
     });
-    // A Graph API that never answers: the request is aborted by its own timeout.
+    // A Graph API that never answers: the request is aborted by its own timeout. Meta may
+    // still deliver it, so it is told apart (the code counts against the limits).
     const hanging = ((_url: string, init: RequestInit) =>
       new Promise((_resolve, reject) => {
         init.signal?.addEventListener('abort', () => reject(init.signal?.reason));
       })) as unknown as typeof fetch;
     await expect(
       new WhatsAppCloudCodeSender({ ...CONFIG, timeoutMs: 20 }, hanging).sendCode('+237699124021', '1', 'fr'),
-    ).rejects.toMatchObject({ code: 'PROVIDER_UNAVAILABLE' });
+    ).rejects.toMatchObject({ code: 'PROVIDER_TIMEOUT' });
   });
 
   it('a 4xx with no recognisable error is PROVIDER_REFUSED', async () => {

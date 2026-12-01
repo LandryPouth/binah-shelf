@@ -11,13 +11,22 @@ CREATE TABLE "PhoneVerification" (
     "consumedAt" TIMESTAMP(3),
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "verifiedAt" TIMESTAMP(3),
+    -- The provider accepted the message: only a sent code can be typed.
+    "sentAt" TIMESTAMP(3),
+    -- Why the send failed (a PhoneDeliveryCode); never with sentAt.
+    "failure" TEXT CONSTRAINT "PhoneVerification_failure" CHECK ("failure" IN ('NOT_ON_WHATSAPP', 'INVALID_NUMBER', 'PROVIDER_UNAVAILABLE', 'PROVIDER_REFUSED', 'PROVIDER_TIMEOUT')),
     CONSTRAINT "PhoneVerification_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "PhoneVerification_sent_or_failed" CHECK ("sentAt" IS NULL OR "failure" IS NULL),
     -- Verified only by spending the code.
     CONSTRAINT "PhoneVerification_verified_consumed" CHECK ("verifiedAt" IS NULL OR "consumedAt" IS NOT NULL)
 );
 
 CREATE UNIQUE INDEX "PhoneVerification_providerMessageId_key" ON "PhoneVerification"("providerMessageId");
 CREATE INDEX "PhoneVerification_userId_createdAt_idx" ON "PhoneVerification"("userId", "createdAt");
-CREATE INDEX "PhoneVerification_phoneE164_verifiedAt_idx" ON "PhoneVerification"("phoneE164", "verifiedAt");
+-- The 5-an-hour cap per number, every account together.
+CREATE INDEX "PhoneVerification_phoneE164_createdAt_idx" ON "PhoneVerification"("phoneE164", "createdAt");
 
 ALTER TABLE "PhoneVerification" ADD CONSTRAINT "PhoneVerification_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- One approved shop per number: the last word when two applications with one number are approved.
+CREATE UNIQUE INDEX "Store_phone_approved_key" ON "Store"("phone") WHERE ("status" = 'APPROVED');

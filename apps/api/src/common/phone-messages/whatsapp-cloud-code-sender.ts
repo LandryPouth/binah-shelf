@@ -75,8 +75,11 @@ export class WhatsAppCloudCodeSender extends PhoneCodeSender {
         }),
         signal: AbortSignal.timeout(this.config.timeoutMs ?? DEFAULT_TIMEOUT_MS),
       });
-    } catch {
-      throw new PhoneDeliveryError('PROVIDER_UNAVAILABLE');
+    } catch (error) {
+      // Our own timeout: the request may have reached Meta, which may deliver it. Any other
+      // failure (DNS, refused connection) never reached it.
+      const timedOut = error instanceof Error && error.name === 'TimeoutError';
+      throw new PhoneDeliveryError(timedOut ? 'PROVIDER_TIMEOUT' : 'PROVIDER_UNAVAILABLE');
     }
     const body = (await res.json().catch(() => null)) as unknown;
     if (res.ok) return { providerMessageId: messageId(body) };

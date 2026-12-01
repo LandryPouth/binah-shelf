@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl";
 import { type FormEvent, useId, useRef, useState } from "react";
 import { TextField } from "@/components/auth/fields";
 import { resendConfirmation } from "@/lib/account-emails-client";
+import type { MyVerifiedPhone } from "@/lib/phone-verification-server";
 import { type ApplicationError, type ApplicationField, submitApplication } from "@/lib/shops-client";
 import { PhoneCodeStep } from "./phone-code-step";
 
@@ -24,7 +25,16 @@ const field = (form: HTMLFormElement, name: string) => {
  * and shows the pending state. An unconfirmed address cannot send (the API says 403): the
  * form says so first and offers « Renvoyer le lien ». Story 03-03 brings the full stepper.
  */
-export function ShopApplicationForm({ cities, emailConfirmed }: { cities: CityOption[]; emailConfirmed: boolean }) {
+export function ShopApplicationForm({
+  cities,
+  emailConfirmed,
+  verifiedPhone = null,
+}: {
+  cities: CityOption[];
+  emailConfirmed: boolean;
+  /** The number the account verified within 30 days: the step shows it verified (story 03-02). */
+  verifiedPhone?: MyVerifiedPhone;
+}) {
   const t = useTranslations("onboarding");
   const router = useRouter();
   const id = useId();
@@ -36,7 +46,7 @@ export function ShopApplicationForm({ cities, emailConfirmed }: { cities: CityOp
   const [attempt, setAttempt] = useState(0);
   const [resent, setResent] = useState<"idle" | "sending" | "sent" | "failed">("idle");
   // The shop's number once verified by WhatsApp code (story 03-02); the step restarts (`phoneStep`) when the API no longer takes it.
-  const [phone, setPhone] = useState<string | null>(null);
+  const [phone, setPhone] = useState<string | null>(verifiedPhone?.phone ?? null);
   const [phoneStep, setPhoneStep] = useState(0);
   const cityGroup = useRef<HTMLFieldSetElement>(null);
   const blocked = !emailConfirmed || formError === "emailNotConfirmed";
@@ -179,6 +189,9 @@ export function ShopApplicationForm({ cities, emailConfirmed }: { cities: CityOp
       <div data-phone-step className="border-t border-line pt-6">
         <PhoneCodeStep
           key={phoneStep}
+          // Restarted after a refusal (`phoneStep` > 0): the number must be verified again.
+          initialVerified={phoneStep === 0 ? verifiedPhone : null}
+          disabled={blocked}
           onVerified={(verified) => {
             setPhone(verified);
             if (verified && formError?.startsWith("phone")) setFormError(undefined);

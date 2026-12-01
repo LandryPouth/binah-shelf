@@ -34,3 +34,22 @@ export class PhoneVerifiedDto {
   @ApiProperty({ example: '+237 6•• •• •• 21' }) phoneMasked: string;
   @ApiProperty({ format: 'date-time' }) verifiedAt: string;
 }
+
+/** The account's own verified number: its owner typed it, so it is given back whole. */
+export class VerifiedPhoneDto {
+  @ApiProperty({ example: '+237699124021', description: 'E.164, sent with the application.' }) phone: string;
+  @ApiProperty({ example: '+237 6•• •• •• 21' }) phoneMasked: string;
+  @ApiProperty({ format: 'date-time' }) verifiedAt: string;
+}
+
+/** `GET /v1/phone-verifications`: the number this account verified within 30 days, if any. */
+export class MyPhoneDto {
+  @ApiProperty({ type: VerifiedPhoneDto, nullable: true }) verified: VerifiedPhoneDto | null;
+}
+
+/** « Être rappelé par l'équipe » recorded. */
+export class PhoneCallbackRequestedDto {
+  @ApiProperty({ example: '+237 6•• •• 00 00' }) phoneMasked: string;
+  @ApiProperty({ description: 'true when it replaced the request of another number made the same day' })
+  replaced: boolean;
+}

@@ -32,6 +32,10 @@ in-progress
 - [ ] (later) Read the « Rest of Africa » authentication rate in Meta's rate card (https://developers.facebook.com/docs/whatsapp/pricing) and record the cost per code for the pilot
 - [ ] (later) Try one code on a real phone with Meta's test number (recipient added in the app dashboard) and on the Android emulator (paste from WhatsApp, numeric keyboard)
 
+## Needs you
+
+- Retest the edited rollback down and up on `binah_e0302` (the guard refuses `DROP TABLE` without you): `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f apps/api/prisma/rollbacks/20261201190000_phone_verifications.down.sql`, then `pnpm --filter @binah/api exec prisma migrate deploy`. It destroys the dev database's codes and verifications (test data only); `migrate deploy` recreates the table empty.
+
 ## Result
 
 - API: `common/phone-messages` (the `PhoneCodeSender` adapter, `DevPhoneCodeSender`, `WhatsAppCloudCodeSender`, env selection), `phone-verification` (routes `POST /v1/phone-verifications`, `/check`, `/callback`; `PhoneVerifications` in `public/`), table `PhoneVerification` (migration `20261201190000_phone_verifications` + rollback, tested on `binah_e0302`: down then deploy again). `shops`: the application requires `phone`, verified by its owner within 30 days (409 `PHONE_NOT_VERIFIED`), never an approved shop's number of another account (409 `PHONE_IN_USE`), stored in `Store.phone` as E.164.
@@ -40,8 +44,20 @@ in-progress
 - Browser (`cdt`, servers on 4120/3120 started and stopped in one `heavy` run): at 390 and 1440, the number, the code step (masked number, WhatsApp note, six boxes, countdown), a wrong code (« Encore 2 essais. »), a pasted right code (« Votre numéro est vérifié. »), no WhatsApp (`…0000`), « Être rappelé par l'équipe » (one journal line), a dead code after 3 wrong tries, the hourly cap (« Réessayez dans 60 min »). The code field has `inputmode=numeric`, `autocomplete=one-time-code`. The API log held no full number (`grep` of the numbers used: 0) and only the dev sender's `[code]` lines. Screenshots in the session scratchpad, not committed.
 - Not done: the Android-emulator pass of criterion 7 (marked `[~]`, human to-do above).
 
+### Review round 1 (4 P2, 9 P3: all fixed)
+
+- `develop` merged in (story 06-06's `AccountDeletionHooks`, `ShelfItem`); generated files regenerated, not hand-merged.
+- P2 1: 5 codes an hour per number, every account together (`numberDecision`, second advisory lock per number, 429 `NUMBER_TOO_MANY_CODES`); a code and a callback need a confirmed email (403 `EMAIL_NOT_CONFIRMED`). Residual cost risk in plan.md Decisions.
+- P2 2: a successful send kills only codes created before it; `now` read after the locks.
+- P2 3: `AccountDeletionHooks` hook (`PhoneVerificationService.forgetAccount`), daily job `phone-verification-cleanup` (unverified > 24 h, verified > 30 days).
+- P2 4: approval re-checks the number in its transaction (409 `PHONE_IN_USE`, nothing changed) and the partial unique index `Store_phone_approved_key` settles two approvals at once (P2002 → 409).
+- P3: per-route IP variables; `src/app\.module` exemption removed; index `(phoneE164, createdAt)` replaces `(phoneE164, verifiedAt)`; `check` reads the latest *sent* code (`sentAt`), failures kept with `failure`; a timeout is `PROVIDER_TIMEOUT` and counts; callback gated (confirmed email, a failed send to that number in 24 h, 409 `CALLBACK_NOT_NEEDED`, another number replaces with a new journal line and `replaced: true`); Entrée never resends a refused code; `GET /v1/phone-verifications` and the step shown verified after a reload, disabled while the email is unconfirmed; « Les cases se vident au prochain chiffre tapé. » restored.
+- Red → green: `code-rules.spec.ts` (`numberDecision`, `countsAgainstLimits`, `purgeCutoffs`: not exported, red), `whatsapp-cloud-code-sender.spec.ts` (timeout expected `PROVIDER_TIMEOUT`, got `PROVIDER_UNAVAILABLE`), phone e2e (`sends that finish out of order` and `the live code keeps working while a new send is in flight`: 410 instead of 200; the GET, cap, gate, callback, deletion and cleanup tests failed on the old code), `shops.e2e-spec.ts` (`two pending applications with one number`, `two approvals at once`: 500 instead of 409), web `phone-code.test.tsx` (5 red: hint copy, Entrée, initial verified, disabled, callback replaced / not needed, lib mapping) and `onboarding.test.tsx`; all green after the fixes.
+- Browser recheck at 390 (`cdt`, own tab opened and closed by the script, servers on 4120/3120 in one `heavy` run): a wrong code shows « Encore 2 essais. » and « Les cases se vident au prochain chiffre tapé. »; Entrée on it sent no request (API log: one 422, then the right code's 200); after a reload the step reads « Votre numéro est vérifié. » from `GET /v1/phone-verifications`, with no code asked (one `POST` in the log). No full number in the API log.
+- Migration: `20261201190000_phone_verifications` edited (not merged yet): `sentAt`, `failure` (CHECK), `PhoneVerification_sent_or_failed`, the new index, `Store_phone_approved_key`; rollback drops the Store index too. On `binah_e0302` and `binah_e0302_test` the already-applied first version was brought level by an additive script (columns, CHECKs, indexes), then `migrate deploy` (06-06's `shelf_items`). The down-and-up retest of the edited rollback was **not** run: the harness guard refuses `DROP TABLE` without the human (see Needs you).
+
 ### Rollback Notes
 
-- Revert the story's commits; then on each database where the migration ran: `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f apps/api/prisma/rollbacks/20261201190000_phone_verifications.down.sql` (drops `PhoneVerification` and forgets the migration; tested on `binah_e0302`). Lossy: every code and verification goes; applications already sent keep `Store.phone`.
-- Config: the API reads `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_TEMPLATE_NAME`, `PHONE_CODE_PEPPER`, `PHONE_CODE_IP_LIMIT`; after a revert they are ignored.
+- Revert the story's commits; then on each database where the migration ran: `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f apps/api/prisma/rollbacks/20261201190000_phone_verifications.down.sql` (drops `Store_phone_approved_key` and `PhoneVerification`, forgets the migration; the first version was tested on `binah_e0302`, the review-1 version awaits the human's go for `DROP TABLE`). Lossy: every code and verification goes; applications already sent keep `Store.phone`.
+- Config: the API reads `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_TEMPLATE_NAME`, `PHONE_CODE_PEPPER`, `PHONE_CODE_IP_LIMIT_ISSUE` / `_CHECK` / `_CALLBACK`; after a revert they are ignored.
 - Web: after a revert the 03-01 form sends no phone, which matches the reverted API.

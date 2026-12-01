@@ -17,7 +17,9 @@ export default defineConfig({
       // The suite signs in many times from one address within a minute.
       LOGIN_IP_LIMIT: '1000',
       // The suite asks and types many phone codes from one address (per-account limits still apply).
-      PHONE_CODE_IP_LIMIT: '1000',
+      PHONE_CODE_IP_LIMIT_ISSUE: '1000',
+      PHONE_CODE_IP_LIMIT_CHECK: '1000',
+      PHONE_CODE_IP_LIMIT_CALLBACK: '1000',
       // Never a real email from a test, even with a key in apps/api/.env: the dev sink, or a fake.
       RESEND_API_KEY: '',
       // No Google or Facebook keys from apps/api/.env: tests that need a provider configure a fake one.

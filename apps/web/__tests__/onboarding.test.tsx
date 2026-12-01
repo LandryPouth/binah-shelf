@@ -56,6 +56,8 @@ const APPLICATION = {
 
 beforeEach(() => {
   for (const key of Object.keys(answers)) delete answers[key];
+  // No number verified yet, unless a test says so (story 03-02).
+  answers["/v1/phone-verifications"] = { status: 200, data: { verified: null } };
   calls.length = 0;
   refresh.mockReset();
   SessionRefresh.mockClear();
@@ -111,6 +113,28 @@ describe("/sell/onboarding: three states", () => {
     expect(screen.getByText(/Confirmez votre adresse email pour envoyer la demande/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Renvoyer le lien" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Envoyer la demande" })).toBeDisabled();
+    // No WhatsApp code either until the email is confirmed (review 1 of 03-02).
+    expect(screen.getByText("Confirmez d’abord votre adresse email : le code part ensuite sur WhatsApp.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Recevoir le code sur WhatsApp" })).toBeDisabled();
+  });
+
+  it("a number verified within 30 days: shown verified after a reload, and sent with the application (review 1 of 03-02)", async () => {
+    answers["/v1/shop-application"] = { status: 404 };
+    answers["/v1/phone-verifications"] = {
+      status: 200,
+      data: { verified: { phone: "+237699124021", phoneMasked: "+237 6•• •• •• 21", verifiedAt: "2026-12-01T09:00:00.000Z" } },
+    };
+    renderWithIntl(await OnboardingPage());
+    expect(screen.getByRole("heading", { name: "Votre numéro est vérifié." })).toBeInTheDocument();
+    expect(calls).toContain("/v1/phone-verifications");
+    const send = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(null, { status: 201 }));
+    fireEvent.change(screen.getByLabelText("Nom de la boutique"), { target: { value: "Page Neuve" } });
+    fireEvent.click(screen.getByRole("radio", { name: "Yaoundé" }));
+    fireEvent.change(screen.getByLabelText("Quartier"), { target: { value: "Bastos" } });
+    fireEvent.click(screen.getByRole("button", { name: "Envoyer la demande" }));
+    await waitFor(() => expect(send).toHaveBeenCalled());
+    expect(JSON.parse(send.mock.calls[0]![1]!.body as string)).toMatchObject({ phone: "+237699124021" });
+    send.mockRestore();
   });
 
   it("« Renvoyer le lien » waits while it runs (one link per tap) and announces a failure", async () => {

@@ -42,9 +42,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function renderStep() {
+function renderStep(props: Partial<Parameters<typeof PhoneCodeStep>[0]> = {}) {
   const onVerified = vi.fn();
-  renderWithIntl(<PhoneCodeStep onVerified={onVerified} />);
+  renderWithIntl(<PhoneCodeStep onVerified={onVerified} {...props} />);
   return onVerified;
 }
 
@@ -100,7 +100,7 @@ describe("the WhatsApp code step (boards Code-whatsapp*)", () => {
     expect(screen.getByLabelText("Numéro (+237)")).toHaveFocus();
   });
 
-  it("a wrong code: « Encore N essais. », the boxes empty at the next digit; Entrée checks on desktop", async () => {
+  it("a wrong code: « Encore N essais. », the boxes empty at the next digit; Entrée never resends the refused code", async () => {
     replies["/api/v1/phone-verifications"] = [sent()];
     replies["/api/v1/phone-verifications/check"] = [refused(422, "CODE_INVALID", { attemptsLeft: 2 }), refused(422, "CODE_INVALID", { attemptsLeft: 1 })];
     renderStep();
@@ -108,15 +108,46 @@ describe("the WhatsApp code step (boards Code-whatsapp*)", () => {
     fireEvent.change(await screen.findByLabelText("Code à 6 chiffres"), { target: { value: "471903" } });
     expect(await screen.findByRole("alert")).toHaveTextContent("Ce code ne correspond pas. Encore 2 essais.");
     expect(screen.getByText("Code faux")).toBeInTheDocument();
+    // The board's line under the boxes (review 1).
+    expect(screen.getByText("Les cases se vident au prochain chiffre tapé.")).toBeInTheDocument();
     expect(codeField()).toHaveAttribute("aria-invalid", "true");
-    // The next digit typed starts a new code.
+    // Entrée on the refused code sends nothing (review 1).
+    fireEvent.keyDown(codeField(), { key: "Enter" });
+    // The next digit typed empties the boxes and starts a new code.
     fireEvent.change(codeField(), { target: { value: "4719035" } });
     expect(codeField()).toHaveValue("5");
+    expect(codeField()).not.toHaveAttribute("aria-invalid");
     fireEvent.change(codeField(), { target: { value: "512345" } });
     expect(await screen.findByText("Ce code ne correspond pas. Encore 1 essai.")).toBeInTheDocument();
-    // Entrée on six digits checks again.
     fireEvent.keyDown(codeField(), { key: "Enter" });
-    await waitFor(() => expect(calls.filter((c) => c.path.endsWith("/check"))).toHaveLength(3));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(calls.filter((c) => c.path.endsWith("/check")).map((c) => c.body)).toEqual([{ code: "471903" }, { code: "512345" }]);
+  });
+
+  it("Entrée checks six digits again when the last check did not answer", async () => {
+    replies["/api/v1/phone-verifications"] = [sent()];
+    replies["/api/v1/phone-verifications/check"] = [{ status: 500 }, { status: 200, body: { phoneMasked: MASKED, verifiedAt: new Date().toISOString() } }];
+    renderStep();
+    await askCode();
+    fireEvent.change(await screen.findByLabelText("Code à 6 chiffres"), { target: { value: "471903" } });
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Ça n’a pas marché. Réessayez."));
+    fireEvent.keyDown(codeField(), { key: "Enter" });
+    expect(await screen.findByRole("heading", { name: "Votre numéro est vérifié." })).toBeInTheDocument();
+  });
+
+  it("a number verified earlier (reload) shows verified at once, without a code (review 1)", () => {
+    renderStep({ initialVerified: { phone: "+237699124021", phoneMasked: MASKED } });
+    expect(screen.getByRole("heading", { name: "Votre numéro est vérifié." })).toBeInTheDocument();
+    expect(screen.getByText(MASKED)).toBeInTheDocument();
+    expect(calls).toHaveLength(0);
+  });
+
+  it("an unconfirmed email: the step says why and sends nothing (review 1)", () => {
+    renderStep({ disabled: true });
+    expect(screen.getByText("Confirmez d’abord votre adresse email : le code part ensuite sur WhatsApp.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Numéro (+237)")).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Recevoir le code sur WhatsApp" })).toBeDisabled();
+    expect(calls).toHaveLength(0);
   });
 
   it("a dead code (expired, 3 tries): « Ce code ne marche plus. », a new code or another number", async () => {
@@ -144,7 +175,7 @@ describe("the WhatsApp code step (boards Code-whatsapp*)", () => {
 
   it("no WhatsApp on the number: another number, or « Être rappelé par l’équipe » once", async () => {
     replies["/api/v1/phone-verifications"] = [refused(422, "PHONE_NOT_ON_WHATSAPP")];
-    replies["/api/v1/phone-verifications/callback"] = [{ status: 204 }];
+    replies["/api/v1/phone-verifications/callback"] = [{ status: 200, body: { phoneMasked: "+237 6•• •• •• 21", replaced: false } }];
     renderStep();
     await askCode();
     expect(await screen.findByRole("heading", { name: "Ce numéro n’a pas WhatsApp." })).toBeInTheDocument();
@@ -154,6 +185,22 @@ describe("the WhatsApp code step (boards Code-whatsapp*)", () => {
     expect(calls.at(-1)).toEqual({ path: "/api/v1/phone-verifications/callback", body: { phone: "+237699124021" } });
     fireEvent.click(screen.getByRole("button", { name: "Utiliser un autre numéro" }));
     expect(screen.getByLabelText("Numéro (+237)")).toBeInTheDocument();
+  });
+
+  it("« Être rappelé »: another number the same day replaces the first, and says so; a refused request says why (review 1)", async () => {
+    replies["/api/v1/phone-verifications"] = [refused(422, "PHONE_NOT_ON_WHATSAPP"), refused(422, "PHONE_NOT_ON_WHATSAPP")];
+    replies["/api/v1/phone-verifications/callback"] = [
+      { status: 200, body: { phoneMasked: "+237 6•• •• •• 21", replaced: true } },
+      refused(409, "CALLBACK_NOT_NEEDED"),
+    ];
+    renderStep();
+    await askCode();
+    fireEvent.click(await screen.findByRole("button", { name: "Être rappelé par l’équipe" }));
+    expect(await screen.findByText("Demande mise à jour : l’équipe vous rappelle sous 24 h à ce numéro.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Utiliser un autre numéro" }));
+    await askCode("6 99 12 40 22");
+    fireEvent.click(await screen.findByRole("button", { name: "Être rappelé par l’équipe" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Le rappel sert quand WhatsApp n’a pas pu remettre le code. Utilisez un autre numéro.");
   });
 
   it("WhatsApp down: a toast « Réessayez dans un instant. », the number kept", async () => {
@@ -217,7 +264,15 @@ describe("lib/phone-verification", () => {
       attemptsLeft: 1,
     });
     expect(await checkCode("123456", reply(410))).toEqual({ ok: false, error: "dead" });
-    expect(await requestCallback("nope", reply(204))).toBe(false);
-    expect(await requestCallback("699124021", reply(204))).toBe(true);
+    expect(await requestCode("699124021", reply(403, { error: { code: "EMAIL_NOT_CONFIRMED" } }))).toMatchObject({ error: "emailNotConfirmed" });
+    expect(await requestCode("699124021", reply(429, { error: { code: "NUMBER_TOO_MANY_CODES", details: { retryAfter: 600 } } }))).toEqual({
+      ok: false,
+      error: "numberTooManyCodes",
+      retryAfter: 600,
+    });
+    expect(await requestCallback("nope", reply(200))).toEqual({ ok: false, error: "phoneInvalid" });
+    expect(await requestCallback("699124021", reply(200, { phoneMasked: "x", replaced: true }))).toEqual({ ok: true, replaced: true });
+    expect(await requestCallback("699124021", reply(409, { error: { code: "CALLBACK_NOT_NEEDED" } }))).toEqual({ ok: false, error: "callbackNotNeeded" });
+    expect(await requestCallback("699124021", reply(403, { error: { code: "EMAIL_NOT_CONFIRMED" } }))).toEqual({ ok: false, error: "emailNotConfirmed" });
   });
 });

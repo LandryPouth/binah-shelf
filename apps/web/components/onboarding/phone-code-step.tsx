@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { TextField } from "@/components/auth/fields";
-import { checkCode, type RequestError, requestCallback, requestCode } from "@/lib/phone-verification";
+import { type CallbackOutcome, checkCode, type RequestError, requestCallback, requestCode } from "@/lib/phone-verification";
 import { CodeBoxes } from "./code-boxes";
 
 type Stage =
@@ -54,15 +54,28 @@ function WhatsAppIcon() {
  * The shop's number verified by a WhatsApp code (story 03-02, boards Code-whatsapp,
  * Code-whatsapp-mobile, Code-whatsapp-etats-mobile): the number, then six boxes checked at the
  * 6th digit, « Renvoyer » after a countdown, and the failure states (wrong code, dead code, no
- * WhatsApp). `onVerified` gets the verified E.164 number, or null when it is changed. Story 03-06
- * adds the delivery statuses; story 03-03 mounts it in its stepper.
+ * WhatsApp). `onVerified` gets the verified E.164 number, or null when it is changed.
+ * `initialVerified`: the number the account verified within 30 days (`GET /v1/phone-verifications`),
+ * shown verified after a reload without spending a code. `disabled`: the email is not confirmed
+ * yet, so no code can leave (the API says 403). Story 03-06 adds the delivery statuses; story
+ * 03-03 mounts it in its stepper.
  */
-export function PhoneCodeStep({ onVerified }: { onVerified: (phoneE164: string | null) => void }) {
+export function PhoneCodeStep({
+  onVerified,
+  initialVerified = null,
+  disabled = false,
+}: {
+  onVerified: (phoneE164: string | null) => void;
+  initialVerified?: { phone: string; phoneMasked: string } | null;
+  disabled?: boolean;
+}) {
   const t = useTranslations("phoneCode");
   const router = useRouter();
   const id = useId();
-  const [stage, setStage] = useState<Stage>({ kind: "number" });
-  const [phone, setPhone] = useState("");
+  const [stage, setStage] = useState<Stage>(
+    initialVerified ? { kind: "verified", phoneMasked: initialVerified.phoneMasked } : { kind: "number" },
+  );
+  const [phone, setPhone] = useState(initialVerified?.phone ?? "");
   const [phoneError, setPhoneError] = useState<RequestError>();
   const [code, setCode] = useState("");
   const [wrong, setWrong] = useState<number>();
@@ -70,7 +83,7 @@ export function PhoneCodeStep({ onVerified }: { onVerified: (phoneE164: string |
   const [refused, setRefused] = useState(false);
   const [busy, setBusy] = useState(false);
   const [limitNote, setLimitNote] = useState<string>();
-  const [callback, setCallback] = useState<"idle" | "sending" | "sent" | "failed">("idle");
+  const [callback, setCallback] = useState<"idle" | "sending" | CallbackOutcome>("idle");
   const phoneInput = useRef<HTMLInputElement>(null);
   const codeInput = useRef<HTMLInputElement>(null);
   const resendIn = useSecondsUntil(stage.kind === "code" ? stage.resendAfter : null);
@@ -120,7 +133,8 @@ export function PhoneCodeStep({ onVerified }: { onVerified: (phoneE164: string |
         toast.error(t("errors.providerDown"));
         break;
       case "tooManyCodes":
-        setLimitNote(t("errors.tooManyCodes", { minutes: Math.max(1, Math.ceil((outcome.retryAfter ?? 3600) / 60)) }));
+      case "numberTooManyCodes":
+        setLimitNote(t(`errors.${outcome.error}`, { minutes: Math.max(1, Math.ceil((outcome.retryAfter ?? 3600) / 60)) }));
         break;
       case "resendTooSoon":
         setLimitNote(t("errors.resendTooSoon", { seconds: outcome.retryAfter ?? PHONE_CODE_RULES.resendAfterSeconds }));
@@ -178,7 +192,9 @@ export function PhoneCodeStep({ onVerified }: { onVerified: (phoneE164: string |
   async function askCallback() {
     if (callback === "sending") return;
     setCallback("sending");
-    setCallback((await requestCallback(phone)) ? "sent" : "failed");
+    const outcome = await requestCallback(phone);
+    if (!outcome.ok && outcome.error === "signedOut") router.refresh();
+    setCallback(outcome);
   }
 
   const phoneErrorId = `${id}-phone-error`;
@@ -214,6 +230,7 @@ export function PhoneCodeStep({ onVerified }: { onVerified: (phoneE164: string |
             {t("number.title")}
           </h2>
           <p className="text-[14px] text-ink-2">{t("number.lead")}</p>
+          {disabled && <p className="text-[14px] text-ink">{t("number.emailFirst")}</p>}
         </div>
         <div className="flex flex-col gap-3 desktop:flex-row desktop:items-end">
           <div className="desktop:w-[300px]">
@@ -237,13 +254,14 @@ export function PhoneCodeStep({ onVerified }: { onVerified: (phoneE164: string |
               }}
               invalid={Boolean(phoneError)}
               describedBy={phoneErrorId}
+              disabled={disabled}
             />
           </div>
           <Button
             type="button"
             variant="ink"
             className="h-12 px-5 text-[14.5px]"
-            disabled={busy}
+            disabled={busy || disabled}
             aria-busy={busy || undefined}
             onClick={onNumber}
           >
@@ -279,9 +297,9 @@ export function PhoneCodeStep({ onVerified }: { onVerified: (phoneE164: string |
           <Button type="button" variant="ink" className="h-12 text-[14.5px]" onClick={changeNumber}>
             {t("noWhatsApp.otherNumber")}
           </Button>
-          {callback === "sent" ? (
+          {typeof callback === "object" && callback.ok ? (
             <p aria-live="polite" className="text-[14px] text-ink">
-              {t("noWhatsApp.callbackSent")}
+              {callback.replaced ? t("noWhatsApp.callbackReplaced") : t("noWhatsApp.callbackSent")}
             </p>
           ) : (
             <Button
@@ -295,9 +313,9 @@ export function PhoneCodeStep({ onVerified }: { onVerified: (phoneE164: string |
               {t("noWhatsApp.callback")}
             </Button>
           )}
-          {callback === "failed" && (
+          {typeof callback === "object" && !callback.ok && callback.error !== "signedOut" && (
             <p role="alert" className="text-[13px] text-danger">
-              {t("errors.failed")}
+              {t(`errors.${callback.error}`)}
             </p>
           )}
         </div>
@@ -372,9 +390,12 @@ export function PhoneCodeStep({ onVerified }: { onVerified: (phoneE164: string |
           <span className="hidden desktop:inline">{t("code.validEnter")}</span>
         </p>
       ) : (
-        <p id={messageId} role="alert" className="text-[13.5px] text-danger">
-          {t("code.wrong", { count: wrong })}
-        </p>
+        <div id={messageId} className="flex flex-col gap-1">
+          <p role="alert" className="text-[13.5px] text-danger">
+            {t("code.wrong", { count: wrong })}
+          </p>
+          {refused && <p className="text-[13.5px] text-muted">{t("code.wrongHint")}</p>}
+        </div>
       )}
       <p className="mt-3 text-[14px] text-muted">{t("code.notReceived")}</p>
       <div className="flex flex-wrap gap-2.5">

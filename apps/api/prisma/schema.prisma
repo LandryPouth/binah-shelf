@@ -1,6 +1,8 @@
 // Schéma Binah Shelf. Montants en XAF entiers, jamais de décimaux.
 generator client {
-  provider = "prisma-client"
+  provider        = "prisma-client"
+  /// Store_phone_approved_key (story 03-02): one approved shop per number.
+  previewFeatures = ["partialIndexes"]
   output   = "../src/generated/prisma"
 }
 
@@ -45,6 +47,8 @@ model Store {
   phone        String?
 
   @@index([status, submittedAt])
+  /// One approved shop per number (story 03-02): the last word at approval, and the PHONE_IN_USE lookup.
+  @@unique([phone], map: "Store_phone_approved_key", where: raw("\"status\" = 'APPROVED'"))
 }
 
 /// Where a shop stands in its review (story 03-01; refusal and changes in 03-04).
@@ -174,6 +178,8 @@ model Listing {
   photoUrl  String?
   createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
+  /// The readers keeping this copy (story 06-06); deleted with it.
+  keptBy    ShelfItem[]
 
   @@index([bookId])
   @@index([storeId])
@@ -207,6 +213,8 @@ model User {
   store                Store?              @relation("StoreOwner")
   reviewedStores       Store[]             @relation("StoreReviewer")
   phoneVerifications   PhoneVerification[]
+  /// Owned by the `shelf` module (story 06-06): identity never reads it.
+  shelfItems           ShelfItem[]
 }
 
 /// Les services de connexion proposés (story 02-05).
@@ -286,8 +294,9 @@ model RefreshToken {
 }
 
 /// A 6-digit code sent on WhatsApp to prove an account holds a phone number (story 03-02).
-/// Only the code's peppered hash is stored. Rows are kept (dead once replaced) so the hourly
-/// limit counts them; a code Meta never accepted for lack of service is deleted.
+/// Only the code's peppered hash is stored. Rows are kept (dead once replaced) so the limits
+/// count them; the daily cleanup deletes unverified rows after 24 h, verified ones after 30 days,
+/// and an account's rows go with its deletion (AccountDeletionHooks).
 model PhoneVerification {
   id                String    @id @default(uuid()) @db.Uuid
   userId            String    @db.Uuid
@@ -304,7 +313,27 @@ model PhoneVerification {
   consumedAt        DateTime?
   createdAt         DateTime  @default(now())
   verifiedAt        DateTime?
+  /// When the provider accepted the message: only a sent code can be typed.
+  sentAt            DateTime?
+  /// Why the send failed, a PhoneDeliveryCode (CHECK PhoneVerification_failure); null while
+  /// sending or once sent. PROVIDER_UNAVAILABLE and PROVIDER_REFUSED do not count against the limits.
+  failure           String?
 
   @@index([userId, createdAt])
-  @@index([phoneE164, verifiedAt])
+  /// The 5-an-hour cap per number, every account together.
+  @@index([phoneE164, createdAt])
+}
+
+/// A copy a reader keeps aside on « Mon étagère » (story 06-06): one shop's listing, not
+/// the book. Read and written only by the `shelf` module, always keyed on the session's
+/// user. At most 500 per reader (`SHELF_MAX`, checked under a per-reader lock).
+model ShelfItem {
+  userId    String   @db.Uuid
+  listingId String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listing   Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([userId, listingId])
+  @@index([listingId])
 }

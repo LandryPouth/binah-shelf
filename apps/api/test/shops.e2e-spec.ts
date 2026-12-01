@@ -224,6 +224,38 @@ describe('shops (story 03-01): apply, approve, publish', () => {
     expect(await prisma.store.count({ where: { ownerId: second.id } })).toBe(0);
   });
 
+  it('two pending applications with one number: the second approval is 409 PHONE_IN_USE and changes nothing (review 1)', async () => {
+    const admin = await account('phone-desk', { role: 'ADMIN' });
+    const first = await account('phone-first');
+    const second = await account('phone-again');
+    await verify(second.id, first.phone);
+    const one = (await apply(first.cookie, { name: shopName('Une'), city: 'YAOUNDE', district: 'Bastos' }).expect(201)).body as Application;
+    const two = (await apply(second.cookie, { name: shopName('Deux'), city: 'DOUALA', district: 'Akwa', phone: first.phone }).expect(201))
+      .body as Application;
+    await http().post(`/v1/admin/shop-applications/${one.id}/approve`).set('Cookie', admin.cookie).expect(200);
+    const res = await http().post(`/v1/admin/shop-applications/${two.id}/approve`).set('Cookie', admin.cookie).expect(409);
+    expect(res.body.error.code).toBe('PHONE_IN_USE');
+    expect((await prisma.store.findUniqueOrThrow({ where: { id: two.id } })).status).toBe('PENDING');
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: second.id } })).role).toBe('READER');
+    expect(await prisma.auditEntry.count({ where: { subjectId: two.id } })).toBe(0);
+  });
+
+  it('two approvals at once of two shops with one number: one wins, the other is 409 PHONE_IN_USE (review 1)', async () => {
+    const admin = await account('phone-race-desk', { role: 'ADMIN' });
+    const first = await account('phone-race-a');
+    const second = await account('phone-race-b');
+    await verify(second.id, first.phone);
+    const one = (await apply(first.cookie, { name: shopName('Course A'), city: 'YAOUNDE', district: 'Bastos' }).expect(201)).body as Application;
+    const two = (await apply(second.cookie, { name: shopName('Course B'), city: 'DOUALA', district: 'Akwa', phone: first.phone }).expect(201))
+      .body as Application;
+    const answers = await Promise.all(
+      [one.id, two.id].map((id) => http().post(`/v1/admin/shop-applications/${id}/approve`).set('Cookie', admin.cookie)),
+    );
+    expect(answers.map((r) => r.status).sort((a, b) => a - b)).toEqual([200, 409]);
+    expect(answers.find((r) => r.status === 409)!.body.error.code).toBe('PHONE_IN_USE');
+    expect(await prisma.store.count({ where: { phone: first.phone, status: 'APPROVED' } })).toBe(1);
+  });
+
   it('an unconfirmed email cannot apply', async () => {
     const reader = await account('unconfirmed', { confirmed: false });
     const res = await apply(reader.cookie, { name: shopName('Pas Confirmé'), city: 'YAOUNDE', district: 'Bastos' }).expect(403);

@@ -12,10 +12,18 @@ export const MAX_ATTEMPTS = 3;
 /** 3 codes an hour per account. */
 export const CODES_PER_HOUR = 3;
 export const HOUR_MS = 3600_000;
+/**
+ * 5 codes an hour to one number, every account together: a number cannot be flooded (nor
+ * Meta billed for it) by opening accounts (review 1).
+ */
+export const CODES_PER_NUMBER_PER_HOUR = 5;
 /** « Renvoyer » to the same number after 60 s. */
 export const RESEND_AFTER_MS = 60_000;
 /** A verification counts for an application during 30 days. */
 export const VERIFIED_FOR_MS = 30 * 24 * HOUR_MS;
+
+/** The limits read the last hour, the callback the last 24 h: unverified rows live that long. */
+export const UNVERIFIED_KEPT_MS = 24 * HOUR_MS;
 
 /** Only for development and tests: production refuses to start without its own pepper. */
 const DEV_PEPPER = 'binah-dev-only-phone-code-pepper-never-in-production';
@@ -78,7 +86,7 @@ export function codeState(row: CodeRow | null, now: Date): 'live' | 'dead' {
 
 export type IssueDecision =
   | { ok: true }
-  | { ok: false; reason: 'hourly' | 'resend'; retryAfterMs: number };
+  | { ok: false; reason: 'hourly' | 'resend' | 'number'; retryAfterMs: number };
 
 /**
  * May the account have a new code for `phoneE164`? `recent` are its codes sent (or being
@@ -104,4 +112,38 @@ export function issueDecision(
   if (lastSame && t - lastSame.at < RESEND_AFTER_MS)
     return { ok: false, reason: 'resend', retryAfterMs: lastSame.at + RESEND_AFTER_MS - t };
   return { ok: true };
+}
+
+/**
+ * May `phoneE164` get one more code? `recent` are the codes counted for that number, every
+ * account together, in the last hour or more.
+ */
+export function numberDecision(recent: readonly { createdAt: Date }[], now: Date): IssueDecision {
+  const t = now.getTime();
+  const inHour = recent
+    .map((r) => r.createdAt.getTime())
+    .filter((at) => at > t - HOUR_MS)
+    .sort((a, b) => a - b);
+  if (inHour.length < CODES_PER_NUMBER_PER_HOUR) return { ok: true };
+  const oldestCounted = inHour[inHour.length - CODES_PER_NUMBER_PER_HOUR]!;
+  return { ok: false, reason: 'number', retryAfterMs: oldestCounted + HOUR_MS - t };
+}
+
+/**
+ * Failures that cost nothing: the provider clearly refused or was unreachable, so no message
+ * left. Every other send counts against the limits, a timeout included (it may have arrived).
+ */
+export const UNCOUNTED_FAILURES = ['PROVIDER_UNAVAILABLE', 'PROVIDER_REFUSED'] as const;
+
+/** Whether a send that ended with `failure` (null: sent, or still being sent) counts against the limits. */
+export function countsAgainstLimits(failure: string | null): boolean {
+  return !(UNCOUNTED_FAILURES as readonly string[]).includes(failure ?? '');
+}
+
+/** The daily cleanup: unverified codes older than 24 h, verifications older than 30 days. */
+export function purgeCutoffs(now: Date): { unverifiedBefore: Date; verifiedBefore: Date } {
+  return {
+    unverifiedBefore: new Date(now.getTime() - UNVERIFIED_KEPT_MS),
+    verifiedBefore: new Date(now.getTime() - VERIFIED_FOR_MS),
+  };
 }

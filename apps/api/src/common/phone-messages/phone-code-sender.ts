@@ -1,5 +1,13 @@
-/** Stable reasons a code was not delivered: safe to log and to map to an API answer. */
-export type PhoneDeliveryCode = 'NOT_ON_WHATSAPP' | 'INVALID_NUMBER' | 'PROVIDER_UNAVAILABLE' | 'PROVIDER_REFUSED';
+/**
+ * Stable reasons a code was not delivered: safe to log and to map to an API answer.
+ * `PROVIDER_TIMEOUT`: no answer in time, so the message may still have been delivered.
+ */
+export type PhoneDeliveryCode =
+  | 'NOT_ON_WHATSAPP'
+  | 'INVALID_NUMBER'
+  | 'PROVIDER_UNAVAILABLE'
+  | 'PROVIDER_REFUSED'
+  | 'PROVIDER_TIMEOUT';
 
 /** What the provider said when it accepted the message. */
 export interface SentCode {

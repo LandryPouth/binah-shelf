@@ -1,6 +1,7 @@
 import {
   CODE_TTL_MS,
   CODES_PER_HOUR,
+  CODES_PER_NUMBER_PER_HOUR,
   MAX_ATTEMPTS,
   RESEND_AFTER_MS,
   VERIFIED_FOR_MS,
@@ -8,7 +9,10 @@ import {
   codesMatch,
   generateCode,
   hashCode,
+  countsAgainstLimits,
   issueDecision,
+  numberDecision,
+  purgeCutoffs,
   phoneCodePepper,
 } from './code-rules.js';
 
@@ -113,5 +117,34 @@ describe('issueDecision', () => {
   it('the hourly limit wins over the resend delay', () => {
     const recent = [ago(40 * 60_000), ago(30 * 60_000), ago(10_000)].map((createdAt) => ({ createdAt, phoneE164: phone }));
     expect(issueDecision(recent, phone, now)).toMatchObject({ ok: false, reason: 'hourly' });
+  });
+});
+
+describe('numberDecision: codes to one number, every account together (review 1)', () => {
+  const at = (...minutes: number[]) => minutes.map((m) => ({ createdAt: ago(m * 60_000) }));
+
+  it('5 codes an hour to one number, then wait until the oldest leaves the hour', () => {
+    expect(CODES_PER_NUMBER_PER_HOUR).toBe(5);
+    expect(numberDecision(at(50, 40, 30, 20), now)).toEqual({ ok: true });
+    expect(numberDecision(at(50, 40, 30, 20, 10), now)).toEqual({ ok: false, reason: 'number', retryAfterMs: 10 * 60_000 });
+    expect(numberDecision(at(70, 40, 30, 20, 10), now)).toEqual({ ok: true });
+  });
+});
+
+describe('countsAgainstLimits: what a send costs (review 1)', () => {
+  it('a sent, pending, number-refused or timed-out send counts; a provider that clearly refused does not', () => {
+    expect(countsAgainstLimits(null)).toBe(true);
+    expect(countsAgainstLimits('NOT_ON_WHATSAPP')).toBe(true);
+    expect(countsAgainstLimits('INVALID_NUMBER')).toBe(true);
+    // The code may have arrived: Meta did not answer in time.
+    expect(countsAgainstLimits('PROVIDER_TIMEOUT')).toBe(true);
+    expect(countsAgainstLimits('PROVIDER_UNAVAILABLE')).toBe(false);
+    expect(countsAgainstLimits('PROVIDER_REFUSED')).toBe(false);
+  });
+});
+
+describe('purgeCutoffs: what the daily job deletes (review 1)', () => {
+  it('unverified codes once the limits and the callback no longer read them (24 h), verifications past 30 days', () => {
+    expect(purgeCutoffs(now)).toEqual({ unverifiedBefore: ago(24 * 3600_000), verifiedBefore: ago(VERIFIED_FOR_MS) });
   });
 });

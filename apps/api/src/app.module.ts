@@ -14,6 +14,7 @@ import { IdentityModule } from './identity/identity.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { PhoneVerificationModule } from './phone-verification/public/index.js';
 import { SellerModule } from './seller/seller.module.js';
+import { ShelfModule } from './shelf/shelf.module.js';
 import { ShopsModule } from './shops/shops.module.js';
 
 @Module({
@@ -34,6 +35,7 @@ import { ShopsModule } from './shops/shops.module.js';
     HealthModule,
     CatalogModule,
     IdentityModule,
+    ShelfModule,
     PhoneVerificationModule,
     ShopsModule,
     SellerModule,

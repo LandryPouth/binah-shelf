@@ -1,0 +1,80 @@
+{
+  "generatedAt": "2026-12-01T20:21:18.866Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-06-06-my-shelf",
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "provenance": {
+    "capturedAt": "2026-12-01T20:21:18.866Z",
+    "git": {
+      "commit": "e394407608b457b0765acce08b412eaf47f5af96",
+      "shortCommit": "e394407",
+      "branch": "story-06-06-my-shelf",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "3332dffc4b9dd74bfa23ed159e9f4e3ffc0b0154"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-06-discovery/story-06-06-my-shelf",
+  "diffBase": {
+    "ref": "story-06-02-filter-and-sort-results",
+    "mergeBase": "e5468c2a197f0f7feaa36d27cff53bb82c338dd0",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "auth",
+      "permission",
+      "secret",
+      "password",
+      "migration",
+      "database",
+      "private data"
+    ],
+    "matchedPaths": [
+      "apps/api/prisma/migrations/20261201180000_launch_cities/migration.sql",
+      "apps/api/prisma/migrations/20261201183000_shelf_items/migration.sql",
+      "apps/api/prisma/schema.prisma"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/prisma/migrations/20261201180000_launch_cities/migration.sql, apps/api/prisma/migrations/20261201183000_shelf_items/migration.sql, apps/api/prisma/schema.prisma."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "- Files: `apps/api/src/shelf/*`, `apps/api/src/catalog/{catalog-copies.service,catalog.module,in-stock-copies}.ts`, `apps/api/src/app.module.ts`, `apps/api/prisma/schema.prisma` + migration, `.dependency-cruiser.cjs`, `apps/web/{app/(reader)/shelf/page.tsx,components/shelf,components/catalog/{keep-heart,listing-card}.tsx,lib/shelf.ts,lib/client-messages.ts,messages/fr.json}`, `packages/ui/src/components/nav-icons.tsx`, regenerated `openapi.json` / `schema.ts`.\n- Data: `git revert`, then by hand `DROP TABLE \"ShelfItem\";` and delete its row from `_prisma_migrations` (readers' kept copies are lost: say so before running it on a shared database).\n- No flag, no config.",
+  "remainingRisks": []
+}

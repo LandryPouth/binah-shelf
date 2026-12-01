@@ -11,7 +11,7 @@ type CodeBoxesProps = {
   label: string;
   value: string;
   onChange: (value: string) => void;
-  /** Called once the sixth digit is typed or pasted, and with Entrée on six digits. */
+  /** Called once the sixth digit is typed or pasted, and with Entrée on six digits not yet refused. */
   onComplete: (code: string) => void;
   /** The boxes hold a refused code: drawn in red, emptied at the next digit. */
   invalid?: boolean;
@@ -39,7 +39,8 @@ export function CodeBoxes({ id, label, value, onChange, onComplete, invalid, dis
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key === "Enter") {
       event.preventDefault();
-      if (value.length === LENGTH) onComplete(value);
+      // A refused code is never sent again: the next digit starts a new one.
+      if (value.length === LENGTH && !invalid) onComplete(value);
     }
   }
 

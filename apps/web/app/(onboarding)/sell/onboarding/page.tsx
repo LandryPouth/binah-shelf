@@ -5,6 +5,7 @@ import { SessionRefresh } from "@/components/auth/session-refresh";
 import { ShopApplicationForm } from "@/components/onboarding/shop-application-form";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { visitorApi } from "@/lib/api";
+import { getMyVerifiedPhone } from "@/lib/phone-verification-server";
 import { routes } from "@/lib/navigation";
 import { requireSession } from "@/lib/session";
 import { cityNames, getMyApplication } from "@/lib/shops";
@@ -18,7 +19,8 @@ import { SHOP_RULES } from "@binah/shared";
 export default async function ShopOnboardingPage() {
   const access = await requireSession(routes.sellOnboarding);
   if (!access.user) return <SessionRefresh next={access.next} />;
-  const mine = await getMyApplication(await visitorApi());
+  const client = await visitorApi();
+  const mine = await getMyApplication(client);
   if (mine.kind === "signedOut") return <SessionRefresh next={routes.sellOnboarding} />;
 
   const t = await getTranslations("onboarding");
@@ -52,6 +54,7 @@ export default async function ShopOnboardingPage() {
     );
   }
 
+  const verifiedPhone = await getMyVerifiedPhone(client);
   return (
     <section aria-labelledby="onboarding-title" className="flex flex-col gap-6">
       <div className="flex max-w-[560px] flex-col gap-3">
@@ -64,6 +67,7 @@ export default async function ShopOnboardingPage() {
         <ShopApplicationForm
           cities={SHOP_RULES.cities.map((value) => ({ value, label: cityName(value) }))}
           emailConfirmed={access.user.emailVerified}
+          verifiedPhone={verifiedPhone}
         />
       </ClientMessages>
     </section>

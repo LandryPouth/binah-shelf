@@ -1,9 +1,10 @@
-import { Body, Controller, HttpCode, HttpStatus, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Post, UseGuards } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
+  ApiConflictResponse,
   ApiCreatedResponse,
+  ApiForbiddenResponse,
   ApiGoneResponse,
-  ApiNoContentResponse,
   ApiOkResponse,
   ApiServiceUnavailableResponse,
   ApiTags,
@@ -16,7 +17,9 @@ import { ApiErrorDto } from '../common/errors/api-error.js';
 import { CurrentUser, JwtAuthGuard, type SessionUser } from '../identity/public/index.js';
 import {
   CheckPhoneCodeDto,
+  MyPhoneDto,
   PhoneCallbackDto,
+  PhoneCallbackRequestedDto,
   PhoneCodeSentDto,
   PhoneVerifiedDto,
   RequestPhoneCodeDto,
@@ -24,11 +27,12 @@ import {
 import { PhoneVerificationService } from './phone-verification.service.js';
 
 /**
- * Per client address, on top of the per-account limits: 10 codes asked and 30 codes typed a
- * minute caps account farming from one address. PHONE_CODE_IP_LIMIT lifts it for the e2e suite.
+ * Per client address and per route, on top of the per-account and per-number limits: 10 codes
+ * asked, 30 codes typed and 10 callbacks a minute cap account farming from one address.
+ * PHONE_CODE_IP_LIMIT_ISSUE, _CHECK and _CALLBACK lift one route each (the e2e suite).
  */
-const ipLimit = (fallback: number) => ({
-  default: { ttl: 60_000, limit: () => Number(process.env.PHONE_CODE_IP_LIMIT) || fallback },
+const ipLimit = (variable: string, fallback: number) => ({
+  default: { ttl: 60_000, limit: () => Number(process.env[variable]) || fallback },
 });
 
 /**
@@ -42,8 +46,14 @@ const ipLimit = (fallback: number) => ({
 export class PhoneVerificationController {
   constructor(private readonly verifications: PhoneVerificationService) {}
 
+  @Get()
+  @ApiOkResponse({ type: MyPhoneDto, description: 'The number this account verified within 30 days, or null' })
+  mine(@CurrentUser() user: SessionUser): Promise<MyPhoneDto> {
+    return this.verifications.verifiedPhone(user.id);
+  }
+
   @Post()
-  @Throttle(ipLimit(10))
+  @Throttle(ipLimit('PHONE_CODE_IP_LIMIT_ISSUE', 10))
   @ApiCreatedResponse({ type: PhoneCodeSentDto, description: 'Sent on WhatsApp; earlier codes of the account die' })
   @ApiBadRequestResponse({ type: ApiErrorDto, description: 'VALIDATION_FAILED; INVALID_PHONE (Cameroon only)' })
   @ApiUnprocessableEntityResponse({
@@ -52,16 +62,21 @@ export class PhoneVerificationController {
   })
   @ApiTooManyRequestsResponse({
     type: ApiErrorDto,
-    description: 'TOO_MANY_CODES (3 an hour) or RESEND_TOO_SOON (60 s), with details.retryAfter in seconds; RATE_LIMITED',
+    description:
+      'TOO_MANY_CODES (3 an hour per account), NUMBER_TOO_MANY_CODES (5 an hour per number) or RESEND_TOO_SOON (60 s), with details.retryAfter in seconds; RATE_LIMITED',
   })
-  @ApiServiceUnavailableResponse({ type: ApiErrorDto, description: 'PHONE_PROVIDER_UNAVAILABLE: not counted' })
+  @ApiForbiddenResponse({ type: ApiErrorDto, description: 'EMAIL_NOT_CONFIRMED' })
+  @ApiServiceUnavailableResponse({
+    type: ApiErrorDto,
+    description: 'PHONE_PROVIDER_UNAVAILABLE: not counted, unless WhatsApp timed out (the code may have arrived)',
+  })
   request(@CurrentUser() user: SessionUser, @Body() dto: RequestPhoneCodeDto): Promise<PhoneCodeSentDto> {
     return this.verifications.issue(user, dto.phone);
   }
 
   @Post('check')
   @HttpCode(HttpStatus.OK)
-  @Throttle(ipLimit(30))
+  @Throttle(ipLimit('PHONE_CODE_IP_LIMIT_CHECK', 30))
   @ApiOkResponse({ type: PhoneVerifiedDto, description: 'The right code: the number is verified' })
   @ApiBadRequestResponse({ type: ApiErrorDto, description: 'VALIDATION_FAILED: not six digits (no try counted)' })
   @ApiUnprocessableEntityResponse({ type: ApiErrorDto, description: 'CODE_INVALID, with details.attemptsLeft' })
@@ -72,12 +87,17 @@ export class PhoneVerificationController {
   }
 
   @Post('callback')
-  @HttpCode(HttpStatus.NO_CONTENT)
-  @Throttle(ipLimit(10))
-  @ApiNoContentResponse({ description: 'Recorded for the team (once a day per account): « L’équipe vous rappelle sous 24 h. »' })
+  @HttpCode(HttpStatus.OK)
+  @Throttle(ipLimit('PHONE_CODE_IP_LIMIT_CALLBACK', 10))
+  @ApiOkResponse({
+    type: PhoneCallbackRequestedDto,
+    description: 'Recorded for the team, one number a day per account (replaced: another number earlier that day): « L’équipe vous rappelle sous 24 h. »',
+  })
   @ApiBadRequestResponse({ type: ApiErrorDto, description: 'VALIDATION_FAILED; INVALID_PHONE' })
+  @ApiForbiddenResponse({ type: ApiErrorDto, description: 'EMAIL_NOT_CONFIRMED' })
+  @ApiConflictResponse({ type: ApiErrorDto, description: 'CALLBACK_NOT_NEEDED: no failed WhatsApp send to this number in 24 h' })
   @ApiTooManyRequestsResponse({ type: ApiErrorDto, description: 'RATE_LIMITED' })
-  async callback(@CurrentUser() user: SessionUser, @Body() dto: PhoneCallbackDto): Promise<void> {
-    await this.verifications.requestCallback(user, dto.phone);
+  callback(@CurrentUser() user: SessionUser, @Body() dto: PhoneCallbackDto): Promise<PhoneCallbackRequestedDto> {
+    return this.verifications.requestCallback(user, dto.phone);
   }
 }

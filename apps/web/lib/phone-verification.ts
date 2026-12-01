@@ -15,6 +15,8 @@ export type RequestError =
   | "notOnWhatsApp"
   | "phoneRefused"
   | "tooManyCodes"
+  | "numberTooManyCodes"
+  | "emailNotConfirmed"
   | "resendTooSoon"
   | "providerDown"
   | "rateLimited"
@@ -71,6 +73,10 @@ export async function requestCode(phone: string, send: typeof fetch = fetch): Pr
       return { ok: false, error: "phoneRefused" };
     case "TOO_MANY_CODES":
       return { ok: false, error: "tooManyCodes", retryAfter: seconds(error.details?.retryAfter) };
+    case "NUMBER_TOO_MANY_CODES":
+      return { ok: false, error: "numberTooManyCodes", retryAfter: seconds(error.details?.retryAfter) };
+    case "EMAIL_NOT_CONFIRMED":
+      return { ok: false, error: "emailNotConfirmed" };
     case "RESEND_TOO_SOON":
       return { ok: false, error: "resendTooSoon", retryAfter: seconds(error.details?.retryAfter) };
     case "PHONE_PROVIDER_UNAVAILABLE":
@@ -98,10 +104,26 @@ export async function checkCode(code: string, send: typeof fetch = fetch): Promi
   return { ok: false, error: res.status === 429 ? "rateLimited" : "failed" };
 }
 
-/** « Être rappelé par l'équipe » on `phone`. */
-export async function requestCallback(phone: string, send: typeof fetch = fetch): Promise<boolean> {
+export type CallbackOutcome =
+  | { ok: true; replaced: boolean }
+  | { ok: false; error: "phoneInvalid" | "callbackNotNeeded" | "emailNotConfirmed" | "signedOut" | "failed" };
+
+/**
+ * « Être rappelé par l'équipe » on `phone`: only after WhatsApp failed for that number; another
+ * number the same day replaces the first request (`replaced`).
+ */
+export async function requestCallback(phone: string, send: typeof fetch = fetch): Promise<CallbackOutcome> {
   const phoneE164 = normalizeCameroonPhone(phone);
-  if (!phoneE164) return false;
+  if (!phoneE164) return { ok: false, error: "phoneInvalid" };
   const res = await post("/api/v1/phone-verifications/callback", { phone: phoneE164 }, send);
-  return res?.ok ?? false;
+  if (!res) return { ok: false, error: "failed" };
+  if (res.ok) {
+    const body = (await res.json().catch(() => null)) as { replaced?: unknown } | null;
+    return { ok: true, replaced: body?.replaced === true };
+  }
+  if (res.status === 401) return { ok: false, error: "signedOut" };
+  const code = (await errorBody(res))?.code;
+  if (code === "CALLBACK_NOT_NEEDED") return { ok: false, error: "callbackNotNeeded" };
+  if (code === "EMAIL_NOT_CONFIRMED") return { ok: false, error: "emailNotConfirmed" };
+  return { ok: false, error: "failed" };
 }
