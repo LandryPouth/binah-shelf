@@ -8,10 +8,15 @@ import { cn } from "@binah/ui/lib/utils";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { KeepHeart } from "@/components/catalog/keep-heart";
 import { ListingCard } from "@/components/catalog/listing-card";
 import { SectionHead } from "@/components/home/section-head";
+import { ClientMessages } from "@/components/shell/client-messages";
+import { visitorApi } from "@/lib/api";
 import { canonicalBookHref, getBookPage, teaser } from "@/lib/books";
 import { NO_SEARCH_FILTERS, searchAddressHref } from "@/lib/search";
+import { getSessionUser } from "@/lib/session";
+import { readKept } from "@/lib/shelf";
 import { BookSheets } from "./book-sheets";
 import { BookDetailsList, ConditionMeaning, ConditionTag, useLanguageName } from "./copy-details";
 import { LastCopyLine, OtherCopies, SoldOutLine, useWhere } from "./other-copies";
@@ -35,10 +40,16 @@ export default async function BookPage({ params, searchParams }: Props) {
   if (!book) notFound();
   const shown = book.listing?.id;
   if (requested !== shown) redirect(canonicalBookHref(book.slug, shown, query));
-  return <BookView book={book} />;
+  // The heart's first state comes from the server (story 06-06): no flash on the first paint.
+  const user = shown ? await getSessionUser() : null;
+  const kept = user && shown ? await readKept(await visitorApi(), shown) : false;
+  return <BookView book={book} heart={{ signedIn: user !== null, kept }} />;
 }
 
-function BookView({ book }: { book: BookPageData }) {
+/** What the page's heart starts from: the reader signed in, and whether they keep this copy. */
+type HeartState = { signedIn: boolean; kept: boolean };
+
+function BookView({ book, heart }: { book: BookPageData; heart: HeartState }) {
   const t = useTranslations("book");
   const tFilters = useTranslations("search.filters");
   const languageName = useLanguageName();
@@ -50,8 +61,9 @@ function BookView({ book }: { book: BookPageData }) {
       {listing ? <Breadcrumb book={book} shop={listing.store} rayonHref={rayonHref} /> : null}
       <div className="desktop:mt-7 desktop:grid desktop:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] desktop:items-start desktop:gap-16">
         <div className="desktop:sticky desktop:top-24">
-          {/* The cover's top-right corner stays free on the phone: the shelf heart (story 06-06) goes there. */}
           <div data-slot="book-stand" className="relative flex aspect-[5/4] items-center justify-center overflow-hidden rounded-tile bg-mist desktop:aspect-[3/4] desktop:rounded-sheet">
+            {/* Phone (board Livre-mobile): the heart on the cover's top-right corner. */}
+            {listing ? <BookHeart listingId={listing.id} state={heart} className="absolute top-3 right-3 z-10 desktop:hidden" /> : null}
             <BookCover
               title={book.title}
               author={book.author}
@@ -67,11 +79,12 @@ function BookView({ book }: { book: BookPageData }) {
             <span className="rounded-full bg-mist px-3 py-1 text-[13px] text-ink-2">{tFilters(`rayonNames.${book.rayon}`)}</span>
             <span className="rounded-full bg-mist px-3 py-1 text-[13px] text-ink-2">{languageName(book.language)}</span>
           </p>
-          {/* The title's row keeps its right end free on desktop: the shelf heart (story 06-06) goes there. */}
+          {/* Desktop: the heart at the title's right end. */}
           <div data-slot="title-row" className="mt-4 flex items-start gap-4">
             <h1 className="min-w-0 flex-1 font-serif text-[40px] leading-[0.98] tracking-[-0.02em] text-balance text-ink desktop:text-[clamp(52px,6vw,92px)] desktop:leading-[0.92] desktop:tracking-[-0.025em]">
               {book.title}
             </h1>
+            {listing ? <BookHeart listingId={listing.id} state={heart} className="mt-2 hidden shrink-0 desktop:inline-flex" /> : null}
           </div>
           <p className="mt-2.5 text-muted desktop:text-lg desktop:text-ink">{book.author}</p>
           {book.summary ? <p className="mt-5 hidden max-w-[600px] text-ink-2 desktop:block">{book.summary}</p> : null}
@@ -145,6 +158,20 @@ function BookView({ book }: { book: BookPageData }) {
       </div>
       <SameRayon book={book} rayonHref={rayonHref} />
     </article>
+  );
+}
+
+/**
+ * The heart of this copy (story 06-06), one per width: the phone's on the cover, the
+ * computer's beside the title, the other one hidden (`display: none`, out of the
+ * accessibility tree). Both follow each other (`KeepHeart` syncs the same copy's hearts).
+ * Only the `shelf` messages go down with it.
+ */
+function BookHeart({ listingId, state, className }: { listingId: string; state: HeartState; className: string }) {
+  return (
+    <ClientMessages segment="keepHeart">
+      <KeepHeart listingId={listingId} initialKept={state.kept} signedIn={state.signedIn} className={className} />
+    </ClientMessages>
   );
 }
 

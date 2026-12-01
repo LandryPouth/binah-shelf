@@ -4,6 +4,7 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
+import { type MailMessage, MailSender } from '../src/common/mail/mail-sender.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { SHELF_MAX } from '../src/shelf/shelf.dto.js';
 
@@ -11,6 +12,13 @@ import { SHELF_MAX } from '../src/shelf/shelf.dto.js';
 const PREFIX = 'shelf-';
 const READER_PASS = 'lecture8';
 const SLUG = `${PREFIX}e2e`;
+
+/** No account email leaves the test (deleting an account tells the old address). */
+class SilentMail extends MailSender {
+  send(_message: MailMessage): Promise<void> {
+    return Promise.resolve();
+  }
+}
 
 function cookieHeader(res: request.Response): string {
   const raw = res.headers['set-cookie'] as unknown;
@@ -27,6 +35,8 @@ describe('/v1/shelf (story 06-06): a reader keeps copies aside, their own only',
   /** In stock, and sold out (quantity 0). */
   let inStock: string;
   let soldOut: string;
+  /** Accounts deleted here: anonymised, their email no longer carries the prefix. */
+  const deletedIds: string[] = [];
 
   async function signedIn(label: string) {
     const email = `${PREFIX}${label}-${randomUUID().slice(0, 8)}@example.com`;
@@ -36,7 +46,10 @@ describe('/v1/shelf (story 06-06): a reader keeps copies aside, their own only',
   }
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(MailSender)
+      .useValue(new SilentMail())
+      .compile();
     app = configureApp(moduleRef.createNestApplication());
     await app.init();
     prisma = app.get(PrismaService);
@@ -52,7 +65,7 @@ describe('/v1/shelf (story 06-06): a reader keeps copies aside, their own only',
 
   afterAll(async () => {
     const users = await prisma.user.findMany({ where: { email: { startsWith: PREFIX, endsWith: '@example.com' } }, select: { id: true } });
-    const userIds = users.map((u) => u.id);
+    const userIds = [...users.map((u) => u.id), ...deletedIds];
     await prisma.shelfItem.deleteMany({ where: { userId: { in: userIds } } });
     await prisma.session.deleteMany({ where: { userId: { in: userIds } } });
     await prisma.user.deleteMany({ where: { id: { in: userIds } } });
@@ -215,6 +228,21 @@ describe('/v1/shelf (story 06-06): a reader keeps copies aside, their own only',
       await Promise.all(Array.from({ length: 5 }, () => http().put(`/v1/shelf/${inStock}`).set('Cookie', other.cookie)))
     ).map((res) => res.status);
     expect(same.sort((a, b) => a - b)).toEqual([200, 200, 200, 200, 201]);
+    expect(await prisma.shelfItem.count({ where: { userId: other.id } })).toBe(1);
+  });
+
+  it('deleting the account leaves no kept copy, and touches no other reader (02-06 anonymises, no cascade)', async () => {
+    const reader = await signedIn('gone');
+    const other = await signedIn('stays');
+    for (const id of [inStock, soldOut]) await http().put(`/v1/shelf/${id}`).set('Cookie', reader.cookie).expect(201);
+    await http().put(`/v1/shelf/${inStock}`).set('Cookie', other.cookie).expect(201);
+    deletedIds.push(reader.id);
+
+    await http().delete('/v1/me').set('Cookie', reader.cookie).send({ confirmation: 'SUPPRIMER', current: READER_PASS }).expect(204);
+
+    // The user row stays (anonymised), so only the shelf's own hook can have removed these.
+    expect(await prisma.user.findUnique({ where: { id: reader.id }, select: { deletedAt: true } })).toMatchObject({ deletedAt: expect.any(Date) });
+    expect(await prisma.shelfItem.count({ where: { userId: reader.id } })).toBe(0);
     expect(await prisma.shelfItem.count({ where: { userId: other.id } })).toBe(1);
   });
 });

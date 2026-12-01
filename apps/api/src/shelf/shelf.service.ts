@@ -74,4 +74,9 @@ export class ShelfService {
   async remove(userId: string, listingId: string): Promise<void> {
     await this.prisma.shelfItem.deleteMany({ where: { userId, listingId } });
   }
+
+  /** Every kept copy of `userId`, inside the account deletion's transaction (`AccountDeletionHooks`). */
+  async forgetReader(tx: Prisma.TransactionClient, userId: string): Promise<void> {
+    await tx.shelfItem.deleteMany({ where: { userId } });
+  }
 }

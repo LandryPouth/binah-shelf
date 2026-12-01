@@ -1,5 +1,5 @@
 import type { BookPage as BookPageData } from "@binah/openapi-client";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -17,12 +17,31 @@ const notFound = vi.fn(() => {
 const redirect = vi.fn((to: string) => {
   throw new Error(`NEXT_REDIRECT ${to}`);
 });
+const push = vi.fn();
 vi.mock("next/navigation", () => ({
   notFound: () => notFound(),
   redirect: (to: string) => redirect(to),
   usePathname: () => "/books/les-impatientes",
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
+  useRouter: () => ({ push, replace: vi.fn(), prefetch: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(`listing=${ID}`),
 }));
+
+/** The heart (story 06-06): the session and the kept state the server reads for its first paint. */
+const getSessionUser = vi.fn();
+vi.mock("@/lib/session", () => ({ getSessionUser: () => getSessionUser() }));
+vi.mock("@/lib/api", () => ({ visitorApi: () => Promise.resolve({}) }));
+const readKept = vi.fn();
+vi.mock("@/lib/shelf", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/shelf")>()),
+  readKept: (_client: unknown, listingId: string) => readKept(listingId),
+}));
+/** A server component in the app; here its children render inside the test's own provider. */
+vi.mock("@/components/shell/client-messages", () => ({
+  ClientMessages: ({ children }: { children: React.ReactNode }) => children,
+}));
+const toast = { error: vi.fn(), info: vi.fn(), success: vi.fn() };
+vi.mock("sonner", () => ({ toast }));
+const fetchMock = vi.fn<typeof fetch>();
 
 const { default: BookPage } = await import("@/app/(reader)/books/[slug]/page");
 
@@ -84,6 +103,12 @@ const price = (text: string) => screen.getAllByText(text, { normalizer: (t) => t
 
 describe("/books/[slug]", () => {
   beforeEach(() => {
+    getSessionUser.mockReset().mockResolvedValue(null);
+    readKept.mockReset().mockResolvedValue(false);
+    push.mockReset();
+    toast.error.mockReset();
+    fetchMock.mockReset();
+    vi.stubGlobal("fetch", fetchMock);
     getBookPage.mockReset();
     notFound.mockClear();
     redirect.mockClear();
@@ -308,5 +333,66 @@ describe("/books/[slug]", () => {
   it("renders the 404 page for an unknown book", async () => {
     await expect(renderPage(null)).rejects.toThrow("NEXT_NOT_FOUND");
     expect(notFound).toHaveBeenCalledOnce();
+  });
+
+  describe("the heart (story 06-06)", () => {
+    const READER = { id: "u1", name: "Aïcha Ngono", email: "aicha@example.com", roles: ["READER"] };
+    /** One heart per width: the phone's on the cover, the computer's beside the title. */
+    const hearts = () => screen.getAllByRole("button", { name: /mon étagère/ });
+
+    it("signed out: off, nothing asked of the shelf, a tap opens the sign-in back to this copy", async () => {
+      await renderPage(seeded);
+      expect(readKept).not.toHaveBeenCalled();
+      const [phone, desktop] = hearts();
+      expect(hearts()).toHaveLength(2);
+      expect(phone!.closest('[data-slot="book-stand"]')).not.toBeNull();
+      expect(phone).toHaveClass("desktop:hidden");
+      expect(desktop!.closest('[data-slot="title-row"]')).not.toBeNull();
+      expect(desktop).toHaveClass("hidden", "desktop:inline-flex");
+      for (const heart of hearts()) {
+        expect(heart).toHaveAccessibleName("Garder sur mon étagère");
+        expect(heart).toHaveAttribute("aria-pressed", "false");
+      }
+      fireEvent.click(desktop!);
+      expect(fetchMock).not.toHaveBeenCalled();
+      const target = new URL(push.mock.calls[0]![0] as string, "https://binah.test");
+      expect(target.searchParams.get("modal")).toBe("login");
+      expect(target.searchParams.get("next")).toBe(`/books/les-impatientes?listing=${ID}`);
+    });
+
+    it("signed in: the first state comes from the server, for the copy shown", async () => {
+      getSessionUser.mockResolvedValue(READER);
+      readKept.mockResolvedValue(true);
+      await renderPage(seeded);
+      expect(readKept).toHaveBeenCalledWith(ID);
+      for (const heart of hearts()) {
+        expect(heart).toHaveAccessibleName("Retirer de mon étagère");
+        expect(heart).toHaveAttribute("aria-pressed", "true");
+      }
+    });
+
+    it("a tap turns both hearts at once and keeps the copy; refused, both turn back with a toast", async () => {
+      getSessionUser.mockResolvedValue(READER);
+      fetchMock.mockResolvedValueOnce(new Response(null, { status: 201 }));
+      await renderPage(seeded);
+      fireEvent.click(hearts()[0]!);
+      for (const heart of hearts()) expect(heart).toHaveAttribute("aria-pressed", "true");
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+      expect(fetchMock.mock.calls[0]![0]).toBe(`/api/v1/shelf/${ID}`);
+      expect(fetchMock.mock.calls[0]![1]).toMatchObject({ method: "PUT" });
+
+      fetchMock.mockResolvedValueOnce(new Response(null, { status: 500 }));
+      fireEvent.click(hearts()[1]!);
+      for (const heart of hearts()) expect(heart).toHaveAttribute("aria-pressed", "false");
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(messages.shelf.errors.failed));
+      for (const heart of hearts()) expect(heart).toHaveAttribute("aria-pressed", "true");
+    });
+
+    it("no heart without a copy", async () => {
+      getSessionUser.mockResolvedValue(READER);
+      await renderPage({ ...seeded, listing: null }, null);
+      expect(screen.queryAllByRole("button", { name: /mon étagère/ })).toEqual([]);
+      expect(readKept).not.toHaveBeenCalled();
+    });
   });
 });

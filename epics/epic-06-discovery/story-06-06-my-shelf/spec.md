@@ -27,20 +27,20 @@ A signed-in reader keeps a shop's copy aside with the heart on its page, and fin
 
 ## Acceptance Criteria
 
-- [ ] Given a signed-in reader, when `PUT /v1/shelf/<listing>` is called twice, then one row exists and `GET /v1/shelf` lists that copy once, with its shop, price and `inStock`.
-- [ ] Given reader A's kept copy, when reader B calls `GET /v1/shelf` or `DELETE /v1/shelf/<that listing>`, then B never sees A's copy and A's row is unchanged.
-- [ ] Given no session, when any `/v1/shelf` route is called, then it answers 401; given a body or query naming a `userId`, then it is refused by the pipe and never used.
-- [ ] Given an unknown listing id, when kept, then 404 `LISTING_NOT_FOUND`; given 500 kept copies, when one more is kept, then 409 `SHELF_FULL`.
-- [ ] Given a signed-out visitor on a copy's page, when the heart is tapped, then the sign-in modal opens and, after sign-in, they are back on the same copy's page with the heart off.
-- [ ] Given a signed-in reader on a copy's page, when the heart is tapped, then it turns on at once, the copy appears on `/shelf` after a reload, and a refused request turns it back off with an error toast.
+- [x] Given a signed-in reader, when `PUT /v1/shelf/<listing>` is called twice, then one row exists and `GET /v1/shelf` lists that copy once, with its shop, price and `inStock`.
+- [x] Given reader A's kept copy, when reader B calls `GET /v1/shelf` or `DELETE /v1/shelf/<that listing>`, then B never sees A's copy and A's row is unchanged.
+- [x] Given no session, when any `/v1/shelf` route is called, then it answers 401; given a body or query naming a `userId`, then it is refused by the pipe and never used.
+- [x] Given an unknown listing id, when kept, then 404 `LISTING_NOT_FOUND`; given 500 kept copies, when one more is kept, then 409 `SHELF_FULL`.
+- [x] Given a signed-out visitor on a copy's page, when the heart is tapped, then the sign-in modal opens and, after sign-in, they are back on the same copy's page with the heart off.
+- [x] Given a signed-in reader on a copy's page, when the heart is tapped, then it turns on at once, the copy appears on `/shelf` after a reload, and a refused request turns it back off with an error toast.
 - [ ] Given `/shelf` with 3 kept copies, one sold out, at 390 px and 1440 px, when rendered, then it matches boards Favoris and Favoris-mobile without the alerts sentence or the other tabs, and the sold-out copy is dimmed with « Plus en stock ».
-- [ ] Given an empty shelf, when `/shelf` renders, then the empty state fills the page with « Chercher un livre ».
+- [x] Given an empty shelf, when `/shelf` renders, then the empty state fills the page with « Chercher un livre ».
 
 ## Edge Cases
 
 - The copy is deleted by its shop (epic 04) → its row disappears with it (cascade).
 - Two tabs toggling the same heart → the last write wins; the API stays idempotent.
-- The reader deletes their account (02-06): their rows stay attached to the anonymised account, unreadable since every session is revoked. Removing them is recorded as a follow-up for 02-06 to call through an explicit interface, not done here (the boundaries forbid identity reaching into `shelf`).
+- The reader deletes their account (02-06 anonymises it, so no cascade fires): their kept copies are removed in the deletion's own transaction, through the hook `shelf` registers in `identity/public`'s `AccountDeletionHooks` (identity never imports `shelf`).
 
 ## UX
 

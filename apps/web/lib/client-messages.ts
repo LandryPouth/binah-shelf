@@ -23,6 +23,8 @@ export const CLIENT_NAMESPACES = {
   account: ["myAccount", "auth", "accountEmails", "shell"],
   /** /shelf: the kept copies (their cards: condition names, « Plus en stock ») and the hearts that take one off, with their error toasts. */
   shelf: ["shelf", "search", "book"],
+  /** The heart of a copy's page (story 06-06): its labels and error toasts only. */
+  keepHeart: ["shelf"],
   /** /seller/*: the seller bar replaces the reader's; the « confirmez » reminder stays. */
   seller: ["app", "shell", "sellerNav", "states", "accountEmails"],
 } as const;
