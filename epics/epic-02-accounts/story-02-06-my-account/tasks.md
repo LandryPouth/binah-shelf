@@ -2,7 +2,7 @@
 
 ## Status
 
-in-progress
+done
 
 ## Pre-Implementation
 
@@ -17,7 +17,7 @@ in-progress
 
 ## Validation
 
-- [ ] Commands of `plan.md` green
+- [x] Commands of `plan.md` green (`ai-flow verify --story` after merging `origin/develop`: typecheck, test, lint, lint:deps ok; `.coding-flow/runs/2026-12-01T04-15-42-046Z-verify.json`)
 - [x] `cdt` at 390 px and 1440 px
 - [~] Android emulator for the drawers and the keyboard: deferred by the coordinator (01/12/2026), `cdt` at 390 px covers the drawers and the drawer chain
 
