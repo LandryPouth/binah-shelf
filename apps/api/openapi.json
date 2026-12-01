@@ -1902,7 +1902,7 @@
           },
           "listing": {
             "nullable": true,
-            "description": "null: no shop has ever listed the book",
+            "description": "null: no approved shop has ever listed the book (copies of a shop not approved are never shown, story 03-01)",
             "type": "object",
             "allOf": [
               {

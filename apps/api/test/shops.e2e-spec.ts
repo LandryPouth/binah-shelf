@@ -4,6 +4,8 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
+import { BooksService } from '../src/catalog/books.service.js';
+import { HOME_MAX_AGE_S } from '../src/catalog/home.service.js';
 import type { UserRole } from '../src/identity/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
@@ -192,6 +194,30 @@ describe('shops (story 03-01): apply, approve, publish', () => {
     expect(text).not.toContain(shop.slug);
     expect(text).not.toContain(copy.id);
     expect(text).not.toContain(book.slug);
+
+    // The book page: its only copy is in the pending shop, so it answers as for a book no shop
+    // ever listed (no copy, no shop named), even when that copy is asked for by id.
+    const never = await prisma.book.create({ data: { slug: `${PREFIX}${randomUUID().slice(0, 8)}`, title: `Jamais ${title}`, author: 'Plume Cachée' } });
+    for (const query of [{}, { listing: copy.id }]) {
+      const page = await http().get(`/v1/books/${book.slug}`).query(query).expect(200);
+      const neverListed = await http().get(`/v1/books/${never.slug}`).expect(200);
+      expect(page.body).toMatchObject({ slug: book.slug, listing: null, lastCopy: false });
+      expect(Object.keys(page.body).sort()).toEqual(Object.keys(neverListed.body).sort());
+      expect(JSON.stringify(page.body)).not.toContain(shop.slug);
+      expect(JSON.stringify(page.body)).not.toContain(copy.id);
+    }
+    // Its rayon's rail « Du même rayon », on another book of that rayon, read fresh: the newest
+    // copy of the rayon is the pending one, and it is not there.
+    const books = app.get(BooksService);
+    books.railMaxAgeMs = 0;
+    try {
+      const neighbour = await prisma.book.findFirstOrThrow({ where: { rayon: book.rayon, slug: { not: book.slug } }, select: { slug: true } });
+      const rail = await http().get(`/v1/books/${neighbour.slug}`).expect(200);
+      expect(JSON.stringify(rail.body.sameRayon)).not.toContain(copy.id);
+      expect(JSON.stringify(rail.body)).not.toContain(shop.slug);
+    } finally {
+      books.railMaxAgeMs = HOME_MAX_AGE_S * 1000;
+    }
   });
 
   it('approval promotes the owner, journals it and publishes the shop', async () => {
@@ -229,6 +255,8 @@ describe('shops (story 03-01): apply, approve, publish', () => {
     expect(page.body).toEqual({ slug: shop.slug, name: shop.name, city: 'YAOUNDE', district: 'Bastos' });
     const search = await http().get('/v1/search').query({ q: title }).expect(200);
     expect(search.body.items.map((i: { listingId: string }) => i.listingId)).toEqual([copy.id]);
+    const bookPage = await http().get(`/v1/books/${book.slug}`).expect(200);
+    expect(bookPage.body.listing).toMatchObject({ id: copy.id, store: { slug: shop.slug, name: shop.name } });
 
     // The new seller reaches the seller space at the next request; the application says APPROVED.
     await http().get('/v1/seller/ping').set('Cookie', reader.cookie).expect(200);

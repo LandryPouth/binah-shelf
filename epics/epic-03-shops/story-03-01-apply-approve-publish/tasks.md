@@ -18,7 +18,7 @@ in-progress
 - [x] Modules `shops` and `audit`, `RoleGrants` in `identity/public`, dependency-cruiser rules
 - [x] Application routes, admin queue and approve, `GET /v1/stores/{slug}`; OpenAPI regenerated
 - [x] Approved-shop filter in `in-stock-copies.ts`
-- [ ] **After story 06-03 lands (merge it first; do not touch `books.service.ts` before):** apply `approvedShop()` to every book-page read of listings: `bookCopies(bookId)` in `in-stock-copies.ts` (sold-out included) and the rayon rail of `COPIES_WITH_BOOKS`/`toItem` (`home.service.ts`), with an e2e: a PENDING shop's copy never shows on `/books/<slug>`, and the book answers 404 when that copy was its only one (coordinator, 01/12/2026; criterion 2, « book page » of the human decision)
+- [x] **After story 06-03 lands (merge it first; do not touch `books.service.ts` before):** apply `approvedShop()` to every book-page read of listings: `bookCopies(bookId)` in `in-stock-copies.ts` (sold-out included) and the rayon rail of `COPIES_WITH_BOOKS`/`toItem` (`home.service.ts`), with an e2e: a PENDING shop's copy never shows on `/books/<slug>`, and the book answers as one no shop ever listed when that copy was its only one (coordinator, 01/12/2026; criterion 2, « book page » of the human decision; 404 replaced by the never-listed answer, see Decisions)
 - [x] Web: `/sell/onboarding` (three states), `/admin` list, `/stores/[slug]`
 - [x] `docs/project-context.md`: shops and the seller role by approval
 
@@ -61,10 +61,10 @@ Review round 1 fixes (P3s, 01/12/2026; each ticked in plan.md › Review finding
 - `/admin` as a reader or seller: 403 → `forbidden`, the page renders nothing and throws nothing (the layout shows « réservé »).
 - City chips: `ToggleGroup` of packages/ui (radiogroup, arrow keys).
 - e2e: two applications at once from one account → one 201, one 409, one shop.
+- Merge of develop (06-03 book page, launch cities, Coding Flow 0.17.0): the conflict in `in-stock-copies.ts` was its header only; 06-03's `bookCopies` now joins `approvedShop()`, and the book page's rayon rail reads `inStockCopyDetails` (already filtered). `shop-rules.spec.ts` compares the cities regardless of order (the web lists Douala first). The story databases were dropped by the human and rebuilt clean (`createdb`, `prisma migrate deploy`, seed for the clone).
 
 Follow-ups:
 
-- Book page: after 06-03 lands, `approvedShop()` on `bookCopies` and the rayon rail, with its e2e (task above).
 - 02-06's account deletion leaves a PENDING shop in place (the queue hides it, approval answers `OWNER_GONE`): purging or refusing it belongs to 03-04 through an explicit interface.
 - The « réservé aux libraires » state still says shop opening « arrive bientôt »: 03-05 points the sell links to `/sell`.
 - The queue answers at most 200 applications, unpaged: 03-04 pages it.

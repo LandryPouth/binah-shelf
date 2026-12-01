@@ -645,7 +645,7 @@ export interface components {
             /** @example 240 */
             pages: number | null;
             summary: string | null;
-            /** @description null: no shop has ever listed the book */
+            /** @description null: no approved shop has ever listed the book (copies of a shop not approved are never shown, story 03-01) */
             listing: components["schemas"]["ListingDto"] | null;
             /** @description The copy shown is the last copy of the book at its shop (the shop's copies add up to 1) */
             lastCopy: boolean;

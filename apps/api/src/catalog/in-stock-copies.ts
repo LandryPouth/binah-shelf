@@ -155,14 +155,14 @@ export type BookCopy = CopyDetails & {
 /**
  * Every copy of the book `bookId`, in stock or sold out, with what a reader sees of it: the
  * columns of `BookCopy`. For the book page (story 06-03), which shows a sold-out copy too and
- * decides from these what it may say of other shops (rule P5, book-page.ts). The value is a
- * bound parameter.
+ * decides from these what it may say of other shops (rule P5, book-page.ts). Only approved
+ * shops' copies (story 03-01). The value is a bound parameter.
  */
 export function bookCopies(bookId: string): Prisma.Sql {
   return Prisma.sql`
     SELECT l."id" AS "listingId", l."storeId", l."priceXaf", l."quantity", l."condition", l."photoUrl",
            l."createdAt", l."updatedAt", ${STORE_COLUMNS}, s."city"::text AS "city"
     FROM "Listing" l
-    JOIN "Store" s ON s."id" = l."storeId"
+    JOIN "Store" s ON s."id" = l."storeId" AND ${approvedShop()}
     WHERE l."bookId" = ${bookId}::uuid`;
 }
