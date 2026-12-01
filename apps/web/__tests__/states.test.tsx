@@ -17,7 +17,6 @@ const { default: NotFound } = await import("@/app/not-found");
 const { ErrorScreen } = await import("@/components/shell/error-screen");
 const { OfflineNotice } = await import("@/components/shell/offline-notice");
 const { PLACEHOLDER_PAGES, PlaceholderPage } = await import("@/components/shell/placeholder-page");
-const { default: StorePage } = await import("@/app/(reader)/stores/[slug]/page");
 
 describe("states", () => {
   // The 404 status of an unknown URL is Next's; checked with curl on `next dev` (tasks.md Result).
@@ -43,11 +42,6 @@ describe("states", () => {
     renderWithIntl(<ErrorScreen error={new Error("database password=hunter2")} reset={() => {}} />);
     expect(screen.getByRole("alert")).not.toHaveTextContent("hunter2");
     expect(screen.queryByText(/réf\./)).not.toBeInTheDocument();
-  });
-
-  it("a bookshop address is a real 404 until shops exist (epic 03)", () => {
-    expect(() => StorePage()).toThrow("NEXT_HTTP_ERROR_FALLBACK;404");
-    expect(notFound).toHaveBeenCalledOnce();
   });
 
   it.each(PLACEHOLDER_PAGES)("placeholder %s names its future content in French", async (page) => {

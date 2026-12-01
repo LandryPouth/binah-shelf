@@ -1,4 +1,5 @@
 import { pathToFileURL } from 'node:url';
+import { ROLE_RANK as RANK } from '../public/role-grants.js';
 import type { UserRole } from '../public/session-user.js';
 
 /** The slice of the database client the script needs, so its refusal path is unit-testable. */
@@ -29,9 +30,6 @@ export type GrantResult =
   | { ok: false; reason: 'unknown-email' }
   | { ok: false; reason: 'unverified-email'; account: AccountFacts }
   | { ok: false; reason: 'downgrade'; account: AccountFacts };
-
-/** Higher means more power: a grant to a lower rank is a downgrade. */
-const RANK: Record<UserRole, number> = { READER: 0, SELLER: 1, ADMIN: 2 };
 
 /**
  * Sets `role` on the existing account of `email` (stored lowercase). An unknown or

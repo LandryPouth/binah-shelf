@@ -1165,6 +1165,156 @@
         ]
       }
     },
+    "/v1/shop-application": {
+      "get": {
+        "operationId": "ShopApplicationController_find",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopApplicationDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NO_APPLICATION",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "shops"
+        ]
+      },
+      "post": {
+        "operationId": "ShopApplicationController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateShopApplicationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Sent: PENDING until an admin reviews it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopApplicationDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED; INVALID_SHOP_TEXT (a control or format character in name or district); INVALID_SHOP_NAME (no Latin letter or digit)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "EMAIL_NOT_CONFIRMED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "APPLICATION_EXISTS: one shop per account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "shops"
+        ]
+      }
+    },
+    "/v1/stores/{slug}": {
+      "get": {
+        "operationId": "PublicStoresController_findOne",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicStoreDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "STORE_NOT_FOUND: unknown, or not approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "stores"
+        ]
+      }
+    },
     "/v1/seller/ping": {
       "get": {
         "operationId": "SellerPingController_ping",
@@ -1233,6 +1383,141 @@
           },
           "403": {
             "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/shop-applications": {
+      "get": {
+        "operationId": "ShopApplicationsController_list",
+        "parameters": [
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "PENDING",
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/StoreStatus"
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopApplicationListDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: an unknown status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/shop-applications/{id}/approve": {
+      "post": {
+        "operationId": "ShopApplicationsController_approve",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Approved: the shop is public, its owner a seller",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewedShopDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "APPLICATION_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "NOT_PENDING (already reviewed), or OWNER_GONE (account deleted)",
             "content": {
               "application/json": {
                 "schema": {
@@ -1617,7 +1902,7 @@
           },
           "listing": {
             "nullable": true,
-            "description": "null: no shop has ever listed the book",
+            "description": "null: no approved shop has ever listed the book (copies of a shop not approved are never shown, story 03-01)",
             "type": "object",
             "allOf": [
               {
@@ -2383,6 +2668,132 @@
           "next"
         ]
       },
+      "StoreStatus": {
+        "type": "string",
+        "enum": [
+          "DRAFT",
+          "PENDING",
+          "APPROVED",
+          "REFUSED",
+          "CHANGES_REQUESTED"
+        ]
+      },
+      "ShopApplicationDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "slug": {
+            "type": "string",
+            "example": "page-neuve",
+            "nullable": true,
+            "description": "Null until the shop is approved."
+          },
+          "name": {
+            "type": "string",
+            "example": "Page Neuve"
+          },
+          "city": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/City"
+              }
+            ]
+          },
+          "district": {
+            "type": "string",
+            "example": "Bastos"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StoreStatus"
+              }
+            ]
+          },
+          "submittedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "reviewedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "city",
+          "district",
+          "status",
+          "submittedAt",
+          "reviewedAt"
+        ]
+      },
+      "CreateShopApplicationDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Page Neuve",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "city": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/City"
+              }
+            ]
+          },
+          "district": {
+            "type": "string",
+            "example": "Bastos",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "name",
+          "city",
+          "district"
+        ]
+      },
+      "PublicStoreDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "example": "page-neuve"
+          },
+          "name": {
+            "type": "string",
+            "example": "Page Neuve"
+          },
+          "city": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/City"
+              }
+            ]
+          },
+          "district": {
+            "type": "string",
+            "example": "Bastos"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "city",
+          "district"
+        ]
+      },
       "RolePingDto": {
         "type": "object",
         "properties": {
@@ -2398,6 +2809,91 @@
         },
         "required": [
           "role"
+        ]
+      },
+      "ApplicantDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Aïcha Bello"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "ReviewedShopDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "slug": {
+            "type": "string",
+            "example": "page-neuve"
+          },
+          "name": {
+            "type": "string",
+            "example": "Page Neuve"
+          },
+          "city": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/City"
+              }
+            ]
+          },
+          "district": {
+            "type": "string",
+            "example": "Bastos"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StoreStatus"
+              }
+            ]
+          },
+          "submittedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "reviewedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "owner": {
+            "$ref": "#/components/schemas/ApplicantDto"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "city",
+          "district",
+          "status",
+          "submittedAt",
+          "reviewedAt",
+          "owner"
+        ]
+      },
+      "ShopApplicationListDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReviewedShopDto"
+            }
+          }
+        },
+        "required": [
+          "items"
         ]
       }
     }

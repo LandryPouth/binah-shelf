@@ -1,0 +1,85 @@
+{
+  "generatedAt": "2026-12-01T21:11:17.977Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-01-apply-approve-publish",
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "provenance": {
+    "capturedAt": "2026-12-01T21:11:17.977Z",
+    "git": {
+      "commit": "9fe7d92c8f402f7a817aa87f557918697e052d0c",
+      "shortCommit": "9fe7d92",
+      "branch": "story-03-01-apply-approve-publish",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "e7b2f9d1cafc2854645f70a0734d2fd8813f5237"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-03-shops/story-03-01-apply-approve-publish",
+  "diffBase": {
+    "ref": "story-06-02-filter-and-sort-results",
+    "mergeBase": "e5468c2a197f0f7feaa36d27cff53bb82c338dd0",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "auth",
+      "role",
+      "admin",
+      "migration",
+      "database",
+      "private data"
+    ],
+    "matchedPaths": [
+      "apps/api/prisma/migrations/20261201180000_launch_cities/migration.sql",
+      "apps/api/prisma/migrations/20261201181000_shop_applications/migration.sql",
+      "apps/api/prisma/rollbacks/20261201120000_catalogue_reference.down.sql",
+      "apps/api/prisma/rollbacks/20261201181000_shop_applications.down.sql",
+      "apps/api/prisma/schema.prisma",
+      "apps/api/test/migrations/condition-alignment.e2e-spec.ts",
+      "apps/api/test/migrations/shop-applications.e2e-spec.ts"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/prisma/migrations/20261201180000_launch_cities/migration.sql, apps/api/prisma/migrations/20261201181000_shop_applications/migration.sql, apps/api/prisma/rollbacks/20261201120000_catalogue_reference.down.sql, …."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [
+    "epics/epic-03-shops/story-03-01-apply-approve-publish/tasks.md"
+  ],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "- Files: `apps/api/prisma/{schema.prisma,seed.ts}`, the migration and its rollback, `apps/api/src/{shops,audit}/**`, `apps/api/src/admin/{admin.module,shop-applications.controller}.ts`, `apps/api/src/identity/public/{index,role-grants,role-grants.module}.ts`, `identity/scripts/grant-role.ts`, `apps/api/src/catalog/in-stock-copies.ts`, `app.module.ts`, `.dependency-cruiser.cjs`, `packages/shared/src/shops.ts`, `packages/openapi-client/src/index.ts`, the web files above, `apps/web/messages/fr.json`, generated OpenAPI files.\n- Data: first list the accounts an approval promoted, while `Store.ownerId` still exists: `SELECT u.email FROM \"Store\" s JOIN \"User\" u ON u.id = s.\"ownerId\" WHERE s.status = 'APPROVED' AND u.role = 'SELLER'`; then revert the merge and run `psql \"$DATABASE_URL\" -v ON_ERROR_STOP=1 -1 -f apps/api/prisma/rollbacks/20261201181000_shop_applications.down.sql` (one transaction; its last statement deletes the migration's `_prisma_migrations` row so a later `migrate deploy` applies it again — `prisma migrate resolve --rolled-back` refuses an applied migration). Lossy: shops not APPROVED (and their copies) are deleted, approved shops lose owner, review and profile, the journal is dropped. Promoted sellers keep their role: demote each listed account with `pnpm role:grant reader <email> --allow-downgrade` if needed.\n- No feature flag; nothing to clean by hand beyond the above.",
+  "remainingRisks": []
+}

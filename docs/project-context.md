@@ -38,6 +38,18 @@ application services or explicit events, never another module's tables.
 ## User Roles
 
 Reader (buyer), seller (store owner), admin/support. Server-side permission checks.
+A reader becomes a seller only when an admin approves their shop application (story
+03-01: `shops` asks `identity/public`'s `RoleGrants`, never lowering a role); the
+operator scripts `admin:grant` / `seller:grant` remain for the team.
+
+## Shops
+
+A shop is a `Store` row with an owner (one per account) and a status (`DRAFT`,
+`PENDING`, `APPROVED`, `REFUSED`, `CHANGES_REQUESTED`). Only an `APPROVED` shop exists
+for a visitor: `/v1/stores/{slug}`, and every catalogue read through
+`catalog/in-stock-copies.ts` (`approvedShop()` of `shops/public`). The seed shops are
+approved and have no owner. Admin decisions are journaled in `AuditEntry` (module
+`audit`, rule D1) in the same transaction.
 
 ## Cross-cutting needs
 

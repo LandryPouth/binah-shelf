@@ -28,7 +28,9 @@ export class BooksService {
    * The book page of `slug`, or null when the book is unknown: the copy `listingId` when it
    * is one of the book's, else the default one (`chosenCopy`), and only what rule P5 lets the
    * page say of other shops (`whatThePageMayShow`). The copies are read through the catalog's
-   * seam (`bookCopies`); a book has a handful of them (one per shop and condition at most).
+   * seam (`bookCopies`), approved shops only (story 03-01): a book whose copies are all in
+   * pending shops answers as one no shop ever listed. A book has a handful of copies (one per
+   * shop and condition at most).
    */
   async findBookPage(slug: string, listingId: string | undefined): Promise<BookPageDto | null> {
     const book = await this.prisma.book.findUnique({

@@ -54,7 +54,7 @@ export class BookPageDto {
   @ApiProperty({ enum: BookFormat, enumName: 'BookFormat', nullable: true }) format: BookFormat | null;
   @ApiProperty({ type: Number, nullable: true, example: 240 }) pages: number | null;
   @ApiProperty({ type: String, nullable: true }) summary: string | null;
-  @ApiProperty({ type: ListingDto, nullable: true, description: 'null: no shop has ever listed the book' })
+  @ApiProperty({ type: ListingDto, nullable: true, description: 'null: no approved shop has ever listed the book (copies of a shop not approved are never shown, story 03-01)' })
   listing: ListingDto | null;
   @ApiProperty({ description: 'The copy shown is the last copy of the book at its shop (the shop\'s copies add up to 1)' }) lastCopy: boolean;
   @ApiPropertyOptional({ description: 'Only when `lastCopy`: how many OTHER shops have the book in stock', example: 2 })

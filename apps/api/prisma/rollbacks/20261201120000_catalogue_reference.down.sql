@@ -1,7 +1,9 @@
 -- Reverse of migrations/20261201120000_catalogue_reference (story 06-02). Not run by Prisma.
 -- Runbook, on a database where the merge of 06-02 is reverted:
---   1. psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f prisma/rollbacks/20261201120000_catalogue_reference.down.sql
---   2. pnpm exec prisma migrate resolve --rolled-back 20261201120000_catalogue_reference
+--   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f prisma/rollbacks/20261201120000_catalogue_reference.down.sql
+-- One transaction (`-1`): the last statement deletes the migration's `_prisma_migrations` row, so
+-- a later `prisma migrate deploy` applies it again. Not `prisma migrate resolve --rolled-back`:
+-- Prisma refuses it on a migration that was applied successfully (P3012).
 -- LOSSY: the rayon, language, publisher, year, format, pages, summary and city entered since
 -- are dropped; VERY_GOOD copies become GOOD and ACCEPTABLE copies FAIR. Say so before running
 -- it on a shared database.
@@ -36,3 +38,6 @@ ALTER TABLE "Book"
 DROP TYPE "City";
 DROP TYPE "BookFormat";
 DROP TYPE "Rayon";
+
+-- Last: forget the migration, in the same transaction as the reverse above.
+DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261201120000_catalogue_reference';
