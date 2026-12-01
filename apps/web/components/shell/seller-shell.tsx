@@ -3,7 +3,7 @@ import { SkipLink } from "@binah/ui/components/skip-link";
 import { cn } from "@binah/ui/lib/utils";
 import { useTranslations } from "next-intl";
 import { ClientMessages } from "./client-messages";
-import { pageFrame } from "./reader-shell";
+import { pageFrame, screenColumn } from "./reader-shell";
 import { SellerTabBar, SellerTopNav } from "./seller-navigation";
 import { ShellNotices } from "./shell-notices";
 
@@ -13,10 +13,12 @@ export function SellerShell({ children, emailUnconfirmed = false }: { children: 
   return (
     <ClientMessages segment="seller">
       <SkipLink label={shell("skip")} />
-      <SellerTopNav />
-      <main id="contenu" className={cn(pageFrame, "pb-[calc(110px+env(safe-area-inset-bottom))] desktop:pb-24")}>
-        {children}
-      </main>
+      <div className={screenColumn}>
+        <SellerTopNav />
+        <main id="contenu" className={cn(pageFrame, "pb-[calc(110px+env(safe-area-inset-bottom))] desktop:pb-24")}>
+          {children}
+        </main>
+      </div>
       <BackToTop label={shell("backToTop")} />
       <ShellNotices emailUnconfirmed={emailUnconfirmed} />
       <SellerTabBar />
