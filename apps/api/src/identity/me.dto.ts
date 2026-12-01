@@ -32,7 +32,8 @@ export class UpdateProfileDto {
 
 /**
  * `current` is required when the account has a password; an account opened with Google
- * or Facebook sets its first one without it.
+ * or Facebook sets its first one without it, within 10 minutes of signing in with that
+ * service on this session (403 `REAUTH_REQUIRED` otherwise).
  */
 export class ChangePasswordDto {
   @ApiPropertyOptional({ minLength: 1, maxLength: PASSWORD_MAX })
@@ -47,10 +48,26 @@ export class ChangePasswordDto {
   new: string;
 }
 
+/**
+ * `current` is required when the account has a password; an account opened with Google
+ * or Facebook must have signed in less than 10 minutes ago instead (403 `REAUTH_REQUIRED`).
+ */
 export class DeleteAccountDto {
   @ApiProperty({ enum: [DELETE_CONFIRMATION], description: 'The reader typed « SUPPRIMER »' })
   @Equals(DELETE_CONFIRMATION)
   confirmation: string;
+
+  @ApiPropertyOptional({ minLength: 1, maxLength: PASSWORD_MAX })
+  @IsOptional()
+  @IsString()
+  @Length(1, PASSWORD_MAX)
+  current?: string;
+}
+
+/** The answer of a password change. */
+export class PasswordChangedDto {
+  /** False when this device was not kept (no refresh cookie of this session): the cookies are cleared, sign in again. */
+  @ApiProperty() staysSignedIn: boolean;
 }
 
 /** One signed-in device: a live session of the reader. */

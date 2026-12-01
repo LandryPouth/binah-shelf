@@ -655,6 +655,9 @@ export interface components {
             current?: string;
             new: string;
         };
+        PasswordChangedDto: {
+            staysSignedIn: boolean;
+        };
         ConfirmEmailDto: {
             /** @description The token of the `/confirm-email?token=` link */
             token: string;
@@ -684,6 +687,7 @@ export interface components {
              * @enum {string}
              */
             confirmation: "SUPPRIMER";
+            current?: string;
         };
         DeviceSessionDto: {
             id: string;
@@ -1116,12 +1120,14 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Password set; the other sessions revoked, this one renewed */
-            204: {
+            /** @description Password set; the other sessions revoked, this one renewed (or, without its refresh cookie, signed out) */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["PasswordChangedDto"];
+                };
             };
             /** @description INVALID_CREDENTIALS (wrong current password), or VALIDATION_FAILED */
             400: {
@@ -1134,6 +1140,15 @@ export interface operations {
             };
             /** @description UNAUTHENTICATED */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description REAUTH_REQUIRED: a first password needs a Google or Facebook sign-in of less than 10 minutes */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1295,7 +1310,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description VALIDATION_FAILED: « SUPPRIMER » not typed */
+            /** @description INVALID_CREDENTIALS (wrong or missing current password), or VALIDATION_FAILED (« SUPPRIMER » not typed) */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -1306,6 +1321,15 @@ export interface operations {
             };
             /** @description UNAUTHENTICATED */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description REAUTH_REQUIRED: sign in with Google or Facebook again first */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

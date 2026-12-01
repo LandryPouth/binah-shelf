@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setViewport } from "@binah/ui/test/viewport";
 import type { AccountDevice, AccountProfile } from "@/components/account/my-account/types";
@@ -11,13 +11,19 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/account",
   useSearchParams: () => new URLSearchParams(),
 }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), info: vi.fn(), error: vi.fn() } }));
+const toast = { success: vi.fn(), info: vi.fn(), error: vi.fn() };
+vi.mock("sonner", () => ({ toast }));
 
 const { AccountView } = await import("@/components/account/my-account/account-view");
 const { changePassword, checkName, deleteAccount, rename } = await import("@/lib/account-client");
+const { signupSchema } = await import("@binah/shared");
 
 const fetchMock = vi.fn<typeof fetch>();
 const noContent = () => fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+const answer = (status: number, body?: unknown) =>
+  fetchMock.mockResolvedValueOnce(new Response(body === undefined ? null : JSON.stringify(body), { status }));
+const apiError = (status: number, code: string) => answer(status, { error: { code } });
+const passwordChanged = (staysSignedIn = true) => answer(200, { staysSignedIn });
 
 const PROFILE: AccountProfile = {
   name: "Aïcha Ngono",
@@ -33,14 +39,14 @@ const DEVICES: AccountDevice[] = [
   { id: "s-other", device: null, lastUsed: "il y a 2 semaines", current: false },
 ];
 
-const show = (profile: Partial<AccountProfile> = {}, devices = DEVICES) =>
+const show = (profile: Partial<AccountProfile> = {}, devices: AccountDevice[] | null = DEVICES) =>
   renderWithIntl(<AccountView profile={{ ...PROFILE, ...profile }} devices={devices} />);
 const desktop = () => within(document.querySelector<HTMLElement>('[data-slot="account-desktop"]')!);
 const mobile = () => within(document.querySelector<HTMLElement>('[data-slot="account-mobile"]')!);
 
 describe("/account", () => {
   beforeEach(() => {
-    for (const fn of [replace, refresh, fetchMock]) fn.mockReset();
+    for (const fn of [replace, refresh, fetchMock, toast.success, toast.info, toast.error]) fn.mockReset();
     vi.stubGlobal("fetch", fetchMock);
     setViewport(1440);
   });
@@ -53,11 +59,15 @@ describe("/account", () => {
     expect(screen.queryByText(/^\d+$/)).toBeNull();
   });
 
-  it("shows the three « à venir » sections in their place, each a full state with its heading", () => {
+  it("shows the three « à venir » sections in their place, each a full state under a section heading like the others", () => {
     show();
+    const profileHeading = desktop().getByRole("heading", { level: 2, name: "Profil" });
     for (const title of ["Adresses de livraison", "Numéros Mobile Money", "Ce qu’on vous envoie"]) {
       const heading = desktop().getByRole("heading", { level: 2, name: title });
       const state = heading.closest("section")!;
+      // The heading comes first and has the size of the real sections' (board: every `.grp h2`).
+      expect(state.firstElementChild).toBe(heading);
+      expect(heading.className).toBe(profileHeading.className);
       expect(within(state).getByText("À venir")).toBeInTheDocument();
       expect(state.querySelector('[aria-hidden="true"]')).not.toBeNull();
     }
@@ -81,6 +91,51 @@ describe("/account", () => {
     fireEvent.click(desktop().getByRole("button", { name: "Déconnecter Firefox · Windows" }));
     await waitFor(() => expect(refresh).toHaveBeenCalled());
     expect(fetchMock).toHaveBeenCalledWith("/api/v1/me/sessions/s-laptop", expect.objectContaining({ method: "DELETE" }));
+    expect(toast.success).toHaveBeenCalledWith("Appareil déconnecté.");
+    // The row goes away: focus stays on the list, not lost on the page.
+    expect(document.activeElement).toBe(desktop().getByRole("list", { name: "Appareils connectés" }));
+  });
+
+  it("« Déconnecter les autres » posts to revoke-others; a failure says so", async () => {
+    show();
+    noContent();
+    fireEvent.click(desktop().getByRole("button", { name: "Déconnecter les autres" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Vos autres appareils sont déconnectés."));
+    expect(fetchMock).toHaveBeenCalledWith("/api/v1/me/sessions/revoke-others", expect.objectContaining({ method: "POST" }));
+
+    fetchMock.mockRejectedValueOnce(new TypeError("offline"));
+    fireEvent.click(desktop().getByRole("button", { name: "Déconnecter Firefox · Windows" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("La demande n’a pas abouti. Vérifiez votre réseau et réessayez."));
+  });
+
+  it("a session gone for good while signing a device out says so, not « check your network »", async () => {
+    show();
+    answer(401).mockResolvedValueOnce(new Response(null, { status: 204 })); // the call, then nothing to renew
+    fireEvent.click(desktop().getByRole("button", { name: "Déconnecter Firefox · Windows" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Vous n’êtes plus connecté. Reconnectez-vous pour continuer."));
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("only this device: « Aucun autre appareil n’est connecté. », nothing to sign out", () => {
+    show({}, [DEVICES[0]!]);
+    expect(desktop().getByText("Aucun autre appareil n’est connecté.")).toBeInTheDocument();
+    expect(desktop().queryByRole("button", { name: /^Déconnecter/ })).toBeNull();
+  });
+
+  it("no row marked « Cet appareil »: no « Déconnecter » offered, it could be this very device", () => {
+    show({}, DEVICES.map((device) => ({ ...device, current: false })));
+    expect(desktop().queryByRole("button", { name: /^Déconnecter/ })).toBeNull();
+    expect(desktop().getByText("Rechargez la page pour retrouver cet appareil dans la liste.")).toBeInTheDocument();
+  });
+
+  it("the device list failed to load: its own error state with « Réessayer », the rest of the page still works", () => {
+    show({}, null);
+    const error = desktop().getByRole("alert");
+    expect(error).toHaveTextContent("La liste de vos appareils n’a pas pu se charger.");
+    fireEvent.click(within(error).getByRole("button", { name: "Réessayer" }));
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(desktop().getByRole("button", { name: "Changer" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Modifier le profil" })).toBeInTheDocument();
   });
 
   it("drawer vs dialog: « Se déconnecter » confirms in a bottom drawer at 390 px, a centred dialog at 1440 px", async () => {
@@ -92,6 +147,17 @@ describe("/account", () => {
     expect(drawer).toHaveTextContent("Pour revenir : votre email et votre mot de passe.");
     unmount();
 
+    // Sign-out refused: an error toast, the reader stays.
+    show({ providers: ["google", "facebook"] });
+    fireEvent.click(mobile().getByRole("button", { name: "Se déconnecter" }));
+    const again = await screen.findByRole("alertdialog", { name: "Se déconnecter ?" });
+    expect(again).toHaveTextContent("votre email et votre mot de passe, ou Google ou Facebook.");
+    answer(500);
+    fireEvent.click(within(again).getByRole("button", { name: "Se déconnecter" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Déconnexion impossible. Vérifiez votre connexion internet."));
+    expect(replace).not.toHaveBeenCalled();
+    cleanup();
+
     setViewport(1440);
     show({ providers: ["google"] });
     fireEvent.click(desktop().getByRole("button", { name: "Se déconnecter" }));
@@ -102,6 +168,7 @@ describe("/account", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Se déconnecter" }));
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
     expect(fetchMock).toHaveBeenCalledWith("/api/v1/auth/logout", expect.objectContaining({ method: "POST" }));
+    expect(toast.info).toHaveBeenCalledWith("Vous êtes déconnecté.");
   });
 
   it("renames: a name of 81 characters is refused in French before any request; a good one is saved", async () => {
@@ -121,12 +188,50 @@ describe("/account", () => {
     const [url, init] = fetchMock.mock.calls[0]!;
     expect(url).toBe("/api/v1/me");
     expect(init).toMatchObject({ method: "PATCH", body: JSON.stringify({ name: "Aïcha Bello" }) });
+    expect(toast.success).toHaveBeenCalledWith("Nom enregistré.");
+  });
+
+  it("the desktop row actions name their row for screen readers", () => {
+    show();
+    expect(desktop().getByRole("button", { name: "Modifier" })).toHaveAccessibleDescription("Nom");
+    expect(desktop().getByRole("button", { name: "Changer" })).toHaveAccessibleDescription("Mot de passe");
+    expect(desktop().getByRole("button", { name: "Supprimer" })).toHaveAccessibleDescription("Supprimer mon compte");
+  });
+
+  it("a network failure or too many tries shows in the form, in French", async () => {
+    show();
+    fireEvent.click(screen.getByRole("button", { name: "Modifier le profil" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Votre nom" }));
+    fetchMock.mockRejectedValueOnce(new TypeError("offline"));
+    fireEvent.click(dialog.getByRole("button", { name: "Enregistrer" }));
+    expect(await dialog.findByRole("alert")).toHaveTextContent("La demande n’a pas abouti. Vérifiez votre réseau et réessayez.");
+
+    apiError(429, "RATE_LIMITED");
+    fireEvent.click(dialog.getByRole("button", { name: "Enregistrer" }));
+    await waitFor(() => expect(dialog.getByRole("alert")).toHaveTextContent("Trop d’essais. Réessayez dans une minute."));
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("a session gone for good in a form: said in the form, and the page reloads to sign in", async () => {
+    show();
+    fireEvent.click(screen.getByRole("button", { name: "Modifier le profil" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Votre nom" }));
+    answer(401).mockResolvedValueOnce(new Response(null, { status: 204 }));
+    fireEvent.click(dialog.getByRole("button", { name: "Enregistrer" }));
+    expect(await dialog.findByRole("alert")).toHaveTextContent("Vous n’êtes plus connecté. Reconnectez-vous pour continuer.");
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 
   it("asks for the current password; a wrong one shows « Mot de passe actuel incorrect. »", async () => {
     show();
     fireEvent.click(desktop().getByRole("button", { name: "Changer" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Changer mon mot de passe" }));
+    // Both fields can be shown in clear, as at sign-in.
+    const current = dialog.getByLabelText("Mot de passe actuel");
+    expect(current).toHaveAttribute("type", "password");
+    fireEvent.click(dialog.getAllByRole("button", { name: "Afficher le mot de passe" })[0]!);
+    expect(current).toHaveAttribute("type", "text");
+    expect(dialog.getAllByRole("button", { name: /mot de passe$/ })).toHaveLength(2);
     fireEvent.change(dialog.getByLabelText("Mot de passe actuel"), { target: { value: "pas-le-bon" } });
     fireEvent.change(dialog.getByLabelText("Nouveau mot de passe"), { target: { value: "nouveau-pass9" } });
     fetchMock.mockResolvedValueOnce(
@@ -135,6 +240,27 @@ describe("/account", () => {
     fireEvent.click(dialog.getByRole("button", { name: "Enregistrer" }));
     expect(await dialog.findByRole("alert")).toHaveTextContent("Mot de passe actuel incorrect.");
     expect(refresh).not.toHaveBeenCalled();
+
+    passwordChanged();
+    fireEvent.change(dialog.getByLabelText("Mot de passe actuel"), { target: { value: "le-bon-pass" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Enregistrer" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Mot de passe enregistré. Vos autres appareils sont déconnectés."));
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("a change that could not keep this device signed in says so, not « this one stays signed in »", async () => {
+    show();
+    fireEvent.click(desktop().getByRole("button", { name: "Changer" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Changer mon mot de passe" }));
+    fireEvent.change(dialog.getByLabelText("Mot de passe actuel"), { target: { value: "le-bon-pass" } });
+    fireEvent.change(dialog.getByLabelText("Nouveau mot de passe"), { target: { value: "nouveau-pass9" } });
+    passwordChanged(false);
+    fireEvent.click(dialog.getByRole("button", { name: "Enregistrer" }));
+    await waitFor(() =>
+      expect(toast.info).toHaveBeenCalledWith("Mot de passe enregistré. Tous vos appareils sont déconnectés : reconnectez-vous."),
+    );
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(refresh).toHaveBeenCalled();
   });
 
   it("an account opened with Google chooses its first password without a current one", async () => {
@@ -144,30 +270,83 @@ describe("/account", () => {
     const dialog = within(await screen.findByRole("dialog", { name: "Choisir un mot de passe" }));
     expect(dialog.queryByLabelText("Mot de passe actuel")).toBeNull();
     fireEvent.change(dialog.getByLabelText("Nouveau mot de passe"), { target: { value: "nouveau-pass9" } });
-    noContent();
+    passwordChanged();
     fireEvent.click(dialog.getByRole("button", { name: "Enregistrer" }));
     await waitFor(() => expect(refresh).toHaveBeenCalled());
     expect(fetchMock.mock.calls[0]![1]).toMatchObject({ body: JSON.stringify({ new: "nouveau-pass9" }) });
   });
 
-  it("deletion asks for « SUPPRIMER », typed: anything else sends nothing; then signed out, home", async () => {
+  it("a first password from a sign-in too old: the reason, and a button that signs in with Google again, back here", async () => {
+    show({ hasPassword: false, providers: ["google"] });
+    fireEvent.click(desktop().getByRole("button", { name: "Choisir" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Choisir un mot de passe" }));
+    fireEvent.change(dialog.getByLabelText("Nouveau mot de passe"), { target: { value: "nouveau-pass9" } });
+    apiError(403, "REAUTH_REQUIRED");
+    fireEvent.click(dialog.getByRole("button", { name: "Enregistrer" }));
+    expect(await dialog.findByRole("alert")).toHaveTextContent(
+      "Pour des raisons de sécurité, reconnectez-vous avec Google ou Facebook, puis recommencez.",
+    );
+    expect(dialog.getByRole("link", { name: "Se reconnecter avec Google" })).toHaveAttribute(
+      "href",
+      "/api/v1/auth/social/google?next=%2Faccount",
+    );
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("on mobile, an account opened with Google sees « Choisir un mot de passe » with a short hint", async () => {
+    setViewport(390);
+    show({ hasPassword: false, providers: ["google", "facebook"] });
+    expect(mobile().getByText("Google et Facebook")).toBeInTheDocument();
+    fireEvent.click(mobile().getByRole("button", { name: /Données & sécurité/ }));
+    const drawer = within(await screen.findByRole("dialog", { name: "Données & sécurité" }));
+    expect(drawer.getByRole("button", { name: /Choisir un mot de passe.*Pour vous connecter aussi avec votre email/ })).toBeInTheDocument();
+  });
+
+  it("deletion asks for « SUPPRIMER », typed, and the current password: anything missing sends nothing; then signed out, home", async () => {
     show();
     fireEvent.click(desktop().getByRole("button", { name: "Supprimer" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Supprimer mon compte ?" }));
     const field = dialog.getByLabelText("Tapez SUPPRIMER pour confirmer");
+    expect(field).not.toHaveAttribute("placeholder");
     fireEvent.change(field, { target: { value: "supprimer" } });
     fireEvent.click(dialog.getByRole("button", { name: "Supprimer mon compte" }));
     expect(await dialog.findByRole("alert")).toHaveTextContent("Tapez SUPPRIMER, en majuscules.");
-    expect(fetchMock).not.toHaveBeenCalled();
-
-    noContent();
     fireEvent.change(field, { target: { value: "SUPPRIMER" } });
     fireEvent.click(dialog.getByRole("button", { name: "Supprimer mon compte" }));
+    await waitFor(() => expect(dialog.getByRole("alert")).toHaveTextContent("Saisissez votre mot de passe actuel."));
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    apiError(400, "INVALID_CREDENTIALS");
+    fireEvent.change(dialog.getByLabelText("Mot de passe actuel"), { target: { value: "pas-le-bon" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Supprimer mon compte" }));
+    await waitFor(() => expect(dialog.getByRole("alert")).toHaveTextContent("Mot de passe actuel incorrect."));
+
+    noContent();
+    fireEvent.change(dialog.getByLabelText("Mot de passe actuel"), { target: { value: "le-bon-pass" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Supprimer mon compte" }));
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
-    expect(fetchMock).toHaveBeenCalledWith(
+    expect(fetchMock).toHaveBeenLastCalledWith(
       "/api/v1/me",
-      expect.objectContaining({ method: "DELETE", body: JSON.stringify({ confirmation: "SUPPRIMER" }) }),
+      expect.objectContaining({ method: "DELETE", body: JSON.stringify({ confirmation: "SUPPRIMER", current: "le-bon-pass" }) }),
     );
+    expect(toast.info).toHaveBeenCalledWith("Votre compte est supprimé.");
+  });
+
+  it("an account opened with Facebook deletes without a password, or is asked to sign in again", async () => {
+    show({ hasPassword: false, providers: ["facebook"] });
+    fireEvent.click(desktop().getByRole("button", { name: "Supprimer" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Supprimer mon compte ?" }));
+    expect(dialog.queryByLabelText("Mot de passe actuel")).toBeNull();
+    fireEvent.change(dialog.getByLabelText("Tapez SUPPRIMER pour confirmer"), { target: { value: "SUPPRIMER" } });
+    apiError(403, "REAUTH_REQUIRED");
+    fireEvent.click(dialog.getByRole("button", { name: "Supprimer mon compte" }));
+    expect(await dialog.findByRole("alert")).toHaveTextContent(/reconnectez-vous avec Google ou Facebook/);
+    expect(dialog.getByRole("link", { name: "Se reconnecter avec Facebook" })).toHaveAttribute(
+      "href",
+      "/api/v1/auth/social/facebook?next=%2Faccount",
+    );
+    expect(fetchMock.mock.calls[0]![1]).toMatchObject({ body: JSON.stringify({ confirmation: "SUPPRIMER" }) });
+    expect(replace).not.toHaveBeenCalled();
   });
 
   it("on mobile, « Données & sécurité » opens in a bottom drawer with the devices", async () => {
@@ -178,22 +357,82 @@ describe("/account", () => {
     expect(drawer).toHaveAttribute("data-overlay-mode", "drawer");
     expect(within(drawer).getByText("Cet appareil")).toBeInTheDocument();
   });
+
+  it.each([
+    ["Changer mon mot de passe", "Annuler"],
+    ["Supprimer mon compte", "Garder mon compte"],
+  ])("on mobile, « %s » put away returns to « Données & sécurité », on its row", async (row, cancel) => {
+    setViewport(390);
+    show();
+    fireEvent.click(mobile().getByRole("button", { name: /Données & sécurité/ }));
+    const security = within(await screen.findByRole("dialog", { name: "Données & sécurité" }));
+    fireEvent.click(security.getByRole("button", { name: new RegExp(`^${row}`) }));
+    const form = within(await screen.findByRole("dialog", { name: row === "Supprimer mon compte" ? "Supprimer mon compte ?" : row }));
+    fireEvent.click(form.getByRole("button", { name: cancel }));
+
+    // jsdom runs no exit animation: the form's drawer stays mounted, closed, and hides the rest from queries.
+    const back = await waitFor(() => {
+      const open = document.querySelector<HTMLElement>('[role="dialog"][data-state="open"]');
+      expect(open).toHaveTextContent(/^Données & sécurité/);
+      return open!;
+    });
+    await waitFor(() =>
+      expect(document.activeElement).toBe(within(back).getByRole("button", { name: new RegExp(`^${row}`), hidden: true })),
+    );
+  });
+
+  it("« Renvoyer le lien »: sent, the link goes and focus stays on the address; refused, said why", async () => {
+    show();
+    const resend = desktop().getByRole("button", { name: "Renvoyer le lien" });
+    expect(resend.className).toMatch(/min-h-11/); // a 44 px target, the only way to resend on mobile
+    answer(202);
+    fireEvent.click(resend);
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Lien envoyé. Regardez votre boîte mail."));
+    expect(desktop().queryByRole("button", { name: "Renvoyer le lien" })).toBeNull();
+    expect(document.activeElement?.textContent).toBe("aicha@example.com");
+    expect(fetchMock).toHaveBeenCalledWith("/api/v1/auth/email/send-confirmation", expect.objectContaining({ method: "POST" }));
+    cleanup();
+
+    show();
+    apiError(429, "RATE_LIMITED");
+    fireEvent.click(desktop().getByRole("button", { name: "Renvoyer le lien" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
+    expect(toast.error.mock.calls[0]![0]).toMatch(/Trop de demandes/);
+    expect(desktop().getByRole("button", { name: "Renvoyer le lien" })).toBeInTheDocument();
+
+    fetchMock.mockRejectedValueOnce(new TypeError("offline"));
+    fireEvent.click(desktop().getByRole("button", { name: "Renvoyer le lien" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(2));
+    expect(toast.error.mock.calls[1]![0]).not.toBe(toast.error.mock.calls[0]![0]);
+  });
+
+  it("a confirmed address shows « Confirmée » and no link to resend", () => {
+    show({ emailVerified: true });
+    expect(desktop().getByText("Confirmée")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Renvoyer le lien" })).toBeNull();
+  });
 });
 
 describe("account-client", () => {
   beforeEach(() => fetchMock.mockReset());
 
-  it("checks the name as the API does: trimmed, 1 to 80 characters", () => {
+  it("checks the name with the sign-up rule itself: trimmed, 1 to 80 characters", () => {
     expect(checkName("   ")).toBe("nameMissing");
     expect(checkName("a".repeat(81))).toBe("nameLong");
     expect(checkName(` ${"a".repeat(80)} `)).toBeNull();
+    // Whatever sign-up accepts or refuses, renaming does too (one rule, `signupSchema`).
+    for (const name of ["📚".repeat(80), "📚".repeat(81), "é".repeat(81), " Aïcha "]) {
+      expect(checkName(name) === null).toBe(signupSchema.shape.name.safeParse(name).success);
+    }
   });
 
   it("sends nothing for an invalid name, password or confirmation", async () => {
     expect(await rename("", fetchMock)).toEqual({ ok: false, error: "nameMissing" });
     expect(await changePassword("", "nouveau-pass9", fetchMock)).toEqual({ ok: false, error: "passwordMissing" });
     expect(await changePassword("ancien", "court", fetchMock)).toEqual({ ok: false, error: "passwordShort" });
-    expect(await deleteAccount("SUPPRIME", fetchMock)).toEqual({ ok: false, error: "confirmation" });
+    expect(await changePassword("ancien", "x".repeat(129), fetchMock)).toEqual({ ok: false, error: "passwordLong" });
+    expect(await deleteAccount("SUPPRIME", "ancien", fetchMock)).toEqual({ ok: false, error: "confirmation" });
+    expect(await deleteAccount("SUPPRIMER", "", fetchMock)).toEqual({ ok: false, error: "passwordMissing" });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -201,8 +440,8 @@ describe("account-client", () => {
     fetchMock
       .mockResolvedValueOnce(new Response(null, { status: 401 }))
       .mockResolvedValueOnce(new Response(null, { status: 200 }))
-      .mockResolvedValueOnce(new Response(null, { status: 204 }));
-    expect(await changePassword("ancien-pass", "nouveau-pass9", fetchMock)).toEqual({ ok: true });
+      .mockResolvedValueOnce(new Response(JSON.stringify({ staysSignedIn: true }), { status: 200 }));
+    expect(await changePassword("ancien-pass", "nouveau-pass9", fetchMock)).toEqual({ ok: true, staysSignedIn: true });
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
       "/api/v1/auth/password/change",
       "/api/v1/auth/renew",

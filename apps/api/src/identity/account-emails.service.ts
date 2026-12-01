@@ -154,6 +154,33 @@ export class AccountEmails implements OnApplicationShutdown {
     );
   }
 
+  /**
+   * After a password was set or changed from « Mon compte » (story 02-06): the owner hears
+   * it at once, so a password someone else set (a stolen session) does not go unseen.
+   */
+  sendPasswordChanged(email: string): void {
+    this.later(() =>
+      this.send(email, {
+        subject: 'Votre mot de passe a été modifié',
+        line: 'Le mot de passe de votre compte Binah Shelf vient d’être modifié, et vos autres appareils déconnectés. Si ce n’est pas vous, choisissez-en un nouveau avec « Mot de passe oublié » : il remplacera celui-ci.',
+        button: 'Mot de passe oublié',
+        link: this.webLink('/forgot-password'),
+      }),
+    );
+  }
+
+  /** After the account was deleted (story 02-06), to the address it had: nothing more can be done from it. */
+  sendAccountDeleted(email: string): void {
+    this.later(() =>
+      this.send(email, {
+        subject: 'Votre compte Binah Shelf est supprimé',
+        line: 'Votre compte Binah Shelf vient d’être supprimé : votre nom et votre email sont effacés, tous vos appareils déconnectés. Si ce n’est pas vous, répondez à cet email.',
+        button: 'Retour à Binah Shelf',
+        link: this.webLink('/'),
+      }),
+    );
+  }
+
   /** 400 `CONFIRM_TOKEN_INVALID` for an unknown, used or expired token. */
   async confirmEmail(token: string): Promise<void> {
     const done = await this.prisma.$transaction(async (tx) => {

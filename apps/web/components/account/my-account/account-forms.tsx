@@ -1,14 +1,22 @@
 "use client";
 
 import { Button } from "@binah/ui/components/button";
-import { Input } from "@binah/ui/components/input";
-import { Label } from "@binah/ui/components/label";
 import { Overlay } from "@binah/ui/components/overlay";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { type ComponentProps, type FormEvent, type ReactNode, useId, useState } from "react";
-import { type AccountError, type AccountOutcome, changePassword, DELETE_WORD, deleteAccount, rename } from "@/lib/account-client";
+import { type FormEvent, type ReactNode, useId, useState } from "react";
+import { PasswordField, TextField } from "@/components/auth/fields";
+import {
+  type AccountError,
+  type AccountOutcome,
+  changePassword,
+  deleteAccount,
+  type PasswordOutcome,
+  rename,
+} from "@/lib/account-client";
+import { routes } from "@/lib/navigation";
+import { PROVIDER_LABELS, type SocialProvider, socialHref } from "@/lib/social";
 
-const fieldClass = "h-12 rounded-field border-line bg-surface px-3.5 text-[15px] text-ink";
 const footerButton = "h-11.5 px-5.5";
 
 type FormOverlayProps = {
@@ -27,8 +35,10 @@ const field = (form: HTMLFormElement, name: string) => {
 /**
  * An Overlay whose body is a form: its footer buttons submit it, the error shows under the
  * fields (`role="alert"`, announced again on each try), the buttons wait while it sends.
+ * A session gone for good (« signedOut ») reloads the page, which sends the reader to sign
+ * in; « reauth » offers the Google or Facebook sign-in that unlocks the action again.
  */
-function FormOverlay({
+function FormOverlay<O extends AccountOutcome | PasswordOutcome>({
   open,
   onOpenChange,
   onDone,
@@ -37,19 +47,24 @@ function FormOverlay({
   submitLabel,
   cancelLabel,
   destructive,
+  reauthWith = [],
   submit,
   children,
-}: FormOverlayProps & {
+}: Omit<FormOverlayProps, "onDone"> & {
+  onDone: (outcome: Extract<O, { ok: true }>) => void;
   title: string;
   description?: string;
   submitLabel: string;
   cancelLabel: string;
   destructive?: boolean;
-  submit: (form: HTMLFormElement) => Promise<AccountOutcome>;
+  /** The services that can unlock the action again (a recent sign-in). */
+  reauthWith?: SocialProvider[];
+  submit: (form: HTMLFormElement) => Promise<O>;
   children: (state: { errorId: string | undefined; invalid: AccountError | undefined; clear: () => void }) => ReactNode;
 }) {
   const t = useTranslations("myAccount");
   const shell = useTranslations("shell");
+  const router = useRouter();
   const formId = useId();
   const [error, setError] = useState<AccountError>();
   const [attempt, setAttempt] = useState(0);
@@ -69,10 +84,11 @@ function FormOverlay({
     setAttempt((n) => n + 1);
     if (!outcome.ok) {
       setError(outcome.error);
+      if (outcome.error === "signedOut") router.refresh();
       return;
     }
     setError(undefined);
-    onDone();
+    onDone(outcome as Extract<O, { ok: true }>);
   }
 
   const errorId = error ? `${formId}-error` : undefined;
@@ -109,39 +125,17 @@ function FormOverlay({
             {t(`errors.${error}`)}
           </p>
         ) : null}
+        {error === "reauth" && reauthWith.length ? (
+          <div className="flex flex-wrap gap-2.5" data-slot="reauth">
+            {reauthWith.map((provider) => (
+              <Button key={provider} asChild variant="outline" className="h-11.5 px-5.5">
+                <a href={socialHref(provider, routes.account)}>{t("reauth.again", { provider: PROVIDER_LABELS[provider] })}</a>
+              </Button>
+            ))}
+          </div>
+        ) : null}
       </form>
     </Overlay>
-  );
-}
-
-function TextField({
-  id,
-  label,
-  errorId,
-  invalid,
-  onInput,
-  ...input
-}: {
-  id: string;
-  label: string;
-  errorId: string | undefined;
-  invalid: boolean;
-  onInput: () => void;
-} & Omit<ComponentProps<typeof Input>, "id" | "onInput">) {
-  return (
-    <div>
-      <Label htmlFor={id} className="mb-2 text-[13px] text-ink-2">
-        {label}
-      </Label>
-      <Input
-        id={id}
-        aria-invalid={invalid || undefined}
-        aria-describedby={invalid ? errorId : undefined}
-        onChange={onInput}
-        className={fieldClass}
-        {...input}
-      />
-    </div>
   );
 }
 
@@ -150,7 +144,7 @@ export function NameOverlay({ name, ...props }: FormOverlayProps & { name: strin
   const auth = useTranslations("auth.fields");
   const id = useId();
   return (
-    <FormOverlay
+    <FormOverlay<AccountOutcome>
       {...props}
       title={t("nameTitle")}
       description={t("nameDescription")}
@@ -165,54 +159,70 @@ export function NameOverlay({ name, ...props }: FormOverlayProps & { name: strin
           label={auth("name")}
           defaultValue={name}
           autoComplete="name"
-          errorId={errorId}
+          describedBy={errorId}
           invalid={invalid === "nameMissing" || invalid === "nameLong"}
-          onInput={clear}
+          onChange={clear}
         />
       )}
     </FormOverlay>
   );
 }
 
-/** A first password (an account opened with Google or Facebook) asks for no current one. */
-export function PasswordOverlay({ hasPassword, ...props }: FormOverlayProps & { hasPassword: boolean }) {
+type GuardedProps = Omit<FormOverlayProps, "onDone"> & {
+  hasPassword: boolean;
+  /** The linked services: without a password, a recent sign-in with one of them is the proof. */
+  providers: SocialProvider[];
+};
+
+/**
+ * A first password (an account opened with Google or Facebook) asks for no current one,
+ * but a sign-in with that service of less than 10 minutes. `onDone` learns whether this
+ * device is still signed in.
+ */
+export function PasswordOverlay({
+  hasPassword,
+  providers,
+  anyProvider,
+  onDone,
+  ...props
+}: GuardedProps & { anyProvider: string; onDone: (staysSignedIn: boolean) => void }) {
   const t = useTranslations("myAccount.password");
   const profile = useTranslations("myAccount.profile");
   const auth = useTranslations("auth.fields");
   const id = useId();
   return (
-    <FormOverlay
+    <FormOverlay<PasswordOutcome>
       {...props}
+      onDone={(outcome) => onDone(outcome.staysSignedIn)}
       title={hasPassword ? t("changeTitle") : t("chooseTitle")}
-      description={t("description")}
+      description={hasPassword ? t("description") : t("chooseDescription", { providers: anyProvider })}
       submitLabel={t("submit")}
       cancelLabel={profile("cancel")}
+      reauthWith={providers}
       submit={(form) => changePassword(hasPassword ? field(form, "current") : null, field(form, "new"))}
     >
       {({ errorId, invalid, clear }) => (
         <>
           {hasPassword ? (
-            <TextField
+            <PasswordField
               id={`${id}-current`}
               name="current"
-              type="password"
               label={t("current")}
               autoComplete="current-password"
-              errorId={errorId}
+              describedBy={invalid === "passwordMissing" || invalid === "wrongPassword" ? errorId : undefined}
               invalid={invalid === "passwordMissing" || invalid === "wrongPassword"}
-              onInput={clear}
+              onChange={clear}
             />
           ) : null}
-          <TextField
+          <PasswordField
             id={`${id}-new`}
             name="new"
-            type="password"
             label={t("new")}
             placeholder={auth("newPasswordPlaceholder")}
             autoComplete="new-password"
-            errorId={errorId}
+            describedBy={invalid === "passwordShort" || invalid === "passwordLong" ? errorId : undefined}
             invalid={invalid === "passwordShort" || invalid === "passwordLong"}
-            onInput={clear}
+            onChange={clear}
           />
         </>
       )}
@@ -220,33 +230,50 @@ export function PasswordOverlay({ hasPassword, ...props }: FormOverlayProps & { 
   );
 }
 
-/** Deleting asks for « SUPPRIMER », typed: the API checks the word too. */
-export function DeleteOverlay(props: FormOverlayProps) {
+/**
+ * Deleting asks for « SUPPRIMER », typed, and the current password when the account has
+ * one (otherwise a Google or Facebook sign-in of less than 10 minutes): the API checks both.
+ */
+export function DeleteOverlay({ hasPassword, providers, onDone, ...props }: GuardedProps & { onDone: () => void }) {
   const t = useTranslations("myAccount.delete");
   const id = useId();
   return (
-    <FormOverlay
+    <FormOverlay<AccountOutcome>
       {...props}
+      onDone={onDone}
       destructive
       title={t("title")}
       description={t("description")}
       submitLabel={t("submit")}
       cancelLabel={t("cancel")}
-      submit={(form) => deleteAccount(field(form, "confirmation"))}
+      reauthWith={providers}
+      submit={(form) => deleteAccount(field(form, "confirmation"), hasPassword ? field(form, "current") : null)}
     >
       {({ errorId, invalid, clear }) => (
-        <TextField
-          id={`${id}-confirmation`}
-          name="confirmation"
-          label={t("field")}
-          placeholder={DELETE_WORD}
-          autoComplete="off"
-          autoCapitalize="characters"
-          spellCheck={false}
-          errorId={errorId}
-          invalid={invalid === "confirmation"}
-          onInput={clear}
-        />
+        <>
+          {hasPassword ? (
+            <PasswordField
+              id={`${id}-current`}
+              name="current"
+              label={t("current")}
+              autoComplete="current-password"
+              describedBy={invalid === "passwordMissing" || invalid === "wrongPassword" ? errorId : undefined}
+              invalid={invalid === "passwordMissing" || invalid === "wrongPassword"}
+              onChange={clear}
+            />
+          ) : null}
+          <TextField
+            id={`${id}-confirmation`}
+            name="confirmation"
+            label={t("field")}
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            describedBy={errorId}
+            invalid={invalid === "confirmation"}
+            onChange={clear}
+          />
+        </>
       )}
     </FormOverlay>
   );

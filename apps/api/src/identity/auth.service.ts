@@ -17,7 +17,6 @@ import { LoginFailures } from './login-failures.js';
 import type { SessionUser } from './public/session-user.js';
 import { refreshTokenId, SessionStore } from './session.store.js';
 
-
 /** How a session was opened, kept in its claims. */
 export type SignInMethod = 'password' | 'google' | 'facebook';
 
@@ -33,7 +32,6 @@ export const unauthenticated = () =>
     'UNAUTHENTICATED',
     'Vous devez être connecté.',
   );
-
 
 const withSessionId =
   (familyId: string) =>

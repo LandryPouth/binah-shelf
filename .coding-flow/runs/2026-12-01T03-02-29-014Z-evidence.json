@@ -1,0 +1,78 @@
+{
+  "generatedAt": "2026-12-01T03:02:27.110Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-02-06-my-account",
+  "policyFingerprint": "7d62cc833d33de1eaeb2426136c605a71c946aab",
+  "provenance": {
+    "capturedAt": "2026-12-01T03:02:27.111Z",
+    "git": {
+      "commit": "33f6ee491e679c1ddd510cc3c4dc1bc710e6f20a",
+      "shortCommit": "33f6ee4",
+      "branch": "story-02-06-my-account",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "346a6b5eaeaccb5dead49c5ad3a99560349f8eab"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-02-accounts/story-02-06-my-account",
+  "diffBase": {
+    "ref": "origin/develop",
+    "mergeBase": "afef8fa6cb8c1c8dbf654c974e24870c61c9a35e",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "auth",
+      "payment",
+      "token",
+      "password",
+      "migration"
+    ],
+    "matchedPaths": [
+      "apps/api/src/identity/auth.controller.ts",
+      "apps/api/src/identity/auth.service.ts",
+      "apps/api/test/identity/sessions.e2e-spec.ts"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/src/identity/auth.controller.ts, apps/api/src/identity/auth.service.ts, apps/api/test/identity/sessions.e2e-spec.ts."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "- Revert the story's commit. No migration, no data to undo: deleted accounts stay anonymised (intended, irreversible by design). Sessions opened meanwhile carry a `sid` claim the previous guard ignores; their refresh tokens keep working.\n- Config: none.",
+  "remainingRisks": []
+}

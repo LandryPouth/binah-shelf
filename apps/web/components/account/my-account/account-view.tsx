@@ -3,30 +3,42 @@
 import { AlertOverlay } from "@binah/ui/components/alert-overlay";
 import { Button } from "@binah/ui/components/button";
 import { Overlay } from "@binah/ui/components/overlay";
-import { EmptyState } from "@binah/ui/components/states";
+import { EmptyState, ErrorState, ShelfArt } from "@binah/ui/components/states";
 import { TapRow } from "@binah/ui/components/tap-row";
 import { cn } from "@binah/ui/lib/utils";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
-import { type ReactNode, useEffect, useState } from "react";
+import { useFormatter, useTranslations } from "next-intl";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
+import { type AccountOutcome, signOutDevice, signOutOthers } from "@/lib/account-client";
 import { resendConfirmation } from "@/lib/account-emails-client";
-import { signOutDevice, signOutOthers } from "@/lib/account-client";
 import { initialsOf } from "@/lib/initials";
 import { routes } from "@/lib/navigation";
 import { signOut } from "@/lib/session-client";
 import { DeleteOverlay, NameOverlay, PasswordOverlay } from "./account-forms";
 import { type AccountDevice, type AccountOverlay, type AccountProfile, SOON_SECTIONS, type SoonSection } from "./types";
 
-type Props = { profile: AccountProfile; devices: AccountDevice[] };
+/** `devices` is null when the list could not be read: the rest of the page still works. */
+type Props = { profile: AccountProfile; devices: AccountDevice[] | null };
 
 /** The desktop sections, in page order: the ids the table of contents points at. */
 const SECTIONS = ["profile", "addresses", "payment", "notifications", "security"] as const;
 type Section = (typeof SECTIONS)[number];
 
+/** The forms the « Données & sécurité » drawer opens, which hand back to it when put away. */
+type SecurityChild = "password" | "delete";
+
 const ghostLink =
-  "cursor-pointer bg-transparent p-0 text-sm font-medium text-ink underline underline-offset-3 hover:text-accent-strong focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none disabled:opacity-50";
+  "inline-flex min-h-11 cursor-pointer items-center bg-transparent p-0 text-sm font-medium text-ink underline underline-offset-3 hover:text-accent-strong focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none aria-disabled:cursor-default aria-disabled:opacity-50";
+
+/** Focuses the element marked `data-focus-key={key}` once the overlay that holds it has opened. */
+function focusSoon(key: string) {
+  requestAnimationFrame(() => {
+    const element = document.querySelector<HTMLElement>(`[data-focus-key="${key}"]`);
+    (element?.matches("button, a") ? element : element?.querySelector<HTMLElement>("button, a"))?.focus();
+  });
+}
 
 /**
  * `/account` (story 02-06), boards Compte (desktop) and Compte-mobile: who the reader is,
@@ -38,14 +50,35 @@ export function AccountView({ profile, devices }: Props) {
   const t = useTranslations("myAccount");
   const session = useTranslations("auth.session");
   const close = useTranslations("shell")("close");
+  const format = useFormatter();
   const router = useRouter();
   const [overlay, setOverlay] = useState<AccountOverlay | null>(null);
+  // A form opened from the security drawer (mobile) goes back to it, on its row, when put away.
+  const [returnTo, setReturnTo] = useState<SecurityChild | null>(null);
   const open = (name: AccountOverlay) => () => setOverlay(name);
   const openChange = (name: AccountOverlay) => (next: boolean) => setOverlay(next ? name : null);
-  const providers = profile.providers.map((provider) => t(`providers.${provider}`)).join(", ");
+  const openFromSecurity = (name: SecurityChild) => () => {
+    setReturnTo(name);
+    setOverlay(name);
+  };
+  const childChange = (name: SecurityChild) => (next: boolean) => {
+    if (next) return setOverlay(name);
+    if (returnTo !== name) return setOverlay(null);
+    setReturnTo(null);
+    setOverlay("security");
+    focusSoon(`security-${name}`);
+  };
+  const names = profile.providers.map((provider) => t(`providers.${provider}`));
+  /** « Google et Facebook » for the linked services, « Google ou Facebook » for a way back in. */
+  const providers = format.list(names, { type: "conjunction" });
+  const anyProvider = format.list(names, { type: "disjunction" });
 
-  const done = (message: string) => () => {
+  const finish = () => {
+    setReturnTo(null);
     setOverlay(null);
+  };
+  const done = (message: string) => () => {
+    finish();
     toast.success(message);
     router.refresh();
   };
@@ -61,17 +94,17 @@ export function AccountView({ profile, devices }: Props) {
   }
 
   const signOutWay = profile.hasPassword
-    ? providers
-      ? t("signOut.wayBoth", { providers })
+    ? names.length
+      ? t("signOut.wayBoth", { providers: anyProvider })
       : t("signOut.wayPassword")
-    : t("signOut.wayProvider", { providers });
+    : t("signOut.wayProvider", { providers: anyProvider });
 
   return (
     <div data-slot="account" className="pb-6">
       <header className="flex flex-wrap items-center gap-3.5 pt-4 pb-4.5 desktop:gap-5.5 desktop:pt-2 desktop:pb-0">
         <span
           aria-hidden="true"
-          className="inline-flex size-14.5 shrink-0 items-center justify-center rounded-full bg-sky text-lg font-semibold text-ink desktop:size-24 desktop:bg-illustration-rose desktop:text-[34px]"
+          className="inline-flex size-14.5 shrink-0 items-center justify-center rounded-full bg-sky text-lg font-semibold text-ink desktop:size-18 desktop:bg-illustration-rose desktop:text-[26px] wide:size-24 wide:text-[34px]"
         >
           {initialsOf(profile.name)}
         </span>
@@ -88,7 +121,7 @@ export function AccountView({ profile, devices }: Props) {
         </Button>
       </header>
 
-      <DesktopSections profile={profile} devices={devices} providers={providers} open={open} />
+      <DesktopSections profile={profile} devices={devices} providers={providers} anyProvider={anyProvider} open={open} />
       <MobileSections profile={profile} providers={providers} open={open} />
 
       <NameOverlay
@@ -99,15 +132,25 @@ export function AccountView({ profile, devices }: Props) {
       />
       <PasswordOverlay
         hasPassword={profile.hasPassword}
+        providers={profile.providers}
+        anyProvider={anyProvider}
         open={overlay === "password"}
-        onOpenChange={openChange("password")}
-        onDone={done(t("password.done"))}
+        onOpenChange={childChange("password")}
+        onDone={(staysSignedIn) => {
+          if (staysSignedIn) return done(t("password.done"))();
+          // No session kept on this device (its refresh cookie missing): signed out, say so.
+          finish();
+          toast.info(t("password.doneSignedOut"));
+          router.refresh();
+        }}
       />
       <DeleteOverlay
+        hasPassword={profile.hasPassword}
+        providers={profile.providers}
         open={overlay === "delete"}
-        onOpenChange={openChange("delete")}
+        onOpenChange={childChange("delete")}
         onDone={() => {
-          setOverlay(null);
+          finish();
           toast.info(t("delete.done"));
           router.replace(routes.home);
           router.refresh();
@@ -128,14 +171,13 @@ export function AccountView({ profile, devices }: Props) {
         title={t("security.title")}
         closeLabel={close}
       >
-        <PasswordRow profile={profile} providers={providers} onOpen={open("password")} tap />
+        <div data-focus-key="security-password">
+          <PasswordRow profile={profile} anyProvider={anyProvider} onOpen={openFromSecurity("password")} tap />
+        </div>
         <DeviceList devices={devices} className="mt-2.5" />
-        <TapRow
-          value={t("delete.label")}
-          hint={t("delete.hint")}
-          onClick={open("delete")}
-          className="text-danger"
-        />
+        <div data-focus-key="security-delete">
+          <TapRow value={t("delete.label")} hint={t("delete.hint")} onClick={openFromSecurity("delete")} className="text-danger" />
+        </div>
       </Overlay>
       {SOON_SECTIONS.map((section) => (
         <Overlay
@@ -145,7 +187,7 @@ export function AccountView({ profile, devices }: Props) {
           title={t(`soon.${section}.title`)}
           closeLabel={close}
         >
-          <SoonState section={section} inOverlay />
+          <SoonState section={section} />
         </Overlay>
       ))}
     </div>
@@ -156,18 +198,20 @@ function DesktopSections({
   profile,
   devices,
   providers,
+  anyProvider,
   open,
 }: {
   profile: AccountProfile;
-  devices: AccountDevice[];
+  devices: AccountDevice[] | null;
   providers: string;
+  anyProvider: string;
   open: (name: AccountOverlay) => () => void;
 }) {
   const t = useTranslations("myAccount");
   const current = useCurrentSection();
   return (
-    <div data-slot="account-desktop" className="hidden pt-7.5 desktop:grid desktop:grid-cols-[minmax(0,1fr)] desktop:gap-0 min-[901px]:grid-cols-[220px_minmax(0,1fr)] min-[901px]:gap-14">
-      <nav aria-label={t("toc.label")} className="sticky top-24 hidden flex-col gap-0.5 self-start min-[901px]:flex">
+    <div data-slot="account-desktop" className="hidden pt-7.5 desktop:grid desktop:grid-cols-[minmax(0,1fr)] desktop:gap-0 wide:grid-cols-[220px_minmax(0,1fr)] wide:gap-14">
+      <nav aria-label={t("toc.label")} className="sticky top-24 hidden flex-col gap-0.5 self-start wide:flex">
         {SECTIONS.map((section) => (
           <a
             key={section}
@@ -187,34 +231,32 @@ function DesktopSections({
       </nav>
       <div>
         <Group id="profile" title={t("profile.title")}>
-          <Row title={t("profile.name")} detail={profile.name}>
-            <button type="button" className={ghostLink} onClick={open("name")}>
+          <Row title={t("profile.name")} detail={profile.name} action={(describedBy) => (
+            <button type="button" className={ghostLink} aria-describedby={describedBy} onClick={open("name")}>
               {t("profile.edit")}
             </button>
-          </Row>
+          )} />
           <EmailRow profile={profile} />
           {profile.providers.length ? (
-            <Row title={t("profile.providers")} detail={providers}>
-              <Status ok>{t("profile.linked")}</Status>
-            </Row>
+            <Row title={t("profile.providers")} detail={providers} action={() => <Status ok>{t("profile.linked")}</Status>} />
           ) : null}
         </Group>
         {SOON_SECTIONS.map((section) => (
-          <div key={section} id={section} className="mb-14 scroll-mt-24">
-            <SoonState section={section} />
-          </div>
+          <Group key={section} id={section} title={t(`soon.${section}.title`)}>
+            <SoonBody section={section} />
+          </Group>
         ))}
         <Group id="security" title={t("security.title")}>
-          <PasswordRow profile={profile} providers={providers} onOpen={open("password")} />
+          <PasswordRow profile={profile} anyProvider={anyProvider} onOpen={open("password")} />
           <div className="border-b border-line py-4.5">
             <b className="font-semibold">{t("devices.title")}</b>
             <DeviceList devices={devices} className="mt-1" />
           </div>
-          <Row title={t("delete.label")} detail={t("delete.hint")}>
-            <button type="button" className={cn(ghostLink, "text-accent-strong")} onClick={open("delete")}>
+          <Row title={t("delete.label")} detail={t("delete.hint")} action={(describedBy) => (
+            <button type="button" className={cn(ghostLink, "text-accent-strong")} aria-describedby={describedBy} onClick={open("delete")}>
               {t("delete.action")}
             </button>
-          </Row>
+          )} />
           <Button type="button" variant="outline" className="mt-6.5 h-11.5 px-5.5" onClick={open("signOut")}>
             {t("signOut.button")}
           </Button>
@@ -240,9 +282,7 @@ function MobileSections({
         <TapRow label={t("profile.name")} value={profile.name} onClick={open("name")} />
         <EmailRow profile={profile} compact />
         {profile.providers.length ? (
-          <Row title={t("profile.providers")} detail={providers} compact>
-            <Status ok>{t("profile.linked")}</Status>
-          </Row>
+          <Row title={t("profile.providers")} detail={providers} compact action={() => <Status ok>{t("profile.linked")}</Status>} />
         ) : null}
       </MobileGroup>
       <MobileGroup title={t("groups.buy")}>
@@ -287,8 +327,22 @@ function Group({ id, title, children }: { id: Section; title: string; children: 
   );
 }
 
-/** A settings line (`.row` of the board): what, a grey detail, and its action on the right. */
-function Row({ title, detail, children, compact }: { title: string; detail?: ReactNode; children?: ReactNode; compact?: boolean }) {
+/**
+ * A settings line (`.row` of the board): what, a grey detail, and its action on the right.
+ * The action gets the id of the title, so « Modifier » reads « Modifier, Nom ».
+ */
+function Row({
+  title,
+  detail,
+  action,
+  compact,
+}: {
+  title: string;
+  detail?: ReactNode;
+  action?: (describedBy: string) => ReactNode;
+  compact?: boolean;
+}) {
+  const titleId = useId();
   return (
     <div
       className={cn(
@@ -297,14 +351,16 @@ function Row({ title, detail, children, compact }: { title: string; detail?: Rea
       )}
     >
       <span className="min-w-0">
-        <b className={cn("block", compact ? "text-[12.5px] font-normal text-muted" : "font-semibold")}>{title}</b>
+        <b id={titleId} className={cn("block", compact ? "text-[12.5px] font-normal text-muted" : "font-semibold")}>
+          {title}
+        </b>
         {detail ? (
           <small className={cn("block break-words", compact ? "text-base font-medium text-ink" : "mt-0.75 text-[13px] text-muted")}>
             {detail}
           </small>
         ) : null}
       </span>
-      {children}
+      {action?.(titleId)}
     </div>
   );
 }
@@ -327,13 +383,17 @@ function EmailRow({ profile, compact }: { profile: AccountProfile; compact?: boo
   const t = useTranslations("myAccount.profile");
   const emails = useTranslations("accountEmails");
   const [state, setState] = useState<"idle" | "pending" | "sent">("idle");
+  const address = useRef<HTMLSpanElement>(null);
 
   async function resend() {
+    if (state !== "idle") return;
     setState("pending");
     const outcome = await resendConfirmation();
     if (outcome.ok) {
       setState("sent");
       toast.success(t("resent"));
+      // The button goes away: focus stays on the address it was about.
+      address.current?.focus();
       return;
     }
     setState("idle");
@@ -346,66 +406,96 @@ function EmailRow({ profile, compact }: { profile: AccountProfile; compact?: boo
       compact={compact}
       detail={
         <>
-          {profile.email}
+          <span ref={address} tabIndex={-1} className="outline-none">
+            {profile.email}
+          </span>
           {!profile.emailVerified && state !== "sent" ? (
             <>
               {" · "}
-              <button type="button" className={ghostLink} disabled={state === "pending"} onClick={resend}>
+              <button type="button" className={ghostLink} aria-disabled={state === "pending" || undefined} onClick={resend}>
                 {t("resend")}
               </button>
             </>
           ) : null}
         </>
       }
-    >
-      <Status ok={profile.emailVerified}>{profile.emailVerified ? t("verified") : t("unverified")}</Status>
-    </Row>
+      action={() => <Status ok={profile.emailVerified}>{profile.emailVerified ? t("verified") : t("unverified")}</Status>}
+    />
   );
 }
 
 function PasswordRow({
   profile,
-  providers,
+  anyProvider,
   onOpen,
   tap,
 }: {
   profile: AccountProfile;
-  providers: string;
+  anyProvider: string;
   onOpen: () => void;
   tap?: boolean;
 }) {
   const t = useTranslations("myAccount.password");
-  const title = profile.hasPassword ? t("changeTitle") : t("chooseTitle");
-  const hint = profile.hasPassword ? t("changeHint") : t("none", { providers });
-  if (tap) return <TapRow value={title} hint={hint} onClick={onOpen} />;
+  if (tap)
+    return profile.hasPassword ? (
+      <TapRow value={t("changeTitle")} hint={t("changeHint")} onClick={onOpen} />
+    ) : (
+      <TapRow value={t("chooseTitle")} hint={t("noneHint")} onClick={onOpen} />
+    );
   return (
-    <Row title={t("label")} detail={profile.hasPassword ? t("set") : t("none", { providers })}>
-      <button type="button" className={ghostLink} onClick={onOpen}>
-        {profile.hasPassword ? t("change") : t("choose")}
-      </button>
-    </Row>
+    <Row
+      title={t("label")}
+      detail={profile.hasPassword ? t("set") : t("none", { providers: anyProvider })}
+      action={(describedBy) => (
+        <button type="button" className={ghostLink} aria-describedby={describedBy} onClick={onOpen}>
+          {profile.hasPassword ? t("change") : t("choose")}
+        </button>
+      )}
+    />
   );
 }
 
-/** Each signed-in device: « cet appareil », or a button that signs it out at once. */
-function DeviceList({ devices, className }: { devices: AccountDevice[]; className?: string }) {
+/**
+ * Each signed-in device: « cet appareil », or a button that signs it out at once. Null:
+ * the list could not be read, « Réessayer ». No row marked current (a page read just as
+ * its token renewed): no « Déconnecter » at all, it could be this very device.
+ */
+function DeviceList({ devices, className }: { devices: AccountDevice[] | null; className?: string }) {
   const t = useTranslations("myAccount");
   const router = useRouter();
   const [pending, setPending] = useState<string | null>(null);
-  const others = devices.filter((device) => !device.current);
+  const list = useRef<HTMLUListElement>(null);
 
-  async function run(key: string, action: () => Promise<{ ok: boolean; error?: string }>, success: string) {
+  if (devices === null)
+    return (
+      <ErrorState
+        level={2}
+        title={t("devices.error")}
+        retry={{ label: t("devices.retry"), onClick: () => router.refresh() }}
+        className={cn("border-t-0 pt-2 pb-2", className)}
+      />
+    );
+
+  const others = devices.filter((device) => !device.current);
+  const knowsThisOne = devices.some((device) => device.current);
+
+  async function run(key: string, action: () => Promise<AccountOutcome>, success: string) {
+    if (pending) return;
     setPending(key);
     const outcome = await action();
     setPending(null);
-    if (outcome.ok || outcome.error === "gone") toast.success(success);
+    if (outcome.ok || (!outcome.ok && outcome.error === "gone")) {
+      toast.success(success);
+      // The row goes away: focus stays on the list.
+      list.current?.focus();
+    } else if (outcome.error === "signedOut") toast.error(t("errors.signedOut"));
     else toast.error(t("errors.failed"));
     router.refresh();
   }
 
   return (
     <div className={className}>
-      <ul aria-label={t("devices.title")}>
+      <ul ref={list} tabIndex={-1} aria-label={t("devices.title")} className="outline-none">
         {devices.map((device) => {
           const name = device.device ?? t("devices.unknown");
           return (
@@ -416,26 +506,28 @@ function DeviceList({ devices, className }: { devices: AccountDevice[]; classNam
               </span>
               {device.current ? (
                 <Status ok>{t("devices.thisDevice")}</Status>
-              ) : (
+              ) : knowsThisOne ? (
                 <button
                   type="button"
-                  className={cn(ghostLink, "min-h-11")}
+                  className={ghostLink}
                   aria-label={t("devices.signOutLabel", { device: name })}
-                  disabled={pending !== null}
+                  aria-disabled={pending !== null || undefined}
                   onClick={() => run(device.id, () => signOutDevice(device.id), t("devices.signedOut"))}
                 >
                   {t("devices.signOut")}
                 </button>
-              )}
+              ) : null}
             </li>
           );
         })}
       </ul>
-      {others.length > 1 ? (
+      {!knowsThisOne ? (
+        <p className="mt-1 text-[13px] text-muted">{t("devices.noCurrent")}</p>
+      ) : others.length > 1 ? (
         <button
           type="button"
-          className={cn(ghostLink, "mt-2 min-h-11")}
-          disabled={pending !== null}
+          className={cn(ghostLink, "mt-2")}
+          aria-disabled={pending !== null || undefined}
           onClick={() => run("others", signOutOthers, t("devices.othersSignedOut"))}
         >
           {t("devices.signOutOthers")}
@@ -447,8 +539,8 @@ function DeviceList({ devices, className }: { devices: AccountDevice[]; classNam
   );
 }
 
-/** A section whose epic is still to come: the board's place, with the « à venir » state in it. */
-function SoonState({ section, inOverlay }: { section: SoonSection; inOverlay?: boolean }) {
+/** A section whose epic is still to come, in its drawer (mobile): the « à venir » state. */
+function SoonState({ section }: { section: SoonSection }) {
   const t = useTranslations("myAccount.soon");
   return (
     <EmptyState
@@ -456,20 +548,26 @@ function SoonState({ section, inOverlay }: { section: SoonSection; inOverlay?: b
       art="empty"
       label={t("label")}
       // check-messages-ignore: SoonSection is one of the keys of myAccount.soon (SOON_SECTIONS in types.ts)
-      title={inOverlay ? t(`${section}.arrives`) : t(`${section}.title`)}
-      description={
-        inOverlay ? (
-          // check-messages-ignore: same proof as above
-          t(`${section}.description`)
-        ) : (
-          <>
-            {/* check-messages-ignore: same proof as above */}
-            {t(`${section}.arrives`)} {t(`${section}.description`)}
-          </>
-        )
-      }
-      className={cn(inOverlay ? "border-t-0 pt-0 pb-2" : "pt-4.5")}
+      title={t(`${section}.arrives`)}
+      // check-messages-ignore: same proof as above
+      description={t(`${section}.description`)}
+      className="border-t-0 pt-0 pb-2"
     />
+  );
+}
+
+/** The same state under its section heading (desktop): the board's place, filled. */
+function SoonBody({ section }: { section: SoonSection }) {
+  const t = useTranslations("myAccount.soon");
+  return (
+    <div className="pt-5">
+      <span className="font-mono text-xs font-medium tracking-[0.04em] text-muted uppercase">{t("label")}</span>
+      <ShelfArt empty />
+      <p className="mt-4 max-w-[440px] text-ink-2">
+        {/* check-messages-ignore: SoonSection is one of the keys of myAccount.soon (SOON_SECTIONS in types.ts) */}
+        {t(`${section}.arrives`)} {t(`${section}.description`)}
+      </p>
+    </div>
   );
 }
 

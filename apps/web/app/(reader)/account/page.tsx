@@ -26,23 +26,30 @@ export default async function AccountPage() {
     client.GET("/v1/me", { cache: "no-store" }),
     client.GET("/v1/me/sessions", { cache: "no-store" }),
   ]);
-  // Signed out between the guard and the data (revoked, expired): the browser renews or signs in.
+  // Signed out between the guard and the data (revoked, expired), or a token that does
+  // not name its session yet (sessions 401): the browser renews or signs in.
   if (me.response.status === 401 || sessions.response.status === 401) return <SessionRefresh next={routes.account} />;
-  if (!me.data || !sessions.data) throw new Error(`account: /v1/me answered ${me.response.status}, sessions ${sessions.response.status}`);
+  if (!me.data) throw new Error(`account: /v1/me answered ${me.response.status}`);
 
   const format = await getFormatter();
   const now = new Date();
-  // This device first, then the most recently used.
-  const ordered = [...sessions.data].sort((a, b) => Number(b.current) - Number(a.current));
-  const devices: AccountDevice[] = ordered.map((session) => {
-    const lastUsed = new Date(session.lastUsedAt);
-    return {
-      id: session.id,
-      device: session.device ?? null,
-      lastUsed: now.getTime() - lastUsed.getTime() < JUST_NOW_MS ? null : format.relativeTime(lastUsed, now),
-      current: session.current,
-    };
-  });
+  // The device list failing leaves the rest of the page usable: its own error state.
+  const devices: AccountDevice[] | null = sessions.data
+    ? // This device first, then the most recently used.
+      [...sessions.data]
+        .sort((a, b) => Number(b.current) - Number(a.current))
+        .map((session) => {
+          const lastUsed = new Date(session.lastUsedAt);
+          return {
+            id: session.id,
+            device: session.device ?? null,
+            // This device is in use right now: its `lastUsedAt` only moves when its tokens renew.
+            lastUsed:
+              session.current || now.getTime() - lastUsed.getTime() < JUST_NOW_MS ? null : format.relativeTime(lastUsed, now),
+            current: session.current,
+          };
+        })
+    : null;
   return (
     <ClientMessages segment="account">
       <AccountView

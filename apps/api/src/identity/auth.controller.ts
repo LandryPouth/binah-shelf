@@ -10,12 +10,14 @@ import {
   Res,
   UseGuards,
 } from '@nestjs/common';
+import { CurrentSession, type JwtClaims } from '@nestjs/authentication';
 import { Throttle } from '@nestjs/throttler';
 import {
   ApiAcceptedResponse,
   ApiBadRequestResponse,
   ApiConflictResponse,
   ApiCreatedResponse,
+  ApiForbiddenResponse,
   ApiNoContentResponse,
   ApiOkResponse,
   ApiTags,
@@ -33,8 +35,9 @@ import {
 import { AccountEmails } from './account-emails.service.js';
 import { AccountService } from './account.service.js';
 import { LoginDto, RegisterDto, SessionUserDto } from './auth.dto.js';
-import { ChangePasswordDto } from './me.dto.js';
 import { AuthService, type SignedIn } from './auth.service.js';
+import { sessionIdOf } from './identity.config.js';
+import { ChangePasswordDto, PasswordChangedDto } from './me.dto.js';
 import { CurrentUser, JwtAuthGuard, type SessionUser } from './public/index.js';
 import { SessionResponses } from './session-responses.js';
 
@@ -206,27 +209,36 @@ export class AuthController {
    * `/auth` because only these routes receive the refresh cookie that renews them.
    */
   @Post('password/change')
-  @HttpCode(HttpStatus.NO_CONTENT)
+  @HttpCode(HttpStatus.OK)
   @UseGuards(JwtAuthGuard)
-  @ApiNoContentResponse({ description: 'Password set; the other sessions revoked, this one renewed' })
+  @ApiOkResponse({
+    type: PasswordChangedDto,
+    description: 'Password set; the other sessions revoked, this one renewed (or, without its refresh cookie, signed out)',
+  })
   @ApiBadRequestResponse({
     type: ApiErrorDto,
     description: 'INVALID_CREDENTIALS (wrong current password), or VALIDATION_FAILED',
   })
   @ApiUnauthorizedResponse({ type: ApiErrorDto, description: 'UNAUTHENTICATED' })
+  @ApiForbiddenResponse({
+    type: ApiErrorDto,
+    description: 'REAUTH_REQUIRED: a first password needs a Google or Facebook sign-in of less than 10 minutes',
+  })
   @ApiTooManyRequestsResponse({
     type: ApiErrorDto,
     description: 'RATE_LIMITED: five wrong passwords a minute per address and email',
   })
   async changePassword(
     @CurrentUser() user: SessionUser,
+    @CurrentSession() claims: JwtClaims,
     @Body() dto: ChangePasswordDto,
     @Headers('cookie') cookie: string | undefined,
     @Req() req: Parameters<typeof clientIp>[0],
     @Res({ passthrough: true }) res: unknown,
-  ): Promise<void> {
+  ): Promise<PasswordChangedDto> {
     const renewed = await this.account.changePassword(
       user,
+      sessionIdOf(claims),
       dto.current,
       dto.new,
       readCookie(cookie, REFRESH_COOKIE),
@@ -234,6 +246,7 @@ export class AuthController {
     );
     if (renewed) this.answer(res, renewed);
     else this.clear(res);
+    return { staysSignedIn: renewed !== null };
   }
 
   /** « Renvoyer le lien » : a new confirmation link, unless the address is confirmed. Same limits as forgot. */

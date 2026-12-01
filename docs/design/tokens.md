@@ -85,6 +85,7 @@ Chargées avec `next/font/google`, jamais par `<link>`.
 | `radius-wall-spine` | 6 px (dos du mur de livres derrière la feuille, `.wall span` des planches Connexion) |
 | `radius-check` | 4 px (case à cocher) |
 | `breakpoint-mobile` | ≤ 700 px : Dialog → Drawer |
+| `breakpoint-wide` | ≥ 901 px : mise en page large (sommaire latéral et grand avatar de la planche Compte ; plus petits de 701 à 900 px) |
 | animations | `bs-fade`, `bs-pop`, `bs-up`, `bs-signet` (signet de la navigation) de `binah.css`, ≤ 240 ms, désactivées si `prefers-reduced-motion` |
 | animations du pied de page | `bs-draw` (l’étagère de l’accueil se dessine au trait), `bs-lift` (un livre sort du rang et y revient, en boucle lente), `bs-sway` (son signet bleu ondule) : lancées à l’arrivée du pied de page (seule exception aux 240 ms : c’est la fin de la page, pas une réponse à un geste), désactivées si `prefers-reduced-motion` |
 

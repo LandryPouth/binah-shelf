@@ -464,8 +464,15 @@
           }
         },
         "responses": {
-          "204": {
-            "description": "Password set; the other sessions revoked, this one renewed"
+          "200": {
+            "description": "Password set; the other sessions revoked, this one renewed (or, without its refresh cookie, signed out)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordChangedDto"
+                }
+              }
+            }
           },
           "400": {
             "description": "INVALID_CREDENTIALS (wrong current password), or VALIDATION_FAILED",
@@ -479,6 +486,16 @@
           },
           "401": {
             "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "REAUTH_REQUIRED: a first password needs a Google or Facebook sign-in of less than 10 minutes",
             "content": {
               "application/json": {
                 "schema": {
@@ -699,7 +716,7 @@
             "description": "Account deleted, signed out everywhere"
           },
           "400": {
-            "description": "VALIDATION_FAILED: « SUPPRIMER » not typed",
+            "description": "INVALID_CREDENTIALS (wrong or missing current password), or VALIDATION_FAILED (« SUPPRIMER » not typed)",
             "content": {
               "application/json": {
                 "schema": {
@@ -710,6 +727,16 @@
           },
           "401": {
             "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "REAUTH_REQUIRED: sign in with Google or Facebook again first",
             "content": {
               "application/json": {
                 "schema": {
@@ -1689,6 +1716,17 @@
           "new"
         ]
       },
+      "PasswordChangedDto": {
+        "type": "object",
+        "properties": {
+          "staysSignedIn": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "staysSignedIn"
+        ]
+      },
       "ConfirmEmailDto": {
         "type": "object",
         "properties": {
@@ -1774,6 +1812,11 @@
               "SUPPRIMER"
             ],
             "description": "The reader typed « SUPPRIMER »"
+          },
+          "current": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
           }
         },
         "required": [

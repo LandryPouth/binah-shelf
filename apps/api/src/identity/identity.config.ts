@@ -63,3 +63,16 @@ export function readIdentityConfig(
  * « cet appareil » with it. See story 02-06 Decisions.
  */
 export const SESSION_ID_CLAIM = 'sid';
+
+/**
+ * Access tokens signed from this instant on must carry `sid`: the guard refuses one that
+ * does not. Earlier tokens (issued before story 02-06 shipped) expired 15 minutes after
+ * it; a refused one costs the browser a single refresh, which brings a token with `sid`.
+ */
+export const SID_REQUIRED_AFTER = new Date('2026-12-01T00:00:00Z');
+
+/** The session id an access token names, when it carries one. */
+export const sessionIdOf = (claims: Readonly<Record<string, unknown>> | undefined): string | undefined => {
+  const sid = claims?.[SESSION_ID_CLAIM];
+  return typeof sid === 'string' ? sid : undefined;
+};

@@ -506,10 +506,12 @@ describe('/v1/auth sessions: refresh, sign-out, expiry', () => {
   });
 
   it('access tokens allow 30 s of clock skew, not more', async () => {
-    const { address } = await signUp('skew');
+    const { device, address } = await signUp('skew');
     const user = await prisma.user.findUniqueOrThrow({
       where: { email: address },
     });
+    // Each names the device's live session (`sid`, story 02-06), as every token signed now.
+    const sid = (await sessionOf(device.refresh)).id;
     const signAt = (ms: number) =>
       new JwtSigner({
         key: process.env.JWT_SECRET!,
@@ -517,7 +519,7 @@ describe('/v1/auth sessions: refresh, sign-out, expiry', () => {
         audience: TOKEN_AUDIENCE,
         ttl: '15m',
         now: () => realNow() + ms,
-      }).sign({ sub: user.id });
+      }).sign({ sub: user.id, sid });
     const me = (token: string) =>
       http().get('/v1/auth/me').set('cookie', `access_token=${token}`);
 

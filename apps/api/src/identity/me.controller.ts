@@ -1,25 +1,24 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Req, Res, UseGuards } from '@nestjs/common';
 import { CurrentSession, type JwtClaims } from '@nestjs/authentication';
 import {
   ApiBadRequestResponse,
+  ApiForbiddenResponse,
   ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
+import { clientIp } from '../common/client-ip.js';
 import { ApiError, ApiErrorDto } from '../common/errors/api-error.js';
 import { AccountService } from './account.service.js';
-import { SESSION_ID_CLAIM } from './identity.config.js';
+import { sessionIdOf } from './identity.config.js';
 import { AccountDto, DeleteAccountDto, DeviceSessionDto, UpdateProfileDto } from './me.dto.js';
 import { CurrentUser, JwtAuthGuard, type SessionUser } from './public/index.js';
 import { SessionResponses } from './session-responses.js';
 
-/** The session id of this request's access token, when it carries one (story 02-06). */
-const sessionIdOf = (claims: JwtClaims | undefined): string | undefined => {
-  const sid = claims?.[SESSION_ID_CLAIM];
-  return typeof sid === 'string' ? sid : undefined;
-};
+/** An access token from before story 02-06 does not name its session: 401, the browser's one refresh brings one that does. */
+const renewFirst = () => new ApiError(HttpStatus.UNAUTHORIZED, 'UNAUTHENTICATED', 'Vous devez être connecté.');
 
 /**
  * « Mon compte » (story 02-06). Every route is the signed-in reader's own: keyed on the
@@ -48,24 +47,37 @@ export class MeController {
     return this.account.rename(user.id, dto.name);
   }
 
-  /** Anonymises the account and revokes every session; this browser's cookies are cleared. */
+  /**
+   * Anonymises the account and deletes every session; this browser's cookies are cleared.
+   * The reader proves who they are first: the current password, or a Google or Facebook
+   * sign-in of less than 10 minutes for an account without one.
+   */
   @Delete()
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse({ description: 'Account deleted, signed out everywhere' })
-  @ApiBadRequestResponse({ type: ApiErrorDto, description: 'VALIDATION_FAILED: « SUPPRIMER » not typed' })
+  @ApiBadRequestResponse({
+    type: ApiErrorDto,
+    description: 'INVALID_CREDENTIALS (wrong or missing current password), or VALIDATION_FAILED (« SUPPRIMER » not typed)',
+  })
+  @ApiForbiddenResponse({ type: ApiErrorDto, description: 'REAUTH_REQUIRED: sign in with Google or Facebook again first' })
   async remove(
     @CurrentUser() user: SessionUser,
-    @Body() _dto: DeleteAccountDto,
+    @CurrentSession() claims: JwtClaims,
+    @Body() dto: DeleteAccountDto,
+    @Req() req: Parameters<typeof clientIp>[0],
     @Res({ passthrough: true }) res: unknown,
   ): Promise<void> {
-    await this.account.delete(user.id);
+    await this.account.delete(user, sessionIdOf(claims), dto.current, clientIp(req));
     this.responses.clear(res);
   }
 
+  /** 401 for an access token that does not name its session: « cet appareil » could not be marked. */
   @Get('sessions')
   @ApiOkResponse({ type: DeviceSessionDto, isArray: true })
   sessions(@CurrentUser() user: SessionUser, @CurrentSession() claims: JwtClaims): Promise<DeviceSessionDto[]> {
-    return this.account.devices(user.id, sessionIdOf(claims));
+    const sid = sessionIdOf(claims);
+    if (!sid) throw renewFirst();
+    return this.account.devices(user.id, sid);
   }
 
   /** Signs that device out at once. This device too, when it is the one named: its cookies are cleared. */
@@ -83,16 +95,13 @@ export class MeController {
     if (id === sessionIdOf(claims)) this.responses.clear(res);
   }
 
-  /**
-   * « Déconnecter les autres ». An access token from before story 02-06 does not name its
-   * session: 401, and the browser's one refresh brings a token that does.
-   */
+  /** « Déconnecter les autres ». 401 for an access token that does not name its session. */
   @Post('sessions/revoke-others')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse({ description: 'Every other device is signed out' })
   async signOutOthers(@CurrentUser() user: SessionUser, @CurrentSession() claims: JwtClaims): Promise<void> {
     const sid = sessionIdOf(claims);
-    if (!sid) throw new ApiError(HttpStatus.UNAUTHORIZED, 'UNAUTHENTICATED', 'Vous devez être connecté.');
+    if (!sid) throw renewFirst();
     await this.account.signOutOthers(user.id, sid);
   }
 }
