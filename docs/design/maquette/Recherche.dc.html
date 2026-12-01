@@ -13,94 +13,153 @@
 <style>
 body{margin:0;background:#F7F8FA}
 a{color:#11151B}a:hover{color:#1A4F86}
-.cats{display:flex;gap:28px;flex-wrap:wrap;align-items:baseline}
-.cats a{font-family:var(--serif);font-size:34px;line-height:1;text-decoration:none;color:#9A8F82}
-.cats a.on{color:#11151B;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:6px}
-.filters{position:sticky;top:70px;z-index:30;padding:14px 0}
-.drop{position:absolute;top:58px;left:0;width:330px;border-radius:20px;padding:18px;z-index:5}
-.opt{display:flex;align-items:center;gap:12px;padding:10px 8px;border-radius:12px;font-size:14px}
-.opt:hover{background:rgb(17 21 27/.05)}
-.box{width:20px;height:20px;border-radius:6px;box-shadow:inset 0 0 0 1.5px #8A93A0;display:inline-flex;align-items:center;justify-content:center;flex:none}
-.box.on{background:#11151B;box-shadow:none;color:#fff}
-@media (max-width:700px){.cats a{font-size:26px}.cats{gap:18px;flex-wrap:nowrap;overflow-x:auto}.drop{display:none}}
+/* Le bandeau : pleine largeur, d'un seul bloc avec la nav ; nu au repos, en verre une fois défilé. */
+.band{position:sticky;top:70px;z-index:40;background:var(--paper);box-shadow:0 1px 0 var(--line);transition:background-color .3s ease,box-shadow .3s ease}
+.band.glass-bar{box-shadow:0 1px 0 rgb(17 21 27/.08),0 10px 24px -20px rgb(17 21 27/.5)}
+.cols{display:grid;grid-template-columns:240px minmax(0,1fr)}
+.band .cols{height:113px}
+.rhead{display:flex;flex-direction:column;justify-content:flex-end;gap:8px;padding:0 36px 12px 0;min-width:0}
+.rhead h2{font-family:var(--serif);font-weight:400;font-size:24px;line-height:1}
+.rhead sup,.tabs sup{position:relative;bottom:.7em;vertical-align:baseline;font:400 11px var(--mono)}
+.rhead sup{color:var(--laterite-d);margin-left:2px}
+.lnk{font:500 13px var(--sans);color:var(--ink-2);background:none;border:0;padding:0 0 1px;cursor:pointer;border-bottom:1px solid var(--line-2)}
+.lnk:hover{color:var(--ink);border-color:var(--ink)}
+.actv{position:relative;display:flex;align-items:center;gap:14px;height:26px;white-space:nowrap}
+.aw{display:inline-flex;align-items:center;gap:6px;font:500 13px var(--sans);color:var(--laterite-d);background:none;border:0;padding:0;cursor:pointer}
+.aw svg{opacity:.7}
+.aw:hover{text-decoration:underline;text-underline-offset:4px}
+.plus{font:600 13px var(--sans);color:var(--laterite-d);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:4px}
+.pop{position:absolute;top:34px;left:0;width:260px;border-radius:22px;padding:10px 14px 12px;z-index:60}
+.pop .aw{display:flex;justify-content:space-between;width:100%;height:36px}
+.pop .ft{margin-top:6px;padding-top:10px;border-top:1px solid var(--line)}
+.rmain{display:flex;flex-direction:column;justify-content:flex-end;padding-left:36px;min-width:0}
+.rtitle{display:flex;align-items:baseline;gap:20px;min-width:0}
+.rtitle h1{font-family:var(--serif);font-weight:400;font-size:36px;line-height:1.05;letter-spacing:-.012em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.rtitle h1 em{font-style:italic}
+.rcount{margin-left:auto;font-size:13px;color:var(--muted);white-space:nowrap}
+.rcount strong{font-weight:500;color:var(--ink)}
+.sortb{position:relative}
+.sortb > button{display:inline-flex;align-items:center;gap:6px;height:32px;padding-left:10px;border:0;background:none;font:500 13px var(--sans);color:var(--ink-2);cursor:pointer;white-space:nowrap}
+.sortb .pop{left:auto;right:0;width:220px;top:38px;padding:6px 14px}
+.opt2{display:grid;grid-template-columns:18px minmax(0,1fr);align-items:center;gap:6px;width:100%;height:36px;border:0;background:none;padding:0;font:400 14px var(--sans);color:var(--ink-2);text-align:left;cursor:pointer}
+.opt2.on{color:var(--laterite-d);font-weight:500}
+.tabs{display:flex;gap:24px;margin-top:12px;white-space:nowrap;overflow-x:auto;scrollbar-width:none}
+.tabs a,.tabs span{position:relative;display:inline-flex;align-items:baseline;gap:5px;height:39px;padding-top:8px;font-size:14.5px;text-decoration:none;color:var(--ink-2);flex:none}
+.tabs a:hover{color:var(--ink)}
+.tabs a sup{color:var(--muted)}
+.tabs a[aria-current="page"]{color:var(--ink);font-weight:500}
+.tabs a[aria-current="page"]::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--ink)}
+.tabs span{color:var(--line-2);cursor:default}
+/* La colonne de filtres : sticky, dans son propre défilement, sans cadre, sans barre ni histogramme. */
+.fcol{position:sticky;top:183px;align-self:start;height:calc(100vh - 183px);overflow-y:auto;scrollbar-width:thin;padding:22px 14px 28px 0}
+.fam{padding-bottom:26px}
+.fam::after{content:"";display:block;clear:both}
+.fam h3{float:left;font-family:var(--serif);font-weight:400;font-size:21px;line-height:1.1;margin-bottom:4px}
+.fam .clr{float:right;margin-top:4px;font:500 12px var(--sans);color:var(--ink-2);background:none;border:0;padding:0 0 1px;border-bottom:1px solid var(--line-2);cursor:pointer}
+.ch{clear:both;display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;width:100%;height:36px;border:0;background:none;padding:0;font:400 14px var(--sans);color:var(--ink-2);text-align:left;cursor:pointer}
+.ch:hover:not(:disabled) .ck{opacity:.35}
+.ch .ck{opacity:0;display:grid;place-items:center;color:var(--ink)}
+.ch.on{color:var(--laterite-d);font-weight:500}
+.ch.on .ck{opacity:1;color:var(--laterite-d)}
+.ch .n{font:400 12px var(--mono);color:var(--muted)}
+.ch.on .n{color:var(--laterite-d)}
+.ch:disabled{color:var(--line-2);cursor:default}
+.ch span:nth-child(2){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vplus{margin:2px 0 0 24px;font:500 12.5px var(--sans);color:var(--ink-2);background:none;border:0;padding:0 0 1px;border-bottom:1px solid var(--line-2);cursor:pointer}
+.rng{clear:both;position:relative;height:24px;margin:16px 0 0 24px}
+.rng::before{content:"";position:absolute;left:0;right:0;top:11px;height:2px;background:var(--ink)}
+.rng b{position:absolute;top:2px;width:20px;height:20px;margin-left:-10px;border-radius:99px;background:var(--paper);box-shadow:inset 0 0 0 1.5px var(--ink)}
+.pf{display:flex;align-items:baseline;gap:10px;margin:10px 0 0 24px}
+.pf label{flex:1;display:flex;align-items:baseline;height:32px;padding-top:8px;border-bottom:1px solid var(--line-2);font:400 13px var(--mono);color:var(--ink)}
+.pf label i{font:400 13px var(--sans);font-style:normal;color:var(--muted);margin-left:4px}
+.res{padding:8px 0 60px 36px;min-width:0}
+.bs{font-size:12.5px;color:#343B46;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 </helmet>
 <div class="k">
 
-<header class="glass-bar" style="position: sticky; top: 0; z-index: 50">
-  <div class="wrap" style="display: flex; align-items: center; gap: 20px; height: 70px">
-    <a href="Main.dc.html" style="display: flex; align-items: center; gap: 10px; text-decoration: none">
-      <svg viewBox="0 0 100 100" width="36" height="36" aria-hidden="true"><g transform="translate(-0.5 0.5)"><defs><clipPath id="bsm-rech"><rect x="25" y="26" width="16" height="60" rx="3" transform="rotate(-12 25 86)"/><rect x="44" y="22" width="16" height="64" rx="3"/><rect x="65" y="34" width="16" height="52" rx="3"/></clipPath></defs><g clip-path="url(#bsm-rech)"><circle cx="25" cy="86" r="104" fill="#0B2545"/><circle cx="25" cy="86" r="90" fill="#123A66"/><circle cx="25" cy="86" r="76" fill="#1A4F86"/><circle cx="25" cy="86" r="62" fill="#2563A6"/><circle cx="25" cy="86" r="49" fill="#3A7DC0"/><circle cx="25" cy="86" r="37" fill="#5E9AD3"/><circle cx="25" cy="86" r="25" fill="#8DBAE3"/><circle cx="25" cy="86" r="13" fill="#C4DCF1"/></g><circle cx="82" cy="20" r="7" fill="#D93A26"/></g></svg>
-      <span class="serif" style="font-size: 30px; line-height: 1"><span style="color: inherit">Bi</span><span style="color: #1A4F86">Shlf</span></span>
-    </a>
-    <nav class="hide-sm" aria-label="Principale" style="display: flex; gap: 2px; margin-left: 18px">
-      <a class="navl on" href="Recherche.dc.html">Livres</a>
-      <a class="navl" href="Libraires.dc.html">Libraires</a>
-      <a class="navl" href="Agenda.dc.html">Sorties <span class="p2">P2</span></a>
-    </nav>
-    <div style="flex: 1"></div>
-    <a class="btn btn-line btn-sm" href="Panier.dc.html" aria-label="Panier, 2 livres"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8L5 8Z"></path><path d="M9 10V6a3 3 0 0 1 6 0v4"></path></svg><span class="num">2</span></a>
-    <a class="btn btn-ink btn-sm hide-sm" href="Connexion.dc.html">Se connecter</a>
-  </div>
-</header>
+<dc-import name="Nav" active="livres" cart="{{ 2 }}" overlay="{{ true }}" hint-size="100%,70px"></dc-import>
 
-<section style="padding: 56px 0 8px">
-  <div class="wrap">
-    <div class="eyebrow">Catalogue · 3 boutiques ont ces livres près de vous</div>
-    <h1 class="h2" style="margin-top: 14px">Résultats pour <em style="color: #2563A6">« Oyono »</em></h1>
-    <nav class="cats" aria-label="Rayons" style="margin-top: 30px">
-      <a class="on" href="#">Tout</a>
-      <a href="#">Romans</a>
-      <a href="#">Scolaire</a>
-      <a href="#">Jeunesse</a>
-      <a href="#">Business</a>
-      <a href="#">BD &amp; mangas</a>
-      <a href="#">Religion</a>
-      <a href="#">En anglais</a>
-    </nav>
-  </div>
-</section>
-
-<div class="filters">
-  <div class="wrap">
-    <div class="glass" style="border-radius: 24px; padding: 10px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; position: relative">
-      <div style="display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px; border-radius: 999px; background: rgb(255 255 255/.7); flex: 1 1 260px; min-width: 0">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#11151B" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
-        <label for="q2" class="sr">Recherche</label>
-        <input id="q2" type="search" value="Oyono" style="flex: 1; min-width: 0; border: 0; background: transparent; font: 15px var(--sans); outline: none; color: #11151B">
+<div class="band {{ bandCls }}">
+  <div class="wrap cols">
+    <div class="rhead">
+      <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px">
+        <h2>Filtres<sc-if value="{{ hasActive }}" hint-placeholder-val="{{ true }}"><sup>{{ nActive }}</sup></sc-if></h2>
+        <sc-if value="{{ hasActive }}" hint-placeholder-val="{{ true }}"><button type="button" class="lnk" onClick="{{ clearAll }}">Tout effacer</button></sc-if>
       </div>
-      <div style="position: relative">
-        <button type="button" class="chip on" aria-expanded="true">État · 2 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
-        <div class="drop glass-panel">
-          <div class="eyebrow" style="margin-bottom: 6px">État de l'exemplaire</div>
-          <label class="opt"><span class="box on"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg></span><span style="flex: 1">Neuf</span><span class="muted num" style="font-size: 12.5px">14</span></label>
-          <label class="opt"><span class="box on"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg></span><span style="flex: 1">Comme neuf</span><span class="muted num" style="font-size: 12.5px">6</span></label>
-          <label class="opt"><span class="box"></span><span style="flex: 1">Très bon état</span><span class="muted num" style="font-size: 12.5px">9</span></label>
-          <label class="opt"><span class="box"></span><span style="flex: 1">Bon état</span><span class="muted num" style="font-size: 12.5px">11</span></label>
-          <label class="opt"><span class="box"></span><span style="flex: 1">Acceptable <span class="muted" style="font-size: 12px">· défauts décrits</span></span><span class="muted num" style="font-size: 12.5px">3</span></label>
-          <div style="display: flex; justify-content: space-between; margin-top: 10px"><button type="button" class="btn btn-sm" style="background: transparent; padding: 0 6px">Effacer</button><button type="button" class="btn btn-ink btn-sm">Voir 20 livres</button></div>
+      <div class="actv">
+        <sc-for list="{{ shown }}" as="f" hint-placeholder-count="2">
+          <button type="button" class="aw" aria-label="Retirer le filtre {{ f.label }}" onClick="{{ f.remove }}">{{ f.label }}<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+        </sc-for>
+        <sc-if value="{{ hasMore }}" hint-placeholder-val="{{ false }}">
+          <button type="button" class="plus" aria-expanded="{{ moreExpanded }}" aria-label="{{ moreLabel }}" onClick="{{ toggleMore }}">+{{ nHidden }}</button>
+        </sc-if>
+        <sc-if value="{{ moreOpen }}" hint-placeholder-val="{{ false }}">
+          <div class="pop glass-panel">
+            <sc-for list="{{ active }}" as="f" hint-placeholder-count="6">
+              <button type="button" class="aw" aria-label="Retirer le filtre {{ f.label }}" onClick="{{ f.remove }}">{{ f.label }}<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+            </sc-for>
+            <div class="ft"><button type="button" class="lnk" onClick="{{ clearAll }}">Tout effacer</button></div>
+          </div>
+        </sc-if>
+      </div>
+    </div>
+    <div class="rmain">
+      <div class="rtitle">
+        <h1>Résultats pour <em>« Oyono »</em></h1>
+        <p class="rcount"><strong>9 livres</strong> · 12 exemplaires dans 7 boutiques</p>
+        <div class="sortb">
+          <button type="button" aria-expanded="{{ sortExpanded }}" onClick="{{ toggleSort }}">Trier : {{ sortName }} <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+          <sc-if value="{{ sortOpen }}" hint-placeholder-val="{{ false }}">
+            <div class="pop glass-panel" role="radiogroup" aria-label="Trier">
+              <sc-for list="{{ sorts }}" as="o" hint-placeholder-count="4">
+                <button type="button" role="radio" aria-checked="{{ o.checked }}" class="opt2 {{ o.on }}" onClick="{{ o.pick }}"><span>{{ o.mark }}</span><span>{{ o.t }}</span></button>
+              </sc-for>
+            </div>
+          </sc-if>
         </div>
       </div>
-      <button type="button" class="chip">Prix</button>
-      <button type="button" class="chip">Langue</button>
-      <button type="button" class="chip">Yaoundé</button>
-      <button type="button" class="chip hide-sm">Boutique</button>
-      <button type="button" class="chip hide-sm">Livraison possible</button>
-      <button type="button" class="chip hide-sm">Retrait possible</button>
-      <div class="hide-sm" style="flex: 1"></div>
-      <button type="button" class="chip hide-sm" style="box-shadow: none">Trier : pertinence <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+      <nav class="tabs" aria-label="Rayons">
+        <sc-for list="{{ rayons }}" as="r" hint-placeholder-count="8">
+          <sc-if value="{{ r.link }}" hint-placeholder-val="{{ true }}"><a href="#" aria-current="{{ r.current }}" onClick="{{ r.pick }}">{{ r.t }}<sc-if value="{{ r.hasN }}" hint-placeholder-val="{{ true }}"><sup>{{ r.n }}</sup></sc-if></a></sc-if>
+          <sc-if value="{{ r.empty }}" hint-placeholder-val="{{ false }}"><span>{{ r.t }}<span class="sr">, aucun exemplaire</span></span></sc-if>
+        </sc-for>
+      </nav>
     </div>
   </div>
 </div>
 
-<section style="padding: 26px 0 40px">
-  <div class="wrap">
-    <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 22px; font-size: 13.5px; color: #5D6673">
-      <span><strong style="color: #11151B">20 livres</strong> · 38 exemplaires dans 9 boutiques</span>
-      <span class="hide-sm">Seuls les livres en stock sont affichés</span>
+<div class="wrap cols">
+  <aside class="fcol" aria-label="Filtres">
+    <div class="fam">
+      <h3>État</h3>
+      <sc-if value="{{ hasCond }}" hint-placeholder-val="{{ true }}"><button type="button" class="clr" aria-label="Effacer le filtre État" onClick="{{ clearCond }}">Effacer</button></sc-if>
+      <sc-for list="{{ conds }}" as="o" hint-placeholder-count="5">
+        <button type="button" class="ch {{ o.on }}" aria-pressed="{{ o.pressed }}" disabled="{{ o.off }}" onClick="{{ o.toggle }}"><span class="ck"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg></span><span>{{ o.t }}</span><span class="n">{{ o.n }}</span></button>
+      </sc-for>
     </div>
-    <div class="g5">
-      <sc-for list="{{ books }}" as="b" hint-placeholder-count="10">
+    <div class="fam">
+      <h3>Prix</h3>
+      <sc-if value="{{ hasPrice }}" hint-placeholder-val="{{ false }}"><button type="button" class="clr" aria-label="Effacer le filtre Prix" onClick="{{ clearPrice }}">Effacer</button></sc-if>
+      <div class="rng" aria-hidden="true"><b style="left: {{ pLeft }}%"></b><b style="left: {{ pRight }}%"></b></div>
+      <div class="pf"><label><span class="sr">Prix minimum</span>{{ pMin }}<i>F</i></label><span class="muted">—</span><label><span class="sr">Prix maximum</span>{{ pMax }}<i>F</i></label></div>
+    </div>
+    <sc-for list="{{ singles }}" as="g" hint-placeholder-count="3">
+      <div class="fam">
+        <h3>{{ g.t }}</h3>
+        <sc-if value="{{ g.has }}" hint-placeholder-val="{{ false }}"><button type="button" class="clr" aria-label="Effacer le filtre {{ g.t }}" onClick="{{ g.clear }}">Effacer</button></sc-if>
+        <sc-for list="{{ g.opts }}" as="o" hint-placeholder-count="5">
+          <button type="button" role="radio" class="ch {{ o.on }}" aria-checked="{{ o.pressed }}" disabled="{{ o.off }}" onClick="{{ o.toggle }}"><span class="ck"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg></span><span>{{ o.t }}</span><span class="n">{{ o.n }}</span></button>
+        </sc-for>
+        <sc-if value="{{ g.long }}" hint-placeholder-val="{{ false }}"><button type="button" class="vplus" aria-expanded="{{ g.expanded }}" onClick="{{ g.toggleMore }}">{{ g.moreLabel }}</button></sc-if>
+      </div>
+    </sc-for>
+    <p style="font-size: 12px; color: #5D6673">Seuls les livres en stock sont affichés</p>
+  </aside>
+
+  <section class="res">
+    <div class="g4" style="margin-top: 14px">
+      <sc-for list="{{ books }}" as="b" hint-placeholder-count="9">
         <a class="booklink" href="Livre.dc.html">
           <div class="stand">
             <div class="amb" style="background: {{ b.amb }}"></div>
@@ -111,67 +170,146 @@ a{color:#11151B}a:hover{color:#1A4F86}
               </div>
             </div>
             <sc-if value="{{ b.used }}" hint-placeholder-val="{{ false }}">
-              <span class="tag glass-dark">Photo de l'exemplaire</span>
-              <span class="count glass-dark">1/{{ b.photos }}</span>
-            </sc-if>
-            <sc-if value="{{ b.isNew }}" hint-placeholder-val="{{ true }}">
-              <span class="tag glass" style="color: #2C6A3E">Neuf</span>
+              <span class="tag glass-dark">Photo de l’exemplaire</span>
             </sc-if>
             <span class="fav glass" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"></path></svg></span>
           </div>
           <div class="bookmeta">
             <div class="bt">{{ b.title }}</div>
             <div class="ba">{{ b.author }}</div>
-            <div class="bp"><span class="price">{{ b.price }} F</span><span style="font-size: 12px; color: #5D6673">{{ b.shops }}</span></div>
+            <div class="bs">{{ b.shop }} · {{ b.district }}</div>
+            <div class="bp" style="justify-content: flex-start; gap: 10px"><span class="price">{{ b.price }} F</span><sc-if value="{{ b.isNew }}" hint-placeholder-val="{{ true }}"><span class="cond new">Neuf</span></sc-if></div>
           </div>
         </a>
       </sc-for>
     </div>
 
     <div class="card" style="margin-top: 64px; display: flex; flex-wrap: wrap; gap: 24px; align-items: center; justify-content: space-between">
-      <div style="max-width: 640px">
+      <div style="max-width: 560px">
         <h2 class="h3">Le livre que vous cherchez n'y est pas ?</h2>
         <p style="color: #343B46; margin-top: 8px">Dites-nous le titre. Les libraires voient les demandes sans réponse, et vous êtes prévenu dès qu'une boutique le publie.</p>
       </div>
       <a class="btn btn-ink" href="Demande.dc.html">Demander ce livre</a>
     </div>
-  </div>
-</section>
+  </section>
+</div>
 
-<nav class="tabbar glass" aria-label="Navigation mobile">
-  <a href="Main.dc.html">Accueil</a>
-  <a class="on" href="Recherche.dc.html">Chercher</a>
-  <a href="Libraires.dc.html">Libraires</a>
-  <a href="Panier.dc.html">Panier</a>
-  <a href="Compte.dc.html">Compte</a>
-</nav>
+<dc-import name="Tabbar" active="chercher" hint-size="100%,92px"></dc-import>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1900}}'>
+<script type="text/x-dc" data-dc-script data-props='{"filtres":{"editor":"enum","options":["deux","beaucoup"],"default":"deux"},"$preview":{"width":1440,"height":1900}}'>
 class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    var many = (props && props.filtres) === 'beaucoup';
+    this.state = {
+      conds: many ? { NEW: true, LIKE_NEW: true, VERY_GOOD: true, GOOD: true, ACCEPTABLE: true } : { NEW: true, GOOD: true },
+      price: many ? [2500, 6000] : null,
+      language: many ? 'fr' : null, city: many ? 'YAOUNDE' : null, store: null,
+      rayon: null, sort: 'relevance', moreOpen: false, sortOpen: false, more: {}, scrolled: false
+    };
+    this.onScroll = this.onScroll.bind(this);
+  }
+  onScroll() {
+    var s = (window.scrollY || document.documentElement.scrollTop || 0) > 8;
+    if (s !== this.state.scrolled) this.setState({ scrolled: s });
+  }
+  componentDidMount() { window.addEventListener('scroll', this.onScroll, { passive: true }); this.onScroll(); }
+  componentWillUnmount() { window.removeEventListener('scroll', this.onScroll); }
   renderVals() {
+    var self = this, st = this.state;
+    var set = function (patch) { return function () { self.setState(patch); }; };
+    var xaf = function (n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); };
+    var CONDS = [['NEW', 'Neuf', 6], ['LIKE_NEW', 'Comme neuf', 2], ['VERY_GOOD', 'Très bon état', 0], ['GOOD', 'Bon état', 4], ['ACCEPTABLE', 'Acceptable', 1]];
+    var FAM = [
+      { key: 'language', t: 'Langue', opts: [['fr', 'Français', 11], ['en', 'Anglais', 1]] },
+      // Les 7 villes de lancement, dans cet ordre : 5, puis « Voir plus (2) ».
+      { key: 'city', t: 'Ville', opts: [['DOUALA', 'Douala', 3], ['YAOUNDE', 'Yaoundé', 9], ['KRIBI', 'Kribi', 0], ['LIMBE', 'Limbe', 0], ['BUEA', 'Buea', 0], ['BAFANG', 'Bafang', 0], ['BAFOUSSAM', 'Bafoussam', 0]] },
+      { key: 'store', t: 'Boutique', opts: [['page-237', 'Page 237', 3], ['essos', 'Les Bouquins d’Essos', 2], ['mokolo', 'Kiosque Mokolo', 2], ['petite-bib', 'La Petite Bibliothèque', 2], ['feuillets', 'Feuillets', 1], ['akwa', 'Le Comptoir d’Akwa', 1], ['wouri', 'Rive du Wouri', 1]] }
+    ];
+    var SHORT = 5;
+
+    // Les filtres actifs, dans l'ordre des familles.
+    var active = [];
+    CONDS.forEach(function (c) {
+      if (st.conds[c[0]]) active.push({ label: c[1], remove: function () { var n = Object.assign({}, self.state.conds); delete n[c[0]]; self.setState({ conds: n }); } });
+    });
+    if (st.price) active.push({ label: xaf(st.price[0]) + ' à ' + xaf(st.price[1]) + ' F', remove: set({ price: null }) });
+    FAM.forEach(function (g) {
+      var v = st[g.key];
+      if (v) { var o = g.opts.filter(function (x) { return x[0] === v; })[0]; var p = {}; p[g.key] = null; active.push({ label: o[1], remove: set(p) }); }
+    });
+    // Ce qui tient sur la ligne : tout jusqu'à 3, sinon 2 puis « +N ».
+    var fit = active.length <= 3 ? active.length : 2;
+    var hidden = active.length - fit;
+    var none = { conds: {}, price: null, language: null, city: null, store: null, moreOpen: false };
+
+    var SORTS = [['relevance', 'pertinence'], ['price-asc', 'prix croissant'], ['price-desc', 'prix décroissant'], ['newest', 'nouveautés']];
+    var RAY = [['ROMANS', 'Romans', 9], ['SCOLAIRE', 'Scolaire', 2], ['ESSAIS', 'Essais', 1], ['JEUNESSE', 'Jeunesse', 0], ['BUSINESS', 'Business', 0], ['BD_MANGAS', 'BD & mangas', 0], ['RELIGION', 'Religion', 0]];
+
     var WOOD = 'repeating-linear-gradient(94deg, rgb(0 0 0 / .07) 0 2px, transparent 2px 13px), linear-gradient(165deg, #8796AD, #56637A 55%, #3B4656)';
     var DARK = 'radial-gradient(110% 80% at 30% 15%, #4B5563, #1F2630 58%, #0D1117)';
     var TILE = 'linear-gradient(90deg, rgb(0 0 0 / .06) 1px, transparent 1px) 0 0 / 44px 44px, linear-gradient(rgb(0 0 0 / .06) 1px, transparent 1px) 0 0 / 44px 44px, #E7E1D7';
     var SHEET = 'linear-gradient(170deg, #F4F6F8, #DCE1E7)';
-    var C = function (title, author, color, fg, motif, mc, price, shops) {
-      return { title: title, author: author, kind: 'p-cover', color: color, fg: fg, motif: motif, mc: mc, bg: 'transparent', amb: color, price: price, shops: shops, used: false, isNew: true, photos: 1 };
+    var C = function (title, author, color, fg, motif, mc, price, shop, district) {
+      return { title: title, author: author, kind: 'p-cover', color: color, fg: fg, motif: motif, mc: mc, bg: 'transparent', amb: color, price: price, shop: shop, district: district, used: false, isNew: true };
     };
-    var P = function (title, author, kind, bg, color, fg, motif, mc, price, shops, photos) {
-      return { title: title, author: author, kind: kind, color: color, fg: fg, motif: motif, mc: mc, bg: bg, amb: bg, price: price, shops: shops, used: true, isNew: false, photos: photos };
+    var P = function (title, author, kind, bg, color, fg, motif, mc, price, shop, district) {
+      return { title: title, author: author, kind: kind, color: color, fg: fg, motif: motif, mc: mc, bg: bg, amb: bg, price: price, shop: shop, district: district, used: true, isNew: false };
     };
     return {
+      bandCls: st.scrolled ? 'glass-bar' : '',
+      active: active, shown: active.slice(0, fit), nActive: active.length, hasActive: active.length > 0,
+      hasMore: hidden > 0, nHidden: hidden,
+      moreLabel: hidden + (hidden > 1 ? ' autres filtres actifs' : ' autre filtre actif'),
+      moreOpen: st.moreOpen && hidden > 0, moreExpanded: st.moreOpen ? 'true' : 'false',
+      toggleMore: function () { self.setState({ moreOpen: !self.state.moreOpen, sortOpen: false }); },
+      clearAll: set(none),
+      sortName: SORTS.filter(function (s) { return s[0] === st.sort; })[0][1],
+      sortOpen: st.sortOpen, sortExpanded: st.sortOpen ? 'true' : 'false',
+      toggleSort: function () { self.setState({ sortOpen: !self.state.sortOpen, moreOpen: false }); },
+      sorts: SORTS.map(function (s) { var on = s[0] === st.sort; return { t: s[1], on: on ? 'on' : '', checked: on ? 'true' : 'false', mark: on ? '✓' : '', pick: set({ sort: s[0], sortOpen: false }) }; }),
+      rayons: [{ t: 'Tout', n: '', hasN: false, link: true, empty: false, current: st.rayon === null ? 'page' : 'false', pick: set({ rayon: null }) }].concat(
+        RAY.filter(function (r) { return r[2] > 0 || r[0] === st.rayon; }).concat(RAY.filter(function (r) { return r[2] === 0 && r[0] !== st.rayon; })).map(function (r) {
+          var cur = r[0] === st.rayon;
+          return { t: r[1], n: r[2], hasN: r[2] > 0 && !cur, link: r[2] > 0 || cur, empty: r[2] === 0 && !cur, current: cur ? 'page' : 'false', pick: set({ rayon: r[0] }) };
+        })),
+      hasCond: Object.keys(st.conds).some(function (k) { return st.conds[k]; }),
+      clearCond: set({ conds: {} }),
+      conds: CONDS.map(function (c) {
+        var on = !!st.conds[c[0]];
+        return { t: c[1], n: c[2] || '', on: on ? 'on' : '', pressed: on ? 'true' : 'false', off: !on && c[2] === 0 ? true : undefined,
+          toggle: function () { var n = Object.assign({}, self.state.conds); if (on) { delete n[c[0]]; } else { n[c[0]] = true; } self.setState({ conds: n }); } };
+      }),
+      hasPrice: !!st.price, clearPrice: set({ price: null }),
+      pMin: xaf(st.price ? st.price[0] : 1500), pMax: xaf(st.price ? st.price[1] : 7000),
+      pLeft: st.price ? Math.round((st.price[0] - 1500) / 55) : 0, pRight: st.price ? Math.round((st.price[1] - 1500) / 55) : 100,
+      singles: FAM.map(function (g) {
+        var v = st[g.key], open = !!st.more[g.key];
+        var list = open ? g.opts : g.opts.slice(0, SHORT);
+        var clr = {}; clr[g.key] = null;
+        return {
+          t: g.t, has: !!v, clear: set(clr),
+          long: g.opts.length > SHORT, expanded: open ? 'true' : 'false',
+          moreLabel: open ? 'Voir moins' : 'Voir plus (' + (g.opts.length - SHORT) + ')',
+          toggleMore: function () { var m = Object.assign({}, self.state.more); m[g.key] = !open; self.setState({ more: m }); },
+          opts: list.map(function (o) {
+            var on = v === o[0];
+            return { t: o[1], n: o[2] || '', on: on ? 'on' : '', pressed: on ? 'true' : 'false', off: !on && o[2] === 0 ? true : undefined,
+              toggle: function () { var p = {}; p[g.key] = on ? null : o[0]; self.setState(p); } };
+          })
+        };
+      }),
       books: [
-        P('Une vie de boy', 'Ferdinand Oyono', 'p-dark', DARK, '#E6B84A', '#11151B', 'm-arch', '#11151B', '3 000', 'Kiosque Mokolo', 3),
-        C('Le Vieux Nègre et la médaille', 'Ferdinand Oyono', '#2D4A3A', '#F1F4F8', 'm-sun', '#C9A24A', '4 500', 'Page 237'),
-        P('Chemin d’Europe', 'Ferdinand Oyono', 'p-land', WOOD, '#C9D4E4', '#11151B', 'm-frame', '#22305C', '2 800', 'Les Bouquins d’Essos', 4),
-        C('Une vie de boy — édition scolaire', 'Ferdinand Oyono', '#2563A6', '#F2F7FD', 'm-band', '#11151B', '3 500', 'La Petite Bibliothèque'),
-        P('Le Vieux Nègre et la médaille', 'Ferdinand Oyono', 'p-land', TILE, '#2D4A3A', '#F1F4F8', 'm-sun', '#C9A24A', '1 500', 'Les Bouquins d’Essos', 2),
-        C('Le Pandémonium', 'Ferdinand Oyono', '#111111', '#F3F5F8', 'm-frame', '#2563A6', '6 000', 'Le Comptoir d’Akwa'),
-        P('Une vie de boy', 'Ferdinand Oyono', 'p-square', SHEET, '#E6B84A', '#11151B', 'm-arch', '#11151B', '2 000', 'Feuillets', 3),
-        C('Oyono, une lecture', 'Collectif', '#E3E8EE', '#11151B', 'm-stripes', 'rgb(17 21 27 / .12)', '7 000', 'Page 237'),
-        C('Ville cruelle', 'Eza Boto', '#123A66', '#EAF1FA', 'm-arch', '#E0A33A', '3 500', 'Rive du Wouri'),
-        P('Mission terminée', 'Mongo Beti', 'p-dark', DARK, '#C9D4E4', '#11151B', 'm-band', '#2563A6', '2 500', 'Kiosque Mokolo', 2)
+        C('Oyono, une lecture', 'Collectif', '#BCD0A4', '#11151B', 'm-frame', 'rgb(255 255 255 / .5)', '7 000', 'Page 237', 'Bastos'),
+        P('Trois prétendants… un mari', 'Guillaume Oyônô Mbia', 'p-land', TILE, '#E3E8EE', '#11151B', 'm-stripes', 'rgb(17 21 27 / .12)', '2 500', 'La Petite Bibliothèque', 'Biyem-Assi'),
+        P('Chemin d’Europe', 'Ferdinand Oyono', 'p-land', WOOD, '#C9D4E4', '#11151B', 'm-frame', '#22305C', '2 800', 'Les Bouquins d’Essos', 'Essos'),
+        P('Une vie de boy', 'Ferdinand Oyono', 'p-dark', DARK, '#E6B84A', '#11151B', 'm-arch', '#11151B', '3 000', 'Kiosque Mokolo', 'Mokolo'),
+        C('Une vie de boy — édition scolaire', 'Ferdinand Oyono', '#A9CBEE', '#11151B', 'm-sun', '#F7F8FA', '3 500', 'La Petite Bibliothèque', 'Biyem-Assi'),
+        P('Le Vieux Nègre et la médaille', 'Ferdinand Oyono', 'p-square', SHEET, '#2D4A3A', '#F1F4F8', 'm-sun', '#C9A24A', '3 500', 'Feuillets', 'Bonapriso'),
+        C('Le Vieux Nègre et la médaille', 'Ferdinand Oyono', '#111111', '#F3F5F8', 'm-stripes', 'rgb(240 155 190 / .55)', '4 500', 'Page 237', 'Bastos'),
+        C('Une vie de boy', 'Ferdinand Oyono', '#F09BBE', '#11151B', 'm-sun', '#123A66', '4 500', 'Page 237', 'Bastos'),
+        C('Le Pandémonium', 'Ferdinand Oyono', '#123A66', '#EAF1FA', 'm-sun', '#A9CBEE', '6 000', 'Le Comptoir d’Akwa', 'Akwa')
       ]
     };
   }

@@ -64,22 +64,23 @@
    "is_interactive": true
   },
   "Recherche.dc.html": {
+   "expand": "fill",
+   "h": 1900,
+   "page": "lecteur",
+   "title": "Recherche — desktop (colonne de filtres)",
+   "w": 1440,
    "x": 2070,
    "y": 0,
-   "w": 1440,
-   "h": 1900,
-   "title": "Recherche — desktop",
-   "page": "lecteur",
-   "expand": "fill"
+   "is_interactive": true
   },
   "Recherche-mobile.dc.html": {
-   "x": 3590,
-   "y": 0,
-   "w": 390,
    "h": 1300,
-   "title": "Recherche — mobile (barre au pouce)",
+   "is_interactive": true,
    "page": "lecteur",
-   "is_interactive": true
+   "title": "Recherche — mobile (pilule « Filtres »)",
+   "w": 390,
+   "x": 3590,
+   "y": 0
   },
   "Livre.dc.html": {
    "x": 4140,
@@ -92,13 +93,13 @@
    "is_interactive": true
   },
   "Livre-mobile.dc.html": {
-   "x": 5660,
-   "y": 0,
-   "w": 390,
-   "h": 1150,
-   "title": "Fiche livre — mobile (lignes → drawers)",
+   "h": 1400,
+   "is_interactive": true,
    "page": "lecteur",
-   "is_interactive": true
+   "title": "Fiche livre — mobile (lignes → drawers)",
+   "w": 390,
+   "x": 5660,
+   "y": 0
   },
   "Libraires.dc.html": {
    "x": 0,
@@ -1057,12 +1058,12 @@
    "page": "identite"
   },
   "n-regle-fiche": {
-   "x": 6120,
-   "y": 0,
-   "w": 400,
-   "text": "Règle produit (27/11) : la fiche livre ne montre QUE la boutique de l'annonce. Les autres boutiques n'apparaissent que si c'est le dernier exemplaire (« si celui-ci part… ») ou si la boutique n'en a plus (achat désactivé, « me prévenir », alternatives, puis « Demander ce livre »). Pas de comparateur d'offres ; une carte = l'exemplaire d'une boutique. Scénarios testables en haut de la fiche.",
    "fill": "red",
-   "page": "lecteur"
+   "page": "lecteur",
+   "text": "Règle produit P5 (27/11, livrée en 06-03 le 01/12) : la fiche livre montre l'exemplaire d'une boutique, avec son état et son prix. Les autres boutiques n'apparaissent que si la boutique montrée n'en a plus qu'un (un compte : « Si celui-ci part, N autres boutiques l'ont ») ou plus aucun (une liste : « D'autres boutiques l'ont », la moins chère d'abord). Exemplaire épuisé mais la boutique en a un autre : « Cet exemplaire est épuisé. » et un lien vers l'autre. Plus rien nulle part : « Épuisé partout » et « Voir les livres de <auteur> ». Épuisé : prix barré, pas d'achat. Pas de comparateur d'offres ; une carte = l'exemplaire d'une boutique. Scénarios testables en haut de la fiche (desktop) et par la propriété « stock » (mobile).",
+   "w": 400,
+   "x": 6120,
+   "y": 0
   },
   "t-lecteur-0": {
    "x": 0,

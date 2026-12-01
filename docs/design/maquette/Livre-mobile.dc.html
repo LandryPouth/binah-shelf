@@ -26,6 +26,7 @@ body{margin:0;background:#F7F8FA}
 .opt{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:12px;align-items:start;width:100%;padding:16px 0;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;font:inherit;color:inherit;cursor:pointer}
 .hrs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:12px;font-size:11.5px;text-align:center}
 .hrs span{padding:8px 0;border-top:2px solid var(--ink)}
+.alt{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:14px 4px;border-bottom:1px solid var(--line);text-decoration:none;color:inherit}
 .hrs span.off{border-color:var(--line);color:var(--muted)}
 </style>
 </helmet>
@@ -47,7 +48,18 @@ body{margin:0;background:#F7F8FA}
   <div class="body">
     <div class="eyebrow">Djaïli Amadou Amal · Emmanuelle Collas, 2020</div>
     <h1 class="ttl" style="margin-top: 8px">Les Impatientes</h1>
-    <div style="display: flex; align-items: center; gap: 10px; margin-top: 12px"><span class="price" style="font-size: 22px">7 500 F</span><span class="cond new">Neuf</span><span style="font-size: 13px; color: #5D6673">3 en stock</span></div>
+    <div style="display: flex; align-items: center; gap: 10px; margin-top: 12px"><span class="price" style="font-size: 22px; color: {{ priceColor }}; text-decoration: {{ priceDeco }}">7 500 F</span><span class="cond new">Neuf</span><span style="font-size: 13px; font-weight: {{ stockWeight }}; color: {{ stockColor }}">{{ stockText }}</span></div>
+    <sc-if value="{{ isLast }}" hint-placeholder-val="{{ false }}">
+      <p style="margin-top: 14px; padding-left: 14px; border-left: 2px solid #2563A6"><span class="eyebrow" style="display: block">Dernier exemplaire ici</span><span style="display: block; margin-top: 4px; font-size: 15px">Si celui-ci part, 2 autres boutiques l'ont</span></p>
+    </sc-if>
+    <sc-if value="{{ isOut }}" hint-placeholder-val="{{ false }}">
+      <div class="notice warn" style="margin-top: 14px; font-size: 15px; flex-direction: column; gap: 8px">
+        <span style="display: flex; gap: 10px; align-items: flex-start"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true" style="flex: none; margin-top: 2px"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v5M12 16h.01"></path></svg><b>{{ outText }}</b></span>
+        <sc-if value="{{ stillHere }}" hint-placeholder-val="{{ false }}">
+          <a href="Livre-mobile.dc.html" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding-left: 28px; font-weight: 500; color: #1A4F86; text-decoration: none">Page 237 en a un autre :<span class="cond">Bon état</span><span class="mono" style="font-size: 14px">4 000 F →</span></a>
+        </sc-if>
+      </div>
+    </sc-if>
 
     <div class="shop">
       <span class="avatar" style="width: 38px; height: 38px; background: #A9CBEE">P</span>
@@ -56,17 +68,45 @@ body{margin:0;background:#F7F8FA}
     </div>
 
     <div style="margin-top: 4px">
-      <button type="button" class="tap" onClick="{{ open.ex }}"><span><span class="tk">L’exemplaire</span><span class="tv">Neuf · 2 photos de la boutique</span></span><span></span></button>
+      <button type="button" class="tap" onClick="{{ open.ex }}"><span><span class="tk">L’exemplaire</span><span class="tv">Neuf</span></span><span></span></button>
       <button type="button" class="tap" onClick="{{ open.rc }}"><span><span class="tk">Recevoir</span><span class="tv">{{ modeLabel }}</span></span><span class="te">{{ modeWhen }}</span></button>
-      <button type="button" class="tap" onClick="{{ open.sh }}"><span><span class="tk">La boutique</span><span class="tv">Page 237 · 4,9 ★ · 530 livres</span></span><span></span></button>
+      <button type="button" class="tap" onClick="{{ open.sh }}"><span><span class="tk">La boutique</span><span class="tv">Page 237 · Bastos</span></span><span></span></button>
       <button type="button" class="tap" onClick="{{ open.rs }}"><span><span class="tk">Résumé</span><span class="tv">Trois femmes, trois destins au Sahel…</span></span><span></span></button>
     </div>
     <p style="font-size: 12.5px; color: #5D6673; margin-top: 16px">Payé sur Binah Shelf, versé à la boutique seulement quand vous donnez le code de remise.</p>
+    <sc-if value="{{ showAlts }}" hint-placeholder-val="{{ false }}">
+      <div style="margin-top: 34px">
+        <div class="eyebrow">Ailleurs sur Binah Shelf</div>
+        <h2 class="serif" style="font-size: 28px; line-height: 1.1; margin-top: 8px">D'autres boutiques l'ont</h2>
+        <div style="margin-top: 12px; border-top: 2px solid #11151B">
+          <sc-for list="{{ alts }}" as="o" hint-placeholder-count="3">
+            <a class="alt" href="Livre-mobile.dc.html">
+              <span style="min-width: 0"><span style="display: block; font-weight: 600; font-size: 15px">{{ o.shop }}</span><span style="display: block; font-size: 12.5px; color: #5D6673">{{ o.where }}</span></span>
+              <span style="text-align: right"><span class="price" style="display: block">{{ o.price }} F</span><span class="cond {{ o.cc }}" style="margin-top: 4px">{{ o.cond }}</span></span>
+            </a>
+          </sc-for>
+        </div>
+      </div>
+    </sc-if>
+    <sc-if value="{{ noneLeft }}" hint-placeholder-val="{{ false }}">
+      <div style="margin-top: 34px">
+        <div class="eyebrow">Épuisé partout</div>
+        <h2 class="serif" style="font-size: 28px; line-height: 1.1; margin-top: 8px">Plus aucune boutique ne l'a pour l'instant.</h2>
+        <p style="font-size: 14px; color: #343B46; margin-top: 8px">Aucune boutique de Binah Shelf n'a d'exemplaire en rayon aujourd'hui.</p>
+        <a class="btn btn-line" href="Recherche-mobile.dc.html" style="margin-top: 16px">Voir les livres de Djaïli Amadou Amal</a>
+      </div>
+    </sc-if>
   </div>
 
   <div class="buy glass-panel">
-    <span style="display: flex; flex-direction: column; line-height: 1.15"><span class="price" style="font-size: 18px">{{ total }}</span><span style="font-size: 11.5px; color: #5D6673">{{ totalSub }}</span></span>
-    <a class="btn btn-accent" href="Panier.dc.html">Ajouter au panier</a>
+    <sc-if value="{{ canBuy }}" hint-placeholder-val="{{ true }}">
+      <span style="display: flex; flex-direction: column; line-height: 1.15"><span class="price" style="font-size: 18px">{{ total }}</span><span style="font-size: 11.5px; color: #5D6673">{{ totalSub }}</span></span>
+      <a class="btn btn-accent" href="Panier.dc.html">Ajouter au panier</a>
+    </sc-if>
+    <sc-if value="{{ isOut }}" hint-placeholder-val="{{ false }}">
+      <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2"><span style="font-size: 12px; color: #5D6673">Chez Page 237 · Neuf</span><span class="price" style="font-size: 18px; color: #5D6673; text-decoration: line-through">7 500 F</span></span>
+      <span style="font-size: 13.5px; font-weight: 600; color: #1A4F86; padding-right: 8px">Épuisé</span>
+    </sc-if>
   </div>
 
   <sc-if value="{{ is.ex }}" hint-placeholder-val="{{ false }}">
@@ -74,13 +114,13 @@ body{margin:0;background:#F7F8FA}
       <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="d-ex">
         <div class="handle" aria-hidden="true"></div>
         <h2 class="dt" id="d-ex">L’exemplaire</h2>
-        <p class="dd">Neuf, jamais lu, tel qu’il sort de chez l’éditeur.</p>
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px">
-          <div class="stand" style="border-radius: 14px"><div class="amb" style="background: #123A66"></div><div class="photo p-cover"><div class="cov m-sun" style="background: #123A66; color: #EAF1FA; --motif: #E0A33A"><div class="t">Les Impatientes</div><div class="a">D. Amadou Amal</div></div></div><span class="tag glass-dark">Couverture</span></div>
-          <div class="stand" style="border-radius: 14px"><div class="amb" style="background: #123A66"></div><div class="photo p-cover"><div class="cov" style="background: #123A66; color: #EAF1FA"></div></div><span class="tag glass-dark">Dos</span></div>
-        </div>
-        <div class="line" style="margin-top: 12px"><span class="muted">ISBN</span><span class="mono">978-2-490155-xx-x</span></div>
-        <div class="line"><span class="muted">Pages</span><span>240 · broché</span></div>
+        <p class="dd">Exemplaire jamais lu, vendu tel qu'il sort de chez l'éditeur.</p>
+        <div class="line" style="margin-top: 14px"><span class="muted">Éditeur</span><span>Emmanuelle Collas</span></div>
+        <div class="line"><span class="muted">Année</span><span class="num">2020</span></div>
+        <div class="line"><span class="muted">Format</span><span>Broché</span></div>
+        <div class="line"><span class="muted">Pages</span><span class="num">240</span></div>
+        <div class="line"><span class="muted">Langue</span><span>Français</span></div>
+        <div class="line"><span class="muted">ISBN</span><span class="mono">978-2-490155-xx-x</span></div>
         <div class="df"><button type="button" class="btn btn-ink" onClick="{{ close }}">Compris</button></div>
       </div>
     </div>
@@ -109,7 +149,7 @@ body{margin:0;background:#F7F8FA}
         <div class="line" style="margin-top: 14px"><span class="muted">Avis</span><span>4,9 ★ · 212 commandes remises</span></div>
         <div class="line"><span class="muted">Prépare en</span><span>moins de 24 h</span></div>
         <div class="hrs" aria-label="Horaires"><span>L<br>9–19</span><span>M<br>9–19</span><span>M<br>9–19</span><span>J<br>9–19</span><span>V<br>9–19</span><span>S<br>9–15</span><span class="off">D<br>—</span></div>
-        <div class="df"><a class="btn btn-ink" href="Boutique.dc.html">Voir la vitrine</a></div>
+        <!-- « Voir la vitrine » : caché jusqu'à la story 03-05 (vitrine publique). -->
       </div>
     </div>
   </sc-if>
@@ -126,7 +166,7 @@ body{margin:0;background:#F7F8FA}
   </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"sheet":{"editor":"enum","options":["","ex","rc","sh","rs"],"default":""},"$preview":{"width":390,"height":1150}}'>
+<script type="text/x-dc" data-dc-script data-props='{"sheet":{"editor":"enum","options":["","ex","rc","sh","rs"],"default":""},"stock":{"editor":"enum","options":["en-stock","dernier","autre-ici","epuise-ici","epuise-partout"],"default":"en-stock"},"$preview":{"width":390,"height":1150}}'>
 class Component extends DCLogic {
   constructor(props) { super(props); this.state = { sheet: (props && props.sheet) || '', mode: 0, fav: false }; }
   renderVals() {
@@ -138,7 +178,21 @@ class Component extends DCLogic {
     ];
     var opener = function (k) { return function () { self.setState({ sheet: k }); }; };
     var tot = 7500 + M[m].fee;
+    // Règle P5, par boutique : les autres boutiques seulement à 1 exemplaire restant (un compte) ou à 0 (une liste).
+    var k = this.props.stock ?? 'en-stock';
+    var out = k === 'autre-ici' || k === 'epuise-ici' || k === 'epuise-partout';
     return {
+      isLast: k === 'dernier', isOut: out, canBuy: !out,
+      stillHere: k === 'autre-ici', noneLeft: k === 'epuise-partout', showAlts: k === 'epuise-ici',
+      outText: k === 'autre-ici' ? 'Cet exemplaire est épuisé.' : "Page 237 n'en a plus.",
+      stockText: out ? 'Épuisé' : k === 'dernier' ? 'Dernier exemplaire' : '3 en stock',
+      stockColor: out || k === 'dernier' ? '#1A4F86' : '#5D6673', stockWeight: out || k === 'dernier' ? 600 : 400,
+      priceColor: out ? '#5D6673' : 'inherit', priceDeco: out ? 'line-through' : 'none',
+      alts: [
+        { shop: 'Les Bouquins d’Essos', where: 'Essos, Yaoundé', cond: 'Très bon état', cc: '', price: '4 500' },
+        { shop: 'Feuillets', where: 'Bonapriso, Douala', cond: 'Bon état', cc: '', price: '3 800' },
+        { shop: 'Le Comptoir d’Akwa', where: 'Akwa, Douala', cond: 'Neuf', cc: 'new', price: '7 800' }
+      ].sort(function (a, b) { return parseInt(a.price.replace(/\D/g, ''), 10) - parseInt(b.price.replace(/\D/g, ''), 10); }),
       open: { ex: opener('ex'), rc: opener('rc'), sh: opener('sh'), rs: opener('rs') },
       is: { ex: s === 'ex', rc: s === 'rc', sh: s === 'sh', rs: s === 'rs' },
       close: function () { self.setState({ sheet: '' }); },

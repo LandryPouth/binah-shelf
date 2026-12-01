@@ -22,7 +22,7 @@ a{color:#11151B}a:hover{color:#1A4F86}
 .seller{display:flex;align-items:center;gap:14px;padding:18px 0;border-top:2px solid #11151B;border-bottom:1px solid var(--line)}
 .reg{display:grid;grid-template-columns:120px minmax(0,1fr);gap:18px;padding:14px 0;border-bottom:1px solid var(--line);font-size:14.5px}
 .reg > span:first-child{font:500 12.5px var(--mono);color:#5D6673;padding-top:2px}
-.alt{display:grid;grid-template-columns:40px minmax(0,1fr) auto auto;gap:14px;align-items:center;padding:14px 4px;border-bottom:1px solid var(--line);text-decoration:none;transition:background-color .2s}
+.alt{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:14px;align-items:center;padding:14px 4px;border-bottom:1px solid var(--line);text-decoration:none;transition:background-color .2s}
 .alt:hover{background:rgb(238 241 245/.6)}
 .mock{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px;border-radius:999px}
 .mock b{font:500 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:#5D6673;padding:0 8px}
@@ -40,30 +40,15 @@ a{color:#11151B}a:hover{color:#1A4F86}
 .facts b{display:block;font:500 14px var(--sans);color:#11151B;margin-top:2px}
 .buybar{position:sticky;bottom:16px;z-index:20;margin-top:20px;border-radius:22px;padding:12px 12px 12px 20px;display:flex;align-items:center;gap:14px}
 @media (max-width:900px){.bookgrid{grid-template-columns:minmax(0,1fr);gap:28px}.gal{position:static}.facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:700px){.thumb{width:62px}.reg{grid-template-columns:96px minmax(0,1fr)}.alt{grid-template-columns:36px minmax(0,1fr) auto}.alt .cond{display:none}}
+@media (max-width:700px){.thumb{width:62px}.reg{grid-template-columns:96px minmax(0,1fr)}.alt{grid-template-columns:minmax(0,1fr) auto}.alt .cond{display:none}}
 </style>
 </helmet>
 <div class="k">
 
-<header class="glass-bar" style="position: sticky; top: 0; z-index: 50">
-  <div class="wrap" style="display: flex; align-items: center; gap: 20px; height: 70px">
-    <a href="Main.dc.html" style="display: flex; align-items: center; gap: 10px; text-decoration: none">
-      <svg viewBox="0 0 100 100" width="36" height="36" aria-hidden="true"><g transform="translate(-0.5 0.5)"><defs><clipPath id="bsm-livr"><rect x="25" y="26" width="16" height="60" rx="3" transform="rotate(-12 25 86)"/><rect x="44" y="22" width="16" height="64" rx="3"/><rect x="65" y="34" width="16" height="52" rx="3"/></clipPath></defs><g clip-path="url(#bsm-livr)"><circle cx="25" cy="86" r="104" fill="#0B2545"/><circle cx="25" cy="86" r="90" fill="#123A66"/><circle cx="25" cy="86" r="76" fill="#1A4F86"/><circle cx="25" cy="86" r="62" fill="#2563A6"/><circle cx="25" cy="86" r="49" fill="#3A7DC0"/><circle cx="25" cy="86" r="37" fill="#5E9AD3"/><circle cx="25" cy="86" r="25" fill="#8DBAE3"/><circle cx="25" cy="86" r="13" fill="#C4DCF1"/></g><circle cx="82" cy="20" r="7" fill="#D93A26"/></g></svg>
-      <span class="serif" style="font-size: 30px; line-height: 1"><span style="color: inherit">Bi</span><span style="color: #1A4F86">Shlf</span></span>
-    </a>
-    <nav class="hide-sm" aria-label="Principale" style="display: flex; gap: 2px; margin-left: 18px">
-      <a class="navl on" href="Recherche.dc.html">Livres</a>
-      <a class="navl" href="Libraires.dc.html">Libraires</a>
-      <a class="navl" href="Agenda.dc.html">Sorties <span class="p2">P2</span></a>
-    </nav>
-    <div style="flex: 1"></div>
-    <a class="btn btn-line btn-sm" href="Panier.dc.html" aria-label="Panier, 2 livres"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8L5 8Z"></path><path d="M9 10V6a3 3 0 0 1 6 0v4"></path></svg><span class="num">2</span></a>
-    <a class="btn btn-ink btn-sm hide-sm" href="Connexion.dc.html">Se connecter</a>
-  </div>
-</header>
+<dc-import name="Nav" active="livres" cart="{{ 2 }}" hint-size="100%,70px"></dc-import>
 
 <div class="wrap" style="padding-top: 22px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px">
-  <div style="font-size: 13px; color: #5D6673"><a href="Boutique.dc.html" style="color: #5D6673">{{ off.shop }}</a> / <a href="Recherche.dc.html" style="color: #5D6673">Romans</a> / <span style="color: #11151B">Les Impatientes</span></div>
+  <div style="font-size: 13px; color: #5D6673"><a href="Recherche.dc.html" style="color: #5D6673" title="Les livres de {{ off.shop }}">{{ off.shop }}</a> / <a href="Recherche.dc.html" style="color: #5D6673">Romans</a> / <span style="color: #11151B">Les Impatientes</span></div>
   <div class="mock glass" role="group" aria-label="Maquette : scénario de stock"><b>Maquette</b>
     <sc-for list="{{ scen }}" as="c" hint-placeholder-count="3"><button type="button" class="{{ c.on }}" aria-pressed="{{ c.pressed }}" onClick="{{ c.pick }}">{{ c.t }}</button></sc-for>
   </div>
@@ -109,7 +94,7 @@ a{color:#11151B}a:hover{color:#1A4F86}
     </div>
 
     <div>
-      <div style="display: flex; gap: 8px; flex-wrap: wrap"><span class="chip" style="height: 28px">Roman</span><span class="chip" style="height: 28px">Littérature camerounaise</span><span class="chip" style="height: 28px">Français</span></div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap"><span class="chip" style="height: 28px">Romans</span><span class="chip" style="height: 28px">Français</span></div>
       <h1 class="serif" style="font-size: clamp(52px, 6vw, 92px); line-height: .92; margin-top: 18px; letter-spacing: -0.025em">Les Impatientes</h1>
       <p style="font-size: 18px; margin-top: 10px">Djaïli Amadou Amal</p>
       <p style="font-size: 16px; color: #343B46; margin-top: 22px; max-width: 600px">Trois femmes du Sahel, trois destins liés par le mariage forcé et la polygamie. Un roman sur la patience qu'on exige des femmes, et sur ce qu'elle leur coûte.</p>
@@ -129,7 +114,7 @@ a{color:#11151B}a:hover{color:#1A4F86}
           <span class="status ok hide-sm">Boutique vérifiée</span>
         </div>
         <div style="display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; padding: 20px 0 16px; border-bottom: 1px solid var(--line)">
-          <span class="price" style="font-size: 40px; letter-spacing: -0.02em">{{ off.price }} F</span>
+          <span class="price" style="font-size: 40px; letter-spacing: -0.02em; color: {{ priceColor }}; text-decoration: {{ priceDeco }}">{{ off.price }} F</span>
           <span class="cond {{ off.condCls }}">{{ off.cond }}</span>
           <span style="font-size: 13.5px; font-weight: 600; color: {{ off.stockColor }}">{{ off.stock }}</span>
         </div>
@@ -141,43 +126,51 @@ a{color:#11151B}a:hover{color:#1A4F86}
         </sc-if>
       </div>
 
+      <sc-if value="{{ isLast }}" hint-placeholder-val="{{ false }}">
+        <p style="margin-top: 16px; padding-left: 14px; border-left: 2px solid #2563A6"><span class="eyebrow" style="display: block">Dernier exemplaire ici</span><span style="display: block; margin-top: 4px; font-size: 15px">Si celui-ci part, 2 autres boutiques l'ont</span></p>
+      </sc-if>
       <sc-if value="{{ isOut }}" hint-placeholder-val="{{ false }}">
-        <div class="notice warn" style="margin-top: 22px">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true" style="flex: none"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v5M12 16h.01"></path></svg>
-          <span><b>{{ off.shop }} n'en a plus.</b> Le dernier exemplaire est parti hier. On peut vous prévenir s'il revient en rayon.</span>
+        <div class="notice warn" style="margin-top: 16px; font-size: 15px; flex-direction: column; gap: 8px">
+          <span style="display: flex; gap: 10px; align-items: flex-start"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true" style="flex: none; margin-top: 2px"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v5M12 16h.01"></path></svg><b>{{ outText }}</b></span>
+          <sc-if value="{{ stillHere }}" hint-placeholder-val="{{ false }}">
+            <a href="Livre.dc.html" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding-left: 28px; font-weight: 500; color: #1A4F86; text-decoration: none">{{ off.shop }} en a un autre :<span class="cond">Bon état</span><span class="mono" style="font-size: 14px">3 500 F →</span></a>
+          </sc-if>
         </div>
       </sc-if>
 
       <div class="buybar glass">
         <span style="min-width: 0; flex: 1">
           <span style="display: block; font-size: 12px; color: #5D6673">Chez {{ off.shop }} · {{ off.cond }}</span>
-          <span class="price" style="display: block; font-size: 22px">{{ off.price }} F</span>
+          <span class="price" style="display: block; font-size: 22px; color: {{ priceColor }}; text-decoration: {{ priceDeco }}">{{ off.price }} F</span>
         </span>
         <sc-if value="{{ canBuy }}" hint-placeholder-val="{{ true }}"><a class="btn btn-accent" href="Panier.dc.html">Ajouter au panier</a></sc-if>
-        <sc-if value="{{ isOut }}" hint-placeholder-val="{{ false }}"><button type="button" class="btn btn-ink">Me prévenir s'il revient</button></sc-if>
+        <sc-if value="{{ isOut }}" hint-placeholder-val="{{ false }}"><span style="font-size: 13.5px; font-weight: 600; color: #1A4F86">Épuisé</span></sc-if>
       </div>
-      <p style="font-size: 12.5px; color: #5D6673; margin-top: 10px">Un panier = une boutique. Si votre panier contient déjà des livres d'une autre boutique, on vous demandera de finir cette commande d'abord.</p>
+      <p style="font-size: 12.5px; color: #5D6673; margin-top: 10px">Payé sur Binah Shelf, versé à la boutique seulement quand vous donnez le code de remise.</p>
 
       <sc-if value="{{ showAlts }}" hint-placeholder-val="{{ false }}">
         <div style="margin-top: 40px">
-          <div class="eyebrow">{{ altEyebrow }}</div>
-          <h2 class="h3" style="margin-top: 8px">{{ altTitle }}</h2>
+          <div class="eyebrow">Ailleurs sur Binah Shelf</div>
+          <h2 class="h3" style="margin-top: 8px">D'autres boutiques l'ont</h2>
           <div style="margin-top: 14px; border-top: 2px solid #11151B">
-            <sc-for list="{{ alts }}" as="o" hint-placeholder-count="2">
+            <sc-for list="{{ alts }}" as="o" hint-placeholder-count="3">
               <a class="alt" href="Livre.dc.html">
-                <span class="avatar" style="width: 40px; height: 40px; background: {{ o.av }}">{{ o.ini }}</span>
-                <span style="min-width: 0"><span style="display: block; font-weight: 600; font-size: 15px">{{ o.shop }}</span><span style="display: block; font-size: 12.5px; color: #5D6673">{{ o.where }} · {{ o.delay }}</span></span>
+                <span style="min-width: 0"><span style="display: block; font-weight: 600; font-size: 15px">{{ o.shop }}</span><span style="display: block; font-size: 12.5px; color: #5D6673">{{ o.where }}</span></span>
                 <span class="cond {{ o.condCls }}">{{ o.cond }}</span>
-                <span class="price" style="font-size: 17px">{{ o.price }} F</span>
+                <span class="price" style="font-size: 15px">{{ o.price }} F</span>
               </a>
             </sc-for>
           </div>
-          <sc-if value="{{ isOut }}" hint-placeholder-val="{{ false }}">
-            <a href="Demande.dc.html" style="display: inline-block; margin-top: 16px; font-size: 14px; font-weight: 600; color: #1A4F86">Aucune ne vous convient ? Demander ce livre →</a>
-          </sc-if>
         </div>
       </sc-if>
-
+      <sc-if value="{{ noneLeft }}" hint-placeholder-val="{{ false }}">
+        <div style="margin-top: 40px">
+          <div class="eyebrow">Épuisé partout</div>
+          <h2 class="h3" style="margin-top: 8px">Plus aucune boutique ne l'a pour l'instant.</h2>
+          <p style="color: #343B46; margin-top: 8px">Aucune boutique de Binah Shelf n'a d'exemplaire en rayon aujourd'hui.</p>
+          <a class="btn btn-line" href="Recherche.dc.html" style="margin-top: 18px">Voir les livres de Djaïli Amadou Amal</a>
+        </div>
+      </sc-if>
       <div style="margin-top: 48px">
         <h2 class="h3">Ce que veut dire « {{ off.cond }} »</h2>
         <p style="color: #343B46; margin-top: 10px; max-width: 600px">{{ off.condText }}</p>
@@ -188,7 +181,7 @@ a{color:#11151B}a:hover{color:#1A4F86}
 
 <section style="padding: 0 0 90px">
   <div class="wrap">
-    <div class="sechead"><h2 class="h2">Du même rayon</h2><a class="more" href="Recherche.dc.html">Voir le rayon →</a></div>
+    <div class="sechead"><div><div class="eyebrow">Romans</div><h2 class="h2" style="margin-top: 12px">Du même rayon</h2></div><a class="more" href="Recherche.dc.html">Voir le rayon →</a></div>
     <div class="g6">
       <sc-for list="{{ more }}" as="b" hint-placeholder-count="6">
         <a class="booklink" href="Livre.dc.html">
@@ -196,7 +189,7 @@ a{color:#11151B}a:hover{color:#1A4F86}
             <div class="amb" style="background: {{ b.color }}"></div>
             <div class="photo p-cover"><div class="cov {{ b.motif }}" style="background: {{ b.color }}; color: {{ b.fg }}; --motif: {{ b.mc }}"><div class="t">{{ b.title }}</div><div class="a">{{ b.author }}</div></div></div>
           </div>
-          <div class="bookmeta"><div class="bt">{{ b.title }}</div><div class="ba">{{ b.author }}</div><div class="bp"><span class="price">dès {{ b.price }} F</span></div></div>
+          <div class="bookmeta"><div class="bt">{{ b.title }}</div><div class="ba">{{ b.author }}</div><div class="ba" style="color: #343B46">{{ b.shop }} · {{ b.district }}</div><div class="bp"><span class="price">{{ b.price }} F</span></div></div>
         </a>
       </sc-for>
     </div>
@@ -245,17 +238,20 @@ class Component extends DCLogic {
           ph('Quatrième de couverture', 'p-dark', DARK, backc, true)
         ] }
     ];
+    // Règle P5, par boutique : les autres boutiques n'apparaissent que si la boutique montrée n'en a plus qu'un (un compte) ou plus aucun (une liste).
+    var OUT2 = Object.assign({}, OFFERS[2], { stock: 'Épuisé' });
+    var OUT3 = Object.assign({}, OFFERS[3], { stock: 'Épuisé' });
     var SC = [
-      { t: 'En stock', offer: 0, alts: [] },
-      { t: 'Dernier exemplaire', offer: 2, alts: [0, 3] },
-      { t: 'Épuisé', offer: 3, alts: [0, 1, 2] }
+      { t: 'En stock', o: OFFERS[0], alts: [] },
+      { t: 'Dernier exemplaire', o: OFFERS[2], alts: [], last: true },
+      { t: 'Il en reste un autre ici', o: OUT2, alts: [], out: true, still: true },
+      { t: 'Épuisé ici', o: OUT3, alts: [2, 0, 1], out: true },
+      { t: 'Épuisé partout', o: OUT3, alts: [], out: true, none: true }
     ];
     var si = this.state.scen, sc = SC[si];
     var pi = this.state.photo;
-    var off = OFFERS[sc.offer];
+    var off = sc.o;
     if (pi >= off.photos.length) { pi = 0; }
-    var ALT_SRC = Object.assign([], OFFERS);
-    ALT_SRC[3] = Object.assign({}, OFFERS[3], { delay: 'Prêt demain' });
     return {
       off: off,
       cur: off.photos[pi],
@@ -265,19 +261,19 @@ class Component extends DCLogic {
         return Object.assign({}, p, { on: i === pi ? 'on' : '', pick: function () { self.setState({ photo: i }); } });
       }),
       scen: SC.map(function (c, i) { return { t: c.t, on: i === si ? 'on' : '', pressed: i === si ? 'true' : 'false', pick: function () { self.setState({ scen: i, photo: 0 }); } }; }),
-      isOut: si === 2,
-      canBuy: si !== 2,
+      isOut: !!sc.out, canBuy: !sc.out, isLast: !!sc.last,
+      stillHere: !!sc.still, noneLeft: !!sc.none,
+      outText: sc.still ? 'Cet exemplaire est épuisé.' : off.shop + " n'en a plus.",
+      priceColor: sc.out ? '#5D6673' : 'inherit', priceDeco: sc.out ? 'line-through' : 'none',
       showAlts: sc.alts.length > 0,
-      altEyebrow: si === 1 ? 'Dernier exemplaire ici' : 'Ailleurs sur Binah Shelf',
-      altTitle: si === 1 ? 'Si celui-ci part, 2 autres boutiques l\u2019ont' : 'Disponible dans 3 autres boutiques',
-      alts: sc.alts.map(function (k) { return ALT_SRC[k]; }),
+      alts: sc.alts.map(function (k) { return OFFERS[k]; }),
       more: [
-        { title: 'Munyal', author: 'Djaïli Amadou Amal', color: '#2D4A3A', fg: '#F1F4F8', motif: 'm-arch', mc: '#C9A24A', price: '6 000' },
-        { title: "La Saison de l'ombre", author: 'Léonora Miano', color: '#1F2C4F', fg: '#ECEFF3', motif: 'm-arch', mc: '#3B4C7E', price: '9 000' },
-        { title: 'Ville cruelle', author: 'Eza Boto', color: '#E6EBF1', fg: '#11151B', motif: 'm-frame', mc: '#2563A6', price: '2 500' },
-        { title: 'Une vie de boy', author: 'Ferdinand Oyono', color: '#E6B84A', fg: '#11151B', motif: 'm-arch', mc: '#11151B', price: '3 000' },
-        { title: 'Le Ventre de l’Atlantique', author: 'Fatou Diome', color: '#22305C', fg: '#F3F5F8', motif: 'm-band', mc: '#E0A33A', price: '5 500' },
-        { title: 'Americanah', author: 'Chimamanda N. Adichie', color: '#D8572F', fg: '#F2F7FD', motif: 'm-stripes', mc: 'rgb(255 255 255 / .2)', price: '8 500' }
+        { title: 'Munyal', author: 'Djaïli Amadou Amal', color: '#2D4A3A', fg: '#F1F4F8', motif: 'm-arch', mc: '#C9A24A', price: '6 000', shop: 'Page 237', district: 'Bastos' },
+        { title: "La Saison de l'ombre", author: 'Léonora Miano', color: '#1F2C4F', fg: '#ECEFF3', motif: 'm-arch', mc: '#3B4C7E', price: '9 000', shop: 'Page 237', district: 'Bastos' },
+        { title: 'Ville cruelle', author: 'Eza Boto', color: '#E6EBF1', fg: '#11151B', motif: 'm-frame', mc: '#2563A6', price: '2 500', shop: 'Les Bouquins d’Essos', district: 'Essos' },
+        { title: 'Une vie de boy', author: 'Ferdinand Oyono', color: '#E6B84A', fg: '#11151B', motif: 'm-arch', mc: '#11151B', price: '3 000', shop: 'Kiosque Mokolo', district: 'Mokolo' },
+        { title: 'Le Ventre de l’Atlantique', author: 'Fatou Diome', color: '#22305C', fg: '#F3F5F8', motif: 'm-band', mc: '#E0A33A', price: '5 500', shop: 'Feuillets', district: 'Bonapriso' },
+        { title: 'Americanah', author: 'Chimamanda N. Adichie', color: '#D8572F', fg: '#F2F7FD', motif: 'm-stripes', mc: 'rgb(255 255 255 / .2)', price: '8 500', shop: 'Le Comptoir d’Akwa', district: 'Akwa' }
       ]
     };
   }
