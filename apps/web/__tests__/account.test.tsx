@@ -156,6 +156,23 @@ describe("/account", () => {
     fireEvent.click(within(again).getByRole("button", { name: "Se déconnecter" }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Déconnexion impossible. Vérifiez votre connexion internet."));
     expect(replace).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
+    // The reader stays, and signing out works again: a second try goes through.
+    const retry = mobile().getByRole("button", { name: "Se déconnecter", hidden: true });
+    expect(retry).toBeEnabled();
+    fireEvent.click(retry);
+    const second = await waitFor(() => {
+      const open = document.querySelector<HTMLElement>('[role="alertdialog"][data-state="open"]');
+      expect(open).not.toBeNull();
+      return open!;
+    });
+    const confirm = within(second).getByRole("button", { name: "Se déconnecter", hidden: true });
+    expect(confirm).toBeEnabled();
+    noContent();
+    fireEvent.click(confirm);
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    for (const fn of [replace, refresh, fetchMock, toast.info]) fn.mockReset();
     cleanup();
 
     setViewport(1440);
@@ -169,6 +186,8 @@ describe("/account", () => {
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
     expect(fetchMock).toHaveBeenCalledWith("/api/v1/auth/logout", expect.objectContaining({ method: "POST" }));
     expect(toast.info).toHaveBeenCalledWith("Vous êtes déconnecté.");
+    // The home page is rendered again, signed out (the bar too).
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 
   it("renames: a name of 81 characters is refused in French before any request; a good one is saved", async () => {
@@ -284,7 +303,7 @@ describe("/account", () => {
     apiError(403, "REAUTH_REQUIRED");
     fireEvent.click(dialog.getByRole("button", { name: "Enregistrer" }));
     expect(await dialog.findByRole("alert")).toHaveTextContent(
-      "Pour des raisons de sécurité, reconnectez-vous avec Google ou Facebook, puis recommencez.",
+      "Pour des raisons de sécurité, reconnectez-vous avec Google, puis recommencez.",
     );
     expect(dialog.getByRole("link", { name: "Se reconnecter avec Google" })).toHaveAttribute(
       "href",
@@ -340,7 +359,7 @@ describe("/account", () => {
     fireEvent.change(dialog.getByLabelText("Tapez SUPPRIMER pour confirmer"), { target: { value: "SUPPRIMER" } });
     apiError(403, "REAUTH_REQUIRED");
     fireEvent.click(dialog.getByRole("button", { name: "Supprimer mon compte" }));
-    expect(await dialog.findByRole("alert")).toHaveTextContent(/reconnectez-vous avec Google ou Facebook/);
+    expect(await dialog.findByRole("alert")).toHaveTextContent("Pour des raisons de sécurité, reconnectez-vous avec Facebook, puis recommencez.");
     expect(dialog.getByRole("link", { name: "Se reconnecter avec Facebook" })).toHaveAttribute(
       "href",
       "/api/v1/auth/social/facebook?next=%2Faccount",
@@ -378,6 +397,12 @@ describe("/account", () => {
     });
     await waitFor(() =>
       expect(document.activeElement).toBe(within(back).getByRole("button", { name: new RegExp(`^${row}`), hidden: true })),
+    );
+
+    // Closing the security drawer then gives focus back to the row of the page that opened it.
+    fireEvent.click(within(back).getByRole("button", { name: "Fermer", hidden: true }));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(mobile().getByRole("button", { name: /^Données & sécurité/, hidden: true })),
     );
   });
 

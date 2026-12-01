@@ -697,7 +697,7 @@
       "gone": "Cet appareil n’est plus connecté.",
       "rateLimited": "Trop d’essais. Réessayez dans une minute.",
       "failed": "La demande n’a pas abouti. Vérifiez votre réseau et réessayez.",
-      "reauth": "Pour des raisons de sécurité, reconnectez-vous avec Google ou Facebook, puis recommencez.",
+      "reauth": "Pour des raisons de sécurité, reconnectez-vous avec {providers}, puis recommencez.",
       "signedOut": "Vous n’êtes plus connecté. Reconnectez-vous pour continuer."
     },
     "reauth": {

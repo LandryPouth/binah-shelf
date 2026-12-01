@@ -3,7 +3,7 @@
 import { Button } from "@binah/ui/components/button";
 import { Overlay } from "@binah/ui/components/overlay";
 import { useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { type FormEvent, type ReactNode, useId, useState } from "react";
 import { PasswordField, TextField } from "@/components/auth/fields";
 import {
@@ -64,7 +64,13 @@ function FormOverlay<O extends AccountOutcome | PasswordOutcome>({
 }) {
   const t = useTranslations("myAccount");
   const shell = useTranslations("shell");
+  const format = useFormatter();
   const router = useRouter();
+  // « Google », « Facebook » or « Google ou Facebook »: only the services that can unlock it.
+  const reauthProviders = format.list(
+    reauthWith.map((provider) => PROVIDER_LABELS[provider]),
+    { type: "disjunction" },
+  );
   const formId = useId();
   const [error, setError] = useState<AccountError>();
   const [attempt, setAttempt] = useState(0);
@@ -122,7 +128,7 @@ function FormOverlay<O extends AccountOutcome | PasswordOutcome>({
         {error ? (
           <p key={attempt} id={errorId} role="alert" className="text-[13px] text-danger">
             {/* check-messages-ignore: AccountError is the union of the keys of myAccount.errors (lib/account-client.ts) */}
-            {t(`errors.${error}`)}
+            {t(`errors.${error}`, { providers: reauthProviders })}
           </p>
         ) : null}
         {error === "reauth" && reauthWith.length ? (

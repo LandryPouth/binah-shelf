@@ -71,7 +71,8 @@ export class AccessTokenCookieProvider extends AuthenticationProvider<
     const sid = sessionIdOf(claims);
     // From the cut-over on, every token names its session (story 02-06); one that does
     // not, or names it with anything but a string, is not one of ours.
-    const issuedAt = typeof claims.iat === 'number' ? claims.iat * 1000 : 0;
+    // No readable `iat`: not dated before the cut-over, so not a legacy token either.
+    const issuedAt = typeof claims.iat === 'number' ? claims.iat * 1000 : Number.POSITIVE_INFINITY;
     if (sid === undefined && (claims[SESSION_ID_CLAIM] !== undefined || issuedAt >= SID_REQUIRED_AFTER.getTime()))
       throw new AuthenticationError('Access token names no session', {
         code: 'invalid_token',

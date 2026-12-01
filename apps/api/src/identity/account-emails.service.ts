@@ -174,7 +174,7 @@ export class AccountEmails implements OnApplicationShutdown {
     this.later(() =>
       this.send(email, {
         subject: 'Votre compte Binah Shelf est supprimé',
-        line: 'Votre compte Binah Shelf vient d’être supprimé : votre nom et votre email sont effacés, tous vos appareils déconnectés. Si ce n’est pas vous, répondez à cet email.',
+        line: 'Votre compte Binah Shelf vient d’être supprimé : votre nom et votre email sont effacés, tous vos appareils déconnectés. Ni le compte ni ses données ne peuvent être restaurés. Si ce n’est pas vous, changez le mot de passe de votre boîte mail, puis créez un nouveau compte si vous le souhaitez.',
         button: 'Retour à Binah Shelf',
         link: this.webLink('/'),
       }),

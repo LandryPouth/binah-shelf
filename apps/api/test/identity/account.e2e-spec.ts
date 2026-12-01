@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { JwtSigner } from '@nestjs/authentication';
@@ -20,6 +21,13 @@ const email = emailWith(PREFIX);
 
 const PHONE = 'Mozilla/5.0 (Linux; Android 14; TECNO KJ5) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36';
 const LAPTOP = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0';
+
+/** An HS256 token signed with the app's key, with exactly these claims (no `iat` added). */
+function hs256(claims: object): string {
+  const part = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
+  const body = `${part({ alg: 'HS256', typ: 'JWT' })}.${part(claims)}`;
+  return `${body}.${createHmac('sha256', process.env.JWT_SECRET!).update(body).digest('base64url')}`;
+}
 
 /** The value a response sets for `name`, `''` when it clears it, `undefined` when silent. */
 function cookieValue(res: request.Response, name: string): string | undefined {
@@ -425,10 +433,17 @@ describe('/v1/me: « Mon compte » (story 02-06)', () => {
       await me(device).expect(401);
     });
 
-    it('a token without sid signed after the cut-over is refused', async () => {
+    it('a token without sid signed after the cut-over is refused, and so is one with no date', async () => {
       const { device } = await signUp('nosid');
       const id = (await me(device).expect(200)).body.id as string;
       await http().get('/v1/auth/me').set('cookie', `access_token=${signer().sign({ sub: id })}`).expect(401);
+      // Neither `sid` nor `iat`: nothing dates it before the cut-over, so it is no legacy token.
+      const at = SID_REQUIRED_AFTER.getTime();
+      vi.spyOn(Date, 'now').mockImplementation(() => at + 60_000);
+      const undated = (claims: object) => hs256({ iss: TOKEN_ISSUER, aud: TOKEN_AUDIENCE, sub: id, exp: Math.floor(at / 1000) + 600, ...claims });
+      await http().get('/v1/auth/me').set('cookie', `access_token=${undated({ iat: Math.floor(at / 1000) - 60 })}`).expect(200);
+      await http().get('/v1/auth/me').set('cookie', `access_token=${undated({})}`).expect(401);
+      await http().get('/v1/auth/me').set('cookie', `access_token=${undated({ iat: 'hier' })}`).expect(401);
     });
 
     it('a token from before the cut-over (no sid) still reads, but must renew before listing or signing out devices', async () => {
@@ -492,8 +507,12 @@ describe('/v1/me: « Mon compte » (story 02-06)', () => {
       // Its sessions are gone, device labels with them.
       expect(await prisma.session.count({ where: { userId: user.id } })).toBe(0);
       expect(await prisma.oneTimeToken.count({ where: { userId: user.id } })).toBe(0);
-      // The old address heard it, the last email it gets.
+      // The old address heard it, the last email it gets: final, and what to do if it was not them.
       expect((await subjectsTo(address)).at(-1)).toBe('Votre compte Binah Shelf est supprimé');
+      const notice = mail.to(address).at(-1)!.text;
+      expect(notice).toMatch(/Ni le compte ni ses données ne peuvent être restaurés/);
+      expect(notice).toMatch(/changez le mot de passe de votre boîte mail/);
+      expect(notice).not.toMatch(/répondez/i);
 
       // No guard accepts the old tokens, on this device or another.
       for (const device of [phone, laptop]) {

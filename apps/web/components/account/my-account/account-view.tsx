@@ -55,8 +55,16 @@ export function AccountView({ profile, devices }: Props) {
   const [overlay, setOverlay] = useState<AccountOverlay | null>(null);
   // A form opened from the security drawer (mobile) goes back to it, on its row, when put away.
   const [returnTo, setReturnTo] = useState<SecurityChild | null>(null);
+  // The security drawer reopened by such a form no longer knows the row that first opened it.
+  const chained = useRef(false);
   const open = (name: AccountOverlay) => () => setOverlay(name);
-  const openChange = (name: AccountOverlay) => (next: boolean) => setOverlay(next ? name : null);
+  const openChange = (name: AccountOverlay) => (next: boolean) => {
+    setOverlay(next ? name : null);
+    if (!next && name === "security" && chained.current) {
+      chained.current = false;
+      focusSoon("security-open");
+    }
+  };
   const openFromSecurity = (name: SecurityChild) => () => {
     setReturnTo(name);
     setOverlay(name);
@@ -65,6 +73,7 @@ export function AccountView({ profile, devices }: Props) {
     if (next) return setOverlay(name);
     if (returnTo !== name) return setOverlay(null);
     setReturnTo(null);
+    chained.current = true;
     setOverlay("security");
     focusSoon(`security-${name}`);
   };
@@ -74,6 +83,7 @@ export function AccountView({ profile, devices }: Props) {
   const anyProvider = format.list(names, { type: "disjunction" });
 
   const finish = () => {
+    chained.current = false;
     setReturnTo(null);
     setOverlay(null);
   };
@@ -294,7 +304,9 @@ function MobileSections({
       </MobileGroup>
       <MobileGroup title={t("groups.help")}>
         <TapRow value={t("security.help")} hint={t("security.helpHint")} href={routes.help} linkAs={Link} />
-        <TapRow value={t("security.title")} hint={t("security.hint")} onClick={open("security")} />
+        <div data-focus-key="security-open">
+          <TapRow value={t("security.title")} hint={t("security.hint")} onClick={open("security")} />
+        </div>
       </MobileGroup>
       <button
         type="button"
