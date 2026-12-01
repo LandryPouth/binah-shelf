@@ -114,3 +114,5 @@ Tests / spec / UI:
 | P3-7 | Recent searches never tested with exactly one entry | test « one search only » |
 
 Added in this round at the human's request (30/11/2026): the dock's « Chercher » and every phone entry open the one drawer, whose idle state shows the chips and « Récentes »; one cart on a phone (Decisions).
+
+Also fixed after round 1 (06-04's flaky test, seen in verify): `home.e2e-spec.ts` « stopped at its time limit » relied on a 1 ms limit that the reads sometimes beat. It now puts a `pg_sleep(5)` in place of the first read, inside the service's own time-limited transaction, with a 200 ms limit. It then checks three things: the 503 `HOME_TOO_SLOW`, an answer well before the sleep ends, and no `pg_sleep` left active. It also checks that the next read answers. Red→green: a `statement_timeout` of 0 turns it red (it waits 5 s, then a Prisma error), and restoring the limit turns it green. The « 20 000 copies » test now runs `ANALYZE` after its bulk insert, because the stale statistics left by the previous run's deletes pushed it past 2 s on back-to-back runs. The file was green 5 times out of 5.
