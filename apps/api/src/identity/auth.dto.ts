@@ -4,7 +4,8 @@ import { IsEmail, IsString, Length, MaxLength } from 'class-validator';
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
-const normaliseEmail = ({ value }: { value: unknown }) =>
+/** An email as stored: trimmed, lowercased (`User_email_lower_check`). */
+export const normaliseEmail = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim().toLowerCase() : value;
 
 export const PASSWORD_MIN = 8;

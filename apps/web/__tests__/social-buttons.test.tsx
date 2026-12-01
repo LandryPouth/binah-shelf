@@ -67,6 +67,34 @@ describe("Google and Facebook buttons (Connexion boards)", () => {
     expect(m.queryByRole("link", { name: "Continuer avec Facebook" })).toBeNull();
   });
 
+  it("in the drawer at 390 px too: both buttons, full labels", async () => {
+    setViewport(390);
+    search = new URLSearchParams("modal=login");
+    renderWithIntl(<AuthModal signedIn={false} providers={["google", "facebook"]} />);
+    const drawers = await screen.findAllByRole("dialog");
+    const drawer = drawers.at(-1)!;
+    expect(drawer).toHaveAttribute("data-overlay-mode", "drawer");
+    expect(within(drawer).getByRole("link", { name: "Continuer avec Google" })).toBeInTheDocument();
+    expect(within(drawer).getByRole("link", { name: "Continuer avec Facebook" })).toBeInTheDocument();
+  });
+
+  it("a tapped button says « Un instant… » and sends nothing more; back from the provider, it is ready again", async () => {
+    const m = await openModal("modal=login", ["google", "facebook"]);
+    const google = m.getByRole("link", { name: "Continuer avec Google" });
+    // jsdom does not navigate: the click handler runs, the default is kept or prevented.
+    const first = new MouseEvent("click", { bubbles: true, cancelable: true });
+    google.dispatchEvent(first);
+    await waitFor(() => expect(google).toHaveAttribute("aria-busy", "true"));
+    expect(google).toHaveTextContent("Un instant…");
+    expect(first.defaultPrevented).toBe(false);
+    const again = new MouseEvent("click", { bubbles: true, cancelable: true });
+    m.getByRole("link", { name: "Continuer avec Facebook" }).dispatchEvent(again);
+    expect(again.defaultPrevented).toBe(true);
+    window.dispatchEvent(new Event("pageshow"));
+    await waitFor(() => expect(google).not.toHaveAttribute("aria-busy"));
+    expect(google).toHaveTextContent("Google");
+  });
+
   it("the start link keeps only a path of this site", () => {
     expect(socialHref("google", "https://evil.example")).toBe("/api/v1/auth/social/google");
     expect(socialHref("google", null)).toBe("/api/v1/auth/social/google");
@@ -77,11 +105,29 @@ describe("a sign-in that came back to /login", () => {
   it.each([
     ["failed", "google", "La connexion avec Google n’a pas abouti. Réessayez, ou utilisez votre email."],
     ["cancelled", "google", "Connexion annulée."],
-    ["email_exists", "facebook", "Un compte existe déjà avec cette adresse. Connectez-vous d’abord comme d’habitude"],
-    ["already_linked", "facebook", "Ce compte Binah Shelf est déjà relié à un autre compte Facebook."],
+    ["email_exists", "facebook", "Un compte existe déjà avec cette adresse. Connectez-vous comme d’habitude"],
+    ["already_linked", "facebook", "Ce compte Binah Shelf est déjà relié à un autre compte Facebook. Connectez-vous comme d’habitude"],
   ])("social=%s says it in French", async (social, provider, text) => {
-    const m = await openModal(`modal=login&social=${social}&provider=${provider}`, ["google", "facebook"]);
-    expect(m.getByRole("alert")).toHaveTextContent(text);
+    const m = await openModal(`modal=login&social=${social}&social_provider=${provider}`, ["google", "facebook"]);
+    expect(m.getByText(text, { exact: false })).toHaveAttribute("data-slot", "social-notice");
+  });
+
+  it("a cancel is said quietly (a status), a failure is an alert", async () => {
+    const cancelled = await openModal("modal=login&social=cancelled&social_provider=google", ["google"]);
+    const quiet = cancelled.getByRole("status");
+    expect(quiet).toHaveTextContent("Connexion annulée.");
+    expect(quiet).toHaveClass("text-ink-2");
+    expect(cancelled.queryByRole("alert")).toBeNull();
+  });
+
+  it("a failure is an alert, in the danger colour", async () => {
+    const failed = await openModal("modal=login&social=failed&social_provider=google", ["google"]);
+    expect(failed.getByRole("alert")).toHaveClass("text-danger");
+  });
+
+  it("only social_provider is read: a page's own ?provider= is not a notice", async () => {
+    const m = await openModal("modal=login&social=failed&provider=google", ["google"]);
+    expect(m.queryByText(/n’a pas abouti/)).toBeNull();
   });
 
   it("an unknown reason or provider shows nothing", () => {
@@ -99,7 +145,7 @@ describe("/complete-email", () => {
   });
 
   it("asks for an address and sends it; then says to open the link in this browser", async () => {
-    answer(400, { error: { code: "SOCIAL_LINK_INVALID" } });
+    answer(200, { provider: "facebook", email: null });
     answer(202);
     renderWithIntl(<CompleteEmail token="" provider="facebook" />);
     expect(screen.getByText(/Facebook ne nous a pas donné d’adresse email/)).toBeInTheDocument();
@@ -110,13 +156,34 @@ describe("/complete-email", () => {
     expect(JSON.parse(fetchMock.mock.calls[1]![1]!.body as string)).toEqual({ email: "paul@example.com" });
   });
 
-  it("no sign-in waiting in this browser: says to start again", async () => {
-    answer(400, { error: { code: "SOCIAL_LINK_INVALID" } });
+  it("no sign-in waiting in this browser: says so on arrival, no form, a way back", async () => {
+    answer(200, { provider: null, email: null });
+    renderWithIntl(<CompleteEmail token="" provider="facebook" />);
+    const title = await screen.findByRole("heading", { name: /Cette connexion n’est plus en attente/ });
+    await waitFor(() => expect(title).toHaveFocus());
+    expect(screen.getByText(/Elle a expiré \(30 minutes\) ou a été commencée dans un autre navigateur/)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Email")).toBeNull();
+    expect(screen.getByRole("link", { name: "Retour à la connexion" })).toHaveAttribute("href", "/login");
+  });
+
+  it("a sign-in that expires while the page is open: the same state after sending", async () => {
+    answer(200, { provider: "facebook", email: null });
     answer(400, { error: { code: "SOCIAL_LINK_INVALID" } });
     renderWithIntl(<CompleteEmail token="" provider="facebook" />);
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: "paul@example.com" } });
     fireEvent.click(screen.getByRole("button", { name: "Recevoir le lien" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(/ouvert dans un autre navigateur/);
+    expect(await screen.findByRole("heading", { name: /n’est plus en attente/ })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Email")).toBeNull();
+  });
+
+  it("too many links asked: says so under the field, the form stays", async () => {
+    answer(200, { provider: "facebook", email: null });
+    answer(429, { error: { code: "RATE_LIMITED" } });
+    renderWithIntl(<CompleteEmail token="" provider="facebook" />);
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "paul@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Recevoir le lien" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Trop de demandes");
+    expect(screen.getByRole("button", { name: "Recevoir le lien" })).toBeEnabled();
   });
 
   it("the link: nothing on arrival, « Confirmer mon adresse » signs in and goes on to next", async () => {
@@ -136,6 +203,19 @@ describe("/complete-email", () => {
     answer(200, { next: "https://evil.example" });
     fireEvent.click(screen.getByRole("button", { name: "Confirmer mon adresse" }));
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+  });
+
+  it("an account already linked to another Facebook: says which, and how to sign in", async () => {
+    renderWithIntl(<CompleteEmail token="tok" provider={null} />);
+    answer(409, { error: { code: "SOCIAL_ALREADY_LINKED", details: { provider: "facebook" } } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirmer mon adresse" }));
+    expect(await screen.findByRole("heading", { name: /Compte déjà relié/ })).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Ce compte Binah Shelf est déjà relié à un autre compte Facebook. Connectez-vous comme d’habitude : avec votre mot de passe, ou le service choisi à l’inscription.",
+      ),
+    ).toBeInTheDocument();
+    expect(replace).not.toHaveBeenCalled();
   });
 
   it("a link from another browser is refused with a way back", async () => {

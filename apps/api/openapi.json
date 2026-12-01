@@ -498,16 +498,6 @@
                 }
               }
             }
-          },
-          "400": {
-            "description": "SOCIAL_LINK_INVALID: no sign-in waiting in this browser",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
           }
         },
         "tags": [
@@ -570,7 +560,7 @@
         ],
         "responses": {
           "302": {
-            "description": "To `next`, `/complete-email` or `/login?social=cancelled|failed|email_exists|already_linked`"
+            "description": "To `next`, `/complete-email` or `/login?social=cancelled|failed|email_exists|already_linked&social_provider=…`"
           },
           "404": {
             "description": "NOT_FOUND: an unknown or unconfigured provider",
@@ -604,7 +594,7 @@
         },
         "responses": {
           "202": {
-            "description": "A link is on its way; this browser’s pending cookie is renewed"
+            "description": "A link is on its way; this browser’s pending cookie holds its hash (same expiry)"
           },
           "400": {
             "description": "SOCIAL_LINK_INVALID (no sign-in waiting in this browser), or VALIDATION_FAILED",
@@ -668,7 +658,7 @@
             }
           },
           "409": {
-            "description": "SOCIAL_ALREADY_LINKED: that account has another account of this provider",
+            "description": "SOCIAL_ALREADY_LINKED (details.provider): that account has another account of this provider",
             "content": {
               "application/json": {
                 "schema": {
@@ -1187,6 +1177,7 @@
         "type": "object",
         "properties": {
           "provider": {
+            "nullable": true,
             "allOf": [
               {
                 "$ref": "#/components/schemas/SocialProvider"

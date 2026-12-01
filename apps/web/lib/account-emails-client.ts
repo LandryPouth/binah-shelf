@@ -1,5 +1,6 @@
 import { ACCOUNT_RULES, forgotPasswordSchema } from "@binah/shared";
 import { safeNext } from "./safe-next";
+import { isSocialProvider, type SocialProvider } from "./social";
 
 /**
  * The browser side of the links sent by email (story 02-04): ask for a reset link, set a
@@ -80,7 +81,9 @@ export async function requestSocialEmail(email: string, send: typeof fetch = fet
 
 export type SocialConfirmOutcome =
   | { ok: true; next: string }
-  | { ok: false; error: AccountEmailError | "alreadyLinked" };
+  | { ok: false; error: AccountEmailError }
+  /** That Binah account has another account of `provider` (null: the API did not say which). */
+  | { ok: false; error: "alreadyLinked"; provider: SocialProvider | null };
 
 /** The link followed here: signed in (the API sets the cookies), then on to `next`. */
 export async function confirmSocialEmail(token: string, send: typeof fetch = fetch): Promise<SocialConfirmOutcome> {
@@ -90,18 +93,29 @@ export async function confirmSocialEmail(token: string, send: typeof fetch = fet
     const body = (await res.json().catch(() => ({}))) as { next?: unknown };
     return { ok: true, next: safeNext(typeof body.next === "string" ? body.next : "/") };
   }
-  if (res?.status === 409) return { ok: false, error: "alreadyLinked" };
+  if (res?.status === 409) {
+    const body = (await res.json().catch(() => ({}))) as { error?: { details?: { provider?: unknown } } };
+    const provider = body.error?.details?.provider;
+    return { ok: false, error: "alreadyLinked", provider: isSocialProvider(provider) ? provider : null };
+  }
   const failed = await outcome(res, "SOCIAL_LINK_INVALID");
   return failed.ok ? { ok: false, error: "failed" } : failed;
 }
 
-/** The address the provider offered for the sign-in waiting in this browser (unverified), to prefill the field. */
-export async function readSocialPending(send: typeof fetch = fetch): Promise<string | null> {
+/**
+ * The sign-in waiting in this browser: `waiting: false` when nothing waits (expired,
+ * started in another browser), else the address the provider offered (unverified, to
+ * prefill the field). `null` when the API could not be asked: the form stays.
+ */
+export type SocialPending = { waiting: false } | { waiting: true; email: string | null };
+
+export async function readSocialPending(send: typeof fetch = fetch): Promise<SocialPending | null> {
   try {
-    const res = await send("/api/v1/auth/social/pending", { credentials: "same-origin" });
+    const res = await send("/api/v1/auth/social/pending", { credentials: "same-origin", cache: "no-store" });
     if (!res.ok) return null;
-    const body = (await res.json()) as { email?: unknown };
-    return typeof body.email === "string" ? body.email : null;
+    const body = (await res.json()) as { provider?: unknown; email?: unknown };
+    if (!isSocialProvider(body.provider)) return { waiting: false };
+    return { waiting: true, email: typeof body.email === "string" ? body.email : null };
   } catch {
     return null;
   }

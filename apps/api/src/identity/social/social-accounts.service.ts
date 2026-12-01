@@ -79,6 +79,10 @@ export class SocialAccounts {
       return { kind: 'user', user };
     }
     if (existing.deletedAt) return { kind: 'refused' };
+    // An existing account is linked only on the word of the address's authority (Gmail,
+    // a Workspace domain); any other verified address proves itself by the emailed link
+    // first, as Facebook's (decision of 01/12/2026). Nothing changes on the account meanwhile.
+    if (!profile.emailAuthoritative) return { kind: 'needsEmail' };
     const other = await tx.socialAccount.findUnique({
       where: { userId_provider: { userId: existing.id, provider } },
       select: { providerUserId: true },

@@ -9,7 +9,7 @@ import { IDENTITY_CONFIG } from '../identity.tokens.js';
 import { MailRequestLimits } from '../mail-request-limits.js';
 import { isSocialProvider, type SocialConfig, type SocialProviderName } from './social.config.js';
 import { SocialAccounts, type SocialMatch } from './social-accounts.service.js';
-import { openSealed, safeNextPath, seal } from './social-cookies.js';
+import { openSealed, openSealedUntil, safeNextPath, seal } from './social-cookies.js';
 import { type OAuthProvider, SocialProviderError } from './social-providers.js';
 import { SOCIAL_CONFIG, SOCIAL_COOKIE_KEY, SOCIAL_PROVIDERS_TOKEN } from './social.tokens.js';
 
@@ -17,6 +17,16 @@ export const STATE_TTL_MS = 10 * 60_000;
 export const PENDING_TTL_MS = 30 * 60_000;
 /** The callback path, under the web's same-origin rewrite: the cookies are first-party. */
 export const callbackPath = (provider: SocialProviderName) => `/api/v1/auth/social/${provider}/callback`;
+
+/**
+ * One `state` cookie per sign-in started (`social_state_<id>`): two tabs starting one each
+ * do not overwrite each other. The id is the start of the random `state`, which travels
+ * in the provider's URL anyway.
+ */
+export const STATE_COOKIE_PREFIX = 'social_state_';
+const STATE_ID_LENGTH = 16;
+const STATE_PATTERN = /^[\w-]{43}$/;
+export const stateCookieName = (state: string) => `${STATE_COOKIE_PREFIX}${state.slice(0, STATE_ID_LENGTH)}`;
 
 export const PROVIDER_LABELS: Record<SocialProviderName, string> = { google: 'Google', facebook: 'Facebook' };
 
@@ -49,6 +59,12 @@ export type CallbackOutcome =
   | { kind: 'signedIn'; signedIn: SignedIn; next: string }
   | { kind: 'needsEmail'; pending: string; provider: SocialProviderName }
   | { kind: 'failed'; reason: SocialFailure; next: string; provider: SocialProviderName };
+
+/** A sealed cookie and how many seconds it has left (`Max-Age`). */
+export interface SealedCookie {
+  value: string;
+  maxAgeSeconds: number;
+}
 
 const sha256 = (value: string) => createHash('sha256').update(value).digest();
 const randomToken = () => randomBytes(32).toString('base64url');
@@ -95,7 +111,7 @@ export class SocialSignIn {
    * `x-forwarded-host`): the provider must come back to that origin, where the cookie is.
    * Only an origin of `FRONTEND_URL` is used; anything else falls back to the first.
    */
-  start(provider: string, next: unknown, forwardedHost?: string): { url: string; stateCookie: string } {
+  start(provider: string, next: unknown, forwardedHost?: string): { url: string; stateCookie: string; cookieName: string } {
     const client = this.client(provider);
     const verifier = randomToken();
     const state: StateCookie = {
@@ -110,12 +126,24 @@ export class SocialSignIn {
       codeChallenge: createHash('sha256').update(verifier).digest('base64url'),
       redirectUri: this.redirectUri(state.p, state.o),
     });
-    return { url, stateCookie: seal(this.key, state, STATE_TTL_MS) };
+    return { url, stateCookie: seal(this.key, state, STATE_TTL_MS), cookieName: stateCookieName(state.s) };
+  }
+
+  /**
+   * Which `state` cookie a callback answers: the one named after its `state`. A cancel
+   * may come back without `state` (Meta's documented cancel URL carries only `error`):
+   * then any live cookie of this provider, so the reader reads « Connexion annulée ».
+   */
+  stateCookieFor(provider: string, query: { state?: unknown; error?: unknown }, cookies: Record<string, string>): string | undefined {
+    if (typeof query.state === 'string') return STATE_PATTERN.test(query.state) ? stateCookieName(query.state) : undefined;
+    if (query.error === undefined) return undefined;
+    return Object.keys(cookies).find((name) => openSealed<StateCookie>(this.key, cookies[name])?.p === provider);
   }
 
   /**
    * The provider sent the reader back. Never throws past a 404: every failure, an
    * unexpected one included (database down), is an outcome that lands on `/login`.
+   * `state` is checked before anything else: a forged `error` or `code` gets « failed ».
    */
   async callback(
     provider: string,
@@ -127,7 +155,10 @@ export class SocialSignIn {
     const name = provider as SocialProviderName;
     const state = openSealed<StateCookie>(this.key, stateCookie);
     const fail = (reason: SocialFailure): CallbackOutcome => ({ kind: 'failed', reason, next: state?.n ?? '/', provider: name });
-    if (!state || state.p !== name || typeof query.state !== 'string' || !sameText(query.state, state.s)) return fail('failed');
+    if (!state || state.p !== name) return fail('failed');
+    // A cancel without `state`, matched to this browser's live cookie of the provider: nothing signs in on this path.
+    if (query.state === undefined && query.error === 'access_denied') return fail('cancelled');
+    if (typeof query.state !== 'string' || !sameText(query.state, state.s)) return fail('failed');
     if (query.error !== undefined) return fail(query.error === 'access_denied' ? 'cancelled' : 'failed');
     if (typeof query.code !== 'string' || !query.code || query.code.length > 2048) return fail('failed');
     const code = query.code;
@@ -157,26 +188,33 @@ export class SocialSignIn {
     }
   }
 
-  /** What `/complete-email` may show of this browser's waiting sign-in: the provider, its unverified address. */
-  pending(pendingCookie: string | undefined): { provider: SocialProviderName; email: string | null } | null {
+  /**
+   * What `/complete-email` may show of this browser's waiting sign-in: its provider and
+   * the address it offered (unverified); both null when nothing waits (expired, another
+   * browser), which is a normal state of the page, not an error.
+   */
+  pending(pendingCookie: string | undefined): { provider: SocialProviderName | null; email: string | null } {
     const pending = openSealed<PendingCookie>(this.key, pendingCookie);
-    if (!pending || !isSocialProvider(pending.p)) return null;
+    if (!pending || !isSocialProvider(pending.p)) return { provider: null, email: null };
     return { provider: pending.p, email: pending.e ?? pending.se ?? null };
   }
 
   /**
    * The reader typed an address for a profile without a trusted one: a link goes to it
    * (counted like « mot de passe oublié »), and this browser's pending cookie now holds
-   * the address and the link's hash. Returns that cookie.
+   * the address and the link's hash. Returns that cookie, with the expiry of the first:
+   * asking again never keeps a waiting sign-in alive past its 30 minutes.
    */
-  requestEmail(pendingCookie: string | undefined, email: string, clientIp: string): string {
-    const pending = openSealed<PendingCookie>(this.key, pendingCookie);
-    if (!pending || !isSocialProvider(pending.p)) throw pendingInvalid();
+  requestEmail(pendingCookie: string | undefined, email: string, clientIp: string, now = Date.now()): SealedCookie {
+    const opened = openSealedUntil<PendingCookie>(this.key, pendingCookie, now);
+    const pending = opened?.payload;
+    if (!opened || !pending || !isSocialProvider(pending.p)) throw pendingInvalid();
     if (!this.limits.allow(email, clientIp)) throw new ThrottlerException();
     const token = randomToken();
     this.emails.sendSocialLink(email, token, PROVIDER_LABELS[pending.p]);
     const updated: PendingCookie = { ...pending, e: email, h: sha256(token).toString('base64url') };
-    return seal(this.key, updated, PENDING_TTL_MS);
+    const left = opened.exp - now;
+    return { value: seal(this.key, updated, left, now), maxAgeSeconds: Math.max(1, Math.floor(left / 1000)) };
   }
 
   /** The link was followed in the browser that asked: the address is proven, sign in. */
@@ -193,7 +231,9 @@ export class SocialSignIn {
     const match = await this.accounts.match(pending.p, {
       providerUserId: pending.id,
       email: pending.e,
+      // Proven by the link followed in this browser: the reader holds the inbox.
       emailVerified: true,
+      emailAuthoritative: true,
       name: pending.nm,
     });
     const signedIn = await this.signIn(match, pending.p, userAgent);
@@ -203,6 +243,7 @@ export class SocialSignIn {
           HttpStatus.CONFLICT,
           'SOCIAL_ALREADY_LINKED',
           `Ce compte Binah Shelf est déjà relié à un autre compte ${PROVIDER_LABELS[pending.p]}.`,
+          { provider: pending.p },
         );
       throw pendingInvalid();
     }
@@ -216,11 +257,11 @@ export class SocialSignIn {
   ): Promise<SignedIn | { reason: SocialFailure }> {
     switch (match.kind) {
       case 'user':
+        // The owner is told, by the address now proven, as soon as the link committed:
+        // their password no longer opens the account, whether this sign-in ends well or not.
+        if (match.passwordCleared) this.emails.sendPasswordRemoved(match.user.email, PROVIDER_LABELS[provider]);
         try {
-          const signedIn = await this.auth.signInWithProvider(match.user, provider, userAgent);
-          // The owner is told, by the address now proven: their password no longer opens the account.
-          if (match.passwordCleared) this.emails.sendPasswordRemoved(match.user.email, PROVIDER_LABELS[provider]);
-          return signedIn;
+          return await this.auth.signInWithProvider(match.user, provider, userAgent);
         } catch (error) {
           // A password reset committed meanwhile: that session is already revoked.
           if (error instanceof ApiError && error.getStatus() === HttpStatus.UNAUTHORIZED) return { reason: 'failed' };

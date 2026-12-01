@@ -10,6 +10,13 @@ export interface SocialProfile {
   email: string | null;
   /** True only when the provider vouches for the address (Google's `email_verified`). */
   emailVerified: boolean;
+  /**
+   * True only when the provider is the authority for that address, so it may link an
+   * existing account without a link sent to the inbox: Google for `@gmail.com`, or for a
+   * Workspace address whose `hd` is its domain. A verified address elsewhere may belong to
+   * a former holder of it (Google keeps `email_verified` from when it was checked).
+   */
+  emailAuthoritative: boolean;
   name: string | null;
 }
 
@@ -61,6 +68,20 @@ function accessTokenOf(body: Record<string, unknown>): string {
 
 /** Checks the provider's profile as hostile input: an id is required, the rest is optional. */
 function toProfile(raw: unknown, id: unknown, emailVerified: boolean): SocialProfile {
+  const profile = readProfile(raw, id, emailVerified);
+  return { ...profile, emailAuthoritative: false };
+}
+
+/** Google is the authority for Gmail, and for a Workspace domain it names in `hd`. */
+function googleProfile(raw: Record<string, unknown>): SocialProfile {
+  const profile = readProfile(raw, raw.sub, raw.email_verified === true);
+  const domain = profile.email?.split('@')[1];
+  const hd = typeof raw.hd === 'string' ? raw.hd.trim().toLowerCase() : null;
+  const emailAuthoritative = profile.emailVerified && (domain === 'gmail.com' || (hd !== null && hd === domain));
+  return { ...profile, emailAuthoritative };
+}
+
+function readProfile(raw: unknown, id: unknown, emailVerified: boolean): Omit<SocialProfile, 'emailAuthoritative'> {
   if (typeof id !== 'string' || !id || id.length > ID_MAX) throw new SocialProviderError('profile');
   const body = asRecord(raw);
   const rawEmail = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
@@ -104,7 +125,7 @@ function google({ clientId, clientSecret }: ProviderCredentials, fetch: SocialFe
       const body = await getJson(fetch, 'profile', 'https://openidconnect.googleapis.com/v1/userinfo', {
         headers: { authorization: `Bearer ${token}` },
       });
-      return toProfile(body, body.sub, body.email_verified === true);
+      return googleProfile(body);
     },
   };
 }

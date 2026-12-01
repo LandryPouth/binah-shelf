@@ -51,7 +51,14 @@ describe('Google', () => {
     const { fetch, calls } = fakeFetch({ sub: '1234', email: 'Aicha@Example.com', email_verified: true, name: ' Aïcha ' });
     const google = oauthProviders({ google: creds }, fetch).google!;
     const profile = await google.profile({ code: 'the-code', codeVerifier: 'the-verifier', redirectUri });
-    expect(profile).toEqual({ providerUserId: '1234', email: 'aicha@example.com', emailVerified: true, name: 'Aïcha' });
+    expect(profile).toEqual({
+      providerUserId: '1234',
+      email: 'aicha@example.com',
+      emailVerified: true,
+      // Verified, but Google is not the authority for example.com: no direct link.
+      emailAuthoritative: false,
+      name: 'Aïcha',
+    });
     const form = new URLSearchParams(calls[0]!.init!.body as string);
     expect(form.get('code_verifier')).toBe('the-verifier');
     expect(form.get('client_secret')).toBe('client-secret');
@@ -61,6 +68,18 @@ describe('Google', () => {
   it('an unverified email is reported as such', async () => {
     const google = oauthProviders({ google: creds }, fakeFetch({ sub: '1', email: 'a@example.com', email_verified: false }).fetch).google!;
     expect((await google.profile({ code: 'c', codeVerifier: 'v', redirectUri })).emailVerified).toBe(false);
+  });
+
+  it.each([
+    ['a verified Gmail address', { email: 'Aicha@Gmail.com', email_verified: true }, true],
+    ['an unverified Gmail address', { email: 'aicha@gmail.com', email_verified: false }, false],
+    ['a Workspace address of its hd', { email: 'a@ecole.cm', email_verified: true, hd: 'Ecole.cm' }, true],
+    ['an hd naming another domain', { email: 'a@ecole.cm', email_verified: true, hd: 'autre.cm' }, false],
+    ['a verified address elsewhere, no hd', { email: 'a@ecole.cm', email_verified: true }, false],
+    ['a look-alike of Gmail', { email: 'a@gmail.com.evil.cm', email_verified: true }, false],
+  ])('Google is the authority for %s: %s', async (_label, body, authoritative) => {
+    const google = oauthProviders({ google: creds }, fakeFetch({ sub: '1', ...body }).fetch).google!;
+    expect((await google.profile({ code: 'c', codeVerifier: 'v', redirectUri })).emailAuthoritative).toBe(authoritative);
   });
 
   it.each([
@@ -106,7 +125,7 @@ describe('Facebook', () => {
     const { fetch, calls } = fakeFetch({ id: '99', email: 'b@example.com', name: 'Bello' });
     const facebook = oauthProviders({ facebook: creds }, fetch).facebook!;
     const profile = await facebook.profile({ code: 'c', codeVerifier: 'v', redirectUri });
-    expect(profile).toEqual({ providerUserId: '99', email: 'b@example.com', emailVerified: false, name: 'Bello' });
+    expect(profile).toEqual({ providerUserId: '99', email: 'b@example.com', emailVerified: false, emailAuthoritative: false, name: 'Bello' });
     expect(calls[0]!.url.searchParams.get('code_verifier')).toBe('v');
     const proof = createHmac('sha256', 'client-secret').update('provider-access').digest('hex');
     expect(calls[1]!.url.searchParams.get('appsecret_proof')).toBe(proof);

@@ -16,7 +16,7 @@ export const SHEETS = [] as const;
 export type SheetName = (typeof SHEETS)[number];
 
 /** Parameters an overlay reads besides its name, cleared when it closes. */
-const MODAL_PARAMS = ["modal", "next", "social", "provider"] as const;
+const MODAL_PARAMS = ["modal", "next", "social", "social_provider"] as const;
 const SHEET_PARAMS = ["sheet"] as const;
 
 type Changes = Record<string, string | null>;

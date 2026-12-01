@@ -480,7 +480,7 @@ export interface components {
             providers: components["schemas"]["SocialProvider"][];
         };
         SocialPendingDto: {
-            provider: components["schemas"]["SocialProvider"];
+            provider: components["schemas"]["SocialProvider"] | null;
             /** @description The address the provider gave (unverified), or the one typed */
             email: string | null;
         };
@@ -946,15 +946,6 @@ export interface operations {
                     "application/json": components["schemas"]["SocialPendingDto"];
                 };
             };
-            /** @description SOCIAL_LINK_INVALID: no sign-in waiting in this browser */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
         };
     };
     SocialController_start: {
@@ -1000,7 +991,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description To `next`, `/complete-email` or `/login?social=cancelled|failed|email_exists|already_linked` */
+            /** @description To `next`, `/complete-email` or `/login?social=cancelled|failed|email_exists|already_linked&social_provider=…` */
             302: {
                 headers: {
                     [name: string]: unknown;
@@ -1031,7 +1022,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description A link is on its way; this browser’s pending cookie is renewed */
+            /** @description A link is on its way; this browser’s pending cookie holds its hash (same expiry) */
             202: {
                 headers: {
                     [name: string]: unknown;
@@ -1089,7 +1080,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description SOCIAL_ALREADY_LINKED: that account has another account of this provider */
+            /** @description SOCIAL_ALREADY_LINKED (details.provider): that account has another account of this provider */
             409: {
                 headers: {
                     [name: string]: unknown;

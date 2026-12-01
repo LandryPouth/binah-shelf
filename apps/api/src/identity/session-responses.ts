@@ -44,6 +44,11 @@ export class SessionResponses {
     adapter.clearCookie(res, SESSION_HINT_COOKIE, hint);
   }
 
+  /** `Cache-Control: no-store`: an answer that sets a flow or session cookie is never cached. */
+  noStore(res: unknown): void {
+    this.adapterHost.httpAdapter.setHeader(res, 'Cache-Control', 'no-store');
+  }
+
   /** Another httpOnly, SameSite=Lax cookie of the sign-in flows, `Secure` like the session's. */
   setCookie(res: unknown, name: string, value: string, options: Omit<CookieSerializeOptions, 'httpOnly' | 'secure' | 'sameSite'>): void {
     this.adapterHost.httpAdapter.setCookie(res, name, value, this.flowCookie(options));

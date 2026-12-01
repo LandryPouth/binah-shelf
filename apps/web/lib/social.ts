@@ -17,7 +17,10 @@ const isSocialFailure = (value: unknown): value is SocialFailure => (SOCIAL_FAIL
 
 export type SocialNotice = { failure: SocialFailure; provider: SocialProvider };
 
-/** The notice of `?social=…&provider=…`, only when both are values the API sends. */
+/**
+ * The notice of `?social=…&social_provider=…` (namespaced: a page's own `?provider=`
+ * is never read or cleared by the modal), only when both are values the API sends.
+ */
 export function socialNotice(social: unknown, provider: unknown): SocialNotice | null {
   const failure = Array.isArray(social) ? social[0] : social;
   const name = Array.isArray(provider) ? provider[0] : provider;

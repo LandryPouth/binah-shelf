@@ -23,6 +23,15 @@ export function seal(key: Buffer, payload: object, ttlMs: number, now = Date.now
 
 /** The payload of a value `seal` made with `key`, still live; null for anything else. */
 export function openSealed<T extends object>(key: Buffer, value: string | undefined, now = Date.now()): T | null {
+  return openSealedUntil<T>(key, value, now)?.payload ?? null;
+}
+
+/** Same, with the expiry it was sealed with: a renewed cookie keeps it, never a fresh one. */
+export function openSealedUntil<T extends object>(
+  key: Buffer,
+  value: string | undefined,
+  now = Date.now(),
+): { payload: T; exp: number } | null {
   if (!value || value.length > MAX_SEALED_LENGTH) return null;
   const parts = value.split('.');
   if (parts.length !== 2) return null;
@@ -39,21 +48,23 @@ export function openSealed<T extends object>(key: Buffer, value: string | undefi
   if (typeof payload !== 'object' || payload === null) return null;
   const { exp, ...rest } = payload as { exp?: unknown };
   if (typeof exp !== 'number' || exp <= now) return null;
-  return rest as T;
+  return { payload: rest as T, exp };
 }
 
 /**
- * Where to go once signed in: a path of this site only, as the web's `safeNext`. An
- * absolute URL, `//host`, a backslash, a control character or the sign-in pages: `/`.
+ * Where to go once signed in: a path of this site only. The rule is `safeNext` of
+ * `@binah/shared`; the API's build cannot load that package at run time, so this is its
+ * copy, held equal by `social-cookies.spec.ts` over the shared `SAFE_NEXT_CASES`.
  */
 export function safeNextPath(next: unknown): string {
-  if (typeof next !== 'string' || next.length > 2048) return '/';
-  if (!next.startsWith('/') || next.startsWith('//') || next.includes('\\')) return '/';
-  for (let i = 0; i < next.length; i += 1) {
-    const code = next.charCodeAt(i);
+  const value = Array.isArray(next) ? (next as unknown[])[0] : next;
+  if (typeof value !== 'string' || value.length > 2048) return '/';
+  if (!value.startsWith('/') || value.startsWith('//') || value.includes('\\')) return '/';
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
     if (code < 0x20 || code === 0x7f) return '/';
   }
-  const path = next.split(/[?#]/)[0]!;
+  const path = value.split(/[?#]/)[0]!;
   if (path === '/login' || path === '/signup') return '/';
-  return next;
+  return value;
 }

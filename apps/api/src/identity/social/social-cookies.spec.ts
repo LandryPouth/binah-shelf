@@ -53,8 +53,19 @@ describe('safeNextPath', () => {
     expect(safeNextPath(value)).toBe('/');
   });
 
-  it('sends a missing or repeated value home', () => {
+  it('sends a missing value home; a repeated one counts by its first', () => {
     expect(safeNextPath(undefined)).toBe('/');
-    expect(safeNextPath(['/cart', '/shelf'])).toBe('/');
+    expect(safeNextPath(['/cart', '/shelf'])).toBe('/cart');
   });
+
+  it('answers exactly as the shared rule the web uses (packages/shared)', async () => {
+    // A variable specifier, as for the account rules: the API's build never compiles packages/shared.
+    const shared = '@binah/shared';
+    const { safeNext, SAFE_NEXT_CASES } = (await import(shared)) as {
+      safeNext: (next: unknown) => string;
+      SAFE_NEXT_CASES: readonly unknown[];
+    };
+    expect(SAFE_NEXT_CASES.length).toBeGreaterThan(10);
+    for (const next of SAFE_NEXT_CASES) expect([next, safeNextPath(next)]).toEqual([next, safeNext(next)]);
+  }, 20_000);
 });

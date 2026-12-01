@@ -1,10 +1,8 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsEmail, IsString, Length, MaxLength } from 'class-validator';
+import { normaliseEmail } from '../auth.dto.js';
 import { SOCIAL_PROVIDERS, type SocialProviderName } from './social.config.js';
-
-const normaliseEmail = ({ value }: { value: unknown }) =>
-  typeof value === 'string' ? value.trim().toLowerCase() : value;
 
 /** The sign-in services this server has keys for: the Connexion page shows only these. */
 export class SocialProvidersDto {
@@ -34,10 +32,10 @@ export class SocialSignedInDto {
   next: string;
 }
 
-/** A sign-in waiting for a confirmed address in this browser. */
+/** A sign-in waiting for a confirmed address in this browser; both null when none waits. */
 export class SocialPendingDto {
-  @ApiProperty({ enum: SOCIAL_PROVIDERS, enumName: 'SocialProvider' })
-  provider: SocialProviderName;
+  @ApiProperty({ enum: SOCIAL_PROVIDERS, enumName: 'SocialProvider', nullable: true })
+  provider: SocialProviderName | null;
 
   @ApiProperty({ type: String, nullable: true, description: 'The address the provider gave (unverified), or the one typed' })
   email: string | null;

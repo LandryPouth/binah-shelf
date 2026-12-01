@@ -69,7 +69,12 @@ export function AuthForm({
   return (
     <form noValidate onSubmit={onSubmit} data-slot={`${kind}-form`}>
       {notice ? (
-        <p role="alert" className="mb-4 text-[13.5px] text-danger" data-slot="social-notice">
+        // A cancel is the reader's choice, not an error: said quietly; the others are alerts.
+        <p
+          role={notice.failure === "cancelled" ? "status" : "alert"}
+          className={cn("mb-4 text-[13.5px]", notice.failure === "cancelled" ? "text-ink-2" : "text-danger")}
+          data-slot="social-notice"
+        >
           {/* check-messages-ignore: SocialFailure is the union of the keys of auth.social.failures (lib/social.ts) */}
           {t(`social.failures.${notice.failure}`, { provider: PROVIDER_LABELS[notice.provider] })}
         </p>

@@ -21,7 +21,6 @@ export const routes = {
   forgotPassword: "/forgot-password",
   resetPassword: "/reset-password",
   confirmEmail: "/confirm-email",
-  completeEmail: "/complete-email",
   help: "/help",
   seller: "/seller",
   sellerStock: "/seller/stock",

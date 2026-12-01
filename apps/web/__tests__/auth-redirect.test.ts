@@ -26,11 +26,11 @@ describe("/login and /signup", () => {
   it("a Google or Facebook sign-in sent back keeps its reason; anything else is dropped", async () => {
     getSessionUser.mockResolvedValue(null);
     const back = (query: Record<string, string>) => toAuthModal("login", Promise.resolve(query));
-    await expect(back({ next: "/cart", social: "failed", provider: "google" })).rejects.toThrow(
-      "redirect:/?modal=login&next=%2Fcart&social=failed&provider=google",
+    await expect(back({ next: "/cart", social: "failed", social_provider: "google" })).rejects.toThrow(
+      "redirect:/?modal=login&next=%2Fcart&social=failed&social_provider=google",
     );
-    await expect(back({ social: "<b>", provider: "google" })).rejects.toThrow("redirect:/?modal=login");
-    await expect(back({ social: "failed", provider: "myspace" })).rejects.toThrow("redirect:/?modal=login");
+    await expect(back({ social: "<b>", social_provider: "google" })).rejects.toThrow("redirect:/?modal=login");
+    await expect(back({ social: "failed", social_provider: "myspace" })).rejects.toThrow("redirect:/?modal=login");
   });
 
   it("already signed in: straight to next, never the form", async () => {

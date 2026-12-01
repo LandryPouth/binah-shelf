@@ -26,7 +26,7 @@ export function AuthModal({ signedIn, providers = [] }: { signedIn: boolean; pro
   const rawNext = params.get("next");
   const next = rawNext ? safeNext(rawNext) : null;
   // A Google or Facebook sign-in that came back here (`/login?social=…`): why, once.
-  const notice = socialNotice(params.get("social"), params.get("provider"));
+  const notice = socialNotice(params.get("social"), params.get("social_provider"));
 
   function goOn() {
     router.replace(next && next !== pathname ? next : hrefWithoutModal(), { scroll: false });
@@ -63,7 +63,7 @@ export function AuthModal({ signedIn, providers = [] }: { signedIn: boolean; pro
           key={kind}
           kind={kind}
           onSuccess={onSuccess}
-          swapHref={modalHref(pathname, params.toString(), login ? "signup" : "login", { social: null, provider: null })}
+          swapHref={modalHref(pathname, params.toString(), login ? "signup" : "login", { social: null, social_provider: null })}
           providers={providers}
           // No `next`: back to this page, as after the email form (`goOn`).
           next={next ?? hrefWithoutModal()}

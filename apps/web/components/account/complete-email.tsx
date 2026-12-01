@@ -41,13 +41,17 @@ function AskStep({ provider }: { provider: SocialProvider | null }) {
   const [attempt, setAttempt] = useState(0);
   const [pending, setPending] = useState(false);
   const [sent, setSent] = useState(false);
+  const [expired, setExpired] = useState(false);
   const field = useRef<HTMLInputElement>(null);
 
-  // Facebook may have given an address: offered, not trusted (the link still proves it).
+  // Nothing waiting here: say so at once, no dead form. Facebook may have given an
+  // address: offered, not trusted (the link still proves it).
   useEffect(() => {
     let live = true;
-    void readSocialPending().then((email) => {
-      if (live && email && field.current && !field.current.value) field.current.value = email;
+    void readSocialPending().then((pending) => {
+      if (!live || !pending) return;
+      if (!pending.waiting) setExpired(true);
+      else if (pending.email && field.current && !field.current.value) field.current.value = pending.email;
     });
     return () => {
       live = false;
@@ -63,8 +67,17 @@ function AskStep({ provider }: { provider: SocialProvider | null }) {
     setPending(false);
     setAttempt((n) => n + 1);
     if (outcome.ok) setSent(true);
+    else if (outcome.error === "linkInvalid") setExpired(true);
     else setError(outcome.error);
   }
+
+  if (expired)
+    return (
+      <AccountEmailFrame title={t("social.expiredTitle")} titleEm={t("social.expiredTitleEm")} focusTitle>
+        <p className="text-[15px] leading-relaxed text-ink-2">{t("social.expired")}</p>
+        <Restart />
+      </AccountEmailFrame>
+    );
 
   if (sent)
     return (
@@ -99,7 +112,7 @@ function AskStep({ provider }: { provider: SocialProvider | null }) {
         {error ? (
           <p key={attempt} id={`${id}-error`} role="alert" className="mt-1.5 text-[13px] text-danger">
             {/* check-messages-ignore: AccountEmailError is the union of the keys of accountEmails.errors (lib/account-emails-client.ts) */}
-            {error === "linkInvalid" ? t("social.invalid") : t(`errors.${error}`)}
+            {t(`errors.${error}`)}
           </p>
         ) : null}
         <Button type="submit" variant="ink" disabled={pending} aria-busy={pending || undefined} className={submitClass}>
@@ -111,7 +124,7 @@ function AskStep({ provider }: { provider: SocialProvider | null }) {
   );
 }
 
-type ConfirmState = "idle" | "pending" | "invalid" | "alreadyLinked" | "failed";
+type ConfirmState = "idle" | "pending" | "invalid" | "failed" | { alreadyLinked: SocialProvider | null };
 
 function ConfirmStep({ token }: { token: string }) {
   const t = useTranslations("accountEmails");
@@ -131,15 +144,22 @@ function ConfirmStep({ token }: { token: string }) {
       return;
     }
     sending.current = false;
-    setState(outcome.error === "alreadyLinked" ? "alreadyLinked" : outcome.error === "linkInvalid" ? "invalid" : "failed");
+    if (outcome.error === "alreadyLinked") setState({ alreadyLinked: outcome.provider });
+    else setState(outcome.error === "linkInvalid" ? "invalid" : "failed");
   }
 
-  if (state === "invalid" || state === "alreadyLinked")
+  if (typeof state === "object")
+    return (
+      <AccountEmailFrame title={t("social.alreadyLinkedTitle")} titleEm={t("social.alreadyLinkedTitleEm")} focusTitle>
+        <p className="text-[15px] leading-relaxed text-ink-2">{t("social.alreadyLinked", { provider: state.alreadyLinked ?? "other" })}</p>
+        <Restart />
+      </AccountEmailFrame>
+    );
+
+  if (state === "invalid")
     return (
       <AccountEmailFrame title={t("link.invalidTitle")} titleEm={t("link.invalidTitleEm")} focusTitle>
-        <p className="text-[15px] leading-relaxed text-ink-2">
-          {state === "invalid" ? t("social.invalid") : t("social.alreadyLinked")}
-        </p>
+        <p className="text-[15px] leading-relaxed text-ink-2">{t("social.invalid")}</p>
         <Restart />
       </AccountEmailFrame>
     );

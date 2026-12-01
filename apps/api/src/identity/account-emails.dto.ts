@@ -1,10 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsEmail, IsString, Length, MaxLength } from 'class-validator';
-import { PASSWORD_MAX, PASSWORD_MIN } from './auth.dto.js';
-
-const normaliseEmail = ({ value }: { value: unknown }) =>
-  typeof value === 'string' ? value.trim().toLowerCase() : value;
+import { normaliseEmail, PASSWORD_MAX, PASSWORD_MIN } from './auth.dto.js';
 
 /** A token is 43 characters; anything up to 200 reaches the lookup and is simply not found. */
 const TOKEN_MAX = 200;
