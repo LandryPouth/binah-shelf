@@ -80,6 +80,15 @@ describe("teaser", () => {
     expect(teaser("Ramla, Hindou et Safira : trois femmes du Sahel")).toBe("Ramla, Hindou et Safira");
   });
 
+  it("does not end a sentence on an abbreviation", () => {
+    expect(teaser("M. Dupont ouvre une librairie. Puis tout change.")).toBe("M. Dupont ouvre une librairie.");
+  });
+
+  it("never returns an empty value: the start of the text instead", () => {
+    expect(teaser(" : un recueil de nouvelles.")).toBe(": un recueil de nouvelles.");
+    expect(teaser("   ")).toBe("");
+  });
+
   it("cuts a long one at a word, with an ellipsis", () => {
     const text = teaser("Trois femmes du Sahel, trois destins liés par le mariage forcé et la polygamie.");
     expect(text).toBe("Trois femmes du Sahel, trois destins liés par le mariage…");

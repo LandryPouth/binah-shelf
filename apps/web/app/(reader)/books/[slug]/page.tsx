@@ -93,7 +93,7 @@ function BookView({ book }: { book: BookPageData }) {
                   {formatXaf(listing.priceXaf)}
                 </span>
                 <ConditionTag condition={listing.condition} />
-                <StockLine quantity={listing.quantity} />
+                <StockLine quantity={listing.quantity} lastCopy={book.lastCopy} />
               </div>
               <LastCopyLine book={book} />
               {listing.quantity === 0 ? <SoldOutLine book={book} /> : null}
@@ -148,10 +148,15 @@ function BookView({ book }: { book: BookPageData }) {
   );
 }
 
-function StockLine({ quantity }: { quantity: number }) {
+/**
+ * « 3 en stock », « Épuisé », and « Dernier exemplaire » only when the API says it is the shop's
+ * last copy (rule P5 per shop): a copy at 1 beside the shop's other copies is « 1 en stock ».
+ */
+function StockLine({ quantity, lastCopy }: { quantity: number; lastCopy: boolean }) {
   const t = useTranslations("book");
-  const text = quantity === 0 ? t("soldOut") : quantity === 1 ? t("lastCopy") : t("stock", { count: quantity });
-  return <span className={cn("text-[13.5px]", quantity <= 1 ? "font-semibold text-accent-strong" : "text-muted")}>{text}</span>;
+  const last = quantity === 1 && lastCopy;
+  const text = quantity === 0 ? t("soldOut") : last ? t("lastCopy") : t("stock", { count: quantity });
+  return <span className={cn("text-[13.5px]", quantity === 0 || last ? "font-semibold text-accent-strong" : "text-muted")}>{text}</span>;
 }
 
 /** « Page 237 / Romans / Les Impatientes » (desktop): the shop's copies and the rayon, as searches. */

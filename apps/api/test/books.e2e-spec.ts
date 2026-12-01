@@ -4,6 +4,7 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { BooksService } from '../src/catalog/books.service.js';
+import { HOME_MAX_AGE_S } from '../src/catalog/home.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
 describe('GET /v1/books/:slug', () => {
@@ -106,7 +107,7 @@ describe('GET /v1/books/:slug', () => {
     });
 
     afterEach(async () => {
-      app.get(BooksService).railMaxAgeMs = 60_000;
+      app.get(BooksService).railMaxAgeMs = HOME_MAX_AGE_S * 1000;
       const prisma = app.get(PrismaService);
       await prisma.listing.deleteMany({ where: { bookId: { in: created.bookIds } } });
       await prisma.book.deleteMany({ where: { id: { in: created.bookIds } } });
@@ -236,7 +237,7 @@ describe('GET /v1/books/:slug', () => {
 
     it('the rail is read once per rayon for 60 s, whatever the book', async () => {
       const books = app.get(BooksService);
-      books.railMaxAgeMs = 60_000;
+      books.railMaxAgeMs = HOME_MAX_AGE_S * 1000;
       const f = await fixture('e2e-p5-rail-a', [['x', 'a', 5000, 2]]);
       const g = await fixture('e2e-p5-rail-b', [['y', 'b', 4000, 2]]);
       const read = vi.spyOn(books as unknown as { readRail: () => unknown }, 'readRail');
@@ -267,9 +268,28 @@ describe('GET /v1/books/:slug', () => {
         expect(res.body.sameRayon).toEqual([]);
         expect(res.body.listing.id).toBe(f.listings.x);
         expect(performance.now() - started).toBeLessThan(2500);
+        // Remembered briefly: the next page of the rayon does not wait for the limit again.
+        const again = performance.now();
+        await get(f.slug);
+        expect(slow).toHaveBeenCalledOnce();
+        expect(performance.now() - again).toBeLessThan(150);
       } finally {
         slow.mockRestore();
         books.statementTimeoutMs = limit;
+      }
+    });
+
+    it('any other rail failure leaves the rail out; the page still answers', async () => {
+      const books = app.get(BooksService);
+      const f = await fixture('e2e-p5-rail-broken', [['x', 'a', 5000, 2]]);
+      const rail = books as unknown as { readRail: () => Promise<unknown> };
+      const broken = vi.spyOn(rail, 'readRail').mockRejectedValue(new Error('connection lost'));
+      try {
+        const res = await get(f.slug);
+        expect(res.body.sameRayon).toEqual([]);
+        expect(res.body.listing.id).toBe(f.listings.x);
+      } finally {
+        broken.mockRestore();
       }
     });
   });

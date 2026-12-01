@@ -32,6 +32,7 @@ in-progress
 - Review round 1 (1 P2, 5 P3), all fixed: P5 counted per shop (`sameShopCopy` added; unit and e2e cases); the rail cached 60 s per rayon and time-limited (e2e: one read for two books, a stopped read leaves the rail out); « Librairie · » dropped; short « Résumé » row value; unused `headingLevel` removed; the canonical redirect keeps other parameters.
 
 - cdt round 1 (390, clone): a sold-out « Bon état » copy at Page 237 beside its « Neuf » one shows « Cet exemplaire est épuisé. » and the link to the Neuf copy at 4 500 F, no other shop; no console error.
+- Review round 2 (targeted; 1 P2, 4 P3), all fixed: the stock line says « Dernier exemplaire » only with `lastCopy` (« 1 en stock » otherwise); a failed or stopped rail is left out (logged, page 200) and not read again for 10 s; `teaser` ignores initials and titles and is never empty; the e2e reset uses `HOME_MAX_AGE_S`.
 
 ### Rollback Notes
 

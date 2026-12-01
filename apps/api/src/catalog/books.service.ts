@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
 import type { BookCondition, City, Rayon } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -9,6 +9,9 @@ import { type BookCopy, bookCopies } from './in-stock-copies.js';
 import type { SearchItemDto } from './search.dto.js';
 import { allowedPhotoUrl, stoppedByTimeout } from './search.service.js';
 
+/** How long a rail that could not be read is left out before the next try (a slow database is not asked again at every page). */
+export const RAIL_RETRY_MS = 10_000;
+
 @Injectable()
 export class BooksService {
   /** Longest the rail's read may run (the home's limit); overridable by a test. */
@@ -17,6 +20,7 @@ export class BooksService {
   railMaxAgeMs = HOME_MAX_AGE_S * 1000;
 
   private rails = new Map<Rayon, { until: number; value: Promise<SearchItemDto[]> }>();
+  private readonly logger = new Logger(BooksService.name);
 
   constructor(private readonly prisma: PrismaService) {}
 
@@ -90,27 +94,24 @@ export class BooksService {
   /**
    * « Du même rayon » for the book `slug`: the rayon's rail without this book, at most 8. The
    * rail is the same for every book of the rayon, so it is read once per 60 s per rayon (a burst
-   * of book pages costs the database one read), under the home's time limit. A read stopped at
-   * that limit leaves the rail out (the page itself still answers); a failed read is not kept.
+   * of book pages costs the database one read), under the home's time limit. The rail is extra:
+   * a read that fails or stops at that limit leaves it out (logged), the page itself still
+   * answers, and the rayon is not asked again for 10 s.
    */
   private async sameRayon(slug: string, rayon: Rayon): Promise<SearchItemDto[]> {
     const now = Date.now();
     let memo = this.rails.get(rayon);
     if (!memo || now >= memo.until) {
-      const value = this.readRail(rayon);
-      const fresh = { until: now + this.railMaxAgeMs, value };
+      const fresh: { until: number; value: Promise<SearchItemDto[]> } = { until: now + this.railMaxAgeMs, value: Promise.resolve([]) };
+      fresh.value = this.readRail(rayon).catch((error: unknown) => {
+        this.logger.warn(`Rail « ${rayon} » left out: ${stoppedByTimeout(error) ? 'stopped at its time limit' : String(error)}`);
+        fresh.until = Date.now() + RAIL_RETRY_MS;
+        return [];
+      });
       memo = fresh;
       this.rails.set(rayon, fresh);
-      value.catch(() => {
-        if (this.rails.get(rayon) === fresh) this.rails.delete(rayon);
-      });
     }
-    try {
-      return (await memo.value).filter((item) => item.book.slug !== slug).slice(0, SAME_RAYON_MAX);
-    } catch (error) {
-      if (stoppedByTimeout(error)) return [];
-      throw error;
-    }
+    return (await memo.value).filter((item) => item.book.slug !== slug).slice(0, SAME_RAYON_MAX);
   }
 
   /**

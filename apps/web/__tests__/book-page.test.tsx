@@ -161,6 +161,13 @@ describe("/books/[slug]", () => {
       expect(screen.getByText("Si celui-ci part, 1 autre boutique l'a")).toBeInTheDocument();
     });
 
+    it("a copy at 1 beside the shop's other copies is not « Dernier exemplaire » (P5 per shop)", async () => {
+      await renderPage(withListing({ quantity: 1 }, { lastCopy: false }));
+      const row = document.querySelector("[data-slot=price-row]") as HTMLElement;
+      expect(within(row).getByText("1 en stock")).toBeInTheDocument();
+      expect(screen.queryByText("Dernier exemplaire")).toBeNull();
+    });
+
     it("no last-copy line when no other shop has it, nor with stock 3", async () => {
       const { unmount } = await renderPage(withListing({ quantity: 1 }, { lastCopy: true, otherShopsCount: 0 }));
       expect(screen.queryByText(/Si celui-ci part/)).toBeNull();

@@ -34,10 +34,21 @@ export function canonicalBookHref(slug: string, listingId: string | undefined, p
   return `/books/${encodeURIComponent(slug)}${search ? `?${search}` : ""}`;
 }
 
-/** The « Résumé » row's value: the summary's first sentence, at most about 60 characters (the row is a button: its name is read whole). */
+/** A sentence ends at « . ! ? … » before a space, never after an initial or a title (« M. », « Dr. »), or at « : ». */
+const SENTENCE_END = /(?<!(?:^|[\s(«])(?:\p{Lu}|Mme|Mlle|Mgr|Dr|Pr|St|Ste))([.!?…])\s|\s:\s/u;
+
+/**
+ * The « Résumé » row's value: the summary's first sentence, at most about 60 characters (the
+ * row is a button: its name is read whole). Never empty while the summary has text: when the
+ * first sentence is, the start of the text instead.
+ */
 export function teaser(summary: string): string {
-  const sentence = summary.split(/(?<=[.!?…])\s|\s:\s/)[0]!.trim();
+  const text = summary.trim();
+  const end = SENTENCE_END.exec(text);
+  const first = end ? text.slice(0, end.index + (end[1] ? 1 : 0)).trim() : text;
+  const sentence = first === "" ? text : first;
   if (sentence.length <= 60) return sentence;
   const cut = sentence.slice(0, 60);
-  return `${cut.slice(0, cut.lastIndexOf(" ") > 30 ? cut.lastIndexOf(" ") : 60).replace(/[\s,;:]+$/, "")}…`;
+  const space = cut.lastIndexOf(" ");
+  return `${cut.slice(0, space > 30 ? space : 60).replace(/[\s,;:]+$/, "")}…`;
 }
