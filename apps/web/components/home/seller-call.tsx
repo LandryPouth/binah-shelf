@@ -1,3 +1,4 @@
+import { COMMISSION_RATE_PERCENT } from "@binah/shared";
 import { buttonVariants } from "@binah/ui/components/button";
 import { cn } from "@binah/ui/lib/utils";
 import Link from "next/link";
@@ -16,8 +17,8 @@ const SPINES = [
 
 /**
  * The seller block (board Main): « Ouvrez votre boutique en une après-midi. », its three
- * lines and « Ouvrir ma boutique ». The commission line follows rule A1 (10 %, decided
- * 27/11/2026), not the board's pilot rate.
+ * lines and « Ouvrir ma boutique » (→ `/sell`, story 03-05). The commission line states rule
+ * A1 from the shared rate (`COMMISSION_RATE_PERCENT`, 10 %), not the board's pilot rate.
  */
 export function SellerCall() {
   const t = useTranslations("home.seller");
@@ -35,7 +36,7 @@ export function SellerCall() {
             {t("title")}
           </h2>
           <ul className="mt-7 flex flex-col gap-3 text-base text-mist">
-            {[t("free"), t("commission"), t("control")].map((line) => (
+            {[t("free"), t("commission", { rate: COMMISSION_RATE_PERCENT }), t("control")].map((line) => (
               <li key={line} className="flex gap-3">
                 <span aria-hidden="true" className="text-sky">
                   —
@@ -45,7 +46,7 @@ export function SellerCall() {
             ))}
           </ul>
           <Link
-            href={routes.seller}
+            href={routes.sell}
             className={buttonVariants({ className: "mt-[34px] h-[52px] rounded-full px-6 text-[15px] no-underline" })}
           >
             {t("action")}

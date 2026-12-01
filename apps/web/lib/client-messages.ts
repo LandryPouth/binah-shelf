@@ -21,6 +21,8 @@ export const CLIENT_NAMESPACES = {
   search: ["book", "search", "nav", "shell"],
   /** /account: its sections and forms, the password fields' labels, the sign-out toasts, « Renvoyer le lien ». */
   account: ["myAccount", "auth", "accountEmails", "shell"],
+  /** /stores/<slug>: « Partager » and its toasts, « Le rayon » with its search and next copies (the result cards). */
+  stores: ["book", "search", "stores"],
   /** /sell/onboarding: the shop application form (story 03-01); 03-03 grows it. */
   onboarding: ["onboarding"],
   /** /admin: the guichet's « Valider » and its toasts. */

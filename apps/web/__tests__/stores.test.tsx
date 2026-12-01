@@ -1,0 +1,271 @@
+import type { PublicStore, PublicStoreList, SearchItem, SearchResults } from "@binah/openapi-client";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { createTranslator } from "next-intl";
+import type { ReactNode } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import messages from "../messages/fr.json";
+import { renderWithIntl } from "./intl";
+
+const refresh = vi.fn();
+const notFound = vi.fn(() => {
+  throw new Error("NEXT_HTTP_ERROR_FALLBACK;404");
+});
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }), notFound: () => notFound() }));
+vi.mock("next-intl/server", () => ({
+  getTranslations: async (namespace: string) => createTranslator({ locale: "fr", messages, namespace: namespace as "stores" }),
+}));
+vi.mock("@/components/shell/client-messages", () => ({ ClientMessages: ({ children }: { children: ReactNode }) => children }));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+
+/** The API's answers, by path, and every query asked. */
+type Answer = { status: number; data?: unknown };
+const answers: Record<string, Answer> = {};
+const asked: Array<{ path: string; query?: Record<string, unknown> }> = [];
+const client = {
+  GET: async (path: string, init?: { params?: { query?: Record<string, unknown> } }) => {
+    asked.push({ path, query: init?.params?.query });
+    const answer = answers[path]!;
+    return { data: answer.data, response: new Response(null, { status: answer.status }) };
+  },
+};
+vi.mock("@/lib/api", () => ({ visitorApi: async () => client, api: client }));
+
+/** The shop's shelf reads the search (`/v1/search?store=`): its calls, and what it answers. */
+type From = number | { after: string };
+type SearchCall = { q: string | null; from: From; store: string | null };
+const searches: SearchCall[] = [];
+let searchAnswer: (call: SearchCall) => Promise<SearchResults>;
+vi.mock("@/lib/search", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/search")>()),
+  searchListings: (q: string | null, from: From, _client: unknown, options: { filters: { store: string | null } }) => {
+    const call = { q, from, store: options.filters.store };
+    searches.push(call);
+    return searchAnswer(call);
+  },
+}));
+
+const { default: StoresPage, generateMetadata: storesMetadata } = await import("@/app/(reader)/stores/page");
+const { default: StorePage, generateMetadata: storeMetadata } = await import("@/app/(reader)/stores/[slug]/page");
+
+const item = (n: number, title = `Livre ${n}`): SearchItem => ({
+  listingId: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
+  book: { slug: `livre-${n}`, title, author: "Auteur" },
+  store: { slug: "page-237", name: "Page 237", district: "Bastos" },
+  condition: "GOOD",
+  photoUrl: null,
+  priceXaf: 1000 + n,
+});
+/** Page `number` of a shelf of `total` copies, 24 a page as the search answers. */
+const page = (number: number, total: number, first = 1): SearchResults => ({
+  query: null,
+  page: number,
+  pageSize: 24,
+  total,
+  books: total,
+  shops: 1,
+  next: number * 24 < total ? `after-${number}` : null,
+  items: Array.from({ length: Math.max(0, Math.min(24, total - (number - 1) * 24)) }, (_, i) => item(first + (number - 1) * 24 + i)),
+  facets: null,
+});
+
+const LIST: PublicStoreList = {
+  items: [
+    { slug: "ango", name: "Ango", city: "YAOUNDE", district: "Bastos", tagline: null, specialities: ["SCOLAIRE", "JEUNESSE"], inStock: 25, conditions: ["NEW", "USED"] },
+    { slug: "bastos-livres", name: "Bastos Livres", city: "YAOUNDE", district: "Essos", tagline: null, specialities: [], inStock: 1, conditions: ["NEW"] },
+    { slug: "comptoir-akwa", name: "Comptoir d'Akwa", city: "DOUALA", district: "Akwa", tagline: null, specialities: [], inStock: 0, conditions: [] },
+  ],
+  cities: [
+    { city: "YAOUNDE", count: 2 },
+    { city: "DOUALA", count: 1 },
+  ],
+};
+
+const STORE: PublicStore = {
+  slug: "page-237",
+  name: "Page 237",
+  city: "YAOUNDE",
+  district: "Bastos",
+  tagline: "Littérature africaine, jeunesse et nouveautés, à Bastos depuis 2016.",
+  address: "Rue 1.839, en face de la pharmacie",
+  specialities: ["LITTERATURE_AFRICAINE"],
+  activityType: "SHOP_WITH_PREMISES",
+  since: "2026-11-01",
+  inStock: 25,
+  usedInStock: 6,
+};
+
+const params = (slug: string) => ({ params: Promise.resolve({ slug }) });
+const search = (query: Record<string, string>) => ({ searchParams: Promise.resolve(query) });
+
+beforeEach(() => {
+  for (const key of Object.keys(answers)) delete answers[key];
+  asked.length = 0;
+  searches.length = 0;
+  notFound.mockClear();
+  refresh.mockReset();
+  searchAnswer = async ({ from }) => (from === 1 ? page(1, 25) : page(2, 25));
+});
+
+describe("/stores", () => {
+  it("lists approved shops with city counts", async () => {
+    answers["/v1/stores"] = { status: 200, data: LIST };
+    renderWithIntl(await StoresPage(search({})));
+    expect(screen.getByRole("heading", { level: 1, name: "Les libraires" })).toBeInTheDocument();
+    expect(screen.getByText("3 boutiques vérifiées")).toBeInTheDocument();
+
+    const chips = within(screen.getByRole("navigation", { name: "Filtrer les boutiques" })).getAllByRole("link");
+    expect(chips.map((chip) => chip.textContent)).toEqual(["Toutes", "Yaoundé · 2", "Douala · 1", "Neuf", "Occasion", "Scolaire"]);
+    expect(chips[0]).toHaveAttribute("aria-current", "true");
+
+    const shops = within(screen.getByRole("region", { name: "Les boutiques" })).getAllByRole("link");
+    expect(shops.map((shop) => shop.getAttribute("href"))).toEqual(["/stores/ango", "/stores/bastos-livres", "/stores/comptoir-akwa"]);
+    expect(shops[0]).toHaveTextContent("Bastos, Yaoundé");
+    expect(shops[0]).toHaveTextContent("Scolaire · Jeunesse");
+    expect(shops[0]).toHaveTextContent("25 livres");
+    expect(shops[0]).toHaveTextContent("Boutique vérifiée");
+    expect(shops[1]).toHaveTextContent("1 livre");
+    expect(shops[2]).toHaveTextContent("Pas encore de livres");
+    // Only true figures: no followers, delivery modes or delays.
+    expect(screen.queryByText(/abonnés|Prépare|Livraison/)).toBeNull();
+
+    // The call to booksellers: rule A1's 10 %, never the board's 5 %.
+    const call = screen.getByRole("region", { name: "Vous tenez une librairie ou un stand ?" });
+    expect(call).toHaveTextContent("10 % seulement sur les livres remis");
+    expect(within(call).getByRole("link", { name: "Vendre sur Binah Shelf" })).toHaveAttribute("href", "/sell");
+
+    expect(asked).toEqual([{ path: "/v1/stores", query: {} }]);
+    expect(await storesMetadata()).toMatchObject({ title: "Les libraires" });
+  });
+
+  it("filter kept in the URL", async () => {
+    answers["/v1/stores"] = { status: 200, data: { ...LIST, items: [LIST.items[0]!] } };
+    // An edited link's unknown values are dropped, never sent.
+    renderWithIntl(await StoresPage(search({ condition: "USED", city: "PARIS", speciality: "POLAR" })));
+    expect(asked).toEqual([{ path: "/v1/stores", query: { condition: "USED" } }]);
+    const nav = within(screen.getByRole("navigation", { name: "Filtrer les boutiques" }));
+    expect(nav.getByRole("link", { name: "Occasion" })).toHaveAttribute("aria-current", "true");
+    // Tapping it again clears it; « Toutes » clears everything.
+    expect(nav.getByRole("link", { name: "Occasion" })).toHaveAttribute("href", "/stores");
+    expect(nav.getByRole("link", { name: "Toutes" })).not.toHaveAttribute("aria-current");
+    // Another filter adds to it.
+    expect(nav.getByRole("link", { name: "Yaoundé · 2" })).toHaveAttribute("href", "/stores?city=YAOUNDE&condition=USED");
+    expect(nav.getByRole("link", { name: "Scolaire" })).toHaveAttribute("href", "/stores?condition=USED&speciality=SCOLAIRE");
+    // « Neuf » replaces « Occasion »: a condition at a time.
+    expect(nav.getByRole("link", { name: "Neuf" })).toHaveAttribute("href", "/stores?condition=NEW");
+  });
+
+  it("no shop for the filters: the empty state, and the way back to all", async () => {
+    answers["/v1/stores"] = { status: 200, data: { items: [], cities: [] } };
+    renderWithIntl(await StoresPage(search({ city: "DOUALA" })));
+    expect(screen.getByRole("heading", { name: "Aucune boutique ici pour l’instant." })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Voir toutes les boutiques" })).toHaveAttribute("href", "/stores");
+    // The chosen city stays a chip, at 0, to clear it.
+    expect(screen.getByRole("link", { name: "Douala · 0" })).toHaveAttribute("href", "/stores");
+  });
+
+  it("the API down: the error state, whose retry asks again", async () => {
+    answers["/v1/stores"] = { status: 503 };
+    renderWithIntl(await StoresPage(search({})));
+    fireEvent.click(screen.getByRole("button", { name: "Réessayer" }));
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+});
+
+describe("/stores/[slug]", () => {
+  it("shop page, more and in-shop search", async () => {
+    answers["/v1/stores/{slug}"] = { status: 200, data: STORE };
+    renderWithIntl(await StorePage(params("page-237")));
+    expect(screen.getByRole("heading", { level: 1, name: "Page 237" })).toBeInTheDocument();
+    expect(screen.getByText("Boutique vérifiée")).toBeInTheDocument();
+    expect(screen.getByText("Librairie · Bastos, Yaoundé · sur Binah Shelf depuis novembre 2026")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Partager la boutique" })).toBeInTheDocument();
+    expect(screen.getByText("25 livres")).toBeInTheDocument();
+    expect(screen.getByText("dont 6 d’occasion")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "À propos" }).parentElement).toHaveTextContent(STORE.tagline!);
+    expect(screen.getByRole("heading", { name: "Retrait à la boutique" }).parentElement).toHaveTextContent(STORE.address!);
+    // Not shown for lack of data: follow and clips (Phase 2), delivery and prices (epic 07), hours (03-07).
+    expect(screen.queryByText(/Suivre|clips|Livraison|Préparation|Horaires|Lun – Ven/)).toBeNull();
+
+    // The shop's copies come from the search with its filter: 20 of the first 24, then 5 more.
+    expect(searches).toEqual([{ q: null, from: 1, store: "page-237" }]);
+    const grid = () => within(screen.getByRole("list", { name: "Les livres de Page 237" }));
+    expect(grid().getAllByRole("link")).toHaveLength(20);
+    fireEvent.click(screen.getByRole("button", { name: "Afficher 5 livres de plus" }));
+    await waitFor(() => expect(grid().getAllByRole("link")).toHaveLength(25));
+    expect(searches.at(-1)).toEqual({ q: null, from: { after: "after-1" }, store: "page-237" });
+    expect(screen.queryByRole("button", { name: /de plus/ })).toBeNull();
+
+    // « Chercher dans la boutique » narrows them, still within the shop.
+    searchAnswer = async () => ({ ...page(1, 2, 100), query: "kourouma" });
+    vi.useFakeTimers();
+    try {
+      fireEvent.change(screen.getByRole("searchbox", { name: "Chercher dans la boutique" }), { target: { value: "  Kourouma " } });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(400);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+    await waitFor(() => expect(grid().getAllByRole("link")).toHaveLength(2));
+    expect(searches.at(-1)).toEqual({ q: "Kourouma", from: 1, store: "page-237" });
+
+    // No match: said, with the way back to the whole shelf.
+    searchAnswer = async () => ({ ...page(1, 0), query: "zzz" });
+    fireEvent.change(screen.getByRole("searchbox", { name: "Chercher dans la boutique" }), { target: { value: "zzz" } });
+    fireEvent.submit(screen.getByRole("searchbox", { name: "Chercher dans la boutique" }).closest("form")!);
+    expect(await screen.findByText("Aucun livre de la boutique ne correspond à « zzz ».")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Effacer la recherche" }));
+    await waitFor(() => expect(grid().getAllByRole("link")).toHaveLength(20));
+  });
+
+  it("60 copies: 20 shown, then « Afficher 20 livres de plus » while 20 or more remain", async () => {
+    answers["/v1/stores/{slug}"] = { status: 200, data: { ...STORE, inStock: 60 } };
+    searchAnswer = async ({ from }) => (from === 1 ? page(1, 60) : from && typeof from === "object" && from.after === "after-1" ? page(2, 60) : page(3, 60));
+    renderWithIntl(await StorePage(params("page-237")));
+    fireEvent.click(screen.getByRole("button", { name: "Afficher 20 livres de plus" }));
+    await waitFor(() => expect(within(screen.getByRole("list", { name: "Les livres de Page 237" })).getAllByRole("link")).toHaveLength(40));
+    expect(screen.getByRole("button", { name: "Afficher 20 livres de plus" })).toBeInTheDocument();
+  });
+
+  it("an approved shop with no copies: the empty shelf, no search, a page all the same", async () => {
+    answers["/v1/stores/{slug}"] = { status: 200, data: { ...STORE, tagline: null, address: null, activityType: null, inStock: 0, usedInStock: 0 } };
+    renderWithIntl(await StorePage(params("page-237")));
+    expect(screen.getByRole("heading", { name: "Pas encore de livres en rayon." })).toBeInTheDocument();
+    expect(screen.getByText("Aucun livre")).toBeInTheDocument();
+    expect(screen.getByText("Bastos, Yaoundé · sur Binah Shelf depuis novembre 2026")).toBeInTheDocument();
+    expect(searches).toEqual([]);
+    expect(screen.queryByRole("heading", { name: "À propos" })).toBeNull();
+  });
+
+  it("the search down: the shop shows, its shelf says so and retries", async () => {
+    answers["/v1/stores/{slug}"] = { status: 200, data: STORE };
+    searchAnswer = async () => {
+      throw new Error("down");
+    };
+    renderWithIntl(await StorePage(params("page-237")));
+    expect(screen.getByRole("heading", { level: 1, name: "Page 237" })).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Les livres n’ont pas pu être chargés.");
+    searchAnswer = async () => page(1, 3);
+    fireEvent.click(screen.getByRole("button", { name: "Réessayer" }));
+    await waitFor(() => expect(within(screen.getByRole("list", { name: "Les livres de Page 237" })).getAllByRole("link")).toHaveLength(3));
+  });
+
+  it("its title and description; any other slug, pending included, is a real 404", async () => {
+    answers["/v1/stores/{slug}"] = { status: 200, data: { ...STORE, tagline: null } };
+    expect(await storeMetadata(params("page-237"))).toEqual({
+      title: "Page 237",
+      description: "Page 237, Bastos, Yaoundé : ses livres en stock sur Binah Shelf.",
+    });
+    answers["/v1/stores/{slug}"] = { status: 404 };
+    expect(await storeMetadata(params("en-attente"))).toEqual({});
+    await expect(StorePage(params("en-attente"))).rejects.toThrow("NEXT_HTTP_ERROR_FALLBACK;404");
+    expect(notFound).toHaveBeenCalledOnce();
+  });
+});
+
+describe("the shop page's client messages", () => {
+  it("send what « Partager » and « Le rayon » read in the browser", async () => {
+    const { CLIENT_NAMESPACES } = await import("@/lib/client-messages");
+    expect(CLIENT_NAMESPACES.stores).toEqual(expect.arrayContaining(["stores", "book", "search"]));
+  });
+});

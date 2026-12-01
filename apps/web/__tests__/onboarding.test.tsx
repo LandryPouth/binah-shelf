@@ -40,7 +40,6 @@ vi.mock("@/lib/api", () => ({ visitorApi: async () => client, api: client }));
 
 const { default: OnboardingPage } = await import("@/app/(onboarding)/sell/onboarding/page");
 const { default: AdminPage } = await import("@/app/(admin)/admin/page");
-const { default: StorePage } = await import("@/app/(reader)/stores/[slug]/page");
 const { checkApplication, submitApplication, approveShop } = await import("@/lib/shops-client");
 
 const APPLICATION = {
@@ -327,20 +326,5 @@ describe("/admin: the shops to validate", () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Le compte qui a demandé cette boutique n’existe plus."));
     expect(toast.info).not.toHaveBeenCalled();
     fetchMock.mockRestore();
-  });
-});
-
-describe("/stores/[slug]", () => {
-  it("shows an approved shop's name and place", async () => {
-    answers["/v1/stores/{slug}"] = { status: 200, data: { slug: "page-neuve", name: "Page Neuve", city: "DOUALA", district: "Akwa" } };
-    renderWithIntl(await StorePage({ params: Promise.resolve({ slug: "page-neuve" }) }));
-    expect(screen.getByRole("heading", { level: 1, name: "Page Neuve" })).toBeInTheDocument();
-    expect(screen.getByText("Akwa, Douala")).toBeInTheDocument();
-  });
-
-  it("any other slug, pending included, is a real 404", async () => {
-    answers["/v1/stores/{slug}"] = { status: 404 };
-    await expect(StorePage({ params: Promise.resolve({ slug: "en-attente" }) })).rejects.toThrow("NEXT_HTTP_ERROR_FALLBACK;404");
-    expect(notFound).toHaveBeenCalledOnce();
   });
 });

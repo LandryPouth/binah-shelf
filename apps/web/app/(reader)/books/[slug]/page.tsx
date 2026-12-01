@@ -12,6 +12,7 @@ import { ListingCard } from "@/components/catalog/listing-card";
 import { SectionHead } from "@/components/home/section-head";
 import { canonicalBookHref, getBookPage, teaser } from "@/lib/books";
 import { NO_SEARCH_FILTERS, searchAddressHref } from "@/lib/search";
+import { storeHref } from "@/lib/stores";
 import { BookSheets } from "./book-sheets";
 import { BookDetailsList, ConditionMeaning, ConditionTag, useLanguageName } from "./copy-details";
 import { LastCopyLine, OtherCopies, SoldOutLine, useWhere } from "./other-copies";
@@ -41,6 +42,7 @@ export default async function BookPage({ params, searchParams }: Props) {
 function BookView({ book }: { book: BookPageData }) {
   const t = useTranslations("book");
   const tFilters = useTranslations("search.filters");
+  const tStores = useTranslations("stores");
   const languageName = useLanguageName();
   const where = useWhere();
   const { listing } = book;
@@ -84,7 +86,13 @@ function BookView({ book }: { book: BookPageData }) {
               <div data-slot="seller" className="mt-6 flex items-center gap-3.5 border-y border-line py-3.5 desktop:mt-10 desktop:border-t-2 desktop:border-t-ink desktop:py-4.5">
                 <span className="min-w-0 flex-1">
                   <span className="block text-[12.5px] text-muted">{t("soldBy")}</span>
-                  <span className="font-semibold text-ink desktop:text-[16.5px]">{listing.store.name}</span>
+                  <Link
+                    href={storeHref(listing.store.slug)}
+                    data-slot="seller-link"
+                    className={cn("font-semibold text-ink no-underline hover:text-accent-strong desktop:text-[16.5px]", focusRing)}
+                  >
+                    {listing.store.name}
+                  </Link>
                   <span className="text-[13px] text-muted"> · {where(listing.store)}</span>
                 </span>
               </div>
@@ -116,6 +124,8 @@ function BookView({ book }: { book: BookPageData }) {
                     value: `${listing.store.name} · ${listing.store.district}`,
                     title: listing.store.name,
                     description: where(listing.store),
+                    // Its page (story 03-05): hidden by 06-03 until it existed.
+                    action: { label: tStores("seeStorefront"), href: storeHref(listing.store.slug) },
                   },
                   ...(book.summary
                     ? [
