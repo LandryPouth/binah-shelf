@@ -40,7 +40,7 @@ export function AccountEmailFrame({
   );
 }
 
-export const fieldClass = "h-12 rounded-field border-line bg-surface px-3.5 text-[15px] text-ink";
+export { fieldClass } from "@/components/auth/fields";
 export const submitClass = "mt-7 h-12 w-full rounded-button text-[15px]";
 export const linkClass = "text-accent-strong underline underline-offset-2";
 

@@ -12,6 +12,9 @@ import { ACCESS_COOKIE, readCookie } from './auth-cookies.js';
 import { IDENTITY_CONFIG } from './identity.tokens.js';
 import {
   ACCESS_TOKEN_CLOCK_TOLERANCE,
+  SESSION_ID_CLAIM,
+  SID_REQUIRED_AFTER,
+  sessionIdOf,
   type IdentityConfig,
   TOKEN_AUDIENCE,
   TOKEN_ISSUER,
@@ -65,11 +68,30 @@ export class AccessTokenCookieProvider extends AuthenticationProvider<
       throw new AuthenticationError('Invalid access token', {
         code: 'invalid_token',
       });
-    const user = await this.prisma.user.findFirst({
-      where: { id, deletedAt: null },
-    });
+    const sid = sessionIdOf(claims);
+    // From the cut-over on, every token names its session (story 02-06); one that does
+    // not, or names it with anything but a string, is not one of ours.
+    // No readable `iat`: not dated before the cut-over, so not a legacy token either.
+    const issuedAt = typeof claims.iat === 'number' ? claims.iat * 1000 : Number.POSITIVE_INFINITY;
+    if (sid === undefined && (claims[SESSION_ID_CLAIM] !== undefined || issuedAt >= SID_REQUIRED_AFTER.getTime()))
+      throw new AuthenticationError('Access token names no session', {
+        code: 'invalid_token',
+      });
+    const user = await this.readUser(id, sid);
     if (!user)
       throw new AuthenticationError('Unknown account', {
+        code: 'invalid_token',
+      });
+    // Its session signed out (this device, « Déconnecter », another device's password
+    // change), past its absolute end or gone: the access token ends with it (story 02-06).
+    if (
+      sid !== undefined &&
+      (user.sessionUserId !== user.id ||
+        user.sessionRevokedAt !== null ||
+        user.sessionExpiresAt === null ||
+        user.sessionExpiresAt.getTime() <= Date.now())
+    )
+      throw new AuthenticationError('Session signed out', {
         code: 'invalid_token',
       });
     // Issued before a password reset (story 02-04): the reset revoked its session, and
@@ -84,6 +106,32 @@ export class AccessTokenCookieProvider extends AuthenticationProvider<
       });
     return { user: toSessionUser(user), session: claims };
   }
+
+  /**
+   * The account (not deleted) and the session the token names, in one query: every request
+   * carrying an access cookie runs it, so it takes one pooled connection, not two.
+   */
+  private async readUser(id: string, sid: string | undefined): Promise<GuardRow | undefined> {
+    const [row] = await this.prisma.$queryRaw<GuardRow[]>`
+      SELECT u.id, u.name, u.email, u.role::text AS role, u."emailVerifiedAt", u."credentialsChangedAt",
+             s."userId" AS "sessionUserId", s."revokedAt" AS "sessionRevokedAt", s."expiresAt" AS "sessionExpiresAt"
+      FROM "User" u
+      LEFT JOIN "Session" s ON s.id = ${sid ?? null}
+      WHERE u.id = ${id}::uuid AND u."deletedAt" IS NULL`;
+    return row;
+  }
+}
+
+interface GuardRow {
+  id: string;
+  name: string;
+  email: string;
+  role: SessionUser['role'];
+  emailVerifiedAt: Date | null;
+  credentialsChangedAt: Date | null;
+  sessionUserId: string | null;
+  sessionRevokedAt: Date | null;
+  sessionExpiresAt: Date | null;
 }
 
 export function toSessionUser(user: {

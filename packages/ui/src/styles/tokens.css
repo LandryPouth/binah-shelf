@@ -86,6 +86,8 @@
 
   /* Above 700 px the Drawer becomes a Dialog: `desktop:` is the wide layout. */
   --breakpoint-desktop: 701px;
+  /* Above 900 px the wide desktop layout: side table of contents, full-size header (Compte board). */
+  --breakpoint-wide: 901px;
 
   /* Motion (≤ 240 ms, switched off under prefers-reduced-motion) */
   --animate-bs-fade: bs-fade 0.2s both;
