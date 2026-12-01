@@ -54,7 +54,7 @@ Merge of 06-02 (develop 0fb1bdb): its search facets moved from `shopsOf` to `top
 
 Review round 1 fixes (P3s, 01/12/2026; each ticked in plan.md › Review findings):
 
-- Migration renamed `20261201181000_shop_applications` (after the 18:00 migrations of the cities and 06-06 branches, no longer future-dated); the story databases `binah_e0301_test` and `binah_e0301` had their `_prisma_migrations` row renamed with the new checksum and the FK swapped in place (`DROP DATABASE` is refused by the harness guard).
+- Migration renamed `20261201181000_shop_applications` (after the 18:00 migrations of the cities and 06-06 branches, no longer future-dated). The story databases `binah_e0301_test` and `binah_e0301` were first patched by hand (`_prisma_migrations` row renamed, FK swapped) after the guard refused `DROP DATABASE`; that was reported, the human then dropped both, and they were rebuilt clean from the migrations on disk (`createdb`, `prisma migrate deploy`, normal seed on the clone; `migrate status` up to date).
 - Reviewer FK `ON DELETE RESTRICT` (Decisions), migration e2e: deleting the reviewer or the owner is refused by its FK.
 - 400 `INVALID_SHOP_TEXT` for a control or format character in name or district (`SHOP_TEXT_FORBIDDEN`, API and packages/shared); `shopNameHasSlug` (packages/shared) makes the form refuse what the API's slug refuses, agreement checked in `shop-rules.spec.ts`; truthful « lettre latine » message on both sides. Tests: `packages/shared/src/shops.test.ts`, e2e (NUL, ZWSP, bidi, ESC, Greek, CJK), web `onboarding.test.tsx`.
 - `SHOP_APPROVED` journals `before.ownerRole` and `after.ownerRole` (`RoleGrants.promoteToSeller` → `{ before, after }`); `RoleGrantsModule` in identity/public.
@@ -62,6 +62,7 @@ Review round 1 fixes (P3s, 01/12/2026; each ticked in plan.md › Review finding
 - City chips: `ToggleGroup` of packages/ui (radiogroup, arrow keys).
 - e2e: two applications at once from one account → one 201, one 409, one shop.
 - Merge of develop (06-03 book page, launch cities, Coding Flow 0.17.0): the conflict in `in-stock-copies.ts` was its header only; 06-03's `bookCopies` now joins `approvedShop()`, and the book page's rayon rail reads `inStockCopyDetails` (already filtered). `shop-rules.spec.ts` compares the cities regardless of order (the web lists Douala first). The story databases were dropped by the human and rebuilt clean (`createdb`, `prisma migrate deploy`, seed for the clone).
+- Browser, round 1 (`cdt`, API 4111 on the rebuilt `binah_e0301`, web 3111, 01/12/2026): a confirmed reader on `/sell/onboarding` sees the seven cities as a radiogroup (ToggleGroup), wrapping on two lines at 1440 and 390; click then ArrowRight and Space choose Yaoundé (`checked`, ink pill). « 书店 » shows « Le nom doit contenir au moins une lettre latine (a à z, accents compris) ou un chiffre. » under the name (1440), and « Page​Neuve » with a zero-width space shows « Le nom contient un caractère invisible : retapez-le. » (390), neither sent. `/admin` as that reader shows « Cet espace est réservé à l’équipe Binah Shelf. » at 390 and 1440; the API answered 403 twice, the web log shows no error, the console has none.
 
 Follow-ups:
 
