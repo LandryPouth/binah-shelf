@@ -1,0 +1,135 @@
+"use client";
+
+import { SHOP_RULES } from "@binah/shared";
+import { Button } from "@binah/ui/components/button";
+import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { type FormEvent, useId, useState } from "react";
+import { TextField } from "@/components/auth/fields";
+import { resendConfirmation } from "@/lib/account-emails-client";
+import { type ApplicationError, type ApplicationField, submitApplication } from "@/lib/shops-client";
+
+type CityOption = { value: string; label: string };
+
+/** Reads a form field as a string ('' when missing). */
+const field = (form: HTMLFormElement, name: string) => {
+  const value = new FormData(form).get(name);
+  return typeof value === "string" ? value : "";
+};
+
+/**
+ * « Ouvrir ma boutique », bare (story 03-01): name, city, district. Sent, the page reloads
+ * and shows the pending state. An unconfirmed address cannot send (the API says 403): the
+ * form says so first and offers « Renvoyer le lien ». Story 03-03 brings the full stepper.
+ */
+export function ShopApplicationForm({ cities, emailConfirmed }: { cities: CityOption[]; emailConfirmed: boolean }) {
+  const t = useTranslations("onboarding");
+  const router = useRouter();
+  const id = useId();
+  const [fields, setFields] = useState<Partial<Record<ApplicationField, ApplicationError>>>({});
+  const [formError, setFormError] = useState<ApplicationError>();
+  const [pending, setPending] = useState(false);
+  const [resent, setResent] = useState<"idle" | "sent" | "failed">("idle");
+  const blocked = !emailConfirmed || formError === "emailNotConfirmed";
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    const form = event.currentTarget;
+    setPending(true);
+    const outcome = await submitApplication({ name: field(form, "name"), city: field(form, "city"), district: field(form, "district") });
+    setPending(false);
+    if (outcome.ok || outcome.signedOut || outcome.form === "exists") {
+      // Sent (or sent from another tab): the server renders the pending state; signed out: the guard signs in.
+      router.refresh();
+      return;
+    }
+    setFields(outcome.fields);
+    setFormError(outcome.form);
+  }
+
+  /** A field the reader changes loses its error until the next send. */
+  function onChange(event: FormEvent<HTMLFormElement>) {
+    const name = (event.target as HTMLInputElement).name as ApplicationField;
+    if (fields[name]) setFields((current) => ({ ...current, [name]: undefined }));
+  }
+
+  async function resend() {
+    const outcome = await resendConfirmation();
+    setResent(outcome.ok ? "sent" : "failed");
+  }
+
+  const errorId = (name: ApplicationField) => `${id}-${name}-error`;
+  const fieldError = (name: ApplicationField) =>
+    fields[name] ? (
+      <p id={errorId(name)} className="mt-1.5 text-[13px] text-danger">
+        {t(`errors.${fields[name]}`)}
+      </p>
+    ) : null;
+
+  return (
+    <form noValidate onSubmit={onSubmit} onChange={onChange} className="flex max-w-[520px] flex-col gap-5">
+      {blocked && (
+        <div className="border-l-2 border-line pl-4 text-[14px] text-ink-2">
+          <p>{t("confirmFirst")}</p>
+          {resent === "sent" ? (
+            <p aria-live="polite" className="mt-2 text-ink">
+              {t("resent")}
+            </p>
+          ) : (
+            <Button type="button" variant="outline" className="mt-3 h-11 px-4" onClick={resend}>
+              {t("resend")}
+            </Button>
+          )}
+          {resent === "failed" && <p className="mt-2 text-danger">{t("errors.failed")}</p>}
+        </div>
+      )}
+      <TextField
+        id={`${id}-name`}
+        name="name"
+        label={t("fields.name")}
+        autoComplete="organization"
+        maxLength={SHOP_RULES.nameMax}
+        invalid={Boolean(fields.name)}
+        describedBy={errorId("name")}
+      >
+        {fieldError("name")}
+      </TextField>
+      <fieldset aria-describedby={fields.city ? errorId("city") : undefined}>
+        <legend className="mb-2 text-[13px] text-ink-2">{t("fields.city")}</legend>
+        <div className="flex flex-wrap gap-2">
+          {cities.map((city) => (
+            <label
+              key={city.value}
+              className="flex h-11 cursor-pointer items-center rounded-full border border-line bg-surface px-4 text-[14.5px] text-ink has-checked:border-ink has-checked:bg-ink has-checked:text-paper has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
+            >
+              <input type="radio" name="city" value={city.value} className="sr-only" />
+              {city.label}
+            </label>
+          ))}
+        </div>
+        {fieldError("city")}
+      </fieldset>
+      <TextField
+        id={`${id}-district`}
+        name="district"
+        label={t("fields.district")}
+        maxLength={SHOP_RULES.districtMax}
+        invalid={Boolean(fields.district)}
+        describedBy={errorId("district")}
+      >
+        {fieldError("district")}
+      </TextField>
+      {formError && formError !== "emailNotConfirmed" && (
+        <p role="alert" className="text-[13.5px] text-danger">
+          {t(`errors.${formError}`)}
+        </p>
+      )}
+      <div>
+        <Button type="submit" variant="ink" disabled={pending || blocked} aria-busy={pending || undefined} className="h-12 px-6 text-[14.5px]">
+          {t("submit")}
+        </Button>
+      </div>
+    </form>
+  );
+}

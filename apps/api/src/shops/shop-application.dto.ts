@@ -1,0 +1,47 @@
+import { ApiProperty } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import { IsEnum, IsString, Length } from 'class-validator';
+import { City, StoreStatus } from '../generated/prisma/enums.js';
+
+/** Same bounds as `SHOP_RULES` of packages/shared (shop-rules.spec.ts checks they agree). */
+export const SHOP_NAME_MAX = 80;
+export const SHOP_DISTRICT_MAX = 80;
+
+/** Trimmed, inner spaces collapsed: « Page   Neuve » is « Page Neuve ». */
+const tidy = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : value;
+
+/**
+ * `POST /v1/shop-application`. Only these three fields: the owner is the session's user, the
+ * status is PENDING and the slug comes from the name, so a body naming `ownerId`, `status`
+ * or `slug` is refused by the pipe (unknown fields are refused, app.setup.ts).
+ */
+export class CreateShopApplicationDto {
+  @ApiProperty({ example: 'Page Neuve', minLength: 1, maxLength: SHOP_NAME_MAX })
+  @Transform(tidy)
+  @IsString()
+  @Length(1, SHOP_NAME_MAX)
+  name: string;
+
+  @ApiProperty({ enum: City, enumName: 'City' })
+  @IsEnum(City)
+  city: City;
+
+  @ApiProperty({ example: 'Bastos', minLength: 1, maxLength: SHOP_DISTRICT_MAX })
+  @Transform(tidy)
+  @IsString()
+  @Length(1, SHOP_DISTRICT_MAX)
+  district: string;
+}
+
+/** The caller's own application, as its owner sees it. */
+export class ShopApplicationDto {
+  @ApiProperty({ format: 'uuid' }) id: string;
+  @ApiProperty({ example: 'page-neuve' }) slug: string;
+  @ApiProperty({ example: 'Page Neuve' }) name: string;
+  @ApiProperty({ enum: City, enumName: 'City' }) city: City;
+  @ApiProperty({ example: 'Bastos' }) district: string;
+  @ApiProperty({ enum: StoreStatus, enumName: 'StoreStatus' }) status: StoreStatus;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true }) submittedAt: string | null;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true }) reviewedAt: string | null;
+}

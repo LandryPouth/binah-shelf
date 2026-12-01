@@ -76,3 +76,12 @@ pnpm run test
 ## Rollback
 
 Revert the merge, then the migration's down step drops the application columns and `AuditEntry` (applications and the audit trail are lost; promoted sellers keep their role: demote them with `role:grant reader` if needed).
+
+## Decisions (implementation, 01/12/2026)
+
+- **`Store.status` defaults to `APPROVED`, guarded by a CHECK.** The ownerless seed and test shops stay public with no change (criterion 6: the epic 06 suites unchanged, they create shops without a status). The risk of a default that publishes is closed in the database: CHECK `Store_owned_approved_reviewed` refuses an owned shop APPROVED without `reviewedAt` and `reviewedById`, and the application service always writes PENDING. Alternative (default PENDING, backfill APPROVED) rejected: every existing test and the seed would need a status.
+- **`ShopReviewModule` without controllers, exported by `shops/public`, imported by `AdminModule`.** `roles-coverage.spec.ts` treats every module reachable from `AdminModule` as admin space: importing `ShopsModule` (with its public and applicant routes) would put them under the admin rule.
+- **Owner FK `ON DELETE RESTRICT`, reviewer `SET NULL`, audit without FK.** Accounts are soft-deleted (02-06); a hard delete of an owner must be deliberate. The journal outlives what it names.
+- **Approval re-checks the owner inside the transaction** (`RoleGrants.promoteToSeller` answers null for a deleted account → 409 `OWNER_GONE`, rolled back): no public shop without a live owner.
+- **Specialities from board Vendeur-inscription** (Littérature africaine, Jeunesse, Neuf, Occasion, Scolaire, BD & mangas, Universitaire, Anglais), not the rayons: the board's own list. 03-03 may revisit before any data exists.
+- **City labels shared with the search** (`search.filters.cities`, through `cityNames()` in `lib/shops.ts`); the form receives them as props, so the client bundle carries only `onboarding`.

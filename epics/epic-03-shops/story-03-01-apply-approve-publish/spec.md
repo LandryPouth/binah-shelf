@@ -35,14 +35,14 @@ Decision (human, 01/12/2026): **sending an application requires a confirmed emai
 
 ## Acceptance Criteria
 
-- [ ] Given a signed-in reader with a confirmed email and no shop, when they send name « Page Neuve », city Yaoundé, district Bastos, then one `PENDING` shop owned by them exists with slug `page-neuve`, and a second request answers 409 `APPLICATION_EXISTS`.
-- [ ] Given a pending shop, when a visitor opens `/stores/page-neuve` or calls `GET /v1/stores/page-neuve`, then it answers 404 like an unknown slug, and its copies appear in no search or home response.
-- [ ] Given an admin, when they approve the pending shop, then its status is `APPROVED`, its owner's role is `SELLER`, one `AuditEntry` `SHOP_APPROVED` names the admin, and `/stores/page-neuve` shows the shop's name and place.
-- [ ] Given a reader or a seller, when they call any `/v1/admin/shop-applications` route, then it answers 403; signed out, 401; given an already approved shop, approving again answers 409 `NOT_PENDING`.
-- [ ] Given an ADMIN who applies and is approved, when the approval runs, then their role stays `ADMIN`.
-- [ ] Given the existing seed shops, when the migration runs, then they are `APPROVED`, and the epic 06 search and home e2e suites pass unchanged.
-- [ ] Given a reader whose email is not confirmed, when they send an application, then 403 `EMAIL_NOT_CONFIRMED` and no shop is created.
-- [ ] Given the browser at 390 px and 1440 px, when a test reader applies and a test admin approves on `/admin`, then the reader reaches `/seller` without the « réservé aux libraires » state.
+- [x] Given a signed-in reader with a confirmed email and no shop, when they send name « Page Neuve », city Yaoundé, district Bastos, then one `PENDING` shop owned by them exists with slug `page-neuve`, and a second request answers 409 `APPLICATION_EXISTS`.
+- [x] Given a pending shop, when a visitor opens `/stores/page-neuve` or calls `GET /v1/stores/page-neuve`, then it answers 404 like an unknown slug, and its copies appear in no search or home response.
+- [x] Given an admin, when they approve the pending shop, then its status is `APPROVED`, its owner's role is `SELLER`, one `AuditEntry` `SHOP_APPROVED` names the admin, and `/stores/page-neuve` shows the shop's name and place.
+- [x] Given a reader or a seller, when they call any `/v1/admin/shop-applications` route, then it answers 403; signed out, 401; given an already approved shop, approving again answers 409 `NOT_PENDING`.
+- [x] Given an ADMIN who applies and is approved, when the approval runs, then their role stays `ADMIN`.
+- [x] Given the existing seed shops, when the migration runs, then they are `APPROVED`, and the epic 06 search and home e2e suites pass unchanged.
+- [x] Given a reader whose email is not confirmed, when they send an application, then 403 `EMAIL_NOT_CONFIRMED` and no shop is created.
+- [x] Given the browser at 390 px and 1440 px, when a test reader applies and a test admin approves on `/admin`, then the reader reaches `/seller` without the « réservé aux libraires » state.
 
 ## Edge Cases
 

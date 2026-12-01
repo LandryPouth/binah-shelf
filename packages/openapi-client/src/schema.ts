@@ -400,6 +400,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/shop-application": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ShopApplicationController_find"];
+        put?: never;
+        post: operations["ShopApplicationController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/stores/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PublicStoresController_findOne"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/seller/ping": {
         parameters: {
             query?: never;
@@ -426,6 +458,38 @@ export interface paths {
         get: operations["AdminPingController_ping"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/shop-applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ShopApplicationsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/shop-applications/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ShopApplicationsController_approve"];
         delete?: never;
         options?: never;
         head?: never;
@@ -756,12 +820,70 @@ export interface components {
             /** @example /books/le-ventre-de-l-atlantique */
             next: string;
         };
+        /** @enum {string} */
+        StoreStatus: "DRAFT" | "PENDING" | "APPROVED" | "REFUSED" | "CHANGES_REQUESTED";
+        ShopApplicationDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example page-neuve */
+            slug: string;
+            /** @example Page Neuve */
+            name: string;
+            city: components["schemas"]["City"];
+            /** @example Bastos */
+            district: string;
+            status: components["schemas"]["StoreStatus"];
+            /** Format: date-time */
+            submittedAt: string | null;
+            /** Format: date-time */
+            reviewedAt: string | null;
+        };
+        CreateShopApplicationDto: {
+            /** @example Page Neuve */
+            name: string;
+            city: components["schemas"]["City"];
+            /** @example Bastos */
+            district: string;
+        };
+        PublicStoreDto: {
+            /** @example page-neuve */
+            slug: string;
+            /** @example Page Neuve */
+            name: string;
+            city: components["schemas"]["City"];
+            /** @example Bastos */
+            district: string;
+        };
         RolePingDto: {
             /**
              * @example ADMIN
              * @enum {string}
              */
             role: "READER" | "SELLER" | "ADMIN";
+        };
+        ApplicantDto: {
+            /** @example Aïcha Bello */
+            name: string;
+        };
+        ReviewedShopDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example page-neuve */
+            slug: string;
+            /** @example Page Neuve */
+            name: string;
+            city: components["schemas"]["City"];
+            /** @example Bastos */
+            district: string;
+            status: components["schemas"]["StoreStatus"];
+            /** Format: date-time */
+            submittedAt: string | null;
+            /** Format: date-time */
+            reviewedAt: string | null;
+            owner: components["schemas"]["ApplicantDto"];
+        };
+        ShopApplicationListDto: {
+            items: components["schemas"]["ReviewedShopDto"][];
         };
     };
     responses: never;
@@ -1706,6 +1828,133 @@ export interface operations {
             };
         };
     };
+    ShopApplicationController_find: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopApplicationDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description NO_APPLICATION */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    ShopApplicationController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateShopApplicationDto"];
+            };
+        };
+        responses: {
+            /** @description Sent: PENDING until an admin reviews it */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopApplicationDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED, or INVALID_SHOP_NAME (no letter or digit) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description EMAIL_NOT_CONFIRMED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description APPLICATION_EXISTS: one shop per account */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    PublicStoresController_findOne: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicStoreDto"];
+                };
+            };
+            /** @description STORE_NOT_FOUND: unknown, or not approved */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
     SellerPingController_ping: {
         parameters: {
             query?: never;
@@ -1771,6 +2020,112 @@ export interface operations {
             };
             /** @description FORBIDDEN */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    ShopApplicationsController_list: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["StoreStatus"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopApplicationListDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: an unknown status */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    ShopApplicationsController_approve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Approved: the shop is public, its owner a seller */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewedShopDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description APPLICATION_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description NOT_PENDING (already reviewed), or OWNER_GONE (account deleted) */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

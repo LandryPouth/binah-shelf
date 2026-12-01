@@ -12,4 +12,5 @@ export {
   type Rayon,
   type SearchSort,
 } from './search.ts';
+export { SHOP_RULES } from './shops.ts';
 export { SAFE_NEXT_CASES, safeNext } from './safe-next.ts';

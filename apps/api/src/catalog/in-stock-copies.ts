@@ -1,11 +1,12 @@
 import { Prisma } from '../generated/prisma/client.js';
+import { approvedShop } from '../shops/public/index.js';
 
 /*
  * The one place the catalog (the search and the public home) reads copies and shops. Listings belong to epic 04 and shops to
- * epic 03, which do not exist as modules yet. These two fragments are the seam: when they
- * do, they move behind their public interface (a read model or a view they own) and the
- * search and the home keep calling them by these names and reading the columns they name,
- * nothing else of theirs. No fragment knows the caller's query: each reads a CTE the caller
+ * epic 03. These fragments are the seam: the search and the home call them by these names
+ * and read the columns they name, nothing else of theirs. Only an approved shop exists for a
+ * visitor (story 03-01): every fragment keeps the shops `approvedShop()` of `shops/public`
+ * accepts, so a pending shop's copies are in no answer. No fragment knows the caller's query: each reads a CTE the caller
  * names (or the tables alone) and answers with its own columns. The in-stock rule (P3) and
  * the shop's columns are written once, below.
  *
@@ -40,27 +41,29 @@ export function inStockCopies(books: CteName, bookColumns: Prisma.Sql): Prisma.S
     SELECT l."id" AS "listingId", l."priceXaf", l."bookId", l."storeId", l."condition",
            (extract(epoch FROM l."createdAt") * 1000)::bigint AS "createdMs", ${bookColumns}
     FROM ${books} f
-    JOIN "Listing" l ON l."bookId" = f."id" AND ${IN_STOCK}`;
+    JOIN "Listing" l ON l."bookId" = f."id" AND ${IN_STOCK}
+    JOIN "Store" s ON s."id" = l."storeId" AND ${approvedShop()}`;
 }
 
 /** Which shops a search keeps (story 06-02): by city, by slug, or both. */
 export type ShopFilter = { city: string | null; slug: string | null };
 
 /**
- * The ids of the shops `filter` keeps, as a subquery (`"storeId" IN (…)`). An unknown slug
- * keeps none. Every value is a bound parameter.
+ * The ids of the approved shops `filter` keeps, as a subquery (`"storeId" IN (…)`). An
+ * unknown slug, or one not approved, keeps none. Every value is a bound parameter.
  */
 export function shopIdsWhere(filter: ShopFilter): Prisma.Sql {
   const conditions = [
+    approvedShop(),
     ...(filter.city === null ? [] : [Prisma.sql`s."city" = ${filter.city}::"City"`]),
     ...(filter.slug === null ? [] : [Prisma.sql`s."slug" = ${filter.slug}`]),
   ];
-  return Prisma.sql`SELECT s."id" FROM "Store" s WHERE ${conditions.length ? Prisma.join(conditions, ' AND ') : Prisma.sql`TRUE`}`;
+  return Prisma.sql`SELECT s."id" FROM "Store" s WHERE ${Prisma.join(conditions, ' AND ')}`;
 }
 
 /**
- * The shops of the CTE `counts` (which has `storeId`), plus the shop of slug `selected` even
- * when it is not there: one row each, the columns of `counts` read as `g` (null for the added
+ * The approved shops of the CTE `counts` (which has `storeId`), plus the approved shop of slug
+ * `selected` even when it is not there: one row each, the columns of `counts` read as `g` (null for the added
  * shop), and the shop's `slug`, `name` and `city` (as text).
  */
 export function shopsOf(counts: CteName, selected: string | null): Prisma.Sql {
@@ -68,7 +71,7 @@ export function shopsOf(counts: CteName, selected: string | null): Prisma.Sql {
     SELECT g.*, s."slug", s."name", s."city"::text AS "city"
     FROM "Store" s
     LEFT JOIN ${counts} g ON g."storeId" = s."id"
-    WHERE g."storeId" IS NOT NULL OR s."slug" = ${selected ?? ''}`;
+    WHERE (g."storeId" IS NOT NULL OR s."slug" = ${selected ?? ''}) AND ${approvedShop()}`;
 }
 
 /** What `copyDetails` answers for each copy, under these column names. */
@@ -90,7 +93,7 @@ export function copyDetails(copies: CteName): Prisma.Sql {
     SELECT c."listingId", l."condition", l."photoUrl", ${STORE_COLUMNS}
     FROM ${copies} c
     JOIN "Listing" l ON l."id" = c."listingId"
-    JOIN "Store" s ON s."id" = l."storeId"`;
+    JOIN "Store" s ON s."id" = l."storeId" AND ${approvedShop()}`;
 }
 
 /** What `inStockCopyDetails` answers for each copy: `CopyDetails`, plus its book and publication. */
@@ -106,7 +109,7 @@ export function inStockCopyDetails(): Prisma.Sql {
     SELECT l."id" AS "listingId", l."bookId", l."createdAt", l."priceXaf",
            l."condition", l."photoUrl", ${STORE_COLUMNS}
     FROM "Listing" l
-    JOIN "Store" s ON s."id" = l."storeId"
+    JOIN "Store" s ON s."id" = l."storeId" AND ${approvedShop()}
     WHERE ${IN_STOCK}`;
 }
 
@@ -119,5 +122,6 @@ export function shopsInStock(): Prisma.Sql {
     SELECT s."id" AS "storeId", s."slug", s."name", s."district", SUM(l."quantity")::int AS "inStock"
     FROM "Store" s
     JOIN "Listing" l ON l."storeId" = s."id" AND ${IN_STOCK}
+    WHERE ${approvedShop()}
     GROUP BY s."id"`;
 }

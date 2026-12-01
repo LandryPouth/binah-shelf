@@ -192,7 +192,9 @@ async function main(): Promise<void> {
   try {
     const storeIds = new Map<string, string>();
     for (const { slug, name, district, city } of STORES) {
-      const store = await prisma.store.upsert({ where: { slug }, update: { name, district, city }, create: { slug, name, district, city } });
+      // Dev shops have no owner and are public (story 03-01): a real shop is approved by an admin.
+      const shop = { name, district, city, status: 'APPROVED' as const };
+      const store = await prisma.store.upsert({ where: { slug }, update: shop, create: { slug, ...shop } });
       storeIds.set(slug, store.id);
     }
     let usedCopies = 0;

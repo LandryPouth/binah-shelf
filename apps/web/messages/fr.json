@@ -173,11 +173,6 @@
       "label": "À venir",
       "title": "Vos réglages",
       "description": "Ici : vos modes de remise, vos frais et votre numéro de reversement."
-    },
-    "admin": {
-      "label": "À venir",
-      "title": "Le guichet",
-      "description": "Ici : la validation des boutiques, la modération des livres et les litiges."
     }
   },
   "overlay": {
@@ -777,5 +772,59 @@
     "reauth": {
       "again": "Se reconnecter avec {provider}"
     }
+  },
+  "onboarding": {
+    "title": "Ouvrir ma boutique",
+    "lead": "Le nom de votre boutique, sa ville et son quartier. L’équipe Binah Shelf la vérifie avant qu’elle soit visible.",
+    "fields": {
+      "name": "Nom de la boutique",
+      "city": "Ville",
+      "district": "Quartier"
+    },
+    "submit": "Envoyer la demande",
+    "errors": {
+      "nameMissing": "Indiquez le nom de la boutique.",
+      "nameLong": "80 caractères au plus.",
+      "nameInvalid": "Le nom doit contenir au moins une lettre ou un chiffre.",
+      "cityMissing": "Choisissez une ville.",
+      "districtMissing": "Indiquez le quartier.",
+      "districtLong": "80 caractères au plus.",
+      "emailNotConfirmed": "Confirmez d’abord votre adresse email : la réponse de l’équipe vous y sera envoyée.",
+      "exists": "Vous avez déjà demandé une boutique : un compte en a une seule.",
+      "rateLimited": "Trop de tentatives : réessayez dans un instant.",
+      "failed": "La demande n’a pas pu être envoyée. Réessayez."
+    },
+    "confirmFirst": "Confirmez votre adresse email pour envoyer la demande : la réponse de l’équipe vous y sera envoyée.",
+    "resend": "Renvoyer le lien",
+    "resent": "Lien envoyé. Ouvrez-le, puis revenez ici.",
+    "pending": {
+      "label": "Validation sous 48 h",
+      "title": "Votre boutique est en cours de vérification.",
+      "description": "{name} · {district}, {city}. L’équipe Binah Shelf vous répond par email."
+    },
+    "approved": {
+      "label": "Boutique validée",
+      "title": "{name} est en ligne.",
+      "description": "Votre espace libraire est ouvert.",
+      "action": "Ouvrir mon espace libraire"
+    }
+  },
+  "adminDesk": {
+    "applications": {
+      "title": "Boutiques à valider",
+      "empty": "Aucune boutique n’attend de validation.",
+      "place": "{district}, {city}",
+      "owner": "Demandée par {name} le {date}",
+      "approve": "Valider",
+      "approved": "{name} est validée et en ligne.",
+      "errors": {
+        "notPending": "Cette demande a déjà été traitée.",
+        "failed": "La validation n’a pas abouti. Réessayez."
+      }
+    }
+  },
+  "stores": {
+    "label": "Librairie",
+    "place": "{district}, {city}"
   }
 }

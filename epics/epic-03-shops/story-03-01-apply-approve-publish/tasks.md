@@ -2,32 +2,63 @@
 
 ## Status
 
-planned
+in-progress
 
 ## Pre-Implementation
 
-- [ ] Check epic 06 has landed on `develop` and the epic's `## Boundaries` are approved; otherwise stop
-- [ ] Read `RULES.md`, this story's `spec.md` and `plan.md`, `apps/api/src/catalog/in-stock-copies.ts`, `apps/api/src/identity/public/index.ts`
-- [ ] Set a worktree-own `TEST_DATABASE_URL` in `apps/api/.env`
-- [ ] `ai-flow harness preflight --story` (STRICT)
+- [x] Check epic 06 has landed on `develop` and the epic's `## Boundaries` are approved; otherwise stop — epic 06 not yet on `develop`: started from the local branch of 06-02 (`Store.city`) on the coordinator's instruction, `develop` (epic 03 plan, 02-06) merged in
+- [x] Read `RULES.md`, this story's `spec.md` and `plan.md`, `apps/api/src/catalog/in-stock-copies.ts`, `apps/api/src/identity/public/index.ts`
+- [x] Set a worktree-own `TEST_DATABASE_URL` in `apps/api/.env`
+- [x] `ai-flow harness preflight --story` (STRICT)
 
 ## Implementation
 
-- [ ] Failing e2e for criteria 1–6
-- [ ] Migration: `Store` application fields and enums, `AuditEntry`; seed shops `APPROVED`
-- [ ] Modules `shops` and `audit`, `RoleGrants` in `identity/public`, dependency-cruiser rules
-- [ ] Application routes, admin queue and approve, `GET /v1/stores/{slug}`; OpenAPI regenerated
-- [ ] Approved-shop filter in `in-stock-copies.ts`
-- [ ] Web: `/sell/onboarding` (three states), `/admin` list, `/stores/[slug]`
-- [ ] `docs/project-context.md`: shops and the seller role by approval
+- [x] Failing e2e for criteria 1–6
+- [x] Migration: `Store` application fields and enums, `AuditEntry`; seed shops `APPROVED`
+- [x] Modules `shops` and `audit`, `RoleGrants` in `identity/public`, dependency-cruiser rules
+- [x] Application routes, admin queue and approve, `GET /v1/stores/{slug}`; OpenAPI regenerated
+- [x] Approved-shop filter in `in-stock-copies.ts`
+- [ ] **After story 06-03 lands (merge it first; do not touch `books.service.ts` before):** apply `approvedShop()` to every book-page read of listings: `bookCopies(bookId)` in `in-stock-copies.ts` (sold-out included) and the rayon rail of `COPIES_WITH_BOOKS`/`toItem` (`home.service.ts`), with an e2e: a PENDING shop's copy never shows on `/books/<slug>`, and the book answers 404 when that copy was its only one (coordinator, 01/12/2026; criterion 2, « book page » of the human decision)
+- [x] Web: `/sell/onboarding` (three states), `/admin` list, `/stores/[slug]`
+- [x] `docs/project-context.md`: shops and the seller role by approval
 
 ## Validation
 
 - [ ] Commands of `plan.md` green
-- [ ] `cdt` at 390 px and 1440 px with existing test accounts
+- [x] `cdt` at 390 px and 1440 px with test accounts (on a clone `binah_e0301` of the dev data, so the shared dev database never got this migration)
 
 ## Human to-do
 
 ## Result
 
+What changed (story 03-01, STRICT):
+
+- Schema, one migration `20261202120000_shop_applications` (reverse in `prisma/rollbacks/`): `Store` gets `ownerId` (unique, FK RESTRICT), `status` (`StoreStatus`, default `APPROVED` for the ownerless seed shops), `submittedAt`, `reviewedAt`, `reviewedById` (FK SET NULL), `reviewNote`, and the 03-02/03-03 profile fields (`tagline` ≤ 120, `address`, `specialities` from board Vendeur-inscription, `activityType`, `phone` E.164), all nullable; CHECK `Store_owned_approved_reviewed` (an owned shop is APPROVED only with a reviewer and a date). Table `AuditEntry` (no FK, `action` a stable code).
+- API: module `audit` (`AuditService.record(tx, …)`, `audit/public`); `RoleGrants.promoteToSeller(userId, tx)` and `ROLE_RANK` in `identity/public` (`grant-role.ts` reuses the rank); module `shops`: `GET/POST /v1/shop-application` (session user only, 403 `EMAIL_NOT_CONFIRMED`, 409 `APPLICATION_EXISTS`, 400 `INVALID_SHOP_NAME`, slug from the name with `-2`… on a clash), `GET /v1/stores/{slug}` (404 `STORE_NOT_FOUND` unless APPROVED); `ShopReviewModule` in `shops/public`, imported by `AdminModule`: `GET /v1/admin/shop-applications?status=` (oldest first, deleted owners left out) and `POST …/{id}/approve` (conditional update, promotion, journal line, one transaction; 404 `APPLICATION_NOT_FOUND`, 409 `NOT_PENDING`, 409 `OWNER_GONE`).
+- Catalogue seam: every fragment of `in-stock-copies.ts` keeps approved shops only (`approvedShop()`), so search, facets and home never show a pending shop or its copies.
+- Boundaries of epic 03 in `.dependency-cruiser.cjs` (shops/public only, catalogue → shops only from `in-stock-copies.ts`, shops ↛ catalog, audit/public only and no domain, phone-verification and phone-messages rules ready for 03-02). Tried once: an import of `shops/slug.ts` from `catalog/home.service.ts` and of `shops/public` from `audit` failed `lint:deps` (7 errors), reverted.
+- Shared: `SHOP_RULES` in `packages/shared` (name/district ≤ 80, the cities), checked against the API's DTO by `shop-rules.spec.ts`.
+- Web (bare): `/sell/onboarding` in route group `(onboarding)` (private, `/login?next=` via the proxy's path header), three states; the form refuses an unconfirmed address with « Renvoyer le lien »; `/admin` lists pending shops with « Valider » (toast, list read again); `/stores/[slug]` shows an approved shop's name and place, a real 404 otherwise. The `admin` placeholder is gone.
+
+Tests (red → green where it guards a rule):
+
+- `apps/api/test/shops.e2e-spec.ts` (10 tests, real test database): criteria 1, 2, 3, 4, 5, 7, plus slug clash, pipe refusals, concurrent approvals (one 200, one 409, one journal line), deleted owner, DB CHECK. Red→green: `approvedShop()` returning `TRUE` makes « a pending shop and its copies are invisible » fail (`expected 1 to be +0`), restored green.
+- `apps/api/test/migrations/shop-applications.e2e-spec.ts`: existing shops become APPROVED with no owner (criterion 6), the CHECKs, unique owner, the rollback (keeps approved shops) and re-apply.
+- `apps/api/src/shops/slug.spec.ts`, `shop-rules.spec.ts`; `roles-coverage.spec.ts` green with the new admin controller.
+- Epic 06 suites unchanged and green: `test/search.e2e-spec.ts`, `test/home.e2e-spec.ts`, `test/books.e2e-spec.ts`, `test/identity/privileged-routes.e2e-spec.ts`.
+- Web: `__tests__/onboarding.test.tsx` (three states, unconfirmed, form, admin list and « Valider », store page and 404); `edge.test.ts` (`/sell/onboarding` learns its address); `states.test.tsx` lost its « every /stores/<slug> is a 404 » case (the page exists now; the 404 of a non-approved slug moved to `onboarding.test.tsx`).
+
+Browser (`cdt`, API 4111 on `binah_e0301`, web 3111, 01/12/2026): at 1440 px a confirmed reader is sent to sign in from `/sell/onboarding` and back, the empty send shows each field's error, the city chips work by keyboard (Tab, Space, focus ring), « Envoyer la demande » → « Votre boutique est en cours de vérification. » ; `/stores/page-neuve` is the 404 page and `GET /v1/stores/page-neuve` 404 while pending; the admin sees the row (name, place, « Demandée par … le 1 décembre 2026 ») at 1440 and 390 and validates at 390 (toast « Page Neuve est validée et en ligne. », the list empties); the reader is SELLER, one `SHOP_APPROVED` line exists, `/sell/onboarding` says « Page Neuve est en ligne. » and its link opens `/seller` without the « réservé » state (390); `/stores/page-neuve` shows the name and « Bastos, Yaoundé » (390 and 1440). An unconfirmed reader sees « Confirmez votre adresse email… » with « Renvoyer le lien » and a disabled send (390). No console error. Found and fixed during the check: a field kept its error after being corrected (now cleared on change, tested). Screenshots in the session scratchpad, not committed.
+
+Follow-ups:
+
+- Book page: after 06-03 lands, `approvedShop()` on `bookCopies` and the rayon rail, with its e2e (task above).
+- 02-06's account deletion leaves a PENDING shop in place (the queue hides it, approval answers `OWNER_GONE`): purging or refusing it belongs to 03-04 through an explicit interface.
+- The « réservé aux libraires » state still says shop opening « arrive bientôt »: 03-05 points the sell links to `/sell`.
+- The queue answers at most 200 applications, unpaged: 03-04 pages it.
+
 ### Rollback Notes
+
+- Files: `apps/api/prisma/{schema.prisma,seed.ts}`, the migration and its rollback, `apps/api/src/{shops,audit}/**`, `apps/api/src/admin/{admin.module,shop-applications.controller}.ts`, `apps/api/src/identity/public/{index,role-grants}.ts`, `identity/scripts/grant-role.ts`, `apps/api/src/catalog/in-stock-copies.ts`, `app.module.ts`, `.dependency-cruiser.cjs`, `packages/shared/src/shops.ts`, `packages/openapi-client/src/index.ts`, the web files above, `apps/web/messages/fr.json`, generated OpenAPI files.
+- Data: revert the merge, then `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f apps/api/prisma/rollbacks/20261202120000_shop_applications.down.sql` and `pnpm exec prisma migrate resolve --rolled-back 20261202120000_shop_applications`. Lossy: shops not APPROVED (and their copies) are deleted, approved shops lose owner, review and profile, the journal is dropped. Promoted sellers keep their role: `role:grant reader <email> --allow-downgrade` if needed.
+- No feature flag; nothing to clean by hand beyond the above.
