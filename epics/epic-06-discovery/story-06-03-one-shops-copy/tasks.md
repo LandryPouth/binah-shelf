@@ -29,6 +29,9 @@ in-progress
 - Tests: `apps/api/src/catalog/book-page.spec.ts`, `apps/api/test/books.e2e-spec.ts` (extended), `apps/web/__tests__/book-page.test.tsx` (rewritten), `apps/web/__tests__/books-client.test.ts`.
 - `cdt` (dev DB clone `binah_e0603`, web 3109, API 4109): 1440 and 390 on `une-vie-de-boy` (no `listing`: redirected to Feuillets' last copy, « Si celui-ci part, 2 autres boutiques l'ont »; L'Escale sold out: struck price, « L'Escale n'en a plus. », three other shops cheapest first) and `perpetue` (empty state). The « L'exemplaire » drawer opens as a bottom drawer at 390. No console error. Two fixes from it: the details are hairline rows (a tile with one fact left an empty grey block), and the phone's cover stand is 5:4 so the title shows sooner.
 - Remaining gaps with the boards, by decision or for lack of data: no cart button, no « Me prévenir » / « Demander ce livre », no « Voir la vitrine », no rating, hours, delivery or photo count; the phone has the shell's top bar and tab bar instead of the board's back and share buttons; the price bar floats above the tab bar.
+- Review round 1 (1 P2, 5 P3), all fixed: P5 counted per shop (`sameShopCopy` added; unit and e2e cases); the rail cached 60 s per rayon and time-limited (e2e: one read for two books, a stopped read leaves the rail out); « Librairie · » dropped; short « Résumé » row value; unused `headingLevel` removed; the canonical redirect keeps other parameters.
+
+- cdt round 1 (390, clone): a sold-out « Bon état » copy at Page 237 beside its « Neuf » one shows « Cet exemplaire est épuisé. » and the link to the Neuf copy at 4 500 F, no other shop; no console error.
 
 ### Rollback Notes
 

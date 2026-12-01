@@ -38,6 +38,10 @@ Validation focus:
 - **The price bar** (`GlassBar`, no button before epic 07): on the phone it floats above the tab bar and leaves with it when the footer comes; on desktop it is sticky at the foot of the column (board Livre `.buybar`). A sold-out copy strikes the price and says « Épuisé » (`data-purchase="disabled"`).
 - **Breadcrumb links are searches**: the shop → `/search?store=<slug>` (the 06-02 filter), the rayon → `/search?rayon=<rayon>`; the shop page does not exist before epic 03.
 - **« Voir la vitrine » is hidden until the shop page exists** (decision of the human, 01/12/2026: no link to a 404, the same rule as the other epic-gated items). The « La boutique » drawer and the desktop seller block show the name, district and city only; story 03-05 adds the link to `/stores/<slug>`.
+- **The rail is cached and time-limited like the home** (review round 1): one read per rayon per 60 s in the process (one more copy than shown, so leaving out the page's own book still fills it), under the home's 2 s statement limit; a read stopped there leaves the rail out and the page still answers.
+- **No « Librairie · » in the shop drawer** (review round 1): shops have no type before epic 03 (vault rule *ui-no-fake-data*); the drawer says « district, city ».
+- **The « Résumé » row's value is a teaser** (first sentence, about 60 characters): the row is a button whose accessible name is read whole.
+- **The canonical redirect keeps the other parameters** (a shared link's `utm_*`), after `listing`.
 - **The none-left empty state** offers « Voir les livres de <author> » (a search), the board Etats' second action; « Demander ce livre » waits for epic 11.
 
 ## Test Plan

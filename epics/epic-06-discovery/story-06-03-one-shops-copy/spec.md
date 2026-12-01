@@ -9,8 +9,10 @@ The reader opens a card and sees that shop's copy, and only it: its price, its c
 - `GET /v1/books/{slug}?listing=<id>` (catalog module, public). The server decides what the page may show, never the web:
   - `listing`: the requested copy when it belongs to this book; without `listing`, or with an id that is unknown or belongs to another book, the default copy (in stock, lowest price, then oldest; else the most recently sold-out one). The response says which (`listing.id`);
   - the book reference: title, author, ISBN, rayon, language, publisher, year, format, pages, summary (fields of 06-02);
-  - `lastCopy: true` when the copy's quantity is 1, with `otherShopsCount`: the number of **other** shops that have this book in stock;
-  - when the copy is sold out (`quantity = 0`): `otherCopies`, the in-stock copies of this book in other shops (shop, district, city, condition, price, listing id), cheapest first, at most 5;
+  - quantities are the shop's, its copies of the book added up (see Decisions);
+  - `lastCopy: true` when the copy's quantity is 1 and its shop has no other copy in stock, with `otherShopsCount`: the number of **other** shops that have this book in stock;
+  - when the copy is sold out and its shop has another copy in stock: `sameShopCopy` (that copy) and no other shop;
+  - when the shop has none left: `otherCopies`, the in-stock copies of this book in other shops (shop, district, city, condition, price, listing id), cheapest first, at most 5;
   - otherwise (quantity ≥ 2): **no** other shop, count or copy in the response at all;
   - `sameRayon`: up to 8 in-stock copies of other books of the same rayon, one per book, each naming its shop (rule P5: a card is one shop's copy, never « dès X F »).
 - `/books/[slug]?listing=<id>` from boards Livre (desktop) and Livre-mobile:
@@ -29,6 +31,10 @@ The reader opens a card and sees that shop's copy, and only it: its price, its c
 Decision (confirmed by the human on 01/12/2026): before the cart exists (epic 07), the bottom `GlassBar` shows the price and the shop, and **no** « Ajouter au panier » button (no button that does nothing); epic 07 adds it.
 
 Decision (confirmed by the human on 01/12/2026): « Me prévenir s'il revient » (sold out) and « Demander ce livre » (none left) are hidden until epic 11, which builds alerts and requests; a sold-out copy shows only other shops' copies.
+
+## Decisions
+
+- **Rule P5 is read per shop, not per copy** (review round 1, 01/12/2026; RULES.md and business-rules.md P5: « autres boutiques seulement si c'est le dernier exemplaire ou s'il n'y en a plus », the brief's « dernier exemplaire chez cette boutique », « si cette boutique n'en a plus »). The shop's copies of the book are added up: `lastCopy` only when they total 1; other shops' copies only when they total 0. A copy sold out while its shop has another in stock names no other shop: the page says « Cet exemplaire est épuisé. » and links to that shop's copy in stock (its cheapest, `sameShopCopy`). Without `listing`, the default copy is already one in stock.
 
 ## Acceptance Criteria
 

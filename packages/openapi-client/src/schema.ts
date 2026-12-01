@@ -430,6 +430,19 @@ export interface components {
              */
             priceXaf: number;
         };
+        SameShopCopyDto: {
+            /**
+             * Format: uuid
+             * @description `/books/{slug}?listing={listingId}` opens this copy
+             */
+            listingId: string;
+            condition: components["schemas"]["BookCondition"];
+            /**
+             * @description Price in whole CFA francs (XAF)
+             * @example 7500
+             */
+            priceXaf: number;
+        };
         SearchBookDto: {
             /** @example une-vie-de-boy */
             slug: string;
@@ -490,15 +503,17 @@ export interface components {
             summary: string | null;
             /** @description null: no shop has ever listed the book */
             listing: components["schemas"]["ListingDto"] | null;
-            /** @description The copy shown is its shop's last one (quantity 1) */
+            /** @description The copy shown is the last copy of the book at its shop (the shop's copies add up to 1) */
             lastCopy: boolean;
             /**
              * @description Only when `lastCopy`: how many OTHER shops have the book in stock
              * @example 2
              */
             otherShopsCount?: number;
-            /** @description Only when the copy shown is sold out: other shops' copies in stock, cheapest first, at most 5 */
+            /** @description Only when the shop has none left: other shops' copies in stock, cheapest first, at most 5 */
             otherCopies?: components["schemas"]["OtherCopyDto"][];
+            /** @description Only when the copy shown is sold out and its shop has another copy of the book in stock: that one (its cheapest) */
+            sameShopCopy?: components["schemas"]["SameShopCopyDto"];
             /** @description Copies in stock of other books of the same rayon, one per book (its cheapest), each naming its shop; at most 8 */
             sameRayon: components["schemas"]["SearchItemDto"][];
         };

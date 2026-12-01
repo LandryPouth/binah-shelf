@@ -4,13 +4,20 @@ import type { BookCondition, City, Rayon } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { chosenCopy, whatThePageMayShow } from './book-page.js';
 import { type BookPageDto, SAME_RAYON_MAX } from './book-page.dto.js';
-import { COPIES_WITH_BOOKS, type CopyRow, toItem } from './home.service.js';
+import { COPIES_WITH_BOOKS, type CopyRow, HOME_MAX_AGE_S, HOME_STATEMENT_TIMEOUT_MS, toItem } from './home.service.js';
 import { type BookCopy, bookCopies } from './in-stock-copies.js';
 import type { SearchItemDto } from './search.dto.js';
-import { allowedPhotoUrl } from './search.service.js';
+import { allowedPhotoUrl, stoppedByTimeout } from './search.service.js';
 
 @Injectable()
 export class BooksService {
+  /** Longest the rail's read may run (the home's limit); overridable by a test. */
+  statementTimeoutMs = HOME_STATEMENT_TIMEOUT_MS;
+  /** How long a rayon's rail is reused in this process (the home's 60 s); overridable by a test. */
+  railMaxAgeMs = HOME_MAX_AGE_S * 1000;
+
+  private rails = new Map<Rayon, { until: number; value: Promise<SearchItemDto[]> }>();
+
   constructor(private readonly prisma: PrismaService) {}
 
   /**
@@ -39,10 +46,10 @@ export class BooksService {
     });
     if (!book) return null;
     const { id: bookId, ...reference } = book;
-    const [copies, sameRayon] = await Promise.all([this.copies(bookId), this.sameRayon(bookId, book.rayon)]);
+    const [copies, sameRayon] = await Promise.all([this.copies(bookId), this.sameRayon(book.slug, book.rayon)]);
     const copy = chosenCopy(copies, listingId);
     if (!copy) return { ...reference, listing: null, lastCopy: false, sameRayon };
-    const { otherCopies, ...rule } = whatThePageMayShow(copy, copies);
+    const { otherCopies, sameShopCopy, ...rule } = whatThePageMayShow(copy, copies);
     return {
       ...reference,
       listing: {
@@ -56,6 +63,9 @@ export class BooksService {
       ...rule,
       ...(otherCopies
         ? { otherCopies: otherCopies.map((c) => ({ listingId: c.id, store: c.store, condition: c.condition, priceXaf: c.priceXaf })) }
+        : {}),
+      ...(sameShopCopy
+        ? { sameShopCopy: { listingId: sameShopCopy.id, condition: sameShopCopy.condition, priceXaf: sameShopCopy.priceXaf } }
         : {}),
       sameRayon,
     };
@@ -78,20 +88,55 @@ export class BooksService {
   }
 
   /**
-   * « Du même rayon »: other books of `rayon` in stock, one copy each (its cheapest, then the
-   * oldest), each naming its shop (rule P5); the newest of those copies first, at most 8.
+   * « Du même rayon » for the book `slug`: the rayon's rail without this book, at most 8. The
+   * rail is the same for every book of the rayon, so it is read once per 60 s per rayon (a burst
+   * of book pages costs the database one read), under the home's time limit. A read stopped at
+   * that limit leaves the rail out (the page itself still answers); a failed read is not kept.
    */
-  private async sameRayon(bookId: string, rayon: Rayon): Promise<SearchItemDto[]> {
-    const rows = await this.prisma.$queryRaw<CopyRow[]>(Prisma.sql`
+  private async sameRayon(slug: string, rayon: Rayon): Promise<SearchItemDto[]> {
+    const now = Date.now();
+    let memo = this.rails.get(rayon);
+    if (!memo || now >= memo.until) {
+      const value = this.readRail(rayon);
+      const fresh = { until: now + this.railMaxAgeMs, value };
+      memo = fresh;
+      this.rails.set(rayon, fresh);
+      value.catch(() => {
+        if (this.rails.get(rayon) === fresh) this.rails.delete(rayon);
+      });
+    }
+    try {
+      return (await memo.value).filter((item) => item.book.slug !== slug).slice(0, SAME_RAYON_MAX);
+    } catch (error) {
+      if (stoppedByTimeout(error)) return [];
+      throw error;
+    }
+  }
+
+  /**
+   * Books of `rayon` in stock, one copy each (its cheapest, then the oldest), each naming its
+   * shop (rule P5); the newest of those copies first. One more than the rail shows, so leaving
+   * out the page's own book still fills it.
+   */
+  private async readRail(rayon: Rayon): Promise<SearchItemDto[]> {
+    // The limit and the read in one transaction (`SET LOCAL` lasts until its end), sent as a batch.
+    const [, rows] = await this.prisma.$transaction([
+      this.prisma.$executeRaw`SELECT set_config('statement_timeout', ${String(this.statementTimeoutMs)}, true)`,
+      this.railQuery(rayon),
+    ]);
+    return rows.map(toItem);
+  }
+
+  private railQuery(rayon: Rayon) {
+    return this.prisma.$queryRaw<CopyRow[]>(Prisma.sql`
       SELECT * FROM (
         SELECT DISTINCT ON (copies."bookId") copies.*
         FROM (${COPIES_WITH_BOOKS}) copies
         JOIN "Book" rb ON rb."id" = copies."bookId"
-        WHERE rb."rayon" = ${rayon}::"Rayon" AND copies."bookId" <> ${bookId}::uuid
+        WHERE rb."rayon" = ${rayon}::"Rayon"
         ORDER BY copies."bookId", copies."priceXaf", copies."createdAt", copies."listingId"
       ) cheapest
       ORDER BY "createdAt" DESC, "listingId" DESC
-      LIMIT ${SAME_RAYON_MAX}`);
-    return rows.map(toItem);
+      LIMIT ${SAME_RAYON_MAX + 1}`);
   }
 }

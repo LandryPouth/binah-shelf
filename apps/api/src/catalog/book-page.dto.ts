@@ -30,10 +30,17 @@ export class OtherCopyDto {
   @ApiProperty({ description: 'Price in whole CFA francs (XAF)', example: 4500 }) priceXaf: number;
 }
 
+/** The shop's copy in stock, offered when the copy shown is sold out there (rule P5: the same shop, never another). */
+export class SameShopCopyDto {
+  @ApiProperty({ format: 'uuid', description: '`/books/{slug}?listing={listingId}` opens this copy' }) listingId: string;
+  @ApiProperty({ enum: BookCondition, enumName: 'BookCondition' }) condition: BookCondition;
+  @ApiProperty({ description: 'Price in whole CFA francs (XAF)', example: 7500 }) priceXaf: number;
+}
+
 /**
  * What the book page may show: the book reference, the one copy it shows, and only what
- * rule P5 lets it say of other shops. With 2 or more in stock, neither `otherShopsCount`
- * nor `otherCopies` is in the response.
+ * rule P5 lets it say of other shops, counted per shop (its copies of the book added up). With
+ * 2 or more in stock at the shop, neither `otherShopsCount` nor `otherCopies` is in the response.
  */
 export class BookPageDto {
   @ApiProperty({ example: 'les-impatientes' }) slug: string;
@@ -49,15 +56,20 @@ export class BookPageDto {
   @ApiProperty({ type: String, nullable: true }) summary: string | null;
   @ApiProperty({ type: ListingDto, nullable: true, description: 'null: no shop has ever listed the book' })
   listing: ListingDto | null;
-  @ApiProperty({ description: 'The copy shown is its shop\'s last one (quantity 1)' }) lastCopy: boolean;
+  @ApiProperty({ description: 'The copy shown is the last copy of the book at its shop (the shop\'s copies add up to 1)' }) lastCopy: boolean;
   @ApiPropertyOptional({ description: 'Only when `lastCopy`: how many OTHER shops have the book in stock', example: 2 })
   otherShopsCount?: number;
   @ApiPropertyOptional({
     type: [OtherCopyDto],
     maxItems: OTHER_COPIES_MAX,
-    description: `Only when the copy shown is sold out: other shops' copies in stock, cheapest first, at most ${OTHER_COPIES_MAX}`,
+    description: `Only when the shop has none left: other shops' copies in stock, cheapest first, at most ${OTHER_COPIES_MAX}`,
   })
   otherCopies?: OtherCopyDto[];
+  @ApiPropertyOptional({
+    type: SameShopCopyDto,
+    description: "Only when the copy shown is sold out and its shop has another copy of the book in stock: that one (its cheapest)",
+  })
+  sameShopCopy?: SameShopCopyDto;
   @ApiProperty({
     type: [SearchItemDto],
     maxItems: SAME_RAYON_MAX,

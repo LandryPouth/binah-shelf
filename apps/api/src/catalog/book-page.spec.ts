@@ -31,7 +31,6 @@ describe('whatThePageMayShow (rule P5)', () => {
       copy({ storeId: 'b' }),
       copy({ storeId: 'b', quantity: 2 }), // the same other shop twice: one shop
       copy({ storeId: 'c' }),
-      copy({ storeId: 'a', quantity: 5 }), // this shop's other copy (used, new): not another shop
       copy({ storeId: 'd', quantity: 0 }), // sold out there: does not have it
     ];
     expect(whatThePageMayShow(shown, others)).toEqual({ lastCopy: true, otherShopsCount: 2 });
@@ -47,9 +46,9 @@ describe('whatThePageMayShow (rule P5)', () => {
     const cheap = copy({ storeId: 'c', priceXaf: 3800 });
     const middleOld = copy({ storeId: 'd', priceXaf: 4500, createdAt: new Date('2025-06-01') });
     const middleNew = copy({ storeId: 'e', priceXaf: 4500, createdAt: new Date('2026-06-01') });
-    const sameShop = copy({ storeId: 'a', priceXaf: 1000, quantity: 2 });
+    const sameShopSoldOut = copy({ storeId: 'a', priceXaf: 1000, quantity: 0 });
     const soldOutElsewhere = copy({ storeId: 'f', priceXaf: 1000, quantity: 0 });
-    const page = whatThePageMayShow(shown, [dear, sameShop, middleNew, cheap, soldOutElsewhere, middleOld]);
+    const page = whatThePageMayShow(shown, [dear, sameShopSoldOut, middleNew, cheap, soldOutElsewhere, middleOld]);
     expect(page.lastCopy).toBe(false);
     expect(page).not.toHaveProperty('otherShopsCount');
     expect(page.otherCopies?.map((c) => c.id)).toEqual([cheap.id, middleOld.id, middleNew.id, dear.id]);
@@ -60,6 +59,26 @@ describe('whatThePageMayShow (rule P5)', () => {
     const page = whatThePageMayShow(copy({ storeId: 'a', quantity: 0 }), others);
     expect(page.otherCopies).toHaveLength(OTHER_COPIES_MAX);
     expect(page.otherCopies?.[0]?.priceXaf).toBe(1000);
+  });
+
+  it('the shop still has another copy: no last copy, no other shop (P5 is per shop)', () => {
+    const shown = copy({ storeId: 'a', quantity: 1 });
+    const sameShop = copy({ storeId: 'a', quantity: 4 });
+    const page = whatThePageMayShow(shown, [shown, sameShop, copy({ storeId: 'b' })]);
+    expect(page).toEqual({ lastCopy: false });
+  });
+
+  it('two copies at one each in the same shop: not the last copy', () => {
+    const shown = copy({ storeId: 'a', quantity: 1 });
+    expect(whatThePageMayShow(shown, [copy({ storeId: 'a', quantity: 1 }), copy({ storeId: 'b' })])).toEqual({ lastCopy: false });
+  });
+
+  it('this copy sold out, its shop has another: that copy, the cheapest, and no other shop', () => {
+    const shown = copy({ storeId: 'a', quantity: 0 });
+    const dear = copy({ storeId: 'a', quantity: 3, priceXaf: 9000 });
+    const cheap = copy({ storeId: 'a', quantity: 1, priceXaf: 6000 });
+    const page = whatThePageMayShow(shown, [shown, dear, cheap, copy({ storeId: 'b', priceXaf: 100 })]);
+    expect(page).toEqual({ lastCopy: false, sameShopCopy: cheap });
   });
 
   it('sold out with none left anywhere lists nothing', () => {

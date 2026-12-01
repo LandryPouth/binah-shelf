@@ -6,7 +6,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import messages from "../messages/fr.json";
 
 const getBookPage = vi.fn();
-vi.mock("@/lib/books", () => ({ getBookPage: (slug: string, listing: string | undefined) => getBookPage(slug, listing) }));
+vi.mock("@/lib/books", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/books")>()),
+  getBookPage: (slug: string, listing: string | undefined) => getBookPage(slug, listing),
+}));
 
 const notFound = vi.fn(() => {
   throw new Error("NEXT_NOT_FOUND");
@@ -64,11 +67,11 @@ const withListing = (over: Partial<NonNullable<BookPageData["listing"]>>, page: 
 });
 
 /** `listing`: the address's `?listing=` (null: none). */
-async function renderPage(book: BookPageData | null, listing: string | string[] | null = ID) {
+async function renderPage(book: BookPageData | null, listing: string | string[] | null = ID, extra: Record<string, string> = {}) {
   getBookPage.mockResolvedValue(book);
   const element = await BookPage({
     params: Promise.resolve({ slug: "les-impatientes" }),
-    searchParams: Promise.resolve(listing === null ? {} : { listing }),
+    searchParams: Promise.resolve(listing === null ? { ...extra } : { listing, ...extra }),
   });
   return render(
     <NextIntlClientProvider locale="fr" messages={messages}>
@@ -135,6 +138,12 @@ describe("/books/[slug]", () => {
       await expect(renderPage(seeded, [ID, ID])).rejects.toThrow(`NEXT_REDIRECT /books/les-impatientes?listing=${ID}`);
     });
 
+    it("keeps the address's other parameters", async () => {
+      await expect(renderPage(seeded, null, { utm_source: "whatsapp" })).rejects.toThrow(
+        `NEXT_REDIRECT /books/les-impatientes?listing=${ID}&utm_source=whatsapp`,
+      );
+    });
+
     it("with the listing shown, it stays", async () => {
       await renderPage(seeded, ID);
       expect(redirect).not.toHaveBeenCalled();
@@ -181,6 +190,21 @@ describe("/books/[slug]", () => {
       expect(within(links[0]!).getByText("Akwa, Douala")).toBeInTheDocument();
     });
 
+    it("sold out here but the shop has another copy: that copy, and no other shop", async () => {
+      const otherId = "44444444-4444-4444-8444-444444444444";
+      await renderPage(withListing({ quantity: 0, condition: "VERY_GOOD" }, { sameShopCopy: { listingId: otherId, condition: "NEW", priceXaf: 9000 } }));
+      expect(screen.getByText("Cet exemplaire est épuisé.")).toBeInTheDocument();
+      expect(screen.queryByText("Page 237 n'en a plus.")).toBeNull();
+      const link = document.querySelector("[data-slot=same-shop-copy]") as HTMLAnchorElement;
+      expect(link).toHaveAttribute("href", `/books/les-impatientes?listing=${otherId}`);
+      expect(within(link).getByText("Page 237 en a un autre :")).toBeInTheDocument();
+      expect(within(link).getByText("Neuf")).toBeInTheDocument();
+      expect(within(link).getByText(`9${NBSP}000${NBSP}F →`, { normalizer: (t) => t })).toBeInTheDocument();
+      expect(screen.queryByRole("region", { name: "D'autres boutiques l'ont" })).toBeNull();
+      expect(screen.queryByText(/Plus aucune boutique/)).toBeNull();
+      expect(document.querySelector("[data-slot=glass-bar]")).toHaveAttribute("data-purchase", "disabled");
+    });
+
     it("sold out with none left anywhere shows the empty state", async () => {
       await renderPage(withListing({ quantity: 0 }, { otherCopies: [] }));
       expect(screen.getByRole("heading", { name: "Plus aucune boutique ne l'a pour l'instant." })).toBeInTheDocument();
@@ -206,10 +230,18 @@ describe("/books/[slug]", () => {
     view.unmount();
 
     ({ drawer, view } = await open(/La boutique/, "Page 237"));
-    expect(within(drawer).getByText("Librairie · Bastos, Yaoundé")).toBeInTheDocument();
+    expect(within(drawer).getByText("Bastos, Yaoundé")).toBeInTheDocument();
+    // No shop type before shops have one (epic 03): never « Librairie » for every shop.
+    expect(within(drawer).queryByText(/Librairie/)).toBeNull();
     // No link to the shop's page before it exists (story 03-05): never a link to a 404.
     expect(screen.queryByText("Voir la vitrine")).toBeNull();
     view.unmount();
+
+    // The row is a button: its name is a short teaser, never the whole summary.
+    const view3 = await renderPage(seeded);
+    const row = within(view3.container.querySelector("[data-slot=book-rows]") as HTMLElement).getByRole("button", { name: /Résumé/ });
+    expect(row).toHaveAccessibleName(/^Résumé\s?Trois femmes du Sahel, trois destins liés par le mariage…$/);
+    view3.unmount();
 
     ({ drawer } = await open(/Résumé/, "Résumé"));
     expect(within(drawer).getByText(seeded.summary!)).toBeInTheDocument();

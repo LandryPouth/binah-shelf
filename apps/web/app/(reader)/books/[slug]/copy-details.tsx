@@ -3,7 +3,6 @@ import { cn } from "@binah/ui/lib/utils";
 import { useTranslations } from "next-intl";
 import { conditionTone } from "@/components/catalog/listing-card";
 
-
 /** The condition as a small pill. */
 export function ConditionTag({ condition, className }: { condition: BookCondition; className?: string }) {
   const t = useTranslations("book");
@@ -77,14 +76,13 @@ export function BookDetailsList({ book, layout }: { book: BookPage; layout: "gri
 }
 
 /** « Ce que veut dire « Neuf » », and its explanation. */
-export function ConditionMeaning({ condition, headingLevel = 2 }: { condition: BookCondition; headingLevel?: 2 | 3 }) {
+export function ConditionMeaning({ condition }: { condition: BookCondition }) {
   const t = useTranslations("book");
-  const Heading = headingLevel === 2 ? "h2" : "h3";
   return (
     <div data-slot="condition-meaning">
-      <Heading className="font-serif text-[28px] leading-tight text-ink desktop:text-[34px]">
+      <h2 className="font-serif text-[28px] leading-tight text-ink desktop:text-[34px]">
         {t("conditionMeaning", { condition: t(`conditions.${condition}`) })}
-      </Heading>
+      </h2>
       <p className="mt-2.5 max-w-[600px] text-ink-2">{t(`conditionText.${condition}`)}</p>
     </div>
   );

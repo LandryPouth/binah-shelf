@@ -1134,6 +1134,33 @@
           "priceXaf"
         ]
       },
+      "SameShopCopyDto": {
+        "type": "object",
+        "properties": {
+          "listingId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "`/books/{slug}?listing={listingId}` opens this copy"
+          },
+          "condition": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookCondition"
+              }
+            ]
+          },
+          "priceXaf": {
+            "type": "number",
+            "description": "Price in whole CFA francs (XAF)",
+            "example": 7500
+          }
+        },
+        "required": [
+          "listingId",
+          "condition",
+          "priceXaf"
+        ]
+      },
       "SearchBookDto": {
         "type": "object",
         "properties": {
@@ -1290,7 +1317,7 @@
           },
           "lastCopy": {
             "type": "boolean",
-            "description": "The copy shown is its shop's last one (quantity 1)"
+            "description": "The copy shown is the last copy of the book at its shop (the shop's copies add up to 1)"
           },
           "otherShopsCount": {
             "type": "number",
@@ -1299,11 +1326,19 @@
           },
           "otherCopies": {
             "maxItems": 5,
-            "description": "Only when the copy shown is sold out: other shops' copies in stock, cheapest first, at most 5",
+            "description": "Only when the shop has none left: other shops' copies in stock, cheapest first, at most 5",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/OtherCopyDto"
             }
+          },
+          "sameShopCopy": {
+            "description": "Only when the copy shown is sold out and its shop has another copy of the book in stock: that one (its cheapest)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SameShopCopyDto"
+              }
+            ]
           },
           "sameRayon": {
             "maxItems": 8,

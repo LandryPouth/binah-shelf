@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createApiClient, type BookPage } from "@binah/openapi-client";
-import { getBookPage } from "@/lib/books";
+import { canonicalBookHref, getBookPage, teaser } from "@/lib/books";
 
 function clientAnswering(status: number, body: unknown, seen: string[] = []) {
   const fetch = async (input: URL | RequestInfo) => {
@@ -59,5 +59,30 @@ describe("getBookPage", () => {
 
   it("throws on any other failure, naming the status", async () => {
     await expect(getBookPage("x", undefined, clientAnswering(500, { message: "boom" }))).rejects.toThrow(/status 500/);
+  });
+});
+
+describe("canonicalBookHref", () => {
+  it("names the copy shown first, keeps the other parameters, drops the old listing", () => {
+    expect(canonicalBookHref("les-impatientes", "abc", { listing: ["x", "y"], utm_source: "wa", tag: ["a", "b"] })).toBe(
+      "/books/les-impatientes?listing=abc&utm_source=wa&tag=a&tag=b",
+    );
+  });
+
+  it("no copy at all: no listing", () => {
+    expect(canonicalBookHref("les-impatientes", undefined, { listing: "x" })).toBe("/books/les-impatientes");
+  });
+});
+
+describe("teaser", () => {
+  it("keeps a short first sentence whole", () => {
+    expect(teaser("Un roman court. Puis une suite.")).toBe("Un roman court.");
+    expect(teaser("Ramla, Hindou et Safira : trois femmes du Sahel")).toBe("Ramla, Hindou et Safira");
+  });
+
+  it("cuts a long one at a word, with an ellipsis", () => {
+    const text = teaser("Trois femmes du Sahel, trois destins liés par le mariage forcé et la polygamie.");
+    expect(text).toBe("Trois femmes du Sahel, trois destins liés par le mariage…");
+    expect(text.length).toBeLessThanOrEqual(61);
   });
 });

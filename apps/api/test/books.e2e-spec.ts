@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
+import { BooksService } from '../src/catalog/books.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
 describe('GET /v1/books/:slug', () => {
@@ -98,9 +99,14 @@ describe('GET /v1/books/:slug', () => {
 
     beforeEach(() => {
       created = { bookIds: [], storeIds: [] };
+      // Each test reads its own fixtures' rail: no rail kept from the one before.
+      const books = app.get(BooksService);
+      books.railMaxAgeMs = 0;
+      (books as unknown as { rails: Map<unknown, unknown> }).rails.clear();
     });
 
     afterEach(async () => {
+      app.get(BooksService).railMaxAgeMs = 60_000;
       const prisma = app.get(PrismaService);
       await prisma.listing.deleteMany({ where: { bookId: { in: created.bookIds } } });
       await prisma.book.deleteMany({ where: { id: { in: created.bookIds } } });
@@ -145,7 +151,7 @@ describe('GET /v1/books/:slug', () => {
     it('last copy counts the other shops, lists none', async () => {
       const f = await fixture('e2e-p5-last', [
         ['shown', 'a', 5000, 1],
-        ['sameShop', 'a', 9000, 4],
+        ['sameShopOut', 'a', 9000, 0],
         ['b', 'b', 4000, 2],
         ['c', 'c', 3000, 1],
         ['soldOut', 'd', 3000, 0],
@@ -159,7 +165,7 @@ describe('GET /v1/books/:slug', () => {
     it("sold out lists the other shops' copies, cheapest first", async () => {
       const f = await fixture('e2e-p5-out', [
         ['shown', 'a', 5000, 0],
-        ['sameShop', 'a', 1000, 3],
+        ['sameShopOut', 'a', 1000, 0],
         ['dear', 'b', 7800, 2],
         ['cheap', 'c', 3800, 1],
         ['middle', 'd', 4500, 1],
@@ -173,6 +179,31 @@ describe('GET /v1/books/:slug', () => {
         { listingId: f.listings.middle, store: { slug: `${f.slug}-d`, name: 'Boutique d', district: 'Bastos', city: 'DOUALA' }, condition: 'GOOD', priceXaf: 4500 },
         { listingId: f.listings.dear, store: { slug: `${f.slug}-b`, name: 'Boutique b', district: 'Bastos', city: 'DOUALA' }, condition: 'GOOD', priceXaf: 7800 },
       ]);
+    });
+
+    it('P5 is per shop: a copy at 1 beside the same shop\'s other copy in stock is not the last one', async () => {
+      const f = await fixture('e2e-p5-shop-last', [['shown', 'a', 5000, 1], ['sameShop', 'a', 9000, 4], ['b', 'b', 4000, 2]]);
+      const res = await get(f.slug, `?listing=${f.listings.shown}`);
+      expect(res.body.lastCopy).toBe(false);
+      expect(res.body).not.toHaveProperty('otherShopsCount');
+      expect(res.body).not.toHaveProperty('otherCopies');
+      expect(res.body).not.toHaveProperty('sameShopCopy');
+    });
+
+    it('P5 is per shop: a sold-out copy points to its shop\'s copy in stock, never to other shops', async () => {
+      const f = await fixture('e2e-p5-shop-out', [
+        ['shown', 'a', 5000, 0],
+        ['dear', 'a', 9000, 3],
+        ['cheap', 'a', 6000, 1],
+        ['b', 'b', 1000, 2],
+      ]);
+      const res = await get(f.slug, `?listing=${f.listings.shown}`);
+      expect(res.body.listing).toMatchObject({ id: f.listings.shown, quantity: 0 });
+      expect(res.body.lastCopy).toBe(false);
+      expect(res.body.sameShopCopy).toEqual({ listingId: f.listings.cheap, condition: 'GOOD', priceXaf: 6000 });
+      expect(res.body).not.toHaveProperty('otherShopsCount');
+      expect(res.body).not.toHaveProperty('otherCopies');
+      expect(JSON.stringify(res.body)).not.toContain('Boutique b');
     });
 
     it('sold out with none left anywhere: an empty list', async () => {
@@ -201,6 +232,45 @@ describe('GET /v1/books/:slug', () => {
       expect(ofG).toHaveLength(1);
       expect(ofG[0]).toMatchObject({ listingId: g.listings.cheap, store: { name: 'Boutique b' }, priceXaf: 3000 });
       expect(new Set(items.map((i) => i.book.slug)).size).toBe(items.length);
+    });
+
+    it('the rail is read once per rayon for 60 s, whatever the book', async () => {
+      const books = app.get(BooksService);
+      books.railMaxAgeMs = 60_000;
+      const f = await fixture('e2e-p5-rail-a', [['x', 'a', 5000, 2]]);
+      const g = await fixture('e2e-p5-rail-b', [['y', 'b', 4000, 2]]);
+      const read = vi.spyOn(books as unknown as { readRail: () => unknown }, 'readRail');
+      try {
+        const first = await get(f.slug);
+        const second = await get(g.slug);
+        expect(read).toHaveBeenCalledOnce();
+        // The same rail, each page leaving its own book out.
+        expect(first.body.sameRayon.some((i: { book: { slug: string } }) => i.book.slug === g.slug)).toBe(true);
+        expect(second.body.sameRayon.some((i: { book: { slug: string } }) => i.book.slug === f.slug)).toBe(true);
+        expect(second.body.sameRayon.some((i: { book: { slug: string } }) => i.book.slug === g.slug)).toBe(false);
+      } finally {
+        read.mockRestore();
+      }
+    });
+
+    it('a rail stopped at its time limit is left out; the page still answers', async () => {
+      const books = app.get(BooksService);
+      const prisma = app.get(PrismaService);
+      const f = await fixture('e2e-p5-rail-slow', [['x', 'a', 5000, 2]]);
+      const rail = books as unknown as { railQuery: () => unknown };
+      const slow = vi.spyOn(rail, 'railQuery').mockImplementation(() => prisma.$queryRaw`SELECT 1 AS "one" FROM pg_sleep(5)`);
+      const limit = books.statementTimeoutMs;
+      books.statementTimeoutMs = 200;
+      const started = performance.now();
+      try {
+        const res = await get(f.slug);
+        expect(res.body.sameRayon).toEqual([]);
+        expect(res.body.listing.id).toBe(f.listings.x);
+        expect(performance.now() - started).toBeLessThan(2500);
+      } finally {
+        slow.mockRestore();
+        books.statementTimeoutMs = limit;
+      }
     });
   });
 });

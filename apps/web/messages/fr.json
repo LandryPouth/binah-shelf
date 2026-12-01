@@ -28,6 +28,8 @@
     "lastCopyEyebrow": "Dernier exemplaire ici",
     "otherShops": "Si celui-ci part, {count, plural, one {# autre boutique l'a} other {# autres boutiques l'ont}}",
     "shopHasNone": "{shop} n'en a plus.",
+    "copySoldOut": "Cet exemplaire est épuisé.",
+    "stillHas": "{shop} en a un autre :",
     "elsewhere": {
       "eyebrow": "Ailleurs sur Binah Shelf",
       "title": "D'autres boutiques l'ont"
@@ -71,8 +73,7 @@
     },
     "sheets": {
       "close": "Fermer",
-      "understood": "Compris",
-      "shopKind": "Librairie · {district}, {city}"
+      "understood": "Compris"
     },
     "sameRayon": {
       "title": "Du même rayon",

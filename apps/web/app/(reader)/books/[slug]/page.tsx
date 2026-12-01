@@ -10,8 +10,8 @@ import { notFound, redirect } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { ListingCard } from "@/components/catalog/listing-card";
 import { SectionHead } from "@/components/home/section-head";
-import { getBookPage } from "@/lib/books";
-import { listingHref, NO_SEARCH_FILTERS, searchAddressHref } from "@/lib/search";
+import { canonicalBookHref, getBookPage, teaser } from "@/lib/books";
+import { NO_SEARCH_FILTERS, searchAddressHref } from "@/lib/search";
 import { BookSheets } from "./book-sheets";
 import { BookDetailsList, ConditionMeaning, ConditionTag, useLanguageName } from "./copy-details";
 import { LastCopyLine, OtherCopies, SoldOutLine, useWhere } from "./other-copies";
@@ -25,15 +25,16 @@ type Props = {
  * One shop's copy (story 06-03, boards Livre and Livre-mobile). The API decides which copy
  * and what the page may say of other shops (rule P5); the page shows exactly that. The
  * address is canonical: it always names the copy shown (`?listing=`), so a stale, foreign or
- * malformed one is replaced by the API's choice.
+ * malformed one is replaced by the API's choice (other parameters kept).
  */
 export default async function BookPage({ params, searchParams }: Props) {
   const { slug } = await params;
-  const { listing: requested } = await searchParams;
+  const query = await searchParams;
+  const requested = query.listing;
   const book = await getBookPage(slug, Array.isArray(requested) ? requested[0] : requested);
   if (!book) notFound();
   const shown = book.listing?.id;
-  if (requested !== shown) redirect(shown ? listingHref(book.slug, shown) : `/books/${encodeURIComponent(book.slug)}`);
+  if (requested !== shown) redirect(canonicalBookHref(book.slug, shown, query));
   return <BookView book={book} />;
 }
 
@@ -95,7 +96,7 @@ function BookView({ book }: { book: BookPageData }) {
                 <StockLine quantity={listing.quantity} />
               </div>
               <LastCopyLine book={book} />
-              {listing.quantity === 0 ? <SoldOutLine shop={listing.store.name} /> : null}
+              {listing.quantity === 0 ? <SoldOutLine book={book} /> : null}
 
               <BookSheets
                 closeLabel={t("sheets.close")}
@@ -114,14 +115,14 @@ function BookView({ book }: { book: BookPageData }) {
                     label: t("rows.shop"),
                     value: `${listing.store.name} · ${listing.store.district}`,
                     title: listing.store.name,
-                    description: t("sheets.shopKind", { district: listing.store.district, city: tFilters(`cities.${listing.store.city}`) }),
+                    description: where(listing.store),
                   },
                   ...(book.summary
                     ? [
                         {
                           key: "summary",
                           label: t("rows.summary"),
-                          value: book.summary,
+                          value: teaser(book.summary),
                           title: t("rows.summary"),
                           children: <p className="text-[15px] leading-relaxed text-ink">{book.summary}</p>,
                         },

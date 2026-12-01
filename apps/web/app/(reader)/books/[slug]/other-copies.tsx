@@ -31,17 +31,36 @@ export function LastCopyLine({ book }: { book: BookPage }) {
   );
 }
 
-/** A sold-out copy: « Page 237 n'en a plus. », said once, quietly, where the price stands. */
-export function SoldOutLine({ shop }: { shop: string }) {
+/**
+ * A sold-out copy, said once, quietly, where the price stands. Its shop has none left: « Page 237
+ * n'en a plus. ». Its shop still has another copy (rule P5 is per shop): « Cet exemplaire est
+ * épuisé. » and that copy, one tap away; no other shop is named.
+ */
+export function SoldOutLine({ book }: { book: BookPage }) {
   const t = useTranslations("book");
+  const shop = book.listing!.store.name;
+  const other = book.sameShopCopy;
   return (
-    <p data-slot="sold-out" className="mt-4 flex items-start gap-2.5 rounded-field bg-accent-soft px-4 py-3 text-[15px] text-accent-deep">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true" className="mt-0.5 flex-none">
-        <circle cx="12" cy="12" r="9" />
-        <path d="M12 8v5M12 16h.01" />
-      </svg>
-      <b className="font-semibold">{t("shopHasNone", { shop })}</b>
-    </p>
+    <div data-slot="sold-out" className="mt-4 rounded-field bg-accent-soft px-4 py-3 text-[15px] text-accent-deep">
+      <p className="flex items-start gap-2.5">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true" className="mt-0.5 flex-none">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 8v5M12 16h.01" />
+        </svg>
+        <b className="font-semibold">{other ? t("copySoldOut") : t("shopHasNone", { shop })}</b>
+      </p>
+      {other ? (
+        <Link
+          href={listingHref(book.slug, other.listingId)}
+          data-slot="same-shop-copy"
+          className={cn("mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 pl-[28px] font-medium text-accent-strong underline-offset-4 hover:underline", focusRing)}
+        >
+          <span>{t("stillHas", { shop })}</span>
+          <ConditionTag condition={other.condition} className="text-xs no-underline" />
+          <span className="font-mono text-sm">{formatXaf(other.priceXaf)} →</span>
+        </Link>
+      ) : null}
+    </div>
   );
 }
 
