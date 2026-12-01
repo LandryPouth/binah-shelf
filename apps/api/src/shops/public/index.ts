@@ -3,7 +3,7 @@
  * for `admin`, and the « approved shop » predicate, for the catalogue seam
  * (`catalog/in-stock-copies.ts`) only. Everything else is internal.
  */
-export { approvedShop } from './approved-shop.js';
+export { approvedShop, inApprovedShop } from './approved-shop.js';
 export { ShopReviewModule } from '../shop-review.module.js';
 export { ShopReviewService, SHOP_QUEUE_MAX } from '../shop-review.service.js';
 export { ReviewedShopDto, ShopApplicationListDto, ShopApplicationsQueryDto } from '../shop-review.dto.js';

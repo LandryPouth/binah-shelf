@@ -1,13 +1,14 @@
 import { Prisma } from '../generated/prisma/client.js';
-import { approvedShop } from '../shops/public/index.js';
+import { approvedShop, inApprovedShop } from '../shops/public/index.js';
 
 /*
  * The one place the catalog (the search, the public home and the book page) reads copies and
  * shops. Listings belong to epic 04 and shops to epic 03. These fragments are the seam: the
  * search, the home and the book page call them by these names and read the columns they name,
  * nothing else of theirs. Only an approved shop exists for a visitor (story 03-01): every
- * fragment keeps the shops `approvedShop()` of `shops/public` accepts, so a pending shop's
- * copies are in no answer. No fragment knows the caller's query: each reads a CTE the caller
+ * fragment keeps the shops `approvedShop()` of `shops/public` accepts (`inApprovedShop()` in
+ * the two scans of every copy in stock, where a join on the status misled the planner), so a
+ * pending shop's copies are in no answer. No fragment knows the caller's query: each reads a CTE the caller
  * names (or the tables alone) and answers with its own columns. The in-stock rule (P3) and
  * the shop's columns are written once, below.
  *
@@ -43,8 +44,7 @@ export function inStockCopies(books: CteName, bookColumns: Prisma.Sql): Prisma.S
     SELECT l."id" AS "listingId", l."priceXaf", l."bookId", l."storeId", l."condition",
            l."createdAt", ${bookColumns}
     FROM ${books} f
-    JOIN "Listing" l ON l."bookId" = f."id" AND ${IN_STOCK}
-    JOIN "Store" s ON s."id" = l."storeId" AND ${approvedShop()}`;
+    JOIN "Listing" l ON l."bookId" = f."id" AND ${IN_STOCK} AND ${inApprovedShop(Prisma.sql`l."storeId"`)}`;
 }
 
 /** Which shops a search keeps (story 06-02): by city, by slug, or both. */
@@ -125,8 +125,8 @@ export function inStockCopyDetails(): Prisma.Sql {
     SELECT l."id" AS "listingId", l."bookId", l."createdAt", l."priceXaf",
            l."condition", l."photoUrl", ${STORE_COLUMNS}
     FROM "Listing" l
-    JOIN "Store" s ON s."id" = l."storeId" AND ${approvedShop()}
-    WHERE ${IN_STOCK}`;
+    JOIN "Store" s ON s."id" = l."storeId"
+    WHERE ${IN_STOCK} AND ${inApprovedShop(Prisma.sql`l."storeId"`)}`;
 }
 
 /**
