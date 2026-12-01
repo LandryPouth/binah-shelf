@@ -568,7 +568,11 @@ describe('GET /v1/search', () => {
       });
       expect(listings).toHaveLength(res.items.length);
       expect(listings.every((l) => l.book.rayon === 'SCOLAIRE' && l.quantity > 0)).toBe(true);
-      expect(res.items.map((i) => i.book.slug)).toContain(`${PREFIX}zephyrin-deux`);
+      // The first page may hold only perf books (they share the rayon): find the seed's book with a
+      // second filter, still without words. Its sold-out copy stays out.
+      const inShop = await find({ rayon: 'SCOLAIRE', store: yaounde.slug });
+      expect(inShop.query).toBeNull();
+      expect(inShop.items.map((i) => [i.book.slug, i.priceXaf])).toEqual([[`${PREFIX}zephyrin-deux`, 2800]]);
       // Every copy in stock of every school book, the seed's included.
       const inStock = await prisma.listing.count({ where: { quantity: { gt: 0 }, book: { rayon: 'SCOLAIRE' } } });
       expect(res.total).toBe(inStock);
