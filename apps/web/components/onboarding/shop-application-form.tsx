@@ -5,7 +5,7 @@ import { Button } from "@binah/ui/components/button";
 import { ToggleGroup, ToggleGroupItem } from "@binah/ui/components/toggle-group";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useId, useRef, useState } from "react";
 import { TextField } from "@/components/auth/fields";
 import { resendConfirmation } from "@/lib/account-emails-client";
 import { type ApplicationError, type ApplicationField, submitApplication } from "@/lib/shops-client";
@@ -31,7 +31,10 @@ export function ShopApplicationForm({ cities, emailConfirmed }: { cities: CityOp
   const [fields, setFields] = useState<Partial<Record<ApplicationField, ApplicationError>>>({});
   const [formError, setFormError] = useState<ApplicationError>();
   const [pending, setPending] = useState(false);
-  const [resent, setResent] = useState<"idle" | "sent" | "failed">("idle");
+  // Each refused send counts: its errors are announced again, even when unchanged.
+  const [attempt, setAttempt] = useState(0);
+  const [resent, setResent] = useState<"idle" | "sending" | "sent" | "failed">("idle");
+  const cityGroup = useRef<HTMLFieldSetElement>(null);
   const blocked = !emailConfirmed || formError === "emailNotConfirmed";
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -46,8 +49,17 @@ export function ShopApplicationForm({ cities, emailConfirmed }: { cities: CityOp
       router.refresh();
       return;
     }
+    setAttempt((n) => n + 1);
     setFields(outcome.fields);
     setFormError(outcome.form);
+    focusFirstInvalid(form, outcome.fields);
+  }
+
+  /** Focus moves to the first field in error, in page order: name, city (its first choice), district. */
+  function focusFirstInvalid(form: HTMLFormElement, refused: Partial<Record<ApplicationField, ApplicationError>>) {
+    if (refused.name) form.querySelector<HTMLInputElement>('[name="name"]')?.focus();
+    else if (refused.city) cityGroup.current?.querySelector<HTMLButtonElement>('[role="radio"]')?.focus();
+    else if (refused.district) form.querySelector<HTMLInputElement>('[name="district"]')?.focus();
   }
 
   /** A field the reader changes loses its error until the next send. */
@@ -63,7 +75,10 @@ export function ShopApplicationForm({ cities, emailConfirmed }: { cities: CityOp
     if (fields.city) setFields((current) => ({ ...current, city: undefined }));
   }
 
+  /** One request at a time: the button waits while it runs, so a double tap sends one link. */
   async function resend() {
+    if (resent === "sending") return;
+    setResent("sending");
     const outcome = await resendConfirmation();
     setResent(outcome.ok ? "sent" : "failed");
   }
@@ -71,7 +86,7 @@ export function ShopApplicationForm({ cities, emailConfirmed }: { cities: CityOp
   const errorId = (name: ApplicationField) => `${id}-${name}-error`;
   const fieldError = (name: ApplicationField) =>
     fields[name] ? (
-      <p id={errorId(name)} className="mt-1.5 text-[13px] text-danger">
+      <p key={attempt} id={errorId(name)} role="alert" className="mt-1.5 text-[13px] text-danger">
         {t(`errors.${fields[name]}`)}
       </p>
     ) : null;
@@ -86,11 +101,22 @@ export function ShopApplicationForm({ cities, emailConfirmed }: { cities: CityOp
               {t("resent")}
             </p>
           ) : (
-            <Button type="button" variant="outline" className="mt-3 h-11 px-4" onClick={resend}>
+            <Button
+              type="button"
+              variant="outline"
+              className="mt-3 h-11 px-4"
+              disabled={resent === "sending"}
+              aria-busy={resent === "sending" || undefined}
+              onClick={resend}
+            >
               {t("resend")}
             </Button>
           )}
-          {resent === "failed" && <p className="mt-2 text-danger">{t("errors.failed")}</p>}
+          {resent === "failed" && (
+            <p role="alert" className="mt-2 text-danger">
+              {t("errors.resendFailed")}
+            </p>
+          )}
         </div>
       )}
       <TextField
@@ -104,7 +130,7 @@ export function ShopApplicationForm({ cities, emailConfirmed }: { cities: CityOp
       >
         {fieldError("name")}
       </TextField>
-      <fieldset aria-describedby={fields.city ? errorId("city") : undefined}>
+      <fieldset ref={cityGroup} aria-describedby={fields.city ? errorId("city") : undefined}>
         <legend id={`${id}-city-legend`} className="mb-2 text-[13px] text-ink-2">
           {t("fields.city")}
         </legend>

@@ -96,7 +96,7 @@ export async function submitApplication(values: Values, send: typeof fetch = fet
   }
 }
 
-export type ApproveOutcome = { ok: true } | { ok: false; error: "notPending" | "signedOut" | "failed" };
+export type ApproveOutcome = { ok: true } | { ok: false; error: "notPending" | "ownerGone" | "signedOut" | "failed" };
 
 /** « Valider » on the guichet. `@Roles('ADMIN')` decides on the API. */
 export async function approveShop(id: string, send: typeof fetch = fetch): Promise<ApproveOutcome> {
@@ -108,8 +108,15 @@ export async function approveShop(id: string, send: typeof fetch = fetch): Promi
     );
     if (res.ok) return { ok: true };
     if (res.status === 401) return { ok: false, error: "signedOut" };
-    // Already reviewed (409), or gone (404): the list is out of date either way.
-    if (res.status === 409 || res.status === 404) return { ok: false, error: "notPending" };
+    if (res.status === 409) {
+      const body = (await res.json().catch(() => ({}))) as ApiErrorBody;
+      // The owner deleted their account: nothing was approved, and the admin is told why.
+      if (body.error?.code === "OWNER_GONE") return { ok: false, error: "ownerGone" };
+      // Already reviewed (`NOT_PENDING`): the list is out of date.
+      return { ok: false, error: "notPending" };
+    }
+    // Gone (404): the list is out of date too.
+    if (res.status === 404) return { ok: false, error: "notPending" };
     return { ok: false, error: "failed" };
   } catch {
     return { ok: false, error: "failed" };

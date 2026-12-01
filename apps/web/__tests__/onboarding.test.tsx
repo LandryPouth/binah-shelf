@@ -1,4 +1,5 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { setViewport } from "@binah/ui/test/viewport";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { createFormatter, createTranslator } from "next-intl";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -22,7 +23,8 @@ vi.mock("next-intl/server", () => ({
   getFormatter: async () => createFormatter({ locale: "fr", timeZone: "Africa/Douala" }),
   getTranslations: async (namespace: string) => createTranslator({ locale: "fr", messages, namespace: namespace as "onboarding" }),
 }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), info: vi.fn(), error: vi.fn() } }));
+const toast = vi.hoisted(() => ({ success: vi.fn(), info: vi.fn(), error: vi.fn() }));
+vi.mock("sonner", () => ({ toast }));
 
 type Answer = { status: number; data?: unknown };
 const answers: Record<string, Answer> = {};
@@ -58,6 +60,7 @@ beforeEach(() => {
   refresh.mockReset();
   SessionRefresh.mockClear();
   notFound.mockClear();
+  for (const fn of Object.values(toast)) fn.mockReset();
   session.user = { id: "u-1", name: "Aïcha", email: "a@example.com", role: "READER", emailVerified: true };
 });
 
@@ -109,6 +112,24 @@ describe("/sell/onboarding: three states", () => {
     expect(screen.getByRole("button", { name: "Renvoyer le lien" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Envoyer la demande" })).toBeDisabled();
   });
+
+  it("« Renvoyer le lien » waits while it runs (one link per tap) and announces a failure", async () => {
+    session.user = { id: "u-1", name: "Aïcha", email: "a@example.com", role: "READER", emailVerified: false };
+    answers["/v1/shop-application"] = { status: 404 };
+    let answer!: (res: Response) => void;
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(() => new Promise<Response>((resolve) => (answer = resolve)));
+    renderWithIntl(await OnboardingPage());
+    const resend = screen.getByRole("button", { name: "Renvoyer le lien" });
+    fireEvent.click(resend);
+    expect(resend).toBeDisabled();
+    expect(resend).toHaveAttribute("aria-busy", "true");
+    fireEvent.click(resend);
+    expect(fetchMock).toHaveBeenCalledOnce();
+    await act(async () => answer(new Response(null, { status: 500 })));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Le lien n’a pas pu être envoyé. Réessayez.");
+    expect(screen.getByRole("button", { name: "Renvoyer le lien" })).toBeEnabled();
+    fetchMock.mockRestore();
+  });
 });
 
 describe("the application, in the browser", () => {
@@ -149,6 +170,33 @@ describe("the application, in the browser", () => {
     expect(await submitApplication(values, hidden)).toEqual({ ok: false, fields: { district: "districtHidden" } });
   });
 
+  it("a refused send announces each error and moves focus to the first invalid field: name, then city, then district", async () => {
+    answers["/v1/shop-application"] = { status: 404 };
+    renderWithIntl(await OnboardingPage());
+    const send = screen.getByRole("button", { name: "Envoyer la demande" });
+    send.focus();
+    fireEvent.click(send);
+    await waitFor(() => expect(screen.getByLabelText("Nom de la boutique")).toHaveFocus());
+    const alerts = screen.getAllByRole("alert").map((alert) => alert.textContent);
+    expect(alerts).toEqual(["Indiquez le nom de la boutique.", "Choisissez une ville.", "Indiquez le quartier."]);
+    // The same error, sent again: a new line, announced again.
+    const first = screen.getAllByRole("alert")[0];
+    fireEvent.click(send);
+    await waitFor(() => expect(screen.getAllByRole("alert")[0]).not.toBe(first));
+
+    fireEvent.change(screen.getByLabelText("Nom de la boutique"), { target: { value: "Page Neuve" } });
+    fireEvent.click(send);
+    // The city group's first choice (Douala comes first).
+    await waitFor(() => expect(screen.getAllByRole("radio")[0]).toHaveFocus());
+    expect(screen.getAllByRole("radio")[0]).toHaveAccessibleName("Douala");
+
+    fireEvent.click(screen.getByRole("radio", { name: "Yaoundé" }));
+    send.focus();
+    fireEvent.click(send);
+    await waitFor(() => expect(screen.getByLabelText("Quartier")).toHaveFocus());
+    expect(screen.getAllByRole("alert").map((alert) => alert.textContent)).toEqual(["Indiquez le quartier."]);
+  });
+
   it("the form shows a refusal under its field, and refreshes once sent", async () => {
     answers["/v1/shop-application"] = { status: 404 };
     const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 201 }));
@@ -175,6 +223,10 @@ describe("the application, in the browser", () => {
 
 describe("/admin: the shops to validate", () => {
   const SHOP = { ...APPLICATION, owner: { name: "Aïcha Ngono" } };
+  // A desktop by default (the centred AlertDialog); the 390 px case sets its own width.
+  beforeEach(() => {
+    setViewport(1440);
+  });
 
   it("lists each pending shop with its place, its owner, its date and « Valider »", async () => {
     answers["/v1/admin/shop-applications"] = { status: 200, data: { items: [SHOP] } };
@@ -184,7 +236,8 @@ describe("/admin: the shops to validate", () => {
     expect(row).toHaveTextContent("Page Neuve");
     expect(row).toHaveTextContent("Bastos, Yaoundé");
     expect(row).toHaveTextContent("Demandée par Aïcha Ngono le 1 décembre 2026");
-    expect(screen.getByRole("button", { name: "Valider" })).toBeInTheDocument();
+    // Each row's button names its shop.
+    expect(screen.getByRole("button", { name: "Valider Page Neuve" })).toHaveTextContent("Valider");
   });
 
   it("says when nothing waits; a lost session renews", async () => {
@@ -201,16 +254,52 @@ describe("/admin: the shops to validate", () => {
     await expect(AdminPage()).resolves.toBeNull();
   });
 
-  it("« Valider » posts the shop's id, then reads the list again", async () => {
+  it("« Valider » asks first (AlertOverlay), then posts the shop's id and reads the list again", async () => {
     answers["/v1/admin/shop-applications"] = { status: 200, data: { items: [SHOP] } };
     const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 200 }));
     renderWithIntl(await AdminPage());
-    fireEvent.click(screen.getByRole("button", { name: "Valider" }));
+    // Cancelled: nothing is sent.
+    fireEvent.click(screen.getByRole("button", { name: "Valider Page Neuve" }));
+    const asked = await screen.findByRole("alertdialog", { name: "Valider Page Neuve ?" });
+    expect(asked).toHaveTextContent("Elle sera en ligne et son propriétaire deviendra libraire.");
+    fireEvent.click(within(asked).getByRole("button", { name: "Annuler" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(fetchMock).not.toHaveBeenCalled();
+    // Confirmed: approved.
+    fireEvent.click(screen.getByRole("button", { name: "Valider Page Neuve" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "Valider Page Neuve ?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Valider" }));
     await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+    expect(toast.success).toHaveBeenCalledWith("Page Neuve est validée et en ligne.");
     expect(fetchMock.mock.calls[0]![0]).toBe("/api/v1/admin/shop-applications/s-1/approve");
     fetchMock.mockRestore();
     const conflict = (async () => new Response(null, { status: 409 })) as typeof fetch;
     expect(await approveShop("s-1", conflict)).toEqual({ ok: false, error: "notPending" });
+  });
+
+  it("confirms in a bottom drawer at 390 px", async () => {
+    setViewport(390);
+    answers["/v1/admin/shop-applications"] = { status: 200, data: { items: [SHOP] } };
+    renderWithIntl(await AdminPage());
+    fireEvent.click(screen.getByRole("button", { name: "Valider Page Neuve" }));
+    expect(await screen.findByRole("alertdialog", { name: "Valider Page Neuve ?" })).toHaveAttribute("data-overlay-mode", "alert-drawer");
+  });
+
+  it("a 409 says why: already reviewed, or the owner's account is gone (nothing approved)", async () => {
+    const refusing = (code: string) => (async () => Response.json({ error: { code } }, { status: 409 })) as typeof fetch;
+    expect(await approveShop("s-1", refusing("NOT_PENDING"))).toEqual({ ok: false, error: "notPending" });
+    expect(await approveShop("s-1", refusing("OWNER_GONE"))).toEqual({ ok: false, error: "ownerGone" });
+    expect(await approveShop("s-1", (async () => new Response(null, { status: 404 })) as typeof fetch)).toEqual({ ok: false, error: "notPending" });
+
+    answers["/v1/admin/shop-applications"] = { status: 200, data: { items: [SHOP] } };
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json({ error: { code: "OWNER_GONE" } }, { status: 409 }));
+    renderWithIntl(await AdminPage());
+    fireEvent.click(screen.getByRole("button", { name: "Valider Page Neuve" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "Valider Page Neuve ?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Valider" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Le compte qui a demandé cette boutique n’existe plus."));
+    expect(toast.info).not.toHaveBeenCalled();
+    fetchMock.mockRestore();
   });
 });
 

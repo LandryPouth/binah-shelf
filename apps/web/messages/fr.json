@@ -862,7 +862,8 @@
       "emailNotConfirmed": "Confirmez d’abord votre adresse email : la réponse de l’équipe vous y sera envoyée.",
       "exists": "Vous avez déjà demandé une boutique : un compte en a une seule.",
       "rateLimited": "Trop de tentatives : réessayez dans un instant.",
-      "failed": "La demande n’a pas pu être envoyée. Réessayez."
+      "failed": "La demande n’a pas pu être envoyée. Réessayez.",
+      "resendFailed": "Le lien n’a pas pu être envoyé. Réessayez."
     },
     "confirmFirst": "Confirmez votre adresse email pour envoyer la demande : la réponse de l’équipe vous y sera envoyée.",
     "resend": "Renvoyer le lien",
@@ -886,10 +887,17 @@
       "place": "{district}, {city}",
       "owner": "Demandée par {name} le {date}",
       "approve": "Valider",
+      "approveNamed": "Valider {name}",
+      "confirm": {
+        "title": "Valider {name} ?",
+        "description": "Elle sera en ligne et son propriétaire deviendra libraire.",
+        "cancel": "Annuler"
+      },
       "approved": "{name} est validée et en ligne.",
       "errors": {
         "notPending": "Cette demande a déjà été traitée.",
-        "failed": "La validation n’a pas abouti. Réessayez."
+        "failed": "La validation n’a pas abouti. Réessayez.",
+        "ownerGone": "Le compte qui a demandé cette boutique n’existe plus."
       }
     }
   },

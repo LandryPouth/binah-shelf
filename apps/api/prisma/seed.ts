@@ -6,7 +6,8 @@ import { BookCondition, BookFormat, City, PrismaClient, Rayon } from '../src/gen
  * Development seed: the catalogue of the mockup boards (Recherche, Recherche-mobile,
  * Main, Livre) — 8 bookshops in Yaoundé and Douala, 28 books across the seven rayons, in
  * French and English, new and used copies in the five conditions, some sold out. Idempotent:
- * shops and books are upserted by slug, a copy by (book, shop, condition).
+ * shops (ownerless ones only: a slug an account holds is skipped with a warning) and books are
+ * upserted by slug, a copy by (book, shop, condition).
  */
 
 const { YAOUNDE, DOUALA } = City;
@@ -183,6 +184,28 @@ export function seedRefusal(connectionString: string, env: NodeJS.ProcessEnv): s
   return ['localhost', '127.0.0.1', '::1', '[::1]'].includes(host) ? null : `database host ${host} is not local (SEED_ALLOW=1 to seed it anyway)`;
 }
 
+type SeedShop = { slug: string; name: string; district: string; city: City };
+type StoreWrites = Pick<PrismaClient['store'], 'findUnique' | 'update' | 'create'>;
+
+/**
+ * One dev shop, by slug: created, or brought back to the seed's values when it is still a seed
+ * shop (no owner). A slug held by a real application or shop (it has an owner) is left as it
+ * is: the seed answers null and warns, so it never rewrites an applicant's shop nor marks it
+ * APPROVED without a review (CHECK `Store_owned_approved_reviewed` would abort the seed).
+ */
+export async function seedShop(store: StoreWrites, { slug, ...values }: SeedShop, warn: (message: string) => void = console.warn): Promise<string | null> {
+  // Dev shops have no owner and are public (story 03-01): a real shop is approved by an admin.
+  const shop = { ...values, status: 'APPROVED' as const };
+  const existing = await store.findUnique({ where: { slug }, select: { id: true, ownerId: true } });
+  if (!existing) return (await store.create({ data: { slug, ...shop }, select: { id: true } })).id;
+  if (existing.ownerId !== null) {
+    warn(`Seed: the shop « ${slug} » belongs to an account, left as it is (and its copies are not seeded).`);
+    return null;
+  }
+  await store.update({ where: { id: existing.id }, data: shop });
+  return existing.id;
+}
+
 async function main(): Promise<void> {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) throw new Error('DATABASE_URL is missing');
@@ -191,11 +214,9 @@ async function main(): Promise<void> {
   const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
   try {
     const storeIds = new Map<string, string>();
-    for (const { slug, name, district, city } of STORES) {
-      // Dev shops have no owner and are public (story 03-01): a real shop is approved by an admin.
-      const shop = { name, district, city, status: 'APPROVED' as const };
-      const store = await prisma.store.upsert({ where: { slug }, update: shop, create: { slug, ...shop } });
-      storeIds.set(slug, store.id);
+    for (const entry of STORES) {
+      const id = await seedShop(prisma.store, entry);
+      if (id) storeIds.set(entry.slug, id);
     }
     let usedCopies = 0;
     for (const { slug, title, author, isbn, rayon = Rayon.ROMANS, language = 'fr', details = {}, copies: listings } of BOOKS) {
@@ -207,7 +228,9 @@ async function main(): Promise<void> {
         create: { slug, ...reference, isbn: isbn ?? null },
       });
       for (const [storeSlug, priceXaf, condition, quantity] of listings) {
-        const storeId = storeIds.get(storeSlug)!;
+        const storeId = storeIds.get(storeSlug);
+        // A slug an account holds: the seed adds no copy to that shop.
+        if (!storeId) continue;
         const photoUrl =
           condition === NEW
             ? null

@@ -17,6 +17,12 @@ const before = readdirSync(`${PRISMA_DIR}migrations`, { withFileTypes: true })
   .map((entry) => entry.name)
   .sort();
 
+/** Prisma's own bookkeeping table, as `migrate deploy` creates it: the rollback deletes its row. */
+const PRISMA_MIGRATIONS_TABLE = `CREATE TABLE IF NOT EXISTS "_prisma_migrations" (
+  "id" VARCHAR(36) PRIMARY KEY, "checksum" VARCHAR(64) NOT NULL, "finished_at" TIMESTAMPTZ,
+  "migration_name" VARCHAR(255) NOT NULL, "logs" TEXT, "rolled_back_at" TIMESTAMPTZ,
+  "started_at" TIMESTAMPTZ NOT NULL DEFAULT now(), "applied_steps_count" INTEGER NOT NULL DEFAULT 0)`;
+
 function scratchUrl(): { url: string; admin: string; name: string } {
   const url = new URL(testDatabaseUrl());
   const name = `${url.pathname.slice(1).replace(/_test$/, '')}_migration_test`;
@@ -103,7 +109,17 @@ describe(`migration ${MIGRATION}`, () => {
 
     // Rollback: four conditions again, ACCEPTABLE back to FAIR, a VERY_GOOD copy to GOOD; nothing lost.
     await db.query(`UPDATE "Listing" SET "condition" = 'VERY_GOOD' WHERE "id" = '00000000-0000-4000-8000-000000000023'`);
+    // The migration as `migrate deploy` records it (applied, finished), beside another one the rollback keeps.
+    await db.query(PRISMA_MIGRATIONS_TABLE);
+    await db.query(
+      `INSERT INTO "_prisma_migrations" ("id", "checksum", "finished_at", "migration_name", "applied_steps_count") VALUES
+        (gen_random_uuid()::text, 'stub', now(), $1, 1), (gen_random_uuid()::text, 'stub', now(), $2, 1)`,
+      [MIGRATION, before[before.length - 1]],
+    );
     await db.query(readFileSync(`${PRISMA_DIR}rollbacks/${MIGRATION}.down.sql`, 'utf8'));
+    // Prisma forgets the migration in the same transaction, so a later `migrate deploy` applies it again.
+    const recorded = await db.query(`SELECT "migration_name" FROM "_prisma_migrations" ORDER BY "migration_name"`);
+    expect(recorded.rows).toEqual([{ migration_name: before[before.length - 1] }]);
     expect(await conditions()).toEqual({ '21': 'NEW', '22': 'FAIR', '23': 'GOOD', '24': 'GOOD' });
     const columns = await db.query(`SELECT column_name FROM information_schema.columns WHERE table_name = 'Book' AND column_name IN ('rayon', 'publisher', 'searchAuthor')`);
     expect(columns.rows).toEqual([]);
