@@ -2,7 +2,7 @@
 
 ## Status
 
-in-progress
+done
 
 ## Pre-Implementation
 
@@ -20,7 +20,7 @@ in-progress
 
 ## Validation
 
-- [x] Commands of `plan.md` green
+- [x] Commands of `plan.md` green: `ai-flow verify` on `668158f` passed (typecheck, test, lint, lint:deps), `.coding-flow/runs/2026-12-01T06-31-23-290Z-verify.json`
 - [x] `cdt` at 390 px and 1440 px
 
 ## Human to-do
