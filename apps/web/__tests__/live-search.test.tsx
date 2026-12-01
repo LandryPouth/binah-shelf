@@ -130,7 +130,7 @@ describe("the hero's search at 1440 px", () => {
 
   it("hero field opens the same dropdown", async () => {
     const user = userEvent.setup();
-    render(withIntl(<Hero shelf={null} failed={false} />));
+    render(withIntl(<Hero shelf={null} />));
     const form = document.querySelector<HTMLFormElement>("search > form[data-hero-search]")!;
     const field = within(form).getByRole("combobox", { name: "Rechercher un livre" });
     await user.type(field, "mongo");
@@ -165,7 +165,7 @@ describe("the live search at 390 px", () => {
 
     // The home's hero field: on a phone a trigger too, which links to /search without JavaScript.
     // It opens the page's one drawer, the bar's (mounted with it in the reader layout).
-    render(withIntl(<><ReaderTopNav /><Hero shelf={null} failed={false} /></>));
+    render(withIntl(<><ReaderTopNav /><Hero shelf={null} /></>));
     const trigger = screen.getByRole("link", { name: "Rechercher un livre" });
     expect(trigger).toHaveAttribute("href", "/search");
     expect(trigger).toHaveAttribute("aria-haspopup", "dialog");
@@ -314,7 +314,7 @@ describe("recent searches of this browser", () => {
 
   it("the home's chips are kept when opened", async () => {
     setViewport(1440);
-    render(withIntl(<Hero shelf={null} failed={false} />));
+    render(withIntl(<Hero shelf={null} />));
     const stay = (event: Event) => event.preventDefault();
     document.addEventListener("click", stay);
     await userEvent.click(screen.getByRole("link", { name: "Programme de 3e" }));

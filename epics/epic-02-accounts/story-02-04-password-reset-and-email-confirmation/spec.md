@@ -32,13 +32,13 @@ A reader who forgot their password gets back in from their inbox. A new reader c
 
 ## Acceptance Criteria
 
-- [ ] Given an existing account, when the reader asks for a reset, then the API answers 202 and the mail adapter receives one email to that address with a `/reset-password?token=` link.
-- [ ] Given an unknown email, when a reset is asked, then the API answers the same 202 and no email is sent.
-- [ ] Given a valid reset token, when the reader sets a new 8-character password, then they can sign in with it, the old password fails, and every session the user had is revoked.
-- [ ] Given a used or 31-minute-old token, when it is submitted, then the API answers 400 `RESET_TOKEN_INVALID`.
-- [ ] Given a new account, when it is created, then a confirmation email is sent. Until the link is followed, `/v1/auth/me` says `emailVerified: false` and the banner shows; after it, `true` and the banner is gone.
-- [ ] Given four reset requests within 15 minutes for one email, when the fourth arrives, then the API answers 429.
-- [ ] Given no `RESEND_API_KEY` in development, when an email is sent, then its link appears in the dev log. Neither the token nor the email address appears in any log line in production mode.
+- [x] Given an existing account, when the reader asks for a reset, then the API answers 202 and the mail adapter receives one email to that address with a `/reset-password?token=` link.
+- [x] Given an unknown email, when a reset is asked, then the API answers the same 202 and no email is sent.
+- [x] Given a valid reset token, when the reader sets a new 8-character password, then they can sign in with it, the old password fails, and every session the user had is revoked.
+- [x] Given a used or 31-minute-old token, when it is submitted, then the API answers 400 `RESET_TOKEN_INVALID`.
+- [x] Given a new account, when it is created, then a confirmation email is sent. Until the link is followed, `/v1/auth/me` says `emailVerified: false` and the banner shows; after it, `true` and the banner is gone.
+- [x] Given four reset requests within 15 minutes for one email, when the fourth arrives, then the API answers 429.
+- [x] Given no `RESEND_API_KEY` in development, when an email is sent, then its link appears in the dev log. Neither the token nor the email address appears in any log line in production mode.
 
 ## Edge Cases
 

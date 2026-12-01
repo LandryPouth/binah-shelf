@@ -26,6 +26,8 @@ export const ROLES_KEY = 'binah:roles';
  * @Controller('seller/orders')
  * ```
  *
+ * An ADMIN account whose email is not confirmed is refused like a reader (story 02-04).
+ *
  * The role comes from the account read on this request (`AccessTokenCookieProvider`
  * loads the user from the database on every guarded call), never from the token: a
  * demotion bites on the next request.
@@ -58,7 +60,14 @@ export class RolesGuard implements CanActivate {
     const user = context
       .switchToHttp()
       .getRequest<{ user?: SessionUser | null }>().user;
-    if (!required?.length || !user || !required.includes(user.role))
+    if (
+      !required?.length ||
+      !user ||
+      !required.includes(user.role) ||
+      // ADMIN power needs a proven address (story 02-04): an account signed up first
+      // with the operator's email and promoted by mistake opens nothing.
+      (user.role === 'ADMIN' && !user.emailVerified)
+    )
       throw new ApiError(
         HttpStatus.FORBIDDEN,
         'FORBIDDEN',

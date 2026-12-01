@@ -14,7 +14,7 @@ function subscribe(onChange: () => void) {
   };
 }
 
-/** The offline pill of the `Etats` board, above the tab bar while the network is gone. */
+/** The offline pill of the `Etats` board while the network is gone; `ShellNotices` places it. */
 export function OfflineNotice() {
   const t = useTranslations("states.offline");
   const router = useRouter();
@@ -24,9 +24,5 @@ export function OfflineNotice() {
     () => true,
   );
   if (online) return null;
-  return (
-    <div className="fixed inset-x-3.5 bottom-[calc(92px+env(safe-area-inset-bottom))] z-50 flex justify-center desktop:bottom-6">
-      <OfflineState message={t("message")} retry={{ label: t("retry"), onClick: () => router.refresh() }} />
-    </div>
-  );
+  return <OfflineState message={t("message")} retry={{ label: t("retry"), onClick: () => router.refresh() }} />;
 }

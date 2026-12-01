@@ -1,4 +1,4 @@
-import { weekStart } from './home-week.js';
+import { doualaDay, weekStart } from './home-week.js';
 
 describe('weekStart (Africa/Douala, UTC+1)', () => {
   it('is midnight in Douala six days before today', () => {
@@ -15,5 +15,14 @@ describe('weekStart (Africa/Douala, UTC+1)', () => {
 
   it('a Douala midnight starts the day it begins', () => {
     expect(weekStart(new Date('2026-11-30T23:00:00Z')).toISOString()).toBe('2026-11-24T23:00:00.000Z');
+  });
+});
+
+describe('doualaDay (the key of the daily rotation)', () => {
+  it('is the calendar day in Douala, which turns at 23:00 UTC', () => {
+    expect(doualaDay(new Date('2026-12-01T09:00:00Z'))).toBe('2026-12-01');
+    expect(doualaDay(new Date('2026-12-01T22:59:59.999Z'))).toBe('2026-12-01');
+    expect(doualaDay(new Date('2026-12-01T23:00:00Z'))).toBe('2026-12-02');
+    expect(doualaDay(new Date('2026-11-30T23:30:00Z'))).toBe('2026-12-01');
   });
 });

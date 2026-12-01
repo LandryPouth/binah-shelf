@@ -182,11 +182,6 @@
       "label": "À venir",
       "title": "Le guichet",
       "description": "Ici : la validation des boutiques, la modération des livres et les litiges."
-    },
-    "forgotPassword": {
-      "label": "À venir",
-      "title": "La réinitialisation du mot de passe arrive bientôt.",
-      "description": "Ici : un lien envoyé par email pour choisir un nouveau mot de passe."
     }
   },
   "overlay": {
@@ -287,7 +282,7 @@
   "home": {
     "hero": {
       "eyebrow": "Livres neufs & d’occasion · Yaoundé et Douala",
-      "title": "Tous les livres du pays, <em>sur une seule étagère.</em>",
+      "title": "Les livres de vos libraires, <em>sur une seule étagère.</em>",
       "lede": "Les librairies et bouquinistes publient leurs vrais exemplaires, avec leurs photos et leurs prix. Vous voyez l’exemplaire que vous recevrez, vous commandez à la boutique, vous payez sur Binah Shelf.",
       "searchLabel": "Rechercher un livre",
       "placeholder": "Titre, auteur, ISBN, éditeur…",
@@ -321,7 +316,13 @@
       "word": "Binah",
       "open": "Voir le livre →",
       "hint": "Passez sur l’étagère : chaque livre sort du rayon.",
-      "scroll": "Faites défiler"
+      "scroll": "Faites défiler",
+      "invite": {
+        "spine": "Votre livre ici",
+        "title": "Vous êtes libraire ?",
+        "body": "Posez vos livres sur cette étagère.",
+        "action": "Ouvrir ma boutique →"
+      }
     },
     "arrivals": {
       "week": "Arrivés cette semaine",
@@ -333,6 +334,11 @@
         "label": "Étagères vides",
         "title": "Les premiers livres arrivent bientôt.",
         "description": "Libraires, bouquinistes, revendeurs : publiez vos exemplaires, ils apparaîtront ici.",
+        "action": "Ouvrir ma boutique"
+      },
+      "tile": {
+        "title": "D’autres exemplaires arrivent chaque semaine.",
+        "body": "Libraires, bouquinistes : vos livres ont leur place ici.",
         "action": "Ouvrir ma boutique"
       }
     },
@@ -373,7 +379,13 @@
       "eyebrow": "Ils vendent sur Binah Shelf",
       "title": "Les libraires",
       "all": "Toutes les boutiques →",
-      "count": "{count, plural, one {# livre} other {# livres}}"
+      "count": "{count, plural, one {# livre} other {# livres}}",
+      "tile": {
+        "label": "Une place sur l’étagère",
+        "title": "Votre boutique ici.",
+        "body": "Publiez vos exemplaires : vos lecteurs vous trouvent à côté des autres libraires.",
+        "action": "Ouvrir ma boutique"
+      }
     },
     "phase2": {
       "badge": "Phase 2",
@@ -398,7 +410,72 @@
       "commission": "10 % de commission, seulement sur les livres remis.",
       "control": "Vos photos, vos prix, votre stock. Vous gardez la main.",
       "action": "Ouvrir ma boutique"
-    }
+    },
+    "loading": "Chargement…"
+  },
+  "accountEmails": {
+    "page": {
+      "logo": "Binah Shelf, accueil",
+      "withoutAccount": "Continuer sans compte",
+      "home": "Retour à l’accueil"
+    },
+    "link": {
+      "invalidTitle": "Ce lien",
+      "invalidTitleEm": "n’est plus valable."
+    },
+    "forgot": {
+      "title": "Mot de passe",
+      "titleEm": "oublié ?",
+      "intro": "Indiquez l’email de votre compte : nous vous envoyons un lien pour choisir un nouveau mot de passe.",
+      "submit": "Recevoir le lien",
+      "sentTitle": "Regardez",
+      "sentTitleEm": "votre boîte mail.",
+      "sent": "Si un compte existe pour cette adresse, un lien vient de partir. Il est valable 30 minutes.",
+      "back": "Retour à la connexion"
+    },
+    "reset": {
+      "title": "Un nouveau",
+      "titleEm": "mot de passe.",
+      "intro": "Choisissez-le : vous serez déconnecté de tous vos appareils, puis vous vous connecterez avec.",
+      "submit": "Enregistrer le mot de passe",
+      "doneTitle": "Mot de passe",
+      "doneTitleEm": "changé.",
+      "done": "Connectez-vous avec votre nouveau mot de passe.",
+      "login": "Se connecter",
+      "invalid": "Il a déjà servi, il a expiré ou il est incomplet. Demandez-en un nouveau : il arrive en quelques secondes."
+    },
+    "confirm": {
+      "title": "Confirmer",
+      "titleEm": "votre adresse.",
+      "intro": "Un clic, et cette adresse est confirmée comme la vôtre. Vous n’avez pas créé de compte Binah Shelf ? Fermez simplement cette page.",
+      "submit": "Confirmer mon adresse",
+      "retry": "Réessayer",
+      "doneTitle": "Adresse",
+      "doneTitleEm": "confirmée.",
+      "done": "Merci. Vous pourrez commander dès que vous le souhaitez.",
+      "invalid": "Il a déjà servi ou il a expiré. Connectez-vous pour en recevoir un nouveau.",
+      "home": "Continuer vers l’accueil"
+    },
+    "notice": {
+      "message": "Confirmez votre adresse email",
+      "resend": "Renvoyer le lien",
+      "sent": "Lien envoyé. Regardez votre boîte mail.",
+      "dismiss": "Masquer le rappel",
+      "failed": "Envoi impossible. Réessayez."
+    },
+    "errors": {
+      "email": "Saisissez une adresse email valide.",
+      "passwordShort": "8 caractères minimum.",
+      "passwordLong": "128 caractères maximum.",
+      "linkInvalid": "Ce lien n’est plus valable. Demandez-en un nouveau.",
+      "rateLimited": "Trop de demandes. Réessayez dans un quart d’heure.",
+      "failed": "La demande n’a pas abouti. Vérifiez votre réseau et réessayez."
+    },
+    "askAgain": "Demander un nouveau lien",
+    "fields": {
+      "email": "Email"
+    },
+    "pending": "Un instant…"
   },
   "liveSearch": {
     "list": "Résultats pour « {query} »",

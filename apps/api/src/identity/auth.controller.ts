@@ -14,6 +14,7 @@ import {
 import { HttpAdapterHost } from '@nestjs/core';
 import { Throttle } from '@nestjs/throttler';
 import {
+  ApiAcceptedResponse,
   ApiBadRequestResponse,
   ApiConflictResponse,
   ApiCreatedResponse,
@@ -32,6 +33,12 @@ import {
   SESSION_HINT_COOKIE,
   sessionCookies,
 } from './auth-cookies.js';
+import {
+  ConfirmEmailDto,
+  ForgotPasswordDto,
+  ResetPasswordDto,
+} from './account-emails.dto.js';
+import { AccountEmails } from './account-emails.service.js';
 import { LoginDto, RegisterDto, SessionUserDto } from './auth.dto.js';
 import { AuthService, type SignedIn } from './auth.service.js';
 import type { IdentityConfig } from './identity.config.js';
@@ -46,6 +53,7 @@ export class AuthController {
 
   constructor(
     private readonly auth: AuthService,
+    private readonly emails: AccountEmails,
     private readonly adapterHost: HttpAdapterHost,
     @Inject(IDENTITY_CONFIG) config: IdentityConfig,
   ) {
@@ -67,7 +75,10 @@ export class AuthController {
     @Headers('user-agent') userAgent: string | undefined,
     @Res({ passthrough: true }) res: unknown,
   ): Promise<SessionUserDto> {
-    return this.answer(res, await this.auth.register(dto, userAgent));
+    const signedIn = await this.auth.register(dto, userAgent);
+    // After the answer, and never failing the sign-up: the banner offers to resend it.
+    this.emails.sendConfirmation(signedIn.user);
+    return this.answer(res, signedIn);
   }
 
   @Post('login')
@@ -153,6 +164,79 @@ export class AuthController {
     } finally {
       this.clear(res);
     }
+  }
+
+  /**
+   * « Mot de passe oublié » : 202 for any well-formed address, known or not, and the
+   * reset link (30 min, single use) goes out after the answer. 429 past 3 requests in
+   * 15 minutes for one email or one client address.
+   */
+  @Post('password/forgot')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @ApiAcceptedResponse({ description: 'Asked: a link is on its way if an account exists' })
+  @ApiBadRequestResponse({ type: ApiErrorDto, description: 'VALIDATION_FAILED' })
+  @ApiTooManyRequestsResponse({
+    type: ApiErrorDto,
+    description: 'RATE_LIMITED: 3 requests in 15 minutes per email and per address',
+  })
+  forgotPassword(
+    @Body() dto: ForgotPasswordDto,
+    @Req() req: Parameters<typeof clientIp>[0],
+  ): void {
+    this.emails.requestPasswordReset(dto.email, clientIp(req));
+  }
+
+  /**
+   * Sets the new password of the link's owner and revokes every session they had. This
+   * browser is signed out too, whoever it was signed in as: the reader signs in again.
+   */
+  @Post('password/reset')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse({ description: 'Password changed; every session revoked, the cookies cleared' })
+  @ApiBadRequestResponse({
+    type: ApiErrorDto,
+    description: 'RESET_TOKEN_INVALID (unknown, used or expired link), or VALIDATION_FAILED',
+  })
+  async resetPassword(
+    @Body() dto: ResetPasswordDto,
+    @Headers('cookie') cookie: string | undefined,
+    @Res({ passthrough: true }) res: unknown,
+  ): Promise<void> {
+    await this.emails.resetPassword(dto.token, dto.password);
+    try {
+      await this.auth.logout(readCookie(cookie, REFRESH_COOKIE));
+    } finally {
+      this.clear(res);
+    }
+  }
+
+  /** « Renvoyer le lien » : a new confirmation link, unless the address is confirmed. Same limits as forgot. */
+  @Post('email/send-confirmation')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @UseGuards(JwtAuthGuard)
+  @ApiAcceptedResponse({ description: 'A link is on its way, unless the address is already confirmed' })
+  @ApiUnauthorizedResponse({ type: ApiErrorDto, description: 'UNAUTHENTICATED' })
+  @ApiTooManyRequestsResponse({
+    type: ApiErrorDto,
+    description: 'RATE_LIMITED: 3 requests in 15 minutes per email and per address',
+  })
+  sendConfirmation(
+    @CurrentUser() user: SessionUser,
+    @Req() req: Parameters<typeof clientIp>[0],
+  ): void {
+    this.emails.resendConfirmation(user, clientIp(req));
+  }
+
+  /** Confirms the address of the link's owner (`emailVerified` turns true). No sign-in needed. */
+  @Post('email/confirm')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse({ description: 'Address confirmed' })
+  @ApiBadRequestResponse({
+    type: ApiErrorDto,
+    description: 'CONFIRM_TOKEN_INVALID (unknown, used or expired link), or VALIDATION_FAILED',
+  })
+  async confirmEmail(@Body() dto: ConfirmEmailDto): Promise<void> {
+    await this.emails.confirmEmail(dto.token);
   }
 
   @Get('me')

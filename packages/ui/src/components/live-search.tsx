@@ -333,7 +333,7 @@ export function LiveSearch({ source, align = "center", inline = false, defaultTe
   ) : null;
 
   const status = (
-    <span aria-live="polite" role="status" className="sr-only">
+    <span aria-live="polite" role="status" data-slot="live-search-status" className="sr-only">
       {answer && query !== null && !pending ? source.labels.announce(answer.total, answer.query) : ""}
     </span>
   );

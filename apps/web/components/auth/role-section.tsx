@@ -29,12 +29,13 @@ export async function RoleSection({
   section: string;
   roles: readonly Role[];
   space: RestrictedSpace;
-  children: React.ReactNode;
+  /** The space's shell, given the signed-in user (its « confirmez » reminder reads it). */
+  children: (user: SessionUser) => React.ReactNode;
 }) {
   const access = await requireRole(section, roles);
   if (access.kind === "refresh") return <SessionRefresh next={access.next} />;
   if (access.kind === "forbidden") return <SpaceForbidden space={space} user={access.user} />;
-  return children;
+  return children(access.user);
 }
 
 /**
@@ -45,7 +46,8 @@ export async function RoleSection({
 export function SpaceForbidden({ space, user }: { space: RestrictedSpace; user: SessionUser }) {
   const t = useTranslations("states");
   return (
-    <ReaderShell user={{ name: user.name }}>
+    // An ADMIN whose address is not confirmed lands here: the reminder is the way back in.
+    <ReaderShell user={{ name: user.name }} emailUnconfirmed={!user.emailVerified}>
       <EmptyState
         level={1}
         linkAs={Link}

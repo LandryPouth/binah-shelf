@@ -1,5 +1,5 @@
 import type { HomeData, SearchItem } from "@binah/openapi-client";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -51,14 +51,24 @@ function home({ count = 12, thisWeek = true, example = true, stores = true }: { 
   };
 }
 
-async function renderHome() {
-  const element = await HomePage();
+function renderPage() {
   return render(
     <NextIntlClientProvider locale="fr" messages={messages}>
-      {element}
+      <HomePage />
     </NextIntlClientProvider>,
   );
 }
+
+/** The page once its data has arrived: no placeholder left. */
+async function renderHome() {
+  const view = await act(async () => renderPage());
+  await waitFor(() => expect(screen.queryAllByText("Chargement…")).toHaveLength(0));
+  return view;
+}
+
+const shelfList = () => screen.getByRole("list", { name: "L’étagère : des livres en stock" });
+const railList = () => screen.getByRole("list", { name: "Livres arrivés sur les étagères" });
+const shopsSection = () => screen.getByRole("heading", { name: "Les libraires" }).closest("section")!;
 
 const sectionTitles = () => screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
 
@@ -69,10 +79,10 @@ describe("/ (public home)", () => {
   });
 
   it("sections in the boards' order from the API", async () => {
-    getHome.mockResolvedValue(home({ count: 5 }));
+    getHome.mockResolvedValue(home({ count: 6 }));
     await renderHome();
 
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Tous les livres du pays, sur une seule étagère.");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Les livres de vos libraires, sur une seule étagère.");
     expect(screen.getByText("Livres neufs & d’occasion · Yaoundé et Douala")).toBeInTheDocument();
     expect(sectionTitles()).toEqual([
       "Fraîchement posés sur les étagères",
@@ -86,7 +96,7 @@ describe("/ (public home)", () => {
     // Every copy, shop and price comes from the API's data.
     const rail = screen.getByRole("list", { name: "Livres arrivés sur les étagères" });
     const cards = within(rail).getAllByRole("link");
-    expect(cards).toHaveLength(5);
+    expect(cards).toHaveLength(6);
     expect(cards[0]).toHaveAttribute("href", "/books/livre-0?listing=00000000-0000-4000-8000-000000000000");
     expect(cards[0]).toHaveTextContent("Livre fictif 0");
     expect(cards[0]).toHaveTextContent("Page 237");
@@ -95,7 +105,8 @@ describe("/ (public home)", () => {
     const shops = screen.getByRole("heading", { name: "Les libraires" }).closest("section")!;
     // A shop is not a link until epic 03 builds its page (/stores/<slug> is a 404 until then).
     expect(within(shops).getByText("Page 237")).toBeInTheDocument();
-    expect(within(shops).queryAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/stores"]);
+    // Its only links: « Toutes les boutiques → » and the tile ending the row (« Ouvrir ma boutique »).
+    expect(within(shops).queryAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/stores", "/seller"]);
     expect(within(shops).getByText("14 livres")).toBeInTheDocument();
     expect(within(shops).getByText("Bastos")).toBeInTheDocument();
     expect(within(shops).getByRole("link", { name: "Toutes les boutiques →" })).toHaveAttribute("href", "/stores");
@@ -117,7 +128,8 @@ describe("/ (public home)", () => {
 
     expect(screen.getByText("Phase 2")).toBeInTheDocument();
     expect(screen.getByText("10 % de commission, seulement sur les livres remis.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Ouvrir ma boutique" })).toHaveAttribute("href", "/seller");
+    const sellerBlock = screen.getByRole("heading", { name: "Ouvrez votre boutique en une après-midi." }).closest("section")!;
+    expect(within(sellerBlock).getByRole("link", { name: "Ouvrir ma boutique" })).toHaveAttribute("href", "/seller");
   });
 
   it("hero search and chips link to search", async () => {
@@ -158,7 +170,10 @@ describe("/ (public home)", () => {
     getHome.mockResolvedValue(home({ count: 5, thisWeek: true }));
     await renderHome();
     expect(screen.getByText("Arrivés cette semaine")).toBeInTheDocument();
-    expect(within(screen.getByRole("list", { name: "Livres arrivés sur les étagères" })).getAllByRole("listitem")).toHaveLength(5);
+    // Those 5, then the bookshops' tile that ends the short row.
+    const items = within(railList()).getAllByRole("listitem");
+    expect(items).toHaveLength(6);
+    expect(items.filter((item) => item.dataset.slot !== "arrivals-invite")).toHaveLength(5);
     expect(screen.getByRole("link", { name: "Tout le catalogue →" })).toHaveAttribute("href", "/search");
   });
 
@@ -171,9 +186,11 @@ describe("/ (public home)", () => {
     expect(screen.getByRole("heading", { name: "Les premiers livres arrivent bientôt." })).toBeInTheDocument();
     const invitations = screen.getAllByRole("link", { name: "Ouvrir ma boutique" });
     expect(invitations).toHaveLength(2);
-    // No shelf, its room kept; no « Les libraires »; the principle without an example.
-    expect(screen.queryByRole("list", { name: "L’étagère : des livres en stock" })).toBeNull();
-    expect(container.querySelector("[data-slot=shelf-room]")).not.toBeNull();
+    // The shelf is still drawn at its height: the bookshops' spine, then its 5 empty places; no « Les libraires ».
+    const shelf = shelfList();
+    expect(within(shelf).getAllByRole("listitem", { hidden: true })).toHaveLength(6);
+    expect(within(shelf).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/seller"]);
+    expect(container.querySelectorAll("[data-slot=shelf-place]")).toHaveLength(5);
     expect(screen.queryByRole("heading", { name: "Les libraires" })).toBeNull();
     expect(screen.getByRole("heading", { name: /Vous voyez l’exemplaire/ })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Voir ce livre" })).toBeNull();
@@ -181,16 +198,17 @@ describe("/ (public home)", () => {
     for (const list of screen.getAllByRole("list")) expect(within(list).queryAllByRole("listitem").length).toBeGreaterThan(0);
   });
 
-  it("a few books: no shelf, and an example without a photo has no « Les photos » line", async () => {
+  it("a few books: the shelf stays full, and an example without a photo has no « Les photos » line", async () => {
     const data = home({ count: 2 });
     data.example = { ...data.arrivals.items[1]!, photoUrl: null };
     getHome.mockResolvedValue(data);
-    const { container } = await renderHome();
-    expect(screen.queryByRole("list", { name: "L’étagère : des livres en stock" })).toBeNull();
-    // The hero keeps its height and its shelf's line and « Faites défiler » under the empty room.
-    const room = container.querySelector("[data-slot=shelf-room]")!;
-    expect(room).not.toBeNull();
-    expect(room.nextElementSibling).toHaveClass("bg-ink");
+    await renderHome();
+    // Two books, the bookshops' spine, three empty places: six places, as with a full shelf.
+    const shelf = shelfList();
+    expect(within(shelf).getAllByRole("listitem", { hidden: true })).toHaveLength(6);
+    expect(within(shelf).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/books/livre-0", "/books/livre-1", "/seller"]);
+    // The shelf's line and « Faites défiler » under it.
+    expect(shelf.parentElement!.nextElementSibling).toHaveClass("bg-ink");
     expect(screen.getByRole("link", { name: "Faites défiler" })).toHaveAttribute("href", "#semaine");
     expect(screen.getByRole("link", { name: "Voir ce livre" })).toBeInTheDocument();
     expect(screen.queryByText("Les photos")).toBeNull();
@@ -252,5 +270,237 @@ describe("/ (public home)", () => {
     expect(spines[1]!.className).toContain("focus-visible:outline-solid");
     expect(spines[1]!.className).toContain("focus-visible:outline-accent");
     expect(spines[1]!.className).not.toContain("focus-visible:ring");
+  });
+
+  describe("every data level is drawn (0, 1, 2, a few, many)", () => {
+    it("while the data loads: placeholders in each data section, the static ones already there", async () => {
+      getHome.mockReturnValue(new Promise<HomeData>(() => {}));
+      const { container } = renderPage();
+      const loading = await screen.findAllByText("Chargement…");
+      // The shelf, the arrivals, the principle's example and the shops.
+      expect(loading).toHaveLength(4);
+      // Every loading status says so (the hero's live search keeps its own, empty until an answer).
+      const statuses = screen.getAllByRole("status").filter((status) => status.dataset.slot !== "live-search-status");
+      expect(statuses).toHaveLength(4);
+      for (const status of statuses) expect(status).toHaveTextContent("Chargement…");
+      expect(container.querySelector("[data-slot=shelf-room]")!.tagName).toBe("OUTPUT");
+      expect(container.querySelectorAll("[data-slot=placeholder]").length).toBeGreaterThanOrEqual(6 + 6 + 1 + 2);
+      expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Fraîchement posés sur les étagères" })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Les libraires" })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Ouvrez votre boutique en une après-midi." })).toBeInTheDocument();
+      expect(screen.queryByRole("alert")).toBeNull();
+      // Every section is named by a title that exists.
+      for (const section of container.querySelectorAll("section[aria-labelledby]")) {
+        expect(container.querySelector(`#${section.getAttribute("aria-labelledby")}`)).not.toBeNull();
+      }
+    });
+
+    it.each([
+      [0, 0, 5],
+      [1, 1, 4],
+      [2, 2, 3],
+      [5, 5, 0],
+    ])("the shelf with %i book(s): the books, the bookshops' spine, the empty places — six in all", async (count, books, places) => {
+      const data = home({ count: 12 });
+      data.shelf = data.arrivals.items.slice(0, count).map((item) => item.book);
+      getHome.mockResolvedValue(data);
+      const { container } = await renderHome();
+      const shelf = shelfList();
+      expect(within(shelf).getAllByRole("listitem", { hidden: true })).toHaveLength(6);
+      const links = within(shelf).getAllByRole("link");
+      expect(links).toHaveLength(books + 1);
+      expect(links.at(-1)).toHaveAttribute("href", "/seller");
+      expect(links.at(-1)).toHaveAccessibleName(/Vous êtes libraire \?.*Ouvrir ma boutique →/);
+      expect(container.querySelectorAll("[data-slot=shelf-place]")).toHaveLength(places);
+      // The hint speaks of books: shown only when there are some.
+      const hint = screen.getByText("Passez sur l’étagère : chaque livre sort du rayon.");
+      if (count === 0) expect(hint).toHaveClass("desktop:invisible");
+      else expect(hint).not.toHaveClass("desktop:invisible");
+    });
+
+    it("a full shelf of 6 books has no invitation and no empty place", async () => {
+      getHome.mockResolvedValue(home({ count: 12 }));
+      const { container } = await renderHome();
+      expect(within(shelfList()).getAllByRole("link").every((link) => link.getAttribute("href")!.startsWith("/books/"))).toBe(true);
+      expect(container.querySelector("[data-slot=shelf-invite], [data-slot=shelf-place]")).toBeNull();
+    });
+
+    it.each([1, 2, 3, 5])("arrivals with %i copie(s): the row ends with the bookshops' tile", async (count) => {
+      getHome.mockResolvedValue(home({ count, thisWeek: false }));
+      await renderHome();
+      const items = within(railList()).getAllByRole("listitem");
+      expect(items).toHaveLength(count + 1);
+      const tile = items.at(-1)!;
+      expect(tile).toHaveAttribute("data-slot", "arrivals-invite");
+      // It stretches to the row's end.
+      expect(tile).toHaveClass("grow!");
+      expect(within(tile).getByText("D’autres exemplaires arrivent chaque semaine.")).toBeInTheDocument();
+      expect(within(tile).getByRole("link", { name: "Ouvrir ma boutique" })).toHaveAttribute("href", "/seller");
+      // Only real copies before it.
+      expect(items.slice(0, -1).every((item) => within(item).getByRole("link").getAttribute("href")!.startsWith("/books/"))).toBe(true);
+    });
+
+    it.each([6, 12])("arrivals with %i copies fill the row: no tile", async (count) => {
+      getHome.mockResolvedValue(home({ count }));
+      const { container } = await renderHome();
+      expect(within(railList()).getAllByRole("listitem")).toHaveLength(count);
+      expect(container.querySelector("[data-slot=arrivals-invite]")).toBeNull();
+    });
+
+    it.each([
+      // shops, the tile's columns on a phone (2 to a row), on desktop (4 to a row)
+      [1, "col-span-1", "desktop:col-span-3"],
+      [2, "hidden", "desktop:col-span-2"],
+      [3, "col-span-1", "desktop:col-span-1"],
+      [5, "col-span-1", "desktop:col-span-3"],
+      [6, "hidden", "desktop:col-span-2"],
+    ])("%i shop(s): the bookshops' tile ends the last row", async (count, mobile, desktop) => {
+      const data = home();
+      data.stores = Array.from({ length: count }, (_, index) => ({ slug: `boutique-${index}`, name: `Boutique ${index}`, district: "Akwa", inStock: index + 1 }));
+      getHome.mockResolvedValue(data);
+      await renderHome();
+      const shops = shopsSection();
+      expect(shops.querySelectorAll("[data-slot=shop]")).toHaveLength(count);
+      const tile = shops.querySelector("[data-slot=shops-invite]")!;
+      expect(tile).not.toBeNull();
+      expect(tile).toHaveClass(mobile, desktop);
+      expect(within(tile as HTMLElement).getByText("Votre boutique ici.")).toBeInTheDocument();
+      expect(within(tile as HTMLElement).getByRole("link", { name: "Ouvrir ma boutique" })).toHaveAttribute("href", "/seller");
+    });
+
+    it("4 shops fill their rows at both widths: no tile", async () => {
+      const data = home();
+      data.stores = Array.from({ length: 4 }, (_, index) => ({ slug: `boutique-${index}`, name: `Boutique ${index}`, district: "Akwa", inStock: 2 }));
+      getHome.mockResolvedValue(data);
+      await renderHome();
+      expect(shopsSection().querySelectorAll("[data-slot=shop]")).toHaveLength(4);
+      expect(shopsSection().querySelector("[data-slot=shops-invite]")).toBeNull();
+    });
+
+    it("one copy, one shop: every data section still filled with real content or an action", async () => {
+      const data = home({ count: 1 });
+      data.shelf = data.arrivals.items.map((item) => item.book);
+      data.example = null;
+      data.stores = [{ slug: "page-237", name: "Page 237", district: "Bastos", inStock: 1 }];
+      getHome.mockResolvedValue(data);
+      const { container } = await renderHome();
+      expect(within(shelfList()).getAllByRole("listitem", { hidden: true })).toHaveLength(6);
+      expect(within(railList()).getAllByRole("listitem")).toHaveLength(2);
+      expect(within(shopsSection()).getByText("1 livre")).toBeInTheDocument();
+      expect(shopsSection().querySelector("[data-slot=shops-invite]")).toHaveClass("col-span-1", "desktop:col-span-3");
+      // The principle: its explanation alone, no placeholder left.
+      expect(screen.queryByRole("link", { name: "Voir ce livre" })).toBeNull();
+      expect(container.querySelector("[data-slot=placeholder]")).toBeNull();
+      for (const list of screen.getAllByRole("list")) expect(within(list).queryAllByRole("listitem", { hidden: true }).length).toBeGreaterThan(0);
+    });
+  });
+
+  describe("the hero moves as on board Main, and not at all with reduced motion", () => {
+    const hero = () => screen.getByRole("heading", { level: 1 }).closest("section")!;
+    const animated = (root: Element, name: string) =>
+      [...root.querySelectorAll("*")].filter((element) => element.getAttribute("class")?.split(/\s+/).includes(`motion-safe:animate-${name}`));
+
+    function pointer(target: Element, type: string, pointerType: string) {
+      const event = new MouseEvent(type, { bubbles: true, clientX: 300, clientY: 200 });
+      Object.defineProperty(event, "pointerType", { value: pointerType });
+      target.dispatchEvent(event);
+    }
+
+    it("lamp, words, letters, books and ribbon: each motion of the board, every one behind motion-safe", async () => {
+      getHome.mockResolvedValue(home({ count: 12 }));
+      await renderHome();
+      const root = hero();
+      // Every animation class in the hero only applies without reduced motion (the lamp's
+      // `data-follow:animate-none` stops one), so with it the hero is its still final state.
+      const classes = [...root.querySelectorAll("*")].flatMap((element) => (element.getAttribute("class") ?? "").split(/\s+/));
+      // (The shared button's colour transition and 1 px press are not the hero's movements.)
+      const motions = classes.filter((name) => /animate-|transition-(transform|\[translate\])|-translate-y-10/.test(name));
+      expect(motions.length).toBeGreaterThan(0);
+      for (const name of motions) expect(name.startsWith("motion-safe:") || name === "data-follow:animate-none", name).toBe(true);
+
+      expect(animated(root, "bs-drift")).toHaveLength(1);
+      // Eyebrow, title, then the search column: the board's .rise, .d1, .d2.
+      const rising = animated(root, "bs-rise");
+      expect(rising).toHaveLength(3);
+      expect(rising[1]).toHaveClass("motion-safe:[animation-delay:80ms]");
+      expect(rising[2]).toHaveClass("motion-safe:[animation-delay:180ms]");
+      // « Binah » written letter by letter (.w1–.w5).
+      const letters = animated(root, "bs-letter");
+      expect(letters.map((letter) => letter.textContent).join("")).toBe("Binah");
+      expect(letters.map((letter) => (letter as HTMLElement).style.animationDelay)).toEqual(["50ms", "250ms", "450ms", "600ms", "750ms"]);
+      // Each book falls onto the shelf in turn (.s1–.s6), its spine lifting with the board's spring.
+      const books = animated(root, "bs-drop");
+      expect(books).toHaveLength(6);
+      expect(books.map((book) => (book as HTMLElement).style.animationDelay)).toEqual(["1100ms", "1300ms", "1450ms", "1600ms", "1750ms", "2100ms"]);
+      expect(within(shelfList()).getAllByRole("link")[0]).toHaveClass("motion-safe:ease-[cubic-bezier(.2,1.5,.4,1)]", "motion-safe:duration-400");
+      // The fifth book carries the swaying ribbon.
+      expect(animated(root, "bs-ribbon")).toHaveLength(1);
+      expect(within(shelfList()).getAllByRole("listitem")[4]!.querySelector("[data-slot=shelf-ribbon]")).not.toBeNull();
+    });
+
+    it("the outlined « Binah » keeps a 2 px stroke whatever its scale (crisp, human's request of 30/11/2026)", async () => {
+      getHome.mockResolvedValue(home());
+      await renderHome();
+      const word = hero().querySelector("svg text")!;
+      expect(word.textContent).toBe("Binah");
+      expect(word).toHaveAttribute("vector-effect", "non-scaling-stroke");
+      expect(Number(word.getAttribute("stroke-width"))).toBeGreaterThanOrEqual(2);
+    });
+
+    it("on a phone the hero fills the first screen and its tall books rise behind the search and the chips, and a hovered or focused book comes in front (human's request of 30/11/2026)", async () => {
+      getHome.mockResolvedValue(home());
+      await renderHome();
+      const list = shelfList();
+      const words = hero().querySelector("[data-slot=hero-lamp]")!.parentElement!.nextElementSibling!;
+      // The hero's words (title, search, chips) stand in front of the shelf.
+      expect(words).toHaveClass("relative", "z-10");
+      // The phone's shelf is tall and climbs behind them; desktop keeps the board's gap.
+      const frame = list.closest("[class*='-mt-[']")!;
+      expect(frame).toHaveClass("-mt-[120px]", "desktop:mt-11");
+      expect(list.parentElement).toHaveClass("min-h-[260px]", "grow");
+      // The hero fills the phone's first screen (small viewport, less the top bar), clear of the dock.
+      expect(hero()).toHaveClass("min-h-[calc(100svh-84px)]", "pb-[calc(92px+env(safe-area-inset-bottom))]", "desktop:min-h-0");
+      // A book the reader points at, or reaches with the keyboard, comes in front of the chips.
+      for (const place of within(list).getAllByRole("listitem")) expect(place).toHaveClass("hover:z-20", "focus-within:z-20");
+      // The row runs from gutter to gutter, and no spine's top shows between the search and the chips.
+      expect(list).toHaveClass("w-full", "justify-between");
+      for (const spine of within(list).getAllByRole("link")) expect(spine).toHaveClass("max-h-[calc(100%-72px)]", "desktop:max-h-none");
+      // The bubble over the hero's words is opaque: the paragraph never reads through it.
+      for (const tip of list.querySelectorAll("[data-slot=shelf-tip]")) {
+        expect(tip).toHaveClass("bg-surface");
+        expect(tip.className).not.toMatch(/glass/);
+      }
+    });
+
+    it("the lamp follows the mouse, not a finger, and lets go when it leaves", async () => {
+      getHome.mockResolvedValue(home());
+      await renderHome();
+      const lamp = hero().querySelector<HTMLElement>("[data-slot=hero-lamp]")!;
+      pointer(hero(), "pointermove", "touch");
+      expect(lamp).not.toHaveAttribute("data-follow");
+      pointer(hero(), "pointermove", "mouse");
+      expect(lamp).toHaveAttribute("data-follow");
+      expect(lamp.style.getPropertyValue("--lamp-x")).toMatch(/%$/);
+      pointer(hero(), "pointerleave", "mouse");
+      expect(lamp).not.toHaveAttribute("data-follow");
+      expect(lamp.style.getPropertyValue("--lamp-x")).toBe("");
+    });
+
+    it("with reduced motion the lamp stays where the board leaves it, whatever the pointer does", async () => {
+      const original = window.matchMedia;
+      window.matchMedia = ((query: string) => ({ ...original(query), matches: query.includes("reduce") })) as typeof window.matchMedia;
+      try {
+        getHome.mockResolvedValue(home());
+        await renderHome();
+        const lamp = hero().querySelector<HTMLElement>("[data-slot=hero-lamp]")!;
+        pointer(hero(), "pointermove", "mouse");
+        expect(lamp).not.toHaveAttribute("data-follow");
+        expect(lamp.style.getPropertyValue("--lamp-x")).toBe("");
+        expect(lamp.style.translate).toBe("var(--lamp-x, 70%) var(--lamp-y, 40%)");
+      } finally {
+        window.matchMedia = original;
+      }
+    });
   });
 });

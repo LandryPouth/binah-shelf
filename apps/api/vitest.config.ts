@@ -13,6 +13,8 @@ export default defineConfig({
       // Test-only signing secret (never a real one); the API refuses to start without JWT_SECRET.
       JWT_SECRET: 'test-only-secret-of-at-least-thirty-two-bytes!!',
       DATABASE_URL: 'postgresql://unit-tests:never@127.0.0.1:1/no_database',
+      // Never a real email from a test, even with a key in apps/api/.env: the dev sink, or a fake.
+      RESEND_API_KEY: '',
     },
   },
 });

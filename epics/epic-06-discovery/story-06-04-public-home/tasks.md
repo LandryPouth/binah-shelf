@@ -2,12 +2,12 @@
 
 ## Status
 
-in-progress
+done
 
 ## Pre-Implementation
 
 - [x] Read `RULES.md`, this story's `spec.md` and `plan.md`, boards Main and Accueil-mobile
-- [ ] Confirm the commission line (the spec's `Assumption (unconfirmed):` line) with the human — still open: the page says 10 % (rule A1), see Result
+- [x] Confirm the commission line with the human — confirmed 30/11/2026: 10 % (rule A1)
 
 ## Implementation
 
@@ -15,6 +15,10 @@ in-progress
 - [x] Home sections in the boards' order, French copy word for word
 - [x] Hero shelf: keyboard, reduced motion, fallback
 - [x] Fallback of every data section
+- [x] Human's request of 30/11/2026: the day's varied mix (shelf: 2 per shop, several shops first, photo; shops: daily rotation), memo keyed by the Douala day
+- [x] Every data section drawn at every level: loading placeholders, 0 / 1 / 2 / few with an action tile or spine
+- [x] Human's requests of 30/11/2026 on the hero: the board's motion (lamp, rise, letters, drop, ribbon, spring), the crisp outlined word, the shelf on the phone's first screen, the title « Les livres de vos libraires, sur une seule étagère. »
+- [x] `cdt` at 390 and 1440 px for each data level (empty, 1 copy, 3 copies, 20 000 copies)
 
 ## Validation
 
@@ -23,7 +27,7 @@ in-progress
 
 ## Human to-do
 
-- Confirm the seller block's commission line: 10 % (rule A1, what the page shows now) or a 5 % pilot rate (then rule A1 changes first). One message to change: `home.seller.commission` in `apps/web/messages/fr.json`.
+None (the commission line was confirmed at 10 % on 30/11/2026).
 
 ## Result
 
@@ -38,12 +42,12 @@ in-progress
 **Browser (`cdt`, API 4104 on `binah_e06e_test`, web 3104).** 1440 and 390 px full pages checked against Main / Accueil-mobile; no console error; no horizontal scroll at 390 (the lamp is clipped in its own box). Keyboard: Tab from the chips reaches the spines; a focused spine computes `translate: 0 -40px` with its bubble (title, author, « Voir le livre → »); with `prefers-reduced-motion: reduce` the same focus computes `translate: none`, bubble still shown. Bar search: `aria-hidden` at the top, shown once scrolled past the hero search, hidden again at the top. Hero search « oyono » + Enter → `/search?q=oyono`. Screenshots (not committed): scratchpad `home-1440.png`, `home-390.png`.
 
 **Gaps with the boards / spec, on purpose.**
-- Commission line: 10 % (rule A1, source of truth #1) instead of the board's 5 % pilot — the spec's `Assumption (unconfirmed)` is still to confirm (Human to-do).
+- Commission line: 10 % (rule A1, source of truth #1) instead of the board's 5 % pilot — confirmed by the human on 30/11/2026.
 - « Ouvrir ma boutique » (seller block and empty arrivals) goes to `/seller` (as the bar's « Vendre » and the footer), not `/sell`, which epic 03 has not built yet (a link to a 404 otherwise). Epic 03 switches it.
 - Chips use plain `q` values (06-02 not landed): « BD mangas », « anglais » and the labels; 06-02 or 06-05 switches them to filters. « Tout le catalogue → » goes to `/search` (no « newest » sort yet).
 - Shops show the district only: `Store` has no city column (no schema change in this story).
 - The board's shop tags (« Littérature · Jeunesse »), the copy's readiness (« prêt aujourd'hui »), the condition note and the « Défaut signalé » panel have no data yet: left out. « Les photos » shows « La photo de l'exemplaire, prise par la boutique » (one photo per listing until epic 04).
-- The shelf's word is « Binah » in ink outline (desktop only); the board's letters were from an older name. The pointer-following lamp and the drop-in animation are left out: a static lamp, so nothing moves without a hover/focus.
+- The shelf's word is « Binah » in ink outline (desktop only); the board's letters were from an older name.
 - Store cards' coloured spines are drawn from the shop's slug (decoration, not data).
 
 **Review round 1 (deviations).**
@@ -54,6 +58,13 @@ in-progress
 - « Comment ça marche »: « Livraison » without an amount (no delivery-fee rule).
 - The shelf's keyboard test now Tabs from the last chip; jsdom has no CSS, so the lift and the outline focus are proven by `cdt` computed style (1440: `translate: 0px -40px`, `outline: solid accent`, border ring kept). Screenshots (not committed): scratchpad `home-r1-1440.png`, `home-r1-390.png`, `home-r1-1440-spine-focus.png`, `home-r1-390-api-down.png`, `home-r1-1440-api-down.png`.
 - `next.revalidate` through openapi-fetch: proven to reach Next by `__tests__/home-client.test.ts` (see plan.md, Review findings).
+
+**Change of 30/11/2026 (human's request, Trello: empty, few and many data; choice: « un mélange varié avec rotation quotidienne »).**
+- API: the shelf is the day's mix — at most 2 books per bookshop (a window per shop in SQL), titles in stock at several bookshops first, then copies with a photo `allowedPhotoUrl` keeps (`pickShelf` demotes a refused one), the rest ordered by `md5(Douala day || id)`; the cap gives way only when other shops cannot fill the shelf. « Les libraires »: `md5(day || storeId)` among every shop with stock. Arrivals unchanged (by date). Still one 2 s transaction (now 4 reads), all through `in-stock-copies.ts`; the memo is kept for its Douala day only (`doualaDay`, `home-week.ts`). DTO descriptions updated.
+- Web: the page streams — each data section behind `Suspense` (one promise, `use`), with placeholders while it loads. Shelf: always six places (books, a spine inviting bookshops, the free places outlined) — replaces « fewer than 3 → not drawn ». Arrivals: fewer than 6 copies → a bookshops' tile stretched to the row's end. Shops: the last row ends with « Votre boutique ici. » sized to the free columns (2 / 4 to a row). Every tile is an action to `/seller`, never a made-up item. New messages: `home.loading`, `home.shelf.invite.*`, `home.arrivals.tile.*`, `home.stores.tile.*`.
+- Tests: `home.e2e-spec.ts` (+7: cap of 2, several shops then photo first, refused photo not preferred, same all day / another the next day / shops turn, one shop fills the shelf, 20 000 copies in 50 shops, memo per Douala day); the seed's stock is put to 0 inside the mix tests and put back after (the global setup seeds again on every run). Red before the change: 5 failed (cap « expected 6 to be ≤ 2 », several-shops order, photo order, « expected […] to not deeply equal […] » next day, memo « called 1 times »); green after: 14/14. `home-week.spec.ts` (+`doualaDay`). `home.test.tsx` (+19: loading, shelf 0/1/2/5/6, arrivals 1/2/3/5/6/12, shops 1/2/3/4/5/6, one copy one shop); red with the three tiles switched off: 18 failed; green: 26/26. Existing assertions changed with the behaviour, not loosened: the shelf's first book is no longer the newest (the human replaced that rule; the e2e now checks the shelf is in stock and one per book), the 2-book shelf is drawn, the 5-copy rail ends with its tile.
+
+**Hero, human's requests of 30/11/2026.** The hero moves as board Main does (lamp drift and mouse follow, rise, letter-by-letter « Binah », books dropping in turn, swaying ribbon, spring lift), with the board's keyframes, durations, easings and delays as `--animate-bs-*` tokens (`packages/ui/src/styles/tokens.css`) behind `motion-safe:`; with reduced motion the final state at once (`cdt`: no running animation, `animation-name: none`, stroke-dashoffset 0). The outlined word: a non-scaling 2 px stroke (was a ≈ 1.3 px grey hairline once scaled). Phone: the hero fills the first screen (`min-h-[calc(100svh-84px)]`, 84 → 844 px at 390 × 844, the next section under the fold) and its books stand 260–340 px tall, rising behind the search and the chips (in front, `z-10`; a hovered or focused spine comes in front, `z-20`); the shelf's line and « Faites défiler » end at 752 px, above the dock's 760; chips in one sideways row; a free reading of the board chosen by the human after an impeccable critique (plan.md). Title « Les livres de vos libraires, *sur une seule étagère.* » (`text-balance`, 3 lines at 390). Dev only: Next's badge moved top right (`devIndicators`), off the dock's first tab. Other « du pays » / « tout le pays » lines, not changed (not the home hero): boards `Main` and `Identite` (old title), board `Vendre` (« ouvert à tout le pays. », epic 03). Tests: `home.test.tsx` (+5: the phone hero fills the first screen, its books behind the chips, a focused book in front; every hero motion behind `motion-safe:` with the board's delays — red with one class ungated; the lamp follows the mouse, not a finger; still with reduced motion; the word's non-scaling 2 px stroke), `reduced-motion.test.ts` (+5: the hero keyframes are `animate-bs-*` tokens).
 
 ### Rollback Notes
 

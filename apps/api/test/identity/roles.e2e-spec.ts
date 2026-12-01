@@ -43,7 +43,11 @@ describe('roles (rule C3): the API decides who reaches the seller and admin spac
       .send({ name: label, email: address, password: READER_PASS })
       .expect(201);
     if (role !== 'READER')
-      await prisma.user.update({ where: { email: address }, data: { role } });
+      await prisma.user.update({
+        where: { email: address },
+        // An admin's address is confirmed, or `@Roles('ADMIN')` refuses it (story 02-04).
+        data: { role, ...(role === 'ADMIN' && { emailVerifiedAt: new Date() }) },
+      });
     return { email: address, cookie: cookieHeader(res) };
   }
 
@@ -108,7 +112,7 @@ describe('roles (rule C3): the API decides who reaches the seller and admin spac
     const reader = await signedIn('promoted', 'READER');
     await http().get('/v1/admin/ping').set('Cookie', reader.cookie).expect(403);
 
-    // Signed up by email, not yet confirmed (02-04): ADMIN is refused without the override.
+    // Signed up by email, not yet confirmed: ADMIN is refused.
     const refused = await grantRole(
       prisma,
       reader.email.toUpperCase(),
@@ -117,17 +121,19 @@ describe('roles (rule C3): the API decides who reaches the seller and admin spac
     expect(refused).toMatchObject({ ok: false, reason: 'unverified-email' });
     await http().get('/v1/admin/ping').set('Cookie', reader.cookie).expect(403);
 
+    // Confirmed (the link of story 02-04), the grant goes through.
+    await prisma.user.update({
+      where: { email: reader.email },
+      data: { emailVerifiedAt: new Date() },
+    });
     const granted = await grantRole(
       prisma,
       reader.email.toUpperCase(),
       'ADMIN',
-      {
-        allowUnverified: true,
-      },
     );
     expect(granted).toMatchObject({
       ok: true,
-      account: { id: expect.any(String), emailVerifiedAt: null },
+      account: { id: expect.any(String), emailVerifiedAt: expect.any(Date) },
     });
     await http().get('/v1/admin/ping').set('Cookie', reader.cookie).expect(200);
 
@@ -168,6 +174,20 @@ describe('roles (rule C3): the API decides who reaches the seller and admin spac
       .get('/v1/admin/ping')
       .set('Cookie', cookieHeader(refreshed))
       .expect(403);
+  });
+
+  it('an admin whose email is not confirmed is refused like a reader, on admin and seller routes', async () => {
+    const admin = await signedIn('unconfirmed', 'ADMIN');
+    await prisma.user.update({
+      where: { email: admin.email },
+      data: { emailVerifiedAt: null },
+    });
+    const res = await http()
+      .get('/v1/admin/ping')
+      .set('Cookie', admin.cookie)
+      .expect(403);
+    expect(res.body.error.code).toBe('FORBIDDEN');
+    await http().get('/v1/seller/ping').set('Cookie', admin.cookie).expect(403);
   });
 
   it('a deleted account is refused by the role guard, even with a valid token', async () => {

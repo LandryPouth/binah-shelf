@@ -53,6 +53,9 @@
   --radius-tile: 18px;
   --radius-cover: 5px;
   --radius-cover-spine: 2px;
+  /* The Connexion boards: the glass sheet of the form, the spines of the book wall behind it. */
+  --radius-sheet: 30px;
+  --radius-wall-spine: 6px;
   --radius-check: 4px;
 
   /* Shadows (binah.css): Tailwind's defaults are removed, only these exist. */
@@ -88,6 +91,15 @@
   /* The bookmark of the active navigation item drops from the top of the bar. */
   --animate-bs-signet: bs-signet 0.22s cubic-bezier(0.2, 0.9, 0.25, 1) both;
 
+  /* The home's hero (board Main, its `.rise`, `.draw`, `.drop`, `.lamp.idle`, `.ribbon`):
+     the page's opening, the one place besides the footer longer than 240 ms. Values are
+     the board's; delays are set per element. Off under prefers-reduced-motion (below). */
+  --animate-bs-rise: bs-rise 0.7s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+  --animate-bs-letter: bs-letter 2.6s cubic-bezier(0.6, 0, 0.2, 1) both;
+  --animate-bs-drop: bs-drop 0.95s cubic-bezier(0.3, 1.25, 0.5, 1) both;
+  --animate-bs-drift: bs-drift 16s ease-in-out infinite alternate;
+  --animate-bs-ribbon: bs-ribbon 3.4s ease-in-out 2.4s infinite alternate;
+
   @keyframes bs-fade {
     from {
       opacity: 0;
@@ -107,6 +119,66 @@
   @keyframes bs-signet {
     from {
       transform: translateY(-100%);
+    }
+  }
+  @keyframes bs-rise {
+    from {
+      opacity: 0;
+      transform: translateY(22px);
+    }
+  }
+  /* The outlined word writes itself: a dash as long as each letter's outline slides in. */
+  @keyframes bs-letter {
+    from {
+      stroke-dasharray: 3000;
+      stroke-dashoffset: 3000;
+    }
+    to {
+      stroke-dasharray: 3000;
+      stroke-dashoffset: 0;
+    }
+  }
+  /* A book falls onto the shelf and settles with a small bounce. */
+  @keyframes bs-drop {
+    0% {
+      transform: translateY(-600px);
+      opacity: 0;
+    }
+    55% {
+      opacity: 1;
+    }
+    72% {
+      transform: translateY(10px);
+    }
+    86% {
+      transform: translateY(-5px);
+    }
+    100% {
+      transform: none;
+    }
+  }
+  /* The lamp wanders behind the hero; `translate` of a box the hero's size, so the
+     percentages are the board's left/top within the hero. */
+  @keyframes bs-drift {
+    0% {
+      translate: 72% 30%;
+    }
+    35% {
+      translate: 40% 58%;
+    }
+    70% {
+      translate: 82% 66%;
+    }
+    100% {
+      translate: 55% 38%;
+    }
+  }
+  @keyframes bs-ribbon {
+    from {
+      transform: rotate(-5deg);
+    }
+    to {
+      transform: rotate(6deg);
     }
   }
 }

@@ -4,6 +4,7 @@ import { readIdentityConfig } from './identity.config.js';
 
 describe('readIdentityConfig', () => {
   const signingKey = 'x'.repeat(32);
+  const web = { FRONTEND_URL: 'https://shelf.example.com' };
 
   it('refuses to start without a JWT_SECRET, or with a short one, naming the variable', () => {
     expect(() => readIdentityConfig({})).toThrow(/JWT_SECRET/);
@@ -14,11 +15,11 @@ describe('readIdentityConfig', () => {
 
   it('uses Secure cookies everywhere but development and tests, an unset NODE_ENV included', () => {
     expect(
-      readIdentityConfig({ JWT_SECRET: signingKey, NODE_ENV: 'production' })
+      readIdentityConfig({ ...web, JWT_SECRET: signingKey, NODE_ENV: 'production' })
         .secureCookies,
     ).toBe(true);
     expect(
-      readIdentityConfig({ JWT_SECRET: signingKey, NODE_ENV: 'preview' })
+      readIdentityConfig({ ...web, JWT_SECRET: signingKey, NODE_ENV: 'preview' })
         .secureCookies,
     ).toBe(true);
     expect(
@@ -30,9 +31,26 @@ describe('readIdentityConfig', () => {
         .secureCookies,
     ).toBe(false);
     // `node dist/main.js` without NODE_ENV is a deploy: fail closed.
-    expect(readIdentityConfig({ JWT_SECRET: signingKey }).secureCookies).toBe(
+    expect(readIdentityConfig({ ...web, JWT_SECRET: signingKey }).secureCookies).toBe(
       true,
     );
+  });
+});
+
+describe('readIdentityConfig: the web origin of the emailed links', () => {
+  const base = { JWT_SECRET: 'x'.repeat(32) };
+
+  it('is the first FRONTEND_URL origin; localhost only in development and tests', () => {
+    expect(
+      readIdentityConfig({ ...base, NODE_ENV: 'production', FRONTEND_URL: ' https://shelf.example.com/x , https://b.example.com' })
+        .webOrigin,
+    ).toBe('https://shelf.example.com');
+    expect(readIdentityConfig({ ...base, NODE_ENV: 'development' }).webOrigin).toBe('http://localhost:3000');
+  });
+
+  it('refuses to start outside development without FRONTEND_URL, an unset NODE_ENV included', () => {
+    expect(() => readIdentityConfig({ ...base, NODE_ENV: 'production' })).toThrow(/FRONTEND_URL/);
+    expect(() => readIdentityConfig(base)).toThrow(/FRONTEND_URL/);
   });
 });
 

@@ -3,9 +3,9 @@ import messages from "../messages/fr.json";
 import { CLIENT_NAMESPACES, pickMessages } from "@/lib/client-messages";
 
 describe("messages sent to the browser", () => {
-  it("every page gets the reader bar and its live search, the shell, the states and the auth modal, never the seller's or admin's copy", () => {
+  it("every page gets the reader bar and its live search, the shell, the states, the auth modal and the emailed-link copy, never the seller's or admin's", () => {
     const root = pickMessages(messages, CLIENT_NAMESPACES.root);
-    expect(Object.keys(root).sort()).toEqual(["app", "auth", "book", "liveSearch", "nav", "shell", "states"]);
+    expect(Object.keys(root).sort()).toEqual(["accountEmails", "app", "auth", "book", "liveSearch", "nav", "shell", "states"]);
     expect(root).not.toHaveProperty("sellerNav");
     expect(root).not.toHaveProperty("adminNav");
     expect(root).not.toHaveProperty("pages");
@@ -14,6 +14,7 @@ describe("messages sent to the browser", () => {
   it("seller pages get the seller bar instead of the reader's", () => {
     const seller = pickMessages(messages, CLIENT_NAMESPACES.seller);
     expect(seller).toHaveProperty("sellerNav", messages.sellerNav);
+    expect(seller).toHaveProperty("accountEmails", messages.accountEmails);
     expect(seller).not.toHaveProperty("nav");
   });
 
