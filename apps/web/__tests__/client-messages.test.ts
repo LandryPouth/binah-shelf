@@ -25,6 +25,11 @@ describe("messages sent to the browser", () => {
     expect(seller).not.toHaveProperty("nav");
   });
 
+  it("/shelf gets its own copy and what its cards read (condition names, « Plus en stock »)", () => {
+    const shelf = pickMessages(messages, CLIENT_NAMESPACES.shelf);
+    expect(Object.keys(shelf).sort()).toEqual(["book", "search", "shelf"]);
+  });
+
   it("a group missing from the messages is left out, not sent as undefined", () => {
     expect(pickMessages({ app: { name: "x" } }, ["app", "ghost"])).toEqual({ app: { name: "x" } });
   });

@@ -7,6 +7,7 @@ import { AccountEmails, credentialsChangeTime } from './account-emails.service.j
 import { afterCredentialsChange, AuthService, type SignedIn } from './auth.service.js';
 import { LoginFailures } from './login-failures.js';
 import type { AccountDto, DeviceSessionDto } from './me.dto.js';
+import { AccountDeletionHooks } from './public/account-deletion-hooks.js';
 import type { SessionUser } from './public/session-user.js';
 import { refreshTokenId, SessionStore } from './session.store.js';
 
@@ -48,6 +49,7 @@ export class AccountService {
     private readonly auth: AuthService,
     private readonly failures: LoginFailures,
     private readonly emails: AccountEmails,
+    private readonly deletionHooks: AccountDeletionHooks,
   ) {}
 
   async profile(userId: string): Promise<AccountDto> {
@@ -227,7 +229,9 @@ export class AccountService {
    * password, social links and emailed links removed, `deletedAt` set and every session
    * deleted (its refresh tokens with it; the guard and refresh refuse a missing session).
    * The row stays, so the orders and ledger rows of later epics keep pointing at it with
-   * their own snapshots. The old address is told, after the commit.
+   * their own snapshots. The rows other modules keep per reader go through their
+   * `AccountDeletionHooks`, in the same transaction: one failing rolls everything back. The
+   * old address is told, after the commit.
    */
   async delete(user: SessionUser, sid: string | undefined, current: string | undefined, clientIp: string): Promise<void> {
     const { email } = await this.proveIdentity(user, sid, current, clientIp);
@@ -248,6 +252,8 @@ export class AccountService {
       await tx.socialAccount.deleteMany({ where: { userId: user.id } });
       await tx.oneTimeToken.deleteMany({ where: { userId: user.id } });
       await tx.session.deleteMany({ where: { userId: user.id } });
+      // What other modules keep per reader (the shelf, …): removed in this same transaction.
+      await this.deletionHooks.run(tx, user.id);
     });
     this.emails.sendAccountDeleted(email);
   }
