@@ -19,8 +19,10 @@ const APPLICATION_COLUMNS = {
 
 type ApplicationRow = Prisma.StoreGetPayload<{ select: typeof APPLICATION_COLUMNS }>;
 
+/** The slug only once approved: before, its suffix would reveal another shop's slug (see the DTO). */
 const toDto = (row: ApplicationRow): ShopApplicationDto => ({
   ...row,
+  slug: row.status === 'APPROVED' ? row.slug : null,
   submittedAt: row.submittedAt?.toISOString() ?? null,
   reviewedAt: row.reviewedAt?.toISOString() ?? null,
 });

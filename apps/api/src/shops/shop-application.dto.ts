@@ -39,10 +39,15 @@ export class CreateShopApplicationDto {
   district: string;
 }
 
-/** The caller's own application, as its owner sees it. */
+/**
+ * The caller's own application, as its owner sees it. `slug` is null until the shop is
+ * approved: a clash suffix (`page-neuve-2`) would tell the applicant that a shop of that slug
+ * exists, even one only pending (nothing of a shop is public before approval).
+ */
 export class ShopApplicationDto {
   @ApiProperty({ format: 'uuid' }) id: string;
-  @ApiProperty({ example: 'page-neuve' }) slug: string;
+  @ApiProperty({ type: String, example: 'page-neuve', nullable: true, description: 'Null until the shop is approved.' })
+  slug: string | null;
   @ApiProperty({ example: 'Page Neuve' }) name: string;
   @ApiProperty({ enum: City, enumName: 'City' }) city: City;
   @ApiProperty({ example: 'Bastos' }) district: string;

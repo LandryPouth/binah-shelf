@@ -907,8 +907,11 @@ export interface components {
         ShopApplicationDto: {
             /** Format: uuid */
             id: string;
-            /** @example page-neuve */
-            slug: string;
+            /**
+             * @description Null until the shop is approved.
+             * @example page-neuve
+             */
+            slug: string | null;
             /** @example Page Neuve */
             name: string;
             city: components["schemas"]["City"];

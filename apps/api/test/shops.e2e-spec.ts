@@ -21,7 +21,7 @@ function cookieHeader(res: request.Response): string {
   return list.map((c) => c.split(';')[0]).join('; ');
 }
 
-type Application = { id: string; slug: string; name: string; city: string; district: string; status: string };
+type Application = { id: string; slug: string | null; name: string; city: string; district: string; status: string };
 
 describe('shops (story 03-01): apply, approve, publish', () => {
   let app: INestApplication;
@@ -45,6 +45,9 @@ describe('shops (story 03-01): apply, approve, publish', () => {
 
   const apply = (cookie: string, body: Record<string, unknown>) =>
     http().post('/v1/shop-application').set('Cookie', cookie).send(body);
+
+  /** The slug stored for a shop: the applicant is not told it before approval. */
+  const storedSlug = async (id: string) => (await prisma.store.findUniqueOrThrow({ where: { id }, select: { slug: true } })).slug;
 
   async function cleanUp(): Promise<void> {
     const shops = await prisma.store.findMany({
@@ -85,13 +88,15 @@ describe('shops (story 03-01): apply, approve, publish', () => {
     const sent = res.body as Application;
     // The slug comes from the name; another run's or test's « page-neuve » gets a suffix.
     expect(sent).toMatchObject({ name: 'Page Neuve', city: 'YAOUNDE', district: 'Bastos', status: 'PENDING' });
-    expect(sent.slug).toMatch(/^page-neuve(-[0-9]+)?$/);
+    // While pending the applicant is not told the slug: a suffix would reveal another shop.
+    expect(sent.slug).toBeNull();
     const row = await prisma.store.findUniqueOrThrow({ where: { id: sent.id } });
+    expect(row.slug).toMatch(/^page-neuve(-[0-9]+)?$/);
     expect(row).toMatchObject({ ownerId: reader.id, status: 'PENDING', reviewedAt: null });
     expect(row.submittedAt).toBeInstanceOf(Date);
 
     const mine = await http().get('/v1/shop-application').set('Cookie', reader.cookie).expect(200);
-    expect(mine.body).toMatchObject({ id: sent.id, status: 'PENDING' });
+    expect(mine.body).toMatchObject({ id: sent.id, status: 'PENDING', slug: null });
 
     const again = await apply(reader.cookie, { name: 'Autre Boutique', city: 'DOUALA', district: 'Akwa' }).expect(409);
     expect(again.body.error.code).toBe('APPLICATION_EXISTS');
@@ -106,7 +111,10 @@ describe('shops (story 03-01): apply, approve, publish', () => {
     const name = shopName('Doublon');
     const first = await apply((await account('first')).cookie, { name, city: 'YAOUNDE', district: 'Essos' }).expect(201);
     const second = await apply((await account('second')).cookie, { name, city: 'DOUALA', district: 'Akwa' }).expect(201);
-    expect(second.body.slug).toBe(`${first.body.slug}-2`);
+    expect(await storedSlug(second.body.id)).toBe(`${await storedSlug(first.body.id)}-2`);
+    // Neither applicant is told: the second's suffix would reveal the first, still pending.
+    expect(JSON.stringify(second.body)).not.toContain(await storedSlug(first.body.id));
+    expect([first.body.slug, second.body.slug]).toEqual([null, null]);
   });
 
   it('the body names only name, city and district; a name with no letter is refused', async () => {
@@ -166,6 +174,7 @@ describe('shops (story 03-01): apply, approve, publish', () => {
     const { body: shop } = (await apply(reader.cookie, { name: shopName('Invisible'), city: 'DOUALA', district: 'Akwa' }).expect(201)) as {
       body: Application;
     };
+    const slug = await storedSlug(shop.id);
     // A copy in stock in the pending shop (no route makes one before epic 04): a title no other test uses.
     const title = `Inédit ${randomUUID().slice(0, 8)}`;
     const book = await prisma.book.create({ data: { slug: `${PREFIX}${randomUUID().slice(0, 8)}`, title, author: 'Plume Cachée' } });
@@ -174,7 +183,7 @@ describe('shops (story 03-01): apply, approve, publish', () => {
     });
 
     const unknown = await http().get(`/v1/stores/${PREFIX}nobody-${randomUUID()}`).expect(404);
-    const hidden = await http().get(`/v1/stores/${shop.slug}`).expect(404);
+    const hidden = await http().get(`/v1/stores/${slug}`).expect(404);
     expect(hidden.body.error).toMatchObject({ code: 'STORE_NOT_FOUND', message: unknown.body.error.message });
     expect(unknown.body.error.code).toBe('STORE_NOT_FOUND');
 
@@ -182,16 +191,16 @@ describe('shops (story 03-01): apply, approve, publish', () => {
     expect(search.body.total).toBe(0);
     expect(search.body.items).toEqual([]);
     // Filtered on its slug or its city, a pending shop keeps nothing and names nothing.
-    const byShop = await http().get('/v1/search').query({ q: 'Plume', store: shop.slug }).expect(200);
+    const byShop = await http().get('/v1/search').query({ q: 'Plume', store: slug }).expect(200);
     expect(byShop.body.items).toEqual([]);
-    expect(byShop.body.facets.stores.map((s: { slug: string }) => s.slug)).not.toContain(shop.slug);
+    expect(byShop.body.facets.stores.map((s: { slug: string }) => s.slug)).not.toContain(slug);
     const facets = await http().get('/v1/search').query({ city: 'DOUALA' }).expect(200);
-    expect(JSON.stringify(facets.body)).not.toContain(shop.slug);
+    expect(JSON.stringify(facets.body)).not.toContain(slug);
     expect(JSON.stringify(facets.body)).not.toContain(copy.id);
 
     const home = await http().get('/v1/home').expect(200);
     const text = JSON.stringify(home.body);
-    expect(text).not.toContain(shop.slug);
+    expect(text).not.toContain(slug);
     expect(text).not.toContain(copy.id);
     expect(text).not.toContain(book.slug);
 
@@ -203,7 +212,7 @@ describe('shops (story 03-01): apply, approve, publish', () => {
       const neverListed = await http().get(`/v1/books/${never.slug}`).expect(200);
       expect(page.body).toMatchObject({ slug: book.slug, listing: null, lastCopy: false });
       expect(Object.keys(page.body).sort()).toEqual(Object.keys(neverListed.body).sort());
-      expect(JSON.stringify(page.body)).not.toContain(shop.slug);
+      expect(JSON.stringify(page.body)).not.toContain(slug);
       expect(JSON.stringify(page.body)).not.toContain(copy.id);
     }
     // Its rayon's rail « Du même rayon », on another book of that rayon, read fresh: the newest
@@ -214,7 +223,7 @@ describe('shops (story 03-01): apply, approve, publish', () => {
       const neighbour = await prisma.book.findFirstOrThrow({ where: { rayon: book.rayon, slug: { not: book.slug } }, select: { slug: true } });
       const rail = await http().get(`/v1/books/${neighbour.slug}`).expect(200);
       expect(JSON.stringify(rail.body.sameRayon)).not.toContain(copy.id);
-      expect(JSON.stringify(rail.body)).not.toContain(shop.slug);
+      expect(JSON.stringify(rail.body)).not.toContain(slug);
     } finally {
       books.railMaxAgeMs = HOME_MAX_AGE_S * 1000;
     }
@@ -226,6 +235,7 @@ describe('shops (story 03-01): apply, approve, publish', () => {
     const { body: shop } = (await apply(reader.cookie, { name: shopName('Publiée'), city: 'YAOUNDE', district: 'Bastos' }).expect(201)) as {
       body: Application;
     };
+    const slug = await storedSlug(shop.id);
     const title = `Parution ${randomUUID().slice(0, 8)}`;
     const book = await prisma.book.create({ data: { slug: `${PREFIX}${randomUUID().slice(0, 8)}`, title, author: 'Plume Visible' } });
     const copy = await prisma.listing.create({ data: { bookId: book.id, storeId: shop.id, priceXaf: 3100, condition: 'GOOD', quantity: 1 } });
@@ -251,17 +261,18 @@ describe('shops (story 03-01): apply, approve, publish', () => {
     expect(journal[0]).toMatchObject({ actorId: admin.id, action: 'SHOP_APPROVED', subjectType: 'Store', before: { status: 'PENDING', ownerRole: 'READER' }, after: { status: 'APPROVED', ownerRole: 'SELLER' } });
 
     // Public now: its page, its copy in search.
-    const page = await http().get(`/v1/stores/${shop.slug}`).expect(200);
-    expect(page.body).toEqual({ slug: shop.slug, name: shop.name, city: 'YAOUNDE', district: 'Bastos' });
+    const page = await http().get(`/v1/stores/${slug}`).expect(200);
+    expect(page.body).toEqual({ slug, name: shop.name, city: 'YAOUNDE', district: 'Bastos' });
     const search = await http().get('/v1/search').query({ q: title }).expect(200);
     expect(search.body.items.map((i: { listingId: string }) => i.listingId)).toEqual([copy.id]);
     const bookPage = await http().get(`/v1/books/${book.slug}`).expect(200);
-    expect(bookPage.body.listing).toMatchObject({ id: copy.id, store: { slug: shop.slug, name: shop.name } });
+    expect(bookPage.body.listing).toMatchObject({ id: copy.id, store: { slug, name: shop.name } });
 
     // The new seller reaches the seller space at the next request; the application says APPROVED.
     await http().get('/v1/seller/ping').set('Cookie', reader.cookie).expect(200);
     const mine = await http().get('/v1/shop-application').set('Cookie', reader.cookie).expect(200);
-    expect(mine.body.status).toBe('APPROVED');
+    // Approved, the shop is public: its owner now gets the slug of its page.
+    expect(mine.body).toMatchObject({ status: 'APPROVED', slug });
     const left = await http().get('/v1/admin/shop-applications').set('Cookie', admin.cookie).expect(200);
     expect((left.body.items as Application[]).map((i) => i.id)).not.toContain(shop.id);
   });

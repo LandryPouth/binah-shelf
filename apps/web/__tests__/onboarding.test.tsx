@@ -43,7 +43,7 @@ const { checkApplication, submitApplication, approveShop } = await import("@/lib
 
 const APPLICATION = {
   id: "s-1",
-  slug: "page-neuve",
+  slug: null,
   name: "Page Neuve",
   city: "YAOUNDE",
   district: "Bastos",

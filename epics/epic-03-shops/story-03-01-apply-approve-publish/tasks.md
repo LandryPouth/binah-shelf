@@ -66,7 +66,7 @@ Review round 1 fixes (P3s, 01/12/2026; each ticked in plan.md › Review finding
 
 Follow-ups:
 
-- 02-06's account deletion leaves a PENDING shop in place (the queue hides it, approval answers `OWNER_GONE`): purging or refusing it belongs to 03-04 through an explicit interface.
+- 02-06's account deletion (soft delete) leaves the owner's shop in place, whatever its status: a PENDING one stays in the queue's table (the queue hides it, approval answers `OWNER_GONE`), and an APPROVED one stays public — its page `/stores/<slug>` and its copies in search, home and book page — with nothing recording it. Story 03-04 owns both, through an explicit interface from identity (an account-deleted event or call): refuse or purge the pending shop, close the approved one and withdraw its copies, journaled.
 - The « réservé aux libraires » state still says shop opening « arrive bientôt »: 03-05 points the sell links to `/sell`.
 - The queue answers at most 200 applications, unpaged: 03-04 pages it.
 

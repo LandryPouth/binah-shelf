@@ -2687,7 +2687,9 @@
           },
           "slug": {
             "type": "string",
-            "example": "page-neuve"
+            "example": "page-neuve",
+            "nullable": true,
+            "description": "Null until the shop is approved."
           },
           "name": {
             "type": "string",
