@@ -67,21 +67,22 @@ export function HeartButton({
 export function KeepHeart({
   listingId,
   initialKept,
-  signedIn,
+  userId,
   className,
 }: {
   listingId: string;
   initialKept: boolean;
-  signedIn: boolean;
+  /** The session user, as the server read it for this page; `null` signed out. */
+  userId: string | null;
   className?: string;
 }) {
   const t = useTranslations("shelf");
   const router = useRouter();
   const { openModal, hrefWithoutModal } = useOverlays();
-  const kept = useKept(listingId, initialKept);
+  const kept = useKept(userId, listingId, initialKept);
   const signIn = () => openModal("login", { next: hrefWithoutModal() });
 
-  useEffect(() => forgetSettled((id) => (id === listingId ? initialKept : undefined)), [listingId, initialKept]);
+  useEffect(() => forgetSettled(userId, (id) => (id === listingId ? initialKept : undefined)), [userId, listingId, initialKept]);
 
   // What a refusal does, as of the latest render (the page on screen then); `null` once unmounted.
   const onRefused = useRef<((error: ShelfError) => void) | null>(null);
@@ -96,11 +97,11 @@ export function KeepHeart({
   });
 
   function toggle() {
-    if (!signedIn) {
+    if (userId === null) {
       signIn();
       return;
     }
-    want(listingId, !kept, initialKept, {
+    want(userId, listingId, !kept, initialKept, {
       // Gone from the page meanwhile: a toast only, never a modal over another page.
       refused: (error) => (onRefused.current ?? ((e: ShelfError) => toast.error(t(`errors.${e}`))))(error),
       changed: () => router.refresh(),

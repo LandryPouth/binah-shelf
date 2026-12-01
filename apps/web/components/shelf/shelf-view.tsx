@@ -34,14 +34,14 @@ const SPINES_MAX = 40;
  * page's heart, so the order always comes from the server and a refusal puts a copy back where
  * the server has it.
  */
-export function ShelfView({ firstName, items: initial }: { firstName: string; items: ShelfCopy[] }) {
+export function ShelfView({ userId, firstName, items: initial }: { userId: string; firstName: string; items: ShelfCopy[] }) {
   const t = useTranslations("shelf");
   const router = useRouter();
   const { openModal } = useOverlays();
   // Re-rendered whenever a copy turns; every copy listed is kept on the server, so it shows
   // unless a removal is on its way or done.
   useShelfSyncVersion();
-  const items = initial.filter((copy) => keptState(copy.listingId, true));
+  const items = initial.filter((copy) => keptState(userId, copy.listingId, true));
   const [announcement, setAnnouncement] = useState("");
   /** Where the keyboard goes once a copy has left: the next heart, else the previous, else the list's heading. */
   const focusNext = useRef<string | null>(null);
@@ -51,8 +51,8 @@ export function ShelfView({ firstName, items: initial }: { firstName: string; it
 
   useEffect(() => {
     const listed = new Set(initial.map((copy) => copy.listingId));
-    forgetSettled((id) => listed.has(id));
-  }, [initial]);
+    forgetSettled(userId, (id) => listed.has(id));
+  }, [userId, initial]);
 
   // What a refusal does, as of the latest render; `null` once the shelf is left (a toast only then).
   const onRefused = useRef<((error: ShelfError) => void) | null>(null);
@@ -83,7 +83,7 @@ export function ShelfView({ firstName, items: initial }: { firstName: string; it
     const neighbour = items[at + 1] ?? items[at - 1];
     focusNext.current = neighbour?.listingId ?? "";
     setAnnouncement(t("removed", { title: copy.book.title }));
-    want(copy.listingId, false, true, {
+    want(userId, copy.listingId, false, true, {
       refused: (error) => (onRefused.current ?? ((e: ShelfError) => toast.error(t(`errors.${e}`))))(error),
       changed: () => router.refresh(),
     });

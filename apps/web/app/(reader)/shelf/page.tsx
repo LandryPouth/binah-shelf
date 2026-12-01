@@ -20,7 +20,7 @@ export default async function ShelfPage() {
   if (shelf.signedOut) return <SessionRefresh next={routes.shelf} />;
   return (
     <ClientMessages segment="shelf">
-      <ShelfView firstName={firstName(access.user.name)} items={shelf.items} />
+      <ShelfView userId={access.user.id} firstName={firstName(access.user.name)} items={shelf.items} />
     </ClientMessages>
   );
 }

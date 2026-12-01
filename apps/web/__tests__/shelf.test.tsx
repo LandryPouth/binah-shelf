@@ -38,6 +38,9 @@ const removeLabel = (n: number) => `Retirer « Livre ${n} » de mon étagère`;
 
 const fetchMock = vi.fn<typeof fetch>();
 const LISTING = "00000000-0000-4000-8000-000000000001";
+/** The session user the server passes down with the page. */
+const READER_A = "reader-a";
+const READER_B = "reader-b";
 
 const copy = (n: number, inStock = true): ShelfCopy => ({
   listingId: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
@@ -73,7 +76,7 @@ beforeEach(() => {
 
 describe("the keep heart (story 06-06)", () => {
   it("signed-out heart opens sign-in with next", () => {
-    renderWithIntl(<KeepHeart listingId={LISTING} initialKept={false} signedIn={false} />);
+    renderWithIntl(<KeepHeart listingId={LISTING} initialKept={false} userId={null} />);
     const heart = screen.getByRole("button", { name: "Garder sur mon étagère" });
     expect(heart).toHaveAttribute("aria-pressed", "false");
     fireEvent.click(heart);
@@ -88,7 +91,7 @@ describe("the keep heart (story 06-06)", () => {
   });
 
   it("starts from the server's state, with no flash", () => {
-    renderWithIntl(<KeepHeart listingId={LISTING} initialKept signedIn />);
+    renderWithIntl(<KeepHeart listingId={LISTING} initialKept userId={READER_A} />);
     // A toggle: the same name on or off, `aria-pressed` alone says it is kept (WAI-ARIA APG).
     expect(screen.getByRole("button", { name: "Garder sur mon étagère" })).toHaveAttribute("aria-pressed", "true");
   });
@@ -96,7 +99,7 @@ describe("the keep heart (story 06-06)", () => {
   it("heart turns on, rolls back with a toast", async () => {
     const first = deferred();
     fetchMock.mockReturnValueOnce(first.promise);
-    renderWithIntl(<KeepHeart listingId={LISTING} initialKept={false} signedIn />);
+    renderWithIntl(<KeepHeart listingId={LISTING} initialKept={false} userId={READER_A} />);
     fireEvent.click(screen.getByRole("button", { name: "Garder sur mon étagère" }));
     // On at once, before the API answers; its name does not change.
     const heart = screen.getByRole("button", { name: "Garder sur mon étagère" });
@@ -116,7 +119,7 @@ describe("the keep heart (story 06-06)", () => {
 
   it("a refused keep turns the heart back off, naming why", async () => {
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ error: { code: "SHELF_FULL" } }), { status: 409 }));
-    renderWithIntl(<KeepHeart listingId={LISTING} initialKept={false} signedIn />);
+    renderWithIntl(<KeepHeart listingId={LISTING} initialKept={false} userId={READER_A} />);
     const heart = screen.getByRole("button", { name: "Garder sur mon étagère" });
     fireEvent.click(heart);
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(messages.shelf.errors.full));
@@ -131,18 +134,18 @@ describe("the keep heart (story 06-06)", () => {
       </NextIntlClientProvider>
     );
     // First paint signed in, copy A not kept.
-    const { rerender } = render(withIntl(<KeepHeart listingId={LISTING} initialKept={false} signedIn />));
+    const { rerender } = render(withIntl(<KeepHeart listingId={LISTING} initialKept={false} userId={READER_A} />));
     const heart = screen.getByRole("button", { name: "Garder sur mon étagère" });
     expect(heart).toHaveAttribute("aria-pressed", "false");
 
     // `?listing=B` through « autres exemplaires »: the same component, B is kept.
-    rerender(withIntl(<KeepHeart listingId={OTHER} initialKept signedIn />));
+    rerender(withIntl(<KeepHeart listingId={OTHER} initialKept userId={READER_A} />));
     expect(heart).toHaveAttribute("aria-pressed", "true");
 
     // `router.refresh()` after the session renewed: the same copy, now known kept.
-    rerender(withIntl(<KeepHeart listingId={LISTING} initialKept={false} signedIn />));
+    rerender(withIntl(<KeepHeart listingId={LISTING} initialKept={false} userId={READER_A} />));
     expect(heart).toHaveAttribute("aria-pressed", "false");
-    rerender(withIntl(<KeepHeart listingId={LISTING} initialKept signedIn />));
+    rerender(withIntl(<KeepHeart listingId={LISTING} initialKept userId={READER_A} />));
     expect(heart).toHaveAttribute("aria-pressed", "true");
 
     // A tap still on its way wins over a refresh that predates it.
@@ -150,15 +153,15 @@ describe("the keep heart (story 06-06)", () => {
     fetchMock.mockReturnValueOnce(off.promise);
     fireEvent.click(heart);
     expect(heart).toHaveAttribute("aria-pressed", "false");
-    rerender(withIntl(<KeepHeart listingId={LISTING} initialKept signedIn={false} />));
-    rerender(withIntl(<KeepHeart listingId={LISTING} initialKept={false} signedIn />));
-    rerender(withIntl(<KeepHeart listingId={LISTING} initialKept signedIn />));
+    rerender(withIntl(<KeepHeart listingId={LISTING} initialKept userId={null} />));
+    rerender(withIntl(<KeepHeart listingId={LISTING} initialKept={false} userId={READER_A} />));
+    rerender(withIntl(<KeepHeart listingId={LISTING} initialKept userId={READER_A} />));
     expect(heart).toHaveAttribute("aria-pressed", "false");
     await act(async () => off.resolve(new Response(null, { status: 204 })));
     expect(heart).toHaveAttribute("aria-pressed", "false");
     // A tap from the reset state sends what it shows: the copy kept again.
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 201 }));
-    rerender(withIntl(<KeepHeart listingId={OTHER} initialKept={false} signedIn />));
+    rerender(withIntl(<KeepHeart listingId={OTHER} initialKept={false} userId={READER_A} />));
     fireEvent.click(heart);
     expect(heart).toHaveAttribute("aria-pressed", "true");
     expect(fetchMock).toHaveBeenLastCalledWith(`/api/v1/shelf/${OTHER}`, expect.objectContaining({ method: "PUT" }));
@@ -176,13 +179,13 @@ describe("the keep heart (story 06-06)", () => {
     // A kept: the reader takes it off, the DELETE still on its way…
     const off = deferred();
     fetchMock.mockReturnValueOnce(off.promise);
-    const { rerender } = render(withIntl(<KeepHeart listingId={LISTING} initialKept signedIn />));
+    const { rerender } = render(withIntl(<KeepHeart listingId={LISTING} initialKept userId={READER_A} />));
     const heart = screen.getByRole("button", { name: "Garder sur mon étagère" });
     fireEvent.click(heart);
     expect(heart).toHaveAttribute("aria-pressed", "false");
     // …then opens B (not kept) through « autres exemplaires »: Next keeps the same heart.
     search = new URLSearchParams(`listing=${OTHER}`);
-    rerender(withIntl(<KeepHeart listingId={OTHER} initialKept={false} signedIn />));
+    rerender(withIntl(<KeepHeart listingId={OTHER} initialKept={false} userId={READER_A} />));
     expect(heart).toHaveAttribute("aria-pressed", "false");
     // A's DELETE refused: the toast says so, B's heart does not move.
     await act(async () => off.resolve(new Response(null, { status: 500 })));
@@ -190,7 +193,7 @@ describe("the keep heart (story 06-06)", () => {
     expect(heart).toHaveAttribute("aria-pressed", "false");
     // Back on A (still kept on the server): its heart is on again.
     search = new URLSearchParams(`listing=${LISTING}`);
-    rerender(withIntl(<KeepHeart listingId={LISTING} initialKept signedIn />));
+    rerender(withIntl(<KeepHeart listingId={LISTING} initialKept userId={READER_A} />));
     expect(heart).toHaveAttribute("aria-pressed", "true");
   });
 
@@ -203,11 +206,11 @@ describe("the keep heart (story 06-06)", () => {
     );
     const on = deferred();
     fetchMock.mockReturnValueOnce(on.promise);
-    const { rerender } = render(withIntl(<KeepHeart listingId={LISTING} initialKept={false} signedIn />));
+    const { rerender } = render(withIntl(<KeepHeart listingId={LISTING} initialKept={false} userId={READER_A} />));
     const heart = screen.getByRole("button", { name: "Garder sur mon étagère" });
     fireEvent.click(heart);
     search = new URLSearchParams(`listing=${OTHER}`);
-    rerender(withIntl(<KeepHeart listingId={OTHER} initialKept signedIn />));
+    rerender(withIntl(<KeepHeart listingId={OTHER} initialKept userId={READER_A} />));
     expect(heart).toHaveAttribute("aria-pressed", "true");
     await act(async () => on.resolve(new Response(null, { status: 409 })));
     expect(toast.error).toHaveBeenCalledWith(messages.shelf.errors.full);
@@ -228,11 +231,11 @@ describe("the keep heart (story 06-06)", () => {
       await gate.promise;
       return new Response(null, { status: 401 });
     });
-    const { rerender } = render(withIntl(<KeepHeart listingId={LISTING} initialKept signedIn />));
+    const { rerender } = render(withIntl(<KeepHeart listingId={LISTING} initialKept userId={READER_A} />));
     const heart = screen.getByRole("button", { name: "Garder sur mon étagère" });
     fireEvent.click(heart);
     search = new URLSearchParams(`listing=${OTHER}`);
-    rerender(withIntl(<KeepHeart listingId={OTHER} initialKept={false} signedIn />));
+    rerender(withIntl(<KeepHeart listingId={OTHER} initialKept={false} userId={READER_A} />));
     await act(async () => gate.resolve(new Response(null)));
     await waitFor(() => expect(push).toHaveBeenCalledTimes(1));
     expect(heart).toHaveAttribute("aria-pressed", "false");
@@ -244,7 +247,7 @@ describe("the keep heart (story 06-06)", () => {
 
   it("once the API holds a new state, the router's cache is refreshed (Back/Forward); a refusal changes nothing", async () => {
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 201 }));
-    renderWithIntl(<KeepHeart listingId={LISTING} initialKept={false} signedIn />);
+    renderWithIntl(<KeepHeart listingId={LISTING} initialKept={false} userId={READER_A} />);
     const heart = screen.getByRole("button", { name: "Garder sur mon étagère" });
     fireEvent.click(heart);
     await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
@@ -271,12 +274,42 @@ describe("the keep heart (story 06-06)", () => {
 
   it("a session gone meanwhile turns the heart back and opens the sign-in", async () => {
     fetchMock.mockImplementation(async () => new Response(null, { status: 401 }));
-    renderWithIntl(<KeepHeart listingId={LISTING} initialKept={false} signedIn />);
+    renderWithIntl(<KeepHeart listingId={LISTING} initialKept={false} userId={READER_A} />);
     const heart = screen.getByRole("button", { name: "Garder sur mon étagère" });
     fireEvent.click(heart);
     await waitFor(() => expect(push).toHaveBeenCalledTimes(1));
     expect(heart).toHaveAttribute("aria-pressed", "false");
     expect(new URL(push.mock.calls[0]![0] as string, "https://binah.test").searchParams.get("modal")).toBe("login");
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+  it("another account in the same tab starts from its own server state, never the last reader's", async () => {
+    // Reader A keeps the copy and leaves the page before the PUT settles (sign-out next).
+    const keep = deferred();
+    fetchMock.mockReturnValueOnce(keep.promise);
+    const first = renderWithIntl(<KeepHeart listingId={LISTING} initialKept={false} userId={READER_A} />);
+    fireEvent.click(screen.getByRole("button", { name: "Garder sur mon étagère" }));
+    first.unmount();
+    await act(async () => keep.resolve(new Response(null, { status: 201 })));
+
+    // Reader B signs in on the same phone and opens that copy, which B never kept.
+    renderWithIntl(<KeepHeart listingId={LISTING} initialKept={false} userId={READER_B} />);
+    expect(screen.getByRole("button", { name: "Garder sur mon étagère" })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("a fresh store drops the runs still on their way: a late answer sends nothing more", async () => {
+    const keep = deferred();
+    fetchMock.mockReturnValueOnce(keep.promise);
+    const view = renderWithIntl(<KeepHeart listingId={LISTING} initialKept={false} userId={READER_A} />);
+    const heart = screen.getByRole("button", { name: "Garder sur mon étagère" });
+    // On, then off again while the PUT is on its way: a DELETE would follow it.
+    fireEvent.click(heart);
+    fireEvent.click(heart);
+    view.unmount();
+    resetShelfSync();
+    await act(async () => keep.resolve(new Response(null, { status: 201 })));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(refresh).not.toHaveBeenCalled();
     expect(toast.error).not.toHaveBeenCalled();
   });
 });
@@ -307,7 +340,7 @@ describe("setKept", () => {
 
 describe("/shelf (boards Favoris, Favoris-mobile)", () => {
   it("kept copies, sold-out dimmed, no alerts sentence", () => {
-    const { container, onError } = renderShelf(<ShelfView firstName="Aïcha" items={[copy(1), copy(2, false), copy(3)]} />);
+    const { container, onError } = renderShelf(<ShelfView userId={READER_A} firstName="Aïcha" items={[copy(1), copy(2, false), copy(3)]} />);
     expect(screen.getByText("Aïcha · 3 livres gardés")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: "Mon étagère" })).toBeInTheDocument();
     expect(screen.getByText("Les livres que vous gardez de côté.")).toBeInTheDocument();
@@ -342,7 +375,7 @@ describe("/shelf (boards Favoris, Favoris-mobile)", () => {
   it("a removed copy leaves at once, and comes back with a toast when refused", async () => {
     const answer = deferred();
     fetchMock.mockReturnValueOnce(answer.promise);
-    renderShelf(<ShelfView firstName="Aïcha" items={[copy(1), copy(2), copy(3)]} />);
+    renderShelf(<ShelfView userId={READER_A} firstName="Aïcha" items={[copy(1), copy(2), copy(3)]} />);
     fireEvent.click(screen.getByRole("button", { name: removeLabel(2) }));
     expect(screen.queryByText("Livre 2", { selector: "p" })).not.toBeInTheDocument();
     expect(screen.getByText("Aïcha · 2 livres gardés")).toBeInTheDocument();
@@ -364,7 +397,7 @@ describe("/shelf (boards Favoris, Favoris-mobile)", () => {
     fetchMock.mockImplementation(async (input) =>
       urlOf(input).endsWith("/auth/renew") ? new Response(null, { status: 204 }) : new Response(null, { status: 401 }),
     );
-    renderShelf(<ShelfView firstName="Aïcha" items={[copy(1), copy(2)]} />);
+    renderShelf(<ShelfView userId={READER_A} firstName="Aïcha" items={[copy(1), copy(2)]} />);
     fireEvent.click(screen.getByRole("button", { name: removeLabel(2) }));
     await waitFor(() => expect(push).toHaveBeenCalledTimes(1));
     const target = new URL(push.mock.calls[0]![0] as string, "https://binah.test");
@@ -378,7 +411,7 @@ describe("/shelf (boards Favoris, Favoris-mobile)", () => {
 
   it("a removal the API holds refreshes the router's cache, so Back does not bring the copy back", async () => {
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
-    const { rerender } = renderShelf(<ShelfView firstName="Aïcha" items={[copy(1), copy(2)]} />);
+    const { rerender } = renderShelf(<ShelfView userId={READER_A} firstName="Aïcha" items={[copy(1), copy(2)]} />);
     fireEvent.click(screen.getByRole("button", { name: removeLabel(1) }));
     await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
     // Until the refresh is back, the page's list still has it: it stays off.
@@ -386,7 +419,7 @@ describe("/shelf (boards Favoris, Favoris-mobile)", () => {
     // The refreshed list no longer has it.
     rerender(
       <NextIntlClientProvider locale="fr" messages={pickMessages(messages, CLIENT_NAMESPACES.shelf)}>
-        <ShelfView firstName="Aïcha" items={[copy(2)]} />
+        <ShelfView userId={READER_A} firstName="Aïcha" items={[copy(2)]} />
       </NextIntlClientProvider>,
     );
     expect(screen.getByText("Aïcha · 1 livre gardé")).toBeInTheDocument();
@@ -404,11 +437,11 @@ describe("/shelf (boards Favoris, Favoris-mobile)", () => {
       within(screen.getByRole("list", { name: "Mon étagère" }))
         .getAllByRole("link")
         .map((a) => a.querySelector("p")?.textContent);
-    const { rerender } = render(withIntl(<ShelfView firstName="Aïcha" items={[copy(1), copy(2), copy(3)]} />));
+    const { rerender } = render(withIntl(<ShelfView userId={READER_A} firstName="Aïcha" items={[copy(1), copy(2), copy(3)]} />));
     fireEvent.click(screen.getByRole("button", { name: removeLabel(2) }));
     expect(titles()).toEqual(["Livre 1", "Livre 3"]);
     // A refresh meanwhile: copy 4 kept elsewhere, newest first; 2 still on its way out.
-    rerender(withIntl(<ShelfView firstName="Aïcha" items={[copy(4), copy(1), copy(2), copy(3)]} />));
+    rerender(withIntl(<ShelfView userId={READER_A} firstName="Aïcha" items={[copy(4), copy(1), copy(2), copy(3)]} />));
     expect(titles()).toEqual(["Livre 4", "Livre 1", "Livre 3"]);
     expect(screen.getByText("Aïcha · 3 livres gardés")).toBeInTheDocument();
     // Refused: back in the server's place for it.
@@ -416,13 +449,13 @@ describe("/shelf (boards Favoris, Favoris-mobile)", () => {
     expect(toast.error).toHaveBeenCalledWith(messages.shelf.errors.failed);
     expect(titles()).toEqual(["Livre 4", "Livre 1", "Livre 2", "Livre 3"]);
     // Another refresh: copy 1 taken off in another tab.
-    rerender(withIntl(<ShelfView firstName="Aïcha" items={[copy(4), copy(2), copy(3)]} />));
+    rerender(withIntl(<ShelfView userId={READER_A} firstName="Aïcha" items={[copy(4), copy(2), copy(3)]} />));
     expect(titles()).toEqual(["Livre 4", "Livre 2", "Livre 3"]);
     expect(refresh).not.toHaveBeenCalled();
   });
 
   it("empty shelf fills the page", () => {
-    const { container } = renderShelf(<ShelfView firstName="Aïcha" items={[]} />);
+    const { container } = renderShelf(<ShelfView userId={READER_A} firstName="Aïcha" items={[]} />);
     expect(screen.getByRole("heading", { level: 1, name: "Votre étagère est vide" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Chercher un livre" })).toHaveAttribute("href", "/search");
     expect(container.querySelector("[data-page-state]")).not.toBeNull();
@@ -430,7 +463,7 @@ describe("/shelf (boards Favoris, Favoris-mobile)", () => {
 
   it("the last copy taken off leaves the empty state", async () => {
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
-    renderShelf(<ShelfView firstName="Aïcha" items={[copy(1)]} />);
+    renderShelf(<ShelfView userId={READER_A} firstName="Aïcha" items={[copy(1)]} />);
     fireEvent.click(screen.getByRole("button", { name: removeLabel(1) }));
     const title = await screen.findByRole("heading", { name: "Votre étagère est vide" });
     await waitFor(() => expect(title).toHaveFocus());
@@ -439,7 +472,7 @@ describe("/shelf (boards Favoris, Favoris-mobile)", () => {
 
   it("the last removal is said aloud: the live region stays the same element, mounted before it", async () => {
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
-    renderShelf(<ShelfView firstName="Aïcha" items={[copy(1)]} />);
+    renderShelf(<ShelfView userId={READER_A} firstName="Aïcha" items={[copy(1)]} />);
     const live = screen.getByRole("status");
     expect(live).toBeEmptyDOMElement();
     fireEvent.click(screen.getByRole("button", { name: removeLabel(1) }));

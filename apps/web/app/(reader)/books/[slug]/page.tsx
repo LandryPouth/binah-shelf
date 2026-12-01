@@ -43,11 +43,11 @@ export default async function BookPage({ params, searchParams }: Props) {
   // The heart's first state comes from the server (story 06-06): no flash on the first paint.
   const user = shown ? await getSessionUser() : null;
   const kept = user && shown ? await readKept(await visitorApi(), shown) : false;
-  return <BookView book={book} heart={{ signedIn: user !== null, kept }} />;
+  return <BookView book={book} heart={{ userId: user?.id ?? null, kept }} />;
 }
 
-/** What the page's heart starts from: the reader signed in, and whether they keep this copy. */
-type HeartState = { signedIn: boolean; kept: boolean };
+/** What the page's heart starts from: the reader signed in (`null` signed out), and whether they keep this copy. */
+type HeartState = { userId: string | null; kept: boolean };
 
 function BookView({ book, heart }: { book: BookPageData; heart: HeartState }) {
   const t = useTranslations("book");
@@ -170,7 +170,7 @@ function BookView({ book, heart }: { book: BookPageData; heart: HeartState }) {
 function BookHeart({ listingId, state, className }: { listingId: string; state: HeartState; className: string }) {
   return (
     <ClientMessages segment="keepHeart">
-      <KeepHeart listingId={listingId} initialKept={state.kept} signedIn={state.signedIn} className={className} />
+      <KeepHeart listingId={listingId} initialKept={state.kept} userId={state.userId} className={className} />
     </ClientMessages>
   );
 }
