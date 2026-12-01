@@ -6,6 +6,7 @@ import { AppModule } from '../../src/app.module.js';
 import { configureApp } from '../../src/app.setup.js';
 import { MailSender } from '../../src/common/mail/mail-sender.js';
 import { AccountEmails } from '../../src/identity/account-emails.service.js';
+import { AuthService } from '../../src/identity/auth.service.js';
 import { readIdentityConfig } from '../../src/identity/identity.config.js';
 import { IDENTITY_CONFIG } from '../../src/identity/identity.tokens.js';
 import { SocialAccounts } from '../../src/identity/social/social-accounts.service.js';
@@ -100,11 +101,13 @@ describe('sign in with Google or Facebook (story 02-05)', () => {
   const creds = { clientId: 'test-client', clientSecret: 'test-secret' };
 
   /** Leaves for the provider: its address, and the browser's state cookie. */
-  async function start(provider: 'google' | 'facebook', next?: string, host?: string) {
-    const req = http()
+  async function start(provider: 'google' | 'facebook', next?: string, host?: string, held?: string) {
+    let req = http()
       .get(`/v1/auth/social/${provider}`)
       .query(next === undefined ? {} : { next });
-    const res = await (host ? req.set('x-forwarded-host', host) : req).expect(302);
+    if (host) req = req.set('x-forwarded-host', host);
+    if (held) req = req.set('Cookie', held);
+    const res = await req.expect(302);
     const location = new URL(res.headers.location as string);
     const cookie = stateSetCookie(res)?.split(';')[0];
     expect(cookie).toBeDefined();
@@ -526,7 +529,41 @@ describe('sign in with Google or Facebook (story 02-05)', () => {
       expect((await callbackOf(second, 'tab2')).headers.location).toBe('/b');
     });
 
-    it('a callback replayed with the same cookie and code is refused', async () => {
+    it('repeated starts keep only the newest 3 state cookies: older ones are expired', async () => {
+      const held: string[] = [];
+      for (let i = 0; i < 3; i += 1) {
+        held.push((await start('google', `/tap-${i}`, undefined, held.join('; ') || undefined)).cookie);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      }
+      const fourth = await start('google', '/tap-3', undefined, held.join('; '));
+      const cleared = setCookies(fourth.res).filter((c) => /Expires=Thu, 01 Jan 1970|Max-Age=0/i.test(c));
+      expect(cleared.map((c) => c.split('=')[0])).toEqual([held[0]!.split('=')[0]]);
+    });
+
+    it('a next too long for a state cookie goes home', async () => {
+      const long = `/search?q=${'a'.repeat(600)}`;
+      const s = await start('google', long);
+      expect(stateSetCookie(s.res)!.length).toBeLessThan(1200);
+      const res = await http()
+        .get('/v1/auth/social/google/callback')
+        .query({ state: s.state, code: providers.code(googleProfile(email('long-next'))) })
+        .set('Cookie', s.cookie)
+        .expect(302);
+      expect(res.headers.location).toBe('/');
+    });
+
+    it('revoking the previous session is best effort: its failure still signs in and redirects', async () => {
+      const other = await register(email('logout-fails'));
+      const auth = app.get(AuthService);
+      const failing = vi.spyOn(auth, 'logout').mockRejectedValueOnce(new Error('connection lost'));
+      const res = await signInWithCookie('google', googleProfile(email('logout-fails-new')), cookieHeader(other));
+      expect(failing).toHaveBeenCalledTimes(1);
+      failing.mockRestore();
+      expect(res.headers.location).toBe('/');
+      await me(cookieHeader(res)).expect(200);
+    });
+
+    it('a replayed callback (same cookie, spent code) fails: the provider refuses a spent code', async () => {
       const s = await start('google');
       const code = providers.code(googleProfile(email('replay')));
       const once = () => http().get('/v1/auth/social/google/callback').query({ state: s.state, code }).set('Cookie', s.cookie).expect(302);

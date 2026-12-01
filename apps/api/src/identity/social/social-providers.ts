@@ -72,12 +72,20 @@ function toProfile(raw: unknown, id: unknown, emailVerified: boolean): SocialPro
   return { ...profile, emailAuthoritative: false };
 }
 
+/**
+ * Google's own consumer domains: `googlemail.com` is the same Gmail accounts under the
+ * older name, so it follows the « Confirmer sauf Gmail » decision of 01/12/2026.
+ */
+const GMAIL_DOMAINS: readonly string[] = ['gmail.com', 'googlemail.com'];
+
 /** Google is the authority for Gmail, and for a Workspace domain it names in `hd`. */
 function googleProfile(raw: Record<string, unknown>): SocialProfile {
   const profile = readProfile(raw, raw.sub, raw.email_verified === true);
-  const domain = profile.email?.split('@')[1];
+  // After the last `@`: a quoted local part may hold one (`"a@gmail.com"@x.com`).
+  const domain = profile.email ? profile.email.slice(profile.email.lastIndexOf('@') + 1) : undefined;
   const hd = typeof raw.hd === 'string' ? raw.hd.trim().toLowerCase() : null;
-  const emailAuthoritative = profile.emailVerified && (domain === 'gmail.com' || (hd !== null && hd === domain));
+  const emailAuthoritative =
+    profile.emailVerified && domain !== undefined && (GMAIL_DOMAINS.includes(domain) || (hd !== null && hd === domain));
   return { ...profile, emailAuthoritative };
 }
 

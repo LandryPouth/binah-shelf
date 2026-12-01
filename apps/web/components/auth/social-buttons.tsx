@@ -47,7 +47,8 @@ export function SocialButtons({ providers, next }: { providers: SocialProvider[]
                 onClick={(event) => {
                   // A second tap while leaving sends nothing more.
                   if (leaving) event.preventDefault();
-                  else setLeaving(provider);
+                  // A new tab or window (modifier key, middle button): this page stays, ready.
+                  else if (!(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0)) setLeaving(provider);
                 }}
               >
                 {/* A third-party mark in its own colours: a file, not a token. */}

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, HttpCode, HttpStatus, Param, Post, Query, Redirect, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, HttpStatus, Logger, Param, Post, Query, Redirect, Req, Res } from '@nestjs/common';
 import {
   ApiAcceptedResponse,
   ApiBadRequestResponse,
@@ -53,6 +53,8 @@ function stateCookies(header: string | undefined): Record<string, string> {
 @ApiTags('auth')
 @Controller('auth')
 export class SocialController {
+  private readonly logger = new Logger(SocialController.name);
+
   constructor(
     private readonly social: SocialSignIn,
     private readonly auth: AuthService,
@@ -85,10 +87,14 @@ export class SocialController {
     @Param('provider') provider: string,
     @Query('next') next: unknown,
     @Headers('x-forwarded-host') forwardedHost: string | undefined,
+    @Headers('cookie') cookie: string | undefined,
     @Res({ passthrough: true }) res: unknown,
   ): { url: string; statusCode: number } {
     const { url, stateCookie, cookieName } = this.social.start(provider, next, forwardedHost);
     this.responses.noStore(res);
+    // Repeated taps must not pile cookies up past the header limit: the newest few stay.
+    for (const stale of this.social.staleStateCookies(stateCookies(cookie)))
+      this.responses.clearCookie(res, stale, { path: SOCIAL_COOKIE_PATH });
     this.responses.setCookie(res, cookieName, stateCookie, { path: SOCIAL_COOKIE_PATH, maxAge: STATE_TTL_MS / 1000 });
     return { url, statusCode: HttpStatus.FOUND };
   }
@@ -181,7 +187,12 @@ export class SocialController {
    * The refresh cookie reaches these routes: its path, `/api/v1/auth`, contains them.
    */
   private async replaceSession(res: unknown, cookie: string | undefined, signedIn: SignedIn): Promise<void> {
-    await this.auth.logout(readCookie(cookie, REFRESH_COOKIE));
+    // Best effort: the new session is already issued, its cookies must be set whatever happens here.
+    try {
+      await this.auth.logout(readCookie(cookie, REFRESH_COOKIE));
+    } catch (error) {
+      this.logger.error(error);
+    }
     this.responses.signedIn(res, signedIn);
   }
 }

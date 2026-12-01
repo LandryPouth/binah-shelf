@@ -95,6 +95,20 @@ describe("Google and Facebook buttons (Connexion boards)", () => {
     expect(google).toHaveTextContent("Google");
   });
 
+  it.each([
+    ["Ctrl", { ctrlKey: true }],
+    ["Cmd", { metaKey: true }],
+    ["Shift", { shiftKey: true }],
+    ["middle button", { button: 1 }],
+  ])("a %s click opens a new tab: this page's button stays ready", async (_label, init) => {
+    const m = await openModal("modal=login", ["google"]);
+    const google = m.getByRole("link", { name: "Continuer avec Google" });
+    google.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ...init }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(google).not.toHaveAttribute("aria-busy");
+    expect(google).toHaveTextContent("Google");
+  });
+
   it("the start link keeps only a path of this site", () => {
     expect(socialHref("google", "https://evil.example")).toBe("/api/v1/auth/social/google");
     expect(socialHref("google", null)).toBe("/api/v1/auth/social/google");
@@ -141,6 +155,9 @@ describe("/complete-email", () => {
     answer(200, { provider: "facebook", email: "paul@example.com" });
     renderWithIntl(<CompleteEmail token="" provider="facebook" />);
     await waitFor(() => expect(screen.getByLabelText("Email")).toHaveValue("paul@example.com"));
+    // The address is there: the page says so, not that none was given.
+    expect(screen.getByText(/Facebook nous a donné cette adresse, sans que nous puissions la tenir pour vérifiée/)).toBeInTheDocument();
+    expect(screen.queryByText(/ne nous a pas donné d’adresse/)).toBeNull();
     expect(fetchMock.mock.calls[0]![0]).toBe("/api/v1/auth/social/pending");
   });
 

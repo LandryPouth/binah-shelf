@@ -77,6 +77,8 @@ describe('Google', () => {
     ['an hd naming another domain', { email: 'a@ecole.cm', email_verified: true, hd: 'autre.cm' }, false],
     ['a verified address elsewhere, no hd', { email: 'a@ecole.cm', email_verified: true }, false],
     ['a look-alike of Gmail', { email: 'a@gmail.com.evil.cm', email_verified: true }, false],
+    ['a verified Googlemail address (the same Gmail accounts)', { email: 'a@GoogleMail.com', email_verified: true }, true],
+    ['a quoted local part holding a Gmail domain', { email: '"a@gmail.com@b"@x.example', email_verified: true }, false],
   ])('Google is the authority for %s: %s', async (_label, body, authoritative) => {
     const google = oauthProviders({ google: creds }, fakeFetch({ sub: '1', ...body }).fetch).google!;
     expect((await google.profile({ code: 'c', codeVerifier: 'v', redirectUri })).emailAuthoritative).toBe(authoritative);

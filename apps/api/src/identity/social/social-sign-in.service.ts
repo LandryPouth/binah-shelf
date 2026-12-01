@@ -27,6 +27,13 @@ export const STATE_COOKIE_PREFIX = 'social_state_';
 const STATE_ID_LENGTH = 16;
 const STATE_PATTERN = /^[\w-]{43}$/;
 export const stateCookieName = (state: string) => `${STATE_COOKIE_PREFIX}${state.slice(0, STATE_ID_LENGTH)}`;
+/** Sign-ins kept live per browser: the new one and the 2 before it; older ones are expired at start. */
+export const STATE_COOKIES_KEPT = 3;
+/**
+ * `next` kept in a state cookie: a longer path goes home. Several live cookies of about
+ * 3 KB each would push the `Cookie` header past Node's 16 KB (431 on every social route).
+ */
+export const STATE_NEXT_MAX = 512;
 
 export const PROVIDER_LABELS: Record<SocialProviderName, string> = { google: 'Google', facebook: 'Facebook' };
 
@@ -65,6 +72,8 @@ export interface SealedCookie {
   value: string;
   maxAgeSeconds: number;
 }
+
+const cappedNext = (path: string) => (path.length <= STATE_NEXT_MAX ? path : '/');
 
 const sha256 = (value: string) => createHash('sha256').update(value).digest();
 const randomToken = () => randomBytes(32).toString('base64url');
@@ -119,7 +128,7 @@ export class SocialSignIn {
       o: this.originFor(forwardedHost),
       s: randomToken(),
       v: verifier,
-      n: safeNextPath(next),
+      n: cappedNext(safeNextPath(next)),
     };
     const url = client.authorizationUrl({
       state: state.s,
@@ -127,6 +136,17 @@ export class SocialSignIn {
       redirectUri: this.redirectUri(state.p, state.o),
     });
     return { url, stateCookie: seal(this.key, state, STATE_TTL_MS), cookieName: stateCookieName(state.s) };
+  }
+
+  /**
+   * The state cookies of this browser to expire when a new sign-in starts: all but the
+   * newest `STATE_COOKIES_KEPT - 1` live ones, and any that is unreadable or expired.
+   */
+  staleStateCookies(cookies: Record<string, string>): string[] {
+    const live = Object.entries(cookies)
+      .map(([name, value]) => ({ name, exp: openSealedUntil<StateCookie>(this.key, value)?.exp }))
+      .sort((a, b) => (b.exp ?? 0) - (a.exp ?? 0));
+    return live.filter((cookie, index) => cookie.exp === undefined || index >= STATE_COOKIES_KEPT - 1).map((cookie) => cookie.name);
   }
 
   /**

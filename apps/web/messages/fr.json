@@ -362,6 +362,7 @@
       "title": "Une adresse",
       "titleEm": "pour votre compte.",
       "intro": "{provider} ne nous a pas donné d’adresse email que nous puissions vérifier. Indiquez la vôtre : un lien de confirmation y part, à ouvrir dans ce navigateur.",
+      "introOffered": "{provider} nous a donné cette adresse, sans que nous puissions la tenir pour vérifiée. Confirmez-la, ou indiquez-en une autre : un lien de confirmation y part, à ouvrir dans ce navigateur.",
       "someProvider": "Le service de connexion",
       "submit": "Recevoir le lien",
       "sent": "Un lien vient de partir vers cette adresse. Ouvrez-le dans ce navigateur, dans les 30 minutes.",

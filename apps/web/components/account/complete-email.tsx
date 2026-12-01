@@ -42,6 +42,8 @@ function AskStep({ provider }: { provider: SocialProvider | null }) {
   const [pending, setPending] = useState(false);
   const [sent, setSent] = useState(false);
   const [expired, setExpired] = useState(false);
+  // The provider gave an address (Google's outside Gmail, or Facebook's): offered in the field.
+  const [offered, setOffered] = useState(false);
   const field = useRef<HTMLInputElement>(null);
 
   // Nothing waiting here: say so at once, no dead form. Facebook may have given an
@@ -51,7 +53,10 @@ function AskStep({ provider }: { provider: SocialProvider | null }) {
     void readSocialPending().then((pending) => {
       if (!live || !pending) return;
       if (!pending.waiting) setExpired(true);
-      else if (pending.email && field.current && !field.current.value) field.current.value = pending.email;
+      else if (pending.email && field.current && !field.current.value) {
+        field.current.value = pending.email;
+        setOffered(true);
+      }
     });
     return () => {
       live = false;
@@ -88,10 +93,11 @@ function AskStep({ provider }: { provider: SocialProvider | null }) {
     );
 
   const fieldError = error === "email";
+  const providerLabel = provider ? PROVIDER_LABELS[provider] : t("social.someProvider");
   return (
     <AccountEmailFrame title={t("social.title")} titleEm={t("social.titleEm")}>
       <p className="text-[15px] leading-relaxed text-ink-2">
-        {t("social.intro", { provider: provider ? PROVIDER_LABELS[provider] : t("social.someProvider") })}
+        {offered ? t("social.introOffered", { provider: providerLabel }) : t("social.intro", { provider: providerLabel })}
       </p>
       <form noValidate onSubmit={onSubmit} className="mt-6" data-slot="complete-email-form">
         <Label htmlFor={`${id}-email`} className="mb-2 text-[13px] text-ink-2">
