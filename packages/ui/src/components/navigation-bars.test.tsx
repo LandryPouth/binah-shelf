@@ -24,6 +24,22 @@ describe("TabBar", () => {
     expect(within(bag).getByText("Panier")).not.toHaveClass("italic");
   });
 
+  it("a tab with `onOpen` opens its dialog instead of its page; a modified click still opens the page", () => {
+    const onOpen = vi.fn();
+    render(<TabBar label="Navigation mobile" items={[...items, { key: "search", href: "/search", label: "Chercher", icon, onOpen }]} active="home" />);
+    const tab = screen.getByRole("link", { name: "Chercher" });
+    expect(tab).toHaveAttribute("href", "/search");
+    expect(tab).toHaveAttribute("aria-haspopup", "dialog");
+    expect(fireEvent.click(tab)).toBe(false); // default prevented: no navigation
+    expect(onOpen).toHaveBeenCalledOnce();
+    const stay = (event: Event) => event.preventDefault();
+    document.addEventListener("click", stay);
+    fireEvent.click(tab, { ctrlKey: true });
+    document.removeEventListener("click", stay);
+    expect(onOpen).toHaveBeenCalledOnce();
+    expect(screen.getByRole("link", { name: "Accueil" })).not.toHaveAttribute("aria-haspopup");
+  });
+
   it("is a floating glass pill on a phone, phone-wide at most, that steps aside under the footer", () => {
     render(<TabBar label="Navigation mobile" items={items} active="home" />);
     const dock = screen.getByRole("navigation", { name: "Navigation mobile" });
@@ -231,7 +247,8 @@ describe("TopNav", () => {
   it("the capsule holds shelf, cart and account; the cart pill is hidden when empty", () => {
     const { rerender } = render(<TopNav {...props} />);
     const capsule = document.querySelector('[data-slot="top-nav-capsule"]')!;
-    expect(capsule).toHaveClass("desktop:glass-soft");
+    // A computer's only (decided for the human, 30/11/2026): a phone has these in the tab bar.
+    expect(capsule).toHaveClass("hidden", "desktop:flex", "glass-soft");
     expect(within(capsule as HTMLElement).getAllByRole("link").map((a) => a.getAttribute("aria-label"))).toEqual([
       "Mon étagère",
       "Mon panier, vide",
@@ -243,6 +260,18 @@ describe("TopNav", () => {
     expect(pill).toHaveTextContent("2");
     expect(pill).toHaveClass("bg-accent", "font-serif");
     expect(pill).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("one cart per width: on a phone the bar keeps the logo and the search icon only, the cart is the tab bar's", () => {
+    render(<TopNav {...props} />);
+    const bar = document.querySelector('[data-slot="top-nav"]') as HTMLElement;
+    const links = within(bar).getAllByRole("link", { hidden: true });
+    // jsdom applies no CSS: read the classes, `hidden` up to `desktop:` on a phone, `desktop:hidden` on a computer.
+    const onPhone = links.filter((link) => !link.closest(".hidden")).map((link) => link.getAttribute("aria-label") ?? link.textContent);
+    const onComputer = links.filter((link) => !link.closest(".desktop\\:hidden")).map((link) => link.getAttribute("aria-label") ?? link.textContent);
+    expect(onPhone).toEqual(["Binah Shelf, accueil", "Rechercher"]);
+    expect(onComputer.filter((name) => name?.startsWith("Mon panier"))).toEqual(["Mon panier, vide"]);
+    expect(onComputer).not.toContain("Rechercher");
   });
 
   it("signed in, the account shows the reader's initials on a round avatar", () => {

@@ -1,7 +1,7 @@
 "use client";
 
 import { type BookCondition, createApiClient, type SuggestResults } from "@binah/openapi-client";
-import { suggestQueryText, xafDigits } from "@binah/shared";
+import { SEARCH_RULES, searchQueryText, suggestQueryText, xafDigits } from "@binah/shared";
 import type { LiveSearchAnswer, LiveSearchSource } from "@binah/ui/components/live-search";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -9,10 +9,13 @@ import { useTranslations } from "next-intl";
 import { useMemo } from "react";
 import { initialsOf } from "@/lib/initials";
 import { addRecentSearch } from "@/lib/recent-searches";
-import { listingHref, searchHref, suggestListings } from "@/lib/search";
+import { listingHref, quietAfterRateLimit, searchHref, suggestListings } from "@/lib/search";
 
 /** The browser's client of the API, on the site's own origin (`/api`, next.config rewrites). */
 const browserApi = createApiClient("/api");
+
+/** One for the whole tab: after a 429 the bar, the hero and the drawer all stay quiet. */
+const askSuggest = quietAfterRateLimit((q: string, signal: AbortSignal) => suggestListings(q, signal, browserApi));
 
 /**
  * The live search's source for the bar and the home's hero field (story 06-05): asks
@@ -38,7 +41,8 @@ export function useLiveSearchSource(): LiveSearchSource {
         condition: tBook(`conditions.${item.condition satisfies BookCondition}`),
         photo: item.photoUrl,
       })),
-      authors: results.authors.map((author) => ({
+      // A name the search would refuse as a query (over SEARCH_RULES.queryMax) would open an error page: not offered.
+      authors: results.authors.filter((author) => searchQueryText(author.name) !== null).map((author) => ({
         id: `author:${author.name}`,
         href: searchHref(author.name),
         name: author.name,
@@ -48,11 +52,12 @@ export function useLiveSearchSource(): LiveSearchSource {
     });
     return {
       read: suggestQueryText,
-      fetch: async (query, signal) => toAnswer(await suggestListings(query, signal, browserApi)),
+      fetch: async (query, signal) => toAnswer(await askSuggest(query, signal)),
       resultsHref: searchHref,
       navigate: (href) => router.push(href),
       onSearch: addRecentSearch,
       linkAs: Link,
+      maxLength: SEARCH_RULES.queryMax,
       labels: {
         list: (query) => t("list", { query }),
         books: t("books"),

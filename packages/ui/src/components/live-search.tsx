@@ -10,6 +10,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
   type ReactElement,
+  type ReactNode,
 } from "react";
 import { useIsDesktop } from "../hooks/use-is-desktop.ts";
 import { focusRing } from "../lib/focus.ts";
@@ -101,6 +102,8 @@ export type LiveSearchSource = {
   linkAs?: LinkComponent;
   /** Milliseconds after the last key before asking; 200 by default. */
   delay?: number;
+  /** The longest query the search accepts: the field takes no more (`maxLength`), so Enter never loses what was typed. */
+  maxLength?: number;
 };
 
 /** What the field's own elements receive: spread `input` on the `<input>`, `onSubmit` on its form. */
@@ -113,6 +116,7 @@ export type LiveSearchField = {
     "aria-autocomplete": "list";
     "aria-activedescendant": string | undefined;
     autoComplete: "off";
+    maxLength: number | undefined;
     onInput: (event: FormEvent<HTMLInputElement>) => void;
     onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void;
     onFocus: () => void;
@@ -183,18 +187,28 @@ export type LiveSearchProps = {
    * the desktop dropdown. Shown while there is an answer, the field having the focus or not.
    */
   inline?: boolean;
+  /** What the field holds when it mounts (a drawer opened on `/search?q=…`): its results are asked at once. */
+  defaultText?: string;
+  /**
+   * The reader leaves the search: a row, « Voir les N résultats », an author or a submit.
+   * The phone's drawer closes on it, whatever the next address (review 06-05: the same path
+   * with another query left it open).
+   */
+  onLeave?: () => void;
+  /** Inline only: shown under the field while no result is (before the first answer, after a failure). */
+  idle?: ReactNode;
   /** Renders the field's form (one element: the dropdown is anchored to it). */
   children: (field: LiveSearchField) => ReactElement;
 };
 
-export function LiveSearch({ source, align = "center", inline = false, children }: LiveSearchProps) {
+export function LiveSearch({ source, align = "center", inline = false, defaultText = "", onLeave, idle, children }: LiveSearchProps) {
   const desktop = useIsDesktop();
   const id = useId();
   const listId = `${id}-list`;
   const optionId = (index: number) => `${id}-option-${index}`;
   const input = useRef<HTMLInputElement | null>(null);
   const anchor = useRef<HTMLElement | null>(null);
-  const [text, setText] = useState("");
+  const [text, setText] = useState(defaultText);
   const [focused, setFocused] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const [active, setActive] = useState(-1);
@@ -212,6 +226,8 @@ export function LiveSearch({ source, align = "center", inline = false, children 
       ]
     : [];
   const activeOption = open && active >= 0 ? options[active] : undefined;
+  // The listbox exists only when something was found; « Aucun livre » is a message, not a list.
+  const listed = open && answer !== null && answer.total > 0;
 
   // A new answer starts again from the field.
   useEffect(() => setActive(-1), [answer]);
@@ -221,9 +237,14 @@ export function LiveSearch({ source, align = "center", inline = false, children 
     setActive(-1);
   }, []);
 
+  const leave = () => {
+    close();
+    onLeave?.();
+  };
+
   const go = (option: Option) => {
     if (option.search) source.onSearch?.(option.search);
-    close();
+    leave();
     source.navigate(option.href);
   };
 
@@ -235,10 +256,11 @@ export function LiveSearch({ source, align = "center", inline = false, children 
       },
       role: "combobox",
       "aria-expanded": open,
-      "aria-controls": open ? listId : undefined,
+      "aria-controls": listed ? listId : undefined,
       "aria-autocomplete": "list",
       "aria-activedescendant": activeOption ? optionId(active) : undefined,
       autoComplete: "off",
+      maxLength: source.maxLength,
       onInput: (event) => {
         setText(event.currentTarget.value);
         setDismissed(false);
@@ -273,7 +295,7 @@ export function LiveSearch({ source, align = "center", inline = false, children 
       const submitted = new FormData(event.currentTarget).get("q");
       const typed = typeof submitted === "string" ? submitted : text;
       if (typed.trim() !== "") source.onSearch?.(typed.trim().replace(/\s+/g, " "));
-      close();
+      leave();
     },
     close,
   };
@@ -299,11 +321,11 @@ export function LiveSearch({ source, align = "center", inline = false, children 
       source={source}
       onPick={(option) => {
         if (option.search) source.onSearch?.(option.search);
-        close();
+        leave();
       }}
       onSeeAll={() => {
         source.onSearch?.(answer.query);
-        close();
+        leave();
       }}
       onClear={clearField}
       setActive={setActive}
@@ -324,7 +346,9 @@ export function LiveSearch({ source, align = "center", inline = false, children 
           <div data-slot="live-search-results" className="mt-3 min-h-0 flex-1 overflow-y-auto overscroll-contain">
             {results}
           </div>
-        ) : null}
+        ) : (
+          idle
+        )}
         {status}
       </>
     );

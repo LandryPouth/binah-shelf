@@ -17,6 +17,11 @@ export const SEARCH_RULES = {
 /** The query as the search reads it: trimmed, spaces collapsed; null when out of bounds. */
 export function searchQueryText(raw: string | null | undefined): string | null {
   const text = (raw ?? '').trim().replace(/\s+/g, ' ');
+  // A control character left once the spaces are collapsed (a NUL byte, an escape): the API refuses it.
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    if (code < 0x20 || code === 0x7f) return null;
+  }
   return text.length === 0 || text.length > SEARCH_RULES.queryMax ? null : text;
 }
 

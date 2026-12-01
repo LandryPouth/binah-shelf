@@ -87,6 +87,20 @@ describe("reader shell", () => {
     for (const other of others) expect(within(header).getByRole("link", { name: other })).not.toHaveAttribute("aria-current");
   });
 
+  it("one cart link per width: the tab bar's on a phone, the bar's capsule on a computer", async () => {
+    await renderReader("/");
+    const header = screen.getByRole("banner");
+    const tabs = screen.getByRole("navigation", { name: "Navigation mobile" });
+    const carts = [...document.querySelectorAll<HTMLAnchorElement>('a[href="/cart"]')];
+    // jsdom applies no CSS: read the classes (`hidden` up to `desktop:`, `desktop:hidden` from it).
+    const onPhone = carts.filter((a) => !a.closest(".hidden"));
+    const onComputer = carts.filter((a) => !a.closest(".desktop\\:hidden"));
+    expect(onPhone).toHaveLength(1);
+    expect(tabs.contains(onPhone[0]!)).toBe(true);
+    expect(onComputer).toHaveLength(1);
+    expect(header.contains(onComputer[0]!)).toBe(true);
+  });
+
   it("a skip link jumps over the navigation to the page", async () => {
     await renderReader("/");
     const skip = screen.getByRole("link", { name: "Aller au contenu" });

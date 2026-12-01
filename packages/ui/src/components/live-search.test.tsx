@@ -150,9 +150,17 @@ describe("LiveSearch on a computer", () => {
     await user.type(input, "zzz");
     expect(await screen.findByText("Aucun livre pour « zzz »")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Voir les/ })).toBeNull();
+    // No listbox is drawn for « Aucun livre »: the field controls nothing then (review 06-05).
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(input).not.toHaveAttribute("aria-controls");
     await user.click(screen.getByRole("button", { name: "Effacer la recherche" }));
     expect(input).toHaveValue("");
     expect(input).toHaveFocus();
+  });
+
+  it("the field takes no more than the search accepts", () => {
+    render(<Field live={source({ maxLength: 100 })} />);
+    expect(screen.getByRole("combobox")).toHaveAttribute("maxlength", "100");
   });
 
   it("a failed request shows nothing", async () => {
@@ -246,17 +254,30 @@ describe("SearchDrawer on a phone", () => {
     hint: "Un titre, un auteur, une matière… ou une simple envie.",
   };
 
-  function Harness({ live }: { live: LiveSearchSource }) {
+  function Harness({ live, defaultValue, idle }: { live: LiveSearchSource; defaultValue?: string; idle?: React.ReactNode }) {
     const [open, setOpen] = useState(false);
     return (
       <>
         <button type="button" onClick={() => setOpen(true)}>
           Ouvrir
         </button>
-        <SearchDrawer open={open} onOpenChange={setOpen} source={live} action="/search" labels={labels} />
+        <SearchDrawer open={open} onOpenChange={setOpen} source={live} action="/search" labels={labels} defaultValue={defaultValue} idle={idle} />
       </>
     );
   }
+
+  async function openDrawer(ui: React.ReactElement) {
+    const user = userEvent.setup();
+    render(ui);
+    const trigger = screen.getByRole("button", { name: "Ouvrir" });
+    await user.click(trigger);
+    const drawer = await screen.findByRole("dialog", { name: "Rechercher" });
+    const input = within(drawer).getByRole("combobox", { name: "Rechercher un livre" });
+    await waitFor(() => expect(input).toHaveFocus());
+    return { user, trigger, drawer, input };
+  }
+
+  const closed = () => (screen.queryByRole("dialog")?.getAttribute("data-state") ?? "closed") === "closed";
 
   it("the trigger opens the drawer: field focused at its top, the results right under it, books only", async () => {
     const user = userEvent.setup();
@@ -270,6 +291,8 @@ describe("SearchDrawer on a phone", () => {
     expect(within(drawer).getByText(labels.hint)).toBeInTheDocument();
     await user.type(input, "mongo");
     const list = await within(drawer).findByRole("listbox", { name: "Résultats pour « mongo »" });
+    // The results take the hint's place (rendered instead of it, not hidden by CSS).
+    expect(within(drawer).queryByText(labels.hint)).toBeNull();
     // Under the field, in the drawer's flow (not a dropdown, not a portal of its own).
     expect(input.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(list.closest("[data-slot=live-search-results]")).not.toBeNull();
@@ -277,6 +300,51 @@ describe("SearchDrawer on a phone", () => {
     expect(within(drawer).getByRole("link", { name: "Voir les 37 résultats" })).toHaveAttribute("href", "/search?q=mongo");
     expect(input.closest("form")).toHaveAttribute("action", "/search");
     expect(input).toHaveFocus();
+  });
+
+  it("before typing it shows the app's idle content under the hint; results replace both", async () => {
+    const { user, drawer, input } = await openDrawer(<Harness live={source()} idle={<p>Suggestions et récentes</p>} />);
+    expect(within(drawer).getByText("Suggestions et récentes")).toBeInTheDocument();
+    await user.type(input, "mongo");
+    await within(drawer).findByRole("listbox");
+    expect(within(drawer).queryByText("Suggestions et récentes")).toBeNull();
+  });
+
+  it("opened on a page's query: the field holds it, its cross shows, its results are under it", async () => {
+    const live = source();
+    const { drawer, input } = await openDrawer(<Harness live={live} defaultValue="mongo" />);
+    expect(input).toHaveValue("mongo");
+    expect(within(drawer).getByRole("button", { name: "Effacer la recherche" })).toBeVisible();
+    expect(await within(drawer).findByRole("listbox", { name: "Résultats pour « mongo »" })).toBeInTheDocument();
+    expect(live.fetch).toHaveBeenCalledWith("mongo", expect.any(AbortSignal));
+  });
+
+  it("no result, inside the drawer: says so and offers to clear the field", async () => {
+    const empty = await openDrawer(<Harness live={source({ fetch: vi.fn(async (query: string) => answerFor(query, 0)) })} />);
+    await empty.user.type(empty.input, "zzz");
+    expect(await within(empty.drawer).findByText("Aucun livre pour « zzz »")).toBeInTheDocument();
+    expect(empty.input).not.toHaveAttribute("aria-controls");
+    const results = empty.drawer.querySelector<HTMLElement>("[data-slot=live-search-results]")!;
+    await empty.user.click(within(results).getByRole("button", { name: "Effacer la recherche" }));
+    expect(empty.input).toHaveValue("");
+    expect(empty.input).toHaveFocus();
+  });
+
+  it("a failed request inside the drawer: the hint stays, no list", async () => {
+    const live = source({ fetch: vi.fn(async () => Promise.reject(new Error("503"))) });
+    const { user, drawer, input } = await openDrawer(<Harness live={live} />);
+    await user.type(input, "mongo");
+    await waitFor(() => expect(live.fetch).toHaveBeenCalled());
+    await act(async () => {});
+    expect(within(drawer).queryByRole("listbox")).toBeNull();
+    expect(within(drawer).getByText(labels.hint)).toBeInTheDocument();
+  });
+
+  it("a click on the backdrop closes it and gives the focus back to the trigger", async () => {
+    const { user, trigger } = await openDrawer(<Harness live={source()} />);
+    await user.click(document.querySelector<HTMLElement>("[data-slot=drawer-overlay]")!);
+    await waitFor(() => expect(closed()).toBe(true));
+    await waitFor(() => expect(trigger).toHaveFocus());
   });
 
   it("Escape closes the drawer and gives the focus back to the trigger", async () => {
@@ -343,5 +411,60 @@ describe("TopNav with the live search", () => {
     // Closed: vaul keeps it mounted in its closed state for the exit animation.
     await waitFor(() => expect(screen.queryByRole("dialog")?.getAttribute("data-state") ?? "closed").toBe("closed"));
     await waitFor(() => expect(icon).toHaveFocus());
+  });
+
+  it("at 390 px, leaving for a row, « Voir les N résultats » or a submit closes the drawer, even on the same path", async () => {
+    setViewport(390);
+    // jsdom does not navigate; the address the app would open keeps its path either way.
+    const stay = (event: Event) => {
+      if (event.type === "submit" || (event.target as Element).closest("a")) event.preventDefault();
+    };
+    document.addEventListener("click", stay);
+    document.addEventListener("submit", stay);
+    try {
+      const user = userEvent.setup();
+      render(<TopNav {...props} currentPath="/search" search={{ ...search, value: "mongo", live: source() }} />);
+      const icon = screen.getByRole("link", { name: "Rechercher" });
+      const isClosed = () => (screen.queryByRole("dialog")?.getAttribute("data-state") ?? "closed") === "closed";
+      const reopen = async () => {
+        await waitFor(() => expect(isClosed()).toBe(true));
+        await user.click(icon);
+        const drawer = await screen.findByRole("dialog", { name: "Rechercher" });
+        // Opened on the page's query: its results are already under the field.
+        await within(drawer).findByRole("listbox", { name: "Résultats pour « mongo »" });
+        return drawer;
+      };
+      let drawer = await reopen();
+      await user.click(within(drawer).getAllByRole("option")[0]!);
+      drawer = await reopen();
+      await user.click(within(drawer).getByRole("link", { name: "Voir les 37 résultats" }));
+      drawer = await reopen();
+      await user.click(within(drawer).getByRole("button", { name: "Rechercher" }));
+      await waitFor(() => expect(isClosed()).toBe(true));
+    } finally {
+      document.removeEventListener("click", stay);
+      document.removeEventListener("submit", stay);
+    }
+  });
+
+  it("the app may own the drawer's state, so other entries open the same drawer", async () => {
+    setViewport(390);
+    function App() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <TopNav {...props} search={{ ...search, live: source(), drawer: { open, onOpenChange: setOpen, idle: <p>Suggestions</p> } }} />
+          <button type="button" onClick={() => setOpen(true)}>
+            Ailleurs
+          </button>
+        </>
+      );
+    }
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByRole("button", { name: "Ailleurs" }));
+    const drawer = await screen.findByRole("dialog", { name: "Rechercher" });
+    await waitFor(() => expect(within(drawer).getByRole("combobox")).toHaveFocus());
+    expect(within(drawer).getByText("Suggestions")).toBeInTheDocument();
   });
 });

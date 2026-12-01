@@ -158,7 +158,7 @@
         ],
         "responses": {
           "200": {
-            "description": "",
+            "description": "Cached for 30 s (Cache-Control, shared caches included).",
             "content": {
               "application/json": {
                 "schema": {

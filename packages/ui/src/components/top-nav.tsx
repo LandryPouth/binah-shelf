@@ -35,12 +35,15 @@ import { Signet, barLinkClass, countPillClass, currentAttr, signetLabelClass } f
  * search stays hidden (`aria-hidden`, `inert`) until the hero search has gone under the
  * bar, and « / » goes to the hero's meanwhile.
  *
- * Mobile keeps the logo, a search icon and the cart, without the capsule's surface.
+ * Mobile keeps the logo and a search icon only: the cart lives in the tab bar there, under
+ * the thumb and with its count (decided for the human, 30/11/2026: it was in both).
  *
  * `search.live` (story 06-05): on a computer the results show in a dropdown under the field
  * while the reader types (`LiveSearch`); on a phone the search icon only opens the search
- * drawer, the field and its results inside (`SearchDrawer`). Without JavaScript the icon is
- * a link to the search page.
+ * drawer, the field and its results inside (`SearchDrawer`), on every page, `/search`
+ * included. Without JavaScript the icon is a link to the search page. `search.drawer` makes
+ * the drawer's state the app's, so its other entries (the tab bar's « Chercher », the home's
+ * hero) open this same drawer.
  * Presentational: the app passes hrefs, translated labels and the active item.
  */
 export type TopNavLink = { key: string; href: string; label: string };
@@ -74,6 +77,11 @@ export type TopNavProps = {
     hint?: string;
     /** Results while typing; without it the field only submits. */
     live?: LiveSearchSource;
+    /**
+     * The phone's search drawer, controlled by the app (one per page, opened by every search
+     * entry); without it the bar keeps its own state. `idle`: shown in the drawer before typing.
+     */
+    drawer?: { open: boolean; onOpenChange: (open: boolean) => void; idle?: ReactNode };
   };
   sell: Target;
   shelf: Target;
@@ -130,8 +138,14 @@ export function TopNav({
 }: TopNavProps) {
   const heroPassed = useHeroSearchPassed(overlay);
   const searchHidden = !heroPassed;
-  // Phone: the search icon opened the search drawer.
-  const [drawer, setDrawer] = useState(false);
+  // Phone: the search icon opened the search drawer (the app's state when it gives one).
+  const [ownDrawer, setOwnDrawer] = useState(false);
+  const drawer = search.drawer?.open ?? ownDrawer;
+  const setDrawer = search.drawer?.onOpenChange ?? setOwnDrawer;
+  const closeDrawer = useRef(() => setDrawer(false));
+  useEffect(() => {
+    closeDrawer.current = () => setDrawer(false);
+  });
   const field = useRef<HTMLInputElement>(null);
   // Active = focused or holding text: the « / » of the button turns into the magnifier.
   const [focused, setFocused] = useState(false);
@@ -140,7 +154,7 @@ export function TopNav({
   // A new search, or leaving the results: the field shows what the page now searches.
   useEffect(() => setTyped(value !== ""), [value]);
   // Another page, or another search: the drawer closes.
-  useEffect(() => setDrawer(false), [value, currentPath]);
+  useEffect(() => closeDrawer.current(), [value, currentPath]);
   const searchActive = focused || typed;
   useSlashFocus(useCallback(() => (searchHidden ? heroSearchField() : field.current), [searchHidden]));
   const mark = (key: string, href: string) => currentAttr(active === key, href, currentPath);
@@ -292,9 +306,10 @@ export function TopNav({
           >
             <SearchIcon size={20} />
           </A>
+          {/* A computer's only: on a phone the shelf, the cart and the account are in the tab bar. */}
           <div
             data-slot="top-nav-capsule"
-            className="flex h-[46px] items-center gap-0.5 rounded-full desktop:h-[52px] desktop:px-[5px] desktop:glass-soft"
+            className="hidden h-[52px] items-center gap-0.5 rounded-full px-[5px] glass-soft desktop:flex"
           >
             <A
               href={shelf.href}
@@ -350,6 +365,7 @@ export function TopNav({
           source={search.live}
           action={search.action}
           defaultValue={value}
+          idle={search.drawer?.idle}
           labels={{
             title: search.submitLabel,
             label: search.label,

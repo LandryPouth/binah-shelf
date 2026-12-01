@@ -281,49 +281,7 @@
       "action": "Nouvelle recherche"
     },
     "idle": {
-      "title": "Chercher",
-      "suggestions": "Suggestions",
-      "chips": {
-        "school": {
-          "label": "Programme de 3e",
-          "query": "Programme de 3e"
-        },
-        "cameroon": {
-          "label": "Littérature camerounaise",
-          "query": "Littérature camerounaise"
-        },
-        "goncourt": {
-          "label": "Prix Goncourt",
-          "query": "Prix Goncourt"
-        },
-        "comics": {
-          "label": "BD & mangas",
-          "query": "BD mangas"
-        },
-        "shortNovels": {
-          "label": "Romans courts",
-          "query": "Romans courts"
-        },
-        "selfHelp": {
-          "label": "Développement personnel",
-          "query": "Développement personnel"
-        },
-        "mongoBeti": {
-          "label": "Mongo Beti",
-          "query": "Mongo Beti"
-        },
-        "tleC": {
-          "label": "Manuels Tle C",
-          "query": "Manuels Tle C"
-        },
-        "poetry": {
-          "label": "Poésie",
-          "query": "Poésie"
-        }
-      },
-      "recent": "Récentes",
-      "clearRecent": "Effacer",
-      "clearRecentLabel": "Effacer les recherches récentes"
+      "title": "Chercher"
     }
   },
   "home": {
@@ -455,6 +413,51 @@
     "enterHint": "Entrée ↵",
     "empty": "Aucun livre pour « {query} »",
     "clear": "Effacer la recherche",
-    "announce": "{total, plural, =0 {Aucun livre} one {# résultat} other {# résultats}} pour « {query} »"
+    "announce": "{total, plural, =0 {Aucun livre} one {# résultat} other {# résultats}} pour « {query} »",
+    "idle": {
+      "suggestions": "Suggestions",
+      "chips": {
+        "school": {
+          "label": "Programme de 3e",
+          "query": "Programme de 3e"
+        },
+        "cameroon": {
+          "label": "Littérature camerounaise",
+          "query": "Littérature camerounaise"
+        },
+        "goncourt": {
+          "label": "Prix Goncourt",
+          "query": "Prix Goncourt"
+        },
+        "comics": {
+          "label": "BD & mangas",
+          "query": "BD mangas"
+        },
+        "shortNovels": {
+          "label": "Romans courts",
+          "query": "Romans courts"
+        },
+        "selfHelp": {
+          "label": "Développement personnel",
+          "query": "Développement personnel"
+        },
+        "mongoBeti": {
+          "label": "Mongo Beti",
+          "query": "Mongo Beti"
+        },
+        "tleC": {
+          "label": "Manuels Tle C",
+          "query": "Manuels Tle C"
+        },
+        "poetry": {
+          "label": "Poésie",
+          "query": "Poésie"
+        }
+      },
+      "recent": "Récentes",
+      "clearRecent": "Effacer",
+      "clearRecentLabel": "Effacer les recherches récentes",
+      "bar": "Titre, auteur, ISBN…"
+    }
   }
 }

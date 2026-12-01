@@ -530,6 +530,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Cached for 30 s (Cache-Control, shared caches included). */
             200: {
                 headers: {
                     [name: string]: unknown;

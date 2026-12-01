@@ -1,9 +1,8 @@
 import type { HomeBook } from "@binah/openapi-client";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
-import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { searchHref } from "@/lib/home";
+import { SearchLink } from "@/components/search/search-link";
 import { HeroSearch } from "./hero-search";
 import { HeroShelf } from "./hero-shelf";
 
@@ -17,8 +16,6 @@ const CHIPS = ["school", "cameroon", "selfHelp", "comics", "english"] as const;
  */
 export function Hero({ shelf, failed }: { shelf: HomeBook[] | null; failed: boolean }) {
   const t = useTranslations("home.hero");
-  const tNav = useTranslations("nav");
-  const tLive = useTranslations("liveSearch");
   return (
     <section aria-labelledby="accueil-titre" className="relative isolate">
       {/* The lamp behind the hero, clipped to the page's width (gutters included) so it never widens the page. */}
@@ -42,23 +39,14 @@ export function Hero({ shelf, failed }: { shelf: HomeBook[] | null; failed: bool
           <p className="max-w-[470px] text-[17px] leading-[1.55] text-ink-2">{t("lede")}</p>
           <search className="mt-[26px] block">
             <HeroSearch
-              labels={{
-                title: tNav("search"),
-                label: t("searchLabel"),
-                placeholder: t("placeholder"),
-                submit: t("submit"),
-                submitLabel: tNav("search"),
-                clearLabel: tNav("searchClear"),
-                closeLabel: tNav("searchClose"),
-                hint: tLive("hint"),
-              }}
+              labels={{ label: t("searchLabel"), placeholder: t("placeholder"), submit: t("submit") }}
             />
           </search>
           <nav aria-label={t("chipsLabel")} className="mt-4 flex flex-wrap gap-2">
             {CHIPS.map((chip) => (
-              <Link
+              <SearchLink
                 key={chip}
-                href={searchHref(t(`chips.${chip}.query`))}
+                query={t(`chips.${chip}.query`)}
                 className={cn(
                   "inline-flex min-h-11 items-center rounded-full bg-surface px-3.5 text-[13.5px] text-ink-2 no-underline shadow-line hover:text-ink desktop:min-h-9",
                   chip === "english" && "hidden desktop:inline-flex",
@@ -66,7 +54,7 @@ export function Hero({ shelf, failed }: { shelf: HomeBook[] | null; failed: bool
                 )}
               >
                 {t(`chips.${chip}.label`)}
-              </Link>
+              </SearchLink>
             ))}
           </nav>
         </div>

@@ -23,6 +23,15 @@ export const PREFIX_MAX_LENGTH = 2;
 /** Linking words, worth nothing to find a book: « vie de boy » looks for « vie boy ». */
 const STOPWORDS = new Set('a à au aux avec d de des du en et l la le les par pour sur un une'.split(' '));
 
+/** A C0 control or DEL: never typed, and a NUL byte cannot even be sent to Postgres as text. */
+export function hasControlCharacter(text: string): boolean {
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    if (code < 0x20 || code === 0x7f) return true;
+  }
+  return false;
+}
+
 export type SearchQuery =
   /** 13 digits once hyphens and spaces are removed: an ISBN-13. */
   | { kind: 'isbn'; text: string; digits: string }
@@ -34,6 +43,9 @@ export function readSearchQuery(raw: unknown): SearchQuery | null {
   if (typeof raw !== 'string') return null;
   const text = raw.trim().replace(/\s+/g, ' ');
   if (text.length === 0 || text.length > QUERY_MAX_LENGTH) return null;
+  // Tabs and line breaks are spaces by now; any other control character (a NUL byte, which
+  // Postgres refuses in text, an escape) is not a search (review 06-05: it was a 500).
+  if (hasControlCharacter(text)) return null;
   const digits = text.replace(/[\s-]/g, '');
   if (/^\d{13}$/.test(digits)) return { kind: 'isbn', text, digits };
   const all = text.split(' ');

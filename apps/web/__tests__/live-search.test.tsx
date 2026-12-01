@@ -24,12 +24,12 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push, replace: vi.fn(), refresh: vi.fn() }),
 }));
 
-const { ReaderTopNav } = await import("@/components/shell/reader-navigation");
+const { ReaderTopNav, ReaderTabBar } = await import("@/components/shell/reader-navigation");
 const { Hero } = await import("@/components/home/hero");
 const { default: SearchPage } = await import("@/app/(reader)/search/page");
 const { SearchIdle } = await import("@/app/(reader)/search/idle");
 const { addRecentSearch, readRecentSearches, RECENT_SEARCHES_KEY } = await import("@/lib/recent-searches");
-const { suggestListings: realSuggest } = await vi.importActual<typeof import("@/lib/search")>("@/lib/search");
+const { suggestListings: realSuggest, quietAfterRateLimit, SuggestError } = await vi.importActual<typeof import("@/lib/search")>("@/lib/search");
 
 const STORES = ["Les Bouquins d’Essos", "Page 237", "Kiosque Mokolo", "Feuillets"];
 const TITLES = ["Ville cruelle", "Le Pauvre Christ de Bomba", "Mission terminée", "Perpétue et l’habitude du malheur"];
@@ -164,16 +164,88 @@ describe("the live search at 390 px", () => {
     view.unmount();
 
     // The home's hero field: on a phone a trigger too, which links to /search without JavaScript.
-    render(withIntl(<Hero shelf={null} failed={false} />));
+    // It opens the page's one drawer, the bar's (mounted with it in the reader layout).
+    render(withIntl(<><ReaderTopNav /><Hero shelf={null} failed={false} /></>));
     const trigger = screen.getByRole("link", { name: "Rechercher un livre" });
     expect(trigger).toHaveAttribute("href", "/search");
     expect(trigger).toHaveAttribute("aria-haspopup", "dialog");
     await user.click(trigger);
     drawer = await screen.findByRole("dialog", { name: "Rechercher" });
-    field = within(drawer).getByRole("combobox", { name: "Rechercher un livre" });
+    field = within(drawer).getByRole("combobox", { name: "Rechercher un livre, un auteur, un ISBN" });
     await waitFor(() => expect(field).toHaveFocus());
     await user.type(field, "mongo");
     expect(await within(drawer).findByRole("listbox", { name: "Résultats pour « mongo »" })).toBeInTheDocument();
+  });
+
+  it("the bar's magnifier and the dock's « Chercher » open the drawer on every page, /search included, never navigate", async () => {
+    location.pathname = "/search";
+    location.query = "q=mongo";
+    const user = userEvent.setup();
+    render(withIntl(<><ReaderTopNav /><ReaderTabBar /></>));
+    const dock = screen.getByRole("navigation", { name: "Navigation mobile" });
+    const entries = [
+      screen.getAllByRole("link", { name: "Rechercher" }).find((link) => !dock.contains(link))!,
+      within(dock).getByRole("link", { name: "Chercher" }),
+    ];
+    for (const entry of entries) {
+      expect(entry).toHaveAttribute("href", "/search");
+      expect(entry).toHaveAttribute("aria-haspopup", "dialog");
+      // The click's default (following the link) is prevented: no navigation.
+      const followed = vi.fn();
+      const watch = (event: Event) => followed(event.defaultPrevented);
+      document.addEventListener("click", watch);
+      await user.click(entry);
+      document.removeEventListener("click", watch);
+      expect(followed).toHaveBeenLastCalledWith(true);
+      expect(push).not.toHaveBeenCalled();
+      // The open one (vaul keeps a closing drawer mounted for its exit animation).
+      const drawer = await waitFor(() => screen.getAllByRole("dialog", { name: "Rechercher" }).find((d) => d.getAttribute("data-state") === "open")!);
+      expect(drawer).toBeTruthy();
+      const field = within(drawer).getByRole("combobox", { name: "Rechercher un livre, un auteur, un ISBN" });
+      await waitFor(() => expect(field).toHaveFocus());
+      // Opened on the page's query, its results under it.
+      expect(field).toHaveValue("mongo");
+      expect(await within(drawer).findByRole("listbox", { name: "Résultats pour « mongo »" })).toBeInTheDocument();
+      await user.keyboard("{Escape}");
+      await waitFor(() => expect(entry).toHaveFocus());
+      await waitFor(() => expect(screen.queryAllByRole("dialog").filter((d) => d.getAttribute("data-state") === "open")).toHaveLength(0));
+    }
+    // The dock keeps the page's own tab current; the drawer is a dialog.
+    expect(entries[1]).toHaveAttribute("aria-current", "page");
+  });
+
+  it("before typing, the drawer shows the idle page's chips and « Récentes »; a chip is kept and closes it", async () => {
+    addRecentSearch("Djaïli Amadou Amal");
+    const user = userEvent.setup();
+    location.pathname = "/stores";
+    render(withIntl(<ReaderTopNav />));
+    await user.click(screen.getByRole("link", { name: "Rechercher" }));
+    const drawer = await screen.findByRole("dialog", { name: "Rechercher" });
+    expect(within(drawer).getByText("Un titre, un auteur, une matière… ou une simple envie.")).toBeInTheDocument();
+    const chips = within(within(drawer).getByRole("navigation", { name: "Suggestions" })).getAllByRole("link");
+    expect(chips).toHaveLength(9);
+    const recent = within(drawer).getByRole("region", { name: "Récentes" });
+    expect(within(recent).getAllByRole("link").map((row) => row.textContent)).toEqual(["Djaïli Amadou Amal↖"]);
+    const stay = (event: Event) => event.preventDefault();
+    document.addEventListener("click", stay);
+    await user.click(within(drawer).getByRole("link", { name: "Mongo Beti" }));
+    document.removeEventListener("click", stay);
+    await waitFor(() => expect(screen.queryByRole("dialog")?.getAttribute("data-state") ?? "closed").toBe("closed"));
+    expect(readRecentSearches()).toEqual(["Mongo Beti", "Djaïli Amadou Amal"]);
+  });
+
+  it("the idle page's floating bar (board Recherche-mobile) is a trigger for the drawer", async () => {
+    location.pathname = "/search";
+    const user = userEvent.setup();
+    render(withIntl(<><ReaderTopNav /><SearchIdle /></>));
+    const bar = document.querySelector<HTMLElement>("[data-slot=search-idle-bar]")!;
+    expect(bar).toHaveClass("fixed", "glass-panel", "desktop:hidden");
+    const trigger = within(bar).getByRole("link", { name: "Rechercher un livre, un auteur, un ISBN" });
+    expect(trigger).toHaveTextContent("Titre, auteur, ISBN…");
+    expect(trigger).toHaveAttribute("href", "/search");
+    await user.click(trigger);
+    const drawer = await screen.findByRole("dialog", { name: "Rechercher" });
+    await waitFor(() => expect(within(drawer).getByRole("combobox")).toHaveFocus());
   });
 
   it("idle page chips and recent searches, storage blocked", async () => {
@@ -205,6 +277,14 @@ describe("the live search at 390 px", () => {
     const rows = within(recent).getAllByRole("link");
     expect(rows.map((row) => row.textContent)).toEqual(["Djaïli Amadou Amal↖", "Annales BEPC 2025↖", "Le Monde s’effondre↖"]);
     expect(rows[0]).toHaveAttribute("href", "/search?q=Dja%C3%AFli+Amadou+Amal");
+    // Opening a chip or a recent search keeps it too, first (« les 5 dernières recherches »).
+    const stay = (event: Event) => event.preventDefault();
+    document.addEventListener("click", stay);
+    await userEvent.click(chips[0]!);
+    expect(readRecentSearches()![0]).toBe("Programme de 3e");
+    await userEvent.click(within(recent).getByRole("link", { name: /Le Monde s’effondre/ }));
+    expect(readRecentSearches()!.slice(0, 2)).toEqual(["Le Monde s’effondre", "Programme de 3e"]);
+    document.removeEventListener("click", stay);
     await userEvent.click(within(recent).getByRole("button", { name: "Effacer les recherches récentes" }));
     expect(screen.queryByRole("region", { name: "Récentes" })).toBeNull();
     expect(window.localStorage.getItem(RECENT_SEARCHES_KEY)).toBeNull();
@@ -224,6 +304,24 @@ describe("the live search at 390 px", () => {
 });
 
 describe("recent searches of this browser", () => {
+  it("one search only: « Récentes » shows it alone", async () => {
+    addRecentSearch("Oyono");
+    render(withIntl(<SearchIdle />));
+    const recent = await screen.findByRole("region", { name: "Récentes" });
+    expect(within(recent).getAllByRole("link").map((row) => row.textContent)).toEqual(["Oyono↖"]);
+    expect(readRecentSearches()).toEqual(["Oyono"]);
+  });
+
+  it("the home's chips are kept when opened", async () => {
+    setViewport(1440);
+    render(withIntl(<Hero shelf={null} failed={false} />));
+    const stay = (event: Event) => event.preventDefault();
+    document.addEventListener("click", stay);
+    await userEvent.click(screen.getByRole("link", { name: "Programme de 3e" }));
+    document.removeEventListener("click", stay);
+    expect(readRecentSearches()).toEqual(["Programme de 3e"]);
+  });
+
   it("newest first, once each whatever the case, at most 5, only valid queries", () => {
     for (const query of ["un", "deux", "trois", "quatre", "cinq", "six", "DEUX", "  ", "a".repeat(101)]) addRecentSearch(query);
     expect(readRecentSearches()).toEqual(["DEUX", "six", "cinq", "quatre", "trois"]);
@@ -248,5 +346,51 @@ describe("suggestListings", () => {
 
     const failing = vi.fn(async () => new Response(JSON.stringify({ error: { code: "INVALID_QUERY" } }), { status: 400, headers: { "content-type": "application/json" } }));
     await expect(realSuggest("m", controller.signal, createApiClient("http://api.test", { fetch: failing as unknown as typeof globalThis.fetch }))).rejects.toThrow(/400/);
+
+    // Not « no-store »: the browser may answer from the 30 s the API allows.
+    expect(request.cache).not.toBe("no-store");
+    const limited = vi.fn(async () => new Response(JSON.stringify({ error: { code: "TOO_MANY_REQUESTS" } }), { status: 429, headers: { "content-type": "application/json", "retry-after": "42" } }));
+    const refused = await realSuggest("mongo", controller.signal, createApiClient("http://api.test", { fetch: limited as unknown as typeof globalThis.fetch })).catch((error: unknown) => error);
+    expect(refused).toBeInstanceOf(SuggestError);
+    expect(refused).toMatchObject({ status: 429, retryAfterS: 42 });
+  });
+
+  it("after a 429 the live search stays quiet until Retry-After (60 s at most), then asks again", async () => {
+    let now = 1_000_000;
+    const ask = vi.fn(async (q: string) => {
+      if (q === "trop") throw new SuggestError(429, 20);
+      return q;
+    });
+    const quiet = quietAfterRateLimit(ask, () => now);
+    await expect(quiet("trop")).rejects.toMatchObject({ status: 429 });
+    await expect(quiet("mongo")).rejects.toMatchObject({ status: 429 });
+    now += 19_000;
+    await expect(quiet("mongo")).rejects.toMatchObject({ status: 429 });
+    expect(ask).toHaveBeenCalledOnce(); // nothing reached the network while quiet
+    now += 1_000;
+    await expect(quiet("mongo")).resolves.toBe("mongo");
+    // A 500 does not quieten it; a 429 without (or with a huge) Retry-After waits 60 s.
+    const flaky = quietAfterRateLimit(async () => Promise.reject(new SuggestError(429, 3600)), () => now);
+    await expect(flaky()).rejects.toBeInstanceOf(SuggestError);
+    const later = vi.fn(async () => "ok");
+    const capped = quietAfterRateLimit(async (q: string) => (q === "x" ? Promise.reject(new SuggestError(429, 3600)) : later()), () => now);
+    await expect(capped("x")).rejects.toBeInstanceOf(SuggestError);
+    now += 60_000;
+    await expect(capped("y")).resolves.toBe("ok");
+  });
+});
+
+describe("the live search's source", () => {
+  beforeEach(() => setViewport(1440));
+
+  it("offers no author row the search would refuse as a query, and the field takes no more than a query", async () => {
+    suggestListings.mockImplementation(async (q) => ({ ...suggestion(q), authors: [{ name: "A".repeat(101), books: 1, shops: 1 }, { name: "Mongo Beti", books: 9, shops: 5 }] }));
+    const user = userEvent.setup();
+    render(withIntl(<ReaderTopNav />));
+    const field = screen.getByRole("combobox", { name: "Rechercher un livre, un auteur, un ISBN" });
+    expect(field).toHaveAttribute("maxlength", "100");
+    await user.type(field, "mongo");
+    const list = await screen.findByRole("listbox");
+    expect(within(within(list).getByRole("group", { name: "Auteur" })).getAllByRole("option").map((o) => o.textContent)).toEqual(["MBMongo Beti9 livres · 5 libraires"]);
   });
 });

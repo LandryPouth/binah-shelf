@@ -12,6 +12,13 @@ describe('searchQueryText', () => {
     expect(searchQueryText('a'.repeat(SEARCH_RULES.queryMax + 1))).toBeNull();
     expect(searchQueryText(` ${'a'.repeat(SEARCH_RULES.queryMax)} `)).toBe('a'.repeat(SEARCH_RULES.queryMax));
   });
+
+  it('refuses a control character, as the API does; tabs and line breaks are spaces', () => {
+    expect(searchQueryText('ab\u0000')).toBeNull();
+    expect(searchQueryText('mongo\u001bbeti')).toBeNull();
+    expect(searchQueryText('oyono\u007f')).toBeNull();
+    expect(searchQueryText('oyono\t\nbeti')).toBe('oyono beti');
+  });
 });
 
 describe('suggestQueryText', () => {
