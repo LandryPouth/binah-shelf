@@ -23,9 +23,9 @@ const share = (body: string) => Number(body.match(/^\s{2}background-color: color
 const ALL = ["glass", "glass-soft", "glass-bar", "glass-panel", "glass-dark"];
 
 describe("glass", () => {
-  it("the floating glass (tab bar, back-to-top pill): a near-white frost, blur 20 px, prefixed for iOS Safari", () => {
+  it("the floating glass (tab bar, back-to-top pill, the search dock): a near-white frost, 92 % so no page text reads through, blur 20 px, prefixed for iOS Safari", () => {
     const glass = utility("glass");
-    expect(share(glass)).toBe(88);
+    expect(share(glass)).toBe(92);
     expect(glass).toContain("-webkit-backdrop-filter: blur(20px) saturate(1.4);");
     expect(glass).toContain("\n  backdrop-filter: blur(20px) saturate(1.4);");
     expect(glass).toContain("box-shadow: var(--shadow-glass);");

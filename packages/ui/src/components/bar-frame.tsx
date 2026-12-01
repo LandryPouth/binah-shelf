@@ -9,7 +9,10 @@ import { cn } from "../lib/utils.ts";
  * top of the page it has no surface and no rule, so the bar and the page read as one
  * block; once the page scrolls it comes off as glass (`glass-bar`). When the footer
  * fills the screen (`data-footer-on`, set by `ColophonFrame`) it steps aside, past its
- * own shadow, and comes back on focus.
+ * own shadow, and comes back on focus. Going down a page it steps aside too
+ * (`data-bars-hidden`, `useBars`), and comes back as soon as the reader goes up, or on focus;
+ * the search's band slides with it, by the same translate on the same curve (story 06-02). On
+ * the search page the band below carries the shadow, so the two read as one surface.
  */
 export function BarFrame({ slot, className, children }: { slot: string; className?: string; children: ReactNode }) {
   const over = !useScrolled();
@@ -18,9 +21,12 @@ export function BarFrame({ slot, className, children }: { slot: string; classNam
       data-slot={slot}
       data-over={over ? "" : undefined}
       className={cn(
-        "sticky top-0 z-50 transition-[background-color,box-shadow,backdrop-filter,translate] duration-300 motion-reduce:transition-none",
+        "sticky top-0 z-50 transition-[background-color,box-shadow,backdrop-filter,translate] duration-300 ease-out motion-reduce:transition-none",
+        // A focus inside brings it back: chained to each state, which outranks a plain `focus-within:`.
+        "[html[data-bars-hidden]_&]:-translate-y-full [html[data-bars-hidden]_&]:focus-within:translate-y-0",
         "[html[data-footer-on]_&]:-translate-y-[calc(100%+32px)] [html[data-footer-on]_&]:focus-within:translate-y-0",
         over ? "bg-transparent shadow-none" : "glass-bar",
+        "[html:has([data-slot=search-band])_&]:shadow-none",
         className,
       )}
     >

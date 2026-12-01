@@ -468,7 +468,13 @@ export interface components {
             conditions: components["schemas"]["SearchFacetCountDto"][];
             languages: components["schemas"]["SearchFacetCountDto"][];
             cities: components["schemas"]["SearchFacetCountDto"][];
+            /** @description At most 30 shops, the most copies first, plus the chosen one (`store`) even when it is not among them */
             stores: components["schemas"]["SearchFacetStoreDto"][];
+            /**
+             * @description How many shops have a copy the words match, listed or not: more than `stores` lists when it is capped
+             * @example 8
+             */
+            storesTotal: number;
             /** @description null when nothing is left */
             price: components["schemas"]["SearchPriceRangeDto"] | null;
         };

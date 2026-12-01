@@ -81,6 +81,8 @@ export function BackToTop({ label }: { label: string }) {
         "transition-[translate] duration-300 ease-out motion-reduce:transition-none",
         "max-desktop:[html[data-footer-end]:not(:has([data-slot=tab-bar]:focus-within))_&]:translate-y-[72px]",
         "[body:has([role=dialog][data-state=open])_&]:invisible",
+        // On a phone the search has its own ↑ beside its filter pill (story 06-02): never two.
+        "max-desktop:[body:has([data-slot=search-dock])_&]:hidden",
       )}
     >
       <button

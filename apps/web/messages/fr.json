@@ -250,7 +250,6 @@
     }
   },
   "search": {
-    "eyebrow": "Catalogue · livres en stock",
     "title": "Résultats pour <q>« {query} »</q>",
     "count": "<strong>{books, plural, one {# livre} other {# livres}}</strong> · {total, plural, one {# exemplaire} other {# exemplaires}} dans {shops, plural, one {# boutique} other {# boutiques}}",
     "countMobile": "{total, plural, one {# exemplaire} other {# exemplaires}} · {shops, plural, one {# boutique} other {# boutiques}}",
@@ -312,8 +311,7 @@
         "RELIGION": "Religion",
         "ESSAIS": "Essais"
       },
-      "open": "Filtres",
-      "openLabel": "Filtres, {count, plural, =0 {aucun actif} one {# actif} other {# actifs}}",
+      "openLabel": "Filtres{hasQuery, select, yes { de « {q} »} other {}}, {count, plural, =0 {aucun actif} one {# actif : {labels}} other {# actifs : {labels}}}. Tri : {sort}",
       "title": "Filtres",
       "clearAll": "Tout effacer",
       "clear": "Effacer",
@@ -325,7 +323,6 @@
       "condition": "État",
       "acceptableHint": "· défauts décrits",
       "price": "Prix",
-      "priceRange": "Prix · {min} à {max} F",
       "priceMin": "Prix minimum",
       "priceMax": "Prix maximum",
       "priceBetween": "{min} à {max} F",
@@ -342,7 +339,6 @@
         "DOUALA": "Douala"
       },
       "store": "Boutique",
-      "any": "Toutes",
       "sort": "Trier",
       "sortLabel": "Trier : {sort}",
       "sorts": {
@@ -360,7 +356,12 @@
         "title": "Aucun exemplaire ne correspond à ces filtres.",
         "description": "Retirez un filtre ou élargissez le prix : le nombre à côté de chaque choix dit ce qu’il laisse.",
         "action": "Effacer les filtres"
-      }
+      },
+      "summaryQuery": "« {q} »",
+      "summaryNone": "Aucun filtre",
+      "moreActive": "{count, plural, one {# autre filtre actif} other {# autres filtres actifs}}",
+      "more": "+{count}",
+      "storesLimited": "Les {shown} boutiques les mieux fournies, sur {total}"
     }
   },
   "home": {

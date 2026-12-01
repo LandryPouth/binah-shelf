@@ -51,7 +51,6 @@ model Book {
   updatedAt DateTime  @updatedAt
 
   @@index([searchText(ops: raw("gin_trgm_ops"))], type: Gin, map: "Book_searchText_idx")
-  @@index([rayon])
 }
 
 /// The rayons of board Recherche (decision of 01/12/2026). « En anglais » is the language filter, not a rayon.

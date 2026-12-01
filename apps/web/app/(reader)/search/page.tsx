@@ -6,8 +6,7 @@ import { useTranslations } from "next-intl";
 import { SearchListings } from "@/components/catalog/search-listings";
 import { SearchError } from "@/components/catalog/search-error";
 import { RayonChips } from "@/components/search/rayon-chips";
-import { ResultsHead } from "@/components/search/results-head";
-import { ActiveFilterChips, SearchFilterColumn, SearchFilterDrawer, SortMenu } from "@/components/search/search-filters";
+import { FilterRailHead, SearchFilterColumn, SearchFilterDrawer, SortMenu } from "@/components/search/search-filters";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { routes } from "@/lib/navigation";
 import { visitorApi } from "@/lib/api";
@@ -78,61 +77,71 @@ function NoResults({ query }: { query: string }) {
 }
 
 /**
- * The results (boards Recherche, Recherche-mobile). On a computer: the filters' column, which
- * scrolls on its own, beside a head (the title, the rayons, the counts, the order, the filters in
- * force) held under the nav while only the books scroll. On a phone: the title and the rayons,
- * the counts held under the nav, then the books, with the floating bar and its drawer. When the
- * filters leave nothing: the empty state that clears them, as tall as the screen.
+ * The results (approved design « Le relevé du rayon », story 06-02). On a computer: the nav and
+ * one band — the filters' head (count, « Tout effacer », the filters in force) beside the
+ * results' head (title, count, order, rayons) — read as one surface, bare at rest and one glass
+ * once scrolled (`html[data-scrolled]`); under it the filters' column in its own scroll, then the
+ * books. Going down, the nav steps aside and the band and column slide up with it
+ * (`html[data-bars-hidden]`, the shell's `useBars`). On a phone: the title scrolls away, the
+ * rayons hold, and the dock's « Filtres » pill opens the drawer. When the filters leave nothing:
+ * the empty state that clears them, as tall as the screen.
  */
 function Results({ results, address }: { results: SearchResults; address: SearchAddress }) {
   const t = useTranslations("search");
   const { total, books, shops } = results;
   const query = address.q;
   const title = query
-    ? t.rich("title", { query, q: (chunks) => <em className="text-accent">{chunks}</em> })
+    ? t.rich("title", { query, q: (chunks) => <em className="text-ink italic">{chunks}</em> })
     : address.rayon
       ? t(`filters.rayonNames.${address.rayon}`)
       : t("titleFiltered");
   const href = searchAddressHref(address);
   return (
-    // On a phone, room at the end for the floating bar over the tab bar. On a computer the page's
-    // top gutter is taken back: the column and the head start right under the nav, and hold there.
-    // With nothing to show, the page is the screen's height (the formula of a page-level state), the empty state taking what is left.
-    <section className={cn("mx-auto flex w-full max-w-6xl flex-col pb-[88px] desktop:-mt-12 desktop:pb-0", total === 0 && fullPageHeight)}>
+    // On a phone, room at the end for the dock over the tab bar. With nothing to show, the page is
+    // the screen's height (the formula of a page-level state), the empty state taking what is left.
+    <section className={cn("flex w-full flex-col pb-[88px] desktop:pb-0", total === 0 && fullPageHeight)}>
       <ClientMessages segment="search">
-        {/* A flex column on a phone, a grid on a computer: the column (its own scroll), then the
-            results, whose head holds under the nav while only the books scroll. */}
-        <div className="flex flex-1 flex-col desktop:grid desktop:grid-cols-[232px_minmax(0,1fr)] desktop:gap-x-10">
+        {/* A phone's head: it scrolls away, the rayons below hold. */}
+        <header data-slot="search-phone-head" className="pb-1 desktop:hidden">
+          <Link href={routes.search} className="text-sm text-muted hover:text-ink">
+            {t("back")}
+          </Link>
+          <h1 className="mt-2.5 font-serif text-[32px] leading-[1.05] tracking-[-0.012em] text-ink">{title}</h1>
+          <p className="mt-1.5 text-[13.5px] text-muted">{t("countMobile", { total, shops })}</p>
+        </header>
+        {/* The band: full width (its fill and border drawn by `before:` from edge to edge), held under
+            the nav and slid up with it by the same translate on the same curve, never by `top`. */}
+        <div
+          data-slot="search-band"
+          className={cn(
+            "sticky top-15 z-40 transition-[translate] duration-300 ease-out motion-reduce:transition-none desktop:top-[70px]",
+            "[html[data-bars-hidden]_&]:-translate-y-[60px] desktop:[html[data-bars-hidden]_&]:-translate-y-[70px]",
+            "before:absolute before:inset-y-0 before:left-[calc(50%-50vw)] before:w-screen before:border-b before:border-line before:bg-paper before:transition-[background-color,box-shadow] before:duration-300",
+            "[html[data-scrolled]_&]:before:border-transparent [html[data-scrolled]_&]:before:glass-bar",
+          )}
+        >
+          {/* `z-1`: the current rayon's line paints over the band's border, which it lies on. */}
+          <div className="relative z-1 mx-auto max-w-6xl desktop:grid desktop:h-[calc(7rem+1px)] desktop:grid-cols-[240px_minmax(0,1fr)]">
+            <FilterRailHead address={address} facets={results.facets} />
+            <div className="flex min-w-0 flex-col justify-end desktop:pl-9">
+              <div className="hidden min-w-0 items-baseline gap-5 desktop:flex">
+                <h1 className="min-w-0 truncate font-serif text-4xl leading-[1.05] tracking-[-0.012em] text-ink">{title}</h1>
+                <p className="ml-auto text-[13px] whitespace-nowrap text-muted">
+                  {t.rich("count", { books, total, shops, strong: (chunks) => <strong className="font-medium text-ink">{chunks}</strong> })}
+                </p>
+                <SortMenu address={address} />
+              </div>
+              <div className="desktop:mt-3">
+                <RayonChips address={address} counts={results.facets?.rayons ?? []} />
+              </div>
+            </div>
+          </div>
+        </div>
+        <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col desktop:grid desktop:grid-cols-[240px_minmax(0,1fr)]">
           {/* Keyed by the address: a new filter starts the column and the drawer again from it. */}
           <SearchFilterColumn key={`column|${href}`} address={address} facets={results.facets} />
           <SearchFilterDrawer key={`drawer|${href}`} address={address} total={total} facets={results.facets} />
-          <div className="flex min-w-0 flex-1 flex-col desktop:pt-9">
-            <ResultsHead
-              head={
-                <header>
-                  <Link href={routes.search} className="text-sm text-muted hover:text-ink desktop:hidden">
-                    {t("back")}
-                  </Link>
-                  <p className="hidden text-xs font-medium tracking-[0.14em] text-muted uppercase desktop:block">{t("eyebrow")}</p>
-                  <h1 className="mt-3.5 font-serif text-4xl leading-tight tracking-[-0.012em] text-ink desktop:mt-2 desktop:text-5xl">{title}</h1>
-                  <RayonChips address={address} counts={results.facets?.rayons ?? []} />
-                </header>
-              }
-              bar={
-                <>
-                  <div className="flex min-h-9 items-center justify-between gap-4 text-sm text-muted desktop:mt-4">
-                    <p className="hidden desktop:block">
-                      {t.rich("count", { books, total, shops, strong: (chunks) => <strong className="font-medium text-ink">{chunks}</strong> })}
-                    </p>
-                    <p className="desktop:hidden">{t("countMobile", { total, shops })}</p>
-                    <SortMenu address={address} />
-                  </div>
-                  <div className="hidden desktop:block">
-                    <ActiveFilterChips address={address} facets={results.facets} />
-                  </div>
-                </>
-              }
-            />
+          <div className="flex min-w-0 flex-1 flex-col desktop:pt-2 desktop:pl-9">
             {total === 0 ? (
               <FilteredEmpty address={address} />
             ) : (

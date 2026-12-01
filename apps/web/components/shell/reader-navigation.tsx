@@ -1,6 +1,7 @@
 "use client";
 
-import { CartIcon, HomeIcon, PersonIcon, SearchIcon, StoreIcon } from "@binah/ui/components/nav-icons";
+import { CartIcon, HomeIcon, PersonIcon, SearchIcon } from "@binah/ui/components/nav-icons";
+import { Book } from "lucide-react";
 import { TabBar } from "@binah/ui/components/tab-bar";
 import { searchQueryText } from "@binah/shared";
 import { TopNav } from "@binah/ui/components/top-nav";
@@ -85,7 +86,8 @@ export function ReaderTabBar({ user = null }: { user?: ShellUser | null }) {
         { key: "home", href: routes.home, label: t("tabs.home"), icon: <HomeIcon /> },
         // A search entry: on a phone it opens the search drawer (decision of 30/11/2026); `/search` without JavaScript.
         { key: "search", href: routes.search, label: t("tabs.search"), icon: <SearchIcon />, onOpen: openSearchDrawer },
-        { key: "stores", href: routes.stores, label: t("tabs.stores"), icon: <StoreIcon /> },
+        // A book, not a shop front (story 06-02): lighter at 22 px than an open book, and distinct from the shelf.
+        { key: "stores", href: routes.stores, label: t("tabs.stores"), icon: <Book aria-hidden="true" size={22} strokeWidth={1.7} /> },
         {
           key: "cart",
           href: routes.cart,

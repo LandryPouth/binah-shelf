@@ -65,6 +65,21 @@ describe("TabBar", () => {
     expect(screen.getByRole("link", { name: "Accueil" }).querySelector("[data-signet]")).toHaveClass("-top-1.5", "h-[13px]", "w-2", "animate-bs-signet");
   });
 
+  it("steps aside while the reader goes down a page, springs back, and fades instead with less motion (story 06-02)", () => {
+    render(<TabBar label="Navigation mobile" items={items} active="home" />);
+    const dock = screen.getByRole("navigation", { name: "Navigation mobile" });
+    expect(dock).toHaveClass(
+      "[html[data-bars-hidden]_&]:translate-y-[calc(100%+2rem+env(safe-area-inset-bottom))]",
+      // A focus inside brings it back, chained to the state so it outranks it.
+      "[html[data-bars-hidden]_&]:focus-within:translate-y-0",
+      "duration-[260ms]",
+      "ease-in",
+      "[html:not([data-bars-hidden]):not([data-footer-on])_&]:ease-(--ease-spring)",
+      "motion-reduce:[html[data-bars-hidden]_&]:translate-y-0",
+      "motion-reduce:[html[data-bars-hidden]_&]:opacity-0",
+    );
+  });
+
   it("shows the count in an accent pill read with its label", () => {
     render(<TabBar label="Navigation mobile" items={items} active="home" />);
     const pill = screen.getByRole("link", { name: "Panier, 2 livres" }).querySelector("[data-count]");
@@ -272,6 +287,18 @@ describe("TopNav", () => {
     expect(onPhone).toEqual(["Binah Shelf, accueil", "Rechercher"]);
     expect(onComputer.filter((name) => name?.startsWith("Mon panier"))).toEqual(["Mon panier, vide"]);
     expect(onComputer).not.toContain("Rechercher");
+  });
+
+  it("steps aside while the reader goes down, comes back on focus, and leaves its shadow to the search's band (story 06-02)", () => {
+    render(<TopNav {...props} />);
+    const bar = document.querySelector('[data-slot="top-nav"]') as HTMLElement;
+    expect(bar).toHaveClass(
+      "[html[data-bars-hidden]_&]:-translate-y-full",
+      "[html[data-bars-hidden]_&]:focus-within:translate-y-0",
+      "duration-300",
+      "ease-out",
+      "[html:has([data-slot=search-band])_&]:shadow-none",
+    );
   });
 
   it("signed in, the account shows the reader's initials on a round avatar", () => {

@@ -50,9 +50,16 @@ export function TabBar({ items, active, label, currentPath, linkAs: A = "a" }: T
         // edge (bs-signet), clipped by the pill's outline, never seen outside it.
         "fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-40 mx-auto flex h-[68px] max-w-[420px] items-stretch gap-0.5 overflow-hidden px-3 py-1.5",
         "rounded-full glass",
-        // The footer fills the screen: the tab bar slides away, and comes back on focus.
-        "transition-[translate] duration-300 motion-reduce:transition-none",
+        // The footer fills the screen, or the reader goes down a page (`data-bars-hidden`, story
+        // 06-02): the tab bar slides away (260 ms ease-in), and springs back (420 ms) when the
+        // reader goes up, or on focus. With less motion it fades instead of sliding.
+        "transition-[translate,opacity] duration-[260ms] ease-in",
+        "[html:not([data-bars-hidden]):not([data-footer-on])_&]:duration-[420ms] [html:not([data-bars-hidden]):not([data-footer-on])_&]:ease-(--ease-spring)",
+        // A focus inside brings it back: chained to each state, which outranks a plain `focus-within:`.
         "[html[data-footer-on]_&]:translate-y-[calc(100%+2rem+env(safe-area-inset-bottom))] [html[data-footer-on]_&]:focus-within:translate-y-0",
+        "[html[data-bars-hidden]_&]:translate-y-[calc(100%+2rem+env(safe-area-inset-bottom))] [html[data-bars-hidden]_&]:focus-within:translate-y-0",
+        "motion-reduce:transition-opacity motion-reduce:duration-150 motion-reduce:ease-linear",
+        "motion-reduce:[html[data-bars-hidden]_&]:translate-y-0 motion-reduce:[html[data-bars-hidden]_&]:opacity-0 motion-reduce:[html[data-bars-hidden]_&]:focus-within:opacity-100",
         "desktop:hidden",
       )}
     >

@@ -156,6 +156,7 @@
             "description": "A shop's slug; an unknown one leaves no result",
             "schema": {
               "maxLength": 120,
+              "pattern": "^[a-z0-9-]+$",
               "type": "string"
             }
           },
@@ -1258,10 +1259,16 @@
             }
           },
           "stores": {
+            "description": "At most 30 shops, the most copies first, plus the chosen one (`store`) even when it is not among them",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/SearchFacetStoreDto"
             }
+          },
+          "storesTotal": {
+            "type": "number",
+            "description": "How many shops have a copy the words match, listed or not: more than `stores` lists when it is capped",
+            "example": 8
           },
           "price": {
             "nullable": true,
@@ -1280,6 +1287,7 @@
           "languages",
           "cities",
           "stores",
+          "storesTotal",
           "price"
         ]
       },
