@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { RoleSection } from "@/components/auth/role-section";
 import { pageFrame } from "@/components/shell/reader-shell";
+import { ShellNotices } from "@/components/shell/shell-notices";
 import { routes } from "@/lib/navigation";
 
 // The desk is never indexed.
@@ -23,13 +24,16 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
     <RoleSection section={routes.admin} roles={["ADMIN"]} space="admin">
-      <AdminShell>{children}</AdminShell>
+      {(user) => <AdminShell emailUnconfirmed={!user.emailVerified}>{children}</AdminShell>}
     </RoleSection>
   );
 }
 
-/** A plain bar until epic 10 gives the desk its own navigation. */
-function AdminShell({ children }: { children: React.ReactNode }) {
+/**
+ * A plain bar until epic 10 gives the desk its own navigation. `requireRole` lets in a
+ * confirmed ADMIN only, so its reminder shows only if that rule ever loosens.
+ */
+function AdminShell({ children, emailUnconfirmed }: { children: React.ReactNode; emailUnconfirmed: boolean }) {
   const t = useTranslations("adminNav");
   const shell = useTranslations("shell");
   return (
@@ -46,6 +50,7 @@ function AdminShell({ children }: { children: React.ReactNode }) {
       <main id="contenu" className={pageFrame}>
         {children}
       </main>
+      <ShellNotices emailUnconfirmed={emailUnconfirmed} tabBar={false} />
     </>
   );
 }

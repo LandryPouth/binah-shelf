@@ -4,6 +4,8 @@ export interface IdentityConfig {
   accessTokenSecret: string;
   /** `Secure` cookies everywhere but development and tests (plain http on localhost); an unset NODE_ENV counts as production. */
   secureCookies: boolean;
+  /** The web origin the emailed links point to: the first of `FRONTEND_URL`. */
+  webOrigin: string;
 }
 
 export const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
@@ -34,8 +36,15 @@ export function readIdentityConfig(
     );
   }
   const mode = env.NODE_ENV;
+  const developmentLike = mode === 'development' || mode === 'test';
+  const webOrigin = (env.FRONTEND_URL ?? '').split(',')[0]?.trim();
+  if (!webOrigin && !developmentLike)
+    throw new Error(
+      'FRONTEND_URL is missing: the links sent by email (password reset, confirmation) point to it',
+    );
   return {
     accessTokenSecret: secret,
-    secureCookies: mode !== 'development' && mode !== 'test',
+    secureCookies: !developmentLike,
+    webOrigin: new URL(webOrigin || 'http://localhost:3000').origin,
   };
 }

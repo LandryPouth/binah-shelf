@@ -98,7 +98,7 @@ describe('grant-role (admin:grant / seller:grant)', () => {
       expect(lines.join('\n')).not.toContain('founder@example.com');
     });
 
-    it('grants it with the explicit --unverified override, in any position', async () => {
+    it('has no override since email confirmation shipped (story 02-04): --unverified is a bad call', async () => {
       const { db, updates } = table([
         { id: 'u1', email: 'founder@example.com', verified: false },
       ]);
@@ -108,8 +108,8 @@ describe('grant-role (admin:grant / seller:grant)', () => {
           db,
           () => {},
         ),
-      ).toBe(0);
-      expect(updates).toEqual([{ id: 'u1', role: 'ADMIN' }]);
+      ).toBe(2);
+      expect(updates).toEqual([]);
     });
 
     it('SELLER and READER do not need a verified email', async () => {

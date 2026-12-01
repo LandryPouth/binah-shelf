@@ -3,12 +3,12 @@ import { SkipLink } from "@binah/ui/components/skip-link";
 import { cn } from "@binah/ui/lib/utils";
 import { useTranslations } from "next-intl";
 import { ClientMessages } from "./client-messages";
-import { OfflineNotice } from "./offline-notice";
 import { pageFrame } from "./reader-shell";
 import { SellerTabBar, SellerTopNav } from "./seller-navigation";
+import { ShellNotices } from "./shell-notices";
 
-/** The seller's frame: the seller navigation replaces the reader's. */
-export function SellerShell({ children }: { children: React.ReactNode }) {
+/** The seller's frame: the seller navigation replaces the reader's; the same quiet pills. */
+export function SellerShell({ children, emailUnconfirmed = false }: { children: React.ReactNode; emailUnconfirmed?: boolean }) {
   const shell = useTranslations("shell");
   return (
     <ClientMessages segment="seller">
@@ -18,7 +18,7 @@ export function SellerShell({ children }: { children: React.ReactNode }) {
         {children}
       </main>
       <BackToTop label={shell("backToTop")} />
-      <OfflineNotice />
+      <ShellNotices emailUnconfirmed={emailUnconfirmed} />
       <SellerTabBar />
     </ClientMessages>
   );

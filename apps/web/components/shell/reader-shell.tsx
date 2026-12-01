@@ -5,11 +5,22 @@ import { SkipLink } from "@binah/ui/components/skip-link";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { routes } from "@/lib/navigation";
-import { OfflineNotice } from "./offline-notice";
+import { ShellNotices } from "./shell-notices";
 import { ReaderTabBar, ReaderTopNav, type ShellUser } from "./reader-navigation";
 
-/** The reader's frame: top bar, page, footer, and the thumb tab bar on mobile. */
-export function ReaderShell({ children, user = null }: { children: React.ReactNode; user?: ShellUser | null }) {
+/**
+ * The reader's frame: top bar, page, footer, and the thumb tab bar on mobile. A
+ * signed-in reader whose address is not confirmed sees the quiet reminder pill.
+ */
+export function ReaderShell({
+  children,
+  user = null,
+  emailUnconfirmed = false,
+}: {
+  children: React.ReactNode;
+  user?: ShellUser | null;
+  emailUnconfirmed?: boolean;
+}) {
   const t = useTranslations("footer");
   const app = useTranslations("app");
   const shell = useTranslations("shell");
@@ -52,7 +63,7 @@ export function ReaderShell({ children, user = null }: { children: React.ReactNo
         />
       </div>
       <BackToTop label={shell("backToTop")} />
-      <OfflineNotice />
+      <ShellNotices emailUnconfirmed={user !== null && emailUnconfirmed} />
       <ReaderTabBar user={user} />
     </>
   );

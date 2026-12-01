@@ -17,7 +17,6 @@ export const PLACEHOLDER_PAGES = [
   "sellerMoney",
   "sellerSettings",
   "admin",
-  "forgotPassword",
 ] as const;
 export type PlaceholderPageName = (typeof PLACEHOLDER_PAGES)[number];
 

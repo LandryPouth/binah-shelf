@@ -113,6 +113,17 @@ describe("seller and admin spaces (requireRole)", () => {
     expect((await requireRole("/admin", ["ADMIN"])).kind).toBe("forbidden");
   });
 
+  it("an admin whose address is not confirmed holds no role power, as on the API (story 02-04)", async () => {
+    jar.set("access_token", "x");
+    const unconfirmed = { ...as("ADMIN"), emailVerified: false };
+    GET.mockResolvedValueOnce({ data: unconfirmed });
+    expect(await requireRole("/admin", ["ADMIN"])).toEqual({ kind: "forbidden", user: unconfirmed });
+    GET.mockResolvedValueOnce({ data: unconfirmed });
+    expect((await requireRole("/seller", SELLER_SPACE)).kind).toBe("forbidden");
+    GET.mockResolvedValueOnce({ data: { ...as("SELLER"), emailVerified: false } });
+    expect((await requireRole("/seller", SELLER_SPACE)).kind).toBe("allowed");
+  });
+
   it("signed out: /login?next=<the page>, or a refresh when the session hint is there", async () => {
     requestHeaders.set("x-binah-path", "/seller/stock");
     await expect(requireRole("/seller", SELLER_SPACE)).rejects.toThrow("redirect:/login?next=%2Fseller%2Fstock");
