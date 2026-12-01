@@ -8,7 +8,7 @@ import { useTranslations } from "next-intl";
 import { listingHref } from "@/lib/search";
 
 /** `ok` is reserved to the positive status « Neuf » (tokens.md); other conditions stay neutral. */
-const conditionTone = (condition: BookCondition) => (condition === "NEW" ? "bg-ok-soft text-ok" : "bg-mist text-ink-2");
+export const conditionTone = (condition: BookCondition) => (condition === "NEW" ? "bg-ok-soft text-ok" : "bg-mist text-ink-2");
 
 /** The classes of each layout, written out in full so Tailwind sees them. */
 const LAYOUT = {
@@ -23,9 +23,10 @@ const LAYOUT = {
 } as const;
 
 /**
- * One copy in stock, naming its own shop (rule P5). Desktop: a tile of the `Recherche`
- * grid (cover, title, author, price and shop). Mobile: a row of `Recherche-resultats-mobile`
- * (cover | title, « author · shop », condition | price). One element, two layouts.
+ * One copy in stock, naming its own shop and where it is (rule P5; « shop · district », story
+ * 06-02). Desktop: a tile of the `Recherche` grid (cover, title, author, the place, then the
+ * price). Mobile: a row of `Recherche-resultats-mobile` (cover | title, author, the place,
+ * condition | price). One element, two layouts.
  *
  * The picture is the seller's photo of this copy when there is one (« Photo de
  * l'exemplaire », as on the board), else the generated cover: results mix both.
@@ -89,9 +90,10 @@ export function ListingCard({
       </div>
       <div className="min-w-0">
         <p className={`truncate font-serif leading-tight text-ink ${l.title}`}>{item.book.title}</p>
-        <p className="mt-0.5 truncate text-sm text-muted">
-          {item.book.author}
-          <span className={l.rowOnly}> · {item.store.name}</span>
+        <p className="mt-0.5 truncate text-sm text-muted">{item.book.author}</p>
+        {/* The place: one line on a tile, wrapping on a phone's row rather than cut. */}
+        <p data-slot="listing-place" className={`mt-0.5 text-[13px] text-ink-2 ${layout === "tile" ? "truncate" : "desktop:truncate"}`}>
+          {item.store.name} · {item.store.district}
         </p>
         <p className={`mt-1.5 flex gap-1.5 ${l.rowOnly}`}>
           {soldOut ? (
@@ -107,19 +109,16 @@ export function ListingCard({
             </span>
           ) : null}
         </p>
-        <p className={`mt-1.5 items-baseline justify-between gap-2 ${l.tileFlex}`}>
-          <span className="flex items-baseline gap-2">
-            <span className={cn("font-mono text-sm", soldOut ? "text-muted" : "text-ink")}>{formatXaf(item.priceXaf)}</span>
-            {item.condition === "NEW" && !soldOut ? (
-              <span data-slot="new-tag" className={`rounded-full px-2 py-px text-xs ${conditionTone(item.condition)}`}>
-                {condition}
-              </span>
-            ) : null}
-          </span>
-          <span className="truncate text-xs text-muted">{item.store.name}</span>
+        <p className={`mt-1.5 items-baseline gap-2 ${l.tileFlex}`}>
+          <span className={cn("shrink-0 font-mono text-sm whitespace-nowrap", soldOut ? "text-muted" : "text-ink")}>{formatXaf(item.priceXaf)}</span>
+          {item.condition === "NEW" && !soldOut ? (
+            <span data-slot="new-tag" className={`rounded-full px-2 py-px text-xs ${conditionTone(item.condition)}`}>
+              {condition}
+            </span>
+          ) : null}
         </p>
       </div>
-      <span className={cn("font-mono text-sm", soldOut ? "text-muted" : "text-ink", l.rowOnly)}>{formatXaf(item.priceXaf)}</span>
+      <span className={cn("font-mono text-sm whitespace-nowrap", soldOut ? "text-muted" : "text-ink", l.rowOnly)}>{formatXaf(item.priceXaf)}</span>
     </Link>
   );
 }

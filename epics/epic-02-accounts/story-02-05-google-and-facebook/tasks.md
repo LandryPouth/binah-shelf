@@ -21,15 +21,15 @@ done
 
 ## Human to-do
 
-- [ ] (before: the first real sign-in) **Google Cloud console**, OAuth client of type « Application Web » (APIs & Services → Identifiants), consent screen with the scopes `openid`, `email`, `profile`:
+- [ ] (before: deploy) **Google Cloud console**, OAuth client of type « Application Web » (APIs & Services → Identifiants), consent screen with the scopes `openid`, `email`, `profile`:
   - Authorized redirect URIs: `http://localhost:3000/api/v1/auth/social/google/callback` (dev) and `https://<production web domain>/api/v1/auth/social/google/callback` (prod). Every origin of `FRONTEND_URL` a reader may click from needs its own entry (apex and `www`, a preview, or `http://localhost:3105/api/v1/auth/social/google/callback` for the agent's browser checks).
   - Authorized JavaScript origins: none needed (server flow; no Google script on the page).
   - Keys in `apps/api/.env`: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (both, or neither).
-- [ ] (before: the first real sign-in) **Meta for Developers**, app with the « Facebook Login » product (permissions `email`, `public_profile`):
+- [ ] (before: deploy) **Meta for Developers**, app with the « Facebook Login » product (permissions `email`, `public_profile`):
   - Facebook Login → Settings → Valid OAuth Redirect URIs: `http://localhost:3000/api/v1/auth/social/facebook/callback` (dev) and `https://<production web domain>/api/v1/auth/social/facebook/callback` (prod); keep « Use Strict Mode for redirect URIs » and « Enforce HTTPS » on (localhost is allowed).
   - Settings → Basic: App Domains `<production web domain>` (and `localhost` in dev), Site URL `https://<production web domain>/`.
   - Keys in `apps/api/.env`: `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET`.
-- [ ] (prod) `FRONTEND_URL` lists the production web origin(s) above: the `redirect_uri` is built from the origin the reader clicked on, among those.
+- [ ] (before: deploy) `FRONTEND_URL` lists the production web origin(s) above: the `redirect_uri` is built from the origin the reader clicked on, among those.
 - [x] (decision) plan.md Decisions « Facebook's email is never treated as verified »: confirmed on 30/11/2026 (« confirmer l'adresse d'abord »).
 
 ## Result

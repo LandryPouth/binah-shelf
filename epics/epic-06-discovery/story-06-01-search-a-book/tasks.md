@@ -24,11 +24,11 @@
 ## Human to-do
 
 - [ ] (before: deploy) Confirm that Render's managed Postgres lets the app's database user run `CREATE EXTENSION IF NOT EXISTS "unaccent"` and `"pg_trgm"` (migration `20261129120000_book_search`); otherwise enable both extensions from the Render dashboard before `prisma migrate deploy` (epic 12).
-- [ ] (later) The 06-01 migration was edited in place after review round 1 (never deployed). If you applied it to your own dev database before, drop and recreate that database (`pnpm run db:reset`) before migrating; edited again in round 3 (CHECK and `public.` functions): recreate it once more. The old test databases `binah_e06_test`, `binah_e06b_test`, `binah_e06c_test` and the preview database `binah_e06_preview` can be dropped (tests now use `binah_e06d_test`, set in your local `apps/api/.env`).
-- [ ] (later) Run `pnpm run db:migrate && pnpm run db:seed` on your own dev database to see the mockup's catalogue at `/search?q=oyono` (the seed upserts; Les Impatientes keeps its single copy).
+- [ ] (before: later) The 06-01 migration was edited in place after review round 1 (never deployed). If you applied it to your own dev database before, drop and recreate that database (`pnpm run db:reset`) before migrating; edited again in round 3 (CHECK and `public.` functions): recreate it once more. The old test databases `binah_e06_test`, `binah_e06b_test`, `binah_e06c_test` and the preview database `binah_e06_preview` can be dropped (tests now use `binah_e06d_test`, set in your local `apps/api/.env`).
+- [ ] (before: later) Run `pnpm run db:migrate && pnpm run db:seed` on your own dev database to see the mockup's catalogue at `/search?q=oyono` (the seed upserts; Les Impatientes keeps its single copy).
 
 - [ ] (before: deploy) Confirm the platform's Cloudinary cloud name and set `CLOUDINARY_CLOUD_NAME` in the API's environment (a value exists in your local `.env`, none in the repository): unset, no seller photo is shown. Optionally pin it in the CHECK `Listing_photoUrl_allowed` with a one-line migration (epic 04).
-- [ ] (note) Seeding a production database now needs `SEED_ALLOW_PRODUCTION=1`, separate from `SEED_ALLOW=1`.
+- [ ] (before: later) Seeding a production database now needs `SEED_ALLOW_PRODUCTION=1`, separate from `SEED_ALLOW=1`.
 
 ## Result
 

@@ -30,7 +30,6 @@ DROP TYPE "BookCondition_epic06";
 
 -- 3, 2, 1.
 ALTER TABLE "Store" DROP COLUMN "city";
-DROP INDEX "Book_rayon_idx";
 ALTER TABLE "Book"
   DROP COLUMN "rayon", DROP COLUMN "language", DROP COLUMN "publisher", DROP COLUMN "publishedYear",
   DROP COLUMN "format", DROP COLUMN "pages", DROP COLUMN "summary";

@@ -3,22 +3,24 @@
 import type { SearchFacetCount, SearchFacets } from "@binah/openapi-client";
 import { type BookConditionKey, SEARCH_FILTERS, type SearchSort, xafDigits } from "@binah/shared";
 import { Button } from "@binah/ui/components/button";
-import { SearchIcon } from "@binah/ui/components/nav-icons";
-import { Overlay } from "@binah/ui/components/overlay";
+import { OverlayDrawer } from "@binah/ui/components/overlay";
 import { Popover, PopoverContent, PopoverTrigger } from "@binah/ui/components/popover";
+import { ScrollArea } from "@binah/ui/components/scroll-area";
 import { Slider } from "@binah/ui/components/slider";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { type ReactNode, useState } from "react";
-import { SearchDrawerTrigger } from "@/components/search/search-drawer-trigger";
+import { type KeyboardEvent, type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
+import { SearchDock } from "@/components/search/search-dock";
 import { useFilterPreview } from "@/components/search/use-filter-preview";
-import { activeFilterCount, type SearchAddress, searchAddressHref } from "@/lib/search";
+import { type SearchAddress, searchAddressHref } from "@/lib/search";
 
 type Family = "condition" | "price" | "language" | "city" | "store";
-type Option = { value: string; label: ReactNode; text: string; count?: number };
+type Option = { value: string; label: ReactNode; text: string; count?: number; hint?: string };
 type Props = { address: SearchAddress; facets: SearchFacets | null };
+/** A filter in force: its words, and the search without it. */
+type ActiveFilter = { key: string; label: string; next: SearchAddress };
 
 /** A slider step, in CFA francs: prices are set in hundreds. */
 const PRICE_STEP = 100;
@@ -60,14 +62,8 @@ function useFilterOptions(facets: SearchFacets | null) {
       (value): Option => ({
         value,
         text: conditionText(value),
-        label:
-          value === "ACCEPTABLE" ? (
-            <>
-              {conditionText(value)} <span className="text-xs text-muted">{t("acceptableHint")}</span>
-            </>
-          ) : (
-            conditionText(value)
-          ),
+        label: conditionText(value),
+        hint: value === "ACCEPTABLE" ? t("acceptableHint") : undefined,
         count: countOf(facets?.conditions, value),
       }),
     ),
@@ -84,88 +80,12 @@ function useFilterOptions(facets: SearchFacets | null) {
   };
 }
 
-/**
- * The filters of a computer (decision of 01/12/2026: the human rejected one dropdown per
- * family): a sticky column beside the results, every family open — État, Prix, Langue, Ville,
- * Boutique — each choice with what it would leave (the other filters applied). A choice applies
- * at once (a new address: reload, back and share keep it); « Tout effacer » heads the column
- * when anything is set. A flat panel of the page, edged by rules: it does not float, no glass.
- */
-export function SearchFilterColumn({ address, facets }: Props) {
-  const t = useTranslations("search.filters");
-  const tSearch = useTranslations("search");
-  const router = useRouter();
-  const options = useFilterOptions(facets);
-  const go = (next: SearchAddress) => router.push(searchAddressHref(next), { scroll: false });
-  const range = facets?.price ?? null;
-  return (
-    // Held under the nav, a screen tall, its families in their own scroll: scrolling the page
-    // never moves it, and scrolling it never moves the page (`overscroll-contain`).
-    <aside
-      aria-label={t("title")}
-      data-slot="search-filter-column"
-      className="sticky top-[70px] hidden h-[calc(100svh-70px)] flex-col overflow-hidden border-r border-line desktop:flex"
-    >
-      <div className="flex min-h-9 shrink-0 items-baseline justify-between gap-3 pt-10 pr-7 pb-1">
-        <h2 className="text-xs font-semibold tracking-[0.12em] text-muted uppercase">{t("title")}</h2>
-        {activeFilterCount(address) > 0 ? (
-          <button type="button" onClick={() => go(clearFilters(address))} className={cn("text-[13px] text-ink-2 underline underline-offset-4 hover:text-ink", focusRing)}>
-            {t("clearAll")}
-          </button>
-        ) : null}
-      </div>
-      {/* `-ml-2 pl-2`: room for the rows' hover and focus rings, which the scroll would clip. */}
-      <div data-slot="search-filter-scroll" className="-ml-2 min-h-0 flex-1 overflow-y-auto overscroll-contain pr-7 pb-8 pl-2">
-        <div className="divide-y divide-line">
-          <Choices
-            label={options.familyLabels.condition}
-            variant="rows"
-            multiple
-            options={options.conditions}
-            selected={address.conditions}
-            onChange={(values) => go({ ...address, conditions: SEARCH_FILTERS.conditions.filter((c) => values.includes(c)) })}
-            onClear={() => go(clearFamily(address, "condition"))}
-          />
-          {range && range.min < range.max ? (
-            <PriceRange
-              key={`${address.priceMin}|${address.priceMax}`}
-              address={address}
-              range={range}
-              onApply={(priceMin, priceMax) => go({ ...address, priceMin, priceMax })}
-              onClear={() => go(clearFamily(address, "price"))}
-            />
-          ) : null}
-          {(["language", "city", "store"] as const).map((family) => {
-            const list = family === "language" ? options.languages : family === "city" ? options.cities : options.stores;
-            return list.length ? (
-              <Choices
-                key={family}
-                label={options.familyLabels[family]}
-                variant="rows"
-                options={list}
-                selected={address[family] === null ? [] : [address[family]!]}
-                // A single value per family (the API's): ticking another replaces it, ticking it again clears it.
-                onChange={(values) => go({ ...address, [family]: values.find((v) => v !== address[family]) ?? null })}
-                onClear={() => go(clearFamily(address, family))}
-              />
-            ) : null;
-          })}
-        </div>
-        <p className="border-t border-line pt-4 text-xs text-muted">{tSearch("inStockOnly")}</p>
-      </div>
-    </aside>
-  );
-}
 
-/**
- * The filters in force, above the results, each a chip whose ✕ removes it alone. Nothing set,
- * nothing shown.
- */
-export function ActiveFilterChips({ address, facets }: Props) {
+/** The filters in force, in the column's order, each with the search without it. */
+function useActiveFilters(address: SearchAddress, facets: SearchFacets | null): ActiveFilter[] {
   const t = useTranslations("search.filters");
-  const router = useRouter();
   const options = useFilterOptions(facets);
-  const chips: Array<{ key: string; label: string; next: SearchAddress }> = [
+  return [
     ...address.conditions.map((condition) => ({
       key: `condition-${condition}`,
       label: options.conditionText(condition),
@@ -189,23 +109,232 @@ export function ActiveFilterChips({ address, facets }: Props) {
     ...(address.city ? [{ key: "city", label: options.cityLabel(address.city), next: clearFamily(address, "city") }] : []),
     ...(address.store ? [{ key: "store", label: options.storeName(address.store), next: clearFamily(address, "store") }] : []),
   ];
-  if (chips.length === 0) return null;
+}
+
+/**
+ * How many filters fit on the band's one line (`available` px), given each one's width and
+ * the gap between them: all of them, or as many as leave room for the « +N » (`more` px) that
+ * counts the rest. Pure, so the overflow is tested without a layout engine.
+ */
+export function fitCount(available: number, widths: number[], gap: number, more: number): number {
+  const total = widths.reduce((sum, width) => sum + width, 0) + gap * Math.max(widths.length - 1, 0);
+  if (total <= available) return widths.length;
+  let used = more;
+  for (let index = 0; index < widths.length; index += 1) {
+    used += widths[index]! + gap;
+    if (used > available) return index;
+  }
+  return widths.length;
+}
+
+/** The gap between two filters of the band's line (`gap-3.5`). */
+const ACTIVE_GAP = 14;
+
+/**
+ * The left of the results band on a computer (story 06-02, approved design): « Filtres » with
+ * the number in force, « Tout effacer », and the filters in force on one line, each a word
+ * whose × removes it alone. What does not fit is counted in a « +N », which opens every filter
+ * in force in a glass panel. The line never wraps, so the band never grows.
+ */
+export function FilterRailHead({ address, facets }: Props) {
+  const t = useTranslations("search.filters");
+  const router = useRouter();
+  const active = useActiveFilters(address, facets);
+  const [open, setOpen] = useState(false);
+  const row = useRef<HTMLDivElement>(null);
+  const measure = useRef<HTMLDivElement>(null);
+  const [shown, setShown] = useState(active.length);
+  const go = (next: SearchAddress) => router.push(searchAddressHref(next), { scroll: false });
+  const labels = active.map((filter) => filter.label).join("|");
+
+  // Fit the line to its width: measured from an unseen copy of every filter, again on resize and once the fonts are in.
+  useLayoutEffect(() => {
+    const fit = () => {
+      const copy = measure.current;
+      if (!row.current || !copy) return;
+      const items = [...copy.querySelectorAll<HTMLElement>("[data-measure=filter]")].map((item) => item.offsetWidth);
+      const more = copy.querySelector<HTMLElement>("[data-measure=more]")?.offsetWidth ?? 0;
+      // Not laid out (a phone, where the line is hidden): nothing to fit.
+      const available = row.current.clientWidth;
+      setShown(available > 0 ? fitCount(available, items, ACTIVE_GAP, more) : items.length);
+    };
+    fit();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(fit);
+    if (row.current) observer?.observe(row.current);
+    void document.fonts?.ready.then(fit);
+    return () => observer?.disconnect();
+  }, [labels]);
+
+  const hidden = active.length - shown;
+  const remove = (filter: ActiveFilter) => {
+    // The last one gone, the panel has nothing left to list.
+    if (active.length === 1) setOpen(false);
+    go(filter.next);
+  };
   return (
-    <ul aria-label={t("active")} className="mt-3 flex flex-wrap gap-2">
-      {chips.map(({ key, label, next }) => (
-        <li key={key}>
-          <button
-            type="button"
-            aria-label={t("remove", { label })}
-            onClick={() => router.push(searchAddressHref(next), { scroll: false })}
-            className={cn("inline-flex h-9 items-center gap-2 rounded-full bg-surface pr-2.5 pl-3.5 text-[13px] font-medium text-ink shadow-line-strong hover:shadow-line", focusRing)}
-          >
-            {label}
-            <Cross />
+    <div data-slot="search-rail-head" className="hidden min-w-0 flex-col justify-end gap-2 pr-9 pb-3 desktop:flex">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="font-serif text-2xl leading-none text-ink">
+          {t("title")}
+          {active.length ? <sup className="relative ml-0.5 align-baseline font-mono text-[11px] text-accent-strong [bottom:0.7em]">{active.length}</sup> : null}
+        </h2>
+        {active.length ? (
+          <button type="button" onClick={() => go(clearFilters(address))} className={cn(linkClass, "text-[13px]")}>
+            {t("clearAll")}
           </button>
-        </li>
-      ))}
-    </ul>
+        ) : null}
+      </div>
+      <div className="relative min-w-0">
+        <div ref={row} className="flex h-[26px] items-center gap-3.5 overflow-hidden whitespace-nowrap">
+          {active.length ? (
+            <ul aria-label={t("active")} className="contents">
+              {active.slice(0, shown).map((filter) => (
+                <li key={filter.key} className="shrink-0">
+                  <ActiveFilterWord filter={filter} onRemove={() => remove(filter)} />
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {hidden > 0 ? (
+            <Popover open={open} onOpenChange={setOpen}>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  aria-label={t("moreActive", { count: hidden })}
+                  className={cn("h-[26px] shrink-0 text-[13px] font-semibold text-accent-strong hover:underline hover:underline-offset-4", focusRing)}
+                >
+                  {t("more", { count: hidden })}
+                </button>
+              </PopoverTrigger>
+              <PopoverContent align="start" sideOffset={8} className="w-[260px] gap-0 bg-transparent p-0 shadow-none ring-0">
+                <div data-slot="active-filters-panel" className="rounded-dialog px-3.5 pt-2.5 pb-3 glass-panel">
+                  <ul aria-label={t("active")} className="flex flex-col">
+                    {active.map((filter) => (
+                      <li key={filter.key}>
+                        <ActiveFilterWord filter={filter} onRemove={() => remove(filter)} wide />
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="mt-1.5 border-t border-line pt-2.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpen(false);
+                        go(clearFilters(address));
+                      }}
+                      className={cn(linkClass, "text-[13px]")}
+                    >
+                      {t("clearAll")}
+                    </button>
+                  </div>
+                </div>
+              </PopoverContent>
+            </Popover>
+          ) : null}
+        </div>
+        {/* An unseen copy of the line, every filter shown, to measure what fits. */}
+        <div ref={measure} aria-hidden="true" className="invisible absolute top-0 left-0 flex gap-3.5 whitespace-nowrap">
+          {active.map((filter) => (
+            <span key={filter.key} data-measure="filter" className="inline-flex items-center gap-1.5 text-[13px] font-medium">
+              {filter.label}
+              <Cross />
+            </span>
+          ))}
+          <span data-measure="more" className="text-[13px] font-semibold">
+            {t("more", { count: active.length })}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** One filter in force: its words in the accent and a ×, no frame (`wide`: a row of the « +N » panel). */
+function ActiveFilterWord({ filter, onRemove, wide = false }: { filter: ActiveFilter; onRemove: () => void; wide?: boolean }) {
+  const t = useTranslations("search.filters");
+  return (
+    <button
+      type="button"
+      aria-label={t("remove", { label: filter.label })}
+      onClick={onRemove}
+      className={cn(
+        "inline-flex items-center gap-1.5 font-medium text-accent-strong hover:underline hover:underline-offset-4 [&_svg]:opacity-70",
+        wide ? "h-9 w-full justify-between text-sm" : "h-[26px] text-[13px]",
+        focusRing,
+      )}
+    >
+      {filter.label}
+      <Cross />
+    </button>
+  );
+}
+
+/**
+ * The filters of a computer (decision of 01/12/2026, approved design): a column under the band,
+ * every family open — État, Prix, Langue, Ville, Boutique — each choice a frameless row with what
+ * it would leave (the other filters applied). A choice applies at once (a new address: reload,
+ * back and share keep it). Held under the band in its own scroll (`ScrollArea`), it slides up
+ * with the band when the nav steps aside, its height switched once the slide is over.
+ */
+export function SearchFilterColumn({ address, facets }: Props) {
+  const t = useTranslations("search.filters");
+  const tSearch = useTranslations("search");
+  const router = useRouter();
+  const options = useFilterOptions(facets);
+  const go = (next: SearchAddress) => router.push(searchAddressHref(next), { scroll: false });
+  const range = facets?.price ?? null;
+  // The shop facet lists the best-stocked shops only (review 06-02, P2-2): say so when there are more.
+  const storesTotal = facets?.storesTotal ?? options.stores.length;
+  return (
+    <aside
+      aria-label={t("title")}
+      data-slot="search-filter-column"
+      className={cn(
+        "sticky top-[calc(70px+7rem)] hidden h-[calc(100svh-70px-7rem)] pr-7 desktop:block",
+        // The slide is the band's (same curve, same time); the height steps once the slide is over, never animated.
+        // Both follow the nav: back under it when a focus inside brings it back.
+        "[transition:translate_300ms_ease-out,height_0s] [html[data-bars-hidden]:not(:has([data-slot=top-nav]:focus-within))_&]:[transition:translate_300ms_ease-out,height_0s_300ms]",
+        "[html[data-bars-hidden]:not(:has([data-slot=top-nav]:focus-within))_&]:h-[calc(100svh-7rem)] [html[data-bars-hidden]:not(:has([data-slot=top-nav]:focus-within))_&]:-translate-y-[70px] motion-reduce:transition-none",
+      )}
+    >
+      <ScrollArea className="h-full">
+        <div className="pt-[22px] pr-3.5 pb-7">
+          <Choices
+            label={options.familyLabels.condition}
+            multiple
+            options={options.conditions}
+            selected={address.conditions}
+            onChange={(values) => go({ ...address, conditions: SEARCH_FILTERS.conditions.filter((c) => values.includes(c)) })}
+            onClear={() => go(clearFamily(address, "condition"))}
+          />
+          {range && range.min < range.max ? (
+            <PriceRange
+              key={`${address.priceMin}|${address.priceMax}`}
+              address={address}
+              range={range}
+              onApply={(priceMin, priceMax) => go({ ...address, priceMin, priceMax })}
+              onClear={() => go(clearFamily(address, "price"))}
+            />
+          ) : null}
+          {(["language", "city", "store"] as const).map((family) => {
+            const list = family === "language" ? options.languages : family === "city" ? options.cities : options.stores;
+            return list.length ? (
+              <Choices
+                key={family}
+                label={options.familyLabels[family]}
+                options={list}
+                selected={address[family] === null ? [] : [address[family]!]}
+                // A single value per family (the API's): ticking another replaces it, ticking it again clears it.
+                onChange={(values) => go({ ...address, [family]: values.find((v) => v !== address[family]) ?? null })}
+                onClear={() => go(clearFamily(address, family))}
+                note={family === "store" && storesTotal > list.length ? t("storesLimited", { shown: list.length, total: storesTotal }) : undefined}
+              />
+            ) : null;
+          })}
+          <p className="text-xs text-muted">{tSearch("inStockOnly")}</p>
+        </div>
+      </ScrollArea>
+    </aside>
   );
 }
 
@@ -218,24 +347,27 @@ export function SortMenu({ address }: { address: SearchAddress }) {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button type="button" className={cn("hidden h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-ink-2 hover:text-ink desktop:inline-flex", focusRing)}>
+        <button
+          type="button"
+          className={cn("inline-flex h-8 shrink-0 items-center gap-1.5 pl-2.5 text-[13px] font-medium whitespace-nowrap text-ink-2 hover:text-ink", focusRing)}
+        >
           {t("sortLabel", { sort: t(`sorts.${address.sort}`) })}
           <Chevron />
         </button>
       </PopoverTrigger>
       {/* The popover's own fill outranks the glass utility, so its box stays bare and the glass is the panel inside. */}
-      <PopoverContent align="end" sideOffset={8} className="w-[240px] gap-0 bg-transparent p-0 shadow-none ring-0">
-        <div data-slot="sort-panel" className="rounded-dialog p-3 glass-panel">
+      <PopoverContent align="end" sideOffset={8} className="w-[220px] gap-0 bg-transparent p-0 shadow-none ring-0">
+        <div data-slot="sort-panel" className="rounded-dialog px-3.5 py-1.5 glass-panel">
           <Choices
-          label={t("sort")}
-          variant="rows"
-          options={options.sorts}
-          selected={[address.sort]}
-          onChange={(values) => {
-            const sort = (values.find((v) => v !== address.sort) as SearchSort | undefined) ?? address.sort;
-            setOpen(false);
-            router.push(searchAddressHref({ ...address, sort }), { scroll: false });
-          }}
+            label={t("sort")}
+            hideLegend
+            options={options.sorts}
+            selected={[address.sort]}
+            onChange={(values) => {
+              const sort = (values.find((v) => v !== address.sort) as SearchSort | undefined) ?? address.sort;
+              setOpen(false);
+              router.push(searchAddressHref({ ...address, sort }), { scroll: false });
+            }}
           />
         </div>
       </PopoverContent>
@@ -244,15 +376,13 @@ export function SortMenu({ address }: { address: SearchAddress }) {
 }
 
 /**
- * The filters of a phone (boards Recherche-mobile, Recherche-filtres-mobile): the floating glass
- * bar under the thumb — the query (it opens the search drawer) and « Filtres » with the number
- * of active filters — which opens every family, and the order, in the one Overlay (a bottom
- * drawer here, the same dialog on a computer). Choices are staged: each count, and « Voir N
- * exemplaires », says what they would leave before they are applied (`useFilterPreview`).
+ * The filters of a phone (approved design, story 06-02): the dock's « Filtres » pill
+ * (`SearchDock`) opens every family, and the order, in a bottom drawer. Choices are staged: each
+ * count, and « Voir N exemplaires », says what they would leave before they are applied
+ * (`useFilterPreview`).
  */
 export function SearchFilterDrawer({ address, total, facets }: Props & { total: number }) {
   const t = useTranslations("search.filters");
-  const tNav = useTranslations("nav");
   const router = useRouter();
   const [staged, setStaged] = useState(address);
   const [open, setOpen] = useState(false);
@@ -260,7 +390,8 @@ export function SearchFilterDrawer({ address, total, facets }: Props & { total: 
   // The staged filters' counts once known; until then the page's own.
   const options = useFilterOptions(preview.facets ?? facets);
   const range = preview.facets?.price ?? facets?.price ?? null;
-  const active = activeFilterCount(address);
+  const active = useActiveFilters(address, facets);
+  const labels = active.map((filter) => filter.label);
   const showOpen = (next: boolean) => {
     setStaged(address);
     setOpen(next);
@@ -270,56 +401,78 @@ export function SearchFilterDrawer({ address, total, facets }: Props & { total: 
     list.length ? (
       <Choices
         label={options.familyLabels[family]}
-        variant="pills"
-        options={[{ value: "", label: t("any"), text: t("any") }, ...list]}
-        selected={[staged[family] ?? ""]}
-        onChange={(values) => setStaged({ ...staged, [family]: values.at(-1) || null })}
+        size="drawer"
+        options={list}
+        selected={staged[family] === null ? [] : [staged[family]!]}
+        onChange={(values) => setStaged({ ...staged, [family]: values.find((v) => v !== staged[family]) ?? null })}
       />
     ) : null;
 
   return (
     <>
-      <div
-        data-slot="search-results-bar"
-        className="fixed inset-x-4 bottom-[calc(96px+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-[420px] gap-2 rounded-dialog p-1.5 glass-panel desktop:hidden"
-      >
-        <SearchDrawerTrigger
-          label={tNav("searchField")}
-          className={cn("flex h-12 min-w-0 flex-1 items-center gap-2 rounded-button bg-surface px-3.5 text-[15px] text-muted no-underline shadow-line", focusRing)}
-        >
-          <SearchIcon size={18} className="shrink-0" />
-          <b className="min-w-0 truncate font-medium text-ink">{address.q ?? t("open")}</b>
-        </SearchDrawerTrigger>
-        <button
-          type="button"
-          aria-label={t("openLabel", { count: active })}
-          aria-haspopup="dialog"
-          onClick={() => showOpen(true)}
-          className={cn("relative grid size-12 shrink-0 place-items-center rounded-button bg-ink text-paper", focusRing)}
-        >
-          <FilterIcon />
-          {active > 0 ? (
-            <i
-              aria-hidden="true"
-              data-slot="search-filter-count"
-              className="absolute -top-1 -right-1 h-[18px] min-w-[18px] rounded-full bg-accent px-1 text-center text-[10.5px] leading-[18px] font-semibold text-paper not-italic"
-            >
-              {active}
-            </i>
-          ) : null}
-        </button>
-      </div>
-
-      <Overlay
+      <SearchDock
+        label={t("openLabel", {
+          hasQuery: address.q === null ? "no" : "yes",
+          q: address.q ?? "",
+          count: active.length,
+          labels: labels.join(", "),
+          sort: t(`sorts.${address.sort}`),
+        })}
+        query={address.q}
+        labels={labels}
+        count={active.length}
+        onOpen={() => showOpen(true)}
+      />
+      <OverlayDrawer
         open={open}
         onOpenChange={showOpen}
         title={t("title")}
+        titleClassName="px-5 pt-3 pb-4 font-serif text-[28px] leading-none font-normal text-ink"
         closeLabel={t("close")}
-        footer={
+        slot="search-filter-drawer"
+        className="flex max-h-[88svh] flex-col rounded-t-drawer bg-surface pt-3 shadow-dialog"
+      >
+        <button type="button" onClick={() => setStaged(clearFilters(staged))} className={cn(linkClass, "absolute top-[38px] right-5 text-[13px]")}>
+          {t("clearAll")}
+        </button>
+        {/* The body takes what the drawer leaves between its head and its footer, and clips there. */}
+        <ScrollArea className="flex min-h-0 flex-1 flex-col overflow-hidden" viewportClassName="h-auto min-h-0 flex-1">
+          <div className="px-5 pt-1 pb-2">
+            <Choices
+              label={options.familyLabels.condition}
+              size="drawer"
+              multiple
+              options={options.conditions}
+              selected={staged.conditions}
+              onChange={(values) => setStaged({ ...staged, conditions: SEARCH_FILTERS.conditions.filter((c) => values.includes(c)) })}
+            />
+            {range && range.min < range.max ? (
+              <PriceRange
+                key={`${staged.priceMin}|${staged.priceMax}|${range.min}|${range.max}`}
+                address={staged}
+                range={range}
+                size="drawer"
+                onApply={(priceMin, priceMax) => setStaged({ ...staged, priceMin, priceMax })}
+              />
+            ) : null}
+            {single("language", options.languages)}
+            {single("city", options.cities)}
+            {single("store", options.stores)}
+            <Choices
+              label={t("sort")}
+              size="drawer"
+              options={options.sorts}
+              selected={[staged.sort]}
+              onChange={(values) => setStaged({ ...staged, sort: (values.find((v) => v !== staged.sort) as SearchSort | undefined) ?? staged.sort })}
+            />
+          </div>
+        </ScrollArea>
+        <div data-slot="overlay-footer" className="relative shrink-0 border-t border-line bg-surface px-5 pt-3 pb-[calc(16px+env(safe-area-inset-bottom))]">
+          {/* The settled count only, read once it is known: never each « Calcul… » while ticking. */}
+          <output className="sr-only">{preview.total !== null ? t("countStatus", { count: preview.total }) : ""}</output>
           <Button
             variant="ink"
-            className="h-12 rounded-button px-5"
-            aria-live="polite"
+            className="h-[50px] w-full rounded-button text-[15px]"
             onClick={() => {
               setOpen(false);
               router.push(searchAddressHref(staged));
@@ -327,75 +480,37 @@ export function SearchFilterDrawer({ address, total, facets }: Props & { total: 
           >
             {showLabel}
           </Button>
-        }
-      >
-        <div className="-mt-2 flex justify-end">
-          <Button variant="ghost" className="h-9 rounded-full px-3 text-[13px]" onClick={() => setStaged(clearFilters(staged))}>
-            {t("clearAll")}
-          </Button>
         </div>
-        <Choices
-          label={options.familyLabels.condition}
-          variant="pills"
-          multiple
-          options={options.conditions}
-          selected={staged.conditions}
-          onChange={(values) => setStaged({ ...staged, conditions: SEARCH_FILTERS.conditions.filter((c) => values.includes(c)) })}
-        />
-        {range && range.min < range.max ? (
-          <fieldset className="mt-5">
-            <legend className={legendClass}>
-              {t("priceRange", { min: xafDigits(staged.priceMin ?? range.min), max: xafDigits(staged.priceMax ?? range.max) })}
-            </legend>
-            <Slider
-              className="mt-4 mb-2"
-              min={range.min}
-              max={range.max}
-              step={PRICE_STEP}
-              value={[staged.priceMin ?? range.min, staged.priceMax ?? range.max]}
-              onValueChange={([min = range.min, max = range.max]) =>
-                setStaged({ ...staged, priceMin: min <= range.min ? null : min, priceMax: max >= range.max ? null : max })
-              }
-              thumbLabels={[t("priceMin"), t("priceMax")]}
-            />
-          </fieldset>
-        ) : null}
-        {single("language", options.languages)}
-        {single("city", options.cities)}
-        {single("store", options.stores)}
-        <Choices
-          label={t("sort")}
-          variant="pills"
-          options={options.sorts}
-          selected={[staged.sort]}
-          onChange={(values) => setStaged({ ...staged, sort: (values.at(-1) as SearchSort | undefined) ?? "relevance" })}
-        />
-      </Overlay>
+      </OverlayDrawer>
     </>
   );
 }
 
-const legendClass = "text-xs font-semibold tracking-[0.06em] text-muted uppercase";
+const linkClass = cn("text-ink-2 underline decoration-line-strong underline-offset-4 hover:text-ink hover:decoration-current", focusRing);
 
 /**
- * The column's price: two fields (minimum, maximum) and the slider between the results' lowest
- * and highest prices. Applied when a field is left or confirmed (Enter), or when the slider is let
- * go; a bound at the range's edge is no bound, and a minimum above the maximum swaps them.
+ * The price: the slider between the results' lowest and highest prices, then two fields kept
+ * to their bottom rule (minimum, maximum). Applied when a field is left or confirmed (Enter), or
+ * when the slider is let go; a bound at the range's edge is no bound, and a minimum above the
+ * maximum swaps them. No histogram (approved design: it read like the removed share bars).
  */
 function PriceRange({
   address,
   range,
   onApply,
   onClear,
+  size = "column",
 }: {
   address: SearchAddress;
   range: { min: number; max: number };
   onApply: (min: number | null, max: number | null) => void;
-  onClear: () => void;
+  onClear?: () => void;
+  size?: "column" | "drawer";
 }) {
   const t = useTranslations("search.filters");
   const [value, setValue] = useState<[number, number]>([address.priceMin ?? range.min, address.priceMax ?? range.max]);
-  const [fields, setFields] = useState([String(value[0]), String(value[1])]);
+  // Written as prices are (« 2 500 »); any non-digit is ignored when read back.
+  const [fields, setFields] = useState([xafDigits(value[0]), xafDigits(value[1])]);
   const apply = ([a, b]: [number, number]) => {
     const [low, high] = a <= b ? [a, b] : [b, a];
     const min = Math.max(low, range.min);
@@ -408,43 +523,45 @@ function PriceRange({
     apply([Number.isFinite(a) ? a! : range.min, Number.isFinite(b) ? b! : range.max]);
   };
   const field = (index: 0 | 1, label: string) => (
-    <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs text-muted">
-      {label}
-      <span className="flex h-10 items-center gap-1 rounded-field border border-line-strong bg-surface px-3 text-sm text-ink focus-within:ring-2 focus-within:ring-accent">
-        <input
-          inputMode="numeric"
-          value={fields[index]}
-          onChange={(event) => setFields(index === 0 ? [event.target.value, fields[1]!] : [fields[0]!, event.target.value])}
-          onBlur={fromFields}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") fromFields();
-          }}
-          className="w-full min-w-0 bg-transparent tabular-nums outline-none"
-        />
-        <span aria-hidden="true" className="text-muted">
-          F
-        </span>
+    <label className="flex h-8 min-w-0 flex-1 items-baseline border-b border-line-strong pt-2 font-mono text-[13px] text-ink focus-within:border-accent">
+      <span className="sr-only">{label}</span>
+      <input
+        inputMode="numeric"
+        value={fields[index]}
+        onChange={(event) => setFields(index === 0 ? [event.target.value, fields[1]!] : [fields[0]!, event.target.value])}
+        onBlur={fromFields}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") fromFields();
+        }}
+        className="min-w-[2ch] bg-transparent tabular-nums outline-none field-sizing-content"
+      />
+      {/* « F » right after the number, as the prototype writes a price. */}
+      <span aria-hidden="true" className="ml-1 font-sans text-muted">
+        {t("currencyShort")}
       </span>
     </label>
   );
   return (
-    <fieldset className="py-5">
-      <FamilyHead label={t("price")} onClear={address.priceMin !== null || address.priceMax !== null ? onClear : undefined} />
+    <fieldset className={size === "drawer" ? "pb-[22px]" : "pb-[26px]"}>
+      <FamilyHead label={t("price")} size={size} onClear={onClear && (address.priceMin !== null || address.priceMax !== null) ? onClear : undefined} />
       <Slider
-        className="clear-both mt-2 mb-4"
+        className="clear-both mt-0 ml-6 w-[calc(100%-24px)] pt-4"
         min={range.min}
         max={range.max}
         step={PRICE_STEP}
         value={value}
         onValueChange={([a = range.min, b = range.max]) => {
           setValue([a, b]);
-          setFields([String(a), String(b)]);
+          setFields([xafDigits(a), xafDigits(b)]);
         }}
         onValueCommit={([a = range.min, b = range.max]) => apply([a, b])}
         thumbLabels={[t("priceMin"), t("priceMax")]}
       />
-      <div className="flex gap-2.5">
+      <div className="mt-2.5 ml-6 flex items-baseline gap-2.5">
         {field(0, t("priceMin"))}
+        <span aria-hidden="true" className="text-muted">
+          –
+        </span>
         {field(1, t("priceMax"))}
       </div>
     </fieldset>
@@ -452,11 +569,11 @@ function PriceRange({
 }
 
 /**
- * One family's choices, each with what it would leave (`count`). `rows` (a computer's column):
- * a box and the label, the count at the end; past SHORT_LIST choices, « Voir plus » shows the
- * rest in place (a chosen one always shows). `pills` (the phone's drawer): toggle buttons that
- * wrap. `multiple`: boxes, any number; otherwise one choice (ticking it again clears it). A
- * choice that would leave nothing stays listed, disabled with its 0, unless it is the chosen one.
+ * One family's choices, each a frameless row (approved design): a tick when chosen, the label,
+ * what it would leave (`count`, nothing at 0). No box, no fill, no share bar. Past SHORT_LIST
+ * choices, « Voir plus » shows the rest in place (a chosen one always shows). `multiple`: any
+ * number; otherwise one choice (ticking it again clears it). A choice that would leave nothing
+ * stays listed, disabled, unless it is the chosen one. `drawer`: the phone's taller rows.
  */
 function Choices({
   label,
@@ -464,35 +581,65 @@ function Choices({
   selected,
   onChange,
   multiple = false,
-  variant,
+  size = "column",
   onClear,
+  hideLegend = false,
+  note,
 }: {
   label: string;
   options: Option[];
   selected: string[];
   onChange: (values: string[]) => void;
   multiple?: boolean;
-  variant: "rows" | "pills";
-  /** The column's « Effacer » for this family, shown while one of its choices is set. */
+  size?: "column" | "drawer";
+  /** The family's « Effacer », shown while one of its choices is set. */
   onClear?: () => void;
+  /** The legend read, not drawn (the sort's panel, whose button already says « Trier »). */
+  hideLegend?: boolean;
+  /** A line under the choices (the shop list is limited). */
+  note?: string;
 }) {
   const t = useTranslations("search.filters");
   const [expanded, setExpanded] = useState(false);
-  const long = variant === "rows" && options.length > SHORT_LIST;
+  const long = options.length > SHORT_LIST;
   const shown = long && !expanded ? options.filter((option, index) => index < SHORT_LIST || selected.includes(option.value)) : options;
   const toggle = (value: string) => {
     if (selected.includes(value)) onChange(selected.filter((v) => v !== value));
     else onChange(multiple ? [...selected, value] : [value]);
   };
+  const drawer = size === "drawer";
+  const legendId = useId();
+  // One choice: a radio group, one tab stop (the chosen one, else the first that can be
+  // chosen), the arrows moving the focus. A choice applies at once (a new search), so the
+  // arrows only move; Space or Enter chooses (review 06-02 round 2).
+  const radios = !multiple;
+  // The tab stop follows the focus the arrows moved (APG), until the group's options change.
+  const [focused, setFocused] = useState<string | null>(null);
+  const stop = radios
+    ? ((focused !== null && shown.some((option) => option.value === focused) ? focused : undefined) ??
+      (shown.find((option) => selected.includes(option.value)) ?? shown.find((option) => option.count !== 0))?.value)
+    : undefined;
+  const moveFocus = (event: KeyboardEvent<HTMLDivElement>) => {
+    const keys: Record<string, number> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
+    if (!(event.key in keys || event.key === "Home" || event.key === "End")) return;
+    const items = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("[role=radio]:not(:disabled)")];
+    const at = items.indexOf(document.activeElement as HTMLButtonElement);
+    const next =
+      event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 : (Math.max(at, 0) + keys[event.key]! + items.length) % items.length;
+    event.preventDefault();
+    items[next]?.focus();
+  };
   return (
-    <fieldset className={cn(variant === "pills" ? "mt-5 first:mt-0" : "py-5")}>
-      {variant === "rows" ? (
-        <FamilyHead label={label} onClear={selected.length ? onClear : undefined} />
+    <fieldset className={hideLegend ? undefined : drawer ? "pb-[22px]" : "pb-[26px]"}>
+      {hideLegend ? (
+        <legend id={legendId} className="sr-only">
+          {label}
+        </legend>
       ) : (
-        <legend className={legendClass}>{label}</legend>
+        <FamilyHead id={legendId} label={label} size={size} onClear={selected.length ? onClear : undefined} />
       )}
-      <div className={cn(variant === "pills" ? "mt-2.5 grid grid-cols-2 gap-1.5 min-[360px]:grid-cols-3" : "clear-both flex flex-col")}>
-        {shown.map(({ value, label: name, count }) => {
+      <div className="clear-both flex flex-col" {...(radios ? { role: "radiogroup", "aria-labelledby": legendId, onKeyDown: moveFocus } : {})}>
+        {shown.map(({ value, label: name, count, hint }) => {
           const on = selected.includes(value);
           const disabled = count === 0 && !on;
           return (
@@ -503,69 +650,54 @@ function Choices({
               aria-checked={on}
               disabled={disabled}
               data-value={value}
-              onClick={() => (variant === "pills" && !multiple ? onChange([value]) : toggle(value))}
+              tabIndex={radios ? (value === stop ? 0 : -1) : undefined}
+              onFocus={radios ? () => setFocused(value) : undefined}
+              // In the column the hint is a title; the drawer has room to say it.
+              title={hint && !drawer ? `${typeof name === "string" ? name : ""} ${hint}` : undefined}
+              onClick={() => toggle(value)}
               className={cn(
+                "group grid w-full grid-cols-[14px_minmax(0,1fr)_auto] items-center gap-x-2.5 text-left",
+                drawer ? "h-[46px] text-[15px]" : "h-9 text-[13.5px]",
+                on ? "font-medium text-accent-strong" : "text-ink-2 hover:text-ink disabled:cursor-default disabled:text-line-strong",
                 focusRing,
-                "disabled:cursor-not-allowed disabled:text-muted",
-                variant === "rows"
-                  ? "-mx-2 flex items-center gap-3 rounded-field px-2 py-2 text-left text-sm hover:bg-mist"
-                  : cn(
-                      "flex min-h-11 items-center justify-center gap-1.5 rounded-field px-2 text-[13.5px] font-medium",
-                      on ? "bg-ink text-paper" : "bg-surface text-ink-2 shadow-line-strong",
-                    ),
               )}
             >
-              {variant === "rows" ? (
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    // A box for any number of choices, a round mark for one.
-                    "inline-flex size-5 shrink-0 items-center justify-center",
-                    multiple ? "rounded-check" : "rounded-full",
-                    on ? "bg-ink text-paper" : "shadow-line-strong",
-                  )}
-                >
-                  {on ? <Check /> : null}
-                </span>
-              ) : null}
-              <span className={cn(variant === "rows" && "min-w-0 flex-1")}>{name}</span>
-              {count === undefined ? null : (
-                <span className={cn("font-mono text-xs tabular-nums", on && variant === "pills" ? "text-paper" : "text-muted")}>{count}</span>
-              )}
+              <span
+                aria-hidden="true"
+                className={cn("grid place-items-center", on ? "text-accent-strong opacity-100" : "text-ink opacity-0 group-enabled:group-hover:opacity-35")}
+              >
+                <Check />
+              </span>
+              <span className="truncate">
+                {name}
+                {hint && drawer ? <span className="ml-1 text-xs font-normal text-muted">{hint}</span> : null}
+              </span>
+              {count ? <span className={cn("font-mono text-xs tabular-nums", on ? "text-accent-strong" : "text-muted")}>{count}</span> : <span />}
             </button>
           );
         })}
       </div>
       {long ? (
-        <button
-          type="button"
-          aria-expanded={expanded}
-          onClick={() => setExpanded(!expanded)}
-          className={cn("mt-1.5 text-[13px] text-ink-2 underline underline-offset-4 hover:text-ink", focusRing)}
-        >
+        <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)} className={cn(linkClass, "mt-0.5 ml-6 text-[12.5px]")}>
           {expanded ? t("showLess") : t("showMore", { count: options.length - SHORT_LIST })}
         </button>
       ) : null}
+      {note ? <p className="mt-2 ml-6 text-xs text-muted">{note}</p> : null}
     </fieldset>
   );
 }
 
 /**
- * A family's name in the column (the fieldset's legend, floated so it can share its line) and,
+ * A family's name (the fieldset's legend, a serif word, floated so it can share its line) and,
  * while the family is set, its « Effacer ».
  */
-function FamilyHead({ label, onClear }: { label: string; onClear: (() => void) | undefined }) {
+function FamilyHead({ id, label, onClear, size }: { id?: string; label: string; onClear: (() => void) | undefined; size: "column" | "drawer" }) {
   const t = useTranslations("search.filters");
   return (
     <>
-      <legend className={cn(legendClass, "float-left mb-2 tracking-[0.12em]")}>{label}</legend>
+      <legend id={id} className={cn("float-left mb-1 font-serif leading-[1.1] text-ink", size === "drawer" ? "text-[23px]" : "text-[21px]")}>{label}</legend>
       {onClear ? (
-        <button
-          type="button"
-          aria-label={t("clearFamily", { family: label })}
-          onClick={onClear}
-          className={cn("float-right text-xs text-ink-2 underline underline-offset-4 hover:text-ink", focusRing)}
-        >
+        <button type="button" aria-label={t("clearFamily", { family: label })} onClick={onClear} className={cn(linkClass, "float-right mt-1 text-xs")}>
           {t("clear")}
         </button>
       ) : null}
@@ -593,14 +725,6 @@ function Check() {
   return (
     <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
       <path d="m5 12 5 5 9-10" />
-    </svg>
-  );
-}
-
-function FilterIcon() {
-  return (
-    <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-      <path d="M4 6h16M7 12h10M10 18h4" />
     </svg>
   );
 }

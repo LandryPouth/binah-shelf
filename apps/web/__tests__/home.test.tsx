@@ -83,7 +83,7 @@ describe("/ (public home)", () => {
     await renderHome();
 
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Les livres de vos libraires, sur une seule étagère.");
-    expect(screen.getByText("Livres neufs & d’occasion · Yaoundé et Douala")).toBeInTheDocument();
+    expect(screen.getByText("Livres neufs & d’occasion · au Cameroun")).toBeInTheDocument();
     expect(sectionTitles()).toEqual([
       "Fraîchement posés sur les étagères",
       "Vous voyez l’exemplaire, pas seulement le titre.",

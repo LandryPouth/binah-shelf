@@ -7,7 +7,6 @@ import { routes } from "@/lib/navigation";
 export const PLACEHOLDER_PAGES = [
   "stores",
   "cart",
-  "account",
   "help",
   "sellerStorefront",
   "sellerStock",

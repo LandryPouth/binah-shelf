@@ -176,6 +176,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/password/change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AuthController_changePassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/email/send-confirmation": {
         parameters: {
             query?: never;
@@ -218,6 +234,70 @@ export interface paths {
         get: operations["AuthController_me"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["MeController_me"];
+        put?: never;
+        post?: never;
+        delete: operations["MeController_remove"];
+        options?: never;
+        head?: never;
+        patch: operations["MeController_rename"];
+        trace?: never;
+    };
+    "/v1/me/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["MeController_sessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/sessions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["MeController_signOutDevice"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/sessions/revoke-others": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["MeController_signOutOthers"];
         delete?: never;
         options?: never;
         head?: never;
@@ -410,43 +490,71 @@ export interface components {
         ApiErrorDto: {
             error: components["schemas"]["ApiErrorDetailDto"];
         };
-        StoreSummaryDto: {
+        /** @enum {string} */
+        Rayon: "ROMANS" | "SCOLAIRE" | "JEUNESSE" | "BUSINESS" | "BD_MANGAS" | "RELIGION" | "ESSAIS";
+        /** @enum {string} */
+        BookFormat: "BROCHE" | "POCHE" | "RELIE";
+        /** @enum {string} */
+        City: "YAOUNDE" | "DOUALA" | "KRIBI" | "LIMBE" | "BUEA" | "BAFANG" | "BAFOUSSAM";
+        CopyStoreDto: {
             /** @example page-237 */
             slug: string;
             /** @example Page 237 */
             name: string;
             /** @example Bastos */
             district: string;
+            city: components["schemas"]["City"];
         };
         /** @enum {string} */
         BookCondition: "NEW" | "LIKE_NEW" | "VERY_GOOD" | "GOOD" | "ACCEPTABLE";
         ListingDto: {
-            store: components["schemas"]["StoreSummaryDto"];
+            /**
+             * Format: uuid
+             * @description The copy shown; the page's address names it (`?listing=`)
+             */
+            id: string;
+            store: components["schemas"]["CopyStoreDto"];
             /**
              * @description Price in whole CFA francs (XAF)
              * @example 7500
              */
             priceXaf: number;
             condition: components["schemas"]["BookCondition"];
-            /** @example 3 */
+            /**
+             * @description 0: sold out at this shop
+             * @example 3
+             */
             quantity: number;
+            /** @description The seller's photo of this copy, under the rules of `SearchItemDto.photoUrl`; null: the web draws a cover */
+            photoUrl: string | null;
         };
-        BookPageDto: {
-            /** @example les-impatientes */
-            slug: string;
-            /** @example Les Impatientes */
-            title: string;
-            /** @example Djaïli Amadou Amal */
-            author: string;
-            isbn: string | null;
-            listing: components["schemas"]["ListingDto"] | null;
+        OtherCopyDto: {
+            /**
+             * Format: uuid
+             * @description `/books/{slug}?listing={listingId}` opens this copy
+             */
+            listingId: string;
+            store: components["schemas"]["CopyStoreDto"];
+            condition: components["schemas"]["BookCondition"];
+            /**
+             * @description Price in whole CFA francs (XAF)
+             * @example 4500
+             */
+            priceXaf: number;
         };
-        /** @enum {string} */
-        Rayon: "ROMANS" | "SCOLAIRE" | "JEUNESSE" | "BUSINESS" | "BD_MANGAS" | "RELIGION" | "ESSAIS";
-        /** @enum {string} */
-        City: "YAOUNDE" | "DOUALA";
-        /** @enum {string} */
-        SearchSort: "relevance" | "price-asc" | "price-desc" | "newest";
+        SameShopCopyDto: {
+            /**
+             * Format: uuid
+             * @description `/books/{slug}?listing={listingId}` opens this copy
+             */
+            listingId: string;
+            condition: components["schemas"]["BookCondition"];
+            /**
+             * @description Price in whole CFA francs (XAF)
+             * @example 7500
+             */
+            priceXaf: number;
+        };
         SearchBookDto: {
             /** @example une-vie-de-boy */
             slug: string;
@@ -454,6 +562,14 @@ export interface components {
             title: string;
             /** @example Ferdinand Oyono */
             author: string;
+        };
+        StoreSummaryDto: {
+            /** @example page-237 */
+            slug: string;
+            /** @example Page 237 */
+            name: string;
+            /** @example Bastos */
+            district: string;
         };
         SearchItemDto: {
             /**
@@ -475,6 +591,46 @@ export interface components {
              */
             priceXaf: number;
         };
+        BookPageDto: {
+            /** @example les-impatientes */
+            slug: string;
+            /** @example Les Impatientes */
+            title: string;
+            /** @example Djaïli Amadou Amal */
+            author: string;
+            isbn: string | null;
+            rayon: components["schemas"]["Rayon"];
+            /**
+             * @description ISO 639-1
+             * @example fr
+             */
+            language: string;
+            /** @example Emmanuelle Collas */
+            publisher: string | null;
+            /** @example 2020 */
+            publishedYear: number | null;
+            format: components["schemas"]["BookFormat"] | null;
+            /** @example 240 */
+            pages: number | null;
+            summary: string | null;
+            /** @description null: no shop has ever listed the book */
+            listing: components["schemas"]["ListingDto"] | null;
+            /** @description The copy shown is the last copy of the book at its shop (the shop's copies add up to 1) */
+            lastCopy: boolean;
+            /**
+             * @description Only when `lastCopy`: how many OTHER shops have the book in stock
+             * @example 2
+             */
+            otherShopsCount?: number;
+            /** @description Only when the shop has none left: other shops' copies in stock, cheapest first, at most 5 */
+            otherCopies?: components["schemas"]["OtherCopyDto"][];
+            /** @description Only when the copy shown is sold out and its shop has another copy of the book in stock: that one (its cheapest) */
+            sameShopCopy?: components["schemas"]["SameShopCopyDto"];
+            /** @description Copies in stock of other books of the same rayon, one per book (its cheapest), each naming its shop; at most 8 */
+            sameRayon: components["schemas"]["SearchItemDto"][];
+        };
+        /** @enum {string} */
+        SearchSort: "relevance" | "price-asc" | "price-desc" | "newest";
         SearchFacetCountDto: {
             /** @example NEW */
             value: string;
@@ -500,7 +656,13 @@ export interface components {
             conditions: components["schemas"]["SearchFacetCountDto"][];
             languages: components["schemas"]["SearchFacetCountDto"][];
             cities: components["schemas"]["SearchFacetCountDto"][];
+            /** @description At most 30 shops, the most copies first, plus the chosen one (`store`) even when it is not among them */
             stores: components["schemas"]["SearchFacetStoreDto"][];
+            /**
+             * @description How many shops have a copy the words match, listed or not: more than `stores` lists when it is capped
+             * @example 8
+             */
+            storesTotal: number;
             /** @description null when nothing is left */
             price: components["schemas"]["SearchPriceRangeDto"] | null;
         };
@@ -640,12 +802,54 @@ export interface components {
             token: string;
             password: string;
         };
+        ChangePasswordDto: {
+            current?: string;
+            new: string;
+        };
+        PasswordChangedDto: {
+            staysSignedIn: boolean;
+        };
         ConfirmEmailDto: {
             /** @description The token of the `/confirm-email?token=` link */
             token: string;
         };
         /** @enum {string} */
         SocialProvider: "google" | "facebook";
+        AccountDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example Aïcha Ngono */
+            name: string;
+            /** @example aicha@example.com */
+            email: string;
+            emailVerified: boolean;
+            hasPassword: boolean;
+            providers: components["schemas"]["SocialProvider"][];
+            /** Format: date-time */
+            memberSince: string;
+        };
+        UpdateProfileDto: {
+            /** @example Aïcha Ngono */
+            name: string;
+        };
+        DeleteAccountDto: {
+            /**
+             * @description The reader typed « SUPPRIMER »
+             * @enum {string}
+             */
+            confirmation: "SUPPRIMER";
+            current?: string;
+        };
+        DeviceSessionDto: {
+            id: string;
+            /** @example Chrome · Android */
+            device: string | null;
+            /** Format: date-time */
+            lastUsedAt: string;
+            /** Format: date-time */
+            createdAt: string;
+            current: boolean;
+        };
         SocialProvidersDto: {
             providers: components["schemas"]["SocialProvider"][];
         };
@@ -742,7 +946,10 @@ export interface operations {
     };
     BooksController_getBookPage: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The copy to show. Unknown, of another book, or not a UUID: the default copy (in stock and cheapest, then the oldest; else the most recently sold out). The response's `listing.id` says which */
+                listing?: string;
+            };
             header?: never;
             path: {
                 slug: string;
@@ -1099,6 +1306,66 @@ export interface operations {
             };
         };
     };
+    AuthController_changePassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangePasswordDto"];
+            };
+        };
+        responses: {
+            /** @description Password set; the other sessions revoked, this one renewed (or, without its refresh cookie, signed out) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasswordChangedDto"];
+                };
+            };
+            /** @description INVALID_CREDENTIALS (wrong current password), or VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description REAUTH_REQUIRED: a first password needs a Google or Facebook sign-in of less than 10 minutes */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description RATE_LIMITED: five wrong passwords a minute per address and email */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
     AuthController_sendConfirmation: {
         parameters: {
             query?: never;
@@ -1182,6 +1449,217 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SessionUserDto"];
                 };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    MeController_me: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    MeController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteAccountDto"];
+            };
+        };
+        responses: {
+            /** @description Account deleted, signed out everywhere */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description INVALID_CREDENTIALS (wrong or missing current password), or VALIDATION_FAILED (« SUPPRIMER » not typed) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description REAUTH_REQUIRED: sign in with Google or Facebook again first */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    MeController_rename: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateProfileDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: an empty name or one over 80 characters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    MeController_sessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceSessionDto"][];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    MeController_signOutDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description That device is signed out */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description SESSION_NOT_FOUND: not one of the reader’s live sessions */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    MeController_signOutOthers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every other device is signed out */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description UNAUTHENTICATED */
             401: {

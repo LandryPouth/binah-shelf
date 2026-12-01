@@ -36,6 +36,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "listing",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The copy to show. Unknown, of another book, or not a UUID: the default copy (in stock and cheapest, then the oldest; else the most recently sold out). The response's `listing.id` says which"
           }
         ],
         "responses": {
@@ -156,6 +166,7 @@
             "description": "A shop's slug; an unknown one leaves no result",
             "schema": {
               "maxLength": 120,
+              "pattern": "^[a-z0-9-]+$",
               "type": "string"
             }
           },
@@ -541,6 +552,77 @@
         ]
       }
     },
+    "/v1/auth/password/change": {
+      "post": {
+        "operationId": "AuthController_changePassword",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Password set; the other sessions revoked, this one renewed (or, without its refresh cookie, signed out)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordChangedDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_CREDENTIALS (wrong current password), or VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "REAUTH_REQUIRED: a first password needs a Google or Facebook sign-in of less than 10 minutes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: five wrong passwords a minute per address and email",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/v1/auth/email/send-confirmation": {
       "post": {
         "operationId": "AuthController_sendConfirmation",
@@ -637,6 +719,239 @@
         },
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/v1/me": {
+      "get": {
+        "operationId": "MeController_me",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "me"
+        ]
+      },
+      "patch": {
+        "operationId": "MeController_rename",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProfileDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: an empty name or one over 80 characters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "me"
+        ]
+      },
+      "delete": {
+        "operationId": "MeController_remove",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteAccountDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Account deleted, signed out everywhere"
+          },
+          "400": {
+            "description": "INVALID_CREDENTIALS (wrong or missing current password), or VALIDATION_FAILED (« SUPPRIMER » not typed)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "REAUTH_REQUIRED: sign in with Google or Facebook again first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/v1/me/sessions": {
+      "get": {
+        "operationId": "MeController_sessions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DeviceSessionDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/v1/me/sessions/{id}": {
+      "delete": {
+        "operationId": "MeController_signOutDevice",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "That device is signed out"
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "SESSION_NOT_FOUND: not one of the reader’s live sessions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/v1/me/sessions/revoke-others": {
+      "post": {
+        "operationId": "MeController_signOutOthers",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "Every other device is signed out"
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "me"
         ]
       }
     },
@@ -1209,7 +1524,39 @@
           "error"
         ]
       },
-      "StoreSummaryDto": {
+      "Rayon": {
+        "type": "string",
+        "enum": [
+          "ROMANS",
+          "SCOLAIRE",
+          "JEUNESSE",
+          "BUSINESS",
+          "BD_MANGAS",
+          "RELIGION",
+          "ESSAIS"
+        ]
+      },
+      "BookFormat": {
+        "type": "string",
+        "enum": [
+          "BROCHE",
+          "POCHE",
+          "RELIE"
+        ]
+      },
+      "City": {
+        "type": "string",
+        "enum": [
+          "YAOUNDE",
+          "DOUALA",
+          "KRIBI",
+          "LIMBE",
+          "BUEA",
+          "BAFANG",
+          "BAFOUSSAM"
+        ]
+      },
+      "CopyStoreDto": {
         "type": "object",
         "properties": {
           "slug": {
@@ -1223,12 +1570,20 @@
           "district": {
             "type": "string",
             "example": "Bastos"
+          },
+          "city": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/City"
+              }
+            ]
           }
         },
         "required": [
           "slug",
           "name",
-          "district"
+          "district",
+          "city"
         ]
       },
       "BookCondition": {
@@ -1244,8 +1599,13 @@
       "ListingDto": {
         "type": "object",
         "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The copy shown; the page's address names it (`?listing=`)"
+          },
           "store": {
-            "$ref": "#/components/schemas/StoreSummaryDto"
+            "$ref": "#/components/schemas/CopyStoreDto"
           },
           "priceXaf": {
             "type": "number",
@@ -1261,79 +1621,80 @@
           },
           "quantity": {
             "type": "number",
-            "example": 3
+            "example": 3,
+            "description": "0: sold out at this shop"
+          },
+          "photoUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "The seller's photo of this copy, under the rules of `SearchItemDto.photoUrl`; null: the web draws a cover"
           }
         },
         "required": [
+          "id",
           "store",
           "priceXaf",
           "condition",
-          "quantity"
+          "quantity",
+          "photoUrl"
         ]
       },
-      "BookPageDto": {
+      "OtherCopyDto": {
         "type": "object",
         "properties": {
-          "slug": {
+          "listingId": {
             "type": "string",
-            "example": "les-impatientes"
+            "format": "uuid",
+            "description": "`/books/{slug}?listing={listingId}` opens this copy"
           },
-          "title": {
-            "type": "string",
-            "example": "Les Impatientes"
+          "store": {
+            "$ref": "#/components/schemas/CopyStoreDto"
           },
-          "author": {
-            "type": "string",
-            "example": "Djaïli Amadou Amal"
-          },
-          "isbn": {
-            "type": "string",
-            "nullable": true
-          },
-          "listing": {
-            "nullable": true,
-            "type": "object",
+          "condition": {
             "allOf": [
               {
-                "$ref": "#/components/schemas/ListingDto"
+                "$ref": "#/components/schemas/BookCondition"
               }
             ]
+          },
+          "priceXaf": {
+            "type": "number",
+            "description": "Price in whole CFA francs (XAF)",
+            "example": 4500
           }
         },
         "required": [
-          "slug",
-          "title",
-          "author",
-          "isbn",
-          "listing"
+          "listingId",
+          "store",
+          "condition",
+          "priceXaf"
         ]
       },
-      "Rayon": {
-        "type": "string",
-        "enum": [
-          "ROMANS",
-          "SCOLAIRE",
-          "JEUNESSE",
-          "BUSINESS",
-          "BD_MANGAS",
-          "RELIGION",
-          "ESSAIS"
-        ]
-      },
-      "City": {
-        "type": "string",
-        "enum": [
-          "YAOUNDE",
-          "DOUALA"
-        ]
-      },
-      "SearchSort": {
-        "type": "string",
-        "enum": [
-          "relevance",
-          "price-asc",
-          "price-desc",
-          "newest"
+      "SameShopCopyDto": {
+        "type": "object",
+        "properties": {
+          "listingId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "`/books/{slug}?listing={listingId}` opens this copy"
+          },
+          "condition": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookCondition"
+              }
+            ]
+          },
+          "priceXaf": {
+            "type": "number",
+            "description": "Price in whole CFA francs (XAF)",
+            "example": 7500
+          }
+        },
+        "required": [
+          "listingId",
+          "condition",
+          "priceXaf"
         ]
       },
       "SearchBookDto": {
@@ -1356,6 +1717,28 @@
           "slug",
           "title",
           "author"
+        ]
+      },
+      "StoreSummaryDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "example": "page-237"
+          },
+          "name": {
+            "type": "string",
+            "example": "Page 237"
+          },
+          "district": {
+            "type": "string",
+            "example": "Bastos"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "district"
         ]
       },
       "SearchItemDto": {
@@ -1398,6 +1781,134 @@
           "condition",
           "photoUrl",
           "priceXaf"
+        ]
+      },
+      "BookPageDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "example": "les-impatientes"
+          },
+          "title": {
+            "type": "string",
+            "example": "Les Impatientes"
+          },
+          "author": {
+            "type": "string",
+            "example": "Djaïli Amadou Amal"
+          },
+          "isbn": {
+            "type": "string",
+            "nullable": true
+          },
+          "rayon": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Rayon"
+              }
+            ]
+          },
+          "language": {
+            "type": "string",
+            "description": "ISO 639-1",
+            "example": "fr"
+          },
+          "publisher": {
+            "type": "string",
+            "nullable": true,
+            "example": "Emmanuelle Collas"
+          },
+          "publishedYear": {
+            "type": "number",
+            "nullable": true,
+            "example": 2020
+          },
+          "format": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookFormat"
+              }
+            ]
+          },
+          "pages": {
+            "type": "number",
+            "nullable": true,
+            "example": 240
+          },
+          "summary": {
+            "type": "string",
+            "nullable": true
+          },
+          "listing": {
+            "nullable": true,
+            "description": "null: no shop has ever listed the book",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ListingDto"
+              }
+            ]
+          },
+          "lastCopy": {
+            "type": "boolean",
+            "description": "The copy shown is the last copy of the book at its shop (the shop's copies add up to 1)"
+          },
+          "otherShopsCount": {
+            "type": "number",
+            "description": "Only when `lastCopy`: how many OTHER shops have the book in stock",
+            "example": 2
+          },
+          "otherCopies": {
+            "maxItems": 5,
+            "description": "Only when the shop has none left: other shops' copies in stock, cheapest first, at most 5",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OtherCopyDto"
+            }
+          },
+          "sameShopCopy": {
+            "description": "Only when the copy shown is sold out and its shop has another copy of the book in stock: that one (its cheapest)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SameShopCopyDto"
+              }
+            ]
+          },
+          "sameRayon": {
+            "maxItems": 8,
+            "description": "Copies in stock of other books of the same rayon, one per book (its cheapest), each naming its shop; at most 8",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchItemDto"
+            }
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "author",
+          "isbn",
+          "rayon",
+          "language",
+          "publisher",
+          "publishedYear",
+          "format",
+          "pages",
+          "summary",
+          "listing",
+          "lastCopy",
+          "sameRayon"
+        ]
+      },
+      "SearchSort": {
+        "type": "string",
+        "enum": [
+          "relevance",
+          "price-asc",
+          "price-desc",
+          "newest"
         ]
       },
       "SearchFacetCountDto": {
@@ -1484,10 +1995,16 @@
             }
           },
           "stores": {
+            "description": "At most 30 shops, the most copies first, plus the chosen one (`store`) even when it is not among them",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/SearchFacetStoreDto"
             }
+          },
+          "storesTotal": {
+            "type": "number",
+            "description": "How many shops have a copy the words match, listed or not: more than `stores` lists when it is capped",
+            "example": 8
           },
           "price": {
             "nullable": true,
@@ -1506,6 +2023,7 @@
           "languages",
           "cities",
           "stores",
+          "storesTotal",
           "price"
         ]
       },
@@ -1862,6 +2380,35 @@
           "password"
         ]
       },
+      "ChangePasswordDto": {
+        "type": "object",
+        "properties": {
+          "current": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "new": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "new"
+        ]
+      },
+      "PasswordChangedDto": {
+        "type": "object",
+        "properties": {
+          "staysSignedIn": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "staysSignedIn"
+        ]
+      },
       "ConfirmEmailDto": {
         "type": "object",
         "properties": {
@@ -1880,6 +2427,113 @@
         "enum": [
           "google",
           "facebook"
+        ]
+      },
+      "AccountDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "Aïcha Ngono"
+          },
+          "email": {
+            "type": "string",
+            "example": "aicha@example.com"
+          },
+          "emailVerified": {
+            "type": "boolean"
+          },
+          "hasPassword": {
+            "type": "boolean"
+          },
+          "providers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SocialProvider"
+            }
+          },
+          "memberSince": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email",
+          "emailVerified",
+          "hasPassword",
+          "providers",
+          "memberSince"
+        ]
+      },
+      "UpdateProfileDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Aïcha Ngono",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "DeleteAccountDto": {
+        "type": "object",
+        "properties": {
+          "confirmation": {
+            "type": "string",
+            "enum": [
+              "SUPPRIMER"
+            ],
+            "description": "The reader typed « SUPPRIMER »"
+          },
+          "current": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "confirmation"
+        ]
+      },
+      "DeviceSessionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "device": {
+            "type": "string",
+            "nullable": true,
+            "example": "Chrome · Android"
+          },
+          "lastUsedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "current": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "device",
+          "lastUsedAt",
+          "createdAt",
+          "current"
         ]
       },
       "SocialProvidersDto": {

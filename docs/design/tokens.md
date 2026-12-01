@@ -85,7 +85,9 @@ Chargées avec `next/font/google`, jamais par `<link>`.
 | `radius-wall-spine` | 6 px (dos du mur de livres derrière la feuille, `.wall span` des planches Connexion) |
 | `radius-check` | 4 px (case à cocher) |
 | `breakpoint-mobile` | ≤ 700 px : Dialog → Drawer |
+| `breakpoint-wide` | ≥ 901 px : mise en page large (sommaire latéral et grand avatar de la planche Compte ; plus petits de 701 à 900 px) |
 | animations | `bs-fade`, `bs-pop`, `bs-up`, `bs-signet` (signet de la navigation) de `binah.css`, ≤ 240 ms, désactivées si `prefers-reduced-motion` |
+| animations du dock de la recherche (téléphone) | `bs-dock-join` (460 ms : la bulle ↑ arrive, touche la pilule « Filtres », s’écrase et se pose à 8 px), `bs-dock-hit` (460 ms : la pilule encaisse le choc), `bs-dock-leave` (260 ms, ease-in : la bulle repart), sur `--ease-spring` (ressort en `linear()`). Exception aux 240 ms, comme le pied de page : une arrivée déclenchée par le défilement, pas la réponse à un geste. Seuls translate, scale et opacity bougent. Sous `prefers-reduced-motion` : pas d’écrasement ni de trajet, la bulle apparaît en fondu sur place (transition d’opacité, 150 ms linéaire), le dock ne bouge pas, la barre d’onglets s’efface en fondu au lieu de glisser |
 | animations du pied de page | `bs-draw` (l’étagère de l’accueil se dessine au trait), `bs-lift` (un livre sort du rang et y revient, en boucle lente), `bs-sway` (son signet bleu ondule) : lancées à l’arrivée du pied de page (seule exception aux 240 ms : c’est la fin de la page, pas une réponse à un geste), désactivées si `prefers-reduced-motion` |
 
 ## Ombres
@@ -98,12 +100,13 @@ reprises de `binah.css`.
 |---|---|---|
 | `hairline` | — | onglet actif, petits reliefs |
 | `raised` | `.glass-panel` | popover, liste de select, barre fixe en verre |
-| `bar` | `.glass-bar` | barre de navigation en verre |
+| `bar` | `.glass-bar` | barre de navigation en verre ; adoucie le 01/12/2026 (demande de l’humain) : filet à 4,5 %, ombre longue et basse `0 18px 36px -26px` à 26 % |
 | `dialog` | `.dialog` | Dialog et AlertDialog |
 | `tile` / `tile-hover` | `.tile`, `a.tile:hover` | tuiles du bento |
 | `cover` | `.cov` | couvertures de livres |
 | `line` | `.match` | contour d'une pastille (filet `line`) |
 | `line-strong` | `.btn-line` | bouton à filet (Google, Facebook) |
+| `thumb` | — | poignée du curseur de prix de la recherche : cerclée d’encre à l’intérieur (1,5 px), posée par un filet `hairline` |
 | `float` / `float-hover` | `.bsearch`, `.capsule` (v64) | îlots blancs de la barre : la recherche et la capsule étagère · panier · compte |
 | `glass` | `.glass` | bord du verre des îlots flottants : filet d’encre net, ombre de flottement douce |
 | `glass-soft` | — | même verre, ombre plus légère : îlots posés dans la barre |
@@ -122,7 +125,7 @@ ni de bord sombre). Toujours le préfixe `-webkit-backdrop-filter` (iOS Safari).
 
 | Utilitaire | Source maquette | Usage |
 |---|---|---|
-| `glass` | `.glass` | îlots flottants : barre d’onglets mobile (pilule ronde), pilule « Haut de page » — 88 % |
+| `glass` | `.glass` | îlots flottants : barre d’onglets mobile (pilule ronde), pilule « Haut de page », pilule « Filtres » et bulle ↑ de la recherche — 92 % (relevé le 01/12/2026 : un texte de la page ne doit jamais se lire à travers un îlot) |
 | `glass-soft` | — | îlots de la barre : recherche et capsule (ombre plus légère) — 88 % |
 | `glass-bar` | `.glass-bar` | barres de navigation collantes (lecteur, vendeur, admin) — 90 % de `paper` |
 | `glass-panel` | `.glass-panel` | barre fixe du bas (`GlassBar`) — 92 % |

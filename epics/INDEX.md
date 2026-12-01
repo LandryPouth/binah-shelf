@@ -18,21 +18,31 @@ the proof-derived state comes from `ai-flow status`.
 ### Epic 02 — Comptes (`epics/epic-02-accounts/`)
 
 - 02-01 · Créer un compte et se connecter par email · done
-- 02-02 · Rester connecté, se déconnecter · planned
-- 02-03 · Rôles : lecteur, vendeur, admin · planned
-- 02-04 · Mot de passe oublié et confirmation de l'email · planned
-- 02-05 · Se connecter avec Google ou Facebook · planned
-- 02-06 · Mon compte · planned
+- 02-02 · Rester connecté, se déconnecter · done
+- 02-03 · Rôles : lecteur, vendeur, admin · done
+- 02-04 · Mot de passe oublié et confirmation de l'email · done
+- 02-05 · Se connecter avec Google ou Facebook · done
+- 02-06 · Mon compte · done
 - 02-07 · Des logs en couleur en développement · done
 - 02-08 · Des toasts aux couleurs de Binah Shelf · done
 
+### Epic 03 — Boutiques (`epics/epic-03-shops/`)
+
+- 03-01 · Demander une boutique, la valider, la voir en ligne · planned
+- 03-02 · Le numéro vérifié par un code WhatsApp · planned
+- 03-03 · « Ouvrir ma boutique », comme sur la maquette · planned
+- 03-04 · Le guichet : valider, refuser ou faire compléter une boutique · planned
+- 03-05 · Les libraires, la page d'une boutique et « Vendre » · planned
+- 03-06 · Le webhook WhatsApp : savoir si le code est arrivé · planned
+- 03-07 · Ma vitrine, et les changements validés par l'équipe · planned
+
 ### Epic 06 — Découverte (`epics/epic-06-discovery/`)
 
-- 06-01 · Chercher un livre · planned
-- 06-02 · Filtrer et trier les résultats · planned
+- 06-01 · Chercher un livre · done
+- 06-02 · Filtrer et trier les résultats · done
 - 06-03 · L'exemplaire d'une boutique · planned
-- 06-04 · L'accueil public · planned
-- 06-05 · La recherche en direct · planned
+- 06-04 · L'accueil public · done
+- 06-05 · La recherche en direct · done
 - 06-06 · Mon étagère · planned
 
 <!-- coding-flow:index:end -->

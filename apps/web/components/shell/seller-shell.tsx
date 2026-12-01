@@ -1,4 +1,5 @@
 import { BackToTop } from "@binah/ui/components/back-to-top";
+import { BarsState } from "@binah/ui/hooks/use-bars";
 import { SkipLink } from "@binah/ui/components/skip-link";
 import { cn } from "@binah/ui/lib/utils";
 import { useTranslations } from "next-intl";
@@ -19,6 +20,7 @@ export function SellerShell({ children, emailUnconfirmed = false }: { children: 
           {children}
         </main>
       </div>
+      <BarsState />
       <BackToTop label={shell("backToTop")} />
       <ShellNotices emailUnconfirmed={emailUnconfirmed} />
       <SellerTabBar />

@@ -9,9 +9,6 @@
     "close": "Fermer"
   },
   "book": {
-    "store": "Librairie",
-    "price": "Prix",
-    "condition": "État",
     "noListing": "Aucune librairie ne propose ce livre pour l'instant.",
     "conditions": {
       "NEW": "Neuf",
@@ -19,6 +16,69 @@
       "VERY_GOOD": "Très bon état",
       "GOOD": "Bon état",
       "ACCEPTABLE": "Acceptable"
+    },
+    "breadcrumb": "Où vous êtes",
+    "photosBy": "Photos publiées par {shop}. Pour un livre d'occasion, elles montrent l'exemplaire que vous recevrez.",
+    "photoAlt": "Photo de l'exemplaire, publiée par {shop}",
+    "soldBy": "Vendu par",
+    "where": "{district}, {city}",
+    "stock": "{count} en stock",
+    "lastCopy": "Dernier exemplaire",
+    "soldOut": "Épuisé",
+    "lastCopyEyebrow": "Dernier exemplaire ici",
+    "otherShops": "Si celui-ci part, {count, plural, one {# autre boutique l'a} other {# autres boutiques l'ont}}",
+    "shopHasNone": "{shop} n'en a plus.",
+    "copySoldOut": "Cet exemplaire est épuisé.",
+    "stillHas": "{shop} en a un autre :",
+    "elsewhere": {
+      "eyebrow": "Ailleurs sur Binah Shelf",
+      "title": "D'autres boutiques l'ont"
+    },
+    "noneLeft": {
+      "label": "Épuisé partout",
+      "title": "Plus aucune boutique ne l'a pour l'instant.",
+      "description": "Aucune boutique de Binah Shelf n'a d'exemplaire en rayon aujourd'hui.",
+      "action": "Voir les livres de {author}"
+    },
+    "conditionMeaning": "Ce que veut dire « {condition} »",
+    "conditionText": {
+      "NEW": "Exemplaire jamais lu, vendu tel qu'il sort de chez l'éditeur.",
+      "LIKE_NEW": "Le livre a peut-être été ouvert, mais il n'en garde aucune trace : couverture, tranche et pages comme au premier jour.",
+      "VERY_GOOD": "Le livre a été lu mais il est propre : pas de page cornée ni de tache. Les petites marques sont décrites et photographiées par la boutique.",
+      "GOOD": "Le livre a vécu : traces d'usage visibles (coins, couverture), mais toutes les pages sont là et lisibles.",
+      "ACCEPTABLE": "Le livre se lit d'un bout à l'autre, mais ses défauts se voient : annotations, taches, couverture ou reliure abîmée. La boutique les décrit."
+    },
+    "details": {
+      "label": "Le livre",
+      "publisher": "Éditeur",
+      "year": "Année",
+      "format": "Format",
+      "pages": "Pages",
+      "language": "Langue",
+      "isbn": "ISBN"
+    },
+    "formats": {
+      "BROCHE": "Broché",
+      "POCHE": "Poche",
+      "RELIE": "Relié"
+    },
+    "paidOnBinah": "Payé sur Binah Shelf, versé à la boutique seulement quand vous donnez le code de remise.",
+    "bar": {
+      "at": "Chez {shop} · {condition}"
+    },
+    "rows": {
+      "copy": "L’exemplaire",
+      "shop": "La boutique",
+      "summary": "Résumé"
+    },
+    "sheets": {
+      "close": "Fermer",
+      "understood": "Compris"
+    },
+    "sameRayon": {
+      "title": "Du même rayon",
+      "more": "Voir le rayon →",
+      "rail": "Livres du même rayon"
     }
   },
   "nav": {
@@ -139,11 +199,6 @@
       "title": "Votre panier attend son premier livre.",
       "description": "Ici : les livres d’une même boutique, prêts à commander."
     },
-    "account": {
-      "label": "À venir",
-      "title": "Votre compte arrive bientôt.",
-      "description": "Ici : la connexion, vos commandes, vos adresses et vos notifications."
-    },
     "help": {
       "label": "À venir",
       "title": "L’aide arrive bientôt.",
@@ -229,7 +284,6 @@
     "pending": "Un instant…",
     "session": {
       "restoring": "Un instant, on vous reconnecte…",
-      "signOut": "Se déconnecter",
       "signedOut": "Vous êtes déconnecté.",
       "signOutFailed": "Déconnexion impossible. Vérifiez votre connexion internet."
     },
@@ -245,7 +299,6 @@
     }
   },
   "search": {
-    "eyebrow": "Catalogue · livres en stock",
     "title": "Résultats pour <q>« {query} »</q>",
     "count": "<strong>{books, plural, one {# livre} other {# livres}}</strong> · {total, plural, one {# exemplaire} other {# exemplaires}} dans {shops, plural, one {# boutique} other {# boutiques}}",
     "countMobile": "{total, plural, one {# exemplaire} other {# exemplaires}} · {shops, plural, one {# boutique} other {# boutiques}}",
@@ -308,8 +361,7 @@
         "RELIGION": "Religion",
         "ESSAIS": "Essais"
       },
-      "open": "Filtres",
-      "openLabel": "Filtres, {count, plural, =0 {aucun actif} one {# actif} other {# actifs}}",
+      "openLabel": "Filtres{hasQuery, select, yes { de « {q} »} other {}}, {count, plural, =0 {aucun actif} one {# actif : {labels}} other {# actifs : {labels}}}. Tri : {sort}",
       "title": "Filtres",
       "clearAll": "Tout effacer",
       "clear": "Effacer",
@@ -321,7 +373,6 @@
       "condition": "État",
       "acceptableHint": "· défauts décrits",
       "price": "Prix",
-      "priceRange": "Prix · {min} à {max} F",
       "priceMin": "Prix minimum",
       "priceMax": "Prix maximum",
       "priceBetween": "{min} à {max} F",
@@ -334,11 +385,15 @@
       },
       "city": "Ville",
       "cities": {
+        "DOUALA": "Douala",
         "YAOUNDE": "Yaoundé",
-        "DOUALA": "Douala"
+        "KRIBI": "Kribi",
+        "LIMBE": "Limbe",
+        "BUEA": "Buea",
+        "BAFANG": "Bafang",
+        "BAFOUSSAM": "Bafoussam"
       },
       "store": "Boutique",
-      "any": "Toutes",
       "sort": "Trier",
       "sortLabel": "Trier : {sort}",
       "sorts": {
@@ -356,12 +411,19 @@
         "title": "Aucun exemplaire ne correspond à ces filtres.",
         "description": "Retirez un filtre ou élargissez le prix : le nombre à côté de chaque choix dit ce qu’il laisse.",
         "action": "Effacer les filtres"
-      }
+      },
+      "summaryQuery": "« {q} »",
+      "summaryNone": "Aucun filtre",
+      "moreActive": "{count, plural, one {# autre filtre actif} other {# autres filtres actifs}}",
+      "more": "+{count}",
+      "storesLimited": "Les {shown} boutiques les mieux fournies, sur {total}",
+      "currencyShort": "F",
+      "countStatus": "{count, plural, =0 {Aucun exemplaire} one {# exemplaire} other {# exemplaires}} avec ces filtres"
     }
   },
   "home": {
     "hero": {
-      "eyebrow": "Livres neufs & d’occasion · Yaoundé et Douala",
+      "eyebrow": "Livres neufs & d’occasion · au Cameroun",
       "title": "Les livres de vos libraires, <em>sur une seule étagère.</em>",
       "lede": "Les librairies et bouquinistes publient leurs vrais exemplaires, avec leurs photos et leurs prix. Vous voyez l’exemplaire que vous recevrez, vous commandez à la boutique, vous payez sur Binah Shelf.",
       "searchLabel": "Rechercher un livre",
@@ -657,6 +719,149 @@
       "full": "Votre étagère est pleine : 500 livres au plus. Retirez-en un pour garder celui-ci.",
       "gone": "Cet exemplaire n’est plus proposé par sa boutique.",
       "failed": "Votre étagère n’a pas pu être mise à jour. Réessayez."
+    }
+  },
+  "myAccount": {
+    "memberSince": "membre depuis {date}",
+    "editProfile": "Modifier le profil",
+    "loading": "Chargement de votre compte…",
+    "toc": {
+      "label": "Sections du compte",
+      "profile": "Profil",
+      "addresses": "Adresses",
+      "payment": "Paiement",
+      "notifications": "Notifications",
+      "security": "Données & sécurité",
+      "shelf": "Mon étagère ↗"
+    },
+    "groups": {
+      "profile": "Profil",
+      "buy": "Acheter",
+      "preferences": "Préférences",
+      "help": "Aide & sécurité"
+    },
+    "profile": {
+      "title": "Profil",
+      "name": "Nom",
+      "email": "Email",
+      "verified": "Confirmée",
+      "unverified": "Non confirmée",
+      "resend": "Renvoyer le lien",
+      "resent": "Lien envoyé. Regardez votre boîte mail.",
+      "providers": "Connexion",
+      "linked": "Reliée",
+      "edit": "Modifier",
+      "nameTitle": "Votre nom",
+      "nameDescription": "Il s’affiche sur votre compte et sur vos commandes.",
+      "save": "Enregistrer",
+      "cancel": "Annuler",
+      "saved": "Nom enregistré."
+    },
+    "providers": {
+      "google": "Google",
+      "facebook": "Facebook"
+    },
+    "security": {
+      "title": "Données & sécurité",
+      "hint": "Mot de passe, appareils",
+      "help": "Aide",
+      "helpHint": "Questions, litiges, contacter l’équipe"
+    },
+    "password": {
+      "label": "Mot de passe",
+      "set": "Défini",
+      "none": "Pas encore de mot de passe : vous vous connectez avec {providers}.",
+      "change": "Changer",
+      "choose": "Choisir",
+      "changeTitle": "Changer mon mot de passe",
+      "chooseTitle": "Choisir un mot de passe",
+      "changeHint": "Vos autres appareils seront déconnectés",
+      "description": "Vos autres appareils seront déconnectés ; celui-ci reste connecté.",
+      "current": "Mot de passe actuel",
+      "new": "Nouveau mot de passe",
+      "submit": "Enregistrer",
+      "done": "Mot de passe enregistré. Vos autres appareils sont déconnectés.",
+      "noneHint": "Pour vous connecter aussi avec votre email",
+      "doneSignedOut": "Mot de passe enregistré. Tous vos appareils sont déconnectés : reconnectez-vous.",
+      "chooseDescription": "Vos autres appareils seront déconnectés ; celui-ci reste connecté. Possible dans les 10 minutes qui suivent une connexion avec {providers}."
+    },
+    "devices": {
+      "title": "Appareils connectés",
+      "thisDevice": "Cet appareil",
+      "unknown": "Appareil inconnu",
+      "now": "maintenant",
+      "signOut": "Déconnecter",
+      "signOutLabel": "Déconnecter {device}",
+      "signOutOthers": "Déconnecter les autres",
+      "signedOut": "Appareil déconnecté.",
+      "othersSignedOut": "Vos autres appareils sont déconnectés.",
+      "onlyThis": "Aucun autre appareil n’est connecté.",
+      "error": "La liste de vos appareils n’a pas pu se charger.",
+      "retry": "Réessayer",
+      "noCurrent": "Rechargez la page pour retrouver cet appareil dans la liste."
+    },
+    "delete": {
+      "label": "Supprimer mon compte",
+      "hint": "Confirmation demandée",
+      "action": "Supprimer",
+      "title": "Supprimer mon compte ?",
+      "description": "Votre nom et votre email sont effacés, vos connexions Google ou Facebook retirées et tous vos appareils déconnectés. C’est définitif. Un email vous le confirmera.",
+      "field": "Tapez SUPPRIMER pour confirmer",
+      "submit": "Supprimer mon compte",
+      "cancel": "Garder mon compte",
+      "done": "Votre compte est supprimé.",
+      "current": "Mot de passe actuel"
+    },
+    "signOut": {
+      "button": "Se déconnecter",
+      "title": "Se déconnecter ?",
+      "description": "Votre panier et votre étagère restent enregistrés. Pour revenir : {way}.",
+      "wayPassword": "votre email et votre mot de passe",
+      "wayBoth": "votre email et votre mot de passe, ou {providers}",
+      "wayProvider": "{providers}",
+      "stay": "Rester",
+      "confirm": "Se déconnecter"
+    },
+    "soon": {
+      "label": "À venir",
+      "addresses": {
+        "title": "Adresses de livraison",
+        "tap": "Adresses",
+        "hint": "À venir, avec la commande",
+        "description": "Enregistrées une fois, elles seront proposées à chaque achat.",
+        "arrives": "Elles arrivent avec la commande."
+      },
+      "payment": {
+        "title": "Numéros Mobile Money",
+        "tap": "Mobile Money",
+        "hint": "À venir, avec le paiement",
+        "description": "Orange Money et MTN Mobile Money, toujours validés sur votre téléphone. Binah Shelf n’enregistre jamais votre code secret.",
+        "arrives": "Ils arrivent avec le paiement."
+      },
+      "notifications": {
+        "title": "Ce qu’on vous envoie",
+        "tap": "Ce qu’on vous envoie",
+        "hint": "À venir, avec les alertes",
+        "description": "Suivi de commande par SMS, prix en baisse sur votre étagère, livres de retour en stock.",
+        "arrives": "Elles arrivent avec les alertes."
+      }
+    },
+    "errors": {
+      "nameMissing": "Indiquez votre prénom et votre nom.",
+      "nameLong": "80 caractères maximum.",
+      "passwordMissing": "Saisissez votre mot de passe actuel.",
+      "passwordShort": "8 caractères minimum.",
+      "passwordLong": "128 caractères maximum.",
+      "wrongPassword": "Mot de passe actuel incorrect.",
+      "confirmation": "Tapez SUPPRIMER, en majuscules.",
+      "gone": "Cet appareil n’est plus connecté.",
+      "rateLimited": "Trop d’essais. Réessayez dans une minute.",
+      "failed": "La demande n’a pas abouti. Vérifiez votre réseau et réessayez.",
+      "reauth": "Pour des raisons de sécurité, reconnectez-vous avec {providers}, puis recommencez.",
+      "signedOut": "Vous n’êtes plus connecté. Reconnectez-vous pour continuer."
+    },
+    "reauth": {
+      "again": "Se reconnecter avec {provider}"
     }
   }
 }

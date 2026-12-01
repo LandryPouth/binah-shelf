@@ -1,10 +1,21 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { BarsState } from "../hooks/use-bars.ts";
+import { BackToTop } from "./back-to-top.tsx";
 import { SellerNav } from "./seller-nav.tsx";
 import { TabBar } from "./tab-bar.tsx";
 import { TopNav, type TopNavProps } from "./top-nav.tsx";
 
 const icon = <svg aria-hidden="true" />;
+
+/** A scroll to `y`, once `BarsState` has read it (its listener waits for the next frame). */
+async function scrollTo(y: number) {
+  Object.defineProperty(window, "scrollY", { configurable: true, value: y });
+  await act(async () => {
+    fireEvent.scroll(window);
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
+  });
+}
 
 describe("TabBar", () => {
   const items = [
@@ -63,6 +74,28 @@ describe("TabBar", () => {
     for (const link of within(dock).getAllByRole("link")) expect(link).toHaveClass("rounded-full");
     // The signet hangs from the dock's top edge (6 px above its item), short enough to stop above the icon.
     expect(screen.getByRole("link", { name: "Accueil" }).querySelector("[data-signet]")).toHaveClass("-top-1.5", "h-[13px]", "w-2", "animate-bs-signet");
+  });
+
+  it("steps aside while the reader goes down a page, springs back, and fades instead with less motion (story 06-02)", () => {
+    render(<TabBar label="Navigation mobile" items={items} active="home" />);
+    const dock = screen.getByRole("navigation", { name: "Navigation mobile" });
+    expect(dock).toHaveClass(
+      "[html[data-bars-hidden]_&]:translate-y-[calc(100%+2rem+env(safe-area-inset-bottom))]",
+      // A focus inside brings it back, chained to the state so it outranks it.
+      "[html[data-bars-hidden]_&]:focus-within:translate-y-0",
+      "duration-[260ms]",
+      "ease-in",
+      "[html:not([data-bars-hidden]):not([data-footer-on])_&]:ease-(--ease-spring)",
+      "motion-reduce:[html[data-bars-hidden]_&]:translate-y-0",
+      "motion-reduce:[html[data-bars-hidden]_&]:opacity-0",
+      // Faded in place, it takes no tap meant for the page under it; a focus inside gives it back
+      // (review 06-02 round 2; checked for real at 390 px with reduced motion, see the story's Result).
+      "motion-reduce:[html[data-bars-hidden]_&]:pointer-events-none",
+      "motion-reduce:[html[data-bars-hidden]_&]:focus-within:pointer-events-auto",
+    );
+    // Not `invisible`: a hidden tab must still take the focus that brings the bar back (the
+    // focus return itself is CSS, checked in cdt: see the story's Result).
+    expect(dock.className).not.toMatch(/data-bars-hidden\]_&\]:invisible/);
   });
 
   it("shows the count in an accent pill read with its label", () => {
@@ -274,6 +307,18 @@ describe("TopNav", () => {
     expect(onComputer).not.toContain("Rechercher");
   });
 
+  it("steps aside while the reader goes down, comes back on focus, and leaves its shadow to the search's band (story 06-02)", () => {
+    render(<TopNav {...props} />);
+    const bar = document.querySelector('[data-slot="top-nav"]') as HTMLElement;
+    expect(bar).toHaveClass(
+      "[html[data-bars-hidden]_&]:-translate-y-full",
+      "[html[data-bars-hidden]_&]:focus-within:translate-y-0",
+      "duration-300",
+      "ease-out",
+      "[html:has([data-slot=search-band])_&]:shadow-none",
+    );
+  });
+
   it("signed in, the account shows the reader's initials on a round avatar", () => {
     const { rerender } = render(<TopNav {...props} />);
     expect(document.querySelector('[data-slot="avatar"]')).toBeNull();
@@ -315,21 +360,20 @@ describe("TopNav", () => {
     expect(field.value).toBe("Mongo Beti");
   });
 
-  it("over the hero it has no surface until the page scrolls, then the glass comes back", () => {
-    render(<TopNav {...props} overlay />);
+  it("over the hero it has no surface until the page scrolls, then the glass comes back", async () => {
+    render(
+      <>
+        <BarsState />
+        <TopNav {...props} overlay />
+      </>,
+    );
     const header = screen.getByRole("banner");
     expect(header).toHaveAttribute("data-over");
     expect(header).toHaveClass("bg-transparent", "shadow-none");
-    act(() => {
-      Object.defineProperty(window, "scrollY", { configurable: true, value: 40 });
-      fireEvent.scroll(window);
-    });
+    await scrollTo(40);
     expect(header).not.toHaveAttribute("data-over");
     expect(header).toHaveClass("glass-bar");
-    act(() => {
-      Object.defineProperty(window, "scrollY", { configurable: true, value: 0 });
-      fireEvent.scroll(window);
-    });
+    await scrollTo(0);
     expect(header).toHaveAttribute("data-over");
   });
 
@@ -379,21 +423,20 @@ describe("TopNav", () => {
     expect(observed).toBeUndefined();
   });
 
-  it("without overlay too, the bar is one block with the page at its top, glass once it scrolls", () => {
-    render(<TopNav {...props} />);
+  it("without overlay too, the bar is one block with the page at its top, glass once it scrolls", async () => {
+    render(
+      <>
+        <BarsState />
+        <TopNav {...props} />
+      </>,
+    );
     const header = screen.getByRole("banner");
     expect(header).toHaveAttribute("data-over");
     expect(header).toHaveClass("bg-transparent", "shadow-none");
-    act(() => {
-      Object.defineProperty(window, "scrollY", { configurable: true, value: 40 });
-      fireEvent.scroll(window);
-    });
+    await scrollTo(40);
     expect(header).not.toHaveAttribute("data-over");
     expect(header).toHaveClass("glass-bar");
-    act(() => {
-      Object.defineProperty(window, "scrollY", { configurable: true, value: 0 });
-      fireEvent.scroll(window);
-    });
+    await scrollTo(0);
   });
 
   it("the seller bar follows the same rule", () => {
@@ -409,8 +452,41 @@ describe("TopNav", () => {
     expect(screen.getByRole("banner")).toHaveAttribute("data-over");
   });
 
-  it("its colour change is a 300 ms transition, cut under reduced motion", () => {
+  it("its colour change is a 300 ms transition; with less motion it only fades, out of reach while faded", () => {
     render(<TopNav {...props} overlay />);
-    expect(screen.getByRole("banner")).toHaveClass("duration-300", "motion-reduce:transition-none");
+    const header = screen.getByRole("banner");
+    expect(header).toHaveClass(
+      "duration-300",
+      // Like the tab bar: no slide, a 150 ms fade in place, no tap while faded, back on focus
+      // (review 06-02 round 2).
+      "motion-reduce:transition-opacity",
+      "motion-reduce:duration-150",
+      "motion-reduce:[html[data-bars-hidden]_&]:translate-y-0",
+      "motion-reduce:[html[data-bars-hidden]_&]:opacity-0",
+      "motion-reduce:[html[data-bars-hidden]_&]:pointer-events-none",
+      "motion-reduce:[html[data-bars-hidden]_&]:focus-within:opacity-100",
+      "motion-reduce:[html[data-bars-hidden]_&]:focus-within:pointer-events-auto",
+    );
+  });
+
+  it("listens to the page's scroll once, however many bars read it (review 06-02 round 2)", async () => {
+    const listen = vi.spyOn(window, "addEventListener");
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: 800 });
+    render(
+      <>
+        <BarsState />
+        <TopNav {...props} />
+        <BackToTop label="Haut de page" />
+      </>,
+    );
+    expect(listen.mock.calls.filter(([type]) => type === "scroll")).toHaveLength(1);
+    listen.mockRestore();
+    // The nav's glass and the pill follow the attributes `BarsState` writes, in the same frame.
+    await scrollTo(1300);
+    expect(screen.getByRole("banner")).not.toHaveAttribute("data-over");
+    expect(screen.getByRole("button", { name: "Haut de page" })).toHaveAttribute("data-away");
+    await scrollTo(0);
+    expect(screen.getByRole("banner")).toHaveAttribute("data-over");
+    expect(screen.getByRole("button", { name: "Haut de page", hidden: true })).not.toHaveAttribute("data-away");
   });
 });

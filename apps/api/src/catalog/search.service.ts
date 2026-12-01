@@ -3,8 +3,8 @@ import { ApiError } from '../common/errors/api-error.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { BookCondition } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { copyDetails, cte, inStockCopies, shopIdsWhere, shopsOf } from './in-stock-copies.js';
-import { CITIES, CONDITIONS, RAYONS, type SearchFilters, type SearchSort } from './search-filters.js';
+import { copyDetails, countsByCity, cte, inStockCopies, shopIdsWhere, topShops } from './in-stock-copies.js';
+import { CITIES, CONDITIONS, RAYONS, type SearchFilters, type SearchSort, STORE_FACET_LIMIT } from './search-filters.js';
 import {
   encodeCursor,
   escapeLike,
@@ -12,6 +12,7 @@ import {
   oneEditPatterns,
   PREFIX_MAX_LENGTH,
   SEARCH_PAGE_SIZE,
+  searchScope,
   SUGGEST_AUTHORS,
   SUGGEST_SIZE,
   type SearchCursor,
@@ -171,7 +172,9 @@ type SuggestRow = {
 /** The facets' raw counts, as the statement answers them (assembled by `toFacets`). */
 type FacetRow = {
   values: Array<{ family: 'rayon' | 'condition' | 'language'; value: string; count: number }> | null;
-  shops: Array<{ slug: string; name: string; city: string; forCity: number; forStore: number }> | null;
+  cities: Array<{ city: string; count: number }> | null;
+  shops: Array<{ slug: string; name: string; count: number }> | null;
+  storesTotal: number;
   priceMin: number | null;
   priceMax: number | null;
 };
@@ -186,7 +189,7 @@ function pageOrder(sort: SearchSort, prefix: '' | 'p.' = ''): Prisma.Sql {
     relevance: ['"rank"', '"score" DESC', '"priceXaf"'],
     'price-asc': ['"priceXaf"'],
     'price-desc': ['"priceXaf" DESC'],
-    newest: ['"createdMs" DESC'],
+    newest: ['"createdAt" DESC'],
   };
   return Prisma.raw([...keys[sort], '"listingId"'].map((key) => `${prefix}${key}`).join(', '));
 }
@@ -199,7 +202,7 @@ function pageItems(sort: SearchSort): Prisma.Sql {
   return Prisma.sql`COALESCE((
             SELECT json_agg(json_build_object(
                 'rank', p."rank", 'score', p."score",
-                'listingId', p."listingId", 'priceXaf', p."priceXaf", 'createdMs', p."createdMs", 'condition', d."condition",
+                'listingId', p."listingId", 'priceXaf', p."priceXaf", 'createdMs', (extract(epoch FROM p."createdAt") * 1000)::bigint, 'condition', d."condition",
                 'photoUrl', d."photoUrl", 'bookSlug', b."slug", 'title', b."title", 'author', b."author",
                 'storeSlug', d."storeSlug", 'storeName', d."storeName", 'district', d."district")
               ORDER BY ${pageOrder(sort, 'p.')})
@@ -298,14 +301,19 @@ function facetCtes(conditions: Array<[Family, Prisma.Sql]>, selectedStore: strin
           UNION ALL SELECT 'language', "language", "forLanguage" FROM facet_rows WHERE "set" = 13
         ),
         by_store AS (SELECT "storeId", "forCity", "forStore" FROM facet_rows WHERE "set" = 14),
-        facet_shops AS (${shopsOf(cte('by_store'), selectedStore)}),
+        -- Cities summed in SQL from every shop, so the shop list's cap never changes them (review 06-02, P2-2).
+        for_city AS (SELECT "storeId", "forCity" AS "count" FROM by_store),
+        for_store AS (SELECT "storeId", "forStore" AS "count" FROM by_store),
+        facet_cities AS (${countsByCity(cte('for_city'))}),
+        facet_shops AS (${topShops(cte('for_store'), STORE_FACET_LIMIT, selectedStore)}),
         facet_price AS (SELECT "priceMin" AS "min", "priceMax" AS "max" FROM facet_rows WHERE "set" = 15)`;
 }
 
 const FACETS_JSON = Prisma.sql`json_build_object(
           'values', (SELECT json_agg(v) FROM facet_values v),
-          'shops', (SELECT json_agg(json_build_object('slug', f."slug", 'name', f."name", 'city', f."city",
-                     'forCity', COALESCE(f."forCity", 0), 'forStore', COALESCE(f."forStore", 0))) FROM facet_shops f),
+          'cities', (SELECT json_agg(c) FROM facet_cities c),
+          'shops', (SELECT json_agg(f) FROM facet_shops f),
+          'storesTotal', (SELECT count(*)::int FROM by_store),
           'priceMin', (SELECT "min" FROM facet_price), 'priceMax', (SELECT "max" FROM facet_price))`;
 
 /** Every value of a fixed list, in its order, with its count (0 when no copy has it). */
@@ -321,15 +329,14 @@ function toFacets(row: FacetRow, filters: SearchFilters): SearchFacetsDto {
   const of = (family: string) => new Map(values.filter((v) => v.family === family).map((v) => [v.value, v.count]));
   const languages = of('language');
   if (filters.language !== null && !languages.has(filters.language)) languages.set(filters.language, 0);
-  const shops = row.shops ?? [];
-  const cities = new Map<string, number>();
-  for (const shop of shops) cities.set(shop.city, (cities.get(shop.city) ?? 0) + shop.forCity);
+  const cities = new Map((row.cities ?? []).map(({ city, count }) => [city, count]));
   return {
     rayons: fixed(RAYONS, of('rayon')),
     conditions: fixed(CONDITIONS, of('condition')),
     languages: [...languages].map(([value, count]) => ({ value, count })).sort(byCountThen((l) => l.value)),
     cities: fixed(CITIES, cities),
-    stores: shops.map(({ slug, name, forStore }) => ({ slug, name, count: forStore })).sort(byCountThen((s) => s.name)),
+    stores: (row.shops ?? []).map(({ slug, name, count }) => ({ slug, name, count })).sort(byCountThen((s) => s.name)),
+    storesTotal: row.storesTotal,
     price: row.priceMin === null || row.priceMax === null ? null : { min: row.priceMin, max: row.priceMax },
   };
 }
@@ -407,6 +414,7 @@ export class SearchService {
               priceXaf: last.priceXaf,
               createdMs: last.createdMs,
               listingId: last.listingId,
+              scope: searchScope(query, filters),
             })
           : null,
       items: items.map(toItem),
@@ -512,7 +520,11 @@ function afterCursor(cursor: SearchCursor): Prisma.Sql {
   // The other orders, as pageOrder writes them: one key, then the listing id.
   if (sort === 'price-asc') return Prisma.sql`("priceXaf", "listingId") > (${p}::int, ${id}::uuid)`;
   if (sort === 'price-desc') return Prisma.sql`("priceXaf" < ${p}::int OR ("priceXaf" = ${p}::int AND "listingId" > ${id}::uuid))`;
-  if (sort === 'newest') return Prisma.sql`("createdMs" < ${c}::bigint OR ("createdMs" = ${c}::bigint AND "listingId" > ${id}::uuid))`;
+  if (sort === 'newest') {
+    // `createdAt` is a timestamp(3): the cursor's whole milliseconds give it back exactly.
+    const at = Prisma.sql`('epoch'::timestamp + ${c}::bigint * interval '1 millisecond')`;
+    return Prisma.sql`("createdAt" < ${at} OR ("createdAt" = ${at} AND "listingId" > ${id}::uuid))`;
+  }
   return Prisma.sql`("rank" > ${r}
     OR ("rank" = ${r} AND ("score" < ${s}::float8
       OR ("score" = ${s}::float8 AND ("priceXaf", "listingId") > (${p}::int, ${id}::uuid)))))`;

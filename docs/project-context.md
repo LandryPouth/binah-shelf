@@ -6,7 +6,7 @@ Durable state map of Binah Shelf. Current reality only; decisions live in story
 ## Product Summary
 
 Binah Shelf is a multi-vendor marketplace for physical books, new and used, starting
-in Yaoundé (Cameroon). Bookshops list their own copies with real photos, manage
+in Cameroon (launch cities: Douala, Yaoundé, Kribi, Limbe, Buea, Bafang, Bafoussam). Bookshops list their own copies with real photos, manage
 stock, and sell; readers search, order from one shop at a time, pay online (Mobile
 Money), and confirm receipt with a 4-digit code. The platform holds no stock and
 takes a 10 % commission on books. Source: `docs/product/dossier-technique.md`.
@@ -19,7 +19,8 @@ takes a 10 % commission on books. Source: `docs/product/dossier-technique.md`.
 
 ## Target Direction
 
-- Product: MVP in 1–2 months (user-stated), pilot with a few Yaoundé bookshops.
+- Product: MVP in 1–2 months (user-stated), pilot with a few bookshops in the launch cities
+  (Douala, Yaoundé, Kribi, Limbe, Buea, Bafang, Bafoussam; 01/12/2026).
 - Architecture: modular monolith in a pnpm/turbo monorepo — `apps/web` (Next.js,
   shadcn/ui, Tailwind 4, next-intl), `apps/api` (NestJS, Prisma, PostgreSQL),
   `packages/ui`, `packages/shared`, `packages/openapi-client`. Same stack and

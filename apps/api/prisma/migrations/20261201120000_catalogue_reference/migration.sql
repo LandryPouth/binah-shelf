@@ -19,7 +19,7 @@ ALTER TABLE "Book"
   -- Plain text, at most 1 200 characters (the book page's « Résumé »).
   ADD COLUMN "summary" TEXT CONSTRAINT "Book_summary_length" CHECK (char_length("summary") <= 1200);
 
-CREATE INDEX "Book_rayon_idx" ON "Book" ("rayon");
+-- No index on the rayon: the search filters it after the words' join, and its facets need every rayon.
 
 -- 3. Every existing shop is in Yaoundé (the pilot's city).
 ALTER TABLE "Store" ADD COLUMN "city" "City" NOT NULL DEFAULT 'YAOUNDE';

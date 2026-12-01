@@ -9,14 +9,22 @@ import { BookCondition, City, Rayon } from '../generated/prisma/enums.js';
 
 export const RAYONS = Object.values(Rayon);
 export const CONDITIONS = Object.values(BookCondition);
-export const CITIES = Object.values(City);
+/**
+ * The launch cities (01/12/2026), in the order readers see them: Douala first, not the enum's
+ * order (Postgres appends a new value after the others). Every value of `City`, once each
+ * (search-filters.spec.ts checks it).
+ */
+export const CITIES: readonly City[] = [City.DOUALA, City.YAOUNDE, City.KRIBI, City.LIMBE, City.BUEA, City.BAFANG, City.BAFOUSSAM];
 export const SEARCH_SORTS = ['relevance', 'price-asc', 'price-desc', 'newest'] as const;
 export type SearchSort = (typeof SEARCH_SORTS)[number];
 /** A price bound, in whole CFA francs: 0 to this. */
 export const PRICE_MAX = 100_000_000;
 export const STORE_MAX_LENGTH = 120;
+/** The shop facet lists at most this many shops, the most copies first, plus the chosen one (review 06-02, P2-2). */
+export const STORE_FACET_LIMIT = 30;
 const LANGUAGE = /^[a-z]{2}$/;
-const STORE_SLUG = /^[a-z0-9-]+$/;
+/** A shop's slug as the contract states it (`pattern` of `store`, review 06-02, P3-6). */
+export const STORE_SLUG = /^[a-z0-9-]+$/;
 const PRICE = /^\d{1,9}$/;
 
 export type SearchFilters = {
@@ -40,6 +48,7 @@ export type ReadFilters =
 
 const refused = (message: string): ReadFilters => ({ ok: false, message });
 const UNKNOWN = 'Ce filtre n’existe pas : effacez les filtres et relancez la recherche.';
+const PRICE_TWICE = 'Un prix minimum ou maximum se donne une seule fois : effacez les filtres et relancez la recherche.';
 
 /** One value, or absent; an array (the field repeated) or an object is not one value. */
 function single(raw: unknown): string | null | undefined {
@@ -62,6 +71,7 @@ function price(raw: unknown): number | null | undefined {
 }
 
 export function readSearchFilters(raw: RawSearchFilters): ReadFilters {
+  if (Array.isArray(raw.priceMin) || Array.isArray(raw.priceMax)) return refused(PRICE_TWICE);
   const rayon = oneOf(raw.rayon, RAYONS);
   const city = oneOf(raw.city, CITIES);
   const sort = oneOf(raw.sort, SEARCH_SORTS);
