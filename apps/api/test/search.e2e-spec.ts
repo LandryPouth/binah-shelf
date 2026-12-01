@@ -3,9 +3,13 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
+import { buildOpenApiDocument } from '../src/openapi/document.js';
+import type { SearchFilters, SearchSort } from '../src/catalog/search-filters.js';
 import { readSearchQuery } from '../src/catalog/search-query.js';
 import { SearchService } from '../src/catalog/search.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+
+const NO_FILTERS: SearchFilters = { rayon: null, conditions: [], priceMin: null, priceMax: null, language: null, city: null, store: null };
 
 /** Everything this file creates starts with this prefix and is deleted by it. */
 const PREFIX = 'e2e-search-';
@@ -18,7 +22,27 @@ type Item = {
   photoUrl: string | null;
   priceXaf: number;
 };
-type Results = { query: string; page: number; pageSize: number; total: number; books: number; shops: number; next: string | null; items: Item[] };
+type Count = { value: string; count: number };
+type Facets = {
+  rayons: Count[];
+  conditions: Count[];
+  languages: Count[];
+  cities: Count[];
+  stores: Array<{ slug: string; name: string; count: number }>;
+  storesTotal: number;
+  price: { min: number; max: number } | null;
+};
+type Results = {
+  query: string | null;
+  page: number;
+  pageSize: number;
+  total: number;
+  books: number;
+  shops: number;
+  next: string | null;
+  items: Item[];
+  facets: Facets | null;
+};
 
 describe('GET /v1/search', () => {
   let app: INestApplication;
@@ -39,8 +63,8 @@ describe('GET /v1/search', () => {
     await prisma.store.deleteMany({ where: { slug: { startsWith: PREFIX } } });
   }
 
-  async function store(name: string, district = 'Bastos') {
-    return prisma.store.create({ data: { slug: `${PREFIX}${name.toLowerCase().replace(/\W+/g, '-')}`, name, district } });
+  async function store(name: string, district = 'Bastos', city: 'YAOUNDE' | 'DOUALA' = 'YAOUNDE') {
+    return prisma.store.create({ data: { slug: `${PREFIX}${name.toLowerCase().replace(/\W+/g, '-')}`, name, district, city } });
   }
 
   beforeAll(async () => {
@@ -91,13 +115,13 @@ describe('GET /v1/search', () => {
     await prisma.listing.create({ data: { bookId: book.id, storeId: a.id, priceXaf: 5000, condition: 'NEW', quantity: 2 } });
     await prisma.listing.create({ data: { bookId: book.id, storeId: b.id, priceXaf: 3500, condition: 'GOOD', quantity: 1 } });
     // Same shop, another condition: a third copy, its own item (one item per listing).
-    await prisma.listing.create({ data: { bookId: book.id, storeId: a.id, priceXaf: 2500, condition: 'FAIR', quantity: 1 } });
+    await prisma.listing.create({ data: { bookId: book.id, storeId: a.id, priceXaf: 2500, condition: 'ACCEPTABLE', quantity: 1 } });
 
     const res = await search('La Pirogue Des Deux Rives');
     const mine = res.items.filter((i) => i.book.slug === book.slug);
     expect(mine).toHaveLength(3);
     expect(mine.map((i) => [i.store.name, i.priceXaf, i.condition])).toEqual([
-      ['Rayon Nord', 2500, 'FAIR'],
+      ['Rayon Nord', 2500, 'ACCEPTABLE'],
       ['Rayon Sud', 3500, 'GOOD'],
       ['Rayon Nord', 5000, 'NEW'],
     ]);
@@ -176,7 +200,7 @@ describe('GET /v1/search', () => {
   });
 
   it('unknown fields and bad pages are refused', async () => {
-    const unknown = await request(app.getHttpServer()).get('/v1/search').query({ q: 'oyono', sort: 'price' }).expect(400);
+    const unknown = await request(app.getHttpServer()).get('/v1/search').query({ q: 'oyono', order: 'price' }).expect(400);
     expect(unknown.body.error.code).toBe('VALIDATION_FAILED');
     for (const page of ['0', '-1', 'deux', '1.5']) {
       const res = await request(app.getHttpServer()).get('/v1/search').query({ q: 'oyono', page }).expect(400);
@@ -244,7 +268,11 @@ describe('GET /v1/search', () => {
   // must pass. On a shared dev machine the p95 follows the load of other processes
   // (40–60 ms calm, 104–115 ms at load 15–20), not the query. The bound stays 100 ms.
   it.runIf(process.env.CI === 'true')('p95 under 100 ms on 20 000 books, for each kind of word', async ({ annotate }) => {
-    const shops = await Promise.all(['Perf Un', 'Perf Deux', 'Perf Trois', 'Perf Quatre'].map((n) => store(n)));
+    // 50 shops in both cities, and books spread over every rayon, condition and two languages
+    // (review 06-02, P2-3): the facets' groups are measured at a real size, not at one value each.
+    const shops = await Promise.all(Array.from({ length: 50 }, (_, k) => store(`Perf ${k}`, 'Centre', k % 3 === 0 ? 'DOUALA' : 'YAOUNDE')));
+    const RAYON_SPREAD = ['ROMANS', 'ROMANS', 'ROMANS', 'SCOLAIRE', 'JEUNESSE', 'BUSINESS', 'BD_MANGAS', 'RELIGION', 'ESSAIS'] as const;
+    const CONDITION_SPREAD = ['NEW', 'LIKE_NEW', 'VERY_GOOD', 'GOOD', 'GOOD', 'ACCEPTABLE'] as const;
     // A catalogue shaped like a real one: 3 000 distinct words (random letters, so their
     // trigrams vary like real words do), 2–3 per title, 2 per author, and « de » in a
     // quarter of the titles (the broad case). Seeded, so every run builds the same one.
@@ -261,7 +289,13 @@ describe('GET /v1/search', () => {
         data: Array.from({ length: 5_000 }, (_, k) => {
           const i = from + k;
           const words = [pick(), ...(i % 4 === 0 ? ['de'] : []), pick(), ...(i % 3 === 0 ? [pick()] : [])];
-          return { slug: `${PREFIX}perf-${i}`, title: words.join(' '), author: `${pick()} ${pick()}` };
+          return {
+            slug: `${PREFIX}perf-${i}`,
+            title: words.join(' '),
+            author: `${pick()} ${pick()}`,
+            rayon: RAYON_SPREAD[i % RAYON_SPREAD.length]!,
+            language: i % 7 === 0 ? 'en' : 'fr',
+          };
         }),
       });
     }
@@ -271,7 +305,14 @@ describe('GET /v1/search', () => {
       orderBy: { slug: 'asc' },
     });
     await prisma.listing.createMany({
-      data: books.map((b, i) => ({ bookId: b.id, storeId: shops[i % 4]!.id, priceXaf: 1000 + (i % 40) * 100, condition: 'GOOD' as const, quantity: 1 + (i % 3) })),
+      data: books.map((b, i) => ({
+        bookId: b.id,
+        storeId: shops[(i * 7) % shops.length]!.id,
+        priceXaf: 1000 + (i % 40) * 100,
+        condition: CONDITION_SPREAD[i % CONDITION_SPREAD.length]!,
+        quantity: 1 + (i % 3),
+        createdAt: new Date(Date.UTC(2026, 0, 1) + (i % 5_000) * 60_000),
+      })),
     });
     await prisma.$executeRaw`ANALYZE "Book"`;
     await prisma.$executeRaw`ANALYZE "Listing"`;
@@ -281,14 +322,18 @@ describe('GET /v1/search', () => {
     const service = app.get(SearchService);
     // The full search, or the live search's suggest (review 06-05: asked at every pause in
     // the typing, its 2-letter prefixes are the broadest of all).
-    const run = (kind: 'search' | 'suggest', q: string) =>
-      kind === 'search' ? service.search(readSearchQuery(q)!, 1) : service.suggest(readSearchQuery(q)!);
-    const p95 = async (queries: string[], kind: 'search' | 'suggest' = 'search'): Promise<number> => {
-      await run(kind, queries[0]!); // warm-up: the first query plans
+    // With filters (story 06-02): the facets are counted on every address, so every full search here counts them.
+    type Options = { filters?: Partial<SearchFilters>; sort?: SearchSort };
+    const run = (kind: 'search' | 'suggest', q: string | null, options: Options = {}) =>
+      kind === 'search'
+        ? service.search(q === null ? null : readSearchQuery(q)!, 1, { filters: { ...NO_FILTERS, ...options.filters }, sort: options.sort })
+        : service.suggest(readSearchQuery(q!)!);
+    const p95 = async (queries: Array<string | null>, kind: 'search' | 'suggest' = 'search', options?: Options): Promise<number> => {
+      await run(kind, queries[0]!, options); // warm-up: the first query plans
       const timings: number[] = [];
       for (let i = 0; i < 20; i++) {
         const started = performance.now();
-        const results = await run(kind, queries[i % queries.length]!);
+        const results = await run(kind, queries[i % queries.length]!, options);
         timings.push(performance.now() - started);
         expect(results.total, `results for « ${queries[i % queries.length]} »`).toBeGreaterThan(0);
       }
@@ -320,6 +365,13 @@ describe('GET /v1/search', () => {
       // The live search: the broad 2-letter prefixes a reader types first, and the six words.
       suggestTwoLetters: await p95(['de', 'ma'], 'suggest'),
       suggestSixWords: await p95(sixWords, 'suggest'),
+      // Filters and facets (story 06-02): the broad « de » narrowed, and a rayon alone (no words:
+      // every book of the catalogue is a novel here, the broadest search there is).
+      filteredBroad: await p95(['de', vocabulary[3]!], 'search', { filters: { conditions: ['GOOD'], priceMax: 3000, city: 'YAOUNDE' } }),
+      rayonAlone: await p95([null], 'search', { filters: { rayon: 'ROMANS' } }),
+      // Filters without words, in the other orders (review 06-02, P2-3): a rayon by newest, a city by price down.
+      rayonNewest: await p95([null], 'search', { filters: { rayon: 'ROMANS' }, sort: 'newest' }),
+      cityPriceDesc: await p95([null], 'search', { filters: { city: 'YAOUNDE' }, sort: 'price-desc' }),
     };
     // Reported with the test, so a run's numbers can be recorded (tasks.md Result).
     await annotate(`search p95 on ${BOOKS} books (ms): ${JSON.stringify(Object.fromEntries(Object.entries(measured).map(([k, v]) => [k, Math.round(v)])))}`);
@@ -333,7 +385,7 @@ describe('GET /v1/search', () => {
       prisma.$transaction(async (tx) => {
         await tx.$executeRaw`SET LOCAL search_path = pg_catalog, pg_temp`;
         await tx.$executeRaw`REINDEX INDEX public."Book_searchText_idx"`;
-        await tx.$executeRaw`SELECT public.binah_book_search_text('Titre', 'Auteur', '978-2')`;
+        await tx.$executeRaw`SELECT public.binah_book_search_text('Titre', 'Auteur', 'Éditeur', '978-2')`;
         // A write recomputes the stored columns under the same restricted path (restore, upgrades).
         await tx.$executeRaw`UPDATE public."Book" SET "title" = "title" WHERE "slug" LIKE ${`${PREFIX}%`}`;
         throw new Error('rollback');
@@ -420,6 +472,255 @@ describe('GET /v1/search', () => {
       service.statementTimeoutMs = limit;
     }
     await search('oyono');
+  });
+
+  describe('filters, facets and sort (story 06-02)', () => {
+    type Query = Record<string, string | number | string[] | undefined>;
+    const find = async (query: Query) => (await request(app.getHttpServer()).get('/v1/search').query(query).expect(200)).body as Results;
+    const refusal = async (query: Query) => (await request(app.getHttpServer()).get('/v1/search').query(query).expect(400)).body.error as { code: string; message: string };
+    const counts = (list: Count[]) => Object.fromEntries(list.map((c) => [c.value, c.count]));
+    let yaounde: { slug: string };
+    let douala: { slug: string };
+
+    beforeAll(async () => {
+      const a = await store('Filtre Yaoundé', 'Bastos', 'YAOUNDE');
+      const b = await store('Filtre Douala', 'Akwa', 'DOUALA');
+      yaounde = a;
+      douala = b;
+      const roman = await prisma.book.create({ data: { slug: `${PREFIX}zephyrin-un`, title: 'Zéphyrin Filtré Un', author: 'Auteur Facette', rayon: 'ROMANS' } });
+      const school = await prisma.book.create({
+        data: { slug: `${PREFIX}zephyrin-deux`, title: 'Zéphyrin Filtré Deux', author: 'Auteur Facette', rayon: 'SCOLAIRE', language: 'en' },
+      });
+      const copy = (bookId: string, storeId: string, priceXaf: number, condition: 'NEW' | 'LIKE_NEW' | 'VERY_GOOD' | 'GOOD' | 'ACCEPTABLE', quantity = 1) =>
+        prisma.listing.create({ data: { bookId, storeId, priceXaf, condition, quantity } });
+      await copy(roman.id, a.id, 4000, 'NEW');
+      await copy(roman.id, a.id, 2500, 'VERY_GOOD');
+      await copy(roman.id, b.id, 3000, 'GOOD');
+      await copy(roman.id, b.id, 1500, 'ACCEPTABLE');
+      await copy(school.id, a.id, 2800, 'LIKE_NEW');
+      await copy(school.id, b.id, 3500, 'VERY_GOOD');
+      await copy(school.id, a.id, 900, 'GOOD', 0); // sold out: never counted
+    });
+
+    it('conditions and price filter, facets keep the other filters', async () => {
+      const res = await find({ q: 'zephyrin filtre', condition: ['VERY_GOOD', 'GOOD'], priceMax: 3000 });
+      expect(res.items.map((i) => [i.condition, i.priceXaf])).toEqual([
+        ['VERY_GOOD', 2500],
+        ['GOOD', 3000],
+      ]);
+      expect(res).toMatchObject({ query: 'zephyrin filtre', total: 2, books: 1, shops: 2 });
+      // Each family counted with the OTHER filters applied: every condition at 3 000 F or less,
+      // shown even at 0 (the reader sees why), in the brief's order.
+      expect(res.facets!.conditions).toEqual([
+        { value: 'NEW', count: 0 },
+        { value: 'LIKE_NEW', count: 1 },
+        { value: 'VERY_GOOD', count: 1 },
+        { value: 'GOOD', count: 1 },
+        { value: 'ACCEPTABLE', count: 1 },
+      ]);
+      // The price range of the copies the other filters leave, so the slider can widen again.
+      expect(res.facets!.price).toEqual({ min: 2500, max: 3500 });
+      expect(counts(res.facets!.rayons)).toEqual({ ROMANS: 2, SCOLAIRE: 0, JEUNESSE: 0, BUSINESS: 0, BD_MANGAS: 0, RELIGION: 0, ESSAIS: 0 });
+      expect(counts(res.facets!.cities)).toEqual({ YAOUNDE: 1, DOUALA: 1 });
+      expect(counts(res.facets!.languages)).toEqual({ fr: 2, en: 0 });
+      expect(res.facets!.stores).toEqual([
+        { slug: douala.slug, name: 'Filtre Douala', count: 1 },
+        { slug: yaounde.slug, name: 'Filtre Yaoundé', count: 1 },
+      ]);
+
+      // Each other family narrows on its own; a family's own filter never narrows its own counts.
+      const inDouala = await find({ q: 'zephyrin filtre', city: 'DOUALA' });
+      expect(inDouala.items.map((i) => i.store.slug)).toEqual([douala.slug, douala.slug, douala.slug]);
+      expect(counts(inDouala.facets!.cities)).toEqual({ YAOUNDE: 3, DOUALA: 3 });
+      const english = await find({ q: 'zephyrin filtre', language: 'en' });
+      expect(english.items.map((i) => i.book.slug)).toEqual([`${PREFIX}zephyrin-deux`, `${PREFIX}zephyrin-deux`]);
+      // The language family is counted without the language filter (review 06-02, P2-1).
+      expect(counts(english.facets!.languages)).toEqual({ fr: 4, en: 2 });
+      const oneShop = await find({ q: 'zephyrin filtre', store: yaounde.slug, rayon: 'ROMANS' });
+      expect(oneShop.items.map((i) => i.priceXaf)).toEqual([2500, 4000]);
+      // The rayons under the shop, without the rayon filter: that shop's school book still counts.
+      expect(counts(oneShop.facets!.rayons)).toMatchObject({ ROMANS: 2, SCOLAIRE: 1 });
+      // The cities under a shop: what that shop has, in its city.
+      expect(counts(oneShop.facets!.cities)).toEqual({ YAOUNDE: 2, DOUALA: 0 });
+      expect(counts((await find({ q: 'zephyrin filtre', store: douala.slug })).facets!.cities)).toEqual({ YAOUNDE: 0, DOUALA: 3 });
+      // A single result: its price is the whole range.
+      const single = await find({ q: 'zephyrin filtre', condition: 'NEW' });
+      expect(single.total).toBe(1);
+      expect(single.facets!.price).toEqual({ min: 4000, max: 4000 });
+      expect((await find({ q: 'zephyrin filtre', condition: 'ACCEPTABLE', city: 'DOUALA' })).facets!.price).toEqual({ min: 1500, max: 1500 });
+    });
+
+    it('an unknown shop leaves no result, not an error; nothing matches, the facets still answer', async () => {
+      const res = await find({ q: 'zephyrin filtre', store: `${PREFIX}nulle-part` });
+      expect(res).toMatchObject({ total: 0, items: [], next: null });
+      expect(counts(res.facets!.conditions)).toMatchObject({ NEW: 0, VERY_GOOD: 0 });
+      // The shop family is counted without the shop filter: both shops, with what they have.
+      expect(res.facets!.stores.map((s) => s.count)).toEqual([3, 3]);
+    });
+
+    it('rayon alone, nothing at all refused', async () => {
+      const res = await find({ rayon: 'SCOLAIRE' });
+      expect(res.query).toBeNull();
+      expect(res.total).toBeGreaterThan(0);
+      const listings = await prisma.listing.findMany({
+        where: { id: { in: res.items.map((i) => i.listingId) } },
+        select: { quantity: true, book: { select: { rayon: true } } },
+      });
+      expect(listings).toHaveLength(res.items.length);
+      expect(listings.every((l) => l.book.rayon === 'SCOLAIRE' && l.quantity > 0)).toBe(true);
+      // The first page may hold only perf books (they share the rayon): find the seed's book with a
+      // second filter, still without words. Its sold-out copy stays out.
+      const inShop = await find({ rayon: 'SCOLAIRE', store: yaounde.slug });
+      expect(inShop.query).toBeNull();
+      expect(inShop.items.map((i) => [i.book.slug, i.priceXaf])).toEqual([[`${PREFIX}zephyrin-deux`, 2800]]);
+      // Every copy in stock of every school book, the seed's included.
+      const inStock = await prisma.listing.count({ where: { quantity: { gt: 0 }, book: { rayon: 'SCOLAIRE' } } });
+      expect(res.total).toBe(inStock);
+
+      for (const query of [{}, { sort: 'price-asc' }, { q: '   ' }]) {
+        const error = await refusal(query);
+        expect(error.code, JSON.stringify(query)).toBe('INVALID_QUERY');
+      }
+    });
+
+    it('the shop facet: the 30 shops with the most copies, the chosen one too, and how many there are (review 06-02, P2-2)', async () => {
+      const book = await prisma.book.create({ data: { slug: `${PREFIX}ombelline`, title: 'Ombelline Cappée', author: 'Auteur Cap' } });
+      // 32 shops, alternating cities; the first five have two copies, the others one.
+      const shops = [];
+      for (let k = 0; k < 32; k++) shops.push(await store(`Cap ${String(k).padStart(2, '0')}`, 'Centre', k % 2 === 0 ? 'YAOUNDE' : 'DOUALA'));
+      await prisma.listing.createMany({
+        data: shops.flatMap((shop, k) =>
+          Array.from({ length: k < 5 ? 2 : 1 }, () => ({ bookId: book.id, storeId: shop.id, priceXaf: 2000, condition: 'GOOD' as const, quantity: 1 })),
+        ),
+      });
+
+      const res = await find({ q: 'ombelline' });
+      expect(res.total).toBe(37);
+      expect(res.facets!.storesTotal).toBe(32);
+      // The most copies first, then by name; the last two (« Cap 30 », « Cap 31 ») are left out.
+      expect(res.facets!.stores).toHaveLength(30);
+      expect(res.facets!.stores.slice(0, 5).map((s) => [s.name, s.count])).toEqual(
+        ['00', '01', '02', '03', '04'].map((n) => [`Cap ${n}`, 2]),
+      );
+      expect(res.facets!.stores.map((s) => s.name)).not.toContain('Cap 30');
+      // The cities count every copy, the shops left out of the list included.
+      expect(counts(res.facets!.cities)).toEqual({ YAOUNDE: 19, DOUALA: 18 });
+
+      // A chosen shop is always listed, even past the 30.
+      const chosen = await find({ q: 'ombelline', store: `${PREFIX}cap-31` });
+      expect(chosen.facets!.stores).toHaveLength(31);
+      expect(chosen.facets!.stores.find((s) => s.slug === `${PREFIX}cap-31`)).toEqual({ slug: `${PREFIX}cap-31`, name: 'Cap 31', count: 1 });
+      expect(counts(chosen.facets!.cities)).toEqual({ YAOUNDE: 0, DOUALA: 1 });
+      // A shop with no copy here, chosen: listed at 0, never counted in the total.
+      const empty = await find({ q: 'ombelline', store: yaounde.slug });
+      expect(empty.facets!.stores.find((s) => s.slug === yaounde.slug)).toEqual({ slug: yaounde.slug, name: 'Filtre Yaoundé', count: 0 });
+      expect(empty.facets!.storesTotal).toBe(32);
+    });
+
+    it('the contract states the shop slug\'s pattern and the shop facet\'s cap (review 06-02, P3-6, P2-2)', () => {
+      const document = buildOpenApiDocument(app) as {
+        paths: Record<string, { get: { parameters: Array<{ name: string; schema: { pattern?: string } }> } }>;
+        components: { schemas: Record<string, { required?: string[]; properties: Record<string, unknown> }> };
+      };
+      const store = document.paths['/v1/search']!.get.parameters.find((p) => p.name === 'store');
+      expect(store?.schema.pattern).toBe('^[a-z0-9-]+$');
+      expect(document.components.schemas.SearchFacetsDto!.required).toContain('storesTotal');
+    });
+
+    it('price bounds at the edges (review 06-02, P3-2)', async () => {
+      // Both bounds inclusive: a minimum equal to the maximum keeps that price.
+      expect((await find({ q: 'zephyrin filtre', priceMin: 2500, priceMax: 2500 })).items.map((i) => i.priceXaf)).toEqual([2500]);
+      // A minimum alone, a maximum alone, and the highest maximum there is.
+      expect((await find({ q: 'zephyrin filtre', priceMin: 3000, sort: 'price-asc' })).items.map((i) => i.priceXaf)).toEqual([3000, 3500, 4000]);
+      expect((await find({ q: 'zephyrin filtre', priceMax: 1500 })).items.map((i) => i.priceXaf)).toEqual([1500]);
+      expect((await find({ q: 'zephyrin filtre', priceMax: 100_000_000 })).total).toBe(6);
+      expect((await refusal({ q: 'zephyrin filtre', priceMax: 100_000_001 })).code).toBe('INVALID_FILTER');
+      // A price given twice: refused, and the message says why (P3-9).
+      const twice = await refusal({ q: 'zephyrin filtre', priceMin: ['1000', '2000'] });
+      expect(twice).toMatchObject({ code: 'INVALID_FILTER', message: expect.stringMatching(/une seule fois/) });
+    });
+
+    it('unknown condition and inverted price range refused', async () => {
+      for (const query of [
+        { q: 'oyono', condition: 'MINT' },
+        { q: 'oyono', condition: ['NEW', 'MINT'] },
+        { condition: 'MINT' },
+        { q: 'oyono', priceMin: 5000, priceMax: 1000 },
+        { q: 'oyono', priceMax: 'trois mille' },
+        { q: 'oyono', rayon: 'POESIE' },
+        { q: 'oyono', sort: 'price' },
+        { q: 'oyono', city: ['YAOUNDE', 'DOUALA'] },
+      ]) {
+        const error = await refusal(query);
+        expect(error.code, JSON.stringify(query)).toBe('INVALID_FILTER');
+        expect(error.message, JSON.stringify(query)).toMatch(/filtre|prix/);
+      }
+      // A bracketed field is not read as an object: it is an unknown field.
+      expect((await refusal({ q: 'oyono', 'store[slug]': 'page-237' })).code).toBe('VALIDATION_FAILED');
+    });
+
+    it('price-asc across pages', async () => {
+      const shop = await store('Tri Prix');
+      const book = await prisma.book.create({ data: { slug: `${PREFIX}tri`, title: 'Quenouille Triée', author: 'Auteur Tri' } });
+      // 30 copies, prices out of order and some equal (the listing id breaks those ties).
+      await prisma.listing.createMany({
+        data: Array.from({ length: 30 }, (_, i) => ({
+          bookId: book.id,
+          storeId: shop.id,
+          priceXaf: 1000 + ((i * 7) % 13) * 250,
+          condition: 'GOOD' as const,
+          quantity: 1,
+          // Ten publication times, three copies each: ties across the page boundary (review 06-02, P3-3).
+          createdAt: new Date(Date.UTC(2026, 10, 1, 0, Math.floor(((i * 11) % 30) / 3))),
+        })),
+      });
+      const all = async (sort: string) => {
+        const first = await find({ q: 'quenouille', sort });
+        expect(first.items).toHaveLength(24);
+        expect(first.facets).not.toBeNull();
+        const second = (await request(app.getHttpServer()).get('/v1/search').query({ q: 'quenouille', sort, after: first.next! }).expect(200)).body as Results;
+        expect(second).toMatchObject({ page: 2, next: null });
+        // Facets are the address's: a continued page does not count them again.
+        expect(second.facets).toBeNull();
+        const items = [...first.items, ...second.items];
+        expect(new Set(items.map((i) => i.listingId)).size).toBe(30);
+        return items;
+      };
+      const ascending = (await all('price-asc')).map((i) => i.priceXaf);
+      expect(ascending).toEqual([...ascending].sort((x, y) => x - y));
+      const descending = (await all('price-desc')).map((i) => i.priceXaf);
+      expect(descending).toEqual([...descending].sort((x, y) => y - x));
+      const newest = await all('newest');
+      const created = await prisma.listing.findMany({ where: { bookId: book.id }, select: { id: true, createdAt: true } });
+      const at = new Map(created.map((l) => [l.id, l.createdAt.getTime()]));
+      const times = newest.map((i) => at.get(i.listingId)!);
+      expect(times).toEqual([...times].sort((x, y) => y - x));
+      // Within a publication time, the listing id ascending: the order the cursor continues.
+      const keys = newest.map((i) => [at.get(i.listingId)!, i.listingId] as const);
+      expect(keys).toEqual([...keys].sort((x, y) => y[0] - x[0] || (x[1] < y[1] ? -1 : 1)));
+
+      // A continued page keeps the filters (review 06-02, P3-2): 27 copies from 1 250 F, in two pages.
+      const fromPrice = await find({ q: 'quenouille', sort: 'price-asc', priceMin: 1250 });
+      expect(fromPrice).toMatchObject({ total: 27 });
+      const rest = await find({ q: 'quenouille', sort: 'price-asc', priceMin: 1250, after: fromPrice.next! });
+      expect(rest.items).toHaveLength(3);
+      const filteredPrices = [...fromPrice.items, ...rest.items].map((i) => i.priceXaf);
+      expect(filteredPrices.every((p) => p >= 1250)).toBe(true);
+      expect(filteredPrices).toEqual([...filteredPrices].sort((x, y) => x - y));
+
+      // A cursor belongs to its search: under other filters or other words it is refused (P3-4).
+      expect((await refusal({ q: 'quenouille', sort: 'price-asc', priceMin: 2000, after: fromPrice.next! })).code).toBe('INVALID_CURSOR');
+      expect((await refusal({ q: 'quenouille', sort: 'price-asc', after: fromPrice.next! })).code).toBe('INVALID_CURSOR');
+      expect((await refusal({ q: 'quenouille triee', sort: 'price-asc', priceMin: 1250, after: fromPrice.next! })).code).toBe('INVALID_CURSOR');
+      // The same search in other case or accents is the same search.
+      expect((await find({ q: 'QUENOUILLE', sort: 'price-asc', priceMin: 1250, after: fromPrice.next! })).items).toHaveLength(3);
+
+      // A cursor continues the order it was made for, never another one.
+      const first = await find({ q: 'quenouille', sort: 'price-asc' });
+      const mixed = await refusal({ q: 'quenouille', sort: 'price-desc', after: first.next! });
+      expect(mixed.code).toBe('INVALID_CURSOR');
+      expect((await refusal({ q: 'quenouille', after: first.next! })).code).toBe('INVALID_CURSOR');
+    });
   });
 
   describe('GET /v1/search/suggest', () => {

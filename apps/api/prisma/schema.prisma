@@ -14,6 +14,8 @@ model Store {
   slug      String    @unique
   name      String
   district  String
+  /// The shop's city (story 06-02): the search's « Ville » filter. Yaoundé for every shop before it.
+  city      City      @default(YAOUNDE)
   listings  Listing[]
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -26,11 +28,24 @@ model Book {
   title     String
   author    String
   isbn      String?   @unique
-  /// Title, author and ISBN digits, normalised: a column Postgres generates and stores
-  /// (migration 20261129120000_book_search). Never written by the app; search reads it.
-  searchText String? @default(dbgenerated("binah_book_search_text(title, author, isbn)")) @ignore
+  /// One of a fixed list (decision of 01/12/2026), one per book; admin-editable in epic 10.
+  rayon     Rayon     @default(ROMANS)
+  /// ISO 639-1, two lower-case letters (CHECK Book_language_iso).
+  language  String    @default("fr")
+  /// The book reference the boards show (story 06-02): bounded by CHECK constraints.
+  publisher     String?
+  publishedYear Int?
+  format        BookFormat?
+  pages         Int?
+  /// Plain text, at most 1 200 characters (CHECK Book_summary_length).
+  summary       String?
+  /// Title, author, publisher and ISBN digits, normalised: a column Postgres generates and stores
+  /// (migrations 20261129120000_book_search, 20261201120000_catalogue_reference). Never written by the app; search reads it.
+  searchText String? @default(dbgenerated("binah_book_search_text(title, author, publisher, isbn)")) @ignore
   /// The title alone, normalised the same way (generated, stored); ranks title matches.
   searchTitle String? @default(dbgenerated("binah_normalise(title)")) @ignore
+  /// The author alone, normalised the same way (generated, stored); ranks author matches, names the live search's authors.
+  searchAuthor String? @default(dbgenerated("binah_normalise(author)")) @ignore
   listings  Listing[]
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -38,11 +53,35 @@ model Book {
   @@index([searchText(ops: raw("gin_trgm_ops"))], type: Gin, map: "Book_searchText_idx")
 }
 
+/// The rayons of board Recherche (decision of 01/12/2026). « En anglais » is the language filter, not a rayon.
+enum Rayon {
+  ROMANS
+  SCOLAIRE
+  JEUNESSE
+  BUSINESS
+  BD_MANGAS
+  RELIGION
+  ESSAIS
+}
+
+enum BookFormat {
+  BROCHE
+  POCHE
+  RELIE
+}
+
+enum City {
+  YAOUNDE
+  DOUALA
+}
+
+/// The five conditions of the technical brief §5.4 (story 06-02; epic 01's FAIR became ACCEPTABLE).
 enum BookCondition {
   NEW
   LIKE_NEW
+  VERY_GOOD
   GOOD
-  FAIR
+  ACCEPTABLE
 }
 
 /// L'annonce d'une boutique pour un livre : son prix, son état, son stock.

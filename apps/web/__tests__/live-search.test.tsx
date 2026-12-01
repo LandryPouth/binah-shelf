@@ -91,7 +91,7 @@ describe("the live search in the bar at 1440 px", () => {
     expect(screen.getByRole("status")).toHaveTextContent("37 résultats pour « mongo »");
 
     // N is the results page's count: the API answers both from the same matches (search e2e).
-    searchListings.mockResolvedValue({ query: "mongo", page: 1, pageSize: 24, total: 37, books: 12, shops: 5, next: "x", items });
+    searchListings.mockResolvedValue({ query: "mongo", page: 1, pageSize: 24, total: 37, books: 12, shops: 5, next: "x", items, facets: null });
     render(withIntl(await SearchPage({ searchParams: Promise.resolve({ q: "mongo" }) })));
     expect(screen.getByText("37 exemplaires · 5 boutiques")).toBeInTheDocument();
   });

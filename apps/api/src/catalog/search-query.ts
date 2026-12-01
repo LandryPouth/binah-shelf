@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import type { SearchFilters } from './search-filters.js';
 /** What a search accepts and how a typed query is read, before any SQL. */
 
 /*
@@ -118,20 +120,54 @@ export function oneEditPatterns(word: string): string[] {
 }
 
 /**
+ * The search a cursor belongs to (review 06-02, P3-4): a short hash of the words as matched
+ * (an ISBN's digits, or the normalised words) and the filters, the conditions in a fixed
+ * order. A cursor carries it, and one sent back under other words or filters is refused
+ * (`INVALID_CURSOR`) instead of continuing from a place in another list. URL-safe, 8 characters.
+ */
+export function searchScope(query: SearchQuery | null, filters: SearchFilters): string {
+  // Case and accents never change what matches, so they never change the search.
+  const words =
+    query === null ? null : query.kind === 'isbn' ? `isbn:${query.digits}` : query.words.join(' ').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  const { rayon, conditions, priceMin, priceMax, language, city, store } = filters;
+  const key = JSON.stringify([words, rayon, [...conditions].sort(), priceMin, priceMax, language, city, store]);
+  return createHash('sha256').update(key).digest('base64url').slice(0, SCOPE_LENGTH);
+}
+
+const SCOPE_LENGTH = 8;
+const SCOPE = /^[A-Za-z0-9_-]{8}$/;
+
+/** The orders a search can be read in (story 06-02); `relevance` by default. Same list as search-filters.ts. */
+export type CursorSort = 'relevance' | 'price-asc' | 'price-desc' | 'newest';
+const CURSOR_SORTS: readonly CursorSort[] = ['relevance', 'price-asc', 'price-desc', 'newest'];
+
+/**
  * Where a page of results ends, so the next one starts right after it (keyset, review
  * round 3): a copy that sells out between two pages leaves no gap and one that appears
  * leaves no duplicate, which an offset could not promise. The sort key of the page's last
- * copy, plus the page's number (shown, never used to skip). Opaque to the client.
+ * copy in every order (rank, score, price, publication in milliseconds, listing id), the
+ * order it was read in (a cursor never continues another order), plus the page's number
+ * (shown, never used to skip), and the search it belongs to (`scope`, `searchScope`). Opaque
+ * to the client.
  */
-export type SearchCursor = { page: number; rank: number; score: number; priceXaf: number; listingId: string };
+export type SearchCursor = {
+  page: number;
+  sort: CursorSort;
+  rank: number;
+  score: number;
+  priceXaf: number;
+  createdMs: number;
+  listingId: string;
+  scope: string;
+};
 
 /** A cursor is short; anything longer is not one of ours. */
-export const CURSOR_MAX_LENGTH = 200;
+export const CURSOR_MAX_LENGTH = 240;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export function encodeCursor(cursor: SearchCursor): string {
-  const { page, rank, score, priceXaf, listingId } = cursor;
-  return Buffer.from(JSON.stringify([page, rank, score, priceXaf, listingId])).toString('base64url');
+  const { page, sort, rank, score, priceXaf, createdMs, listingId, scope } = cursor;
+  return Buffer.from(JSON.stringify([page, rank, score, priceXaf, listingId, sort, createdMs, scope])).toString('base64url');
 }
 
 /** The cursor a client sent back, checked field by field (it is hostile input); null when it is not one. */
@@ -143,11 +179,14 @@ export function decodeCursor(raw: string): SearchCursor | null {
   } catch {
     return null;
   }
-  if (!Array.isArray(value) || value.length !== 5) return null;
-  const [page, rank, score, priceXaf, listingId] = value as unknown[];
+  if (!Array.isArray(value) || value.length !== 8) return null;
+  const [page, rank, score, priceXaf, listingId, sort, createdMs, scope] = value as unknown[];
   const isInt = (n: unknown, min: number, max: number): n is number => Number.isInteger(n) && (n as number) >= min && (n as number) <= max;
   if (!isInt(page, 1, 1_000_000) || !isInt(rank, 0, 3) || !isInt(priceXaf, 0, 2_147_483_647)) return null;
+  if (!isInt(createdMs, 0, Number.MAX_SAFE_INTEGER)) return null;
   if (typeof score !== 'number' || !Number.isFinite(score) || score < 0 || score > 1) return null;
   if (typeof listingId !== 'string' || !UUID.test(listingId)) return null;
-  return { page, rank, score, priceXaf, listingId };
+  if (typeof sort !== 'string' || !(CURSOR_SORTS as readonly string[]).includes(sort)) return null;
+  if (typeof scope !== 'string' || !SCOPE.test(scope)) return null;
+  return { page, sort: sort as CursorSort, rank, score, priceXaf, createdMs, listingId, scope };
 }

@@ -1,24 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useHtmlFlag } from "../hooks/use-bars.ts";
 import { focusRing } from "../lib/focus.ts";
 import { cn } from "../lib/utils.ts";
 
-/** From this many screens down, the way back up is offered… */
-export const SHOW_FROM = 1.5;
-/** …and it only leaves above this one: the gap keeps it from wavering at the edge. */
-export const HIDE_BELOW = 1;
-
-/**
- * Whether the page is far enough down to offer the way back. It follows the position,
- * never the direction: a control that came and went at each change of direction would
- * flicker.
- */
-export function nextAway(away: boolean, y: number, screen: number): boolean {
-  if (y > screen * SHOW_FROM) return true;
-  if (y < screen * HIDE_BELOW) return false;
-  return away;
-}
+// The rule of « far down » lives with the one scroll state (`useBars`); re-exported for its users.
+export { HIDE_BELOW, nextAway, SHOW_FROM } from "../hooks/use-bars.ts";
 
 /**
  * Back to the top in one glide (a jump when the system asks for less motion), then the
@@ -53,23 +40,8 @@ export function scrollBackToTop() {
  * segment joins this same pill, before the arrow.
  */
 export function BackToTop({ label }: { label: string }) {
-  const [away, setAway] = useState(false);
-  useEffect(() => {
-    let frame = 0;
-    const update = () => {
-      frame = 0;
-      setAway((previous) => nextAway(previous, window.scrollY, window.innerHeight));
-    };
-    const onScroll = () => {
-      if (!frame) frame = requestAnimationFrame(update);
-    };
-    update();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      if (frame) cancelAnimationFrame(frame);
-    };
-  }, []);
+  // Far down, as `useBars` writes it (`data-away`): no scroll listener of its own.
+  const away = useHtmlFlag("data-away");
 
   return (
     <div
@@ -81,6 +53,8 @@ export function BackToTop({ label }: { label: string }) {
         "transition-[translate] duration-300 ease-out motion-reduce:transition-none",
         "max-desktop:[html[data-footer-end]:not(:has([data-slot=tab-bar]:focus-within))_&]:translate-y-[72px]",
         "[body:has([role=dialog][data-state=open])_&]:invisible",
+        // On a phone the search has its own ↑ beside its filter pill (story 06-02): never two.
+        "max-desktop:[body:has([data-slot=search-dock])_&]:hidden",
       )}
     >
       <button

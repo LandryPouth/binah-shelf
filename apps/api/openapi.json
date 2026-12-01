@@ -71,13 +71,106 @@
         "parameters": [
           {
             "name": "q",
-            "required": true,
+            "required": false,
             "in": "query",
-            "description": "Title, author or ISBN; trimmed, 1 to 100 characters",
+            "description": "Title, author, publisher or ISBN; trimmed, 1 to 100 characters. Optional only when a filter is set.",
             "schema": {
               "maxLength": 100,
               "example": "Oyono",
               "type": "string"
+            }
+          },
+          {
+            "name": "rayon",
+            "required": false,
+            "in": "query",
+            "description": "One rayon",
+            "schema": {
+              "$ref": "#/components/schemas/Rayon"
+            }
+          },
+          {
+            "name": "condition",
+            "required": false,
+            "in": "query",
+            "description": "Any of these conditions; repeat the field (`condition=NEW&condition=GOOD`)",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "NEW",
+                  "LIKE_NEW",
+                  "VERY_GOOD",
+                  "GOOD",
+                  "ACCEPTABLE"
+                ]
+              }
+            }
+          },
+          {
+            "name": "priceMin",
+            "required": false,
+            "in": "query",
+            "description": "Whole CFA francs; at most `priceMax`",
+            "schema": {
+              "minimum": 0,
+              "maximum": 100000000,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "priceMax",
+            "required": false,
+            "in": "query",
+            "description": "Whole CFA francs",
+            "schema": {
+              "minimum": 0,
+              "maximum": 100000000,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "language",
+            "required": false,
+            "in": "query",
+            "description": "ISO 639-1",
+            "schema": {
+              "pattern": "^[a-z]{2}$",
+              "example": "en",
+              "type": "string"
+            }
+          },
+          {
+            "name": "city",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/City"
+            }
+          },
+          {
+            "name": "store",
+            "required": false,
+            "in": "query",
+            "description": "A shop's slug; an unknown one leaves no result",
+            "schema": {
+              "maxLength": 120,
+              "pattern": "^[a-z0-9-]+$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "relevance",
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/SearchSort"
+                }
+              ]
             }
           },
           {
@@ -97,7 +190,7 @@
             "in": "query",
             "description": "The `next` of the previous page: continue right after its last copy (the continued list). Not with `page`.",
             "schema": {
-              "maxLength": 200,
+              "maxLength": 240,
               "type": "string"
             }
           }
@@ -114,7 +207,7 @@
             }
           },
           "400": {
-            "description": "`INVALID_QUERY`, `INVALID_CURSOR` (an `after` that is not a `next`, or with `page`), or `VALIDATION_FAILED` for an unknown field or a bad page",
+            "description": "`INVALID_QUERY` (out of bounds, or absent with no filter), `INVALID_FILTER` (an unknown or malformed filter or sort, a minimum price above the maximum), `INVALID_CURSOR` (an `after` that is not a `next`, with `page`, or made for another sort), or `VALIDATION_FAILED` for an unknown field or a bad page",
             "content": {
               "application/json": {
                 "schema": {
@@ -1222,8 +1315,9 @@
         "enum": [
           "NEW",
           "LIKE_NEW",
+          "VERY_GOOD",
           "GOOD",
-          "FAIR"
+          "ACCEPTABLE"
         ]
       },
       "ListingDto": {
@@ -1293,6 +1387,34 @@
           "listing"
         ]
       },
+      "Rayon": {
+        "type": "string",
+        "enum": [
+          "ROMANS",
+          "SCOLAIRE",
+          "JEUNESSE",
+          "BUSINESS",
+          "BD_MANGAS",
+          "RELIGION",
+          "ESSAIS"
+        ]
+      },
+      "City": {
+        "type": "string",
+        "enum": [
+          "YAOUNDE",
+          "DOUALA"
+        ]
+      },
+      "SearchSort": {
+        "type": "string",
+        "enum": [
+          "relevance",
+          "price-asc",
+          "price-desc",
+          "newest"
+        ]
+      },
       "SearchBookDto": {
         "type": "object",
         "properties": {
@@ -1357,12 +1479,129 @@
           "priceXaf"
         ]
       },
+      "SearchFacetCountDto": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "example": "NEW"
+          },
+          "count": {
+            "type": "number",
+            "example": 14
+          }
+        },
+        "required": [
+          "value",
+          "count"
+        ]
+      },
+      "SearchFacetStoreDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "example": "page-237"
+          },
+          "name": {
+            "type": "string",
+            "example": "Page 237"
+          },
+          "count": {
+            "type": "number",
+            "example": 3
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "count"
+        ]
+      },
+      "SearchPriceRangeDto": {
+        "type": "object",
+        "properties": {
+          "min": {
+            "type": "number",
+            "example": 1000
+          },
+          "max": {
+            "type": "number",
+            "example": 6500
+          }
+        },
+        "required": [
+          "min",
+          "max"
+        ]
+      },
+      "SearchFacetsDto": {
+        "type": "object",
+        "properties": {
+          "rayons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchFacetCountDto"
+            }
+          },
+          "conditions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchFacetCountDto"
+            }
+          },
+          "languages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchFacetCountDto"
+            }
+          },
+          "cities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchFacetCountDto"
+            }
+          },
+          "stores": {
+            "description": "At most 30 shops, the most copies first, plus the chosen one (`store`) even when it is not among them",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchFacetStoreDto"
+            }
+          },
+          "storesTotal": {
+            "type": "number",
+            "description": "How many shops have a copy the words match, listed or not: more than `stores` lists when it is capped",
+            "example": 8
+          },
+          "price": {
+            "nullable": true,
+            "description": "null when nothing is left",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SearchPriceRangeDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "rayons",
+          "conditions",
+          "languages",
+          "cities",
+          "stores",
+          "storesTotal",
+          "price"
+        ]
+      },
       "SearchResultsDto": {
         "type": "object",
         "properties": {
           "query": {
             "type": "string",
-            "description": "The query as searched: trimmed, spaces collapsed",
+            "nullable": true,
+            "description": "The query as searched: trimmed, spaces collapsed; null for a filter alone",
             "example": "Oyono"
           },
           "page": {
@@ -1399,6 +1638,16 @@
             "items": {
               "$ref": "#/components/schemas/SearchItemDto"
             }
+          },
+          "facets": {
+            "nullable": true,
+            "description": "For an address (a page number); null on a continued page (`after`)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SearchFacetsDto"
+              }
+            ]
           }
         },
         "required": [
@@ -1409,7 +1658,8 @@
           "books",
           "shops",
           "next",
-          "items"
+          "items",
+          "facets"
         ]
       },
       "SuggestAuthorDto": {

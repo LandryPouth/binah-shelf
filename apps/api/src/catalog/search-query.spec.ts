@@ -1,4 +1,4 @@
-import { decodeCursor, encodeCursor, escapeLike, oneEditAnchors, oneEditPatterns, QUERY_MAX_LENGTH, readSearchQuery, SEARCH_MAX_PAGE, SEARCH_PAGE_SIZE, SUGGEST_MIN_LENGTH } from './search-query.js';
+import { decodeCursor, encodeCursor, searchScope, escapeLike, oneEditAnchors, oneEditPatterns, QUERY_MAX_LENGTH, readSearchQuery, SEARCH_MAX_PAGE, SEARCH_PAGE_SIZE, SUGGEST_MIN_LENGTH } from './search-query.js';
 
 describe('search bounds', () => {
   it('match the ones the web reads (packages/shared)', async () => {
@@ -145,7 +145,16 @@ describe('oneEditPatterns', () => {
 });
 
 describe('search cursor', () => {
-  const cursor = { page: 2, rank: 3, score: 0.4545454680919647, priceXaf: 3500, listingId: '0b9f3c1e-2d4a-4c6b-8e1f-9a7d5c3b1e2f' };
+  const cursor = {
+    page: 2,
+    sort: 'price-asc' as const,
+    rank: 3,
+    score: 0.4545454680919647,
+    priceXaf: 3500,
+    createdMs: 1_764_547_200_123,
+    listingId: '0b9f3c1e-2d4a-4c6b-8e1f-9a7d5c3b1e2f',
+    scope: 'AbCd_-12',
+  };
 
   it('round-trips, the score to the last bit (it is compared for equality)', () => {
     expect(decodeCursor(encodeCursor(cursor))).toEqual(cursor);
@@ -153,20 +162,60 @@ describe('search cursor', () => {
 
   it('refuses anything that is not one of ours', () => {
     const forge = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
+    const id = cursor.listingId;
+    const ms = cursor.createdMs;
     for (const raw of [
       '',
       'not base64!',
-      'a'.repeat(201),
+      'a'.repeat(241),
       forge({ page: 2 }),
       forge([2, 3, 0.5, 3500]),
-      forge([0, 3, 0.5, 3500, cursor.listingId]),
-      forge([2, 4, 0.5, 3500, cursor.listingId]),
-      forge([2, 3, 2, 3500, cursor.listingId]),
-      forge([2, 3, 0.5, -1, cursor.listingId]),
-      forge([2, 3, 0.5, 3500, "x' OR 1=1 --"]),
-      forge([2.5, 3, 0.5, 3500, cursor.listingId]),
+      // The five fields of 06-01's cursor: no order, no publication.
+      forge([2, 3, 0.5, 3500, id]),
+      forge([0, 3, 0.5, 3500, id, 'relevance', ms]),
+      forge([2, 4, 0.5, 3500, id, 'relevance', ms]),
+      forge([2, 3, 2, 3500, id, 'relevance', ms]),
+      forge([2, 3, 0.5, -1, id, 'relevance', ms]),
+      forge([2, 3, 0.5, 3500, "x' OR 1=1 --", 'relevance', ms]),
+      forge([2.5, 3, 0.5, 3500, id, 'relevance', ms]),
+      forge([2, 3, 0.5, 3500, id, 'price', ms]),
+      forge([2, 3, 0.5, 3500, id, 'relevance', -1]),
+      forge([2, 3, 0.5, 3500, id, 'relevance', 1.5]),
+      forge([2, 3, 0.5, 3500, id, 'relevance', '2026-12-01']),
+      // 06-02's first cursor, bound to no search (review 06-02, P3-4).
+      forge([2, 3, 0.5, 3500, id, 'relevance', ms]),
+      forge([2, 3, 0.5, 3500, id, 'relevance', ms, 'short']),
+      forge([2, 3, 0.5, 3500, id, 'relevance', ms, 'AbCd!-12']),
+      forge([2, 3, 0.5, 3500, id, 'relevance', ms, 12345678]),
     ]) {
       expect(decodeCursor(raw), raw).toBeNull();
     }
+  });
+});
+
+describe('search scope (review 06-02, P3-4: a cursor continues the search it was made for)', () => {
+  const none = { rayon: null, conditions: [], priceMin: null, priceMax: null, language: null, city: null, store: null };
+  const query = (text: string) => readSearchQuery(text)!;
+
+  it('is short, URL-safe and the same for the same search, whatever the conditions\' order', () => {
+    const scope = searchScope(query('Oyono'), { ...none, conditions: ['NEW', 'GOOD'] });
+    expect(scope).toMatch(/^[A-Za-z0-9_-]{8}$/);
+    expect(searchScope(query('  oyono '), { ...none, conditions: ['GOOD', 'NEW'] })).toBe(scope);
+  });
+
+  it('differs for other words, another filter, or no words', () => {
+    const base = searchScope(query('oyono'), none);
+    const others = [
+      searchScope(query('beti'), none),
+      searchScope(null, none),
+      searchScope(query('oyono'), { ...none, priceMin: 1000 }),
+      searchScope(query('oyono'), { ...none, priceMax: 1000 }),
+      searchScope(query('oyono'), { ...none, rayon: 'ROMANS' }),
+      searchScope(query('oyono'), { ...none, conditions: ['NEW'] }),
+      searchScope(query('oyono'), { ...none, language: 'en' }),
+      searchScope(query('oyono'), { ...none, city: 'DOUALA' }),
+      searchScope(query('oyono'), { ...none, store: 'page-237' }),
+    ];
+    expect(new Set([base, ...others]).size).toBe(others.length + 1);
   });
 });

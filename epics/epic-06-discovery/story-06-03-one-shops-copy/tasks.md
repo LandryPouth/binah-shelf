@@ -7,7 +7,7 @@ planned
 ## Pre-Implementation
 
 - [ ] Read `RULES.md`, this story's `spec.md` and `plan.md`, boards Livre, Livre-mobile, Livre-exemplaire-mobile
-- [ ] Confirm the two `Assumption (unconfirmed):` lines (purchase bar, alerts and requests) with the human
+- [x] Confirm the two assumptions (purchase bar, alerts and requests) with the human — confirmed 01/12/2026
 
 ## Implementation
 

@@ -16,8 +16,9 @@
     "conditions": {
       "NEW": "Neuf",
       "LIKE_NEW": "Comme neuf",
+      "VERY_GOOD": "Très bon état",
       "GOOD": "Bon état",
-      "FAIR": "État correct"
+      "ACCEPTABLE": "Acceptable"
     }
   },
   "nav": {
@@ -243,7 +244,6 @@
     }
   },
   "search": {
-    "eyebrow": "Catalogue · livres en stock",
     "title": "Résultats pour <q>« {query} »</q>",
     "count": "<strong>{books, plural, one {# livre} other {# livres}}</strong> · {total, plural, one {# exemplaire} other {# exemplaires}} dans {shops, plural, one {# boutique} other {# boutiques}}",
     "countMobile": "{total, plural, one {# exemplaire} other {# exemplaires}} · {shops, plural, one {# boutique} other {# boutiques}}",
@@ -281,6 +281,83 @@
     },
     "idle": {
       "title": "Chercher"
+    },
+    "titleFiltered": "Livres en stock",
+    "filters": {
+      "rayons": "Rayons",
+      "all": "Tout",
+      "rayonCount": "{count, plural, =0 {aucun exemplaire} one {# exemplaire} other {# exemplaires}}",
+      "rayonNames": {
+        "ROMANS": "Romans",
+        "SCOLAIRE": "Scolaire",
+        "JEUNESSE": "Jeunesse",
+        "BUSINESS": "Business & développement personnel",
+        "BD_MANGAS": "BD & mangas",
+        "RELIGION": "Religion",
+        "ESSAIS": "Essais & documents"
+      },
+      "rayonChips": {
+        "ROMANS": "Romans",
+        "SCOLAIRE": "Scolaire",
+        "JEUNESSE": "Jeunesse",
+        "BUSINESS": "Business",
+        "BD_MANGAS": "BD & mangas",
+        "RELIGION": "Religion",
+        "ESSAIS": "Essais"
+      },
+      "openLabel": "Filtres{hasQuery, select, yes { de « {q} »} other {}}, {count, plural, =0 {aucun actif} one {# actif : {labels}} other {# actifs : {labels}}}. Tri : {sort}",
+      "title": "Filtres",
+      "clearAll": "Tout effacer",
+      "clear": "Effacer",
+      "clearFamily": "Effacer le filtre {family}",
+      "close": "Fermer",
+      "show": "Voir {count, plural, =0 {aucun exemplaire} one {# exemplaire} other {# exemplaires}}",
+      "counting": "Calcul du nombre d’exemplaires…",
+      "countFailed": "Voir les exemplaires",
+      "condition": "État",
+      "acceptableHint": "· défauts décrits",
+      "price": "Prix",
+      "priceMin": "Prix minimum",
+      "priceMax": "Prix maximum",
+      "priceBetween": "{min} à {max} F",
+      "priceFrom": "À partir de {min} F",
+      "priceUpTo": "Jusqu’à {max} F",
+      "language": "Langue",
+      "languages": {
+        "fr": "Français",
+        "en": "Anglais"
+      },
+      "city": "Ville",
+      "cities": {
+        "YAOUNDE": "Yaoundé",
+        "DOUALA": "Douala"
+      },
+      "store": "Boutique",
+      "sort": "Trier",
+      "sortLabel": "Trier : {sort}",
+      "sorts": {
+        "relevance": "pertinence",
+        "price-asc": "prix croissant",
+        "price-desc": "prix décroissant",
+        "newest": "nouveautés"
+      },
+      "active": "Filtres actifs",
+      "remove": "Retirer le filtre {label}",
+      "showMore": "Voir plus ({count})",
+      "showLess": "Voir moins",
+      "empty": {
+        "label": "Aucun résultat",
+        "title": "Aucun exemplaire ne correspond à ces filtres.",
+        "description": "Retirez un filtre ou élargissez le prix : le nombre à côté de chaque choix dit ce qu’il laisse.",
+        "action": "Effacer les filtres"
+      },
+      "summaryQuery": "« {q} »",
+      "summaryNone": "Aucun filtre",
+      "moreActive": "{count, plural, one {# autre filtre actif} other {# autres filtres actifs}}",
+      "more": "+{count}",
+      "storesLimited": "Les {shown} boutiques les mieux fournies, sur {total}",
+      "currencyShort": "F",
+      "countStatus": "{count, plural, =0 {Aucun exemplaire} one {# exemplaire} other {# exemplaires}} avec ces filtres"
     }
   },
   "home": {

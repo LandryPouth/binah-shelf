@@ -3,7 +3,8 @@ import { ApiError } from '../common/errors/api-error.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { BookCondition } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { copyDetails, cte, inStockCopies } from './in-stock-copies.js';
+import { copyDetails, countsByCity, cte, inStockCopies, shopIdsWhere, topShops } from './in-stock-copies.js';
+import { CITIES, CONDITIONS, RAYONS, type SearchFilters, type SearchSort, STORE_FACET_LIMIT } from './search-filters.js';
 import {
   encodeCursor,
   escapeLike,
@@ -11,17 +12,18 @@ import {
   oneEditPatterns,
   PREFIX_MAX_LENGTH,
   SEARCH_PAGE_SIZE,
+  searchScope,
   SUGGEST_AUTHORS,
   SUGGEST_SIZE,
   type SearchCursor,
   type SearchQuery,
 } from './search-query.js';
-import type { SearchItemDto, SearchResultsDto, SuggestResultsDto } from './search.dto.js';
+import type { SearchFacetCountDto, SearchFacetsDto, SearchItemDto, SearchResultsDto, SuggestResultsDto } from './search.dto.js';
 
 /**
- * What a book is searched by: title, author and ISBN digits, normalised. A column Postgres
- * generates and stores on every write (migration 20261129120000_book_search), so a search
- * reads it instead of normalising every book again.
+ * What a book is searched by: title, author, publisher and ISBN digits, normalised. A column
+ * Postgres generates and stores on every write (migrations 20261129120000_book_search,
+ * 20261201120000_catalogue_reference), so a search reads it instead of normalising every book again.
  */
 const SEARCH_TEXT = Prisma.sql`b."searchText"`;
 
@@ -104,7 +106,9 @@ function wordMatches(word: string): Prisma.Sql {
   return Prisma.sql`(${anyOf(anchors.map((anchor) => `%${anchor}%`))} AND ${anyOf(patterns)})`;
 }
 
-function matches(query: SearchQuery, normalised: Normalised): Prisma.Sql {
+/** No query (story 06-02: a filter alone): every book. */
+function matches(query: SearchQuery | null, normalised: Normalised): Prisma.Sql {
+  if (query === null) return Prisma.sql`TRUE`;
   if (query.kind === 'isbn')
     return Prisma.sql`${SEARCH_TEXT} LIKE ${`%${query.digits}%`}`;
   const words = normalised.words.filter((word) => word.length > 0);
@@ -113,17 +117,16 @@ function matches(query: SearchQuery, normalised: Normalised): Prisma.Sql {
 }
 
 /**
- * Exact title first, then the query inside the title, then inside the author, then the rest.
- * Read from the stored columns: `searchText` is the normalised title, a space, then the
- * normalised author (and ISBN digits), so what follows the title is the author's part.
+ * Exact title first, then the query inside the title, then inside the author, then the rest
+ * (the publisher, a typo). Read from the stored, normalised columns of the title and author.
  */
-function rank(query: SearchQuery, normalised: Normalised): Prisma.Sql {
-  if (query.kind === 'isbn') return Prisma.sql`0`;
+function rank(query: SearchQuery | null, normalised: Normalised): Prisma.Sql {
+  if (query === null || query.kind === 'isbn') return Prisma.sql`0`;
   const inside = `%${escapeLike(normalised.text)}%`;
   return Prisma.sql`CASE
     WHEN b."searchTitle" = ${normalised.text} THEN 0
     WHEN b."searchTitle" LIKE ${inside} THEN 1
-    WHEN substr(b."searchText", char_length(b."searchTitle") + 2) LIKE ${inside} THEN 2
+    WHEN b."searchAuthor" LIKE ${inside} THEN 2
     ELSE 3 END`;
 }
 
@@ -133,8 +136,8 @@ function rank(query: SearchQuery, normalised: Normalised): Prisma.Sql {
  * query scores 1 anyway, and skipping `word_similarity` there saves most of a broad search's
  * time (review round 2: ~40 % on 6 000 matching books). Reads the rank `ranked` computed once.
  */
-function score(query: SearchQuery, normalised: Normalised): Prisma.Sql {
-  if (query.kind === 'isbn') return Prisma.sql`0::float8`;
+function score(query: SearchQuery | null, normalised: Normalised): Prisma.Sql {
+  if (query === null || query.kind === 'isbn') return Prisma.sql`0::float8`;
   return Prisma.sql`CASE WHEN r."rank" < 3 THEN 1::float8 ELSE word_similarity(${normalised.text}, r."searchText") END`;
 }
 
@@ -142,11 +145,13 @@ type Row = {
   total: number;
   books: number;
   shops: number;
+  facets: FacetRow | null;
   items: Array<{
     rank: number;
     score: number;
     listingId: string;
     priceXaf: number;
+    createdMs: number;
     condition: BookCondition;
     photoUrl: string | null;
     bookSlug: string;
@@ -164,21 +169,43 @@ type SuggestRow = {
   authors: Array<{ name: string; books: number; shops: number }>;
 };
 
-/** The results' order: relevance, then price, then the listing id so the order is total. */
-const PAGE_ORDER = Prisma.sql`"rank", "score" DESC, "priceXaf", "listingId"`;
+/** The facets' raw counts, as the statement answers them (assembled by `toFacets`). */
+type FacetRow = {
+  values: Array<{ family: 'rayon' | 'condition' | 'language'; value: string; count: number }> | null;
+  cities: Array<{ city: string; count: number }> | null;
+  shops: Array<{ slug: string; name: string; count: number }> | null;
+  storesTotal: number;
+  priceMin: number | null;
+  priceMax: number | null;
+};
+
+/**
+ * The results' order, each made total by the listing id: relevance (rank, closeness, then
+ * price), price up or down, or the newest publication first. Read from `prefix` (`p.`) or
+ * unqualified. A fixed text per sort, never a value.
+ */
+function pageOrder(sort: SearchSort, prefix: '' | 'p.' = ''): Prisma.Sql {
+  const keys: Record<SearchSort, string[]> = {
+    relevance: ['"rank"', '"score" DESC', '"priceXaf"'],
+    'price-asc': ['"priceXaf"'],
+    'price-desc': ['"priceXaf" DESC'],
+    newest: ['"createdAt" DESC'],
+  };
+  return Prisma.raw([...keys[sort], '"listingId"'].map((key) => `${prefix}${key}`).join(', '));
+}
 
 /**
  * The copies of the CTE `page` (from `matches`) read in full, in the page order, as one
  * JSON array (`[]` when empty). Only the page's copies are read in full.
  */
-function pageItems(): Prisma.Sql {
+function pageItems(sort: SearchSort): Prisma.Sql {
   return Prisma.sql`COALESCE((
             SELECT json_agg(json_build_object(
                 'rank', p."rank", 'score', p."score",
-                'listingId', p."listingId", 'priceXaf', p."priceXaf", 'condition', d."condition",
+                'listingId', p."listingId", 'priceXaf', p."priceXaf", 'createdMs', (extract(epoch FROM p."createdAt") * 1000)::bigint, 'condition', d."condition",
                 'photoUrl', d."photoUrl", 'bookSlug', b."slug", 'title', b."title", 'author', b."author",
                 'storeSlug', d."storeSlug", 'storeName', d."storeName", 'district', d."district")
-              ORDER BY p."rank", p."score" DESC, p."priceXaf", p."listingId")
+              ORDER BY ${pageOrder(sort, 'p.')})
             FROM page p
             JOIN "Book" b ON b."id" = p."bookId"
             JOIN (${copyDetails(cte('page'))}) d ON d."listingId" = p."listingId"
@@ -197,15 +224,11 @@ function toItem(item: Row['items'][number]): SearchItemDto {
 }
 
 /**
- * The book's author, normalised: the part of `searchText` after the title, without the
- * ISBN's digits that close it when the book has one (review 06-05: « 978 » made random
- * author rows). The digits are one word of their own, the last; plain string functions,
- * no regexp, no normalising again.
+ * The book's author, normalised: a stored column of its own (migration 20261201120000), so
+ * neither the ISBN's digits (review 06-05: « 978 » made random author rows) nor the publisher
+ * ever make an author row.
  */
-const AUTHOR_TEXT = Prisma.sql`(CASE WHEN b."isbn" IS NULL
-    THEN substr(b."searchText", char_length(b."searchTitle") + 2)
-    ELSE left(substr(b."searchText", char_length(b."searchTitle") + 2), -strpos(reverse(b."searchText"), ' '))
-  END)`;
+const AUTHOR_TEXT = Prisma.sql`b."searchAuthor"`;
 
 /**
  * The book's author (read from `b`) holds every word of the query, the way a word matches
@@ -228,6 +251,98 @@ function authorMatches(query: SearchQuery, normalised: Normalised): Prisma.Sql {
   );
 }
 
+/** A family of filters: each facet is counted with every family applied but its own. */
+type Family = 'rayon' | 'condition' | 'price' | 'language' | 'city' | 'store';
+
+/** Each active filter as a condition on the columns of `matches` (unqualified); bound parameters only. */
+function filterConditions(filters: SearchFilters): Array<[Family, Prisma.Sql]> {
+  const { rayon, conditions, priceMin, priceMax, language, city, store } = filters;
+  const list: Array<[Family, Prisma.Sql]> = [];
+  if (rayon !== null) list.push(['rayon', Prisma.sql`"rayon"::text = ${rayon}`]);
+  if (conditions.length > 0) list.push(['condition', Prisma.sql`"condition"::text = ANY(${conditions}::text[])`]);
+  if (priceMin !== null || priceMax !== null)
+    list.push(['price', Prisma.sql`"priceXaf" BETWEEN ${priceMin ?? 0} AND ${priceMax ?? 2_147_483_647}`]);
+  if (language !== null) list.push(['language', Prisma.sql`"language" = ${language}`]);
+  if (city !== null) list.push(['city', Prisma.sql`"storeId" IN (${shopIdsWhere({ city, slug: null })})`]);
+  if (store !== null) list.push(['store', Prisma.sql`"storeId" IN (${shopIdsWhere({ city: null, slug: store })})`]);
+  return list;
+}
+
+/** Every active filter but `except`'s, AND-ed (`TRUE` when none). */
+function allBut(conditions: Array<[Family, Prisma.Sql]>, except?: Family): Prisma.Sql {
+  const kept = conditions.filter(([family]) => family !== except).map(([, sql]) => sql);
+  return kept.length ? Prisma.join(kept, ' AND ') : Prisma.sql`TRUE`;
+}
+
+/**
+ * The facets' CTEs over `matches` (every copy in stock the words match, no filter), in ONE
+ * scan (grouping sets, review of the p95: five scans cost 112 ms on 20 000 books): per rayon,
+ * condition and language, per shop (for the city and shop families), and the price range,
+ * each counted with the other families' filters (`count(*) FILTER`), so a value the other
+ * filters leave at 0 is still listed.
+ */
+function facetCtes(conditions: Array<[Family, Prisma.Sql]>, selectedStore: string | null): Prisma.Sql {
+  const counted = (family: Family) => Prisma.sql`count(*) FILTER (WHERE ${allBut(conditions, family)})::int`;
+  const priced = allBut(conditions, 'price');
+  return Prisma.sql`,
+        facet_rows AS (
+          SELECT "rayon"::text AS "rayon", "condition"::text AS "condition", "language", "storeId",
+                 GROUPING("rayon", "condition", "language", "storeId") AS "set",
+                 ${counted('rayon')} AS "forRayon", ${counted('condition')} AS "forCondition",
+                 ${counted('language')} AS "forLanguage", ${counted('city')} AS "forCity", ${counted('store')} AS "forStore",
+                 min("priceXaf") FILTER (WHERE ${priced}) AS "priceMin", max("priceXaf") FILTER (WHERE ${priced}) AS "priceMax"
+          FROM matches
+          GROUP BY GROUPING SETS (("rayon"), ("condition"), ("language"), ("storeId"), ())
+        ),
+        -- GROUPING(...) is a bit mask, 1 for each column NOT grouped (rayon 8, condition 4, language 2, storeId 1).
+        facet_values AS (
+          SELECT 'rayon' AS "family", "rayon" AS "value", "forRayon" AS "count" FROM facet_rows WHERE "set" = 7
+          UNION ALL SELECT 'condition', "condition", "forCondition" FROM facet_rows WHERE "set" = 11
+          UNION ALL SELECT 'language', "language", "forLanguage" FROM facet_rows WHERE "set" = 13
+        ),
+        by_store AS (SELECT "storeId", "forCity", "forStore" FROM facet_rows WHERE "set" = 14),
+        -- Cities summed in SQL from every shop, so the shop list's cap never changes them (review 06-02, P2-2).
+        for_city AS (SELECT "storeId", "forCity" AS "count" FROM by_store),
+        for_store AS (SELECT "storeId", "forStore" AS "count" FROM by_store),
+        facet_cities AS (${countsByCity(cte('for_city'))}),
+        facet_shops AS (${topShops(cte('for_store'), STORE_FACET_LIMIT, selectedStore)}),
+        facet_price AS (SELECT "priceMin" AS "min", "priceMax" AS "max" FROM facet_rows WHERE "set" = 15)`;
+}
+
+const FACETS_JSON = Prisma.sql`json_build_object(
+          'values', (SELECT json_agg(v) FROM facet_values v),
+          'cities', (SELECT json_agg(c) FROM facet_cities c),
+          'shops', (SELECT json_agg(f) FROM facet_shops f),
+          'storesTotal', (SELECT count(*)::int FROM by_store),
+          'priceMin', (SELECT "min" FROM facet_price), 'priceMax', (SELECT "max" FROM facet_price))`;
+
+/** Every value of a fixed list, in its order, with its count (0 when no copy has it). */
+function fixed(list: readonly string[], counts: Map<string, number>): SearchFacetCountDto[] {
+  return list.map((value) => ({ value, count: counts.get(value) ?? 0 }));
+}
+
+const byCountThen = <T extends { count: number }>(name: (item: T) => string) => (a: T, b: T) =>
+  b.count - a.count || name(a).localeCompare(name(b), 'fr');
+
+function toFacets(row: FacetRow, filters: SearchFilters): SearchFacetsDto {
+  const values = row.values ?? [];
+  const of = (family: string) => new Map(values.filter((v) => v.family === family).map((v) => [v.value, v.count]));
+  const languages = of('language');
+  if (filters.language !== null && !languages.has(filters.language)) languages.set(filters.language, 0);
+  const cities = new Map((row.cities ?? []).map(({ city, count }) => [city, count]));
+  return {
+    rayons: fixed(RAYONS, of('rayon')),
+    conditions: fixed(CONDITIONS, of('condition')),
+    languages: [...languages].map(([value, count]) => ({ value, count })).sort(byCountThen((l) => l.value)),
+    cities: fixed(CITIES, cities),
+    stores: (row.shops ?? []).map(({ slug, name, count }) => ({ slug, name, count })).sort(byCountThen((s) => s.name)),
+    storesTotal: row.storesTotal,
+    price: row.priceMin === null || row.priceMax === null ? null : { min: row.priceMin, max: row.priceMax },
+  };
+}
+
+const NO_FILTERS: SearchFilters = { rayon: null, conditions: [], priceMin: null, priceMax: null, language: null, city: null, store: null };
+
 @Injectable()
 export class SearchService {
   /** Overridable by a test, to see a stopped search answer cleanly. */
@@ -238,44 +353,52 @@ export class SearchService {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
-   * The copies in stock that match `query` (rules P3, P5: one item per listing, each
-   * naming its own shop), most relevant first, ties broken by price then listing id so
-   * the order is stable. `from` is a page number (an address, `?page=`) or the cursor of
-   * the previous page (the continued list): after a cursor the page starts right after
-   * that copy, so stock moving between pages leaves no gap. Counts come from the same
-   * filtered set as the page, in the same statement. Every value is a bound parameter;
-   * only this file's SQL is SQL.
+   * The copies in stock that match `query` and `filters` (rules P3, P5: one item per
+   * listing, each naming its own shop), in the `sort` order: most relevant first by default,
+   * ties broken by price then listing id so the order is stable. No `query` (story 06-02):
+   * every book, which the controller allows only with a filter. `from` is a page number (an
+   * address, `?page=`) or the cursor of the previous page (the continued list): after a
+   * cursor the page starts right after that copy, so stock moving between pages leaves no
+   * gap. Counts come from the same filtered set as the page, in the same statement; the
+   * facets too, only for an address (a continued page keeps the first page's). Every value
+   * is a bound parameter; only this file's SQL is SQL.
    */
   async search(
-    query: SearchQuery,
+    query: SearchQuery | null,
     from: number | SearchCursor,
+    options: { filters?: SearchFilters; sort?: SearchSort } = {},
   ): Promise<SearchResultsDto> {
+    const { filters = NO_FILTERS, sort = 'relevance' } = options;
     const page = typeof from === 'number' ? from : from.page + 1;
     const offset = typeof from === 'number' ? (from - 1) * SEARCH_PAGE_SIZE : 0;
     const after =
       typeof from === 'number' ? Prisma.sql`TRUE` : afterCursor(from);
+    const withFacets = typeof from === 'number';
+    const conditions = filterConditions(filters);
     const row = await this.inTimeLimit(query, (found) => this.prisma.$queryRaw<Row[]>(Prisma.sql`
         ${found},
+        filtered AS (SELECT * FROM matches WHERE ${allBut(conditions)}),
         counts AS (
           SELECT count(*)::int AS "total",
-                 (SELECT count(*) FROM (SELECT DISTINCT "bookId" FROM matches) d)::int AS "books",
-                 (SELECT count(*) FROM (SELECT DISTINCT "storeId" FROM matches) d)::int AS "shops"
-          FROM matches
+                 (SELECT count(*) FROM (SELECT DISTINCT "bookId" FROM filtered) d)::int AS "books",
+                 (SELECT count(*) FROM (SELECT DISTINCT "storeId" FROM filtered) d)::int AS "shops"
+          FROM filtered
         ),
         page AS (
           -- One more than a page: whether it exists says if there is a next page.
-          SELECT * FROM matches
+          SELECT * FROM filtered
           WHERE ${after}
-          ORDER BY ${PAGE_ORDER}
+          ORDER BY ${pageOrder(sort)}
           LIMIT ${SEARCH_PAGE_SIZE + 1} OFFSET ${offset}
-        )
-        SELECT c."total", c."books", c."shops", ${pageItems()} AS "items"
+        )${withFacets ? facetCtes(conditions, filters.store) : Prisma.empty}
+        SELECT c."total", c."books", c."shops", ${pageItems(sort)} AS "items",
+               ${withFacets ? FACETS_JSON : Prisma.sql`NULL::json`} AS "facets"
         FROM counts c
       `));
     const items = row.items.slice(0, SEARCH_PAGE_SIZE);
     const last = items.at(-1);
     return {
-      query: query.text,
+      query: query?.text ?? null,
       page,
       pageSize: SEARCH_PAGE_SIZE,
       total: row.total,
@@ -285,13 +408,17 @@ export class SearchService {
         row.items.length > SEARCH_PAGE_SIZE && last
           ? encodeCursor({
               page,
+              sort,
               rank: last.rank,
               score: last.score,
               priceXaf: last.priceXaf,
+              createdMs: last.createdMs,
               listingId: last.listingId,
+              scope: searchScope(query, filters),
             })
           : null,
       items: items.map(toItem),
+      facets: row.facets === null ? null : toFacets(row.facets, filters),
     };
   }
 
@@ -306,7 +433,7 @@ export class SearchService {
   async suggest(query: SearchQuery): Promise<SuggestResultsDto> {
     const statement = (found: Prisma.Sql) => this.prisma.$queryRaw<SuggestRow[]>(Prisma.sql`
         ${found},
-        page AS (SELECT * FROM matches ORDER BY ${PAGE_ORDER} LIMIT ${SUGGEST_SIZE}),
+        page AS (SELECT * FROM matches ORDER BY ${pageOrder('relevance')} LIMIT ${SUGGEST_SIZE}),
         authors AS (
           -- The match was decided once per book ("authorMatch"); only its copies are joined back.
           SELECT b."author" AS "name", count(DISTINCT m."bookId")::int AS "books", count(DISTINCT m."storeId")::int AS "shops"
@@ -317,7 +444,7 @@ export class SearchService {
           ORDER BY "books" DESC, "shops" DESC, b."author"
           LIMIT ${SUGGEST_AUTHORS}
         )
-        SELECT (SELECT count(*) FROM matches)::int AS "total", ${pageItems()} AS "items",
+        SELECT (SELECT count(*) FROM matches)::int AS "total", ${pageItems('relevance')} AS "items",
           COALESCE((SELECT json_agg(a ORDER BY a."books" DESC, a."shops" DESC, a."name") FROM authors a), '[]'::json) AS "authors"
       `);
     const row = await this.inTimeLimit(query, statement, { timeoutMs: this.suggestTimeoutMs, authorMatch: true });
@@ -332,26 +459,26 @@ export class SearchService {
    * once per book). A statement Postgres stopped is `SEARCH_TOO_SLOW`.
    */
   private async inTimeLimit<T>(
-    query: SearchQuery,
+    query: SearchQuery | null,
     statement: (found: Prisma.Sql) => Prisma.PrismaPromise<T[]>,
     options: { timeoutMs?: number; authorMatch?: boolean } = {},
   ): Promise<T> {
     const { timeoutMs = this.statementTimeoutMs, authorMatch = false } = options;
     try {
       const normalised = await this.normalise(query);
-      const author = authorMatch ? Prisma.sql`, ${authorMatches(query, normalised)} AS "authorMatch"` : Prisma.empty;
+      const author = authorMatch && query !== null ? Prisma.sql`, ${authorMatches(query, normalised)} AS "authorMatch"` : Prisma.empty;
       const carried = authorMatch ? Prisma.sql`, r."authorMatch"` : Prisma.empty;
       const found = Prisma.sql`
         WITH ranked AS (
           -- Books first, so the text is matched once per book, not once per copy.
-          SELECT b."id", b."searchText", ${rank(query, normalised)} AS "rank"${author}
+          SELECT b."id", b."searchText", b."rayon", b."language", ${rank(query, normalised)} AS "rank"${author}
           FROM "Book" b
           WHERE ${matches(query, normalised)}
         ), found AS (
-          SELECT r."id", r."rank", ${score(query, normalised)} AS "score"${carried} FROM ranked r
+          SELECT r."id", r."rank", r."rayon", r."language", ${score(query, normalised)} AS "score"${carried} FROM ranked r
         ),
-        -- Narrow: ids, price and rank are all that counting and ordering need.
-        matches AS (${inStockCopies(cte('found'), authorMatch ? Prisma.sql`f."rank", f."score", f."authorMatch"` : Prisma.sql`f."rank", f."score"`)})`;
+        -- Narrow: ids, price, rank and the filtered columns are all that counting, filtering and ordering need.
+        matches AS (${inStockCopies(cte('found'), Prisma.sql`f."rank", f."score", f."rayon", f."language"${authorMatch ? Prisma.sql`, f."authorMatch"` : Prisma.empty}`)})`;
       // The limit and the search in one transaction (`SET LOCAL` lasts until its end), sent as
       // a batch: an interactive transaction doubled the p95 under load (measured, Decisions).
       const [, rows] = await this.prisma.$transaction([
@@ -372,7 +499,8 @@ export class SearchService {
   }
 
   /** One round trip so the words are normalised by the SQL function the index uses, not by a JS copy of it. */
-  private async normalise(query: SearchQuery): Promise<Normalised> {
+  private async normalise(query: SearchQuery | null): Promise<Normalised> {
+    if (query === null) return { text: '', words: [] };
     if (query.kind === 'isbn') return { text: query.text, words: [] };
     const values = [query.text, ...query.words];
     const rows = await this.prisma.$queryRaw<Array<{ normalised: string[] }>>(
@@ -388,7 +516,15 @@ export class SearchService {
  * the order is total (the listing id breaks every tie), so nothing is seen twice or skipped.
  */
 function afterCursor(cursor: SearchCursor): Prisma.Sql {
-  const { rank: r, score: s, priceXaf: p, listingId: id } = cursor;
+  const { sort, rank: r, score: s, priceXaf: p, createdMs: c, listingId: id } = cursor;
+  // The other orders, as pageOrder writes them: one key, then the listing id.
+  if (sort === 'price-asc') return Prisma.sql`("priceXaf", "listingId") > (${p}::int, ${id}::uuid)`;
+  if (sort === 'price-desc') return Prisma.sql`("priceXaf" < ${p}::int OR ("priceXaf" = ${p}::int AND "listingId" > ${id}::uuid))`;
+  if (sort === 'newest') {
+    // `createdAt` is a timestamp(3): the cursor's whole milliseconds give it back exactly.
+    const at = Prisma.sql`('epoch'::timestamp + ${c}::bigint * interval '1 millisecond')`;
+    return Prisma.sql`("createdAt" < ${at} OR ("createdAt" = ${at} AND "listingId" > ${id}::uuid))`;
+  }
   return Prisma.sql`("rank" > ${r}
     OR ("rank" = ${r} AND ("score" < ${s}::float8
       OR ("score" = ${s}::float8 AND ("priceXaf", "listingId") > (${p}::int, ${id}::uuid)))))`;

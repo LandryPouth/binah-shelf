@@ -30,3 +30,35 @@ export function suggestQueryText(raw: string | null | undefined): string | null 
   const text = searchQueryText(raw);
   return text !== null && text.length >= SEARCH_RULES.suggestMin ? text : null;
 }
+
+/**
+ * The search's filters and sorts (story 06-02), one source for the web that builds the address
+ * and the API that refuses anything else (`INVALID_FILTER`; the API's build does not compile
+ * this package, its search-filters.spec.ts checks they agree). Keys, never labels: the French
+ * names live in the web's messages.
+ */
+export const SEARCH_FILTERS = {
+  /** The rayons of board Recherche, in its order (decision of 01/12/2026): one per book. */
+  rayons: ['ROMANS', 'SCOLAIRE', 'JEUNESSE', 'BUSINESS', 'BD_MANGAS', 'RELIGION', 'ESSAIS'],
+  /** The five conditions of the technical brief §5.4, best first. */
+  conditions: ['NEW', 'LIKE_NEW', 'VERY_GOOD', 'GOOD', 'ACCEPTABLE'],
+  cities: ['YAOUNDE', 'DOUALA'],
+  /** `relevance` is the default, never written in an address. */
+  sorts: ['relevance', 'price-asc', 'price-desc', 'newest'],
+  /** A price bound, in whole CFA francs: 0 to this. */
+  priceMax: 100_000_000,
+  /** A shop's slug, as the address carries it. */
+  storeMaxLength: 120,
+  /** The shop facet lists at most this many shops (the most copies first), plus the chosen one. */
+  storeFacetLimit: 30,
+} as const;
+
+export type Rayon = (typeof SEARCH_FILTERS.rayons)[number];
+export type BookConditionKey = (typeof SEARCH_FILTERS.conditions)[number];
+export type City = (typeof SEARCH_FILTERS.cities)[number];
+export type SearchSort = (typeof SEARCH_FILTERS.sorts)[number];
+
+/** A language as the API accepts it: ISO 639-1, two lower-case letters. */
+export const LANGUAGE_PATTERN = /^[a-z]{2}$/;
+/** A shop's slug: lower-case letters, digits and hyphens. */
+export const STORE_SLUG_PATTERN = /^[a-z0-9-]+$/;

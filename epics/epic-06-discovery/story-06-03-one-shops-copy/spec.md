@@ -26,9 +26,9 @@ The reader opens a card and sees that shop's copy, and only it: its price, its c
 - The address is canonical: the page always renders with the `listing` the API chose (`router.replace` or a server redirect when it differs).
 - Not shown, for lack of data (vault rule *ui-no-fake-data*): « Boutique vérifiée », the shop's rating and opening hours (epic 03), the delivery delay and modes (epic 07), « 94 % pour vous » (epic 11), the defects note and photo count (epic 04).
 
-Assumption (unconfirmed): before the cart exists (epic 07), the bottom `GlassBar` shows the price and the shop, and **no** « Ajouter au panier » button (no button that does nothing); epic 07 adds it. Question to the human: hide the button until then, or show it disabled with « Bientôt » ?
+Decision (confirmed by the human on 01/12/2026): before the cart exists (epic 07), the bottom `GlassBar` shows the price and the shop, and **no** « Ajouter au panier » button (no button that does nothing); epic 07 adds it.
 
-Assumption (unconfirmed): « Me prévenir s'il revient » (sold out) and « Demander ce livre » (none left) are **not** shown before epic 11, which builds alerts and requests. Question to the human: hide both until then?
+Decision (confirmed by the human on 01/12/2026): « Me prévenir s'il revient » (sold out) and « Demander ce livre » (none left) are hidden until epic 11, which builds alerts and requests; a sold-out copy shows only other shops' copies.
 
 ## Acceptance Criteria
 

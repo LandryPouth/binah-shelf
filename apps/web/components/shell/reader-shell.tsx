@@ -1,4 +1,5 @@
 import { BackToTop } from "@binah/ui/components/back-to-top";
+import { BarsState } from "@binah/ui/hooks/use-bars";
 import { cn } from "@binah/ui/lib/utils";
 import { SiteFooter } from "@binah/ui/components/site-footer";
 import { SkipLink } from "@binah/ui/components/skip-link";
@@ -27,9 +28,9 @@ export function ReaderShell({
   return (
     <>
       <SkipLink label={shell("skip")} />
-      <div className={screenColumn}>
+      <div className={cn(screenColumn, bandRoom.column)}>
         <ReaderTopNav user={user} />
-        <main id="contenu" className={cn(pageFrame, heldRoom)}>
+        <main id="contenu" className={cn(pageFrame, heldRoom, bandRoom.page)}>
           {children}
         </main>
       </div>
@@ -64,6 +65,8 @@ export function ReaderShell({
           ]}
         />
       </div>
+      {/* The page's scroll on <html> (scrolled, bars hidden, far down), read by every bar in CSS. */}
+      <BarsState />
       <BackToTop label={shell("backToTop")} />
       <ShellNotices emailUnconfirmed={user !== null && emailUnconfirmed} />
       <ReaderTabBar user={user} />
@@ -83,6 +86,17 @@ const currentYear = () => new Date().getFullYear();
  */
 export const heldRoom =
   "[body:has([data-footer-held])_&]:pb-[calc(160px+env(safe-area-inset-bottom))] desktop:[body:has([data-footer-held])_&]:pb-24";
+
+/**
+ * A page with a full-width band under the nav (the search's results, story 06-02): the band
+ * starts right under the nav on a computer (no top gutter), and its edge-to-edge fill, wider
+ * than the page, is clipped at the screen's edge rather than scrolling sideways (`clip` makes no
+ * scroll box, so the band still sticks).
+ */
+export const bandRoom = {
+  column: "[&:has([data-slot=search-band])]:overflow-x-clip",
+  page: "desktop:[&:has([data-slot=search-band])]:pt-0",
+} as const;
 
 /**
  * The bar and the page of every shell: at least one screen tall, even with nothing in the page,

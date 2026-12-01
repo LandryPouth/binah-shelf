@@ -23,18 +23,18 @@ Among 38 copies of « Oyono », the reader keeps only the used ones in very good
 - Filters « Livraison possible » and « Retrait possible » of the board are **not** shown: delivery modes do not exist before epic 07 (no filter without data).
 - The seed gives every book its rayon, language and the board's details (publisher, year, format, pages, summary) where the boards have them, and spreads the five conditions and both cities.
 
-Assumption (unconfirmed): the rayons are a fixed list in code, the chips of board Recherche: « Romans », « Scolaire », « Jeunesse », « Business & développement personnel », « BD & mangas », « Religion », plus « Essais & documents » for what fits none. One rayon per book. « En anglais » is the language filter, not a rayon. The list becomes editable by the admin in epic 10. Question to the human: is this the list, and is one rayon per book enough?
+Decision (confirmed by the human on 01/12/2026): the rayons are a fixed list in code, the chips of board Recherche — seven sections: « Romans », « Scolaire », « Jeunesse », « Business & développement personnel », « BD & mangas », « Religion », « Essais & documents » (for what fits none). One section (rayon) per book. « En anglais » is a language filter, not a section. The list becomes editable by the admin in epic 10.
 
 ## Acceptance Criteria
 
-- [ ] Given the migration on a database with epic 01's data, when it runs, then every existing book has a rayon and a language, every store a city, every `FAIR` listing is `ACCEPTABLE`, and no row is lost.
-- [ ] Given `q=oyono&condition=VERY_GOOD&condition=GOOD&priceMax=3000`, when searched, then every item is in one of those conditions at 3 000 F or less, and the condition facet still counts every condition for `q=oyono` with the price filter applied.
-- [ ] Given `rayon=SCOLAIRE`, when searched with no `q`, then only school books in stock come back, and `q` remains optional only when a filter is set (no filter and no `q` → 400 `INVALID_QUERY`).
-- [ ] Given `condition=MINT`, or `priceMin=5000&priceMax=1000`, when searched, then the API answers 400 `INVALID_FILTER` with a French message.
-- [ ] Given `sort=price-asc`, when searched, then prices never decrease along the items, across pages.
-- [ ] Given `/search?q=oyono&condition=NEW` reloaded, when rendered at 1440 px, then the État group shows « Neuf » checked with its count and the results match; going back removes the filter.
-- [ ] Given the filter drawer at 390 px, when two conditions are ticked, then the foot button shows the new count before applying, and « Filtres » shows the number of active filters.
-- [ ] Given a filter set with no result, when rendered, then the empty state offers « Effacer les filtres », which returns to the query's results.
+- [x] Given the migration on a database with epic 01's data, when it runs, then every existing book has a rayon and a language, every store a city, every `FAIR` listing is `ACCEPTABLE`, and no row is lost.
+- [x] Given `q=oyono&condition=VERY_GOOD&condition=GOOD&priceMax=3000`, when searched, then every item is in one of those conditions at 3 000 F or less, and the condition facet still counts every condition for `q=oyono` with the price filter applied.
+- [x] Given `rayon=SCOLAIRE`, when searched with no `q`, then only school books in stock come back, and `q` remains optional only when a filter is set (no filter and no `q` → 400 `INVALID_QUERY`).
+- [x] Given `condition=MINT`, or `priceMin=5000&priceMax=1000`, when searched, then the API answers 400 `INVALID_FILTER` with a French message.
+- [x] Given `sort=price-asc`, when searched, then prices never decrease along the items, across pages.
+- [x] Given `/search?q=oyono&condition=NEW` reloaded, when rendered at 1440 px, then the État group shows « Neuf » checked with its count and the results match; going back removes the filter.
+- [x] Given the filter drawer at 390 px, when two conditions are ticked, then the foot button shows the new count before applying, and « Filtres » shows the number of active filters.
+- [x] Given a filter set with no result, when rendered, then the empty state offers « Effacer les filtres », which returns to the query's results.
 
 ## Edge Cases
 

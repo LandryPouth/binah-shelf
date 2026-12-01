@@ -2,7 +2,8 @@ import { Controller, Get, HttpStatus, Query, Res } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import { ApiBadRequestResponse, ApiOkResponse, ApiServiceUnavailableResponse, ApiTags } from '@nestjs/swagger';
 import { ApiError, ApiErrorDto } from '../common/errors/api-error.js';
-import { decodeCursor, QUERY_MAX_LENGTH, readSearchQuery, SUGGEST_MIN_LENGTH } from './search-query.js';
+import { hasFilter, readSearchFilters } from './search-filters.js';
+import { decodeCursor, QUERY_MAX_LENGTH, readSearchQuery, searchScope, SUGGEST_MIN_LENGTH } from './search-query.js';
 import { SearchQueryDto, SearchResultsDto, SuggestQueryDto, SuggestResultsDto } from './search.dto.js';
 import { SearchService } from './search.service.js';
 
@@ -21,22 +22,30 @@ export class SearchController {
   @Get()
   @ApiOkResponse({ type: SearchResultsDto })
   @ApiBadRequestResponse({
-    description: '`INVALID_QUERY`, `INVALID_CURSOR` (an `after` that is not a `next`, or with `page`), or `VALIDATION_FAILED` for an unknown field or a bad page',
+    description:
+      '`INVALID_QUERY` (out of bounds, or absent with no filter), `INVALID_FILTER` (an unknown or malformed filter or sort, a minimum price above the maximum), `INVALID_CURSOR` (an `after` that is not a `next`, with `page`, or made for another sort), or `VALIDATION_FAILED` for an unknown field or a bad page',
     type: ApiErrorDto,
   })
   @ApiServiceUnavailableResponse({ description: '`SEARCH_TOO_SLOW`: the database stopped the search at its time limit', type: ApiErrorDto })
   async search(@Query() params: SearchQueryDto): Promise<SearchResultsDto> {
-    const query = readSearchQuery(params.q);
-    if (!query)
+    const read = readSearchFilters(params);
+    if (!read.ok) throw new ApiError(HttpStatus.BAD_REQUEST, 'INVALID_FILTER', read.message);
+    const { filters, sort } = read;
+    // Words are optional only when a filter narrows the results (« Scolaire » alone); a blank `q` is no words.
+    const blank = params.q === undefined || (typeof params.q === 'string' && params.q.trim() === '');
+    const query = blank ? null : readSearchQuery(params.q);
+    if (blank ? !hasFilter(filters) : query === null)
       throw new ApiError(
         HttpStatus.BAD_REQUEST,
         'INVALID_QUERY',
         `La recherche doit faire entre 1 et ${QUERY_MAX_LENGTH} caractères.`,
       );
-    if (params.after === undefined) return this.searchService.search(query, params.page ?? 1);
+    if (params.after === undefined) return this.searchService.search(query, params.page ?? 1, { filters, sort });
     const cursor = params.page === undefined ? decodeCursor(params.after) : null;
-    if (!cursor) throw new ApiError(HttpStatus.BAD_REQUEST, 'INVALID_CURSOR', 'Cette suite de résultats n’est plus valable : relancez la recherche.');
-    return this.searchService.search(query, cursor);
+    // A cursor continues the order and the search (words, filters) it was made for, never another one.
+    if (!cursor || cursor.sort !== sort || cursor.scope !== searchScope(query, filters))
+      throw new ApiError(HttpStatus.BAD_REQUEST, 'INVALID_CURSOR', 'Cette suite de résultats n’est plus valable : relancez la recherche.');
+    return this.searchService.search(query, cursor, { filters, sort });
   }
 
   /**

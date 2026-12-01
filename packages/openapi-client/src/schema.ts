@@ -467,7 +467,7 @@ export interface components {
             district: string;
         };
         /** @enum {string} */
-        BookCondition: "NEW" | "LIKE_NEW" | "GOOD" | "FAIR";
+        BookCondition: "NEW" | "LIKE_NEW" | "VERY_GOOD" | "GOOD" | "ACCEPTABLE";
         ListingDto: {
             store: components["schemas"]["StoreSummaryDto"];
             /**
@@ -489,6 +489,12 @@ export interface components {
             isbn: string | null;
             listing: components["schemas"]["ListingDto"] | null;
         };
+        /** @enum {string} */
+        Rayon: "ROMANS" | "SCOLAIRE" | "JEUNESSE" | "BUSINESS" | "BD_MANGAS" | "RELIGION" | "ESSAIS";
+        /** @enum {string} */
+        City: "YAOUNDE" | "DOUALA";
+        /** @enum {string} */
+        SearchSort: "relevance" | "price-asc" | "price-desc" | "newest";
         SearchBookDto: {
             /** @example une-vie-de-boy */
             slug: string;
@@ -517,12 +523,47 @@ export interface components {
              */
             priceXaf: number;
         };
+        SearchFacetCountDto: {
+            /** @example NEW */
+            value: string;
+            /** @example 14 */
+            count: number;
+        };
+        SearchFacetStoreDto: {
+            /** @example page-237 */
+            slug: string;
+            /** @example Page 237 */
+            name: string;
+            /** @example 3 */
+            count: number;
+        };
+        SearchPriceRangeDto: {
+            /** @example 1000 */
+            min: number;
+            /** @example 6500 */
+            max: number;
+        };
+        SearchFacetsDto: {
+            rayons: components["schemas"]["SearchFacetCountDto"][];
+            conditions: components["schemas"]["SearchFacetCountDto"][];
+            languages: components["schemas"]["SearchFacetCountDto"][];
+            cities: components["schemas"]["SearchFacetCountDto"][];
+            /** @description At most 30 shops, the most copies first, plus the chosen one (`store`) even when it is not among them */
+            stores: components["schemas"]["SearchFacetStoreDto"][];
+            /**
+             * @description How many shops have a copy the words match, listed or not: more than `stores` lists when it is capped
+             * @example 8
+             */
+            storesTotal: number;
+            /** @description null when nothing is left */
+            price: components["schemas"]["SearchPriceRangeDto"] | null;
+        };
         SearchResultsDto: {
             /**
-             * @description The query as searched: trimmed, spaces collapsed
+             * @description The query as searched: trimmed, spaces collapsed; null for a filter alone
              * @example Oyono
              */
-            query: string;
+            query: string | null;
             /**
              * @description This page's number: the one asked for, or the one after the cursor's
              * @example 1
@@ -548,6 +589,8 @@ export interface components {
             /** @description Pass as `after` for the page that follows; null on the last page */
             next: string | null;
             items: components["schemas"]["SearchItemDto"][];
+            /** @description For an address (a page number); null on a continued page (`after`) */
+            facets: components["schemas"]["SearchFacetsDto"] | null;
         };
         SuggestAuthorDto: {
             /**
@@ -794,9 +837,23 @@ export interface operations {
     };
     SearchController_search: {
         parameters: {
-            query: {
-                /** @description Title, author or ISBN; trimmed, 1 to 100 characters */
-                q: string;
+            query?: {
+                /** @description Title, author, publisher or ISBN; trimmed, 1 to 100 characters. Optional only when a filter is set. */
+                q?: string;
+                /** @description One rayon */
+                rayon?: components["schemas"]["Rayon"];
+                /** @description Any of these conditions; repeat the field (`condition=NEW&condition=GOOD`) */
+                condition?: ("NEW" | "LIKE_NEW" | "VERY_GOOD" | "GOOD" | "ACCEPTABLE")[];
+                /** @description Whole CFA francs; at most `priceMax` */
+                priceMin?: number;
+                /** @description Whole CFA francs */
+                priceMax?: number;
+                /** @description ISO 639-1 */
+                language?: string;
+                city?: components["schemas"]["City"];
+                /** @description A shop's slug; an unknown one leaves no result */
+                store?: string;
+                sort?: components["schemas"]["SearchSort"];
                 page?: number;
                 /** @description The `next` of the previous page: continue right after its last copy (the continued list). Not with `page`. */
                 after?: string;
@@ -815,7 +872,7 @@ export interface operations {
                     "application/json": components["schemas"]["SearchResultsDto"];
                 };
             };
-            /** @description `INVALID_QUERY`, `INVALID_CURSOR` (an `after` that is not a `next`, or with `page`), or `VALIDATION_FAILED` for an unknown field or a bad page */
+            /** @description `INVALID_QUERY` (out of bounds, or absent with no filter), `INVALID_FILTER` (an unknown or malformed filter or sort, a minimum price above the maximum), `INVALID_CURSOR` (an `after` that is not a `next`, with `page`, or made for another sort), or `VALIDATION_FAILED` for an unknown field or a bad page */
             400: {
                 headers: {
                     [name: string]: unknown;

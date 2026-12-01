@@ -5,7 +5,7 @@ import { Button } from "@binah/ui/components/button";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ListingCard } from "@/components/catalog/listing-card";
-import { lastSearchPage, searchListings, searchPageHref } from "@/lib/search";
+import { lastSearchPage, type SearchAddress, searchAddressHref, searchListings, searchPageHref } from "@/lib/search";
 
 /** The next page starts loading about a screen and a half before the reader reaches the grid's end. */
 const PRELOAD_MARGIN = "0px 0px 1400px 0px";
@@ -63,9 +63,10 @@ function writeSaved(saved: Saved) {
  * - Without JavaScript, a `?page=` link (in `<noscript>`) leads to the next page; the way
  *   back is the page's own « ← Résultats précédents ».
  */
-export function SearchListings({ initial }: { initial: SearchResults }) {
+export function SearchListings({ initial, address }: { initial: SearchResults; address: SearchAddress }) {
   const t = useTranslations("search");
-  const key = `${initial.query}|${initial.page}`;
+  // The search with its filters and order (story 06-02): each one its own list.
+  const key = `${searchAddressHref(address)}|${initial.page}`;
   const [pages, setPages] = useState<SearchResults[]>([initial]);
   const [loadingNow, setLoadingNow] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -121,7 +122,7 @@ export function SearchListings({ initial }: { initial: SearchResults }) {
       loading.current = true;
       setLoadingNow(true);
       try {
-        const next = await searchListings(initial.query, { after: last.next }, createApiClient("/api"));
+        const next = await searchListings(address.q, { after: last.next }, createApiClient("/api"), { filters: address });
         focusFrom.current = options?.focusNew ? (list.current?.children.length ?? 0) : null;
         setPages((loaded) => [...loaded, next]);
         setFailed(false);
@@ -134,7 +135,7 @@ export function SearchListings({ initial }: { initial: SearchResults }) {
         setLoadingNow(false);
       }
     },
-    [initial.query, last.next],
+    [address, last.next],
   );
 
   useEffect(() => {
@@ -185,7 +186,7 @@ export function SearchListings({ initial }: { initial: SearchResults }) {
         ref={list}
         aria-label={t("results")}
         aria-busy={loadingNow}
-        className="mt-4 divide-y divide-line desktop:mt-6 desktop:grid desktop:grid-cols-5 desktop:gap-x-6 desktop:gap-y-10 desktop:divide-y-0"
+        className="mt-4 divide-y divide-line desktop:mt-6 desktop:grid desktop:grid-cols-[repeat(auto-fill,minmax(176px,1fr))] desktop:gap-x-6 desktop:gap-y-10 desktop:divide-y-0"
       >
         {items.map((item) => (
           <li key={item.listingId}>
@@ -246,7 +247,7 @@ export function SearchListings({ initial }: { initial: SearchResults }) {
       {initial.page < lastSearchPage(initial) ? (
         <noscript>
           <nav aria-label={t("pages")} className="mt-10 flex justify-end text-sm">
-            <a href={searchPageHref(initial.query, initial.page + 1)}>{t("next")}</a>
+            <a href={searchPageHref(address, initial.page + 1)}>{t("next")}</a>
           </nav>
         </noscript>
       ) : null}

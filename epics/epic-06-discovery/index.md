@@ -47,7 +47,7 @@ s1
 - forbidden: `apps/api/src/catalog` → `shelf`, `identity`
 - forbidden: `apps/web` storing a token or reading the session other than through `lib/session.ts`
 
-approved by:
+approved by: Landry Pouth, 01/12/2026 (Trello, « Décisions epic 06 », point 1)
 
 ## Stories
 
@@ -80,12 +80,4 @@ None: no external service. Copy and product decisions are listed under Readiness
 
 ## Readiness
 
-not ready — blocking items:
-
-1. `## Boundaries`: the new `shelf` module (story 06) needs the human's approval (`approved by:` is empty).
-2. Story 06-02: `Assumption (unconfirmed):` the list of rayons.
-3. Story 06-03: `Assumption (unconfirmed):` what the purchase bar shows before the cart exists (epic 07).
-4. Story 06-03: `Assumption (unconfirmed):` « Me prévenir s'il revient » and « Demander ce livre » before epic 11.
-5. Story 06-04: commission figure confirmed by the human on 30/11/2026: 10 % (rule A1).
-
-Stories 06-01 and 06-05 rest on no open question; 06-04 has no open question (commission confirmed at 10 %). Story 06-01 adds no module: it can start as soon as the human says go, before the `shelf` boundary is approved (only 06-06 needs it).
+ready — the human confirmed on 01/12/2026 (Trello, « Décisions epic 06 »): the `shelf` boundary (approved above), the rayon list of 06-02, and 06-03's purchase bar before epic 07 and its hidden alert and request actions before epic 11. The commission figure of 06-04 was confirmed on 30/11/2026: 10 % (rule A1).
