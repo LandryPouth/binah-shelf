@@ -25,6 +25,11 @@ describe("messages sent to the browser", () => {
     expect(seller).not.toHaveProperty("nav");
   });
 
+  it("/sell/onboarding gets the form's copy and its WhatsApp code step (story 03-02)", () => {
+    const onboarding = pickMessages(messages, CLIENT_NAMESPACES.onboarding);
+    expect(Object.keys(onboarding).sort()).toEqual(["onboarding", "phoneCode"]);
+  });
+
   it("a group missing from the messages is left out, not sent as undefined", () => {
     expect(pickMessages({ app: { name: "x" } }, ["app", "ghost"])).toEqual({ app: { name: "x" } });
   });

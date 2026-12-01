@@ -110,7 +110,15 @@ module.exports = {
       comment: 'Epic 03 : la page d\'une boutique lit ses exemplaires par l\'API de recherche, jamais par les internes du catalogue.',
       severity: 'error',
       from: { path: '^apps/api/src/shops/' },
-      to: { path: '^apps/api/src/(catalog|phone-verification)/' },
+      // Story 03-02: shops asks phone-verification/public whether the applicant verified the number.
+      to: { path: '^apps/api/src/(catalog|phone-verification)/', pathNot: '^apps/api/src/phone-verification/public/' },
+    },
+    {
+      name: 'phone-verification-public-only',
+      comment: 'Epic 03 : les autres modules n\'utilisent que phone-verification/public (« ce numéro est-il vérifié ? »).',
+      severity: 'error',
+      from: { path: '^apps/api/(src|test)/', pathNot: '^apps/api/(src/phone-verification/|src/app\\.module|test/phone-verification/)' },
+      to: { path: '^apps/api/src/phone-verification/', pathNot: '^apps/api/src/phone-verification/public/' },
     },
     {
       name: 'audit-public-only',
@@ -137,7 +145,12 @@ module.exports = {
       name: 'phone-messages-via-verification-only',
       comment: 'Epic 03 : un code n\'est envoyé que par le parcours de vérification ; common/phone-messages ne dépend d\'aucun domaine.',
       severity: 'error',
-      from: { path: '^apps/api/(src|test)/', pathNot: '^apps/api/src/(phone-verification|common/phone-messages)/' },
+      // Its own e2e (test/phone-verification/) swaps the sender for the dev one with a captured terminal;
+      // the production-mode mail e2e swaps it for a stub, as production refuses to start without WhatsApp.
+      from: {
+        path: '^apps/api/(src|test)/',
+        pathNot: '^apps/api/((src/(phone-verification|common/phone-messages)|test/phone-verification)/|test/identity/account-emails-logs\\.e2e-spec\\.ts$)',
+      },
       to: { path: '^apps/api/src/common/phone-messages/' },
     },
     {

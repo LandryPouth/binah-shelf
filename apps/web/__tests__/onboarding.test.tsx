@@ -154,14 +154,27 @@ describe("the application, in the browser", () => {
     expect(messages.onboarding.errors.nameInvalid).toBe("Le nom doit contenir au moins une lettre latine (a à z, accents compris) ou un chiffre.");
   });
 
-  it("sends only name, city and district, tidied; maps the API's refusals", async () => {
+  it("sends only name, city, district and the verified phone, tidied; maps the API's refusals", async () => {
     const send = vi.fn(async (_url: string, _init?: RequestInit) => new Response(null, { status: 201 }));
-    expect(await submitApplication({ name: "  Page   Neuve ", city: "YAOUNDE", district: " Bastos " }, send as typeof fetch)).toEqual({ ok: true });
+    expect(
+      await submitApplication({ name: "  Page   Neuve ", city: "YAOUNDE", district: " Bastos ", phone: "+237699124021" }, send as typeof fetch),
+    ).toEqual({ ok: true });
     expect(send.mock.calls[0]![0]).toBe("/api/v1/shop-application");
-    expect(JSON.parse(send.mock.calls[0]![1]!.body as string)).toEqual({ name: "Page Neuve", city: "YAOUNDE", district: "Bastos" });
+    expect(JSON.parse(send.mock.calls[0]![1]!.body as string)).toEqual({ name: "Page Neuve", city: "YAOUNDE", district: "Bastos", phone: "+237699124021" });
+
+    // No verified phone yet (story 03-02): nothing is sent.
+    send.mockClear();
+    expect(await submitApplication({ name: "Page", city: "YAOUNDE", district: "Bastos", phone: null }, send as typeof fetch)).toEqual({
+      ok: false,
+      fields: {},
+      form: "phoneMissing",
+    });
+    expect(send).not.toHaveBeenCalled();
 
     const refusing = (code: string, status: number) => (async () => Response.json({ error: { code } }, { status })) as typeof fetch;
-    const values = { name: "Page", city: "YAOUNDE", district: "Bastos" };
+    const values = { name: "Page", city: "YAOUNDE", district: "Bastos", phone: "+237699124021" };
+    expect(await submitApplication(values, refusing("PHONE_NOT_VERIFIED", 409))).toMatchObject({ form: "phoneNotVerified" });
+    expect(await submitApplication(values, refusing("PHONE_IN_USE", 409))).toMatchObject({ form: "phoneInUse" });
     expect(await submitApplication(values, refusing("EMAIL_NOT_CONFIRMED", 403))).toMatchObject({ form: "emailNotConfirmed" });
     expect(await submitApplication(values, refusing("APPLICATION_EXISTS", 409))).toMatchObject({ form: "exists" });
     expect(await submitApplication(values, refusing("INVALID_SHOP_NAME", 400))).toMatchObject({ fields: { name: "nameInvalid" } });
@@ -199,7 +212,16 @@ describe("the application, in the browser", () => {
 
   it("the form shows a refusal under its field, and refreshes once sent", async () => {
     answers["/v1/shop-application"] = { status: 404 };
-    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 201 }));
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = input as string;
+      if (url.endsWith("/phone-verifications"))
+        return Response.json(
+          { phoneMasked: "+237 6•• •• •• 21", expiresAt: new Date(Date.now() + 600_000).toISOString(), resendAfter: new Date(Date.now() + 60_000).toISOString() },
+          { status: 201 },
+        );
+      if (url.endsWith("/phone-verifications/check")) return Response.json({ phoneMasked: "+237 6•• •• •• 21", verifiedAt: new Date().toISOString() });
+      return new Response(null, { status: 201 });
+    });
     renderWithIntl(await OnboardingPage());
     fireEvent.click(screen.getByRole("button", { name: "Envoyer la demande" }));
     expect(await screen.findByText("Indiquez le nom de la boutique.")).toBeInTheDocument();
@@ -213,10 +235,20 @@ describe("the application, in the browser", () => {
     expect(yaounde).toHaveAttribute("aria-checked", "true");
     expect(screen.getByRole("radio", { name: "Douala" })).toHaveAttribute("aria-checked", "false");
     fireEvent.change(screen.getByLabelText("Quartier"), { target: { value: "Bastos" } });
+    // The number is not verified yet: nothing leaves.
+    fireEvent.click(screen.getByRole("button", { name: "Envoyer la demande" }));
+    expect(await screen.findByText("Vérifiez d’abord le numéro de la boutique avec le code WhatsApp.")).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+    // The WhatsApp code (story 03-02), then the send.
+    fireEvent.change(screen.getByLabelText("Numéro (+237)"), { target: { value: "6 99 12 40 21" } });
+    fireEvent.click(screen.getByRole("button", { name: "Recevoir le code sur WhatsApp" }));
+    fireEvent.change(await screen.findByLabelText("Code à 6 chiffres"), { target: { value: "471905" } });
+    expect(await screen.findByText("Votre numéro est vérifié.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Envoyer la demande" }));
     await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
-    // The chosen city is sent from the shared toggle group.
-    expect(JSON.parse(fetchMock.mock.calls[0]![1]!.body as string)).toMatchObject({ city: "YAOUNDE" });
+    // The chosen city is sent from the shared toggle group, with the verified number.
+    const sent = fetchMock.mock.calls.find(([url]) => (url as string).endsWith("/shop-application"))!;
+    expect(JSON.parse(sent[1]!.body as string)).toMatchObject({ city: "YAOUNDE", phone: "+237699124021" });
     fetchMock.mockRestore();
   });
 });

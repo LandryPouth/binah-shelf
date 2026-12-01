@@ -51,6 +51,13 @@ for a visitor: `/v1/stores/{slug}`, and every catalogue read through
 approved and have no owner. Admin decisions are journaled in `AuditEntry` (module
 `audit`, rule D1) in the same transaction.
 
+An application carries the shop's contact number (`Store.phone`, E.164, never public),
+which its owner must have verified by a 6-digit WhatsApp code within 30 days (story
+03-02, module `phone-verification`, table `PhoneVerification`: peppered hash only, 10
+minutes, 3 tries, 3 codes an hour). Codes leave only through `common/phone-messages`
+(`PhoneCodeSender`: WhatsApp Cloud API when `WHATSAPP_*` is set, the terminal in
+development, refused in production without it).
+
 ## Cross-cutting needs
 
 | Need | Decision | Check |

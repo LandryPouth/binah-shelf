@@ -39,14 +39,14 @@ Code rules confirmed by the human (01/12/2026): as on the boards, and 60 s befor
 
 ## Acceptance Criteria
 
-- [ ] Given dev with no Meta variables, when a reader asks for a code for `6 99 12 40 21`, then the API terminal shows the masked number and the code, the database holds only its hash, and the response holds neither.
-- [ ] Given a live code, when the right 6 digits are sent, then the number is verified and the same code sent again answers 410 `CODE_DEAD`.
-- [ ] Given a live code, when 3 wrong codes are sent, then each answers 422 with 2, 1, then 0 tries left, and the right code afterwards answers 410.
-- [ ] Given a code created 10 minutes ago, when it is sent, then 410; given 3 codes in the last hour, when a 4th is asked, then 429 `TOO_MANY_CODES`; given a code 30 s old, when « Renvoyer » is asked, then 429.
-- [ ] Given an application whose phone is not verified by its owner, when it is sent, then 409 `PHONE_NOT_VERIFIED`; once verified, it is accepted.
-- [ ] Given `NODE_ENV=production` without the WhatsApp variables, when the API starts, then it refuses with a message naming them; given them set and a stubbed Graph API, when a code is sent, then the request uses the template, the number and the code, and a Meta refusal maps to the stable constants.
-- [ ] Given the step at 390 px and 1440 px, when rendered, then it matches the Code-whatsapp boards (input, countdown, wrong code, dead code, no WhatsApp) and on the Android emulator the code can be pasted and the keyboard is numeric.
-- [ ] Given logs during the whole flow, when inspected, then no full number and no code appear (only `DevPhoneCodeSender`'s line in dev).
+- [x] Given dev with no Meta variables, when a reader asks for a code for `6 99 12 40 21`, then the API terminal shows the masked number and the code, the database holds only its hash, and the response holds neither.
+- [x] Given a live code, when the right 6 digits are sent, then the number is verified and the same code sent again answers 410 `CODE_DEAD`.
+- [x] Given a live code, when 3 wrong codes are sent, then each answers 422 with 2, 1, then 0 tries left, and the right code afterwards answers 410.
+- [x] Given a code created 10 minutes ago, when it is sent, then 410; given 3 codes in the last hour, when a 4th is asked, then 429 `TOO_MANY_CODES`; given a code 30 s old, when « Renvoyer » is asked, then 429.
+- [x] Given an application whose phone is not verified by its owner, when it is sent, then 409 `PHONE_NOT_VERIFIED`; once verified, it is accepted.
+- [x] Given `NODE_ENV=production` without the WhatsApp variables, when the API starts, then it refuses with a message naming them; given them set and a stubbed Graph API, when a code is sent, then the request uses the template, the number and the code, and a Meta refusal maps to the stable constants.
+- [~] Given the step at 390 px and 1440 px, when rendered, then it matches the Code-whatsapp boards (input, countdown, wrong code, dead code, no WhatsApp) and on the Android emulator the code can be pasted and the keyboard is numeric. *(390 and 1440 checked with `cdt` on every state, paste and the numeric/one-time-code attributes proven in the page and in `phone-code.test.tsx`; the Android-emulator pass is deferred to the human to-do in tasks.md: the coordinator asked for the desktop `cdt` check only)*
+- [x] Given logs during the whole flow, when inspected, then no full number and no code appear (only `DevPhoneCodeSender`'s line in dev).
 
 ## Edge Cases
 

@@ -16,6 +16,8 @@ export default defineConfig({
       EDGE_PROXY_SECRET: 'test-only-edge-proof',
       // The suite signs in many times from one address within a minute.
       LOGIN_IP_LIMIT: '1000',
+      // The suite asks and types many phone codes from one address (per-account limits still apply).
+      PHONE_CODE_IP_LIMIT: '1000',
       // Never a real email from a test, even with a key in apps/api/.env: the dev sink, or a fake.
       RESEND_API_KEY: '',
       // No Google or Facebook keys from apps/api/.env: tests that need a provider configure a fake one.
@@ -23,6 +25,12 @@ export default defineConfig({
       GOOGLE_CLIENT_SECRET: '',
       FACEBOOK_APP_ID: '',
       FACEBOOK_APP_SECRET: '',
+      // Never a real WhatsApp message from a test, even with Meta's variables in apps/api/.env: the dev sender, or a fake.
+      WHATSAPP_ACCESS_TOKEN: '',
+      WHATSAPP_PHONE_NUMBER_ID: '',
+      WHATSAPP_TEMPLATE_NAME: '',
+      // Test-only pepper for the phone codes' hashes (never a real one).
+      PHONE_CODE_PEPPER: 'test-only-phone-code-pepper-of-32-chars-or-more',
       // The platform's Cloudinary cloud, as the photo allow-list reads it (never a real account's name).
       CLOUDINARY_CLOUD_NAME: 'binah-test',
     },

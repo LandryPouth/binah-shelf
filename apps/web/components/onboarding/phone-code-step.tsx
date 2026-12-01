@@ -1,0 +1,396 @@
+"use client";
+
+import { formatCameroonPhone, normalizeCameroonPhone, PHONE_CODE_RULES } from "@binah/shared";
+import { Button } from "@binah/ui/components/button";
+import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { useEffect, useId, useRef, useState } from "react";
+import { toast } from "sonner";
+import { TextField } from "@/components/auth/fields";
+import { checkCode, type RequestError, requestCallback, requestCode } from "@/lib/phone-verification";
+import { CodeBoxes } from "./code-boxes";
+
+type Stage =
+  | { kind: "number" }
+  | { kind: "code"; phoneMasked: string; expiresAt: number; resendAfter: number }
+  | { kind: "dead" }
+  | { kind: "noWhatsApp" }
+  | { kind: "verified"; phoneMasked: string };
+
+/** `m:ss` of a number of seconds (« 0:42 »). */
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+
+const secondsUntil = (at: number | null) => (at === null ? 0 : Math.max(0, Math.ceil((at - Date.now()) / 1000)));
+
+/** Seconds left until `at` (epoch ms), read at each render; re-rendered every second while positive. */
+function useSecondsUntil(at: number | null): number {
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (at === null) return;
+    const timer = setInterval(() => {
+      setTick((n) => n + 1);
+      if (secondsUntil(at) === 0) clearInterval(timer);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [at]);
+  return secondsUntil(at);
+}
+
+const chip =
+  "inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-[13.5px] font-medium text-ink-2 shadow-line-strong transition-colors hover:bg-surface disabled:cursor-default disabled:text-muted disabled:hover:bg-transparent";
+const heading = "font-serif text-[34px] leading-none font-normal text-ink desktop:text-[40px]";
+const eyebrow = "font-mono text-[12px] tracking-[0.08em] text-muted uppercase";
+
+function WhatsAppIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+      <path d="M4 20l1.3-3.9A8.5 8.5 0 1 1 8 19z" />
+      <path d="M9.2 8.6c.2-.5.6-.6.9-.6l.6 1.4-.6.8c.4 1 1.2 1.8 2.2 2.2l.8-.6 1.4.6c0 .4-.2.8-.6 1-1.9.6-4.8-2.1-4.7-4.8z" />
+    </svg>
+  );
+}
+
+/**
+ * The shop's number verified by a WhatsApp code (story 03-02, boards Code-whatsapp,
+ * Code-whatsapp-mobile, Code-whatsapp-etats-mobile): the number, then six boxes checked at the
+ * 6th digit, « Renvoyer » after a countdown, and the failure states (wrong code, dead code, no
+ * WhatsApp). `onVerified` gets the verified E.164 number, or null when it is changed. Story 03-06
+ * adds the delivery statuses; story 03-03 mounts it in its stepper.
+ */
+export function PhoneCodeStep({ onVerified }: { onVerified: (phoneE164: string | null) => void }) {
+  const t = useTranslations("phoneCode");
+  const router = useRouter();
+  const id = useId();
+  const [stage, setStage] = useState<Stage>({ kind: "number" });
+  const [phone, setPhone] = useState("");
+  const [phoneError, setPhoneError] = useState<RequestError>();
+  const [code, setCode] = useState("");
+  const [wrong, setWrong] = useState<number>();
+  // The boxes still hold the refused code (red until the next digit).
+  const [refused, setRefused] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [limitNote, setLimitNote] = useState<string>();
+  const [callback, setCallback] = useState<"idle" | "sending" | "sent" | "failed">("idle");
+  const phoneInput = useRef<HTMLInputElement>(null);
+  const codeInput = useRef<HTMLInputElement>(null);
+  const resendIn = useSecondsUntil(stage.kind === "code" ? stage.resendAfter : null);
+  const expiresIn = useSecondsUntil(stage.kind === "code" ? stage.expiresAt : null);
+  // A code that died of age on screen is the dead state.
+  const view: Stage = stage.kind === "code" && expiresIn === 0 ? { kind: "dead" } : stage;
+
+
+  // Focus follows the step once the seller acts (never on the page's first render).
+  const shownKind = useRef(stage.kind);
+  useEffect(() => {
+    if (shownKind.current === stage.kind) return;
+    shownKind.current = stage.kind;
+    if (stage.kind === "code") codeInput.current?.focus();
+    if (stage.kind === "number") phoneInput.current?.focus();
+  }, [stage.kind]);
+
+  /** Sends a code to the typed number; returns whether one left. */
+  async function send(): Promise<boolean> {
+    if (busy) return false;
+    setBusy(true);
+    const outcome = await requestCode(phone);
+    setBusy(false);
+    if (outcome.ok) {
+      setCode("");
+      setWrong(undefined);
+      setRefused(false);
+      setLimitNote(undefined);
+      setPhoneError(undefined);
+      setStage({
+        kind: "code",
+        phoneMasked: outcome.phoneMasked,
+        expiresAt: Date.parse(outcome.expiresAt),
+        resendAfter: Date.parse(outcome.resendAfter),
+      });
+      return true;
+    }
+    switch (outcome.error) {
+      case "signedOut":
+        router.refresh();
+        break;
+      case "notOnWhatsApp":
+        setCallback("idle");
+        setStage({ kind: "noWhatsApp" });
+        break;
+      case "providerDown":
+        toast.error(t("errors.providerDown"));
+        break;
+      case "tooManyCodes":
+        setLimitNote(t("errors.tooManyCodes", { minutes: Math.max(1, Math.ceil((outcome.retryAfter ?? 3600) / 60)) }));
+        break;
+      case "resendTooSoon":
+        setLimitNote(t("errors.resendTooSoon", { seconds: outcome.retryAfter ?? PHONE_CODE_RULES.resendAfterSeconds }));
+        break;
+      default:
+        setPhoneError(outcome.error);
+        if (stage.kind !== "number") setStage({ kind: "number" });
+    }
+    return false;
+  }
+
+  async function onNumber(event: { preventDefault(): void }) {
+    event.preventDefault();
+    if (!normalizeCameroonPhone(phone)) {
+      setPhoneError("phoneInvalid");
+      phoneInput.current?.focus();
+      return;
+    }
+    await send();
+  }
+
+  async function check(digits: string) {
+    if (busy) return;
+    setBusy(true);
+    const outcome = await checkCode(digits);
+    setBusy(false);
+    if (outcome.ok) {
+      setStage({ kind: "verified", phoneMasked: outcome.phoneMasked });
+      onVerified(normalizeCameroonPhone(phone));
+      return;
+    }
+    if (outcome.error === "wrong") {
+      if (outcome.attemptsLeft === 0) setStage({ kind: "dead" });
+      else {
+        setWrong(outcome.attemptsLeft);
+        setRefused(true);
+      }
+      return;
+    }
+    if (outcome.error === "dead") setStage({ kind: "dead" });
+    else if (outcome.error === "signedOut") router.refresh();
+    else toast.error(outcome.error === "rateLimited" ? t("errors.rateLimited") : t("errors.failed"));
+  }
+
+  function changeNumber() {
+    onVerified(null);
+    setCode("");
+    setWrong(undefined);
+    setRefused(false);
+    setLimitNote(undefined);
+    setPhoneError(undefined);
+    setStage({ kind: "number" });
+  }
+
+  async function askCallback() {
+    if (callback === "sending") return;
+    setCallback("sending");
+    setCallback((await requestCallback(phone)) ? "sent" : "failed");
+  }
+
+  const phoneErrorId = `${id}-phone-error`;
+  const messageId = `${id}-code-message`;
+  const formatted = formatCameroonPhone(normalizeCameroonPhone(phone) ?? phone);
+
+  if (view.kind === "verified")
+    return (
+      <section aria-labelledby={`${id}-title`} className="flex flex-col gap-2">
+        <p className={eyebrow}>{t("verified.eyebrow")}</p>
+        <h2 id={`${id}-title`} className="text-[17px] font-medium text-ink">
+          {t("verified.title")}
+        </h2>
+        <p className="text-[14.5px] text-ink-2">
+          {t.rich("verified.description", {
+            number: () => <b className="font-mono font-medium whitespace-nowrap">{view.phoneMasked}</b>,
+          })}
+        </p>
+        <div>
+          <button type="button" className={chip} onClick={changeNumber}>
+            {t("changeNumber")}
+          </button>
+        </div>
+      </section>
+    );
+
+  if (view.kind === "number")
+    return (
+      <section aria-labelledby={`${id}-title`} className="flex flex-col gap-3">
+        <div className="flex flex-col gap-1.5">
+          <p className={eyebrow}>{t("number.eyebrow")}</p>
+          <h2 id={`${id}-title`} className="text-[17px] font-medium text-ink">
+            {t("number.title")}
+          </h2>
+          <p className="text-[14px] text-ink-2">{t("number.lead")}</p>
+        </div>
+        <div className="flex flex-col gap-3 desktop:flex-row desktop:items-end">
+          <div className="desktop:w-[300px]">
+            <TextField
+              ref={phoneInput}
+              id={`${id}-phone`}
+              name="phone"
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              label={t("number.label")}
+              placeholder="6 99 12 40 21"
+              maxLength={32}
+              value={phone}
+              onChange={(event) => {
+                setPhone(event.target.value);
+                if (phoneError) setPhoneError(undefined);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") void onNumber(event);
+              }}
+              invalid={Boolean(phoneError)}
+              describedBy={phoneErrorId}
+            />
+          </div>
+          <Button
+            type="button"
+            variant="ink"
+            className="h-12 px-5 text-[14.5px]"
+            disabled={busy}
+            aria-busy={busy || undefined}
+            onClick={onNumber}
+          >
+            {t("number.send")}
+          </Button>
+        </div>
+        {phoneError && (
+          <p id={phoneErrorId} role="alert" className="text-[13px] text-danger">
+            {t(`errors.${phoneError}`)}
+          </p>
+        )}
+        {limitNote && (
+          <p aria-live="polite" className="text-[13.5px] text-muted">
+            {limitNote}
+          </p>
+        )}
+      </section>
+    );
+
+  if (view.kind === "noWhatsApp")
+    return (
+      <section aria-labelledby={`${id}-title`} className="flex max-w-[460px] flex-col gap-3">
+        <p className={eyebrow}>{t("noWhatsApp.eyebrow")}</p>
+        <h2 id={`${id}-title`} className={heading}>
+          {t("noWhatsApp.title")}
+        </h2>
+        <p className="text-[15px] text-ink-2">
+          {t.rich("noWhatsApp.description", {
+            number: () => <b className="font-mono font-medium whitespace-nowrap">{formatted}</b>,
+          })}
+        </p>
+        <div className="mt-3 grid gap-2.5 desktop:max-w-[360px]">
+          <Button type="button" variant="ink" className="h-12 text-[14.5px]" onClick={changeNumber}>
+            {t("noWhatsApp.otherNumber")}
+          </Button>
+          {callback === "sent" ? (
+            <p aria-live="polite" className="text-[14px] text-ink">
+              {t("noWhatsApp.callbackSent")}
+            </p>
+          ) : (
+            <Button
+              type="button"
+              variant="outline"
+              className="h-12 border-line-strong text-[14.5px]"
+              disabled={callback === "sending"}
+              aria-busy={callback === "sending" || undefined}
+              onClick={askCallback}
+            >
+              {t("noWhatsApp.callback")}
+            </Button>
+          )}
+          {callback === "failed" && (
+            <p role="alert" className="text-[13px] text-danger">
+              {t("errors.failed")}
+            </p>
+          )}
+        </div>
+      </section>
+    );
+
+  if (view.kind === "dead")
+    return (
+      <section aria-labelledby={`${id}-title`} className="flex max-w-[460px] flex-col gap-3">
+        <p className={eyebrow}>{t("dead.eyebrow")}</p>
+        <h2 id={`${id}-title`} className={heading}>
+          {t("dead.title")}
+        </h2>
+        <p className="text-[15px] text-ink-2">{t("dead.description")}</p>
+        <CodeBoxes id={`${id}-code`} label={t("code.label")} value="" onChange={() => {}} onComplete={() => {}} disabled />
+        <div className="mt-3 grid gap-2.5 desktop:max-w-[360px]">
+          <Button type="button" variant="ink" className="h-12 text-[14.5px]" disabled={busy} aria-busy={busy || undefined} onClick={send}>
+            {t("dead.newCode")}
+          </Button>
+          <Button type="button" variant="outline" className="h-12 border-line-strong text-[14.5px]" onClick={changeNumber}>
+            {t("changeNumber")}
+          </Button>
+        </div>
+        <p aria-live="polite" className="text-[13.5px] text-muted">
+          {limitNote ?? t("dead.limit")}
+        </p>
+      </section>
+    );
+
+  return (
+    <section aria-labelledby={`${id}-title`} className="flex max-w-[500px] flex-col gap-3">
+      <p className={eyebrow}>{wrong === undefined ? t("code.eyebrow") : t("code.eyebrowWrong")}</p>
+      <h2 id={`${id}-title`} className={heading}>
+        {t("code.title")}
+      </h2>
+      <p className="text-[15px] text-ink-2">
+        {t.rich("code.sentTo", {
+          number: () => <b className="font-mono font-medium whitespace-nowrap">{view.phoneMasked}</b>,
+        })}{" "}
+        <button type="button" className="text-accent underline-offset-4 hover:underline" onClick={changeNumber}>
+          {t("code.wrongNumber")}
+        </button>
+      </p>
+      <div className="mt-1 flex items-start gap-3 rounded-tile bg-ok-soft px-4 py-3.5 text-[14px] text-ink-2">
+        <span className="mt-0.5 text-ok">
+          <WhatsAppIcon />
+        </span>
+        <span>
+          <b className="block font-medium text-ink">{t("code.openWhatsApp")}</b>
+          {t("code.openWhatsAppHint")}
+        </span>
+      </div>
+      <div className="mt-2">
+        <CodeBoxes
+          ref={codeInput}
+          id={`${id}-code`}
+          label={t("code.label")}
+          value={code}
+          onChange={(digits) => {
+            setCode(digits);
+            setRefused(false);
+          }}
+          onComplete={check}
+          invalid={refused}
+          disabled={busy}
+          describedBy={messageId}
+        />
+      </div>
+      {wrong === undefined ? (
+        <p id={messageId} aria-live="polite" className="text-[13.5px] text-muted">
+          <span className="desktop:hidden">{t("code.valid")}</span>
+          <span className="hidden desktop:inline">{t("code.validEnter")}</span>
+        </p>
+      ) : (
+        <p id={messageId} role="alert" className="text-[13.5px] text-danger">
+          {t("code.wrong", { count: wrong })}
+        </p>
+      )}
+      <p className="mt-3 text-[14px] text-muted">{t("code.notReceived")}</p>
+      <div className="flex flex-wrap gap-2.5">
+        <button type="button" className={chip} disabled={busy || resendIn > 0} aria-disabled={resendIn > 0 || undefined} onClick={send}>
+          {t("code.resend")}
+          {resendIn > 0 && <span className="font-mono"> · {clock(resendIn)}</span>}
+        </button>
+        <button type="button" className={chip} onClick={changeNumber}>
+          {t("changeNumber")}
+        </button>
+      </div>
+      {limitNote && (
+        <p aria-live="polite" className="text-[13.5px] text-muted">
+          {limitNote}
+        </p>
+      )}
+    </section>
+  );
+}

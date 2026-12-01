@@ -47,7 +47,7 @@ export class ShopApplicationController {
   @ApiBadRequestResponse({
     type: ApiErrorDto,
     description:
-      'VALIDATION_FAILED; INVALID_SHOP_TEXT (a control or format character in name or district); INVALID_SHOP_NAME (no Latin letter or digit)',
+      'VALIDATION_FAILED; INVALID_SHOP_TEXT (a control or format character in name or district); INVALID_SHOP_NAME (no Latin letter or digit); INVALID_PHONE (Cameroon only)',
   })
   @ApiForbiddenResponse({
     type: ApiErrorDto,
@@ -55,7 +55,8 @@ export class ShopApplicationController {
   })
   @ApiConflictResponse({
     type: ApiErrorDto,
-    description: 'APPLICATION_EXISTS: one shop per account',
+    description:
+      'APPLICATION_EXISTS: one shop per account; PHONE_NOT_VERIFIED: verify the number by WhatsApp code first; PHONE_IN_USE: an approved shop of another account has it',
   })
   create(
     @CurrentUser() user: SessionUser,

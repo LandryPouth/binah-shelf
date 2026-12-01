@@ -9,6 +9,7 @@ import { type FormEvent, useId, useRef, useState } from "react";
 import { TextField } from "@/components/auth/fields";
 import { resendConfirmation } from "@/lib/account-emails-client";
 import { type ApplicationError, type ApplicationField, submitApplication } from "@/lib/shops-client";
+import { PhoneCodeStep } from "./phone-code-step";
 
 type CityOption = { value: string; label: string };
 
@@ -34,6 +35,9 @@ export function ShopApplicationForm({ cities, emailConfirmed }: { cities: CityOp
   // Each refused send counts: its errors are announced again, even when unchanged.
   const [attempt, setAttempt] = useState(0);
   const [resent, setResent] = useState<"idle" | "sending" | "sent" | "failed">("idle");
+  // The shop's number once verified by WhatsApp code (story 03-02); the step restarts (`phoneStep`) when the API no longer takes it.
+  const [phone, setPhone] = useState<string | null>(null);
+  const [phoneStep, setPhoneStep] = useState(0);
   const cityGroup = useRef<HTMLFieldSetElement>(null);
   const blocked = !emailConfirmed || formError === "emailNotConfirmed";
 
@@ -42,7 +46,7 @@ export function ShopApplicationForm({ cities, emailConfirmed }: { cities: CityOp
     if (pending) return;
     const form = event.currentTarget;
     setPending(true);
-    const outcome = await submitApplication({ name: field(form, "name"), city, district: field(form, "district") });
+    const outcome = await submitApplication({ name: field(form, "name"), city, district: field(form, "district"), phone });
     setPending(false);
     if (outcome.ok || outcome.signedOut || outcome.form === "exists") {
       // Sent (or sent from another tab): the server renders the pending state; signed out: the guard signs in.
@@ -52,6 +56,10 @@ export function ShopApplicationForm({ cities, emailConfirmed }: { cities: CityOp
     setAttempt((n) => n + 1);
     setFields(outcome.fields);
     setFormError(outcome.form);
+    if (outcome.form === "phoneNotVerified" || outcome.form === "phoneInUse") {
+      setPhone(null);
+      setPhoneStep((n) => n + 1);
+    }
     focusFirstInvalid(form, outcome.fields);
   }
 
@@ -64,6 +72,8 @@ export function ShopApplicationForm({ cities, emailConfirmed }: { cities: CityOp
 
   /** A field the reader changes loses its error until the next send. */
   function onChange(event: FormEvent<HTMLFormElement>) {
+    // The code step's own fields are not the application's.
+    if ((event.target as HTMLElement).closest("[data-phone-step]")) return;
     const name = (event.target as HTMLInputElement).name as ApplicationField;
     if (fields[name]) setFields((current) => ({ ...current, [name]: undefined }));
   }
@@ -166,6 +176,15 @@ export function ShopApplicationForm({ cities, emailConfirmed }: { cities: CityOp
       >
         {fieldError("district")}
       </TextField>
+      <div data-phone-step className="border-t border-line pt-6">
+        <PhoneCodeStep
+          key={phoneStep}
+          onVerified={(verified) => {
+            setPhone(verified);
+            if (verified && formError?.startsWith("phone")) setFormError(undefined);
+          }}
+        />
+      </div>
       {formError && formError !== "emailNotConfirmed" && (
         <p role="alert" className="text-[13.5px] text-danger">
           {t(`errors.${formError}`)}

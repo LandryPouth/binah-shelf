@@ -843,7 +843,7 @@
   },
   "onboarding": {
     "title": "Ouvrir ma boutique",
-    "lead": "Le nom de votre boutique, sa ville et son quartier. L’équipe Binah Shelf la vérifie avant qu’elle soit visible.",
+    "lead": "Le nom de votre boutique, sa ville, son quartier et son numéro WhatsApp. L’équipe Binah Shelf la vérifie avant qu’elle soit visible.",
     "fields": {
       "name": "Nom de la boutique",
       "city": "Ville",
@@ -863,7 +863,10 @@
       "exists": "Vous avez déjà demandé une boutique : un compte en a une seule.",
       "rateLimited": "Trop de tentatives : réessayez dans un instant.",
       "failed": "La demande n’a pas pu être envoyée. Réessayez.",
-      "resendFailed": "Le lien n’a pas pu être envoyé. Réessayez."
+      "resendFailed": "Le lien n’a pas pu être envoyé. Réessayez.",
+      "phoneMissing": "Vérifiez d’abord le numéro de la boutique avec le code WhatsApp.",
+      "phoneNotVerified": "Ce numéro n’est plus vérifié : demandez un nouveau code.",
+      "phoneInUse": "Ce numéro est déjà celui d’une autre boutique : utilisez-en un autre."
     },
     "confirmFirst": "Confirmez votre adresse email pour envoyer la demande : la réponse de l’équipe vous y sera envoyée.",
     "resend": "Renvoyer le lien",
@@ -904,5 +907,61 @@
   "stores": {
     "label": "Librairie",
     "place": "{district}, {city}"
+  },
+  "phoneCode": {
+    "changeNumber": "Changer de numéro",
+    "number": {
+      "eyebrow": "Numéro de la boutique",
+      "title": "Votre numéro WhatsApp",
+      "lead": "Le numéro où l’équipe et vos clients vous joignent, jamais affiché publiquement. On y envoie un code à 6 chiffres sur WhatsApp.",
+      "label": "Numéro (+237)",
+      "send": "Recevoir le code sur WhatsApp"
+    },
+    "code": {
+      "eyebrow": "Vérifier votre numéro",
+      "eyebrowWrong": "Code faux",
+      "title": "Le code est sur WhatsApp.",
+      "sentTo": "Envoyé au <number></number>.",
+      "wrongNumber": "Pas le bon numéro ?",
+      "openWhatsApp": "Ouvrez WhatsApp sur votre téléphone",
+      "openWhatsAppHint": "Le message de Binah Shelf arrive parfois sans sonnerie. Tapez ou collez le code ici.",
+      "label": "Code à 6 chiffres",
+      "valid": "Valide 10 minutes. On vérifie dès le 6ᵉ chiffre.",
+      "validEnter": "Valide 10 minutes. On vérifie dès le 6ᵉ chiffre, ou avec Entrée.",
+      "wrong": "{count, plural, one {Ce code ne correspond pas. Encore # essai.} other {Ce code ne correspond pas. Encore # essais.}}",
+      "notReceived": "Pas reçu ?",
+      "resend": "Renvoyer sur WhatsApp"
+    },
+    "dead": {
+      "eyebrow": "Code expiré ou 3 essais ratés",
+      "title": "Ce code ne marche plus.",
+      "description": "Il a expiré, ou il y a eu trop d’essais. Le nouveau code remplace l’ancien.",
+      "newCode": "Recevoir un nouveau code",
+      "limit": "3 codes par heure au maximum, pour protéger votre compte."
+    },
+    "noWhatsApp": {
+      "eyebrow": "Pas de WhatsApp sur ce numéro",
+      "title": "Ce numéro n’a pas WhatsApp.",
+      "description": "WhatsApp n’a pas pu remettre le code au <number></number>. Pour l’instant, le code ne part que par WhatsApp.",
+      "otherNumber": "Utiliser un autre numéro",
+      "callback": "Être rappelé par l’équipe",
+      "callbackSent": "L’équipe vous rappelle sous 24 h."
+    },
+    "verified": {
+      "eyebrow": "Numéro vérifié",
+      "title": "Votre numéro est vérifié.",
+      "description": "WhatsApp a confirmé le <number></number>. Il n’est jamais affiché publiquement."
+    },
+    "errors": {
+      "phoneInvalid": "Entrez un numéro camerounais : 9 chiffres commençant par 6 ou 2.",
+      "phoneRefused": "WhatsApp refuse ce numéro : vérifiez-le ou utilisez-en un autre.",
+      "notOnWhatsApp": "Ce numéro n’a pas WhatsApp.",
+      "tooManyCodes": "3 codes par heure au maximum, pour protéger votre compte. Réessayez dans {minutes} min.",
+      "resendTooSoon": "Attendez {seconds} s avant de redemander un code.",
+      "providerDown": "WhatsApp ne répond pas. Réessayez dans un instant.",
+      "rateLimited": "Trop de tentatives : réessayez dans un instant.",
+      "signedOut": "Votre session a expiré : reconnectez-vous.",
+      "failed": "Ça n’a pas marché. Réessayez."
+    }
   }
 }

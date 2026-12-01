@@ -5,6 +5,7 @@ import { AppModule } from '../../src/app.module.js';
 import { configureApp } from '../../src/app.setup.js';
 import { AppLogger } from '../../src/common/logging/app-logger.js';
 import { MailSender } from '../../src/common/mail/mail-sender.js';
+import { PhoneCodeSender } from '../../src/common/phone-messages/phone-code-sender.js';
 import { AccountEmails } from '../../src/identity/account-emails.service.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import { emailWith, FakeMailSender, nextIp, tokenOf } from './account-email-helpers.js';
@@ -29,6 +30,9 @@ describe('account emails in production mode', () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(MailSender)
       .useValue(mail)
+      // Production refuses to start without WhatsApp (story 03-02); this file only reads mail logs.
+      .overrideProvider(PhoneCodeSender)
+      .useValue({ sendCode: () => Promise.resolve({ providerMessageId: null }) })
       .compile();
     app = configureApp(moduleRef.createNestApplication());
     app.useLogger(new AppLogger((line) => lines.push(line), { format: 'json' }));
