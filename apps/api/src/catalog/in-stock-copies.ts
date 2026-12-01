@@ -65,9 +65,12 @@ export function shopIdsWhere(filter: ShopFilter): Prisma.Sql {
  * is not among them or not in `counts` at all (its count then 0): one row each, `count`,
  * `slug` and `name`. It reads only the shops in `counts`, plus one by its unique slug.
  *
- * Seam for epic 03: when a shop gets a visibility (suspended, closed), this, `shopIdsWhere`
- * and `inStockCopies` must all leave a hidden shop out. Today `selected` echoes any shop's
- * name, which is public (review 06-02, P3-5).
+ * Seam for epic 03: when a shop gets a visibility (suspended, closed), this, `shopIdsWhere`,
+ * `inStockCopies` and `copiesWithStock` must all account for a hidden shop. The first three
+ * leave it out. `copiesWithStock` keeps the copy (the reader's shelf row stays, story 06-06)
+ * but answers `inStock = false` for it, so the shelf shows it dimmed with « Plus en stock »,
+ * like a sold-out copy, and it comes back if the shop reopens. Today `selected` echoes any
+ * shop's name, which is public (review 06-02, P3-5).
  */
 export function topShops(counts: CteName, limit: number, selected: string | null): Prisma.Sql {
   const top = Prisma.sql`(SELECT g."count", s."slug", s."name"
@@ -146,7 +149,8 @@ export type CopyWithStock = CopyDetails & { bookId: string; priceXaf: number; in
 /**
  * The copies of the CTE `copies` (which has `listingId`), in stock or not, with the columns
  * of `CopyWithStock`: for a list the reader built (story 06-06's shelf), where a sold-out copy
- * stays and says so. `inStock` is rule P3, the same as everywhere else.
+ * stays and says so. `inStock` is rule P3, the same as everywhere else. Epic 03: a hidden
+ * shop's copy must answer `inStock = false` here (see the seam note on `topShops`).
  */
 export function copiesWithStock(copies: CteName): Prisma.Sql {
   return Prisma.sql`

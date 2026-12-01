@@ -115,6 +115,49 @@ describe("the keep heart (story 06-06)", () => {
     expect(heart).toHaveAttribute("aria-pressed", "false");
   });
 
+  it("follows the server when Next keeps the heart across a soft navigation or a refresh", async () => {
+    const OTHER = "00000000-0000-4000-8000-000000000002";
+    const withIntl = (ui: ReactElement) => (
+      <NextIntlClientProvider locale="fr" messages={messages}>
+        {ui}
+      </NextIntlClientProvider>
+    );
+    // First paint signed in, copy A not kept.
+    const { rerender } = render(withIntl(<KeepHeart listingId={LISTING} initialKept={false} signedIn />));
+    const heart = screen.getByRole("button", { name: "Garder sur mon étagère" });
+    expect(heart).toHaveAttribute("aria-pressed", "false");
+
+    // `?listing=B` through « autres exemplaires »: the same component, B is kept.
+    rerender(withIntl(<KeepHeart listingId={OTHER} initialKept signedIn />));
+    expect(heart).toHaveAttribute("aria-pressed", "true");
+
+    // `router.refresh()` after the session renewed: the same copy, now known kept.
+    rerender(withIntl(<KeepHeart listingId={LISTING} initialKept={false} signedIn />));
+    expect(heart).toHaveAttribute("aria-pressed", "false");
+    rerender(withIntl(<KeepHeart listingId={LISTING} initialKept signedIn />));
+    expect(heart).toHaveAttribute("aria-pressed", "true");
+
+    // A tap still on its way wins over a refresh that predates it.
+    const off = deferred();
+    fetchMock.mockReturnValueOnce(off.promise);
+    fireEvent.click(heart);
+    expect(heart).toHaveAttribute("aria-pressed", "false");
+    rerender(withIntl(<KeepHeart listingId={LISTING} initialKept signedIn={false} />));
+    rerender(withIntl(<KeepHeart listingId={LISTING} initialKept={false} signedIn />));
+    rerender(withIntl(<KeepHeart listingId={LISTING} initialKept signedIn />));
+    expect(heart).toHaveAttribute("aria-pressed", "false");
+    await act(async () => off.resolve(new Response(null, { status: 204 })));
+    expect(heart).toHaveAttribute("aria-pressed", "false");
+    // A tap from the reset state sends what it shows: the copy kept again.
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 201 }));
+    rerender(withIntl(<KeepHeart listingId={OTHER} initialKept={false} signedIn />));
+    fireEvent.click(heart);
+    expect(heart).toHaveAttribute("aria-pressed", "true");
+    expect(fetchMock).toHaveBeenLastCalledWith(`/api/v1/shelf/${OTHER}`, expect.objectContaining({ method: "PUT" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
   it("a session gone meanwhile turns the heart back and opens the sign-in", async () => {
     fetchMock.mockImplementation(async () => new Response(null, { status: 401 }));
     renderWithIntl(<KeepHeart listingId={LISTING} initialKept={false} signedIn />);

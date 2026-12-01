@@ -89,7 +89,8 @@ async function sync(listingId: string, state: Sync, turn: (kept: boolean) => voi
 
 /**
  * Keeps one shop's copy on the reader's shelf (story 06-06), on that copy's page. `initialKept`
- * comes from the server, so the first paint is right. A tap turns it at once, then asks the
+ * comes from the server, so the first paint is right, and a new `listingId`/`initialKept` from it
+ * resets the heart. A tap turns it at once, then asks the
  * API, one request at a time for the copy (`sync`); refused, it turns back with an error toast.
  * Signed out (or the session gone meanwhile), it opens the sign-in modal with `next` back to
  * this same page; nothing is kept until the reader taps again. Every heart of the same copy on
@@ -109,6 +110,15 @@ export function KeepHeart({
   const t = useTranslations("shelf");
   const { openModal, hrefWithoutModal } = useOverlays();
   const [kept, setKeptState] = useState(initialKept);
+  // The server's word wins whenever it changes: Next keeps this state across a soft navigation
+  // to another copy (`?listing=…`) and a `router.refresh()` (session renewed, signed in), so the
+  // first `useState` alone would show the previous copy's or the signed-out state. While a sync
+  // for that copy is on its way, the reader's last tap is kept instead (the API will hold it).
+  const [shown, setShown] = useState({ listingId, initialKept });
+  if (shown.listingId !== listingId || shown.initialKept !== initialKept) {
+    setShown({ listingId, initialKept });
+    setKeptState(syncs.get(listingId)?.wanted ?? initialKept);
+  }
   const signIn = () => openModal("login", { next: hrefWithoutModal() });
 
   useEffect(() => {

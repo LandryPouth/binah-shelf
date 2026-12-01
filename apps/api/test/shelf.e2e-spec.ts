@@ -280,16 +280,22 @@ describe('/v1/shelf (story 06-06): a reader keeps copies aside, their own only',
       .set('Cookie', reader.cookie)
       .send({ confirmation: 'SUPPRIMER', current: READER_PASS })
       .then((res) => res.status);
-    // Wait until both are parked on a lock (at most 5 s), whichever got the account first.
-    for (let waited = 0; waited < 5_000; waited += 50) {
+    // Wait until both are parked on a lock (at most 5 s), whichever got the account first:
+    // otherwise this would only replay the sequential case above.
+    let waiting = 0;
+    for (let waited = 0; waited < 5_000 && waiting < 2; waited += 50) {
       const [row] = await prisma.$queryRaw<{ waiting: number }[]>`
         SELECT count(*)::int AS waiting FROM pg_stat_activity
         WHERE datname = current_database() AND wait_event_type = 'Lock' AND pid <> pg_backend_pid()`;
-      if ((row?.waiting ?? 0) >= 2) break;
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      waiting = row?.waiting ?? 0;
+      if (waiting < 2) await new Promise((resolve) => setTimeout(resolve, 50));
     }
-    release();
-    await blocker;
+    try {
+      expect(waiting).toBeGreaterThanOrEqual(2);
+    } finally {
+      release();
+      await blocker;
+    }
 
     // Kept first (201, then removed by the deletion) or after it (401): never a row, never a 500.
     expect([201, 401]).toContain(await keep);
