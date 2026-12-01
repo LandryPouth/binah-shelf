@@ -61,7 +61,8 @@ Validation focus:
 | 4 | admin routes closed | `apps/api/test/shops.e2e-spec.ts::admin routes answer 401, 403, 409` |
 | 5 | no downgrade | `apps/api/test/shops.e2e-spec.ts::an admin owner stays admin` |
 | 6 | seed approved, epic 06 green | `apps/api/test/search.e2e-spec.ts`, `apps/api/test/home.e2e-spec.ts` unchanged |
-| 7 | browser path | `apps/web/__tests__/onboarding.test.tsx::three states`; `cdt` at 390 and 1440 px |
+| 7 | unconfirmed email refused | `apps/api/test/shops.e2e-spec.ts::an unconfirmed email cannot apply` |
+| 8 | browser path | `apps/web/__tests__/onboarding.test.tsx::three states`; `cdt` at 390 and 1440 px |
 
 ## Commands
 

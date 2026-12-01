@@ -17,7 +17,7 @@ Search anchors: `MailSender`, `DevMailSender`, `createMailSender`, `isDevelopmen
 
 Execution mode: `STRICT` (a new external trust boundary, a secret-bearing flow, brute-force limits, a migration). Scout pre-step: `no`.
 
-Avoid: a Meta SDK with a large dependency tree (a `fetch` client of a few lines is enough; if a package is used, record why); a webhook route; the payout number.
+Avoid: a Meta SDK with a large dependency tree (a `fetch` client of a few lines is enough; if a package is used, record why); the webhook route (03-06); the payout number.
 
 Validation focus:
 - the code is never stored, logged or returned; only its peppered hash;
@@ -38,7 +38,8 @@ Validation focus:
 
 - **Adapter named for what it sends (`PhoneCodeSender`), not for WhatsApp**, so an SMS transport is one more class and an env switch.
 - **Codes are peppered SHA-256**, not bcrypt: short-lived, try-limited; the pepper stops an offline guess from a database leak.
-- **No webhook** in this epic (pending the human's answer, see spec).
+- **The webhook is story 03-06**, not this one (decision of 01/12/2026, see the epic): this story stays one focused pass, and stores the `wamid` that 03-06 needs.
+- **Meta Cloud API directly**, the contact number never public (human, 01/12/2026).
 
 ## Test Plan
 

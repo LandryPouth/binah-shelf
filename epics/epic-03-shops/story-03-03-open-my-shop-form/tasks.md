@@ -6,7 +6,7 @@ planned
 
 ## Pre-Implementation
 
-- [ ] Check 03-01 and 03-02 have landed on the epic branch and the document-upload question is answered; otherwise stop
+- [ ] Check 03-01 and 03-02 have landed on the epic branch ; otherwise stop
 - [ ] Read boards Vendeur-inscription, Vendeur-inscription-mobile, Etats
 
 ## Implementation

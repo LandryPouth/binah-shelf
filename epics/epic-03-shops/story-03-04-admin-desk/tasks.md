@@ -6,7 +6,7 @@ planned
 
 ## Pre-Implementation
 
-- [ ] Check 03-01, 02, 03 have landed on the epic branch and the spec's assumptions are confirmed; otherwise stop
+- [ ] Check 03-01, 02, 03 have landed on the epic branch and 02-06 on `develop`; otherwise stop
 - [ ] Read boards Admin-guichet, Admin-guichet-mobile and 02-03's accepted risk
 - [ ] `ai-flow harness preflight --story` (STRICT)
 
@@ -14,7 +14,7 @@ planned
 
 - [ ] Failing e2e: criteria 2–8
 - [ ] Refuse, request changes, ticks, callback done, detail with history; decision emails
-- [ ] Revoked-session check on admin routes (if confirmed)
+- [ ] e2e: a revoked admin session gets 401 on a desk route (02-06's guard)
 - [ ] Web desk and detail from the boards; OpenAPI regenerated
 
 ## Validation

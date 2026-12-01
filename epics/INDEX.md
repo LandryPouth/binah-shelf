@@ -32,9 +32,9 @@ the proof-derived state comes from `ai-flow status`.
 - 03-02 · Le numéro vérifié par un code WhatsApp · planned
 - 03-03 · « Ouvrir ma boutique », comme sur la maquette · planned
 - 03-04 · Le guichet : valider, refuser ou faire compléter une boutique · planned
-- 03-05 · Les libraires et la page d'une boutique · planned
-- 03-06 · « Vendre sur Binah Shelf » · planned
-- 03-07 · Ma vitrine · planned
+- 03-05 · Les libraires, la page d'une boutique et « Vendre » · planned
+- 03-06 · Le webhook WhatsApp : savoir si le code est arrivé · planned
+- 03-07 · Ma vitrine, et les changements validés par l'équipe · planned
 
 ### Epic 06 — Découverte (`epics/epic-06-discovery/`)
 

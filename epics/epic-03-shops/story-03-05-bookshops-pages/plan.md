@@ -7,6 +7,7 @@ Likely files:
 - the per-shop copy counts: through `apps/api/src/catalog`'s exported service (`catalog` → `shops/public` is allowed, `shops` → `catalog` is forbidden), so the public list is assembled where both are reachable — record the choice (e.g. `catalog` exposes `GET /v1/stores` counts, or `shops` returns shops and the web asks counts from catalog);
 - `apps/api/test/stores.e2e-spec.ts`;
 - `apps/web/app/(reader)/stores/page.tsx`, `apps/web/app/(reader)/stores/[slug]/page.tsx`, `apps/web/components/stores/*`, `apps/web/lib/stores.ts`, `apps/web/__tests__/stores.test.tsx`, `apps/web/messages/fr.json` (`stores`);
+- `apps/web/app/(reader)/sell/page.tsx`, `apps/web/components/sell/*`, the two home links, `apps/web/__tests__/sell.test.tsx`, `fr.json` (`sell`);
 - regenerated OpenAPI files.
 
 Search anchors: `ListingCard` (`apps/web/components/catalog/listing-card.tsx`), 06-02's shop filter in `apps/api/src/catalog/search.*`, `HomeStoreDto` and `storesOfTheDay` in `home.service.ts`, the bookshop rows of `apps/web/components/home/bookshops.tsx` (reuse their spines).
@@ -36,6 +37,8 @@ Validation focus: no private field in a public response (criterion 4, an allowli
 | 3 | shop page from the boards | `apps/web/__tests__/stores.test.tsx::shop page, more and in-shop search`; `cdt` |
 | 4 | no private field | `apps/api/test/stores.e2e-spec.ts::public responses hold no private field` |
 | 5 | empty shop | `apps/api/test/stores.e2e-spec.ts::approved shop with no copies answers 200` |
+| 6 | `/sell` from the boards, rate from the constant | `apps/web/__tests__/sell.test.tsx::10 % and the example follow the constant`; `cdt` |
+| 7 | « Ouvrir ma boutique » and home links | `apps/web/__tests__/sell.test.tsx::links to onboarding and from the home` |
 
 ## Commands
 
@@ -48,4 +51,4 @@ pnpm run test
 
 ## Rollback
 
-Revert the merge; no migration. `/stores` goes back to 03-01's bare shop page and the placeholder list.
+Revert the merge; no migration. `/stores` goes back to 03-01's bare shop page and the placeholder list; `/sell` disappears and the home links go back to `/seller`.

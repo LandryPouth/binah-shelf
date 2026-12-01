@@ -13,7 +13,7 @@ Before a shop application can be sent, the bookseller proves they hold the shop'
   - `DevPhoneCodeSender`: writes `[code] +237 6•• •• •• 21 → 471905` beside the logger (like `DevMailSender`), refused outside development and tests;
   - `WhatsAppCloudCodeSender`: Meta Graph API, the authentication template named by `WHATSAPP_TEMPLATE_NAME`, from `WHATSAPP_PHONE_NUMBER_ID` with `WHATSAPP_ACCESS_TOKEN`, a request timeout, Meta's error codes mapped to the constants above;
   - the module picks Cloud API when the three variables are set, the dev sender otherwise in development; production without them refuses to start.
-- Module `phone-verification`, table `PhoneVerification` (one migration): `userId`, `phoneE164`, `codeHash` (SHA-256 with a server pepper, never the code), `expiresAt`, `attempts`, `consumedAt`, `createdAt`, `verifiedAt`.
+- Module `phone-verification`, table `PhoneVerification` (one migration): `userId`, `phoneE164`, `codeHash` (SHA-256 with a server pepper, never the code), `providerMessageId` (nullable, Meta's `wamid`), `expiresAt`, `attempts`, `consumedAt`, `createdAt`, `verifiedAt`.
   - `POST /v1/phone-verifications` {phone} (signed in): normalises to E.164 (Cameroon `+237` and 9 digits starting with 6 or 2; others → 400 `INVALID_PHONE`), creates a code, replaces any live one of the account, sends it. Answers `{ phoneMasked, expiresAt, resendAfter }`.
   - `POST /v1/phone-verifications/check` {code}: right code → `verifiedAt` set, the code consumed; wrong → 422 `CODE_INVALID` with `attemptsLeft`; expired, consumed or 3 wrong tries → 410 `CODE_DEAD`.
   - limits from the boards: code valid **10 minutes**, **3 tries** per code, **3 codes per hour** per account (429 `TOO_MANY_CODES` with `retryAfter`), « Renvoyer » allowed after **60 s** (429 before); a per-IP limit on both routes (the API's throttler).
@@ -25,15 +25,17 @@ Before a shop application can be sent, the bookseller proves they hold the shop'
   - « Valide 10 minutes. », « Renvoyer sur WhatsApp · 0:42 » countdown;
   - failure states: « Ce code ne correspond pas. Encore N essais. »; « Ce code ne marche plus. » with « Recevoir un nouveau code », « Changer de numéro » and « 3 codes par heure au maximum, pour protéger votre compte. »; « Ce numéro n'a pas WhatsApp. » with « Utiliser un autre numéro » and « Être rappelé par l'équipe ».
 
-Assumption (unconfirmed): the verified number is the shop's contact number (the one the seller is reached on for orders), not the Mobile Money payout number, which epics 08–09 verify with the same adapter (rule A7). It is never shown publicly; admins see it. Question to the human: confirm, or should this number also be the payout number, or be shown on the shop page?
+Decision (human, 01/12/2026): the verified number is **the shop's contact number** (the one the seller is reached on for orders). It is never public; admins see it. The Mobile Money payout number comes later (epics 08–09, rule A7) and reuses this adapter.
 
-Assumption (unconfirmed): no Meta webhook in this epic. Meta reports « not on WhatsApp » (and other delivery failures) asynchronously, through a signed webhook; this story shows « Ce numéro n'a pas WhatsApp » only when the send call itself is refused, and otherwise relies on « Pas reçu ? » after the countdown. The webhook (a new public, signed endpoint) comes with notifications in epic 11. Question to the human: accept, or build the signed webhook now so the state appears reliably?
+Decision (human, 01/12/2026): **the signed Meta webhook is built in this epic**, in its own story 03-06 (child of this one). Here, « Ce numéro n'a pas WhatsApp » shows when the send call itself is refused; 03-06 adds the asynchronous failure and the delivery statuses. So that 03-06 can match Meta's events to a code, this story stores the message id Meta returns (`providerMessageId`, the `wamid`) on the `PhoneVerification` row.
 
-Assumption (unconfirmed): Meta's WhatsApp Cloud API directly, with no intermediary (Twilio, 360dialog…): no extra fee per message, one account. Question to the human: confirm?
+Decision (human, 01/12/2026): **Meta's WhatsApp Cloud API directly**, with no intermediary.
 
-« Être rappelé par l'équipe »: records a callback request (an `AuditEntry` `PHONE_CALLBACK_REQUESTED` the admin sees in 03-04) and says « L'équipe vous rappelle sous 24 h. » *(assumption: the board names the action, not the delay; the delay is the team's promise to confirm with the first assumption below)*
+« Être rappelé par l'équipe »: records a callback request (an `AuditEntry` `PHONE_CALLBACK_REQUESTED` the admin sees in 03-04) and says « L'équipe vous rappelle sous 24 h. » *(delay confirmed by the human, 01/12/2026)*
 
-NEEDS RESEARCH (at story start, one source each, URL + date in `## Decisions`): the authentication-template send payload and its copy-code button; the error code for a number without WhatsApp and whether it is synchronous; Meta's current price per authentication message in Cameroon; the test number's recipient limit.
+NEEDS RESEARCH (at story start, one source each, URL + date in `## Decisions`): the authentication-template send payload and its copy-code button; which errors the send call returns synchronously (the asynchronous ones are 03-06's); Meta's current price per authentication message in Cameroon; the test number's recipient limit.
+
+Code rules confirmed by the human (01/12/2026): as on the boards, and 60 s before « Renvoyer ».
 
 ## Acceptance Criteria
 
@@ -59,4 +61,4 @@ Boards Code-whatsapp, Code-whatsapp-mobile, Code-whatsapp-etats-mobile (desktop 
 
 ## Out of Scope
 
-- The Meta webhook, delivery statuses, notification messages (epic 11); SMS transport (later); the payout number (epics 08–09).
+- The Meta webhook and delivery statuses (story 03-06); notification messages (epic 11); SMS transport (later); the payout number (epics 08–09).

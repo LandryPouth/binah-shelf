@@ -27,11 +27,11 @@ A bookseller signed in as a reader asks for a shop with its name, city and distr
   - `/admin`: the pending list, each row with name, city, district, owner's name, date, and « Valider »;
   - `/stores/[slug]`: the shop's name and place, instead of today's 404 for every slug.
 
-Assumption (unconfirmed): one shop per account (`ownerId` unique). Several shops per seller (chains, a bookseller with two stands) would need `StoreMember` and a shop picker in the seller space. Question to the human: one shop per account for the MVP?
+Decision (human, 01/12/2026): **one shop per account** (`ownerId` unique). Several shops per seller would need `StoreMember` and a shop picker; not in the MVP.
 
-Assumption (unconfirmed): nothing of a shop is public before its approval: not on `/stores`, not at `/stores/<slug>` (404), and its copies nowhere (search, home, book page). Only its owner and the admins see it. Question to the human: confirm?
+Decision (human, 01/12/2026): **nothing of a shop is public before its approval**: not on `/stores`, not at `/stores/<slug>` (404), and its copies nowhere (search, home, book page). Only its owner and the admins see it.
 
-Assumption (unconfirmed): sending an application requires a confirmed email (02-04). The admin's answer and later order alerts go to that address. Question to the human: require it, or accept an unconfirmed email?
+Decision (human, 01/12/2026): **sending an application requires a confirmed email** (02-04): 403 `EMAIL_NOT_CONFIRMED` otherwise, and the page offers « Renvoyer le lien ». The admin's answer goes to that address.
 
 ## Acceptance Criteria
 
@@ -41,6 +41,7 @@ Assumption (unconfirmed): sending an application requires a confirmed email (02-
 - [ ] Given a reader or a seller, when they call any `/v1/admin/shop-applications` route, then it answers 403; signed out, 401; given an already approved shop, approving again answers 409 `NOT_PENDING`.
 - [ ] Given an ADMIN who applies and is approved, when the approval runs, then their role stays `ADMIN`.
 - [ ] Given the existing seed shops, when the migration runs, then they are `APPROVED`, and the epic 06 search and home e2e suites pass unchanged.
+- [ ] Given a reader whose email is not confirmed, when they send an application, then 403 `EMAIL_NOT_CONFIRMED` and no shop is created.
 - [ ] Given the browser at 390 px and 1440 px, when a test reader applies and a test admin approves on `/admin`, then the reader reaches `/seller` without the « réservé aux libraires » state.
 
 ## Edge Cases

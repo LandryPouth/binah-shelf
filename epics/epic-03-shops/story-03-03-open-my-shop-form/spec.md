@@ -18,7 +18,7 @@ A bookseller presents their shop the way readers will see it: name, one sentence
 - After sending, `/sell/onboarding` shows the status (board Etats, full height): `PENDING` « Votre boutique est en cours de vérification. Nous revenons vers vous par email. »; `CHANGES_REQUESTED` the admin's note and « Modifier ma demande » (back to the steps); `REFUSED` the reason and « Nous contacter » (`/help`); `APPROVED` « Votre boutique est en ligne » and « Aller à mon espace » → `/seller`.
 - Entry points: the account page's « Ouvrir ma boutique sur Binah Shelf » (board Compte) and the sign-up modal's « Ouvrir une boutique » (board Connexion) lead to `/sell/onboarding` (signed out → sign-in, then back).
 
-Assumption (unconfirmed): no document upload in epic 03. The board's step 5 mentions an identity document, the RCCM for a shop with premises, a photo of the stand. Storing identity documents means private file storage (Cloudinary arrives in epic 04 for public photos) and sensitive personal data (law 2024/017). Proposed: the application records the activity type only; the team checks identity and RCCM by WhatsApp call or visit during the pilot, and the admin ticks what was seen in 03-04 (recorded in the audit). Question to the human: confirm, or upload the documents now (private storage, retention period to decide)?
+Decision (human, 01/12/2026): **no document upload in epic 03.** The application records the activity type only; the team checks the identity document and the RCCM by phone call or visit, then ticks what it saw in the guichet (03-04, recorded in the audit). Step 5 tells the seller: « L'équipe vous appelle pour vérifier votre pièce d'identité » (and « et votre RCCM » for a librairie avec local).
 
 ## Acceptance Criteria
 

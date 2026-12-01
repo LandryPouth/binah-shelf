@@ -29,21 +29,22 @@ Backbone: discover « Vendre » → apply for a shop → verify the number on Wh
 ```text
 s1
 ├── s2
-│   └── s3
-│       └── s4
-├── s5
-└── s6
+│   ├── s3
+│   │   └── s4
+│   └── s6
+└── s5
 
 s7
 ```
 
 - Story 01 is the walking skeleton: a signed-in reader applies with a name, city and district; an admin approves it on `/admin`; the reader becomes SELLER; the shop answers at `/stores/<slug>` and its copies appear in search. It lands the whole `Store` application schema, the `shops` and `audit` modules, and the « approved shops only » rule in the catalogue seam (`apps/api/src/catalog/in-stock-copies.ts`).
 - Chain A (s2 → s3 → s4) is the seller's application and the admin's review. They share the onboarding pages (`apps/web/app/(onboarding)/sell/onboarding/**`) and `apps/api/src/shops/shop-application.service.ts`, so they run in order. s4 needs s3's fields to show the application in full, and s2's verified number.
-- s5 (public `/stores` and `/stores/[slug]`) owns `apps/web/app/(reader)/stores/**`, `apps/web/components/stores/**`, `apps/web/lib/stores.ts` and new files `apps/api/src/shops/public-stores.{controller,service,dto}.ts`. It shares with chain A only `shops.module.ts` (one registration line), `apps/web/messages/fr.json` and the generated OpenAPI files. It adds no migration.
-- s6 (`/sell`) touches only `apps/web/app/(reader)/sell/page.tsx`, `apps/web/components/sell/**`, the home's two « Vendre » links and `fr.json`.
-- **s7 (« Ma vitrine ») is drawn as a root because it has two parents: it starts only once s3 (the profile fields and their validation) and s5 (the public shop header it previews) have landed on the epic branch.**
+- s6 (the signed Meta webhook) is a child of s2, sibling of s3. It owns `apps/api/src/phone-verification/whatsapp-webhook.*`, the delivery columns and `WhatsAppEvent` (its migration), the root route `/webhooks/whatsapp`, the dev script `whatsapp:event`, and the code step component `apps/web/components/onboarding/phone-code-step.tsx`. s3 owns the stepper and the onboarding page, which only mounts that component. Shared: `fr.json` (`phoneCode` belongs to s6 after s2) and the generated OpenAPI files.
+- s5 (public `/stores`, `/stores/[slug]` and `/sell`) owns `apps/web/app/(reader)/stores/**`, `apps/web/components/stores/**`, `apps/web/lib/stores.ts`, `apps/web/app/(reader)/sell/**`, `apps/web/components/sell/**`, the home's two « Vendre » links, and new files `apps/api/src/shops/public-stores.{controller,service,dto}.ts`. It shares with chain A only `shops.module.ts` (one registration line), `apps/web/messages/fr.json` and the generated OpenAPI files. It adds no migration.
+- **s7 (« Ma vitrine » and change requests) is drawn as a root because it has three parents: it starts only once s3 (the profile fields and their rules), s4 (the guichet, where change requests are reviewed) and s5 (the public shop header it previews) have landed on the epic branch.**
+- **s4 also needs story 02-06 merged on `develop`** (its session check refuses a revoked admin session; s4 only proves it).
 - Shared generated files: `apps/api/openapi.json` and `packages/openapi-client/src/schema.ts`. On a conflict, never hand-merge: take either side, then `pnpm run generate:api`. `apps/web/messages/fr.json`: each story adds its own top-level keys (`onboarding`, `phoneCode`, `adminDesk`, `stores`, `sell`, `storefront`).
-- Only s1, s2 and s7 add migrations; s2 and s5 can run side by side without two migrations racing. One heavy operation at a time on the machine (test suite, verify, build, dev servers): the parallel worktrees code side by side and take the slot in turn.
+- Migrations: s1, s2, s6 and s7. s6 starts after s2, and its siblings (s3, s5) add none, so two migrations never race. One heavy operation at a time on the machine (test suite, verify, build, dev servers): the parallel worktrees code side by side and take the slot in turn.
 - **Before s1 starts:** epic 06 has ended and landed on `develop` (story 06-02 adds `Store.city`, which s1 builds on).
 
 ## Boundaries
@@ -59,7 +60,7 @@ s7
 - forbidden: any module other than `phone-verification` → `common/phone-messages` (a code is sent only through the verification flow)
 - forbidden: `apps/web` receiving a code, a code hash or the Meta token; the dev transport in production (it refuses to start there, like `DevMailSender`)
 
-approved by:
+approved by: Landry (01/12/2026)
 
 ## Stories
 
@@ -67,13 +68,13 @@ approved by:
 2. [story-03-02-whatsapp-code](story-03-02-whatsapp-code/spec.md) — the shop's number is verified by a 6-digit code sent on WhatsApp, behind an adapter with a dev transport; the application cannot be sent without it *(STRICT)*
 3. [story-03-03-open-my-shop-form](story-03-03-open-my-shop-form/spec.md) — « Ouvrir ma boutique » as on the boards: steps, every shop field, live preview, saved draft, status after sending *(STANDARD)*
 4. [story-03-04-admin-desk](story-03-04-admin-desk/spec.md) — the guichet lists shops awaiting review; the admin validates, refuses or asks for a change, with a reason, journaled, and the seller is told *(STRICT)*
-5. [story-03-05-bookshops-pages](story-03-05-bookshops-pages/spec.md) — `/stores` lists approved shops with filters; `/stores/<slug>` shows one shop and its copies in stock *(STANDARD)*
-6. [story-03-06-sell-page](story-03-06-sell-page/story.md) — the public « Vendre sur Binah Shelf » page leads to « Ouvrir ma boutique » *(FAST)*
-7. [story-03-07-my-storefront](story-03-07-my-storefront/spec.md) — on `/seller`, the seller sees their shop as clients do and edits its presentation, address and hours *(STRICT)*
+5. [story-03-05-bookshops-pages](story-03-05-bookshops-pages/spec.md) — `/stores` lists approved shops with filters; `/stores/<slug>` shows one shop and its copies in stock; `/sell` leads to « Ouvrir ma boutique » *(STANDARD)*
+6. [story-03-06-whatsapp-webhook](story-03-06-whatsapp-webhook/spec.md) — Meta's signed webhook reports delivery and « pas de WhatsApp » on the code step; verified signature, replay-safe, idempotent, playable in dev *(STRICT)*
+7. [story-03-07-my-storefront](story-03-07-my-storefront/spec.md) — on `/seller`, the seller sees their shop as clients do and sends changes with a reason; the admin validates them in the guichet before they go live *(STRICT)*
 
 ## Context Strategy
 
-- Default execution mode: `STRICT` (roles, a new external trust boundary, admin validation, migrations). Stories 03 and 05 are `STANDARD`, story 06 `FAST`.
+- Default execution mode: `STRICT` (roles, a new external trust boundary, admin validation, migrations). Stories 03 and 05 are `STANDARD`.
 - Scout pre-step: none. The patterns are in the repo:
   - adapter with a dev transport: `apps/api/src/common/mail/{mail-sender,dev-mail-sender,resend-mail-sender,mail.module}.ts`;
   - hashed, expiring, single-use secrets and per-account limits: `apps/api/src/identity/{one-time-tokens,mail-request-limits,login-failures}.ts`;
@@ -94,6 +95,7 @@ approved by:
   - for the pilot: a dedicated phone number not already used by the WhatsApp app, a display name approved by Meta, business verification, a payment method on the WhatsApp account;
   - an approved **authentication template** in French with a copy-code button (its name goes in the env);
   - a permanent system-user access token, the phone number ID → `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_TEMPLATE_NAME` in the API's `.env` (never committed).
+- **Before story 03-06 is switched on for real** (the story itself runs on signed fixtures and a dev script): the app secret → `WHATSAPP_APP_SECRET`, a chosen verify token → `WHATSAPP_VERIFY_TOKEN`; in the Meta app, the callback URL `https://<api>/webhooks/whatsapp` with that verify token and the `messages` subscription. Meta must reach the API over public HTTPS: the deploy of epic 12, or a tunnel for a test with Meta's test number.
 - Before the pilot: a privacy notice that names WhatsApp (Meta) as a processor of the seller's number (Cameroon law 2024/017, `docs/product/dossier-technique.md` §16.2), and Meta's own business terms accepted.
 - An admin account exists (`pnpm --filter api run admin:grant`, story 02-03) to validate the first shops.
 
@@ -103,21 +105,24 @@ approved by:
 - Code rules come from the Code-whatsapp boards, not invented: 6 digits, valid 10 minutes, checked at the 6th digit, 3 wrong tries kill the code, 3 codes per hour per account, « Renvoyer » after a countdown, « Changer de numéro », the « Pas de WhatsApp sur ce numéro » state with « Être rappelé par l'équipe ». *(repo-observed: `docs/design/maquette/Code-whatsapp*.dc.html`)*
 - Onboarding route `/sell/onboarding`, not the `/seller/onboarding` of the old design map: every `/seller/*` page is gated to SELLER/ADMIN by `apps/web/app/(seller)/seller/layout.tsx`, and an applicant is still a reader. `docs/design/README.md` is updated with this plan.
 
+## Decisions of the human (01/12/2026)
+
+Asked in one round by the coordinator; recorded in the stories as `Decision (human, 01/12/2026)`.
+
+1. Boundaries approved (`approved by: Landry (01/12/2026)`).
+2. One shop per account (03-01).
+3. Nothing public before approval: `/stores/<slug>` 404, in no list or search (03-01).
+4. A confirmed email is required to apply (03-01).
+5. No document upload: the team checks the ID and RCCM by call or visit and ticks them in the guichet (03-03, 03-04).
+6. The code goes to the shop's contact number, never public; the payout number comes later (03-02).
+7. **Changed from the recommendation:** the signed Meta webhook is built now, for the asynchronous « pas de WhatsApp » failure and the delivery statuses, shown to the seller. Placed in its own STRICT story 03-06, child of 03-02: inside 03-02 it would have broken Small (adapter, limits, UI and a second trust boundary in one pass). To keep the epic at 7 stories, the former story 03-06 (`/sell`, FAST) is merged into 03-05, which already owns the public shop pages.
+8. Meta's Cloud API directly, no intermediary (03-02).
+9. Code rules as on the boards; « sous 24 h » for the callback and 60 s before « Renvoyer » confirmed (03-02).
+10. Admin decisions: validate, refuse, ask for a change; a reason required to refuse or ask for a change; the seller told by email and on the onboarding page (03-04).
+11. 02-03's accepted admin-token risk is closed by story 02-06 (session `sid` check on the access-token guard, every route). 03-04 only proves a revoked admin session gets 401 on a desk route, and waits for 02-06 on `develop`.
+12. `/sell`: 10 % from the shared constant, « Validation sous 48 h », no counter, no testimonial (03-05).
+13. **Changed from the recommendation:** every change after approval goes back to admin review, as a change request with a required reason; the live shop keeps the approved values until validated; the guichet shows the diff and the reason; the seller sees the status; hours stay one line of text. Story 03-07 is STRICT and now also depends on 03-04.
+
 ## Readiness
 
-not ready — blocking items:
-
-1. `## Boundaries`: the new modules `shops`, `phone-verification`, `common/phone-messages` and `audit` need the human's approval (`approved by:` is empty).
-2. Story 03-01: `Assumption (unconfirmed):` one shop per account.
-3. Story 03-01: `Assumption (unconfirmed):` nothing of a shop is public before its approval.
-4. Story 03-01: `Assumption (unconfirmed):` an application needs a confirmed email.
-5. Story 03-02: `Assumption (unconfirmed):` the verified number is the shop's contact number, not the payout number, and is never public.
-6. Story 03-02: `Assumption (unconfirmed):` no Meta webhook in this epic; « Pas de WhatsApp » shows only on a synchronous refusal.
-7. Story 03-02: `Assumption (unconfirmed):` Meta Cloud API directly, no intermediary.
-8. Story 03-03: `Assumption (unconfirmed):` no document upload in epic 03; identity and RCCM are checked by the team outside the app.
-9. Story 03-04: `Assumption (unconfirmed):` three decisions (validate, refuse, ask for a change), a reason required, the seller told by email.
-10. Story 03-04: `Assumption (unconfirmed):` close 02-03's accepted risk (an admin access token outliving sign-out) on the review routes.
-11. Story 03-06: `Assumption (unconfirmed):` what `/sell` promises (« Validation sous 48 h », no pilot counter, no testimonial).
-12. Story 03-07: `Assumption (unconfirmed):` name and city locked after approval; hours as one line of text.
-
-Story 03-01 rests on items 1–4 only; once they are confirmed it can start, the rest being confirmed while it runs.
+ready — every question is answered and recorded, boundaries approved. Outside dependencies, not questions: epic 06 landed on `develop` before story 03-01 starts; story 02-06 merged on `develop` before story 03-04 starts. Story 03-01 is the first to run.

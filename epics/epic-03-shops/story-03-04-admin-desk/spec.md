@@ -21,9 +21,11 @@ An admin opens the guichet, sees the shops waiting and since when, opens one app
 - The seller is told by email through `MailSender` (02-04), one French template per decision, with a link to `/sell/onboarding`; a mail failure never rolls the decision back (logged, retried once).
 - A refused owner can apply again: « Modifier ma demande » reopens the draft (`REFUSED → DRAFT`), and the history stays.
 
-Assumption (unconfirmed): the three decisions above, a reason required to refuse or ask for a change, the seller told by email (not WhatsApp: a business-initiated WhatsApp message other than the code needs one more approved template and costs per message). Question to the human: are these the decisions, and is email enough to tell the seller?
+Decision (human, 01/12/2026): **three decisions** — validate, refuse, ask for a change; a reason is required to refuse or to ask for a change; the seller is told **by email and on their onboarding page** (no WhatsApp message for decisions).
 
-Assumption (unconfirmed): story 02-03 accepted that an admin access token keeps working up to 15 min after sign-out, to revisit « before real admin actions ship ». Validating a shop grants a role: this story closes the gap for `@Roles('ADMIN')` routes by checking the session is not revoked (through `identity/public`, the change made in `identity`). Question to the human: close it here, or keep it for epic 10?
+Decision (coordinator, 01/12/2026): 02-03's accepted risk is closed by story 02-06, which adds the session (`sid`) check to the access-token guard: a revoked session is refused on every route, admin routes included. This story changes nothing in `identity`; it only proves it on a desk route (criterion 7).
+
+**Must land first (outside the epic):** story 02-06 merged on `develop`.
 
 ## Acceptance Criteria
 
@@ -33,7 +35,7 @@ Assumption (unconfirmed): story 02-03 accepted that an admin access token keeps 
 - [ ] Given a refused application, when the owner reopens and sends it, then it is `PENDING` again and the detail shows both decisions in its history.
 - [ ] Given the email provider failing, when the admin validates, then the shop is approved anyway and the failure is logged without the address.
 - [ ] Given a reader or a seller, when they call any review or tick route, then 403; signed out, 401.
-- [ ] Given an admin who signed out, when their old access cookie calls a review route, then 401 (pending the second question).
+- [ ] Given an admin who signed out, when their old access cookie calls a review route, then 401 (the guard of 02-06).
 - [ ] Given a callback request, when the admin marks it « Fait », then it leaves the queue and the audit records who.
 
 ## Edge Cases
