@@ -1,6 +1,7 @@
 import type { SearchFacets, SearchResults } from "@binah/openapi-client";
+import { SEARCH_FILTERS } from "@binah/shared";
 import { setViewport } from "@binah/ui/test/viewport";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -40,8 +41,13 @@ const facets: SearchFacets = {
   ],
   languages: [{ value: "fr", count: 38 }],
   cities: [
-    { value: "YAOUNDE", count: 30 },
     { value: "DOUALA", count: 8 },
+    { value: "YAOUNDE", count: 30 },
+    { value: "KRIBI", count: 0 },
+    { value: "LIMBE", count: 0 },
+    { value: "BUEA", count: 0 },
+    { value: "BAFANG", count: 0 },
+    { value: "BAFOUSSAM", count: 0 },
   ],
   stores: [{ slug: "page-237", name: "Page 237", count: 12 }],
   storesTotal: 1,
@@ -270,6 +276,28 @@ describe("/search with filters", () => {
     expect(push).toHaveBeenLastCalledWith("/search?q=oyono&store=boutique-6", { scroll: false });
     await userEvent.click(within(shops).getByRole("radio", { name: /Boutique 7/ }));
     expect(push).toHaveBeenLastCalledWith("/search?q=oyono", { scroll: false });
+  });
+
+  it("the seven launch cities, in their order: five, « Voir plus » the last two; a city past the five, chosen, stays shown", async () => {
+    searchListings.mockResolvedValue(results());
+    await renderPage({ q: "oyono" });
+    const cities = within(screen.getByRole("complementary", { name: "Filtres" })).getByRole("group", { name: "Ville" });
+    expect(within(cities).getAllByRole("radio").map((city) => city.textContent?.replace(/\d+$/, ""))).toEqual([
+      "Douala",
+      "Yaoundé",
+      "Kribi",
+      "Limbe",
+      "Buea",
+    ]);
+    await userEvent.click(within(cities).getByRole("button", { name: "Voir plus (2)" }));
+    expect(within(cities).getAllByRole("radio").map((city) => city.dataset.value)).toEqual(SEARCH_FILTERS.cities);
+    cleanup();
+
+    searchListings.mockResolvedValue(results({ facets: { ...facets, cities: facets.cities.map((c) => ({ ...c, count: c.value === "BAFOUSSAM" ? 2 : 0 })) } }));
+    await renderPage({ q: "oyono", city: "BAFOUSSAM" });
+    expect(searchListings).toHaveBeenLastCalledWith("oyono", 1, expect.objectContaining({ city: "BAFOUSSAM" }));
+    const chosen = within(screen.getByRole("complementary", { name: "Filtres" })).getByRole("group", { name: "Ville" });
+    expect(within(chosen).getByRole("radio", { name: /Bafoussam/ })).toHaveAttribute("aria-checked", "true");
   });
 
   it("one choice is a radio group: one tab stop, the arrows move, Space chooses (review 06-02 round 2)", async () => {

@@ -8,6 +8,7 @@ import type { SearchFilters, SearchSort } from '../src/catalog/search-filters.js
 import { readSearchQuery } from '../src/catalog/search-query.js';
 import { SearchService } from '../src/catalog/search.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import type { City } from '../src/generated/prisma/enums.js';
 
 const NO_FILTERS: SearchFilters = { rayon: null, conditions: [], priceMin: null, priceMax: null, language: null, city: null, store: null };
 
@@ -63,7 +64,7 @@ describe('GET /v1/search', () => {
     await prisma.store.deleteMany({ where: { slug: { startsWith: PREFIX } } });
   }
 
-  async function store(name: string, district = 'Bastos', city: 'YAOUNDE' | 'DOUALA' = 'YAOUNDE') {
+  async function store(name: string, district = 'Bastos', city: City = 'YAOUNDE') {
     return prisma.store.create({ data: { slug: `${PREFIX}${name.toLowerCase().replace(/\W+/g, '-')}`, name, district, city } });
   }
 
@@ -521,7 +522,9 @@ describe('GET /v1/search', () => {
       // The price range of the copies the other filters leave, so the slider can widen again.
       expect(res.facets!.price).toEqual({ min: 2500, max: 3500 });
       expect(counts(res.facets!.rayons)).toEqual({ ROMANS: 2, SCOLAIRE: 0, JEUNESSE: 0, BUSINESS: 0, BD_MANGAS: 0, RELIGION: 0, ESSAIS: 0 });
-      expect(counts(res.facets!.cities)).toEqual({ YAOUNDE: 1, DOUALA: 1 });
+      // Every launch city, in their order, a city without a copy at 0.
+      expect(res.facets!.cities.map((c) => c.value)).toEqual(['DOUALA', 'YAOUNDE', 'KRIBI', 'LIMBE', 'BUEA', 'BAFANG', 'BAFOUSSAM']);
+      expect(counts(res.facets!.cities)).toEqual({ YAOUNDE: 1, DOUALA: 1, KRIBI: 0, LIMBE: 0, BUEA: 0, BAFANG: 0, BAFOUSSAM: 0 });
       expect(counts(res.facets!.languages)).toEqual({ fr: 2, en: 0 });
       expect(res.facets!.stores).toEqual([
         { slug: douala.slug, name: 'Filtre Douala', count: 1 },
@@ -531,7 +534,7 @@ describe('GET /v1/search', () => {
       // Each other family narrows on its own; a family's own filter never narrows its own counts.
       const inDouala = await find({ q: 'zephyrin filtre', city: 'DOUALA' });
       expect(inDouala.items.map((i) => i.store.slug)).toEqual([douala.slug, douala.slug, douala.slug]);
-      expect(counts(inDouala.facets!.cities)).toEqual({ YAOUNDE: 3, DOUALA: 3 });
+      expect(counts(inDouala.facets!.cities)).toEqual({ YAOUNDE: 3, DOUALA: 3, KRIBI: 0, LIMBE: 0, BUEA: 0, BAFANG: 0, BAFOUSSAM: 0 });
       const english = await find({ q: 'zephyrin filtre', language: 'en' });
       expect(english.items.map((i) => i.book.slug)).toEqual([`${PREFIX}zephyrin-deux`, `${PREFIX}zephyrin-deux`]);
       // The language family is counted without the language filter (review 06-02, P2-1).
@@ -541,13 +544,33 @@ describe('GET /v1/search', () => {
       // The rayons under the shop, without the rayon filter: that shop's school book still counts.
       expect(counts(oneShop.facets!.rayons)).toMatchObject({ ROMANS: 2, SCOLAIRE: 1 });
       // The cities under a shop: what that shop has, in its city.
-      expect(counts(oneShop.facets!.cities)).toEqual({ YAOUNDE: 2, DOUALA: 0 });
-      expect(counts((await find({ q: 'zephyrin filtre', store: douala.slug })).facets!.cities)).toEqual({ YAOUNDE: 0, DOUALA: 3 });
+      expect(counts(oneShop.facets!.cities)).toEqual({ YAOUNDE: 2, DOUALA: 0, KRIBI: 0, LIMBE: 0, BUEA: 0, BAFANG: 0, BAFOUSSAM: 0 });
+      expect(counts((await find({ q: 'zephyrin filtre', store: douala.slug })).facets!.cities)).toEqual({ YAOUNDE: 0, DOUALA: 3, KRIBI: 0, LIMBE: 0, BUEA: 0, BAFANG: 0, BAFOUSSAM: 0 });
       // A single result: its price is the whole range.
       const single = await find({ q: 'zephyrin filtre', condition: 'NEW' });
       expect(single.total).toBe(1);
       expect(single.facets!.price).toEqual({ min: 4000, max: 4000 });
       expect((await find({ q: 'zephyrin filtre', condition: 'ACCEPTABLE', city: 'DOUALA' })).facets!.price).toEqual({ min: 1500, max: 1500 });
+    });
+
+    it('a launch city past the first two (Kribi): its copies only, counted in the city facet', async () => {
+      const kribi = await store('Filtre Kribi', 'Centre', 'KRIBI');
+      const bafoussam = await store('Filtre Bafoussam', 'Tamdja', 'BAFOUSSAM');
+      const book = await prisma.book.create({ data: { slug: `${PREFIX}ondine`, title: 'Ondine Balnéaire', author: 'Auteur Côte' } });
+      await prisma.listing.createMany({
+        data: [
+          { bookId: book.id, storeId: kribi.id, priceXaf: 2000, condition: 'GOOD', quantity: 1 },
+          { bookId: book.id, storeId: kribi.id, priceXaf: 2500, condition: 'NEW', quantity: 1 },
+          { bookId: book.id, storeId: bafoussam.id, priceXaf: 3000, condition: 'GOOD', quantity: 1 },
+        ],
+      });
+
+      const inKribi = await find({ q: 'ondine balneaire', city: 'KRIBI' });
+      expect(inKribi.total).toBe(2);
+      expect(inKribi.items.map((i) => i.store.slug)).toEqual([kribi.slug, kribi.slug]);
+      expect(counts(inKribi.facets!.cities)).toEqual({ DOUALA: 0, YAOUNDE: 0, KRIBI: 2, LIMBE: 0, BUEA: 0, BAFANG: 0, BAFOUSSAM: 1 });
+      // A city with no copy of it: nothing, not an error.
+      expect(await find({ q: 'ondine balneaire', city: 'LIMBE' })).toMatchObject({ total: 0, items: [] });
     });
 
     it('an unknown shop leaves no result, not an error; nothing matches, the facets still answer', async () => {
@@ -604,13 +627,13 @@ describe('GET /v1/search', () => {
       );
       expect(res.facets!.stores.map((s) => s.name)).not.toContain('Cap 30');
       // The cities count every copy, the shops left out of the list included.
-      expect(counts(res.facets!.cities)).toEqual({ YAOUNDE: 19, DOUALA: 18 });
+      expect(counts(res.facets!.cities)).toEqual({ YAOUNDE: 19, DOUALA: 18, KRIBI: 0, LIMBE: 0, BUEA: 0, BAFANG: 0, BAFOUSSAM: 0 });
 
       // A chosen shop is always listed, even past the 30.
       const chosen = await find({ q: 'ombelline', store: `${PREFIX}cap-31` });
       expect(chosen.facets!.stores).toHaveLength(31);
       expect(chosen.facets!.stores.find((s) => s.slug === `${PREFIX}cap-31`)).toEqual({ slug: `${PREFIX}cap-31`, name: 'Cap 31', count: 1 });
-      expect(counts(chosen.facets!.cities)).toEqual({ YAOUNDE: 0, DOUALA: 1 });
+      expect(counts(chosen.facets!.cities)).toEqual({ YAOUNDE: 0, DOUALA: 1, KRIBI: 0, LIMBE: 0, BUEA: 0, BAFANG: 0, BAFOUSSAM: 0 });
       // A shop with no copy here, chosen: listed at 0, never counted in the total.
       const empty = await find({ q: 'ombelline', store: yaounde.slug });
       expect(empty.facets!.stores.find((s) => s.slug === yaounde.slug)).toEqual({ slug: yaounde.slug, name: 'Filtre Yaoundé', count: 0 });
@@ -650,6 +673,8 @@ describe('GET /v1/search', () => {
         { q: 'oyono', rayon: 'POESIE' },
         { q: 'oyono', sort: 'price' },
         { q: 'oyono', city: ['YAOUNDE', 'DOUALA'] },
+        { q: 'oyono', city: 'GAROUA' },
+        { q: 'oyono', city: 'Kribi' },
       ]) {
         const error = await refusal(query);
         expect(error.code, JSON.stringify(query)).toBe('INVALID_FILTER');

@@ -70,9 +70,16 @@ enum BookFormat {
   RELIE
 }
 
+/// The launch cities (01/12/2026), in the database's order (Postgres appends new values). Readers
+/// see them in `CITIES` (src/catalog/search-filters.ts) order: Douala first.
 enum City {
   YAOUNDE
   DOUALA
+  KRIBI
+  LIMBE
+  BUEA
+  BAFANG
+  BAFOUSSAM
 }
 
 /// The five conditions of the technical brief §5.4 (story 06-02; epic 01's FAIR became ACCEPTABLE).
