@@ -19,6 +19,8 @@ export const CLIENT_NAMESPACES = {
    * the shell's own words).
    */
   search: ["book", "search", "nav", "shell"],
+  /** /account: its sections and forms, the password fields' labels, the sign-out toasts, « Renvoyer le lien ». */
+  account: ["myAccount", "auth", "accountEmails", "shell"],
   /** /seller/*: the seller bar replaces the reader's; the « confirmez » reminder stays. */
   seller: ["app", "shell", "sellerNav", "states", "accountEmails"],
 } as const;
