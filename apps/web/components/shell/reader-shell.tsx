@@ -27,10 +27,12 @@ export function ReaderShell({
   return (
     <>
       <SkipLink label={shell("skip")} />
-      <ReaderTopNav user={user} />
-      <main id="contenu" className={cn(pageFrame, heldRoom)}>
-        {children}
-      </main>
+      <div className={screenColumn}>
+        <ReaderTopNav user={user} />
+        <main id="contenu" className={cn(pageFrame, heldRoom)}>
+          {children}
+        </main>
+      </div>
       {/* Held back while a page still has content to load below (`data-footer-held`, e.g. the
           search's next results), and only when scripting is on: without JavaScript nothing
           loads below, so the footer stays. */}
@@ -82,5 +84,12 @@ const currentYear = () => new Date().getFullYear();
 export const heldRoom =
   "[body:has([data-footer-held])_&]:pb-[calc(160px+env(safe-area-inset-bottom))] desktop:[body:has([data-footer-held])_&]:pb-24";
 
-/** Width and gutters of a page, shared by every shell. */
-export const pageFrame = "mx-auto w-full max-w-[1320px] px-[18px] pt-6 pb-16 desktop:px-10 desktop:pt-12 desktop:pb-24";
+/**
+ * The bar and the page of every shell: at least one screen tall, even with nothing in the page,
+ * so the footer starts at the screen's foot at the earliest, never mid-screen (ui-rules.md,
+ * « Hauteur des pages »). `svh`: the screen a phone shows with its URL bar, never taller.
+ */
+export const screenColumn = "flex min-h-svh flex-col";
+
+/** Width and gutters of a page, shared by every shell; it takes the column's free height. */
+export const pageFrame = "mx-auto w-full flex-1 max-w-[1320px] px-[18px] pt-6 pb-16 desktop:px-10 desktop:pt-12 desktop:pb-24";

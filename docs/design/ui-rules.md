@@ -52,6 +52,14 @@ un `backdrop-blur` ou un `bg-*/NN` posé à la main ; seuls les voiles des Overl
 au-dessus de l’icône, dans la partie droite du bord (12 px de marge intérieure sur les côtés),
 jamais sur l’arrondi.
 
+**Hauteur des pages** : chaque page fait au moins la hauteur de l’écran, même vide ; le pied
+de page commence au bas de l’écran au plus tôt, jamais au milieu (décision de l’utilisateur,
+01/12/2026). Une seule règle, dans les coquilles (lecteur, vendeur, admin, Connexion, 404) :
+la barre et le `<main>` forment une colonne `flex min-h-svh flex-col` (`screenColumn`), le
+`<main>` prend la place libre (`flex-1`, dans `pageFrame`). `svh`, pas `vh` : jamais plus haut
+que l’écran visible quand la barre d’adresse du téléphone est affichée. Aucune page ne fixe
+sa propre hauteur pour ça.
+
 shadcn/ui est la base (Dialog, Drawer via vaul, AlertDialog, Switch, Slider,
 ToggleGroup) ; on l'habille avec les tokens, on ne la réécrit pas.
 

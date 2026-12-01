@@ -7,7 +7,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { RoleSection } from "@/components/auth/role-section";
-import { pageFrame } from "@/components/shell/reader-shell";
+import { pageFrame, screenColumn } from "@/components/shell/reader-shell";
 import { ShellNotices } from "@/components/shell/shell-notices";
 import { routes } from "@/lib/navigation";
 
@@ -39,17 +39,19 @@ function AdminShell({ children, emailUnconfirmed }: { children: React.ReactNode;
   return (
     <>
       <SkipLink label={shell("skip")} />
-      <BarFrame slot="admin-nav">
-        <div className="mx-auto flex h-15 max-w-[1320px] items-center gap-4 px-[18px] desktop:h-[70px] desktop:px-10">
-          <Link href={routes.home} aria-label={t("home")} className={cn("flex min-h-11 items-center rounded-full text-ink no-underline", focusRing)}>
-            <Logo size={36} variant="mark" />
-          </Link>
-          <span className="font-serif text-[22px] text-ink">{t("title")}</span>
-        </div>
-      </BarFrame>
-      <main id="contenu" className={pageFrame}>
-        {children}
-      </main>
+      <div className={screenColumn}>
+        <BarFrame slot="admin-nav">
+          <div className="mx-auto flex h-15 max-w-[1320px] items-center gap-4 px-[18px] desktop:h-[70px] desktop:px-10">
+            <Link href={routes.home} aria-label={t("home")} className={cn("flex min-h-11 items-center rounded-full text-ink no-underline", focusRing)}>
+              <Logo size={36} variant="mark" />
+            </Link>
+            <span className="font-serif text-[22px] text-ink">{t("title")}</span>
+          </div>
+        </BarFrame>
+        <main id="contenu" className={pageFrame}>
+          {children}
+        </main>
+      </div>
       <ShellNotices emailUnconfirmed={emailUnconfirmed} tabBar={false} />
     </>
   );
