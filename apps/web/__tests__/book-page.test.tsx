@@ -365,8 +365,9 @@ describe("/books/[slug]", () => {
       readKept.mockResolvedValue(true);
       await renderPage(seeded);
       expect(readKept).toHaveBeenCalledWith(ID);
+      // A toggle: its name stays the same, `aria-pressed` alone says it is on (WAI-ARIA APG).
       for (const heart of hearts()) {
-        expect(heart).toHaveAccessibleName("Retirer de mon étagère");
+        expect(heart).toHaveAccessibleName("Garder sur mon étagère");
         expect(heart).toHaveAttribute("aria-pressed", "true");
       }
     });
@@ -385,6 +386,50 @@ describe("/books/[slug]", () => {
       fireEvent.click(hearts()[1]!);
       for (const heart of hearts()) expect(heart).toHaveAttribute("aria-pressed", "false");
       await waitFor(() => expect(toast.error).toHaveBeenCalledWith(messages.shelf.errors.failed));
+      for (const heart of hearts()) expect(heart).toHaveAttribute("aria-pressed", "true");
+    });
+
+    it("two quick taps: one request at a time, the last tap is what the server ends with", async () => {
+      getSessionUser.mockResolvedValue(READER);
+      let answerPut!: (res: Response) => void;
+      fetchMock.mockImplementationOnce(() => new Promise<Response>((resolve) => (answerPut = resolve)));
+      fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+      await renderPage(seeded);
+
+      fireEvent.click(hearts()[0]!);
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+      expect(fetchMock.mock.calls[0]![1]).toMatchObject({ method: "PUT" });
+      // Un-kept while the PUT is still on its way: no DELETE racing it.
+      fireEvent.click(hearts()[1]!);
+      for (const heart of hearts()) expect(heart).toHaveAttribute("aria-pressed", "false");
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+
+      // The PUT lands, then the DELETE goes: the server ends with the last tap.
+      answerPut(new Response(null, { status: 201 }));
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+      expect(fetchMock.mock.calls[1]![1]).toMatchObject({ method: "DELETE" });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      for (const heart of hearts()) expect(heart).toHaveAttribute("aria-pressed", "false");
+      expect(toast.error).not.toHaveBeenCalled();
+    });
+
+    it("three quick taps back to on: the PUT in flight is enough, nothing more is sent", async () => {
+      getSessionUser.mockResolvedValue(READER);
+      let answerPut!: (res: Response) => void;
+      fetchMock.mockImplementationOnce(() => new Promise<Response>((resolve) => (answerPut = resolve)));
+      await renderPage(seeded);
+
+      fireEvent.click(hearts()[0]!);
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+      fireEvent.click(hearts()[0]!);
+      fireEvent.click(hearts()[0]!);
+      for (const heart of hearts()) expect(heart).toHaveAttribute("aria-pressed", "true");
+
+      answerPut(new Response(null, { status: 201 }));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(fetchMock).toHaveBeenCalledTimes(1);
       for (const heart of hearts()) expect(heart).toHaveAttribute("aria-pressed", "true");
     });
 

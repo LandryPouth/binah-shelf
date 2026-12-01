@@ -67,55 +67,53 @@ export function ShelfView({ firstName, items: initial }: { firstName: string; it
     toast.error(t(`errors.${outcome.error}`));
   }
 
-  const live = (
-    <output className="sr-only">{announcement}</output>
-  );
-
-  if (items.length === 0)
-    return (
-      <div ref={empty}>
-        {live}
-        <EmptyShelf />
-      </div>
-    );
-
+  // One live region, outside both branches: it stays mounted when the last copy leaves, so that
+  // removal is said too (a region inserted already holding its text is often not read).
   return (
-    <div data-slot="shelf">
-      {live}
-      <header className="pb-5 desktop:pb-[30px]">
-        <p className={eyebrowClass}>{t("eyebrow", { name: firstName, count: items.length })}</p>
-        <h1 className={cn("mt-3 text-ink", sectionTitleClass)}>{t("title")}</h1>
-        <p className="mt-3.5 max-w-[560px] text-base text-ink-2">{t("lead")}</p>
-      </header>
+    <>
+      <output className="sr-only">{announcement}</output>
+      {items.length === 0 ? (
+        <div ref={empty}>
+          <EmptyShelf />
+        </div>
+      ) : (
+        <div data-slot="shelf">
+          <header className="pb-5 desktop:pb-[30px]">
+            <p className={eyebrowClass}>{t("eyebrow", { name: firstName, count: items.length })}</p>
+            <h1 className={cn("mt-3 text-ink", sectionTitleClass)}>{t("title")}</h1>
+            <p className="mt-3.5 max-w-[560px] text-base text-ink-2">{t("lead")}</p>
+          </header>
 
-      <Spines items={items} />
+          <Spines items={items} />
 
-      <div className="mt-9 border-b border-line">
-        <h2 ref={heading} tabIndex={-1} className="-mb-px inline-block border-b-2 border-ink px-3.5 py-3 text-sm font-medium text-ink outline-none">
-          {t("books", { count: items.length })}
-        </h2>
-      </div>
-      <ul
-        aria-label={t("title")}
-        className="divide-y divide-line desktop:mt-[30px] desktop:grid desktop:grid-cols-[repeat(auto-fill,minmax(200px,1fr))] desktop:gap-x-[22px] desktop:gap-y-7 desktop:divide-y-0"
-      >
-        {items.map((item) => (
-          <li key={item.listingId} className="relative">
-            <ListingCard item={item} soldOut={!item.inStock} actionSpace />
-            <HeartButton
-              ref={(button) => {
-                if (button) hearts.current.set(item.listingId, button);
-                else hearts.current.delete(item.listingId);
-              }}
-              filled
-              label={t("removeNamed", { title: item.book.title })}
-              onClick={() => void remove(item)}
-              className="absolute top-1/2 right-0 -translate-y-1/2 desktop:top-2.5 desktop:right-2.5 desktop:translate-y-0"
-            />
-          </li>
-        ))}
-      </ul>
-    </div>
+          <div className="mt-9 border-b border-line">
+            <h2 ref={heading} tabIndex={-1} className="-mb-px inline-block border-b-2 border-ink px-3.5 py-3 text-sm font-medium text-ink outline-none">
+              {t("books", { count: items.length })}
+            </h2>
+          </div>
+          <ul
+            aria-label={t("title")}
+            className="divide-y divide-line desktop:mt-[30px] desktop:grid desktop:grid-cols-[repeat(auto-fill,minmax(200px,1fr))] desktop:gap-x-[22px] desktop:gap-y-7 desktop:divide-y-0"
+          >
+            {items.map((item) => (
+              <li key={item.listingId} className="relative">
+                <ListingCard item={item} soldOut={!item.inStock} actionSpace />
+                <HeartButton
+                  ref={(button) => {
+                    if (button) hearts.current.set(item.listingId, button);
+                    else hearts.current.delete(item.listingId);
+                  }}
+                  filled
+                  label={t("removeNamed", { title: item.book.title })}
+                  onClick={() => void remove(item)}
+                  className="absolute top-1/2 right-0 -translate-y-1/2 desktop:top-2.5 desktop:right-2.5 desktop:translate-y-0"
+                />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </>
   );
 }
 

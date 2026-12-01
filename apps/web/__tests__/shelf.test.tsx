@@ -81,7 +81,8 @@ describe("the keep heart (story 06-06)", () => {
 
   it("starts from the server's state, with no flash", () => {
     renderWithIntl(<KeepHeart listingId={LISTING} initialKept signedIn />);
-    expect(screen.getByRole("button", { name: "Retirer de mon étagère" })).toHaveAttribute("aria-pressed", "true");
+    // A toggle: the same name on or off, `aria-pressed` alone says it is kept (WAI-ARIA APG).
+    expect(screen.getByRole("button", { name: "Garder sur mon étagère" })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("heart turns on, rolls back with a toast", async () => {
@@ -89,8 +90,8 @@ describe("the keep heart (story 06-06)", () => {
     fetchMock.mockReturnValueOnce(first.promise);
     renderWithIntl(<KeepHeart listingId={LISTING} initialKept={false} signedIn />);
     fireEvent.click(screen.getByRole("button", { name: "Garder sur mon étagère" }));
-    // On at once, before the API answers.
-    const heart = screen.getByRole("button", { name: "Retirer de mon étagère" });
+    // On at once, before the API answers; its name does not change.
+    const heart = screen.getByRole("button", { name: "Garder sur mon étagère" });
     expect(heart).toHaveAttribute("aria-pressed", "true");
     expect(fetchMock).toHaveBeenCalledWith(`/api/v1/shelf/${LISTING}`, expect.objectContaining({ method: "PUT" }));
     await act(async () => first.resolve(new Response(null, { status: 201 })));
@@ -217,6 +218,18 @@ describe("/shelf (boards Favoris, Favoris-mobile)", () => {
     const title = await screen.findByRole("heading", { name: "Votre étagère est vide" });
     await waitFor(() => expect(title).toHaveFocus());
     expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("the last removal is said aloud: the live region stays the same element, mounted before it", async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    renderShelf(<ShelfView firstName="Aïcha" items={[copy(1)]} />);
+    const live = screen.getByRole("status");
+    expect(live).toBeEmptyDOMElement();
+    fireEvent.click(screen.getByRole("button", { name: removeLabel(1) }));
+    await screen.findByRole("heading", { name: "Votre étagère est vide" });
+    expect(screen.getByRole("status")).toBe(live);
+    expect(live).toBeInTheDocument();
+    expect(live).toHaveTextContent("« Livre 1 » n’est plus sur votre étagère.");
   });
 });
 

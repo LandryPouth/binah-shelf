@@ -705,7 +705,6 @@
     "lead": "Les livres que vous gardez de côté.",
     "books": "Livres · {count}",
     "keep": "Garder sur mon étagère",
-    "remove": "Retirer de mon étagère",
     "removeNamed": "Retirer « {title} » de mon étagère",
     "removed": "« {title} » n’est plus sur votre étagère.",
     "empty": {

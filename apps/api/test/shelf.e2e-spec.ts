@@ -7,6 +7,7 @@ import { configureApp } from '../src/app.setup.js';
 import { type MailMessage, MailSender } from '../src/common/mail/mail-sender.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { SHELF_MAX } from '../src/shelf/shelf.dto.js';
+import { ShelfService } from '../src/shelf/shelf.service.js';
 
 /** This file's own prefix: test files sharing the database clean up only their own rows. */
 const PREFIX = 'shelf-';
@@ -244,5 +245,55 @@ describe('/v1/shelf (story 06-06): a reader keeps copies aside, their own only',
     expect(await prisma.user.findUnique({ where: { id: reader.id }, select: { deletedAt: true } })).toMatchObject({ deletedAt: expect.any(Date) });
     expect(await prisma.shelfItem.count({ where: { userId: reader.id } })).toBe(0);
     expect(await prisma.shelfItem.count({ where: { userId: other.id } })).toBe(1);
+  });
+  it('a keep reaching the service after the account was deleted is refused (401) and writes nothing', async () => {
+    const reader = await signedIn('late');
+    deletedIds.push(reader.id);
+    await http().delete('/v1/me').set('Cookie', reader.cookie).send({ confirmation: 'SUPPRIMER', current: READER_PASS }).expect(204);
+
+    // The guard let it through before the deletion; the service runs after it.
+    await expect(app.get(ShelfService).keep(reader.id, inStock)).rejects.toMatchObject({ status: 401 });
+    expect(await prisma.shelfItem.count({ where: { userId: reader.id } })).toBe(0);
+  });
+
+  it('a keep and an account deletion at the same time: no row left behind, no deadlock', async () => {
+    const reader = await signedIn('in-flight');
+    deletedIds.push(reader.id);
+    // Hold the reader's shelf lock so both requests are caught mid-way, then let them go together.
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => (release = resolve));
+    let held!: () => void;
+    const holding = new Promise<void>((resolve) => (held = resolve));
+    const blocker = prisma.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(606::int, hashtext(${reader.id}))`;
+        held();
+        await released;
+      },
+      { timeout: 20_000 },
+    );
+    await holding;
+
+    const keep = http().put(`/v1/shelf/${inStock}`).set('Cookie', reader.cookie).then((res) => res.status);
+    const deletion = http()
+      .delete('/v1/me')
+      .set('Cookie', reader.cookie)
+      .send({ confirmation: 'SUPPRIMER', current: READER_PASS })
+      .then((res) => res.status);
+    // Wait until both are parked on a lock (at most 5 s), whichever got the account first.
+    for (let waited = 0; waited < 5_000; waited += 50) {
+      const [row] = await prisma.$queryRaw<{ waiting: number }[]>`
+        SELECT count(*)::int AS waiting FROM pg_stat_activity
+        WHERE datname = current_database() AND wait_event_type = 'Lock' AND pid <> pg_backend_pid()`;
+      if ((row?.waiting ?? 0) >= 2) break;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    release();
+    await blocker;
+
+    // Kept first (201, then removed by the deletion) or after it (401): never a row, never a 500.
+    expect([201, 401]).toContain(await keep);
+    expect(await deletion).toBe(204);
+    expect(await prisma.shelfItem.count({ where: { userId: reader.id } })).toBe(0);
   });
 });

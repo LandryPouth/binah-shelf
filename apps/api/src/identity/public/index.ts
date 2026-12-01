@@ -1,7 +1,8 @@
 /**
  * What other API modules may use from `identity` (docs/architecture.md, boundaries of
  * epic 02): the guard, the decorator, the user type, and the registry where a module says
- * what it removes when an account is deleted. Everything else is internal.
+ * what it removes when an account is deleted, and the read that holds a live account while a
+ * module writes a row for it. Everything else is internal.
  *
  * ```ts
  * @UseGuards(JwtAuthGuard)
@@ -24,3 +25,4 @@ export {
   AccountDeletionHooks,
   AccountDeletionHooksModule,
 } from './account-deletion-hooks.js';
+export { lockActiveAccount } from './active-account.js';
