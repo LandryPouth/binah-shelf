@@ -13,6 +13,9 @@ vi.mock("@/lib/search", async (importOriginal) => ({
 }));
 
 const { SearchListings } = await import("@/components/catalog/search-listings");
+const { readSearchAddress } = await vi.importActual<typeof import("@/lib/search")>("@/lib/search");
+/** The search the grid continues: the words alone (story 06-02 adds the filters to it). */
+const address = readSearchAddress({ q: "oyono" });
 
 /** The sentinel's observer: the test says when it comes near the screen. */
 let observed: { callback: IntersectionObserverCallback; options?: IntersectionObserverInit } | null = null;
@@ -47,12 +50,13 @@ const page = (number: number, total: number, size = 24): SearchResults => ({
   shops: 1,
   next: number * size < total ? `after-${number}` : null,
   items: Array.from({ length: Math.min(size, total - (number - 1) * size) }, (_, i) => item((number - 1) * size + i + 1)),
+  facets: null,
 });
 
-function renderGrid(initial: SearchResults) {
+function renderGrid(initial: SearchResults, search = address) {
   return render(
     <NextIntlClientProvider locale="fr" messages={messages}>
-      <SearchListings initial={initial} />
+      <SearchListings initial={initial} address={search} />
     </NextIntlClientProvider>,
   );
 }
@@ -244,7 +248,11 @@ describe("search results, continued on scroll", () => {
     await sentinelNearScreen();
     await waitFor(() => expect(cards()).toHaveLength(48));
     first.unmount();
-    renderGrid({ ...page(1, 60), query: "beyala" });
+    const other = renderGrid({ ...page(1, 60), query: "beyala" }, readSearchAddress({ q: "beyala" }));
+    expect(cards()).toHaveLength(24);
+    other.unmount();
+    // The same words with a filter (story 06-02) are another list too.
+    renderGrid(page(1, 60), readSearchAddress({ q: "oyono", condition: "NEW" }));
     expect(cards()).toHaveLength(24);
   });
 
@@ -301,7 +309,7 @@ describe("search results, continued on scroll", () => {
   it("without JavaScript, the server's HTML pages through the results with plain links", () => {
     const html = renderToString(
       <NextIntlClientProvider locale="fr" messages={messages}>
-        <SearchListings initial={page(2, 60)} />
+        <SearchListings initial={page(2, 60)} address={address} />
       </NextIntlClientProvider>,
     );
     const noscript = html.slice(html.indexOf("<noscript>"), html.indexOf("</noscript>"));
@@ -313,7 +321,7 @@ describe("search results, continued on scroll", () => {
   it("no link past the API's last page (SEARCH_RULES.maxPage)", () => {
     const html = renderToString(
       <NextIntlClientProvider locale="fr" messages={messages}>
-        <SearchListings initial={{ ...page(1000, 100_000), next: "after-1000" }} />
+        <SearchListings initial={{ ...page(1000, 100_000), next: "after-1000" }} address={address} />
       </NextIntlClientProvider>,
     );
     expect(html).not.toContain("page=1001");

@@ -1,19 +1,154 @@
 import type { ApiClient, SearchResults, SuggestResults } from "@binah/openapi-client";
-import { SEARCH_RULES } from "@binah/shared";
+import {
+  type BookConditionKey,
+  type City,
+  LANGUAGE_PATTERN,
+  type Rayon,
+  SEARCH_FILTERS,
+  SEARCH_RULES,
+  type SearchSort,
+  searchQueryText,
+  STORE_SLUG_PATTERN,
+} from "@binah/shared";
 import { routes } from "./navigation";
 
 /**
- * A page of results for `q` from the API, asked through a client that speaks for the
- * visitor: `visitorApi()` on the server, the site's own `/api` in the browser. Either
- * way the API throttles each reader on their own address, not every search under the
- * web server's one. Throws when the API fails. No server-only import here: the browser
- * loads this file for the pages after the first.
+ * What narrows and orders a search (story 06-02), as the address carries it. Keys only: the
+ * labels are in the messages. The API checks them again (`INVALID_FILTER`); the web only ever
+ * builds values it accepts.
  */
-export async function searchListings(q: string, from: number | { after: string }, client: ApiClient): Promise<SearchResults> {
+export type SearchFilterValues = {
+  rayon: Rayon | null;
+  /** Any of these; empty: every condition. In the brief's order, best first. */
+  conditions: BookConditionKey[];
+  priceMin: number | null;
+  priceMax: number | null;
+  language: string | null;
+  city: City | null;
+  store: string | null;
+  sort: SearchSort;
+};
+
+/** A search as its address says it: the words (none with a filter alone) and the filters. */
+export type SearchAddress = SearchFilterValues & { q: string | null };
+
+export const NO_SEARCH_FILTERS: SearchFilterValues = {
+  rayon: null,
+  conditions: [],
+  priceMin: null,
+  priceMax: null,
+  language: null,
+  city: null,
+  store: null,
+  sort: "relevance",
+};
+
+type Params = Record<string, string | string[] | undefined>;
+
+const all = (value: string | string[] | undefined) => (value === undefined ? [] : Array.isArray(value) ? value : [value]);
+const first = (value: string | string[] | undefined) => all(value)[0];
+const oneOf = <T extends string>(value: string | undefined, list: readonly T[]): T | null =>
+  value !== undefined && (list as readonly string[]).includes(value) ? (value as T) : null;
+const price = (value: string | undefined): number | null =>
+  value !== undefined && /^\d{1,9}$/.test(value) && Number(value) <= SEARCH_FILTERS.priceMax ? Number(value) : null;
+
+/**
+ * The search an address asks for (`/search?q=oyono&condition=VERY_GOOD&priceMax=3000`). The
+ * only place that reads the filters' parameters: a value the API would refuse (an unknown
+ * condition, a typed price, an inverted range) is dropped, never sent, so an old or edited
+ * link still shows results.
+ */
+export function readSearchAddress(params: Params): SearchAddress {
+  const conditions = SEARCH_FILTERS.conditions.filter((condition) => all(params.condition).includes(condition));
+  let priceMin = price(first(params.priceMin));
+  let priceMax = price(first(params.priceMax));
+  if (priceMin !== null && priceMax !== null && priceMin > priceMax) [priceMin, priceMax] = [null, null];
+  const language = first(params.language);
+  const store = first(params.store);
+  return {
+    q: searchQueryText(first(params.q)),
+    rayon: oneOf(first(params.rayon), SEARCH_FILTERS.rayons),
+    conditions,
+    priceMin,
+    priceMax,
+    language: language !== undefined && LANGUAGE_PATTERN.test(language) ? language : null,
+    city: oneOf(first(params.city), SEARCH_FILTERS.cities),
+    store: store !== undefined && STORE_SLUG_PATTERN.test(store) && store.length <= SEARCH_FILTERS.storeMaxLength ? store : null,
+    sort: oneOf(first(params.sort), SEARCH_FILTERS.sorts) ?? "relevance",
+  };
+}
+
+/** The filters of the drawer and the bar, counted as the « Filtres » badge shows them: each condition, the price, the language, the city, the shop. */
+export function activeFilterCount(filters: SearchFilterValues): number {
+  const { conditions, priceMin, priceMax, language, city, store } = filters;
+  return conditions.length + (priceMin !== null || priceMax !== null ? 1 : 0) + [language, city, store].filter((v) => v !== null).length;
+}
+
+/** Whether anything narrows the results (the rayon included; the sort is not a filter). */
+export function hasSearchFilter(filters: SearchFilterValues): boolean {
+  return filters.rayon !== null || activeFilterCount(filters) > 0;
+}
+
+/** The same search with no filter: the query's own results (« Effacer les filtres »). The order stays. */
+export function withoutFilters(address: SearchAddress): SearchAddress {
+  return { ...NO_SEARCH_FILTERS, q: address.q, sort: address.sort };
+}
+
+/** The API's parameters for these filters: only what is set; repeated `condition`. */
+function filterQuery(filters: SearchFilterValues) {
+  const { rayon, conditions, priceMin, priceMax, language, city, store, sort } = filters;
+  return {
+    ...(rayon === null ? {} : { rayon }),
+    ...(conditions.length ? { condition: conditions } : {}),
+    ...(priceMin === null ? {} : { priceMin }),
+    ...(priceMax === null ? {} : { priceMax }),
+    ...(language === null ? {} : { language }),
+    ...(city === null ? {} : { city }),
+    ...(store === null ? {} : { store }),
+    ...(sort === "relevance" ? {} : { sort }),
+  };
+}
+
+/**
+ * The address of a search, in one fixed order (so the same search is the same address):
+ * the words, then each set filter, the order when not by relevance, and `page` when given.
+ */
+export function searchAddressHref(address: SearchAddress, page?: number): string {
+  const params = new URLSearchParams();
+  if (address.q !== null) params.set("q", address.q);
+  for (const [key, value] of Object.entries(filterQuery(address))) {
+    for (const one of Array.isArray(value) ? value : [value]) params.append(key, String(one));
+  }
+  if (page !== undefined) params.set("page", String(page));
+  const query = params.toString();
+  return query ? `${routes.search}?${query}` : routes.search;
+}
+
+/**
+ * A page of results for `q` (null: the filters alone) from the API, asked through a client
+ * that speaks for the visitor: `visitorApi()` on the server, the site's own `/api` in the
+ * browser. Either way the API throttles each reader on their own address, not every search
+ * under the web server's one. Throws when the API fails. No server-only import here: the
+ * browser loads this file for the pages after the first, and for the filters' live count.
+ */
+export async function searchListings(
+  q: string | null,
+  from: number | { after: string },
+  client: ApiClient,
+  options: { filters?: SearchFilterValues; signal?: AbortSignal } = {},
+): Promise<SearchResults> {
+  const { filters = NO_SEARCH_FILTERS, signal } = options;
   const { data, error, response } = await client.GET("/v1/search", {
     // A page number for an address (`?page=`), the previous page's `next` for the continued list.
-    params: { query: typeof from === "number" ? { q, page: from } : { q, after: from.after } },
+    params: {
+      query: {
+        ...(q === null ? {} : { q }),
+        ...filterQuery(filters),
+        ...(typeof from === "number" ? { page: from } : { after: from.after }),
+      },
+    },
     cache: "no-store",
+    signal,
   });
   if (error !== undefined || !data) throw new Error(`GET /v1/search failed with status ${response.status}`);
   return data;
@@ -77,9 +212,9 @@ export function searchHref(query: string): string {
   return `${routes.search}?${new URLSearchParams({ q: query })}`;
 }
 
-/** A page of the results, for links that work without JavaScript. */
-export function searchPageHref(query: string, page: number): string {
-  return `${routes.search}?${new URLSearchParams({ q: query, page: String(page) })}`;
+/** A page of the results, for links that work without JavaScript: the same search (filters kept), at `page`. */
+export function searchPageHref(address: SearchAddress, page: number): string {
+  return searchAddressHref(address, page);
 }
 
 /** The last page an address may ask for: the results' last, never past the API's bound. */

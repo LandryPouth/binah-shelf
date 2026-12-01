@@ -145,7 +145,15 @@ describe('oneEditPatterns', () => {
 });
 
 describe('search cursor', () => {
-  const cursor = { page: 2, rank: 3, score: 0.4545454680919647, priceXaf: 3500, listingId: '0b9f3c1e-2d4a-4c6b-8e1f-9a7d5c3b1e2f' };
+  const cursor = {
+    page: 2,
+    sort: 'price-asc' as const,
+    rank: 3,
+    score: 0.4545454680919647,
+    priceXaf: 3500,
+    createdMs: 1_764_547_200_123,
+    listingId: '0b9f3c1e-2d4a-4c6b-8e1f-9a7d5c3b1e2f',
+  };
 
   it('round-trips, the score to the last bit (it is compared for equality)', () => {
     expect(decodeCursor(encodeCursor(cursor))).toEqual(cursor);
@@ -153,18 +161,26 @@ describe('search cursor', () => {
 
   it('refuses anything that is not one of ours', () => {
     const forge = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
+    const id = cursor.listingId;
+    const ms = cursor.createdMs;
     for (const raw of [
       '',
       'not base64!',
-      'a'.repeat(201),
+      'a'.repeat(241),
       forge({ page: 2 }),
       forge([2, 3, 0.5, 3500]),
-      forge([0, 3, 0.5, 3500, cursor.listingId]),
-      forge([2, 4, 0.5, 3500, cursor.listingId]),
-      forge([2, 3, 2, 3500, cursor.listingId]),
-      forge([2, 3, 0.5, -1, cursor.listingId]),
-      forge([2, 3, 0.5, 3500, "x' OR 1=1 --"]),
-      forge([2.5, 3, 0.5, 3500, cursor.listingId]),
+      // The five fields of 06-01's cursor: no order, no publication.
+      forge([2, 3, 0.5, 3500, id]),
+      forge([0, 3, 0.5, 3500, id, 'relevance', ms]),
+      forge([2, 4, 0.5, 3500, id, 'relevance', ms]),
+      forge([2, 3, 2, 3500, id, 'relevance', ms]),
+      forge([2, 3, 0.5, -1, id, 'relevance', ms]),
+      forge([2, 3, 0.5, 3500, "x' OR 1=1 --", 'relevance', ms]),
+      forge([2.5, 3, 0.5, 3500, id, 'relevance', ms]),
+      forge([2, 3, 0.5, 3500, id, 'price', ms]),
+      forge([2, 3, 0.5, 3500, id, 'relevance', -1]),
+      forge([2, 3, 0.5, 3500, id, 'relevance', 1.5]),
+      forge([2, 3, 0.5, 3500, id, 'relevance', '2026-12-01']),
     ]) {
       expect(decodeCursor(raw), raw).toBeNull();
     }

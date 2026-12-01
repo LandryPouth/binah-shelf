@@ -48,7 +48,7 @@ describe('GET /v1/home', () => {
     // Two copies of one book in stock, and a newer one sold out: one item, the newest in stock.
     await prisma.listing.create({ data: { bookId: book.id, storeId: shop.id, priceXaf: 3000, condition: 'GOOD', quantity: 1, createdAt: new Date(soon.getTime() - 2000) } });
     const newest = await prisma.listing.create({ data: { bookId: book.id, storeId: shop.id, priceXaf: 5000, condition: 'NEW', quantity: 2, createdAt: new Date(soon.getTime() - 1000) } });
-    await prisma.listing.create({ data: { bookId: book.id, storeId: empty.id, priceXaf: 4000, condition: 'FAIR', quantity: 0, createdAt: soon } });
+    await prisma.listing.create({ data: { bookId: book.id, storeId: empty.id, priceXaf: 4000, condition: 'ACCEPTABLE', quantity: 0, createdAt: soon } });
 
     // No cookie, no session: the home answers, and may be cached 60 s.
     const res = await request(app.getHttpServer()).get('/v1/home').expect(200);
@@ -93,7 +93,7 @@ describe('GET /v1/home', () => {
     });
     // Newer, with a photo of another Cloudinary cloud: the mapper would drop it, so it is not the example.
     await prisma.listing.create({
-      data: { bookId: book.id, storeId: shop.id, priceXaf: 2500, condition: 'FAIR', quantity: 1, photoUrl: 'https://res.cloudinary.com/not-ours/image/upload/v1/x.jpg', createdAt: new Date(soon) },
+      data: { bookId: book.id, storeId: shop.id, priceXaf: 2500, condition: 'ACCEPTABLE', quantity: 1, photoUrl: 'https://res.cloudinary.com/not-ours/image/upload/v1/x.jpg', createdAt: new Date(soon) },
     });
     const { example } = await home.home();
     expect(example).toMatchObject({ listingId: shown.id, photoUrl: '/seed/listings/temoin.webp' });

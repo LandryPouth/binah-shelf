@@ -117,21 +117,35 @@ export function oneEditPatterns(word: string): string[] {
   return [...patterns];
 }
 
+/** The orders a search can be read in (story 06-02); `relevance` by default. Same list as search-filters.ts. */
+export type CursorSort = 'relevance' | 'price-asc' | 'price-desc' | 'newest';
+const CURSOR_SORTS: readonly CursorSort[] = ['relevance', 'price-asc', 'price-desc', 'newest'];
+
 /**
  * Where a page of results ends, so the next one starts right after it (keyset, review
  * round 3): a copy that sells out between two pages leaves no gap and one that appears
  * leaves no duplicate, which an offset could not promise. The sort key of the page's last
- * copy, plus the page's number (shown, never used to skip). Opaque to the client.
+ * copy in every order (rank, score, price, publication in milliseconds, listing id), the
+ * order it was read in (a cursor never continues another order), plus the page's number
+ * (shown, never used to skip). Opaque to the client.
  */
-export type SearchCursor = { page: number; rank: number; score: number; priceXaf: number; listingId: string };
+export type SearchCursor = {
+  page: number;
+  sort: CursorSort;
+  rank: number;
+  score: number;
+  priceXaf: number;
+  createdMs: number;
+  listingId: string;
+};
 
 /** A cursor is short; anything longer is not one of ours. */
-export const CURSOR_MAX_LENGTH = 200;
+export const CURSOR_MAX_LENGTH = 240;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export function encodeCursor(cursor: SearchCursor): string {
-  const { page, rank, score, priceXaf, listingId } = cursor;
-  return Buffer.from(JSON.stringify([page, rank, score, priceXaf, listingId])).toString('base64url');
+  const { page, sort, rank, score, priceXaf, createdMs, listingId } = cursor;
+  return Buffer.from(JSON.stringify([page, rank, score, priceXaf, listingId, sort, createdMs])).toString('base64url');
 }
 
 /** The cursor a client sent back, checked field by field (it is hostile input); null when it is not one. */
@@ -143,11 +157,13 @@ export function decodeCursor(raw: string): SearchCursor | null {
   } catch {
     return null;
   }
-  if (!Array.isArray(value) || value.length !== 5) return null;
-  const [page, rank, score, priceXaf, listingId] = value as unknown[];
+  if (!Array.isArray(value) || value.length !== 7) return null;
+  const [page, rank, score, priceXaf, listingId, sort, createdMs] = value as unknown[];
   const isInt = (n: unknown, min: number, max: number): n is number => Number.isInteger(n) && (n as number) >= min && (n as number) <= max;
   if (!isInt(page, 1, 1_000_000) || !isInt(rank, 0, 3) || !isInt(priceXaf, 0, 2_147_483_647)) return null;
+  if (!isInt(createdMs, 0, Number.MAX_SAFE_INTEGER)) return null;
   if (typeof score !== 'number' || !Number.isFinite(score) || score < 0 || score > 1) return null;
   if (typeof listingId !== 'string' || !UUID.test(listingId)) return null;
-  return { page, rank, score, priceXaf, listingId };
+  if (typeof sort !== 'string' || !(CURSOR_SORTS as readonly string[]).includes(sort)) return null;
+  return { page, sort: sort as CursorSort, rank, score, priceXaf, createdMs, listingId };
 }

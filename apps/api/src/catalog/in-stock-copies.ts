@@ -30,15 +30,45 @@ export function cte(name: string): CteName {
 
 /**
  * The copies in stock (rule P3: quantity above zero) of the books in the CTE `books`, which
- * has an `id` column. Columns: `listingId`, `priceXaf`, `bookId`, `storeId`, plus the columns
- * of `books` the caller lists in `bookColumns`, read from it as `f`. Each copy names its own
- * shop (rule P5).
+ * has an `id` column. Columns: `listingId`, `priceXaf`, `bookId`, `storeId`, `condition`,
+ * `createdMs` (its publication, in whole milliseconds: a sort key exact in JSON), plus the
+ * columns of `books` the caller lists in `bookColumns`, read from it as `f`. Each copy names
+ * its own shop (rule P5).
  */
 export function inStockCopies(books: CteName, bookColumns: Prisma.Sql): Prisma.Sql {
   return Prisma.sql`
-    SELECT l."id" AS "listingId", l."priceXaf", l."bookId", l."storeId", ${bookColumns}
+    SELECT l."id" AS "listingId", l."priceXaf", l."bookId", l."storeId", l."condition",
+           (extract(epoch FROM l."createdAt") * 1000)::bigint AS "createdMs", ${bookColumns}
     FROM ${books} f
     JOIN "Listing" l ON l."bookId" = f."id" AND ${IN_STOCK}`;
+}
+
+/** Which shops a search keeps (story 06-02): by city, by slug, or both. */
+export type ShopFilter = { city: string | null; slug: string | null };
+
+/**
+ * The ids of the shops `filter` keeps, as a subquery (`"storeId" IN (…)`). An unknown slug
+ * keeps none. Every value is a bound parameter.
+ */
+export function shopIdsWhere(filter: ShopFilter): Prisma.Sql {
+  const conditions = [
+    ...(filter.city === null ? [] : [Prisma.sql`s."city" = ${filter.city}::"City"`]),
+    ...(filter.slug === null ? [] : [Prisma.sql`s."slug" = ${filter.slug}`]),
+  ];
+  return Prisma.sql`SELECT s."id" FROM "Store" s WHERE ${conditions.length ? Prisma.join(conditions, ' AND ') : Prisma.sql`TRUE`}`;
+}
+
+/**
+ * The shops of the CTE `counts` (which has `storeId`), plus the shop of slug `selected` even
+ * when it is not there: one row each, the columns of `counts` read as `g` (null for the added
+ * shop), and the shop's `slug`, `name` and `city` (as text).
+ */
+export function shopsOf(counts: CteName, selected: string | null): Prisma.Sql {
+  return Prisma.sql`
+    SELECT g.*, s."slug", s."name", s."city"::text AS "city"
+    FROM "Store" s
+    LEFT JOIN ${counts} g ON g."storeId" = s."id"
+    WHERE g."storeId" IS NOT NULL OR s."slug" = ${selected ?? ''}`;
 }
 
 /** What `copyDetails` answers for each copy, under these column names. */

@@ -46,11 +46,12 @@ const results: SearchResults = {
       listingId: "33333333-3333-4333-8333-333333333333",
       book: { slug: "chemin-d-europe", title: "Chemin d’Europe", author: "Ferdinand Oyono" },
       store: { slug: "les-bouquins-d-essos", name: "Les Bouquins d’Essos", district: "Essos" },
-      condition: "FAIR",
+      condition: "ACCEPTABLE",
       photoUrl: "/seed/listings/open-book-apples.webp",
       priceXaf: 2800,
     },
   ],
+  facets: null,
 };
 
 async function renderPage(params: { q?: string; page?: string }) {

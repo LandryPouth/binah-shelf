@@ -13,8 +13,11 @@ export const CLIENT_NAMESPACES = {
    * the « confirmez » reminder.
    */
   root: ["app", "shell", "nav", "liveSearch", "book", "states", "auth", "accountEmails"],
-  /** /search: the result cards and the grid's next pages, rendered in the browser after the first. */
-  search: ["book", "search"],
+  /**
+   * /search: the result cards and the grid's next pages, rendered in the browser after the
+   * first; the filters, their drawer and the phone's floating bar (which names the search field).
+   */
+  search: ["book", "search", "nav"],
   /** /seller/*: the seller bar replaces the reader's; the « confirmez » reminder stays. */
   seller: ["app", "shell", "sellerNav", "states", "accountEmails"],
 } as const;

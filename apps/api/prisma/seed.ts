@@ -1,58 +1,77 @@
 import { pathToFileURL } from 'node:url';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { BookCondition, PrismaClient } from '../src/generated/prisma/client.js';
+import { BookCondition, BookFormat, City, PrismaClient, Rayon } from '../src/generated/prisma/client.js';
 
 /**
  * Development seed: the catalogue of the mockup boards (Recherche, Recherche-mobile,
- * Main) — 8 bookshops, 22 books, new and used copies, some sold out. Idempotent:
+ * Main, Livre) — 8 bookshops in Yaoundé and Douala, 28 books across the seven rayons, in
+ * French and English, new and used copies in the five conditions, some sold out. Idempotent:
  * shops and books are upserted by slug, a copy by (book, shop, condition).
  */
 
+const { YAOUNDE, DOUALA } = City;
 const STORES = [
-  { slug: 'page-237', name: 'Page 237', district: 'Bastos' },
-  { slug: 'les-bouquins-d-essos', name: 'Les Bouquins d’Essos', district: 'Essos' },
-  { slug: 'kiosque-mokolo', name: 'Kiosque Mokolo', district: 'Mokolo' },
-  { slug: 'feuillets', name: 'Feuillets', district: 'Mvog-Ada' },
-  { slug: 'la-petite-bibliotheque', name: 'La Petite Bibliothèque', district: 'Biyem-Assi' },
-  { slug: 'le-comptoir-d-akwa', name: 'Le Comptoir d’Akwa', district: 'Akwa' },
-  { slug: 'rive-du-wouri', name: 'Rive du Wouri', district: 'Bonanjo' },
-  { slug: 'l-escale', name: 'L’Escale', district: 'Bonapriso' },
+  { slug: 'page-237', name: 'Page 237', district: 'Bastos', city: YAOUNDE },
+  { slug: 'les-bouquins-d-essos', name: 'Les Bouquins d’Essos', district: 'Essos', city: YAOUNDE },
+  { slug: 'kiosque-mokolo', name: 'Kiosque Mokolo', district: 'Mokolo', city: YAOUNDE },
+  { slug: 'feuillets', name: 'Feuillets', district: 'Mvog-Ada', city: YAOUNDE },
+  { slug: 'la-petite-bibliotheque', name: 'La Petite Bibliothèque', district: 'Biyem-Assi', city: YAOUNDE },
+  { slug: 'le-comptoir-d-akwa', name: 'Le Comptoir d’Akwa', district: 'Akwa', city: DOUALA },
+  { slug: 'rive-du-wouri', name: 'Rive du Wouri', district: 'Bonanjo', city: DOUALA },
+  { slug: 'l-escale', name: 'L’Escale', district: 'Bonapriso', city: DOUALA },
 ] as const;
 type StoreSlug = (typeof STORES)[number]['slug'];
 
-const { NEW, LIKE_NEW, GOOD, FAIR } = BookCondition;
+const { NEW, LIKE_NEW, VERY_GOOD, GOOD, ACCEPTABLE } = BookCondition;
 type Copy = [store: StoreSlug, priceXaf: number, condition: BookCondition, quantity: number];
 
-const BOOKS: Array<{ slug: string; title: string; author: string; isbn?: string; copies: Copy[] }> = [
-  // Kept as in epic 01: one copy, at Page 237 (books.e2e-spec.ts reads it).
-  { slug: 'les-impatientes', title: 'Les Impatientes', author: 'Djaïli Amadou Amal', copies: [['page-237', 7500, NEW, 3]] },
+/** The reference details of board Livre, where the boards give them; nothing invented for the others. */
+type Details = { publisher?: string; publishedYear?: number; format?: BookFormat; pages?: number; summary?: string };
+type SeedBook = { slug: string; title: string; author: string; isbn?: string; rayon?: Rayon; language?: string; details?: Details; copies: Copy[] };
+
+const BOOKS: SeedBook[] = [
+  // Kept as in epic 01: one copy, at Page 237 (books.e2e-spec.ts reads it). Its details are board Livre's.
+  {
+    slug: 'les-impatientes',
+    title: 'Les Impatientes',
+    author: 'Djaïli Amadou Amal',
+    details: {
+      publisher: 'Emmanuelle Collas',
+      publishedYear: 2020,
+      format: BookFormat.BROCHE,
+      summary:
+        'Ramla, Hindou et Safira : trois femmes du Sahel, trois destins liés par le mariage forcé et la polygamie. Une seule consigne leur est répétée, comme une loi : munyal, la patience. Prix Goncourt des lycéens 2020.',
+    },
+    copies: [['page-237', 7500, NEW, 3]],
+  },
   {
     slug: 'une-vie-de-boy',
     title: 'Une vie de boy',
     author: 'Ferdinand Oyono',
-    copies: [['kiosque-mokolo', 3000, GOOD, 2], ['feuillets', 2000, FAIR, 1], ['page-237', 4500, NEW, 4], ['l-escale', 2500, GOOD, 0]],
+    copies: [['kiosque-mokolo', 3000, GOOD, 2], ['feuillets', 2000, ACCEPTABLE, 1], ['page-237', 4500, NEW, 4], ['l-escale', 2500, GOOD, 0]],
   },
   {
     slug: 'le-vieux-negre-et-la-medaille',
     title: 'Le Vieux Nègre et la médaille',
     author: 'Ferdinand Oyono',
     isbn: '978-2-490155-00-0',
-    copies: [['page-237', 4500, NEW, 2], ['les-bouquins-d-essos', 1500, FAIR, 1], ['feuillets', 3500, GOOD, 1]],
+    copies: [['page-237', 4500, NEW, 2], ['les-bouquins-d-essos', 1500, ACCEPTABLE, 1], ['feuillets', 3500, GOOD, 1]],
   },
   {
     slug: 'chemin-d-europe',
     title: 'Chemin d’Europe',
     author: 'Ferdinand Oyono',
-    copies: [['les-bouquins-d-essos', 2800, GOOD, 1], ['feuillets', 2600, FAIR, 0]],
+    copies: [['les-bouquins-d-essos', 2800, GOOD, 1], ['feuillets', 2600, ACCEPTABLE, 0]],
   },
   {
     slug: 'une-vie-de-boy-edition-scolaire',
     title: 'Une vie de boy — édition scolaire',
     author: 'Ferdinand Oyono',
+    rayon: Rayon.SCOLAIRE,
     copies: [['la-petite-bibliotheque', 3500, NEW, 6]],
   },
   { slug: 'le-pandemonium', title: 'Le Pandémonium', author: 'Ferdinand Oyono', copies: [['le-comptoir-d-akwa', 6000, NEW, 1]] },
-  { slug: 'oyono-une-lecture', title: 'Oyono, une lecture', author: 'Collectif', copies: [['page-237', 7000, NEW, 2]] },
+  { slug: 'oyono-une-lecture', title: 'Oyono, une lecture', author: 'Collectif', rayon: Rayon.ESSAIS, copies: [['page-237', 7000, NEW, 2]] },
   { slug: 'ville-cruelle', title: 'Ville cruelle', author: 'Eza Boto', copies: [['rive-du-wouri', 3500, NEW, 2], ['les-bouquins-d-essos', 2500, LIKE_NEW, 1]] },
   { slug: 'mission-terminee', title: 'Mission terminée', author: 'Mongo Beti', copies: [['kiosque-mokolo', 2500, GOOD, 1]] },
   {
@@ -71,7 +90,7 @@ const BOOKS: Array<{ slug: string; title: string; author: string; isbn?: string;
     slug: 'trois-pretendants-un-mari',
     title: 'Trois prétendants… un mari',
     author: 'Guillaume Oyônô Mbia',
-    copies: [['la-petite-bibliotheque', 2500, GOOD, 3], ['kiosque-mokolo', 1800, FAIR, 1]],
+    copies: [['la-petite-bibliotheque', 2500, GOOD, 3], ['kiosque-mokolo', 1800, ACCEPTABLE, 1]],
   },
   { slug: 'sous-la-cendre-le-feu', title: 'Sous la cendre le feu', author: 'Évelyne Mpoudi Ngolle', copies: [['feuillets', 3200, GOOD, 1]] },
   { slug: 'l-enfant-noir', title: 'L’Enfant noir', author: 'Camara Laye', copies: [['rive-du-wouri', 3000, GOOD, 2], ['la-petite-bibliotheque', 3800, NEW, 4]] },
@@ -79,6 +98,25 @@ const BOOKS: Array<{ slug: string; title: string; author: string; isbn?: string;
   { slug: 'le-ventre-de-l-atlantique', title: 'Le Ventre de l’Atlantique', author: 'Fatou Diome', copies: [['le-comptoir-d-akwa', 7500, NEW, 1]] },
   { slug: 'petit-pays', title: 'Petit Pays', author: 'Gaël Faye', copies: [['l-escale', 8000, NEW, 3], ['rive-du-wouri', 5000, LIKE_NEW, 0]] },
   { slug: 'temps-de-chien', title: 'Temps de chien', author: 'Patrice Nganang', copies: [['feuillets', 4200, LIKE_NEW, 1]] },
+  // One book per remaining rayon, an English novel (the language filter), and the very good condition.
+  {
+    slug: 'mathematiques-tle-c',
+    title: 'Mathématiques Tle C',
+    author: 'Collection Ciam',
+    rayon: Rayon.SCOLAIRE,
+    copies: [['la-petite-bibliotheque', 6500, NEW, 4], ['kiosque-mokolo', 3500, VERY_GOOD, 1]],
+  },
+  { slug: 'kirikou-et-la-sorciere', title: 'Kirikou et la sorcière', author: 'Michel Ocelot', rayon: Rayon.JEUNESSE, copies: [['page-237', 4000, NEW, 2]] },
+  { slug: 'pere-riche-pere-pauvre', title: 'Père riche, père pauvre', author: 'Robert Kiyosaki', rayon: Rayon.BUSINESS, copies: [['le-comptoir-d-akwa', 7000, NEW, 2], ['feuillets', 3500, GOOD, 1]] },
+  { slug: 'aya-de-yopougon', title: 'Aya de Yopougon', author: 'Marguerite Abouet', rayon: Rayon.BD_MANGAS, copies: [['rive-du-wouri', 5500, VERY_GOOD, 1]] },
+  { slug: 'la-bible-de-jerusalem', title: 'La Bible de Jérusalem', author: 'Collectif', rayon: Rayon.RELIGION, copies: [['kiosque-mokolo', 9000, NEW, 2]] },
+  {
+    slug: 'things-fall-apart',
+    title: 'Things Fall Apart',
+    author: 'Chinua Achebe',
+    language: 'en',
+    copies: [['l-escale', 6000, NEW, 2], ['les-bouquins-d-essos', 3000, VERY_GOOD, 1]],
+  },
 ];
 
 /**
@@ -105,16 +143,16 @@ const PHOTO_OF: Record<string, SeedPhoto> = {
   'l-enfant-noir|rive-du-wouri|GOOD': 'used-book-and-coffee',
   'le-pauvre-christ-de-bomba|l-escale|GOOD': 'used-book-and-coffee',
   'le-vieux-negre-et-la-medaille|feuillets|GOOD': 'spines-stack-by-window',
-  'le-vieux-negre-et-la-medaille|les-bouquins-d-essos|FAIR': 'paperback-stack-on-wood',
+  'le-vieux-negre-et-la-medaille|les-bouquins-d-essos|ACCEPTABLE': 'paperback-stack-on-wood',
   'mission-terminee|kiosque-mokolo|GOOD': 'old-books-tape-measure',
   'munyal|rive-du-wouri|LIKE_NEW': 'paperback-stack-on-wood',
   'sous-la-cendre-le-feu|feuillets|GOOD': 'open-old-book-on-desk',
   'temps-de-chien|feuillets|LIKE_NEW': 'open-book-apples',
-  'trois-pretendants-un-mari|kiosque-mokolo|FAIR': 'used-book-and-coffee',
+  'trois-pretendants-un-mari|kiosque-mokolo|ACCEPTABLE': 'used-book-and-coffee',
   'trois-pretendants-un-mari|la-petite-bibliotheque|GOOD': 'open-book-apples',
   'tu-t-appelleras-tanga|la-petite-bibliotheque|LIKE_NEW': 'open-old-book-on-desk',
   'une-si-longue-lettre|les-bouquins-d-essos|GOOD': 'old-books-tape-measure',
-  'une-vie-de-boy|feuillets|FAIR': 'open-old-book-on-desk',
+  'une-vie-de-boy|feuillets|ACCEPTABLE': 'open-old-book-on-desk',
   'une-vie-de-boy|kiosque-mokolo|GOOD': 'paperback-stack-on-wood',
   'ville-cruelle|les-bouquins-d-essos|LIKE_NEW': 'spines-stack-by-window',
 };
@@ -153,17 +191,18 @@ async function main(): Promise<void> {
   const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
   try {
     const storeIds = new Map<string, string>();
-    for (const { slug, name, district } of STORES) {
-      const store = await prisma.store.upsert({ where: { slug }, update: { name, district }, create: { slug, name, district } });
+    for (const { slug, name, district, city } of STORES) {
+      const store = await prisma.store.upsert({ where: { slug }, update: { name, district, city }, create: { slug, name, district, city } });
       storeIds.set(slug, store.id);
     }
     let usedCopies = 0;
-    for (const { slug, title, author, isbn, copies: listings } of BOOKS) {
+    for (const { slug, title, author, isbn, rayon = Rayon.ROMANS, language = 'fr', details = {}, copies: listings } of BOOKS) {
+      const reference = { title, author, rayon, language, ...details };
       // A book the seed gives no ISBN keeps the one it already has.
       const book = await prisma.book.upsert({
         where: { slug },
-        update: isbn === undefined ? { title, author } : { title, author, isbn },
-        create: { slug, title, author, isbn: isbn ?? null },
+        update: isbn === undefined ? reference : { ...reference, isbn },
+        create: { slug, ...reference, isbn: isbn ?? null },
       });
       for (const [storeSlug, priceXaf, condition, quantity] of listings) {
         const storeId = storeIds.get(storeSlug)!;
