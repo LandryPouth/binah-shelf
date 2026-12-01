@@ -19,7 +19,7 @@ in-progress
 
 ## Validation
 
-- [ ] Commands of `plan.md` green
+- [x] Commands of `plan.md` green
 - [x] `cdt` at 390 px and 1440 px
 
 ## Human to-do
@@ -35,6 +35,8 @@ in-progress
 - Gaps with the boards, by decision or for lack of data: no « Voir sur la carte », « Retrait possible » chip, followers, delivery modes, preparation, clips, « Suivre », hours, returns, rayon tabs on the shop page; « Tarif » instead of « Tarif du pilote »; 10 % instead of 5 %.
 
 - The verify notes `onboarding.test.tsx` lost assertions: its two `/stores/[slug]` tests (03-01) moved, strengthened, to `stores.test.tsx` (« its title and description; any other slug, pending included, is a real 404 » and « shop page, more and in-shop search »); nothing was dropped.
+
+- Review round 1 (2 P2, 6 P3), all fixed, red tests first: the shelf's search is cancelled by any change of the words, a clear included (P2-1), and a clear always ends busy (P2-2); the native search clear and decoration are hidden; a shelf counted in stock whose search comes back empty shows board Etats' empty state; the list's eyebrow names its filters; « Afficher N de plus » kept at the true count, proposed to the human (02/12); « En stock » vs listings recorded; `/sell`'s stock and dispute rows state only what exists.
 
 ### Rollback Notes
 

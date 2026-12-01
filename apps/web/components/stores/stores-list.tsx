@@ -29,7 +29,9 @@ export function StoresView({ filters, data }: { filters: StoresFilters; data: Pu
   return (
     <>
       <header className="pt-4 pb-6 desktop:pt-12 desktop:pb-[30px]">
-        <p className={eyebrowClass}>{t("eyebrow", { count: data.items.length })}</p>
+        <p className={eyebrowClass}>
+          <StoresCount filters={filters} count={data.items.length} />
+        </p>
         <h1 className={cn("mt-3 text-ink", sectionTitleClass)}>{t("title")}</h1>
         <p className="mt-3.5 max-w-[560px] text-ink-2 desktop:text-base">{t("lead")}</p>
       </header>
@@ -59,6 +61,22 @@ export function StoresView({ filters, data }: { filters: StoresFilters; data: Pu
   );
 }
 
+/**
+ * « 9 boutiques vérifiées »: with no filter, every approved shop. With filters, says what it
+ * counts: « 1 boutique vérifiée à Douala · Occasion ».
+ */
+function StoresCount({ filters, count }: { filters: StoresFilters; count: number }) {
+  const t = useTranslations("stores.list");
+  const tFilters = useTranslations("search.filters");
+  const head = filters.city ? t("eyebrowIn", { count, city: tFilters(`cities.${filters.city}`) }) : t("eyebrow", { count });
+  const chips = STORE_CHIPS.filter(({ filter }) => chipIsOn(filter, filters));
+  return [head, ...chips.map(({ key }) => t(`chips.${key}`))].join(" · ");
+}
+
+/** Whether every filter of a chip is the one in force. */
+const chipIsOn = (filter: Partial<StoresFilters>, filters: StoresFilters) =>
+  Object.entries(filter).every(([name, value]) => filters[name as keyof StoresFilters] === value);
+
 const hasFilter = (filters: StoresFilters) => Object.values(filters).some((value) => value !== null);
 
 /**
@@ -80,7 +98,7 @@ function StoreChips({ filters, cities }: { filters: StoresFilters; cities: Publi
       href: storesHref({ ...filters, city: filters.city === city ? null : city }),
     })),
     ...STORE_CHIPS.map(({ key, filter }) => {
-      const on = Object.entries(filter).every(([name, value]) => filters[name as keyof StoresFilters] === value);
+      const on = chipIsOn(filter, filters);
       const cleared = Object.fromEntries(Object.keys(filter).map((name) => [name, null]));
       return { key, label: t(`chips.${key}`), on, href: storesHref({ ...filters, ...(on ? cleared : filter) }) };
     }),

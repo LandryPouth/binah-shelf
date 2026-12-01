@@ -3,6 +3,7 @@
 import { createApiClient, type SearchItem, type SearchResults } from "@binah/openapi-client";
 import { searchQueryText } from "@binah/shared";
 import { Button } from "@binah/ui/components/button";
+import { EmptyState } from "@binah/ui/components/states";
 import { cn } from "@binah/ui/lib/utils";
 import { Search } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -40,6 +41,8 @@ export function StoreShelf({ slug, name, initial }: { slug: string; name: string
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<null | "search" | "more">(initial ? null : "search");
   const asked = useRef(0);
+  // The words the shelf shows or is asking for: a change cancels the search on its way (a clear included).
+  const wanted = useRef<string | null>(null);
   const list = useRef<HTMLUListElement>(null);
   const focusFrom = useRef<number | null>(null);
   const filters = { ...NO_SEARCH_FILTERS, store: slug };
@@ -47,10 +50,13 @@ export function StoreShelf({ slug, name, initial }: { slug: string; name: string
 
   async function search(q: string | null) {
     const ask = ++asked.current;
+    wanted.current = q;
     if (q === null && initial) {
+      // The server's page again; a search still on its way is dropped (its `ask` is stale).
       setLoaded(fromResults(null, initial));
       setShown(SHELF_STEP);
       setFailed(null);
+      setBusy(false);
       return;
     }
     setBusy(true);
@@ -70,10 +76,10 @@ export function StoreShelf({ slug, name, initial }: { slug: string; name: string
   // The words, a pause after the last keystroke; a blank field is the whole shelf again.
   useEffect(() => {
     const q = searchQueryText(typed);
-    if (q === loaded.q) return;
+    if (q === wanted.current) return;
     const timer = setTimeout(() => void search(q), TYPING_PAUSE_MS);
     return () => clearTimeout(timer);
-    // `search` and `loaded.q` are read when the pause ends, not followed.
+    // `search` is read when the pause ends, not followed.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [typed]);
 
@@ -122,25 +128,25 @@ export function StoreShelf({ slug, name, initial }: { slug: string; name: string
         </h2>
         <search className="desktop:min-w-[280px]">
           <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            void search(searchQueryText(typed));
-          }}
-          className="glass flex h-[46px] items-center gap-2.5 rounded-full bg-surface px-4"
-        >
-          <Search aria-hidden="true" size={17} strokeWidth={1.8} className="shrink-0 text-ink" />
-          <label htmlFor="store-search" className="sr-only">
-            {t("searchLabel")}
-          </label>
-          <input
-            id="store-search"
-            type="search"
-            value={typed}
-            maxLength={100}
-            onChange={(event) => setTyped(event.target.value)}
-            placeholder={t("searchPlaceholder", { name })}
-            className="min-w-0 flex-1 bg-transparent text-[14.5px] text-ink outline-none placeholder:text-muted"
-          />
+            onSubmit={(event) => {
+              event.preventDefault();
+              void search(searchQueryText(typed));
+            }}
+            className="glass flex h-[46px] items-center gap-2.5 rounded-full bg-surface px-4"
+          >
+            <Search aria-hidden="true" size={17} strokeWidth={1.8} className="shrink-0 text-ink" />
+            <label htmlFor="store-search" className="sr-only">
+              {t("searchLabel")}
+            </label>
+            <input
+              id="store-search"
+              type="search"
+              value={typed}
+              maxLength={100}
+              onChange={(event) => setTyped(event.target.value)}
+              placeholder={t("searchPlaceholder", { name })}
+              className="min-w-0 flex-1 appearance-none bg-transparent text-[14.5px] text-ink outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none"
+            />
           </form>
         </search>
       </div>
@@ -152,9 +158,12 @@ export function StoreShelf({ slug, name, initial }: { slug: string; name: string
             {t("retry")}
           </Button>
         </div>
-      ) : visible.length === 0 && loaded.q !== null ? (
+      ) : visible.length === 0 && loaded.q === null ? (
+        // Counted in stock, yet the search has none to show (sold meanwhile): board Etats' empty shelf.
+        <EmptyState art="empty" label={t("emptyLabel")} title={t("empty")} description={t("emptyDescription")} />
+      ) : visible.length === 0 ? (
         <div className="flex flex-col items-start gap-3 py-10">
-          <output className="text-ink-2">{t("noMatch", { q: loaded.q })}</output>
+          <output className="text-ink-2">{t("noMatch", { q: loaded.q ?? "" })}</output>
           <Button variant="outline" className="rounded-full" onClick={() => setTyped("")}>
             {t("clear")}
           </Button>

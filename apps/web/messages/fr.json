@@ -908,6 +908,7 @@
       "metaTitle": "Les libraires",
       "metaDescription": "Les librairies et bouquinistes vérifiés de Binah Shelf, à Yaoundé et Douala : leur stock, leurs spécialités.",
       "eyebrow": "{count, plural, =0 {Aucune boutique vérifiée} one {# boutique vérifiée} other {# boutiques vérifiées}}",
+      "eyebrowIn": "{count, plural, =0 {Aucune boutique vérifiée} one {# boutique vérifiée} other {# boutiques vérifiées}} à {city}",
       "title": "Les libraires",
       "lead": "Des librairies de quartier, des bouquinistes du marché, des revendeurs spécialisés. Chacun gère son stock et prépare ses colis.",
       "filters": "Filtrer les boutiques",
@@ -1033,7 +1034,7 @@
         },
         "stock": {
           "subject": "Stock",
-          "us": "Réserve 15 min pendant le paiement, alerte stock bas",
+          "us": "Réserve l'exemplaire 15 min pendant le paiement",
           "you": "Restez maître des quantités et des prix"
         },
         "delivery": {
@@ -1043,8 +1044,8 @@
         },
         "disputes": {
           "subject": "Litiges",
-          "us": "Arbitre sous 48 h, sur photos",
-          "you": "Répondez sous 24 h"
+          "us": "Examine chaque litige avec vous et le lecteur",
+          "you": "Donnez votre version"
         },
         "clients": {
           "subject": "Clients",

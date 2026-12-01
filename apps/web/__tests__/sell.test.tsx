@@ -35,6 +35,10 @@ describe("/sell", () => {
     for (const step of ["Publiez", "Acceptez", "Remettez", "Encaissez"]) expect(screen.getByRole("heading", { name: step })).toBeInTheDocument();
     expect(screen.getByText(/Un message à chaque commande/)).toBeInTheDocument();
     expect(screen.getByRole("table")).toHaveTextContent("Les amène, les prévient");
+    // Only what exists today: no low-stock alert, no dispute delay before epic 09 sets one.
+    expect(screen.getByRole("table")).toHaveTextContent("Réserve l'exemplaire 15 min pendant le paiement");
+    expect(screen.getByRole("table")).toHaveTextContent("Examine chaque litige avec vous et le lecteur");
+    expect(screen.getByRole("table")).not.toHaveTextContent(/stock bas|sous 48 h|sous 24 h|sur photos/);
     expect(screen.getByText(/Validation sous 48 h\./)).toBeInTheDocument();
     // Decision of 01/12/2026: no pilot counter, no testimonial, no SMS promised.
     expect(document.body).not.toHaveTextContent(/boutiques à Yaoundé et Douala|20 places|Avant, je répondais|SMS|5 %/);

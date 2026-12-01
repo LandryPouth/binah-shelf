@@ -137,11 +137,19 @@ describe("/stores", () => {
     expect(await storesMetadata()).toMatchObject({ title: "Les libraires" });
   });
 
+  it("the eyebrow counts every approved shop without a filter, and names the filters with one", async () => {
+    answers["/v1/stores"] = { status: 200, data: { ...LIST, items: [LIST.items[2]!] } };
+    renderWithIntl(await StoresPage(search({ city: "DOUALA", speciality: "SCOLAIRE" })));
+    expect(screen.getByText("1 boutique vérifiée à Douala · Scolaire")).toBeInTheDocument();
+  });
+
   it("filter kept in the URL", async () => {
     answers["/v1/stores"] = { status: 200, data: { ...LIST, items: [LIST.items[0]!] } };
     // An edited link's unknown values are dropped, never sent.
     renderWithIntl(await StoresPage(search({ condition: "USED", city: "PARIS", speciality: "POLAR" })));
     expect(asked).toEqual([{ path: "/v1/stores", query: { condition: "USED" } }]);
+    // The eyebrow says what it counts: the shops these filters keep, not every shop.
+    expect(screen.getByText("1 boutique vérifiée · Occasion")).toBeInTheDocument();
     const nav = within(screen.getByRole("navigation", { name: "Filtrer les boutiques" }));
     expect(nav.getByRole("link", { name: "Occasion" })).toHaveAttribute("aria-current", "true");
     // Tapping it again clears it; « Toutes » clears everything.
@@ -157,6 +165,7 @@ describe("/stores", () => {
   it("no shop for the filters: the empty state, and the way back to all", async () => {
     answers["/v1/stores"] = { status: 200, data: { items: [], cities: [] } };
     renderWithIntl(await StoresPage(search({ city: "DOUALA" })));
+    expect(screen.getByText("Aucune boutique vérifiée à Douala")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Aucune boutique ici pour l’instant." })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Voir toutes les boutiques" })).toHaveAttribute("href", "/stores");
     // The chosen city stays a chip, at 0, to clear it.
@@ -172,6 +181,81 @@ describe("/stores", () => {
 });
 
 describe("/stores/[slug]", () => {
+  /** A search answer the test releases when it wants. */
+  function deferred() {
+    let release!: (value: SearchResults) => void;
+    const promise = new Promise<SearchResults>((resolve) => (release = resolve));
+    return { promise, release };
+  }
+  const shelfList = () => screen.getByRole("list", { name: "Les livres de Page 237" });
+  const typeInShop = async (value: string) => {
+    fireEvent.change(screen.getByRole("searchbox", { name: "Chercher dans la boutique" }), { target: { value } });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(400);
+    });
+  };
+
+  it("clearing the field while a search is on its way brings back the whole shelf, whatever that search answers", async () => {
+    answers["/v1/stores/{slug}"] = { status: 200, data: STORE };
+    const abc = deferred();
+    searchAnswer = async ({ q }) => (q === "abc" ? abc.promise : page(1, 25));
+    renderWithIntl(await StorePage(params("page-237")));
+    vi.useFakeTimers();
+    try {
+      await typeInShop("abc");
+      expect(searches.at(-1)).toMatchObject({ q: "abc" });
+      await typeInShop("");
+      await act(async () => {
+        abc.release({ ...page(1, 2, 100), query: "abc" });
+        await vi.advanceTimersByTimeAsync(0);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(within(shelfList()).getAllByRole("link")).toHaveLength(20);
+    expect(shelfList()).toHaveAttribute("aria-busy", "false");
+  });
+
+  it("clearing the field during a second search leaves the shelf usable, never busy for good", async () => {
+    answers["/v1/stores/{slug}"] = { status: 200, data: STORE };
+    const abcd = deferred();
+    searchAnswer = async ({ q }) => (q === "abc" ? { ...page(1, 2, 100), query: "abc" } : q === "abcd" ? abcd.promise : page(1, 25));
+    renderWithIntl(await StorePage(params("page-237")));
+    vi.useFakeTimers();
+    try {
+      await typeInShop("abc");
+      expect(within(shelfList()).getAllByRole("link")).toHaveLength(2);
+      await typeInShop("abcd");
+      expect(shelfList()).toHaveAttribute("aria-busy", "true");
+      await typeInShop("");
+      await act(async () => {
+        abcd.release({ ...page(1, 1, 200), query: "abcd" });
+        await vi.advanceTimersByTimeAsync(0);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(shelfList()).toHaveAttribute("aria-busy", "false");
+    expect(within(shelfList()).getAllByRole("link")).toHaveLength(20);
+    const more = screen.getByRole("button", { name: "Afficher 5 livres de plus" });
+    expect(more).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("the shop's search field has no native clear or decoration buttons", async () => {
+    answers["/v1/stores/{slug}"] = { status: 200, data: STORE };
+    renderWithIntl(await StorePage(params("page-237")));
+    const field = screen.getByRole("searchbox", { name: "Chercher dans la boutique" });
+    expect(field).toHaveClass("[&::-webkit-search-cancel-button]:appearance-none", "[&::-webkit-search-decoration]:appearance-none");
+  });
+
+  it("copies counted in stock but none come back from the search: the empty shelf of board Etats, never an empty list", async () => {
+    answers["/v1/stores/{slug}"] = { status: 200, data: STORE };
+    searchAnswer = async () => page(1, 0);
+    renderWithIntl(await StorePage(params("page-237")));
+    expect(screen.getByRole("heading", { name: "Pas encore de livres en rayon." })).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Les livres de Page 237" })).toBeNull();
+  });
+
   it("shop page, more and in-shop search", async () => {
     answers["/v1/stores/{slug}"] = { status: 200, data: STORE };
     renderWithIntl(await StorePage(params("page-237")));
