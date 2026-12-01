@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Binah Shelf — Code de vérification par WhatsApp (desktop)</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./binah.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@300..700&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>body{margin:0;background:#F7F8FA}</style>
+</helmet>
+<div class="k" style="width: 1440px; height: 900px; position: relative; overflow: hidden">
+<dc-import name="Nav" active="" cart="{{ 0 }}" signedIn="{{ true }}" hint-size="100%,70px"></dc-import>
+<section class="pagehead"><div class="wrap"><div class="eyebrow">Espace vendeur · Réglages</div><h1 class="h2">Versements</h1></div></section>
+<div class="overlay" style="position: absolute"><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="t" style="max-width: 500px; padding: 30px">
+  <div class="dh"><div><div class="eyebrow">Vérifier votre numéro</div><h2 class="dt" id="t" style="margin-top: 8px">Le code est sur WhatsApp.</h2></div><button type="button" class="iconbtn" aria-label="Fermer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></div>
+  <p style="color: var(--ink-2); margin-top: 10px">Envoyé dans WhatsApp, sur votre téléphone, au <b class="mono num" style="font-weight: 500; white-space: nowrap">+237 6 99 12 40 21</b>.</p>
+  <div class="wa-note"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 20l1.3-3.9A8.5 8.5 0 1 1 8 19z"></path><path d="M9.2 8.6c.2-.5.6-.6.9-.6l.6 1.4-.6.8c.4 1 1.2 1.8 2.2 2.2l.8-.6 1.4.6c0 .4-.2.8-.6 1-1.9.6-4.8-2.1-4.7-4.8z"></path></svg><span><b>Ouvrez WhatsApp sur votre téléphone</b>Le message de Binah Shelf arrive parfois sans sonnerie. Tapez ou collez le code ici.</span></div>
+  <label class="sr" for="code">Code à 6 chiffres</label>
+  <input class="sr" id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" value="47">
+  <div class="otpw" aria-hidden="true"><span class="b">4</span><span class="b">7</span><span class="b cur"></span><span class="gap"></span><span class="b"></span><span class="b"></span><span class="b"></span></div>
+  <p class="otp-msg muted" role="status">Valide 10 minutes. On vérifie dès le 6ᵉ chiffre, ou avec <kbd class="mono" style="font-size: 12px">Entrée</kbd>.</p>
+  <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 18px; flex-wrap: wrap">
+    <div class="resend" style="margin: 0"><span class="chip" role="button" aria-disabled="true">Renvoyer · <span class="mono num">0:42</span></span><button type="button" class="chip">Changer de numéro</button></div>
+  </div>
+</div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>
