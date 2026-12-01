@@ -1,7 +1,7 @@
 /**
  * What other API modules may use from `identity` (docs/architecture.md, boundaries of
- * epic 02): the guards, the decorator, the user type, and `RoleGrants` (the role changes
- * another module may ask for, story 03-01). Everything else is internal.
+ * epic 02): the guards, the decorator, the user type, and `RoleGrantsModule` /
+ * `RoleGrants` (the role changes another module may ask for, story 03-01). Everything else is internal.
  *
  * ```ts
  * @UseGuards(JwtAuthGuard)
@@ -19,4 +19,5 @@ export {
 export type { SessionUser, UserRole } from './session-user.js';
 export { Roles, RolesGuard, ROLE_GUARDS, ROLES_KEY } from './roles.js';
 export { RolePingDto } from './role-ping.dto.js';
-export { RoleGrants, ROLE_RANK } from './role-grants.js';
+export { RoleGrants, ROLE_RANK, type RoleChange } from './role-grants.js';
+export { RoleGrantsModule } from './role-grants.module.js';

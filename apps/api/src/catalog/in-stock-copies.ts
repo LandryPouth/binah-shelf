@@ -63,7 +63,6 @@ export function shopIdsWhere(filter: ShopFilter): Prisma.Sql {
 }
 
 /**
-/**
  * The approved shops of the CTE `counts` (`storeId`, and the count `count` to rank them by), at
  * most `limit` of them, the most first then by name, plus the approved shop of slug `selected`
  * even when it is not among them or not in `counts` at all (its count then 0): one row each,

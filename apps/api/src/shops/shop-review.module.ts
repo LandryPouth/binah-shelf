@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AuditModule } from '../audit/public/index.js';
-import { RoleGrants } from '../identity/public/index.js';
+import { RoleGrantsModule } from '../identity/public/index.js';
 import { ShopReviewService } from './shop-review.service.js';
 
 /**
@@ -9,8 +9,8 @@ import { ShopReviewService } from './shop-review.service.js';
  * applicant routes live in `ShopsModule`.
  */
 @Module({
-  imports: [AuditModule],
-  providers: [ShopReviewService, RoleGrants],
+  imports: [AuditModule, RoleGrantsModule],
+  providers: [ShopReviewService],
   exports: [ShopReviewService],
 })
 export class ShopReviewModule {}

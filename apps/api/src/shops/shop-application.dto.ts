@@ -6,6 +6,11 @@ import { City, StoreStatus } from '../generated/prisma/enums.js';
 /** Same bounds as `SHOP_RULES` of packages/shared (shop-rules.spec.ts checks they agree). */
 export const SHOP_NAME_MAX = 80;
 export const SHOP_DISTRICT_MAX = 80;
+/**
+ * Control (NUL, escape) and format (zero-width, bidi override) characters, refused in the name
+ * and the district: `SHOP_TEXT_FORBIDDEN` of packages/shared, the same pattern.
+ */
+export const SHOP_TEXT_FORBIDDEN = /[\p{Cc}\p{Cf}]/u;
 
 /** Trimmed, inner spaces collapsed: « Page   Neuve » is « Page Neuve ». */
 const tidy = ({ value }: { value: unknown }) =>

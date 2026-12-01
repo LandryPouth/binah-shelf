@@ -29,15 +29,24 @@ export async function getMyApplication(client: ApiClient): Promise<MyApplication
   return { kind: "application", application: data };
 }
 
-/** The shops waiting for the admin, oldest first; null when the session is gone (401). */
-export async function getPendingShops(client: ApiClient): Promise<ReviewedShop[] | null> {
+export type PendingShops =
+  | { kind: "signedOut" }
+  | { kind: "forbidden" }
+  | { kind: "queue"; shops: ReviewedShop[] };
+
+/**
+ * The shops waiting for the admin, oldest first; the session gone (401), or not an admin
+ * (403): the layout's gate already shows « réservé », so a refusal is an answer, not an error.
+ */
+export async function getPendingShops(client: ApiClient): Promise<PendingShops> {
   const { data, response } = await client.GET("/v1/admin/shop-applications", {
     params: { query: { status: "PENDING" } },
     cache: "no-store",
   });
-  if (response.status === 401) return null;
+  if (response.status === 401) return { kind: "signedOut" };
+  if (response.status === 403) return { kind: "forbidden" };
   if (!data) throw new Error(`GET /v1/admin/shop-applications failed with status ${response.status}`);
-  return data.items;
+  return { kind: "queue", shops: data.items };
 }
 
 /** The French name of a city (« Yaoundé »), from the search's filter labels: one list for both. */

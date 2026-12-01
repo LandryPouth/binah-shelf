@@ -1893,7 +1893,7 @@ export interface operations {
                     "application/json": components["schemas"]["ShopApplicationDto"];
                 };
             };
-            /** @description VALIDATION_FAILED, or INVALID_SHOP_NAME (no letter or digit) */
+            /** @description VALIDATION_FAILED; INVALID_SHOP_TEXT (a control or format character in name or district); INVALID_SHOP_NAME (no Latin letter or digit) */
             400: {
                 headers: {
                     [name: string]: unknown;

@@ -2,6 +2,7 @@
 
 import { SHOP_RULES } from "@binah/shared";
 import { Button } from "@binah/ui/components/button";
+import { ToggleGroup, ToggleGroupItem } from "@binah/ui/components/toggle-group";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { type FormEvent, useId, useState } from "react";
@@ -26,6 +27,7 @@ export function ShopApplicationForm({ cities, emailConfirmed }: { cities: CityOp
   const t = useTranslations("onboarding");
   const router = useRouter();
   const id = useId();
+  const [city, setCity] = useState("");
   const [fields, setFields] = useState<Partial<Record<ApplicationField, ApplicationError>>>({});
   const [formError, setFormError] = useState<ApplicationError>();
   const [pending, setPending] = useState(false);
@@ -37,7 +39,7 @@ export function ShopApplicationForm({ cities, emailConfirmed }: { cities: CityOp
     if (pending) return;
     const form = event.currentTarget;
     setPending(true);
-    const outcome = await submitApplication({ name: field(form, "name"), city: field(form, "city"), district: field(form, "district") });
+    const outcome = await submitApplication({ name: field(form, "name"), city, district: field(form, "district") });
     setPending(false);
     if (outcome.ok || outcome.signedOut || outcome.form === "exists") {
       // Sent (or sent from another tab): the server renders the pending state; signed out: the guard signs in.
@@ -52,6 +54,13 @@ export function ShopApplicationForm({ cities, emailConfirmed }: { cities: CityOp
   function onChange(event: FormEvent<HTMLFormElement>) {
     const name = (event.target as HTMLInputElement).name as ApplicationField;
     if (fields[name]) setFields((current) => ({ ...current, [name]: undefined }));
+  }
+
+  /** One city, never none once chosen (the group's « off » click keeps it). */
+  function chooseCity(value: string) {
+    if (!value) return;
+    setCity(value);
+    if (fields.city) setFields((current) => ({ ...current, city: undefined }));
   }
 
   async function resend() {
@@ -96,18 +105,29 @@ export function ShopApplicationForm({ cities, emailConfirmed }: { cities: CityOp
         {fieldError("name")}
       </TextField>
       <fieldset aria-describedby={fields.city ? errorId("city") : undefined}>
-        <legend className="mb-2 text-[13px] text-ink-2">{t("fields.city")}</legend>
-        <div className="flex flex-wrap gap-2">
-          {cities.map((city) => (
-            <label
-              key={city.value}
-              className="flex h-11 cursor-pointer items-center rounded-full border border-line bg-surface px-4 text-[14.5px] text-ink has-checked:border-ink has-checked:bg-ink has-checked:text-paper has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
+        <legend id={`${id}-city-legend`} className="mb-2 text-[13px] text-ink-2">
+          {t("fields.city")}
+        </legend>
+        <ToggleGroup
+          type="single"
+          value={city}
+          onValueChange={chooseCity}
+          spacing={2}
+          aria-labelledby={`${id}-city-legend`}
+          aria-invalid={fields.city ? true : undefined}
+          className="flex-wrap"
+        >
+          {cities.map((option) => (
+            <ToggleGroupItem
+              key={option.value}
+              value={option.value}
+              variant="outline"
+              className="h-11 rounded-full border-line bg-surface px-4 text-[14.5px] font-normal text-ink data-[state=on]:border-ink data-[state=on]:bg-ink data-[state=on]:text-paper data-[state=on]:hover:bg-ink data-[state=on]:hover:text-paper"
             >
-              <input type="radio" name="city" value={city.value} className="sr-only" />
-              {city.label}
-            </label>
+              {option.label}
+            </ToggleGroupItem>
           ))}
-        </div>
+        </ToggleGroup>
         {fieldError("city")}
       </fieldset>
       <TextField

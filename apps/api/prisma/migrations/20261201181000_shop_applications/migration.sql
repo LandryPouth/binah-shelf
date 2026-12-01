@@ -1,6 +1,6 @@
 -- A shop becomes an application with an owner (story 03-01), and the journal of rule D1.
 -- The whole application schema lands here, nullable, so stories 03-02, 03-03 and 03-05 add
--- no column. Its reverse is prisma/rollbacks/20261202120000_shop_applications.down.sql.
+-- no column. Its reverse is prisma/rollbacks/20261201181000_shop_applications.down.sql.
 
 -- 1. Where a shop stands, what it sells, how it works.
 CREATE TYPE "StoreStatus" AS ENUM ('DRAFT', 'PENDING', 'APPROVED', 'REFUSED', 'CHANGES_REQUESTED');
@@ -34,7 +34,9 @@ CREATE INDEX "Store_status_submittedAt_idx" ON "Store"("status", "submittedAt");
 
 -- A shop outlives no owner silently: deleting an account is a soft delete (story 02-06).
 ALTER TABLE "Store" ADD CONSTRAINT "Store_ownerId_fkey" FOREIGN KEY ("ownerId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-ALTER TABLE "Store" ADD CONSTRAINT "Store_reviewedById_fkey" FOREIGN KEY ("reviewedById") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+-- Its reviewer too: RESTRICT, not SET NULL, which the CHECK above would refuse on an approved
+-- shop anyway (an owned APPROVED row keeps its reviewer). Accounts are anonymised, never deleted.
+ALTER TABLE "Store" ADD CONSTRAINT "Store_reviewedById_fkey" FOREIGN KEY ("reviewedById") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- 3. The journal: append-only, no foreign key, so a line outlives what it names.
 CREATE TABLE "AuditEntry" (

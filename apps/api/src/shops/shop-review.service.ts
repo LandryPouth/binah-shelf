@@ -85,8 +85,8 @@ export class ShopReviewService {
         action: 'SHOP_APPROVED',
         subjectType: 'Store',
         subjectId: id,
-        before: { status: 'PENDING' },
-        after: { status: 'APPROVED', ownerRole },
+        before: { status: 'PENDING', ownerRole: ownerRole.before },
+        after: { status: 'APPROVED', ownerRole: ownerRole.after },
       });
       const { ownerId: _owner, ...row } = shop;
       return toDto(row);

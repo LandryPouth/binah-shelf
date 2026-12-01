@@ -1,7 +1,7 @@
--- Reverse of migrations/20261202120000_shop_applications (story 03-01). Not run by Prisma.
+-- Reverse of migrations/20261201181000_shop_applications (story 03-01). Not run by Prisma.
 -- Runbook, on a database where the merge of 03-01 is reverted:
---   1. psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f prisma/rollbacks/20261202120000_shop_applications.down.sql
---   2. pnpm exec prisma migrate resolve --rolled-back 20261202120000_shop_applications
+--   1. psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f prisma/rollbacks/20261201181000_shop_applications.down.sql
+--   2. pnpm exec prisma migrate resolve --rolled-back 20261201181000_shop_applications
 -- LOSSY: every shop not APPROVED is deleted first (applications, with their copies if any):
 -- before 03-01 every shop was public. Approved shops stay, without their owner, review or
 -- profile; the whole journal is dropped.

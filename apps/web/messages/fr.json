@@ -788,10 +788,12 @@
     "errors": {
       "nameMissing": "Indiquez le nom de la boutique.",
       "nameLong": "80 caractères au plus.",
-      "nameInvalid": "Le nom doit contenir au moins une lettre ou un chiffre.",
+      "nameInvalid": "Le nom doit contenir au moins une lettre latine (a à z, accents compris) ou un chiffre.",
+      "nameHidden": "Le nom contient un caractère invisible : retapez-le.",
       "cityMissing": "Choisissez une ville.",
       "districtMissing": "Indiquez le quartier.",
       "districtLong": "80 caractères au plus.",
+      "districtHidden": "Le quartier contient un caractère invisible : retapez-le.",
       "emailNotConfirmed": "Confirmez d’abord votre adresse email : la réponse de l’équipe vous y sera envoyée.",
       "exists": "Vous avez déjà demandé une boutique : un compte en a une seule.",
       "rateLimited": "Trop de tentatives : réessayez dans un instant.",

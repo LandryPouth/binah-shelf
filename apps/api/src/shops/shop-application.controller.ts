@@ -34,7 +34,7 @@ export class ShopApplicationController {
 
   @Post()
   @ApiCreatedResponse({ type: ShopApplicationDto, description: 'Sent: PENDING until an admin reviews it' })
-  @ApiBadRequestResponse({ type: ApiErrorDto, description: 'VALIDATION_FAILED, or INVALID_SHOP_NAME (no letter or digit)' })
+  @ApiBadRequestResponse({ type: ApiErrorDto, description: 'VALIDATION_FAILED; INVALID_SHOP_TEXT (a control or format character in name or district); INVALID_SHOP_NAME (no Latin letter or digit)' })
   @ApiForbiddenResponse({ type: ApiErrorDto, description: 'EMAIL_NOT_CONFIRMED' })
   @ApiConflictResponse({ type: ApiErrorDto, description: 'APPLICATION_EXISTS: one shop per account' })
   create(@CurrentUser() user: SessionUser, @Body() dto: CreateShopApplicationDto): Promise<ShopApplicationDto> {

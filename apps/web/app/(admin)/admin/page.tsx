@@ -15,8 +15,11 @@ const TIME_ZONE = "Africa/Douala";
  * visitor's cookies: the layout's gate is UX only (RULES.md).
  */
 export default async function AdminPage() {
-  const shops = await getPendingShops(await visitorApi());
-  if (shops === null) return <SessionRefresh next={routes.admin} />;
+  const pending = await getPendingShops(await visitorApi());
+  if (pending.kind === "signedOut") return <SessionRefresh next={routes.admin} />;
+  // Not an admin: the layout shows « réservé » in place of this page; nothing to render.
+  if (pending.kind === "forbidden") return null;
+  const { shops } = pending;
   const t = await getTranslations("adminDesk.applications");
   const cityName = await cityNames();
   const format = await getFormatter();

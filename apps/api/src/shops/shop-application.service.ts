@@ -3,7 +3,7 @@ import { ApiError } from '../common/errors/api-error.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { SessionUser } from '../identity/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import type { CreateShopApplicationDto, ShopApplicationDto } from './shop-application.dto.js';
+import { type CreateShopApplicationDto, SHOP_TEXT_FORBIDDEN, type ShopApplicationDto } from './shop-application.dto.js';
 import { freeSlug, slugify } from './slug.js';
 
 const APPLICATION_COLUMNS = {
@@ -51,8 +51,9 @@ export class ShopApplicationService {
   /**
    * Sends the application: PENDING, its slug from the name (`page-neuve`, then `page-neuve-2`
    * on a clash). 403 `EMAIL_NOT_CONFIRMED` before anything (the admin's answer goes to that
-   * address), 409 `APPLICATION_EXISTS` for a second one, 400 `INVALID_SHOP_NAME` for a name
-   * with no letter or digit.
+   * address), 409 `APPLICATION_EXISTS` for a second one, 400 `INVALID_SHOP_TEXT` for a
+   * control or format character in the name or district, 400 `INVALID_SHOP_NAME` for a name
+   * with no Latin letter or digit (its slug would be empty).
    */
   async create(user: SessionUser, input: CreateShopApplicationDto): Promise<ShopApplicationDto> {
     if (!user.emailVerified)
@@ -61,11 +62,22 @@ export class ShopApplicationService {
         'EMAIL_NOT_CONFIRMED',
         'Confirmez d’abord votre adresse email : la réponse de l’équipe vous sera envoyée.',
       );
+    const hidden = (['name', 'district'] as const).filter((field) => SHOP_TEXT_FORBIDDEN.test(input[field]));
+    if (hidden.length)
+      throw new ApiError(
+        HttpStatus.BAD_REQUEST,
+        'INVALID_SHOP_TEXT',
+        'Le nom et le quartier ne peuvent pas contenir de caractère invisible ou de contrôle : retapez-les.',
+        hidden.map((field) => ({ field, rules: ['noControlOrFormat'] })),
+      );
     const base = slugify(input.name);
     if (!base)
-      throw new ApiError(HttpStatus.BAD_REQUEST, 'INVALID_SHOP_NAME', 'Le nom de la boutique doit contenir au moins une lettre ou un chiffre.', [
-        { field: 'name', rules: ['hasLetterOrDigit'] },
-      ]);
+      throw new ApiError(
+        HttpStatus.BAD_REQUEST,
+        'INVALID_SHOP_NAME',
+        'Le nom de la boutique doit contenir au moins une lettre latine (a à z, accents compris) ou un chiffre.',
+        [{ field: 'name', rules: ['hasLatinLetterOrDigit'] }],
+      );
     if (await this.prisma.store.findUnique({ where: { ownerId: user.id }, select: { id: true } })) throw applicationExists();
 
     for (let attempt = 1; ; attempt++) {

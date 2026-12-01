@@ -122,6 +122,17 @@ describe("the application, in the browser", () => {
     expect(checkApplication({ name: "Éclat", city: "DOUALA", district: "Akwa" })).toEqual({});
   });
 
+  it("refuses what the API refuses: a name with no Latin letter, a hidden character", () => {
+    // The API's slug keeps only Latin letters and digits: these names would come back 400.
+    for (const name of ["Βιβλία", "مكتبة", "书店"]) expect(checkApplication({ name, city: "DOUALA", district: "Akwa" })).toEqual({ name: "nameInvalid" });
+    expect(checkApplication({ name: "Œuvres 2", city: "DOUALA", district: "Akwa" })).toEqual({});
+    expect(checkApplication({ name: "Page\u0000Neuve", city: "DOUALA", district: "Akwa\u202e" })).toEqual({
+      name: "nameHidden",
+      district: "districtHidden",
+    });
+    expect(messages.onboarding.errors.nameInvalid).toBe("Le nom doit contenir au moins une lettre latine (a à z, accents compris) ou un chiffre.");
+  });
+
   it("sends only name, city and district, tidied; maps the API's refusals", async () => {
     const send = vi.fn(async (_url: string, _init?: RequestInit) => new Response(null, { status: 201 }));
     expect(await submitApplication({ name: "  Page   Neuve ", city: "YAOUNDE", district: " Bastos " }, send as typeof fetch)).toEqual({ ok: true });
@@ -133,6 +144,9 @@ describe("the application, in the browser", () => {
     expect(await submitApplication(values, refusing("EMAIL_NOT_CONFIRMED", 403))).toMatchObject({ form: "emailNotConfirmed" });
     expect(await submitApplication(values, refusing("APPLICATION_EXISTS", 409))).toMatchObject({ form: "exists" });
     expect(await submitApplication(values, refusing("INVALID_SHOP_NAME", 400))).toMatchObject({ fields: { name: "nameInvalid" } });
+    const hidden = (async () =>
+      Response.json({ error: { code: "INVALID_SHOP_TEXT", details: [{ field: "district", rules: ["noControlOrFormat"] }] } }, { status: 400 })) as typeof fetch;
+    expect(await submitApplication(values, hidden)).toEqual({ ok: false, fields: { district: "districtHidden" } });
   });
 
   it("the form shows a refusal under its field, and refreshes once sent", async () => {
@@ -146,10 +160,15 @@ describe("the application, in the browser", () => {
     fireEvent.change(screen.getByLabelText("Nom de la boutique"), { target: { value: "Page Neuve" } });
     // A changed field loses its error until the next send.
     expect(screen.queryByText("Indiquez le nom de la boutique.")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("radio", { name: "Yaoundé" }));
+    const yaounde = screen.getByRole("radio", { name: "Yaoundé" });
+    fireEvent.click(yaounde);
+    expect(yaounde).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("radio", { name: "Douala" })).toHaveAttribute("aria-checked", "false");
     fireEvent.change(screen.getByLabelText("Quartier"), { target: { value: "Bastos" } });
     fireEvent.click(screen.getByRole("button", { name: "Envoyer la demande" }));
     await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+    // The chosen city is sent from the shared toggle group.
+    expect(JSON.parse(fetchMock.mock.calls[0]![1]!.body as string)).toMatchObject({ city: "YAOUNDE" });
     fetchMock.mockRestore();
   });
 });
@@ -175,6 +194,11 @@ describe("/admin: the shops to validate", () => {
     answers["/v1/admin/shop-applications"] = { status: 401 };
     const element = (await AdminPage()) as { props: { next: string } };
     expect(element.props.next).toBe("/admin");
+  });
+
+  it("a reader or a seller (403) gets nothing from the page and no server error: the layout says « réservé »", async () => {
+    answers["/v1/admin/shop-applications"] = { status: 403 };
+    await expect(AdminPage()).resolves.toBeNull();
   });
 
   it("« Valider » posts the shop's id, then reads the list again", async () => {

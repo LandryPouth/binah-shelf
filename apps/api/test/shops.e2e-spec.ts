@@ -114,9 +114,23 @@ describe('shops (story 03-01): apply, approve, publish', () => {
       const res = await apply(reader.cookie, { name: shopName('Pipe'), city: 'YAOUNDE', district: 'Bastos', ...extra }).expect(400);
       expect(res.body.error.code).toBe('VALIDATION_FAILED');
     }
-    const empty = await apply(reader.cookie, { name: '!!!', city: 'YAOUNDE', district: 'Bastos' }).expect(400);
-    expect(empty.body.error.code).toBe('INVALID_SHOP_NAME');
-    expect(empty.body.error.message).toMatch(/lettre ou un chiffre/);
+    // No Latin letter or digit, so no slug: the message says which letters count.
+    for (const name of ['!!!', 'Βιβλία', '书店']) {
+      const empty = await apply(reader.cookie, { name, city: 'YAOUNDE', district: 'Bastos' }).expect(400);
+      expect(empty.body.error.code).toBe('INVALID_SHOP_NAME');
+      expect(empty.body.error.message).toMatch(/lettre latine .* ou un chiffre/);
+    }
+    // A control or format character (NUL, zero-width, bidi override) is refused, never a 500.
+    for (const [body, fields] of [
+      [{ name: 'Page\u0000Neuve', city: 'YAOUNDE', district: 'Bastos' }, ['name']],
+      [{ name: 'Page\u202eNeuve', city: 'YAOUNDE', district: 'Bas\u200btos' }, ['name', 'district']],
+      [{ name: 'Page Neuve', city: 'YAOUNDE', district: '\u2066Bastos\u001b' }, ['district']],
+    ] as const) {
+      const hidden = await apply(reader.cookie, body).expect(400);
+      expect(hidden.body.error.code).toBe('INVALID_SHOP_TEXT');
+      expect(hidden.body.error.message).toMatch(/caractère invisible ou de contrôle/);
+      expect(hidden.body.error.details.map((d: { field: string }) => d.field)).toEqual(fields);
+    }
     for (const bad of [
       { name: '', city: 'YAOUNDE', district: 'Bastos' },
       { name: 'x'.repeat(81), city: 'YAOUNDE', district: 'Bastos' },
@@ -125,6 +139,17 @@ describe('shops (story 03-01): apply, approve, publish', () => {
     ])
       await apply(reader.cookie, bad).expect(400);
     expect(await prisma.store.count({ where: { ownerId: { in: [reader.id, other.id] } } })).toBe(0);
+  });
+
+  it('two applications at once from one account: one shop, the other 409', async () => {
+    const reader = await account('twice');
+    const [a, b] = await Promise.all([
+      apply(reader.cookie, { name: shopName('Premier'), city: 'YAOUNDE', district: 'Bastos' }),
+      apply(reader.cookie, { name: shopName('Second'), city: 'DOUALA', district: 'Akwa' }),
+    ]);
+    expect([a.status, b.status].sort((x, y) => x - y)).toEqual([201, 409]);
+    expect([a, b].find((r) => r.status === 409)!.body.error.code).toBe('APPLICATION_EXISTS');
+    expect(await prisma.store.count({ where: { ownerId: reader.id } })).toBe(1);
   });
 
   it('an unconfirmed email cannot apply', async () => {
@@ -197,7 +222,7 @@ describe('shops (story 03-01): apply, approve, publish', () => {
     expect((await prisma.user.findUniqueOrThrow({ where: { id: reader.id } })).role).toBe('SELLER');
     const journal = await prisma.auditEntry.findMany({ where: { subjectId: shop.id } });
     expect(journal).toHaveLength(1);
-    expect(journal[0]).toMatchObject({ actorId: admin.id, action: 'SHOP_APPROVED', subjectType: 'Store', after: { status: 'APPROVED', ownerRole: 'SELLER' } });
+    expect(journal[0]).toMatchObject({ actorId: admin.id, action: 'SHOP_APPROVED', subjectType: 'Store', before: { status: 'PENDING', ownerRole: 'READER' }, after: { status: 'APPROVED', ownerRole: 'SELLER' } });
 
     // Public now: its page, its copy in search.
     const page = await http().get(`/v1/stores/${shop.slug}`).expect(200);
@@ -263,7 +288,7 @@ describe('shops (story 03-01): apply, approve, publish', () => {
     await http().post(`/v1/admin/shop-applications/${shop.id}/approve`).set('Cookie', other.cookie).expect(200);
     expect((await prisma.user.findUniqueOrThrow({ where: { id: admin.id } })).role).toBe('ADMIN');
     const [entry] = await prisma.auditEntry.findMany({ where: { subjectId: shop.id } });
-    expect(entry).toMatchObject({ actorId: other.id, after: { ownerRole: 'ADMIN' } });
+    expect(entry).toMatchObject({ actorId: other.id, before: { ownerRole: 'ADMIN' }, after: { ownerRole: 'ADMIN' } });
     await http().get('/v1/admin/ping').set('Cookie', admin.cookie).expect(200);
   });
 

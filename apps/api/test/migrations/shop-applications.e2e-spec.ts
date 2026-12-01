@@ -4,11 +4,11 @@ import pg from 'pg';
 import { testDatabaseUrl } from '../test-database-url.js';
 
 /**
- * Migration 20261202120000_shop_applications (story 03-01) on the shops that existed before
+ * Migration 20261201181000_shop_applications (story 03-01) on the shops that existed before
  * it, then its rollback: on a scratch database of its own (`<test db>_shops_migration_test`,
  * created and dropped here), built by replaying every migration before it.
  */
-const MIGRATION = '20261202120000_shop_applications';
+const MIGRATION = '20261201181000_shop_applications';
 const PRISMA_DIR = fileURLToPath(new URL('../../prisma/', import.meta.url));
 const migrationSql = (name: string) => readFileSync(`${PRISMA_DIR}migrations/${name}/migration.sql`, 'utf8');
 const before = readdirSync(`${PRISMA_DIR}migrations`, { withFileTypes: true })
@@ -94,6 +94,9 @@ describe(`migration ${MIGRATION}`, () => {
     await db.query(`UPDATE "Store" SET "phone" = '+237699000000', "specialities" = '{JEUNESSE,OCCASION}' WHERE "slug" = 'page-neuve'`);
     // Approved with its review: accepted. A journal line has a stable code.
     await db.query(`UPDATE "Store" SET "status" = 'APPROVED', "reviewedAt" = now(), "reviewedById" = '${ADMIN}' WHERE "slug" = 'page-neuve'`);
+    // The reviewer cannot be deleted from under the review (RESTRICT, never SET NULL), nor the owner.
+    await expect(db.query(`DELETE FROM "User" WHERE "id" = '${ADMIN}'`)).rejects.toThrow(/Store_reviewedById_fkey/);
+    await expect(db.query(`DELETE FROM "User" WHERE "id" = '${USER}'`)).rejects.toThrow(/Store_ownerId_fkey/);
     await expect(
       db.query(`INSERT INTO "AuditEntry" ("id", "actorId", "action", "subjectType", "subjectId") VALUES (gen_random_uuid(), '${ADMIN}', 'shop approved', 'Store', '${SHOP_1}')`),
     ).rejects.toThrow(/AuditEntry_action_code/);

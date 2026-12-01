@@ -1,4 +1,4 @@
-import { SHOP_RULES } from "@binah/shared";
+import { SHOP_RULES, SHOP_TEXT_FORBIDDEN, shopNameHasSlug } from "@binah/shared";
 import { fetchWithSession } from "./session-client";
 
 /**
@@ -13,9 +13,11 @@ export type ApplicationError =
   | "nameMissing"
   | "nameLong"
   | "nameInvalid"
+  | "nameHidden"
   | "cityMissing"
   | "districtMissing"
   | "districtLong"
+  | "districtHidden"
   | "emailNotConfirmed"
   | "exists"
   | "rateLimited"
@@ -28,8 +30,6 @@ export type ApplicationOutcome =
 type Values = { name: string; city: string; district: string };
 
 const tidy = (value: string) => value.trim().replace(/\s+/g, " ");
-/** As the API's slug: a name needs at least one letter or digit, accents included. */
-const HAS_LETTER_OR_DIGIT = /[\p{L}\p{N}]/u;
 
 /** The rules of `POST /v1/shop-application`, checked first; the API decides. */
 export function checkApplication(values: Values): Partial<Record<ApplicationField, ApplicationError>> {
@@ -37,15 +37,27 @@ export function checkApplication(values: Values): Partial<Record<ApplicationFiel
   const name = tidy(values.name);
   if (!name) fields.name = "nameMissing";
   else if (name.length > SHOP_RULES.nameMax) fields.name = "nameLong";
-  else if (!HAS_LETTER_OR_DIGIT.test(name)) fields.name = "nameInvalid";
+  else if (SHOP_TEXT_FORBIDDEN.test(name)) fields.name = "nameHidden";
+  // As the API's slug: at least one Latin letter (accents included) or digit.
+  else if (!shopNameHasSlug(name)) fields.name = "nameInvalid";
   if (!(SHOP_RULES.cities as readonly string[]).includes(values.city)) fields.city = "cityMissing";
   const district = tidy(values.district);
   if (!district) fields.district = "districtMissing";
   else if (district.length > SHOP_RULES.districtMax) fields.district = "districtLong";
+  else if (SHOP_TEXT_FORBIDDEN.test(district)) fields.district = "districtHidden";
   return fields;
 }
 
-type ApiErrorBody = { error?: { code?: string } };
+type ApiErrorBody = { error?: { code?: string; details?: unknown } };
+
+/** The fields an `INVALID_SHOP_TEXT` refusal names (`details: [{ field, rules }]`). */
+function hiddenFields(details: unknown): Partial<Record<ApplicationField, ApplicationError>> {
+  const named = Array.isArray(details) ? details.map((d) => (d as { field?: unknown })?.field) : [];
+  const fields: Partial<Record<ApplicationField, ApplicationError>> = {};
+  if (named.includes("district")) fields.district = "districtHidden";
+  if (named.includes("name") || !fields.district) fields.name = "nameHidden";
+  return fields;
+}
 
 export async function submitApplication(values: Values, send: typeof fetch = fetch): Promise<ApplicationOutcome> {
   const fields = checkApplication(values);
@@ -77,6 +89,8 @@ export async function submitApplication(values: Values, send: typeof fetch = fet
       return { ok: false, fields: {}, form: "exists" };
     case "INVALID_SHOP_NAME":
       return { ok: false, fields: { name: "nameInvalid" } };
+    case "INVALID_SHOP_TEXT":
+      return { ok: false, fields: hiddenFields(body.error.details) };
     default:
       return { ok: false, fields: {}, form: "failed" };
   }

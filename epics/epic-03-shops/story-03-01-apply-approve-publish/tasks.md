@@ -33,7 +33,7 @@ in-progress
 
 What changed (story 03-01, STRICT):
 
-- Schema, one migration `20261202120000_shop_applications` (reverse in `prisma/rollbacks/`): `Store` gets `ownerId` (unique, FK RESTRICT), `status` (`StoreStatus`, default `APPROVED` for the ownerless seed shops), `submittedAt`, `reviewedAt`, `reviewedById` (FK SET NULL), `reviewNote`, and the 03-02/03-03 profile fields (`tagline` ≤ 120, `address`, `specialities` from board Vendeur-inscription, `activityType`, `phone` E.164), all nullable; CHECK `Store_owned_approved_reviewed` (an owned shop is APPROVED only with a reviewer and a date). Table `AuditEntry` (no FK, `action` a stable code).
+- Schema, one migration `20261201181000_shop_applications` (reverse in `prisma/rollbacks/`): `Store` gets `ownerId` (unique, FK RESTRICT), `status` (`StoreStatus`, default `APPROVED` for the ownerless seed shops), `submittedAt`, `reviewedAt`, `reviewedById` (FK RESTRICT), `reviewNote`, and the 03-02/03-03 profile fields (`tagline` ≤ 120, `address`, `specialities` from board Vendeur-inscription, `activityType`, `phone` E.164), all nullable; CHECK `Store_owned_approved_reviewed` (an owned shop is APPROVED only with a reviewer and a date). Table `AuditEntry` (no FK, `action` a stable code).
 - API: module `audit` (`AuditService.record(tx, …)`, `audit/public`); `RoleGrants.promoteToSeller(userId, tx)` and `ROLE_RANK` in `identity/public` (`grant-role.ts` reuses the rank); module `shops`: `GET/POST /v1/shop-application` (session user only, 403 `EMAIL_NOT_CONFIRMED`, 409 `APPLICATION_EXISTS`, 400 `INVALID_SHOP_NAME`, slug from the name with `-2`… on a clash), `GET /v1/stores/{slug}` (404 `STORE_NOT_FOUND` unless APPROVED); `ShopReviewModule` in `shops/public`, imported by `AdminModule`: `GET /v1/admin/shop-applications?status=` (oldest first, deleted owners left out) and `POST …/{id}/approve` (conditional update, promotion, journal line, one transaction; 404 `APPLICATION_NOT_FOUND`, 409 `NOT_PENDING`, 409 `OWNER_GONE`).
 - Catalogue seam: every fragment of `in-stock-copies.ts` keeps approved shops only (`approvedShop()`), so search, facets and home never show a pending shop or its copies.
 - Boundaries of epic 03 in `.dependency-cruiser.cjs` (shops/public only, catalogue → shops only from `in-stock-copies.ts`, shops ↛ catalog, audit/public only and no domain, phone-verification and phone-messages rules ready for 03-02). Tried once: an import of `shops/slug.ts` from `catalog/home.service.ts` and of `shops/public` from `audit` failed `lint:deps` (7 errors), reverted.
@@ -52,6 +52,16 @@ Browser (`cdt`, API 4111 on `binah_e0301`, web 3111, 01/12/2026): at 1440 px a c
 
 Merge of 06-02 (develop 0fb1bdb): its search facets moved from `shopsOf` to `topShops` and `countsByCity` in `in-stock-copies.ts`; both keep only approved shops (`approvedShop()`, a pending shop's slug in `store=` names nothing), and the e2e « pending invisible » now also checks the shop facet.
 
+Review round 1 fixes (P3s, 01/12/2026; each ticked in plan.md › Review findings):
+
+- Migration renamed `20261201181000_shop_applications` (after the 18:00 migrations of the cities and 06-06 branches, no longer future-dated); the story databases `binah_e0301_test` and `binah_e0301` had their `_prisma_migrations` row renamed with the new checksum and the FK swapped in place (`DROP DATABASE` is refused by the harness guard).
+- Reviewer FK `ON DELETE RESTRICT` (Decisions), migration e2e: deleting the reviewer or the owner is refused by its FK.
+- 400 `INVALID_SHOP_TEXT` for a control or format character in name or district (`SHOP_TEXT_FORBIDDEN`, API and packages/shared); `shopNameHasSlug` (packages/shared) makes the form refuse what the API's slug refuses, agreement checked in `shop-rules.spec.ts`; truthful « lettre latine » message on both sides. Tests: `packages/shared/src/shops.test.ts`, e2e (NUL, ZWSP, bidi, ESC, Greek, CJK), web `onboarding.test.tsx`.
+- `SHOP_APPROVED` journals `before.ownerRole` and `after.ownerRole` (`RoleGrants.promoteToSeller` → `{ before, after }`); `RoleGrantsModule` in identity/public.
+- `/admin` as a reader or seller: 403 → `forbidden`, the page renders nothing and throws nothing (the layout shows « réservé »).
+- City chips: `ToggleGroup` of packages/ui (radiogroup, arrow keys).
+- e2e: two applications at once from one account → one 201, one 409, one shop.
+
 Follow-ups:
 
 - Book page: after 06-03 lands, `approvedShop()` on `bookCopies` and the rayon rail, with its e2e (task above).
@@ -61,6 +71,6 @@ Follow-ups:
 
 ### Rollback Notes
 
-- Files: `apps/api/prisma/{schema.prisma,seed.ts}`, the migration and its rollback, `apps/api/src/{shops,audit}/**`, `apps/api/src/admin/{admin.module,shop-applications.controller}.ts`, `apps/api/src/identity/public/{index,role-grants}.ts`, `identity/scripts/grant-role.ts`, `apps/api/src/catalog/in-stock-copies.ts`, `app.module.ts`, `.dependency-cruiser.cjs`, `packages/shared/src/shops.ts`, `packages/openapi-client/src/index.ts`, the web files above, `apps/web/messages/fr.json`, generated OpenAPI files.
-- Data: revert the merge, then `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f apps/api/prisma/rollbacks/20261202120000_shop_applications.down.sql` and `pnpm exec prisma migrate resolve --rolled-back 20261202120000_shop_applications`. Lossy: shops not APPROVED (and their copies) are deleted, approved shops lose owner, review and profile, the journal is dropped. Promoted sellers keep their role: `role:grant reader <email> --allow-downgrade` if needed.
+- Files: `apps/api/prisma/{schema.prisma,seed.ts}`, the migration and its rollback, `apps/api/src/{shops,audit}/**`, `apps/api/src/admin/{admin.module,shop-applications.controller}.ts`, `apps/api/src/identity/public/{index,role-grants,role-grants.module}.ts`, `identity/scripts/grant-role.ts`, `apps/api/src/catalog/in-stock-copies.ts`, `app.module.ts`, `.dependency-cruiser.cjs`, `packages/shared/src/shops.ts`, `packages/openapi-client/src/index.ts`, the web files above, `apps/web/messages/fr.json`, generated OpenAPI files.
+- Data: revert the merge, then `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f apps/api/prisma/rollbacks/20261201181000_shop_applications.down.sql` and `pnpm exec prisma migrate resolve --rolled-back 20261201181000_shop_applications`. Lossy: shops not APPROVED (and their copies) are deleted, approved shops lose owner, review and profile, the journal is dropped. Promoted sellers keep their role: `role:grant reader <email> --allow-downgrade` if needed.
 - No feature flag; nothing to clean by hand beyond the above.

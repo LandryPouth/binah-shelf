@@ -30,7 +30,7 @@ model Store {
   submittedAt  DateTime?
   reviewedAt   DateTime?
   reviewedById String?     @db.Uuid
-  reviewedBy   User?       @relation("StoreReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedBy   User?       @relation("StoreReviewer", fields: [reviewedById], references: [id], onDelete: Restrict)
   /// The admin's reason for a refusal or a change request (story 03-04).
   reviewNote   String?
 
