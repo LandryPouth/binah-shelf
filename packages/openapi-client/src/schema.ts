@@ -492,7 +492,7 @@ export interface components {
         /** @enum {string} */
         Rayon: "ROMANS" | "SCOLAIRE" | "JEUNESSE" | "BUSINESS" | "BD_MANGAS" | "RELIGION" | "ESSAIS";
         /** @enum {string} */
-        City: "YAOUNDE" | "DOUALA";
+        City: "YAOUNDE" | "DOUALA" | "KRIBI" | "LIMBE" | "BUEA" | "BAFANG" | "BAFOUSSAM";
         /** @enum {string} */
         SearchSort: "relevance" | "price-asc" | "price-desc" | "newest";
         SearchBookDto: {
