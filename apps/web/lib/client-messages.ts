@@ -23,6 +23,10 @@ export const CLIENT_NAMESPACES = {
   account: ["myAccount", "auth", "accountEmails", "shell"],
   /** /stores/<slug>: « Partager » and its toasts, « Le rayon » with its search and next copies (the result cards). */
   stores: ["book", "search", "stores"],
+  /** /shelf: the kept copies (their cards: condition names, « Plus en stock ») and the hearts that take one off, with their error toasts. */
+  shelf: ["shelf", "search", "book"],
+  /** The heart of a copy's page (story 06-06): its labels and error toasts only. */
+  keepHeart: ["shelf"],
   /** /sell/onboarding: the shop application form (story 03-01); 03-03 grows it. */
   onboarding: ["onboarding"],
   /** /admin: the guichet's « Valider » and its toasts. */
