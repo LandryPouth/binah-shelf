@@ -6,6 +6,8 @@ export interface IdentityConfig {
   secureCookies: boolean;
   /** The web origin the emailed links point to: the first of `FRONTEND_URL`. */
   webOrigin: string;
+  /** Every origin of `FRONTEND_URL` (the first is `webOrigin`). */
+  webOrigins: string[];
 }
 
 export const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
@@ -37,7 +39,11 @@ export function readIdentityConfig(
   }
   const mode = env.NODE_ENV;
   const developmentLike = mode === 'development' || mode === 'test';
-  const webOrigin = (env.FRONTEND_URL ?? '').split(',')[0]?.trim();
+  const origins = (env.FRONTEND_URL ?? '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  const webOrigin = origins[0];
   if (!webOrigin && !developmentLike)
     throw new Error(
       'FRONTEND_URL is missing: the links sent by email (password reset, confirmation) point to it',
@@ -46,5 +52,6 @@ export function readIdentityConfig(
     accessTokenSecret: secret,
     secureCookies: !developmentLike,
     webOrigin: new URL(webOrigin || 'http://localhost:3000').origin,
+    webOrigins: (origins.length ? origins : ['http://localhost:3000']).map((origin) => new URL(origin).origin),
   };
 }

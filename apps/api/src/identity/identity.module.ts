@@ -7,6 +7,7 @@ import { AuthService } from './auth.service.js';
 import { MailModule } from '../common/mail/mail.module.js';
 import {
   ACCESS_TOKEN_TTL_SECONDS,
+  type IdentityConfig,
   readIdentityConfig,
   REFRESH_TOKEN_TTL_SECONDS,
   SESSION_ABSOLUTE_TTL,
@@ -19,6 +20,14 @@ import { MailRequestLimits } from './mail-request-limits.js';
 import { OneTimeTokens } from './one-time-tokens.js';
 import { SessionCleanup } from './session-cleanup.service.js';
 import { SessionStore } from './session.store.js';
+import { SessionResponses } from './session-responses.js';
+import { readSocialConfig, type SocialConfig } from './social/social.config.js';
+import { SocialController } from './social/social.controller.js';
+import { SocialAccounts } from './social/social-accounts.service.js';
+import { sealCookieKey } from './social/social-cookies.js';
+import { oauthProviders, SOCIAL_FETCH, type SocialFetch } from './social/social-providers.js';
+import { SocialSignIn } from './social/social-sign-in.service.js';
+import { SOCIAL_CONFIG, SOCIAL_COOKIE_KEY, SOCIAL_PROVIDERS_TOKEN } from './social/social.tokens.js';
 
 /**
  * Accounts and sessions (epic 02). Other modules use only `identity/public`; the
@@ -43,7 +52,7 @@ import { SessionStore } from './session.store.js';
       }),
     }),
   ],
-  controllers: [AuthController],
+  controllers: [AuthController, SocialController],
   providers: [
     { provide: IDENTITY_CONFIG, useFactory: () => readIdentityConfig() },
     SessionStore,
@@ -54,6 +63,21 @@ import { SessionStore } from './session.store.js';
     { provide: MailRequestLimits, useValue: new MailRequestLimits() },
     AccountEmails,
     SessionCleanup,
+    SessionResponses,
+    { provide: SOCIAL_CONFIG, useFactory: () => readSocialConfig() },
+    { provide: SOCIAL_FETCH, useValue: ((input, init) => fetch(input, init)) satisfies SocialFetch },
+    {
+      provide: SOCIAL_PROVIDERS_TOKEN,
+      useFactory: (config: SocialConfig, http: SocialFetch) => oauthProviders(config, http),
+      inject: [SOCIAL_CONFIG, SOCIAL_FETCH],
+    },
+    {
+      provide: SOCIAL_COOKIE_KEY,
+      useFactory: (config: IdentityConfig) => sealCookieKey(config.accessTokenSecret),
+      inject: [IDENTITY_CONFIG],
+    },
+    SocialAccounts,
+    SocialSignIn,
   ],
 })
 export class IdentityModule {}

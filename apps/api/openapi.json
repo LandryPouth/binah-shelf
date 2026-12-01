@@ -494,6 +494,216 @@
         ]
       }
     },
+    "/v1/auth/providers": {
+      "get": {
+        "operationId": "SocialController_providers",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The configured sign-in services; none without keys",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SocialProvidersDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/social/pending": {
+      "get": {
+        "operationId": "SocialController_pending",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SocialPendingDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/social/{provider}": {
+      "get": {
+        "operationId": "SocialController_start",
+        "parameters": [
+          {
+            "name": "provider",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "$ref": "#/components/schemas/SocialProvider"
+            }
+          },
+          {
+            "name": "next",
+            "required": false,
+            "in": "query",
+            "description": "Where to go once signed in: a path of this site",
+            "schema": {}
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "To the provider’s consent page"
+          },
+          "404": {
+            "description": "NOT_FOUND: an unknown or unconfigured provider",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/social/{provider}/callback": {
+      "get": {
+        "operationId": "SocialController_callback",
+        "parameters": [
+          {
+            "name": "provider",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "$ref": "#/components/schemas/SocialProvider"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "To `next`, `/complete-email` or `/login?social=cancelled|failed|email_exists|already_linked&social_provider=…`"
+          },
+          "404": {
+            "description": "NOT_FOUND: an unknown or unconfigured provider",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/social/email": {
+      "post": {
+        "operationId": "SocialController_requestEmail",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SocialEmailDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "A link is on its way; this browser’s pending cookie holds its hash (same expiry)"
+          },
+          "400": {
+            "description": "SOCIAL_LINK_INVALID (no sign-in waiting in this browser), or VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: 3 requests in 15 minutes per email and per address",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/social/email/confirm": {
+      "post": {
+        "operationId": "SocialController_confirmEmail",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SocialEmailConfirmDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Signed in: sets the session cookies",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SocialSignedInDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "SOCIAL_LINK_INVALID (another browser, a stale or wrong link), or VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SOCIAL_ALREADY_LINKED (details.provider): that account has another account of this provider",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/v1/seller/ping": {
       "get": {
         "operationId": "SellerPingController_ping",
@@ -1079,6 +1289,86 @@
         },
         "required": [
           "token"
+        ]
+      },
+      "SocialProvider": {
+        "type": "string",
+        "enum": [
+          "google",
+          "facebook"
+        ]
+      },
+      "SocialProvidersDto": {
+        "type": "object",
+        "properties": {
+          "providers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SocialProvider"
+            }
+          }
+        },
+        "required": [
+          "providers"
+        ]
+      },
+      "SocialPendingDto": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SocialProvider"
+              }
+            ]
+          },
+          "email": {
+            "type": "string",
+            "nullable": true,
+            "description": "The address the provider gave (unverified), or the one typed"
+          }
+        },
+        "required": [
+          "provider",
+          "email"
+        ]
+      },
+      "SocialEmailDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "example": "aicha@example.com"
+          }
+        },
+        "required": [
+          "email"
+        ]
+      },
+      "SocialEmailConfirmDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "The token of the `/complete-email?token=` link",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "token"
+        ]
+      },
+      "SocialSignedInDto": {
+        "type": "object",
+        "properties": {
+          "next": {
+            "type": "string",
+            "example": "/books/le-ventre-de-l-atlantique"
+          }
+        },
+        "required": [
+          "next"
         ]
       },
       "RolePingDto": {

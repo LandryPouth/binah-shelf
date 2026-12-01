@@ -18,6 +18,9 @@ import type { SessionUser } from './public/session-user.js';
 import { refreshTokenId, SessionStore } from './session.store.js';
 
 
+/** How a session was opened, kept in its claims. */
+export type SignInMethod = 'password' | 'google' | 'facebook';
+
 export interface SignedIn {
   user: SessionUser;
   tokens: TokenPair;
@@ -269,11 +272,35 @@ export class AuthService {
       if (now - rotation.startedAt > REFRESH_GRACE_MS) this.rotations.delete(key);
   }
 
+  /**
+   * A sign-in proven by Google or Facebook (story 02-05), for an account read just before.
+   * It follows the rules of `login`: it waits out a reset made in this same second, and a
+   * reset committed while the session is created revokes it (401), so no session outlives
+   * a concurrent reset.
+   */
+  async signInWithProvider(
+    user: Parameters<typeof toSessionUser>[0] & {
+      passwordHash: string | null;
+      credentialsChangedAt: Date | null;
+    },
+    method: SignInMethod,
+    userAgent?: string,
+  ): Promise<SignedIn> {
+    await afterCredentialsChange(user.credentialsChangedAt);
+    const signedIn = await this.signIn(toSessionUser(user), userAgent, method);
+    if (!(await this.credentialsUnchanged(user.id, user))) {
+      await this.tokens.revoke(signedIn.tokens.refreshToken);
+      throw unauthenticated();
+    }
+    return signedIn;
+  }
+
   private async signIn(
     user: SessionUser,
     userAgent?: string,
+    method: SignInMethod = 'password',
   ): Promise<SignedIn> {
-    const tokens = await this.tokens.issue(user.id, { method: 'password' });
+    const tokens = await this.tokens.issue(user.id, { method });
     await this.sessions.labelDevice(
       tokens.refreshToken,
       deviceLabel(userAgent),

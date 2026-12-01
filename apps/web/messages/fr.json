@@ -240,6 +240,16 @@
       "signOut": "Se déconnecter",
       "signedOut": "Vous êtes déconnecté.",
       "signOutFailed": "Déconnexion impossible. Vérifiez votre connexion internet."
+    },
+    "social": {
+      "continueWith": "Continuer avec {provider}",
+      "or": "ou avec votre email",
+      "failures": {
+        "cancelled": "Connexion annulée.",
+        "failed": "La connexion avec {provider} n’a pas abouti. Réessayez, ou utilisez votre email.",
+        "email_exists": "Un compte existe déjà avec cette adresse. Connectez-vous comme d’habitude : avec votre mot de passe, ou le service choisi à l’inscription.",
+        "already_linked": "Ce compte Binah Shelf est déjà relié à un autre compte {provider}. Connectez-vous comme d’habitude : avec votre mot de passe, ou le service choisi à l’inscription."
+      }
     }
   },
   "search": {
@@ -476,6 +486,26 @@
     "fields": {
       "email": "Email"
     },
-    "pending": "Un instant…"
+    "pending": "Un instant…",
+    "social": {
+      "title": "Une adresse",
+      "titleEm": "pour votre compte.",
+      "intro": "{provider} ne nous a pas donné d’adresse email que nous puissions vérifier. Indiquez la vôtre : un lien de confirmation y part, à ouvrir dans ce navigateur.",
+      "introOffered": "{provider} nous a donné cette adresse, sans que nous puissions la tenir pour vérifiée. Confirmez-la, ou indiquez-en une autre : un lien de confirmation y part, à ouvrir dans ce navigateur.",
+      "someProvider": "Le service de connexion",
+      "submit": "Recevoir le lien",
+      "sent": "Un lien vient de partir vers cette adresse. Ouvrez-le dans ce navigateur, dans les 30 minutes.",
+      "confirmTitle": "Terminer",
+      "confirmTitleEm": "la connexion.",
+      "confirmIntro": "Un clic confirme cette adresse et vous connecte. Vous n’avez rien demandé ? Fermez simplement cette page.",
+      "invalid": "Il a expiré, il a déjà servi ou il a été ouvert dans un autre navigateur que celui de la connexion. Recommencez depuis la page de connexion.",
+      "expiredTitle": "Cette connexion",
+      "expiredTitleEm": "n’est plus en attente.",
+      "expired": "Elle a expiré (30 minutes) ou a été commencée dans un autre navigateur. Recommencez depuis la page de connexion.",
+      "alreadyLinkedTitle": "Compte",
+      "alreadyLinkedTitleEm": "déjà relié.",
+      "alreadyLinked": "Ce compte Binah Shelf est déjà relié à un autre compte {provider, select, google {Google} facebook {Facebook} other {de ce service}}. Connectez-vous comme d’habitude : avec votre mot de passe, ou le service choisi à l’inscription.",
+      "restart": "Retour à la connexion"
+    }
   }
 }
