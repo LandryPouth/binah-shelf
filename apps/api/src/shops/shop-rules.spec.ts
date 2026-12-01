@@ -18,7 +18,10 @@ describe('shop application rules', () => {
 
   it('match the ones the web form keeps to (packages/shared)', async () => {
     const { SHOP_RULES } = await load();
-    expect({ nameMax: SHOP_NAME_MAX, districtMax: SHOP_DISTRICT_MAX, cities: Object.values(City) }).toEqual(SHOP_RULES);
+    const { cities, ...bounds } = SHOP_RULES as { cities: string[] };
+    expect(bounds).toEqual({ nameMax: SHOP_NAME_MAX, districtMax: SHOP_DISTRICT_MAX });
+    // The same cities; the web keeps its own order (the search's « Ville » filter).
+    expect([...cities].sort()).toEqual(Object.values(City).sort());
   }, 20_000);
 
   it('the form refuses exactly the names whose slug would be empty, and the same hidden characters', async () => {

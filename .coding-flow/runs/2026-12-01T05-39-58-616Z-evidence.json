@@ -1,0 +1,69 @@
+{
+  "generatedAt": "2026-12-01T05:39:56.210Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-06-03-one-shops-copy",
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "provenance": {
+    "capturedAt": "2026-12-01T05:39:56.211Z",
+    "git": {
+      "commit": "7f9a44cfb42eb22d7aa003b152b3a2925d5cfc20",
+      "shortCommit": "7f9a44c",
+      "branch": "story-06-03-one-shops-copy",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "49b7910737a1ea95e223e54f7536b1d107399bab"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-06-discovery/story-06-03-one-shops-copy",
+  "diffBase": {
+    "ref": "story-06-02-filter-and-sort-results",
+    "mergeBase": "6e963bf617df850a1cadadc1ef6b471261d6430e",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "medium",
+    "source": "story",
+    "matchedTerms": [
+      "auth",
+      "migration",
+      "database"
+    ],
+    "matchedPaths": [],
+    "reason": "Security-sensitive terms appear in the story text. Wording alone does not prove the change reaches a trust boundary — the diff decides that."
+  },
+  "recommendedMode": "standard",
+  "filesChanged": [],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "Revert the commit; no schema change, no migration. Files: `apps/api/src/catalog/{book-page,book-page.dto,store-summary.dto,books.service,books.controller,in-stock-copies,home.service,search.dto}.ts`, `apps/web/app/(reader)/books/[slug]/*`, `apps/web/lib/books.ts`, `apps/web/messages/fr.json`, the regenerated OpenAPI files.",
+  "remainingRisks": []
+}

@@ -36,6 +36,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "listing",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The copy to show. Unknown, of another book, or not a UUID: the default copy (in stock and cheapest, then the oldest; else the most recently sold out). The response's `listing.id` says which"
           }
         ],
         "responses": {
@@ -1573,7 +1583,39 @@
           "error"
         ]
       },
-      "StoreSummaryDto": {
+      "Rayon": {
+        "type": "string",
+        "enum": [
+          "ROMANS",
+          "SCOLAIRE",
+          "JEUNESSE",
+          "BUSINESS",
+          "BD_MANGAS",
+          "RELIGION",
+          "ESSAIS"
+        ]
+      },
+      "BookFormat": {
+        "type": "string",
+        "enum": [
+          "BROCHE",
+          "POCHE",
+          "RELIE"
+        ]
+      },
+      "City": {
+        "type": "string",
+        "enum": [
+          "YAOUNDE",
+          "DOUALA",
+          "KRIBI",
+          "LIMBE",
+          "BUEA",
+          "BAFANG",
+          "BAFOUSSAM"
+        ]
+      },
+      "CopyStoreDto": {
         "type": "object",
         "properties": {
           "slug": {
@@ -1587,12 +1629,20 @@
           "district": {
             "type": "string",
             "example": "Bastos"
+          },
+          "city": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/City"
+              }
+            ]
           }
         },
         "required": [
           "slug",
           "name",
-          "district"
+          "district",
+          "city"
         ]
       },
       "BookCondition": {
@@ -1608,8 +1658,13 @@
       "ListingDto": {
         "type": "object",
         "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The copy shown; the page's address names it (`?listing=`)"
+          },
           "store": {
-            "$ref": "#/components/schemas/StoreSummaryDto"
+            "$ref": "#/components/schemas/CopyStoreDto"
           },
           "priceXaf": {
             "type": "number",
@@ -1625,79 +1680,80 @@
           },
           "quantity": {
             "type": "number",
-            "example": 3
+            "example": 3,
+            "description": "0: sold out at this shop"
+          },
+          "photoUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "The seller's photo of this copy, under the rules of `SearchItemDto.photoUrl`; null: the web draws a cover"
           }
         },
         "required": [
+          "id",
           "store",
           "priceXaf",
           "condition",
-          "quantity"
+          "quantity",
+          "photoUrl"
         ]
       },
-      "BookPageDto": {
+      "OtherCopyDto": {
         "type": "object",
         "properties": {
-          "slug": {
+          "listingId": {
             "type": "string",
-            "example": "les-impatientes"
+            "format": "uuid",
+            "description": "`/books/{slug}?listing={listingId}` opens this copy"
           },
-          "title": {
-            "type": "string",
-            "example": "Les Impatientes"
+          "store": {
+            "$ref": "#/components/schemas/CopyStoreDto"
           },
-          "author": {
-            "type": "string",
-            "example": "Djaïli Amadou Amal"
-          },
-          "isbn": {
-            "type": "string",
-            "nullable": true
-          },
-          "listing": {
-            "nullable": true,
-            "type": "object",
+          "condition": {
             "allOf": [
               {
-                "$ref": "#/components/schemas/ListingDto"
+                "$ref": "#/components/schemas/BookCondition"
               }
             ]
+          },
+          "priceXaf": {
+            "type": "number",
+            "description": "Price in whole CFA francs (XAF)",
+            "example": 4500
           }
         },
         "required": [
-          "slug",
-          "title",
-          "author",
-          "isbn",
-          "listing"
+          "listingId",
+          "store",
+          "condition",
+          "priceXaf"
         ]
       },
-      "Rayon": {
-        "type": "string",
-        "enum": [
-          "ROMANS",
-          "SCOLAIRE",
-          "JEUNESSE",
-          "BUSINESS",
-          "BD_MANGAS",
-          "RELIGION",
-          "ESSAIS"
-        ]
-      },
-      "City": {
-        "type": "string",
-        "enum": [
-          "YAOUNDE",
-          "DOUALA"
-        ]
-      },
-      "SearchSort": {
-        "type": "string",
-        "enum": [
-          "relevance",
-          "price-asc",
-          "price-desc",
-          "newest"
+      "SameShopCopyDto": {
+        "type": "object",
+        "properties": {
+          "listingId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "`/books/{slug}?listing={listingId}` opens this copy"
+          },
+          "condition": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookCondition"
+              }
+            ]
+          },
+          "priceXaf": {
+            "type": "number",
+            "description": "Price in whole CFA francs (XAF)",
+            "example": 7500
+          }
+        },
+        "required": [
+          "listingId",
+          "condition",
+          "priceXaf"
         ]
       },
       "SearchBookDto": {
@@ -1720,6 +1776,28 @@
           "slug",
           "title",
           "author"
+        ]
+      },
+      "StoreSummaryDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "example": "page-237"
+          },
+          "name": {
+            "type": "string",
+            "example": "Page 237"
+          },
+          "district": {
+            "type": "string",
+            "example": "Bastos"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "district"
         ]
       },
       "SearchItemDto": {
@@ -1762,6 +1840,134 @@
           "condition",
           "photoUrl",
           "priceXaf"
+        ]
+      },
+      "BookPageDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "example": "les-impatientes"
+          },
+          "title": {
+            "type": "string",
+            "example": "Les Impatientes"
+          },
+          "author": {
+            "type": "string",
+            "example": "Djaïli Amadou Amal"
+          },
+          "isbn": {
+            "type": "string",
+            "nullable": true
+          },
+          "rayon": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Rayon"
+              }
+            ]
+          },
+          "language": {
+            "type": "string",
+            "description": "ISO 639-1",
+            "example": "fr"
+          },
+          "publisher": {
+            "type": "string",
+            "nullable": true,
+            "example": "Emmanuelle Collas"
+          },
+          "publishedYear": {
+            "type": "number",
+            "nullable": true,
+            "example": 2020
+          },
+          "format": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookFormat"
+              }
+            ]
+          },
+          "pages": {
+            "type": "number",
+            "nullable": true,
+            "example": 240
+          },
+          "summary": {
+            "type": "string",
+            "nullable": true
+          },
+          "listing": {
+            "nullable": true,
+            "description": "null: no shop has ever listed the book",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ListingDto"
+              }
+            ]
+          },
+          "lastCopy": {
+            "type": "boolean",
+            "description": "The copy shown is the last copy of the book at its shop (the shop's copies add up to 1)"
+          },
+          "otherShopsCount": {
+            "type": "number",
+            "description": "Only when `lastCopy`: how many OTHER shops have the book in stock",
+            "example": 2
+          },
+          "otherCopies": {
+            "maxItems": 5,
+            "description": "Only when the shop has none left: other shops' copies in stock, cheapest first, at most 5",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OtherCopyDto"
+            }
+          },
+          "sameShopCopy": {
+            "description": "Only when the copy shown is sold out and its shop has another copy of the book in stock: that one (its cheapest)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SameShopCopyDto"
+              }
+            ]
+          },
+          "sameRayon": {
+            "maxItems": 8,
+            "description": "Copies in stock of other books of the same rayon, one per book (its cheapest), each naming its shop; at most 8",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchItemDto"
+            }
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "author",
+          "isbn",
+          "rayon",
+          "language",
+          "publisher",
+          "publishedYear",
+          "format",
+          "pages",
+          "summary",
+          "listing",
+          "lastCopy",
+          "sameRayon"
+        ]
+      },
+      "SearchSort": {
+        "type": "string",
+        "enum": [
+          "relevance",
+          "price-asc",
+          "price-desc",
+          "newest"
         ]
       },
       "SearchFacetCountDto": {

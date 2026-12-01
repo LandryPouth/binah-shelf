@@ -9,7 +9,12 @@ import { BookCondition, City, Rayon } from '../generated/prisma/enums.js';
 
 export const RAYONS = Object.values(Rayon);
 export const CONDITIONS = Object.values(BookCondition);
-export const CITIES = Object.values(City);
+/**
+ * The launch cities (01/12/2026), in the order readers see them: Douala first, not the enum's
+ * order (Postgres appends a new value after the others). Every value of `City`, once each
+ * (search-filters.spec.ts checks it).
+ */
+export const CITIES: readonly City[] = [City.DOUALA, City.YAOUNDE, City.KRIBI, City.LIMBE, City.BUEA, City.BAFANG, City.BAFOUSSAM];
 export const SEARCH_SORTS = ['relevance', 'price-asc', 'price-desc', 'newest'] as const;
 export type SearchSort = (typeof SEARCH_SORTS)[number];
 /** A price bound, in whole CFA francs: 0 to this. */

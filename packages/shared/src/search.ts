@@ -42,7 +42,8 @@ export const SEARCH_FILTERS = {
   rayons: ['ROMANS', 'SCOLAIRE', 'JEUNESSE', 'BUSINESS', 'BD_MANGAS', 'RELIGION', 'ESSAIS'],
   /** The five conditions of the technical brief §5.4, best first. */
   conditions: ['NEW', 'LIKE_NEW', 'VERY_GOOD', 'GOOD', 'ACCEPTABLE'],
-  cities: ['YAOUNDE', 'DOUALA'],
+  /** The launch cities (01/12/2026), in this order everywhere they are listed. */
+  cities: ['DOUALA', 'YAOUNDE', 'KRIBI', 'LIMBE', 'BUEA', 'BAFANG', 'BAFOUSSAM'],
   /** `relevance` is the default, never written in an address. */
   sorts: ['relevance', 'price-asc', 'price-desc', 'newest'],
   /** A price bound, in whole CFA francs: 0 to this. */

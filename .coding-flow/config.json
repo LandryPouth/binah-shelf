@@ -2,7 +2,7 @@
   "version": 1,
   "storage": "local",
   "branchPerEpic": true,
-  "autoMergeEpic": true,
+  "ship": "epic",
   "skills": "plugin",
   "install": "full",
   "target": "claude",
