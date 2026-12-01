@@ -16,6 +16,7 @@
   --color-ink-2: #343B46;
   --color-muted: #5D6673;
   --color-line: #DDE2E9;
+  --color-line-strong: #B7BFCA;
   --color-mist: #E3E8EE;
   --color-accent: #2563A6;
   --color-accent-strong: #1A4F86;
@@ -71,6 +72,8 @@
   --shadow-tile-hover: 0 0 0 1px rgb(17 21 27 / 0.1), 0 14px 30px -18px rgb(17 21 27 / 0.35);
   --shadow-cover: 0 1px 1px rgb(0 0 0 / 0.15), 0 20px 34px -18px rgb(0 0 0 / 0.65);
   --shadow-line: inset 0 0 0 1px var(--color-line);
+  /* `.btn-line` of binah.css: an outlined button, its edge readable on glass. */
+  --shadow-line-strong: inset 0 0 0 1px var(--color-line-strong);
 
   /* Floating islands of the top bar (search, capsule): no border, a soft shadow lifts
      them off the paper and the hero alike (mockup v64). */

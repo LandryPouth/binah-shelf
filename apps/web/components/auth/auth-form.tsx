@@ -9,15 +9,32 @@ import { useTranslations } from "next-intl";
 import { type FormEvent, useId, useState } from "react";
 import { routes } from "@/lib/navigation";
 import { type AuthErrorKey, type AuthField, type AuthMode, submitAuth } from "@/lib/auth-client";
+import { PROVIDER_LABELS, type SocialNotice, type SocialProvider } from "@/lib/social";
+import { SocialButtons } from "./social-buttons";
 
 type Errors = Partial<Record<AuthField, AuthErrorKey>>;
 
 /**
  * One of the two forms of the Connexion boards, in the auth modal: sign in, or create
  * an account. The modal gives the title; this is the body. `onSuccess` runs once the
- * API has set the session cookies.
+ * API has set the session cookies. The configured Google and Facebook buttons come first,
+ * and `notice` says why a sign-in through one of them came back here.
  */
-export function AuthForm({ kind, onSuccess, swapHref }: { kind: AuthMode; onSuccess: () => void; swapHref: string }) {
+export function AuthForm({
+  kind,
+  onSuccess,
+  swapHref,
+  providers = [],
+  next = null,
+  notice = null,
+}: {
+  kind: AuthMode;
+  onSuccess: () => void;
+  swapHref: string;
+  providers?: SocialProvider[];
+  next?: string | null;
+  notice?: SocialNotice | null;
+}) {
   const t = useTranslations("auth");
   const id = useId();
   const [errors, setErrors] = useState<Errors>({});
@@ -51,7 +68,19 @@ export function AuthForm({ kind, onSuccess, swapHref }: { kind: AuthMode; onSucc
 
   return (
     <form noValidate onSubmit={onSubmit} data-slot={`${kind}-form`}>
-      <div className="flex flex-col gap-5">
+      {notice ? (
+        // A cancel is the reader's choice, not an error: said quietly; the others are alerts.
+        <p
+          role={notice.failure === "cancelled" ? "status" : "alert"}
+          className={cn("mb-4 text-[13.5px]", notice.failure === "cancelled" ? "text-ink-2" : "text-danger")}
+          data-slot="social-notice"
+        >
+          {/* check-messages-ignore: SocialFailure is the union of the keys of auth.social.failures (lib/social.ts) */}
+          {t(`social.failures.${notice.failure}`, { provider: PROVIDER_LABELS[notice.provider] })}
+        </p>
+      ) : null}
+      <SocialButtons providers={providers} next={next} />
+      <div className={cn("flex flex-col gap-5", providers.length > 0 && "mt-2.5")}>
         {login ? null : (
           <TextField
             id={`${id}-name`}

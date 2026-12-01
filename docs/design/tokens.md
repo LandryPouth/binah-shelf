@@ -16,6 +16,7 @@ rôle ; un agent ne réintroduit pas les anciens noms dans le code.
 | `ink-2` | `#343B46` | texte secondaire fort |
 | `muted` | `#5D6673` | texte secondaire, légendes |
 | `line` | `#DDE2E9` | séparateurs, contours |
+| `line-strong` | `#B7BFCA` | contour d’un bouton à filet (`--line-2` de la maquette) |
 | `mist` | `#E3E8EE` | fond neutre (ancien `--sable`) |
 | `accent` | `#2563A6` | **seule couleur d'action** (bouton principal, lien actif, pastille « % pour vous ») |
 | `accent-strong` | `#1A4F86` | survol, texte d'accent, « Shlf » du logo |
@@ -102,6 +103,7 @@ reprises de `binah.css`.
 | `tile` / `tile-hover` | `.tile`, `a.tile:hover` | tuiles du bento |
 | `cover` | `.cov` | couvertures de livres |
 | `line` | `.match` | contour d'une pastille (filet `line`) |
+| `line-strong` | `.btn-line` | bouton à filet (Google, Facebook) |
 | `float` / `float-hover` | `.bsearch`, `.capsule` (v64) | îlots blancs de la barre : la recherche et la capsule étagère · panier · compte |
 | `glass` | `.glass` | bord du verre des îlots flottants : filet d’encre net, ombre de flottement douce |
 | `glass-soft` | — | même verre, ombre plus légère : îlots posés dans la barre |

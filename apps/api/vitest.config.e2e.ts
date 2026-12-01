@@ -18,6 +18,11 @@ export default defineConfig({
       LOGIN_IP_LIMIT: '1000',
       // Never a real email from a test, even with a key in apps/api/.env: the dev sink, or a fake.
       RESEND_API_KEY: '',
+      // No Google or Facebook keys from apps/api/.env: tests that need a provider configure a fake one.
+      GOOGLE_CLIENT_ID: '',
+      GOOGLE_CLIENT_SECRET: '',
+      FACEBOOK_APP_ID: '',
+      FACEBOOK_APP_SECRET: '',
       // The platform's Cloudinary cloud, as the photo allow-list reads it (never a real account's name).
       CLOUDINARY_CLOUD_NAME: 'binah-test',
     },

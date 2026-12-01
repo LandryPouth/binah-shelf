@@ -72,8 +72,20 @@ describe('password reset: POST /v1/auth/password/forgot and /reset', () => {
       select: { id: true },
     });
     const userIds = users.map((u) => u.id);
-    await prisma.session.deleteMany({ where: { userId: { in: userIds } } });
-    await prisma.user.deleteMany({ where: { id: { in: userIds } } });
+    // Clean-up only: other e2e files delete their own users in parallel, and the
+    // cascades can deadlock in Postgres (P2034). Retry a few times rather than
+    // fail a suite whose assertions all passed.
+    for (let attempt = 1; ; attempt++) {
+      try {
+        await prisma.session.deleteMany({ where: { userId: { in: userIds } } });
+        await prisma.user.deleteMany({ where: { id: { in: userIds } } });
+        break;
+      } catch (error) {
+        const deadlock = (error as { code?: string }).code === 'P2034';
+        if (!deadlock || attempt === 3) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 100 * attempt));
+      }
+    }
     await app.close();
   });
 

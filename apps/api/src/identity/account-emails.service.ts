@@ -16,6 +16,14 @@ import { IDENTITY_CONFIG } from './identity.tokens.js';
 import { MailRequestLimits } from './mail-request-limits.js';
 import { OneTimeTokens } from './one-time-tokens.js';
 
+/**
+ * The `credentialsChangedAt` of a change made at `now`, rounded UP to the next whole
+ * second: an access token's `iat` is in seconds, and one signed earlier in this same
+ * second (a refresh racing the change) must be refused too (see AccessTokenCookieProvider).
+ * A sign-in made after the change waits for that second to pass (AuthService).
+ */
+export const credentialsChangeTime = (now: Date) => new Date(Math.ceil(now.getTime() / 1000) * 1000);
+
 const invalid = (code: 'RESET_TOKEN_INVALID' | 'CONFIRM_TOKEN_INVALID') =>
   new ApiError(HttpStatus.BAD_REQUEST, code, 'Ce lien n’est plus valable. Demandez-en un nouveau.');
 
@@ -82,11 +90,7 @@ export class AccountEmails implements OnApplicationShutdown {
       const userId = await this.tokens.consume(token, 'PASSWORD_RESET', tx);
       if (!userId) return false;
       const now = new Date();
-      // Rounded UP to the next whole second: an access token's `iat` is in seconds, and one
-      // signed earlier in this same second (a refresh racing the reset) must be refused too
-      // (see AccessTokenCookieProvider). A sign-in made after the reset waits for that
-      // second to pass (AuthService.login).
-      const changedAt = new Date(Math.ceil(now.getTime() / 1000) * 1000);
+      const changedAt = credentialsChangeTime(now);
       const { count } = await tx.user.updateMany({
         where: { id: userId, deletedAt: null },
         data: { passwordHash, credentialsChangedAt: changedAt },
@@ -115,6 +119,39 @@ export class AccountEmails implements OnApplicationShutdown {
   resendConfirmation(user: { id: string; email: string }, clientIp: string): void {
     if (!this.limits.allow(user.email, clientIp)) throw new ThrottlerException();
     this.later(() => this.sendConfirmationNow(user.id));
+  }
+
+  /**
+   * A Google or Facebook sign-in that brought no address Binah can trust (story 02-05):
+   * the link proving the address the reader typed, in the background. It works only in
+   * the browser that asked (the token's hash sits in its sealed cookie), so a stranger
+   * typing someone's address gets nothing from the owner's click.
+   */
+  sendSocialLink(email: string, token: string, providerLabel: string): void {
+    this.later(() =>
+      this.send(email, {
+        subject: `Terminer votre connexion avec ${providerLabel}`,
+        line: `Pour terminer votre connexion à Binah Shelf avec ${providerLabel}, confirmez cette adresse. Ce lien est valable 30 minutes, dans le navigateur où vous avez commencé. Si ce n’est pas vous, ignorez cet email.`,
+        button: 'Confirmer mon adresse',
+        link: this.webLink('/complete-email', token),
+      }),
+    );
+  }
+
+  /**
+   * After a Google or Facebook sign-in linked an account that had a password (02-05): the
+   * password was removed, the owner hears it at once (a stranger with their provider
+   * account would otherwise lock them out unseen).
+   */
+  sendPasswordRemoved(email: string, providerLabel: string): void {
+    this.later(() =>
+      this.send(email, {
+        subject: `Votre compte s’ouvre désormais avec ${providerLabel}`,
+        line: `Votre compte Binah Shelf vient d’être relié à ${providerLabel} : il s’ouvre désormais avec ${providerLabel}, votre ancien mot de passe a été retiré et vos autres appareils déconnectés. Si ce n’est pas vous, répondez à cet email.`,
+        button: 'Se connecter',
+        link: this.webLink('/login'),
+      }),
+    );
   }
 
   /** 400 `CONFIRM_TOKEN_INVALID` for an unknown, used or expired token. */
