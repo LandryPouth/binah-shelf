@@ -1,0 +1,368 @@
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { AppModule } from '../src/app.module.js';
+import { configureApp } from '../src/app.setup.js';
+import { weekStart } from '../src/catalog/home-week.js';
+import type { HomeDto } from '../src/catalog/home.dto.js';
+import { HomeService } from '../src/catalog/home.service.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+
+/** Everything this file creates starts with this prefix and is deleted by it. */
+const PREFIX = 'e2e-home-';
+const DAY = 24 * 60 * 60 * 1000;
+
+describe('GET /v1/home', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  let home: HomeService;
+
+  async function cleanUp(): Promise<void> {
+    await prisma.listing.deleteMany({ where: { book: { slug: { startsWith: PREFIX } } } });
+    await prisma.listing.deleteMany({ where: { store: { slug: { startsWith: PREFIX } } } });
+    await prisma.book.deleteMany({ where: { slug: { startsWith: PREFIX } } });
+    await prisma.store.deleteMany({ where: { slug: { startsWith: PREFIX } } });
+  }
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = configureApp(moduleRef.createNestApplication());
+    await app.init();
+    prisma = app.get(PrismaService);
+    home = app.get(HomeService);
+    await cleanUp();
+  });
+
+  afterEach(cleanUp);
+
+  afterAll(async () => {
+    await cleanUp();
+    await app.close();
+  });
+
+  it('public, in stock, one copy per book', async () => {
+    const shop = await prisma.store.create({ data: { slug: `${PREFIX}rayon`, name: 'Rayon Témoin', district: 'Essos' } });
+    const empty = await prisma.store.create({ data: { slug: `${PREFIX}vide`, name: 'Boutique Vide', district: 'Akwa' } });
+    const book = await prisma.book.create({ data: { slug: `${PREFIX}deux-copies`, title: 'Deux Copies Témoins', author: 'Auteur Témoin' } });
+    const soon = new Date(Date.now() + 60_000);
+    // Two copies of one book in stock, and a newer one sold out: one item, the newest in stock.
+    await prisma.listing.create({ data: { bookId: book.id, storeId: shop.id, priceXaf: 3000, condition: 'GOOD', quantity: 1, createdAt: new Date(soon.getTime() - 2000) } });
+    const newest = await prisma.listing.create({ data: { bookId: book.id, storeId: shop.id, priceXaf: 5000, condition: 'NEW', quantity: 2, createdAt: new Date(soon.getTime() - 1000) } });
+    await prisma.listing.create({ data: { bookId: book.id, storeId: empty.id, priceXaf: 4000, condition: 'FAIR', quantity: 0, createdAt: soon } });
+
+    // No cookie, no session: the home answers, and may be cached 60 s.
+    const res = await request(app.getHttpServer()).get('/v1/home').expect(200);
+    expect(res.headers['cache-control']).toBe('public, max-age=60, s-maxage=60');
+    expect(res.headers['set-cookie']).toBeUndefined();
+    const body = res.body as HomeDto;
+    expect(Object.keys(body).sort()).toEqual(['arrivals', 'example', 'shelf', 'stores']);
+
+    const ids = body.arrivals.items.map((i) => i.listingId);
+    const listings = await prisma.listing.findMany({ where: { id: { in: ids } }, select: { quantity: true, bookId: true } });
+    expect(listings).toHaveLength(ids.length);
+    expect(listings.every((l) => l.quantity > 0)).toBe(true);
+    expect(new Set(listings.map((l) => l.bookId)).size).toBe(ids.length);
+    expect(ids.length).toBeLessThanOrEqual(12);
+    expect(body.arrivals.items[0]).toMatchObject({ listingId: newest.id, priceXaf: 5000, store: { name: 'Rayon Témoin' } });
+    // The shelf: books in stock, each once (which ones is the day's mix, tested below).
+    expect(body.shelf.length).toBeGreaterThan(0);
+    expect(body.shelf.length).toBeLessThanOrEqual(6);
+    const shelfSlugs = body.shelf.map((b) => b.slug);
+    expect(new Set(shelfSlugs).size).toBe(shelfSlugs.length);
+    const stocked = await prisma.book.findMany({ where: { slug: { in: shelfSlugs }, listings: { some: { quantity: { gt: 0 } } } }, select: { slug: true } });
+    expect(stocked).toHaveLength(shelfSlugs.length);
+
+    expect(body.stores.length).toBeGreaterThan(0);
+    expect(body.stores.length).toBeLessThanOrEqual(6);
+    expect(body.stores.every((s) => s.inStock >= 1)).toBe(true);
+    expect(body.stores.map((s) => s.slug)).not.toContain(empty.slug);
+
+    // The example is a used copy in stock.
+    expect(body.example).not.toBeNull();
+    const example = await prisma.listing.findUniqueOrThrow({ where: { id: body.example!.listingId } });
+    expect(example.condition).not.toBe('NEW');
+    expect(example.quantity).toBeGreaterThan(0);
+  });
+
+  it('the example is a used copy whose photo the reader may see, before a newer one whose photo is refused', async () => {
+    const shop = await prisma.store.create({ data: { slug: `${PREFIX}photos`, name: 'Rayon Photos', district: 'Akwa' } });
+    const book = await prisma.book.create({ data: { slug: `${PREFIX}photos`, title: 'Livre Photo Témoin', author: 'Auteur Témoin' } });
+    const soon = Date.now() + 60_000;
+    const shown = await prisma.listing.create({
+      data: { bookId: book.id, storeId: shop.id, priceXaf: 3000, condition: 'GOOD', quantity: 1, photoUrl: '/seed/listings/temoin.webp', createdAt: new Date(soon - 1000) },
+    });
+    // Newer, with a photo of another Cloudinary cloud: the mapper would drop it, so it is not the example.
+    await prisma.listing.create({
+      data: { bookId: book.id, storeId: shop.id, priceXaf: 2500, condition: 'FAIR', quantity: 1, photoUrl: 'https://res.cloudinary.com/not-ours/image/upload/v1/x.jpg', createdAt: new Date(soon) },
+    });
+    const { example } = await home.home();
+    expect(example).toMatchObject({ listingId: shown.id, photoUrl: '/seed/listings/temoin.webp' });
+  });
+
+  it('stopped at its time limit: 503 HOME_TOO_SLOW, never a hung connection', async () => {
+    const limit = home.statementTimeoutMs;
+    home.statementTimeoutMs = 1;
+    try {
+      await expect(home.home()).rejects.toMatchObject({ status: 503, code: 'HOME_TOO_SLOW' });
+    } finally {
+      home.statementTimeoutMs = limit;
+    }
+  });
+
+  it('the route reuses one read for 60 s, and reads again after', async () => {
+    const read = vi.spyOn(home, 'home');
+    try {
+      const start = Date.now() + 10 * 60_000;
+      const first = await home.cached(start);
+      expect(await home.cached(start + 59_000)).toBe(first);
+      expect(read).toHaveBeenCalledTimes(1);
+      await home.cached(start + 60_000);
+      expect(read).toHaveBeenCalledTimes(2);
+    } finally {
+      read.mockRestore();
+    }
+  });
+
+  it('the memo does not outlive the Douala day: a read at 00:00:10 is not the one of 23:59:30', async () => {
+    const read = vi.spyOn(home, 'home');
+    try {
+      // 23:59:30 in Douala (UTC+1) on 01/12/2026, then 40 s later: already 02/12 there.
+      const beforeMidnight = Date.parse('2026-12-01T22:59:30Z');
+      await home.cached(beforeMidnight);
+      await home.cached(beforeMidnight + 20_000);
+      expect(read).toHaveBeenCalledTimes(1);
+      await home.cached(beforeMidnight + 40_000);
+      expect(read).toHaveBeenCalledTimes(2);
+    } finally {
+      read.mockRestore();
+    }
+  });
+
+  describe('a varied mix that turns each Douala day (choice of 30/11/2026)', () => {
+    /** 10:00 in Douala on 01/12/2026, and the same day's first and last minute. */
+    const day = new Date('2026-12-01T09:00:00Z');
+    const dayStart = new Date('2026-11-30T23:00:30Z');
+    const dayEnd = new Date('2026-12-01T22:59:30Z');
+    const nextDay = (n: number) => new Date(day.getTime() + n * DAY);
+    let hidden: Array<{ id: string; quantity: number }> = [];
+
+    // The seed's copies are put out of stock for these tests (and put back after), so the
+    // mix is read on this file's shops alone; the global setup seeds again on every run.
+    beforeEach(async () => {
+      hidden = await prisma.listing.findMany({
+        where: { quantity: { gt: 0 }, NOT: { book: { slug: { startsWith: PREFIX } } } },
+        select: { id: true, quantity: true },
+      });
+      await prisma.listing.updateMany({ where: { id: { in: hidden.map((l) => l.id) } }, data: { quantity: 0 } });
+    });
+
+    afterEach(async () => {
+      const byQuantity = new Map<number, string[]>();
+      for (const { id, quantity } of hidden) byQuantity.set(quantity, [...(byQuantity.get(quantity) ?? []), id]);
+      for (const [quantity, ids] of byQuantity) await prisma.listing.updateMany({ where: { id: { in: ids } }, data: { quantity } });
+      hidden = [];
+    });
+
+    let made = 0;
+    async function shop(name: string) {
+      made += 1;
+      return prisma.store.create({ data: { slug: `${PREFIX}mix-${made}`, name, district: 'Akwa' } });
+    }
+
+    /** A book in stock at each of `shops` (one copy each); `photo` gives every copy the seller's photo. */
+    async function book(title: string, shops: Array<{ id: string }>, photo = false) {
+      made += 1;
+      const created = await prisma.book.create({ data: { slug: `${PREFIX}mix-${made}`, title, author: 'Auteur Témoin' } });
+      for (const { id } of shops)
+        await prisma.listing.create({
+          data: {
+            bookId: created.id,
+            storeId: id,
+            priceXaf: 3000,
+            condition: photo ? 'GOOD' : 'NEW',
+            quantity: 1,
+            photoUrl: photo ? '/seed/listings/temoin.webp' : null,
+          },
+        });
+      return created;
+    }
+
+    /** Which shop each single-shop book is in, by slug. */
+    async function shelfShops(slugs: string[]): Promise<string[]> {
+      const listings = await prisma.listing.findMany({ where: { book: { slug: { in: slugs } } }, select: { storeId: true } });
+      return listings.map((l) => l.storeId);
+    }
+
+    const countBy = (values: string[]) => values.reduce((map, v) => map.set(v, (map.get(v) ?? 0) + 1), new Map<string, number>());
+
+    it('the shelf has at most 2 books of one bookshop, even when one shop has most of the stock', async () => {
+      const big = await shop('Grande Boutique');
+      const others = [await shop('Boutique Deux'), await shop('Boutique Trois'), await shop('Boutique Quatre')];
+      for (const [index, other] of others.entries()) for (let i = 0; i < 2; i++) await book(`Autre ${index}-${i}`, [other]);
+      // The big shop's books are the newest: a shelf of the latest books would be all theirs.
+      for (let i = 0; i < 12; i++) await book(`Grand ${i}`, [big]);
+
+      for (let n = 0; n < 5; n++) {
+        const { shelf } = await home.home(nextDay(n));
+        expect(shelf).toHaveLength(6);
+        const perShop = countBy(await shelfShops(shelf.map((b) => b.slug)));
+        expect(Math.max(...perShop.values())).toBeLessThanOrEqual(2);
+      }
+    });
+
+    it('titles offered by several bookshops come first, then copies with a photo', async () => {
+      const shops = [await shop('Boutique A'), await shop('Boutique B'), await shop('Boutique C'), await shop('Boutique D')];
+      const wanted = await book('Demandé partout', [shops[0]!, shops[1]!]);
+      const photographed = [await book('Photo Une', [shops[2]!], true), await book('Photo Deux', [shops[3]!], true)];
+      for (const [index, s] of shops.entries()) for (let i = 0; i < 3; i++) await book(`Seul ${index}-${i}`, [s]);
+
+      for (let n = 0; n < 5; n++) {
+        const { shelf } = await home.home(nextDay(n));
+        expect(shelf).toHaveLength(6);
+        expect(shelf[0]!.slug).toBe(wanted.slug);
+        expect(shelf.slice(1, 3).map((b) => b.slug).sort()).toEqual(photographed.map((b) => b.slug).sort());
+      }
+    });
+
+    it('a photo the reader would not see is not preferred', async () => {
+      const shops = [await shop('Boutique E'), await shop('Boutique F'), await shop('Boutique G')];
+      const foreign = await prisma.book.create({ data: { slug: `${PREFIX}mix-etranger`, title: 'Photo Étrangère', author: 'Auteur Témoin' } });
+      // Another Cloudinary cloud: the database accepts it, the mapper drops it (allowedPhotoUrl).
+      await prisma.listing.create({
+        data: { bookId: foreign.id, storeId: shops[0]!.id, priceXaf: 3000, condition: 'GOOD', quantity: 1, photoUrl: 'https://res.cloudinary.com/not-ours/image/upload/v1/x.jpg' },
+      });
+      const shown = await book('Photo Montrée', [shops[1]!], true);
+      for (const [index, s] of shops.entries()) for (let i = 0; i < 3; i++) await book(`Seul ${index}-${i}`, [s]);
+
+      for (let n = 0; n < 5; n++) {
+        const { shelf } = await home.home(nextDay(n));
+        expect(shelf[0]!.slug).toBe(shown.slug);
+      }
+    });
+
+    it('the same selection all day, another the next day; the shops turn too', async () => {
+      const shops = [];
+      for (let s = 0; s < 9; s++) {
+        const created = await shop(`Boutique ${s}`);
+        shops.push(created);
+        // Shop s has s + 1 books: the biggest would always be the same six.
+        for (let i = 0; i <= s; i++) await book(`Livre ${s}-${i}`, [created]);
+      }
+
+      const morning = await home.home(dayStart);
+      const noon = await home.home(day);
+      const night = await home.home(dayEnd);
+      expect(noon.shelf).toEqual(morning.shelf);
+      expect(night.shelf).toEqual(morning.shelf);
+      expect(noon.stores).toEqual(morning.stores);
+      expect(night.stores).toEqual(morning.stores);
+      expect(morning.shelf).toHaveLength(6);
+      expect(morning.stores).toHaveLength(6);
+
+      const tomorrow = await home.home(new Date(dayEnd.getTime() + 60_000));
+      expect(tomorrow.shelf).not.toEqual(morning.shelf);
+
+      // Over a week, the shops shown are not always the six with the most books.
+      const biggest = shops.slice(-6).map((s) => s.slug).sort();
+      const seen = new Set<string>();
+      let notBiggest = 0;
+      for (let n = 0; n < 7; n++) {
+        const { stores } = await home.home(nextDay(n));
+        expect(stores).toHaveLength(6);
+        expect(stores.every((s) => s.inStock >= 1)).toBe(true);
+        for (const s of stores) seen.add(s.slug);
+        if (stores.map((s) => s.slug).sort().join() !== biggest.join()) notBiggest += 1;
+      }
+      expect(seen.size).toBeGreaterThan(6);
+      expect(notBiggest).toBeGreaterThan(0);
+    });
+
+    it('one bookshop with 5 books: its 5 books fill the shelf (the cap of 2 needs other shops)', async () => {
+      const only = await shop('Seule Boutique');
+      const books = [];
+      for (let i = 0; i < 5; i++) books.push(await book(`Unique ${i}`, [only]));
+      const { shelf, stores } = await home.home(day);
+      expect(shelf.map((b) => b.slug).sort()).toEqual(books.map((b) => b.slug).sort());
+      expect(stores.map((s) => s.slug)).toEqual([only.slug]);
+    });
+
+    it('20 000 copies in 50 shops: bounded answers within the time limit, the mix kept', async () => {
+      // Written in SQL in one go: 5 000 books, each in 4 of the 50 shops.
+      await prisma.$executeRaw`
+        INSERT INTO "Store" ("id", "slug", "name", "district", "updatedAt")
+        SELECT gen_random_uuid(), ${PREFIX} || 'masse-' || s, 'Boutique ' || s, 'Akwa', now() FROM generate_series(1, 50) s`;
+      await prisma.$executeRaw`
+        INSERT INTO "Book" ("id", "slug", "title", "author", "updatedAt")
+        SELECT gen_random_uuid(), ${PREFIX} || 'masse-' || b, 'Livre ' || b, 'Auteur Témoin', now() FROM generate_series(1, 5000) b`;
+      await prisma.$executeRaw`
+        INSERT INTO "Listing" ("id", "bookId", "storeId", "priceXaf", "condition", "quantity", "photoUrl", "createdAt", "updatedAt")
+        SELECT gen_random_uuid(), b."id", s."id", 3000, 'GOOD', 1,
+               CASE WHEN k = 0 THEN '/seed/listings/temoin.webp' END, now(), now()
+        FROM "Book" b
+        CROSS JOIN generate_series(0, 3) k
+        JOIN "Store" s ON s."slug" = ${PREFIX} || 'masse-' || (1 + (abs(hashtext(b."slug")) + k * 13) % 50)
+        WHERE b."slug" LIKE ${PREFIX + 'masse-%'}`;
+      expect(await prisma.listing.count({ where: { book: { slug: { startsWith: `${PREFIX}masse-` } } } })).toBe(20_000);
+
+      const started = Date.now();
+      const answer = await home.home(day);
+      expect(Date.now() - started).toBeLessThan(2_000);
+      expect(answer.shelf).toHaveLength(6);
+      expect(answer.arrivals.items.length).toBeLessThanOrEqual(12);
+      expect(answer.stores).toHaveLength(6);
+      expect(answer.example).not.toBeNull();
+      // Still one rotation for the whole day.
+      expect((await home.home(dayEnd)).shelf).toEqual(answer.shelf);
+    });
+  });
+
+  describe('this week, in Douala days', () => {
+    // A « now » a month ahead: the seed's copies are all older than this week, these are the newest.
+    const now = new Date(Date.now() + 30 * DAY);
+    const start = weekStart(now).getTime();
+
+    async function copies(dates: Date[]): Promise<string[]> {
+      const shop = await prisma.store.create({ data: { slug: `${PREFIX}semaine`, name: 'Rayon Semaine', district: 'Bastos' } });
+      const ids: string[] = [];
+      for (const [index, createdAt] of dates.entries()) {
+        const book = await prisma.book.create({ data: { slug: `${PREFIX}livre-${index}`, title: `Livre Témoin ${index}`, author: 'Auteur Témoin' } });
+        const listing = await prisma.listing.create({ data: { bookId: book.id, storeId: shop.id, priceXaf: 2000 + index, condition: 'GOOD', quantity: 1, createdAt } });
+        ids.push(listing.id);
+      }
+      return ids;
+    }
+
+    it('2 this week and 10 older: « Derniers arrivés », the most recent copies', async () => {
+      const ids = await copies([
+        ...[1, 2].map((h) => new Date(now.getTime() - h * 3_600_000)),
+        ...Array.from({ length: 10 }, (_, i) => new Date(start - (i + 1) * DAY)),
+      ]);
+      const { arrivals } = await home.home(now);
+      expect(arrivals.thisWeek).toBe(false);
+      expect(arrivals.items.map((i) => i.listingId)).toEqual(ids);
+    });
+
+    it('5 this week: « Arrivés cette semaine » with those 5', async () => {
+      const ids = await copies([
+        ...[1, 2, 3, 4, 5].map((d) => new Date(now.getTime() - d * 3_600_000)),
+        ...Array.from({ length: 7 }, (_, i) => new Date(start - (i + 1) * DAY)),
+      ]);
+      const { arrivals } = await home.home(now);
+      expect(arrivals.thisWeek).toBe(true);
+      expect(arrivals.items.map((i) => i.listingId)).toEqual(ids.slice(0, 5));
+    });
+
+    it('the week starts at midnight in Douala six days ago, not a millisecond before', async () => {
+      const recent = [1, 2, 3].map((h) => new Date(now.getTime() - h * 3_600_000));
+      const atStart = await copies([...recent, new Date(start)]);
+      const counted = await home.home(now);
+      expect(counted.arrivals.thisWeek).toBe(true);
+      expect(counted.arrivals.items.map((i) => i.listingId)).toEqual(atStart);
+
+      await prisma.listing.update({ where: { id: atStart[3] }, data: { createdAt: new Date(start - 1) } });
+      const missed = await home.home(now);
+      expect(missed.arrivals.thisWeek).toBe(false);
+      expect(missed.arrivals.items.slice(0, 4).map((i) => i.listingId)).toEqual(atStart);
+    });
+  });
+});

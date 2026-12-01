@@ -12,6 +12,8 @@ const nextConfig: NextConfig = {
   // Dev only: the Android emulator reaches the dev server through 10.0.2.2. Without this, Next
   // refuses its dev resources and the page never hydrates (no tap works). Ignored by `next build`.
   allowedDevOrigins: ["10.0.2.2"],
+  // Dev only: Next's badge sits bottom-left by default, over the phone dock's first tab.
+  devIndicators: { position: "top-right" },
   // Rewrites otherwise match any case (`/API/v1/…`) while proxy.ts matches exactly: a call the
   // proxy misses would reach the API without the visitor named (lib/edge.ts).
   experimental: { caseSensitiveRoutes: true },

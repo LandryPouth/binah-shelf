@@ -127,11 +127,6 @@
     }
   },
   "pages": {
-    "home": {
-      "label": "À venir",
-      "title": "Les étagères de Yaoundé, bientôt ici.",
-      "description": "Ici : les livres fraîchement posés par les libraires, les sélections et les boutiques près de chez vous."
-    },
     "search": {
       "label": "À venir",
       "title": "Chercher un livre",
@@ -294,6 +289,140 @@
       "description": "Vérifiez l’orthographe, essayez le nom de l’auteur, ou un ISBN à 13 chiffres.",
       "action": "Nouvelle recherche"
     }
+  },
+  "home": {
+    "hero": {
+      "eyebrow": "Livres neufs & d’occasion · Yaoundé et Douala",
+      "title": "Les livres de vos libraires, <em>sur une seule étagère.</em>",
+      "lede": "Les librairies et bouquinistes publient leurs vrais exemplaires, avec leurs photos et leurs prix. Vous voyez l’exemplaire que vous recevrez, vous commandez à la boutique, vous payez sur Binah Shelf.",
+      "searchLabel": "Rechercher un livre",
+      "placeholder": "Titre, auteur, ISBN, éditeur…",
+      "submit": "Rechercher",
+      "chipsLabel": "Suggestions de recherche",
+      "chips": {
+        "school": {
+          "label": "Programme de 3e",
+          "query": "Programme de 3e"
+        },
+        "cameroon": {
+          "label": "Littérature camerounaise",
+          "query": "Littérature camerounaise"
+        },
+        "selfHelp": {
+          "label": "Développement personnel",
+          "query": "Développement personnel"
+        },
+        "comics": {
+          "label": "BD & mangas",
+          "query": "BD mangas"
+        },
+        "english": {
+          "label": "En anglais",
+          "query": "anglais"
+        }
+      }
+    },
+    "shelf": {
+      "label": "L’étagère : des livres en stock",
+      "word": "Binah",
+      "open": "Voir le livre →",
+      "hint": "Passez sur l’étagère : chaque livre sort du rayon.",
+      "scroll": "Faites défiler",
+      "invite": {
+        "spine": "Votre livre ici",
+        "title": "Vous êtes libraire ?",
+        "body": "Posez vos livres sur cette étagère.",
+        "action": "Ouvrir ma boutique →"
+      }
+    },
+    "arrivals": {
+      "week": "Arrivés cette semaine",
+      "latest": "Derniers arrivés",
+      "title": "Fraîchement posés <br></br>sur les étagères",
+      "all": "Tout le catalogue →",
+      "rail": "Livres arrivés sur les étagères",
+      "empty": {
+        "label": "Étagères vides",
+        "title": "Les premiers livres arrivent bientôt.",
+        "description": "Libraires, bouquinistes, revendeurs : publiez vos exemplaires, ils apparaîtront ici.",
+        "action": "Ouvrir ma boutique"
+      },
+      "tile": {
+        "title": "D’autres exemplaires arrivent chaque semaine.",
+        "body": "Libraires, bouquinistes : vos livres ont leur place ici.",
+        "action": "Ouvrir ma boutique"
+      }
+    },
+    "principle": {
+      "eyebrow": "Le principe de Binah Shelf",
+      "title": "Vous voyez l’exemplaire, <br></br>pas seulement le titre.",
+      "body": "Chaque libraire photographie le livre qu’il vous enverra, décrit son état et montre ses défauts. Ce que vous voyez, c’est ce que vous ouvrez à la remise.",
+      "condition": "L’état",
+      "photos": "Les photos",
+      "photosValue": "La photo de l’exemplaire, prise par la boutique",
+      "store": "La boutique",
+      "photoTag": "Photo de l’exemplaire",
+      "photoAlt": "Photo de l’exemplaire prise par la boutique",
+      "open": "Voir ce livre"
+    },
+    "steps": {
+      "eyebrow": "Comment ça marche",
+      "title": "Commander, sans <br></br>envoyer dix messages",
+      "search": {
+        "title": "Cherchez",
+        "body": "Par titre, auteur, ISBN ou thème. Vous voyez tout de suite qui l’a, dans quel état, à quel prix et près de chez vous.",
+        "sample": "Une vie de boy"
+      },
+      "order": {
+        "title": "Commandez à une boutique",
+        "body": "Un panier, une boutique. Vous choisissez la livraison ou le retrait, et vous payez sur Binah Shelf. L’argent attend que vous ayez votre livre.",
+        "delivery": "Livraison",
+        "pickup": "Retrait en boutique"
+      },
+      "code": {
+        "title": "Vérifiez, puis donnez le code",
+        "body": "À la remise, vous ouvrez le colis. Si tout est conforme, vous donnez votre code à 4 chiffres. Pas avant.",
+        "sampleLabel": "Exemple de code : 4 7 1 9",
+        "sample": "4719"
+      }
+    },
+    "stores": {
+      "eyebrow": "Ils vendent sur Binah Shelf",
+      "title": "Les libraires",
+      "all": "Toutes les boutiques →",
+      "count": "{count, plural, one {# livre} other {# livres}}",
+      "tile": {
+        "label": "Une place sur l’étagère",
+        "title": "Votre boutique ici.",
+        "body": "Publiez vos exemplaires : vos lecteurs vous trouvent à côté des autres libraires.",
+        "action": "Ouvrir ma boutique"
+      }
+    },
+    "phase2": {
+      "badge": "Phase 2",
+      "title": "Bientôt : les libraires en vidéo, les sorties, la carte.",
+      "clips": {
+        "title": "Clips",
+        "body": "Les libraires présentent leurs arrivages en 30 secondes. Vous suivez ceux que vous aimez."
+      },
+      "events": {
+        "title": "Sorties littéraires",
+        "body": "Dédicaces, salons, clubs de lecture : l’agenda du livre, ville par ville."
+      },
+      "map": {
+        "title": "La carte",
+        "body": "Les boutiques et points de retrait autour de vous, avec leurs horaires."
+      }
+    },
+    "seller": {
+      "eyebrow": "Libraires, bouquinistes, revendeurs",
+      "title": "Ouvrez votre boutique en une après-midi.",
+      "free": "Publication gratuite, sans abonnement pendant le lancement.",
+      "commission": "10 % de commission, seulement sur les livres remis.",
+      "control": "Vos photos, vos prix, votre stock. Vous gardez la main.",
+      "action": "Ouvrir ma boutique"
+    },
+    "loading": "Chargement…"
   },
   "accountEmails": {
     "page": {

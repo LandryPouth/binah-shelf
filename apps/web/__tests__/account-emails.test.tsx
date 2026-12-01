@@ -132,7 +132,9 @@ describe("/reset-password, the link", () => {
     fireEvent.click(screen.getByRole("button", { name: "Enregistrer le mot de passe" }));
     await screen.findByText("Connectez-vous avec votre nouveau mot de passe.");
     expect(sentBody()).toEqual({ token: "tok_456", password: "nouveau8" });
-    expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+    // Focus moves in an effect after the « done » copy renders: wait for it, so a busy
+    // machine does not race the assertion.
+    await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveFocus());
   });
 });
 

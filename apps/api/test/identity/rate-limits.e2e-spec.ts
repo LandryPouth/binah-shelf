@@ -44,6 +44,11 @@ describe('rate limits', () => {
     await asClient('203.0.113.11').me().expect(401);
   });
 
+  it('the public home is not throttled: every visitor behind the web server shares its call', async () => {
+    // Past the limit of 4 from one address, the home still answers (it is reused 60 s, one read a minute).
+    for (let i = 0; i < 6; i++) await request(app.getHttpServer()).get('/v1/home').expect(200);
+  });
+
   it('an address claimed without the proof picks no bucket of its own', async () => {
     // A fresh fake address every time, but no valid proof: all land on this connection's bucket.
     const statuses: number[] = [];
