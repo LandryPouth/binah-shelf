@@ -1,7 +1,7 @@
 import { Prisma } from '../generated/prisma/client.js';
 
 /*
- * The one place the catalog (the search and the public home) reads copies and shops. Listings belong to epic 04 and shops to
+ * The one place the catalog (the search, the public home and the book page) reads copies and shops. Listings belong to epic 04 and shops to
  * epic 03, which do not exist as modules yet. These two fragments are the seam: when they
  * do, they move behind their public interface (a read model or a view they own) and the
  * search and the home keep calling them by these names and reading the columns they name,
@@ -138,4 +138,29 @@ export function shopsInStock(): Prisma.Sql {
     FROM "Store" s
     JOIN "Listing" l ON l."storeId" = s."id" AND ${IN_STOCK}
     GROUP BY s."id"`;
+}
+
+/** What `bookCopies` answers for each copy: `CopyDetails`, plus its stock, price, dates and shop. */
+export type BookCopy = CopyDetails & {
+  storeId: string;
+  city: string;
+  priceXaf: number;
+  quantity: number;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+/**
+ * Every copy of the book `bookId`, in stock or sold out, with what a reader sees of it: the
+ * columns of `BookCopy`. For the book page (story 06-03), which shows a sold-out copy too and
+ * decides from these what it may say of other shops (rule P5, book-page.ts). The value is a
+ * bound parameter.
+ */
+export function bookCopies(bookId: string): Prisma.Sql {
+  return Prisma.sql`
+    SELECT l."id" AS "listingId", l."storeId", l."priceXaf", l."quantity", l."condition", l."photoUrl",
+           l."createdAt", l."updatedAt", ${STORE_COLUMNS}, s."city"::text AS "city"
+    FROM "Listing" l
+    JOIN "Store" s ON s."id" = l."storeId"
+    WHERE l."bookId" = ${bookId}::uuid`;
 }

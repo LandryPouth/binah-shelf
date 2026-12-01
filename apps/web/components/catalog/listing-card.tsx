@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 import { listingHref } from "@/lib/search";
 
 /** `ok` is reserved to the positive status « Neuf » (tokens.md); other conditions stay neutral. */
-const conditionTone = (condition: BookCondition) => (condition === "NEW" ? "bg-ok-soft text-ok" : "bg-mist text-ink-2");
+export const conditionTone = (condition: BookCondition) => (condition === "NEW" ? "bg-ok-soft text-ok" : "bg-mist text-ink-2");
 
 /** The classes of each layout, written out in full so Tailwind sees them. */
 const LAYOUT = {
