@@ -1322,7 +1322,12 @@
         "type": "string",
         "enum": [
           "YAOUNDE",
-          "DOUALA"
+          "DOUALA",
+          "KRIBI",
+          "LIMBE",
+          "BUEA",
+          "BAFANG",
+          "BAFOUSSAM"
         ]
       },
       "CopyStoreDto": {

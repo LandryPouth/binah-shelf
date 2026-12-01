@@ -463,7 +463,7 @@ export interface components {
         /** @enum {string} */
         BookFormat: "BROCHE" | "POCHE" | "RELIE";
         /** @enum {string} */
-        City: "YAOUNDE" | "DOUALA";
+        City: "YAOUNDE" | "DOUALA" | "KRIBI" | "LIMBE" | "BUEA" | "BAFANG" | "BAFOUSSAM";
         CopyStoreDto: {
             /** @example page-237 */
             slug: string;

@@ -389,8 +389,13 @@
       },
       "city": "Ville",
       "cities": {
+        "DOUALA": "Douala",
         "YAOUNDE": "Yaoundé",
-        "DOUALA": "Douala"
+        "KRIBI": "Kribi",
+        "LIMBE": "Limbe",
+        "BUEA": "Buea",
+        "BAFANG": "Bafang",
+        "BAFOUSSAM": "Bafoussam"
       },
       "store": "Boutique",
       "sort": "Trier",
@@ -422,7 +427,7 @@
   },
   "home": {
     "hero": {
-      "eyebrow": "Livres neufs & d’occasion · Yaoundé et Douala",
+      "eyebrow": "Livres neufs & d’occasion · au Cameroun",
       "title": "Les livres de vos libraires, <em>sur une seule étagère.</em>",
       "lede": "Les librairies et bouquinistes publient leurs vrais exemplaires, avec leurs photos et leurs prix. Vous voyez l’exemplaire que vous recevrez, vous commandez à la boutique, vous payez sur Binah Shelf.",
       "searchLabel": "Rechercher un livre",

@@ -1,3 +1,4 @@
+import { City } from '../generated/prisma/enums.js';
 import { CITIES, CONDITIONS, hasFilter, PRICE_MAX, RAYONS, readSearchFilters, SEARCH_SORTS, STORE_FACET_LIMIT, STORE_MAX_LENGTH } from './search-filters.js';
 
 describe('search filters', () => {
@@ -7,6 +8,12 @@ describe('search filters', () => {
     const { SEARCH_FILTERS } = (await import(shared)) as { SEARCH_FILTERS: Record<string, unknown> };
     expect({ rayons: RAYONS, conditions: CONDITIONS, cities: CITIES, sorts: SEARCH_SORTS, priceMax: PRICE_MAX, storeMaxLength: STORE_MAX_LENGTH, storeFacetLimit: STORE_FACET_LIMIT }).toEqual(SEARCH_FILTERS);
   }, 20_000);
+
+  it('the seven launch cities, Douala first, each value of the City enum once', () => {
+    expect(CITIES).toEqual(['DOUALA', 'YAOUNDE', 'KRIBI', 'LIMBE', 'BUEA', 'BAFANG', 'BAFOUSSAM']);
+    expect([...CITIES].sort()).toEqual(Object.values(City).sort());
+    for (const city of CITIES) expect(readSearchFilters({ city })).toMatchObject({ ok: true, filters: { city } });
+  });
 
   it('reads every filter, repeated conditions once each; relevance by default', () => {
     const read = readSearchFilters({
@@ -34,6 +41,8 @@ describe('search filters', () => {
       { rayon: 'POESIE' },
       { rayon: ['ROMANS', 'SCOLAIRE'] },
       { city: 'Yaoundé' },
+      { city: 'GAROUA' },
+      { city: 'kribi' },
       { sort: 'price' },
       { priceMin: '-1' },
       { priceMax: '1.5' },
