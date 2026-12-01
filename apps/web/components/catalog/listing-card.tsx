@@ -9,6 +9,18 @@ import { listingHref } from "@/lib/search";
 /** `ok` is reserved to the positive status « Neuf » (tokens.md); other conditions stay neutral. */
 const conditionTone = (condition: BookCondition) => (condition === "NEW" ? "bg-ok-soft text-ok" : "bg-mist text-ink-2");
 
+/** The classes of each layout, written out in full so Tailwind sees them. */
+const LAYOUT = {
+  responsive: {
+    link: "grid-cols-[58px_minmax(0,1fr)_auto] items-center gap-3.5 py-3 desktop:grid-cols-1 desktop:items-start desktop:gap-3 desktop:py-0",
+    title: "text-xl desktop:text-lg",
+    rowOnly: "desktop:hidden",
+    tileOnly: "hidden desktop:inline-block",
+    tileFlex: "hidden desktop:flex",
+  },
+  tile: { link: "grid-cols-1 items-start gap-3", title: "text-lg", rowOnly: "hidden", tileOnly: "inline-block", tileFlex: "flex" },
+} as const;
+
 /**
  * One copy in stock, naming its own shop (rule P5). Desktop: a tile of the `Recherche`
  * grid (cover, title, author, price and shop). Mobile: a row of `Recherche-resultats-mobile`
@@ -20,8 +32,12 @@ const conditionTone = (condition: BookCondition) => (condition === "NEW" ? "bg-o
  * its price rather than over the cover, where it hid the generated cover's title.
  * On the mobile row the 58 px picture has no room for the photo label: a short « Photo »
  * chip sits beside the condition instead.
+ *
+ * `tile`: the desktop tile at every width, for a rail (the home's arrivals), where a row
+ * has no room.
  */
-export function ListingCard({ item }: { item: SearchItem }) {
+export function ListingCard({ item, layout = "responsive" }: { item: SearchItem; layout?: keyof typeof LAYOUT }) {
+  const l = LAYOUT[layout];
   const t = useTranslations("book");
   const tCard = useTranslations("search.card");
   const condition = t(`conditions.${item.condition satisfies BookCondition}`);
@@ -29,7 +45,7 @@ export function ListingCard({ item }: { item: SearchItem }) {
   return (
     <Link
       href={listingHref(item.book.slug, item.listingId)}
-      className={`group grid grid-cols-[58px_minmax(0,1fr)_auto] items-center gap-3.5 rounded-sm py-3 desktop:grid-cols-1 desktop:items-start desktop:gap-3 desktop:py-0 ${focusRing}`}
+      className={`group grid rounded-sm ${l.link} ${focusRing}`}
     >
       <div className="relative">
         <BookCover
@@ -41,19 +57,19 @@ export function ListingCard({ item }: { item: SearchItem }) {
         {photo ? (
           <span
             data-slot="photo-tag"
-            className="absolute bottom-2 left-2 hidden rounded-full px-2.5 py-0.5 text-xs text-paper glass-dark desktop:inline-block"
+            className={`absolute bottom-2 left-2 rounded-full px-2.5 py-0.5 text-xs text-paper glass-dark ${l.tileOnly}`}
           >
             {tCard("photoTag")}
           </span>
         ) : null}
       </div>
       <div className="min-w-0">
-        <p className="truncate font-serif text-xl leading-tight text-ink desktop:text-lg">{item.book.title}</p>
+        <p className={`truncate font-serif leading-tight text-ink ${l.title}`}>{item.book.title}</p>
         <p className="mt-0.5 truncate text-sm text-muted">
           {item.book.author}
-          <span className="desktop:hidden"> · {item.store.name}</span>
+          <span className={l.rowOnly}> · {item.store.name}</span>
         </p>
-        <p className="mt-1.5 flex gap-1.5 desktop:hidden">
+        <p className={`mt-1.5 flex gap-1.5 ${l.rowOnly}`}>
           <span className={`rounded-full px-2.5 py-0.5 text-xs ${conditionTone(item.condition)}`}>{condition}</span>
           {photo ? (
             <span data-slot="photo-chip" className="rounded-full bg-mist px-2.5 py-0.5 text-xs text-ink-2">
@@ -61,7 +77,7 @@ export function ListingCard({ item }: { item: SearchItem }) {
             </span>
           ) : null}
         </p>
-        <p className="mt-1.5 hidden items-baseline justify-between gap-2 desktop:flex">
+        <p className={`mt-1.5 items-baseline justify-between gap-2 ${l.tileFlex}`}>
           <span className="flex items-baseline gap-2">
             <span className="font-mono text-sm text-ink">{formatXaf(item.priceXaf)}</span>
             {item.condition === "NEW" ? (
@@ -73,7 +89,7 @@ export function ListingCard({ item }: { item: SearchItem }) {
           <span className="truncate text-xs text-muted">{item.store.name}</span>
         </p>
       </div>
-      <span className="font-mono text-sm text-ink desktop:hidden">{formatXaf(item.priceXaf)}</span>
+      <span className={`font-mono text-sm text-ink ${l.rowOnly}`}>{formatXaf(item.priceXaf)}</span>
     </Link>
   );
 }

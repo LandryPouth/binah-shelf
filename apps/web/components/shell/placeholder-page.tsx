@@ -5,7 +5,6 @@ import { routes } from "@/lib/navigation";
 
 /** The MVP routes not built yet, each naming what it will hold (`pages.<page>` in fr.json). */
 export const PLACEHOLDER_PAGES = [
-  "home",
   "search",
   "stores",
   "shelf",
@@ -34,7 +33,7 @@ export function PlaceholderPage({ page }: { page: PlaceholderPageName }) {
       title={t(`${page}.title`)}
       // check-messages-ignore: same proof as above
       description={t(`${page}.description`)}
-      actions={page === "home" ? undefined : [{ href: routes.home, label: states("backHome"), variant: "ink" }]}
+      actions={[{ href: routes.home, label: states("backHome"), variant: "ink" }]}
     />
   );
 }

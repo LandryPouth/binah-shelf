@@ -1,17 +1,24 @@
 import { Prisma } from '../generated/prisma/client.js';
 
 /*
- * The one place the search reads copies and shops. Listings belong to epic 04 and shops to
+ * The one place the catalog (the search and the public home) reads copies and shops. Listings belong to epic 04 and shops to
  * epic 03, which do not exist as modules yet. These two fragments are the seam: when they
  * do, they move behind their public interface (a read model or a view they own) and the
- * search keeps calling them by these names and reading the columns they name, nothing else
- * of theirs. Neither fragment knows the caller's query: each reads a CTE the caller names
- * and answers with its own columns.
+ * search and the home keep calling them by these names and reading the columns they name,
+ * nothing else of theirs. No fragment knows the caller's query: each reads a CTE the caller
+ * names (or the tables alone) and answers with its own columns. The in-stock rule (P3) and
+ * the shop's columns are written once, below.
  *
  * Two fragments, not one, for the cost of a broad search (« de » on a large catalogue):
  * ordering and counting need only ids, price and rank, so every matching copy is carried
  * narrow, and only the page's copies are read in full (review round 2: execution halved).
  */
+
+/** Rule P3: a copy is in stock when its quantity is above zero. Read from `l` (Listing). */
+const IN_STOCK = Prisma.sql`l."quantity" > 0`;
+
+/** What a reader sees of a copy's shop, read from `s` (Store), under the names of `CopyDetails`. */
+const STORE_COLUMNS = Prisma.sql`s."slug" AS "storeSlug", s."name" AS "storeName", s."district"`;
 
 /** The name of a CTE the caller defines; a fixed identifier, never a value. */
 export type CteName = Prisma.Sql & { readonly __cte: true };
@@ -31,7 +38,7 @@ export function inStockCopies(books: CteName, bookColumns: Prisma.Sql): Prisma.S
   return Prisma.sql`
     SELECT l."id" AS "listingId", l."priceXaf", l."bookId", l."storeId", ${bookColumns}
     FROM ${books} f
-    JOIN "Listing" l ON l."bookId" = f."id" AND l."quantity" > 0`;
+    JOIN "Listing" l ON l."bookId" = f."id" AND ${IN_STOCK}`;
 }
 
 /** What `copyDetails` answers for each copy, under these column names. */
@@ -50,9 +57,37 @@ export type CopyDetails = {
  */
 export function copyDetails(copies: CteName): Prisma.Sql {
   return Prisma.sql`
-    SELECT c."listingId", l."condition", l."photoUrl",
-           s."slug" AS "storeSlug", s."name" AS "storeName", s."district"
+    SELECT c."listingId", l."condition", l."photoUrl", ${STORE_COLUMNS}
     FROM ${copies} c
     JOIN "Listing" l ON l."id" = c."listingId"
     JOIN "Store" s ON s."id" = l."storeId"`;
+}
+
+/** What `inStockCopyDetails` answers for each copy: `CopyDetails`, plus its book and publication. */
+export type InStockCopy = CopyDetails & { bookId: string; createdAt: Date; priceXaf: number };
+
+/**
+ * Every copy in stock (rule P3) with what a reader sees of it, each naming its own shop (rule
+ * P5): the columns of `InStockCopy`. For lists not drawn from a search (the public home's
+ * newest copies and its used example); the caller orders, filters and limits it as a CTE.
+ */
+export function inStockCopyDetails(): Prisma.Sql {
+  return Prisma.sql`
+    SELECT l."id" AS "listingId", l."bookId", l."createdAt", l."priceXaf",
+           l."condition", l."photoUrl", ${STORE_COLUMNS}
+    FROM "Listing" l
+    JOIN "Store" s ON s."id" = l."storeId"
+    WHERE ${IN_STOCK}`;
+}
+
+/**
+ * The shops with at least one copy in stock, one row each: `storeId`, `slug`, `name`,
+ * `district`, and `inStock`, the sum of their copies in stock (so always ≥ 1).
+ */
+export function shopsInStock(): Prisma.Sql {
+  return Prisma.sql`
+    SELECT s."id" AS "storeId", s."slug", s."name", s."district", SUM(l."quantity")::int AS "inStock"
+    FROM "Store" s
+    JOIN "Listing" l ON l."storeId" = s."id" AND ${IN_STOCK}
+    GROUP BY s."id"`;
 }

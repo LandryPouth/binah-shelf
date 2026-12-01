@@ -48,6 +48,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["HomeController_home"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/register": {
         parameters: {
             query?: never;
@@ -341,6 +357,42 @@ export interface components {
             next: string | null;
             items: components["schemas"]["SearchItemDto"][];
         };
+        HomeBookDto: {
+            /** @example les-impatientes */
+            slug: string;
+            /** @example Les Impatientes */
+            title: string;
+            /** @example Djaïli Amadou Amal */
+            author: string;
+        };
+        HomeArrivalsDto: {
+            /** @description True: every item was published in the last 7 days (Africa/Douala calendar days, today included) and there are at least 4. False: the most recent copies, whatever their week */
+            thisWeek: boolean;
+            /** @description Copies in stock, one per book (its newest copy), newest first, at most 12 */
+            items: components["schemas"]["SearchItemDto"][];
+        };
+        HomeStoreDto: {
+            /** @example page-237 */
+            slug: string;
+            /** @example Page 237 */
+            name: string;
+            /** @example Bastos */
+            district: string;
+            /**
+             * @description Copies in stock at this shop (always ≥ 1)
+             * @example 12
+             */
+            inStock: number;
+        };
+        HomeDto: {
+            /** @description Up to 6 books in stock, the day’s mix (Africa/Douala calendar day): at most 2 per shop while other shops can fill the shelf, titles in stock at several shops first, then those with a photo, the rest in a turn that changes each day */
+            shelf: components["schemas"]["HomeBookDto"][];
+            arrivals: components["schemas"]["HomeArrivalsDto"];
+            /** @description A used copy in stock (one with a photo first), the example of « Le principe »; null when there is none */
+            example: components["schemas"]["SearchItemDto"] | null;
+            /** @description Up to 6 shops with copies in stock, in a turn that changes each Africa/Douala calendar day (not always the biggest) */
+            stores: components["schemas"]["HomeStoreDto"][];
+        };
         RegisterDto: {
             /** @example aicha@example.com */
             email: string;
@@ -484,6 +536,35 @@ export interface operations {
                 };
             };
             /** @description `SEARCH_TOO_SLOW`: the database stopped the search at its time limit */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    HomeController_home: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cached for 60 s (Cache-Control, shared caches included). Not rate-limited. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeDto"];
+                };
+            };
+            /** @description `HOME_TOO_SLOW`: the database stopped the home at its time limit */
             503: {
                 headers: {
                     [name: string]: unknown;

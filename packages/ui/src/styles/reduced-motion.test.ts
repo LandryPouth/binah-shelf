@@ -36,4 +36,12 @@ describe("prefers-reduced-motion", () => {
     expect(block).toContain('[class*="animate-bs-"]');
     expect(rule.slice(rule.indexOf("{"), rule.indexOf("}"))).toMatch(/animation:\s*none\s*!important/);
   });
+
+  it.each(["bs-rise", "bs-letter", "bs-drop", "bs-drift", "bs-ribbon"])(
+    "the home hero's %s is a Binah keyframe utility, so the rule above stops it",
+    (name) => {
+      expect(css).toMatch(new RegExp(`--animate-${name}:\\s*${name}\\s`));
+      expect(css).toContain(`@keyframes ${name} {`);
+    },
+  );
 });

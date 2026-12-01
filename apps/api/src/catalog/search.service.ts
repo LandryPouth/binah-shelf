@@ -288,7 +288,7 @@ function afterCursor(cursor: SearchCursor): Prisma.Sql {
 }
 
 /** Postgres stopped the statement at `statement_timeout` (SQLSTATE 57014), however Prisma wraps it. */
-function stoppedByTimeout(error: unknown): boolean {
+export function stoppedByTimeout(error: unknown): boolean {
   const seen = new Set<unknown>();
   for (let e: unknown = error; e && typeof e === 'object' && !seen.has(e); e = (e as { cause?: unknown }).cause) {
     seen.add(e);

@@ -7,6 +7,10 @@ export type BookCondition = components['schemas']['BookCondition'];
 /** A page of `GET /v1/search`: copies in stock, one item per listing. */
 export type SearchResults = components['schemas']['SearchResultsDto'];
 export type SearchItem = components['schemas']['SearchItemDto'];
+/** `GET /v1/home`: the public home's shelf, arrivals, example copy and shops. */
+export type HomeData = components['schemas']['HomeDto'];
+export type HomeBook = components['schemas']['HomeBookDto'];
+export type HomeStore = components['schemas']['HomeStoreDto'];
 /** The signed-in user (`/v1/auth/me`, sign-up, sign-in). */
 export type SessionUser = components['schemas']['SessionUserDto'];
 /** The one error shape of the API: `{ error: { code, message, details?, requestId } }`. */
