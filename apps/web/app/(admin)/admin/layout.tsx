@@ -1,4 +1,5 @@
 import { BarFrame } from "@binah/ui/components/bar-frame";
+import { BarsState } from "@binah/ui/hooks/use-bars";
 import { Logo } from "@binah/ui/components/logo";
 import { SkipLink } from "@binah/ui/components/skip-link";
 import { focusRing } from "@binah/ui/lib/focus";
@@ -52,6 +53,8 @@ function AdminShell({ children, emailUnconfirmed }: { children: React.ReactNode;
           {children}
         </main>
       </div>
+      {/* The page's scroll for the bar's glass (`data-scrolled`); the admin's bar never steps aside. */}
+      <BarsState hideBars={false} />
       <ShellNotices emailUnconfirmed={emailUnconfirmed} tabBar={false} />
     </>
   );

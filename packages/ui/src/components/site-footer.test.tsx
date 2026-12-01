@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { BarsState } from "../hooks/use-bars.ts";
 import { BackToTop, nextAway, scrollBackToTop } from "./back-to-top.tsx";
 import { EmptyState, ErrorState } from "./states.tsx";
 import { SiteFooter, type SiteFooterProps } from "./site-footer.tsx";
@@ -197,7 +198,12 @@ describe("BackToTop", () => {
 
   it("stays over the footer: it is the only way back up", () => {
     stubAway();
-    render(<BackToTop label="Haut de page" />);
+    render(
+      <>
+        <BarsState />
+        <BackToTop label="Haut de page" />
+      </>,
+    );
     document.documentElement.setAttribute("data-footer-on", "");
     const pill = screen.getByRole("button", { name: "Haut de page" });
     expect(pill).toHaveAttribute("data-away");
@@ -238,6 +244,7 @@ describe("BackToTop", () => {
         <main>
           <h1>Chercher un livre</h1>
         </main>
+        <BarsState />
         <BackToTop label="Haut de page" />
       </>,
     );

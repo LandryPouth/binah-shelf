@@ -50,6 +50,8 @@ Tests (red → green where it guards a rule):
 
 Browser (`cdt`, API 4111 on `binah_e0301`, web 3111, 01/12/2026): at 1440 px a confirmed reader is sent to sign in from `/sell/onboarding` and back, the empty send shows each field's error, the city chips work by keyboard (Tab, Space, focus ring), « Envoyer la demande » → « Votre boutique est en cours de vérification. » ; `/stores/page-neuve` is the 404 page and `GET /v1/stores/page-neuve` 404 while pending; the admin sees the row (name, place, « Demandée par … le 1 décembre 2026 ») at 1440 and 390 and validates at 390 (toast « Page Neuve est validée et en ligne. », the list empties); the reader is SELLER, one `SHOP_APPROVED` line exists, `/sell/onboarding` says « Page Neuve est en ligne. » and its link opens `/seller` without the « réservé » state (390); `/stores/page-neuve` shows the name and « Bastos, Yaoundé » (390 and 1440). An unconfirmed reader sees « Confirmez votre adresse email… » with « Renvoyer le lien » and a disabled send (390). No console error. Found and fixed during the check: a field kept its error after being corrected (now cleared on change, tested). Screenshots in the session scratchpad, not committed.
 
+Merge of 06-02 (develop 0fb1bdb): its search facets moved from `shopsOf` to `topShops` and `countsByCity` in `in-stock-copies.ts`; both keep only approved shops (`approvedShop()`, a pending shop's slug in `store=` names nothing), and the e2e « pending invisible » now also checks the shop facet.
+
 Follow-ups:
 
 - Book page: after 06-03 lands, `approvedShop()` on `bookCopies` and the rayon rail, with its e2e (task above).

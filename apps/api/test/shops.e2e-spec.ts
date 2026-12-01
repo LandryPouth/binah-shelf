@@ -157,6 +157,7 @@ describe('shops (story 03-01): apply, approve, publish', () => {
     // Filtered on its slug or its city, a pending shop keeps nothing and names nothing.
     const byShop = await http().get('/v1/search').query({ q: 'Plume', store: shop.slug }).expect(200);
     expect(byShop.body.items).toEqual([]);
+    expect(byShop.body.facets.stores.map((s: { slug: string }) => s.slug)).not.toContain(shop.slug);
     const facets = await http().get('/v1/search').query({ city: 'DOUALA' }).expect(200);
     expect(JSON.stringify(facets.body)).not.toContain(shop.slug);
     expect(JSON.stringify(facets.body)).not.toContain(copy.id);

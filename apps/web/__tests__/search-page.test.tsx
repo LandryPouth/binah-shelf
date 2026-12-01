@@ -74,7 +74,12 @@ describe("/search", () => {
     await renderPage({ q: "  Oyono " });
 
     expect(searchListings).toHaveBeenCalledWith("Oyono", 1);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Résultats pour « Oyono »");
+    // One title per width (the phone's head scrolls away, the computer's sits in the band), each hidden at the other width.
+    const titles = screen.getAllByRole("heading", { level: 1 });
+    expect(titles).toHaveLength(2);
+    for (const title of titles) expect(title).toHaveTextContent("Résultats pour « Oyono »");
+    expect(titles[0]!.closest("[data-slot=search-phone-head]")).toHaveClass("desktop:hidden");
+    expect(titles[1]!.closest("[data-slot=search-band]")).not.toBeNull();
     expect(screen.getByText(/exemplaires dans/)).toHaveTextContent("2 livres · 3 exemplaires dans 2 boutiques");
     expect(screen.getByText("Seuls les livres en stock sont affichés")).toBeInTheDocument();
 
@@ -86,7 +91,8 @@ describe("/search", () => {
       "/books/une-vie-de-boy?listing=22222222-2222-4222-8222-222222222222",
       "/books/chemin-d-europe?listing=33333333-3333-4333-8333-333333333333",
     ]);
-    expect(within(links[0]!).getAllByText("Kiosque Mokolo").length).toBeGreaterThan(0);
+    // Each copy names its shop and where it is (story 06-02), once, on its own line.
+    expect(within(links[0]!).getByText("Kiosque Mokolo · Mokolo")).toHaveAttribute("data-slot", "listing-place");
     expect(within(links[0]!).getAllByText("Bon état").length).toBeGreaterThan(0);
     expect(within(links[1]!).getAllByText("Neuf").length).toBeGreaterThan(0);
     expect(within(links[1]!).getAllByText("4 500 F").length).toBeGreaterThan(0);
