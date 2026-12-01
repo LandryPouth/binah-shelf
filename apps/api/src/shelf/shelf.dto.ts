@@ -12,7 +12,7 @@ export const SHELF_MAX = 500;
 export class NoFieldsDto {}
 
 export class ShelfDto {
-  @ApiProperty({ type: [ListingCopyDto], description: 'The reader\'s kept copies, newest first; a sold-out one stays, `inStock: false`' })
+  @ApiProperty({ type: [ListingCopyDto], description: 'The reader\'s kept copies, newest first; a sold-out one stays, `inStock: false`, and so does one of a shop no longer approved (`inStock: false`, `store: null`)' })
   items: ListingCopyDto[];
 }
 

@@ -36,6 +36,11 @@ describe('/v1/shelf (story 06-06): a reader keeps copies aside, their own only',
   /** In stock, and sold out (quantity 0). */
   let inStock: string;
   let soldOut: string;
+  /** A second shop, put back to PENDING by the test that needs it (story 03-01), and its copy in stock. */
+  let hiddenStoreId: string;
+  let hidden: string;
+  /** Shops owned by a test account: removed before their owner (the owner FK is RESTRICT). */
+  const ownedStoreIds: string[] = [];
   /** Accounts deleted here: anonymised, their email no longer carries the prefix. */
   const deletedIds: string[] = [];
 
@@ -62,6 +67,8 @@ describe('/v1/shelf (story 06-06): a reader keeps copies aside, their own only',
       prisma.listing.create({ data: { bookId, storeId, priceXaf, condition: 'GOOD', quantity } });
     inStock = (await copy(2, 3500)).id;
     soldOut = (await copy(0, 2000)).id;
+    hiddenStoreId = (await prisma.store.create({ data: { slug: `${PREFIX}cachee`, name: 'Librairie Cachée', district: 'Bastos' } })).id;
+    hidden = (await prisma.listing.create({ data: { bookId, storeId: hiddenStoreId, priceXaf: 4200, condition: 'GOOD', quantity: 3 } })).id;
   });
 
   afterAll(async () => {
@@ -69,10 +76,11 @@ describe('/v1/shelf (story 06-06): a reader keeps copies aside, their own only',
     const userIds = [...users.map((u) => u.id), ...deletedIds];
     await prisma.shelfItem.deleteMany({ where: { userId: { in: userIds } } });
     await prisma.session.deleteMany({ where: { userId: { in: userIds } } });
+    await prisma.store.deleteMany({ where: { id: { in: ownedStoreIds } } });
     await prisma.user.deleteMany({ where: { id: { in: userIds } } });
-    await prisma.listing.deleteMany({ where: { storeId } });
+    await prisma.listing.deleteMany({ where: { storeId: { in: [storeId, hiddenStoreId] } } });
     await prisma.book.delete({ where: { id: bookId } });
-    await prisma.store.delete({ where: { id: storeId } });
+    await prisma.store.deleteMany({ where: { id: { in: [storeId, hiddenStoreId] } } });
     await app.close();
   });
 
@@ -195,6 +203,61 @@ describe('/v1/shelf (story 06-06): a reader keeps copies aside, their own only',
     // The copy deleted by its shop: its row goes with it (cascade).
     await prisma.listing.delete({ where: { id: extra[1]!.id } });
     expect(await prisma.shelfItem.count({ where: { userId: reader.id } })).toBe(SHELF_MAX - 1);
+  });
+
+  it("a shop not approved (03-01): its kept copy stays, not in stock and nameless; keeping it is 404 like an unknown copy", async () => {
+    const reader = await signedIn('hidden');
+    const other = await signedIn('hidden-other');
+    await http().put(`/v1/shelf/${hidden}`).set('Cookie', reader.cookie).expect(201);
+    await prisma.store.update({ where: { id: hiddenStoreId }, data: { status: 'PENDING' } });
+    try {
+      const listed = await http().get('/v1/shelf').set('Cookie', reader.cookie).expect(200);
+      expect(listed.body.items).toEqual([
+        {
+          listingId: hidden,
+          book: { slug: SLUG, title: 'Le Vieux Nègre et la Médaille', author: 'Ferdinand Oyono' },
+          store: null,
+          condition: 'GOOD',
+          photoUrl: null,
+          priceXaf: 4200,
+          inStock: false,
+        },
+      ]);
+      expect(JSON.stringify(listed.body)).not.toMatch(/Cachée|cachee|Bastos/);
+
+      // Keeping it answers exactly as for a copy that does not exist, kept already or not.
+      // (Every answer has its own requestId: the rest of the body is compared.)
+      const { requestId: _, ...unknown } = (await http().put(`/v1/shelf/${randomUUID()}`).set('Cookie', other.cookie).expect(404)).body.error;
+      for (const who of [other, reader]) {
+        const { requestId, ...error } = (await http().put(`/v1/shelf/${hidden}`).set('Cookie', who.cookie).expect(404)).body.error;
+        expect(requestId).toEqual(expect.any(String));
+        expect(error).toEqual(unknown);
+      }
+      expect(await prisma.shelfItem.count({ where: { userId: other.id } })).toBe(0);
+      expect(await prisma.shelfItem.count({ where: { userId: reader.id } })).toBe(1);
+    } finally {
+      await prisma.store.update({ where: { id: hiddenStoreId }, data: { status: 'APPROVED' } });
+    }
+
+    // Approved again: the same row is back in stock, with its shop.
+    const back = await http().get('/v1/shelf').set('Cookie', reader.cookie).expect(200);
+    expect(back.body.items).toMatchObject([{ listingId: hidden, inStock: true, store: { slug: `${PREFIX}cachee`, name: 'Librairie Cachée', district: 'Bastos' } }]);
+  });
+
+  it('deleting the account of a shop owner who kept copies: 204, anonymised, shelf emptied, the shop kept (owner FK RESTRICT)', async () => {
+    const owner = await signedIn('owner');
+    deletedIds.push(owner.id);
+    const shop = await prisma.store.create({
+      data: { slug: `${PREFIX}owner-${randomUUID().slice(0, 8)}`, name: 'Boutique du lecteur', district: 'Akwa', ownerId: owner.id, status: 'PENDING', submittedAt: new Date() },
+    });
+    ownedStoreIds.push(shop.id);
+    for (const id of [inStock, soldOut]) await http().put(`/v1/shelf/${id}`).set('Cookie', owner.cookie).expect(201);
+
+    await http().delete('/v1/me').set('Cookie', owner.cookie).send({ confirmation: 'SUPPRIMER', current: READER_PASS }).expect(204);
+
+    expect(await prisma.user.findUnique({ where: { id: owner.id }, select: { deletedAt: true } })).toMatchObject({ deletedAt: expect.any(Date) });
+    expect(await prisma.shelfItem.count({ where: { userId: owner.id } })).toBe(0);
+    expect(await prisma.store.findUnique({ where: { id: shop.id }, select: { ownerId: true } })).toEqual({ ownerId: owner.id });
   });
 
   it('an upper-case id is the same copy on every route', async () => {

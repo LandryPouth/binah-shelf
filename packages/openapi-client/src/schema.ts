@@ -941,7 +941,6 @@ export interface components {
              */
             listingId: string;
             book: components["schemas"]["SearchBookDto"];
-            store: components["schemas"]["StoreSummaryDto"];
             condition: components["schemas"]["BookCondition"];
             /**
              * @description The seller's photo of this copy: an uploaded image of the platform's Cloudinary cloud (https://res.cloudinary.com/<cloud>/image/upload/…), or a dev-seed file (/seed/listings/<name>.webp, development only), nothing else; null: the web draws a cover
@@ -953,11 +952,13 @@ export interface components {
              * @example 3000
              */
             priceXaf: number;
-            /** @description At least one copy left at this shop (rule P3); false: sold out, the copy still opens its page */
+            /** @description The copy's shop; null: the shop is not approved (pending, refused…), never named, and the copy is not in stock */
+            store: components["schemas"]["StoreSummaryDto"] | null;
+            /** @description At least one copy left at this shop (rule P3), in an approved shop; false: sold out, or its shop is not approved; the copy still opens its page */
             inStock: boolean;
         };
         ShelfDto: {
-            /** @description The reader's kept copies, newest first; a sold-out one stays, `inStock: false` */
+            /** @description The reader's kept copies, newest first; a sold-out one stays, `inStock: false`, and so does one of a shop no longer approved (`inStock: false`, `store: null`) */
             items: components["schemas"]["ListingCopyDto"][];
         };
         KeptDto: {

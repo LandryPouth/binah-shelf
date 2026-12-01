@@ -2905,9 +2905,6 @@
           "book": {
             "$ref": "#/components/schemas/SearchBookDto"
           },
-          "store": {
-            "$ref": "#/components/schemas/StoreSummaryDto"
-          },
           "condition": {
             "allOf": [
               {
@@ -2926,18 +2923,28 @@
             "description": "Price in whole CFA francs (XAF)",
             "example": 3000
           },
+          "store": {
+            "nullable": true,
+            "description": "The copy's shop; null: the shop is not approved (pending, refused…), never named, and the copy is not in stock",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StoreSummaryDto"
+              }
+            ]
+          },
           "inStock": {
             "type": "boolean",
-            "description": "At least one copy left at this shop (rule P3); false: sold out, the copy still opens its page"
+            "description": "At least one copy left at this shop (rule P3), in an approved shop; false: sold out, or its shop is not approved; the copy still opens its page"
           }
         },
         "required": [
           "listingId",
           "book",
-          "store",
           "condition",
           "photoUrl",
           "priceXaf",
+          "store",
           "inStock"
         ]
       },
@@ -2945,7 +2952,7 @@
         "type": "object",
         "properties": {
           "items": {
-            "description": "The reader's kept copies, newest first; a sold-out one stays, `inStock: false`",
+            "description": "The reader's kept copies, newest first; a sold-out one stays, `inStock: false`, and so does one of a shop no longer approved (`inStock: false`, `store: null`)",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ListingCopyDto"

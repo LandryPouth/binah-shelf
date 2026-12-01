@@ -372,6 +372,20 @@ describe("/shelf (boards Favoris, Favoris-mobile)", () => {
     expect(onError).not.toHaveBeenCalled();
   });
 
+  it("a copy whose shop is no longer approved (03-01): dimmed « Plus en stock », no shop named, still opening its page", () => {
+    const hidden: ShelfCopy = { ...copy(2, false), store: null };
+    const { onError } = renderShelf(<ShelfView userId={READER_A} firstName="Aïcha" items={[copy(1), hidden]} />);
+    const links = within(screen.getByRole("list", { name: "Mon étagère" })).getAllByRole("link");
+    const row = links[1]!;
+    expect(row).toHaveAttribute("href", `/books/livre-2?listing=${hidden.listingId}`);
+    expect(row).toHaveAttribute("data-sold-out", "true");
+    expect(row).toHaveTextContent("Plus en stock");
+    expect(row.querySelector("[data-slot=listing-place]")).toBeNull();
+    expect(row).not.toHaveTextContent(/Boutique|Bastos|·/);
+    expect(links[0]!.querySelector("[data-slot=listing-place]")).toHaveTextContent("Boutique 1 · Bastos");
+    expect(onError).not.toHaveBeenCalled();
+  });
+
   it("a removed copy leaves at once, and comes back with a toast when refused", async () => {
     const answer = deferred();
     fetchMock.mockReturnValueOnce(answer.promise);

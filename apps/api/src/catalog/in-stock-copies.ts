@@ -148,19 +148,35 @@ export function shopsInStock(): Prisma.Sql {
     GROUP BY s."id"`;
 }
 
-/** What `copiesWithStock` answers for each copy: `CopyDetails`, its book and price, and whether it is in stock. */
-export type CopyWithStock = CopyDetails & { bookId: string; priceXaf: number; inStock: boolean };
+/**
+ * What `copiesWithStock` answers for each copy: `CopyDetails`, its book and price, and whether
+ * it is in stock; the shop's columns are null when the shop is not approved.
+ */
+export type CopyWithStock = Omit<CopyDetails, 'storeSlug' | 'storeName' | 'district'> & {
+  storeSlug: string | null;
+  storeName: string | null;
+  district: string | null;
+  bookId: string;
+  priceXaf: number;
+  inStock: boolean;
+};
 
 /**
  * The copies of the CTE `copies` (which has `listingId`), in stock or not, with the columns
  * of `CopyWithStock`: for a list the reader built (story 06-06's shelf), where a sold-out copy
- * stays and says so. `inStock` is rule P3, the same as everywhere else. Epic 03: a hidden
- * shop's copy must answer `inStock = false` here (see the seam note on `topShops`).
+ * stays and says so. `inStock` is rule P3, the same as everywhere else, and only in a shop
+ * `approvedShop()` accepts (story 03-01). A copy of a shop not approved stays (the reader's
+ * shelf row is kept, and is whole again once the shop is approved) but answers
+ * `inStock = false` and no shop: such a shop is named nowhere public, so neither its slug, nor
+ * its name, nor its district leaves this fragment (see the note on `topShops`).
  */
 export function copiesWithStock(copies: CteName): Prisma.Sql {
   return Prisma.sql`
     SELECT c."listingId", l."bookId", l."priceXaf", l."condition", l."photoUrl",
-           (${IN_STOCK}) AS "inStock", ${STORE_COLUMNS}
+           (${IN_STOCK} AND ${approvedShop()}) AS "inStock",
+           CASE WHEN ${approvedShop()} THEN s."slug" END AS "storeSlug",
+           CASE WHEN ${approvedShop()} THEN s."name" END AS "storeName",
+           CASE WHEN ${approvedShop()} THEN s."district" END AS "district"
     FROM ${copies} c
     JOIN "Listing" l ON l."id" = c."listingId"
     JOIN "Store" s ON s."id" = l."storeId"`;

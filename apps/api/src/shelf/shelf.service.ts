@@ -55,10 +55,12 @@ export class ShelfService {
    * this reader, so two requests at once cannot pass 500 together. First, the account is
    * held live (`lockActiveAccount`, before the reader's lock: the deletion takes them in that
    * same order): a deletion under way answers 401 once it commits, one that starts later
-   * waits and removes this row with the rest (`forgetReader`).
+   * waits and removes this row with the rest (`forgetReader`). A copy the catalog says no
+   * reader may reach (unknown, deleted, or of a shop not approved) is `LISTING_NOT_FOUND`.
    */
   async keep(userId: string, listingId: string): Promise<'created' | 'kept'> {
-    if ((await this.catalog.copies([listingId])).length === 0) throw listingNotFound();
+    // A copy of a shop not approved is 404 like an unknown one, kept already or not (story 03-01).
+    if (!(await this.catalog.isReachable(listingId))) throw listingNotFound();
     try {
       return await this.prisma.$transaction(async (tx) => {
         if (!(await lockActiveAccount(tx, userId))) throw accountGone();

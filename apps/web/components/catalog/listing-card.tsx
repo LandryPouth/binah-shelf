@@ -22,6 +22,9 @@ const LAYOUT = {
   tile: { link: "grid-cols-1 items-start gap-3", title: "text-lg", rowOnly: "hidden", tileOnly: "inline-block", tileFlex: "flex" },
 } as const;
 
+/** A search result, or a kept copy whose shop may be withheld (`store: null`). */
+type CardItem = Omit<SearchItem, "store"> & { store: SearchItem["store"] | null };
+
 /**
  * One copy in stock, naming its own shop and where it is (rule P5; « shop · district », story
  * 06-02). Desktop: a tile of the `Recherche` grid (cover, title, author, the place, then the
@@ -41,7 +44,8 @@ const LAYOUT = {
  * `soldOut` (a kept copy on « Mon étagère », story 06-06): the picture greyed and dimmed as on
  * board Favoris (`.out`), « Plus en stock » over it (desktop) or in place of the condition
  * (mobile); it still opens its page. `actionSpace`: the mobile row leaves room on its right for
- * a button laid over the card (the shelf's heart), which a link cannot hold.
+ * a button laid over the card (the shelf's heart), which a link cannot hold. A kept copy whose
+ * shop is no longer approved (story 03-01) comes with no shop: the card then names none.
  */
 export function ListingCard({
   item,
@@ -49,7 +53,7 @@ export function ListingCard({
   soldOut = false,
   actionSpace = false,
 }: {
-  item: SearchItem;
+  item: CardItem;
   layout?: keyof typeof LAYOUT;
   soldOut?: boolean;
   actionSpace?: boolean;
@@ -92,9 +96,11 @@ export function ListingCard({
         <p className={`truncate font-serif leading-tight text-ink ${l.title}`}>{item.book.title}</p>
         <p className="mt-0.5 truncate text-sm text-muted">{item.book.author}</p>
         {/* The place: one line on a tile, wrapping on a phone's row rather than cut. */}
-        <p data-slot="listing-place" className={`mt-0.5 text-[13px] text-ink-2 ${layout === "tile" ? "truncate" : "desktop:truncate"}`}>
-          {item.store.name} · {item.store.district}
-        </p>
+        {item.store ? (
+          <p data-slot="listing-place" className={`mt-0.5 text-[13px] text-ink-2 ${layout === "tile" ? "truncate" : "desktop:truncate"}`}>
+            {item.store.name} · {item.store.district}
+          </p>
+        ) : null}
         <p className={`mt-1.5 flex gap-1.5 ${l.rowOnly}`}>
           {soldOut ? (
             <span data-slot="sold-out-chip" className="rounded-full bg-ink px-2.5 py-0.5 text-xs text-paper">

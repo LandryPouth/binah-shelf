@@ -18,7 +18,8 @@ export class CatalogCopiesService {
 
   /**
    * The copies of `listingIds` that exist, in the order given (an unknown or deleted one is
-   * left out), each naming its own shop (rule P5), sold out or not. One statement; every id
+   * left out), each naming its own shop (rule P5), sold out or not; a copy of a shop not
+   * approved is listed with no shop and not in stock (story 03-01). One statement; every id
    * is a bound parameter. Ids are matched without regard to case (Postgres answers in lower case).
    */
   async copies(listingIds: readonly string[]): Promise<ListingCopyDto[]> {
@@ -36,12 +37,23 @@ export class CatalogCopiesService {
       return row ? [toCopy(row)] : [];
     });
   }
+
+  /**
+   * Whether `listingId` is a copy a reader may reach: it exists, in stock or sold out, and its
+   * shop is approved (story 03-01). A copy of a shop not approved answers as an unknown one, as
+   * on the book page.
+   */
+  async isReachable(listingId: string): Promise<boolean> {
+    const [copy] = await this.copies([listingId]);
+    return copy !== undefined && copy.store !== null;
+  }
 }
 
 const toCopy = (row: CopyRow): ListingCopyDto => ({
   listingId: row.listingId,
   book: { slug: row.bookSlug, title: row.title, author: row.author },
-  store: { slug: row.storeSlug, name: row.storeName, district: row.district },
+  // The three are null together: the shop is not approved (copiesWithStock).
+  store: row.storeSlug === null ? null : { slug: row.storeSlug, name: row.storeName!, district: row.district! },
   condition: row.condition,
   photoUrl: allowedPhotoUrl(row.photoUrl),
   priceXaf: row.priceXaf,
