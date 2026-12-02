@@ -1,11 +1,17 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { BookCondition, BookFormat, Rayon } from '../generated/prisma/enums.js';
 import { OTHER_COPIES_MAX } from './book-page.js';
+import { EditionLabelDto } from './edition-label.dto.js';
 import { SearchItemDto } from './search.dto.js';
 import { CopyStoreDto } from './store-summary.dto.js';
 
 /** The rail « Du même rayon »: at most this many copies. */
 export const SAME_RAYON_MAX = 8;
+
+const EDITION_LABEL = {
+  type: EditionLabelDto,
+  description: "Only when the work has more than one edition: this copy's edition, to label it",
+};
 
 /** The one copy the page shows: one shop's copy (rule P5). */
 export class ListingDto {
@@ -20,6 +26,7 @@ export class ListingDto {
     description: "The seller's photo of this copy, under the rules of `SearchItemDto.photoUrl`; null: the web draws a cover",
   })
   photoUrl: string | null;
+  @ApiPropertyOptional(EDITION_LABEL) edition?: EditionLabelDto;
 }
 
 /** Another shop's copy in stock, listed only under a sold-out copy (rule P5). */
@@ -28,6 +35,7 @@ export class OtherCopyDto {
   @ApiProperty({ type: CopyStoreDto }) store: CopyStoreDto;
   @ApiProperty({ enum: BookCondition, enumName: 'BookCondition' }) condition: BookCondition;
   @ApiProperty({ description: 'Price in whole CFA francs (XAF)', example: 4500 }) priceXaf: number;
+  @ApiPropertyOptional(EDITION_LABEL) edition?: EditionLabelDto;
 }
 
 /** The shop's copy in stock, offered when the copy shown is sold out there (rule P5: the same shop, never another). */
@@ -35,18 +43,21 @@ export class SameShopCopyDto {
   @ApiProperty({ format: 'uuid', description: '`/books/{slug}?listing={listingId}` opens this copy' }) listingId: string;
   @ApiProperty({ enum: BookCondition, enumName: 'BookCondition' }) condition: BookCondition;
   @ApiProperty({ description: 'Price in whole CFA francs (XAF)', example: 7500 }) priceXaf: number;
+  @ApiPropertyOptional(EDITION_LABEL) edition?: EditionLabelDto;
 }
 
 /**
- * What the book page may show: the book reference, the one copy it shows, and only what
- * rule P5 lets it say of other shops, counted per shop (its copies of the book added up). With
+ * What the book page may show: the work, the reference of the copy's edition (`isbn`,
+ * `publisher`, `publishedYear`, `format`, `pages`; with no copy, the work's only edition, or
+ * all null when it has several), the one copy it shows, and only what rule P5 lets it say of
+ * other shops, counted per shop (its copies of the work, every edition, added up). With
  * 2 or more in stock at the shop, neither `otherShopsCount` nor `otherCopies` is in the response.
  */
 export class BookPageDto {
   @ApiProperty({ example: 'les-impatientes' }) slug: string;
   @ApiProperty({ example: 'Les Impatientes' }) title: string;
   @ApiProperty({ example: 'Djaïli Amadou Amal' }) author: string;
-  @ApiProperty({ type: String, nullable: true }) isbn: string | null;
+  @ApiProperty({ type: String, nullable: true, description: "The copy's edition's ISBN-13, 13 digits", example: '9782708701231' }) isbn: string | null;
   @ApiProperty({ enum: Rayon, enumName: 'Rayon' }) rayon: Rayon;
   @ApiProperty({ description: 'ISO 639-1', example: 'fr' }) language: string;
   @ApiProperty({ type: String, nullable: true, example: 'Emmanuelle Collas' }) publisher: string | null;

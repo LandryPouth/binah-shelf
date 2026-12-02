@@ -60,16 +60,20 @@ type Copy = [
   priceXaf: number,
   condition: BookCondition,
   quantity: number,
+  /** Which of the work's `editions` this copy is (story 04-01); the first when left out. */
+  edition?: number,
 ];
 
-/** The reference details of board Livre, where the boards give them; nothing invented for the others. */
-type Details = {
+/** One edition of a work (story 04-01): an ISBN (hyphens allowed here, stored as its 13 digits), publisher, year, format, pages. */
+type SeedEdition = {
+  isbn?: string;
   publisher?: string;
   publishedYear?: number;
   format?: BookFormat;
   pages?: number;
-  summary?: string;
 };
+/** The reference details of board Livre, where the boards give them; nothing invented for the others. */
+type Details = Omit<SeedEdition, 'isbn'> & { summary?: string };
 type SeedBook = {
   slug: string;
   title: string;
@@ -78,6 +82,8 @@ type SeedBook = {
   rayon?: Rayon;
   language?: string;
   details?: Details;
+  /** A work with several editions; otherwise its one edition is `isbn` and `details`. */
+  editions?: SeedEdition[];
   copies: Copy[];
 };
 
@@ -151,9 +157,22 @@ const BOOKS: SeedBook[] = [
     slug: 'ville-cruelle',
     title: 'Ville cruelle',
     author: 'Eza Boto',
+    // The work with two editions (story 04-01): each copy's page names its edition.
+    editions: [
+      {
+        publisher: 'Présence Africaine',
+        format: BookFormat.POCHE,
+        publishedYear: 1971,
+      },
+      {
+        publisher: 'Éditions Africaines',
+        format: BookFormat.BROCHE,
+        publishedYear: 1954,
+      },
+    ],
     copies: [
-      ['rive-du-wouri', 3500, NEW, 2],
-      ['les-bouquins-d-essos', 2500, LIKE_NEW, 1],
+      ['rive-du-wouri', 3500, NEW, 2, 0],
+      ['les-bouquins-d-essos', 2500, LIKE_NEW, 1, 1],
     ],
   },
   {
@@ -426,6 +445,46 @@ export async function seedShop(
   return existing.id;
 }
 
+/**
+ * The work's editions, in order: the seed's i-th edition updates the work's i-th existing one
+ * (oldest first) or creates it, so a second run changes nothing. An edition the seed gives no
+ * ISBN keeps the one it already has. Answers their ids, in the seed's order.
+ */
+async function seedEditions(
+  prisma: PrismaClient,
+  bookId: string,
+  editions: SeedEdition[],
+): Promise<string[]> {
+  const existing = await prisma.bookEdition.findMany({
+    where: { bookId },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    select: { id: true },
+  });
+  const ids: string[] = [];
+  for (const [index, { isbn, ...rest }] of editions.entries()) {
+    const reference = {
+      ...rest,
+      ...(isbn === undefined ? {} : { isbn: isbn.replace(/[^0-9]/g, '') }),
+    };
+    const found = existing[index];
+    if (found)
+      await prisma.bookEdition.update({
+        where: { id: found.id },
+        data: reference,
+      });
+    ids.push(
+      found?.id ??
+        (
+          await prisma.bookEdition.create({
+            data: { bookId, ...reference },
+            select: { id: true },
+          })
+        ).id,
+    );
+  }
+  return ids;
+}
+
 async function main(): Promise<void> {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) throw new Error('DATABASE_URL is missing');
@@ -448,20 +507,28 @@ async function main(): Promise<void> {
       isbn,
       rayon = Rayon.ROMANS,
       language = 'fr',
-      details = {},
+      details: { summary, ...edition } = {},
+      editions = [{ ...edition, isbn }],
       copies: listings,
     } of BOOKS) {
-      const reference = { title, author, rayon, language, ...details };
-      // A book the seed gives no ISBN keeps the one it already has.
+      const work = { title, author, rayon, language, summary };
       const book = await prisma.book.upsert({
         where: { slug },
-        update: isbn === undefined ? reference : { ...reference, isbn },
-        create: { slug, ...reference, isbn: isbn ?? null },
+        update: work,
+        create: { slug, ...work },
       });
-      for (const [storeSlug, priceXaf, condition, quantity] of listings) {
+      const editionIds = await seedEditions(prisma, book.id, editions);
+      for (const [
+        storeSlug,
+        priceXaf,
+        condition,
+        quantity,
+        edition = 0,
+      ] of listings) {
         const storeId = storeIds.get(storeSlug);
         // A slug an account holds: the seed adds no copy to that shop.
         if (!storeId) continue;
+        const editionId = editionIds[edition]!;
         const photoUrl =
           condition === NEW
             ? null
@@ -475,12 +542,13 @@ async function main(): Promise<void> {
         if (existing)
           await prisma.listing.update({
             where: { id: existing.id },
-            data: { priceXaf, quantity, photoUrl },
+            data: { editionId, priceXaf, quantity, photoUrl },
           });
         else
           await prisma.listing.create({
             data: {
               bookId: book.id,
+              editionId,
               storeId,
               priceXaf,
               condition,

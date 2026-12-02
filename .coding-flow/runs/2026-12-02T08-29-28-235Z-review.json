@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-02T08:29:28.235Z",
+  "story": "epics/epic-04-catalogue/story-04-01-works-and-editions",
+  "ok": false,
+  "verdict": "fail",
+  "round": 1,
+  "dimensions": {
+    "architecture": "deep",
+    "tests": "deep",
+    "security": "deep",
+    "quality": "skipped",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 2,
+    "p3": 5
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-02T08:29:24.840Z",
+    "git": {
+      "commit": "a6bc0ddd2c6979081f14e624c4b219493de2aae2",
+      "shortCommit": "a6bc0dd",
+      "branch": "story-04-01-works-and-editions",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "440a83ea274194d3d59bbce4e37a2a4cb36a4374"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

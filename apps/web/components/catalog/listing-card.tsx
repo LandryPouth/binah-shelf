@@ -5,6 +5,7 @@ import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { EditionLabel } from "@/components/catalog/edition-label";
 import { listingHref } from "@/lib/search";
 
 /** `ok` is reserved to the positive status « Neuf » (tokens.md); other conditions stay neutral. */
@@ -101,6 +102,8 @@ export function ListingCard({
             {item.store.name} · {item.store.district}
           </p>
         ) : null}
+        {/* An ISBN search's copy of another edition of the work (story 04-01): which edition. */}
+        <EditionLabel edition={item.edition} className={`mt-0.5 block ${layout === "tile" ? "truncate" : "desktop:truncate"}`} />
         <p className={`mt-1.5 flex gap-1.5 ${l.rowOnly}`}>
           {soldOut ? (
             <span data-slot="sold-out-chip" className="rounded-full bg-ink px-2.5 py-0.5 text-xs text-paper">

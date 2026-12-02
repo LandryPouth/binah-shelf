@@ -9,6 +9,7 @@ import { AccountEmails } from '../../src/identity/account-emails.service.js';
 import { AccountDeletionHooks } from '../../src/identity/public/index.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import { FakeMailSender, setCookies } from './account-email-helpers.js';
+import { createWork } from '../fixtures/works.js';
 
 const PREFIX = 'deletion-hooks-';
 const READER_PASS = 'lecture8';
@@ -43,10 +44,10 @@ describe('DELETE /v1/me with AccountDeletionHooks', () => {
     await app.init();
     prisma = app.get(PrismaService);
     const store = await prisma.store.create({ data: { slug: `${PREFIX}${randomUUID().slice(0, 8)}`, name: 'Hooks e2e', district: 'Akwa' } });
-    const book = await prisma.book.create({ data: { slug: `${PREFIX}${randomUUID().slice(0, 8)}`, title: 'Ville cruelle', author: 'Eza Boto' } });
+    const book = await createWork(prisma, { slug: `${PREFIX}${randomUUID().slice(0, 8)}`, title: 'Ville cruelle', author: 'Eza Boto' });
     storeId = store.id;
     bookId = book.id;
-    listingId = (await prisma.listing.create({ data: { bookId, storeId, priceXaf: 3000, condition: 'GOOD', quantity: 1 } })).id;
+    listingId = (await prisma.listing.create({ data: { bookId, editionId: book.editionId, storeId, priceXaf: 3000, condition: 'GOOD', quantity: 1 } })).id;
   });
 
   afterAll(async () => {

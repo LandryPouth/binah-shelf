@@ -1366,5 +1366,19 @@
       "signedOut": "Votre session a expiré : reconnectez-vous.",
       "failed": "Ça n’a pas marché. Réessayez."
     }
+  },
+  "catalogEditions": {
+    "label": "Édition",
+    "formats": {
+      "BROCHE": "broché",
+      "POCHE": "poche",
+      "RELIE": "relié"
+    },
+    "isbn": "ISBN {isbn}",
+    "otherEditions": {
+      "title": "Autres éditions de ce livre",
+      "description": "Le même livre chez un autre éditeur, dans un autre format ou une autre année.",
+      "noneOfThisEdition": "Aucun exemplaire de cette édition n'est en stock pour l'instant."
+    }
   }
 }

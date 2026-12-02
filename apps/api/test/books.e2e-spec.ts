@@ -6,6 +6,7 @@ import { configureApp } from '../src/app.setup.js';
 import { BooksService } from '../src/catalog/books.service.js';
 import { HOME_MAX_AGE_S } from '../src/catalog/home.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { createWork } from './fixtures/works.js';
 
 describe('GET /v1/books/:slug', () => {
   let app: INestApplication;
@@ -61,15 +62,15 @@ describe('GET /v1/books/:slug', () => {
   it('prefers a listing with stock over an older sold-out one', async () => {
     const prisma = app.get(PrismaService);
     const slug = 'e2e-stock-choice';
-    const book = await prisma.book.create({ data: { slug, title: 'Choix du stock', author: 'Test' } });
+    const book = await createWork(prisma, { slug, title: 'Choix du stock', author: 'Test' });
     const soldOut = await prisma.store.create({ data: { slug: `${slug}-a`, name: 'Épuisée', district: 'Mvog-Ada' } });
     const inStock = await prisma.store.create({ data: { slug: `${slug}-b`, name: 'En stock', district: 'Essos' } });
     try {
       await prisma.listing.create({
-        data: { bookId: book.id, storeId: soldOut.id, priceXaf: 5000, condition: 'GOOD', quantity: 0, createdAt: new Date('2026-01-01') },
+        data: { bookId: book.id, editionId: book.editionId, storeId: soldOut.id, priceXaf: 5000, condition: 'GOOD', quantity: 0, createdAt: new Date('2026-01-01') },
       });
       await prisma.listing.create({
-        data: { bookId: book.id, storeId: inStock.id, priceXaf: 6000, condition: 'NEW', quantity: 2, createdAt: new Date('2026-02-01') },
+        data: { bookId: book.id, editionId: book.editionId, storeId: inStock.id, priceXaf: 6000, condition: 'NEW', quantity: 2, createdAt: new Date('2026-02-01') },
       });
       const res = await request(app.getHttpServer()).get(`/v1/books/${slug}`).expect(200);
       expect(res.body.listing.store.name).toBe('En stock');
@@ -96,6 +97,7 @@ describe('GET /v1/books/:slug', () => {
 
   describe('rule P5: what the page may say of other shops', () => {
     type Fixture = { slug: string; listings: Record<string, string>; stores: Record<string, string> };
+    type Edition = { publisher?: string; format?: 'BROCHE' | 'POCHE' | 'RELIE'; publishedYear?: number; isbn?: string; pages?: number };
     let created: { bookIds: string[]; storeIds: string[] };
 
     beforeEach(() => {
@@ -114,22 +116,32 @@ describe('GET /v1/books/:slug', () => {
       await prisma.store.deleteMany({ where: { id: { in: created.storeIds } } });
     });
 
-    /** A book in rayon RELIGION and its copies: `[key, shop, price, quantity]`; a shop key repeated is one shop. */
-    async function fixture(slug: string, copies: [key: string, shop: string, priceXaf: number, quantity: number][]): Promise<Fixture> {
+    /**
+     * A book in rayon RELIGION, its `editions` (one, empty, unless given) and its copies:
+     * `[key, shop, price, quantity, edition?]` (the first edition when left out); a shop key repeated is one shop.
+     */
+    async function fixture(
+      slug: string,
+      copies: [key: string, shop: string, priceXaf: number, quantity: number, edition?: string][],
+      editions: Record<string, Edition> = { only: {} },
+    ): Promise<Fixture> {
       const prisma = app.get(PrismaService);
-      const book = await prisma.book.create({ data: { slug, title: `Livre ${slug}`, author: 'Test', rayon: 'RELIGION' } });
+      const [[first, firstEdition], ...more] = Object.entries(editions) as [[string, Edition], ...[string, Edition][]];
+      const book = await createWork(prisma, { slug, title: `Livre ${slug}`, author: 'Test', rayon: 'RELIGION' }, firstEdition);
       created.bookIds.push(book.id);
+      const editionIds: Record<string, string> = { [first]: book.editionId };
+      for (const [key, data] of more) editionIds[key] = (await prisma.bookEdition.create({ data: { bookId: book.id, ...data } })).id;
       const stores: Record<string, string> = {};
       const listings: Record<string, string> = {};
       let day = 1;
-      for (const [key, shop, priceXaf, quantity] of copies) {
+      for (const [key, shop, priceXaf, quantity, edition = first] of copies) {
         if (!stores[shop]) {
           const store = await prisma.store.create({ data: { slug: `${slug}-${shop}`, name: `Boutique ${shop}`, district: 'Bastos', city: 'DOUALA' } });
           created.storeIds.push(store.id);
           stores[shop] = store.id;
         }
         const listing = await prisma.listing.create({
-          data: { bookId: book.id, storeId: stores[shop], priceXaf, condition: 'GOOD', quantity, createdAt: new Date(`2026-01-${String(day++).padStart(2, '0')}`) },
+          data: { bookId: book.id, editionId: editionIds[edition]!, storeId: stores[shop], priceXaf, condition: 'GOOD', quantity, createdAt: new Date(`2026-01-${String(day++).padStart(2, '0')}`) },
         });
         listings[key] = listing.id;
       }
@@ -137,6 +149,83 @@ describe('GET /v1/books/:slug', () => {
     }
 
     const get = (slug: string, query = '') => request(app.getHttpServer()).get(`/v1/books/${slug}${query}`).expect(200);
+
+    const PRESENCE: Edition = { publisher: 'Présence Africaine', format: 'POCHE', publishedYear: 1971, isbn: '9782708701231', pages: 219 };
+    const AFRICAINES: Edition = { publisher: 'Éditions Africaines', format: 'BROCHE', publishedYear: 1954 };
+
+    it("names the copy's edition when the work has several", async () => {
+      const f = await fixture(
+        'e2e-editions-two',
+        [['poche', 'a', 3500, 2, 'presence'], ['broche', 'b', 2500, 0, 'africaines'], ['other', 'c', 4000, 1, 'presence']],
+        { presence: PRESENCE, africaines: AFRICAINES },
+      );
+      // The reference block reads the copy's edition, and the copy is labelled with it.
+      const poche = await get(f.slug, `?listing=${f.listings.poche}`);
+      expect(poche.body).toMatchObject({ isbn: '9782708701231', publisher: 'Présence Africaine', publishedYear: 1971, format: 'POCHE', pages: 219 });
+      expect(poche.body.listing.edition).toEqual({ publisher: 'Présence Africaine', format: 'POCHE', publishedYear: 1971 });
+      const broche = await get(f.slug, `?listing=${f.listings.broche}`);
+      expect(broche.body).toMatchObject({ isbn: null, publisher: 'Éditions Africaines', publishedYear: 1954, format: 'BROCHE', pages: null });
+      expect(broche.body.listing.edition).toEqual({ publisher: 'Éditions Africaines', format: 'BROCHE', publishedYear: 1954 });
+      // Sold out at its shop: « D'autres boutiques l'ont » lists every edition's copies, each naming its edition.
+      expect(broche.body.otherCopies).toEqual([
+        expect.objectContaining({ listingId: f.listings.poche, edition: { publisher: 'Présence Africaine', format: 'POCHE', publishedYear: 1971 } }),
+        expect.objectContaining({ listingId: f.listings.other, edition: { publisher: 'Présence Africaine', format: 'POCHE', publishedYear: 1971 } }),
+      ]);
+      // A work with one edition: its reference, and no edition label anywhere.
+      const single = await fixture('e2e-editions-one', [['shown', 'a', 3000, 0], ['b', 'b', 2000, 1]], {
+        only: { ...PRESENCE, isbn: '9782070360024' },
+      });
+      const one = await get(single.slug, `?listing=${single.listings.shown}`);
+      expect(one.body).toMatchObject({ publisher: 'Présence Africaine', isbn: '9782070360024' });
+      expect(one.body.listing).not.toHaveProperty('edition');
+      expect(one.body.otherCopies[0]).not.toHaveProperty('edition');
+      expect(JSON.stringify(one.body)).not.toMatch(/editionId|"edition"/);
+    });
+
+    it('two editions that would read alike are told apart by their ISBN', async () => {
+      const f = await fixture(
+        'e2e-editions-alike',
+        [['first', 'a', 3500, 0, 'first'], ['second', 'b', 2500, 1, 'second'], ['third', 'c', 2800, 1, 'third']],
+        {
+          first: { ...PRESENCE, isbn: '9782708705550' },
+          second: { ...PRESENCE, isbn: '9782708706663', pages: 240 },
+          third: AFRICAINES,
+        },
+      );
+      const res = await get(f.slug, `?listing=${f.listings.first}`);
+      expect(res.body.listing.edition).toEqual({ publisher: 'Présence Africaine', format: 'POCHE', publishedYear: 1971, isbn: '9782708705550' });
+      const byId = Object.fromEntries((res.body.otherCopies as { listingId: string; edition: unknown }[]).map((c) => [c.listingId, c.edition]));
+      expect(byId[f.listings.second!]).toEqual({ publisher: 'Présence Africaine', format: 'POCHE', publishedYear: 1971, isbn: '9782708706663' });
+      // An edition no other reads like keeps the short label.
+      expect(byId[f.listings.third!]).toEqual({ publisher: 'Éditions Africaines', format: 'BROCHE', publishedYear: 1954 });
+    });
+
+    it('last copy counts other shops of every edition', async () => {
+      const f = await fixture(
+        'e2e-editions-last',
+        [['shown', 'a', 3500, 1, 'presence'], ['elsewhere', 'b', 2500, 1, 'africaines']],
+        { presence: PRESENCE, africaines: AFRICAINES },
+      );
+      const res = await get(f.slug, `?listing=${f.listings.shown}`);
+      expect(res.body).toMatchObject({ lastCopy: true, otherShopsCount: 1 });
+      expect(res.body).not.toHaveProperty('otherCopies');
+      // The same shop's copy of another edition counts for the shop (P5 is about the work).
+      const same = await fixture(
+        'e2e-editions-same-shop',
+        [['shown', 'a', 3500, 1, 'presence'], ['sameShop', 'a', 2500, 1, 'africaines']],
+        { presence: { publisher: 'Clé' }, africaines: { publisher: 'Pocket' } },
+      );
+      expect((await get(same.slug, `?listing=${same.listings.shown}`)).body.lastCopy).toBe(false);
+    });
+
+    it('without a copy, the reference is the only edition, or none when there are several', async () => {
+      const prisma = app.get(PrismaService);
+      const one = await createWork(prisma, { slug: 'e2e-editions-no-copy', title: 'Sans copie', author: 'Test', rayon: 'RELIGION' }, PRESENCE);
+      created.bookIds.push(one.id);
+      expect((await get(one.slug)).body).toMatchObject({ listing: null, publisher: 'Présence Africaine', format: 'POCHE' });
+      await prisma.bookEdition.create({ data: { bookId: one.id, ...AFRICAINES } });
+      expect((await get(one.slug)).body).toMatchObject({ listing: null, isbn: null, publisher: null, publishedYear: null, format: null, pages: null });
+    });
 
     it('no other shop with stock 3', async () => {
       const f = await fixture('e2e-p5-three', [['shown', 'a', 5000, 3], ['b', 'b', 4000, 2], ['c', 'c', 3000, 1]]);

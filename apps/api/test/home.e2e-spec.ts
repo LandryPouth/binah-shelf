@@ -7,6 +7,7 @@ import { weekStart } from '../src/catalog/home-week.js';
 import type { HomeDto } from '../src/catalog/home.dto.js';
 import { HomeService } from '../src/catalog/home.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { createWork } from './fixtures/works.js';
 
 /** Everything this file creates starts with this prefix and is deleted by it. */
 const PREFIX = 'e2e-home-';
@@ -43,12 +44,12 @@ describe('GET /v1/home', () => {
   it('public, in stock, one copy per book', async () => {
     const shop = await prisma.store.create({ data: { slug: `${PREFIX}rayon`, name: 'Rayon Témoin', district: 'Essos' } });
     const empty = await prisma.store.create({ data: { slug: `${PREFIX}vide`, name: 'Boutique Vide', district: 'Akwa' } });
-    const book = await prisma.book.create({ data: { slug: `${PREFIX}deux-copies`, title: 'Deux Copies Témoins', author: 'Auteur Témoin' } });
+    const book = await createWork(prisma, { slug: `${PREFIX}deux-copies`, title: 'Deux Copies Témoins', author: 'Auteur Témoin' });
     const soon = new Date(Date.now() + 60_000);
     // Two copies of one book in stock, and a newer one sold out: one item, the newest in stock.
-    await prisma.listing.create({ data: { bookId: book.id, storeId: shop.id, priceXaf: 3000, condition: 'GOOD', quantity: 1, createdAt: new Date(soon.getTime() - 2000) } });
-    const newest = await prisma.listing.create({ data: { bookId: book.id, storeId: shop.id, priceXaf: 5000, condition: 'NEW', quantity: 2, createdAt: new Date(soon.getTime() - 1000) } });
-    await prisma.listing.create({ data: { bookId: book.id, storeId: empty.id, priceXaf: 4000, condition: 'ACCEPTABLE', quantity: 0, createdAt: soon } });
+    await prisma.listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId: shop.id, priceXaf: 3000, condition: 'GOOD', quantity: 1, createdAt: new Date(soon.getTime() - 2000) } });
+    const newest = await prisma.listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId: shop.id, priceXaf: 5000, condition: 'NEW', quantity: 2, createdAt: new Date(soon.getTime() - 1000) } });
+    await prisma.listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId: empty.id, priceXaf: 4000, condition: 'ACCEPTABLE', quantity: 0, createdAt: soon } });
 
     // No cookie, no session: the home answers, and may be cached 60 s.
     const res = await request(app.getHttpServer()).get('/v1/home').expect(200);
@@ -86,14 +87,14 @@ describe('GET /v1/home', () => {
 
   it('the example is a used copy whose photo the reader may see, before a newer one whose photo is refused', async () => {
     const shop = await prisma.store.create({ data: { slug: `${PREFIX}photos`, name: 'Rayon Photos', district: 'Akwa' } });
-    const book = await prisma.book.create({ data: { slug: `${PREFIX}photos`, title: 'Livre Photo Témoin', author: 'Auteur Témoin' } });
+    const book = await createWork(prisma, { slug: `${PREFIX}photos`, title: 'Livre Photo Témoin', author: 'Auteur Témoin' });
     const soon = Date.now() + 60_000;
     const shown = await prisma.listing.create({
-      data: { bookId: book.id, storeId: shop.id, priceXaf: 3000, condition: 'GOOD', quantity: 1, photoUrl: '/seed/listings/temoin.webp', createdAt: new Date(soon - 1000) },
+      data: { bookId: book.id, editionId: book.editionId, storeId: shop.id, priceXaf: 3000, condition: 'GOOD', quantity: 1, photoUrl: '/seed/listings/temoin.webp', createdAt: new Date(soon - 1000) },
     });
     // Newer, with a photo of another Cloudinary cloud: the mapper would drop it, so it is not the example.
     await prisma.listing.create({
-      data: { bookId: book.id, storeId: shop.id, priceXaf: 2500, condition: 'ACCEPTABLE', quantity: 1, photoUrl: 'https://res.cloudinary.com/not-ours/image/upload/v1/x.jpg', createdAt: new Date(soon) },
+      data: { bookId: book.id, editionId: book.editionId, storeId: shop.id, priceXaf: 2500, condition: 'ACCEPTABLE', quantity: 1, photoUrl: 'https://res.cloudinary.com/not-ours/image/upload/v1/x.jpg', createdAt: new Date(soon) },
     });
     const { example } = await home.home();
     expect(example).toMatchObject({ listingId: shown.id, photoUrl: '/seed/listings/temoin.webp' });
@@ -187,11 +188,11 @@ describe('GET /v1/home', () => {
     /** A book in stock at each of `shops` (one copy each); `photo` gives every copy the seller's photo. */
     async function book(title: string, shops: Array<{ id: string }>, photo = false) {
       made += 1;
-      const created = await prisma.book.create({ data: { slug: `${PREFIX}mix-${made}`, title, author: 'Auteur Témoin' } });
+      const created = await createWork(prisma, { slug: `${PREFIX}mix-${made}`, title, author: 'Auteur Témoin' });
       for (const { id } of shops)
         await prisma.listing.create({
           data: {
-            bookId: created.id,
+            bookId: created.id, editionId: created.editionId,
             storeId: id,
             priceXaf: 3000,
             condition: photo ? 'GOOD' : 'NEW',
@@ -241,10 +242,10 @@ describe('GET /v1/home', () => {
 
     it('a photo the reader would not see is not preferred', async () => {
       const shops = [await shop('Boutique E'), await shop('Boutique F'), await shop('Boutique G')];
-      const foreign = await prisma.book.create({ data: { slug: `${PREFIX}mix-etranger`, title: 'Photo Étrangère', author: 'Auteur Témoin' } });
+      const foreign = await createWork(prisma, { slug: `${PREFIX}mix-etranger`, title: 'Photo Étrangère', author: 'Auteur Témoin' });
       // Another Cloudinary cloud: the database accepts it, the mapper drops it (allowedPhotoUrl).
       await prisma.listing.create({
-        data: { bookId: foreign.id, storeId: shops[0]!.id, priceXaf: 3000, condition: 'GOOD', quantity: 1, photoUrl: 'https://res.cloudinary.com/not-ours/image/upload/v1/x.jpg' },
+        data: { bookId: foreign.id, editionId: foreign.editionId, storeId: shops[0]!.id, priceXaf: 3000, condition: 'GOOD', quantity: 1, photoUrl: 'https://res.cloudinary.com/not-ours/image/upload/v1/x.jpg' },
       });
       const shown = await book('Photo Montrée', [shops[1]!], true);
       for (const [index, s] of shops.entries()) for (let i = 0; i < 3; i++) await book(`Seul ${index}-${i}`, [s]);
@@ -309,11 +310,16 @@ describe('GET /v1/home', () => {
       await prisma.$executeRaw`
         INSERT INTO "Book" ("id", "slug", "title", "author", "updatedAt")
         SELECT gen_random_uuid(), ${PREFIX} || 'masse-' || b, 'Livre ' || b, 'Auteur Témoin', now() FROM generate_series(1, 5000) b`;
+      // One edition each (story 04-01), as the migration gave every book.
       await prisma.$executeRaw`
-        INSERT INTO "Listing" ("id", "bookId", "storeId", "priceXaf", "condition", "quantity", "photoUrl", "createdAt", "updatedAt")
-        SELECT gen_random_uuid(), b."id", s."id", 3000, 'GOOD', 1,
+        INSERT INTO "BookEdition" ("id", "bookId", "updatedAt")
+        SELECT gen_random_uuid(), b."id", now() FROM "Book" b WHERE b."slug" LIKE ${PREFIX + 'masse-%'}`;
+      await prisma.$executeRaw`
+        INSERT INTO "Listing" ("id", "bookId", "editionId", "storeId", "priceXaf", "condition", "quantity", "photoUrl", "createdAt", "updatedAt")
+        SELECT gen_random_uuid(), b."id", e."id", s."id", 3000, 'GOOD', 1,
                CASE WHEN k = 0 THEN '/seed/listings/temoin.webp' END, now(), now()
         FROM "Book" b
+        JOIN "BookEdition" e ON e."bookId" = b."id"
         CROSS JOIN generate_series(0, 3) k
         JOIN "Store" s ON s."slug" = ${PREFIX} || 'masse-' || (1 + (abs(hashtext(b."slug")) + k * 13) % 50)
         WHERE b."slug" LIKE ${PREFIX + 'masse-%'}`;
@@ -346,8 +352,8 @@ describe('GET /v1/home', () => {
       const shop = await prisma.store.create({ data: { slug: `${PREFIX}semaine`, name: 'Rayon Semaine', district: 'Bastos' } });
       const ids: string[] = [];
       for (const [index, createdAt] of dates.entries()) {
-        const book = await prisma.book.create({ data: { slug: `${PREFIX}livre-${index}`, title: `Livre Témoin ${index}`, author: 'Auteur Témoin' } });
-        const listing = await prisma.listing.create({ data: { bookId: book.id, storeId: shop.id, priceXaf: 2000 + index, condition: 'GOOD', quantity: 1, createdAt } });
+        const book = await createWork(prisma, { slug: `${PREFIX}livre-${index}`, title: `Livre Témoin ${index}`, author: 'Auteur Témoin' });
+        const listing = await prisma.listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId: shop.id, priceXaf: 2000 + index, condition: 'GOOD', quantity: 1, createdAt } });
         ids.push(listing.id);
       }
       return ids;
