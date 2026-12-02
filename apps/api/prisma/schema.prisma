@@ -3,7 +3,7 @@ generator client {
   provider        = "prisma-client"
   /// Store_phone_approved_key (story 03-02): one approved shop per number.
   previewFeatures = ["partialIndexes"]
-  output   = "../src/generated/prisma"
+  output          = "../src/generated/prisma"
 }
 
 datasource db {
@@ -38,17 +38,54 @@ model Store {
 
   /// The profile of board Vendeur-inscription step 2, filled by stories 03-02 and 03-03.
   /// At most 120 characters (CHECK Store_tagline_length).
-  tagline      String?
+  tagline        String?
   /// Address and landmark, as the seller writes them.
-  address      String?
-  specialities StoreSpeciality[]  @default([])
-  activityType StoreActivityType?
+  address        String?
+  specialities   StoreSpeciality[]    @default([])
+  activityType   StoreActivityType?
   /// E.164 (CHECK Store_phone_e164): the shop's contact number, verified by WhatsApp in 03-02. Never public.
-  phone        String?
+  phone          String?
+  /// « À propos » (story 03-07): plain text, at most 1 000 characters (CHECK Store_about_length).
+  /// Written only by an approved change request.
+  about          String?
+  /// « Horaires » (story 03-07): one line, at most 120 characters (CHECK Store_hours_line).
+  hours          String?
+  changeRequests StoreChangeRequest[]
 
-  @@index([status, submittedAt])
   /// One approved shop per number (story 03-02): the last word at approval, and the PHONE_IN_USE lookup.
   @@unique([phone], map: "Store_phone_approved_key", where: raw("\"status\" = 'APPROVED'"))
+  @@index([status, submittedAt])
+}
+
+/// A change to an approved shop's profile, waiting for an admin (story 03-07): the live shop keeps
+/// its approved values until then. `proposed` holds the changed fields only. At most one PENDING
+/// per shop (index StoreChangeRequest_one_pending_key).
+model StoreChangeRequest {
+  id           String                   @id @default(uuid()) @db.Uuid
+  storeId      String                   @db.Uuid
+  store        Store                    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  /// The changed fields only, with their proposed values (`name`, `hours`…).
+  proposed     Json
+  /// « Pourquoi ce changement ? »: 10 to 500 characters (CHECK StoreChangeRequest_reason_length).
+  reason       String
+  status       StoreChangeRequestStatus @default(PENDING)
+  createdAt    DateTime                 @default(now())
+  reviewedAt   DateTime?
+  reviewedById String?                  @db.Uuid
+  reviewedBy   User?                    @relation("StoreChangeReviewer", fields: [reviewedById], references: [id], onDelete: Restrict)
+  /// The admin's reason for a refusal (10 to 500 characters).
+  reviewNote   String?
+
+  @@unique([storeId], map: "StoreChangeRequest_one_pending_key", where: raw("\"status\" = 'PENDING'"))
+  @@index([storeId, createdAt])
+  @@index([status, createdAt])
+}
+
+enum StoreChangeRequestStatus {
+  PENDING
+  APPROVED
+  REFUSED
+  CANCELLED
 }
 
 /// Where a shop stands in its review (story 03-01; refusal and changes in 03-04).
@@ -223,23 +260,24 @@ enum Role {
 /// Un compte. L'email est stocké en minuscules ; `passwordHash` est vide pour un compte
 /// ouvert par Google ou Facebook (epic 02, story 05).
 model User {
-  id                   String              @id @default(uuid()) @db.Uuid
+  id                   String               @id @default(uuid()) @db.Uuid
   name                 String
   /// Toujours en minuscules (contrainte `User_email_lower_check` de la migration).
-  email                String              @unique
+  email                String               @unique
   passwordHash         String?
   emailVerifiedAt      DateTime?
-  role                 Role                @default(READER)
-  createdAt            DateTime            @default(now())
-  updatedAt            DateTime            @updatedAt
+  role                 Role                 @default(READER)
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
   deletedAt            DateTime?
   /// Posé à chaque changement de mot de passe par lien (story 02-04) : un jeton d'accès
   /// émis avant n'est plus accepté, en plus des sessions révoquées.
   credentialsChangedAt DateTime?
   oneTimeTokens        OneTimeToken[]
   socialAccounts       SocialAccount[]
-  store                Store?              @relation("StoreOwner")
-  reviewedStores       Store[]             @relation("StoreReviewer")
+  store                Store?               @relation("StoreOwner")
+  reviewedStores       Store[]              @relation("StoreReviewer")
+  reviewedStoreChanges StoreChangeRequest[] @relation("StoreChangeReviewer")
   phoneVerifications   PhoneVerification[]
   /// Owned by the `shelf` module (story 06-06): identity never reads it.
   shelfItems           ShelfItem[]

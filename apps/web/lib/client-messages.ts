@@ -33,10 +33,15 @@ export const CLIENT_NAMESPACES = {
    * (03-02), and the shops' public words its live preview borrows (place, specialities).
    */
   onboarding: ["onboarding", "phoneCode", "stores"],
-  /** /admin: the guichet's queue, the application's detail and its decisions, and the specialities' names only (story 03-04). */
-  admin: ["adminDesk", "stores.specialities"],
+  /** /admin: the guichet's queue, the application's and the change request's detail and their decisions, and the specialities' and kinds' names only (stories 03-04, 03-07). */
+  admin: ["adminDesk", "stores.specialities", "stores.activityTypes"],
   /** /seller/*: the seller bar replaces the reader's; the « confirmez » reminder stays. */
   seller: ["app", "shell", "sellerNav", "states", "accountEmails"],
+  /**
+   * /seller « Ma vitrine » (story 03-07): its edits, the reason and the status of a request, the
+   * shops' public words it previews (place, specialities, kinds) and the application's field errors (03-03).
+   */
+  storefront: ["storefront", "stores", "onboarding.errors"],
 } as const;
 
 /**

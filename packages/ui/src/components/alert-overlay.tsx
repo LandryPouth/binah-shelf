@@ -25,6 +25,11 @@ export type AlertOverlayProps = {
   onConfirm: () => void;
   /** The confirmation deletes or leaves something: the confirm button is red. */
   destructive?: boolean;
+  /**
+   * A second way out besides the confirmation (e.g. « Abandonner » beside « Envoyer »): an
+   * outlined button between cancel and confirm; it runs and closes. Cancel still stays.
+   */
+  alternative?: { label: string; onSelect: () => void };
   className?: string;
 };
 
@@ -43,6 +48,7 @@ export function AlertOverlay({
   confirmLabel,
   onConfirm,
   destructive,
+  alternative,
   className,
 }: AlertOverlayProps) {
   const desktop = useIsDesktop();
@@ -58,15 +64,22 @@ export function AlertOverlay({
           {...(description ? {} : { "aria-describedby": undefined })}
           className={cn(
             "w-[calc(100%-44px)] gap-0 bg-surface p-6.5 shadow-dialog ring-0 data-[size=default]:max-w-[min(520px,calc(100%-44px))] data-[size=default]:sm:max-w-[min(520px,calc(100%-44px))] data-open:animate-bs-pop",
+            // Three buttons in a row need more room than two.
+            alternative && "data-[size=default]:max-w-[min(720px,calc(100%-44px))] data-[size=default]:sm:max-w-[min(720px,calc(100%-44px))]",
             className,
           )}
         >
           <AlertDialogTitle className={TITLE}>{title}</AlertDialogTitle>
           {description ? <AlertDialogDescription className={DESCRIPTION}>{description}</AlertDialogDescription> : null}
-          <div data-slot="overlay-footer" className="mt-5.5 flex justify-end gap-2.5 *:h-11.5">
+          <div data-slot="overlay-footer" className="mt-5.5 flex flex-wrap justify-end gap-2.5 *:h-11.5">
             <AlertDialogCancel variant="outline" className="px-5.5">
               {cancelLabel}
             </AlertDialogCancel>
+            {alternative ? (
+              <AlertDialogAction variant="outline" className="px-5.5" onClick={alternative.onSelect}>
+                {alternative.label}
+              </AlertDialogAction>
+            ) : null}
             <AlertDialogAction variant={confirmVariant} className="px-5.5" onClick={onConfirm}>
               {confirmLabel}
             </AlertDialogAction>
@@ -92,6 +105,17 @@ export function AlertOverlay({
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {cancelLabel}
           </Button>
+          {alternative ? (
+            <Button
+              variant="outline"
+              onClick={() => {
+                alternative.onSelect();
+                onOpenChange(false);
+              }}
+            >
+              {alternative.label}
+            </Button>
+          ) : null}
           <Button
             variant={confirmVariant}
             onClick={() => {

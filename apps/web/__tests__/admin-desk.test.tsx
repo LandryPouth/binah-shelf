@@ -36,7 +36,7 @@ const client = {
 vi.mock("@/lib/api", () => ({ visitorApi: async () => client, api: client }));
 
 const { default: AdminPage } = await import("@/app/(admin)/admin/page");
-const { approveShop, refuseShop, markCallbackDone, reasonFits } = await import("@/lib/admin-shops");
+const { approveShop, refuseShop, markCallbackDone, reasonFits, approveStoreChange, refuseStoreChange } = await import("@/lib/admin-shops");
 
 const NOW = new Date("2026-12-02T10:05:00.000Z");
 const hoursAgo = (h: number) => new Date(NOW.getTime() - h * 3_600_000).toISOString();
@@ -497,5 +497,145 @@ describe("the guichet's calls, in the browser", () => {
     expect(reasonFits("Assez long")).toBe(true);
     expect(reasonFits("x".repeat(500))).toBe(true);
     expect(reasonFits("x".repeat(501))).toBe(false);
+  });
+});
+
+/** A storefront's change request waiting 2 h (story 03-07): a new name and hours. */
+const CHANGE = {
+  id: "r-1",
+  store: { id: "st-1", slug: "page-237", name: "Page 237", city: "YAOUNDE", district: "Bastos" },
+  createdAt: hoursAgo(2),
+  fields: ["name", "hours"],
+  ownedByYou: false,
+};
+const CHANGE_DETAIL = {
+  id: "r-1",
+  status: "PENDING",
+  proposed: { name: "Page 237 bis", hours: "Lun – sam · 9 h – 19 h" },
+  reason: "Nous avons déménagé <b>rue 2</b>",
+  createdAt: hoursAgo(2),
+  reviewedAt: null,
+  reviewNote: null,
+  store: CHANGE.store,
+  ownerName: "Brice Mballa",
+  ownedByYou: false,
+  current: {
+    name: "Page 237",
+    tagline: "Librairie de quartier.",
+    about: null,
+    city: "YAOUNDE",
+    district: "Bastos",
+    address: "Rue 1.839",
+    hours: null,
+    specialities: ["JEUNESSE"],
+    activityType: "SHOP_WITH_PREMISES",
+  },
+  history: [
+    { id: "r-0", status: "REFUSED", proposed: { tagline: "x" }, reason: "Une phrase plus courte.", createdAt: hoursAgo(50), reviewedAt: hoursAgo(48), reviewNote: "Phrase trop vague." },
+  ],
+};
+
+describe("/admin: the storefronts' change requests (story 03-07)", () => {
+  function changes(items: unknown[]) {
+    answers["/v1/admin/store-change-requests"] = { status: 200, data: { items } };
+  }
+  function changeBrowser(reply: (url: string, init?: RequestInit) => Response = () => Response.json({ id: "r-1", status: "APPROVED" })) {
+    return vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = input as string;
+      if ((!init?.method || init.method === "GET") && url.startsWith("/api/v1/admin/store-change-requests/")) return Response.json(CHANGE_DETAIL);
+      return reply(url, init);
+    });
+  }
+  const openChange = async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Vérifier la modification de Page 237" }));
+    return screen.findByRole("dialog", { name: "Modification · Page 237" });
+  };
+
+  it("« Modification · <shop> » rows sit beside the applications, oldest first, and count as shops", async () => {
+    queue([BAOBAB, MAMA_ROSE], [CALLBACK]);
+    changes([CHANGE]);
+    await desk();
+    expect(screen.getByText("1 modification de vitrine attend votre validation.")).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Tout · 4" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Boutiques · 3" })).toBeInTheDocument();
+    const rows = within(document.getElementById("queue")!).getAllByRole("listitem");
+    expect(rows.map((r) => r.textContent)).toEqual([
+      expect.stringContaining("Librairie Le Baobab"),
+      expect.stringContaining("Stand Mama Rose"),
+      expect.stringContaining("Rappel demandé"),
+      expect.stringContaining("Modification · Page 237"),
+    ]);
+    expect(rows[3]).toHaveTextContent("depuis 2 h");
+    expect(rows[3]).toHaveTextContent("Change : Nom, Horaires");
+  });
+
+  it("change request diff: « ancien → nouveau » for each field, the reason as text, the shop's history", async () => {
+    queue([]);
+    changes([CHANGE]);
+    changeBrowser();
+    await desk();
+    const dialog = within(await openChange());
+    const name = await dialog.findByText("Nom");
+    expect(name.closest("[data-diff]")).toHaveTextContent("Page 237→ devient Page 237 bis");
+    expect(dialog.getByText("Horaires").closest("[data-diff]")).toHaveTextContent("(vide)→ devient Lun – sam · 9 h – 19 h");
+    expect(dialog.getByText("Nous avons déménagé <b>rue 2</b>")).toBeInTheDocument();
+    expect(document.querySelector("[role=dialog] b")).toBeNull();
+    expect(dialog.getByText(/Demandée le .* par Brice Mballa/)).toBeInTheDocument();
+    expect(dialog.getByText(/^Refusée · /)).toBeInTheDocument();
+    expect(dialog.getByText("Phrase trop vague.")).toBeInTheDocument();
+  });
+
+  it("« Valider » asks first, then writes and refreshes; « Refuser » needs a reason", async () => {
+    queue([]);
+    changes([CHANGE]);
+    const fetchSpy = changeBrowser();
+    await desk();
+    const dialog = within(await openChange());
+    await dialog.findByText("Nom");
+    fireEvent.click(screen.getByRole("button", { name: "Refuser" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Écrivez au moins 10 caractères");
+    expect(fetchSpy.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
+
+    fireEvent.click(screen.getByRole("button", { name: "Valider" }));
+    const confirm = await screen.findByRole("alertdialog", { name: "Valider la modification de Page 237 ?" });
+    fireEvent.click(within(confirm).getByRole("button", { name: "Valider" }));
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    expect(fetchSpy).toHaveBeenCalledWith("/api/v1/admin/store-change-requests/r-1/approve", expect.objectContaining({ method: "POST" }));
+    expect(toast.success).toHaveBeenCalledWith("La modification de Page 237 est en ligne.");
+  });
+
+  it("the admin's own shop: marked, no decision", async () => {
+    queue([]);
+    changes([{ ...CHANGE, ownedByYou: true }]);
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json({ ...CHANGE_DETAIL, ownedByYou: true }));
+    await desk();
+    expect(screen.getByText("Votre propre boutique : un autre admin doit traiter cette demande")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Voir la modification de Page 237" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Modification · Page 237" }));
+    await dialog.findByText("Votre propre boutique : un autre admin doit traiter cette demande.");
+    expect(screen.queryByRole("button", { name: "Valider" })).toBeNull();
+  });
+
+  it("values the rules no longer allow: said, the detail stays open to refuse it", async () => {
+    queue([]);
+    changes([CHANGE]);
+    changeBrowser(() => Response.json({ error: { code: "CHANGE_INVALID" } }, { status: 409 }));
+    await desk();
+    const dialog = within(await openChange());
+    await dialog.findByText("Nom");
+    fireEvent.click(screen.getByRole("button", { name: "Valider" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Valider" }));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("Ces valeurs ne respectent plus les règles de la vitrine : refusez la demande en expliquant pourquoi."),
+    );
+    expect(screen.getByRole("dialog", { name: "Modification · Page 237" })).toBeInTheDocument();
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("the calls map OWN_REQUEST and NOT_PENDING", async () => {
+    const refusing = (status: number, code?: string) => (async () => Response.json(code ? { error: { code } } : {}, { status })) as typeof fetch;
+    expect(await approveStoreChange("r-1", refusing(403, "OWN_REQUEST"))).toEqual({ ok: false, error: "own" });
+    expect(await approveStoreChange("r-1", refusing(409, "CHANGE_INVALID"))).toEqual({ ok: false, error: "invalid" });
+    expect(await refuseStoreChange("r-1", "Une raison assez longue.", refusing(409, "NOT_PENDING"))).toEqual({ ok: false, error: "notPending" });
   });
 });

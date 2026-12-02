@@ -6,7 +6,7 @@ import { eyebrowClass } from "@/components/home/section-head";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { visitorApi } from "@/lib/api";
 import { routes } from "@/lib/navigation";
-import { cityNames, getCallbackRequests, getPendingShops } from "@/lib/shops";
+import { cityNames, getCallbackRequests, getPendingShops, getStoreChanges } from "@/lib/shops";
 
 /** Dates of the desk read in the platform's country. */
 const TIME_ZONE = "Africa/Douala";
@@ -14,7 +14,7 @@ const TIME_ZONE = "Africa/Douala";
 /**
  * The guichet (story 03-01: the shops waiting; story 03-04: boards Admin-guichet and
  * Admin-guichet-mobile, limited to what exists — the shops to verify and the callbacks
- * requested). Everything on it comes from `@Roles('ADMIN')` routes fetched with the visitor's
+ * requested; story 03-07: the storefronts' change requests). Everything on it comes from `@Roles('ADMIN')` routes fetched with the visitor's
  * cookies: the layout's gate is UX only (RULES.md). The filter is the URL's `?kind=shops` (the
  * bar's « Boutiques »), read by the queue itself.
  */
@@ -25,6 +25,7 @@ export default async function AdminPage() {
   // Not an admin: the layout shows « réservé » in place of this page; nothing to render.
   if (pending.kind === "forbidden") return null;
   const callbacks = (await getCallbackRequests(client)) ?? [];
+  const changes = (await getStoreChanges(client)) ?? [];
   const { shops } = pending;
   const t = await getTranslations("adminDesk");
   const format = await getFormatter();
@@ -43,11 +44,13 @@ export default async function AdminPage() {
         <h1 id="desk-title" tabIndex={-1} className="mt-4 max-w-[1150px] font-serif text-[clamp(32px,4vw,54px)] leading-[1.08] font-normal text-ink">
           {isMorning(now, format) ? t.rich("brief.morning", { count: shops.length, link: queueLink }) : t.rich("brief.today", { count: shops.length, link: queueLink })}
         </h1>
+        {changes.length ? <p className="mt-4 text-muted">{t("brief.changes", { count: changes.length })}</p> : null}
         {callbacks.length ? <p className="mt-4 text-muted">{t("brief.callbacks", { count: callbacks.length })}</p> : null}
       </div>
       <ClientMessages segment="admin">
         <Desk
           shops={shops}
+          changes={changes}
           callbacks={callbacks}
           now={now.toISOString()}
           cityNames={Object.fromEntries(SHOP_RULES.cities.map((city) => [city, cityName(city)]))}

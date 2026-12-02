@@ -36,13 +36,13 @@ Decision (human, 01/12/2026): **every change after approval goes back to admin r
 
 ## Acceptance Criteria
 
-- [ ] Given an approved seller at 390 px and 1440 px, when they open `/seller`, then they see their shop as on boards Vendeur-vitrine and Vendeur-vitrine-mobile without the blocks that have no data.
-- [ ] Given a new name and hours with the reason « Nous avons déménagé », when sent, then a `PENDING` request holds only those two fields, and `/stores/<slug>` still shows the old values.
-- [ ] Given a request without a reason, with a 121-character sentence, or with no actual change, when sent, then 400; given one already pending, then 409 `CHANGE_PENDING`.
-- [ ] Given the pending request, when an admin opens it in the guichet, then they see « ancien → nouveau » for each field and the reason; « Valider » writes the values, journals before/after, and `/stores/<slug>` shows them with the same slug.
-- [ ] Given a pending request, when the admin refuses without a reason, then 400; with a reason, then `REFUSED`, the shop unchanged, the seller emailed and shown the reason on `/seller`.
-- [ ] Given seller A, when they call any `/v1/seller/store*` route, then only A's shop and requests are read or changed, whatever the body holds; a reader gets 403; a seller calling the admin review routes gets 403.
-- [ ] Given a seller with no shop, when they open `/seller`, then the full-height state leads to `/sell/onboarding`.
+- [x] Given an approved seller at 390 px and 1440 px, when they open `/seller`, then they see their shop as on boards Vendeur-vitrine and Vendeur-vitrine-mobile without the blocks that have no data.
+- [x] Given a new name and hours with the reason « Nous avons déménagé », when sent, then a `PENDING` request holds only those two fields, and `/stores/<slug>` still shows the old values.
+- [x] Given a request without a reason, with a 121-character sentence, or with no actual change, when sent, then 400; given one already pending, then 409 `CHANGE_PENDING`.
+- [x] Given the pending request, when an admin opens it in the guichet, then they see « ancien → nouveau » for each field and the reason; « Valider » writes the values, journals before/after, and `/stores/<slug>` shows them with the same slug.
+- [x] Given a pending request, when the admin refuses without a reason, then 400; with a reason, then `REFUSED`, the shop unchanged, the seller emailed and shown the reason on `/seller`.
+- [x] Given seller A, when they call any `/v1/seller/store*` route, then only A's shop and requests are read or changed, whatever the body holds; a reader gets 403; a seller calling the admin review routes gets 403.
+- [x] Given a seller with no shop, when they open `/seller`, then the full-height state leads to `/sell/onboarding`.
 
 ## Edge Cases
 
