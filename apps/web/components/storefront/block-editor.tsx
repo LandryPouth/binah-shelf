@@ -1,0 +1,294 @@
+"use client";
+
+import { SHOP_RULES, STORE_CHANGE_RULES, type ShopActivityType, type ShopSpeciality, type StoreChangeField } from "@binah/shared";
+import { Button } from "@binah/ui/components/button";
+import { Overlay } from "@binah/ui/components/overlay";
+import { Textarea } from "@binah/ui/components/textarea";
+import { ToggleGroup, ToggleGroupItem } from "@binah/ui/components/toggle-group";
+import { useIsDesktop } from "@binah/ui/hooks/use-is-desktop";
+import { useTranslations } from "next-intl";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { TextField } from "@/components/auth/fields";
+import { checkValues, type StorefrontError, type StorefrontValues } from "@/lib/seller-store";
+
+/** What one tap on the storefront edits: one field, or the place with the kind of shop. */
+export type Block = "name" | "tagline" | "place" | "about" | "specialities" | "address" | "hours";
+
+export const BLOCK_FIELDS: Record<Block, StoreChangeField[]> = {
+  name: ["name"],
+  tagline: ["tagline"],
+  place: ["city", "district", "activityType"],
+  about: ["about"],
+  specialities: ["specialities"],
+  address: ["address"],
+  hours: ["hours"],
+};
+
+/** A chip of the board (`.chip`, `.chip.on`): outlined, ink when chosen. */
+const chipClass =
+  "h-11 rounded-full border-line bg-surface px-4 text-[14px] font-medium text-ink-2 data-[state=on]:border-ink data-[state=on]:bg-ink data-[state=on]:text-paper data-[state=on]:hover:bg-ink data-[state=on]:hover:text-paper";
+const STOREFRONT_ERRORS: readonly string[] = ["aboutLong", "aboutHidden", "hoursLong", "hoursHidden"];
+
+/**
+ * An element of the storefront the seller may change (board Vendeur-vitrine: the dashed
+ * outline). « Modifier » opens its editor: in place on a desktop, in the shared Overlay (a bottom
+ * drawer) on a phone. Read-only while a request waits.
+ */
+export function Editable({
+  editLabel,
+  disabled,
+  changed,
+  onOpen,
+  children,
+  className,
+}: {
+  editLabel: string;
+  disabled: boolean;
+  changed: boolean;
+  onOpen: () => void;
+  children: ReactNode;
+  className?: string;
+}) {
+  const t = useTranslations("storefront.edit");
+  if (disabled) return <div className={className}>{children}</div>;
+  return (
+    <div
+      data-editable
+      className={`group/edit relative rounded-check outline-[1.5px] outline-offset-[6px] outline-accent/55 outline-dashed ${className ?? ""}`}
+    >
+      {children}
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <Button type="button" variant="outline" className="glass h-8 rounded-full px-3 text-[12px] font-semibold" aria-label={editLabel} onClick={onOpen}>
+          ✎ {t("modify")}
+        </Button>
+        {changed ? <span className="text-[12.5px] font-medium text-accent-strong">{t("changed")}</span> : null}
+      </div>
+    </div>
+  );
+}
+
+/** The fields of `block`, edited on a copy; « Appliquer » checks them and hands them back. */
+export function BlockEditor({
+  block,
+  values,
+  cityNames,
+  onApply,
+  onClose,
+}: {
+  block: Block;
+  values: StorefrontValues;
+  cityNames: Record<string, string>;
+  onApply: (next: StorefrontValues) => void;
+  onClose: () => void;
+}) {
+  const t = useTranslations("storefront");
+  const desktop = useIsDesktop();
+  const heading = block === "place" ? t("edit.placeTitle") : t(`fields.${block}`);
+  const [draft, setDraft] = useState(values);
+  const [errors, setErrors] = useState<Partial<Record<StoreChangeField, StorefrontError>>>({});
+  const id = useId();
+  const first = useRef<HTMLDivElement>(null);
+
+  // In place: focus the first field when it opens.
+  useEffect(() => {
+    if (desktop) first.current?.querySelector<HTMLElement>("input, textarea, button")?.focus();
+  }, [desktop]);
+
+  function apply() {
+    const found = checkValues(draft);
+    const own = Object.fromEntries(BLOCK_FIELDS[block].flatMap((field) => (found[field] ? [[field, found[field]]] : [])));
+    setErrors(own);
+    if (Object.keys(own).length) return;
+    onApply(draft);
+  }
+
+  const fields = (
+    <div ref={first} className="flex flex-col gap-5">
+      <Fields block={block} id={id} draft={draft} errors={errors} cityNames={cityNames} onChange={(patch) => setDraft((d) => ({ ...d, ...patch }))} />
+    </div>
+  );
+  const actions = (
+    <>
+      <Button type="button" variant="outline" className="h-11 px-4 text-[14px]" onClick={onClose}>
+        {t("edit.cancel")}
+      </Button>
+      <Button type="button" variant="ink" className="h-11 px-4 text-[14px]" onClick={apply}>
+        {t("edit.apply")}
+      </Button>
+    </>
+  );
+
+  if (!desktop)
+    return (
+      <Overlay open onOpenChange={(open) => !open && onClose()} title={heading} closeLabel={t("edit.close")} footer={actions}>
+        {fields}
+      </Overlay>
+    );
+  return (
+    <fieldset aria-label={heading} className="glass-panel mt-3 flex max-w-[620px] min-w-0 flex-col gap-5 rounded-tile p-5 text-left">
+      {fields}
+      <div className="flex flex-wrap justify-end gap-2.5">{actions}</div>
+    </fieldset>
+  );
+}
+
+function Fields({
+  block,
+  id,
+  draft,
+  errors,
+  cityNames,
+  onChange,
+}: {
+  block: Block;
+  id: string;
+  draft: StorefrontValues;
+  errors: Partial<Record<StoreChangeField, StorefrontError>>;
+  cityNames: Record<string, string>;
+  onChange: (patch: Partial<StorefrontValues>) => void;
+}) {
+  const t = useTranslations("storefront");
+  const onboarding = useTranslations("onboarding");
+  const stores = useTranslations("stores");
+  const errorId = (field: StoreChangeField) => `${id}-${field}-error`;
+  const error = (field: StoreChangeField) => {
+    const key = errors[field];
+    if (!key) return null;
+    return (
+      <p id={errorId(field)} role="alert" className="mt-1.5 text-[13px] text-danger">
+        {STOREFRONT_ERRORS.includes(key) ? t(`errors.${key as "aboutLong"}`) : onboarding(`errors.${key as "nameMissing"}`)}
+      </p>
+    );
+  };
+  const count = (value: string, max: number) => (
+    <span aria-live="polite" className="mt-1.5 block text-[12px] text-muted">
+      {t("edit.count", { count: value.length, max })}
+    </span>
+  );
+  const text = (field: "name" | "tagline" | "district" | "address" | "hours", max: number, extra?: ReactNode) => (
+    <TextField
+      id={`${id}-${field}`}
+      name={field}
+      label={t(`fields.${field}`)}
+      value={draft[field]}
+      onChange={(event) => onChange({ [field]: event.target.value })}
+      maxLength={max}
+      invalid={Boolean(errors[field])}
+      describedBy={errorId(field)}
+      autoComplete="off"
+    >
+      {extra}
+      {error(field)}
+    </TextField>
+  );
+
+  switch (block) {
+    case "name":
+      return text("name", SHOP_RULES.nameMax);
+    case "tagline":
+      return text("tagline", SHOP_RULES.taglineMax, count(draft.tagline, SHOP_RULES.taglineMax));
+    case "address":
+      return text("address", SHOP_RULES.addressMax);
+    case "hours":
+      return text(
+        "hours",
+        STORE_CHANGE_RULES.hoursMax,
+        <>
+          <span className="mt-1.5 block text-[12.5px] text-muted">{t("edit.hoursHint")}</span>
+          {count(draft.hours, STORE_CHANGE_RULES.hoursMax)}
+        </>,
+      );
+    case "about":
+      return (
+        <div>
+          <label htmlFor={`${id}-about`} className="text-[13px] text-ink-2">
+            {t("fields.about")}
+          </label>
+          <Textarea
+            id={`${id}-about`}
+            value={draft.about}
+            rows={6}
+            maxLength={STORE_CHANGE_RULES.aboutMax}
+            aria-invalid={errors.about ? true : undefined}
+            aria-describedby={`${id}-about-hint${errors.about ? ` ${errorId("about")}` : ""}`}
+            onChange={(event) => onChange({ about: event.target.value })}
+            className="mt-2 min-h-36 rounded-field border-line bg-surface px-3.5 py-3 text-[15px] text-ink"
+          />
+          <span id={`${id}-about-hint`} className="mt-1.5 block text-[12.5px] text-muted">
+            {t("edit.aboutHint")}
+          </span>
+          {count(draft.about, STORE_CHANGE_RULES.aboutMax)}
+          {error("about")}
+        </div>
+      );
+    case "specialities":
+      return (
+        <fieldset>
+          <legend id={`${id}-specialities`} className="mb-2 text-[13px] text-ink-2">
+            {t("fields.specialities")}
+          </legend>
+          <ToggleGroup
+            type="multiple"
+            value={draft.specialities}
+            onValueChange={(chosen) => onChange({ specialities: SHOP_RULES.specialities.filter((s) => chosen.includes(s)) as ShopSpeciality[] })}
+            spacing={2}
+            aria-labelledby={`${id}-specialities`}
+            className="flex-wrap"
+          >
+            {SHOP_RULES.specialities.map((speciality) => (
+              <ToggleGroupItem key={speciality} value={speciality} variant="outline" className={chipClass}>
+                {stores(`specialities.${speciality}`)}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+          {error("specialities")}
+        </fieldset>
+      );
+    case "place":
+      return (
+        <>
+          <fieldset>
+            <legend id={`${id}-city`} className="mb-2 text-[13px] text-ink-2">
+              {t("fields.city")}
+            </legend>
+            <ToggleGroup
+              type="single"
+              value={draft.city}
+              onValueChange={(city) => city && onChange({ city })}
+              spacing={2}
+              aria-labelledby={`${id}-city`}
+              className="flex-wrap"
+            >
+              {SHOP_RULES.cities.map((city) => (
+                <ToggleGroupItem key={city} value={city} variant="outline" className={chipClass}>
+                  {cityNames[city] ?? city}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+            {error("city")}
+          </fieldset>
+          {text("district", SHOP_RULES.districtMax)}
+          <fieldset>
+            <legend id={`${id}-activity`} className="mb-2 text-[13px] text-ink-2">
+              {t("fields.activityType")}
+            </legend>
+            <ToggleGroup
+              type="single"
+              value={draft.activityType ?? ""}
+              onValueChange={(type) => type && onChange({ activityType: type as ShopActivityType })}
+              spacing={2}
+              aria-labelledby={`${id}-activity`}
+              className="flex-wrap"
+            >
+              {SHOP_RULES.activityTypes.map((type) => (
+                <ToggleGroupItem key={type} value={type} variant="outline" className={chipClass}>
+                  {stores(`activityTypes.${type}`)}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+            {error("activityType")}
+          </fieldset>
+        </>
+      );
+  }
+}

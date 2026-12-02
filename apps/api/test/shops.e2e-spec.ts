@@ -404,6 +404,9 @@ describe('shops (story 03-01): apply, approve, publish', () => {
       address: PROFILE.address,
       specialities: PROFILE.specialities,
       activityType: PROFILE.activityType,
+      // Story 03-07: « À propos » and the hours, empty until a change request is approved.
+      about: null,
+      hours: null,
       since: expect.stringMatching(/^\d{4}-\d{2}-01$/),
       inStock: 1,
       usedInStock: 1,

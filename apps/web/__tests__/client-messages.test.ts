@@ -35,10 +35,17 @@ describe("messages sent to the browser", () => {
     expect(Object.keys(onboarding).sort()).toEqual(["onboarding", "phoneCode", "stores"]);
   });
 
+  it("« Ma vitrine » gets its own copy, the shops' words and only the application's field errors (story 03-07)", () => {
+    const storefront = pickMessages(messages, CLIENT_NAMESPACES.storefront);
+    expect(Object.keys(storefront).sort()).toEqual(["onboarding", "storefront", "stores"]);
+    expect(storefront.onboarding).toEqual({ errors: messages.onboarding.errors });
+    expect(storefront).not.toHaveProperty("adminDesk");
+  });
+
   it("/admin gets the guichet's copy and only the specialities' names of the shops' words (story 03-04)", () => {
     const admin = pickMessages(messages, CLIENT_NAMESPACES.admin);
     expect(Object.keys(admin).sort()).toEqual(["adminDesk", "stores"]);
-    expect(admin.stores).toEqual({ specialities: messages.stores.specialities });
+    expect(admin.stores).toEqual({ specialities: messages.stores.specialities, activityTypes: messages.stores.activityTypes });
   });
 
   it("a group or a part missing from the messages is left out, not sent as undefined", () => {

@@ -87,6 +87,8 @@ const STORE: PublicStore = {
   district: "Bastos",
   tagline: "Littérature africaine, jeunesse et nouveautés, à Bastos depuis 2016.",
   address: "Rue 1.839, en face de la pharmacie",
+  about: null,
+  hours: null,
   specialities: ["LITTERATURE_AFRICAINE"],
   activityType: "SHOP_WITH_PREMISES",
   since: "2026-11-01",
@@ -267,7 +269,7 @@ describe("/stores/[slug]", () => {
     expect(screen.getByText("dont 6 d’occasion")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "À propos" }).parentElement).toHaveTextContent(STORE.tagline!);
     expect(screen.getByRole("heading", { name: "Retrait à la boutique" }).parentElement).toHaveTextContent(STORE.address!);
-    // Not shown for lack of data: follow and clips (Phase 2), delivery and prices (epic 07), hours (03-07).
+    // Not shown for lack of data: follow and clips (Phase 2), delivery and prices (epic 07), hours (03-07: none written yet).
     expect(screen.queryByText(/Suivre|clips|Livraison|Préparation|Horaires|Lun – Ven/)).toBeNull();
 
     // The shop's copies come from the search with its filter: 20 of the first 24, then 5 more.
@@ -300,6 +302,19 @@ describe("/stores/[slug]", () => {
     expect(await screen.findByText("Aucun livre de la boutique ne correspond à « zzz ».")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Effacer la recherche" }));
     await waitFor(() => expect(grid().getAllByRole("link")).toHaveLength(20));
+  });
+
+  it("« À propos » and « Horaires » once an approved change wrote them (story 03-07), as text", async () => {
+    const about = "<b>Page 237</b> est une petite librairie de Bastos.\n\nOuverte en 2016.";
+    answers["/v1/stores/{slug}"] = { status: 200, data: { ...STORE, about, hours: "Lun – sam · 9 h – 19 h · dimanche fermé" } };
+    renderWithIntl(await StorePage(params("page-237")));
+    const aboutBlock = screen.getByRole("heading", { name: "À propos" }).parentElement!;
+    expect(aboutBlock).toHaveTextContent("<b>Page 237</b> est une petite librairie de Bastos.");
+    expect(aboutBlock).not.toHaveTextContent(STORE.tagline!);
+    expect(aboutBlock.querySelector("b")).toBeNull();
+    const pickup = screen.getByRole("heading", { name: "Retrait à la boutique" }).parentElement!;
+    expect(pickup).toHaveTextContent(STORE.address!);
+    expect(pickup).toHaveTextContent("HorairesLun – sam · 9 h – 19 h · dimanche fermé");
   });
 
   it("60 copies: 20 shown, then « Afficher 20 livres de plus » while 20 or more remain", async () => {

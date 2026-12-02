@@ -73,3 +73,36 @@ export function shopChecksFor(activityType: ShopActivityType | null): ShopCheck[
   if (activityType === 'MARKET_STAND') return ['IDENTITY', 'STAND_PHOTO'];
   return ['IDENTITY'];
 }
+
+/**
+ * A change to an approved shop (story 03-07): the fields a change request may hold, in the
+ * storefront's order, and the bounds of the two texts the storefront adds. The other fields keep
+ * `SHOP_RULES`; the reason follows `SHOP_REVIEW_RULES`. The slug never changes. The API enforces
+ * them (`apps/api/src/shops/store-change.rules.ts`; shop-rules.spec.ts checks they agree).
+ */
+export const STORE_CHANGE_RULES = {
+  fields: ['name', 'tagline', 'about', 'city', 'district', 'address', 'hours', 'specialities', 'activityType'],
+  /** « À propos »: plain text, paragraphs kept, at most this many characters; may be cleared. */
+  aboutMax: 1000,
+  /** « Horaires »: one line (« Lun – sam · 9 h – 19 h · dimanche fermé »), at most this many characters; may be cleared. */
+  hoursMax: 120,
+} as const;
+
+export type StoreChangeField = (typeof STORE_CHANGE_RULES.fields)[number];
+
+/**
+ * « À propos » as it is kept: line ends as `\n`, spaces and tabs inside a line collapsed, each line
+ * trimmed, at most one empty line between paragraphs, the whole trimmed.
+ */
+export function tidyAbout(value: string): string {
+  return value
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map((line) => line.replace(/[ \t\f\v\u00a0]+/g, ' ').trim())
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+/** In « À propos », a control or format character other than the line break: refused. */
+export const STORE_ABOUT_FORBIDDEN = /(?!\n)[\p{Cc}\p{Cf}]/u;

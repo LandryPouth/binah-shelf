@@ -39,6 +39,13 @@ Validation focus:
 - **A request holds only the changed fields**: the diff the admin reads is the request itself; a field changed meanwhile by an earlier approval is compared at review time.
 - **The slug never changes**, even when the name does: shared links and the search index stay valid.
 - **Hours as one line of text** (human, 01/12/2026).
+- **An unapproved shop is no storefront** (human, 02/12/2026): `GET /v1/seller/store` answers 404 `NO_STORE` unless the session's user owns an APPROVED shop, so `/seller` shows « Vous n'avez pas encore de boutique » → `/sell/onboarding`, where an application under review shows where it stands. One place: `StoreChangeRequestsService.ownShop` (`status: 'APPROVED'`).
+- **The leave guard catches in-app links only** (human, 02/12/2026): no `beforeunload` (it would show the browser's own dialog: no native browser components). A closed tab or the back button lose unsent edits. One place: `apps/web/components/storefront/use-leave-guard.ts`; it asks in the shared Overlay (bottom drawer on a phone, dialog on desktop): « Abandonner les changements » or « Envoyer pour validation », closing it stays.
+- **A request holds the diff, computed twice**: at sending (only fields that differ from live, else 400 `NO_CHANGE`) and at approval against the live values read then (a value already live is skipped; the journal line `SHOP_PROFILE_CHANGED` holds exactly what was written, before/after). A refusal is journaled too (`SHOP_PROFILE_CHANGE_REFUSED`).
+- **One module, two spaces**: `StoreChangeRequestsModule` (shops/public, no controller) is imported by `SellerModule` (`seller/store.controller.ts`) and `AdminModule` (`admin/store-change-requests.controller.ts`), so each route sits under its space's `@Roles` (roles-coverage.spec.ts).
+- **Concurrency**: one PENDING per shop by a partial unique index (two sends at once: 201 + 409 `CHANGE_PENDING`); every decision and the seller's cancel are updates conditional on PENDING (the loser gets 409 `NOT_PENDING`, or 404 `NO_PENDING_CHANGE` for the cancel).
+- **A deleted account's pending request is cancelled** in the deletion's transaction (02-06's `AccountDeletionHooks`).
+- **« À propos » keeps paragraphs**: line breaks kept (`tidyAbout`, shared), other control/format characters refused; shown with `white-space: pre-line`, as text. On `/stores/<slug>`, « À propos » shows `about`, else the tagline as before.
 
 ## Test Plan
 
@@ -53,10 +60,10 @@ Validation focus:
 | 1 | storefront from the boards | `apps/web/__tests__/storefront.test.tsx::shows the shop without data-less blocks`; `cdt` |
 | 2 | request keeps live values | `apps/api/test/store-change-requests.e2e-spec.ts::a pending request changes nothing public` |
 | 3 | request rules | `apps/api/test/store-change-requests.e2e-spec.ts::reason, length, no change, one pending` |
-| 4 | admin diff and validate | `apps/api/test/store-change-requests.e2e-spec.ts::approval writes the diff and journals it`; `apps/web/__tests__/admin-desk.test.tsx::change request diff` |
+| 4 | admin diff and validate | `apps/api/test/store-change-requests.e2e-spec.ts::approval writes the diff and journals it`; `apps/web/__tests__/admin-desk.test.tsx::change request diff: « ancien → nouveau » for each field, the reason as text, the shop's history` |
 | 5 | refuse with reason | `apps/api/test/store-change-requests.e2e-spec.ts::refusal needs a reason and leaves the shop` |
 | 6 | ownership and roles | `apps/api/test/store-change-requests.e2e-spec.ts::own shop only, roles enforced` |
-| 7 | no shop | `apps/web/__tests__/storefront.test.tsx::seller without a shop` |
+| 7 | no shop | `apps/web/__tests__/storefront.test.tsx::seller without a shop: the full-height state leads to « Ouvrir ma boutique »` |
 
 ## Commands
 

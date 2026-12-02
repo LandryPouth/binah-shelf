@@ -32,11 +32,14 @@ const LIST_FIELDS = [
   'specialities',
   'tagline',
 ];
+// Story 03-07 adds exactly « À propos » and « Horaires », live values only.
 const PAGE_FIELDS = [
+  'about',
   'activityType',
   'address',
   'city',
   'district',
+  'hours',
   'inStock',
   'name',
   'since',
@@ -285,6 +288,8 @@ describe("public shops (story 03-05): the list and a shop's page", () => {
         district: 'Bastos',
         tagline: 'Des classiques et des occasions.',
         address: 'Rue 1.839, face à la pharmacie',
+        about: null,
+        hours: null,
         specialities: [MINE],
         activityType: 'SHOP_WITH_PREMISES',
         since: '2026-11-01',
