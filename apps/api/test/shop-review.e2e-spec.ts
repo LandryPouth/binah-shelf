@@ -298,6 +298,19 @@ describe('the guichet (story 03-04): refuse, ask for a change, checks, callbacks
     expect(sent[0]!.text).toContain('Vue sur place, bienvenue.');
   });
 
+  it('a reason or note over 500 characters counted as the database counts it (code points) is 400', async () => {
+    // 251 characters for validator.js `isLength` (it skips a U+FE0F after a character), 502 for
+    // Postgres `char_length`: the 500 of `SHOP_REVIEW_RULES`, counted like 03-07's review notes.
+    const long = 'a\uFE0F'.repeat(251);
+    const owner = await account('len');
+    const admin = await account('len-desk', 'ADMIN');
+    const id = await pending(owner, 'Longue');
+    expect((await approve(id, admin.cookie, { note: long }).expect(400)).body.error.code).toBe('VALIDATION_FAILED');
+    expect((await refuse(id, admin.cookie, long).expect(400)).body.error.code).toBe('VALIDATION_FAILED');
+    expect((await askChanges(id, admin.cookie, long).expect(400)).body.error.code).toBe('VALIDATION_FAILED');
+    expect(await status(id)).toBe('PENDING');
+  });
+
   it('a seed shop (no owner) is no application: 404 on the detail, a decision and a tick', async () => {
     const admin = await account('seed-desk', 'ADMIN');
     const seed = await prisma.store.findFirstOrThrow({ where: { ownerId: null }, select: { id: true, status: true } });
