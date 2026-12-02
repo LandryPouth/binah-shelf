@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatXaf, xafDigits } from './money.ts';
+import { COMMISSION_RATE_PERCENT, commissionXaf, formatXaf, xafDigits } from './money.ts';
 
 const NNBSP = '\u202F';
 
@@ -33,5 +33,17 @@ describe('xafDigits', () => {
     expect(xafDigits(950)).toBe('950');
     expect(xafDigits(1250000)).toBe('1\u202F250\u202F000');
     expect(() => xafDigits(1.5)).toThrow(RangeError);
+  });
+});
+
+describe('commissionXaf (rule A1)', () => {
+  it('takes 10 % at launch: 7 500 F gives 750 F', () => {
+    expect(COMMISSION_RATE_PERCENT).toBe(10);
+    expect(commissionXaf(7500)).toBe(750);
+  });
+
+  it('follows another rate and rounds to whole francs', () => {
+    expect(commissionXaf(7500, 5)).toBe(375);
+    expect(commissionXaf(2550, 7)).toBe(179);
   });
 });

@@ -6,6 +6,7 @@ import { HomeController } from './home.controller.js';
 import { HomeService } from './home.service.js';
 import { SearchController } from './search.controller.js';
 import { SearchService } from './search.service.js';
+import { ShopStockModule } from './shop-stock.service.js';
 
 /**
  * Books, and for now the listings and stores that sell them (split out in epics 03–04). The
@@ -14,6 +15,8 @@ import { SearchService } from './search.service.js';
  * modules may use (the shelf of story 06-06 reads its copies through it).
  */
 @Module({
+  // The shops' stock for the public shop pages (story 03-05), provided to every module.
+  imports: [ShopStockModule],
   controllers: [BooksController, SearchController, HomeController],
   providers: [BooksService, SearchService, HomeService, CatalogCopiesService],
   exports: [CatalogCopiesService],

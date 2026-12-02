@@ -26,6 +26,10 @@ export type ShopApplication = components['schemas']['ShopApplicationDto'];
 export type ReviewedShop = components['schemas']['ReviewedShopDto'];
 /** What a visitor sees of an approved shop (`/v1/stores/{slug}`). */
 export type PublicStore = components['schemas']['PublicStoreDto'];
+export type PublicStoreList = components['schemas']['PublicStoreListDto'];
+export type PublicStoreListItem = components['schemas']['PublicStoreListItemDto'];
+export type StoreSpeciality = components['schemas']['StoreSpeciality'];
+export type StockCondition = components['schemas']['StockCondition'];
 export type City = components['schemas']['City'];
 /** The one error shape of the API: `{ error: { code, message, details?, requestId } }`. */
 export type ApiErrorBody = components['schemas']['ApiErrorDto'];

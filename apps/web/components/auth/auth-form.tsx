@@ -130,7 +130,7 @@ export function AuthForm({
             privacy: (chunks) => <Link href={routes.help} className="text-ink underline underline-offset-2 hover:text-accent-strong">{chunks}</Link>,
           })}{" "}
           {t("signup.sell")}{" "}
-          <Link href={routes.seller} className="text-ink underline underline-offset-2 hover:text-accent-strong">
+          <Link href={routes.sell} className="text-ink underline underline-offset-2 hover:text-accent-strong">
             {t("signup.sellAction")}
           </Link>
         </p>

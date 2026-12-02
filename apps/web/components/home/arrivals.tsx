@@ -38,7 +38,7 @@ export function Arrivals({ arrivals }: { arrivals: HomeData["arrivals"] | null }
           label={t("empty.label")}
           title={<span id="arrivages">{t("empty.title")}</span>}
           description={t("empty.description")}
-          actions={[{ href: routes.seller, label: t("empty.action"), variant: "accent" }]}
+          actions={[{ href: routes.sell, label: t("empty.action"), variant: "accent" }]}
         />
       ) : (
         <>
@@ -107,7 +107,7 @@ function BookshopsTile() {
         <p className="font-serif text-lg leading-tight text-ink desktop:text-[28px]">{t("title")}</p>
         <p className="mt-1.5 hidden text-sm text-muted desktop:block">{t("body")}</p>
         <Link
-          href={routes.seller}
+          href={routes.sell}
           className={buttonVariants({ variant: "ink", className: "mt-3 h-11 px-4 text-[13.5px] no-underline desktop:mt-5 desktop:h-[46px] desktop:px-[22px] desktop:text-[14.5px]" })}
         >
           {t("action")}

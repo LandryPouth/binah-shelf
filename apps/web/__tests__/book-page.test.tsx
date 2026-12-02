@@ -268,8 +268,8 @@ describe("/books/[slug]", () => {
     expect(within(drawer).getByText("Bastos, Yaoundé")).toBeInTheDocument();
     // No shop type before shops have one (epic 03): never « Librairie » for every shop.
     expect(within(drawer).queryByText(/Librairie/)).toBeNull();
-    // No link to the shop's page before it exists (story 03-05): never a link to a 404.
-    expect(screen.queryByText("Voir la vitrine")).toBeNull();
+    // « Voir la vitrine » opens the shop's page (story 03-05; hidden by 06-03 until it existed).
+    expect(within(drawer).getByRole("link", { name: "Voir la vitrine" })).toHaveAttribute("href", "/stores/page-237");
     view.unmount();
 
     // The row is a button: its name is a short teaser, never the whole summary.
@@ -284,6 +284,9 @@ describe("/books/[slug]", () => {
 
   it("the desktop shows the same content on the page", async () => {
     await renderPage(seeded);
+    // « Vendu par » names the shop and opens its page (story 03-05, board Livre).
+    const seller = document.querySelector("[data-slot=seller]")! as HTMLElement;
+    expect(within(seller).getByRole("link", { name: "Page 237" })).toHaveAttribute("href", "/stores/page-237");
     const details = document.querySelector("[data-slot=book-details]")! as HTMLElement;
     expect(within(details).getByText("Éditeur")).toBeInTheDocument();
     expect(within(details).getByText("240")).toBeInTheDocument();

@@ -215,7 +215,7 @@ function InviteSpine({ index }: { index: number }) {
   return (
     <li className={drop} style={dropDelay(index)}>
       <Link
-        href={routes.seller}
+        href={routes.sell}
         data-slot="shelf-invite"
         className={cn(
           "group relative flex items-center justify-center rounded-t-cover border-[1.5px] border-dashed border-ink bg-paper px-1 py-3 text-ink-2 no-underline",

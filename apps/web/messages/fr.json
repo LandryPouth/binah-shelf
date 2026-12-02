@@ -544,7 +544,7 @@
       "eyebrow": "Libraires, bouquinistes, revendeurs",
       "title": "Ouvrez votre boutique en une après-midi.",
       "free": "Publication gratuite, sans abonnement pendant le lancement.",
-      "commission": "10 % de commission, seulement sur les livres remis.",
+      "commission": "{rate} % de commission, seulement sur les livres remis.",
       "control": "Vos photos, vos prix, votre stock. Vous gardez la main.",
       "action": "Ouvrir ma boutique"
     },
@@ -920,6 +920,161 @@
   },
   "stores": {
     "label": "Librairie",
-    "place": "{district}, {city}"
+    "place": "{district}, {city}",
+    "list": {
+      "metaTitle": "Les libraires",
+      "metaDescription": "Les librairies et bouquinistes vérifiés de Binah Shelf, à Yaoundé et Douala : leur stock, leurs spécialités.",
+      "eyebrow": "{count, plural, =0 {Aucune boutique vérifiée} one {# boutique vérifiée} other {# boutiques vérifiées}}",
+      "eyebrowIn": "{count, plural, =0 {Aucune boutique vérifiée} one {# boutique vérifiée} other {# boutiques vérifiées}} à {city}",
+      "title": "Les libraires",
+      "lead": "Des librairies de quartier, des bouquinistes du marché, des revendeurs spécialisés. Chacun gère son stock et prépare ses colis.",
+      "filters": "Filtrer les boutiques",
+      "all": "Toutes",
+      "city": "{city} · {count}",
+      "chips": {
+        "NEW": "Neuf",
+        "USED": "Occasion",
+        "SCOLAIRE": "Scolaire"
+      },
+      "count": "{count, plural, =0 {Pas encore de livres} one {# livre} other {# livres}}",
+      "verified": "Boutique vérifiée",
+      "results": "Les boutiques",
+      "none": {
+        "label": "Libraires",
+        "title": "Aucune boutique ici pour l’instant.",
+        "description": "Aucune boutique vérifiée ne correspond à ces filtres.",
+        "action": "Voir toutes les boutiques"
+      },
+      "call": {
+        "title": "Vous tenez une librairie ou un stand ?",
+        "body": "Ouvrez votre boutique sur Binah Shelf : publication gratuite, {rate} % seulement sur les livres remis.",
+        "action": "Vendre sur Binah Shelf"
+      }
+    },
+    "specialities": {
+      "LITTERATURE_AFRICAINE": "Littérature africaine",
+      "JEUNESSE": "Jeunesse",
+      "NEUF": "Neuf",
+      "OCCASION": "Occasion",
+      "SCOLAIRE": "Scolaire",
+      "BD_MANGAS": "BD & mangas",
+      "UNIVERSITAIRE": "Universitaire",
+      "ANGLAIS": "Anglais"
+    },
+    "activityTypes": {
+      "SHOP_WITH_PREMISES": "Librairie",
+      "MARKET_STAND": "Stand de marché"
+    },
+    "page": {
+      "metaDescription": "{name}, {place} : ses livres en stock sur Binah Shelf.",
+      "verified": "Boutique vérifiée",
+      "facts": "{kind} · {place} · sur Binah Shelf depuis {since}",
+      "factsNoKind": "{place} · sur Binah Shelf depuis {since}",
+      "share": "Partager",
+      "shareLabel": "Partager la boutique",
+      "shared": "Lien de la boutique copié.",
+      "shareFailed": "Le lien n’a pas pu être copié.",
+      "stock": "En stock",
+      "stockCount": "{count, plural, =0 {Aucun livre} one {# livre} other {# livres}}",
+      "stockUsed": "{count, plural, =0 {aucun d’occasion} one {dont # d’occasion} other {dont # d’occasion}}",
+      "shelf": "Le rayon",
+      "searchLabel": "Chercher dans la boutique",
+      "searchPlaceholder": "Chercher chez {name}",
+      "results": "Les livres de {name}",
+      "more": "{count, plural, one {Afficher # livre de plus} other {Afficher # livres de plus}}",
+      "loading": "Chargement…",
+      "loaded": "{count, plural, one {# livre de plus} other {# livres de plus}}, {shown} affichés",
+      "empty": "Pas encore de livres en rayon.",
+      "emptyLabel": "Le rayon",
+      "emptyDescription": "La boutique publie ses premiers livres bientôt.",
+      "noMatch": "Aucun livre de la boutique ne correspond à « {q} ».",
+      "clear": "Effacer la recherche",
+      "failed": "Les livres n’ont pas pu être chargés.",
+      "retry": "Réessayer",
+      "about": "À propos",
+      "pickup": "Retrait à la boutique"
+    },
+    "seeStorefront": "Voir la vitrine"
+  },
+  "sell": {
+    "metaTitle": "Vendre sur Binah Shelf",
+    "metaDescription": "Ouvrez votre boutique sur Binah Shelf : publication gratuite, {rate} % seulement sur les livres remis.",
+    "hero": {
+      "eyebrow": "Pour les librairies, bouquinistes et revendeurs",
+      "title": "Votre rayon,",
+      "titleEm": "ouvert à tout le pays.",
+      "lead": "Publiez vos livres, recevez les commandes, remettez les colis. Binah Shelf encaisse pour vous et vous verse l'argent dès que le lecteur a son livre.",
+      "open": "Ouvrir ma boutique",
+      "tariff": "Voir le tarif"
+    },
+    "tariff": {
+      "eyebrow": "Tarif",
+      "title": "{rate} %, seulement sur",
+      "titleEnd": "les livres remis.",
+      "lead": "Publier est gratuit. Pas d'abonnement. La commission est prise uniquement quand le lecteur a donné son code : un livre retourné ou annulé ne vous coûte rien.",
+      "example": "Un exemple de vente",
+      "sold": "Vous vendez « {title} »",
+      "commission": "Commission Binah Shelf · {rate} %",
+      "paid": "Versé sur votre Mobile Money",
+      "paidNote": "après la remise · frais de livraison reversés en entier"
+    },
+    "steps": {
+      "title": "Comment ça se passe",
+      "publish": {
+        "title": "Publiez",
+        "body": "Cherchez le titre, réglez le prix et l'état, prenez 2 photos au téléphone. Une minute par livre."
+      },
+      "accept": {
+        "title": "Acceptez",
+        "body": "Un message à chaque commande. Le stock se met à jour tout seul, sans double vente."
+      },
+      "hand": {
+        "title": "Remettez",
+        "body": "Votre livreur, un coursier partenaire ou le retrait chez vous. Le lecteur vérifie et donne son code."
+      },
+      "cash": {
+        "title": "Encaissez",
+        "body": "Le code saisi, l'argent part sur votre Orange Money ou MTN MoMo. Chaque franc est tracé."
+      }
+    },
+    "split": {
+      "title": "Ce que Binah Shelf fait,",
+      "titleEnd": "ce que vous gardez.",
+      "subject": "Sujet",
+      "us": "Binah Shelf",
+      "you": "Vous",
+      "rows": {
+        "payment": {
+          "subject": "Paiement",
+          "us": "Encaisse via Orange Money et MTN MoMo, garde l'argent jusqu'à la remise",
+          "you": "Recevez le versement"
+        },
+        "stock": {
+          "subject": "Stock",
+          "us": "Réserve l'exemplaire 15 min pendant le paiement",
+          "you": "Restez maître des quantités et des prix"
+        },
+        "delivery": {
+          "subject": "Livraison",
+          "us": "Génère le code, suit chaque colis",
+          "you": "Choisissez vos zones, vos tarifs, votre livreur"
+        },
+        "disputes": {
+          "subject": "Litiges",
+          "us": "Examine chaque litige avec vous et le lecteur",
+          "you": "Donnez votre version"
+        },
+        "clients": {
+          "subject": "Clients",
+          "us": "Les amène, les prévient",
+          "you": "Gardez votre nom, votre vitrine, vos habitués"
+        }
+      }
+    },
+    "ready": {
+      "title": "Prêt à ouvrir ?",
+      "body": "Il faut : une pièce d'identité, un numéro Mobile Money, l'adresse de la boutique. Validation sous 48 h.",
+      "open": "Ouvrir ma boutique"
+    }
   }
 }
