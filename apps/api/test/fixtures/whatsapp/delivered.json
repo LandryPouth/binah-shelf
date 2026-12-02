@@ -1,0 +1,47 @@
+{
+  "object": "whatsapp_business_account",
+  "entry": [
+    {
+      "id": "WHATSAPP_BUSINESS_ACCOUNT_ID",
+      "changes": [
+        {
+          "value": {
+            "messaging_product": "whatsapp",
+            "metadata": {
+              "display_phone_number": "237600000001",
+              "phone_number_id": "100000000000000"
+            },
+            "statuses": [
+              {
+                "id": "{{WAMID}}",
+                "status": "delivered",
+                "timestamp": "{{TIMESTAMP}}",
+                "recipient_id": "237600000021",
+                "conversation": {
+                  "id": "CONVERSATION_ID",
+                  "origin": {
+                    "type": "authentication"
+                  }
+                },
+                "pricing": {
+                  "billable": true,
+                  "pricing_model": "PMP",
+                  "category": "authentication"
+                }
+              }
+            ],
+            "contacts": [
+              {
+                "profile": {
+                  "name": "Fixture"
+                },
+                "wa_id": "237600000021"
+              }
+            ]
+          },
+          "field": "messages"
+        }
+      ]
+    }
+  ]
+}

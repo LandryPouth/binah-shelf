@@ -1,9 +1,9 @@
 import {
-  type PhoneDeliveryCode,
   PhoneCodeSender,
   PhoneDeliveryError,
   type SentCode,
 } from './phone-code-sender.js';
+import { SEND_REFUSALS } from './whatsapp-errors.js';
 
 /** The Graph API version the payload below was checked against (story 03-02, 01/12/2026). */
 export const GRAPH_API_VERSION = 'v23.0';
@@ -17,23 +17,8 @@ export interface WhatsAppCloudConfig {
   timeoutMs?: number;
 }
 
-/**
- * Meta's synchronous refusals (Cloud API error codes, checked 01/12/2026). The asynchronous
- * ones (delivery failed later) arrive by webhook in story 03-06. Anything unlisted is
- * PROVIDER_REFUSED: our configuration or account, not the reader's number.
- */
-const META_CODES: Record<number, PhoneDeliveryCode> = {
-  131026: 'NOT_ON_WHATSAPP', // message undeliverable: not a WhatsApp user, terms not accepted…
-  131030: 'INVALID_NUMBER', // recipient not in the test number's allowed list
-  131021: 'INVALID_NUMBER', // recipient is the sender
-  131000: 'PROVIDER_UNAVAILABLE', // unknown error, retry
-  131016: 'PROVIDER_UNAVAILABLE', // service unavailable
-  130429: 'PROVIDER_UNAVAILABLE', // throughput reached
-  131056: 'PROVIDER_UNAVAILABLE', // too many messages to this recipient, wait
-};
-
 /** A `wamid` as Meta returns it; anything else is dropped (the answer is untrusted). */
-const WAMID = /^wamid\.[A-Za-z0-9_=+/-]{1,200}$/;
+export const WAMID = /^wamid\.[A-Za-z0-9_=+/-]{1,200}$/;
 
 /**
  * Sends the code through WhatsApp Cloud API (`POST /{phone-number-id}/messages`), with
@@ -86,7 +71,7 @@ export class WhatsAppCloudCodeSender extends PhoneCodeSender {
     if (res.status >= 500) throw new PhoneDeliveryError('PROVIDER_UNAVAILABLE', metaCode(body));
     const providerCode = metaCode(body);
     throw new PhoneDeliveryError(
-      (providerCode !== undefined && META_CODES[providerCode]) || 'PROVIDER_REFUSED',
+      (providerCode !== undefined && SEND_REFUSALS[providerCode]) || 'PROVIDER_REFUSED',
       providerCode,
     );
   }

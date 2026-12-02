@@ -56,7 +56,10 @@ which its owner must have verified by a 6-digit WhatsApp code within 30 days (st
 03-02, module `phone-verification`, table `PhoneVerification`: peppered hash only, 10
 minutes, 3 tries, 3 codes an hour). Codes leave only through `common/phone-messages`
 (`PhoneCodeSender`: WhatsApp Cloud API when `WHATSAPP_*` is set, the terminal in
-development, refused in production without it).
+development, refused in production without it). Meta's signed webhook (story 03-06,
+`POST /webhooks/whatsapp`, the first root route outside `/v1`: HMAC over the raw body,
+replay guard `WhatsAppEvent`) moves a code's `deliveryStatus` forward only; the code step
+polls `GET /v1/phone-verifications/current` for a minute after a send.
 
 ## Cross-cutting needs
 

@@ -5,6 +5,7 @@ import {
   ApiCreatedResponse,
   ApiForbiddenResponse,
   ApiGoneResponse,
+  ApiNotFoundResponse,
   ApiOkResponse,
   ApiServiceUnavailableResponse,
   ApiTags,
@@ -17,6 +18,7 @@ import { ApiErrorDto } from '../common/errors/api-error.js';
 import { CurrentUser, JwtAuthGuard, type SessionUser } from '../identity/public/index.js';
 import {
   CheckPhoneCodeDto,
+  CurrentPhoneCodeDto,
   MyPhoneDto,
   PhoneCallbackDto,
   PhoneCallbackRequestedDto,
@@ -50,6 +52,16 @@ export class PhoneVerificationController {
   @ApiOkResponse({ type: MyPhoneDto, description: 'The number this account verified within 30 days, or null' })
   mine(@CurrentUser() user: SessionUser): Promise<MyPhoneDto> {
     return this.verifications.verifiedPhone(user.id);
+  }
+
+  @Get('current')
+  @ApiOkResponse({
+    type: CurrentPhoneCodeDto,
+    description: 'The account’s latest sent code and its WhatsApp delivery status (the code step polls it after a send)',
+  })
+  @ApiNotFoundResponse({ type: ApiErrorDto, description: 'NO_CURRENT_CODE: this account has no sent code' })
+  current(@CurrentUser() user: SessionUser): Promise<CurrentPhoneCodeDto> {
+    return this.verifications.current(user.id);
   }
 
   @Post()

@@ -127,3 +127,35 @@ export async function requestCallback(phone: string, send: typeof fetch = fetch)
   if (code === "EMAIL_NOT_CONFIRMED") return { ok: false, error: "emailNotConfirmed" };
   return { ok: false, error: "failed" };
 }
+
+/** What WhatsApp said of the latest code (story 03-06), as the code step shows it. */
+export type Delivery = "pending" | "delivered" | "noWhatsApp" | "undelivered";
+
+/** How often and how long the code step asks after a send: every 3 s for 60 s. */
+export const DELIVERY_POLL = { everyMs: 3_000, forMs: 60_000 } as const;
+
+/**
+ * `GET /v1/phone-verifications/current` → the step's state: delivered or read → « Remis sur
+ * WhatsApp ✓ »; failed for lack of WhatsApp → the « Ce numéro n'a pas WhatsApp » state; failed
+ * otherwise → « WhatsApp n'a pas pu remettre le code »; anything else (sent, no answer, an error)
+ * → still pending, asked again at the next tick.
+ */
+export async function deliveryOfCurrentCode(send: typeof fetch = fetch): Promise<Delivery> {
+  let res: Response;
+  try {
+    res = await fetchWithSession("/api/v1/phone-verifications/current", { credentials: "same-origin" }, send);
+  } catch {
+    return "pending";
+  }
+  if (!res.ok) return "pending";
+  const body = (await res.json().catch(() => null)) as { deliveryStatus?: unknown; deliveryError?: unknown } | null;
+  switch (body?.deliveryStatus) {
+    case "DELIVERED":
+    case "READ":
+      return "delivered";
+    case "FAILED":
+      return body.deliveryError === "NOT_ON_WHATSAPP" ? "noWhatsApp" : "undelivered";
+    default:
+      return "pending";
+  }
+}

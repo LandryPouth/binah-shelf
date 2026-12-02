@@ -31,6 +31,9 @@ export default defineConfig({
       WHATSAPP_ACCESS_TOKEN: '',
       WHATSAPP_PHONE_NUMBER_ID: '',
       WHATSAPP_TEMPLATE_NAME: '',
+      // The webhook is off unless a test turns it on with its own test-only secret (story 03-06).
+      WHATSAPP_APP_SECRET: '',
+      WHATSAPP_VERIFY_TOKEN: '',
       // Test-only pepper for the phone codes' hashes (never a real one).
       PHONE_CODE_PEPPER: 'test-only-phone-code-pepper-of-32-chars-or-more',
       // The platform's Cloudinary cloud, as the photo allow-list reads it (never a real account's name).

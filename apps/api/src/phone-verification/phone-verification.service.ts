@@ -22,7 +22,7 @@ import {
   numberDecision,
   phoneCodePepper,
 } from './code-rules.js';
-import type { MyPhoneDto, PhoneCallbackRequestedDto, PhoneCodeSentDto, PhoneVerifiedDto } from './phone-verification.dto.js';
+import type { CurrentPhoneCodeDto, MyPhoneDto, PhoneCallbackRequestedDto, PhoneCodeSentDto, PhoneVerifiedDto } from './phone-verification.dto.js';
 import { normalizeCameroonPhone } from './phone-number.js';
 
 /** One callback request per account a day: the team calls back « sous 24 h ». */
@@ -32,9 +32,16 @@ export const PHONE_CALLBACK_REQUESTED = 'PHONE_CALLBACK_REQUESTED';
 /** The sends a callback answers: WhatsApp could not carry the code to that number. */
 const CALLBACK_FAILURES: readonly PhoneDeliveryCode[] = ['NOT_ON_WHATSAPP', 'PROVIDER_UNAVAILABLE', 'PROVIDER_TIMEOUT'];
 
-/** The rows the limits count: sent, being sent, or failed in a way that may have cost a message. */
+/**
+ * The rows the limits count: sent, being sent, or failed in a way that may have cost a message.
+ * A code WhatsApp reported undelivered (webhook `failed`, story 03-06) was never delivered, so
+ * never billed: « Renvoyer » after it is not counted.
+ */
 const COUNTED: Prisma.PhoneVerificationWhereInput = {
-  OR: [{ failure: null }, { failure: { notIn: [...UNCOUNTED_FAILURES] } }],
+  AND: [
+    { OR: [{ failure: null }, { failure: { notIn: [...UNCOUNTED_FAILURES] } }] },
+    { OR: [{ deliveryStatus: null }, { deliveryStatus: { not: 'FAILED' } }] },
+  ],
 };
 
 const emailFirst = () =>
@@ -120,7 +127,10 @@ export class PhoneVerificationService {
 
     const sentAt = clock ?? new Date();
     await this.prisma.$transaction([
-      this.prisma.phoneVerification.update({ where: { id: created.id }, data: { providerMessageId, sentAt } }),
+      this.prisma.phoneVerification.update({
+        where: { id: created.id },
+        data: { providerMessageId, sentAt, deliveryStatus: 'SENT', deliveryUpdatedAt: sentAt },
+      }),
       // « Le nouveau code remplace l'ancien »: only codes created before this one, whichever
       // send finishes last (two tabs: the older answers 410).
       this.prisma.phoneVerification.updateMany({
@@ -197,9 +207,12 @@ export class PhoneVerificationService {
     const lastSend = await this.prisma.phoneVerification.findFirst({
       where: { userId: user.id, phoneE164, createdAt: { gt: dayAgo } },
       orderBy: { createdAt: 'desc' },
-      select: { failure: true },
+      select: { failure: true, deliveryStatus: true },
     });
-    if (!CALLBACK_FAILURES.includes((lastSend?.failure ?? '') as PhoneDeliveryCode))
+    // Refused at the send (03-02), or reported undelivered by the webhook afterwards (03-06).
+    const failed =
+      CALLBACK_FAILURES.includes((lastSend?.failure ?? '') as PhoneDeliveryCode) || lastSend?.deliveryStatus === 'FAILED';
+    if (!failed)
       throw new ApiError(
         HttpStatus.CONFLICT,
         'CALLBACK_NOT_NEEDED',
@@ -224,6 +237,26 @@ export class PhoneVerificationService {
       });
       return { phoneMasked: maskPhone(phoneE164), replaced: Boolean(already) };
     });
+  }
+
+  /**
+   * The account's latest sent code (only the session's account), with what WhatsApp said of
+   * it: the code step polls it for a minute after a send. 404 when the account has none.
+   */
+  async current(userId: string): Promise<CurrentPhoneCodeDto> {
+    const row = await this.prisma.phoneVerification.findFirst({
+      where: { userId, sentAt: { not: null } },
+      orderBy: { createdAt: 'desc' },
+      select: { phoneE164: true, createdAt: true, expiresAt: true, deliveryStatus: true, deliveryError: true },
+    });
+    if (!row) throw new ApiError(HttpStatus.NOT_FOUND, 'NO_CURRENT_CODE', 'Aucun code envoyé.');
+    return {
+      phoneMasked: maskPhone(row.phoneE164),
+      expiresAt: row.expiresAt.toISOString(),
+      resendAfter: new Date(row.createdAt.getTime() + RESEND_AFTER_MS).toISOString(),
+      deliveryStatus: row.deliveryStatus ?? 'SENT',
+      deliveryError: row.deliveryStatus === 'FAILED' ? (row.deliveryError ?? 'OTHER') : null,
+    };
   }
 
   /** The account's number verified within the last 30 days, the latest; null when none. */

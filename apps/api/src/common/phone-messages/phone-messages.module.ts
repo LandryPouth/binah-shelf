@@ -6,6 +6,11 @@ import { WhatsAppCloudCodeSender } from './whatsapp-cloud-code-sender.js';
 
 const WHATSAPP_VARIABLES = ['WHATSAPP_ACCESS_TOKEN', 'WHATSAPP_PHONE_NUMBER_ID', 'WHATSAPP_TEMPLATE_NAME'] as const;
 
+/** Whether the Cloud API sender is the one in use: its three variables are set. */
+export function cloudApiConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
+  return WHATSAPP_VARIABLES.every((name) => Boolean(env[name]?.trim()));
+}
+
 /**
  * WhatsApp Cloud API when its three variables are set; the dev sender otherwise, in
  * development and tests only. Production without them refuses to start (a code that silently

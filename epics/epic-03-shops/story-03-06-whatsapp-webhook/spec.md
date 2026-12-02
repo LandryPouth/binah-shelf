@@ -35,14 +35,14 @@ NEEDS RESEARCH (at story start, URL + quote + date in `plan.md` `## Decisions`):
 
 ## Acceptance Criteria
 
-- [ ] Given `GET /webhooks/whatsapp` with the right verify token, when called, then it answers the challenge as text; with a wrong token, 403.
-- [ ] Given a status event signed with the app secret, when posted, then the matching code's `deliveryStatus` changes; given the same body with a wrong, missing or `sha1` signature, then 401 and nothing changes.
-- [ ] Given the same signed event posted twice, when processed, then one `WhatsAppEvent` row and one change; given an event older than 24 h or for an unknown `wamid`, then 200 and no change.
-- [ ] Given `failed` then a late `delivered` for the same code, when processed, then the status stays `FAILED`.
-- [ ] Given a signed `failed` event « not on WhatsApp » posted by the dev script while the code step is open at 390 px and 1440 px, when the next poll runs, then the board's « Ce numéro n'a pas WhatsApp » state shows.
-- [ ] Given a body over the size cap or invalid JSON with a valid signature, when posted, then it is refused without a crash and without the payload in the logs.
-- [ ] Given production with the Cloud API sender and no app secret, when the API starts, then it refuses, naming the variable; given no Cloud API sender, then `POST /webhooks/whatsapp` answers 404.
-- [ ] Given a code of user A, when user B calls `GET /v1/phone-verifications/current`, then B sees only their own.
+- [x] Given `GET /webhooks/whatsapp` with the right verify token, when called, then it answers the challenge as text; with a wrong token, 403.
+- [x] Given a status event signed with the app secret, when posted, then the matching code's `deliveryStatus` changes; given the same body with a wrong, missing or `sha1` signature, then 401 and nothing changes.
+- [x] Given the same signed event posted twice, when processed, then one `WhatsAppEvent` row and one change; given an event older than 24 h or for an unknown `wamid`, then 200 and no change.
+- [x] Given `failed` then a late `delivered` for the same code, when processed, then the status stays `FAILED`.
+- [x] Given a signed `failed` event « not on WhatsApp » posted by the dev script while the code step is open at 390 px and 1440 px, when the next poll runs, then the board's « Ce numéro n'a pas WhatsApp » state shows.
+- [x] Given a body over the size cap or invalid JSON with a valid signature, when posted, then it is refused without a crash and without the payload in the logs.
+- [x] Given production with the Cloud API sender and no app secret, when the API starts, then it refuses, naming the variable; given no Cloud API sender, then `POST /webhooks/whatsapp` answers 404.
+- [x] Given a code of user A, when user B calls `GET /v1/phone-verifications/current`, then B sees only their own.
 
 ## Edge Cases
 

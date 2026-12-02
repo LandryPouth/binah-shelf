@@ -448,6 +448,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/phone-verifications/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PhoneVerificationController_current"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/phone-verifications/check": {
         parameters: {
             query?: never;
@@ -1043,6 +1059,34 @@ export interface components {
         };
         MyPhoneDto: {
             verified: components["schemas"]["VerifiedPhoneDto"] | null;
+        };
+        /**
+         * @description From Meta’s signed webhook: SENT until it says more; only moves forward; FAILED is final.
+         * @enum {string}
+         */
+        PhoneDeliveryStatus: "SENT" | "DELIVERED" | "READ" | "FAILED";
+        /**
+         * @description Why WhatsApp could not deliver it, with FAILED only.
+         * @enum {string}
+         */
+        PhoneDeliveryFailure: "NOT_ON_WHATSAPP" | "UNDELIVERABLE" | "OTHER";
+        CurrentPhoneCodeDto: {
+            /** @example +237 6•• •• •• 21 */
+            phoneMasked: string;
+            /**
+             * Format: date-time
+             * @description The code dies at this time (10 minutes).
+             */
+            expiresAt: string;
+            /**
+             * Format: date-time
+             * @description « Renvoyer » to this number is allowed from this time (60 s).
+             */
+            resendAfter: string;
+            /** @description From Meta’s signed webhook: SENT until it says more; only moves forward; FAILED is final. */
+            deliveryStatus: components["schemas"]["PhoneDeliveryStatus"];
+            /** @description Why WhatsApp could not deliver it, with FAILED only. */
+            deliveryError: components["schemas"]["PhoneDeliveryFailure"] | null;
         };
         RequestPhoneCodeDto: {
             /** @example 6 99 12 40 21 */
@@ -2457,6 +2501,44 @@ export interface operations {
             };
             /** @description PHONE_PROVIDER_UNAVAILABLE: not counted, unless WhatsApp timed out (the code may have arrived) */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    PhoneVerificationController_current: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The account’s latest sent code and its WhatsApp delivery status (the code step polls it after a send) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrentPhoneCodeDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description NO_CURRENT_CODE: this account has no sent code */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

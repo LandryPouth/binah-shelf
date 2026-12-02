@@ -29,6 +29,23 @@ export class PhoneCodeSentDto {
   resendAfter: string;
 }
 
+/** `GET /v1/phone-verifications/current`: the account's latest sent code and what WhatsApp said of it. */
+export class CurrentPhoneCodeDto extends PhoneCodeSentDto {
+  @ApiProperty({
+    enum: ['SENT', 'DELIVERED', 'READ', 'FAILED'],
+    enumName: 'PhoneDeliveryStatus',
+    description: 'From Meta’s signed webhook: SENT until it says more; only moves forward; FAILED is final.',
+  })
+  deliveryStatus: 'SENT' | 'DELIVERED' | 'READ' | 'FAILED';
+  @ApiProperty({
+    enum: ['NOT_ON_WHATSAPP', 'UNDELIVERABLE', 'OTHER'],
+    enumName: 'PhoneDeliveryFailure',
+    nullable: true,
+    description: 'Why WhatsApp could not deliver it, with FAILED only.',
+  })
+  deliveryError: 'NOT_ON_WHATSAPP' | 'UNDELIVERABLE' | 'OTHER' | null;
+}
+
 /** The right code: the number is verified for this account. */
 export class PhoneVerifiedDto {
   @ApiProperty({ example: '+237 6•• •• •• 21' }) phoneMasked: string;

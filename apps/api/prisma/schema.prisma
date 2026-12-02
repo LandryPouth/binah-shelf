@@ -293,6 +293,21 @@ model RefreshToken {
   @@index([sessionId])
 }
 
+/// Where WhatsApp says a sent code is (story 03-06, Meta's message statuses).
+enum PhoneDeliveryStatus {
+  SENT
+  DELIVERED
+  READ
+  FAILED
+}
+
+/// Why WhatsApp could not deliver a code, from Meta's error code (story 03-06).
+enum PhoneDeliveryFailure {
+  NOT_ON_WHATSAPP
+  UNDELIVERABLE
+  OTHER
+}
+
 /// A 6-digit code sent on WhatsApp to prove an account holds a phone number (story 03-02).
 /// Only the code's peppered hash is stored. Rows are kept (dead once replaced) so the limits
 /// count them; the daily cleanup deletes unverified rows after 24 h, verified ones after 30 days,
@@ -318,6 +333,12 @@ model PhoneVerification {
   /// Why the send failed, a PhoneDeliveryCode (CHECK PhoneVerification_failure); null while
   /// sending or once sent. PROVIDER_UNAVAILABLE and PROVIDER_REFUSED do not count against the limits.
   failure           String?
+  /// What Meta's signed webhook said about the sent message (story 03-06): SENT once accepted,
+  /// then only forward (DELIVERED, READ), or FAILED from any; null while sending or when the send failed.
+  deliveryStatus    PhoneDeliveryStatus?
+  /// Why WhatsApp could not deliver it, with FAILED only (CHECK PhoneVerification_delivery_error).
+  deliveryError     PhoneDeliveryFailure?
+  deliveryUpdatedAt DateTime?
 
   @@index([userId, createdAt])
   /// The 5-an-hour cap per number, every account together.
@@ -336,4 +357,24 @@ model ShelfItem {
 
   @@id([userId, listingId])
   @@index([listingId])
+}
+
+/// One status event received on the WhatsApp webhook (story 03-06): the replay guard. The same
+/// event delivered again (Meta retries for 36 h) hits the unique key and changes nothing. Holds
+/// no personal data: the message id, Meta's status word and time, and what was done with it.
+model WhatsAppEvent {
+  id            String   @id @default(uuid()) @db.Uuid
+  /// Meta's message id (`wamid`).
+  wamid         String
+  /// Meta's status word as received (sent, delivered, read, failed, played…).
+  status        String
+  /// Meta's `timestamp` of the status.
+  metaTimestamp DateTime
+  /// What was done: APPLIED, NOT_FORWARD, UNKNOWN, STALE, FUTURE or IGNORED (CHECK WhatsAppEvent_outcome).
+  outcome       String
+  receivedAt    DateTime @default(now())
+
+  @@unique([wamid, status, metaTimestamp])
+  /// The daily cleanup.
+  @@index([receivedAt])
 }

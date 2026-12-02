@@ -171,7 +171,9 @@ describe('phone verification by WhatsApp code (story 03-02)', () => {
     expect(Date.parse(res.body.resendAfter) - sentAt).toBeLessThanOrEqual(60_000);
 
     const code = lastCode(typed);
-    expect(terminal.at(-1)).toBe(`[code] ${masked} → ${code}\n`);
+    // The code line, then the fake message id for the webhook's dev script (story 03-06).
+    expect(terminal.at(-2)).toBe(`[code] ${masked} → ${code}\n`);
+    expect(terminal.at(-1)).toMatch(/^\[wamid\] wamid\.dev-/);
     // The answer holds neither the code nor the number.
     expect(JSON.stringify(res.body)).not.toContain(code);
     expect(JSON.stringify(res.body)).not.toContain(e164(typed).slice(4));
