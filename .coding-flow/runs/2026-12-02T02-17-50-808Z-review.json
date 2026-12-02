@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-02T02:17:50.808Z",
+  "story": "epics/epic-03-shops/story-03-06-whatsapp-webhook",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "deep",
+    "tests": "deep",
+    "security": "deep",
+    "quality": "skipped",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 1,
+    "p3": 10
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-02T02:17:48.593Z",
+    "git": {
+      "commit": "09c30b1913ef9d08d8d2f8717a203cdba0d88dfb",
+      "shortCommit": "09c30b1",
+      "branch": "story-03-06-whatsapp-webhook",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": false,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "53113579c4ca92b19701b68bbb67f82acc598f5a"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

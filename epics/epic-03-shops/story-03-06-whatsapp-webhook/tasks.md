@@ -2,7 +2,7 @@
 
 ## Status
 
-in-progress
+done
 
 ## Pre-Implementation
 
@@ -28,7 +28,7 @@ in-progress
 
 ## Needs you
 
-- [ ] Test the migration's rollback (the guard refuses `DROP TABLE` / `DROP COLUMN` to agents). On the story's own database only, from `apps/api` in the worktree, then re-apply:
+- [x] (done by the human on 02/12: DROP TABLE, ALTER TABLE, DELETE 1; status showed it not applied; deploy re-applied it; diff empty) Test the migration's rollback (the guard refuses `DROP TABLE` / `DROP COLUMN` to agents). On the story's own database only, from `apps/api` in the worktree, then re-apply:
 
   ```bash
   cd /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-06-whatsapp-webhook/apps/api
