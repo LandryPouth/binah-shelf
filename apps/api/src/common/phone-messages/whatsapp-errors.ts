@@ -39,6 +39,13 @@ const DELIVERY_FAILURES: Readonly<Record<number, DeliveryFailure>> = {
   131056: 'UNDELIVERABLE', // too many messages to this recipient
 };
 
+/**
+ * The delivery failures that free the account's hourly limit and the 60 s wait: the message was
+ * not delivered, so not billed, and « Renvoyer » may help. NOT_ON_WHATSAPP stays counted, like
+ * 03-02's synchronous refusal (décidé par l’humain le 02/12): a resend to that number cannot help.
+ */
+export const FREED_BY_DELIVERY_FAILURE: readonly DeliveryFailure[] = ['UNDELIVERABLE', 'OTHER'];
+
 export function deliveryErrorFor(code: number | undefined): DeliveryFailure {
   return (code !== undefined && Object.hasOwn(DELIVERY_FAILURES, code) && DELIVERY_FAILURES[code]) || 'OTHER';
 }

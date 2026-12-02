@@ -10,14 +10,19 @@ vi.mock("sonner", () => ({ toast }));
 const { PhoneCodeStep } = await import("@/components/onboarding/phone-code-step");
 const { checkCode, deliveryOfCurrentCode, requestCode, requestCallback } = await import("@/lib/phone-verification");
 
-type Reply = { status: number; body?: unknown };
+/** `delayMs`: the answer comes that late (a slow network). */
+type Reply = { status: number; body?: unknown; delayMs?: number };
 /** The API's answers, by path; each call is recorded with its body. */
 let replies: Record<string, Reply[]> = {};
+/** Each call: its path with the query, its body; `signal` kept aside (an aborted call is visible). */
 const calls: { path: string; body: unknown }[] = [];
+const signals: (AbortSignal | undefined)[] = [];
+let sends = 0;
 const MASKED = "+237 6•• •• •• 21";
 const sent = (resendInMs = 42_000): Reply => ({
   status: 201,
   body: {
+    id: `send-${++sends}`,
     phoneMasked: MASKED,
     expiresAt: new Date(Date.now() + 600_000).toISOString(),
     resendAfter: new Date(Date.now() + resendInMs).toISOString(),
@@ -28,12 +33,16 @@ const refused = (status: number, code: string, details?: unknown): Reply => ({ s
 beforeEach(() => {
   replies = {};
   calls.length = 0;
+  signals.length = 0;
+  sends = 0;
   refresh.mockReset();
   for (const fn of Object.values(toast)) fn.mockReset();
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const path = input as string;
     calls.push({ path, body: init?.body ? JSON.parse(init.body as string) : undefined });
-    const reply = replies[path]?.shift() ?? { status: 500 };
+    signals.push(init?.signal ?? undefined);
+    const reply = replies[path.split("?")[0]!]?.shift() ?? { status: 500 };
+    if (reply.delayMs) await new Promise((resolve) => setTimeout(resolve, reply.delayMs));
     return reply.body === undefined ? new Response(null, { status: reply.status }) : Response.json(reply.body, { status: reply.status });
   });
 });
@@ -257,7 +266,7 @@ describe("the code step follows WhatsApp's delivery status (story 03-06)", () =>
   afterEach(() => {
     vi.useRealTimers();
   });
-  const polls = () => calls.filter((c) => c.path === CURRENT).length;
+  const polls = () => calls.filter((c) => c.path.startsWith(CURRENT)).length;
 
   it("not on WhatsApp state from the poll: « Ce numéro n’a pas WhatsApp. » with its two ways out", async () => {
     replies["/api/v1/phone-verifications"] = [sent()];
@@ -321,6 +330,41 @@ describe("the code step follows WhatsApp's delivery status (story 03-06)", () =>
     await vi.advanceTimersByTimeAsync(9_000);
     expect(polls()).toBe(21);
   });
+
+  it("follows the send it started (its id), not the account's latest code", async () => {
+    replies["/api/v1/phone-verifications"] = [sent(0), sent()];
+    renderStep();
+    await askCode();
+    await screen.findByRole("heading", { name: "Le code est sur WhatsApp." });
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(calls.filter((c) => c.path.startsWith(CURRENT)).map((c) => c.path)).toEqual([`${CURRENT}?id=send-1`]);
+    fireEvent.click(screen.getByRole("button", { name: /Renvoyer sur WhatsApp/ }));
+    await waitFor(() => expect(calls.filter((c) => c.path === "/api/v1/phone-verifications")).toHaveLength(2));
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(calls.filter((c) => c.path.startsWith(CURRENT)).at(-1)!.path).toBe(`${CURRENT}?id=send-2`);
+  });
+
+  it("never two questions at once: a slow answer delays the next one; leaving aborts the one in flight", async () => {
+    replies["/api/v1/phone-verifications"] = [sent()];
+    replies[CURRENT] = [{ ...status("SENT"), delayMs: 10_000 }, { ...status("SENT"), delayMs: 10_000 }];
+    renderStep();
+    await askCode();
+    await screen.findByRole("heading", { name: "Le code est sur WhatsApp." });
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(polls()).toBe(1);
+    // The first answer takes 10 s: no second question meanwhile.
+    await vi.advanceTimersByTimeAsync(9_000);
+    expect(polls()).toBe(1);
+    // Answered (pending) at 13 s: the next question 3 s later.
+    await vi.advanceTimersByTimeAsync(4_100);
+    expect(polls()).toBe(2);
+    const inFlight = signals.at(-1);
+    expect(inFlight?.aborted).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Changer de numéro" }));
+    expect(inFlight?.aborted).toBe(true);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(polls()).toBe(2);
+  });
 });
 
 describe("lib/phone-verification", () => {
@@ -360,15 +404,24 @@ describe("lib/phone-verification", () => {
     const reply = (status: number, body?: unknown) => (async () => (body === undefined ? new Response(null, { status }) : Response.json(body, { status }))) as typeof fetch;
     const current = (deliveryStatus: string, deliveryError: string | null = null) =>
       reply(200, { phoneMasked: "x", expiresAt: "", resendAfter: "", deliveryStatus, deliveryError });
-    expect(await deliveryOfCurrentCode(current("DELIVERED"))).toBe("delivered");
-    expect(await deliveryOfCurrentCode(current("READ"))).toBe("delivered");
-    expect(await deliveryOfCurrentCode(current("FAILED", "NOT_ON_WHATSAPP"))).toBe("noWhatsApp");
-    expect(await deliveryOfCurrentCode(current("FAILED", "UNDELIVERABLE"))).toBe("undelivered");
-    expect(await deliveryOfCurrentCode(current("FAILED", "OTHER"))).toBe("undelivered");
-    expect(await deliveryOfCurrentCode(current("SENT"))).toBe("pending");
-    expect(await deliveryOfCurrentCode(reply(404, { error: { code: "NO_CURRENT_CODE" } }))).toBe("pending");
-    expect(await deliveryOfCurrentCode((async () => {
+    const ask = (send: typeof fetch) => deliveryOfCurrentCode("a b/c", undefined, send);
+    expect(await ask(current("DELIVERED"))).toBe("delivered");
+    expect(await ask(current("READ"))).toBe("delivered");
+    expect(await ask(current("FAILED", "NOT_ON_WHATSAPP"))).toBe("noWhatsApp");
+    expect(await ask(current("FAILED", "UNDELIVERABLE"))).toBe("undelivered");
+    expect(await ask(current("FAILED", "OTHER"))).toBe("undelivered");
+    expect(await ask(current("SENT"))).toBe("pending");
+    expect(await ask(reply(404, { error: { code: "NO_CURRENT_CODE" } }))).toBe("pending");
+    expect(await ask((async () => {
       throw new TypeError("offline");
     }) as typeof fetch)).toBe("pending");
+    // The send's id, encoded, and the caller's signal.
+    const seen: { url: string; signal?: AbortSignal | null }[] = [];
+    const abort = new AbortController();
+    await deliveryOfCurrentCode("a b/c", abort.signal, (async (url: string, init?: RequestInit) => {
+      seen.push({ url, signal: init?.signal });
+      return Response.json({}, { status: 200 });
+    }) as typeof fetch);
+    expect(seen).toEqual([{ url: "/api/v1/phone-verifications/current?id=a%20b%2Fc", signal: abort.signal }]);
   });
 });

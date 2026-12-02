@@ -7,7 +7,8 @@ import { fetchWithSession } from "./session-client";
  * receives a code, a code's hash or a full number back: only the masked number.
  */
 
-export type CodeSent = { ok: true; phoneMasked: string; expiresAt: string; resendAfter: string };
+/** `id`: this send, which the code step then follows (story 03-06). */
+export type CodeSent = { ok: true; id: string; phoneMasked: string; expiresAt: string; resendAfter: string };
 
 /** Keys of `phoneCode.errors` in fr.json. */
 export type RequestError =
@@ -128,22 +129,24 @@ export async function requestCallback(phone: string, send: typeof fetch = fetch)
   return { ok: false, error: "failed" };
 }
 
-/** What WhatsApp said of the latest code (story 03-06), as the code step shows it. */
+/** What WhatsApp said of a sent code (story 03-06), as the code step shows it. */
 export type Delivery = "pending" | "delivered" | "noWhatsApp" | "undelivered";
 
 /** How often and how long the code step asks after a send: every 3 s for 60 s. */
 export const DELIVERY_POLL = { everyMs: 3_000, forMs: 60_000 } as const;
 
 /**
- * `GET /v1/phone-verifications/current` → the step's state: delivered or read → « Remis sur
+ * `GET /v1/phone-verifications/current?id=<send>` (that send only, not the account's latest
+ * code; aborted with `signal` when the step stops asking) → the step's state: delivered or read → « Remis sur
  * WhatsApp ✓ »; failed for lack of WhatsApp → the « Ce numéro n'a pas WhatsApp » state; failed
  * otherwise → « WhatsApp n'a pas pu remettre le code »; anything else (sent, no answer, an error)
  * → still pending, asked again at the next tick.
  */
-export async function deliveryOfCurrentCode(send: typeof fetch = fetch): Promise<Delivery> {
+export async function deliveryOfCurrentCode(id: string, signal?: AbortSignal, send: typeof fetch = fetch): Promise<Delivery> {
   let res: Response;
   try {
-    res = await fetchWithSession("/api/v1/phone-verifications/current", { credentials: "same-origin" }, send);
+    const path = `/api/v1/phone-verifications/current?id=${encodeURIComponent(id)}`;
+    res = await fetchWithSession(path, { credentials: "same-origin", signal }, send);
   } catch {
     return "pending";
   }

@@ -94,8 +94,8 @@ export function PhoneCodeStep({
   const [busy, setBusy] = useState(false);
   const [limitNote, setLimitNote] = useState<string>();
   const [callback, setCallback] = useState<"idle" | "sending" | CallbackOutcome>("idle");
-  // Story 03-06: each send starts a minute of asking WhatsApp's delivery status.
-  const [sendId, setSendId] = useState(0);
+  // Story 03-06: each send starts a minute of asking WhatsApp's delivery status of that send.
+  const [watched, setWatched] = useState<{ id: string } | null>(null);
   const [delivered, setDelivered] = useState(false);
   const phoneInput = useRef<HTMLInputElement>(null);
   const codeInput = useRef<HTMLInputElement>(null);
@@ -104,27 +104,37 @@ export function PhoneCodeStep({
   // A code that died of age on screen is the dead state.
   const view: Stage = stage.kind === "code" && expiresIn === 0 ? { kind: "dead" } : stage;
 
-  // Story 03-06: after each send, while its code is on screen, ask what WhatsApp said of it
-  // every 3 s for 60 s, and stop at the first answer that is not « pending ».
+  // Story 03-06: after each send, while its code is on screen, ask what WhatsApp said of that
+  // send every 3 s for 60 s: one question at a time (the next is planned once the last is
+  // answered), stopped at the first answer that is not « pending », the one in flight aborted
+  // when the step stops asking.
   const watching = stage.kind === "code";
   useEffect(() => {
-    if (sendId === 0 || !watching) return;
+    if (!watched || !watching) return;
     const until = Date.now() + DELIVERY_POLL.forMs;
+    const abort = new AbortController();
     let stopped = false;
-    const timer = setInterval(async () => {
-      if (Date.now() > until) return clearInterval(timer);
-      const delivery = await deliveryOfCurrentCode();
-      if (stopped || delivery === "pending") return;
-      clearInterval(timer);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const ask = async () => {
+      if (stopped || Date.now() > until) return;
+      const delivery = await deliveryOfCurrentCode(watched.id, abort.signal);
+      if (stopped) return;
+      if (delivery === "pending") {
+        timer = setTimeout(ask, DELIVERY_POLL.everyMs);
+        return;
+      }
+      stopped = true;
       if (delivery === "delivered") return setDelivered(true);
       setCallback("idle");
       setStage({ kind: delivery });
-    }, DELIVERY_POLL.everyMs);
+    };
+    timer = setTimeout(ask, DELIVERY_POLL.everyMs);
     return () => {
       stopped = true;
-      clearInterval(timer);
+      abort.abort();
+      clearTimeout(timer);
     };
-  }, [sendId, watching]);
+  }, [watched, watching]);
 
   // Focus follows the step once the seller acts (never on the page's first render).
   const shownKind = useRef(stage.kind);
@@ -148,7 +158,7 @@ export function PhoneCodeStep({
       setLimitNote(undefined);
       setPhoneError(undefined);
       setDelivered(false);
-      setSendId((n) => n + 1);
+      setWatched({ id: outcome.id });
       setStage({
         kind: "code",
         phoneMasked: outcome.phoneMasked,

@@ -19,12 +19,12 @@ Decision (human, 01/12/2026): build the signed Meta webhook in epic 03, as its o
 - Idempotency and replay:
   - table `WhatsAppEvent` (one migration): a unique key (`wamid` + `status` + Meta's `timestamp`), `receivedAt`; a second delivery of the same event → 200, no change;
   - an event older than 24 h (Meta's `timestamp`) or for a `wamid` no code knows → 200, recorded, no change;
-  - statuses only move forward (`sent → delivered → read`, or `failed` from any); a late `delivered` after `failed` changes nothing;
+  - statuses only move forward (`sent → delivered → read`, or `failed` from `sent` or pending); a late `delivered` after `failed` changes nothing, and a `failed` after `delivered` or `read` changes nothing either (décidé par l’humain le 02/12: delivered is final);
   - the route always answers 200 quickly once the signature is valid, so Meta does not retry forever; processing errors are logged without the payload.
 - `PhoneVerification` gains `deliveryStatus` (`SENT`, `DELIVERED`, `READ`, `FAILED`), `deliveryError` (a stable constant: `NOT_ON_WHATSAPP`, `UNDELIVERABLE`, `OTHER`), `deliveryUpdatedAt`; Meta's error codes are mapped (the exact codes from research).
 - `GET /v1/phone-verifications/current` (signed in, own only) → `{ phoneMasked, expiresAt, resendAfter, deliveryStatus, deliveryError }`; the code step polls it every 3 s for 60 s after a send (then stops), and:
   - `FAILED` + `NOT_ON_WHATSAPP` → the board's state « Ce numéro n'a pas WhatsApp. » (Code-whatsapp-etats-mobile) with « Utiliser un autre numéro » and « Être rappelé par l'équipe »;
-  - `FAILED` otherwise → « WhatsApp n'a pas pu remettre le code. » with « Renvoyer » (not counted against the hourly limit) and « Être rappelé par l'équipe »;
+  - `FAILED` otherwise → « WhatsApp n'a pas pu remettre le code. » with « Renvoyer » (not counted against the account's hourly limit nor the 60 s wait; the per-number cap still counts it; « pas de WhatsApp » stays counted: décidé par l’humain le 02/12) and « Être rappelé par l'équipe »;
   - `DELIVERED` / `READ` → a quiet line « Remis sur WhatsApp ✓ » under the boxes.
 - Dev without Meta:
   - a signed fixture set (`apps/api/test/fixtures/whatsapp/*.json`: delivered, read, failed-not-on-whatsapp, failed-other, a user message, a foreign phone number ID);

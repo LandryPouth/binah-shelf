@@ -22,6 +22,9 @@ import {
   numberDecision,
   phoneCodePepper,
 } from './code-rules.js';
+import { type DeliveryFailure, FREED_BY_DELIVERY_FAILURE } from '../common/phone-messages/whatsapp-errors.js';
+import type { PhoneDeliveryStatus } from './whatsapp-webhook/delivery-rules.js';
+import { WhatsAppWebhookService } from './whatsapp-webhook/whatsapp-webhook.service.js';
 import type { CurrentPhoneCodeDto, MyPhoneDto, PhoneCallbackRequestedDto, PhoneCodeSentDto, PhoneVerifiedDto } from './phone-verification.dto.js';
 import { normalizeCameroonPhone } from './phone-number.js';
 
@@ -32,16 +35,19 @@ export const PHONE_CALLBACK_REQUESTED = 'PHONE_CALLBACK_REQUESTED';
 /** The sends a callback answers: WhatsApp could not carry the code to that number. */
 const CALLBACK_FAILURES: readonly PhoneDeliveryCode[] = ['NOT_ON_WHATSAPP', 'PROVIDER_UNAVAILABLE', 'PROVIDER_TIMEOUT'];
 
-/**
- * The rows the limits count: sent, being sent, or failed in a way that may have cost a message.
- * A code WhatsApp reported undelivered (webhook `failed`, story 03-06) was never delivered, so
- * never billed: « Renvoyer » after it is not counted.
- */
+/** The rows the limits count: sent, being sent, or failed in a way that may have cost a message (03-02). */
 const COUNTED: Prisma.PhoneVerificationWhereInput = {
-  AND: [
-    { OR: [{ failure: null }, { failure: { notIn: [...UNCOUNTED_FAILURES] } }] },
-    { OR: [{ deliveryStatus: null }, { deliveryStatus: { not: 'FAILED' } }] },
-  ],
+  OR: [{ failure: null }, { failure: { notIn: [...UNCOUNTED_FAILURES] } }],
+};
+
+/**
+ * The account's hourly limit and the 60 s wait also skip a code WhatsApp reported undelivered
+ * for another reason than « pas de WhatsApp » (webhook `failed`, story 03-06; décidé par
+ * l’humain le 02/12): « Renvoyer » after it is free. « Pas de WhatsApp » stays counted, like
+ * 03-02's synchronous refusal; the per-number cap counts every code (`COUNTED`).
+ */
+const COUNTED_FOR_ACCOUNT: Prisma.PhoneVerificationWhereInput = {
+  AND: [COUNTED, { OR: [{ deliveryError: null }, { deliveryError: { notIn: [...FREED_BY_DELIVERY_FAILURE] } }] }],
 };
 
 const emailFirst = () =>
@@ -80,6 +86,7 @@ export class PhoneVerificationService {
     private readonly prisma: PrismaService,
     private readonly sender: PhoneCodeSender,
     private readonly audit: AuditService,
+    private readonly webhook: WhatsAppWebhookService,
   ) {}
 
   /**
@@ -101,7 +108,7 @@ export class PhoneVerificationService {
       const now = clock ?? new Date();
       const hourAgo = new Date(now.getTime() - HOUR_MS);
       const recent = await tx.phoneVerification.findMany({
-        where: { userId: user.id, createdAt: { gt: hourAgo }, ...COUNTED },
+        where: { userId: user.id, createdAt: { gt: hourAgo }, ...COUNTED_FOR_ACCOUNT },
         select: { createdAt: true, phoneE164: true },
       });
       const mine = issueDecision(recent, phoneE164, now);
@@ -138,7 +145,10 @@ export class PhoneVerificationService {
         data: { expiresAt: sentAt },
       }),
     ]);
+    // Statuses Meta sent before the message id was stored (03-06): applied now, same rules.
+    if (providerMessageId) await this.webhook.applyPending(providerMessageId);
     return {
+      id: created.id,
       phoneMasked: maskPhone(phoneE164),
       expiresAt: new Date(created.createdAt.getTime() + CODE_TTL_MS).toISOString(),
       resendAfter: new Date(created.createdAt.getTime() + RESEND_AFTER_MS).toISOString(),
@@ -240,22 +250,37 @@ export class PhoneVerificationService {
   }
 
   /**
-   * The account's latest sent code (only the session's account), with what WhatsApp said of
-   * it: the code step polls it for a minute after a send. 404 when the account has none.
+   * A sent code of the session's account, with what WhatsApp said of it: the one `id` names
+   * (the send the code step polls for a minute), or the latest. 404 when there is none (an id of
+   * another account included). A code undelivered for another reason than « pas de WhatsApp »
+   * may be sent again at once: its `resendAfter` says so.
    */
-  async current(userId: string): Promise<CurrentPhoneCodeDto> {
+  async current(userId: string, id?: string): Promise<CurrentPhoneCodeDto> {
     const row = await this.prisma.phoneVerification.findFirst({
-      where: { userId, sentAt: { not: null } },
+      where: { userId, ...(id && { id }), sentAt: { not: null } },
       orderBy: { createdAt: 'desc' },
-      select: { phoneE164: true, createdAt: true, expiresAt: true, deliveryStatus: true, deliveryError: true },
+      select: {
+        id: true,
+        phoneE164: true,
+        createdAt: true,
+        expiresAt: true,
+        deliveryStatus: true,
+        deliveryError: true,
+        deliveryUpdatedAt: true,
+      },
     });
     if (!row) throw new ApiError(HttpStatus.NOT_FOUND, 'NO_CURRENT_CODE', 'Aucun code envoyé.');
+    const deliveryError = row.deliveryStatus === 'FAILED' ? ((row.deliveryError ?? 'OTHER') as DeliveryFailure) : null;
+    let resendAfter = new Date(row.createdAt.getTime() + RESEND_AFTER_MS);
+    if (deliveryError && FREED_BY_DELIVERY_FAILURE.includes(deliveryError) && row.deliveryUpdatedAt && row.deliveryUpdatedAt < resendAfter)
+      resendAfter = row.deliveryUpdatedAt;
     return {
+      id: row.id,
       phoneMasked: maskPhone(row.phoneE164),
       expiresAt: row.expiresAt.toISOString(),
-      resendAfter: new Date(row.createdAt.getTime() + RESEND_AFTER_MS).toISOString(),
-      deliveryStatus: row.deliveryStatus ?? 'SENT',
-      deliveryError: row.deliveryStatus === 'FAILED' ? (row.deliveryError ?? 'OTHER') : null,
+      resendAfter: resendAfter.toISOString(),
+      deliveryStatus: (row.deliveryStatus ?? 'SENT') as PhoneDeliveryStatus,
+      deliveryError,
     };
   }
 

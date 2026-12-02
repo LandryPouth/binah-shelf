@@ -1514,10 +1514,20 @@
     "/v1/phone-verifications/current": {
       "get": {
         "operationId": "PhoneVerificationController_current",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
-            "description": "The account’s latest sent code and its WhatsApp delivery status (the code step polls it after a send)",
+            "description": "The account’s sent code `id` (or its latest) and its WhatsApp delivery status (the code step polls it after a send)",
             "content": {
               "application/json": {
                 "schema": {
@@ -1537,7 +1547,7 @@
             }
           },
           "404": {
-            "description": "NO_CURRENT_CODE: this account has no sent code",
+            "description": "NO_CURRENT_CODE: no such sent code for this account",
             "content": {
               "application/json": {
                 "schema": {
@@ -3407,7 +3417,7 @@
           "READ",
           "FAILED"
         ],
-        "description": "From Meta’s signed webhook: SENT until it says more; only moves forward; FAILED is final."
+        "description": "From Meta’s signed webhook: SENT until it says more; only moves forward; FAILED only from SENT; DELIVERED, READ and FAILED are final for a failure."
       },
       "PhoneDeliveryFailure": {
         "type": "string",
@@ -3421,6 +3431,11 @@
       "CurrentPhoneCodeDto": {
         "type": "object",
         "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "This send: `GET /v1/phone-verifications/current?id=` follows it."
+          },
           "phoneMasked": {
             "type": "string",
             "example": "+237 6•• •• •• 21"
@@ -3436,7 +3451,7 @@
             "description": "« Renvoyer » to this number is allowed from this time (60 s)."
           },
           "deliveryStatus": {
-            "description": "From Meta’s signed webhook: SENT until it says more; only moves forward; FAILED is final.",
+            "description": "From Meta’s signed webhook: SENT until it says more; only moves forward; FAILED only from SENT; DELIVERED, READ and FAILED are final for a failure.",
             "allOf": [
               {
                 "$ref": "#/components/schemas/PhoneDeliveryStatus"
@@ -3454,6 +3469,7 @@
           }
         },
         "required": [
+          "id",
           "phoneMasked",
           "expiresAt",
           "resendAfter",
@@ -3477,6 +3493,11 @@
       "PhoneCodeSentDto": {
         "type": "object",
         "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "This send: `GET /v1/phone-verifications/current?id=` follows it."
+          },
           "phoneMasked": {
             "type": "string",
             "example": "+237 6•• •• •• 21"
@@ -3493,6 +3514,7 @@
           }
         },
         "required": [
+          "id",
           "phoneMasked",
           "expiresAt",
           "resendAfter"

@@ -1,5 +1,5 @@
 import { isDevelopmentLike } from '../../common/mail/dev-mail-sender.js';
-import { cloudApiConfigured } from '../../common/phone-messages/phone-messages.module.js';
+import { cloudApiConfigured } from '../../common/phone-messages/meta-constants.js';
 
 /** What the WhatsApp webhook needs; `null` when it is off (its routes answer 404). */
 export interface WhatsAppWebhookConfig {

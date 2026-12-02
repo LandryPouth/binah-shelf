@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { WAMID } from '../../common/phone-messages/whatsapp-cloud-code-sender.js';
+import { WAMID } from '../../common/phone-messages/meta-constants.js';
 
 /**
  * Meta's webhook body, read 02/12/2026 on

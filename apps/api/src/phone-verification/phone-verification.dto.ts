@@ -1,5 +1,5 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsString, Length, Matches } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsOptional, IsString, IsUUID, Length, Matches } from 'class-validator';
 
 /** `POST /v1/phone-verifications`: the number as typed; the service normalises it (Cameroon). */
 export class RequestPhoneCodeDto {
@@ -22,6 +22,8 @@ export class PhoneCallbackDto extends RequestPhoneCodeDto {}
 
 /** A code was sent. Never the code nor the full number. */
 export class PhoneCodeSentDto {
+  @ApiProperty({ format: 'uuid', description: 'This send: `GET /v1/phone-verifications/current?id=` follows it.' })
+  id: string;
   @ApiProperty({ example: '+237 6•• •• •• 21' }) phoneMasked: string;
   @ApiProperty({ format: 'date-time', description: 'The code dies at this time (10 minutes).' })
   expiresAt: string;
@@ -29,12 +31,20 @@ export class PhoneCodeSentDto {
   resendAfter: string;
 }
 
-/** `GET /v1/phone-verifications/current`: the account's latest sent code and what WhatsApp said of it. */
+/** `GET /v1/phone-verifications/current?id=`: which send to follow (the latest without it). */
+export class CurrentPhoneCodeQueryDto {
+  @ApiPropertyOptional({ format: 'uuid' })
+  @IsOptional()
+  @IsUUID()
+  id?: string;
+}
+
+/** `GET /v1/phone-verifications/current`: a sent code of the account and what WhatsApp said of it. */
 export class CurrentPhoneCodeDto extends PhoneCodeSentDto {
   @ApiProperty({
     enum: ['SENT', 'DELIVERED', 'READ', 'FAILED'],
     enumName: 'PhoneDeliveryStatus',
-    description: 'From Meta’s signed webhook: SENT until it says more; only moves forward; FAILED is final.',
+    description: 'From Meta’s signed webhook: SENT until it says more; only moves forward; FAILED only from SENT; DELIVERED, READ and FAILED are final for a failure.',
   })
   deliveryStatus: 'SENT' | 'DELIVERED' | 'READ' | 'FAILED';
   @ApiProperty({

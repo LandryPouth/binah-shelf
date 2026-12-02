@@ -13,12 +13,12 @@ describe('Meta status words', () => {
   });
 });
 
-describe('statuses only move forward (sent → delivered → read, or failed from any)', () => {
+describe('statuses only move forward (sent → delivered → read; failed from sent only)', () => {
   it('moves forward', () => {
     expect(movesForward('SENT', 'DELIVERED')).toBe(true);
     expect(movesForward('SENT', 'READ')).toBe(true); // read immediately: Meta skips delivered
     expect(movesForward('DELIVERED', 'READ')).toBe(true);
-    for (const from of ['SENT', 'DELIVERED', 'READ'] as const) expect(movesForward(from, 'FAILED')).toBe(true);
+    expect(movesForward('SENT', 'FAILED')).toBe(true);
   });
 
   it('failed is final: a late delivered or read after failed changes nothing', () => {
@@ -26,6 +26,11 @@ describe('statuses only move forward (sent → delivered → read, or failed fro
     expect(movesForward('FAILED', 'READ')).toBe(false);
     expect(movesForward('FAILED', 'SENT')).toBe(false);
     expect(movesForward('FAILED', 'FAILED')).toBe(false);
+  });
+
+  it('delivered is final too (décidé par l’humain le 02/12): a later failed changes nothing', () => {
+    expect(movesForward('DELIVERED', 'FAILED')).toBe(false);
+    expect(movesForward('READ', 'FAILED')).toBe(false);
   });
 
   it('never moves back nor repeats', () => {
@@ -38,7 +43,7 @@ describe('statuses only move forward (sent → delivered → read, or failed fro
     expect(previousStatusesFor('SENT')).toEqual([]);
     expect(previousStatusesFor('DELIVERED')).toEqual(['SENT']);
     expect(previousStatusesFor('READ')).toEqual(['SENT', 'DELIVERED']);
-    expect(previousStatusesFor('FAILED')).toEqual(['SENT', 'DELIVERED', 'READ']);
+    expect(previousStatusesFor('FAILED')).toEqual(['SENT']);
   });
 });
 

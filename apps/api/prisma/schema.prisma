@@ -293,25 +293,6 @@ model RefreshToken {
   @@index([sessionId])
 }
 
-/// Where WhatsApp says a sent code is (story 03-06, Meta's message statuses).
-enum PhoneDeliveryStatus {
-  SENT
-  DELIVERED
-  READ
-  FAILED
-}
-
-/// Why WhatsApp could not deliver a code, from Meta's error code (story 03-06).
-enum PhoneDeliveryFailure {
-  NOT_ON_WHATSAPP
-  UNDELIVERABLE
-  OTHER
-}
-
-/// A 6-digit code sent on WhatsApp to prove an account holds a phone number (story 03-02).
-/// Only the code's peppered hash is stored. Rows are kept (dead once replaced) so the limits
-/// count them; the daily cleanup deletes unverified rows after 24 h, verified ones after 30 days,
-/// and an account's rows go with its deletion (AccountDeletionHooks).
 model PhoneVerification {
   id                String    @id @default(uuid()) @db.Uuid
   userId            String    @db.Uuid
@@ -334,10 +315,12 @@ model PhoneVerification {
   /// sending or once sent. PROVIDER_UNAVAILABLE and PROVIDER_REFUSED do not count against the limits.
   failure           String?
   /// What Meta's signed webhook said about the sent message (story 03-06): SENT once accepted,
-  /// then only forward (DELIVERED, READ), or FAILED from any; null while sending or when the send failed.
-  deliveryStatus    PhoneDeliveryStatus?
-  /// Why WhatsApp could not deliver it, with FAILED only (CHECK PhoneVerification_delivery_error).
-  deliveryError     PhoneDeliveryFailure?
+  /// then only forward (DELIVERED, READ), or FAILED from SENT only; null while sending or when
+  /// the send failed (CHECK PhoneVerification_delivery_status).
+  deliveryStatus    String?
+  /// Why WhatsApp could not deliver it: NOT_ON_WHATSAPP, UNDELIVERABLE or OTHER, with FAILED only
+  /// (CHECK PhoneVerification_delivery_error).
+  deliveryError     String?
   deliveryUpdatedAt DateTime?
 
   @@index([userId, createdAt])
@@ -370,6 +353,9 @@ model WhatsAppEvent {
   status        String
   /// Meta's `timestamp` of the status.
   metaTimestamp DateTime
+  /// Meta's numeric error code of a `failed` status (a constant, never personal), so an event
+  /// received before its code's message id was stored can be applied later.
+  errorCode     Int?
   /// What was done: APPLIED, NOT_FORWARD, UNKNOWN, STALE, FUTURE or IGNORED (CHECK WhatsAppEvent_outcome).
   outcome       String
   receivedAt    DateTime @default(now())

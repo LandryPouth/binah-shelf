@@ -11,11 +11,10 @@
 DROP TABLE "WhatsAppEvent";
 ALTER TABLE "PhoneVerification" DROP CONSTRAINT "PhoneVerification_delivery_sent",
 DROP CONSTRAINT "PhoneVerification_delivery_error",
+DROP CONSTRAINT "PhoneVerification_delivery_status",
 DROP COLUMN "deliveryUpdatedAt",
 DROP COLUMN "deliveryError",
 DROP COLUMN "deliveryStatus";
-DROP TYPE "PhoneDeliveryFailure";
-DROP TYPE "PhoneDeliveryStatus";
 
 -- Last: forget the migration, in the same transaction as the reverse above.
 DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261202090000_whatsapp_delivery';

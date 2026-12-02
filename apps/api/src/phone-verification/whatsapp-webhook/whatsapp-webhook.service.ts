@@ -3,17 +3,31 @@ import { deliveryErrorFor } from '../../common/phone-messages/whatsapp-errors.js
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { eventTiming, metaStatus, previousStatusesFor } from './delivery-rules.js';
-import { ENVELOPE, MESSAGES_VALUE, type MetaStatus, STATUS } from './schema.js';
+import { ENVELOPE, MESSAGES_VALUE, STATUS } from './schema.js';
 
 /** What was done with one status event, stored on its `WhatsAppEvent` row. */
 export type EventOutcome = 'APPLIED' | 'NOT_FORWARD' | 'UNKNOWN' | 'STALE' | 'FUTURE' | 'IGNORED';
 
-/** What one webhook body gave, for the logs (counts and constants only) and the tests. */
+/**
+ * What one webhook body gave: logged as counts only, and answered to the signed caller (the dev
+ * script reads it to tell an applied event from one the webhook ignored).
+ */
 export interface WebhookTally {
   applied: number;
   duplicates: number;
+  /** Recorded but changing nothing: stale, future, unknown message id, not forward, ignored word. */
   skipped: number;
   invalid: number;
+  /** Changes for another phone number id than ours. */
+  foreign: number;
+}
+
+/** One status as recorded: Meta's message id, status word, time and first error code. */
+interface StatusEvent {
+  wamid: string;
+  status: string;
+  at: Date;
+  errorCode: number | null;
 }
 
 /**
@@ -21,8 +35,9 @@ export interface WebhookTally {
  * `messages` changes for our phone number id are read, and in them only `statuses`; user
  * messages and every other field are dropped (epic 11). Each status is processed on its own:
  * recorded once (`WhatsAppEvent`, unique on message id + status + Meta's time), then applied
- * to the code with that message id only when on time and forward. Nothing of the payload is
- * logged: no number, no name, no text, no message id.
+ * to the code with that message id only when on time and forward. An event for a message id no
+ * code holds yet stays `UNKNOWN` until the send stores it (`applyPending`). Nothing of the
+ * payload is logged: no number, no name, no text, no message id.
  */
 @Injectable()
 export class WhatsAppWebhookService {
@@ -32,7 +47,7 @@ export class WhatsAppWebhookService {
 
   /** `body` is the parsed JSON of a signed request; never throws for its content. */
   async receive(body: unknown, phoneNumberId: string, now = new Date()): Promise<WebhookTally> {
-    const tally: WebhookTally = { applied: 0, duplicates: 0, skipped: 0, invalid: 0 };
+    const tally: WebhookTally = { applied: 0, duplicates: 0, skipped: 0, invalid: 0, foreign: 0 };
     const envelope = ENVELOPE.safeParse(body);
     if (!envelope.success) {
       tally.invalid++;
@@ -48,24 +63,26 @@ export class WhatsAppWebhookService {
           continue;
         }
         // Another number of the same business account: not ours to read.
-        if (value.data.metadata.phone_number_id !== phoneNumberId) continue;
+        if (value.data.metadata.phone_number_id !== phoneNumberId) {
+          tally.foreign++;
+          continue;
+        }
         for (const raw of value.data.statuses ?? []) {
           const status = STATUS.safeParse(raw);
           if (!status.success) {
             tally.invalid++;
             continue;
           }
+          const { id, status: word, timestamp, errors } = status.data;
+          const event = { wamid: id, status: word, at: new Date(Number(timestamp) * 1000), errorCode: errors?.[0]?.code ?? null };
           try {
-            const outcome = await this.applyStatus(status.data, now);
+            const outcome = await this.record(event, now);
             if (outcome === null) tally.duplicates++;
             else if (outcome === 'APPLIED') tally.applied++;
             else tally.skipped++;
           } catch (error) {
             tally.invalid++;
-            this.logger.error('WhatsApp status not processed', {
-              errorType: error instanceof Error ? error.name : 'unknown',
-              code: (error as { code?: unknown } | null)?.code,
-            });
+            this.logError(error);
           }
         }
       }
@@ -75,48 +92,77 @@ export class WhatsAppWebhookService {
   }
 
   /**
-   * Records the event once, then applies it. `null`: the same event was already recorded
-   * (a retry or a replay), nothing changes. The conditional update is the forward-only rule
-   * in the database, so two events racing for one code never move it back.
+   * Called once the send stored `wamid` on its code: applies, in Meta's time order and by the
+   * same rules, the events that arrived before (`UNKNOWN`). Never throws: a failure here must
+   * not fail the send.
    */
-  private applyStatus(event: MetaStatus, now: Date): Promise<EventOutcome | null> {
-    const at = new Date(Number(event.timestamp) * 1000);
+  async applyPending(wamid: string, now = new Date()): Promise<void> {
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        await this.lock(tx, wamid);
+        const pending = await tx.whatsAppEvent.findMany({
+          where: { wamid, outcome: 'UNKNOWN' },
+          orderBy: { metaTimestamp: 'asc' },
+          select: { id: true, status: true, metaTimestamp: true, errorCode: true },
+        });
+        for (const row of pending) {
+          const outcome = await this.outcome(tx, { wamid, status: row.status, at: row.metaTimestamp, errorCode: row.errorCode }, now);
+          await tx.whatsAppEvent.update({ where: { id: row.id }, data: { outcome } });
+        }
+      });
+    } catch (error) {
+      this.logError(error);
+    }
+  }
+
+  /**
+   * Records the event once, then applies it. `null`: the same event was already recorded (a
+   * retry or a replay), nothing changes. Under a lock per message id, shared with
+   * `applyPending`, so an event racing the send's own commit is never left `UNKNOWN`.
+   */
+  private record(event: StatusEvent, now: Date): Promise<EventOutcome | null> {
     return this.prisma.$transaction(async (tx) => {
+      await this.lock(tx, event.wamid);
       const recorded = await tx.whatsAppEvent.createManyAndReturn({
-        data: [{ wamid: event.id, status: event.status, metaTimestamp: at, outcome: 'IGNORED' }],
+        data: [{ wamid: event.wamid, status: event.status, metaTimestamp: event.at, errorCode: event.errorCode, outcome: 'IGNORED' }],
         skipDuplicates: true,
         select: { id: true },
       });
       const row = recorded[0];
       if (!row) return null;
-
-      const outcome = await this.outcome(tx, event, at, now);
+      const outcome = await this.outcome(tx, event, now);
       if (outcome !== 'IGNORED') await tx.whatsAppEvent.update({ where: { id: row.id }, data: { outcome } });
       return outcome;
     });
   }
 
-  private async outcome(
-    tx: Prisma.TransactionClient,
-    event: MetaStatus,
-    at: Date,
-    now: Date,
-  ): Promise<EventOutcome> {
+  /** The forward-only rule is the update's condition, so two events racing never move a code back. */
+  private async outcome(tx: Prisma.TransactionClient, event: StatusEvent, now: Date): Promise<EventOutcome> {
     const target = metaStatus(event.status);
     if (!target) return 'IGNORED';
-    const timing = eventTiming(at, now);
+    const timing = eventTiming(event.at, now);
     if (timing !== 'ON_TIME') return timing;
-    const failed = target === 'FAILED';
     const { count } = await tx.phoneVerification.updateMany({
-      where: { providerMessageId: event.id, deliveryStatus: { in: previousStatusesFor(target) } },
+      where: { providerMessageId: event.wamid, deliveryStatus: { in: previousStatusesFor(target) } },
       data: {
         deliveryStatus: target,
-        deliveryError: failed ? deliveryErrorFor(event.errors?.[0]?.code) : null,
+        deliveryError: target === 'FAILED' ? deliveryErrorFor(event.errorCode ?? undefined) : null,
         deliveryUpdatedAt: now,
       },
     });
     if (count === 1) return 'APPLIED';
-    const known = await tx.phoneVerification.count({ where: { providerMessageId: event.id } });
+    const known = await tx.phoneVerification.count({ where: { providerMessageId: event.wamid } });
     return known > 0 ? 'NOT_FORWARD' : 'UNKNOWN';
+  }
+
+  private async lock(tx: Prisma.TransactionClient, wamid: string): Promise<void> {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`whatsapp-event:${wamid}`}))`;
+  }
+
+  private logError(error: unknown): void {
+    this.logger.error('WhatsApp status not processed', {
+      errorType: error instanceof Error ? error.name : 'unknown',
+      code: (error as { code?: unknown } | null)?.code,
+    });
   }
 }

@@ -3,6 +3,7 @@ import {
   PhoneDeliveryError,
   type SentCode,
 } from './phone-code-sender.js';
+import { WAMID } from './meta-constants.js';
 import { SEND_REFUSALS } from './whatsapp-errors.js';
 
 /** The Graph API version the payload below was checked against (story 03-02, 01/12/2026). */
@@ -16,9 +17,6 @@ export interface WhatsAppCloudConfig {
   templateName: string;
   timeoutMs?: number;
 }
-
-/** A `wamid` as Meta returns it; anything else is dropped (the answer is untrusted). */
-export const WAMID = /^wamid\.[A-Za-z0-9_=+/-]{1,200}$/;
 
 /**
  * Sends the code through WhatsApp Cloud API (`POST /{phone-number-id}/messages`), with

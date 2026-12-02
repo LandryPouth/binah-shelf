@@ -7,7 +7,7 @@ import { configureApp } from '../../src/app.setup.js';
 import { AppLogger } from '../../src/common/logging/app-logger.js';
 import { type MailMessage, MailSender } from '../../src/common/mail/mail-sender.js';
 import { DevPhoneCodeSender } from '../../src/common/phone-messages/dev-phone-code-sender.js';
-import { PhoneCodeSender } from '../../src/common/phone-messages/phone-code-sender.js';
+import { PhoneCodeSender, type SentCode } from '../../src/common/phone-messages/phone-code-sender.js';
 import { fixtureBody } from '../../src/phone-verification/scripts/whatsapp-event.js';
 import { DEV_PHONE_NUMBER_ID } from '../../src/phone-verification/whatsapp-webhook/config.js';
 import { signMetaBody } from '../../src/phone-verification/whatsapp-webhook/signature.js';
@@ -18,6 +18,18 @@ const PASS = 'lecture8';
 const APP_KEY = 'test-only-whatsapp-app-secret';
 const HANDSHAKE_WORD = 'test-only-whatsapp-verify-token';
 const HOUR = 3600_000;
+
+/** The dev sender, silenced; `nextWamid` makes the next send answer that message id (a status may come first). */
+class ScriptedSender extends PhoneCodeSender {
+  nextWamid: string | null = null;
+  private readonly dev = new DevPhoneCodeSender(process.env, () => {});
+
+  sendCode(phoneE164: string, code: string): Promise<SentCode> {
+    const wamid = this.nextWamid;
+    this.nextWamid = null;
+    return wamid ? Promise.resolve({ providerMessageId: wamid }) : this.dev.sendCode(phoneE164, code);
+  }
+}
 
 class SilentMail extends MailSender {
   send(_message: MailMessage): Promise<void> {
@@ -42,13 +54,17 @@ function randomPhone(): string {
 }
 
 /** Builds a test app with the given webhook variables (read at startup), the dev sender silenced. */
-async function startApp(env: { WHATSAPP_APP_SECRET: string; WHATSAPP_VERIFY_TOKEN: string }, logs: string[]) {
-  const saved = { secret: process.env.WHATSAPP_APP_SECRET, token: process.env.WHATSAPP_VERIFY_TOKEN };
+async function startApp(
+  env: { WHATSAPP_APP_SECRET: string; WHATSAPP_VERIFY_TOKEN: string; WHATSAPP_WEBHOOK_FAILURE_LIMIT?: string },
+  logs: string[],
+  sender = new ScriptedSender(),
+) {
+  const saved = { ...process.env };
   Object.assign(process.env, env);
   try {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(PhoneCodeSender)
-      .useValue(new DevPhoneCodeSender(process.env, () => {}))
+      .useValue(sender)
       .overrideProvider(MailSender)
       .useValue(new SilentMail())
       .compile();
@@ -57,8 +73,9 @@ async function startApp(env: { WHATSAPP_APP_SECRET: string; WHATSAPP_VERIFY_TOKE
     await app.init();
     return app;
   } finally {
-    process.env.WHATSAPP_APP_SECRET = saved.secret;
-    process.env.WHATSAPP_VERIFY_TOKEN = saved.token;
+    for (const name of ['WHATSAPP_APP_SECRET', 'WHATSAPP_VERIFY_TOKEN', 'WHATSAPP_WEBHOOK_FAILURE_LIMIT'])
+      if (saved[name] === undefined) delete process.env[name];
+      else process.env[name] = saved[name];
   }
 }
 
@@ -70,6 +87,7 @@ describe('WhatsApp webhook (story 03-06)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
   const logs: string[] = [];
+  const sender = new ScriptedSender();
   const http = () => request(app.getHttpServer());
 
   async function account(label: string) {
@@ -102,10 +120,11 @@ describe('WhatsApp webhook (story 03-06)', () => {
     await prisma.session.deleteMany({ where: { userId: { in: ids } } });
     await prisma.user.deleteMany({ where: { id: { in: ids } } });
     await prisma.whatsAppEvent.deleteMany({ where: { wamid: { startsWith: 'wamid.dev-' } } });
+    await prisma.whatsAppEvent.deleteMany({ where: { wamid: { startsWith: 'wamid.e2e-' } } });
   }
 
   beforeAll(async () => {
-    app = await startApp({ WHATSAPP_APP_SECRET: APP_KEY, WHATSAPP_VERIFY_TOKEN: HANDSHAKE_WORD }, logs);
+    app = await startApp({ WHATSAPP_APP_SECRET: APP_KEY, WHATSAPP_VERIFY_TOKEN: HANDSHAKE_WORD }, logs, sender);
     prisma = app.get(PrismaService);
     await cleanUp();
   });
@@ -183,7 +202,7 @@ describe('WhatsApp webhook (story 03-06)', () => {
     expect(await prisma.whatsAppEvent.findFirstOrThrow({ where: { wamid: unknown } })).toMatchObject({ outcome: 'UNKNOWN' });
   });
 
-  it('failed is final: a late delivered after failed keeps FAILED, with why', async () => {
+  it('failed is final, delivered is final: a late delivered after failed keeps FAILED; a failed after delivered or read changes nothing', async () => {
     const { wamid } = await sentCode('final');
     await post(event('failed-not-on-whatsapp', wamid)).expect(200);
     await post(event('delivered', wamid)).expect(200);
@@ -194,8 +213,40 @@ describe('WhatsApp webhook (story 03-06)', () => {
     await post(event('read', other.wamid)).expect(200);
     await post(event('delivered', other.wamid)).expect(200); // late: read already implies it
     expect((await row(other.wamid)).deliveryStatus).toBe('READ');
+    // Décidé par l’humain le 02/12: a code WhatsApp delivered is not « undelivered » later.
     await post(event('failed-other', other.wamid)).expect(200);
-    expect(await row(other.wamid)).toMatchObject({ deliveryStatus: 'FAILED', deliveryError: 'OTHER' });
+    expect(await row(other.wamid)).toMatchObject({ deliveryStatus: 'READ', deliveryError: null });
+    expect(await prisma.whatsAppEvent.findFirstOrThrow({ where: { wamid: other.wamid, status: 'failed' } })).toMatchObject({ outcome: 'NOT_FORWARD' });
+
+    const delivered = await sentCode('delivered-final');
+    await post(event('delivered', delivered.wamid)).expect(200);
+    await post(event('failed-not-on-whatsapp', delivered.wamid)).expect(200);
+    expect(await row(delivered.wamid)).toMatchObject({ deliveryStatus: 'DELIVERED', deliveryError: null });
+  });
+
+  it('statuses received before the send stored the message id are applied once it is, forward only', async () => {
+    const owner = await account('early');
+    const wamid = `wamid.e2e-${randomUUID()}`;
+    await post(event('read', wamid, seconds() - 1)).expect(200);
+    await post(event('delivered', wamid, seconds() - 2)).expect(200);
+    expect(await prisma.whatsAppEvent.findMany({ where: { wamid }, select: { outcome: true } })).toEqual([{ outcome: 'UNKNOWN' }, { outcome: 'UNKNOWN' }]);
+
+    sender.nextWamid = wamid;
+    await http().post('/v1/phone-verifications').set('Cookie', owner.cookie).send({ phone: randomPhone() }).expect(201);
+    expect(await row(wamid)).toMatchObject({ deliveryStatus: 'READ', deliveryError: null });
+    const outcomes = await prisma.whatsAppEvent.findMany({ where: { wamid }, orderBy: { metaTimestamp: 'asc' }, select: { status: true, outcome: true } });
+    expect(outcomes).toEqual([
+      { status: 'delivered', outcome: 'APPLIED' },
+      { status: 'read', outcome: 'APPLIED' },
+    ]);
+
+    // A failure that came first: the account may send again at once, as for a failure heard later.
+    const failedFirst = await account('early-failed');
+    const failedWamid = `wamid.e2e-${randomUUID()}`;
+    await post(event('failed-other', failedWamid)).expect(200);
+    sender.nextWamid = failedWamid;
+    await http().post('/v1/phone-verifications').set('Cookie', failedFirst.cookie).send({ phone: randomPhone() }).expect(201);
+    expect(await row(failedWamid)).toMatchObject({ deliveryStatus: 'FAILED', deliveryError: 'OTHER' });
   });
 
   it('only our phone number id’s statuses: a foreign number and a user message change nothing', async () => {
@@ -266,14 +317,19 @@ describe('WhatsApp webhook (story 03-06)', () => {
     expect(results.every((res) => res.status === 200)).toBe(true);
   });
 
-  it('current is the caller’s: its own latest code and delivery status, never another account’s', async () => {
+  it('current is the caller’s: the send it names (or its latest) and its delivery status, never another account’s', async () => {
     const a = await sentCode('current-a');
     const b = await account('current-b');
     expect((await http().get('/v1/phone-verifications/current').set('Cookie', b.cookie).expect(404)).body.error.code).toBe('NO_CURRENT_CODE');
+    // A's send named by B: not found, nothing of it shown.
+    const foreign = await http().get('/v1/phone-verifications/current').query({ id: a.row.id }).set('Cookie', b.cookie).expect(404);
+    expect(foreign.body.error.code).toBe('NO_CURRENT_CODE');
+    await http().get('/v1/phone-verifications/current').query({ id: 'not-a-uuid' }).set('Cookie', a.owner.cookie).expect(400);
     await http().get('/v1/phone-verifications/current').expect(401);
 
-    const before = await http().get('/v1/phone-verifications/current').set('Cookie', a.owner.cookie).expect(200);
+    const before = await http().get('/v1/phone-verifications/current').query({ id: a.row.id }).set('Cookie', a.owner.cookie).expect(200);
     expect(before.body).toEqual({
+      id: a.row.id,
       phoneMasked: expect.stringMatching(/^\+237 6•• •• •• \d\d$/),
       expiresAt: expect.any(String),
       resendAfter: expect.any(String),
@@ -287,22 +343,74 @@ describe('WhatsApp webhook (story 03-06)', () => {
 
     // B sends a code of its own: still only its own.
     const phoneB = randomPhone();
-    await http().post('/v1/phone-verifications').set('Cookie', b.cookie).send({ phone: phoneB }).expect(201);
-    const mine = await http().get('/v1/phone-verifications/current').set('Cookie', b.cookie).expect(200);
-    expect(mine.body).toMatchObject({ phoneMasked: `+237 6•• •• •• ${phoneB.slice(-2)}`, deliveryStatus: 'SENT' });
+    const sent = await http().post('/v1/phone-verifications').set('Cookie', b.cookie).send({ phone: phoneB }).expect(201);
+    expect(sent.body.id).toEqual(expect.any(String));
+    const mine = await http().get('/v1/phone-verifications/current').query({ id: sent.body.id }).set('Cookie', b.cookie).expect(200);
+    expect(mine.body).toMatchObject({ id: sent.body.id, phoneMasked: `+237 6•• •• •• ${phoneB.slice(-2)}`, deliveryStatus: 'SENT' });
   });
 
-  it('after WhatsApp reported the code undelivered: « Renvoyer » at once is not counted, the callback is open', async () => {
+  /** The account's latest code, its send pushed 2 min back (out of the 60 s wait, still in the hour). */
+  async function latestAged(userId: string) {
+    const latest = await prisma.phoneVerification.findFirstOrThrow({ where: { userId }, orderBy: { createdAt: 'desc' } });
+    await prisma.phoneVerification.update({ where: { id: latest.id }, data: { createdAt: new Date(Date.now() - 2 * 60_000) } });
+    return latest.providerMessageId!;
+  }
+
+  it('after WhatsApp reported the code undelivered: « Renvoyer » at once, not counted for the account, the callback open', async () => {
     const { owner, phone, wamid } = await sentCode('resend');
     // Within the 60 s wait: refused while the code may still arrive.
     await http().post('/v1/phone-verifications').set('Cookie', owner.cookie).send({ phone }).expect(429);
     await post(event('failed-other', wamid)).expect(200);
+    const current = await http().get('/v1/phone-verifications/current').set('Cookie', owner.cookie).expect(200);
+    expect(Date.parse(current.body.resendAfter)).toBeLessThanOrEqual(Date.now());
     await http().post('/v1/phone-verifications').set('Cookie', owner.cookie).send({ phone }).expect(201);
-    // The first code (undelivered) is not counted: two more still fit the 3 an hour.
-    await post(event('failed-other', (await prisma.phoneVerification.findFirstOrThrow({ where: { userId: owner.id }, orderBy: { createdAt: 'desc' } })).providerMessageId!)).expect(200);
-    await http().post('/v1/phone-verifications').set('Cookie', owner.cookie).send({ phone }).expect(201);
-    await post(event('failed-not-on-whatsapp', (await prisma.phoneVerification.findFirstOrThrow({ where: { userId: owner.id }, orderBy: { createdAt: 'desc' } })).providerMessageId!)).expect(200);
+    // Undelivered codes are not counted for the account: 3 more than its 3 an hour fit...
+    for (let i = 0; i < 3; i++) {
+      await post(event('failed-other', await latestAged(owner.id))).expect(200);
+      await http().post('/v1/phone-verifications').set('Cookie', owner.cookie).send({ phone }).expect(201);
+    }
+    // ...but the number's cap counts every code: a 6th to the same number is refused.
+    await post(event('failed-other', await latestAged(owner.id))).expect(200);
+    const capped = await http().post('/v1/phone-verifications').set('Cookie', owner.cookie).send({ phone }).expect(429);
+    expect(capped.body.error.code).toBe('NUMBER_TOO_MANY_CODES');
     await http().post('/v1/phone-verifications/callback').set('Cookie', owner.cookie).send({ phone }).expect(200);
+  });
+
+  it('« pas de WhatsApp » heard from the webhook stays counted: no immediate resend, the hourly limit is hit', async () => {
+    const { owner, phone, wamid } = await sentCode('abuse');
+    await post(event('failed-not-on-whatsapp', wamid)).expect(200);
+    const current = await http().get('/v1/phone-verifications/current').set('Cookie', owner.cookie).expect(200);
+    expect(Date.parse(current.body.resendAfter)).toBeGreaterThan(Date.now());
+    const soon = await http().post('/v1/phone-verifications').set('Cookie', owner.cookie).send({ phone }).expect(429);
+    expect(soon.body.error.code).toBe('RESEND_TOO_SOON');
+    for (let i = 0; i < 2; i++) {
+      await latestAged(owner.id);
+      await http().post('/v1/phone-verifications').set('Cookie', owner.cookie).send({ phone }).expect(201);
+      await post(event('failed-not-on-whatsapp', (await prisma.phoneVerification.findFirstOrThrow({ where: { userId: owner.id }, orderBy: { createdAt: 'desc' } })).providerMessageId!)).expect(200);
+    }
+    await latestAged(owner.id);
+    const limited = await http().post('/v1/phone-verifications').set('Cookie', owner.cookie).send({ phone }).expect(429);
+    expect(limited.body.error.code).toBe('TOO_MANY_CODES');
+  });
+});
+
+describe('WhatsApp webhook: refused requests are throttled per address, signed ones never', () => {
+  it('past the failure limit: 429; a signed event still 200; the warning is logged once per window and at the limit', async () => {
+    const logs: string[] = [];
+    const app = await startApp({ WHATSAPP_APP_SECRET: APP_KEY, WHATSAPP_VERIFY_TOKEN: HANDSHAKE_WORD, WHATSAPP_WEBHOOK_FAILURE_LIMIT: '3' }, logs);
+    try {
+      const http = () => request(app.getHttpServer());
+      const body = fixtureBody('delivered', `wamid.e2e-${randomUUID()}`, seconds());
+      const forged = () => http().post('/webhooks/whatsapp').set('content-type', 'application/json').set('x-hub-signature-256', signMetaBody(body, 'forged')).send(body);
+      for (let i = 0; i < 3; i++) await forged().expect(401);
+      expect((await forged().expect(429)).body.error.code).toBe('RATE_LIMITED');
+      await http().get('/webhooks/whatsapp').query({ 'hub.mode': 'subscribe', 'hub.verify_token': 'wrong', 'hub.challenge': '1' }).expect(429);
+      await http().post('/webhooks/whatsapp').set('content-type', 'application/json').set('x-hub-signature-256', signMetaBody(body, APP_KEY)).send(body).expect(200);
+      expect(logs.filter((line) => line.includes('WhatsApp webhook request refused'))).toHaveLength(2);
+    } finally {
+      await app.get(PrismaService).whatsAppEvent.deleteMany({ where: { wamid: { startsWith: 'wamid.e2e-' } } });
+      await app.close();
+    }
   });
 });
 

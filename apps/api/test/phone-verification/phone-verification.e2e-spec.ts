@@ -164,7 +164,7 @@ describe('phone verification by WhatsApp code (story 03-02)', () => {
     const typed = freshNumber();
     const res = await ask(reader.cookie, typed).expect(201);
     const masked = maskPhone(e164(typed));
-    expect(res.body).toEqual({ phoneMasked: masked, expiresAt: expect.any(String), resendAfter: expect.any(String) });
+    expect(res.body).toEqual({ id: expect.stringMatching(/^[0-9a-f-]{36}$/), phoneMasked: masked, expiresAt: expect.any(String), resendAfter: expect.any(String) });
     const sentAt = Date.now();
     expect(Date.parse(res.body.expiresAt) - sentAt).toBeGreaterThan(9 * 60_000);
     expect(Date.parse(res.body.expiresAt) - sentAt).toBeLessThanOrEqual(10 * 60_000);
