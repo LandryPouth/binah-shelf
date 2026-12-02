@@ -28,21 +28,30 @@ the proof-derived state comes from `ai-flow status`.
 
 ### Epic 03 — Boutiques (`epics/epic-03-shops/`)
 
-- 03-01 · Demander une boutique, la valider, la voir en ligne · planned
-- 03-02 · Le numéro vérifié par un code WhatsApp · planned
-- 03-03 · « Ouvrir ma boutique », comme sur la maquette · planned
+- 03-01 · Demander une boutique, la valider, la voir en ligne · done
+- 03-02 · Le numéro vérifié par un code WhatsApp · done
+- 03-03 · « Ouvrir ma boutique », comme sur la maquette · done
 - 03-04 · Le guichet : valider, refuser ou faire compléter une boutique · planned
-- 03-05 · Les libraires, la page d'une boutique et « Vendre » · planned
-- 03-06 · Le webhook WhatsApp : savoir si le code est arrivé · planned
+- 03-05 · Les libraires, la page d'une boutique et « Vendre » · done
+- 03-06 · Le webhook WhatsApp : savoir si le code est arrivé · done
 - 03-07 · Ma vitrine, et les changements validés par l'équipe · planned
+
+### Epic 04 — Catalogue & annonces (`epics/epic-04-catalogue/`)
+
+- 04-01 · Une œuvre et ses éditions · planned
+- 04-02 · Mettre un exemplaire en vente · planned
+- 04-03 · Les photos de mon exemplaire · planned
+- 04-04 · Créer la fiche d'un livre absent · planned
+- 04-05 · Le guichet : les fiches livres · planned
+- 04-06 · Mes livres · planned
 
 ### Epic 06 — Découverte (`epics/epic-06-discovery/`)
 
 - 06-01 · Chercher un livre · done
 - 06-02 · Filtrer et trier les résultats · done
-- 06-03 · L'exemplaire d'une boutique · planned
+- 06-03 · L'exemplaire d'une boutique · done
 - 06-04 · L'accueil public · done
 - 06-05 · La recherche en direct · done
-- 06-06 · Mon étagère · planned
+- 06-06 · Mon étagère · done
 
 <!-- coding-flow:index:end -->
