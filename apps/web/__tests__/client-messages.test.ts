@@ -25,6 +25,13 @@ describe("messages sent to the browser", () => {
     expect(seller).not.toHaveProperty("nav");
   });
 
+  it("/search gets the edition labels and « Autres éditions de ce livre » of an ISBN search (story 04-01)", () => {
+    const search = pickMessages(messages, CLIENT_NAMESPACES.search);
+    expect(search).toHaveProperty("catalogEditions", messages.catalogEditions);
+    // A shop's « Le rayon » searches too, with the same cards.
+    expect(pickMessages(messages, CLIENT_NAMESPACES.stores)).toHaveProperty("catalogEditions", messages.catalogEditions);
+  });
+
   it("/shelf gets its own copy and what its cards read (condition names, « Plus en stock »)", () => {
     const shelf = pickMessages(messages, CLIENT_NAMESPACES.shelf);
     expect(Object.keys(shelf).sort()).toEqual(["book", "search", "shelf"]);

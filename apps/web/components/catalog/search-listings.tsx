@@ -3,9 +3,32 @@
 import { createApiClient, type SearchResults } from "@binah/openapi-client";
 import { Button } from "@binah/ui/components/button";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ListingCard } from "@/components/catalog/listing-card";
 import { lastSearchPage, type SearchAddress, searchAddressHref, searchListings, searchPageHref } from "@/lib/search";
+
+/** The copies of the list, not the « Autres éditions » heading between them. */
+const COPY = ":scope > li[data-slot=search-copy]";
+
+/**
+ * An ISBN search (story 04-01, décidé par l'humain le 02/12): the ISBN's own copies first, then,
+ * under this heading, the copies of the work's other editions (the API labels those with their
+ * `edition`). When the ISBN's edition has no copy in stock, a line says so above it.
+ */
+function OtherEditionsHeading({ noneOfThisEdition }: { noneOfThisEdition: boolean }) {
+  const t = useTranslations("catalogEditions.otherEditions");
+  return (
+    <li data-slot="other-editions" className="py-6 desktop:col-span-full desktop:py-0 desktop:pt-4">
+      {noneOfThisEdition ? (
+        <p data-slot="none-of-this-edition" className="mb-6 text-[15px] text-ink-2">
+          {t("noneOfThisEdition")}
+        </p>
+      ) : null}
+      <h2 className="font-serif text-[28px] leading-tight text-ink desktop:text-[34px]">{t("title")}</h2>
+      <p className="mt-1.5 text-sm text-muted">{t("description")}</p>
+    </li>
+  );
+}
 
 /** The next page starts loading about a screen and a half before the reader reaches the grid's end. */
 const PRELOAD_MARGIN = "0px 0px 1400px 0px";
@@ -123,7 +146,7 @@ export function SearchListings({ initial, address }: { initial: SearchResults; a
       setLoadingNow(true);
       try {
         const next = await searchListings(address.q, { after: last.next }, createApiClient("/api"), { filters: address });
-        focusFrom.current = options?.focusNew ? (list.current?.children.length ?? 0) : null;
+        focusFrom.current = options?.focusNew ? (list.current?.querySelectorAll(COPY).length ?? 0) : null;
         setPages((loaded) => [...loaded, next]);
         setFailed(false);
       } catch {
@@ -148,7 +171,7 @@ export function SearchListings({ initial, address }: { initial: SearchResults; a
   // brought; if every copy was already shown, to the last one, never to the page's start.
   useEffect(() => {
     if (focusFrom.current === null) return;
-    const children = list.current?.children;
+    const children = list.current?.querySelectorAll(COPY);
     const first = children?.[focusFrom.current] ?? children?.[children.length - 1];
     focusFrom.current = null;
     first?.querySelector("a")?.focus();
@@ -171,6 +194,8 @@ export function SearchListings({ initial, address }: { initial: SearchResults; a
   const shownBefore = new Set(pages.slice(0, -1).flatMap((page) => page.items.map((item) => item.listingId)));
   const items = [...new Map(pages.flatMap((page) => page.items).map((item) => [item.listingId, item])).values()];
   const added = items.length - shownBefore.size;
+  // An ISBN search: where the copies of the work's other editions start (-1: none).
+  const firstOther = items.findIndex((item) => item.edition);
   const showsEnd = !hasNext && pages.length > 1 && initial.page === 1;
 
   // Screen readers hear each loaded page with the running count, then the end line, without
@@ -188,10 +213,13 @@ export function SearchListings({ initial, address }: { initial: SearchResults; a
         aria-busy={loadingNow}
         className="mt-4 divide-y divide-line desktop:mt-6 desktop:grid desktop:grid-cols-[repeat(auto-fill,minmax(176px,1fr))] desktop:gap-x-6 desktop:gap-y-10 desktop:divide-y-0"
       >
-        {items.map((item) => (
-          <li key={item.listingId}>
-            <ListingCard item={item} />
-          </li>
+        {items.map((item, index) => (
+          <Fragment key={item.listingId}>
+            {index === firstOther ? <OtherEditionsHeading noneOfThisEdition={index === 0 && initial.page === 1} /> : null}
+            <li data-slot="search-copy">
+              <ListingCard item={item} />
+            </li>
+          </Fragment>
         ))}
       </ul>
 

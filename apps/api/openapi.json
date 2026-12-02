@@ -3417,6 +3417,39 @@
           "ACCEPTABLE"
         ]
       },
+      "EditionLabelDto": {
+        "type": "object",
+        "properties": {
+          "publisher": {
+            "type": "string",
+            "nullable": true,
+            "example": "Présence Africaine"
+          },
+          "format": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookFormat"
+              }
+            ]
+          },
+          "publishedYear": {
+            "type": "number",
+            "nullable": true,
+            "example": 1971
+          },
+          "isbn": {
+            "type": "string",
+            "description": "Only when another edition of the work has the same publisher, format and year: this one's ISBN-13, to tell them apart",
+            "example": "9782708701231"
+          }
+        },
+        "required": [
+          "publisher",
+          "format",
+          "publishedYear"
+        ]
+      },
       "ListingDto": {
         "type": "object",
         "properties": {
@@ -3449,6 +3482,14 @@
             "type": "string",
             "nullable": true,
             "description": "The seller's photo of this copy, under the rules of `SearchItemDto.photoUrl`; null: the web draws a cover"
+          },
+          "edition": {
+            "description": "Only when the work has more than one edition: this copy's edition, to label it",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EditionLabelDto"
+              }
+            ]
           }
         },
         "required": [
@@ -3482,6 +3523,14 @@
             "type": "number",
             "description": "Price in whole CFA francs (XAF)",
             "example": 4500
+          },
+          "edition": {
+            "description": "Only when the work has more than one edition: this copy's edition, to label it",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EditionLabelDto"
+              }
+            ]
           }
         },
         "required": [
@@ -3510,6 +3559,14 @@
             "type": "number",
             "description": "Price in whole CFA francs (XAF)",
             "example": 7500
+          },
+          "edition": {
+            "description": "Only when the work has more than one edition: this copy's edition, to label it",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EditionLabelDto"
+              }
+            ]
           }
         },
         "required": [
@@ -3593,6 +3650,14 @@
             "type": "number",
             "description": "Price in whole CFA francs (XAF)",
             "example": 3000
+          },
+          "edition": {
+            "description": "Only in an ISBN search: this copy is of another edition of the work than the ISBN's (listed after the ISBN's own copies, « Autres éditions de ce livre »); its edition, to label it",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EditionLabelDto"
+              }
+            ]
           }
         },
         "required": [
@@ -3621,7 +3686,9 @@
           },
           "isbn": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "description": "The copy's edition's ISBN-13, 13 digits",
+            "example": "9782708701231"
           },
           "rayon": {
             "allOf": [
@@ -4458,6 +4525,14 @@
             "type": "number",
             "description": "Price in whole CFA francs (XAF)",
             "example": 3000
+          },
+          "edition": {
+            "description": "Only in an ISBN search: this copy is of another edition of the work than the ISBN's (listed after the ISBN's own copies, « Autres éditions de ce livre »); its edition, to label it",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EditionLabelDto"
+              }
+            ]
           },
           "store": {
             "nullable": true,

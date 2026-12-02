@@ -327,3 +327,54 @@ describe("search results, continued on scroll", () => {
     expect(html).not.toContain("page=1001");
   });
 });
+
+describe("an ISBN search with other editions (story 04-01, décidé par l'humain le 02/12)", () => {
+  beforeEach(() => {
+    vi.stubGlobal("IntersectionObserver", FakeObserver);
+    searchListings.mockReset();
+    window.history.replaceState(null, "");
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  const isbnAddress = readSearchAddress({ q: "9782708701231" });
+  const other = (n: number): SearchItem => ({ ...item(n), edition: { publisher: "Éditions Africaines", format: "BROCHE", publishedYear: 1954 } });
+  const results = (items: SearchItem[], next: string | null = null, number = 1): SearchResults => ({
+    ...page(number, items.length, 24),
+    query: "9782708701231",
+    items,
+    next,
+  });
+  const list = () => screen.getByRole("list", { name: "Exemplaires trouvés" });
+  const order = () =>
+    [...list().children].map((li) => (li.getAttribute("data-slot") === "other-editions" ? "heading" : li.querySelector("[data-slot=edition-label]") ? "other" : "isbn"));
+
+  it("the ISBN's copies, then « Autres éditions de ce livre », then the other editions' copies, each labelled", () => {
+    renderGrid(results([item(1), item(2), other(3)]), isbnAddress);
+    expect(order()).toEqual(["isbn", "isbn", "heading", "other"]);
+    expect(within(list()).getByRole("heading", { level: 2, name: "Autres éditions de ce livre" })).toBeInTheDocument();
+    expect(within(list()).getByText("Éditions Africaines · broché · 1954")).toBeInTheDocument();
+    expect(document.querySelector("[data-slot=none-of-this-edition]")).toBeNull();
+    // The heading is not a copy: the copies are the links.
+    expect(cards()).toHaveLength(3);
+  });
+
+  it("the heading comes where the other editions start, even on a later page", async () => {
+    searchListings.mockResolvedValueOnce(results([item(3), other(4), other(5)], null, 2));
+    renderGrid(results([item(1), item(2)], "after-1"), isbnAddress);
+    expect(order()).toEqual(["isbn", "isbn"]);
+    await sentinelNearScreen();
+    await waitFor(() => expect(order()).toEqual(["isbn", "isbn", "isbn", "heading", "other", "other"]));
+  });
+
+  it("no copy of the ISBN's edition: says so, then the other editions", () => {
+    renderGrid(results([other(1), other(2)]), isbnAddress);
+    expect(order()).toEqual(["heading", "other", "other"]);
+    expect(screen.getByText("Aucun exemplaire de cette édition n'est en stock pour l'instant.")).toBeInTheDocument();
+  });
+
+  it("a one-edition ISBN, or a title search: no heading, no label", () => {
+    renderGrid(results([item(1), item(2)]), isbnAddress);
+    expect(document.querySelector("[data-slot=other-editions]")).toBeNull();
+    expect(document.querySelector("[data-slot=edition-label]")).toBeNull();
+  });
+});

@@ -20,6 +20,7 @@ import { getSessionUser } from "@/lib/session";
 import { readKept } from "@/lib/shelf";
 import { BookSheets } from "./book-sheets";
 import { BookDetailsList, ConditionMeaning, ConditionTag, useLanguageName } from "./copy-details";
+import { EditionLabel } from "@/components/catalog/edition-label";
 import { LastCopyLine, OtherCopies, SoldOutLine, useWhere } from "./other-copies";
 
 type Props = {
@@ -115,6 +116,8 @@ function BookView({ book, heart }: { book: BookPageData; heart: HeartState }) {
                 </span>
                 <ConditionTag condition={listing.condition} />
                 <StockLine quantity={listing.quantity} lastCopy={book.lastCopy} />
+                {/* Several editions of the work: this copy's, on its own line (story 04-01). */}
+                <EditionLabel edition={listing.edition} className="w-full" />
               </div>
               <LastCopyLine book={book} />
               {listing.quantity === 0 ? <SoldOutLine book={book} /> : null}

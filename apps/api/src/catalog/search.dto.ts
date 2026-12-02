@@ -3,6 +3,7 @@ import { Type } from 'class-transformer';
 import { IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 import { BookCondition, City, Rayon } from '../generated/prisma/enums.js';
 import { PRICE_MAX, SEARCH_SORTS, STORE_FACET_LIMIT, STORE_MAX_LENGTH, STORE_SLUG } from './search-filters.js';
+import { EditionLabelDto } from './edition-label.dto.js';
 import { StoreSummaryDto } from './store-summary.dto.js';
 import { CURSOR_MAX_LENGTH, QUERY_MAX_LENGTH, SEARCH_MAX_PAGE, SEARCH_PAGE_SIZE, SUGGEST_AUTHORS, SUGGEST_MIN_LENGTH, SUGGEST_SIZE } from './search-query.js';
 
@@ -100,6 +101,12 @@ export class SearchItemDto {
   })
   photoUrl: string | null;
   @ApiProperty({ description: 'Price in whole CFA francs (XAF)', example: 3000 }) priceXaf: number;
+  @ApiPropertyOptional({
+    type: EditionLabelDto,
+    description:
+      "Only in an ISBN search: this copy is of another edition of the work than the ISBN's (listed after the ISBN's own copies, « Autres éditions de ce livre »); its edition, to label it",
+  })
+  edition?: EditionLabelDto;
 }
 
 /** One value of a facet and the copies it would leave, the other filters applied. */

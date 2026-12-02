@@ -11,6 +11,7 @@ import type {
   StoreStatus,
 } from '../src/generated/prisma/enums.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { createWork } from './fixtures/works.js';
 
 /** This file's own prefix: the shops and books it creates start with it and are deleted by it. */
 const PREFIX = 'e2e-stores-';
@@ -95,15 +96,20 @@ describe("public shops (story 03-05): the list and a shop's page", () => {
     ...list: Array<{ condition: BookCondition; quantity: number }>
   ) {
     for (const { condition, quantity } of list) {
-      const book = await prisma.book.create({
-        data: {
-          slug: `${PREFIX}${randomUUID().slice(0, 8)}`,
-          title: `${PREFIX}livre ${run}`,
-          author: 'Plume Publique',
-        },
+      const book = await createWork(prisma, {
+        slug: `${PREFIX}${randomUUID().slice(0, 8)}`,
+        title: `${PREFIX}livre ${run}`,
+        author: 'Plume Publique',
       });
       await prisma.listing.create({
-        data: { bookId: book.id, storeId, priceXaf: 2500, condition, quantity },
+        data: {
+          bookId: book.id,
+          editionId: book.editionId,
+          storeId,
+          priceXaf: 2500,
+          condition,
+          quantity,
+        },
       });
     }
   }

@@ -133,36 +133,58 @@ model AuditEntry {
   @@index([action, subjectType, createdAt])
 }
 
-/// La référence partagée d'un livre ; chaque boutique le vend via sa propre annonce.
+/// L'œuvre (story 04-01) : ce qu'un lecteur cherche, une page `/books/[slug]` ; ses éditions
+/// portent l'ISBN, l'éditeur, l'année, le format et les pages. Chaque boutique vend une édition
+/// via sa propre annonce.
 model Book {
-  id            String      @id @default(uuid()) @db.Uuid
-  slug          String      @unique
+  id            String        @id @default(uuid()) @db.Uuid
+  slug          String        @unique
   title         String
   author        String
-  isbn          String?     @unique
   /// One of a fixed list (decision of 01/12/2026), one per book; admin-editable in epic 10.
-  rayon         Rayon       @default(ROMANS)
+  rayon         Rayon         @default(ROMANS)
   /// ISO 639-1, two lower-case letters (CHECK Book_language_iso).
-  language      String      @default("fr")
-  /// The book reference the boards show (story 06-02): bounded by CHECK constraints.
+  language      String        @default("fr")
+  /// Plain text, at most 1 200 characters (CHECK Book_summary_length).
+  summary       String?
+  /// The editions' publishers and ISBN digits, oldest edition first: kept by the trigger
+  /// BookEdition_search_text (migration 20261202130000_book_editions). Never written by the app.
+  editionsText  String?       @ignore
+  /// Title, author and `editionsText`, normalised: a column Postgres generates and stores
+  /// (migrations 20261129120000_book_search, 20261202130000_book_editions). Never written by the app; search reads it.
+  searchText    String?       @default(dbgenerated("binah_book_search_text(title, author, \"editionsText\")")) @ignore
+  /// The title alone, normalised the same way (generated, stored); ranks title matches.
+  searchTitle   String?       @default(dbgenerated("binah_normalise(title)")) @ignore
+  /// The author alone, normalised the same way (generated, stored); ranks author matches, names the live search's authors.
+  searchAuthor  String?       @default(dbgenerated("binah_normalise(author)")) @ignore
+  editions      BookEdition[]
+  listings      Listing[]
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  @@index([searchText(ops: raw("gin_trgm_ops"))], type: Gin, map: "Book_searchText_idx")
+}
+
+/// One edition of a work (story 04-01): what a seller sells and a copy names. Bounded by CHECK
+/// constraints (BookEdition_isbn_13, _publisher_length, _publishedYear_range, _pages_range).
+/// No cover: pictures belong to a copy (rule P4).
+model BookEdition {
+  id            String      @id @default(uuid()) @db.Uuid
+  bookId        String      @db.Uuid
+  book          Book        @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  /// The 13 digits of an ISBN-13, no separator; one edition per ISBN.
+  isbn          String?     @unique
   publisher     String?
   publishedYear Int?
   format        BookFormat?
   pages         Int?
-  /// Plain text, at most 1 200 characters (CHECK Book_summary_length).
-  summary       String?
-  /// Title, author, publisher and ISBN digits, normalised: a column Postgres generates and stores
-  /// (migrations 20261129120000_book_search, 20261201120000_catalogue_reference). Never written by the app; search reads it.
-  searchText    String?     @default(dbgenerated("binah_book_search_text(title, author, publisher, isbn)")) @ignore
-  /// The title alone, normalised the same way (generated, stored); ranks title matches.
-  searchTitle   String?     @default(dbgenerated("binah_normalise(title)")) @ignore
-  /// The author alone, normalised the same way (generated, stored); ranks author matches, names the live search's authors.
-  searchAuthor  String?     @default(dbgenerated("binah_normalise(author)")) @ignore
   listings      Listing[]
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
 
-  @@index([searchText(ops: raw("gin_trgm_ops"))], type: Gin, map: "Book_searchText_idx")
+  /// What a copy's composite key names: an edition AND its work.
+  @@unique([id, bookId])
+  @@index([bookId])
 }
 
 /// The rayons of board Recherche (decision of 01/12/2026). « En anglais » is the language filter, not a rayon.
@@ -207,8 +229,11 @@ enum BookCondition {
 model Listing {
   id        String        @id @default(uuid()) @db.Uuid
   bookId    String        @db.Uuid
+  /// The edition this copy is; always an edition of `bookId` (composite key Listing_editionId_bookId_fkey).
+  editionId String        @db.Uuid
   storeId   String        @db.Uuid
   book      Book          @relation(fields: [bookId], references: [id])
+  edition   BookEdition   @relation(fields: [editionId, bookId], references: [id, bookId], onDelete: Restrict, map: "Listing_editionId_bookId_fkey")
   store     Store         @relation(fields: [storeId], references: [id])
   priceXaf  Int
   condition BookCondition
@@ -221,6 +246,7 @@ model Listing {
   keptBy    ShelfItem[]
 
   @@index([bookId])
+  @@index([editionId])
   @@index([storeId])
 }
 

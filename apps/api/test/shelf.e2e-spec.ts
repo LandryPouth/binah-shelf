@@ -8,6 +8,7 @@ import { type MailMessage, MailSender } from '../src/common/mail/mail-sender.js'
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { SHELF_MAX } from '../src/shelf/shelf.dto.js';
 import { ShelfService } from '../src/shelf/shelf.service.js';
+import { createWork } from './fixtures/works.js';
 
 /** This file's own prefix: test files sharing the database clean up only their own rows. */
 const PREFIX = 'shelf-';
@@ -33,6 +34,7 @@ describe('/v1/shelf (story 06-06): a reader keeps copies aside, their own only',
   const http = () => request(app.getHttpServer());
   let storeId: string;
   let bookId: string;
+  let editionId: string;
   /** In stock, and sold out (quantity 0). */
   let inStock: string;
   let soldOut: string;
@@ -60,15 +62,16 @@ describe('/v1/shelf (story 06-06): a reader keeps copies aside, their own only',
     await app.init();
     prisma = app.get(PrismaService);
     const store = await prisma.store.create({ data: { slug: SLUG, name: 'Étagère e2e', district: 'Akwa' } });
-    const book = await prisma.book.create({ data: { slug: SLUG, title: 'Le Vieux Nègre et la Médaille', author: 'Ferdinand Oyono' } });
+    const book = await createWork(prisma, { slug: SLUG, title: 'Le Vieux Nègre et la Médaille', author: 'Ferdinand Oyono' });
     storeId = store.id;
     bookId = book.id;
+    editionId = book.editionId;
     const copy = (quantity: number, priceXaf: number) =>
-      prisma.listing.create({ data: { bookId, storeId, priceXaf, condition: 'GOOD', quantity } });
+      prisma.listing.create({ data: { bookId, editionId, storeId, priceXaf, condition: 'GOOD', quantity } });
     inStock = (await copy(2, 3500)).id;
     soldOut = (await copy(0, 2000)).id;
     hiddenStoreId = (await prisma.store.create({ data: { slug: `${PREFIX}cachee`, name: 'Librairie Cachée', district: 'Bastos' } })).id;
-    hidden = (await prisma.listing.create({ data: { bookId, storeId: hiddenStoreId, priceXaf: 4200, condition: 'GOOD', quantity: 3 } })).id;
+    hidden = (await prisma.listing.create({ data: { bookId, editionId, storeId: hiddenStoreId, priceXaf: 4200, condition: 'GOOD', quantity: 3 } })).id;
   });
 
   afterAll(async () => {
@@ -188,7 +191,7 @@ describe('/v1/shelf (story 06-06): a reader keeps copies aside, their own only',
     }
 
     const extra = await prisma.listing.createManyAndReturn({
-      data: Array.from({ length: SHELF_MAX }, (_, i) => ({ bookId, storeId, priceXaf: 1000 + i, condition: 'GOOD' as const, quantity: 1 })),
+      data: Array.from({ length: SHELF_MAX }, (_, i) => ({ bookId, editionId, storeId, priceXaf: 1000 + i, condition: 'GOOD' as const, quantity: 1 })),
       select: { id: true },
     });
     await prisma.shelfItem.createMany({ data: extra.map((l) => ({ userId: reader.id, listingId: l.id })) });
@@ -273,7 +276,7 @@ describe('/v1/shelf (story 06-06): a reader keeps copies aside, their own only',
   it('parallel keeps never pass 500, and the same copy kept at once is one row', async () => {
     const reader = await signedIn('race');
     const fill = await prisma.listing.createManyAndReturn({
-      data: Array.from({ length: SHELF_MAX + 1 }, (_, i) => ({ bookId, storeId, priceXaf: 2000 + i, condition: 'GOOD' as const, quantity: 1 })),
+      data: Array.from({ length: SHELF_MAX + 1 }, (_, i) => ({ bookId, editionId, storeId, priceXaf: 2000 + i, condition: 'GOOD' as const, quantity: 1 })),
       select: { id: true },
     });
     const [first, second, ...rest] = fill.map((l) => l.id);

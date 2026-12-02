@@ -7,6 +7,7 @@ export type BookCondition = components['schemas']['BookCondition'];
 /** A page of `GET /v1/search`: copies in stock, one item per listing. */
 export type SearchResults = components['schemas']['SearchResultsDto'];
 export type SearchItem = components['schemas']['SearchItemDto'];
+export type EditionLabel = components['schemas']['EditionLabelDto'];
 export type SearchFacets = components['schemas']['SearchFacetsDto'];
 export type SearchFacetCount = components['schemas']['SearchFacetCountDto'];
 export type SearchFacetStore = components['schemas']['SearchFacetStoreDto'];

@@ -33,7 +33,7 @@ export function cte(name: string): CteName {
 
 /**
  * The copies in stock (rule P3: quantity above zero) of the books in the CTE `books`, which
- * has an `id` column. Columns: `listingId`, `priceXaf`, `bookId`, `storeId`, `condition`,
+ * has an `id` column. Columns: `listingId`, `priceXaf`, `bookId`, `editionId` (story 04-01), `storeId`, `condition`,
  * `createdAt` (its publication: read as whole milliseconds only for the page, never for every
  * copy, which cost the broadest searches their p95; review 06-02, P2-3), plus the
  * columns of `books` the caller lists in `bookColumns`, read from it as `f`. Each copy names
@@ -41,7 +41,7 @@ export function cte(name: string): CteName {
  */
 export function inStockCopies(books: CteName, bookColumns: Prisma.Sql): Prisma.Sql {
   return Prisma.sql`
-    SELECT l."id" AS "listingId", l."priceXaf", l."bookId", l."storeId", l."condition",
+    SELECT l."id" AS "listingId", l."priceXaf", l."bookId", l."editionId", l."storeId", l."condition",
            l."createdAt", ${bookColumns}
     FROM ${books} f
     JOIN "Listing" l ON l."bookId" = f."id" AND ${IN_STOCK} AND ${inApprovedShop(Prisma.sql`l."storeId"`)}`;
@@ -197,8 +197,9 @@ export function copiesWithStock(copies: CteName): Prisma.Sql {
     JOIN "Store" s ON s."id" = l."storeId"`;
 }
 
-/** What `bookCopies` answers for each copy: `CopyDetails`, plus its stock, price, dates and shop. */
+/** What `bookCopies` answers for each copy: `CopyDetails`, plus its edition, stock, price, dates and shop. */
 export type BookCopy = CopyDetails & {
+  editionId: string;
   storeId: string;
   city: string;
   priceXaf: number;
@@ -208,14 +209,15 @@ export type BookCopy = CopyDetails & {
 };
 
 /**
- * Every copy of the book `bookId`, in stock or sold out, with what a reader sees of it: the
- * columns of `BookCopy`. For the book page (story 06-03), which shows a sold-out copy too and
- * decides from these what it may say of other shops (rule P5, book-page.ts). Only approved
- * shops' copies (story 03-01). The value is a bound parameter.
+ * Every copy of the book `bookId` (the work: every edition, story 04-01), in stock or sold out,
+ * with what a reader sees of it: the columns of `BookCopy`, `editionId` naming the copy's
+ * edition. For the book page (story 06-03), which shows a sold-out copy too and decides from
+ * these what it may say of other shops (rule P5, book-page.ts). Only approved shops' copies
+ * (story 03-01). The value is a bound parameter.
  */
 export function bookCopies(bookId: string): Prisma.Sql {
   return Prisma.sql`
-    SELECT l."id" AS "listingId", l."storeId", l."priceXaf", l."quantity", l."condition", l."photoUrl",
+    SELECT l."id" AS "listingId", l."editionId", l."storeId", l."priceXaf", l."quantity", l."condition", l."photoUrl",
            l."createdAt", l."updatedAt", ${STORE_COLUMNS}, s."city"::text AS "city"
     FROM "Listing" l
     JOIN "Store" s ON s."id" = l."storeId" AND ${approvedShop()}

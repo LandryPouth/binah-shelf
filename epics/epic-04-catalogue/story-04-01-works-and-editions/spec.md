@@ -17,14 +17,14 @@ A seller will sell a precise edition (this ISBN, this publisher, this format), w
 
 ## Acceptance Criteria
 
-- [ ] Given the database before the migration with N books and M listings, when the migration runs, then there are N editions each carrying its book's former ISBN, publisher, year, format and pages, every listing's `editionId` names its book's edition, and `Book` no longer has those columns.
-- [ ] Given a listing whose `editionId` belongs to another work than its `bookId`, when it is written, then the database refuses it.
-- [ ] Given two editions with the same ISBN, when the second is written, then the database refuses it.
-- [ ] Given the epic 06 suites (search, filters, home, book page, live search, shelf, stores), when they run after the migration, then they pass with only the fixtures' shape changed, never an expectation weakened.
-- [ ] Given a copy of an edition published by « Présence Africaine » with a 13-digit ISBN, when a reader searches « presence africaine » or the 13 digits, then that copy is in the results.
-- [ ] Given a work with two editions, each with a copy in a different shop, when the book page of one copy is opened at 390 px and 1440 px, then the reference block shows that copy's edition and the copy is labelled with its edition; given a work with one edition, then no edition label appears.
-- [ ] Given the last copy of a work in one shop and a copy of another edition in a second shop, when the book page is opened, then « Si celui-ci part, 1 autre boutique l'a » appears (counting the work, every edition).
-- [ ] Given the search performance test of 06-02 on its generated catalogue, when it runs after the migration, then its p95 stays within the budget the test already asserts.
+- [x] Given the database before the migration with N books and M listings, when the migration runs, then there are N editions each carrying its book's former ISBN, publisher, year, format and pages, every listing's `editionId` names its book's edition, and `Book` no longer has those columns.
+- [x] Given a listing whose `editionId` belongs to another work than its `bookId`, when it is written, then the database refuses it.
+- [x] Given two editions with the same ISBN, when the second is written, then the database refuses it.
+- [x] Given the epic 06 suites (search, filters, home, book page, live search, shelf, stores), when they run after the migration, then they pass with only the fixtures' shape changed, never an expectation weakened.
+- [x] Given a copy of an edition published by « Présence Africaine » with a 13-digit ISBN, when a reader searches « presence africaine » or the 13 digits, then that copy is in the results.
+- [x] Given a work with two editions, each with a copy in a different shop, when the book page of one copy is opened at 390 px and 1440 px, then the reference block shows that copy's edition and the copy is labelled with its edition; given a work with one edition, then no edition label appears.
+- [x] Given the last copy of a work in one shop and a copy of another edition in a second shop, when the book page is opened, then « Si celui-ci part, 1 autre boutique l'a » appears (counting the work, every edition).
+- [x] Given the search performance test of 06-02 on its generated catalogue, when it runs after the migration, then its p95 stays within the budget the test already asserts.
 
 ## Edge Cases
 
