@@ -279,6 +279,12 @@ describe("/books/[slug]", () => {
       expect(within(link).getByText("Éditions Africaines · broché · 1954")).toBeInTheDocument();
     });
 
+    it("two editions that would read alike: each label adds its ISBN", async () => {
+      await renderPage(withListing({ edition: { ...presence, isbn: "9782708705550" } }));
+      const row = document.querySelector("[data-slot=price-row]") as HTMLElement;
+      expect(within(row).getByText("Présence Africaine · poche · 1971 · ISBN 9782708705550")).toBeInTheDocument();
+    });
+
     it("an edition with only some values says only those", async () => {
       await renderPage(withListing({ edition: { publisher: null, format: "RELIE", publishedYear: null } }));
       expect(within(document.querySelector("[data-slot=price-row]") as HTMLElement).getByText("relié")).toBeInTheDocument();

@@ -4,8 +4,9 @@
 -- One transaction (`-1`): the last statement deletes the migration's `_prisma_migrations` row, so
 -- a later `prisma migrate deploy` applies it again (`prisma migrate resolve --rolled-back` refuses
 -- an applied migration, P3012).
--- Lossless while every work has one edition (the state the migration leaves): each edition's
--- reference goes back onto its book. Once a work has two or more editions (story 04-04 onwards)
+-- Lossless while every work has one edition (the state the migration leaves), except an ISBN's
+-- separators: each edition's reference goes back onto its book, its ISBN as the 13 digits the
+-- migration kept (« 978-2-490155-00-0 » comes back as « 9782490155000 »). Once a work has two or more editions (story 04-04 onwards)
 -- folding them back would lose one: refused, nothing changed; restore a backup instead.
 
 DO $$

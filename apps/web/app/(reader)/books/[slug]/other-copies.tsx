@@ -8,7 +8,7 @@ import { useTranslations } from "next-intl";
 import { eyebrowClass } from "@/components/home/section-head";
 import { listingHref, searchHref } from "@/lib/search";
 import { ConditionTag } from "./copy-details";
-import { EditionLabel } from "./edition-label";
+import { EditionLabel } from "@/components/catalog/edition-label";
 
 /** « Bastos, Yaoundé »: a shop's district and city. */
 export function useWhere() {

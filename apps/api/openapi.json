@@ -2944,6 +2944,11 @@
             "type": "number",
             "nullable": true,
             "example": 1971
+          },
+          "isbn": {
+            "type": "string",
+            "description": "Only when another edition of the work has the same publisher, format and year: this one's ISBN-13, to tell them apart",
+            "example": "9782708701231"
           }
         },
         "required": [
@@ -3152,6 +3157,14 @@
             "type": "number",
             "description": "Price in whole CFA francs (XAF)",
             "example": 3000
+          },
+          "edition": {
+            "description": "Only in an ISBN search: this copy is of another edition of the work than the ISBN's (listed after the ISBN's own copies, « Autres éditions de ce livre »); its edition, to label it",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EditionLabelDto"
+              }
+            ]
           }
         },
         "required": [
@@ -4019,6 +4032,14 @@
             "type": "number",
             "description": "Price in whole CFA francs (XAF)",
             "example": 3000
+          },
+          "edition": {
+            "description": "Only in an ISBN search: this copy is of another edition of the work than the ISBN's (listed after the ISBN's own copies, « Autres éditions de ce livre »); its edition, to label it",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EditionLabelDto"
+              }
+            ]
           },
           "store": {
             "nullable": true,

@@ -1,21 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { BookCondition, BookFormat, Rayon } from '../generated/prisma/enums.js';
 import { OTHER_COPIES_MAX } from './book-page.js';
+import { EditionLabelDto } from './edition-label.dto.js';
 import { SearchItemDto } from './search.dto.js';
 import { CopyStoreDto } from './store-summary.dto.js';
 
 /** The rail « Du même rayon »: at most this many copies. */
 export const SAME_RAYON_MAX = 8;
-
-/**
- * A copy's edition, as its label reads (« Présence Africaine · poche · 1971 », story 04-01). Sent
- * only when the work has more than one edition; a value the edition lacks is null.
- */
-export class EditionLabelDto {
-  @ApiProperty({ type: String, nullable: true, example: 'Présence Africaine' }) publisher: string | null;
-  @ApiProperty({ enum: BookFormat, enumName: 'BookFormat', nullable: true }) format: BookFormat | null;
-  @ApiProperty({ type: Number, nullable: true, example: 1971 }) publishedYear: number | null;
-}
 
 const EDITION_LABEL = {
   type: EditionLabelDto,

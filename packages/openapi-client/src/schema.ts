@@ -785,6 +785,11 @@ export interface components {
             format: components["schemas"]["BookFormat"] | null;
             /** @example 1971 */
             publishedYear: number | null;
+            /**
+             * @description Only when another edition of the work has the same publisher, format and year: this one's ISBN-13, to tell them apart
+             * @example 9782708701231
+             */
+            isbn?: string;
         };
         ListingDto: {
             /**
@@ -875,6 +880,8 @@ export interface components {
              * @example 3000
              */
             priceXaf: number;
+            /** @description Only in an ISBN search: this copy is of another edition of the work than the ISBN's (listed after the ISBN's own copies, « Autres éditions de ce livre »); its edition, to label it */
+            edition?: components["schemas"]["EditionLabelDto"];
         };
         BookPageDto: {
             /** @example les-impatientes */
@@ -1177,6 +1184,8 @@ export interface components {
              * @example 3000
              */
             priceXaf: number;
+            /** @description Only in an ISBN search: this copy is of another edition of the work than the ISBN's (listed after the ISBN's own copies, « Autres éditions de ce livre »); its edition, to label it */
+            edition?: components["schemas"]["EditionLabelDto"];
             /** @description The copy's shop; null: the shop is not approved (pending, refused…), never named, and the copy is not in stock */
             store: components["schemas"]["StoreSummaryDto"] | null;
             /** @description At least one copy left at this shop (rule P3), in an approved shop; false: sold out, or its shop is not approved; the copy still opens its page */

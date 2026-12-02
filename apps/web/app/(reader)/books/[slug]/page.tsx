@@ -20,7 +20,7 @@ import { getSessionUser } from "@/lib/session";
 import { readKept } from "@/lib/shelf";
 import { BookSheets } from "./book-sheets";
 import { BookDetailsList, ConditionMeaning, ConditionTag, useLanguageName } from "./copy-details";
-import { EditionLabel } from "./edition-label";
+import { EditionLabel } from "@/components/catalog/edition-label";
 import { LastCopyLine, OtherCopies, SoldOutLine, useWhere } from "./other-copies";
 
 type Props = {

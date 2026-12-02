@@ -5,7 +5,7 @@ import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { buildOpenApiDocument } from '../src/openapi/document.js';
 import type { SearchFilters, SearchSort } from '../src/catalog/search-filters.js';
-import { readSearchQuery } from '../src/catalog/search-query.js';
+import { decodeCursor, readSearchQuery } from '../src/catalog/search-query.js';
 import { SearchService } from '../src/catalog/search.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import type { City } from '../src/generated/prisma/enums.js';
@@ -245,12 +245,84 @@ describe('GET /v1/search', () => {
       data: { bookId: work.id, editionId: pocket.id, storeId: other.id, priceXaf: 1800, condition: 'GOOD', quantity: 1 },
     });
 
-    const slugs = async (q: string) => (await search(q)).items.filter((i) => i.book.slug === work.slug).map((i) => i.listingId);
+    // Read at the service: this file's requests stay under the API's rate limit.
+    const slugs = async (q: string) =>
+      (await app.get(SearchService).search(readSearchQuery(q)!, 1)).items.filter((i) => i.book.slug === work.slug).map((i) => i.listingId);
     for (const q of ['presence africaine', 'PRÉSENCE Africaine', '9782708701231', '978-2-7087-0123-1', 'edition cle', '9782266000006']) {
       expect((await slugs(q)).length, q).toBeGreaterThan(0);
     }
     // The work is searched, not one edition: either edition's words find every copy of the work.
     expect(await slugs('presence africaine')).toContain(second.id);
+  });
+
+  describe('an ISBN search with several editions (story 04-01, décidé par l\'humain le 02/12)', () => {
+    type EditionItem = Item & { edition?: { publisher: string | null; format: string | null; publishedYear: number | null } };
+    // Read at the service (as the performance test does): this file's requests stay under the API's rate limit.
+    const get = async ({ q, sort = 'relevance', after }: { q: string; sort?: string; after?: string }) =>
+      (await app.get(SearchService).search(readSearchQuery(q)!, after === undefined ? 1 : decodeCursor(after)!, {
+        filters: NO_FILTERS,
+        sort: sort as SearchSort,
+      })) as Omit<Results, 'items'> & { items: EditionItem[]; next: string | null };
+
+    it("the ISBN's own copies first, then the work's other editions, each labelled; every order, every page", async () => {
+      const a = await store('Isbn Groupe A');
+      const b = await store('Isbn Groupe B');
+      const work = await createWork(
+        prisma,
+        { slug: `${PREFIX}isbn-groups`, title: 'Kribi Des Isbn', author: 'Auteur Groupes' },
+        { publisher: 'Présence Africaine', format: 'POCHE', publishedYear: 1971, isbn: '9782708709999' },
+      );
+      const other = await prisma.bookEdition.create({
+        data: { bookId: work.id, publisher: 'Éditions Africaines', format: 'BROCHE', publishedYear: 1954, isbn: '9782708708886' },
+      });
+      // 20 copies of the ISBN's edition, dearer; 10 of the other, cheaper: price order alone would mix them.
+      await prisma.listing.createMany({
+        data: [
+          ...Array.from({ length: 20 }, (_, i) => ({ bookId: work.id, editionId: work.editionId, storeId: a.id, priceXaf: 5000 + i, condition: 'GOOD' as const, quantity: 1 })),
+          ...Array.from({ length: 10 }, (_, i) => ({ bookId: work.id, editionId: other.id, storeId: b.id, priceXaf: 1000 + i, condition: 'GOOD' as const, quantity: 1 })),
+        ],
+      });
+      const label = { publisher: 'Éditions Africaines', format: 'BROCHE', publishedYear: 1954 };
+
+      for (const sort of ['relevance', 'price-asc', 'price-desc', 'newest']) {
+        const first = await get({ q: '978-2-7087-0999-9', sort });
+        expect(first.total, sort).toBe(30);
+        expect(first.items, sort).toHaveLength(24);
+        const second = await get({ q: '978-2-7087-0999-9', sort, after: first.next! });
+        const all = [...first.items, ...second.items];
+        expect(new Set(all.map((i) => i.listingId)).size, sort).toBe(30);
+        // 20 of the ISBN's edition with no label, then the 10 others, each with its edition.
+        expect(all.map((i) => (i.edition ? 'other' : 'isbn')), sort).toEqual([...Array(20).fill('isbn'), ...Array(10).fill('other')]);
+        for (const item of all.slice(20)) expect(item.edition, sort).toEqual(label);
+      }
+      // Within each group, the reader's order holds: cheapest first.
+      const cheap = await get({ q: '9782708709999', sort: 'price-asc' });
+      expect(cheap.items.slice(0, 20).map((i) => i.priceXaf)).toEqual(Array.from({ length: 20 }, (_, i) => 5000 + i));
+      expect(cheap.items.slice(20).map((i) => i.priceXaf)).toEqual([1000, 1001, 1002, 1003]);
+
+      // The other edition's ISBN: its copies are now the first group.
+      const reverse = await get({ q: '9782708708886' });
+      expect(reverse.items.slice(0, 10).every((i) => !i.edition)).toBe(true);
+      expect(reverse.items[10]?.edition).toEqual({ publisher: 'Présence Africaine', format: 'POCHE', publishedYear: 1971 });
+
+      // A title search is unchanged: no group, no label.
+      const byTitle = await get({ q: 'kribi des isbn', sort: 'price-asc' });
+      expect(byTitle.items.every((i) => !i.edition)).toBe(true);
+      expect(byTitle.items[0]?.priceXaf).toBe(1000);
+      // The live search ranks the same way.
+      const live = (await app.get(SearchService).suggest(readSearchQuery('9782708709999')!)) as { items: EditionItem[] };
+      expect(live.items.every((i) => !i.edition)).toBe(true);
+    });
+
+    it('a one-edition ISBN: no other edition, no label', async () => {
+      const shop = await store('Isbn Seul');
+      const work = await createWork(prisma, { slug: `${PREFIX}isbn-single`, title: 'Seule Édition Isbn', author: 'Auteur Seul' }, { isbn: '9782708707773' });
+      await prisma.listing.create({ data: { bookId: work.id, editionId: work.editionId, storeId: shop.id, priceXaf: 2000, condition: 'GOOD', quantity: 1 } });
+      // Through HTTP once: the response carries no `edition` at all.
+      const res = (await request(app.getHttpServer()).get('/v1/search').query({ q: '978-2-7087-0777-3' }).expect(200)).body as { items: EditionItem[] };
+      expect(res.items).toHaveLength(1);
+      expect(res.items[0]).not.toHaveProperty('edition');
+    });
   });
 
   it('ranks the exact title first, ties by price then id, and pages by 24', async () => {
@@ -413,8 +485,9 @@ describe('GET /v1/search', () => {
         await tx.$executeRaw`SELECT public.binah_book_search_text('Titre', 'Auteur', 'Éditeur 9782')`;
         // A write recomputes the stored columns under the same restricted path (restore, upgrades).
         await tx.$executeRaw`UPDATE public."Book" SET "title" = "title" WHERE "slug" LIKE ${`${PREFIX}%`}`;
-        // So does an edition's write, through its trigger (story 04-01).
-        await tx.$executeRaw`UPDATE public."BookEdition" e SET "publisher" = e."publisher" FROM public."Book" b WHERE b."id" = e."bookId" AND b."slug" LIKE ${`${PREFIX}%`}`;
+        // So does an edition's write, through its trigger (story 04-01): the seed's two-edition work, so a row is always there.
+        const editions = await tx.$executeRaw`UPDATE public."BookEdition" e SET "publisher" = e."publisher" FROM public."Book" b WHERE b."id" = e."bookId" AND b."slug" = 'ville-cruelle'`;
+        expect(editions).toBe(2);
         throw new Error('rollback');
       }),
     ).rejects.toThrow('rollback');

@@ -5,15 +5,22 @@
 -- `Book`. Its reverse is prisma/rollbacks/20261202130000_book_editions.down.sql.
 
 -- 1. An ISBN is kept as its 13 digits (« 978-2-… » and « 9782… » are one edition). A book
--- whose ISBN is not 13 digits once its separators are removed stops the migration, by name:
--- it is corrected by hand, never dropped silently.
+-- whose ISBN is not 13 digits once its separators are removed, or two books whose ISBNs are
+-- the same once they are, stop the migration, by name: corrected by hand, never dropped silently.
 DO $$
 DECLARE bad text;
 BEGIN
-  SELECT string_agg("slug", ', ') INTO bad FROM "Book"
+  SELECT string_agg("slug", ', ' ORDER BY "slug") INTO bad FROM "Book"
    WHERE "isbn" IS NOT NULL AND regexp_replace("isbn", '[^0-9]', '', 'g') !~ '^[0-9]{13}$';
   IF bad IS NOT NULL THEN
     RAISE EXCEPTION 'Books whose ISBN is not 13 digits: %', bad;
+  END IF;
+  SELECT string_agg(slugs, '; ') INTO bad FROM (
+    SELECT string_agg("slug", ', ' ORDER BY "slug") AS slugs FROM "Book" WHERE "isbn" IS NOT NULL
+     GROUP BY regexp_replace("isbn", '[^0-9]', '', 'g') HAVING count(*) > 1
+  ) same;
+  IF bad IS NOT NULL THEN
+    RAISE EXCEPTION 'Books whose ISBNs are the same once normalised: %', bad;
   END IF;
 END $$;
 
@@ -79,17 +86,24 @@ AS $$
     FROM public."BookEdition" e WHERE e."bookId" = work
 $$;
 
+-- The work (or, for an edition moved to another work, both) is locked first, in id order, and
+-- its text computed in the next statement: under READ COMMITTED each statement of a plpgsql
+-- function reads a fresh snapshot, so a transaction that waited for another's lock on the work
+-- sees that one's edition once it is committed (review 04-01 round 1: computing in the same
+-- UPDATE that waited lost it).
 CREATE OR REPLACE FUNCTION public.binah_book_editions_changed()
 RETURNS trigger
 LANGUAGE plpgsql
 AS $$
+DECLARE works uuid[];
 BEGIN
-  IF TG_OP <> 'INSERT' THEN
-    UPDATE public."Book" SET "editionsText" = public.binah_book_editions_text(OLD."bookId") WHERE "id" = OLD."bookId";
-  END IF;
-  IF TG_OP = 'INSERT' OR (TG_OP = 'UPDATE' AND NEW."bookId" IS DISTINCT FROM OLD."bookId") THEN
-    UPDATE public."Book" SET "editionsText" = public.binah_book_editions_text(NEW."bookId") WHERE "id" = NEW."bookId";
-  END IF;
+  works := ARRAY(
+    SELECT DISTINCT w FROM unnest(ARRAY[
+      CASE WHEN TG_OP <> 'INSERT' THEN OLD."bookId" END,
+      CASE WHEN TG_OP <> 'DELETE' THEN NEW."bookId" END
+    ]) w WHERE w IS NOT NULL ORDER BY w);
+  PERFORM 1 FROM public."Book" WHERE "id" = ANY(works) ORDER BY "id" FOR UPDATE;
+  UPDATE public."Book" SET "editionsText" = public.binah_book_editions_text("id") WHERE "id" = ANY(works);
   RETURN NULL;
 END
 $$;

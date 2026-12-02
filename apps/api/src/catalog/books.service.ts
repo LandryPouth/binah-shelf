@@ -3,7 +3,8 @@ import { Prisma } from '../generated/prisma/client.js';
 import type { BookCondition, BookFormat, City, Rayon } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { chosenCopy, whatThePageMayShow } from './book-page.js';
-import { type BookPageDto, type EditionLabelDto, SAME_RAYON_MAX } from './book-page.dto.js';
+import { type BookPageDto, SAME_RAYON_MAX } from './book-page.dto.js';
+import type { EditionLabelDto } from './edition-label.dto.js';
 import { COPIES_WITH_BOOKS, type CopyRow, HOME_MAX_AGE_S, HOME_STATEMENT_TIMEOUT_MS, toItem } from './home.service.js';
 import { type BookCopy, bookCopies } from './in-stock-copies.js';
 import type { SearchItemDto } from './search.dto.js';
@@ -33,14 +34,20 @@ function reference(edition: Edition | undefined) {
 /**
  * How the page labels a copy with its edition (story 04-01): only when the work has more than
  * one, `{ edition }` (publisher, format, year); otherwise nothing, so a one-edition book's page
- * is as before.
+ * is as before. Two editions whose publisher, format and year are the same would read alike:
+ * each of them then carries its ISBN too (review 04-01 round 1).
  */
 function labeller(editions: Edition[]): (editionId: string) => { edition?: EditionLabelDto } {
   if (editions.length < 2) return () => ({});
   const byId = new Map(editions.map((e) => [e.id, e]));
+  const key = (e: Edition) => JSON.stringify([e.publisher, e.format, e.publishedYear]);
+  const alike = new Map<string, number>();
+  for (const e of editions) alike.set(key(e), (alike.get(key(e)) ?? 0) + 1);
   return (editionId) => {
     const e = byId.get(editionId);
-    return e ? { edition: { publisher: e.publisher, format: e.format, publishedYear: e.publishedYear } } : {};
+    if (!e) return {};
+    const isbn = alike.get(key(e))! > 1 && e.isbn !== null ? { isbn: e.isbn } : {};
+    return { edition: { publisher: e.publisher, format: e.format, publishedYear: e.publishedYear, ...isbn } };
   };
 }
 

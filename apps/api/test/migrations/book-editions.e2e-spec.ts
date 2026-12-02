@@ -110,6 +110,38 @@ describe(`migration ${MIGRATION}`, () => {
       )
     ).rows[0]!.searchText;
 
+  /** Runs the migration on `rows` added to the old shape, in a transaction rolled back after. */
+  async function migrationWith(rows: string): Promise<unknown> {
+    await db.query('BEGIN');
+    try {
+      await db.query(rows);
+      await db.query(migrationSql(MIGRATION));
+      return null;
+    } catch (error) {
+      return error;
+    } finally {
+      await db.query('ROLLBACK');
+    }
+  }
+
+  it('an ISBN that is not 13 digits stops the migration, naming its book', async () => {
+    const error = await migrationWith(
+      `INSERT INTO "Book" ("id", "slug", "title", "author", "isbn", "updatedAt") VALUES ('${id(14)}', 'isbn-dix', 'ISBN dix', 'Auteur', '2-07-036002-4', now())`,
+    );
+    expect(String(error)).toMatch(
+      /Books whose ISBN is not 13 digits: isbn-dix/,
+    );
+  });
+
+  it('two ISBNs that are the same once normalised stop the migration, naming both books', async () => {
+    const error = await migrationWith(
+      `INSERT INTO "Book" ("id", "slug", "title", "author", "isbn", "updatedAt") VALUES ('${id(14)}', 'doublon', 'Doublon', 'Auteur', '9782708701231', now())`,
+    );
+    expect(String(error)).toMatch(
+      /Books whose ISBNs are the same once normalised: doublon, ville-cruelle/,
+    );
+  });
+
   it('one edition per book, listings repointed, columns gone', async () => {
     await db.query(migrationSql(MIGRATION));
 
@@ -176,6 +208,73 @@ describe(`migration ${MIGRATION}`, () => {
     expect(await searchText(id(11))).toBe(
       'ville cruelle eza boto editions cle 9782708701231',
     );
+  });
+
+  it("an edition moved to another work takes its copies along and both works' search text follows", async () => {
+    const moved = (
+      await db.query<{ id: string }>(
+        `SELECT "id" FROM "BookEdition" WHERE "bookId" = $1`,
+        [id(13)],
+      )
+    ).rows[0]!.id;
+    await db.query(`UPDATE "BookEdition" SET "bookId" = $1 WHERE "id" = $2`, [
+      id(12),
+      moved,
+    ]);
+    // The copy's bookId follows its edition (ON UPDATE CASCADE of the composite key).
+    const copy = await db.query(
+      `SELECT "bookId" FROM "Listing" WHERE "id" = $1`,
+      [id(24)],
+    );
+    expect(copy.rows).toEqual([{ bookId: id(12) }]);
+    expect(await searchText(id(12))).toBe(
+      'sans reference anonyme 9782070360024',
+    );
+    expect(await searchText(id(13))).toBe('isbn seul auteur');
+    // And back, as it was.
+    await db.query(`UPDATE "BookEdition" SET "bookId" = $1 WHERE "id" = $2`, [
+      id(13),
+      moved,
+    ]);
+    expect(await searchText(id(13))).toBe('isbn seul auteur 9782070360024');
+    expect(await searchText(id(12))).toBe('sans reference anonyme');
+  });
+
+  it('two transactions adding editions of one work at once: the search text keeps both', async () => {
+    const other = new pg.Client({ connectionString: scratch.url });
+    await other.connect();
+    try {
+      await db.query('BEGIN');
+      await db.query(
+        `INSERT INTO "BookEdition" ("id", "bookId", "publisher", "updatedAt") VALUES ($1, $2, 'Bravo', now())`,
+        [id(44), id(12)],
+      );
+      // The second writer waits for the first's lock on the work…
+      const second = other.query(
+        `INSERT INTO "BookEdition" ("id", "bookId", "publisher", "updatedAt") VALUES ($1, $2, 'Charlie', now())`,
+        [id(45), id(12)],
+      );
+      for (let i = 0; i < 100; i++) {
+        const waiting = await db.query(
+          `SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE '%Charlie%'`,
+        );
+        if (waiting.rowCount) break;
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      // …and computes once the first is committed: it sees Bravo.
+      await db.query('COMMIT');
+      await second;
+      expect(await searchText(id(12))).toBe(
+        'sans reference anonyme bravo charlie',
+      );
+    } finally {
+      await db.query(`DELETE FROM "BookEdition" WHERE "id" IN ($1, $2)`, [
+        id(44),
+        id(45),
+      ]);
+      await other.end();
+    }
+    expect(await searchText(id(12))).toBe('sans reference anonyme');
   });
 
   it('a listing cannot mix work and edition', async () => {

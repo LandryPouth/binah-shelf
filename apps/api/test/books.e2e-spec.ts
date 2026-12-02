@@ -182,6 +182,24 @@ describe('GET /v1/books/:slug', () => {
       expect(JSON.stringify(one.body)).not.toMatch(/editionId|"edition"/);
     });
 
+    it('two editions that would read alike are told apart by their ISBN', async () => {
+      const f = await fixture(
+        'e2e-editions-alike',
+        [['first', 'a', 3500, 0, 'first'], ['second', 'b', 2500, 1, 'second'], ['third', 'c', 2800, 1, 'third']],
+        {
+          first: { ...PRESENCE, isbn: '9782708705550' },
+          second: { ...PRESENCE, isbn: '9782708706663', pages: 240 },
+          third: AFRICAINES,
+        },
+      );
+      const res = await get(f.slug, `?listing=${f.listings.first}`);
+      expect(res.body.listing.edition).toEqual({ publisher: 'Présence Africaine', format: 'POCHE', publishedYear: 1971, isbn: '9782708705550' });
+      const byId = Object.fromEntries((res.body.otherCopies as { listingId: string; edition: unknown }[]).map((c) => [c.listingId, c.edition]));
+      expect(byId[f.listings.second!]).toEqual({ publisher: 'Présence Africaine', format: 'POCHE', publishedYear: 1971, isbn: '9782708706663' });
+      // An edition no other reads like keeps the short label.
+      expect(byId[f.listings.third!]).toEqual({ publisher: 'Éditions Africaines', format: 'BROCHE', publishedYear: 1954 });
+    });
+
     it('last copy counts other shops of every edition', async () => {
       const f = await fixture(
         'e2e-editions-last',
