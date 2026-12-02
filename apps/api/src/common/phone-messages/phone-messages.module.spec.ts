@@ -23,16 +23,19 @@ describe('maskPhone', () => {
 });
 
 describe('DevPhoneCodeSender', () => {
-  it('writes the masked number and the code beside the logger, never the full number', async () => {
+  it('writes the masked number, the code and the fake message id beside the logger, never the full number', async () => {
     const lines: string[] = [];
     const sent = await new DevPhoneCodeSender({ NODE_ENV: 'development' }, (l) => lines.push(l)).sendCode(
       '+237699124021',
       '471905',
       'fr',
     );
-    expect(lines).toEqual(['[code] +237 6•• •• •• 21 → 471905\n']);
+    expect(lines[0]).toBe('[code] +237 6•• •• •• 21 → 471905\n');
     expect(lines.join('')).not.toContain('699124021');
     expect(sent.providerMessageId).toMatch(/^wamid\.dev-[0-9a-f-]{36}$/);
+    // Then the fake message id, for the webhook's dev script (story 03-06).
+    expect(lines[1]).toContain(`--wamid ${sent.providerMessageId}`);
+    expect(lines).toHaveLength(2);
   });
 
   it('plays the refusals in development: …0000 has no WhatsApp, …9999 is a provider down', async () => {

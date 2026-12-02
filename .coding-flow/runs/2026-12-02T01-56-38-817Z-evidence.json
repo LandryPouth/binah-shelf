@@ -1,0 +1,132 @@
+{
+  "generatedAt": "2026-12-02T01:56:36.647Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-06-whatsapp-webhook",
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "provenance": {
+    "capturedAt": "2026-12-02T01:56:36.647Z",
+    "git": {
+      "commit": "3ee9b8c9bab1401ab51d87904af437cadd9cbbaf",
+      "shortCommit": "3ee9b8c",
+      "branch": "story-03-06-whatsapp-webhook",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "618b34fa7a3f45bd2c4cbf0c673aa246b37b3aad"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-03-shops/story-03-06-whatsapp-webhook",
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "3ee9b8c9bab1401ab51d87904af437cadd9cbbaf",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "secret",
+      "token",
+      "migration",
+      "database",
+      "webhook"
+    ],
+    "matchedPaths": [
+      "apps/api/prisma/migrations/20261202090000_whatsapp_delivery/migration.sql",
+      "apps/api/prisma/rollbacks/20261202090000_whatsapp_delivery.down.sql",
+      "apps/api/prisma/schema.prisma",
+      "apps/api/src/phone-verification/whatsapp-webhook/whatsapp-webhook.controller.ts",
+      "apps/api/src/phone-verification/whatsapp-webhook/whatsapp-webhook.service.ts",
+      "apps/api/test/phone-verification/whatsapp-webhook.e2e-spec.ts"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/prisma/migrations/20261202090000_whatsapp_delivery/migration.sql, apps/api/prisma/rollbacks/20261202090000_whatsapp_delivery.down.sql, apps/api/prisma/schema.prisma, …."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [
+    ".coding-flow/runs/2026-12-02T01-44-25-491Z-verify.json",
+    ".coding-flow/runs/2026-12-02T01-50-04-346Z-verify.json",
+    ".coding-flow/runs/2026-12-02T01-50-23-411Z-evidence.json",
+    "apps/api/.env.example",
+    "apps/api/openapi.json",
+    "apps/api/package.json",
+    "apps/api/prisma/migrations/20261202090000_whatsapp_delivery/migration.sql",
+    "apps/api/prisma/rollbacks/20261202090000_whatsapp_delivery.down.sql",
+    "apps/api/prisma/schema.prisma",
+    "apps/api/src/app.setup.ts",
+    "apps/api/src/common/http/raw-body.ts",
+    "apps/api/src/common/phone-messages/dev-phone-code-sender.ts",
+    "apps/api/src/common/phone-messages/phone-messages.module.spec.ts",
+    "apps/api/src/common/phone-messages/phone-messages.module.ts",
+    "apps/api/src/common/phone-messages/whatsapp-cloud-code-sender.ts",
+    "apps/api/src/common/phone-messages/whatsapp-errors.ts",
+    "apps/api/src/phone-verification/phone-verification-cleanup.service.ts",
+    "apps/api/src/phone-verification/phone-verification.controller.ts",
+    "apps/api/src/phone-verification/phone-verification.dto.ts",
+    "apps/api/src/phone-verification/phone-verification.module.ts",
+    "apps/api/src/phone-verification/phone-verification.service.ts",
+    "apps/api/src/phone-verification/scripts/whatsapp-event.spec.ts",
+    "apps/api/src/phone-verification/scripts/whatsapp-event.ts",
+    "apps/api/src/phone-verification/whatsapp-webhook/config.spec.ts",
+    "apps/api/src/phone-verification/whatsapp-webhook/config.ts",
+    "apps/api/src/phone-verification/whatsapp-webhook/delivery-rules.spec.ts",
+    "apps/api/src/phone-verification/whatsapp-webhook/delivery-rules.ts",
+    "apps/api/src/phone-verification/whatsapp-webhook/schema.ts",
+    "apps/api/src/phone-verification/whatsapp-webhook/signature.spec.ts",
+    "apps/api/src/phone-verification/whatsapp-webhook/signature.ts",
+    "apps/api/src/phone-verification/whatsapp-webhook/whatsapp-webhook.controller.ts",
+    "apps/api/src/phone-verification/whatsapp-webhook/whatsapp-webhook.service.ts",
+    "apps/api/test/fixtures/whatsapp/delivered.json",
+    "apps/api/test/fixtures/whatsapp/failed-not-on-whatsapp.json",
+    "apps/api/test/fixtures/whatsapp/failed-other.json",
+    "apps/api/test/fixtures/whatsapp/foreign-phone-number.json",
+    "apps/api/test/fixtures/whatsapp/read.json",
+    "apps/api/test/fixtures/whatsapp/user-message.json",
+    "apps/api/test/phone-verification/phone-verification.e2e-spec.ts",
+    "apps/api/test/phone-verification/whatsapp-webhook.e2e-spec.ts",
+    "apps/api/vitest.config.e2e.ts",
+    "apps/web/__tests__/phone-code.test.tsx",
+    "apps/web/components/onboarding/phone-code-step.tsx",
+    "apps/web/lib/phone-verification.ts",
+    "apps/web/messages/fr.json",
+    "docs/project-context.md",
+    "epics/epic-03-shops/story-03-06-whatsapp-webhook/plan.md",
+    "epics/epic-03-shops/story-03-06-whatsapp-webhook/spec.md",
+    "epics/epic-03-shops/story-03-06-whatsapp-webhook/tasks.md",
+    "packages/openapi-client/src/schema.ts"
+  ],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "- Unregister the webhook URL in the Meta app first (or Meta retries a 404 for 36 h), revert the merge, then run `apps/api/prisma/rollbacks/20261202090000_whatsapp_delivery.down.sql` (runbook in its header): drops `WhatsAppEvent`, the three columns, two CHECKs and two enum types, and forgets the migration. Lossy for delivery statuses only; codes keep working (03-02 never read them).\n- Files: `apps/api/src/app.setup.ts`, `src/common/http/raw-body.ts`, `src/common/phone-messages/*` (error table moved to `whatsapp-errors.ts`, dev sender prints the wamid), `src/phone-verification/**`, `prisma/*`, `apps/web/components/onboarding/phone-code-step.tsx`, `apps/web/lib/phone-verification.ts`, `fr.json` (`phoneCode`), generated OpenAPI files.",
+  "remainingRisks": []
+}

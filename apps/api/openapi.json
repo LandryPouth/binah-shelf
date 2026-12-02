@@ -1511,6 +1511,57 @@
         ]
       }
     },
+    "/v1/phone-verifications/current": {
+      "get": {
+        "operationId": "PhoneVerificationController_current",
+        "parameters": [
+          {
+            "name": "id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The account’s sent code `id` (or its latest) and its WhatsApp delivery status (the code step polls it after a send)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentPhoneCodeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NO_CURRENT_CODE: no such sent code for this account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "phone-verifications"
+        ]
+      }
+    },
     "/v1/phone-verifications/check": {
       "post": {
         "operationId": "PhoneVerificationController_check",
@@ -3358,6 +3409,74 @@
           "verified"
         ]
       },
+      "PhoneDeliveryStatus": {
+        "type": "string",
+        "enum": [
+          "SENT",
+          "DELIVERED",
+          "READ",
+          "FAILED"
+        ],
+        "description": "From Meta’s signed webhook: SENT until it says more; only moves forward; FAILED only from SENT; DELIVERED, READ and FAILED are final for a failure."
+      },
+      "PhoneDeliveryFailure": {
+        "type": "string",
+        "enum": [
+          "NOT_ON_WHATSAPP",
+          "UNDELIVERABLE",
+          "OTHER"
+        ],
+        "description": "Why WhatsApp could not deliver it, with FAILED only."
+      },
+      "CurrentPhoneCodeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "This send: `GET /v1/phone-verifications/current?id=` follows it."
+          },
+          "phoneMasked": {
+            "type": "string",
+            "example": "+237 6•• •• •• 21"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The code dies at this time (10 minutes)."
+          },
+          "resendAfter": {
+            "type": "string",
+            "format": "date-time",
+            "description": "« Renvoyer » to this number is allowed from this time (60 s)."
+          },
+          "deliveryStatus": {
+            "description": "From Meta’s signed webhook: SENT until it says more; only moves forward; FAILED only from SENT; DELIVERED, READ and FAILED are final for a failure.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PhoneDeliveryStatus"
+              }
+            ]
+          },
+          "deliveryError": {
+            "nullable": true,
+            "description": "Why WhatsApp could not deliver it, with FAILED only.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PhoneDeliveryFailure"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "phoneMasked",
+          "expiresAt",
+          "resendAfter",
+          "deliveryStatus",
+          "deliveryError"
+        ]
+      },
       "RequestPhoneCodeDto": {
         "type": "object",
         "properties": {
@@ -3374,6 +3493,11 @@
       "PhoneCodeSentDto": {
         "type": "object",
         "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "This send: `GET /v1/phone-verifications/current?id=` follows it."
+          },
           "phoneMasked": {
             "type": "string",
             "example": "+237 6•• •• •• 21"
@@ -3390,6 +3514,7 @@
           }
         },
         "required": [
+          "id",
           "phoneMasked",
           "expiresAt",
           "resendAfter"

@@ -1,10 +1,11 @@
 import { Module } from '@nestjs/common';
 import { isDevelopmentLike } from '../mail/dev-mail-sender.js';
 import { DevPhoneCodeSender } from './dev-phone-code-sender.js';
+import { WHATSAPP_VARIABLES } from './meta-constants.js';
 import { PhoneCodeSender } from './phone-code-sender.js';
 import { WhatsAppCloudCodeSender } from './whatsapp-cloud-code-sender.js';
 
-const WHATSAPP_VARIABLES = ['WHATSAPP_ACCESS_TOKEN', 'WHATSAPP_PHONE_NUMBER_ID', 'WHATSAPP_TEMPLATE_NAME'] as const;
+
 
 /**
  * WhatsApp Cloud API when its three variables are set; the dev sender otherwise, in

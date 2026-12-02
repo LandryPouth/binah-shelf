@@ -1104,7 +1104,8 @@
       "wrong": "{count, plural, one {Ce code ne correspond pas. Encore # essai.} other {Ce code ne correspond pas. Encore # essais.}}",
       "wrongHint": "Les cases se vident au prochain chiffre tapé.",
       "notReceived": "Pas reçu ?",
-      "resend": "Renvoyer sur WhatsApp"
+      "resend": "Renvoyer sur WhatsApp",
+      "delivered": "Remis sur WhatsApp ✓"
     },
     "dead": {
       "eyebrow": "Code expiré ou 3 essais ratés",
@@ -1121,6 +1122,12 @@
       "callback": "Être rappelé par l’équipe",
       "callbackSent": "L’équipe vous rappelle sous 24 h.",
       "callbackReplaced": "Demande mise à jour : l’équipe vous rappelle sous 24 h à ce numéro."
+    },
+    "undelivered": {
+      "eyebrow": "Code non remis",
+      "title": "WhatsApp n’a pas pu remettre le code.",
+      "description": "Le message n’est pas arrivé au <number></number>. Renvoyez-le, ou demandez à l’équipe de vous rappeler.",
+      "resend": "Renvoyer"
     },
     "verified": {
       "eyebrow": "Numéro vérifié",

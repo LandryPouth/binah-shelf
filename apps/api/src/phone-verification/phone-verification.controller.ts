@@ -1,10 +1,11 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Post, Query, UseGuards } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiForbiddenResponse,
   ApiGoneResponse,
+  ApiNotFoundResponse,
   ApiOkResponse,
   ApiServiceUnavailableResponse,
   ApiTags,
@@ -17,6 +18,8 @@ import { ApiErrorDto } from '../common/errors/api-error.js';
 import { CurrentUser, JwtAuthGuard, type SessionUser } from '../identity/public/index.js';
 import {
   CheckPhoneCodeDto,
+  CurrentPhoneCodeDto,
+  CurrentPhoneCodeQueryDto,
   MyPhoneDto,
   PhoneCallbackDto,
   PhoneCallbackRequestedDto,
@@ -50,6 +53,16 @@ export class PhoneVerificationController {
   @ApiOkResponse({ type: MyPhoneDto, description: 'The number this account verified within 30 days, or null' })
   mine(@CurrentUser() user: SessionUser): Promise<MyPhoneDto> {
     return this.verifications.verifiedPhone(user.id);
+  }
+
+  @Get('current')
+  @ApiOkResponse({
+    type: CurrentPhoneCodeDto,
+    description: 'The account’s sent code `id` (or its latest) and its WhatsApp delivery status (the code step polls it after a send)',
+  })
+  @ApiNotFoundResponse({ type: ApiErrorDto, description: 'NO_CURRENT_CODE: no such sent code for this account' })
+  current(@CurrentUser() user: SessionUser, @Query() query: CurrentPhoneCodeQueryDto): Promise<CurrentPhoneCodeDto> {
+    return this.verifications.current(user.id, query.id);
   }
 
   @Post()

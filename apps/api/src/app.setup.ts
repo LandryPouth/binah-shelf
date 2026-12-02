@@ -1,13 +1,10 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { type INestApplication, NotFoundException } from '@nestjs/common';
+import { type INestApplication, NotFoundException, RequestMethod } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import { AllExceptionsFilter } from './common/errors/all-exceptions.filter.js';
 import { createValidationPipe } from './common/errors/validation.js';
-import { toApiError } from './common/errors/api-error.js';
-import {
-  REQUEST_ID_HEADER,
-  requestIdMiddleware,
-} from './common/logging/request-id.middleware.js';
+import { rawBodyFor, writeApiError } from './common/http/raw-body.js';
+import { requestIdMiddleware } from './common/logging/request-id.middleware.js';
 
 export const API_PREFIX = 'v1';
 
@@ -20,10 +17,15 @@ export function frontendOrigins(): string[] {
 }
 
 /**
- * Root paths served outside `/v1` (none yet). A later route mounted at the root —
- * Swagger UI, a payment provider's callback — is added here, or it answers 404.
+ * Root paths served outside `/v1`: provider callbacks, which are not resources of the client
+ * (story 03-06: Meta's WhatsApp webhook). A later root route is added here, or it answers 404.
  */
-export const ROOT_ROUTES: readonly string[] = [];
+export const ROOT_ROUTES: readonly string[] = ['/webhooks'];
+
+/** Signed provider webhooks: outside `/v1`, read as raw bytes for their signature. */
+const WEBHOOK_PATHS = ['/webhooks/whatsapp'] as const;
+/** Meta batches at most 1 000 updates; a status body is a few KB. */
+export const WEBHOOK_BODY_LIMIT = 256 * 1024;
 
 /**
  * Nest answers unknown routes under the prefix itself; anything outside it would get
@@ -39,11 +41,7 @@ function outsidePrefixNotFound(
     return next();
   if (ROOT_ROUTES.some((root) => path === root || path.startsWith(`${root}/`)))
     return next();
-  const { status, ...error } = toApiError(new NotFoundException());
-  const requestId = String(res.getHeader(REQUEST_ID_HEADER) ?? '');
-  res.statusCode = status;
-  res.setHeader('content-type', 'application/json; charset=utf-8');
-  res.end(JSON.stringify({ error: { ...error, requestId } }));
+  writeApiError(res, new NotFoundException());
 }
 
 /**
@@ -53,10 +51,16 @@ function outsidePrefixNotFound(
 export function configureApp<T extends INestApplication>(app: T): T {
   // Cookie sessions (epic 02): a state-changing request from another site is refused,
   // forged sign-ins included, which SameSite=Lax alone does not stop.
-  app.enableCsrfProtection({ trustedOrigins: frontendOrigins() });
+  // A webhook is called by the provider's servers and proven by its signature, not by an origin.
+  const webhooks = WEBHOOK_PATHS.map((path) => ({ path: path.slice(1), method: RequestMethod.POST }));
+  app.enableCsrfProtection({ trustedOrigins: frontendOrigins(), exclude: webhooks });
   app.use(requestIdMiddleware);
   app.use(outsidePrefixNotFound);
-  app.setGlobalPrefix(API_PREFIX);
+  // Before the JSON parser (registered when the app starts), which then leaves the bytes alone.
+  app.use(rawBodyFor(WEBHOOK_PATHS, WEBHOOK_BODY_LIMIT));
+  app.setGlobalPrefix(API_PREFIX, {
+    exclude: WEBHOOK_PATHS.map((path) => ({ path: path.slice(1), method: RequestMethod.ALL })),
+  });
   app.useGlobalPipes(createValidationPipe());
   app.useGlobalFilters(new AllExceptionsFilter(app.get(HttpAdapterHost)));
   return app;

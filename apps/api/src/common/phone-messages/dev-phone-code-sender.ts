@@ -12,7 +12,8 @@ const toStdout: DevPhoneSink = (line) => {
 /**
  * Development without the WhatsApp variables: nothing is sent, the masked number and the
  * code are written to the API terminal (`[code] +237 6•• •• •• 21 → 471905`), beside the
- * logger, not through it (like `DevMailSender`). Refused in production (and with no
+ * logger, not through it (like `DevMailSender`), then the fake message id the `whatsapp:event`
+ * script posts delivery events for (story 03-06). Refused in production (and with no
  * `NODE_ENV`, which counts as production).
  *
  * To play the code step's failure states without Meta, two number endings answer as Meta
@@ -33,7 +34,10 @@ export class DevPhoneCodeSender extends PhoneCodeSender {
   sendCode(phoneE164: string, code: string, _locale?: 'fr'): Promise<SentCode> {
     if (phoneE164.endsWith('0000')) return Promise.reject(new PhoneDeliveryError('NOT_ON_WHATSAPP'));
     if (phoneE164.endsWith('9999')) return Promise.reject(new PhoneDeliveryError('PROVIDER_UNAVAILABLE'));
+    const providerMessageId = `wamid.dev-${randomUUID()}`;
     this.sink(`[code] ${maskPhone(phoneE164)} → ${code}\n`);
-    return Promise.resolve({ providerMessageId: `wamid.dev-${randomUUID()}` });
+    // The fake message id, for the webhook's dev script (story 03-06).
+    this.sink(`[wamid] ${providerMessageId} · pnpm --filter api run whatsapp:event -- delivered --wamid ${providerMessageId}\n`);
+    return Promise.resolve({ providerMessageId });
   }
 }
