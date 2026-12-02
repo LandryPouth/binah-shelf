@@ -779,6 +779,13 @@ export interface components {
         };
         /** @enum {string} */
         BookCondition: "NEW" | "LIKE_NEW" | "VERY_GOOD" | "GOOD" | "ACCEPTABLE";
+        EditionLabelDto: {
+            /** @example Présence Africaine */
+            publisher: string | null;
+            format: components["schemas"]["BookFormat"] | null;
+            /** @example 1971 */
+            publishedYear: number | null;
+        };
         ListingDto: {
             /**
              * Format: uuid
@@ -799,6 +806,8 @@ export interface components {
             quantity: number;
             /** @description The seller's photo of this copy, under the rules of `SearchItemDto.photoUrl`; null: the web draws a cover */
             photoUrl: string | null;
+            /** @description Only when the work has more than one edition: this copy's edition, to label it */
+            edition?: components["schemas"]["EditionLabelDto"];
         };
         OtherCopyDto: {
             /**
@@ -813,6 +822,8 @@ export interface components {
              * @example 4500
              */
             priceXaf: number;
+            /** @description Only when the work has more than one edition: this copy's edition, to label it */
+            edition?: components["schemas"]["EditionLabelDto"];
         };
         SameShopCopyDto: {
             /**
@@ -826,6 +837,8 @@ export interface components {
              * @example 7500
              */
             priceXaf: number;
+            /** @description Only when the work has more than one edition: this copy's edition, to label it */
+            edition?: components["schemas"]["EditionLabelDto"];
         };
         SearchBookDto: {
             /** @example une-vie-de-boy */
@@ -870,6 +883,10 @@ export interface components {
             title: string;
             /** @example Djaïli Amadou Amal */
             author: string;
+            /**
+             * @description The copy's edition's ISBN-13, 13 digits
+             * @example 9782708701231
+             */
             isbn: string | null;
             rayon: components["schemas"]["Rayon"];
             /**

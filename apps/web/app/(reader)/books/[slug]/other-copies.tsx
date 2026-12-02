@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl";
 import { eyebrowClass } from "@/components/home/section-head";
 import { listingHref, searchHref } from "@/lib/search";
 import { ConditionTag } from "./copy-details";
+import { EditionLabel } from "./edition-label";
 
 /** « Bastos, Yaoundé »: a shop's district and city. */
 export function useWhere() {
@@ -58,6 +59,7 @@ export function SoldOutLine({ book }: { book: BookPage }) {
           <span>{t("stillHas", { shop })}</span>
           <ConditionTag condition={other.condition} className="text-xs no-underline" />
           <span className="font-mono text-sm">{formatXaf(other.priceXaf)} →</span>
+          <EditionLabel edition={other.edition} className="w-full font-normal" />
         </Link>
       ) : null}
     </div>
@@ -104,6 +106,7 @@ export function OtherCopies({ book }: { book: BookPage }) {
               <span className="min-w-0">
                 <span className="block truncate text-[15px] font-semibold">{copy.store.name}</span>
                 <span className="block truncate text-[12.5px] text-muted">{where(copy.store)}</span>
+                <EditionLabel edition={copy.edition} className="block truncate text-[12.5px]" />
               </span>
               <ConditionTag condition={copy.condition} className="hidden desktop:inline-block" />
               <span className="text-right">

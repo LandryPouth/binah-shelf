@@ -9,6 +9,7 @@ import { BooksService } from '../src/catalog/books.service.js';
 import { HOME_MAX_AGE_S } from '../src/catalog/home.service.js';
 import type { UserRole } from '../src/identity/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { createWork } from './fixtures/works.js';
 
 /** This file's own prefix: users, shops and books it creates start with it and are deleted by it. */
 const PREFIX = 'e2e-shops-';
@@ -308,9 +309,9 @@ describe('shops (story 03-01): apply, approve, publish', () => {
     const slug = await storedSlug(shop.id);
     // A copy in stock in the pending shop (no route makes one before epic 04): a title no other test uses.
     const title = `Inédit ${randomUUID().slice(0, 8)}`;
-    const book = await prisma.book.create({ data: { slug: `${PREFIX}${randomUUID().slice(0, 8)}`, title, author: 'Plume Cachée' } });
+    const book = await createWork(prisma, { slug: `${PREFIX}${randomUUID().slice(0, 8)}`, title, author: 'Plume Cachée' });
     const copy = await prisma.listing.create({
-      data: { bookId: book.id, storeId: shop.id, priceXaf: 4200, condition: 'NEW', quantity: 3, createdAt: new Date(Date.now() + 60_000) },
+      data: { bookId: book.id, editionId: book.editionId, storeId: shop.id, priceXaf: 4200, condition: 'NEW', quantity: 3, createdAt: new Date(Date.now() + 60_000) },
     });
 
     const unknown = await http().get(`/v1/stores/${PREFIX}nobody-${randomUUID()}`).expect(404);
@@ -337,7 +338,7 @@ describe('shops (story 03-01): apply, approve, publish', () => {
 
     // The book page: its only copy is in the pending shop, so it answers as for a book no shop
     // ever listed (no copy, no shop named), even when that copy is asked for by id.
-    const never = await prisma.book.create({ data: { slug: `${PREFIX}${randomUUID().slice(0, 8)}`, title: `Jamais ${title}`, author: 'Plume Cachée' } });
+    const never = await createWork(prisma, { slug: `${PREFIX}${randomUUID().slice(0, 8)}`, title: `Jamais ${title}`, author: 'Plume Cachée' });
     for (const query of [{}, { listing: copy.id }]) {
       const page = await http().get(`/v1/books/${book.slug}`).query(query).expect(200);
       const neverListed = await http().get(`/v1/books/${never.slug}`).expect(200);
@@ -368,8 +369,8 @@ describe('shops (story 03-01): apply, approve, publish', () => {
     };
     const slug = await storedSlug(shop.id);
     const title = `Parution ${randomUUID().slice(0, 8)}`;
-    const book = await prisma.book.create({ data: { slug: `${PREFIX}${randomUUID().slice(0, 8)}`, title, author: 'Plume Visible' } });
-    const copy = await prisma.listing.create({ data: { bookId: book.id, storeId: shop.id, priceXaf: 3100, condition: 'GOOD', quantity: 1 } });
+    const book = await createWork(prisma, { slug: `${PREFIX}${randomUUID().slice(0, 8)}`, title, author: 'Plume Visible' });
+    const copy = await prisma.listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId: shop.id, priceXaf: 3100, condition: 'GOOD', quantity: 1 } });
 
     const queue = await http().get('/v1/admin/shop-applications').query({ status: 'PENDING' }).set('Cookie', admin.cookie).expect(200);
     const listed = (queue.body.items as Array<Application & { owner: { name: string }; submittedAt: string }>).find((i) => i.id === shop.id);

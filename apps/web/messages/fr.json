@@ -1366,5 +1366,13 @@
       "signedOut": "Votre session a expiré : reconnectez-vous.",
       "failed": "Ça n’a pas marché. Réessayez."
     }
+  },
+  "catalogEditions": {
+    "label": "Édition",
+    "formats": {
+      "BROCHE": "broché",
+      "POCHE": "poche",
+      "RELIE": "relié"
+    }
   }
 }

@@ -247,6 +247,44 @@ describe("/books/[slug]", () => {
     });
   });
 
+  describe("editions (story 04-01)", () => {
+    const presence = { publisher: "Présence Africaine", format: "POCHE" as const, publishedYear: 1971 };
+    const africaines = { publisher: "Éditions Africaines", format: "BROCHE" as const, publishedYear: 1954 };
+
+    it("edition label only with several editions", async () => {
+      // The API sends `edition` only when the work has more than one: the copy's line names it.
+      const { unmount } = await renderPage(withListing({ edition: presence }));
+      const row = document.querySelector("[data-slot=price-row]") as HTMLElement;
+      expect(within(row).getByText("Présence Africaine · poche · 1971")).toBeInTheDocument();
+      expect(within(row).getByText("Édition")).toHaveClass("sr-only");
+      unmount();
+
+      // One edition: no label anywhere.
+      await renderPage(seeded);
+      expect(document.querySelector("[data-slot=edition-label]")).toBeNull();
+    });
+
+    it("each other shop's copy, and the same shop's copy, name their edition", async () => {
+      const copies = [{ ...other("11111111-1111-4111-8111-111111111111", "Le Comptoir", 3800), edition: africaines }];
+      const { unmount } = await renderPage(withListing({ quantity: 0, edition: presence }, { otherCopies: copies }));
+      const section = screen.getByRole("region", { name: "D'autres boutiques l'ont" });
+      expect(within(section).getByText("Éditions Africaines · broché · 1954")).toBeInTheDocument();
+      unmount();
+
+      const otherId = "44444444-4444-4444-8444-444444444444";
+      await renderPage(
+        withListing({ quantity: 0, edition: presence }, { sameShopCopy: { listingId: otherId, condition: "NEW", priceXaf: 9000, edition: africaines } }),
+      );
+      const link = document.querySelector("[data-slot=same-shop-copy]") as HTMLAnchorElement;
+      expect(within(link).getByText("Éditions Africaines · broché · 1954")).toBeInTheDocument();
+    });
+
+    it("an edition with only some values says only those", async () => {
+      await renderPage(withListing({ edition: { publisher: null, format: "RELIE", publishedYear: null } }));
+      expect(within(document.querySelector("[data-slot=price-row]") as HTMLElement).getByText("relié")).toBeInTheDocument();
+    });
+  });
+
   it("rows open drawers on mobile", async () => {
     // One render per row: jsdom never ends the drawer's closing animation, which keeps the page inert.
     const open = async (row: RegExp, name: string) => {

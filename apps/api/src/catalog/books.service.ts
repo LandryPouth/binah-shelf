@@ -1,13 +1,48 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
-import type { BookCondition, City, Rayon } from '../generated/prisma/enums.js';
+import type { BookCondition, BookFormat, City, Rayon } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { chosenCopy, whatThePageMayShow } from './book-page.js';
-import { type BookPageDto, SAME_RAYON_MAX } from './book-page.dto.js';
+import { type BookPageDto, type EditionLabelDto, SAME_RAYON_MAX } from './book-page.dto.js';
 import { COPIES_WITH_BOOKS, type CopyRow, HOME_MAX_AGE_S, HOME_STATEMENT_TIMEOUT_MS, toItem } from './home.service.js';
 import { type BookCopy, bookCopies } from './in-stock-copies.js';
 import type { SearchItemDto } from './search.dto.js';
 import { allowedPhotoUrl, stoppedByTimeout } from './search.service.js';
+
+/** An edition of the work, as the page reads it. */
+type Edition = {
+  id: string;
+  isbn: string | null;
+  publisher: string | null;
+  publishedYear: number | null;
+  format: BookFormat | null;
+  pages: number | null;
+};
+
+/** The reference block of the page: an edition's columns, or none (every one null). */
+function reference(edition: Edition | undefined) {
+  return {
+    isbn: edition?.isbn ?? null,
+    publisher: edition?.publisher ?? null,
+    publishedYear: edition?.publishedYear ?? null,
+    format: edition?.format ?? null,
+    pages: edition?.pages ?? null,
+  };
+}
+
+/**
+ * How the page labels a copy with its edition (story 04-01): only when the work has more than
+ * one, `{ edition }` (publisher, format, year); otherwise nothing, so a one-edition book's page
+ * is as before.
+ */
+function labeller(editions: Edition[]): (editionId: string) => { edition?: EditionLabelDto } {
+  if (editions.length < 2) return () => ({});
+  const byId = new Map(editions.map((e) => [e.id, e]));
+  return (editionId) => {
+    const e = byId.get(editionId);
+    return e ? { edition: { publisher: e.publisher, format: e.format, publishedYear: e.publishedYear } } : {};
+  };
+}
 
 /** How long a rail that could not be read is left out before the next try (a slow database is not asked again at every page). */
 export const RAIL_RETRY_MS = 10_000;
@@ -31,6 +66,10 @@ export class BooksService {
    * seam (`bookCopies`), approved shops only (story 03-01): a book whose copies are all in
    * pending shops answers as one no shop ever listed. A book has a handful of copies (one per
    * shop and condition at most).
+   *
+   * The book is the work (story 04-01): rule P5 counts its copies of every edition. The
+   * reference block is the shown copy's edition (with no copy: the work's only edition, or
+   * none when it has several), and each copy is labelled with its edition when there are several.
    */
   async findBookPage(slug: string, listingId: string | undefined): Promise<BookPageDto | null> {
     const book = await this.prisma.book.findUnique({
@@ -40,24 +79,26 @@ export class BooksService {
         slug: true,
         title: true,
         author: true,
-        isbn: true,
         rayon: true,
         language: true,
-        publisher: true,
-        publishedYear: true,
-        format: true,
-        pages: true,
         summary: true,
+        editions: {
+          select: { id: true, isbn: true, publisher: true, publishedYear: true, format: true, pages: true },
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        },
       },
     });
     if (!book) return null;
-    const { id: bookId, ...reference } = book;
+    const { id: bookId, editions, ...work } = book;
     const [copies, sameRayon] = await Promise.all([this.copies(bookId), this.sameRayon(book.slug, book.rayon)]);
     const copy = chosenCopy(copies, listingId);
-    if (!copy) return { ...reference, listing: null, lastCopy: false, sameRayon };
+    if (!copy)
+      return { ...work, ...reference(editions.length === 1 ? editions[0] : undefined), listing: null, lastCopy: false, sameRayon };
+    const label = labeller(editions);
     const { otherCopies, sameShopCopy, ...rule } = whatThePageMayShow(copy, copies);
     return {
-      ...reference,
+      ...work,
+      ...reference(editions.find((e) => e.id === copy.editionId)),
       listing: {
         id: copy.id,
         store: copy.store,
@@ -65,13 +106,29 @@ export class BooksService {
         condition: copy.condition,
         quantity: copy.quantity,
         photoUrl: allowedPhotoUrl(copy.photoUrl),
+        ...label(copy.editionId),
       },
       ...rule,
       ...(otherCopies
-        ? { otherCopies: otherCopies.map((c) => ({ listingId: c.id, store: c.store, condition: c.condition, priceXaf: c.priceXaf })) }
+        ? {
+            otherCopies: otherCopies.map((c) => ({
+              listingId: c.id,
+              store: c.store,
+              condition: c.condition,
+              priceXaf: c.priceXaf,
+              ...label(c.editionId),
+            })),
+          }
         : {}),
       ...(sameShopCopy
-        ? { sameShopCopy: { listingId: sameShopCopy.id, condition: sameShopCopy.condition, priceXaf: sameShopCopy.priceXaf } }
+        ? {
+            sameShopCopy: {
+              listingId: sameShopCopy.id,
+              condition: sameShopCopy.condition,
+              priceXaf: sameShopCopy.priceXaf,
+              ...label(sameShopCopy.editionId),
+            },
+          }
         : {}),
       sameRayon,
     };
@@ -82,6 +139,7 @@ export class BooksService {
     const rows = await this.prisma.$queryRaw<BookCopy[]>(bookCopies(bookId));
     return rows.map((row) => ({
       id: row.listingId,
+      editionId: row.editionId,
       storeId: row.storeId,
       priceXaf: row.priceXaf,
       quantity: row.quantity,

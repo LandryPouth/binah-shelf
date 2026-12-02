@@ -9,6 +9,7 @@ import { readSearchQuery } from '../src/catalog/search-query.js';
 import { SearchService } from '../src/catalog/search.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import type { City } from '../src/generated/prisma/enums.js';
+import { createWork } from './fixtures/works.js';
 
 const NO_FILTERS: SearchFilters = { rayon: null, conditions: [], priceMin: null, priceMax: null, language: null, city: null, store: null };
 
@@ -97,10 +98,8 @@ describe('GET /v1/search', () => {
 
   it('a sold-out copy is not returned', async () => {
     const shop = await store('Épuisée');
-    const book = await prisma.book.create({
-      data: { slug: `${PREFIX}sold-out`, title: 'Le Grenier Vide Des Collines', author: 'Personne Testée' },
-    });
-    await prisma.listing.create({ data: { bookId: book.id, storeId: shop.id, priceXaf: 4000, condition: 'GOOD', quantity: 0 } });
+    const book = await createWork(prisma, { slug: `${PREFIX}sold-out`, title: 'Le Grenier Vide Des Collines', author: 'Personne Testée' });
+    await prisma.listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId: shop.id, priceXaf: 4000, condition: 'GOOD', quantity: 0 } });
 
     const res = await search('Le Grenier Vide Des Collines');
     expect(res.items.map((i) => i.book.slug)).not.toContain(book.slug);
@@ -110,13 +109,11 @@ describe('GET /v1/search', () => {
   it('two shops give two items', async () => {
     const a = await store('Rayon Nord', 'Essos');
     const b = await store('Rayon Sud', 'Akwa');
-    const book = await prisma.book.create({
-      data: { slug: `${PREFIX}two-shops`, title: 'La Pirogue Des Deux Rives', author: 'Auteur Témoin' },
-    });
-    await prisma.listing.create({ data: { bookId: book.id, storeId: a.id, priceXaf: 5000, condition: 'NEW', quantity: 2 } });
-    await prisma.listing.create({ data: { bookId: book.id, storeId: b.id, priceXaf: 3500, condition: 'GOOD', quantity: 1 } });
+    const book = await createWork(prisma, { slug: `${PREFIX}two-shops`, title: 'La Pirogue Des Deux Rives', author: 'Auteur Témoin' });
+    await prisma.listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId: a.id, priceXaf: 5000, condition: 'NEW', quantity: 2 } });
+    await prisma.listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId: b.id, priceXaf: 3500, condition: 'GOOD', quantity: 1 } });
     // Same shop, another condition: a third copy, its own item (one item per listing).
-    await prisma.listing.create({ data: { bookId: book.id, storeId: a.id, priceXaf: 2500, condition: 'ACCEPTABLE', quantity: 1 } });
+    await prisma.listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId: a.id, priceXaf: 2500, condition: 'ACCEPTABLE', quantity: 1 } });
 
     const res = await search('La Pirogue Des Deux Rives');
     const mine = res.items.filter((i) => i.book.slug === book.slug);
@@ -211,10 +208,8 @@ describe('GET /v1/search', () => {
 
   it('SQL and LIKE characters are matched literally', async () => {
     const shop = await store('Littérale');
-    const book = await prisma.book.create({
-      data: { slug: `${PREFIX}literal`, title: 'Cent_pour%cent l’Hôtel', author: 'O\'Brien \\ Test' },
-    });
-    await prisma.listing.create({ data: { bookId: book.id, storeId: shop.id, priceXaf: 1000, condition: 'NEW', quantity: 1 } });
+    const book = await createWork(prisma, { slug: `${PREFIX}literal`, title: 'Cent_pour%cent l’Hôtel', author: 'O\'Brien \\ Test' });
+    await prisma.listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId: shop.id, priceXaf: 1000, condition: 'NEW', quantity: 1 } });
 
     const found = async (q: string) => (await search(q)).items.map((i) => i.book.slug);
     expect(await found('cent_pour%cent')).toContain(book.slug);
@@ -235,6 +230,29 @@ describe('GET /v1/search', () => {
     expect(await prisma.book.count({ where: { slug: book.slug } })).toBe(1);
   });
 
+  it("finds a copy by its edition's publisher and ISBN", async () => {
+    const shop = await store('Éditions Témoin');
+    const work = await createWork(
+      prisma,
+      { slug: `${PREFIX}edition`, title: 'Ombres Du Wouri', author: 'Auteur Édition' },
+      { publisher: 'Présence Africaine', isbn: '9782708701231' },
+    );
+    await prisma.listing.create({ data: { bookId: work.id, editionId: work.editionId, storeId: shop.id, priceXaf: 2500, condition: 'GOOD', quantity: 1 } });
+    // A second edition of the work, its copy elsewhere: found by its own publisher and ISBN too.
+    const pocket = await prisma.bookEdition.create({ data: { bookId: work.id, publisher: 'Éditions Clé', isbn: '9782266000006' } });
+    const other = await store('Éditions Témoin Deux');
+    const second = await prisma.listing.create({
+      data: { bookId: work.id, editionId: pocket.id, storeId: other.id, priceXaf: 1800, condition: 'GOOD', quantity: 1 },
+    });
+
+    const slugs = async (q: string) => (await search(q)).items.filter((i) => i.book.slug === work.slug).map((i) => i.listingId);
+    for (const q of ['presence africaine', 'PRÉSENCE Africaine', '9782708701231', '978-2-7087-0123-1', 'edition cle', '9782266000006']) {
+      expect((await slugs(q)).length, q).toBeGreaterThan(0);
+    }
+    // The work is searched, not one edition: either edition's words find every copy of the work.
+    expect(await slugs('presence africaine')).toContain(second.id);
+  });
+
   it('ranks the exact title first, ties by price then id, and pages by 24', async () => {
     const exact = await search('Une vie de boy');
     expect(exact.items[0]?.book.title).toBe('Une vie de boy');
@@ -246,9 +264,9 @@ describe('GET /v1/search', () => {
     if (firstOther !== -1) expect(firstOther).toBe(exactTitle.length);
 
     const shop = await store('Pagination');
-    const book = await prisma.book.create({ data: { slug: `${PREFIX}paged`, title: 'Zébulon Paginé', author: 'Auteur Pages' } });
+    const book = await createWork(prisma, { slug: `${PREFIX}paged`, title: 'Zébulon Paginé', author: 'Auteur Pages' });
     await prisma.listing.createMany({
-      data: Array.from({ length: 30 }, (_, i) => ({ bookId: book.id, storeId: shop.id, priceXaf: 1000 + (i % 3) * 100, condition: 'GOOD' as const, quantity: 1 })),
+      data: Array.from({ length: 30 }, (_, i) => ({ bookId: book.id, editionId: book.editionId, storeId: shop.id, priceXaf: 1000 + (i % 3) * 100, condition: 'GOOD' as const, quantity: 1 })),
     });
     const first = await search('zebulon pagine');
     const second = await search('zebulon pagine', 2);
@@ -300,14 +318,20 @@ describe('GET /v1/search', () => {
         }),
       });
     }
-    const books = await prisma.book.findMany({
-      where: { slug: { startsWith: `${PREFIX}perf-` } },
-      select: { id: true, title: true, author: true },
-      orderBy: { slug: 'asc' },
-    });
+    // One edition each (story 04-01), as the migration gave every book.
+    await prisma.$executeRaw`
+      INSERT INTO "BookEdition" ("id", "bookId", "updatedAt")
+      SELECT gen_random_uuid(), b."id", now() FROM "Book" b WHERE b."slug" LIKE ${`${PREFIX}perf-%`}`;
+    const books = (
+      await prisma.book.findMany({
+        where: { slug: { startsWith: `${PREFIX}perf-` } },
+        select: { id: true, title: true, author: true, editions: { select: { id: true } } },
+        orderBy: { slug: 'asc' },
+      })
+    ).map(({ editions, ...book }) => ({ ...book, editionId: editions[0]!.id }));
     await prisma.listing.createMany({
       data: books.map((b, i) => ({
-        bookId: b.id,
+        bookId: b.id, editionId: b.editionId,
         storeId: shops[(i * 7) % shops.length]!.id,
         priceXaf: 1000 + (i % 40) * 100,
         condition: CONDITION_SPREAD[i % CONDITION_SPREAD.length]!,
@@ -386,9 +410,11 @@ describe('GET /v1/search', () => {
       prisma.$transaction(async (tx) => {
         await tx.$executeRaw`SET LOCAL search_path = pg_catalog, pg_temp`;
         await tx.$executeRaw`REINDEX INDEX public."Book_searchText_idx"`;
-        await tx.$executeRaw`SELECT public.binah_book_search_text('Titre', 'Auteur', 'Éditeur', '978-2')`;
+        await tx.$executeRaw`SELECT public.binah_book_search_text('Titre', 'Auteur', 'Éditeur 9782')`;
         // A write recomputes the stored columns under the same restricted path (restore, upgrades).
         await tx.$executeRaw`UPDATE public."Book" SET "title" = "title" WHERE "slug" LIKE ${`${PREFIX}%`}`;
+        // So does an edition's write, through its trigger (story 04-01).
+        await tx.$executeRaw`UPDATE public."BookEdition" e SET "publisher" = e."publisher" FROM public."Book" b WHERE b."id" = e."bookId" AND b."slug" LIKE ${`${PREFIX}%`}`;
         throw new Error('rollback');
       }),
     ).rejects.toThrow('rollback');
@@ -396,8 +422,8 @@ describe('GET /v1/search', () => {
 
   it('a copy photo can only come from the image host or the seed files', async () => {
     const shop = await store('Photo Garde');
-    const b = await prisma.book.create({ data: { slug: `${PREFIX}photo-garde`, title: 'Photo Garde Unique', author: 'Auteur Photo' } });
-    const copy = (photoUrl: string) => prisma.listing.create({ data: { bookId: b.id, storeId: shop.id, priceXaf: 1000, condition: 'GOOD', quantity: 1, photoUrl } });
+    const b = await createWork(prisma, { slug: `${PREFIX}photo-garde`, title: 'Photo Garde Unique', author: 'Auteur Photo' });
+    const copy = (photoUrl: string) => prisma.listing.create({ data: { bookId: b.id, editionId: b.editionId, storeId: shop.id, priceXaf: 1000, condition: 'GOOD', quantity: 1, photoUrl } });
     for (const refused of [
       'https://tracker.example/p.gif',
       '//evil.example/x.jpg',
@@ -426,9 +452,9 @@ describe('GET /v1/search', () => {
 
   it('the continued list starts right after the last copy shown: a copy sold out meanwhile leaves no gap', async () => {
     const shop = await store('Suite Sans Trou');
-    const book = await prisma.book.create({ data: { slug: `${PREFIX}keyset`, title: 'Xylophone Continué', author: 'Auteur Suite' } });
+    const book = await createWork(prisma, { slug: `${PREFIX}keyset`, title: 'Xylophone Continué', author: 'Auteur Suite' });
     await prisma.listing.createMany({
-      data: Array.from({ length: 30 }, (_, i) => ({ bookId: book.id, storeId: shop.id, priceXaf: 1000 + i * 10, condition: 'GOOD' as const, quantity: 1 })),
+      data: Array.from({ length: 30 }, (_, i) => ({ bookId: book.id, editionId: book.editionId, storeId: shop.id, priceXaf: 1000 + i * 10, condition: 'GOOD' as const, quantity: 1 })),
     });
     const first = await search('xylophone continue');
     expect(first).toMatchObject({ page: 1, total: 30 });
@@ -488,19 +514,22 @@ describe('GET /v1/search', () => {
       const b = await store('Filtre Douala', 'Akwa', 'DOUALA');
       yaounde = a;
       douala = b;
-      const roman = await prisma.book.create({ data: { slug: `${PREFIX}zephyrin-un`, title: 'Zéphyrin Filtré Un', author: 'Auteur Facette', rayon: 'ROMANS' } });
-      const school = await prisma.book.create({
-        data: { slug: `${PREFIX}zephyrin-deux`, title: 'Zéphyrin Filtré Deux', author: 'Auteur Facette', rayon: 'SCOLAIRE', language: 'en' },
-      });
-      const copy = (bookId: string, storeId: string, priceXaf: number, condition: 'NEW' | 'LIKE_NEW' | 'VERY_GOOD' | 'GOOD' | 'ACCEPTABLE', quantity = 1) =>
-        prisma.listing.create({ data: { bookId, storeId, priceXaf, condition, quantity } });
-      await copy(roman.id, a.id, 4000, 'NEW');
-      await copy(roman.id, a.id, 2500, 'VERY_GOOD');
-      await copy(roman.id, b.id, 3000, 'GOOD');
-      await copy(roman.id, b.id, 1500, 'ACCEPTABLE');
-      await copy(school.id, a.id, 2800, 'LIKE_NEW');
-      await copy(school.id, b.id, 3500, 'VERY_GOOD');
-      await copy(school.id, a.id, 900, 'GOOD', 0); // sold out: never counted
+      const roman = await createWork(prisma, { slug: `${PREFIX}zephyrin-un`, title: 'Zéphyrin Filtré Un', author: 'Auteur Facette', rayon: 'ROMANS' });
+      const school = await createWork(prisma, { slug: `${PREFIX}zephyrin-deux`, title: 'Zéphyrin Filtré Deux', author: 'Auteur Facette', rayon: 'SCOLAIRE', language: 'en' });
+      const copy = (
+        { id: bookId, editionId }: { id: string; editionId: string },
+        storeId: string,
+        priceXaf: number,
+        condition: 'NEW' | 'LIKE_NEW' | 'VERY_GOOD' | 'GOOD' | 'ACCEPTABLE',
+        quantity = 1,
+      ) => prisma.listing.create({ data: { bookId, editionId, storeId, priceXaf, condition, quantity } });
+      await copy(roman, a.id, 4000, 'NEW');
+      await copy(roman, a.id, 2500, 'VERY_GOOD');
+      await copy(roman, b.id, 3000, 'GOOD');
+      await copy(roman, b.id, 1500, 'ACCEPTABLE');
+      await copy(school, a.id, 2800, 'LIKE_NEW');
+      await copy(school, b.id, 3500, 'VERY_GOOD');
+      await copy(school, a.id, 900, 'GOOD', 0); // sold out: never counted
     });
 
     it('conditions and price filter, facets keep the other filters', async () => {
@@ -556,12 +585,12 @@ describe('GET /v1/search', () => {
     it('a launch city past the first two (Kribi): its copies only, counted in the city facet', async () => {
       const kribi = await store('Filtre Kribi', 'Centre', 'KRIBI');
       const bafoussam = await store('Filtre Bafoussam', 'Tamdja', 'BAFOUSSAM');
-      const book = await prisma.book.create({ data: { slug: `${PREFIX}ondine`, title: 'Ondine Balnéaire', author: 'Auteur Côte' } });
+      const book = await createWork(prisma, { slug: `${PREFIX}ondine`, title: 'Ondine Balnéaire', author: 'Auteur Côte' });
       await prisma.listing.createMany({
         data: [
-          { bookId: book.id, storeId: kribi.id, priceXaf: 2000, condition: 'GOOD', quantity: 1 },
-          { bookId: book.id, storeId: kribi.id, priceXaf: 2500, condition: 'NEW', quantity: 1 },
-          { bookId: book.id, storeId: bafoussam.id, priceXaf: 3000, condition: 'GOOD', quantity: 1 },
+          { bookId: book.id, editionId: book.editionId, storeId: kribi.id, priceXaf: 2000, condition: 'GOOD', quantity: 1 },
+          { bookId: book.id, editionId: book.editionId, storeId: kribi.id, priceXaf: 2500, condition: 'NEW', quantity: 1 },
+          { bookId: book.id, editionId: book.editionId, storeId: bafoussam.id, priceXaf: 3000, condition: 'GOOD', quantity: 1 },
         ],
       });
 
@@ -607,13 +636,13 @@ describe('GET /v1/search', () => {
     });
 
     it('the shop facet: the 30 shops with the most copies, the chosen one too, and how many there are (review 06-02, P2-2)', async () => {
-      const book = await prisma.book.create({ data: { slug: `${PREFIX}ombelline`, title: 'Ombelline Cappée', author: 'Auteur Cap' } });
+      const book = await createWork(prisma, { slug: `${PREFIX}ombelline`, title: 'Ombelline Cappée', author: 'Auteur Cap' });
       // 32 shops, alternating cities; the first five have two copies, the others one.
       const shops = [];
       for (let k = 0; k < 32; k++) shops.push(await store(`Cap ${String(k).padStart(2, '0')}`, 'Centre', k % 2 === 0 ? 'YAOUNDE' : 'DOUALA'));
       await prisma.listing.createMany({
         data: shops.flatMap((shop, k) =>
-          Array.from({ length: k < 5 ? 2 : 1 }, () => ({ bookId: book.id, storeId: shop.id, priceXaf: 2000, condition: 'GOOD' as const, quantity: 1 })),
+          Array.from({ length: k < 5 ? 2 : 1 }, () => ({ bookId: book.id, editionId: book.editionId, storeId: shop.id, priceXaf: 2000, condition: 'GOOD' as const, quantity: 1 })),
         ),
       });
 
@@ -686,11 +715,11 @@ describe('GET /v1/search', () => {
 
     it('price-asc across pages', async () => {
       const shop = await store('Tri Prix');
-      const book = await prisma.book.create({ data: { slug: `${PREFIX}tri`, title: 'Quenouille Triée', author: 'Auteur Tri' } });
+      const book = await createWork(prisma, { slug: `${PREFIX}tri`, title: 'Quenouille Triée', author: 'Auteur Tri' });
       // 30 copies, prices out of order and some equal (the listing id breaks those ties).
       await prisma.listing.createMany({
         data: Array.from({ length: 30 }, (_, i) => ({
-          bookId: book.id,
+          bookId: book.id, editionId: book.editionId,
           storeId: shop.id,
           priceXaf: 1000 + ((i * 7) % 13) * 250,
           condition: 'GOOD' as const,
@@ -758,17 +787,17 @@ describe('GET /v1/search', () => {
       const shops = [await store('Suggest Un'), await store('Suggest Deux'), await store('Suggest Trois')];
       const titles = ['Premier Fleuve', 'Second Fleuve', 'Troisième Fleuve', 'Quatrième Fleuve'];
       for (const [n, title] of titles.entries()) {
-        const book = await prisma.book.create({ data: { slug: `${PREFIX}suggest-${n}`, title, author: 'Amina Zorvakian' } });
+        const book = await createWork(prisma, { slug: `${PREFIX}suggest-${n}`, title, author: 'Amina Zorvakian' });
         for (const shop of shops.slice(0, n === 0 ? 3 : 1))
-          await prisma.listing.create({ data: { bookId: book.id, storeId: shop.id, priceXaf: 1000 + n * 100, condition: 'GOOD', quantity: 1 } });
+          await prisma.listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId: shop.id, priceXaf: 1000 + n * 100, condition: 'GOOD', quantity: 1 } });
       }
-      const other = await prisma.book.create({ data: { slug: `${PREFIX}suggest-other`, title: 'Le Cinquième Pont', author: 'Pierre Zorvak' } });
-      await prisma.listing.create({ data: { bookId: other.id, storeId: shops[1]!.id, priceXaf: 900, condition: 'NEW', quantity: 2 } });
-      const titled = await prisma.book.create({ data: { slug: `${PREFIX}suggest-titled`, title: 'Zorvak le Grand', author: 'Personne Autre' } });
-      await prisma.listing.create({ data: { bookId: titled.id, storeId: shops[2]!.id, priceXaf: 800, condition: 'NEW', quantity: 1 } });
+      const other = await createWork(prisma, { slug: `${PREFIX}suggest-other`, title: 'Le Cinquième Pont', author: 'Pierre Zorvak' });
+      await prisma.listing.create({ data: { bookId: other.id, editionId: other.editionId, storeId: shops[1]!.id, priceXaf: 900, condition: 'NEW', quantity: 2 } });
+      const titled = await createWork(prisma, { slug: `${PREFIX}suggest-titled`, title: 'Zorvak le Grand', author: 'Personne Autre' });
+      await prisma.listing.create({ data: { bookId: titled.id, editionId: titled.editionId, storeId: shops[2]!.id, priceXaf: 800, condition: 'NEW', quantity: 1 } });
       // Sold out: never counted, for the copies nor the authors.
-      const gone = await prisma.book.create({ data: { slug: `${PREFIX}suggest-gone`, title: 'Fleuve Épuisé', author: 'Jean Zorvakis' } });
-      await prisma.listing.create({ data: { bookId: gone.id, storeId: shops[0]!.id, priceXaf: 500, condition: 'GOOD', quantity: 0 } });
+      const gone = await createWork(prisma, { slug: `${PREFIX}suggest-gone`, title: 'Fleuve Épuisé', author: 'Jean Zorvakis' });
+      await prisma.listing.create({ data: { bookId: gone.id, editionId: gone.editionId, storeId: shops[0]!.id, priceXaf: 500, condition: 'GOOD', quantity: 0 } });
 
       const full = await search('zorvak');
       const live = await suggest('  ZORVAK ');
@@ -835,10 +864,8 @@ describe('GET /v1/search', () => {
 
     it('an author row is a name: digits of an ISBN never make one', async () => {
       const shop = await store('Suggest Isbn');
-      const book = await prisma.book.create({
-        data: { slug: `${PREFIX}suggest-isbn`, title: 'Le Livre Chiffré', author: 'Awa Ndiaye', isbn: '978-0-00-000977-1' },
-      });
-      await prisma.listing.create({ data: { bookId: book.id, storeId: shop.id, priceXaf: 1500, condition: 'GOOD', quantity: 1 } });
+      const book = await createWork(prisma, { slug: `${PREFIX}suggest-isbn`, title: 'Le Livre Chiffré', author: 'Awa Ndiaye' }, { isbn: '9780000009771' });
+      await prisma.listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId: shop.id, priceXaf: 1500, condition: 'GOOD', quantity: 1 } });
       const digits = await suggest('97800');
       expect(digits.items.map((i) => i.book.title)).toContain('Le Livre Chiffré');
       expect(digits.authors).toEqual([]);

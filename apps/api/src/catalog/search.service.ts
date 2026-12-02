@@ -21,9 +21,11 @@ import {
 import type { SearchFacetCountDto, SearchFacetsDto, SearchItemDto, SearchResultsDto, SuggestResultsDto } from './search.dto.js';
 
 /**
- * What a book is searched by: title, author, publisher and ISBN digits, normalised. A column
- * Postgres generates and stores on every write (migrations 20261129120000_book_search,
- * 20261201120000_catalogue_reference), so a search reads it instead of normalising every book again.
+ * What a book is searched by: title, author, and its editions' publishers and ISBN digits,
+ * normalised. A column Postgres generates and stores on every write, the editions' part kept by
+ * a trigger on each edition's write (migrations 20261129120000_book_search,
+ * 20261201120000_catalogue_reference, 20261202130000_book_editions), so a search reads it
+ * instead of normalising every book again. The work is found, with every edition's copies.
  */
 const SEARCH_TEXT = Prisma.sql`b."searchText"`;
 
