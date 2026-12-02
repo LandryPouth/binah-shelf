@@ -1,0 +1,73 @@
+{
+  "generatedAt": "2026-12-02T05:22:28.254Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-04-admin-desk",
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "provenance": {
+    "capturedAt": "2026-12-02T05:22:28.254Z",
+    "git": {
+      "commit": "67947f8d33ce3c416903be46c32aab67fcfb08bd",
+      "shortCommit": "67947f8",
+      "branch": "story-03-04-admin-desk",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "187782cc60afcdaa458ce8194a87be2548164c07"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-03-shops/story-03-04-admin-desk",
+  "diffBase": {
+    "ref": "origin/develop",
+    "mergeBase": "e88fb7c6f80914dfc8d164162c0f834c46135357",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "medium",
+    "source": "story",
+    "matchedTerms": [
+      "role",
+      "admin",
+      "token",
+      "upload",
+      "migration",
+      "database",
+      "private data"
+    ],
+    "matchedPaths": [],
+    "reason": "Security-sensitive terms appear in the story text. Wording alone does not prove the change reaches a trust boundary — the diff decides that."
+  },
+  "recommendedMode": "standard",
+  "filesChanged": [],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "- No migration and no data change: `git revert` of the story's commits restores 03-01's approve-only desk and 03-03's refused screen. Journal lines already written (`SHOP_REFUSED`, `SHOP_CHANGES_REQUESTED`, `SHOP_REOPENED`, `SHOP_CHECK_*`, `PHONE_CALLBACK_DONE`) stay and are harmless; refused or change-requested shops keep their `Store.status`.\n- Files: `apps/api/src/{admin,shops,audit,phone-verification,common/mail}/**`, `apps/web/{app/(admin),app/(onboarding),components/admin,components/onboarding,lib}/**`, `apps/web/messages/fr.json` (`adminDesk`, `adminNav`, `onboarding.refused*`), `packages/shared/src/shops.ts`, the regenerated OpenAPI files.",
+  "remainingRisks": []
+}
