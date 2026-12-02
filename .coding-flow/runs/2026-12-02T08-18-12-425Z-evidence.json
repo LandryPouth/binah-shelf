@@ -1,0 +1,76 @@
+{
+  "generatedAt": "2026-12-02T08:18:10.148Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-04-01-works-and-editions",
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "provenance": {
+    "capturedAt": "2026-12-02T08:18:10.148Z",
+    "git": {
+      "commit": "a6bc0ddd2c6979081f14e624c4b219493de2aae2",
+      "shortCommit": "a6bc0dd",
+      "branch": "story-04-01-works-and-editions",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "440a83ea274194d3d59bbce4e37a2a4cb36a4374"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-04-catalogue/story-04-01-works-and-editions",
+  "diffBase": {
+    "ref": "origin/develop",
+    "mergeBase": "5d663610eb08d7f0b3a9f2e94352262e976a5fc7",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "migration",
+      "database"
+    ],
+    "matchedPaths": [
+      "apps/api/prisma/migrations/20261202130000_book_editions/migration.sql",
+      "apps/api/prisma/rollbacks/20261202130000_book_editions.down.sql",
+      "apps/api/prisma/schema.prisma",
+      "apps/api/test/migrations/book-editions.e2e-spec.ts"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/prisma/migrations/20261202130000_book_editions/migration.sql, apps/api/prisma/rollbacks/20261202130000_book_editions.down.sql, apps/api/prisma/schema.prisma, …."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "- Code: revert the merge. Data: `psql \"$DATABASE_URL\" -v ON_ERROR_STOP=1 -1 -f apps/api/prisma/rollbacks/20261202130000_book_editions.down.sql` folds each edition back onto its book, restores the 06-02 search column and forgets the migration; it refuses (nothing changed) once a work has two or more editions (the dev seed's Ville cruelle, or after 04-04): then restore the pre-migration backup.\n- Files: `apps/api/prisma/{schema.prisma,seed.ts,migrations/20261202130000_book_editions,rollbacks/…}`, `apps/api/src/catalog/{books.service,book-page.dto,in-stock-copies,search.service}.ts`, `apps/web/app/(reader)/books/[slug]/{page,other-copies,edition-label}.tsx`, `apps/web/messages/fr.json` (`catalogEditions`), generated OpenAPI files, tests.",
+  "remainingRisks": []
+}
