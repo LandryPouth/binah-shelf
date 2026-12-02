@@ -12,6 +12,14 @@ export {
   type Rayon,
   type SearchSort,
 } from './search.ts';
-export { SHOP_RULES, SHOP_TEXT_FORBIDDEN, shopNameHasSlug } from './shops.ts';
+export {
+  SHOP_REQUIRED_FIELDS,
+  SHOP_RULES,
+  SHOP_TEXT_FORBIDDEN,
+  shopNameHasSlug,
+  type ShopActivityType,
+  type ShopProfileField,
+  type ShopSpeciality,
+} from './shops.ts';
 export { SAFE_NEXT_CASES, safeNext } from './safe-next.ts';
 export { PHONE_CODE_RULES, formatCameroonPhone, normalizeCameroonPhone } from './phone.ts';

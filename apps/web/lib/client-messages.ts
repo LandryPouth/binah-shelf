@@ -27,8 +27,11 @@ export const CLIENT_NAMESPACES = {
   shelf: ["shelf", "search", "book"],
   /** The heart of a copy's page (story 06-06): its labels and error toasts only. */
   keepHeart: ["shelf"],
-  /** /sell/onboarding: the shop application form (story 03-01) and its WhatsApp code step (03-02); 03-03 grows it. */
-  onboarding: ["onboarding", "phoneCode"],
+  /**
+   * /sell/onboarding: the steps of « Ouvrir ma boutique » (story 03-03), its WhatsApp code step
+   * (03-02), and the shops' public words its live preview borrows (place, specialities).
+   */
+  onboarding: ["onboarding", "phoneCode", "stores"],
   /** /admin: the guichet's « Valider » and its toasts. */
   admin: ["adminDesk"],
   /** /seller/*: the seller bar replaces the reader's; the « confirmez » reminder stays. */

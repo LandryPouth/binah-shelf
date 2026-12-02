@@ -403,12 +403,23 @@ describe('phone verification by WhatsApp code (story 03-02)', () => {
   it('verified through the code, the application is accepted', async () => {
     const reader = await account('apply');
     const typed = freshNumber();
-    const body = { name: `${PREFIX}Boutique ${randomUUID().slice(0, 6)}`, city: 'YAOUNDE', district: 'Bastos', phone: typed };
-    const before = await http().post('/v1/shop-application').set('Cookie', reader.cookie).send(body).expect(409);
+    // The draft of story 03-03, complete, then sent with the number.
+    const profile = {
+      name: `${PREFIX}Boutique ${randomUUID().slice(0, 6)}`,
+      city: 'YAOUNDE',
+      district: 'Bastos',
+      tagline: 'Une librairie de quartier.',
+      address: 'Rue 1, en face de la pharmacie',
+      specialities: ['NEUF'],
+      activityType: 'MARKET_STAND',
+    };
+    await http().post('/v1/shop-application').set('Cookie', reader.cookie).send(profile).expect(201);
+    const send = () => http().post('/v1/shop-application/submit').set('Cookie', reader.cookie).send({ phone: typed });
+    const before = await send().expect(409);
     expect(before.body.error.code).toBe('PHONE_NOT_VERIFIED');
     await ask(reader.cookie, typed).expect(201);
     await check(reader.cookie, lastCode(typed)).expect(200);
-    await http().post('/v1/shop-application').set('Cookie', reader.cookie).send(body).expect(201);
+    await send().expect(200);
   });
 
   it('deleting the account deletes its codes; no other account loses one (review 1)', async () => {

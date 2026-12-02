@@ -1,0 +1,226 @@
+{
+  "generatedAt": "2026-12-02T01:50:06.945Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-03-open-my-shop-form",
+  "provenance": {
+    "capturedAt": "2026-12-02T01:50:04.804Z",
+    "git": {
+      "commit": "3ee9b8c9bab1401ab51d87904af437cadd9cbbaf",
+      "shortCommit": "3ee9b8c",
+      "branch": "story-03-03-open-my-shop-form",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "845820950dee5cbcbea35aca2ff94d02d2493da8"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-03-shops/story-03-03-open-my-shop-form",
+  "commandSource": "config",
+  "commandsFound": 4,
+  "commandsFingerprint": "2c53e2a5dd98a1d3310fd007b79fe22d46e3a277",
+  "coverageFloor": {
+    "high": "evidence",
+    "medium": "evidence",
+    "low": "not-required"
+  },
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "untrackedDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4",
+  "storyDigest": "ec9becc875f06dea8c2de3ebf24dde38e5393081",
+  "environment": {
+    "node": "v22.15.1",
+    "platform": "linux",
+    "arch": "x64",
+    "lockfile": {
+      "name": "pnpm-lock.yaml",
+      "sha256": "204613e75a4ca9c43cb301d2ce1c2b0f9f383663a9f0ddd1be90dd5ebbb81749"
+    }
+  },
+  "unattended": true,
+  "commandsOk": false,
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "3ee9b8c9bab1401ab51d87904af437cadd9cbbaf",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "coverage": {
+    "required": false,
+    "ok": true,
+    "reason": "not evaluated (commands did not pass)",
+    "changedFiles": [],
+    "testFiles": []
+  },
+  "acceptanceCriteria": {
+    "total": 7,
+    "unchecked": [
+      "Given a reader on step 2 at 390 px and 1440 px, when they fill the fields, then the preview follows each keystroke and the page matches boards Vendeur-inscription and Vendeur-inscription-mobile.",
+      "Given a draft saved at step 2, when the reader comes back the next day, then they land on the step they left, with their fields, and « Enregistré automatiquement » shows the last save.",
+      "Given a draft missing a required field or with a sentence of 121 characters, when it is sent, then the API answers 400 with the field named, whatever the browser checked.",
+      "Given a complete draft and a verified number, when « Envoyer ma demande » is tapped, then the application is `PENDING` and the page shows « en cours de vérification »; a `PATCH` afterwards answers 409.",
+      "Given an application `CHANGES_REQUESTED` with a note, when the owner opens `/sell/onboarding`, then they read the note, edit, and send again.",
+      "Given `REFUSED` or `APPROVED`, when the owner opens `/sell/onboarding`, then the matching full-height state shows with its action.",
+      "Given another account, when it calls `PATCH` or `submit`, then it can only touch its own application (no id in the route)."
+    ],
+    "deferred": []
+  },
+  "contraryPolicy": {
+    "strict": false,
+    "failOnContrarySignals": false,
+    "riskTerms": [
+      "auth",
+      "authorization",
+      "permission",
+      "role",
+      "admin",
+      "payment",
+      "stripe",
+      "secret",
+      "token",
+      "password",
+      "upload",
+      "migration",
+      "database",
+      "sensitive",
+      "private data",
+      "external api",
+      "webhook"
+    ],
+    "riskPaths": [
+      "**/auth/**",
+      "**/*auth.*",
+      "**/*authoriz*",
+      "**/*permission*",
+      "**/*session*",
+      "**/*rbac*",
+      "**/*acl.*",
+      "**/policies/**",
+      "**/*policy.*",
+      "**/middleware.*",
+      "**/migrations/**",
+      "**/migrate/**",
+      "**/*.sql",
+      "**/schema.prisma",
+      "**/*.schema.*",
+      "**/payments/**",
+      "**/*payment*",
+      "**/billing/**",
+      "**/*stripe*",
+      "**/*checkout*",
+      "**/*credential*",
+      "**/*secret*",
+      "**/webhooks/**",
+      "**/*webhook*"
+    ],
+    "policyGlobs": [
+      "**/.eslintrc*",
+      "**/eslint.config.*",
+      "**/.prettierrc*",
+      "**/tsconfig*.json",
+      "**/jest.config.*",
+      "**/vitest.config.*",
+      "**/.c8rc*",
+      "**/.nycrc*",
+      "**/.dependency-cruiser.*",
+      "**/.importlinter*",
+      "**/importlinter*",
+      "**/pyproject.toml",
+      "**/setup.cfg",
+      ".coding-flow/harness.json",
+      ".coding-flow/config.json"
+    ]
+  },
+  "contrary": {
+    "enforced": false,
+    "ok": true,
+    "failures": [],
+    "warnings": {
+      "deletedTests": [],
+      "openCriteria": [],
+      "assertionsRemoved": [],
+      "criteriaChanged": [],
+      "specInDiff": false,
+      "policyChanged": [],
+      "scanFindings": []
+    }
+  },
+  "scan": {
+    "base": "3ee9b8c9bab1401ab51d87904af437cadd9cbbaf",
+    "findings": [],
+    "suppressed": [],
+    "skipped": []
+  },
+  "ok": false,
+  "results": [
+    {
+      "command": "pnpm run typecheck",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 2712,
+      "cache": "partial",
+      "cached": 7,
+      "total": 8,
+      "stdoutTail": "\n> binah-shelf@ typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-03-open-my-shop-form\n> turbo typecheck\n\n\n   • turbo 2.11.13\n   • Packages in scope: @binah/api, @binah/openapi-client, @binah/openapi-typegen, @binah/shared, @binah/typescript-config, @binah/ui, @binah/web\n   • Running typecheck in 7 packages\n   • Remote caching disabled, using shared worktree cache\n\n@binah/shared:typecheck: cache hit, replaying logs 905fe0907afb07fc\n@binah/shared:build: cache hit, replaying logs ebefe003cdce1311\n@binah/shared:build: \n@binah/shared:build: > @binah/shared@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-03-open-my-shop-form/packages/shared\n@binah/shared:build: > tsc --noEmit\n@binah/shared:build: \n@binah/openapi-client:build: cache hit, replaying logs ab76fb16f2d6280a\n@binah/openapi-client:build: \n@binah/openapi-client:build: > @binah/openapi-client@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-03-open-my-shop-form/packages/openapi-client\n@binah/openapi-client:build: > tsc --noEmit\n@binah/openapi-client:build: \n@binah/openapi-client:typecheck: cache hit, replaying logs 26cd88581ac2afa9\n@binah/openapi-client:typecheck: \n@binah/openapi-client:typecheck: > @binah/openapi-client@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-03-open-my-shop-form/packages/openapi-client\n@binah/openapi-client:typecheck: > tsc --noEmit\n@binah/openapi-client:typecheck: \n@binah/api:typecheck: cache hit, replaying logs 4ea27e8fbc22fb54\n@binah/api:typecheck: \n@binah/api:typecheck: > @binah/api@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-03-open-my-shop-form/apps/api\n@binah/api:typecheck: > tsc --noEmit\n@binah/api:typecheck: \n@binah/ui:typecheck: cache hit, replaying logs c7e176b456078ef6\n@binah/shared:typecheck: \n@binah/shared:typecheck: > @binah/shared@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-03-open-my-shop-form/packages/shared\n@binah/shared:typecheck: > tsc --noEmit\n@binah/shared:typecheck: \n@binah/ui:typecheck: \n@binah/ui:typecheck: > @binah/ui@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-06-06-my-shelf/packages/ui\n@binah/ui:typecheck: > tsc --noEmit\n@binah/ui:typecheck: \n@binah/ui:build: cache hit, replaying logs 2c0b01a7c0b4bb28\n@binah/ui:build: \n@binah/ui:build: > @binah/ui@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-06-06-my-shelf/packages/ui\n@binah/ui:build: > tsc --noEmit\n@binah/ui:build: \n@binah/web:typecheck: cache miss, executing 2e09020b2a0a3d91\n@binah/web:typecheck: \n@binah/web:typecheck: > @binah/web@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-03-open-my-shop-form/apps/web\n@binah/web:typecheck: > tsc --noEmit\n@binah/web:typecheck: \n\n Tasks:    8 successful, 8 total\nCached:    7 cached, 8 total\n  Time:    2.317s \n\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run test",
+      "exitCode": 1,
+      "ok": false,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 324929,
+      "cache": "partial",
+      "cached": 6,
+      "total": 8,
+      "stdoutTail": "2m)\u001b[22m\u001b[32m 18\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:  \u001b[32m✓\u001b[39m __tests__/overlays.test.ts \u001b[2m(\u001b[22m\u001b[2m2 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[32m 5\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test: \n@binah/web:test: \u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\u001b[1m\u001b[41m Failed Tests 1 \u001b[49m\u001b[22m\u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\n@binah/web:test: \n@binah/web:test: \u001b[41m\u001b[1m FAIL \u001b[22m\u001b[49m __tests__/confirm-banner.test.tsx\u001b[2m > \u001b[22mthe « Confirmez votre adresse email » reminder\u001b[2m > \u001b[22m« Renvoyer le lien » asks the API for a new link, then says it is sent\n@binah/web:test: \u001b[31m\u001b[1mError\u001b[22m: \u001b[2mexpect(\u001b[22m\u001b[31melement\u001b[31m\u001b[2m).toHaveFocus()\u001b[22m\n@binah/web:test: \n@binah/web:test: Expected element with focus:\n@binah/web:test:   \u001b[32m<button\n@binah/web:test:   aria-label=\"Masquer le rappel\"\n@binah/web:test:   class=\"inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-surface/80 hover:text-surface focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none desktop:size-[38px]\"\n@binah/web:test:   type=\"button\"\n@binah/web:test: >\n@binah/web:test:   <svg\n@binah/web:test:     aria-hidden=\"true\"\n@binah/web:test:     class=\"lucide lucide-x size-4\"\n@binah/web:test:     fill=\"none\"\n@binah/web:test:     height=\"24\"\n@binah/web:test:     stroke=\"currentColor\"\n@binah/web:test:     stroke-linecap=\"round\"\n@binah/web:test:     stroke-linejoin=\"round\"\n@binah/web:test:     stroke-width=\"2\"\n@binah/web:test:     viewBox=\"0 0 24 24\"\n@binah/web:test:     width=\"24\"\n@binah/web:test:     xmlns=\"http://www.w3.org/2000/svg\"\n@binah/web:test:   >\n@binah/web:test:     <path\n@binah/web:test:       d=\"M18 6 6 18\"\n@binah/web:test:     />\n@binah/web:test:     <path\n@binah/web:test:       d=\"m6 6 12 12\"\n@binah/web:test:     />\n@binah/web:test:   </svg>\n@binah/web:test: </button>\u001b[31m\n@binah/web:test: Received element with focus:\n@binah/web:test:   \u001b[31m<body>\n@binah/web:test:   <div>\n@binah/web:test:     <a … />\n@binah/web:test:     <div … />\n@binah/web:test:     <div … />\n@binah/web:test:     <div … />\n@binah/web:test:     <div … />\n@binah/web:test:     <nav … />\n@binah/web:test:   </div>\n@binah/web:test: </body>\u001b[31m\u001b[39m\n@binah/web:test: \u001b[36m \u001b[2m❯\u001b[22m __tests__/confirm-banner.test.tsx:\u001b[2m83:71\u001b[22m\u001b[39m\n@binah/web:test:     \u001b[90m 81|\u001b[39m     expect(screen.queryByRole(\"button\", { name: \"Renvoyer le lien\" }))…\n@binah/web:test:     \u001b[90m 82|\u001b[39m     // The focused button is gone: focus moves to the close button of …\n@binah/web:test:     \u001b[90m 83|\u001b[39m     expect(screen.getByRole(\"button\", { name: \"Masquer le rappel\" })).…\n@binah/web:test:     \u001b[90m   |\u001b[39m                                                                       \u001b[31m^\u001b[39m\n@binah/web:test:     \u001b[90m 84|\u001b[39m   })\u001b[33m;\u001b[39m\n@binah/web:test:     \u001b[90m 85|\u001b[39m\n@binah/web:test: \n@binah/web:test: \u001b[31m\u001b[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯\u001b[22m\u001b[39m\n@binah/web:test: \n@binah/web:test: \n@binah/web:test: \u001b[2m Test Files \u001b[22m \u001b[1m\u001b[31m1 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m36 passed\u001b[39m\u001b[22m\u001b[90m (37)\u001b[39m\n@binah/web:test: \u001b[2m      Tests \u001b[22m \u001b[1m\u001b[31m1 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m465 passed\u001b[39m\u001b[22m\u001b[90m (466)\u001b[39m\n@binah/web:test: \u001b[2m   Start at \u001b[22m 02:48:57\n@binah/web:test: \u001b[2m   Duration \u001b[22m 58.33s\u001b[2m (tests 47%, environment 29%, import 14%, setup 8%, transform 2%, worker 1%)\u001b[22m\n@binah/web:test: \n@binah/web:test: \u001b[2mEnvironment \u001b[22m \u001b[33mjsdom was created 37 times\u001b[39m\u001b[2m · 47.58s total, 29% of tracked time\u001b[22m\n@binah/web:test: \u001b[2m            \u001b[22m \u001b[2mcreate it once per worker with \u001b[22m\u001b[33mpool: 'vmThreads'\u001b[39m\u001b[2m (keeps per-file isolation) or \u001b[22m\u001b[33misolate: false\u001b[39m\u001b[2m (shares it across files)\u001b[22m\n@binah/web:test: \u001b[2m            \u001b[22m \u001b[2mlearn more: https://vitest.dev/guide/improving-performance#test-environments\u001b[22m\n@binah/web:test: \n@binah/web:test:  ELIFECYCLE  Test failed. See above for more details.\n\n Tasks:    7 successful, 8 total\nCached:    6 cached, 8 total\n  Time:    5m24.442s \nFailed:    @binah/web#test\n\n ELIFECYCLE  Test failed. See above for more details.\n",
+      "stderrTail": "@binah/web#test:  ERROR  command (/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-03-open-my-shop-form/apps/web) /home/landry_pouth/.local/share/pnpm/pnpm run test exited (1)\n ERROR  run failed: command  exited (1)\n",
+      "failureLines": [
+        "@binah/web:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m not found state\u001b[33m 466\u001b[2mms\u001b[22m\u001b[39m",
+        "@binah/web:test: \u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\u001b[1m\u001b[41m Failed Tests 1 \u001b[49m\u001b[22m\u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m",
+        "@binah/web:test: \u001b[41m\u001b[1m FAIL \u001b[22m\u001b[49m __tests__/confirm-banner.test.tsx\u001b[2m > \u001b[22mthe « Confirmez votre adresse email » reminder\u001b[2m > \u001b[22m« Renvoyer le lien » asks the API for a new link, then says it is sent",
+        "@binah/web:test: \u001b[31m\u001b[1mError\u001b[22m: \u001b[2mexpect(\u001b[22m\u001b[31melement\u001b[31m\u001b[2m).toHaveFocus()\u001b[22m",
+        "@binah/web:test: Expected element with focus:",
+        "@binah/web:test: \u001b[2m Test Files \u001b[22m \u001b[1m\u001b[31m1 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m36 passed\u001b[39m\u001b[22m\u001b[90m (37)\u001b[39m",
+        "@binah/web:test: \u001b[2m      Tests \u001b[22m \u001b[1m\u001b[31m1 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m465 passed\u001b[39m\u001b[22m\u001b[90m (466)\u001b[39m",
+        "@binah/web:test:  ELIFECYCLE  Test failed. See above for more details.",
+        "Failed:    @binah/web#test",
+        "ELIFECYCLE  Test failed. See above for more details.",
+        "@binah/web#test:  ERROR  command (/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-03-open-my-shop-form/apps/web) /home/landry_pouth/.local/share/pnpm/pnpm run test exited (1)",
+        "ERROR  run failed: command  exited (1)"
+      ]
+    },
+    {
+      "command": "pnpm run lint",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 6989,
+      "cache": "partial",
+      "cached": 7,
+      "total": 8,
+      "stdoutTail": "t:lint: \n@binah/openapi-client:lint: > @binah/openapi-client@0.0.0 lint /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-03-open-my-shop-form/packages/openapi-client\n@binah/openapi-client:lint: > oxlint --type-aware src\n@binah/openapi-client:lint: \n@binah/openapi-client:lint: Found 0 warnings and 0 errors.\n@binah/openapi-client:lint: Finished in 824ms on 2 files with 111 rules using 8 threads.\n@binah/ui:lint: cache hit, replaying logs 7ba67137fb9f7303\n@binah/shared:build: cache hit, replaying logs ebefe003cdce1311\n@binah/shared:build: \n@binah/shared:build: > @binah/shared@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-03-open-my-shop-form/packages/shared\n@binah/shared:build: > tsc --noEmit\n@binah/shared:build: \n@binah/ui:lint: \n@binah/ui:lint: > @binah/ui@0.0.0 lint /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-06-06-my-shelf/packages/ui\n@binah/ui:lint: > oxlint --type-aware src\n@binah/ui:lint: \n@binah/ui:lint: Found 0 warnings and 0 errors.\n@binah/ui:lint: Finished in 2.4s on 66 files with 111 rules using 8 threads.\n@binah/api:lint: cache hit, replaying logs 312c790c7591a485\n@binah/api:lint: \n@binah/api:lint: > @binah/api@0.0.1 lint /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-03-open-my-shop-form/apps/api\n@binah/api:lint: > oxlint --type-aware src/ test/\n@binah/api:lint: \n@binah/api:lint: \n@binah/api:lint:   ! unicorn(no-useless-spread): `Promise.allSettled` accepts an iterable, so it's unnecessary to convert the iterable to an array.\n@binah/api:lint:      ,-[src/identity/account-emails.service.ts:203:57]\n@binah/api:lint:  202 |   async idle(): Promise<void> {\n@binah/api:lint:  203 |     while (this.pending.size) await Promise.allSettled([...this.pending]);\n@binah/api:lint:      :                                                         ^^^\n@binah/api:lint:  204 |   }\n@binah/api:lint:      `----\n@binah/api:lint:   help: Consider removing the spread operator.\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/identity/password-reset.e2e-spec.ts:348:12]\n@binah/api:lint:  347 |     const statuses = (await Promise.all([reset(token, 'premier8'), reset(token, 'second88')])).map((r) => r.status);\n@binah/api:lint:  348 |     expect(statuses.sort()).toEqual([204, 400]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^\n@binah/api:lint:  349 |   });\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint: Found 2 warnings and 0 errors.\n@binah/api:lint: Finished in 2.5s on 175 files with 111 rules using 8 threads.\n@binah/ui:build: cache hit, replaying logs 2c0b01a7c0b4bb28\n@binah/ui:build: \n@binah/ui:build: > @binah/ui@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-06-06-my-shelf/packages/ui\n@binah/ui:build: > tsc --noEmit\n@binah/ui:build: \n@binah/web:lint: cache miss, executing 6adb950653894d82\n@binah/web:lint: \n@binah/web:lint: > @binah/web@0.0.1 lint /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-03-open-my-shop-form/apps/web\n@binah/web:lint: > oxlint --type-aware .\n@binah/web:lint: \n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-misused-spread): Using the spread operator on class instances will lose their class prototype.\n@binah/web:lint:      ,-[__tests__/home.test.tsx:495:50]\n@binah/web:lint:  494 |       const original = window.matchMedia;\n@binah/web:lint:  495 |       window.matchMedia = ((query: string) => ({ ...original(query), matches: query.includes(\"reduce\") })) as typeof window.matchMedia;\n@binah/web:lint:      :                                                  ^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  496 |       try {\n@binah/web:lint:      `----\n@binah/web:lint: \n@binah/web:lint: Found 1 warning and 0 errors.\n@binah/web:lint: Finished in 1.2s on 183 files with 171 rules using 8 threads.\n\n Tasks:    8 successful, 8 total\nCached:    7 cached, 8 total\n  Time:    1.791s \n\napi:check: no breaking change, openapi.json and client types up to date\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint:deps",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 2088,
+      "cache": "unknown",
+      "stdoutTail": "\n> binah-shelf@ lint:deps /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-03-open-my-shop-form\n> depcruise apps packages --config .dependency-cruiser.cjs\n\n\n✔ no dependency violations found (648 modules, 2090 dependencies cruised)\n\n",
+      "stderrTail": ""
+    }
+  ]
+}

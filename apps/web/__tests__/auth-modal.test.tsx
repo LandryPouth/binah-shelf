@@ -59,6 +59,12 @@ describe("AuthModal", () => {
     expect(drawers.at(-1)).toHaveAttribute("data-overlay-mode", "drawer");
   });
 
+  it("« Ouvrir une boutique » of the sign-up leads to the steps of story 03-03 (board Connexion)", async () => {
+    openAt("modal=signup");
+    const dialog = await screen.findByRole("dialog", { name: "Première fois sur l’étagère ?" });
+    expect(within(dialog).getByRole("link", { name: "Ouvrir une boutique" })).toHaveAttribute("href", "/sell/onboarding");
+  });
+
   it("switches between sign in and sign up in place, keeping the page and its next", async () => {
     openAt("modal=login&next=%2Fcart");
     const m = await modal();

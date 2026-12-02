@@ -2,7 +2,7 @@ import { setViewport } from "@binah/ui/test/viewport";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { createFormatter, createTranslator } from "next-intl";
 import type { ReactNode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import messages from "../messages/fr.json";
 import { renderWithIntl } from "./intl";
 
@@ -40,7 +40,7 @@ vi.mock("@/lib/api", () => ({ visitorApi: async () => client, api: client }));
 
 const { default: OnboardingPage } = await import("@/app/(onboarding)/sell/onboarding/page");
 const { default: AdminPage } = await import("@/app/(admin)/admin/page");
-const { checkApplication, submitApplication, approveShop } = await import("@/lib/shops-client");
+const { checkProfile, saveDraft, submitApplication, approveShop, EMPTY_PROFILE } = await import("@/lib/shops-client");
 
 const APPLICATION = {
   id: "s-1",
@@ -48,10 +48,40 @@ const APPLICATION = {
   name: "Page Neuve",
   city: "YAOUNDE",
   district: "Bastos",
+  tagline: "Librairie de quartier : littérature africaine et jeunesse.",
+  address: "Rue 1.839, en face de la pharmacie",
+  specialities: ["LITTERATURE_AFRICAINE", "JEUNESSE"],
+  activityType: "SHOP_WITH_PREMISES",
   status: "PENDING",
+  reviewNote: null,
   submittedAt: "2026-12-01T09:00:00.000Z",
   reviewedAt: null,
+  updatedAt: "2026-12-01T09:00:00.000Z",
 };
+const DRAFT = { ...APPLICATION, status: "DRAFT", submittedAt: null, tagline: null, address: null, specialities: [], activityType: null };
+const VERIFIED = { verified: { phone: "+237699124021", phoneMasked: "+237 6•• •• •• 21", verifiedAt: "2026-12-01T09:00:00.000Z" } };
+
+/** The page as the server renders it, with `?edit=1` when asked. */
+const page = async (edit = false) => renderWithIntl(await OnboardingPage({ searchParams: Promise.resolve(edit ? { edit: "1" } : {}) }));
+const preview = () => within(screen.getByRole("complementary", { name: "Aperçu de votre vitrine" }));
+const next = () => fireEvent.click(screen.getByRole("button", { name: "Continuer" }));
+
+/** The browser's calls to the API, answered by `reply` (201 with the draft by default). */
+function browser(reply: (url: string, init?: RequestInit) => Response | Promise<Response> = () => Response.json(DRAFT, { status: 201 })) {
+  return vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => reply(input as string, init));
+}
+
+/** Step 2, filled as on the board. */
+function fillShop() {
+  fireEvent.change(screen.getByLabelText("Nom de la boutique"), { target: { value: "Page 237" } });
+  fireEvent.change(screen.getByLabelText("En une phrase"), { target: { value: "Librairie de quartier à Bastos." } });
+  fireEvent.click(screen.getByRole("radio", { name: "Yaoundé" }));
+  fireEvent.change(screen.getByLabelText("Quartier"), { target: { value: "Bastos" } });
+  fireEvent.change(screen.getByLabelText("Adresse et repère"), { target: { value: "Rue 1.839, en face de la pharmacie" } });
+  fireEvent.click(screen.getByRole("button", { name: "Littérature africaine" }));
+  fireEvent.click(screen.getByRole("button", { name: "Jeunesse" }));
+  fireEvent.click(screen.getByRole("radio", { name: /Librairie avec local/ }));
+}
 
 beforeEach(() => {
   for (const key of Object.keys(answers)) delete answers[key];
@@ -63,33 +93,205 @@ beforeEach(() => {
   notFound.mockClear();
   for (const fn of Object.values(toast)) fn.mockReset();
   session.user = { id: "u-1", name: "Aïcha", email: "a@example.com", role: "READER", emailVerified: true };
+  setViewport(1440);
 });
 
-describe("/sell/onboarding: three states", () => {
-  it("no application: the form, name / city / district", async () => {
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("/sell/onboarding: the steps (story 03-03)", () => {
+  it("no application: step 1 « Votre compte » with the account's name, then step 2 « La boutique »", async () => {
     answers["/v1/shop-application"] = { status: 404 };
-    renderWithIntl(await OnboardingPage());
-    expect(screen.getByRole("heading", { level: 1, name: "Ouvrir ma boutique" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Nom de la boutique")).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: "Yaoundé" })).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: "Douala" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Quartier")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Envoyer la demande" })).toBeEnabled();
+    await page();
+    expect(screen.getByText("Étape 1 sur 5")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Votre compte." })).toBeInTheDocument();
+    expect(screen.getByText(/connecté en tant que Aïcha/)).toBeInTheDocument();
+    const steps = screen.getByRole("list", { name: "Étapes d’ouverture" });
+    expect(within(steps).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["1Votre compte", "2La boutique", "3Remise des colis", "4Versements", "5Vérification"]);
+    expect(within(steps).getAllByRole("listitem")[0]).toHaveAttribute("aria-current", "step");
+    next();
+    expect(screen.getByText("Étape 2 sur 5")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Présentez votre boutique." })).toHaveFocus();
+    expect(within(steps).getAllByRole("listitem")[0]).toHaveTextContent("✓Votre compte");
+    for (const label of ["Nom de la boutique", "En une phrase", "Quartier", "Adresse et repère"]) expect(screen.getByLabelText(label)).toBeInTheDocument();
+    expect(screen.getAllByRole("radio").map((r) => r.textContent)).toEqual([
+      "Douala", "Yaoundé", "Kribi", "Limbe", "Buea", "Bafang", "Bafoussam",
+      "Librairie avec localRegistre de commerce (RCCM) vérifié par l’équipe à l’étape 5",
+      "Stand ou bouquiniste de marchéVotre pièce d’identité suffit",
+    ]);
+    for (const chip of ["Littérature africaine", "Jeunesse", "Neuf", "Occasion", "Scolaire", "BD & mangas", "Universitaire", "Anglais"])
+      expect(screen.getByRole("button", { name: chip })).toHaveAttribute("aria-pressed", "false");
+    // No draft yet: nothing saved, nothing claimed.
+    expect(screen.queryByText(/Enregistré automatiquement/)).not.toBeInTheDocument();
   });
 
-  it("pending: « en cours de vérification », no form", async () => {
-    answers["/v1/shop-application"] = { status: 200, data: APPLICATION };
-    renderWithIntl(await OnboardingPage());
-    expect(screen.getByRole("heading", { level: 1, name: "Votre boutique est en cours de vérification." })).toBeInTheDocument();
-    expect(screen.getByText(/Page Neuve · Bastos, Yaoundé/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Envoyer la demande" })).not.toBeInTheDocument();
+  it("preview follows the fields", async () => {
+    answers["/v1/shop-application"] = { status: 404 };
+    await page();
+    next();
+    expect(preview().getByText("Votre boutique")).toBeInTheDocument();
+    expect(preview().getByText("Pas encore visible : vérification à l’étape 5")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Nom de la boutique"), { target: { value: "P" } });
+    expect(preview().getByText("P", { selector: "b" })).toBeInTheDocument();
+    fillShop();
+    expect(preview().getByText("Page 237")).toBeInTheDocument();
+    expect(preview().getByText("Bastos, Yaoundé")).toBeInTheDocument();
+    expect(preview().getByText("Librairie de quartier à Bastos.")).toBeInTheDocument();
+    expect(preview().getByText("Littérature africaine · Jeunesse")).toBeInTheDocument();
+    expect(screen.getByText("31 / 120 caractères")).toBeInTheDocument();
+    // The chips keep the board's order, whatever the order of the taps.
+    fireEvent.click(screen.getByRole("button", { name: "Jeunesse" }));
+    fireEvent.click(screen.getByRole("button", { name: "Neuf" }));
+    fireEvent.click(screen.getByRole("button", { name: "Jeunesse" }));
+    expect(preview().getByText("Littérature africaine · Jeunesse · Neuf")).toBeInTheDocument();
   });
 
-  it("approved: the way to /seller", async () => {
-    answers["/v1/shop-application"] = { status: 200, data: { ...APPLICATION, status: "APPROVED" } };
-    renderWithIntl(await OnboardingPage());
-    expect(screen.getByRole("heading", { level: 1, name: "Page Neuve est en ligne." })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Ouvrir mon espace libraire" })).toHaveAttribute("href", "/seller");
+  it("on a phone, the preview opens in a bottom drawer « Aperçu »", async () => {
+    setViewport(390);
+    answers["/v1/shop-application"] = { status: 200, data: { ...DRAFT, tagline: "Une phrase." } };
+    await page();
+    fireEvent.change(screen.getByLabelText("Nom de la boutique"), { target: { value: "Page 237" } });
+    fireEvent.click(screen.getByRole("button", { name: "Aperçu" }));
+    const drawer = await screen.findByRole("dialog", { name: "Aperçu de votre vitrine" });
+    expect(drawer).toHaveAttribute("data-overlay-mode", "drawer");
+    expect(within(drawer).getByText("Page 237")).toBeInTheDocument();
+    expect(within(drawer).getByText("Une phrase.")).toBeInTheDocument();
+  });
+
+  it("« Continuer » checks step 2 first: each error under its field, focus on the first; nothing sent", async () => {
+    answers["/v1/shop-application"] = { status: 404 };
+    const send = browser();
+    await page();
+    next();
+    next();
+    await waitFor(() => expect(screen.getByLabelText("Nom de la boutique")).toHaveFocus());
+    expect(screen.getAllByRole("alert").map((a) => a.textContent)).toEqual([
+      "Indiquez le nom de la boutique.",
+      "Présentez la boutique en une phrase.",
+      "Choisissez une ville.",
+      "Indiquez le quartier.",
+      "Indiquez l’adresse et un repère.",
+      "Choisissez au moins ce que vous vendez surtout.",
+      "Choisissez le type d’activité.",
+    ]);
+    expect(send).not.toHaveBeenCalled();
+    // A changed field loses its error.
+    fireEvent.change(screen.getByLabelText("Nom de la boutique"), { target: { value: "Page 237" } });
+    expect(screen.queryByText("Indiquez le nom de la boutique.")).not.toBeInTheDocument();
+    next();
+    await waitFor(() => expect(screen.getByLabelText("En une phrase")).toHaveFocus());
+  });
+
+  it("the first « Continuer » of step 2 creates the draft, the next ones save it; steps 3 and 4 are « à venir »", async () => {
+    answers["/v1/shop-application"] = { status: 404 };
+    // The API answers the draft it saved: what was sent, tidied.
+    const send = browser((_url, init) => Response.json({ ...DRAFT, ...JSON.parse(init!.body as string), updatedAt: new Date().toISOString() }, { status: 201 }));
+    await page();
+    next();
+    fillShop();
+    fireEvent.change(screen.getByLabelText("Nom de la boutique"), { target: { value: "  Page   237 " } });
+    next();
+    expect(await screen.findByRole("heading", { level: 1, name: "Remise des colis." })).toHaveFocus();
+    expect(send.mock.calls[0]![0]).toBe("/api/v1/shop-application");
+    expect(send.mock.calls[0]![1]!.method).toBe("POST");
+    expect(JSON.parse(send.mock.calls[0]![1]!.body as string)).toEqual({
+      name: "Page 237",
+      tagline: "Librairie de quartier à Bastos.",
+      city: "YAOUNDE",
+      district: "Bastos",
+      address: "Rue 1.839, en face de la pharmacie",
+      specialities: ["LITTERATURE_AFRICAINE", "JEUNESSE"],
+      activityType: "SHOP_WITH_PREMISES",
+    });
+    expect(screen.getByText(/^Enregistré automatiquement · \d{2}:\d{2}$/)).toBeInTheDocument();
+    expect(screen.getByText("À venir")).toBeInTheDocument();
+    next();
+    expect(screen.getByRole("heading", { level: 1, name: "Versements." })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Retour" }));
+    fireEvent.click(screen.getByRole("button", { name: "Retour" }));
+    expect(screen.getByLabelText("Nom de la boutique")).toHaveValue("Page 237");
+    next();
+    await screen.findByRole("heading", { level: 1, name: "Remise des colis." });
+    expect(send.mock.calls[1]![1]!.method).toBe("PATCH");
+  });
+
+  it("resumes at the saved step", async () => {
+    // A draft whose profile lacks fields: step 2, with its fields and the last save.
+    answers["/v1/shop-application"] = { status: 200, data: { ...DRAFT, tagline: "Une phrase.", updatedAt: "2026-11-30T13:32:00.000Z" } };
+    const { unmount } = await page();
+    expect(screen.getByText("Étape 2 sur 5")).toBeInTheDocument();
+    expect(screen.getByLabelText("Nom de la boutique")).toHaveValue("Page Neuve");
+    expect(screen.getByLabelText("En une phrase")).toHaveValue("Une phrase.");
+    expect(screen.getByRole("radio", { name: "Yaoundé" })).toHaveAttribute("aria-checked", "true");
+    // Saved another day: its date and its time, in Yaoundé.
+    expect(screen.getByText("Enregistré automatiquement · 30 nov., 14:32")).toBeInTheDocument();
+    unmount();
+    // A complete profile: step 5, nothing left before it.
+    answers["/v1/shop-application"] = { status: 200, data: { ...APPLICATION, status: "DRAFT", submittedAt: null } };
+    await page();
+    expect(screen.getByText("Étape 5 sur 5")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Vérification." })).toBeInTheDocument();
+  });
+
+  it("step 5: the number, the summary, the call to come; « Envoyer ma demande » sends the verified number", async () => {
+    answers["/v1/shop-application"] = { status: 200, data: { ...APPLICATION, status: "DRAFT", submittedAt: null } };
+    answers["/v1/phone-verifications"] = { status: 200, data: VERIFIED };
+    const send = browser(() => Response.json({ ...APPLICATION }, { status: 200 }));
+    await page();
+    expect(screen.getByRole("heading", { name: "Votre numéro est vérifié." })).toBeInTheDocument();
+    const summary = within(screen.getByRole("region", { name: "Votre demande" }));
+    expect(summary.getByText("Bastos, Yaoundé")).toBeInTheDocument();
+    expect(summary.getByText("Littérature africaine · Jeunesse")).toBeInTheDocument();
+    expect(summary.getByText("Librairie avec local")).toBeInTheDocument();
+    expect(summary.getByText("L’équipe vous appelle pour vérifier votre pièce d’identité et votre RCCM.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Envoyer ma demande" }));
+    await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+    expect(send.mock.calls[0]![0]).toBe("/api/v1/shop-application/submit");
+    expect(JSON.parse(send.mock.calls[0]![1]!.body as string)).toEqual({ phone: "+237699124021" });
+  });
+
+  it("step 5 without a verified number sends nothing; a market stand needs only the identity document", async () => {
+    answers["/v1/shop-application"] = { status: 200, data: { ...APPLICATION, status: "DRAFT", activityType: "MARKET_STAND" } };
+    const send = browser();
+    await page();
+    expect(screen.getByText("L’équipe vous appelle pour vérifier votre pièce d’identité.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Envoyer ma demande" }));
+    expect(await screen.findByText("Vérifiez d’abord le numéro de la boutique avec le code WhatsApp.")).toBeInTheDocument();
+    expect(send).not.toHaveBeenCalled();
+    // « Modifier » goes back to step 2.
+    fireEvent.click(screen.getByRole("button", { name: "Modifier" }));
+    expect(screen.getByText("Étape 2 sur 5")).toBeInTheDocument();
+  });
+
+  it("the API's refusal of a missing field sends the reader back to step 2, the field named", async () => {
+    answers["/v1/shop-application"] = { status: 200, data: { ...APPLICATION, status: "DRAFT" } };
+    answers["/v1/phone-verifications"] = { status: 200, data: VERIFIED };
+    browser(() => Response.json({ error: { code: "APPLICATION_INCOMPLETE", details: [{ field: "address", rules: ["required"] }] } }, { status: 400 }));
+    await page();
+    fireEvent.click(screen.getByRole("button", { name: "Envoyer ma demande" }));
+    expect(await screen.findByText("Indiquez l’adresse et un repère.")).toBeInTheDocument();
+    expect(screen.getByText("Étape 2 sur 5")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText("Adresse et repère")).toHaveFocus());
+  });
+
+  it("an unconfirmed address cannot send, and gets « Renvoyer le lien »; « Renvoyer » waits while it runs", async () => {
+    session.user = { id: "u-1", name: "Aïcha", email: "a@example.com", role: "READER", emailVerified: false };
+    answers["/v1/shop-application"] = { status: 200, data: { ...APPLICATION, status: "DRAFT" } };
+    let answer!: (res: Response) => void;
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(() => new Promise<Response>((resolve) => (answer = resolve)));
+    await page();
+    expect(screen.getByText(/Confirmez votre adresse email pour envoyer la demande/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Envoyer ma demande" })).toBeDisabled();
+    // No WhatsApp code either until the email is confirmed (review 1 of 03-02).
+    expect(screen.getByRole("button", { name: "Recevoir le code sur WhatsApp" })).toBeDisabled();
+    const resend = screen.getByRole("button", { name: "Renvoyer le lien" });
+    fireEvent.click(resend);
+    expect(resend).toHaveAttribute("aria-busy", "true");
+    fireEvent.click(resend);
+    expect(fetchMock).toHaveBeenCalledOnce();
+    await act(async () => answer(new Response(null, { status: 500 })));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Le lien n’a pas pu être envoyé. Réessayez.");
   });
 
   it("signed out, or meanwhile: the browser renews or signs in", async () => {
@@ -104,175 +306,111 @@ describe("/sell/onboarding: three states", () => {
     // No session, no call for its application.
     expect(calls).toEqual([]);
   });
+});
 
-  it("an unconfirmed address cannot send, and gets « Renvoyer le lien »", async () => {
-    session.user = { id: "u-1", name: "Aïcha", email: "a@example.com", role: "READER", emailVerified: false };
-    answers["/v1/shop-application"] = { status: 404 };
-    renderWithIntl(await OnboardingPage());
-    expect(screen.getByText(/Confirmez votre adresse email pour envoyer la demande/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Renvoyer le lien" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Envoyer la demande" })).toBeDisabled();
-    // No WhatsApp code either until the email is confirmed (review 1 of 03-02).
-    expect(screen.getByText("Confirmez d’abord votre adresse email : le code part ensuite sur WhatsApp.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Recevoir le code sur WhatsApp" })).toBeDisabled();
+describe("/sell/onboarding: status screens", () => {
+  it("pending: « en cours de vérification », full height, no steps", async () => {
+    answers["/v1/shop-application"] = { status: 200, data: APPLICATION };
+    await page();
+    expect(screen.getByRole("heading", { level: 1, name: "Votre boutique est en cours de vérification." })).toBeInTheDocument();
+    expect(screen.getByText("Nous revenons vers vous par email.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Envoyer ma demande" })).not.toBeInTheDocument();
+    expect(calls).not.toContain("/v1/phone-verifications");
   });
 
-  it("a number verified within 30 days: shown verified after a reload, and sent with the application (review 1 of 03-02)", async () => {
-    answers["/v1/shop-application"] = { status: 404 };
-    answers["/v1/phone-verifications"] = {
-      status: 200,
-      data: { verified: { phone: "+237699124021", phoneMasked: "+237 6•• •• •• 21", verifiedAt: "2026-12-01T09:00:00.000Z" } },
-    };
-    renderWithIntl(await OnboardingPage());
-    expect(screen.getByRole("heading", { name: "Votre numéro est vérifié." })).toBeInTheDocument();
-    expect(calls).toContain("/v1/phone-verifications");
-    const send = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(null, { status: 201 }));
-    fireEvent.change(screen.getByLabelText("Nom de la boutique"), { target: { value: "Page Neuve" } });
-    fireEvent.click(screen.getByRole("radio", { name: "Yaoundé" }));
-    fireEvent.change(screen.getByLabelText("Quartier"), { target: { value: "Bastos" } });
-    fireEvent.click(screen.getByRole("button", { name: "Envoyer la demande" }));
-    await waitFor(() => expect(send).toHaveBeenCalled());
-    expect(JSON.parse(send.mock.calls[0]![1]!.body as string)).toMatchObject({ phone: "+237699124021" });
-    send.mockRestore();
+  it("changes requested: the team's note and « Modifier ma demande », then the steps with the note", async () => {
+    const note = "Précisez le repère : quelle pharmacie ?";
+    answers["/v1/shop-application"] = { status: 200, data: { ...APPLICATION, status: "CHANGES_REQUESTED", reviewNote: note } };
+    const { unmount } = await page();
+    expect(screen.getByRole("heading", { level: 1, name: "L’équipe vous demande une modification." })).toBeInTheDocument();
+    expect(screen.getByText(note)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Modifier ma demande" })).toHaveAttribute("href", "/sell/onboarding?edit=1");
+    unmount();
+    await page(true);
+    expect(screen.getByText(`Demande de l’équipe : ${note}`)).toBeInTheDocument();
+    expect(screen.getByText("Étape 5 sur 5")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Envoyer ma demande" })).toBeInTheDocument();
   });
 
-  it("« Renvoyer le lien » waits while it runs (one link per tap) and announces a failure", async () => {
-    session.user = { id: "u-1", name: "Aïcha", email: "a@example.com", role: "READER", emailVerified: false };
-    answers["/v1/shop-application"] = { status: 404 };
-    let answer!: (res: Response) => void;
-    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(() => new Promise<Response>((resolve) => (answer = resolve)));
-    renderWithIntl(await OnboardingPage());
-    const resend = screen.getByRole("button", { name: "Renvoyer le lien" });
-    fireEvent.click(resend);
-    expect(resend).toBeDisabled();
-    expect(resend).toHaveAttribute("aria-busy", "true");
-    fireEvent.click(resend);
-    expect(fetchMock).toHaveBeenCalledOnce();
-    await act(async () => answer(new Response(null, { status: 500 })));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Le lien n’a pas pu être envoyé. Réessayez.");
-    expect(screen.getByRole("button", { name: "Renvoyer le lien" })).toBeEnabled();
-    fetchMock.mockRestore();
+  it("refused: the reason and « Nous contacter »; approved: « Aller à mon espace »", async () => {
+    answers["/v1/shop-application"] = { status: 200, data: { ...APPLICATION, status: "REFUSED", reviewNote: "Nous ne vendons pas de manuels piratés." } };
+    const { unmount } = await page();
+    expect(screen.getByRole("heading", { level: 1, name: "Votre demande n’a pas été retenue." })).toBeInTheDocument();
+    expect(screen.getByText("Nous ne vendons pas de manuels piratés.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Nous contacter" })).toHaveAttribute("href", "/help");
+    unmount();
+    answers["/v1/shop-application"] = { status: 200, data: { ...APPLICATION, status: "APPROVED", slug: "page-neuve" } };
+    await page(true);
+    expect(screen.getByRole("heading", { level: 1, name: "Votre boutique est en ligne" })).toBeInTheDocument();
+    expect(screen.getByText(/Page Neuve est visible des lecteurs/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Aller à mon espace" })).toHaveAttribute("href", "/seller");
   });
 });
 
 describe("the application, in the browser", () => {
-  it("checks the fields as the API does", () => {
-    expect(checkApplication({ name: " ", city: "", district: "" })).toEqual({ name: "nameMissing", city: "cityMissing", district: "districtMissing" });
-    expect(checkApplication({ name: "!!!", city: "GAROUA", district: "x".repeat(81) })).toEqual({
+  const FULL = {
+    name: "Page Neuve",
+    tagline: "Une phrase.",
+    city: "YAOUNDE",
+    district: "Bastos",
+    address: "Rue 1",
+    specialities: ["NEUF" as const],
+    activityType: "MARKET_STAND" as const,
+  };
+
+  it("checks the profile as the API does", () => {
+    expect(checkProfile(FULL)).toEqual({});
+    expect(checkProfile(EMPTY_PROFILE)).toEqual({
+      name: "nameMissing",
+      tagline: "taglineMissing",
+      city: "cityMissing",
+      district: "districtMissing",
+      address: "addressMissing",
+      specialities: "specialitiesMissing",
+      activityType: "activityTypeMissing",
+    });
+    expect(checkProfile({ ...FULL, name: "!!!", tagline: "x".repeat(121), city: "GAROUA", district: "x".repeat(81), address: "Rue‮1" })).toEqual({
       name: "nameInvalid",
+      tagline: "taglineLong",
       city: "cityMissing",
       district: "districtLong",
+      address: "addressHidden",
     });
-    expect(checkApplication({ name: "Éclat", city: "DOUALA", district: "Akwa" })).toEqual({});
-  });
-
-  it("refuses what the API refuses: a name with no Latin letter, a hidden character", () => {
     // The API's slug keeps only Latin letters and digits: these names would come back 400.
-    for (const name of ["Βιβλία", "مكتبة", "书店"]) expect(checkApplication({ name, city: "DOUALA", district: "Akwa" })).toEqual({ name: "nameInvalid" });
-    expect(checkApplication({ name: "Œuvres 2", city: "DOUALA", district: "Akwa" })).toEqual({});
-    expect(checkApplication({ name: "Page\u0000Neuve", city: "DOUALA", district: "Akwa\u202e" })).toEqual({
-      name: "nameHidden",
-      district: "districtHidden",
-    });
-    expect(messages.onboarding.errors.nameInvalid).toBe("Le nom doit contenir au moins une lettre latine (a à z, accents compris) ou un chiffre.");
+    for (const name of ["Βιβλία", "مكتبة", "书店"]) expect(checkProfile({ ...FULL, name })).toEqual({ name: "nameInvalid" });
+    expect(checkProfile({ ...FULL, name: "Page\u0000Neuve", tagline: "x".repeat(120) })).toEqual({ name: "nameHidden" });
   });
 
-  it("sends only name, city, district and the verified phone, tidied; maps the API's refusals", async () => {
-    const send = vi.fn(async (_url: string, _init?: RequestInit) => new Response(null, { status: 201 }));
-    expect(
-      await submitApplication({ name: "  Page   Neuve ", city: "YAOUNDE", district: " Bastos ", phone: "+237699124021" }, send as typeof fetch),
-    ).toEqual({ ok: true });
-    expect(send.mock.calls[0]![0]).toBe("/api/v1/shop-application");
-    expect(JSON.parse(send.mock.calls[0]![1]!.body as string)).toEqual({ name: "Page Neuve", city: "YAOUNDE", district: "Bastos", phone: "+237699124021" });
-
-    // No verified phone yet (story 03-02): nothing is sent.
-    send.mockClear();
-    expect(await submitApplication({ name: "Page", city: "YAOUNDE", district: "Bastos", phone: null }, send as typeof fetch)).toEqual({
+  it("saves the draft: POST first, PATCH after; a draft made in another tab is saved instead", async () => {
+    const send = vi.fn(async (_url: string, init?: RequestInit) =>
+      init?.method === "POST" ? Response.json({ error: { code: "APPLICATION_EXISTS" } }, { status: 409 }) : Response.json(DRAFT),
+    );
+    expect(await saveDraft(FULL, false, send as typeof fetch)).toMatchObject({ ok: true });
+    expect(send.mock.calls.map(([, init]) => init!.method)).toEqual(["POST", "PATCH"]);
+    expect(await saveDraft({ ...FULL, name: "" }, true, send as typeof fetch)).toEqual({ ok: false, fields: { name: "nameMissing" } });
+    expect(send).toHaveBeenCalledTimes(2);
+    const refusing = (code: string, status: number, details?: unknown) => (async () => Response.json({ error: { code, details } }, { status })) as typeof fetch;
+    expect(await saveDraft(FULL, true, refusing("APPLICATION_LOCKED", 409))).toMatchObject({ form: "locked" });
+    expect(await saveDraft(FULL, true, refusing("INVALID_SHOP_NAME", 400))).toMatchObject({ fields: { name: "nameInvalid" } });
+    expect(await saveDraft(FULL, true, refusing("INVALID_SHOP_TEXT", 400, [{ field: "tagline" }, { field: "address" }]))).toEqual({
       ok: false,
-      fields: {},
-      form: "phoneMissing",
+      fields: { tagline: "taglineHidden", address: "addressHidden" },
     });
-    expect(send).not.toHaveBeenCalled();
+    expect(await saveDraft(FULL, true, (async () => new Response(null, { status: 401 })) as typeof fetch)).toMatchObject({ signedOut: true });
+  });
 
+  it("sends the draft with the verified number; maps the API's refusals", async () => {
+    const send = vi.fn(async (_url: string, _init?: RequestInit) => Response.json(APPLICATION));
+    expect(await submitApplication("+237699124021", send as typeof fetch)).toMatchObject({ ok: true });
+    expect(send.mock.calls[0]![0]).toBe("/api/v1/shop-application/submit");
+    expect(await submitApplication(null, send as typeof fetch)).toEqual({ ok: false, fields: {}, form: "phoneMissing" });
+    expect(send).toHaveBeenCalledOnce();
     const refusing = (code: string, status: number) => (async () => Response.json({ error: { code } }, { status })) as typeof fetch;
-    const values = { name: "Page", city: "YAOUNDE", district: "Bastos", phone: "+237699124021" };
-    expect(await submitApplication(values, refusing("PHONE_NOT_VERIFIED", 409))).toMatchObject({ form: "phoneNotVerified" });
-    expect(await submitApplication(values, refusing("PHONE_IN_USE", 409))).toMatchObject({ form: "phoneInUse" });
-    expect(await submitApplication(values, refusing("EMAIL_NOT_CONFIRMED", 403))).toMatchObject({ form: "emailNotConfirmed" });
-    expect(await submitApplication(values, refusing("APPLICATION_EXISTS", 409))).toMatchObject({ form: "exists" });
-    expect(await submitApplication(values, refusing("INVALID_SHOP_NAME", 400))).toMatchObject({ fields: { name: "nameInvalid" } });
-    const hidden = (async () =>
-      Response.json({ error: { code: "INVALID_SHOP_TEXT", details: [{ field: "district", rules: ["noControlOrFormat"] }] } }, { status: 400 })) as typeof fetch;
-    expect(await submitApplication(values, hidden)).toEqual({ ok: false, fields: { district: "districtHidden" } });
-  });
-
-  it("a refused send announces each error and moves focus to the first invalid field: name, then city, then district", async () => {
-    answers["/v1/shop-application"] = { status: 404 };
-    renderWithIntl(await OnboardingPage());
-    const send = screen.getByRole("button", { name: "Envoyer la demande" });
-    send.focus();
-    fireEvent.click(send);
-    await waitFor(() => expect(screen.getByLabelText("Nom de la boutique")).toHaveFocus());
-    const alerts = screen.getAllByRole("alert").map((alert) => alert.textContent);
-    expect(alerts).toEqual(["Indiquez le nom de la boutique.", "Choisissez une ville.", "Indiquez le quartier."]);
-    // The same error, sent again: a new line, announced again.
-    const first = screen.getAllByRole("alert")[0];
-    fireEvent.click(send);
-    await waitFor(() => expect(screen.getAllByRole("alert")[0]).not.toBe(first));
-
-    fireEvent.change(screen.getByLabelText("Nom de la boutique"), { target: { value: "Page Neuve" } });
-    fireEvent.click(send);
-    // The city group's first choice (Douala comes first).
-    await waitFor(() => expect(screen.getAllByRole("radio")[0]).toHaveFocus());
-    expect(screen.getAllByRole("radio")[0]).toHaveAccessibleName("Douala");
-
-    fireEvent.click(screen.getByRole("radio", { name: "Yaoundé" }));
-    send.focus();
-    fireEvent.click(send);
-    await waitFor(() => expect(screen.getByLabelText("Quartier")).toHaveFocus());
-    expect(screen.getAllByRole("alert").map((alert) => alert.textContent)).toEqual(["Indiquez le quartier."]);
-  });
-
-  it("the form shows a refusal under its field, and refreshes once sent", async () => {
-    answers["/v1/shop-application"] = { status: 404 };
-    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
-      const url = input as string;
-      if (url.endsWith("/phone-verifications"))
-        return Response.json(
-          { phoneMasked: "+237 6•• •• •• 21", expiresAt: new Date(Date.now() + 600_000).toISOString(), resendAfter: new Date(Date.now() + 60_000).toISOString() },
-          { status: 201 },
-        );
-      if (url.endsWith("/phone-verifications/check")) return Response.json({ phoneMasked: "+237 6•• •• •• 21", verifiedAt: new Date().toISOString() });
-      return new Response(null, { status: 201 });
-    });
-    renderWithIntl(await OnboardingPage());
-    fireEvent.click(screen.getByRole("button", { name: "Envoyer la demande" }));
-    expect(await screen.findByText("Indiquez le nom de la boutique.")).toBeInTheDocument();
-    expect(fetchMock).not.toHaveBeenCalled();
-
-    fireEvent.change(screen.getByLabelText("Nom de la boutique"), { target: { value: "Page Neuve" } });
-    // A changed field loses its error until the next send.
-    expect(screen.queryByText("Indiquez le nom de la boutique.")).not.toBeInTheDocument();
-    const yaounde = screen.getByRole("radio", { name: "Yaoundé" });
-    fireEvent.click(yaounde);
-    expect(yaounde).toHaveAttribute("aria-checked", "true");
-    expect(screen.getByRole("radio", { name: "Douala" })).toHaveAttribute("aria-checked", "false");
-    fireEvent.change(screen.getByLabelText("Quartier"), { target: { value: "Bastos" } });
-    // The number is not verified yet: nothing leaves.
-    fireEvent.click(screen.getByRole("button", { name: "Envoyer la demande" }));
-    expect(await screen.findByText("Vérifiez d’abord le numéro de la boutique avec le code WhatsApp.")).toBeInTheDocument();
-    expect(fetchMock).not.toHaveBeenCalled();
-    // The WhatsApp code (story 03-02), then the send.
-    fireEvent.change(screen.getByLabelText("Numéro (+237)"), { target: { value: "6 99 12 40 21" } });
-    fireEvent.click(screen.getByRole("button", { name: "Recevoir le code sur WhatsApp" }));
-    fireEvent.change(await screen.findByLabelText("Code à 6 chiffres"), { target: { value: "471905" } });
-    expect(await screen.findByText("Votre numéro est vérifié.")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Envoyer la demande" }));
-    await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
-    // The chosen city is sent from the shared toggle group, with the verified number.
-    const sent = fetchMock.mock.calls.find(([url]) => (url as string).endsWith("/shop-application"))!;
-    expect(JSON.parse(sent[1]!.body as string)).toMatchObject({ city: "YAOUNDE", phone: "+237699124021" });
-    fetchMock.mockRestore();
+    expect(await submitApplication("+237699124021", refusing("PHONE_NOT_VERIFIED", 409))).toMatchObject({ form: "phoneNotVerified" });
+    expect(await submitApplication("+237699124021", refusing("PHONE_IN_USE", 409))).toMatchObject({ form: "phoneInUse" });
+    expect(await submitApplication("+237699124021", refusing("EMAIL_NOT_CONFIRMED", 403))).toMatchObject({ form: "emailNotConfirmed" });
+    expect(await submitApplication("+237699124021", refusing("APPLICATION_LOCKED", 409))).toMatchObject({ form: "locked" });
+    expect(await submitApplication("+237699124021", refusing("NO_APPLICATION", 404))).toMatchObject({ form: "failed" });
   });
 });
 

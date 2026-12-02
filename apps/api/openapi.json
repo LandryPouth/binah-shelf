@@ -1728,6 +1728,136 @@
         },
         "responses": {
           "201": {
+            "description": "The draft (DRAFT), created at step 2’s first « Continuer »",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopApplicationDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED; INVALID_SHOP_TEXT (a control or format character in a text); INVALID_SHOP_NAME (no Latin letter or digit)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "APPLICATION_EXISTS: one shop per account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "shops"
+        ]
+      },
+      "patch": {
+        "operationId": "ShopApplicationController_update",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateShopApplicationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved; only while DRAFT or CHANGES_REQUESTED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopApplicationDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED; INVALID_SHOP_TEXT; INVALID_SHOP_NAME",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NO_APPLICATION",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "APPLICATION_LOCKED: sent, or reviewed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "shops"
+        ]
+      }
+    },
+    "/v1/shop-application/submit": {
+      "post": {
+        "operationId": "ShopApplicationController_submit",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitShopApplicationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
             "description": "Sent: PENDING until an admin reviews it",
             "content": {
               "application/json": {
@@ -1738,7 +1868,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED; INVALID_SHOP_TEXT (a control or format character in name or district); INVALID_SHOP_NAME (no Latin letter or digit); INVALID_PHONE (Cameroon only)",
+            "description": "VALIDATION_FAILED; APPLICATION_INCOMPLETE (details name each missing field); INVALID_PHONE (Cameroon only)",
             "content": {
               "application/json": {
                 "schema": {
@@ -1767,8 +1897,18 @@
               }
             }
           },
+          "404": {
+            "description": "NO_APPLICATION",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
           "409": {
-            "description": "APPLICATION_EXISTS: one shop per account; PHONE_NOT_VERIFIED: verify the number by WhatsApp code first; PHONE_IN_USE: an approved shop of another account has it",
+            "description": "APPLICATION_LOCKED: already sent, or reviewed; PHONE_NOT_VERIFIED: verify the number by WhatsApp code first; PHONE_IN_USE: an approved shop of another account has it",
             "content": {
               "application/json": {
                 "schema": {
@@ -3455,6 +3595,26 @@
           "replaced"
         ]
       },
+      "StoreSpeciality": {
+        "type": "string",
+        "enum": [
+          "LITTERATURE_AFRICAINE",
+          "JEUNESSE",
+          "NEUF",
+          "OCCASION",
+          "SCOLAIRE",
+          "BD_MANGAS",
+          "UNIVERSITAIRE",
+          "ANGLAIS"
+        ]
+      },
+      "StoreActivityType": {
+        "type": "string",
+        "enum": [
+          "SHOP_WITH_PREMISES",
+          "MARKET_STAND"
+        ]
+      },
       "StoreStatus": {
         "type": "string",
         "enum": [
@@ -3493,12 +3653,39 @@
             "type": "string",
             "example": "Bastos"
           },
+          "tagline": {
+            "type": "string",
+            "nullable": true
+          },
+          "address": {
+            "type": "string",
+            "nullable": true
+          },
+          "specialities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StoreSpeciality"
+            }
+          },
+          "activityType": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StoreActivityType"
+              }
+            ]
+          },
           "status": {
             "allOf": [
               {
                 "$ref": "#/components/schemas/StoreStatus"
               }
             ]
+          },
+          "reviewNote": {
+            "type": "string",
+            "nullable": true,
+            "description": "The admin’s reason for a refusal or a change request (story 03-04)."
           },
           "submittedAt": {
             "type": "string",
@@ -3509,6 +3696,11 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The last save: « Enregistré automatiquement · 14:32 »."
           }
         },
         "required": [
@@ -3517,9 +3709,15 @@
           "name",
           "city",
           "district",
+          "tagline",
+          "address",
+          "specialities",
+          "activityType",
           "status",
+          "reviewNote",
           "submittedAt",
-          "reviewedAt"
+          "reviewedAt",
+          "updatedAt"
         ]
       },
       "CreateShopApplicationDto": {
@@ -3544,6 +3742,92 @@
             "minLength": 1,
             "maxLength": 80
           },
+          "tagline": {
+            "type": "string",
+            "example": "Librairie de quartier à Bastos : littérature africaine, jeunesse et nouveautés.",
+            "maxLength": 120,
+            "description": "« En une phrase ». Empty clears it."
+          },
+          "address": {
+            "type": "string",
+            "example": "Rue 1.839, en face de la pharmacie, à l’étage",
+            "maxLength": 300,
+            "description": "« Adresse et repère ». Empty clears it."
+          },
+          "specialities": {
+            "type": "array",
+            "description": "« Ce que vous vendez surtout »; duplicates are collapsed.",
+            "items": {
+              "$ref": "#/components/schemas/StoreSpeciality"
+            }
+          },
+          "activityType": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StoreActivityType"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "city",
+          "district"
+        ]
+      },
+      "UpdateShopApplicationDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Page Neuve",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "city": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/City"
+              }
+            ]
+          },
+          "district": {
+            "type": "string",
+            "example": "Bastos",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "tagline": {
+            "type": "string",
+            "example": "Librairie de quartier à Bastos : littérature africaine, jeunesse et nouveautés.",
+            "maxLength": 120,
+            "description": "« En une phrase ». Empty clears it."
+          },
+          "address": {
+            "type": "string",
+            "example": "Rue 1.839, en face de la pharmacie, à l’étage",
+            "maxLength": 300,
+            "description": "« Adresse et repère ». Empty clears it."
+          },
+          "specialities": {
+            "type": "array",
+            "description": "« Ce que vous vendez surtout »; duplicates are collapsed.",
+            "items": {
+              "$ref": "#/components/schemas/StoreSpeciality"
+            }
+          },
+          "activityType": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StoreActivityType"
+              }
+            ]
+          }
+        }
+      },
+      "SubmitShopApplicationDto": {
+        "type": "object",
+        "properties": {
           "phone": {
             "type": "string",
             "example": "6 99 12 40 21",
@@ -3552,23 +3836,7 @@
           }
         },
         "required": [
-          "name",
-          "city",
-          "district",
           "phone"
-        ]
-      },
-      "StoreSpeciality": {
-        "type": "string",
-        "enum": [
-          "LITTERATURE_AFRICAINE",
-          "JEUNESSE",
-          "NEUF",
-          "OCCASION",
-          "SCOLAIRE",
-          "BD_MANGAS",
-          "UNIVERSITAIRE",
-          "ANGLAIS"
         ]
       },
       "StockCondition": {
@@ -3677,13 +3945,6 @@
         "required": [
           "items",
           "cities"
-        ]
-      },
-      "StoreActivityType": {
-        "type": "string",
-        "enum": [
-          "SHOP_WITH_PREMISES",
-          "MARKET_STAND"
         ]
       },
       "PublicStoreDto": {

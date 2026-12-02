@@ -860,13 +860,77 @@
   },
   "onboarding": {
     "title": "Ouvrir ma boutique",
-    "lead": "Le nom de votre boutique, sa ville, son quartier et son numéro WhatsApp. L’équipe Binah Shelf la vérifie avant qu’elle soit visible.",
+    "entry": "Ouvrir ma boutique sur Binah Shelf",
+    "saved": "Enregistré automatiquement · {time}",
+    "help": "Besoin d’aide ?",
+    "stepOf": "Étape {step} sur 5",
+    "stepsLabel": "Étapes d’ouverture",
+    "steps": {
+      "account": "Votre compte",
+      "shop": "La boutique",
+      "delivery": "Remise des colis",
+      "payouts": "Versements",
+      "verification": "Vérification"
+    },
+    "continue": "Continuer",
+    "back": "Retour",
+    "account": {
+      "title": "Votre compte.",
+      "lead": "Vous êtes connecté en tant que {name}. C’est ce compte qui tiendra la boutique : l’équipe vous répond à son adresse email."
+    },
+    "shop": {
+      "title": "Présentez votre boutique.",
+      "lead": "C’est ce que les lecteurs verront en premier. Vous pourrez tout changer plus tard, directement sur votre vitrine."
+    },
     "fields": {
       "name": "Nom de la boutique",
+      "tagline": "En une phrase",
+      "taglineCount": "{count} / {max} caractères",
       "city": "Ville",
-      "district": "Quartier"
+      "district": "Quartier",
+      "address": "Adresse et repère",
+      "specialities": "Ce que vous vendez surtout",
+      "activityType": "Type d’activité"
     },
-    "submit": "Envoyer la demande",
+    "activityTypes": {
+      "SHOP_WITH_PREMISES": {
+        "title": "Librairie avec local",
+        "hint": "Registre de commerce (RCCM) vérifié par l’équipe à l’étape 5"
+      },
+      "MARKET_STAND": {
+        "title": "Stand ou bouquiniste de marché",
+        "hint": "Votre pièce d’identité suffit"
+      }
+    },
+    "soon": {
+      "label": "À venir",
+      "delivery": {
+        "title": "Remise des colis.",
+        "lead": "Retrait en boutique, livraison, zones et frais : vous les réglerez depuis votre espace libraire dès qu’ils arrivent. Rien à faire pour l’instant."
+      },
+      "payouts": {
+        "title": "Versements.",
+        "lead": "Le numéro Mobile Money qui reçoit vos ventes se réglera depuis votre espace libraire dès qu’il arrive. Rien à faire pour l’instant."
+      }
+    },
+    "verification": {
+      "title": "Vérification.",
+      "lead": "Le numéro WhatsApp de la boutique, puis un dernier coup d’œil avant d’envoyer.",
+      "call": "L’équipe vous appelle pour vérifier votre pièce d’identité.",
+      "callWithRccm": "L’équipe vous appelle pour vérifier votre pièce d’identité et votre RCCM.",
+      "summary": "Votre demande",
+      "edit": "Modifier"
+    },
+    "submit": "Envoyer ma demande",
+    "changesNote": "Demande de l’équipe : {note}",
+    "preview": {
+      "label": "Aperçu en direct",
+      "open": "Aperçu",
+      "title": "Aperçu de votre vitrine",
+      "close": "Fermer l’aperçu",
+      "placeholder": "Votre boutique",
+      "notVisible": "Pas encore visible : vérification à l’étape 5"
+    },
     "errors": {
       "nameMissing": "Indiquez le nom de la boutique.",
       "nameLong": "80 caractères au plus.",
@@ -877,13 +941,21 @@
       "districtLong": "80 caractères au plus.",
       "districtHidden": "Le quartier contient un caractère invisible : retapez-le.",
       "emailNotConfirmed": "Confirmez d’abord votre adresse email : la réponse de l’équipe vous y sera envoyée.",
-      "exists": "Vous avez déjà demandé une boutique : un compte en a une seule.",
       "rateLimited": "Trop de tentatives : réessayez dans un instant.",
-      "failed": "La demande n’a pas pu être envoyée. Réessayez.",
+      "failed": "L’enregistrement n’a pas abouti. Réessayez.",
       "resendFailed": "Le lien n’a pas pu être envoyé. Réessayez.",
       "phoneMissing": "Vérifiez d’abord le numéro de la boutique avec le code WhatsApp.",
       "phoneNotVerified": "Ce numéro n’est plus vérifié : demandez un nouveau code.",
-      "phoneInUse": "Ce numéro est déjà celui d’une autre boutique : utilisez-en un autre."
+      "phoneInUse": "Ce numéro est déjà celui d’une autre boutique : utilisez-en un autre.",
+      "taglineMissing": "Présentez la boutique en une phrase.",
+      "taglineLong": "120 caractères au plus.",
+      "taglineHidden": "La phrase contient un caractère invisible : retapez-la.",
+      "addressMissing": "Indiquez l’adresse et un repère.",
+      "addressLong": "300 caractères au plus.",
+      "addressHidden": "L’adresse contient un caractère invisible : retapez-la.",
+      "specialitiesMissing": "Choisissez au moins ce que vous vendez surtout.",
+      "activityTypeMissing": "Choisissez le type d’activité.",
+      "locked": "Votre demande est déjà envoyée."
     },
     "confirmFirst": "Confirmez votre adresse email pour envoyer la demande : la réponse de l’équipe vous y sera envoyée.",
     "resend": "Renvoyer le lien",
@@ -891,13 +963,23 @@
     "pending": {
       "label": "Validation sous 48 h",
       "title": "Votre boutique est en cours de vérification.",
-      "description": "{name} · {district}, {city}. L’équipe Binah Shelf vous répond par email."
+      "description": "Nous revenons vers vous par email."
+    },
+    "changes": {
+      "label": "Modifications demandées",
+      "title": "L’équipe vous demande une modification.",
+      "action": "Modifier ma demande"
+    },
+    "refused": {
+      "label": "Demande refusée",
+      "title": "Votre demande n’a pas été retenue.",
+      "action": "Nous contacter"
     },
     "approved": {
       "label": "Boutique validée",
-      "title": "{name} est en ligne.",
-      "description": "Votre espace libraire est ouvert.",
-      "action": "Ouvrir mon espace libraire"
+      "title": "Votre boutique est en ligne",
+      "description": "{name} est visible des lecteurs : ajoutez vos livres depuis votre espace.",
+      "action": "Aller à mon espace"
     }
   },
   "adminDesk": {

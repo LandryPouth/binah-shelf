@@ -30,9 +30,9 @@ describe("messages sent to the browser", () => {
     expect(Object.keys(shelf).sort()).toEqual(["book", "search", "shelf"]);
   });
 
-  it("/sell/onboarding gets the form's copy and its WhatsApp code step (story 03-02)", () => {
+  it("/sell/onboarding gets the steps' copy, its WhatsApp code step (story 03-02) and the shops' public words of its preview (03-03)", () => {
     const onboarding = pickMessages(messages, CLIENT_NAMESPACES.onboarding);
-    expect(Object.keys(onboarding).sort()).toEqual(["onboarding", "phoneCode"]);
+    expect(Object.keys(onboarding).sort()).toEqual(["onboarding", "phoneCode", "stores"]);
   });
 
   it("a group missing from the messages is left out, not sent as undefined", () => {
