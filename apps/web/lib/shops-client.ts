@@ -19,6 +19,9 @@ export type ApplicationError =
   | "districtLong"
   | "districtHidden"
   | "emailNotConfirmed"
+  | "phoneMissing"
+  | "phoneNotVerified"
+  | "phoneInUse"
   | "exists"
   | "rateLimited"
   | "failed";
@@ -28,6 +31,8 @@ export type ApplicationOutcome =
   | { ok: false; signedOut?: true; fields: Partial<Record<ApplicationField, ApplicationError>>; form?: ApplicationError };
 
 type Values = { name: string; city: string; district: string };
+/** The shop's number, verified by WhatsApp code first (story 03-02): E.164, or null before. */
+type Sent = Values & { phone: string | null };
 
 const tidy = (value: string) => value.trim().replace(/\s+/g, " ");
 
@@ -59,9 +64,10 @@ function hiddenFields(details: unknown): Partial<Record<ApplicationField, Applic
   return fields;
 }
 
-export async function submitApplication(values: Values, send: typeof fetch = fetch): Promise<ApplicationOutcome> {
+export async function submitApplication(values: Sent, send: typeof fetch = fetch): Promise<ApplicationOutcome> {
   const fields = checkApplication(values);
   if (Object.keys(fields).length) return { ok: false, fields };
+  if (!values.phone) return { ok: false, fields: {}, form: "phoneMissing" };
   let res: Response;
   try {
     res = await fetchWithSession(
@@ -70,7 +76,7 @@ export async function submitApplication(values: Values, send: typeof fetch = fet
         method: "POST",
         credentials: "same-origin",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ name: tidy(values.name), city: values.city, district: tidy(values.district) }),
+        body: JSON.stringify({ name: tidy(values.name), city: values.city, district: tidy(values.district), phone: values.phone }),
       },
       send,
     );
@@ -87,6 +93,12 @@ export async function submitApplication(values: Values, send: typeof fetch = fet
     // Sent from another tab meanwhile: the page shows it once refreshed.
     case "APPLICATION_EXISTS":
       return { ok: false, fields: {}, form: "exists" };
+    // The verification is older than 30 days, or was for another number: verify again.
+    case "PHONE_NOT_VERIFIED":
+    case "INVALID_PHONE":
+      return { ok: false, fields: {}, form: "phoneNotVerified" };
+    case "PHONE_IN_USE":
+      return { ok: false, fields: {}, form: "phoneInUse" };
     case "INVALID_SHOP_NAME":
       return { ok: false, fields: { name: "nameInvalid" } };
     case "INVALID_SHOP_TEXT":

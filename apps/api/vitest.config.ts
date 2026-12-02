@@ -20,6 +20,12 @@ export default defineConfig({
       GOOGLE_CLIENT_SECRET: '',
       FACEBOOK_APP_ID: '',
       FACEBOOK_APP_SECRET: '',
+      // Never a real WhatsApp message from a test, even with Meta's variables in apps/api/.env: the dev sender, or a fake.
+      WHATSAPP_ACCESS_TOKEN: '',
+      WHATSAPP_PHONE_NUMBER_ID: '',
+      WHATSAPP_TEMPLATE_NAME: '',
+      // Test-only pepper for the phone codes' hashes (never a real one).
+      PHONE_CODE_PEPPER: 'test-only-phone-code-pepper-of-32-chars-or-more',
     },
   },
 });

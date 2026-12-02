@@ -2,6 +2,7 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { ApiError } from '../common/errors/api-error.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { SessionUser } from '../identity/public/index.js';
+import { PhoneVerifications } from '../phone-verification/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   type CreateShopApplicationDto,
@@ -52,7 +53,10 @@ function uniqueTarget(error: unknown): string {
  */
 @Injectable()
 export class ShopApplicationService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly phones: PhoneVerifications,
+  ) {}
 
   async find(user: SessionUser): Promise<ShopApplicationDto> {
     const row = await this.prisma.store.findUnique({
@@ -73,7 +77,10 @@ export class ShopApplicationService {
    * on a clash). 403 `EMAIL_NOT_CONFIRMED` before anything (the admin's answer goes to that
    * address), 409 `APPLICATION_EXISTS` for a second one, 400 `INVALID_SHOP_TEXT` for a
    * control or format character in the name or district, 400 `INVALID_SHOP_NAME` for a name
-   * with no Latin letter or digit (its slug would be empty).
+   * with no Latin letter or digit (its slug would be empty), 400 `INVALID_PHONE` for a number
+   * that is not Cameroon's, 409 `PHONE_NOT_VERIFIED` unless this account verified that number by
+   * WhatsApp code in the last 30 days (story 03-02), 409 `PHONE_IN_USE` when an approved shop of
+   * another account already has it (one shop per number).
    */
   async create(
     user: SessionUser,
@@ -103,6 +110,7 @@ export class ShopApplicationService {
         'Le nom de la boutique doit contenir au moins une lettre latine (a à z, accents compris) ou un chiffre.',
         [{ field: 'name', rules: ['hasLatinLetterOrDigit'] }],
       );
+    const phone = await this.verifiedPhone(user, input.phone);
     if (
       await this.prisma.store.findUnique({
         where: { ownerId: user.id },
@@ -120,6 +128,7 @@ export class ShopApplicationService {
             name: input.name,
             city: input.city,
             district: input.district,
+            phone,
             status: 'PENDING',
             submittedAt: new Date(),
             owner: { connect: { id: user.id } },
@@ -135,6 +144,35 @@ export class ShopApplicationService {
         throw error;
       }
     }
+  }
+
+  /** The typed number as E.164, once this account verified it and no other approved shop has it. */
+  private async verifiedPhone(user: SessionUser, typed: string): Promise<string> {
+    const phone = this.phones.normalize(typed);
+    if (!phone)
+      throw new ApiError(
+        HttpStatus.BAD_REQUEST,
+        'INVALID_PHONE',
+        'Entrez un numéro camerounais : 9 chiffres commençant par 6 ou 2.',
+        [{ field: 'phone', rules: ['cameroonPhone'] }],
+      );
+    if (!(await this.phones.isVerified(user.id, phone)))
+      throw new ApiError(
+        HttpStatus.CONFLICT,
+        'PHONE_NOT_VERIFIED',
+        'Vérifiez d’abord ce numéro avec le code reçu sur WhatsApp.',
+      );
+    const taken = await this.prisma.store.findFirst({
+      where: { phone, status: 'APPROVED', NOT: { ownerId: user.id } },
+      select: { id: true },
+    });
+    if (taken)
+      throw new ApiError(
+        HttpStatus.CONFLICT,
+        'PHONE_IN_USE',
+        'Ce numéro est déjà celui d’une autre boutique : utilisez-en un autre.',
+      );
+    return phone;
   }
 
   /** `base`, or its first free `base-<n>`, among the slugs already stored (every status). */

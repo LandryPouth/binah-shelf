@@ -17,7 +17,7 @@ const tidy = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : value;
 
 /**
- * `POST /v1/shop-application`. Only these three fields: the owner is the session's user, the
+ * `POST /v1/shop-application`. Only these four fields: the owner is the session's user, the
  * status is PENDING and the slug comes from the name, so a body naming `ownerId`, `status`
  * or `slug` is refused by the pipe (unknown fields are refused, app.setup.ts).
  */
@@ -45,6 +45,16 @@ export class CreateShopApplicationDto {
   @IsString()
   @Length(1, SHOP_DISTRICT_MAX)
   district: string;
+
+  @ApiProperty({
+    example: '6 99 12 40 21',
+    maxLength: 32,
+    description:
+      'The shop’s contact number (Cameroon), verified by a WhatsApp code first (POST /v1/phone-verifications). Never public.',
+  })
+  @IsString()
+  @Length(1, 32)
+  phone: string;
 }
 
 /**

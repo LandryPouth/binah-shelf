@@ -1,3 +1,5 @@
+// First: the export is not a server (see not-served.ts), before any module reads NODE_ENV.
+import './not-served.js';
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { NestFactory } from '@nestjs/core';

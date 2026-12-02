@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-01T23:31:46.864Z",
+  "story": "epics/epic-03-shops/story-03-02-whatsapp-code",
+  "ok": false,
+  "verdict": "fail",
+  "round": 1,
+  "dimensions": {
+    "architecture": "deep",
+    "tests": "deep",
+    "security": "deep",
+    "quality": "skipped",
+    "e2e": "quick"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 4,
+    "p3": 9
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-01T23:31:44.745Z",
+    "git": {
+      "commit": "682a83eba657701ad2fb7259e237fc569a3cd34c",
+      "shortCommit": "682a83e",
+      "branch": "story-03-02-whatsapp-code",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "ac4c9023491f9fe3a8ce4c9509fa461358b12319"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

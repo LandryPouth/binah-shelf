@@ -1,0 +1,309 @@
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { AuditService } from '../audit/public/index.js';
+import { ApiError } from '../common/errors/api-error.js';
+import { PhoneCodeSender, type PhoneDeliveryCode, PhoneDeliveryError } from '../common/phone-messages/phone-code-sender.js';
+import { maskPhone } from '../common/phone-messages/phone-mask.js';
+import type { SessionUser } from '../identity/public/index.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import type { Prisma } from '../generated/prisma/client.js';
+import {
+  CODE_TTL_MS,
+  HOUR_MS,
+  MAX_ATTEMPTS,
+  RESEND_AFTER_MS,
+  UNCOUNTED_FAILURES,
+  VERIFIED_FOR_MS,
+  codeState,
+  codesMatch,
+  generateCode,
+  hashCode,
+  type IssueDecision,
+  issueDecision,
+  numberDecision,
+  phoneCodePepper,
+} from './code-rules.js';
+import type { MyPhoneDto, PhoneCallbackRequestedDto, PhoneCodeSentDto, PhoneVerifiedDto } from './phone-verification.dto.js';
+import { normalizeCameroonPhone } from './phone-number.js';
+
+/** One callback request per account a day: the team calls back « sous 24 h ». */
+const CALLBACK_WINDOW_MS = 24 * HOUR_MS;
+export const PHONE_CALLBACK_REQUESTED = 'PHONE_CALLBACK_REQUESTED';
+
+/** The sends a callback answers: WhatsApp could not carry the code to that number. */
+const CALLBACK_FAILURES: readonly PhoneDeliveryCode[] = ['NOT_ON_WHATSAPP', 'PROVIDER_UNAVAILABLE', 'PROVIDER_TIMEOUT'];
+
+/** The rows the limits count: sent, being sent, or failed in a way that may have cost a message. */
+const COUNTED: Prisma.PhoneVerificationWhereInput = {
+  OR: [{ failure: null }, { failure: { notIn: [...UNCOUNTED_FAILURES] } }],
+};
+
+const emailFirst = () =>
+  new ApiError(
+    HttpStatus.FORBIDDEN,
+    'EMAIL_NOT_CONFIRMED',
+    'Confirmez d’abord votre adresse email : le code part ensuite sur WhatsApp.',
+  );
+
+/** 429 for a refused issue, with the seconds to wait. */
+function tooMany(decision: Exclude<IssueDecision, { ok: true }>): ApiError {
+  const details = { retryAfter: Math.ceil(decision.retryAfterMs / 1000) };
+  if (decision.reason === 'hourly')
+    return new ApiError(HttpStatus.TOO_MANY_REQUESTS, 'TOO_MANY_CODES', '3 codes par heure au maximum, pour protéger votre compte.', details);
+  if (decision.reason === 'number')
+    return new ApiError(HttpStatus.TOO_MANY_REQUESTS, 'NUMBER_TOO_MANY_CODES', 'Ce numéro a reçu trop de codes : réessayez plus tard.', details);
+  return new ApiError(HttpStatus.TOO_MANY_REQUESTS, 'RESEND_TOO_SOON', 'Attendez un instant avant de redemander un code.', details);
+}
+
+const dead = () =>
+  new ApiError(HttpStatus.GONE, 'CODE_DEAD', 'Ce code ne marche plus : demandez-en un nouveau.');
+
+/**
+ * The account's phone verification (story 03-02): always the session's account. A code is
+ * 6 digits, stored as a peppered hash bound to the account and the number, valid 10 minutes,
+ * 3 tries, 3 codes an hour per account and 5 per number, « Renvoyer » after 60 s; only the
+ * account's latest sent code counts.
+ */
+@Injectable()
+export class PhoneVerificationService {
+  private readonly logger = new Logger(PhoneVerificationService.name);
+  /** Read once: production without PHONE_CODE_PEPPER refuses to start. */
+  private readonly pepper = phoneCodePepper();
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly sender: PhoneCodeSender,
+    private readonly audit: AuditService,
+  ) {}
+
+  /**
+   * Sends a new code to `typed` (normalised). The account's earlier codes die once it is sent,
+   * never before: until then the live code keeps working. 403 while the email is unconfirmed.
+   */
+  async issue(user: SessionUser, typed: string, clock?: Date): Promise<PhoneCodeSentDto> {
+    if (!user.emailVerified) throw emailFirst();
+    const phoneE164 = this.normalise(typed);
+    const code = generateCode();
+    const codeHash = hashCode(code, { pepper: this.pepper, userId: user.id, phoneE164 });
+
+    const created = await this.prisma.$transaction(async (tx) => {
+      // One issue at a time per account, then per number (always in this order: no deadlock),
+      // so neither two tabs nor two accounts pass a limit together.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`phone-verification:${user.id}`}))`;
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`phone-verification-number:${phoneE164}`}))`;
+      // Read after the locks: the account's codes are created in lock order, so « older » is « created before ».
+      const now = clock ?? new Date();
+      const hourAgo = new Date(now.getTime() - HOUR_MS);
+      const recent = await tx.phoneVerification.findMany({
+        where: { userId: user.id, createdAt: { gt: hourAgo }, ...COUNTED },
+        select: { createdAt: true, phoneE164: true },
+      });
+      const mine = issueDecision(recent, phoneE164, now);
+      if (!mine.ok) throw tooMany(mine);
+      const toNumber = await tx.phoneVerification.findMany({
+        where: { phoneE164, createdAt: { gt: hourAgo }, ...COUNTED },
+        select: { createdAt: true },
+      });
+      const shared = numberDecision(toNumber, now);
+      if (!shared.ok) throw tooMany(shared);
+      return tx.phoneVerification.create({
+        data: { userId: user.id, phoneE164, codeHash, createdAt: now, expiresAt: new Date(now.getTime() + CODE_TTL_MS) },
+        select: { id: true, createdAt: true },
+      });
+    });
+
+    let providerMessageId: string | null;
+    try {
+      ({ providerMessageId } = await this.sender.sendCode(phoneE164, code, 'fr'));
+    } catch (error) {
+      throw await this.undeliverable(created.id, error);
+    }
+
+    const sentAt = clock ?? new Date();
+    await this.prisma.$transaction([
+      this.prisma.phoneVerification.update({ where: { id: created.id }, data: { providerMessageId, sentAt } }),
+      // « Le nouveau code remplace l'ancien »: only codes created before this one, whichever
+      // send finishes last (two tabs: the older answers 410).
+      this.prisma.phoneVerification.updateMany({
+        where: { userId: user.id, createdAt: { lt: created.createdAt }, consumedAt: null, expiresAt: { gt: sentAt } },
+        data: { expiresAt: sentAt },
+      }),
+    ]);
+    return {
+      phoneMasked: maskPhone(phoneE164),
+      expiresAt: new Date(created.createdAt.getTime() + CODE_TTL_MS).toISOString(),
+      resendAfter: new Date(created.createdAt.getTime() + RESEND_AFTER_MS).toISOString(),
+    };
+  }
+
+  /**
+   * Checks `code` against the account's latest sent code (one still being sent, or whose send
+   * failed, hides nothing). Each try is counted first, by a
+   * conditional update, so no race gets more than 3 comparisons. Right → verified and spent;
+   * wrong → 422 with the tries left; dead (expired, spent, 3 tries, replaced) → 410.
+   */
+  async check(user: SessionUser, code: string, now = new Date()): Promise<PhoneVerifiedDto> {
+    const row = await this.prisma.phoneVerification.findFirst({
+      where: { userId: user.id, sentAt: { not: null } },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, phoneE164: true, codeHash: true, expiresAt: true, attempts: true, consumedAt: true },
+    });
+    if (!row || codeState(row, now) === 'dead') throw dead();
+    const right = codesMatch(code, row.codeHash, { pepper: this.pepper, userId: user.id, phoneE164: row.phoneE164 });
+    // A code a newer one replaced (another tab): « ne marche plus », not « ne correspond pas ».
+    if (!right && (await this.isReplacedCode(user.id, row.id, code, now))) throw dead();
+
+    const counted = await this.prisma.phoneVerification.updateMany({
+      where: { id: row.id, consumedAt: null, attempts: { lt: MAX_ATTEMPTS }, expiresAt: { gt: now } },
+      data: { attempts: { increment: 1 } },
+    });
+    if (counted.count !== 1) throw dead();
+
+    // The answer only after the try is counted: no race gets more than 3 answers.
+    if (!right) {
+      const { attempts } = await this.prisma.phoneVerification.findUniqueOrThrow({
+        where: { id: row.id },
+        select: { attempts: true },
+      });
+      const attemptsLeft = Math.max(0, MAX_ATTEMPTS - attempts);
+      throw new ApiError(
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        'CODE_INVALID',
+        attemptsLeft > 0
+          ? `Ce code ne correspond pas. Encore ${attemptsLeft} essai${attemptsLeft > 1 ? 's' : ''}.`
+          : 'Ce code ne correspond pas. Plus d’essai : demandez un nouveau code.',
+        { attemptsLeft },
+      );
+    }
+
+    const spent = await this.prisma.phoneVerification.updateMany({
+      where: { id: row.id, consumedAt: null },
+      data: { consumedAt: now, verifiedAt: now },
+    });
+    if (spent.count !== 1) throw dead();
+    return { phoneMasked: maskPhone(row.phoneE164), verifiedAt: now.toISOString() };
+  }
+
+  /**
+   * « Être rappelé par l'équipe »: a journal line the admin sees in the guichet (story 03-04).
+   * Only for a number this account's latest send to failed for lack of WhatsApp (or WhatsApp
+   * down) in the last 24 h, else 409 `CALLBACK_NOT_NEEDED`; 403 while the email is unconfirmed.
+   * One request a day per account: the same number again changes nothing; another number
+   * replaces it with a new line naming the old one (the journal is append-only), and says so.
+   */
+  async requestCallback(user: SessionUser, typed: string, now = new Date()): Promise<PhoneCallbackRequestedDto> {
+    if (!user.emailVerified) throw emailFirst();
+    const phoneE164 = this.normalise(typed);
+    const dayAgo = new Date(now.getTime() - CALLBACK_WINDOW_MS);
+    const lastSend = await this.prisma.phoneVerification.findFirst({
+      where: { userId: user.id, phoneE164, createdAt: { gt: dayAgo } },
+      orderBy: { createdAt: 'desc' },
+      select: { failure: true },
+    });
+    if (!CALLBACK_FAILURES.includes((lastSend?.failure ?? '') as PhoneDeliveryCode))
+      throw new ApiError(
+        HttpStatus.CONFLICT,
+        'CALLBACK_NOT_NEEDED',
+        'Le rappel sert quand WhatsApp n’a pas pu remettre le code à ce numéro.',
+      );
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`phone-callback:${user.id}`}))`;
+      const already = await tx.auditEntry.findFirst({
+        where: { action: PHONE_CALLBACK_REQUESTED, subjectType: 'User', subjectId: user.id, createdAt: { gt: dayAgo } },
+        orderBy: { createdAt: 'desc' },
+        select: { after: true },
+      });
+      const previous = (already?.after as { phone?: string } | null)?.phone;
+      if (previous === phoneE164) return { phoneMasked: maskPhone(phoneE164), replaced: false };
+      await this.audit.record(tx, {
+        actorId: user.id,
+        action: PHONE_CALLBACK_REQUESTED,
+        subjectType: 'User',
+        subjectId: user.id,
+        ...(previous && { before: { phone: previous } }),
+        after: { phone: phoneE164 },
+      });
+      return { phoneMasked: maskPhone(phoneE164), replaced: Boolean(already) };
+    });
+  }
+
+  /** The account's number verified within the last 30 days, the latest; null when none. */
+  async verifiedPhone(userId: string, now = new Date()): Promise<MyPhoneDto> {
+    const row = await this.prisma.phoneVerification.findFirst({
+      where: { userId, verifiedAt: { gt: new Date(now.getTime() - VERIFIED_FOR_MS) } },
+      orderBy: { verifiedAt: 'desc' },
+      select: { phoneE164: true, verifiedAt: true },
+    });
+    return {
+      verified: row && {
+        phone: row.phoneE164,
+        phoneMasked: maskPhone(row.phoneE164),
+        verifiedAt: row.verifiedAt!.toISOString(),
+      },
+    };
+  }
+
+  /** Inside identity's account deletion (AccountDeletionHooks): the account's codes and verifications. */
+  async forgetAccount(tx: Prisma.TransactionClient, userId: string): Promise<void> {
+    await tx.phoneVerification.deleteMany({ where: { userId } });
+  }
+
+  /** Whether `userId` verified `phoneE164` within the last 30 days. */
+  async isVerified(userId: string, phoneE164: string, now = new Date()): Promise<boolean> {
+    const found = await this.prisma.phoneVerification.count({
+      where: { userId, phoneE164, verifiedAt: { gt: new Date(now.getTime() - VERIFIED_FOR_MS) } },
+    });
+    return found > 0;
+  }
+
+  /**
+   * Whether `code` is one of the account's earlier codes of the last hour (at most a few, the
+   * hourly limit bounds them), never spent. Typing one costs no try of the live code.
+   */
+  private async isReplacedCode(userId: string, liveId: string, code: string, now: Date): Promise<boolean> {
+    const earlier = await this.prisma.phoneVerification.findMany({
+      where: { userId, id: { not: liveId }, consumedAt: null, createdAt: { gt: new Date(now.getTime() - HOUR_MS) } },
+      select: { phoneE164: true, codeHash: true },
+    });
+    return earlier.some((r) => codesMatch(code, r.codeHash, { pepper: this.pepper, userId, phoneE164: r.phoneE164 }));
+  }
+
+  private normalise(typed: string): string {
+    const phoneE164 = normalizeCameroonPhone(typed);
+    if (!phoneE164)
+      throw new ApiError(
+        HttpStatus.BAD_REQUEST,
+        'INVALID_PHONE',
+        'Entrez un numéro camerounais : 9 chiffres commençant par 6 ou 2.',
+        [{ field: 'phone', rules: ['cameroonPhone'] }],
+      );
+    return phoneE164;
+  }
+
+  /**
+   * The provider did not take the code: logged with its constant only, the row kept dead with
+   * its failure (the limits skip PROVIDER_UNAVAILABLE and PROVIDER_REFUSED; the callback reads
+   * NOT_ON_WHATSAPP and an unavailable WhatsApp), and the answer.
+   */
+  private async undeliverable(id: string, error: unknown): Promise<ApiError> {
+    const code: PhoneDeliveryCode = error instanceof PhoneDeliveryError ? error.code : 'PROVIDER_UNAVAILABLE';
+    this.logger.error('Phone code not delivered', {
+      errorCode: code,
+      ...(error instanceof PhoneDeliveryError && error.providerCode !== undefined && { code: `META_${error.providerCode}` }),
+    });
+    await this.prisma.phoneVerification.update({ where: { id }, data: { failure: code, expiresAt: new Date() } });
+
+    if (code === 'NOT_ON_WHATSAPP')
+      return new ApiError(HttpStatus.UNPROCESSABLE_ENTITY, 'PHONE_NOT_ON_WHATSAPP', 'Ce numéro n’a pas WhatsApp.');
+    if (code === 'INVALID_NUMBER')
+      return new ApiError(
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        'PHONE_REFUSED',
+        'WhatsApp refuse ce numéro : vérifiez-le ou utilisez-en un autre.',
+      );
+    return new ApiError(
+      HttpStatus.SERVICE_UNAVAILABLE,
+      'PHONE_PROVIDER_UNAVAILABLE',
+      'WhatsApp ne répond pas. Réessayez dans un instant.',
+    );
+  }
+}

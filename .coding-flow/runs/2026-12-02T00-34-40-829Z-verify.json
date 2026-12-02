@@ -1,0 +1,223 @@
+{
+  "generatedAt": "2026-12-02T00:34:40.829Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-02-whatsapp-code",
+  "provenance": {
+    "capturedAt": "2026-12-02T00:34:38.708Z",
+    "git": {
+      "commit": "43145e7cd5712c5faa7144c83cac613a35367c7b",
+      "shortCommit": "43145e7",
+      "branch": "story-03-02-whatsapp-code",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "c4d38b6d0ef0930517c86eb7c1f492ad9cc06242"
+    },
+    "pr": {
+      "number": 37,
+      "url": "https://github.com/LandryPouth/binah-shelf/pull/37"
+    },
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-03-shops/story-03-02-whatsapp-code",
+  "commandSource": "config",
+  "commandsFound": 4,
+  "commandsFingerprint": "2c53e2a5dd98a1d3310fd007b79fe22d46e3a277",
+  "coverageFloor": {
+    "high": "evidence",
+    "medium": "evidence",
+    "low": "not-required"
+  },
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "untrackedDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4",
+  "storyDigest": "c4ced66cec7e92492eb079449a63088913ec2990",
+  "environment": {
+    "node": "v22.15.1",
+    "platform": "linux",
+    "arch": "x64",
+    "lockfile": {
+      "name": "pnpm-lock.yaml",
+      "sha256": "204613e75a4ca9c43cb301d2ce1c2b0f9f383663a9f0ddd1be90dd5ebbb81749"
+    }
+  },
+  "unattended": true,
+  "commandsOk": false,
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "b2b843f822a9f9c7c35e83a95fb6c7babd788919",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "coverage": {
+    "required": false,
+    "ok": true,
+    "reason": "not evaluated (commands did not pass)",
+    "changedFiles": [],
+    "testFiles": []
+  },
+  "acceptanceCriteria": {
+    "total": 8,
+    "unchecked": [],
+    "deferred": [
+      "Given the step at 390 px and 1440 px, when rendered, then it matches the Code-whatsapp boards (input, countdown, wrong code, dead code, no WhatsApp) and on the Android emulator the code can be pasted and the keyboard is numeric. *(390 and 1440 checked with `cdt` on every state, paste and the numeric/one-time-code attributes proven in the page and in `phone-code.test.tsx`; the Android-emulator pass is deferred to the human to-do in tasks.md: the coordinator asked for the desktop `cdt` check only)*"
+    ]
+  },
+  "contraryPolicy": {
+    "strict": false,
+    "failOnContrarySignals": false,
+    "riskTerms": [
+      "auth",
+      "authorization",
+      "permission",
+      "role",
+      "admin",
+      "payment",
+      "stripe",
+      "secret",
+      "token",
+      "password",
+      "upload",
+      "migration",
+      "database",
+      "sensitive",
+      "private data",
+      "external api",
+      "webhook"
+    ],
+    "riskPaths": [
+      "**/auth/**",
+      "**/*auth.*",
+      "**/*authoriz*",
+      "**/*permission*",
+      "**/*session*",
+      "**/*rbac*",
+      "**/*acl.*",
+      "**/policies/**",
+      "**/*policy.*",
+      "**/middleware.*",
+      "**/migrations/**",
+      "**/migrate/**",
+      "**/*.sql",
+      "**/schema.prisma",
+      "**/*.schema.*",
+      "**/payments/**",
+      "**/*payment*",
+      "**/billing/**",
+      "**/*stripe*",
+      "**/*checkout*",
+      "**/*credential*",
+      "**/*secret*",
+      "**/webhooks/**",
+      "**/*webhook*"
+    ],
+    "policyGlobs": [
+      "**/.eslintrc*",
+      "**/eslint.config.*",
+      "**/.prettierrc*",
+      "**/tsconfig*.json",
+      "**/jest.config.*",
+      "**/vitest.config.*",
+      "**/.c8rc*",
+      "**/.nycrc*",
+      "**/.dependency-cruiser.*",
+      "**/.importlinter*",
+      "**/importlinter*",
+      "**/pyproject.toml",
+      "**/setup.cfg",
+      ".coding-flow/harness.json",
+      ".coding-flow/config.json"
+    ]
+  },
+  "contrary": {
+    "enforced": false,
+    "ok": true,
+    "failures": [],
+    "warnings": {
+      "deletedTests": [],
+      "openCriteria": [],
+      "assertionsRemoved": [],
+      "criteriaChanged": [],
+      "specInDiff": false,
+      "policyChanged": [],
+      "scanFindings": []
+    }
+  },
+  "scan": {
+    "base": "b2b843f822a9f9c7c35e83a95fb6c7babd788919",
+    "findings": [],
+    "suppressed": [],
+    "skipped": []
+  },
+  "ok": false,
+  "results": [
+    {
+      "command": "pnpm run typecheck",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 3315,
+      "cache": "partial",
+      "cached": 4,
+      "total": 8,
+      "stdoutTail": "\n> binah-shelf@ typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-02-whatsapp-code\n> turbo typecheck\n\n\n   • turbo 2.11.13\n   • Packages in scope: @binah/api, @binah/openapi-client, @binah/openapi-typegen, @binah/shared, @binah/typescript-config, @binah/ui, @binah/web\n   • Running typecheck in 7 packages\n   • Remote caching disabled, using shared worktree cache\n\n@binah/ui:build: cache hit, replaying logs 2c0b01a7c0b4bb28\n@binah/shared:build: cache hit, replaying logs b7b3af9956868918\n@binah/shared:typecheck: cache miss, executing d4eaf0b8517326d9\n@binah/ui:build: \n@binah/ui:build: > @binah/ui@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-06-06-my-shelf/packages/ui\n@binah/ui:build: > tsc --noEmit\n@binah/ui:build: \n@binah/shared:build: \n@binah/shared:build: > @binah/shared@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-02-whatsapp-code/packages/shared\n@binah/shared:build: > tsc --noEmit\n@binah/shared:build: \n@binah/openapi-client:typecheck: cache miss, executing d87977b8a3a198c9\n@binah/openapi-client:build: cache hit, replaying logs 58c5ab9be48b9922\n@binah/api:typecheck: cache miss, executing 339feb1b870e5301\n@binah/openapi-client:build: \n@binah/openapi-client:build: > @binah/openapi-client@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-02-whatsapp-code/packages/openapi-client\n@binah/openapi-client:build: > tsc --noEmit\n@binah/openapi-client:build: \n@binah/ui:typecheck: cache hit, replaying logs c7e176b456078ef6\n@binah/ui:typecheck: \n@binah/ui:typecheck: > @binah/ui@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-06-06-my-shelf/packages/ui\n@binah/ui:typecheck: > tsc --noEmit\n@binah/ui:typecheck: \n@binah/web:typecheck: cache miss, executing e899967c41e0b506\n@binah/api:typecheck: \n@binah/api:typecheck: > @binah/api@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-02-whatsapp-code/apps/api\n@binah/api:typecheck: > tsc --noEmit\n@binah/api:typecheck: \n@binah/shared:typecheck: \n@binah/shared:typecheck: > @binah/shared@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-02-whatsapp-code/packages/shared\n@binah/shared:typecheck: > tsc --noEmit\n@binah/shared:typecheck: \n@binah/web:typecheck: \n@binah/web:typecheck: > @binah/web@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-02-whatsapp-code/apps/web\n@binah/web:typecheck: > tsc --noEmit\n@binah/web:typecheck: \n@binah/openapi-client:typecheck: \n@binah/openapi-client:typecheck: > @binah/openapi-client@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-02-whatsapp-code/packages/openapi-client\n@binah/openapi-client:typecheck: > tsc --noEmit\n@binah/openapi-client:typecheck: \n\n Tasks:    8 successful, 8 total\nCached:    4 cached, 8 total\n  Time:    2.971s \n\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run test",
+      "exitCode": 1,
+      "ok": false,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 261336,
+      "cache": "partial",
+      "cached": 4,
+      "total": 8,
+      "stdoutTail": "-1\"\n@binah/web:test: >\n@binah/web:test:   Regardez····\n@binah/web:test:   <br />\n@binah/web:test:   <em>\n@binah/web:test:     votre boîte mail.\n@binah/web:test:   </em>\n@binah/web:test: </h1>\u001b[31m\n@binah/web:test: Received element with focus:\n@binah/web:test:   \u001b[31m<body>\n@binah/web:test:   <div>\n@binah/web:test:     <section\n@binah/web:test:       class=\"rounded-sheet bg-paper/82 px-[22px] pt-[26px] pb-7 shadow-glass backdrop-blur-[20px] backdrop-saturate-[1.6] desktop:p-[34px]\"\n@binah/web:test:       data-slot=\"account-email\"\n@binah/web:test:     >\n@binah/web:test:       <h1\n@binah/web:test:         class=\"font-serif text-[46px] leading-[0.98] font-normal tracking-[-0.012em] text-balance text-ink focus:outline-none\"\n@binah/web:test:         tabindex=\"-1\"\n@binah/web:test:       >\n@binah/web:test:         Regardez··········\n@binah/web:test:         <br />\n@binah/web:test:         <em>\n@binah/web:test:           votre boîte mail.\n@binah/web:test:         </em>\n@binah/web:test:       </h1>\n@binah/web:test:       <div\n@binah/web:test:         class=\"mt-6\"\n@binah/web:test:       >\n@binah/web:test:         <output\n@binah/web:test:           class=\"block text-[15px] leading-relaxed text-ink-2\"\n@binah/web:test:         >\n@binah/web:test:           Si un compte existe pour cette adresse, un lien vient de partir. Il est valable 30 minutes.\n@binah/web:test:         </output>\n@binah/web:test:         <p\n@binah/web:test:           class=\"mt-6 border-t border-line pt-5 text-center text-[14px] text-ink-2\"\n@binah/web:test:         >\n@binah/web:test:           <a\n@binah/web:test:             class=\"text-accent-strong underline underline-offset-2\"\n@binah/web:test:             href=\"/login\"\n@binah/web:test:           >\n@binah/web:test:             Retour à la connexion\n@binah/web:test:           </a>\n@binah/web:test:         </p>\n@binah/web:test:       </div>\n@binah/web:test:     </section>\n@binah/web:test:   </div>\n@binah/web:test: </body>\u001b[31m\u001b[39m\n@binah/web:test: \u001b[36m \u001b[2m❯\u001b[22m __tests__/account-emails.test.tsx:\u001b[2m52:55\u001b[22m\u001b[39m\n@binah/web:test:     \u001b[90m 50|\u001b[39m     \u001b[34mexpect\u001b[39m(\u001b[34msentBody\u001b[39m())\u001b[33m.\u001b[39m\u001b[34mtoEqual\u001b[39m({ email\u001b[33m:\u001b[39m \u001b[32m\"aicha@example.com\"\u001b[39m })\u001b[33m;\u001b[39m\n@binah/web:test:     \u001b[90m 51|\u001b[39m     // The form is gone: focus moves to the new title, which screen re…\n@binah/web:test:     \u001b[90m 52|\u001b[39m     \u001b[34mexpect\u001b[39m(screen\u001b[33m.\u001b[39m\u001b[34mgetByRole\u001b[39m(\u001b[32m\"heading\"\u001b[39m\u001b[33m,\u001b[39m { level\u001b[33m:\u001b[39m \u001b[34m1\u001b[39m }))\u001b[33m.\u001b[39m\u001b[34mtoHaveFocus\u001b[39m()\u001b[33m;\u001b[39m\n@binah/web:test:     \u001b[90m   |\u001b[39m                                                       \u001b[31m^\u001b[39m\n@binah/web:test:     \u001b[90m 53|\u001b[39m   })\u001b[33m;\u001b[39m\n@binah/web:test:     \u001b[90m 54|\u001b[39m\n@binah/web:test: \n@binah/web:test: \u001b[31m\u001b[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯\u001b[22m\u001b[39m\n@binah/web:test: \n@binah/web:test: \n@binah/web:test: \u001b[2m Test Files \u001b[22m \u001b[1m\u001b[31m1 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m36 passed\u001b[39m\u001b[22m\u001b[90m (37)\u001b[39m\n@binah/web:test: \u001b[2m      Tests \u001b[22m \u001b[1m\u001b[31m1 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m458 passed\u001b[39m\u001b[22m\u001b[90m (459)\u001b[39m\n@binah/web:test: \u001b[2m   Start at \u001b[22m 01:33:45\n@binah/web:test: \u001b[2m   Duration \u001b[22m 43.85s\u001b[2m (tests 50%, environment 26%, import 14%, setup 8%, transform 2%, worker 1%)\u001b[22m\n@binah/web:test: \n@binah/web:test: \u001b[2mEnvironment \u001b[22m \u001b[33mjsdom was created 37 times\u001b[39m\u001b[2m · 31.48s total, 26% of tracked time\u001b[22m\n@binah/web:test: \u001b[2m            \u001b[22m \u001b[2mcreate it once per worker with \u001b[22m\u001b[33mpool: 'vmThreads'\u001b[39m\u001b[2m (keeps per-file isolation) or \u001b[22m\u001b[33misolate: false\u001b[39m\u001b[2m (shares it across files)\u001b[22m\n@binah/web:test: \u001b[2m            \u001b[22m \u001b[2mlearn more: https://vitest.dev/guide/improving-performance#test-environments\u001b[22m\n@binah/web:test: \n@binah/web:test:  ELIFECYCLE  Test failed. See above for more details.\n\n Tasks:    7 successful, 8 total\nCached:    4 cached, 8 total\n  Time:    4m20.924s \nFailed:    @binah/web#test\n\n ELIFECYCLE  Test failed. See above for more details.\n",
+      "stderrTail": "@binah/web#test:  ERROR  command (/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-02-whatsapp-code/apps/web) /home/landry_pouth/.local/share/pnpm/pnpm run test exited (1)\n ERROR  run failed: command  exited (1)\n",
+      "failureLines": [
+        "@binah/web:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m not found state\u001b[33m 326\u001b[2mms\u001b[22m\u001b[39m",
+        "@binah/web:test: \u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\u001b[1m\u001b[41m Failed Tests 1 \u001b[49m\u001b[22m\u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m",
+        "@binah/web:test: \u001b[41m\u001b[1m FAIL \u001b[22m\u001b[49m __tests__/account-emails.test.tsx\u001b[2m > \u001b[22m/forgot-password\u001b[2m > \u001b[22msends the address and answers the same « regardez votre boîte mail » for any of them",
+        "@binah/web:test: \u001b[31m\u001b[1mError\u001b[22m: \u001b[2mexpect(\u001b[22m\u001b[31melement\u001b[31m\u001b[2m).toHaveFocus()\u001b[22m",
+        "@binah/web:test: Expected element with focus:",
+        "@binah/web:test: \u001b[2m Test Files \u001b[22m \u001b[1m\u001b[31m1 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m36 passed\u001b[39m\u001b[22m\u001b[90m (37)\u001b[39m",
+        "@binah/web:test: \u001b[2m      Tests \u001b[22m \u001b[1m\u001b[31m1 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m458 passed\u001b[39m\u001b[22m\u001b[90m (459)\u001b[39m",
+        "@binah/web:test:  ELIFECYCLE  Test failed. See above for more details.",
+        "Failed:    @binah/web#test",
+        "ELIFECYCLE  Test failed. See above for more details.",
+        "@binah/web#test:  ERROR  command (/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-02-whatsapp-code/apps/web) /home/landry_pouth/.local/share/pnpm/pnpm run test exited (1)",
+        "ERROR  run failed: command  exited (1)"
+      ]
+    },
+    {
+      "command": "pnpm run lint",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 6355,
+      "cache": "partial",
+      "cached": 4,
+      "total": 8,
+      "stdoutTail": ":build: \n@binah/openapi-client:build: \n@binah/openapi-client:build: > @binah/openapi-client@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-02-whatsapp-code/packages/openapi-client\n@binah/openapi-client:build: > tsc --noEmit\n@binah/openapi-client:build: \n@binah/shared:lint: cache miss, executing d83eb6aa6c537376\n@binah/shared:build: \n@binah/shared:build: > @binah/shared@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-02-whatsapp-code/packages/shared\n@binah/shared:build: > tsc --noEmit\n@binah/shared:build: \n@binah/web:lint: cache miss, executing a54052de697cdc53\n@binah/api:lint: cache miss, executing 6a0992752589a577\n@binah/api:lint: \n@binah/api:lint: > @binah/api@0.0.1 lint /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-02-whatsapp-code/apps/api\n@binah/api:lint: > oxlint --type-aware src/ test/\n@binah/api:lint: \n@binah/openapi-client:lint: \n@binah/openapi-client:lint: > @binah/openapi-client@0.0.0 lint /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-02-whatsapp-code/packages/openapi-client\n@binah/openapi-client:lint: > oxlint --type-aware src\n@binah/openapi-client:lint: \n@binah/web:lint: \n@binah/web:lint: > @binah/web@0.0.1 lint /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-02-whatsapp-code/apps/web\n@binah/web:lint: > oxlint --type-aware .\n@binah/web:lint: \n@binah/shared:lint: \n@binah/shared:lint: > @binah/shared@0.0.0 lint /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-02-whatsapp-code/packages/shared\n@binah/shared:lint: > oxlint --type-aware src\n@binah/shared:lint: \n@binah/openapi-client:lint: Found 0 warnings and 0 errors.\n@binah/openapi-client:lint: Finished in 667ms on 2 files with 111 rules using 8 threads.\n@binah/shared:lint: Found 0 warnings and 0 errors.\n@binah/shared:lint: Finished in 670ms on 13 files with 111 rules using 8 threads.\n@binah/api:lint: \n@binah/api:lint:   ! unicorn(no-useless-spread): `Promise.allSettled` accepts an iterable, so it's unnecessary to convert the iterable to an array.\n@binah/api:lint:      ,-[src/identity/account-emails.service.ts:203:57]\n@binah/api:lint:  202 |   async idle(): Promise<void> {\n@binah/api:lint:  203 |     while (this.pending.size) await Promise.allSettled([...this.pending]);\n@binah/api:lint:      :                                                         ^^^\n@binah/api:lint:  204 |   }\n@binah/api:lint:      `----\n@binah/api:lint:   help: Consider removing the spread operator.\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/identity/password-reset.e2e-spec.ts:348:12]\n@binah/api:lint:  347 |     const statuses = (await Promise.all([reset(token, 'premier8'), reset(token, 'second88')])).map((r) => r.status);\n@binah/api:lint:  348 |     expect(statuses.sort()).toEqual([204, 400]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^\n@binah/api:lint:  349 |   });\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint: Found 2 warnings and 0 errors.\n@binah/api:lint: Finished in 1.9s on 175 files with 111 rules using 8 threads.\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-misused-spread): Using the spread operator on class instances will lose their class prototype.\n@binah/web:lint:      ,-[__tests__/home.test.tsx:495:50]\n@binah/web:lint:  494 |       const original = window.matchMedia;\n@binah/web:lint:  495 |       window.matchMedia = ((query: string) => ({ ...original(query), matches: query.includes(\"reduce\") })) as typeof window.matchMedia;\n@binah/web:lint:      :                                                  ^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  496 |       try {\n@binah/web:lint:      `----\n@binah/web:lint: \n@binah/web:lint: Found 1 warning and 0 errors.\n@binah/web:lint: Finished in 1.9s on 181 files with 171 rules using 8 threads.\n\n Tasks:    8 successful, 8 total\nCached:    4 cached, 8 total\n  Time:    2.587s \n\napi:check: no breaking change, openapi.json and client types up to date\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint:deps",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 2333,
+      "cache": "unknown",
+      "stdoutTail": "\n> binah-shelf@ lint:deps /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-02-whatsapp-code\n> depcruise apps packages --config .dependency-cruiser.cjs\n\n\n✔ no dependency violations found (646 modules, 2072 dependencies cruised)\n\n",
+      "stderrTail": ""
+    }
+  ]
+}

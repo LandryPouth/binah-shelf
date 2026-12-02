@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { PhoneVerificationModule } from '../phone-verification/public/index.js';
 import { PublicStoresController } from './public-stores.controller.js';
 import { PublicStoresService } from './public-stores.service.js';
 import { ShopApplicationController } from './shop-application.controller.js';
@@ -9,6 +10,7 @@ import { ShopApplicationService } from './shop-application.service.js';
  * `ShopReviewModule` (shops/public), imported by `AdminModule`.
  */
 @Module({
+  imports: [PhoneVerificationModule],
   controllers: [ShopApplicationController, PublicStoresController],
   providers: [ShopApplicationService, PublicStoresService],
 })

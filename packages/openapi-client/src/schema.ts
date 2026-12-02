@@ -432,6 +432,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/phone-verifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PhoneVerificationController_mine"];
+        put?: never;
+        post: operations["PhoneVerificationController_request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/phone-verifications/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PhoneVerificationController_check"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/phone-verifications/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PhoneVerificationController_callback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/shop-application": {
         parameters: {
             query?: never;
@@ -982,6 +1030,58 @@ export interface components {
             kept: boolean;
         };
         NoFieldsDto: Record<string, never>;
+        VerifiedPhoneDto: {
+            /**
+             * @description E.164, sent with the application.
+             * @example +237699124021
+             */
+            phone: string;
+            /** @example +237 6•• •• •• 21 */
+            phoneMasked: string;
+            /** Format: date-time */
+            verifiedAt: string;
+        };
+        MyPhoneDto: {
+            verified: components["schemas"]["VerifiedPhoneDto"] | null;
+        };
+        RequestPhoneCodeDto: {
+            /** @example 6 99 12 40 21 */
+            phone: string;
+        };
+        PhoneCodeSentDto: {
+            /** @example +237 6•• •• •• 21 */
+            phoneMasked: string;
+            /**
+             * Format: date-time
+             * @description The code dies at this time (10 minutes).
+             */
+            expiresAt: string;
+            /**
+             * Format: date-time
+             * @description « Renvoyer » to this number is allowed from this time (60 s).
+             */
+            resendAfter: string;
+        };
+        CheckPhoneCodeDto: {
+            /** @example 471905 */
+            code: string;
+        };
+        PhoneVerifiedDto: {
+            /** @example +237 6•• •• •• 21 */
+            phoneMasked: string;
+            /** Format: date-time */
+            verifiedAt: string;
+        };
+        PhoneCallbackDto: {
+            /** @example 6 99 12 40 21 */
+            phone: string;
+        };
+        PhoneCallbackRequestedDto: {
+            /** @example +237 6•• •• 00 00 */
+            phoneMasked: string;
+            /** @description true when it replaced the request of another number made the same day */
+            replaced: boolean;
+        };
         /** @enum {string} */
         StoreStatus: "DRAFT" | "PENDING" | "APPROVED" | "REFUSED" | "CHANGES_REQUESTED";
         ShopApplicationDto: {
@@ -1009,6 +1109,11 @@ export interface components {
             city: components["schemas"]["City"];
             /** @example Bastos */
             district: string;
+            /**
+             * @description The shop’s contact number (Cameroon), verified by a WhatsApp code first (POST /v1/phone-verifications). Never public.
+             * @example 6 99 12 40 21
+             */
+            phone: string;
         };
         /** @enum {string} */
         StoreSpeciality: "LITTERATURE_AFRICAINE" | "JEUNESSE" | "NEUF" | "OCCASION" | "SCOLAIRE" | "BD_MANGAS" | "UNIVERSITAIRE" | "ANGLAIS";
@@ -2254,6 +2359,251 @@ export interface operations {
             };
         };
     };
+    PhoneVerificationController_mine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The number this account verified within 30 days, or null */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyPhoneDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    PhoneVerificationController_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestPhoneCodeDto"];
+            };
+        };
+        responses: {
+            /** @description Sent on WhatsApp; earlier codes of the account die */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhoneCodeSentDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED; INVALID_PHONE (Cameroon only) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description EMAIL_NOT_CONFIRMED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description PHONE_NOT_ON_WHATSAPP; PHONE_REFUSED (WhatsApp refuses the number) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description TOO_MANY_CODES (3 an hour per account), NUMBER_TOO_MANY_CODES (5 an hour per number) or RESEND_TOO_SOON (60 s), with details.retryAfter in seconds; RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description PHONE_PROVIDER_UNAVAILABLE: not counted, unless WhatsApp timed out (the code may have arrived) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    PhoneVerificationController_check: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckPhoneCodeDto"];
+            };
+        };
+        responses: {
+            /** @description The right code: the number is verified */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhoneVerifiedDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: not six digits (no try counted) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description CODE_DEAD: expired, spent, 3 wrong tries or replaced */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description CODE_INVALID, with details.attemptsLeft */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    PhoneVerificationController_callback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhoneCallbackDto"];
+            };
+        };
+        responses: {
+            /** @description Recorded for the team, one number a day per account (replaced: another number earlier that day): « L’équipe vous rappelle sous 24 h. » */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhoneCallbackRequestedDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED; INVALID_PHONE */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description EMAIL_NOT_CONFIRMED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description CALLBACK_NOT_NEEDED: no failed WhatsApp send to this number in 24 h */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
     ShopApplicationController_find: {
         parameters: {
             query?: never;
@@ -2313,7 +2663,7 @@ export interface operations {
                     "application/json": components["schemas"]["ShopApplicationDto"];
                 };
             };
-            /** @description VALIDATION_FAILED; INVALID_SHOP_TEXT (a control or format character in name or district); INVALID_SHOP_NAME (no Latin letter or digit) */
+            /** @description VALIDATION_FAILED; INVALID_SHOP_TEXT (a control or format character in name or district); INVALID_SHOP_NAME (no Latin letter or digit); INVALID_PHONE (Cameroon only) */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -2340,7 +2690,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description APPLICATION_EXISTS: one shop per account */
+            /** @description APPLICATION_EXISTS: one shop per account; PHONE_NOT_VERIFIED: verify the number by WhatsApp code first; PHONE_IN_USE: an approved shop of another account has it */
             409: {
                 headers: {
                     [name: string]: unknown;

@@ -12,6 +12,7 @@ trustedHops();
 import { HealthModule } from './health/health.module.js';
 import { IdentityModule } from './identity/identity.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { PhoneVerificationModule } from './phone-verification/public/index.js';
 import { SellerModule } from './seller/seller.module.js';
 import { ShelfModule } from './shelf/shelf.module.js';
 import { ShopsModule } from './shops/shops.module.js';
@@ -35,6 +36,7 @@ import { ShopsModule } from './shops/shops.module.js';
     CatalogModule,
     IdentityModule,
     ShelfModule,
+    PhoneVerificationModule,
     ShopsModule,
     SellerModule,
     AdminModule,
