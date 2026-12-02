@@ -1,5 +1,5 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { AuditService } from '../audit/public/index.js';
+import { AuditService, SYSTEM_ACTOR_ID } from '../audit/public/index.js';
 import { ApiError } from '../common/errors/api-error.js';
 import { Prisma, type StoreStatus } from '../generated/prisma/client.js';
 import type { SessionUser } from '../identity/public/index.js';
@@ -45,6 +45,9 @@ export const toApplicationDto = (row: ApplicationRow): ShopApplicationDto => ({
   reviewedAt: row.reviewedAt?.toISOString() ?? null,
   updatedAt: row.updatedAt.toISOString(),
 });
+
+/** The reason of the platform's refusal when the owner deletes their account (story 03-04). */
+const OWNER_DELETED = 'Compte supprimé';
 
 /** The statuses in which the owner may still change the application (story 03-03). */
 const EDITABLE: StoreStatus[] = ['DRAFT', 'CHANGES_REQUESTED'];
@@ -269,6 +272,37 @@ export class ShopApplicationService {
       });
       return toApplicationDto(row);
     });
+  }
+
+  /**
+   * Inside identity's account deletion (AccountDeletionHooks): an application not approved is
+   * refused by the platform (reason « Compte supprimé », a journal line naming no admin, no email
+   * since the address is gone) and its number and address are cleared; it leaves the queue.
+   * An approved shop stays as it is: what it becomes is not story 03-04's (décidé par l'humain le
+   * 02/12). The owner's other fields are their shop's public words, kept for the history.
+   */
+  async forgetOwner(tx: Prisma.TransactionClient, userId: string): Promise<void> {
+    const shop = await tx.store.findUnique({ where: { ownerId: userId }, select: { id: true, status: true } });
+    if (!shop || shop.status === 'APPROVED') return;
+    const refusing = shop.status !== 'REFUSED';
+    await tx.store.update({
+      where: { id: shop.id },
+      data: {
+        phone: null,
+        address: null,
+        ...(refusing && { status: 'REFUSED', reviewNote: OWNER_DELETED, reviewedAt: new Date(), reviewedById: null }),
+      },
+    });
+    if (refusing)
+      await this.audit.record(tx, {
+        actorId: SYSTEM_ACTOR_ID,
+        action: 'SHOP_REFUSED',
+        subjectType: 'Store',
+        subjectId: shop.id,
+        reason: OWNER_DELETED,
+        before: { status: shop.status },
+        after: { status: 'REFUSED' },
+      });
   }
 
 /** The typed number as E.164, once this account verified it and no other approved shop has it. */

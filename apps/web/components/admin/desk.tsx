@@ -6,9 +6,9 @@ import { Button } from "@binah/ui/components/button";
 import { EmptyState } from "@binah/ui/components/states";
 import { ToggleGroup, ToggleGroupItem } from "@binah/ui/components/toggle-group";
 import { cn } from "@binah/ui/lib/utils";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { markCallbackDone } from "@/lib/admin-shops";
 import { ApplicationDetail } from "./application-detail";
@@ -42,41 +42,70 @@ function useWait(now: number) {
  * The guichet's queue (story 03-04, boards Admin-guichet and Admin-guichet-mobile): the chips
  * « Tout · N » and « Boutiques · N », then one row per shop waiting (oldest first) and per
  * callback requested. « Vérifier » opens the application's detail, where the admin decides.
- * `now` comes from the server, so the waits read the same on both sides of hydration.
+ * The filter is the URL's `?kind=shops`, so the bar's « Boutiques », the chips and the list
+ * always agree (review P2-2). `now` comes from the server, so the waits read the same on both
+ * sides of hydration.
  */
 export function Desk({
   shops,
   callbacks,
   now,
-  initialFilter,
   cityNames,
 }: {
   shops: QueuedShop[];
   callbacks: CallbackRequest[];
   now: string;
-  initialFilter: DeskFilter;
   cityNames: Record<string, string>;
 }) {
   const t = useTranslations("adminDesk");
-  const [filter, setFilter] = useState<DeskFilter>(initialFilter);
+  const router = useRouter();
+  const pathname = usePathname();
+  const filter: DeskFilter = useSearchParams().get("kind") === "shops" ? "shops" : "all";
   const [openId, setOpenId] = useState<string | null>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const focusNext = useRef<HTMLElement | null>(null);
   const wait = useWait(Date.parse(now));
   const total = shops.length + callbacks.length;
   const open = shops.find((shop) => shop.id === openId) ?? null;
+  const listed = rows(shops, filter === "all" ? callbacks : []);
+
+  // The detail is gone (closed or decided): focus goes where `focusNext` says, never to <body>.
+  useEffect(() => {
+    if (openId !== null || !focusNext.current) return;
+    focusNext.current.focus();
+    focusNext.current = null;
+  }, [openId]);
+
+  function openDetail(id: string, button: HTMLElement) {
+    opener.current = button;
+    setOpenId(id);
+  }
+
+  /** Closed without a decision: back to the row's button. */
+  function closeDetail() {
+    focusNext.current = opener.current?.isConnected ? opener.current : document.getElementById("desk-title");
+    setOpenId(null);
+  }
+
+  /** Decided (or decided elsewhere): the row leaves; focus goes to the next row's button, else the heading. */
+  function decided() {
+    const next = opener.current?.closest("li")?.nextElementSibling?.querySelector<HTMLElement>("a, button");
+    focusNext.current = next ?? document.getElementById("desk-title");
+    setOpenId(null);
+    router.refresh();
+  }
+
+  function choose(value: string) {
+    if (!value) return;
+    router.replace(value === "shops" ? `${pathname}?kind=shops` : pathname, { scroll: false });
+  }
 
   if (total === 0)
     return <EmptyState level={2} label={t("empty.label")} title={t("empty.title")} description={t("empty.description")} />;
 
   return (
     <>
-      <ToggleGroup
-        type="single"
-        value={filter}
-        onValueChange={(value) => value && setFilter(value as DeskFilter)}
-        spacing={2}
-        aria-label={t("filters.label")}
-        className="mb-3.5 flex-wrap"
-      >
+      <ToggleGroup type="single" value={filter} onValueChange={choose} spacing={2} aria-label={t("filters.label")} className="mb-3.5 flex-wrap">
         <ToggleGroupItem value="all" variant="outline" className={chipClass}>
           {t("filters.all", { count: total })}
         </ToggleGroupItem>
@@ -84,16 +113,20 @@ export function Desk({
           {t("filters.shops", { count: shops.length })}
         </ToggleGroupItem>
       </ToggleGroup>
-      <ul id="queue" className="border-t-2 border-ink">
-        {rows(shops, filter === "all" ? callbacks : []).map((row) =>
-          row.kind === "shop" ? (
-            <ShopRow key={row.shop.id} shop={row.shop} wait={wait(row.shop.submittedAt)} onOpen={() => setOpenId(row.shop.id)} />
-          ) : (
-            <CallbackRow key={row.callback.id} callback={row.callback} wait={wait(row.callback.requestedAt)} />
-          ),
-        )}
-      </ul>
-      {open ? <ApplicationDetail key={open.id} shop={open} cityNames={cityNames} onClose={() => setOpenId(null)} /> : null}
+      {listed.length === 0 ? (
+        <EmptyState level={2} label={t("empty.shops.label")} title={t("empty.shops.title")} description={t("empty.shops.description")} />
+      ) : (
+        <ul id="queue" className="border-t-2 border-ink">
+          {listed.map((row) =>
+            row.kind === "shop" ? (
+              <ShopRow key={row.shop.id} shop={row.shop} wait={wait(row.shop.submittedAt)} onOpen={(button) => openDetail(row.shop.id, button)} />
+            ) : (
+              <CallbackRow key={row.callback.id} callback={row.callback} wait={wait(row.callback.requestedAt)} />
+            ),
+          )}
+        </ul>
+      )}
+      {open ? <ApplicationDetail key={open.id} shop={open} cityNames={cityNames} onClose={closeDetail} onDecided={decided} /> : null}
     </>
   );
 }
@@ -119,7 +152,7 @@ function KindAndWait({ kind, wait, className }: { kind: string; wait: Wait; clas
 }
 
 /** A shop waiting: its name and district, its kind, the checks line; « Vérifier » (or « Voir » on one's own). */
-function ShopRow({ shop, wait, onOpen }: { shop: QueuedShop; wait: Wait; onOpen: () => void }) {
+function ShopRow({ shop, wait, onOpen }: { shop: QueuedShop; wait: Wait; onOpen: (button: HTMLElement) => void }) {
   const t = useTranslations("adminDesk.row");
   const checks = [
     ...(shop.phoneVerified ? [t("phoneVerified")] : []),
@@ -143,7 +176,7 @@ function ShopRow({ shop, wait, onOpen }: { shop: QueuedShop; wait: Wait; onOpen:
           variant={shop.ownedByYou ? "outline" : "ink"}
           className={actionClass}
           aria-label={shop.ownedByYou ? t("viewNamed", { name: shop.name }) : t("verifyNamed", { name: shop.name })}
-          onClick={onOpen}
+          onClick={(event) => onOpen(event.currentTarget)}
         >
           {shop.ownedByYou ? t("view") : t("verify")}
         </Button>

@@ -1,10 +1,11 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
-import { type AuditLine, AuditService } from '../audit/public/index.js';
+import { type AuditLine, AuditService, SYSTEM_ACTOR_ID } from '../audit/public/index.js';
 import { ApiError } from '../common/errors/api-error.js';
 import { MailDeliveryError, MailSender } from '../common/mail/mail-sender.js';
 import { composeMail } from '../common/mail/templates.js';
 import { Prisma, type StoreActivityType, type StoreStatus } from '../generated/prisma/client.js';
 import { RoleGrants, type SessionUser } from '../identity/public/index.js';
+import { VerifiedPhones } from '../phone-verification/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { APPLICATION_COLUMNS, toApplicationDto } from './shop-application.service.js';
 import { type MailedDecision, shopDecisionMail } from './shop-decision-mail.js';
@@ -46,6 +47,11 @@ const DECISION_ACTIONS: Record<string, ShopDecision> = {
   SHOP_CHANGES_REQUESTED: ShopDecision.CHANGES_REQUESTED,
   SHOP_REOPENED: ShopDecision.REOPENED,
 };
+/** The journal's codes of a tick, as the history names them. */
+const CHECK_HISTORY: Record<string, ShopDecision> = {
+  SHOP_CHECK_SEEN: ShopDecision.CHECK_SEEN,
+  SHOP_CHECK_CLEARED: ShopDecision.CHECK_CLEARED,
+};
 /** A tick is a journal line (story 03-04, Decisions): what was seen, by whom and when, no column. */
 const CHECK_SEEN = 'SHOP_CHECK_SEEN';
 const CHECK_CLEARED = 'SHOP_CHECK_CLEARED';
@@ -84,12 +90,20 @@ function toDto({ owner, ...row }: ReviewedRow): Fields<ReviewedShopDto> {
   };
 }
 
-/** Each check's last line, folded oldest first: seen with who and when, or cleared. */
-function foldChecks(lines: AuditLine[]): Map<string, Map<ShopCheck, AuditLine | null>> {
+const checkOf = (line: AuditLine) => (line.after as { check?: ShopCheck } | null)?.check ?? null;
+
+/**
+ * Each check's last line of the current round, folded oldest first: seen with who and when, or
+ * cleared. A round starts at the application's last send (`sentAt` per shop): the ticks of an
+ * earlier round, before a change request or a refusal, no longer count; the history keeps them
+ * (décidé par l'humain le 02/12). A tick needs PENDING, so it always follows its round's send.
+ */
+function foldChecks(lines: AuditLine[], sentAt: Map<string, Date | null>): Map<string, Map<ShopCheck, AuditLine | null>> {
   const bySubject = new Map<string, Map<ShopCheck, AuditLine | null>>();
   for (const line of lines) {
-    const check = (line.after as { check?: ShopCheck } | null)?.check;
-    if (!check) continue;
+    const check = checkOf(line);
+    const since = sentAt.get(line.subjectId);
+    if (!check || (since && line.createdAt < since)) continue;
     const checks = bySubject.get(line.subjectId) ?? new Map<ShopCheck, AuditLine | null>();
     checks.set(check, line.action === CHECK_SEEN ? line : null);
     bySubject.set(line.subjectId, checks);
@@ -115,6 +129,7 @@ export class ShopReviewService {
     private readonly roles: RoleGrants,
     private readonly audit: AuditService,
     private readonly mail: MailSender,
+    private readonly phones: VerifiedPhones,
   ) {}
 
   /**
@@ -129,7 +144,11 @@ export class ShopReviewService {
       take: SHOP_QUEUE_MAX,
       select: { ...REVIEWED_COLUMNS, activityType: true, phone: true, ownerId: true, owner: { select: { name: true, deletedAt: true } } },
     });
-    const checks = foldChecks(await this.audit.history('Store', rows.map((r) => r.id), CHECK_ACTIONS));
+    const checks = foldChecks(
+      await this.audit.history('Store', rows.map((r) => r.id), CHECK_ACTIONS),
+      new Map(rows.map((r) => [r.id, r.submittedAt])),
+    );
+    const verified = await this.phones.of(rows.flatMap((r) => (r.phone && r.ownerId ? [{ userId: r.ownerId, phone: r.phone }] : [])));
     return rows.map(({ activityType, phone, ownerId, owner, ...row }) => {
       const deleted = Boolean(owner?.deletedAt);
       const seen = checks.get(row.id);
@@ -137,8 +156,7 @@ export class ShopReviewService {
         ...toDto({ ...row, owner: { name: deleted ? '' : (owner?.name ?? '') } }),
         activityType,
         checks: checksFor(activityType).map((check) => ({ check, seen: Boolean(seen?.get(check)) })),
-        // Sent only with a number its owner verified by WhatsApp code (story 03-02).
-        phoneVerified: Boolean(phone),
+        phoneVerified: Boolean(phone && ownerId && verified.has(VerifiedPhones.key({ userId: ownerId, phone }))),
         ownedByYou: ownerId === admin.id,
         ownerDeleted: deleted,
       };
@@ -162,12 +180,14 @@ export class ShopReviewService {
     const decisions = lines.filter((line) => line.action in DECISION_ACTIONS);
     const names = await this.names(lines.map((line) => line.actorId));
     const deleted = Boolean(owner?.deletedAt);
-    const history: ShopDecisionDto[] = decisions.map((line) => ({
-      decision: DECISION_ACTIONS[line.action]!,
+    const history: ShopDecisionDto[] = lines.map((line) => ({
+      decision: DECISION_ACTIONS[line.action] ?? CHECK_HISTORY[line.action]!,
       at: line.createdAt.toISOString(),
-      by: names.get(line.actorId) ?? '',
+      by: line.actorId === SYSTEM_ACTOR_ID ? null : (names.get(line.actorId) ?? ''),
       reason: line.reason,
+      check: checkOf(line),
     }));
+    const verified = phone && ownerId ? await this.phones.of([{ userId: ownerId, phone }]) : new Set<string>();
     // Sent again after a change request or reopened after a refusal: the note kept by 03-03.
     const lastNoted = [...decisions].reverse().find((line) => line.action === 'SHOP_REFUSED' || line.action === 'SHOP_CHANGES_REQUESTED');
     const previousNote =
@@ -179,7 +199,8 @@ export class ShopReviewService {
       owner: { name: deleted ? '' : (owner?.name ?? ''), email: deleted ? null : (owner?.email ?? null), deleted },
       phone,
       ownedByYou: ownerId === admin.id,
-      checks: this.checkDtos(application.activityType, foldChecks(lines).get(id), names),
+      phoneVerified: verified.size > 0,
+      checks: this.checkDtos(application.activityType, foldChecks(lines, new Map([[id, application.submittedAt]])).get(id), names),
       history,
       previousNote,
     };
@@ -192,7 +213,7 @@ export class ShopReviewService {
    * is conditional, so of two approvals at once one wins and the other gets 409 `NOT_PENDING`.
    * One approved shop per number (story 03-02): 409 `PHONE_IN_USE` when another approved shop has
    * its number, nothing changed; the index Store_phone_approved_key settles two approvals at once.
-   * The owner is emailed after the commit; a failed email never undoes it.
+   * The owner is emailed after the commit, without awaiting it; a failed email never undoes it.
    */
   async approve(id: string, admin: SessionUser, note: string | null = null): Promise<ReviewedShopDto> {
     let decided: { shop: ReviewedShopDto; email: string | null };
@@ -202,7 +223,7 @@ export class ShopReviewService {
       if (isPhoneClash(error)) throw phoneInUse();
       throw error;
     }
-    await this.tell(decided.email, decided.shop, { to: 'APPROVED', action: 'SHOP_APPROVED', mailed: 'APPROVED', note: note || null });
+    this.tell(decided.email, decided.shop, { to: 'APPROVED', action: 'SHOP_APPROVED', mailed: 'APPROVED', note: note || null });
     return decided.shop;
   }
 
@@ -228,15 +249,17 @@ export class ShopReviewService {
    * Two ticks at once are serialised on the shop's row.
    */
   async setCheck(id: string, admin: SessionUser, check: ShopCheck, seen: boolean): Promise<ShopCheckDto[]> {
-    const { activityType, lines } = await this.prisma.$transaction(async (tx) => {
-      const [shop] = await tx.$queryRaw<{ ownerId: string | null; status: StoreStatus; activityType: StoreActivityType | null }[]>`
-        SELECT "ownerId", "status", "activityType" FROM "Store" WHERE id = ${id}::uuid FOR UPDATE`;
+    const { activityType, sentAt, lines } = await this.prisma.$transaction(async (tx) => {
+      const [shop] = await tx.$queryRaw<
+        { ownerId: string | null; status: StoreStatus; activityType: StoreActivityType | null; submittedAt: Date | null }[]
+      >`SELECT "ownerId", "status", "activityType", "submittedAt" FROM "Store" WHERE id = ${id}::uuid FOR UPDATE`;
       if (!shop?.ownerId) throw notFound();
       if (shop.ownerId === admin.id) throw ownApplication();
       if (shop.status !== 'PENDING') throw notPending();
       if (!checksFor(shop.activityType).includes(check))
         throw new ApiError(HttpStatus.BAD_REQUEST, 'CHECK_NOT_APPLICABLE', 'Cette vérification ne concerne pas ce type de boutique.');
-      const current = foldChecks(await this.audit.history('Store', [id], CHECK_ACTIONS, tx)).get(id)?.get(check);
+      const round = new Map([[id, shop.submittedAt]]);
+      const current = foldChecks(await this.audit.history('Store', [id], CHECK_ACTIONS, tx), round).get(id)?.get(check);
       if (Boolean(current) !== seen)
         await this.audit.record(tx, {
           actorId: admin.id,
@@ -245,9 +268,9 @@ export class ShopReviewService {
           subjectId: id,
           after: { check },
         });
-      return { activityType: shop.activityType, lines: await this.audit.history('Store', [id], CHECK_ACTIONS, tx) };
+      return { activityType: shop.activityType, sentAt: round, lines: await this.audit.history('Store', [id], CHECK_ACTIONS, tx) };
     });
-    return this.checkDtos(activityType, foldChecks(lines).get(id), await this.names(lines.map((line) => line.actorId)));
+    return this.checkDtos(activityType, foldChecks(lines, sentAt).get(id), await this.names(lines.map((line) => line.actorId)));
   }
 
   private checkDtos(
@@ -296,7 +319,7 @@ export class ShopReviewService {
       const row = await tx.store.findUniqueOrThrow({ where: { id }, select: REVIEWED_COLUMNS });
       return { shop: toDto(row), email: found.ownerDeleted ? null : found.email };
     });
-    await this.tell(email, shop, decision);
+    this.tell(email, shop, decision);
     return shop;
   }
 
@@ -350,11 +373,19 @@ export class ShopReviewService {
   }
 
   /**
-   * Emails the owner the decision, after its commit: tried twice, then logged with the provider's
-   * code, the decision and the shop, never the address. It never fails the request.
+   * Emails the owner the decision, after its commit, without holding the answer: a slow provider
+   * never delays the admin (review P3-8). Tried twice, then logged with the provider's code, the
+   * decision and the shop, never the address. It never fails, so nothing is left unhandled.
    */
-  private async tell(email: string | null, shop: ReviewedShopDto, decision: Decision): Promise<void> {
+  private tell(email: string | null, shop: ReviewedShopDto, decision: Decision): void {
     if (!email) return;
+    // `send` catches the provider's failures; this catches anything else (a template that throws).
+    this.send(email, shop, decision).catch(() =>
+      this.logger.error('Shop decision email not delivered', { decision: decision.mailed, shopId: shop.id, errorCode: 'MAIL_UNEXPECTED' }),
+    );
+  }
+
+  private async send(email: string, shop: ReviewedShopDto, decision: Decision): Promise<void> {
     const message = composeMail(email, shopDecisionMail(decision.mailed, shop.name, decision.note));
     for (let attempt = 1; attempt <= 2; attempt++) {
       try {

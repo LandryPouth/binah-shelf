@@ -41,7 +41,7 @@ Decision (coordinator, 01/12/2026): 02-03's accepted risk is closed by story 02-
 ## Edge Cases
 
 - Two admins deciding the same application → the second gets 409 `NOT_PENDING` and the row refreshes.
-- An application whose owner deleted their account → shown « Compte supprimé », only « Refuser » offered.
+- An application whose owner deletes their account → refused by the platform (« Compte supprimé », no email), its number and address cleared; it leaves the queue (décidé par l'humain le 02/12). One written before that rule shows « Compte supprimé », only « Refuser » offered.
 - The reason contains a link or HTML → shown as text, never rendered.
 
 ## UX
@@ -51,3 +51,5 @@ Boards Admin-guichet, Admin-guichet-mobile; Overlay (drawer/dialog) for the deta
 ## Out of Scope
 
 - Suspending an approved shop, the audit page, other moderation kinds (epic 10 and the epics named above).
+- What an approved shop becomes when its owner deletes their account: it stays as it is (décidé par l'humain le 02/12).
+- An admin approving their own shop through a second account: not detected here; a check for epic 10 (décidé par l'humain le 02/12).

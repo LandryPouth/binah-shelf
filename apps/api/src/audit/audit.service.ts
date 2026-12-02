@@ -2,6 +2,12 @@ import { Injectable } from '@nestjs/common';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
+/**
+ * The actor of a line no person wrote: the platform itself (a deleted account's application
+ * refused, a callback closed by a verified number). The nil UUID: no account ever has it.
+ */
+export const SYSTEM_ACTOR_ID = '00000000-0000-0000-0000-000000000000';
+
 /** One line of the journal (rule D1). `action` is a stable code (`SHOP_APPROVED`). */
 export interface AuditRecord {
   actorId: string;

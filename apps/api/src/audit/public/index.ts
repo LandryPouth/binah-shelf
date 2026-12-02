@@ -1,3 +1,3 @@
 /** What other API modules may use from `audit`: the module to import, its writer and its reader. */
 export { AuditModule } from '../audit.module.js';
-export { AuditService, type AuditLine, type AuditRecord } from '../audit.service.js';
+export { AuditService, SYSTEM_ACTOR_ID, type AuditLine, type AuditRecord } from '../audit.service.js';

@@ -1261,7 +1261,7 @@ export interface components {
         PhoneCallbackRequestedDto: {
             /** @example +237 6•• •• 00 00 */
             phoneMasked: string;
-            /** @description true when it replaced the request of another number made the same day */
+            /** @description true when it replaced the account’s open request for another number */
             replaced: boolean;
         };
         /** @enum {string} */
@@ -1453,7 +1453,7 @@ export interface components {
             owner: components["schemas"]["ApplicantDto"];
             activityType: components["schemas"]["StoreActivityType"] | null;
             checks: components["schemas"]["ShopCheckStateDto"][];
-            /** @description The number was verified by a WhatsApp code before it was sent (story 03-02). */
+            /** @description Its owner verified the shop’s number by a WhatsApp code (story 03-02); false once the account is deleted. */
             phoneVerified: boolean;
             /** @description The admin’s own application: another admin decides it (décidé par l’humain le 02/12). */
             ownedByYou: boolean;
@@ -1479,18 +1479,20 @@ export interface components {
             seenBy: string | null;
         };
         /** @enum {string} */
-        ShopDecision: "APPROVED" | "REFUSED" | "CHANGES_REQUESTED" | "REOPENED";
+        ShopDecision: "APPROVED" | "REFUSED" | "CHANGES_REQUESTED" | "REOPENED" | "CHECK_SEEN" | "CHECK_CLEARED";
         ShopDecisionDto: {
             decision: components["schemas"]["ShopDecision"];
             /** Format: date-time */
             at: string;
             /**
-             * @description Who decided (the owner, for a reopening).
+             * @description Who decided (the owner, for a reopening); null for the platform itself (a deleted account).
              * @example Mireille
              */
-            by: string;
+            by: string | null;
             /** @description The reason or note, plain text. */
             reason: string | null;
+            /** @description The check of a CHECK_SEEN or CHECK_CLEARED line. */
+            check: components["schemas"]["ShopCheck"] | null;
         };
         PreviousNoteDto: {
             note: string;
@@ -1533,6 +1535,8 @@ export interface components {
              */
             phone: string | null;
             ownedByYou: boolean;
+            /** @description As in the queue: its owner verified this number by a WhatsApp code. */
+            phoneVerified: boolean;
             checks: components["schemas"]["ShopCheckDto"][];
             history: components["schemas"]["ShopDecisionDto"][];
             previousNote: components["schemas"]["PreviousNoteDto"] | null;

@@ -1,13 +1,20 @@
 import { setViewport } from "@binah/ui/test/viewport";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { createFormatter, createTranslator } from "next-intl";
+import { createFormatter, createTranslator, NextIntlClientProvider } from "next-intl";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import messages from "../messages/fr.json";
 import { renderWithIntl } from "./intl";
 
 const refresh = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }), useSearchParams: () => new URLSearchParams() }));
+const replace = vi.fn();
+/** The URL's query as the page reads it; a test changes it and renders again. */
+const url = vi.hoisted(() => ({ params: new URLSearchParams() }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh, replace }),
+  useSearchParams: () => url.params,
+  usePathname: () => "/admin",
+}));
 const SessionRefresh = vi.fn((_props: unknown) => null);
 vi.mock("@/components/auth/session-refresh", () => ({ SessionRefresh }));
 vi.mock("@/components/shell/client-messages", () => ({ ClientMessages: ({ children }: { children: ReactNode }) => children }));
@@ -87,11 +94,12 @@ const DETAIL = {
   owner: { name: "Aïcha Ngono", email: "aicha@example.com", deleted: false },
   phone: "+237699124021",
   ownedByYou: false,
+  phoneVerified: true,
   checks: [
     { check: "IDENTITY", seen: true, seenAt: hoursAgo(2), seenBy: "Mireille" },
     { check: "RCCM", seen: false, seenAt: null, seenBy: null },
   ],
-  history: [{ decision: "CHANGES_REQUESTED", at: hoursAgo(40), by: "Mireille", reason: "Précisez le repère : quelle pharmacie ?" }],
+  history: [{ decision: "CHANGES_REQUESTED", at: hoursAgo(40), by: "Mireille", reason: "Précisez le repère : quelle pharmacie ?", check: null }],
   previousNote: { note: "Précisez le repère : quelle pharmacie ?", at: hoursAgo(40) },
 };
 
@@ -110,6 +118,15 @@ function browser(reply: (url: string, init?: RequestInit) => Response = () => Re
 }
 
 const desk = async () => renderWithIntl(await AdminPage());
+/** The page rendered again in place, as Next does when the URL's query changes. */
+async function rerenderDesk(view: Awaited<ReturnType<typeof desk>>) {
+  const page = await AdminPage();
+  view.rerender(
+    <NextIntlClientProvider locale="fr" messages={messages}>
+      {page}
+    </NextIntlClientProvider>,
+  );
+}
 const rowOf = (name: string) => screen.getByText(name, { exact: false }).closest("li")!;
 async function openDetail(name = "Librairie Le Baobab") {
   fireEvent.click(screen.getByRole("button", { name: `Vérifier ${name}` }));
@@ -121,6 +138,8 @@ beforeEach(() => {
   vi.setSystemTime(NOW);
   for (const key of Object.keys(answers)) delete answers[key];
   refresh.mockReset();
+  replace.mockReset();
+  url.params = new URLSearchParams();
   for (const fn of Object.values(toast)) fn.mockReset();
   setViewport(1440);
 });
@@ -159,9 +178,45 @@ describe("/admin: the guichet (story 03-04)", () => {
     expect(rows[2]).toHaveTextContent("+237 6 99 12 40 21");
     expect(within(rows[2]!).getByRole("link", { name: "Appeler le +237 6 99 12 40 21" })).toHaveAttribute("href", "tel:+237699124021");
 
-    // « Boutiques »: the callbacks leave the list.
+  });
+
+  it("the filter is the URL's: a chip replaces it, and the list, the chips and the bar follow it (review P2-2)", async () => {
+    queue([BAOBAB, MAMA_ROSE], [CALLBACK]);
+    const view = await desk();
     fireEvent.click(screen.getByRole("radio", { name: "Boutiques · 2" }));
+    expect(replace).toHaveBeenCalledWith("/admin?kind=shops", { scroll: false });
+    // Next renders the page again with the new query (the bar's « Boutiques » link does the same).
+    url.params = new URLSearchParams("kind=shops");
+    await rerenderDesk(view);
+    expect(screen.getByRole("radio", { name: "Boutiques · 2" })).toBeChecked();
     expect(within(document.getElementById("queue")!).getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.queryByText(/Rappel demandé/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "Tout · 3" }));
+    expect(replace).toHaveBeenLastCalledWith("/admin", { scroll: false });
+    url.params = new URLSearchParams();
+    await rerenderDesk(view);
+    expect(within(document.getElementById("queue")!).getAllByRole("listitem")).toHaveLength(3);
+  });
+
+  it("« Boutiques » with only callbacks waiting: its own empty state, never an empty list (review P3-4)", async () => {
+    queue([], [CALLBACK]);
+    url.params = new URLSearchParams("kind=shops");
+    await desk();
+    expect(screen.getByRole("radio", { name: "Boutiques · 0" })).toBeChecked();
+    expect(screen.getByText("Aucune boutique n’attend sa vérification.")).toBeInTheDocument();
+    expect(document.getElementById("queue")).toBeNull();
+  });
+
+  it("before noon « Ce matin », from noon « Aujourd’hui » (Douala time)", async () => {
+    queue([BAOBAB]);
+    vi.setSystemTime(new Date("2026-12-02T10:59:00.000Z"));
+    const view = await desk();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Ce matin : 1 boutique attend sa vérification.");
+    view.unmount();
+    vi.setSystemTime(new Date("2026-12-02T11:00:00.000Z"));
+    await desk();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Aujourd’hui : 1 boutique attend sa vérification.");
+    expect(screen.getByText("Mercredi 2 décembre · 12 h 00")).toBeInTheDocument();
   });
 
   it("nothing waiting: a drawn empty state; a lost session renews; a reader gets nothing", async () => {
@@ -264,6 +319,106 @@ describe("/admin: the guichet (story 03-04)", () => {
     fireEvent.click(within(ask).getByRole("button", { name: "Valider" }));
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Librairie Le Baobab est validée et en ligne."));
     expect(fetchMock.mock.calls.find(([, init]) => init?.method === "POST")![0]).toBe("/api/v1/admin/shop-applications/s-1/approve");
+  });
+
+  it("« Annuler » sends nothing, for « Valider » as for « Refuser » (review P2-3)", async () => {
+    queue([BAOBAB]);
+    const fetchMock = browser();
+    await desk();
+    const dialog = await openDetail();
+    fireEvent.click(await within(dialog).findByRole("button", { name: "Valider" }));
+    const approving = await screen.findByRole("alertdialog", { name: "Valider Librairie Le Baobab ?" });
+    expect(approving).toHaveTextContent("Elle sera en ligne et son propriétaire deviendra libraire.");
+    fireEvent.click(within(approving).getByRole("button", { name: "Annuler" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+
+    fireEvent.change(within(dialog).getByLabelText("Raison ou note pour le vendeur"), { target: { value: "Le RCCM est illisible sur la photo." } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Refuser" }));
+    const refusing = await screen.findByRole("alertdialog", { name: "Refuser Librairie Le Baobab ?" });
+    fireEvent.click(within(refusing).getByRole("button", { name: "Annuler" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
+    expect(refresh).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog", { name: "Librairie Le Baobab" })).toBeInTheDocument();
+  });
+
+  it("a note written before « Valider » is quoted in the confirmation: it is emailed with the approval (review P3-9)", async () => {
+    queue([BAOBAB]);
+    const fetchMock = browser(() => Response.json({}));
+    await desk();
+    const dialog = await openDetail();
+    fireEvent.change(await within(dialog).findByLabelText("Raison ou note pour le vendeur"), { target: { value: "  Vue sur place,   bienvenue.  " } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Valider" }));
+    const ask = await screen.findByRole("alertdialog", { name: "Valider Librairie Le Baobab ?" });
+    expect(ask).toHaveTextContent("Elle sera en ligne et son propriétaire deviendra libraire. Cette note lui sera envoyée par email : « Vue sur place, bienvenue. »");
+    fireEvent.click(within(ask).getByRole("button", { name: "Valider" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    const post = fetchMock.mock.calls.find(([, init]) => init?.method === "POST")!;
+    expect(JSON.parse(post[1]!.body as string)).toEqual({ note: "Vue sur place, bienvenue." });
+  });
+
+  it("after a decision, focus goes to the next row's button, else to the heading; never to the page (review P2-3)", async () => {
+    queue([BAOBAB, MAMA_ROSE]);
+    browser(() => Response.json({}));
+    const view = await desk();
+    const decide = async (name: string) => {
+      const dialog = await openDetail(name);
+      fireEvent.click(await within(dialog).findByRole("button", { name: "Valider" }));
+      fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Valider" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    };
+    await decide("Librairie Le Baobab");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Vérifier Stand Mama Rose" })).toHaveFocus());
+    // The last row: the page's heading, focusable for this.
+    await decide("Stand Mama Rose");
+    const heading = screen.getByRole("heading", { level: 1 });
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(heading).toHaveAttribute("tabindex", "-1");
+    // Closed without deciding (Escape): back to the row's button.
+    const dialog = await openDetail("Librairie Le Baobab");
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Vérifier Librairie Le Baobab" })).toHaveFocus());
+    view.unmount();
+  });
+
+  it("the owner's account gone meanwhile (OWNER_GONE): an error toast, and the queue read again (review P2-3)", async () => {
+    queue([BAOBAB]);
+    browser(() => Response.json({ error: { code: "OWNER_GONE" } }, { status: 409 }));
+    await desk();
+    const dialog = await openDetail();
+    fireEvent.click(await within(dialog).findByRole("button", { name: "Valider" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Valider" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Le compte qui a demandé cette boutique n’existe plus."));
+    expect(toast.info).not.toHaveBeenCalled();
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("the history: every round's ticks, the platform's refusal; the number's mark is the owner's verification", async () => {
+    queue([BAOBAB]);
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+      Response.json({
+        ...DETAIL,
+        phoneVerified: false,
+        history: [
+          { decision: "CHECK_SEEN", at: hoursAgo(45), by: "Mireille", reason: null, check: "IDENTITY" },
+          { decision: "CHECK_CLEARED", at: hoursAgo(44), by: "Mireille", reason: null, check: "IDENTITY" },
+          { ...DETAIL.history[0] },
+          { decision: "REFUSED", at: hoursAgo(1), by: null, reason: "Compte supprimé", check: null },
+        ],
+      }),
+    );
+    await desk();
+    const dialog = await openDetail();
+    const history = (await within(dialog).findByRole("heading", { name: "Historique" })).parentElement!;
+    const lines = within(history).getAllByRole("listitem").map((li) => li.textContent);
+    expect(lines[0]).toContain("Coché : Pièce d’identité vue");
+    expect(lines[1]).toContain("Décoché : Pièce d’identité vue");
+    expect(lines[2]).toContain("Complément demandé");
+    expect(lines[3]).toContain("Refusée");
+    expect(lines[3]).toContain("· Binah Shelf");
+    expect(lines[3]).toContain("Compte supprimé");
+    expect(dialog).toHaveTextContent("Numéro WhatsApp non vérifié par son propriétaire");
+    expect(dialog).not.toHaveTextContent("Numéro WhatsApp vérifié ✓");
   });
 
   it("an owner whose account is gone: « Compte supprimé », only « Refuser »", async () => {

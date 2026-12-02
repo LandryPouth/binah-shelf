@@ -991,27 +991,9 @@
     }
   },
   "adminDesk": {
-    "applications": {
-      "title": "Boutiques à valider",
-      "empty": "Aucune boutique n’attend de validation.",
-      "place": "{district}, {city}",
-      "owner": "Demandée par {name} le {date}",
-      "approve": "Valider",
-      "approveNamed": "Valider {name}",
-      "confirm": {
-        "title": "Valider {name} ?",
-        "description": "Elle sera en ligne et son propriétaire deviendra libraire.",
-        "cancel": "Annuler"
-      },
-      "approved": "{name} est validée et en ligne.",
-      "errors": {
-        "notPending": "Cette demande a déjà été traitée.",
-        "failed": "La validation n’a pas abouti. Réessayez.",
-        "ownerGone": "Le compte qui a demandé cette boutique n’existe plus."
-      }
-    },
     "brief": {
-      "sentence": "Ce matin : <link>{count, plural, =0 {aucune boutique} one {# boutique} other {# boutiques}}</link> {count, plural, =0 {n’attend sa vérification} one {attend sa vérification} other {attendent leur vérification}}.",
+      "morning": "Ce matin : <link>{count, plural, =0 {aucune boutique} one {# boutique} other {# boutiques}}</link> {count, plural, =0 {n’attend sa vérification} one {attend sa vérification} other {attendent leur vérification}}.",
+      "today": "Aujourd’hui : <link>{count, plural, =0 {aucune boutique} one {# boutique} other {# boutiques}}</link> {count, plural, =0 {n’attend sa vérification} one {attend sa vérification} other {attendent leur vérification}}.",
       "callbacks": "{count, plural, one {# rappel demandé} other {# rappels demandés}} par des vendeurs que WhatsApp n’a pas joints."
     },
     "filters": {
@@ -1022,7 +1004,12 @@
     "empty": {
       "label": "Guichet à jour",
       "title": "Rien à traiter pour l’instant.",
-      "description": "Les boutiques envoyées et les rappels demandés apparaîtront ici, les plus anciens en premier."
+      "description": "Les boutiques envoyées et les rappels demandés apparaîtront ici, les plus anciens en premier.",
+      "shops": {
+        "label": "Aucune boutique à vérifier",
+        "title": "Aucune boutique n’attend sa vérification.",
+        "description": "Les rappels demandés restent dans « Tout »."
+      }
     },
     "wait": {
       "minutes": "depuis {count} min",
@@ -1110,13 +1097,17 @@
         "APPROVED": "Validée",
         "REFUSED": "Refusée",
         "CHANGES_REQUESTED": "Complément demandé",
-        "REOPENED": "Reprise par le vendeur"
+        "REOPENED": "Reprise par le vendeur",
+        "CHECK_SEEN": "Coché : {check}",
+        "CHECK_CLEARED": "Décoché : {check}"
       },
       "historyBy": "{date} · {name}",
       "reason": "Raison ou note pour le vendeur",
       "reasonHint": "Obligatoire pour refuser ou demander un complément : {min} à {max} caractères, envoyés au vendeur par email.",
       "reasonCount": "{count} / {max} caractères",
-      "reasonShort": "Écrivez au moins {min} caractères pour le vendeur."
+      "reasonShort": "Écrivez au moins {min} caractères pour le vendeur.",
+      "phoneUnverified": "Numéro WhatsApp non vérifié par son propriétaire",
+      "historyBySystem": "{date} · Binah Shelf"
     },
     "decide": {
       "approve": "Valider",
@@ -1127,9 +1118,16 @@
         "description": "Le vendeur reçoit la raison par email. Il pourra modifier sa demande et l’envoyer à nouveau.",
         "cancel": "Annuler"
       },
+      "confirmApprove": {
+        "title": "Valider {name} ?",
+        "description": "Elle sera en ligne et son propriétaire deviendra libraire.",
+        "note": "Cette note lui sera envoyée par email : « {note} »",
+        "cancel": "Annuler"
+      },
       "refused": "{name} est refusée ; le vendeur est prévenu.",
       "changesSent": "Complément demandé pour {name} ; le vendeur est prévenu.",
-      "checkFailed": "La vérification n’a pas été enregistrée. Réessayez."
+      "checkFailed": "La vérification n’a pas été enregistrée. Réessayez.",
+      "approved": "{name} est validée et en ligne."
     },
     "errors": {
       "notPending": "Cette demande a déjà été traitée : la liste est à jour.",

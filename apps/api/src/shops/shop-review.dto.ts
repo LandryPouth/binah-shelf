@@ -18,6 +18,9 @@ export const ShopDecision = {
   REFUSED: 'REFUSED',
   CHANGES_REQUESTED: 'CHANGES_REQUESTED',
   REOPENED: 'REOPENED',
+  /** A check ticked (`check` says which); the history keeps the ticks of every round. */
+  CHECK_SEEN: 'CHECK_SEEN',
+  CHECK_CLEARED: 'CHECK_CLEARED',
 } as const;
 export type ShopDecision = (typeof ShopDecision)[keyof typeof ShopDecision];
 
@@ -98,7 +101,7 @@ export class QueuedShopDto extends ReviewedShopDto {
   @ApiProperty({ enum: StoreActivityType, enumName: 'StoreActivityType', nullable: true }) activityType: StoreActivityType | null;
   /** The checks that apply to its kind, in `SHOP_CHECKS` order. */
   @ApiProperty({ type: [ShopCheckStateDto] }) checks: ShopCheckStateDto[];
-  @ApiProperty({ description: 'The number was verified by a WhatsApp code before it was sent (story 03-02).' })
+  @ApiProperty({ description: 'Its owner verified the shop’s number by a WhatsApp code (story 03-02); false once the account is deleted.' })
   phoneVerified: boolean;
   @ApiProperty({ description: 'The admin’s own application: another admin decides it (décidé par l’humain le 02/12).' })
   ownedByYou: boolean;
@@ -125,8 +128,11 @@ export class ShopChecksDto {
 export class ShopDecisionDto {
   @ApiProperty({ enum: Object.values(ShopDecision), enumName: 'ShopDecision' }) decision: ShopDecision;
   @ApiProperty({ type: String, format: 'date-time' }) at: string;
-  @ApiProperty({ example: 'Mireille', description: 'Who decided (the owner, for a reopening).' }) by: string;
+  @ApiProperty({ type: String, nullable: true, example: 'Mireille', description: 'Who decided (the owner, for a reopening); null for the platform itself (a deleted account).' })
+  by: string | null;
   @ApiProperty({ type: String, nullable: true, description: 'The reason or note, plain text.' }) reason: string | null;
+  @ApiProperty({ enum: Object.values(ShopCheck), enumName: 'ShopCheck', nullable: true, description: 'The check of a CHECK_SEEN or CHECK_CLEARED line.' })
+  check: ShopCheck | null;
 }
 
 /** The note of the last refusal or change request, kept once the owner sends again (story 03-03). */
@@ -146,6 +152,8 @@ export class ShopApplicationDetailDto extends ShopApplicationDto {
   @ApiProperty({ type: String, nullable: true, example: '+237699124021', description: 'The shop’s number, in full. Admin only.' })
   phone: string | null;
   @ApiProperty() ownedByYou: boolean;
+  @ApiProperty({ description: 'As in the queue: its owner verified this number by a WhatsApp code.' }) phoneVerified: boolean;
+  /** The ticks of the current round only: a send after a change request or a reopening starts with none (décidé par l'humain le 02/12). */
   @ApiProperty({ type: [ShopCheckDto] }) checks: ShopCheckDto[];
   /** Oldest first. */
   @ApiProperty({ type: [ShopDecisionDto] }) history: ShopDecisionDto[];

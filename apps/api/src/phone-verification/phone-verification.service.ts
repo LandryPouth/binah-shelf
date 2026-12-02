@@ -1,5 +1,5 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
-import { AuditService } from '../audit/public/index.js';
+import { AuditService, SYSTEM_ACTOR_ID } from '../audit/public/index.js';
 import { ApiError } from '../common/errors/api-error.js';
 import { PhoneCodeSender, type PhoneDeliveryCode, PhoneDeliveryError } from '../common/phone-messages/phone-code-sender.js';
 import { maskPhone } from '../common/phone-messages/phone-mask.js';
@@ -27,10 +27,12 @@ import type { PhoneDeliveryStatus } from './whatsapp-webhook/delivery-rules.js';
 import { WhatsAppWebhookService } from './whatsapp-webhook/whatsapp-webhook.service.js';
 import type { CurrentPhoneCodeDto, MyPhoneDto, PhoneCallbackRequestedDto, PhoneCodeSentDto, PhoneVerifiedDto } from './phone-verification.dto.js';
 import { normalizeCameroonPhone } from './phone-number.js';
+import { lockCallbacks, openRequests, PHONE_CALLBACK_DONE, PHONE_CALLBACK_REQUESTED } from './callback-journal.js';
 
-/** One callback request per account a day: the team calls back « sous 24 h ». */
+/** The window of the send a callback answers: the team calls back « sous 24 h ». */
 const CALLBACK_WINDOW_MS = 24 * HOUR_MS;
-export const PHONE_CALLBACK_REQUESTED = 'PHONE_CALLBACK_REQUESTED';
+/** An account has at most one open callback request: a bound for the reads, not a page. */
+const OPEN_PER_ACCOUNT_MAX = 10;
 
 /** The sends a callback answers: WhatsApp could not carry the code to that number. */
 const CALLBACK_FAILURES: readonly PhoneDeliveryCode[] = ['NOT_ON_WHATSAPP', 'PROVIDER_UNAVAILABLE', 'PROVIDER_TIMEOUT'];
@@ -195,11 +197,14 @@ export class PhoneVerificationService {
       );
     }
 
-    const spent = await this.prisma.phoneVerification.updateMany({
-      where: { id: row.id, consumedAt: null },
-      data: { consumedAt: now, verifiedAt: now },
+    await this.prisma.$transaction(async (tx) => {
+      const spent = await tx.phoneVerification.updateMany({
+        where: { id: row.id, consumedAt: null },
+        data: { consumedAt: now, verifiedAt: now },
+      });
+      if (spent.count !== 1) throw dead();
+      await this.closeCallbacks(tx, user.id);
     });
-    if (spent.count !== 1) throw dead();
     return { phoneMasked: maskPhone(row.phoneE164), verifiedAt: now.toISOString() };
   }
 
@@ -207,8 +212,10 @@ export class PhoneVerificationService {
    * « Être rappelé par l'équipe »: a journal line the admin sees in the guichet (story 03-04).
    * Only for a number this account's latest send to failed for lack of WhatsApp (or WhatsApp
    * down) in the last 24 h, else 409 `CALLBACK_NOT_NEEDED`; 403 while the email is unconfirmed.
-   * One request a day per account: the same number again changes nothing; another number
-   * replaces it with a new line naming the old one (the journal is append-only), and says so.
+   * One open request per account: the same number again changes nothing; another number
+   * replaces it with a new line naming it (the journal is append-only), and says so. Once the
+   * request is closed (« Fait », or a number verified), a new one is a new line, even the same
+   * day (décidé par l'humain le 02/12).
    */
   async requestCallback(user: SessionUser, typed: string, now = new Date()): Promise<PhoneCallbackRequestedDto> {
     if (!user.emailVerified) throw emailFirst();
@@ -229,24 +236,36 @@ export class PhoneVerificationService {
         'Le rappel sert quand WhatsApp n’a pas pu remettre le code à ce numéro.',
       );
     return this.prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`phone-callback:${user.id}`}))`;
-      const already = await tx.auditEntry.findFirst({
-        where: { action: PHONE_CALLBACK_REQUESTED, subjectType: 'User', subjectId: user.id, createdAt: { gt: dayAgo } },
-        orderBy: { createdAt: 'desc' },
-        select: { after: true },
-      });
-      const previous = (already?.after as { phone?: string } | null)?.phone;
-      if (previous === phoneE164) return { phoneMasked: maskPhone(phoneE164), replaced: false };
+      await lockCallbacks(tx, user.id);
+      const open = (await openRequests(tx, user.id, OPEN_PER_ACCOUNT_MAX)).at(-1);
+      if (open?.phone === phoneE164) return { phoneMasked: maskPhone(phoneE164), replaced: false };
       await this.audit.record(tx, {
         actorId: user.id,
         action: PHONE_CALLBACK_REQUESTED,
         subjectType: 'User',
         subjectId: user.id,
-        ...(previous && { before: { phone: previous } }),
+        ...(open && { before: { phone: open.phone, requestId: open.id } }),
         after: { phone: phoneE164 },
       });
-      return { phoneMasked: maskPhone(phoneE164), replaced: Boolean(already) };
+      return { phoneMasked: maskPhone(phoneE164), replaced: Boolean(open) };
     });
+  }
+
+  /**
+   * A number verified: the account's open callback is closed by the platform (« Fait », actor
+   * `SYSTEM_ACTOR_ID`), in the verification's transaction (décidé par l'humain le 02/12).
+   */
+  private async closeCallbacks(tx: Prisma.TransactionClient, userId: string): Promise<void> {
+    await lockCallbacks(tx, userId);
+    for (const request of await openRequests(tx, userId, OPEN_PER_ACCOUNT_MAX))
+      await this.audit.record(tx, {
+        actorId: SYSTEM_ACTOR_ID,
+        action: PHONE_CALLBACK_DONE,
+        subjectType: 'User',
+        subjectId: userId,
+        reason: 'Numéro vérifié par WhatsApp',
+        after: { requestId: request.id },
+      });
   }
 
   /**

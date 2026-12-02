@@ -77,6 +77,6 @@ export class MyPhoneDto {
 /** « Être rappelé par l'équipe » recorded. */
 export class PhoneCallbackRequestedDto {
   @ApiProperty({ example: '+237 6•• •• 00 00' }) phoneMasked: string;
-  @ApiProperty({ description: 'true when it replaced the request of another number made the same day' })
+  @ApiProperty({ description: 'true when it replaced the account’s open request for another number' })
   replaced: boolean;
 }

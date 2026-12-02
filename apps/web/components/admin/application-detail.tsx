@@ -22,6 +22,7 @@ import {
   refuseShop,
   requestShopChanges,
   setShopCheck,
+  tidyReason,
 } from "@/lib/admin-shops";
 
 /** Dates of the desk read in the platform's country. */
@@ -40,7 +41,19 @@ type Confirming = "approve" | "refuse" | null;
  * application shows no decision (décidé par l'humain le 02/12); an owner who deleted their
  * account can only be refused. The API decides every rule again.
  */
-export function ApplicationDetail({ shop, cityNames, onClose }: { shop: QueuedShop; cityNames: Record<string, string>; onClose: () => void }) {
+export function ApplicationDetail({
+  shop,
+  cityNames,
+  onClose,
+  onDecided,
+}: {
+  shop: QueuedShop;
+  cityNames: Record<string, string>;
+  /** Closed without a decision (Escape, the backdrop). */
+  onClose: () => void;
+  /** A decision taken, here or by another admin: the queue moves focus on and is read again. */
+  onDecided: () => void;
+}) {
   const t = useTranslations("adminDesk");
   const router = useRouter();
   const [load, setLoad] = useState<Load>({ kind: "loading" });
@@ -81,10 +94,7 @@ export function ApplicationDetail({ shop, cityNames, onClose }: { shop: QueuedSh
     if (outcome.ok) toast.success(success);
     else if (outcome.error === "notPending") toast.info(t("errors.notPending"));
     else toast.error(t(`errors.${outcome.error}`));
-    if (outcome.ok || outcome.error === "notPending" || outcome.error === "ownerGone") {
-      onClose();
-      router.refresh();
-    }
+    if (outcome.ok || outcome.error === "notPending" || outcome.error === "ownerGone") onDecided();
   }
 
   /** Refusing and asking for a change need the reason: said under the field, which takes focus. */
@@ -216,11 +226,16 @@ export function ApplicationDetail({ shop, cityNames, onClose }: { shop: QueuedSh
       <AlertOverlay
         open={confirming === "approve"}
         onOpenChange={(open) => !open && setConfirming(null)}
-        title={t("applications.confirm.title", { name: shop.name })}
-        description={t("applications.confirm.description")}
-        cancelLabel={t("applications.confirm.cancel")}
+        title={t("decide.confirmApprove.title", { name: shop.name })}
+        description={
+          // The one field serves the refusal too: what it holds is emailed with the approval, so it is quoted here (review P3-9).
+          tidyReason(reason)
+            ? `${t("decide.confirmApprove.description")} ${t("decide.confirmApprove.note", { note: tidyReason(reason) })}`
+            : t("decide.confirmApprove.description")
+        }
+        cancelLabel={t("decide.confirmApprove.cancel")}
         confirmLabel={t("decide.approve")}
-        onConfirm={() => decide(() => approveShop(shop.id, fetch, reason), t("applications.approved", { name: shop.name }))}
+        onConfirm={() => decide(() => approveShop(shop.id, fetch, reason), t("decide.approved", { name: shop.name }))}
       />
     </>
   );
@@ -318,7 +333,7 @@ function DetailBody({
         </h3>
         <p className="mt-1.5 text-[13px] text-muted">{t("detail.checksHint")}</p>
         <ul className="mt-3 flex flex-col gap-3">
-          <li className="text-ink-2">{t("row.phoneVerified")}</li>
+          <li className="text-ink-2">{detail.phoneVerified ? t("row.phoneVerified") : t("detail.phoneUnverified")}</li>
           {detail.checks.map((check) => (
             <CheckLine key={check.check} check={check} disabled={!canTick} date={date} onTick={onTick} />
           ))}
@@ -343,10 +358,14 @@ function DetailBody({
           <p className="mt-2.5 text-muted">{t("detail.historyEmpty")}</p>
         ) : (
           <ol className="mt-2.5 flex flex-col gap-3">
-            {detail.history.map((line) => (
-              <li key={`${line.decision}-${line.at}`} className="border-l-2 border-line pl-4">
-                <p className="font-medium">{t(`detail.decisions.${line.decision}`)}</p>
-                <p className="text-[13px] text-muted">{t("detail.historyBy", { date: date(line.at), name: line.by })}</p>
+            {detail.history.map((line, index) => (
+              <li key={`${line.decision}-${line.at}-${index}`} className="border-l-2 border-line pl-4">
+                <p className="font-medium">
+                  {t(`detail.decisions.${line.decision}`, { check: line.check ? t(`detail.checkLabels.${line.check}`) : "" })}
+                </p>
+                <p className="text-[13px] text-muted">
+                  {line.by === null ? t("detail.historyBySystem", { date: date(line.at) }) : t("detail.historyBy", { date: date(line.at), name: line.by })}
+                </p>
                 {line.reason ? <p className="mt-1 break-words text-ink-2">{line.reason}</p> : null}
               </li>
             ))}

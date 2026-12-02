@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AuditModule } from '../audit/public/index.js';
 import { RoleGrantsModule } from '../identity/public/index.js';
+import { VerifiedPhonesModule } from '../phone-verification/public/index.js';
 import { ShopReviewService } from './shop-review.service.js';
 
 /**
@@ -9,7 +10,7 @@ import { ShopReviewService } from './shop-review.service.js';
  * applicant routes live in `ShopsModule`.
  */
 @Module({
-  imports: [AuditModule, RoleGrantsModule],
+  imports: [AuditModule, RoleGrantsModule, VerifiedPhonesModule],
   providers: [ShopReviewService],
   exports: [ShopReviewService],
 })
