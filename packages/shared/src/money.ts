@@ -21,3 +21,15 @@ export function xafDigits(amount: number): string {
   const grouped = digits.replace(/\B(?=(\d{3})+(?!\d))/g, NARROW_NO_BREAK_SPACE);
   return `${amount < 0 ? '-' : ''}${grouped}`;
 }
+
+/**
+ * Rule A1: the commission, in percent of the books' amount, never of the delivery (10 % at
+ * launch, decided 27/11/2026). One value for every screen that states it (the home, `/sell`);
+ * the rate an order pays is copied onto it at payment (epic 08), never read from here then.
+ */
+export const COMMISSION_RATE_PERCENT = 10;
+
+/** The commission on a book sold `priceXaf` at `ratePercent`, in whole francs (rounded half up). */
+export function commissionXaf(priceXaf: number, ratePercent: number = COMMISSION_RATE_PERCENT): number {
+  return Math.round((priceXaf * ratePercent) / 100);
+}

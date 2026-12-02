@@ -1783,6 +1783,63 @@
         ]
       }
     },
+    "/v1/stores": {
+      "get": {
+        "operationId": "PublicStoresController_list",
+        "parameters": [
+          {
+            "name": "city",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/City"
+            }
+          },
+          {
+            "name": "speciality",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/StoreSpeciality"
+            }
+          },
+          {
+            "name": "condition",
+            "required": false,
+            "in": "query",
+            "description": "Only the shops with such a copy in stock",
+            "schema": {
+              "$ref": "#/components/schemas/StockCondition"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicStoreListDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDATION_FAILED`: an unknown city, speciality or condition, or an unknown field",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "stores"
+        ]
+      }
+    },
     "/v1/stores/{slug}": {
       "get": {
         "operationId": "PublicStoresController_findOne",
@@ -3501,6 +3558,134 @@
           "phone"
         ]
       },
+      "StoreSpeciality": {
+        "type": "string",
+        "enum": [
+          "LITTERATURE_AFRICAINE",
+          "JEUNESSE",
+          "NEUF",
+          "OCCASION",
+          "SCOLAIRE",
+          "BD_MANGAS",
+          "UNIVERSITAIRE",
+          "ANGLAIS"
+        ]
+      },
+      "StockCondition": {
+        "type": "string",
+        "enum": [
+          "NEW",
+          "USED"
+        ]
+      },
+      "PublicStoreListItemDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "example": "page-neuve"
+          },
+          "name": {
+            "type": "string",
+            "example": "Page Neuve"
+          },
+          "city": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/City"
+              }
+            ]
+          },
+          "district": {
+            "type": "string",
+            "example": "Bastos"
+          },
+          "tagline": {
+            "type": "string",
+            "nullable": true,
+            "description": "One sentence, at most 120 characters",
+            "example": "Librairie de quartier à Bastos."
+          },
+          "specialities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StoreSpeciality"
+            }
+          },
+          "inStock": {
+            "type": "number",
+            "description": "Copies in stock (the sum of their quantities)",
+            "example": 25
+          },
+          "conditions": {
+            "type": "array",
+            "description": "`NEW` when a new copy is in stock, `USED` when a used one is",
+            "items": {
+              "$ref": "#/components/schemas/StockCondition"
+            }
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "city",
+          "district",
+          "tagline",
+          "specialities",
+          "inStock",
+          "conditions"
+        ]
+      },
+      "StoreCityCountDto": {
+        "type": "object",
+        "properties": {
+          "city": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/City"
+              }
+            ]
+          },
+          "count": {
+            "type": "number",
+            "example": 2
+          }
+        },
+        "required": [
+          "city",
+          "count"
+        ]
+      },
+      "PublicStoreListDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "The approved shops the filters keep, by name",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicStoreListItemDto"
+            }
+          },
+          "cities": {
+            "description": "Per city with any, the approved shops the other filters (not `city`) keep: the chips « Yaoundé · 2 »",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StoreCityCountDto"
+            }
+          }
+        },
+        "required": [
+          "items",
+          "cities"
+        ]
+      },
+      "StoreActivityType": {
+        "type": "string",
+        "enum": [
+          "SHOP_WITH_PREMISES",
+          "MARKET_STAND"
+        ]
+      },
       "PublicStoreDto": {
         "type": "object",
         "properties": {
@@ -3522,13 +3707,61 @@
           "district": {
             "type": "string",
             "example": "Bastos"
+          },
+          "tagline": {
+            "type": "string",
+            "nullable": true,
+            "description": "One sentence, at most 120 characters",
+            "example": "Librairie de quartier à Bastos."
+          },
+          "specialities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StoreSpeciality"
+            }
+          },
+          "inStock": {
+            "type": "number",
+            "description": "Copies in stock (the sum of their quantities)",
+            "example": 25
+          },
+          "address": {
+            "type": "string",
+            "nullable": true,
+            "description": "Address and landmark, as the seller writes them"
+          },
+          "activityType": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StoreActivityType"
+              }
+            ]
+          },
+          "since": {
+            "type": "string",
+            "format": "date",
+            "description": "The first day of the month the shop opened on Binah Shelf (approved)",
+            "example": "2026-11-01"
+          },
+          "usedInStock": {
+            "type": "number",
+            "description": "Of `inStock`, the used copies",
+            "example": 6
           }
         },
         "required": [
           "slug",
           "name",
           "city",
-          "district"
+          "district",
+          "tagline",
+          "specialities",
+          "inStock",
+          "address",
+          "activityType",
+          "since",
+          "usedInStock"
         ]
       },
       "RolePingDto": {

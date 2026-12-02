@@ -21,6 +21,8 @@ export const CLIENT_NAMESPACES = {
   search: ["book", "search", "nav", "shell"],
   /** /account: its sections and forms, the password fields' labels, the sign-out toasts, « Renvoyer le lien ». */
   account: ["myAccount", "auth", "accountEmails", "shell"],
+  /** /stores/<slug>: « Partager » and its toasts, « Le rayon » with its search and next copies (the result cards). */
+  stores: ["book", "search", "stores"],
   /** /shelf: the kept copies (their cards: condition names, « Plus en stock ») and the hearts that take one off, with their error toasts. */
   shelf: ["shelf", "search", "book"],
   /** The heart of a copy's page (story 06-06): its labels and error toasts only. */

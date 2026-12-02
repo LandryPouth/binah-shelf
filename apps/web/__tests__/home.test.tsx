@@ -103,10 +103,13 @@ describe("/ (public home)", () => {
     expect(cards[0]).toHaveTextContent(/2\s000\sF/);
 
     const shops = screen.getByRole("heading", { name: "Les libraires" }).closest("section")!;
-    // A shop is not a link until epic 03 builds its page (/stores/<slug> is a 404 until then).
-    expect(within(shops).getByText("Page 237")).toBeInTheDocument();
-    // Its only links: « Toutes les boutiques → » and the tile ending the row (« Ouvrir ma boutique »).
-    expect(within(shops).queryAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/stores", "/seller"]);
+    // Each shop opens its page (story 03-05).
+    expect(within(shops).getByText("Page 237").closest("a")).toHaveAttribute("href", "/stores/page-237");
+    // Its links: « Toutes les boutiques → », each shop, and the tile ending the row (« Ouvrir ma boutique » → /sell).
+    const shopLinks = within(shops).queryAllByRole("link").map((link) => link.getAttribute("href"));
+    expect(shopLinks[0]).toBe("/stores");
+    expect(shopLinks.at(-1)).toBe("/sell");
+    expect(shopLinks.slice(1, -1).every((href) => href!.startsWith("/stores/"))).toBe(true);
     expect(within(shops).getByText("14 livres")).toBeInTheDocument();
     expect(within(shops).getByText("Bastos")).toBeInTheDocument();
     expect(within(shops).getByRole("link", { name: "Toutes les boutiques →" })).toHaveAttribute("href", "/stores");
@@ -129,7 +132,7 @@ describe("/ (public home)", () => {
     expect(screen.getByText("Phase 2")).toBeInTheDocument();
     expect(screen.getByText("10 % de commission, seulement sur les livres remis.")).toBeInTheDocument();
     const sellerBlock = screen.getByRole("heading", { name: "Ouvrez votre boutique en une après-midi." }).closest("section")!;
-    expect(within(sellerBlock).getByRole("link", { name: "Ouvrir ma boutique" })).toHaveAttribute("href", "/seller");
+    expect(within(sellerBlock).getByRole("link", { name: "Ouvrir ma boutique" })).toHaveAttribute("href", "/sell");
   });
 
   it("hero search and chips link to search", async () => {
@@ -189,7 +192,7 @@ describe("/ (public home)", () => {
     // The shelf is still drawn at its height: the bookshops' spine, then its 5 empty places; no « Les libraires ».
     const shelf = shelfList();
     expect(within(shelf).getAllByRole("listitem", { hidden: true })).toHaveLength(6);
-    expect(within(shelf).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/seller"]);
+    expect(within(shelf).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/sell"]);
     expect(container.querySelectorAll("[data-slot=shelf-place]")).toHaveLength(5);
     expect(screen.queryByRole("heading", { name: "Les libraires" })).toBeNull();
     expect(screen.getByRole("heading", { name: /Vous voyez l’exemplaire/ })).toBeInTheDocument();
@@ -206,7 +209,7 @@ describe("/ (public home)", () => {
     // Two books, the bookshops' spine, three empty places: six places, as with a full shelf.
     const shelf = shelfList();
     expect(within(shelf).getAllByRole("listitem", { hidden: true })).toHaveLength(6);
-    expect(within(shelf).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/books/livre-0", "/books/livre-1", "/seller"]);
+    expect(within(shelf).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/books/livre-0", "/books/livre-1", "/sell"]);
     // The shelf's line and « Faites défiler » under it.
     expect(shelf.parentElement!.nextElementSibling).toHaveClass("bg-ink");
     expect(screen.getByRole("link", { name: "Faites défiler" })).toHaveAttribute("href", "#semaine");
@@ -310,7 +313,7 @@ describe("/ (public home)", () => {
       expect(within(shelf).getAllByRole("listitem", { hidden: true })).toHaveLength(6);
       const links = within(shelf).getAllByRole("link");
       expect(links).toHaveLength(books + 1);
-      expect(links.at(-1)).toHaveAttribute("href", "/seller");
+      expect(links.at(-1)).toHaveAttribute("href", "/sell");
       expect(links.at(-1)).toHaveAccessibleName(/Vous êtes libraire \?.*Ouvrir ma boutique →/);
       expect(container.querySelectorAll("[data-slot=shelf-place]")).toHaveLength(places);
       // The hint speaks of books: shown only when there are some.
@@ -336,7 +339,7 @@ describe("/ (public home)", () => {
       // It stretches to the row's end.
       expect(tile).toHaveClass("grow!");
       expect(within(tile).getByText("D’autres exemplaires arrivent chaque semaine.")).toBeInTheDocument();
-      expect(within(tile).getByRole("link", { name: "Ouvrir ma boutique" })).toHaveAttribute("href", "/seller");
+      expect(within(tile).getByRole("link", { name: "Ouvrir ma boutique" })).toHaveAttribute("href", "/sell");
       // Only real copies before it.
       expect(items.slice(0, -1).every((item) => within(item).getByRole("link").getAttribute("href")!.startsWith("/books/"))).toBe(true);
     });
@@ -366,7 +369,7 @@ describe("/ (public home)", () => {
       expect(tile).not.toBeNull();
       expect(tile).toHaveClass(mobile, desktop);
       expect(within(tile as HTMLElement).getByText("Votre boutique ici.")).toBeInTheDocument();
-      expect(within(tile as HTMLElement).getByRole("link", { name: "Ouvrir ma boutique" })).toHaveAttribute("href", "/seller");
+      expect(within(tile as HTMLElement).getByRole("link", { name: "Ouvrir ma boutique" })).toHaveAttribute("href", "/sell");
     });
 
     it("4 shops fill their rows at both widths: no tile", async () => {

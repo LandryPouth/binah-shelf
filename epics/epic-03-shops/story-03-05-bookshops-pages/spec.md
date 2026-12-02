@@ -22,13 +22,13 @@ A visitor finds the bookshops on `/stores`, narrows them by city or by what they
 
 ## Acceptance Criteria
 
-- [ ] Given 3 approved shops (2 in Yaoundé, 1 in Douala) and 1 pending, when `/stores` renders at 390 px and 1440 px, then it lists the 3, « Yaoundé · 2 », « Douala · 1 », matches boards Libraires and Libraires-mobile, and never the pending one.
-- [ ] Given the chip « Occasion », when tapped, then only shops with a used copy in stock remain, and the URL keeps the filter.
-- [ ] Given an approved shop with 25 copies in stock, when `/stores/<slug>` renders, then it matches boards Boutique and Boutique-mobile without the Phase 2 and epic 07 blocks, shows 20 copies and « Afficher 20 livres de plus », and « Chercher dans la boutique » narrows them.
-- [ ] Given any public store response, when inspected, then it holds no phone, owner, status or review note.
-- [ ] Given an approved shop with no copies, when its page renders, then the empty state shows and the page answers 200.
-- [ ] Given `/sell` at 390 px and 1440 px, when rendered, then it matches boards Vendre and Vendre-mobile with 10 %, the example 7 500 F → 750 F → 6 750 F, « Validation sous 48 h », and no pilot counter or testimonial; with the commission constant changed in a test, the rate and the example follow.
-- [ ] Given a signed-out visitor on `/sell`, when they tap « Ouvrir ma boutique », then they sign in and land on `/sell/onboarding`; from the home, « Vendre sur Binah Shelf » opens `/sell`.
+- [x] Given 3 approved shops (2 in Yaoundé, 1 in Douala) and 1 pending, when `/stores` renders at 390 px and 1440 px, then it lists the 3, « Yaoundé · 2 », « Douala · 1 », matches boards Libraires and Libraires-mobile, and never the pending one.
+- [x] Given the chip « Occasion », when tapped, then only shops with a used copy in stock remain, and the URL keeps the filter.
+- [~] Given an approved shop with 25 copies in stock, when `/stores/<slug>` renders, then it matches boards Boutique and Boutique-mobile without the Phase 2 and epic 07 blocks, shows 20 copies and « Afficher 20 livres de plus », and « Chercher dans la boutique » narrows them. *(Deviation pending confirmation: with 25 copies the button says « Afficher 5 livres de plus », the true count; « Afficher 20 livres de plus » shows while 20 or more remain — plan.md Decisions. Everything else of this criterion is met.)*
+- [x] Given any public store response, when inspected, then it holds no phone, owner, status or review note.
+- [x] Given an approved shop with no copies, when its page renders, then the empty state shows and the page answers 200.
+- [x] Given `/sell` at 390 px and 1440 px, when rendered, then it matches boards Vendre and Vendre-mobile with 10 %, the example 7 500 F → 750 F → 6 750 F, « Validation sous 48 h », and no pilot counter or testimonial; with the commission constant changed in a test, the rate and the example follow.
+- [x] Given a signed-out visitor on `/sell`, when they tap « Ouvrir ma boutique », then they sign in and land on `/sell/onboarding`; from the home, « Vendre sur Binah Shelf » opens `/sell`.
 
 ## Edge Cases
 

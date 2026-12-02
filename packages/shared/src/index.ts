@@ -1,4 +1,4 @@
-export { formatXaf, xafDigits } from './money.ts';
+export { COMMISSION_RATE_PERCENT, commissionXaf, formatXaf, xafDigits } from './money.ts';
 export { ACCOUNT_RULES, forgotPasswordSchema, loginSchema, signupSchema, type LoginInput, type SignupInput } from './accounts.ts';
 export {
   LANGUAGE_PATTERN,

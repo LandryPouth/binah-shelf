@@ -356,7 +356,20 @@ describe('shops (story 03-01): apply, approve, publish', () => {
 
     // Public now: its page, its copy in search.
     const page = await http().get(`/v1/stores/${slug}`).expect(200);
-    expect(page.body).toEqual({ slug, name: shop.name, city: 'YAOUNDE', district: 'Bastos' });
+    // Story 03-05 grew the page: its profile, the month it opened (approved now) and its stock.
+    expect(page.body).toEqual({
+      slug,
+      name: shop.name,
+      city: 'YAOUNDE',
+      district: 'Bastos',
+      tagline: null,
+      address: null,
+      specialities: [],
+      activityType: null,
+      since: expect.stringMatching(/^\d{4}-\d{2}-01$/),
+      inStock: 1,
+      usedInStock: 1,
+    });
     const search = await http().get('/v1/search').query({ q: title }).expect(200);
     expect(search.body.items.map((i: { listingId: string }) => i.listingId)).toEqual([copy.id]);
     const bookPage = await http().get(`/v1/books/${book.slug}`).expect(200);

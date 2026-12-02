@@ -149,6 +149,21 @@ export function shopsInStock(): Prisma.Sql {
 }
 
 /**
+ * The copies in stock of each of the shops `storeIds` (story 03-05), one row per shop with
+ * any: `storeId`, `inStock` (the sum of their quantities) and `usedInStock` (those not new).
+ * Only approved shops (story 03-01). Read by the shop's id (`Listing_storeId_idx`), never by
+ * a scan of every copy when only a few shops are asked. The ids are one bound parameter.
+ */
+export function stockPerShop(storeIds: string[]): Prisma.Sql {
+  return Prisma.sql`
+    SELECT l."storeId", SUM(l."quantity")::int AS "inStock",
+           COALESCE(SUM(l."quantity") FILTER (WHERE l."condition" <> 'NEW'::"BookCondition"), 0)::int AS "usedInStock"
+    FROM "Listing" l
+    WHERE l."storeId" = ANY(${storeIds}::uuid[]) AND ${IN_STOCK} AND ${inApprovedShop(Prisma.sql`l."storeId"`)}
+    GROUP BY l."storeId"`;
+}
+
+/**
  * What `copiesWithStock` answers for each copy: `CopyDetails`, its book and price, and whether
  * it is in stock; the shop's columns are null when the shop is not approved.
  */

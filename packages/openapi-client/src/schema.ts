@@ -496,6 +496,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/stores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PublicStoresController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/stores/{slug}": {
         parameters: {
             query?: never;
@@ -1099,6 +1115,45 @@ export interface components {
              */
             phone: string;
         };
+        /** @enum {string} */
+        StoreSpeciality: "LITTERATURE_AFRICAINE" | "JEUNESSE" | "NEUF" | "OCCASION" | "SCOLAIRE" | "BD_MANGAS" | "UNIVERSITAIRE" | "ANGLAIS";
+        /** @enum {string} */
+        StockCondition: "NEW" | "USED";
+        PublicStoreListItemDto: {
+            /** @example page-neuve */
+            slug: string;
+            /** @example Page Neuve */
+            name: string;
+            city: components["schemas"]["City"];
+            /** @example Bastos */
+            district: string;
+            /**
+             * @description One sentence, at most 120 characters
+             * @example Librairie de quartier à Bastos.
+             */
+            tagline: string | null;
+            specialities: components["schemas"]["StoreSpeciality"][];
+            /**
+             * @description Copies in stock (the sum of their quantities)
+             * @example 25
+             */
+            inStock: number;
+            /** @description `NEW` when a new copy is in stock, `USED` when a used one is */
+            conditions: components["schemas"]["StockCondition"][];
+        };
+        StoreCityCountDto: {
+            city: components["schemas"]["City"];
+            /** @example 2 */
+            count: number;
+        };
+        PublicStoreListDto: {
+            /** @description The approved shops the filters keep, by name */
+            items: components["schemas"]["PublicStoreListItemDto"][];
+            /** @description Per city with any, the approved shops the other filters (not `city`) keep: the chips « Yaoundé · 2 » */
+            cities: components["schemas"]["StoreCityCountDto"][];
+        };
+        /** @enum {string} */
+        StoreActivityType: "SHOP_WITH_PREMISES" | "MARKET_STAND";
         PublicStoreDto: {
             /** @example page-neuve */
             slug: string;
@@ -1107,6 +1162,31 @@ export interface components {
             city: components["schemas"]["City"];
             /** @example Bastos */
             district: string;
+            /**
+             * @description One sentence, at most 120 characters
+             * @example Librairie de quartier à Bastos.
+             */
+            tagline: string | null;
+            specialities: components["schemas"]["StoreSpeciality"][];
+            /**
+             * @description Copies in stock (the sum of their quantities)
+             * @example 25
+             */
+            inStock: number;
+            /** @description Address and landmark, as the seller writes them */
+            address: string | null;
+            activityType: components["schemas"]["StoreActivityType"] | null;
+            /**
+             * Format: date
+             * @description The first day of the month the shop opened on Binah Shelf (approved)
+             * @example 2026-11-01
+             */
+            since: string;
+            /**
+             * @description Of `inStock`, the used copies
+             * @example 6
+             */
+            usedInStock: number;
         };
         RolePingDto: {
             /**
@@ -2612,6 +2692,39 @@ export interface operations {
             };
             /** @description APPLICATION_EXISTS: one shop per account; PHONE_NOT_VERIFIED: verify the number by WhatsApp code first; PHONE_IN_USE: an approved shop of another account has it */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    PublicStoresController_list: {
+        parameters: {
+            query?: {
+                city?: components["schemas"]["City"];
+                speciality?: components["schemas"]["StoreSpeciality"];
+                /** @description Only the shops with such a copy in stock */
+                condition?: components["schemas"]["StockCondition"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicStoreListDto"];
+                };
+            };
+            /** @description `VALIDATION_FAILED`: an unknown city, speciality or condition, or an unknown field */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

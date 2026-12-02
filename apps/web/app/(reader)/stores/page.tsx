@@ -1,5 +1,30 @@
-import { PlaceholderPage } from "@/components/shell/placeholder-page";
+import type { PublicStoreList } from "@binah/openapi-client";
+import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
+import { SearchError } from "@/components/catalog/search-error";
+import { StoresView } from "@/components/stores/stores-list";
+import { visitorApi } from "@/lib/api";
+import { getStores, readStoresFilters } from "@/lib/stores";
 
-export default function StoresPage() {
-  return <PlaceholderPage page="stores" />;
+type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("stores.list");
+  return { title: t("metaTitle"), description: t("metaDescription") };
+}
+
+/**
+ * `/stores` (story 03-05): the approved shops, narrowed by the address's filters. A value the
+ * API would refuse is dropped from an edited link, never sent. The API down: the error state,
+ * whose retry asks again.
+ */
+export default async function StoresPage({ searchParams }: Props) {
+  const filters = readStoresFilters(await searchParams);
+  let data: PublicStoreList;
+  try {
+    data = await getStores(filters, await visitorApi());
+  } catch {
+    return <SearchError />;
+  }
+  return <StoresView filters={filters} data={data} />;
 }

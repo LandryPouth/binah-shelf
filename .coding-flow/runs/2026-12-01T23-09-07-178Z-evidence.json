@@ -1,0 +1,75 @@
+{
+  "generatedAt": "2026-12-01T23:09:04.785Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-05-bookshops-pages",
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "provenance": {
+    "capturedAt": "2026-12-01T23:09:04.785Z",
+    "git": {
+      "commit": "2b0e368ee0e5a66e5822e560043eb5e9809d4e8e",
+      "shortCommit": "2b0e368",
+      "branch": "story-03-05-bookshops-pages",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "09b50c3d5dd181d5665974837b18f1e81675eb14"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-03-shops/story-03-05-bookshops-pages",
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "fccbadeb6478c5bb73d3e3b282773ce7f5028ce3",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "admin",
+      "payment",
+      "migration",
+      "webhook"
+    ],
+    "matchedPaths": [
+      "apps/web/components/auth/auth-form.tsx"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/web/components/auth/auth-form.tsx."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "Revert the story's commits; no migration. `/stores` goes back to the placeholder and `/stores/<slug>` to 03-01's bare page; `/sell` disappears; reader « Vendre » links go back to `/seller`; regenerate the OpenAPI files. Files: `apps/api/src/shops/public-stores.*`, `apps/api/src/catalog/{shop-stock.service,in-stock-copies,catalog.module}.ts`, `apps/api/src/common/shop-stock/`, `packages/shared/src/money.ts`, `apps/web/{app/(reader)/stores,app/(reader)/sell,components/stores,components/sell,lib/stores.ts}`, the home and shell links, the book page link, `fr.json` (`stores`, `sell`, `home.seller.commission`).",
+  "remainingRisks": []
+}

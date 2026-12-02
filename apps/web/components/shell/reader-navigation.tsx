@@ -59,7 +59,7 @@ export function ReaderTopNav({ user = null }: { user?: ShellUser | null }) {
         // Read like the results' heading (trimmed, same bounds), so the bar shows only what the page searched.
         value: pathname === routes.search ? (searchQueryText(params.get("q")) ?? "") : "",
       }}
-      sell={{ href: routes.seller, label: t("sell") }}
+      sell={{ href: routes.sell, label: t("sell") }}
       shelf={{ href: routes.shelf, label: t("shelf") }}
       cart={{ href: routes.cart, label: t("cart", { count: CART_COUNT }), count: CART_COUNT }}
       account={
