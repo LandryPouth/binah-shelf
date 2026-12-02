@@ -1,0 +1,25 @@
+import { HttpStatus } from '@nestjs/common';
+import { ApiError } from '../common/errors/api-error.js';
+import { Prisma } from '../generated/prisma/client.js';
+
+/** What another module may know of the caller's own approved shop. */
+export type OwnApprovedShop = { id: string; slug: string; name: string };
+
+/** 403 `SHOP_NOT_APPROVED`: no shop, or one not approved (pending, refused, a change asked). */
+export const shopNotApproved = () =>
+  new ApiError(HttpStatus.FORBIDDEN, 'SHOP_NOT_APPROVED', 'Votre boutique doit être validée par Binah Shelf pour mettre des livres en vente.');
+
+/**
+ * The approved shop the account `ownerId` owns (one shop per account), or 403
+ * `SHOP_NOT_APPROVED` (story 04-02: approved shops only, decided by the human on 02/12/2026).
+ * Inside a transaction, the row is read `FOR SHARE`: a decision that takes the approval away
+ * waits for the write it gates, and the write never lands after it.
+ */
+export async function ownApprovedShop(db: Pick<Prisma.TransactionClient, '$queryRaw'>, ownerId: string): Promise<OwnApprovedShop> {
+  const [shop] = await db.$queryRaw<Array<OwnApprovedShop & { status: string }>>(Prisma.sql`
+    SELECT s."id", s."slug", s."name", s."status"::text AS "status"
+    FROM "Store" s WHERE s."ownerId" = ${ownerId}::uuid
+    FOR SHARE`);
+  if (!shop || shop.status !== 'APPROVED') throw shopNotApproved();
+  return { id: shop.id, slug: shop.slug, name: shop.name };
+}

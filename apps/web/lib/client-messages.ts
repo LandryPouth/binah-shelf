@@ -35,6 +35,11 @@ export const CLIENT_NAMESPACES = {
   onboarding: ["onboarding", "phoneCode", "stores"],
   /** /admin: the guichet's queue, the application's detail and its decisions, and the specialities' names only (story 03-04). */
   admin: ["adminDesk", "stores.specialities"],
+  /**
+   * /seller/books/new (story 04-02): the form, its edition search (the editions' labels), the
+   * condition names, its toasts.
+   */
+  listingForm: ["listingForm", "book", "catalogEditions"],
   /** /seller/*: the seller bar replaces the reader's; the « confirmez » reminder stays. */
   seller: ["app", "shell", "sellerNav", "states", "accountEmails"],
 } as const;

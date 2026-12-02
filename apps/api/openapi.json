@@ -2163,6 +2163,187 @@
         ]
       }
     },
+    "/v1/seller/listings": {
+      "post": {
+        "operationId": "SellerListingsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateListingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "PUBLISHED (public at once) or DRAFT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerListingDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED, `details` naming each field: price 100–500 000 whole, quantity 1–99, defects required for ACCEPTABLE and ≤ 500 characters, reference ≤ 40, no hidden character; an unknown field (`storeId`, `status`…)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "EDITION_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/v1/seller/listings/shop": {
+      "get": {
+        "operationId": "SellerListingsController_shop",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The shop the copies go to, as the preview names it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingShopDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/v1/seller/editions": {
+      "get": {
+        "operationId": "SellerEditionsController_find",
+        "parameters": [
+          {
+            "name": "q",
+            "required": true,
+            "in": "query",
+            "description": "Title, author or ISBN, 1–100 characters",
+            "schema": {}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerEditionsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_QUERY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SEARCH_TOO_SLOW",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
     "/v1/admin/ping": {
       "get": {
         "operationId": "AdminPingController_ping",
@@ -4755,6 +4936,237 @@
         },
         "required": [
           "role"
+        ]
+      },
+      "CreateListingDto": {
+        "type": "object",
+        "properties": {
+          "editionId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The edition this copy is (`GET /v1/seller/editions`)"
+          },
+          "condition": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookCondition"
+              }
+            ]
+          },
+          "priceXaf": {
+            "type": "number",
+            "minimum": 100,
+            "maximum": 500000,
+            "example": 2500,
+            "description": "Whole francs CFA"
+          },
+          "quantity": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 99,
+            "example": 1,
+            "description": "The opening quantity; changes wait for epic 05"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 500,
+            "example": "Coin inférieur corné, couverture légèrement pâlie",
+            "description": "« Défauts à signaler », trimmed; required when the condition is ACCEPTABLE. Empty is none; null is refused"
+          },
+          "sellerRef": {
+            "type": "string",
+            "maxLength": 40,
+            "example": "RAYON-B3",
+            "description": "« Votre référence », trimmed; never shown to a reader. Empty is none"
+          },
+          "publish": {
+            "type": "boolean",
+            "description": "true: PUBLISHED now; false: DRAFT (« Garder en brouillon »)"
+          }
+        },
+        "required": [
+          "editionId",
+          "condition",
+          "priceXaf",
+          "quantity",
+          "publish"
+        ]
+      },
+      "ListingStatus": {
+        "type": "string",
+        "enum": [
+          "DRAFT",
+          "PUBLISHED",
+          "WITHDRAWN"
+        ]
+      },
+      "SellerListingBookDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "example": "ville-cruelle"
+          },
+          "title": {
+            "type": "string",
+            "example": "Ville cruelle"
+          }
+        },
+        "required": [
+          "slug",
+          "title"
+        ]
+      },
+      "SellerListingDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ListingStatus"
+              }
+            ]
+          },
+          "condition": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookCondition"
+              }
+            ]
+          },
+          "priceXaf": {
+            "type": "number",
+            "example": 2500
+          },
+          "quantity": {
+            "type": "number",
+            "example": 1
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "sellerRef": {
+            "type": "string",
+            "nullable": true
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "null for a draft"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "book": {
+            "description": "The work, for the link to its page",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SellerListingBookDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "condition",
+          "priceXaf",
+          "quantity",
+          "description",
+          "sellerRef",
+          "publishedAt",
+          "createdAt",
+          "book"
+        ]
+      },
+      "ListingShopDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "example": "page-237"
+          },
+          "name": {
+            "type": "string",
+            "example": "Page 237"
+          }
+        },
+        "required": [
+          "slug",
+          "name"
+        ]
+      },
+      "SellerEditionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The edition (`editionId` of `POST /v1/seller/listings`)"
+          },
+          "title": {
+            "type": "string",
+            "example": "Ville cruelle"
+          },
+          "author": {
+            "type": "string",
+            "example": "Eza Boto"
+          },
+          "publisher": {
+            "type": "string",
+            "nullable": true,
+            "example": "Présence Africaine"
+          },
+          "format": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookFormat"
+              }
+            ]
+          },
+          "publishedYear": {
+            "type": "number",
+            "nullable": true,
+            "example": 1971
+          },
+          "isbn": {
+            "type": "string",
+            "nullable": true,
+            "example": "9782708701231",
+            "description": "ISBN-13, 13 digits"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "author",
+          "publisher",
+          "format",
+          "publishedYear",
+          "isbn"
+        ]
+      },
+      "SellerEditionsDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "At most 10, the most relevant first; in stock anywhere or not",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SellerEditionDto"
+            }
+          }
+        },
+        "required": [
+          "items"
         ]
       },
       "ApplicantDto": {

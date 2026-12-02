@@ -38,7 +38,7 @@ export function SellerTopNav() {
       }))}
       active={activeSellerTab(pathname)}
       currentPath={currentPathOf(pathname)}
-      addBook={{ href: routes.sellerStock, label: t("addBook"), shortLabel: t("addBookShort") }}
+      addBook={{ href: routes.sellerBookNew, label: t("addBook"), shortLabel: t("addBookShort") }}
     />
   );
 }

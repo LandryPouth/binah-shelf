@@ -24,14 +24,14 @@ An approved bookseller puts a copy online in one sitting on their phone: finds t
 
 ## Acceptance Criteria
 
-- [ ] Given a seller of an approved shop, when they publish a « Bon état » copy of an approved edition at 2 500 F, quantity 1, then a `PUBLISHED` listing exists and a reader's `/v1/search?q=` for its title returns it under that shop.
-- [ ] Given the same form with « Garder en brouillon », when saved, then the listing is `DRAFT` and no reader search, home, book page or shop count shows it.
-- [ ] Given a seller whose shop is `PENDING`, a reader, or a signed-out visitor, when they call a seller listing route, then 403, 403 and 401.
-- [ ] Given a price of 99, 500 001 or 2 500.5, a quantity of 0 or 100, an `ACCEPTABLE` copy without defects, defects over 500 characters, or a reference over 40 characters, when posted, then 400 with a stable code and nothing is written.
-- [ ] Given a request with an unknown field (`storeId`, `status`), when posted, then 400; the listing's shop is always the caller's.
-- [ ] Given the seller searching « ville cruelle » in « Quel livre ? », when results come, then approved editions appear whether or not any shop has them in stock, each with publisher, format and year.
-- [ ] Given the form at 390 px and 1440 px, when filled with 2 500 F, then the preview shows « Vous recevrez 2 250 F » and « Commission · 10 % 250 F », and « Remise » reads « à venir »; matching boards Vendeur-ajout and Vendeur-ajout-mobile without the photo section.
-- [ ] Given the epic 06 suites, when they run after the migration, then they pass (existing listings are `PUBLISHED`).
+- [x] Given a seller of an approved shop, when they publish a « Bon état » copy of an approved edition at 2 500 F, quantity 1, then a `PUBLISHED` listing exists and a reader's `/v1/search?q=` for its title returns it under that shop.
+- [x] Given the same form with « Garder en brouillon », when saved, then the listing is `DRAFT` and no reader search, home, book page or shop count shows it.
+- [x] Given a seller whose shop is `PENDING`, a reader, or a signed-out visitor, when they call a seller listing route, then 403, 403 and 401.
+- [x] Given a price of 99, 500 001 or 2 500.5, a quantity of 0 or 100, an `ACCEPTABLE` copy without defects, defects over 500 characters, or a reference over 40 characters, when posted, then 400 with a stable code and nothing is written.
+- [x] Given a request with an unknown field (`storeId`, `status`), when posted, then 400; the listing's shop is always the caller's.
+- [x] Given the seller searching « ville cruelle » in « Quel livre ? », when results come, then approved editions appear whether or not any shop has them in stock, each with publisher, format and year.
+- [x] Given the form at 390 px and 1440 px, when filled with 2 500 F, then the preview shows « Vous recevrez 2 250 F » and « Commission · 10 % 250 F », and « Remise » reads « à venir »; matching boards Vendeur-ajout and Vendeur-ajout-mobile without the photo section.
+- [x] Given the epic 06 suites, when they run after the migration, then they pass (existing listings are `PUBLISHED`).
 
 ## Edge Cases
 

@@ -1380,5 +1380,86 @@
       "description": "Le même livre chez un autre éditeur, dans un autre format ou une autre année.",
       "noneOfThisEdition": "Aucun exemplaire de cette édition n'est en stock pour l'instant."
     }
+  },
+  "listingForm": {
+    "title": "Ajouter un livre",
+    "crumb": "Mes livres",
+    "crumbHere": "nouveau livre",
+    "edition": {
+      "title": "Quel livre ?",
+      "label": "Titre, auteur ou ISBN",
+      "placeholder": "Ville cruelle, Eza Boto, 978…",
+      "hint": "Tapez au moins deux lettres : tout le catalogue répond, même les livres qu'aucune boutique n'a encore.",
+      "searching": "Recherche dans le catalogue…",
+      "empty": "Aucun livre du catalogue ne correspond à « {q} ».",
+      "failed": "La recherche n'a pas abouti.",
+      "retry": "Réessayer",
+      "resultsLabel": "Livres du catalogue",
+      "pick": "Choisir",
+      "selected": "Sélectionné",
+      "change": "Changer de livre"
+    },
+    "copy": {
+      "title": "Votre exemplaire",
+      "condition": "État",
+      "defects": "Défauts à signaler",
+      "defectsRequired": "Défauts à signaler (obligatoire)",
+      "defectsRule": "Pour un exemplaire « Acceptable », décrivez ce qui se voit : annotations, taches, couverture abîmée…",
+      "defectsPlaceholder": "Coin inférieur corné, couverture légèrement pâlie",
+      "price": "Prix",
+      "priceUnit": "en francs CFA",
+      "quantity": "Quantité",
+      "less": "Un de moins",
+      "more": "Un de plus",
+      "ref": "Votre référence (facultatif)",
+      "refHint": "Pour vous retrouver dans vos rayons. Les lecteurs ne la voient pas."
+    },
+    "delivery": {
+      "title": "Remise",
+      "soon": "À venir",
+      "description": "Livraison par la boutique, coursier partenaire ou retrait en boutique : vous choisirez bientôt comment vos lecteurs reçoivent leurs livres."
+    },
+    "publish": "Publier sur ma vitrine",
+    "draft": "Garder en brouillon",
+    "sending": "Envoi…",
+    "preview": {
+      "title": "Ce que verront les lecteurs",
+      "placeholder": "Votre livre",
+      "generated": "Couverture générée",
+      "noPrice": "Prix à fixer",
+      "receive": "Vous recevrez",
+      "commission": "Commission · {rate} %",
+      "note": "Prélevée seulement quand le lecteur a donné son code."
+    },
+    "errors": {
+      "editionMissing": "Choisissez le livre dans le catalogue.",
+      "conditionMissing": "Choisissez l'état de l'exemplaire.",
+      "defectsMissing": "Décrivez les défauts d'un exemplaire « Acceptable ».",
+      "defectsLong": "500 caractères au plus.",
+      "defectsHidden": "Ce texte contient un caractère invisible : retapez-le.",
+      "priceMissing": "Indiquez le prix.",
+      "priceInvalid": "Un prix en francs entiers, sans centimes : 2 500.",
+      "priceLow": "100 F au moins.",
+      "priceHigh": "500 000 F au plus.",
+      "refLong": "40 caractères au plus.",
+      "refHidden": "Cette référence contient un caractère invisible : retapez-la."
+    },
+    "formErrors": {
+      "notApproved": "Votre boutique n'est pas validée pour l'instant : vous ne pouvez pas mettre de livre en vente.",
+      "editionGone": "Ce livre n'est plus dans le catalogue : choisissez-en un autre.",
+      "rateLimited": "Trop d'envois d'un coup : réessayez dans un instant.",
+      "failed": "L'envoi n'a pas abouti. Vos informations sont gardées : réessayez."
+    },
+    "toasts": {
+      "published": "« {title} » est en vente sur votre vitrine.",
+      "view": "Voir sa page",
+      "drafted": "« {title} » est gardé en brouillon. Les lecteurs ne le voient pas."
+    },
+    "notApproved": {
+      "label": "Boutique en attente",
+      "title": "Votre boutique n'est pas encore validée.",
+      "description": "Vous pourrez mettre vos livres en vente dès que Binah Shelf l'aura validée.",
+      "action": "Voir ma demande"
+    }
   }
 }

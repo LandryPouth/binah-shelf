@@ -2,28 +2,44 @@
 
 ## Status
 
-planned
+in-progress
 
 ## Pre-Implementation
 
-- [ ] Story 04-01 landed on the epic branch; otherwise stop
-- [ ] Read boards Vendeur-ajout, Vendeur-ajout-mobile
-- [ ] `ai-flow harness preflight --story` (STRICT)
+- [x] Story 04-01 landed on the epic branch; otherwise stop (on `develop` at 386dea3, PR #44)
+- [x] Read boards Vendeur-ajout, Vendeur-ajout-mobile
+- [x] `ai-flow harness preflight --story` (STRICT)
 
 ## Implementation
 
-- [ ] Failing e2e: criteria 1–6, 8
-- [ ] Migration (status, description, sellerRef, publishedAt, CHECKs); seed listings `PUBLISHED`
-- [ ] `listings` module, `catalog/public` edition search, seam rule `PUBLISHED`; dependency-cruiser rules
-- [ ] Web `/seller/books/new` (sections 01, 02, 04 à venir, preview at 10 %), link from `/seller`; OpenAPI regenerated
+- [x] Failing e2e: criteria 1–6, 8
+- [x] Migration (status, description, sellerRef, publishedAt, CHECKs); seed listings `PUBLISHED`
+- [x] `listings` module, `catalog/public` edition search, seam rule `PUBLISHED`; dependency-cruiser rules
+- [x] Web `/seller/books/new` (sections 01, 02, 04 à venir, preview at 10 %), link from `/seller`; OpenAPI regenerated
 
 ## Validation
 
-- [ ] Commands of `plan.md` green, via `heavy`
-- [ ] `cdt` at 390 px and 1440 px; the published copy found as a reader
+- [x] Commands of `plan.md` green, via `heavy`
+- [x] `cdt` at 390 px and 1440 px; the published copy found as a reader
 
 ## Human to-do
 
 ## Result
 
+- API: migration `20261202150000_listing_status` (enum `ListingStatus`, `status` default `PUBLISHED`, `publishedAt`, `description`, `sellerRef`; existing copies PUBLISHED, published at their creation; CHECKs `Listing_published_dated`, `Listing_priceXaf_range`, `Listing_quantity_max`, `Listing_description_length`, `Listing_sellerRef_length`), rollback `prisma/rollbacks/20261202150000_listing_status.down.sql`. New module `apps/api/src/listings` (`POST /v1/seller/listings`, `GET /v1/seller/listings/shop`, `GET /v1/seller/editions`, `@Roles('SELLER')`, approved shop read `FOR SHARE` in the write's transaction), `listings/public` (empty), `shops/own-shop.ts` through `shops/public`, `catalog/seller-editions.*` through the new `catalog/public`, the public-copy rule in `catalog/in-stock-copies.ts`. Shared `LISTING_RULES` (`packages/shared/src/listings.ts`) checked equal to the API's by `src/listings/listing-rules.spec.ts`. dependency-cruiser: `listings-boundaries`, `listings-public-only`, `catalog-public-only`, `catalog` → `listings` forbidden (each probed with a deliberate violation: 6 errors, then removed). OpenAPI regenerated; `api:check` no breaking change.
+- Web: `/seller/books/new` (`app/(seller)/seller/books/new/page.tsx`, `components/seller/{listing-form,edition-picker,copy-fields,listing-preview}.tsx`, `lib/seller-listings{,-server}.ts`), `fr.json` `listingForm`, client namespace `listingForm`, routes `sellerBooks`/`sellerBookNew` (the « Livres » tab lights under `/seller/books`), the seller bar's « Ajouter un livre » now leads there (`/seller/page.tsx` untouched for PR #45).
+- Red before the code (`pnpm exec vitest run --config ./vitest.config.e2e.ts test/seller-listings.e2e-spec.ts`, routes absent): `Tests 7 failed (7)`, e.g. `sellers find approved editions out of stock too — Error: expected 200 "OK", got 404 "Not Found"`. Green after: `Tests 7 passed (7)`.
+- Behaviour broken on purpose, then restored: the seam's `PUBLISHED` replaced by `TRUE` → `× a draft is in no reader answer` (`AssertionError: expected [ { …(6) } ] to deeply equal []`); the shop gate without its status check → `× pending shop, reader and visitor are refused` (`expected 403 "Forbidden", got 201 "Created"`); web: commission at 5 % → `× preview at 10 % and Remise à venir`, `× computes the preview from the shared rate…`; ACCEPTABLE defects not required → `× says the ACCEPTABLE rule before sending…`, `× holds the API's bounds`. All restored green.
+- Rollback tested: on `binah_e0402` inside a transaction rolled back (columns gone, migration row deleted, 45 published copies kept); on `binah_e0402_test` for real, then `prisma migrate deploy` applied it again (45 copies `PUBLISHED`). `prisma migrate diff` database → schema: empty.
+- Browser (`cdt`, `e0402.localhost:3190`, API on **4192**: the assigned 4190 is on the Fetch standard's « bad port » list, Node's `fetch` refuses it — server components failed with `TypeError: fetch failed … bad port` while the `/api/v1` proxy worked). Dev seller « Awa Libraire » (`e0402-libraire@example.com`) owning the seed shop `page-237` in `binah_e0402` only. At 390 and 1440: search « ville cruelle » → both editions (Présence Africaine · poche · 1971, Éditions Africaines · broché · 1954), pick → « Sélectionné », « Bon état », 2 500 F → preview « Vous recevrez 2 250 F », « Commission · 10 % 250 F », « Remise » « À venir », no photo section. At 390: « Acceptable » without defects → « Décrivez les défauts d'un exemplaire « Acceptable ». », nothing sent; with defects, « Garder en brouillon » → toast, row `DRAFT`, `publishedAt` null. At 1440: « Publier sur ma vitrine » → toast, row `PUBLISHED`. Signed out, `/search?q=ville cruelle` at 390 and 1440 lists « Page 237 · Bastos » first; the reference `RAYON-B3` appears nowhere on the reader's page. No console error.
+
 ### Rollback Notes
+
+- Code: revert the merge. Data: `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f apps/api/prisma/rollbacks/20261202150000_listing_status.down.sql` deletes the copies not `PUBLISHED` (a draft or withdrawn copy would turn public without its status; their shelf rows cascade), drops the defects, references and dates, the CHECKs and the enum, and forgets the migration. Not lossless for drafts and the sellers' texts: take a backup first if any exist.
+- Files: `apps/api/prisma/{schema.prisma,migrations/20261202150000_listing_status,rollbacks/…}`, `apps/api/src/{listings/**,catalog/{in-stock-copies,search.service,catalog.module,seller-editions.*,public/index}.ts,shops/{own-shop.ts,public/index.ts},app.module.ts}`, `.dependency-cruiser.cjs`, `packages/shared/src/{listings,index}.ts`, `apps/web/{app/(seller)/seller/books/new,components/seller,lib/seller-listings*.ts,lib/navigation.ts,lib/client-messages.ts,components/shell/seller-navigation.tsx,messages/fr.json}`, generated OpenAPI files, tests.
+
+### Remaining risks
+
+- Double tap: the buttons disable while a send runs, but the API is not idempotent by key; a second identical copy is the seller's to remove in 04-06 (spec edge case).
+- `Listing.status` defaults to `PUBLISHED` (Decisions): a future writer of `Listing` that forgets it publishes.
+- The seed shops have no owner: a seller can only list into a shop they own; the dev check gave `page-237` an owner in `binah_e0402` only.

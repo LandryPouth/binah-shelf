@@ -1,9 +1,11 @@
 /**
  * What other API modules may use from `shops` (boundaries of epic 03): the admin's review,
  * for `admin`, and the « approved shop » predicate, for the catalogue seam
- * (`catalog/in-stock-copies.ts`) only. Everything else is internal.
+ * (`catalog/in-stock-copies.ts`) only; the caller's own approved shop, for `listings` (story 04-02).
+ * Everything else is internal.
  */
 export { approvedShop, inApprovedShop } from './approved-shop.js';
+export { ownApprovedShop, type OwnApprovedShop } from '../own-shop.js';
 export { ShopReviewModule } from '../shop-review.module.js';
 export { ShopReviewService, SHOP_QUEUE_MAX } from '../shop-review.service.js';
 export {

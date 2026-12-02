@@ -592,6 +592,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/seller/listings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SellerListingsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/listings/shop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SellerListingsController_shop"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/editions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SellerEditionsController_find"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/ping": {
         parameters: {
             query?: never;
@@ -1450,6 +1498,96 @@ export interface components {
              * @enum {string}
              */
             role: "READER" | "SELLER" | "ADMIN";
+        };
+        CreateListingDto: {
+            /**
+             * Format: uuid
+             * @description The edition this copy is (`GET /v1/seller/editions`)
+             */
+            editionId: string;
+            condition: components["schemas"]["BookCondition"];
+            /**
+             * @description Whole francs CFA
+             * @example 2500
+             */
+            priceXaf: number;
+            /**
+             * @description The opening quantity; changes wait for epic 05
+             * @example 1
+             */
+            quantity: number;
+            /**
+             * @description « Défauts à signaler », trimmed; required when the condition is ACCEPTABLE. Empty is none; null is refused
+             * @example Coin inférieur corné, couverture légèrement pâlie
+             */
+            description?: string;
+            /**
+             * @description « Votre référence », trimmed; never shown to a reader. Empty is none
+             * @example RAYON-B3
+             */
+            sellerRef?: string;
+            /** @description true: PUBLISHED now; false: DRAFT (« Garder en brouillon ») */
+            publish: boolean;
+        };
+        /** @enum {string} */
+        ListingStatus: "DRAFT" | "PUBLISHED" | "WITHDRAWN";
+        SellerListingBookDto: {
+            /** @example ville-cruelle */
+            slug: string;
+            /** @example Ville cruelle */
+            title: string;
+        };
+        SellerListingDto: {
+            /** Format: uuid */
+            id: string;
+            status: components["schemas"]["ListingStatus"];
+            condition: components["schemas"]["BookCondition"];
+            /** @example 2500 */
+            priceXaf: number;
+            /** @example 1 */
+            quantity: number;
+            description: string | null;
+            sellerRef: string | null;
+            /**
+             * Format: date-time
+             * @description null for a draft
+             */
+            publishedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description The work, for the link to its page */
+            book: components["schemas"]["SellerListingBookDto"];
+        };
+        ListingShopDto: {
+            /** @example page-237 */
+            slug: string;
+            /** @example Page 237 */
+            name: string;
+        };
+        SellerEditionDto: {
+            /**
+             * Format: uuid
+             * @description The edition (`editionId` of `POST /v1/seller/listings`)
+             */
+            id: string;
+            /** @example Ville cruelle */
+            title: string;
+            /** @example Eza Boto */
+            author: string;
+            /** @example Présence Africaine */
+            publisher: string | null;
+            format: components["schemas"]["BookFormat"] | null;
+            /** @example 1971 */
+            publishedYear: number | null;
+            /**
+             * @description ISBN-13, 13 digits
+             * @example 9782708701231
+             */
+            isbn: string | null;
+        };
+        SellerEditionsDto: {
+            /** @description At most 10, the most relevant first; in stock anywhere or not */
+            items: components["schemas"]["SellerEditionDto"][];
         };
         ApplicantDto: {
             /** @example Aïcha Bello */
@@ -3404,6 +3542,162 @@ export interface operations {
             };
             /** @description FORBIDDEN */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SellerListingsController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateListingDto"];
+            };
+        };
+        responses: {
+            /** @description PUBLISHED (public at once) or DRAFT */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerListingDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED, `details` naming each field: price 100–500 000 whole, quantity 1–99, defects required for ACCEPTABLE and ≤ 500 characters, reference ≤ 40, no hidden character; an unknown field (`storeId`, `status`…) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description EDITION_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SellerListingsController_shop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The shop the copies go to, as the preview names it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListingShopDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SellerEditionsController_find: {
+        parameters: {
+            query: {
+                /** @description Title, author or ISBN, 1–100 characters */
+                q: unknown;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerEditionsDto"];
+                };
+            };
+            /** @description INVALID_QUERY */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description SEARCH_TOO_SLOW */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

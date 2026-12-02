@@ -1,0 +1,160 @@
+import type { BookCondition, SellerEdition, SellerListing } from "@binah/openapi-client";
+import { COMMISSION_RATE_PERCENT, commissionXaf, LISTING_RULES, LISTING_TEXT_FORBIDDEN, listingTextLength, tidyListingText } from "@binah/shared";
+import { fetchWithSession } from "./session-client";
+
+/**
+ * The browser side of « Ajouter un livre » (story 04-02), through the site's own origin
+ * (`/api/v1/*`): the API reads the session from its httpOnly cookies and puts the copy in the
+ * caller's own approved shop, never one named here. The checks below come first so the seller
+ * sees a rule before sending; the API decides.
+ */
+
+/** The copy as the form holds it (section 02, « Votre exemplaire »). */
+export type CopyValues = {
+  condition: BookCondition | null;
+  description: string;
+  /** As typed: digits, spaces allowed (« 2 500 »). */
+  price: string;
+  quantity: number;
+  sellerRef: string;
+};
+
+export const EMPTY_COPY: CopyValues = { condition: null, description: "", price: "", quantity: 1, sellerRef: "" };
+
+export type CopyField = "edition" | "condition" | "description" | "price" | "sellerRef";
+/** Keys of `listingForm.errors` in fr.json. */
+export type CopyError =
+  | "editionMissing"
+  | "conditionMissing"
+  | "defectsMissing"
+  | "defectsLong"
+  | "defectsHidden"
+  | "priceMissing"
+  | "priceInvalid"
+  | "priceLow"
+  | "priceHigh"
+  | "refLong"
+  | "refHidden";
+export type CopyErrors = Partial<Record<CopyField, CopyError>>;
+
+/** The price typed, read as whole francs: spaces (« 2 500 ») and a trailing « F » allowed; null when it is not a whole number. */
+export function readPrice(typed: string): number | null {
+  const digits = typed.replace(/[\s  ]/g, "").replace(/f(cfa)?$/i, "");
+  if (!/^\d{1,7}$/.test(digits)) return null;
+  return Number(digits);
+}
+
+/** « Ce que verront les lecteurs »: what the seller receives at the shared rate (rule A1), null without a price. */
+export function payout(priceXaf: number | null): { priceXaf: number; commissionXaf: number; receivedXaf: number; ratePercent: number } | null {
+  if (priceXaf === null) return null;
+  const commission = commissionXaf(priceXaf);
+  return { priceXaf, commissionXaf: commission, receivedXaf: priceXaf - commission, ratePercent: COMMISSION_RATE_PERCENT };
+}
+
+/** The quantity kept within 1–99 (the − / + buttons). */
+export const clampQuantity = (quantity: number) => Math.min(LISTING_RULES.quantityMax, Math.max(LISTING_RULES.quantityMin, Math.round(quantity)));
+
+function checkText(value: string, max: number, required: boolean, errors: { missing?: CopyError; long: CopyError; hidden: CopyError }): CopyError | undefined {
+  const text = tidyListingText(value);
+  if (!text) return required ? errors.missing : undefined;
+  if (LISTING_TEXT_FORBIDDEN.test(text)) return errors.hidden;
+  if (listingTextLength(text) > max) return errors.long;
+  return undefined;
+}
+
+/** The rules of the API (story 04-02), checked first, in the form's order. */
+export function checkCopy(editionId: string | null, values: CopyValues): CopyErrors {
+  const price = readPrice(values.price);
+  const found: CopyErrors = {
+    edition: editionId ? undefined : "editionMissing",
+    condition: values.condition ? undefined : "conditionMissing",
+    description: checkText(values.description, LISTING_RULES.descriptionMax, values.condition === LISTING_RULES.defectsRequiredFor, {
+      missing: "defectsMissing",
+      long: "defectsLong",
+      hidden: "defectsHidden",
+    }),
+    price: !values.price.trim()
+      ? "priceMissing"
+      : price === null
+        ? "priceInvalid"
+        : price < LISTING_RULES.priceMin
+          ? "priceLow"
+          : price > LISTING_RULES.priceMax
+            ? "priceHigh"
+            : undefined,
+    sellerRef: checkText(values.sellerRef, LISTING_RULES.sellerRefMax, false, { long: "refLong", hidden: "refHidden" }),
+  };
+  return Object.fromEntries(Object.entries(found).filter(([, error]) => error)) as CopyErrors;
+}
+
+/** The fields a 400 names (`details: [{ field }]`), each with the error its rule gives. */
+function refusedFields(details: unknown, values: CopyValues): CopyErrors {
+  const named = new Set(Array.isArray(details) ? details.map((d) => (d as { field?: unknown })?.field) : []);
+  const errors: CopyErrors = {};
+  if (named.has("editionId")) errors.edition = "editionMissing";
+  if (named.has("condition")) errors.condition = "conditionMissing";
+  if (named.has("priceXaf")) errors.price = "priceInvalid";
+  if (named.has("description")) errors.description = tidyListingText(values.description) ? "defectsLong" : "defectsMissing";
+  if (named.has("sellerRef")) errors.sellerRef = "refLong";
+  return errors;
+}
+
+export type CreateOutcome =
+  | { ok: true; listing: SellerListing }
+  | { ok: false; signedOut?: true; fields: CopyErrors; form?: "notApproved" | "editionGone" | "rateLimited" | "failed" };
+
+/** « Publier sur ma vitrine » (`publish`) or « Garder en brouillon »: one copy in the caller's shop. */
+export async function createListing(editionId: string, values: CopyValues, publish: boolean, send: typeof fetch = fetch): Promise<CreateOutcome> {
+  const fields = checkCopy(editionId, values);
+  if (Object.keys(fields).length) return { ok: false, fields };
+  const description = tidyListingText(values.description);
+  const sellerRef = tidyListingText(values.sellerRef);
+  const body = {
+    editionId,
+    condition: values.condition,
+    priceXaf: readPrice(values.price),
+    quantity: clampQuantity(values.quantity),
+    ...(description && { description }),
+    ...(sellerRef && { sellerRef }),
+    publish,
+  };
+  let res: Response;
+  try {
+    res = await fetchWithSession("/api/v1/seller/listings", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    }, send);
+  } catch {
+    return { ok: false, fields: {}, form: "failed" };
+  }
+  if (res.ok) return { ok: true, listing: (await res.json()) as SellerListing };
+  if (res.status === 401) return { ok: false, signedOut: true, fields: {} };
+  if (res.status === 429) return { ok: false, fields: {}, form: "rateLimited" };
+  const error = ((await res.json().catch(() => ({}))) as { error?: { code?: string; details?: unknown } }).error;
+  if (res.status === 403) return { ok: false, fields: {}, form: "notApproved" };
+  if (error?.code === "EDITION_NOT_FOUND") return { ok: false, fields: { edition: "editionMissing" }, form: "editionGone" };
+  if (error?.code === "VALIDATION_FAILED") {
+    const named = refusedFields(error.details, values);
+    if (Object.keys(named).length) return { ok: false, fields: named };
+  }
+  return { ok: false, fields: {}, form: "failed" };
+}
+
+export type EditionsOutcome = { ok: true; items: SellerEdition[] } | { ok: false; signedOut?: true; reason: "notApproved" | "failed" };
+
+/** « Quel livre ? »: the catalogue's editions for `q` (title, author or ISBN), in stock anywhere or not. */
+export async function searchEditions(q: string, signal?: AbortSignal, send: typeof fetch = fetch): Promise<EditionsOutcome> {
+  try {
+    const res = await fetchWithSession(`/api/v1/seller/editions?q=${encodeURIComponent(q)}`, { credentials: "same-origin", signal }, send);
+    if (res.ok) return { ok: true, items: ((await res.json()) as { items: SellerEdition[] }).items };
+    if (res.status === 401) return { ok: false, signedOut: true, reason: "failed" };
+    if (res.status === 403) return { ok: false, reason: "notApproved" };
+    return { ok: false, reason: "failed" };
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") throw error;
+    return { ok: false, reason: "failed" };
+  }
+}
+

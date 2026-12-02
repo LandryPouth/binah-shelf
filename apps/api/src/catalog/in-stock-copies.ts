@@ -17,8 +17,18 @@ import { approvedShop, inApprovedShop } from '../shops/public/index.js';
  * narrow, and only the page's copies are read in full (review round 2: execution halved).
  */
 
-/** Rule P3: a copy is in stock when its quantity is above zero. Read from `l` (Listing). */
-const IN_STOCK = Prisma.sql`l."quantity" > 0`;
+/**
+ * A copy its seller published (story 04-02): a DRAFT, or a copy WITHDRAWN (story 04-06), is
+ * no reader's. Read from `l` (Listing).
+ */
+const PUBLISHED = Prisma.sql`l."status" = 'PUBLISHED'::"ListingStatus"`;
+
+/**
+ * A public copy in stock (decided by the human on 02/12/2026): published, and rule P3, its
+ * quantity above zero. Every fragment below also keeps only approved shops (and, from story
+ * 04-04, approved references). Read from `l` (Listing).
+ */
+const IN_STOCK = Prisma.sql`${PUBLISHED} AND l."quantity" > 0`;
 
 /** What a reader sees of a copy's shop, read from `s` (Store), under the names of `CopyDetails`. */
 const STORE_COLUMNS = Prisma.sql`s."slug" AS "storeSlug", s."name" AS "storeName", s."district"`;
@@ -37,7 +47,7 @@ export function cte(name: string): CteName {
  * `createdAt` (its publication: read as whole milliseconds only for the page, never for every
  * copy, which cost the broadest searches their p95; review 06-02, P2-3), plus the
  * columns of `books` the caller lists in `bookColumns`, read from it as `f`. Each copy names
- * its own shop (rule P5).
+ * its own shop (rule P5). Only published copies (story 04-02).
  */
 export function inStockCopies(books: CteName, bookColumns: Prisma.Sql): Prisma.Sql {
   return Prisma.sql`
@@ -74,7 +84,8 @@ export function shopIdsWhere(filter: ShopFilter): Prisma.Sql {
  * `inStockCopies` leave it out. `copiesWithStock` keeps the copy (the reader's shelf row
  * stays, story 06-06) but answers `inStock = false` and no shop for it, so the shelf shows it
  * dimmed with « Plus en stock », like a sold-out copy, and it comes back once the shop is
- * approved.
+ * approved. A copy withdrawn by its seller is kept the same way (« plus disponible », story
+ * 04-06); a DRAFT was never public and is left out (story 04-02).
  */
 export function topShops(counts: CteName, limit: number, selected: string | null): Prisma.Sql {
   const top = Prisma.sql`(SELECT g."count", s."slug", s."name"
@@ -114,7 +125,7 @@ export function copyDetails(copies: CteName): Prisma.Sql {
   return Prisma.sql`
     SELECT c."listingId", l."condition", l."photoUrl", ${STORE_COLUMNS}
     FROM ${copies} c
-    JOIN "Listing" l ON l."id" = c."listingId"
+    JOIN "Listing" l ON l."id" = c."listingId" AND ${PUBLISHED}
     JOIN "Store" s ON s."id" = l."storeId" AND ${approvedShop()}`;
 }
 
@@ -193,7 +204,7 @@ export function copiesWithStock(copies: CteName): Prisma.Sql {
            CASE WHEN ${approvedShop()} THEN s."name" END AS "storeName",
            CASE WHEN ${approvedShop()} THEN s."district" END AS "district"
     FROM ${copies} c
-    JOIN "Listing" l ON l."id" = c."listingId"
+    JOIN "Listing" l ON l."id" = c."listingId" AND l."status" <> 'DRAFT'::"ListingStatus"
     JOIN "Store" s ON s."id" = l."storeId"`;
 }
 
@@ -213,7 +224,7 @@ export type BookCopy = CopyDetails & {
  * with what a reader sees of it: the columns of `BookCopy`, `editionId` naming the copy's
  * edition. For the book page (story 06-03), which shows a sold-out copy too and decides from
  * these what it may say of other shops (rule P5, book-page.ts). Only approved shops' copies
- * (story 03-01). The value is a bound parameter.
+ * (story 03-01), and only published ones (story 04-02: a draft or a withdrawn copy is on no page). The value is a bound parameter.
  */
 export function bookCopies(bookId: string): Prisma.Sql {
   return Prisma.sql`
@@ -221,5 +232,5 @@ export function bookCopies(bookId: string): Prisma.Sql {
            l."createdAt", l."updatedAt", ${STORE_COLUMNS}, s."city"::text AS "city"
     FROM "Listing" l
     JOIN "Store" s ON s."id" = l."storeId" AND ${approvedShop()}
-    WHERE l."bookId" = ${bookId}::uuid`;
+    WHERE l."bookId" = ${bookId}::uuid AND ${PUBLISHED}`;
 }

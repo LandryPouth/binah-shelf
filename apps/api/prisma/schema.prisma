@@ -180,6 +180,13 @@ enum City {
 }
 
 /// The five conditions of the technical brief §5.4 (story 06-02; epic 01's FAIR became ACCEPTABLE).
+/// A copy's life (story 04-02): DRAFT → PUBLISHED ⇄ WITHDRAWN (story 04-06).
+enum ListingStatus {
+  DRAFT
+  PUBLISHED
+  WITHDRAWN
+}
+
 enum BookCondition {
   NEW
   LIKE_NEW
@@ -203,6 +210,15 @@ model Listing {
   quantity  Int           @default(0)
   /// The seller's photo of this copy (path or URL); none: a cover is generated.
   photoUrl  String?
+  /// Story 04-02: only a PUBLISHED copy, in stock, in an approved shop is public (in-stock-copies.ts).
+  /// The default serves copies written without it (the seed, tests); the listings module always sets it.
+  status      ListingStatus @default(PUBLISHED)
+  /// When it was published (CHECK Listing_published_dated); null for a draft never published.
+  publishedAt DateTime?     @default(now())
+  /// « Défauts à signaler »: 1–500 characters (CHECK Listing_description_length); required by the API for ACCEPTABLE.
+  description String?
+  /// « Votre référence »: the seller's own, 1–40 characters (CHECK Listing_sellerRef_length). Never shown to a reader.
+  sellerRef   String?
   createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
   /// The readers keeping this copy (story 06-06); deleted with it.
