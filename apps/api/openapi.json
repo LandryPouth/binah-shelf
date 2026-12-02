@@ -3189,7 +3189,7 @@
             }
           },
           "409": {
-            "description": "NOT_PENDING (decided, or cancelled by the seller)",
+            "description": "NOT_PENDING (decided, or cancelled by the seller); CHANGE_INVALID (values the storefront rules no longer allow: refuse it)",
             "content": {
               "application/json": {
                 "schema": {
@@ -5339,6 +5339,15 @@
             "example": "page-237",
             "description": "Never changes."
           },
+          "status": {
+            "example": "APPROVED",
+            "description": "Always APPROVED: a shop not approved is no storefront (404 NO_STORE, human decision of 02/12).",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StoreStatus"
+              }
+            ]
+          },
           "request": {
             "nullable": true,
             "description": "The latest request, whatever its status: pending, or refused with its reason until the next one.",
@@ -5361,6 +5370,7 @@
           "specialities",
           "activityType",
           "slug",
+          "status",
           "request"
         ]
       },

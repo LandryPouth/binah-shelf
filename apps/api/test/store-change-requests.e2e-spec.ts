@@ -79,9 +79,12 @@ describe('« Ma vitrine » and the change requests (story 03-07)', () => {
   const publicStore = async (slug: string) => (await http().get(`/v1/stores/${slug}`).expect(200)).body as Record<string, unknown>;
   const sellerMails = (to: string) => mail.to(to).filter((m) => new URL(m.link).pathname === '/seller');
 
+  /** Accounts deleted by a test: anonymised, they no longer carry the prefix. */
+  const deleted: string[] = [];
+
   async function cleanUp(): Promise<void> {
     const users = await prisma.user.findMany({ where: { email: { startsWith: PREFIX } }, select: { id: true } });
-    const userIds = users.map((u) => u.id);
+    const userIds = [...users.map((u) => u.id), ...deleted];
     const shops = await prisma.store.findMany({ where: { ownerId: { in: userIds } }, select: { id: true } });
     const shopIds = shops.map((s) => s.id);
     await prisma.auditEntry.deleteMany({ where: { subjectId: { in: [...shopIds, ...userIds] } } });
@@ -109,10 +112,10 @@ describe('« Ma vitrine » and the change requests (story 03-07)', () => {
   it('the seller reads their live shop, with no request yet', async () => {
     const { who, shop } = await seller('reads');
     const res = await sellerStore(who.cookie).expect(200);
-    expect(res.body).toMatchObject({ slug: shop.slug, name: shop.name, ...PROFILE, city: 'YAOUNDE', district: 'Bastos', about: null, hours: null, request: null });
+    expect(res.body).toMatchObject({ slug: shop.slug, status: 'APPROVED', name: shop.name, ...PROFILE, city: 'YAOUNDE', district: 'Bastos', about: null, hours: null, request: null });
     // Never the number, the owner or the admin's note.
     expect(Object.keys(res.body).sort()).toEqual(
-      ['slug', 'name', 'tagline', 'about', 'city', 'district', 'address', 'hours', 'specialities', 'activityType', 'request'].sort(),
+      ['slug', 'status', 'name', 'tagline', 'about', 'city', 'district', 'address', 'hours', 'specialities', 'activityType', 'request'].sort(),
     );
   });
 
@@ -246,7 +249,7 @@ describe('« Ma vitrine » and the change requests (story 03-07)', () => {
     expect(await prisma.storeChangeRequest.findUniqueOrThrow({ where: { id: sentA.body.id } })).toMatchObject({ status: 'PENDING', storeId: a.shop.id });
     expect((await history(a.who.cookie).expect(200)).body.items.map((r: { id: string }) => r.id)).toEqual([sentA.body.id]);
 
-    // A seller with no shop (granted by the script), and one whose shop is not approved.
+    // A seller with no shop (granted by the script).
     const bare = await account('bare', 'SELLER');
     expect((await sellerStore(bare.cookie).expect(404)).body.error.code).toBe('NO_STORE');
     expect((await send(bare.cookie, { changes: { hours: HOURS }, reason: MOVED }).expect(404)).body.error.code).toBe('NO_STORE');
@@ -271,5 +274,72 @@ describe('« Ma vitrine » and the change requests (story 03-07)', () => {
     await approve(own.body.id as string, reviewer.cookie).expect(200);
     expect((await approve(randomUUID(), reviewer.cookie).expect(404)).body.error.code).toBe('CHANGE_NOT_FOUND');
     expect((await http().get(desk('/pas-un-id')).set('Cookie', reviewer.cookie).expect(404)).body.error.code).toBe('CHANGE_NOT_FOUND');
+  });
+
+  it('a shop not approved is no storefront: every seller route says NO_STORE (human decision of 02/12)', async () => {
+    // A SELLER (as granted by the script) whose application is under review, sent back, or refused.
+    async function applied(label: string): Promise<{ who: Account; id: string }> {
+      const who = await account(label, 'SELLER');
+      const created = await http()
+        .post('/v1/shop-application')
+        .set('Cookie', who.cookie)
+        .send({ ...PROFILE, name: `${PREFIX}${label} ${randomUUID().slice(0, 6)}`, city: 'YAOUNDE', district: 'Bastos' })
+        .expect(201);
+      await http().post('/v1/shop-application/submit').set('Cookie', who.cookie).send({ phone: who.phone }).expect(200);
+      return { who, id: created.body.id as string };
+    }
+    const pending = await applied('pending');
+    const sentBack = await applied('sent-back');
+    await http().post(`/v1/admin/shop-applications/${sentBack.id}/request-changes`).set('Cookie', reviewer.cookie).send({ note: 'Ajoutez une photo de la devanture.' }).expect(200);
+    const refused = await applied('refused');
+    await http().post(`/v1/admin/shop-applications/${refused.id}/refuse`).set('Cookie', reviewer.cookie).send({ reason: 'Aucune librairie à cette adresse.' }).expect(200);
+
+    for (const [{ who, id }, status] of [
+      [pending, 'PENDING'],
+      [sentBack, 'CHANGES_REQUESTED'],
+      [refused, 'REFUSED'],
+    ] as const) {
+      expect(await prisma.store.findUniqueOrThrow({ where: { id }, select: { status: true } })).toEqual({ status });
+      for (const call of [sellerStore(who.cookie), history(who.cookie), cancel(who.cookie), send(who.cookie, { changes: { hours: HOURS }, reason: MOVED })]) {
+        const res = await call;
+        expect([status, res.status, res.body.error?.code]).toEqual([status, 404, 'NO_STORE']);
+      }
+      expect(await prisma.storeChangeRequest.count({ where: { storeId: id } })).toBe(0);
+    }
+  });
+
+  it('lengths count as the database does: a variation selector is a character, so an approval never fails', async () => {
+    const { who, shop } = await seller('lengths');
+    // « a » + U+FE0F: one character for validator.js, two for Postgres char_length.
+    const doubled = (n: number) => 'a\u{FE0F}'.repeat(n);
+    for (const changes of [{ hours: doubled(61) }, { tagline: doubled(61) }, { about: doubled(501) }, { name: doubled(41) }]) {
+      const res = await send(who.cookie, { changes, reason: MOVED }).expect(400);
+      expect([Object.keys(changes)[0], res.body.error.code]).toEqual([Object.keys(changes)[0], 'VALIDATION_FAILED']);
+    }
+    expect((await send(who.cookie, { changes: { hours: HOURS }, reason: doubled(251) }).expect(400)).body.error.code).toBe('VALIDATION_FAILED');
+    // At the bound, the same characters pass and are written.
+    const fits = await send(who.cookie, { changes: { hours: doubled(60) }, reason: doubled(250) }).expect(201);
+    await approve(fits.body.id as string, reviewer.cookie).expect(200);
+    expect(await publicStore(shop.slug)).toMatchObject({ hours: doubled(60) });
+
+    // A request stored under looser rules: the approval answers 409 CHANGE_INVALID, never 500; it can still be refused.
+    const old = await prisma.storeChangeRequest.create({ data: { storeId: shop.id, proposed: { hours: doubled(70) }, reason: MOVED } });
+    const res = await approve(old.id, reviewer.cookie).expect(409);
+    expect(res.body.error).toMatchObject({ code: 'CHANGE_INVALID', details: [{ field: 'hours', rules: ['storefront'] }] });
+    expect(await prisma.storeChangeRequest.findUniqueOrThrow({ where: { id: old.id }, select: { status: true } })).toEqual({ status: 'PENDING' });
+    expect(await publicStore(shop.slug)).toMatchObject({ hours: doubled(60) });
+    await refuse(old.id, reviewer.cookie, REFUSAL).expect(200);
+    expect((await refuse(fits.body.id as string, reviewer.cookie, doubled(251)).expect(400)).body.error.code).toBe('VALIDATION_FAILED');
+  });
+
+  it('deleting the account cancels its pending request', async () => {
+    const { who, shop } = await seller('leaves');
+    const sent = await send(who.cookie, { changes: { hours: HOURS }, reason: MOVED }).expect(201);
+    deleted.push(who.id);
+    await http().delete('/v1/me').set('Cookie', who.cookie).send({ confirmation: 'SUPPRIMER', current: PASS }).expect(204);
+    expect(await prisma.storeChangeRequest.findUniqueOrThrow({ where: { id: sent.body.id as string }, select: { status: true } })).toEqual({ status: 'CANCELLED' });
+    expect((await approve(sent.body.id as string, reviewer.cookie).expect(409)).body.error.code).toBe('NOT_PENDING');
+    expect((await http().get(desk('')).set('Cookie', reviewer.cookie).expect(200)).body.items.map((r: { id: string }) => r.id)).not.toContain(sent.body.id);
+    expect(await prisma.store.findUniqueOrThrow({ where: { id: shop.id }, select: { hours: true } })).toEqual({ hours: null });
   });
 });

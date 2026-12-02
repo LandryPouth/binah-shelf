@@ -9,7 +9,7 @@ import { fetchWithSession } from "./session-client";
  */
 
 /** Keys of `adminDesk.errors` in fr.json. */
-export type DeskError = "notPending" | "ownerGone" | "own" | "phoneInUse" | "closed" | "signedOut" | "failed";
+export type DeskError = "notPending" | "ownerGone" | "own" | "invalid" | "phoneInUse" | "closed" | "signedOut" | "failed";
 export type DeskOutcome = { ok: true } | { ok: false; error: DeskError };
 
 type ApiErrorBody = { error?: { code?: string } };
@@ -28,6 +28,9 @@ async function refusal(res: Response): Promise<DeskError> {
     case "OWN_APPLICATION":
     case "OWN_REQUEST":
       return "own";
+    // A change request the storefront's rules no longer allow (03-07): it stays, to be refused.
+    case "CHANGE_INVALID":
+      return "invalid";
     case "PHONE_IN_USE":
       return "phoneInUse";
     case "CALLBACK_CLOSED":

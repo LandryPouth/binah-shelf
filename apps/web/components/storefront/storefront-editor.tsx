@@ -9,7 +9,7 @@ import { Textarea } from "@binah/ui/components/textarea";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
-import { useCallback, useId, useState } from "react";
+import { useCallback, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { eyebrowClass } from "@/components/home/section-head";
 import { StoreCover } from "@/components/stores/storefront";
@@ -24,7 +24,7 @@ import {
   valuesOf,
 } from "@/lib/seller-store";
 import { routes } from "@/lib/navigation";
-import { type Block, BLOCK_FIELDS, BlockEditor, Editable } from "./block-editor";
+import { type Block, BLOCK_FIELDS, BlockEditor, type BlockEditorHandle, Editable } from "./block-editor";
 import { useLeaveGuard } from "./use-leave-guard";
 import { type ChangeValue, useShownValue } from "./use-shown-value";
 
@@ -50,17 +50,26 @@ export function StorefrontEditor({ store, greeting, cityNames }: { store: Seller
   const router = useRouter();
   const [values, setValues] = useState<StorefrontValues>(() => valuesOf(store));
   const [editing, setEditing] = useState<Block | null>(null);
+  /** The open editor's copy, applied or not: unapplied text counts as unsent too. */
+  const [draft, setDraft] = useState<StorefrontValues | null>(null);
+  const editor = useRef<BlockEditorHandle>(null);
   const [sending, setSending] = useState(false);
   const [leaving, setLeaving] = useState<string | null>(null);
   /** After a send started from the leave prompt: where to go once it is sent. */
   const [then, setThen] = useState<string | null>(null);
   const pending = store.request?.status === "PENDING";
   const changed = pending ? [] : changedFields(store, values);
+  const unsent = pending ? [] : changedFields(store, draft ?? values);
   const isChanged = (block: Block) => BLOCK_FIELDS[block].some((field) => changed.includes(field));
   // Not `storeHref` (lib/stores.ts reads the server's API client): the same address.
   const page = `${routes.stores}/${encodeURIComponent(store.slug)}`;
 
-  useLeaveGuard(changed.length > 0 && !sending, useCallback((href: string) => setLeaving(href), []));
+  useLeaveGuard(unsent.length > 0 && !sending, useCallback((href: string) => setLeaving(href), []));
+
+  function closeEditor() {
+    setEditing(null);
+    setDraft(null);
+  }
 
   function go(href: string) {
     if (href.startsWith("/")) router.push(href);
@@ -77,9 +86,11 @@ export function StorefrontEditor({ store, greeting, cityNames }: { store: Seller
           cityNames={cityNames}
           onApply={(next) => {
             setValues(next);
-            setEditing(null);
+            closeEditor();
           }}
-          onClose={() => setEditing(null)}
+          onClose={closeEditor}
+          onDraft={setDraft}
+          handle={editor}
         />
       ) : null}
     </Editable>
@@ -98,7 +109,7 @@ export function StorefrontEditor({ store, greeting, cityNames }: { store: Seller
             {t("viewPage")}
           </Link>
         </h1>
-        <RequestStatus request={store.request} cityNames={cityNames} onCancelled={() => router.refresh()} />
+        <RequestStatus request={store.request} edited={unsent.length > 0} cityNames={cityNames} onCancelled={() => router.refresh()} />
       </section>
 
       <div className="glass sticky top-3 z-30 flex flex-wrap items-center justify-between gap-3 rounded-sheet px-4 py-3 desktop:top-[84px] desktop:rounded-full desktop:py-2 desktop:pr-2 desktop:pl-5">
@@ -120,14 +131,14 @@ export function StorefrontEditor({ store, greeting, cityNames }: { store: Seller
       <section aria-label={t("title")} className="pt-7">
         <StoreCover slug={store.slug} />
         {/* The avatar overlaps the cover (board: `.idrow`, -46 px); the editable texts start under it. */}
-        <div className="relative z-[1] -mt-[34px] flex flex-wrap items-start gap-x-[22px] gap-y-4 px-1 desktop:-mt-[46px] desktop:px-[30px]">
+        <div className="relative z-[1] -mt-[34px] flex flex-wrap items-start gap-x-[22px] gap-y-10 px-1 desktop:-mt-[46px] desktop:px-[30px]">
           <span
             aria-hidden="true"
             className="inline-flex size-20 shrink-0 items-center justify-center rounded-full bg-sky font-serif text-[28px] text-ink ring-[6px] ring-paper desktop:size-[110px] desktop:text-[40px]"
           >
             {initialsOf(values.name)}
           </span>
-          <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-4 pb-1.5 desktop:pt-[64px]">
+          <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-10 pb-1.5 desktop:pt-[64px]">
             {editable(
               "name",
               <h2 className="font-serif text-[clamp(40px,5vw,72px)] leading-none font-normal break-words text-ink">{values.name}</h2>,
@@ -146,7 +157,7 @@ export function StorefrontEditor({ store, greeting, cityNames }: { store: Seller
       </section>
 
       <section className="grid gap-12 pt-14 pb-16 desktop:grid-cols-2 desktop:gap-14 desktop:pt-[60px] desktop:pb-[100px]">
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-12">
           {editable(
             "about",
             <div>
@@ -170,7 +181,7 @@ export function StorefrontEditor({ store, greeting, cityNames }: { store: Seller
         </div>
         <div>
           <h2 className="font-serif text-[26px] leading-tight font-normal text-ink desktop:text-[30px]">{t("practical")}</h2>
-          <div className="mt-3.5 flex flex-col gap-[18px] border-t-2 border-ink pt-3">
+          <div className="mt-3.5 flex flex-col gap-10 border-t-2 border-ink pt-10">
             {editable(
               "address",
               <p>
@@ -204,53 +215,58 @@ export function StorefrontEditor({ store, greeting, cityNames }: { store: Seller
             router.refresh();
             if (then) go(then);
           }}
+          onStale={() => {
+            // Another request already waits, or the shop is gone: stay, the page says why.
+            setSending(false);
+            setThen(null);
+            router.refresh();
+          }}
         />
       ) : null}
 
-      <Overlay
+      <AlertOverlay
         open={leaving !== null}
         onOpenChange={(open) => !open && setLeaving(null)}
-        title={t("leave.title", { count: changed.length })}
+        title={t("leave.title", { count: unsent.length })}
         description={t("leave.description")}
-        closeLabel={t("leave.close")}
-        footer={
-          <>
-            <Button
-              type="button"
-              variant="outline"
-              className="h-12 px-5 text-[14.5px]"
-              onClick={() => {
-                const href = leaving;
-                setLeaving(null);
-                setValues(valuesOf(store));
-                if (href) go(href);
-              }}
-            >
-              {t("leave.drop")}
-            </Button>
-            <Button
-              type="button"
-              variant="ink"
-              className="h-12 px-5 text-[14.5px]"
-              onClick={() => {
-                setThen(leaving);
-                setLeaving(null);
-                setSending(true);
-              }}
-            >
-              {t("leave.send")}
-            </Button>
-          </>
-        }
-      >
-        {null}
-      </Overlay>
+        cancelLabel={t("leave.close")}
+        alternative={{
+          label: t("leave.drop"),
+          onSelect: () => {
+            const href = leaving;
+            setLeaving(null);
+            setValues(valuesOf(store));
+            closeEditor();
+            if (href) go(href);
+          },
+        }}
+        confirmLabel={t("leave.send")}
+        onConfirm={() => {
+          const href = leaving;
+          setLeaving(null);
+          // Text typed but not applied: applied first, or the editor shows what is wrong and nothing leaves.
+          if (editing && !(editor.current?.apply() ?? true)) return;
+          setThen(href);
+          setSending(true);
+        }}
+      />
     </div>
   );
 }
 
 /** « Modification en attente de validation » with what was asked, or the last answer of the team. */
-function RequestStatus({ request, cityNames, onCancelled }: { request: StoreChangeRequest | null; cityNames: Record<string, string>; onCancelled: () => void }) {
+function RequestStatus({
+  request,
+  edited,
+  cityNames,
+  onCancelled,
+}: {
+  request: StoreChangeRequest | null;
+  /** The seller has started new changes: the last approval is old news. */
+  edited: boolean;
+  cityNames: Record<string, string>;
+  onCancelled: () => void;
+}) {
   const t = useTranslations("storefront");
   const format = useFormatter();
   const shown = useShownValue(cityNames, t("empty"));
@@ -269,8 +285,10 @@ function RequestStatus({ request, cityNames, onCancelled }: { request: StoreChan
     onCancelled();
   }
 
+  // Approved: said until the seller starts new changes (the spec asks only for pending and refused).
   if (request.status === "APPROVED")
-    return <p className="mt-5 border-l-2 border-ok pl-4 text-[14.5px] text-ink-2">{t("status.approved")}</p>;
+    return edited ? null : ( <p className="mt-5 border-l-2 border-ok pl-4 text-[14.5px] text-ink-2">{t("status.approved")}</p>
+    );
   if (request.status === "REFUSED")
     return (
       <div className="mt-5 max-w-[760px] border-l-2 border-danger pl-4 text-[14.5px]">
@@ -319,6 +337,7 @@ function SendOverlay({
   cityNames,
   onClose,
   onSent,
+  onStale,
 }: {
   store: SellerStore;
   values: StorefrontValues;
@@ -326,6 +345,8 @@ function SendOverlay({
   cityNames: Record<string, string>;
   onClose: () => void;
   onSent: () => void;
+  /** Sent too late: a request already waits, or the shop is no longer the seller's. */
+  onStale: () => void;
 }) {
   const t = useTranslations("storefront");
   const shown = useShownValue(cityNames, t("empty"));
@@ -352,7 +373,7 @@ function SendOverlay({
     }
     if (outcome.error === "pending" || outcome.error === "noStore") {
       toast.info(t(`send.errors.${outcome.error}`));
-      onSent();
+      onStale();
     } else toast.error(t(`send.errors.${outcome.error}`));
   }
 

@@ -616,9 +616,26 @@ describe("/admin: the storefronts' change requests (story 03-07)", () => {
     expect(screen.queryByRole("button", { name: "Valider" })).toBeNull();
   });
 
+  it("values the rules no longer allow: said, the detail stays open to refuse it", async () => {
+    queue([]);
+    changes([CHANGE]);
+    changeBrowser(() => Response.json({ error: { code: "CHANGE_INVALID" } }, { status: 409 }));
+    await desk();
+    const dialog = within(await openChange());
+    await dialog.findByText("Nom");
+    fireEvent.click(screen.getByRole("button", { name: "Valider" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Valider" }));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("Ces valeurs ne respectent plus les règles de la vitrine : refusez la demande en expliquant pourquoi."),
+    );
+    expect(screen.getByRole("dialog", { name: "Modification · Page 237" })).toBeInTheDocument();
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
   it("the calls map OWN_REQUEST and NOT_PENDING", async () => {
     const refusing = (status: number, code?: string) => (async () => Response.json(code ? { error: { code } } : {}, { status })) as typeof fetch;
     expect(await approveStoreChange("r-1", refusing(403, "OWN_REQUEST"))).toEqual({ ok: false, error: "own" });
+    expect(await approveStoreChange("r-1", refusing(409, "CHANGE_INVALID"))).toEqual({ ok: false, error: "invalid" });
     expect(await refuseStoreChange("r-1", "Une raison assez longue.", refusing(409, "NOT_PENDING"))).toEqual({ ok: false, error: "notPending" });
   });
 });

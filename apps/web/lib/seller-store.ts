@@ -50,11 +50,6 @@ export function valuesOf(store: StoreProfile): StorefrontValues {
   };
 }
 
-/** The proposed values of a request applied over the live ones: what the shop will look like. */
-export function withProposed(store: StoreProfile, proposed: ProposedChanges): StorefrontValues {
-  return valuesOf({ ...store, ...proposed } as StoreProfile);
-}
-
 /** A field's value as the API keeps it: texts tidied, an emptied `about` or `hours` null, specialities in the board's order. */
 function kept(field: StoreChangeField, values: StorefrontValues): unknown {
   switch (field) {

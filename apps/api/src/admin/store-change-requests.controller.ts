@@ -52,7 +52,7 @@ export class StoreChangeRequestsController {
   @ApiOkResponse({ type: StoreChangeRequestDto, description: 'Approved: the values are live, journaled, the seller emailed' })
   @ApiForbiddenResponse({ type: ApiErrorDto, description: OWN })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: 'CHANGE_NOT_FOUND' })
-  @ApiConflictResponse({ type: ApiErrorDto, description: 'NOT_PENDING (decided, or cancelled by the seller)' })
+  @ApiConflictResponse({ type: ApiErrorDto, description: 'NOT_PENDING (decided, or cancelled by the seller); CHANGE_INVALID (values the storefront rules no longer allow: refuse it)' })
   approve(@Param('id', requestId) id: string, @CurrentUser() admin: SessionUser): Promise<StoreChangeRequestDto> {
     return this.changes.approve(id, admin);
   }

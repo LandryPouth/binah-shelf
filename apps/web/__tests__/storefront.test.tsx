@@ -31,6 +31,7 @@ const NOW = new Date("2026-11-27T09:00:00.000Z");
 
 const STORE = {
   slug: "page-237",
+  status: "APPROVED",
   name: "Page 237",
   tagline: "Librairie de quartier à Bastos : littérature africaine, jeunesse et nouveautés.",
   about: null,
@@ -147,14 +148,55 @@ describe("/seller « Ma vitrine » (story 03-07)", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Envoyer pour validation · 1" })).toBeEnabled());
   });
 
-  it("leaving with unsent edits asks to send or drop them", async () => {
+  it("leaving with unsent edits: an AlertOverlay asks to send or drop them, or stay", async () => {
     await page();
     await editField("Changer les horaires", "Horaires", "Tous les jours");
     fireEvent.click(screen.getByRole("link", { name: "Voir ma page" }));
-    const ask = within(await screen.findByRole("dialog", { name: "Un changement n’est pas envoyé" }));
+    const alert = await screen.findByRole("alertdialog", { name: "Un changement n’est pas envoyé" });
+    expect([...alert.querySelectorAll("[data-slot=overlay-footer] button")].map((b) => b.textContent)).toEqual([
+      "Rester sur la vitrine",
+      "Abandonner les changements",
+      "Envoyer pour validation",
+    ]);
     expect(router.push).not.toHaveBeenCalled();
-    fireEvent.click(ask.getByRole("button", { name: "Abandonner les changements" }));
+    fireEvent.click(within(alert).getByRole("button", { name: "Abandonner les changements" }));
     expect(router.push).toHaveBeenCalledWith("/stores/page-237");
+  });
+
+  it("text typed but not applied is guarded too, and « Envoyer » applies it first", async () => {
+    await page();
+    fireEvent.click(screen.getByRole("button", { name: "Changer les horaires" }));
+    fireEvent.change(await screen.findByRole("textbox", { name: "Horaires" }), { target: { value: "Tous les jours" } });
+    fireEvent.click(screen.getByRole("link", { name: "Voir ma page" }));
+    const alert = await screen.findByRole("alertdialog", { name: "Un changement n’est pas envoyé" });
+    fireEvent.click(within(alert).getByRole("button", { name: "Envoyer pour validation" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Pourquoi ce changement ?" }));
+    expect(dialog.getByText("Le changement envoyé")).toBeInTheDocument();
+    expect(dialog.getByText("Tous les jours")).toBeInTheDocument();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it("sent from the leave prompt but too late (a request already waits): the seller stays", async () => {
+    const fetchSpy = api(() => Response.json({ error: { code: "CHANGE_PENDING" } }, { status: 409 }));
+    await page();
+    await editField("Changer les horaires", "Horaires", "Tous les jours");
+    fireEvent.click(screen.getByRole("link", { name: "Voir ma page" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Envoyer pour validation" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Pourquoi ce changement ?" }));
+    fireEvent.change(dialog.getByLabelText("Pourquoi ce changement ?"), { target: { value: "Nous avons déménagé" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Envoyer pour validation" }));
+    await waitFor(() => expect(toast.info).toHaveBeenCalled());
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(router.refresh).toHaveBeenCalled();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it("« Vos derniers changements sont en ligne » until the seller starts new ones", async () => {
+    answer = { status: 200, data: { ...STORE, request: { ...PENDING, status: "APPROVED", reviewedAt: NOW.toISOString() } } };
+    await page();
+    expect(screen.getByText("Vos derniers changements sont en ligne.")).toBeInTheDocument();
+    await editField("Changer les horaires", "Horaires", "Tous les jours");
+    expect(screen.queryByText("Vos derniers changements sont en ligne.")).toBeNull();
   });
 
   it("a pending request: read-only, what was asked, and « Annuler la demande »", async () => {

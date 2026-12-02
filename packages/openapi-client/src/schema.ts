@@ -1586,6 +1586,11 @@ export interface components {
              * @example page-237
              */
             slug: string;
+            /**
+             * @description Always APPROVED: a shop not approved is no storefront (404 NO_STORE, human decision of 02/12).
+             * @example APPROVED
+             */
+            status: components["schemas"]["StoreStatus"];
             /** @description The latest request, whatever its status: pending, or refused with its reason until the next one. */
             request: components["schemas"]["StoreChangeRequestDto"] | null;
         };
@@ -4500,7 +4505,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description NOT_PENDING (decided, or cancelled by the seller) */
+            /** @description NOT_PENDING (decided, or cancelled by the seller); CHANGE_INVALID (values the storefront rules no longer allow: refuse it) */
             409: {
                 headers: {
                     [name: string]: unknown;

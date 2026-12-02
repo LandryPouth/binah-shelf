@@ -7,7 +7,7 @@ import { Textarea } from "@binah/ui/components/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@binah/ui/components/toggle-group";
 import { useIsDesktop } from "@binah/ui/hooks/use-is-desktop";
 import { useTranslations } from "next-intl";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, type Ref, useEffect, useId, useImperativeHandle, useRef, useState } from "react";
 import { TextField } from "@/components/auth/fields";
 import { checkValues, type StorefrontError, type StorefrontValues } from "@/lib/seller-store";
 
@@ -31,8 +31,9 @@ const STOREFRONT_ERRORS: readonly string[] = ["aboutLong", "aboutHidden", "hours
 
 /**
  * An element of the storefront the seller may change (board Vendeur-vitrine: the dashed
- * outline). « Modifier » opens its editor: in place on a desktop, in the shared Overlay (a bottom
- * drawer) on a phone. Read-only while a request waits.
+ * outline `.edit`, and the glass pill `.pen` laid on it, top right). « Modifier » opens its
+ * editor: in place on a desktop, in the shared Overlay (a bottom drawer) on a phone. Read-only
+ * while a request waits.
  */
 export function Editable({
   editLabel,
@@ -57,29 +58,43 @@ export function Editable({
       className={`group/edit relative rounded-check outline-[1.5px] outline-offset-[6px] outline-accent/55 outline-dashed ${className ?? ""}`}
     >
       {children}
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        <Button type="button" variant="outline" className="glass h-8 rounded-full px-3 text-[12px] font-semibold" aria-label={editLabel} onClick={onOpen}>
-          ✎ {t("modify")}
-        </Button>
-        {changed ? <span className="text-[12.5px] font-medium text-accent-strong">{t("changed")}</span> : null}
-      </div>
+      {changed ? <p className="mt-2 text-[12.5px] font-medium text-accent-strong">{t("changed")}</p> : null}
+      <Button
+        type="button"
+        variant="outline"
+        className="glass absolute -top-[30px] right-2 z-[3] h-[30px] gap-1.5 rounded-full border-0 px-2.5 text-[12px] font-semibold text-ink"
+        aria-label={editLabel}
+        onClick={onOpen}
+      >
+        ✎ {t("modify")}
+      </Button>
     </div>
   );
 }
 
-/** The fields of `block`, edited on a copy; « Appliquer » checks them and hands them back. */
+/** What the storefront may ask of an open editor: apply its draft as « Appliquer » would. */
+export type BlockEditorHandle = { apply: () => boolean };
+
+/**
+ * The fields of `block`, edited on a copy; « Appliquer » checks them and hands them back. The copy
+ * is reported as it is typed (`onDraft`), so leaving with unapplied text is guarded too.
+ */
 export function BlockEditor({
   block,
   values,
   cityNames,
   onApply,
   onClose,
+  onDraft,
+  handle,
 }: {
   block: Block;
   values: StorefrontValues;
   cityNames: Record<string, string>;
   onApply: (next: StorefrontValues) => void;
   onClose: () => void;
+  onDraft?: (draft: StorefrontValues) => void;
+  handle?: Ref<BlockEditorHandle>;
 }) {
   const t = useTranslations("storefront");
   const desktop = useIsDesktop();
@@ -94,13 +109,16 @@ export function BlockEditor({
     if (desktop) first.current?.querySelector<HTMLElement>("input, textarea, button")?.focus();
   }, [desktop]);
 
-  function apply() {
+  function apply(): boolean {
     const found = checkValues(draft);
     const own = Object.fromEntries(BLOCK_FIELDS[block].flatMap((field) => (found[field] ? [[field, found[field]]] : [])));
     setErrors(own);
-    if (Object.keys(own).length) return;
+    if (Object.keys(own).length) return false;
     onApply(draft);
+    return true;
   }
+  useImperativeHandle(handle, () => ({ apply }));
+  useEffect(() => onDraft?.(draft), [draft, onDraft]);
 
   const fields = (
     <div ref={first} className="flex flex-col gap-5">

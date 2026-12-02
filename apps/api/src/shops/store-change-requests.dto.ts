@@ -1,7 +1,8 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsEnum, IsObject, IsString, Length, Matches, ValidateIf, ValidateNested } from 'class-validator';
-import { City, StoreActivityType, StoreSpeciality } from '../generated/prisma/enums.js';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsEnum, IsObject, IsString, Matches, ValidateIf, ValidateNested } from 'class-validator';
+import { CharLength } from '../common/validation/char-length.js';
+import { City, StoreActivityType, StoreSpeciality, StoreStatus } from '../generated/prisma/enums.js';
 import { SHOP_ADDRESS_MAX, SHOP_DISTRICT_MAX, SHOP_NAME_MAX, SHOP_TAGLINE_MAX } from './shop-application.dto.js';
 import { REVIEW_REASON_MAX, REVIEW_REASON_MIN } from './shop-review.dto.js';
 import { STORE_ABOUT_MAX, STORE_CHANGE_FIELDS, STORE_HOURS_MAX, type StoreChangeField, tidyAbout } from './store-change.rules.js';
@@ -30,7 +31,7 @@ export class StoreChangesDto {
   @Optional()
   @Transform(tidy)
   @IsString()
-  @Length(1, SHOP_NAME_MAX)
+  @CharLength(1, SHOP_NAME_MAX)
   @Matches(PLAIN_TEXT)
   name?: string;
 
@@ -38,7 +39,7 @@ export class StoreChangesDto {
   @Optional()
   @Transform(tidy)
   @IsString()
-  @Length(1, SHOP_TAGLINE_MAX)
+  @CharLength(1, SHOP_TAGLINE_MAX)
   @Matches(PLAIN_TEXT)
   tagline?: string;
 
@@ -46,7 +47,7 @@ export class StoreChangesDto {
   @Optional()
   @Transform(aboutOrClear)
   @IsString()
-  @Length(0, STORE_ABOUT_MAX)
+  @CharLength(0, STORE_ABOUT_MAX)
   @Matches(ABOUT_TEXT)
   about?: string | null;
 
@@ -59,7 +60,7 @@ export class StoreChangesDto {
   @Optional()
   @Transform(tidy)
   @IsString()
-  @Length(1, SHOP_DISTRICT_MAX)
+  @CharLength(1, SHOP_DISTRICT_MAX)
   @Matches(PLAIN_TEXT)
   district?: string;
 
@@ -67,7 +68,7 @@ export class StoreChangesDto {
   @Optional()
   @Transform(tidy)
   @IsString()
-  @Length(1, SHOP_ADDRESS_MAX)
+  @CharLength(1, SHOP_ADDRESS_MAX)
   @Matches(PLAIN_TEXT)
   address?: string;
 
@@ -75,7 +76,7 @@ export class StoreChangesDto {
   @Optional()
   @Transform(tidyOrClear)
   @IsString()
-  @Length(0, STORE_HOURS_MAX)
+  @CharLength(0, STORE_HOURS_MAX)
   @Matches(PLAIN_TEXT)
   hours?: string | null;
 
@@ -105,7 +106,7 @@ export class CreateStoreChangeRequestDto {
   @ApiProperty({ minLength: REVIEW_REASON_MIN, maxLength: REVIEW_REASON_MAX, example: 'Nous avons déménagé' })
   @Transform(tidy)
   @IsString()
-  @Length(REVIEW_REASON_MIN, REVIEW_REASON_MAX)
+  @CharLength(REVIEW_REASON_MIN, REVIEW_REASON_MAX)
   @Matches(PLAIN_TEXT)
   reason: string;
 }
@@ -115,7 +116,7 @@ export class RefuseStoreChangeDto {
   @ApiProperty({ minLength: REVIEW_REASON_MIN, maxLength: REVIEW_REASON_MAX, example: 'Le nouveau nom ressemble trop à une autre boutique.' })
   @Transform(tidy)
   @IsString()
-  @Length(REVIEW_REASON_MIN, REVIEW_REASON_MAX)
+  @CharLength(REVIEW_REASON_MIN, REVIEW_REASON_MAX)
   @Matches(PLAIN_TEXT)
   reason: string;
 }
@@ -168,6 +169,13 @@ export class StoreProfileDto {
 /** `GET /v1/seller/store`: the seller's approved shop as it is live, and its latest change request. */
 export class SellerStoreDto extends StoreProfileDto {
   @ApiProperty({ example: 'page-237', description: 'Never changes.' }) slug: string;
+  @ApiProperty({
+    enum: StoreStatus,
+    enumName: 'StoreStatus',
+    example: StoreStatus.APPROVED,
+    description: 'Always APPROVED: a shop not approved is no storefront (404 NO_STORE, human decision of 02/12).',
+  })
+  status: StoreStatus;
   @ApiProperty({
     type: StoreChangeRequestDto,
     nullable: true,

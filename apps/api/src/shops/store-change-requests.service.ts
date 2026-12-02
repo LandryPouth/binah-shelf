@@ -4,11 +4,12 @@ import { ApiError } from '../common/errors/api-error.js';
 import { MailDeliveryError, MailSender } from '../common/mail/mail-sender.js';
 import { composeMail } from '../common/mail/templates.js';
 import { Prisma } from '../generated/prisma/client.js';
+import type { StoreStatus } from '../generated/prisma/enums.js';
 import type { SessionUser } from '../identity/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { slugify } from './slug.js';
 import { storeChangeMail } from './store-change-mail.js';
-import { changedFields, pick, PROFILE_COLUMNS, STORE_CHANGE_FIELDS, type StoreChangeField, type StoreChanges, type StoreProfile } from './store-change.rules.js';
+import { changedFields, pick, unfitFields, PROFILE_COLUMNS, STORE_CHANGE_FIELDS, type StoreChangeField, type StoreChanges, type StoreProfile } from './store-change.rules.js';
 import type {
   ProposedChangesDto,
   QueuedStoreChangeDto,
@@ -224,6 +225,9 @@ export class StoreChangeRequestsService {
       await this.markDecided(tx, id, { status: 'APPROVED', reviewedAt: new Date(), reviewedById: admin.id });
       const live = await tx.store.findUniqueOrThrow({ where: { id: found.storeId }, select: PROFILE_COLUMNS });
       const after = changedFields(live, proposedOf(found));
+      const unfit = unfitFields(after);
+      if (unfit.length)
+        throw new ApiError(HttpStatus.CONFLICT, 'CHANGE_INVALID', 'Ces valeurs ne respectent plus les règles de la vitrine : refusez la demande en expliquant pourquoi.', unfit.map((field) => ({ field, rules: ['storefront'] })));
       if (Object.keys(after).length) await tx.store.update({ where: { id: found.storeId }, data: after });
       await this.audit.record(tx, {
         actorId: admin.id,
@@ -268,10 +272,10 @@ export class StoreChangeRequestsService {
   }
 
   /** The seller's shop, found by the session's user: only an approved one is a storefront. */
-  private async ownShop(user: SessionUser): Promise<StoreProfile & { id: string; slug: string }> {
+  private async ownShop(user: SessionUser): Promise<StoreProfile & { id: string; slug: string; status: StoreStatus }> {
     const shop = await this.prisma.store.findFirst({
       where: { ownerId: user.id, status: 'APPROVED' },
-      select: { id: true, slug: true, ...PROFILE_COLUMNS },
+      select: { id: true, slug: true, status: true, ...PROFILE_COLUMNS },
     });
     if (!shop) throw noStore();
     return shop;
