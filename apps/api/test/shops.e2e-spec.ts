@@ -565,6 +565,22 @@ describe('shops (story 03-01): apply, approve, publish', () => {
       expect((await save(none.cookie, { tagline: 'Une phrase' }).expect(404)).body.error.code).toBe('NO_APPLICATION');
     });
 
+    it('a text over its bound counted as the database counts it (code points) is 400, never a 500 from its CHECK', async () => {
+      // validator.js `isLength` skips the variation selector U+FE0F that Postgres `char_length` counts.
+      const over = (max: number) => 'a\uFE0F'.repeat(Math.ceil((max + 1) / 2));
+      const created = await account('draft-len-post');
+      const posted = await draft(created.cookie, { ...START, name: shopName('Long'), tagline: over(120) }).expect(400);
+      expect(posted.body.error.details.map((d: { field: string }) => d.field)).toContain('tagline');
+      expect(await prisma.store.count({ where: { ownerId: created.id } })).toBe(0);
+
+      const saved = await account('draft-len-patch');
+      await draft(saved.cookie, { ...START, name: shopName('Long') }).expect(201);
+      for (const [field, max] of [['tagline', 120], ['address', 300]] as const) {
+        const res = await save(saved.cookie, { [field]: over(max) }).expect(400);
+        expect(res.body.error.details.map((d: { field: string }) => d.field)).toContain(field);
+      }
+    });
+
     it('the slug follows the name until approval', async () => {
       const reader = await account('draft-slug');
       const id = (await draft(reader.cookie, { ...START, name: shopName('Ancien') }).expect(201)).body.id as string;
@@ -673,7 +689,7 @@ describe('shops (story 03-01): apply, approve, publish', () => {
       // 121 characters: refused whatever the browser checked; the draft keeps its sentence.
       const long = await save(reader.cookie, { tagline: 'x'.repeat(121), specialities: ['SCOLAIRE'] }).expect(400);
       expect(long.body.error.code).toBe('VALIDATION_FAILED');
-      expect(long.body.error.details).toEqual([{ field: 'tagline', rules: ['isLength'] }]);
+      expect(long.body.error.details).toEqual([{ field: 'tagline', rules: ['charLength'] }]);
       await save(reader.cookie, { tagline: 'x'.repeat(120), specialities: ['SCOLAIRE'] }).expect(200);
       expect(await prisma.store.findUniqueOrThrow({ where: { ownerId: reader.id } })).toMatchObject({ status: 'DRAFT', tagline: 'x'.repeat(120) });
       expect((await submit(reader.cookie).expect(200)).body.status).toBe('PENDING');
