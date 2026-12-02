@@ -1,5 +1,5 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsString, Length, Matches } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsOptional, IsString, IsUUID, Length, Matches } from 'class-validator';
 
 /** `POST /v1/phone-verifications`: the number as typed; the service normalises it (Cameroon). */
 export class RequestPhoneCodeDto {
@@ -22,11 +22,38 @@ export class PhoneCallbackDto extends RequestPhoneCodeDto {}
 
 /** A code was sent. Never the code nor the full number. */
 export class PhoneCodeSentDto {
+  @ApiProperty({ format: 'uuid', description: 'This send: `GET /v1/phone-verifications/current?id=` follows it.' })
+  id: string;
   @ApiProperty({ example: '+237 6•• •• •• 21' }) phoneMasked: string;
   @ApiProperty({ format: 'date-time', description: 'The code dies at this time (10 minutes).' })
   expiresAt: string;
   @ApiProperty({ format: 'date-time', description: '« Renvoyer » to this number is allowed from this time (60 s).' })
   resendAfter: string;
+}
+
+/** `GET /v1/phone-verifications/current?id=`: which send to follow (the latest without it). */
+export class CurrentPhoneCodeQueryDto {
+  @ApiPropertyOptional({ format: 'uuid' })
+  @IsOptional()
+  @IsUUID()
+  id?: string;
+}
+
+/** `GET /v1/phone-verifications/current`: a sent code of the account and what WhatsApp said of it. */
+export class CurrentPhoneCodeDto extends PhoneCodeSentDto {
+  @ApiProperty({
+    enum: ['SENT', 'DELIVERED', 'READ', 'FAILED'],
+    enumName: 'PhoneDeliveryStatus',
+    description: 'From Meta’s signed webhook: SENT until it says more; only moves forward; FAILED only from SENT; DELIVERED, READ and FAILED are final for a failure.',
+  })
+  deliveryStatus: 'SENT' | 'DELIVERED' | 'READ' | 'FAILED';
+  @ApiProperty({
+    enum: ['NOT_ON_WHATSAPP', 'UNDELIVERABLE', 'OTHER'],
+    enumName: 'PhoneDeliveryFailure',
+    nullable: true,
+    description: 'Why WhatsApp could not deliver it, with FAILED only.',
+  })
+  deliveryError: 'NOT_ON_WHATSAPP' | 'UNDELIVERABLE' | 'OTHER' | null;
 }
 
 /** The right code: the number is verified for this account. */

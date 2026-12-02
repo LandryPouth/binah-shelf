@@ -7,7 +7,15 @@ import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { TextField } from "@/components/auth/fields";
-import { type CallbackOutcome, checkCode, type RequestError, requestCallback, requestCode } from "@/lib/phone-verification";
+import {
+  type CallbackOutcome,
+  checkCode,
+  DELIVERY_POLL,
+  deliveryOfCurrentCode,
+  type RequestError,
+  requestCallback,
+  requestCode,
+} from "@/lib/phone-verification";
 import { CodeBoxes } from "./code-boxes";
 
 type Stage =
@@ -15,6 +23,7 @@ type Stage =
   | { kind: "code"; phoneMasked: string; expiresAt: number; resendAfter: number }
   | { kind: "dead" }
   | { kind: "noWhatsApp" }
+  | { kind: "undelivered" }
   | { kind: "verified"; phoneMasked: string };
 
 /** `m:ss` of a number of seconds (« 0:42 »). */
@@ -57,8 +66,9 @@ function WhatsAppIcon() {
  * WhatsApp). `onVerified` gets the verified E.164 number, or null when it is changed.
  * `initialVerified`: the number the account verified within 30 days (`GET /v1/phone-verifications`),
  * shown verified after a reload without spending a code. `disabled`: the email is not confirmed
- * yet, so no code can leave (the API says 403). Story 03-06 adds the delivery statuses; story
- * 03-03 mounts it in its stepper.
+ * yet, so no code can leave (the API says 403). Story 03-06: after a send, the step asks
+ * WhatsApp's delivery status every 3 s for 60 s: delivered shows a quiet line under the boxes,
+ * a failure the « pas de WhatsApp » or « pas pu remettre » state. Story 03-03 mounts it in its stepper.
  */
 export function PhoneCodeStep({
   onVerified,
@@ -84,6 +94,9 @@ export function PhoneCodeStep({
   const [busy, setBusy] = useState(false);
   const [limitNote, setLimitNote] = useState<string>();
   const [callback, setCallback] = useState<"idle" | "sending" | CallbackOutcome>("idle");
+  // Story 03-06: each send starts a minute of asking WhatsApp's delivery status of that send.
+  const [watched, setWatched] = useState<{ id: string } | null>(null);
+  const [delivered, setDelivered] = useState(false);
   const phoneInput = useRef<HTMLInputElement>(null);
   const codeInput = useRef<HTMLInputElement>(null);
   const resendIn = useSecondsUntil(stage.kind === "code" ? stage.resendAfter : null);
@@ -91,6 +104,37 @@ export function PhoneCodeStep({
   // A code that died of age on screen is the dead state.
   const view: Stage = stage.kind === "code" && expiresIn === 0 ? { kind: "dead" } : stage;
 
+  // Story 03-06: after each send, while its code is on screen, ask what WhatsApp said of that
+  // send every 3 s for 60 s: one question at a time (the next is planned once the last is
+  // answered), stopped at the first answer that is not « pending », the one in flight aborted
+  // when the step stops asking.
+  const watching = stage.kind === "code";
+  useEffect(() => {
+    if (!watched || !watching) return;
+    const until = Date.now() + DELIVERY_POLL.forMs;
+    const abort = new AbortController();
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const ask = async () => {
+      if (stopped || Date.now() > until) return;
+      const delivery = await deliveryOfCurrentCode(watched.id, abort.signal);
+      if (stopped) return;
+      if (delivery === "pending") {
+        timer = setTimeout(ask, DELIVERY_POLL.everyMs);
+        return;
+      }
+      stopped = true;
+      if (delivery === "delivered") return setDelivered(true);
+      setCallback("idle");
+      setStage({ kind: delivery });
+    };
+    timer = setTimeout(ask, DELIVERY_POLL.everyMs);
+    return () => {
+      stopped = true;
+      abort.abort();
+      clearTimeout(timer);
+    };
+  }, [watched, watching]);
 
   // Focus follows the step once the seller acts (never on the page's first render).
   const shownKind = useRef(stage.kind);
@@ -113,6 +157,8 @@ export function PhoneCodeStep({
       setRefused(false);
       setLimitNote(undefined);
       setPhoneError(undefined);
+      setDelivered(false);
+      setWatched({ id: outcome.id });
       setStage({
         kind: "code",
         phoneMasked: outcome.phoneMasked,
@@ -281,6 +327,59 @@ export function PhoneCodeStep({
       </section>
     );
 
+  /** « Être rappelé par l'équipe », then what the team will do, or why not. */
+  const callbackBlock = (
+    <>
+      {typeof callback === "object" && callback.ok ? (
+        <p aria-live="polite" className="text-[14px] text-ink">
+          {callback.replaced ? t("noWhatsApp.callbackReplaced") : t("noWhatsApp.callbackSent")}
+        </p>
+      ) : (
+        <Button
+          type="button"
+          variant="outline"
+          className="h-12 border-line-strong text-[14.5px]"
+          disabled={callback === "sending"}
+          aria-busy={callback === "sending" || undefined}
+          onClick={askCallback}
+        >
+          {t("noWhatsApp.callback")}
+        </Button>
+      )}
+      {typeof callback === "object" && !callback.ok && callback.error !== "signedOut" && (
+        <p role="alert" className="text-[13px] text-danger">
+          {t(`errors.${callback.error}`)}
+        </p>
+      )}
+    </>
+  );
+
+  if (view.kind === "undelivered")
+    return (
+      <section aria-labelledby={`${id}-title`} className="flex max-w-[460px] flex-col gap-3">
+        <p className={eyebrow}>{t("undelivered.eyebrow")}</p>
+        <h2 id={`${id}-title`} className={heading}>
+          {t("undelivered.title")}
+        </h2>
+        <p className="text-[15px] text-ink-2">
+          {t.rich("undelivered.description", {
+            number: () => <b className="font-mono font-medium whitespace-nowrap">{formatted}</b>,
+          })}
+        </p>
+        <div className="mt-3 grid gap-2.5 desktop:max-w-[360px]">
+          <Button type="button" variant="ink" className="h-12 text-[14.5px]" disabled={busy} aria-busy={busy || undefined} onClick={send}>
+            {t("undelivered.resend")}
+          </Button>
+          {callbackBlock}
+        </div>
+        {limitNote && (
+          <p aria-live="polite" className="text-[13.5px] text-muted">
+            {limitNote}
+          </p>
+        )}
+      </section>
+    );
+
   if (view.kind === "noWhatsApp")
     return (
       <section aria-labelledby={`${id}-title`} className="flex max-w-[460px] flex-col gap-3">
@@ -297,27 +396,7 @@ export function PhoneCodeStep({
           <Button type="button" variant="ink" className="h-12 text-[14.5px]" onClick={changeNumber}>
             {t("noWhatsApp.otherNumber")}
           </Button>
-          {typeof callback === "object" && callback.ok ? (
-            <p aria-live="polite" className="text-[14px] text-ink">
-              {callback.replaced ? t("noWhatsApp.callbackReplaced") : t("noWhatsApp.callbackSent")}
-            </p>
-          ) : (
-            <Button
-              type="button"
-              variant="outline"
-              className="h-12 border-line-strong text-[14.5px]"
-              disabled={callback === "sending"}
-              aria-busy={callback === "sending" || undefined}
-              onClick={askCallback}
-            >
-              {t("noWhatsApp.callback")}
-            </Button>
-          )}
-          {typeof callback === "object" && !callback.ok && callback.error !== "signedOut" && (
-            <p role="alert" className="text-[13px] text-danger">
-              {t(`errors.${callback.error}`)}
-            </p>
-          )}
+          {callbackBlock}
         </div>
       </section>
     );
@@ -396,6 +475,11 @@ export function PhoneCodeStep({
           </p>
           {refused && <p className="text-[13.5px] text-muted">{t("code.wrongHint")}</p>}
         </div>
+      )}
+      {delivered && (
+        <p aria-live="polite" className="text-[13.5px] text-ok">
+          {t("code.delivered")}
+        </p>
       )}
       <p className="mt-3 text-[14px] text-muted">{t("code.notReceived")}</p>
       <div className="flex flex-wrap gap-2.5">

@@ -1,0 +1,42 @@
+{
+  "generatedAt": "2026-12-02T03:02:19.297Z",
+  "story": "epics/epic-03-shops/story-03-03-open-my-shop-form",
+  "ok": true,
+  "verdict": "pass",
+  "round": 2,
+  "after": ".coding-flow/runs/2026-12-02T02-05-53-469Z-review.json",
+  "dimensions": {
+    "architecture": "quick",
+    "tests": "deep",
+    "security": "quick",
+    "quality": "skipped",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 1,
+    "p3": 6
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-02T03:02:17.189Z",
+    "git": {
+      "commit": "6dddd2b7642d31c6bed9c17304da9cf18174f97a",
+      "shortCommit": "6dddd2b",
+      "branch": "story-03-03-open-my-shop-form",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "755709d28cebd8779e1f390a98d66620f4665760"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

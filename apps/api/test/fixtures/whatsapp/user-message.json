@@ -1,0 +1,39 @@
+{
+  "object": "whatsapp_business_account",
+  "entry": [
+    {
+      "id": "WHATSAPP_BUSINESS_ACCOUNT_ID",
+      "changes": [
+        {
+          "value": {
+            "messaging_product": "whatsapp",
+            "metadata": {
+              "display_phone_number": "237600000001",
+              "phone_number_id": "100000000000000"
+            },
+            "contacts": [
+              {
+                "profile": {
+                  "name": "Fixture"
+                },
+                "wa_id": "237600000021"
+              }
+            ],
+            "messages": [
+              {
+                "from": "237600000021",
+                "id": "{{WAMID}}",
+                "timestamp": "{{TIMESTAMP}}",
+                "type": "text",
+                "text": {
+                  "body": "Bonjour"
+                }
+              }
+            ]
+          },
+          "field": "messages"
+        }
+      ]
+    }
+  ]
+}

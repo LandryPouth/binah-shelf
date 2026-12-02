@@ -1,0 +1,39 @@
+{
+  "object": "whatsapp_business_account",
+  "entry": [
+    {
+      "id": "WHATSAPP_BUSINESS_ACCOUNT_ID",
+      "changes": [
+        {
+          "value": {
+            "messaging_product": "whatsapp",
+            "metadata": {
+              "display_phone_number": "237600000001",
+              "phone_number_id": "100000000000000"
+            },
+            "statuses": [
+              {
+                "id": "{{WAMID}}",
+                "status": "failed",
+                "timestamp": "{{TIMESTAMP}}",
+                "recipient_id": "237600000021",
+                "errors": [
+                  {
+                    "code": 131000,
+                    "title": "Something went wrong",
+                    "message": "Something went wrong",
+                    "error_data": {
+                      "details": "Message failed to send due to an unknown error."
+                    },
+                    "href": "/docs/whatsapp/cloud-api/support/error-codes/"
+                  }
+                ]
+              }
+            ]
+          },
+          "field": "messages"
+        }
+      ]
+    }
+  ]
+}

@@ -20,7 +20,8 @@
     "test:unit": "vitest run",
     "admin:grant": "tsx --env-file-if-exists=.env src/identity/scripts/grant-role.ts admin",
     "seller:grant": "tsx --env-file-if-exists=.env src/identity/scripts/grant-role.ts seller",
-    "role:grant": "tsx --env-file-if-exists=.env src/identity/scripts/grant-role.ts"
+    "role:grant": "tsx --env-file-if-exists=.env src/identity/scripts/grant-role.ts",
+    "whatsapp:event": "tsx --env-file-if-exists=.env src/phone-verification/scripts/whatsapp-event.ts"
   },
   "dependencies": {
     "@nestjs/authentication": "^0.1.8",
