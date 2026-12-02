@@ -227,8 +227,10 @@ describe('WhatsApp webhook (story 03-06)', () => {
   it('statuses received before the send stored the message id are applied once it is, forward only', async () => {
     const owner = await account('early');
     const wamid = `wamid.e2e-${randomUUID()}`;
-    await post(event('read', wamid, seconds() - 1)).expect(200);
-    await post(event('delivered', wamid, seconds() - 2)).expect(200);
+    // One clock read: two calls could straddle a second and give both events the same timestamp.
+    const now = seconds();
+    await post(event('read', wamid, now - 1)).expect(200);
+    await post(event('delivered', wamid, now - 2)).expect(200);
     expect(await prisma.whatsAppEvent.findMany({ where: { wamid }, select: { outcome: true } })).toEqual([{ outcome: 'UNKNOWN' }, { outcome: 'UNKNOWN' }]);
 
     sender.nextWamid = wamid;
