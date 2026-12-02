@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
+import { vi } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { BooksService } from '../src/catalog/books.service.js';
@@ -579,16 +580,21 @@ describe('shops (story 03-01): apply, approve, publish', () => {
     });
 
     it('null is refused on every field that cannot be cleared, and clears the sentence and the address (review 1)', async () => {
-      const reader = await account('draft-null');
-      for (const field of ['tagline', 'address', 'specialities', 'activityType'])
-        expect((await draft(reader.cookie, { ...START, name: shopName('Nul'), [field]: null })).status).not.toBe(500);
-      // A draft with null fields was never created by a 500 half-way.
-      const none = await http().get('/v1/shop-application').set('Cookie', reader.cookie);
-      if (none.status === 200) await prisma.store.delete({ where: { ownerId: reader.id } });
-      for (const field of ['specialities', 'activityType']) {
-        const res = await draft(reader.cookie, { ...START, name: shopName('Nul'), [field]: null }).expect(400);
-        expect(res.body.error.details.map((d: { field: string }) => d.field)).toContain(field);
+      // Each case on a fresh account: a draft created by one never answers 409 to the next.
+      for (const field of ['tagline', 'address'] as const) {
+        const reader = await account(`draft-null-${field.toLowerCase()}`);
+        const res = await draft(reader.cookie, { ...START, name: shopName('Nul'), ...PROFILE, [field]: null }).expect(201);
+        expect(res.body[field]).toBeNull();
+        expect((await prisma.store.findUniqueOrThrow({ where: { ownerId: reader.id } }))[field]).toBeNull();
       }
+      for (const field of ['name', 'city', 'district', 'specialities', 'activityType']) {
+        const reader = await account(`draft-null-post-${field.toLowerCase()}`);
+        const res = await draft(reader.cookie, { ...START, name: shopName('Nul'), [field]: null }).expect(400);
+        expect(res.body.error.code).toBe('VALIDATION_FAILED');
+        expect(res.body.error.details.map((d: { field: string }) => d.field)).toContain(field);
+        expect(await prisma.store.count({ where: { ownerId: reader.id } })).toBe(0);
+      }
+      const reader = await account('draft-null-patch');
       await draft(reader.cookie, { ...START, name: shopName('Nul'), ...PROFILE }).expect(201);
       for (const field of ['name', 'city', 'district', 'specialities', 'activityType']) {
         const res = await save(reader.cookie, { [field]: null }).expect(400);
@@ -599,16 +605,38 @@ describe('shops (story 03-01): apply, approve, publish', () => {
       expect(cleared.body).toMatchObject({ tagline: null, address: null, specialities: PROFILE.specialities, activityType: PROFILE.activityType });
     });
 
-    it('a send meeting a save that empties a field never sends an incomplete application (review 1)', async () => {
-      for (let round = 0; round < 6; round++) {
-        const reader = await account(`race-${round}`);
-        await draft(reader.cookie, { ...PROFILE, name: shopName('Course'), city: 'YAOUNDE', district: 'Bastos' }).expect(201);
-        const [sent, saved] = await Promise.all([submit(reader.cookie), save(reader.cookie, { tagline: '', address: '' })]);
-        const row = await prisma.store.findUniqueOrThrow({ where: { ownerId: reader.id } });
-        if (row.status === 'PENDING') expect([row.tagline, row.address]).toEqual([PROFILE.tagline, PROFILE.address]);
-        if (sent.status !== 200) expect(['APPLICATION_INCOMPLETE', 'APPLICATION_LOCKED']).toContain(sent.body.error.code);
-        expect([200, 409]).toContain(saved.status);
+    it('a save emptying a field between the send’s check and its write leaves the application a draft (review 2)', async () => {
+      const reader = await account('race-forced');
+      await draft(reader.cookie, { ...PROFILE, name: shopName('Course'), city: 'YAOUNDE', district: 'Bastos' }).expect(201);
+      // The interleaving forced: the profile was checked whole and the number verified; just
+      // before the send's write, a save empties the sentence.
+      const store = prisma.store;
+      const write = store.update.bind(store);
+      const spy = vi.spyOn(store, 'update').mockImplementationOnce(((args: Parameters<typeof write>[0]) =>
+        store
+          .updateMany({ where: { ownerId: reader.id }, data: { tagline: null } })
+          .then(() => write(args))) as unknown as typeof store.update);
+      try {
+        const sent = await submit(reader.cookie).expect(400);
+        expect(sent.body.error).toMatchObject({ code: 'APPLICATION_INCOMPLETE', details: [{ field: 'tagline', rules: ['required'] }] });
+        expect(spy).toHaveBeenCalled();
+      } finally {
+        spy.mockRestore();
       }
+      expect(await prisma.store.findUniqueOrThrow({ where: { ownerId: reader.id } })).toMatchObject({ status: 'DRAFT', tagline: null });
+    });
+
+    it('a slug already suffixed stays when the new name gives that same slug (review 2)', async () => {
+      const first = await account('slug-own-1');
+      const mine = await account('slug-own-2');
+      const name = `${PREFIX}propre ${randomUUID().slice(0, 6)}`;
+      await draft(first.cookie, { ...START, name }).expect(201);
+      const id = (await draft(mine.cookie, { ...START, name }).expect(201)).body.id as string;
+      const suffixed = await storedSlug(id);
+      expect(suffixed).toMatch(/-2$/);
+      // « Page » (page-2, page taken) renamed « Page 2 »: still page-2, never page-2-2.
+      await save(mine.cookie, { name: `${name} 2` }).expect(200);
+      expect(await storedSlug(id)).toBe(suffixed);
     });
 
     it('a send after a change request forgets the previous review (review 1)', async () => {

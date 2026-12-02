@@ -162,7 +162,7 @@ export class ShopApplicationService {
         // « Page » gets « page » (review 1: a prefix of the old slug is a new base).
         base === null || base === slugify(current.name)
           ? undefined
-          : await this.nextSlug(base);
+          : await this.nextSlug(base, user.id);
       try {
         const row = await this.prisma.store.update({
           where: { ownerId: user.id, status: { in: EDITABLE } },
@@ -263,10 +263,16 @@ export class ShopApplicationService {
     return phone;
   }
 
-  /** `base`, or its first free `base-<n>`, among the slugs already stored (every status). */
-  private async nextSlug(base: string): Promise<string> {
+  /**
+   * `base`, or its first free `base-<n>`, among the slugs already stored (every status) but the
+   * owner's own: « Page » (`page-2`) renamed « Page 2 » keeps `page-2` (review 2).
+   */
+  private async nextSlug(base: string, ownerId?: string): Promise<string> {
     const rows = await this.prisma.store.findMany({
-      where: { OR: [{ slug: base }, { slug: { startsWith: `${base}-` } }] },
+      where: {
+        OR: [{ slug: base }, { slug: { startsWith: `${base}-` } }],
+        ...(ownerId && { NOT: { ownerId } }),
+      },
       select: { slug: true },
     });
     const pattern = new RegExp(`^${base}(-[0-9]+)?$`);

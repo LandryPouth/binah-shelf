@@ -22,13 +22,13 @@ Decision (human, 01/12/2026): **no document upload in epic 03.** The application
 
 ## Acceptance Criteria
 
-- [ ] Given a reader on step 2 at 390 px and 1440 px, when they fill the fields, then the preview follows each keystroke and the page matches boards Vendeur-inscription and Vendeur-inscription-mobile.
-- [ ] Given a draft saved at step 2, when the reader comes back the next day, then they land on the step they left, with their fields, and « Enregistré automatiquement » shows the last save.
-- [ ] Given a draft missing a required field or with a sentence of 121 characters, when it is sent, then the API answers 400 with the field named, whatever the browser checked.
-- [ ] Given a complete draft and a verified number, when « Envoyer ma demande » is tapped, then the application is `PENDING` and the page shows « en cours de vérification »; a `PATCH` afterwards answers 409.
-- [ ] Given an application `CHANGES_REQUESTED` with a note, when the owner opens `/sell/onboarding`, then they read the note, edit, and send again.
-- [ ] Given `REFUSED` or `APPROVED`, when the owner opens `/sell/onboarding`, then the matching full-height state shows with its action.
-- [ ] Given another account, when it calls `PATCH` or `submit`, then it can only touch its own application (no id in the route).
+- [x] Given a reader on step 2 at 390 px and 1440 px, when they fill the fields, then the preview follows each keystroke and the page matches boards Vendeur-inscription and Vendeur-inscription-mobile.
+- [x] Given a draft saved at step 2, when the reader comes back the next day, then they land on the step they left, with their fields, and « Enregistré automatiquement » shows the last save.
+- [x] Given a draft missing a required field or with a sentence of 121 characters, when it is sent, then the API answers 400 with the field named, whatever the browser checked.
+- [x] Given a complete draft and a verified number, when « Envoyer ma demande » is tapped, then the application is `PENDING` and the page shows « en cours de vérification »; a `PATCH` afterwards answers 409.
+- [x] Given an application `CHANGES_REQUESTED` with a note, when the owner opens `/sell/onboarding`, then they read the note, edit, and send again.
+- [x] Given `REFUSED` or `APPROVED`, when the owner opens `/sell/onboarding`, then the matching full-height state shows with its action.
+- [x] Given another account, when it calls `PATCH` or `submit`, then it can only touch its own application (no id in the route).
 
 ## Edge Cases
 

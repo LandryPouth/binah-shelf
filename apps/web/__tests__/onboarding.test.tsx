@@ -182,11 +182,12 @@ describe("/sell/onboarding: the steps (story 03-03)", () => {
     next();
     await waitFor(() => expect(screen.getByLabelText("En une phrase")).toHaveFocus());
     expect(screen.getByRole("alert")).toHaveTextContent("120 caractères au plus.");
-    expect(send).not.toHaveBeenCalled();
+    // Leaving a field may save the draft (review 2), never with the sentence refused.
+    for (const [, init] of send.mock.calls) expect(JSON.parse(init!.body as string)).not.toHaveProperty("tagline");
     fireEvent.change(screen.getByLabelText("En une phrase"), { target: { value: "" } });
     next();
     expect(await screen.findByRole("heading", { level: 1, name: "Remise des colis." })).toBeInTheDocument();
-    expect(send.mock.calls.at(-1)![1]!.method).toBe("POST");
+    expect(send.mock.calls[0]![1]!.method).toBe("POST");
     expect(JSON.parse(send.mock.calls.at(-1)![1]!.body as string)).toEqual({
       name: "Page 237",
       tagline: "",
@@ -241,8 +242,115 @@ describe("/sell/onboarding: the steps (story 03-03)", () => {
       expect(screen.queryByText(/^Enregistré automatiquement/)).not.toBeInTheDocument();
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     } finally {
+      // A frame or a timer left to the fake clock would never run after it (jsdom's frames).
+      await act(() => vi.runOnlyPendingTimersAsync());
       vi.useRealTimers();
     }
+  });
+
+  it("a field the draft cannot take is left out, named, and the label stops claiming a save (review 2)", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      answers["/v1/shop-application"] = { status: 200, data: { ...DRAFT, updatedAt: "2026-11-30T13:32:00.000Z" } };
+      const send = browser((_url, init) => Response.json({ ...DRAFT, ...JSON.parse(init!.body as string), updatedAt: new Date().toISOString() }));
+      await page();
+      // Pasted from WhatsApp: a zero-width space.
+      fireEvent.change(screen.getByLabelText("Adresse et repère"), { target: { value: "Rue\u200B1" } });
+      fireEvent.change(screen.getByLabelText("En une phrase"), { target: { value: "Une phrase." } });
+      await act(() => vi.advanceTimersByTimeAsync(1600));
+      await waitFor(() => expect(send).toHaveBeenCalledOnce());
+      const body = JSON.parse(send.mock.calls[0]![1]!.body as string);
+      expect(body.tagline).toBe("Une phrase.");
+      expect(body).not.toHaveProperty("address");
+      expect(await screen.findByText("Modifications non enregistrées : nouvel essai à la prochaine modification")).toBeInTheDocument();
+      expect(screen.queryByText(/^Enregistré automatiquement/)).not.toBeInTheDocument();
+      expect(screen.getByText("L’adresse contient un caractère invisible : retapez-la.")).toBeInTheDocument();
+      // Retyped: saved, and the label says so again.
+      fireEvent.change(screen.getByLabelText("Adresse et repère"), { target: { value: "Rue 1" } });
+      await act(() => vi.advanceTimersByTimeAsync(1600));
+      await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+      expect(JSON.parse(send.mock.calls[1]![1]!.body as string)).toMatchObject({ address: "Rue 1" });
+      expect(await screen.findByText(/^Enregistré automatiquement · \d{2}:\d{2}$/)).toBeInTheDocument();
+    } finally {
+      // A frame or a timer left to the fake clock would never run after it (jsdom's frames).
+      await act(() => vi.runOnlyPendingTimersAsync());
+      vi.useRealTimers();
+    }
+  });
+
+  it("a name emptied on a draft is not saved as empty: its error on leaving the field, the label unsaved (review 2)", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      answers["/v1/shop-application"] = { status: 200, data: { ...DRAFT, updatedAt: "2026-11-30T13:32:00.000Z" } };
+      const send = browser((_url, init) => Response.json({ ...DRAFT, ...JSON.parse(init!.body as string), updatedAt: new Date().toISOString() }));
+      await page();
+      const name = screen.getByLabelText("Nom de la boutique");
+      fireEvent.change(name, { target: { value: "" } });
+      fireEvent.blur(name);
+      expect(await screen.findByText("Indiquez le nom de la boutique.")).toBeInTheDocument();
+      expect(await screen.findByText("Modifications non enregistrées : nouvel essai à la prochaine modification")).toBeInTheDocument();
+      for (const [, init] of send.mock.calls) expect(JSON.parse(init!.body as string)).not.toHaveProperty("name");
+      // Nothing recorded as saved: the next name is sent.
+      fireEvent.change(name, { target: { value: "Page Neuve" } });
+      await act(() => vi.advanceTimersByTimeAsync(1600));
+      await waitFor(() => expect(JSON.parse(send.mock.calls.at(-1)![1]!.body as string)).toMatchObject({ name: "Page Neuve" }));
+      expect(await screen.findByText(/^Enregistré automatiquement · \d{2}:\d{2}$/)).toBeInTheDocument();
+    } finally {
+      // A frame or a timer left to the fake clock would never run after it (jsdom's frames).
+      await act(() => vi.runOnlyPendingTimersAsync());
+      vi.useRealTimers();
+    }
+  });
+
+  it("« Continuer » keeps what is typed while it saves, and waits for an autosave already sent: one POST (review 2)", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      answers["/v1/shop-application"] = { status: 404 };
+      const pending: ((res: Response) => void)[] = [];
+      const send = browser((_url, init) => new Promise<Response>((resolve) => pending.push(() => resolve(Response.json({ ...DRAFT, ...JSON.parse(init!.body as string), updatedAt: new Date().toISOString() }, { status: init!.method === "POST" ? 201 : 200 }))) as never));
+      await page();
+      next();
+      fireEvent.change(screen.getByLabelText("Nom de la boutique"), { target: { value: "Page 237" } });
+      fireEvent.click(screen.getByRole("radio", { name: "Yaoundé" }));
+      fireEvent.change(screen.getByLabelText("Quartier"), { target: { value: "Bastos  " } });
+      await act(() => vi.advanceTimersByTimeAsync(1600));
+      expect(send).toHaveBeenCalledOnce();
+      // The autosave's POST is still on its way: « Continuer » waits for it, then has nothing more to send.
+      next();
+      // Typed while « Continuer » waits.
+      fireEvent.change(screen.getByLabelText("En une phrase"), { target: { value: "Une phrase." } });
+      await act(async () => pending.shift()!(undefined as never));
+      await waitFor(() => expect(send.mock.calls.length).toBeGreaterThanOrEqual(2));
+      await act(async () => pending.shift()?.(undefined as never));
+      expect(await screen.findByRole("heading", { level: 1, name: "Remise des colis." })).toBeInTheDocument();
+      expect(send.mock.calls.map(([, init]) => init!.method)).toEqual(["POST", "PATCH"]);
+      expect(JSON.parse(send.mock.calls[1]![1]!.body as string)).toMatchObject({ tagline: "Une phrase." });
+      fireEvent.click(screen.getByRole("button", { name: "Retour" }));
+      expect(screen.getByLabelText("En une phrase")).toHaveValue("Une phrase.");
+    } finally {
+      // A frame or a timer left to the fake clock would never run after it (jsdom's frames).
+      await act(() => vi.runOnlyPendingTimersAsync());
+      vi.useRealTimers();
+    }
+  });
+
+  it("leaving the page sends the change not yet saved, as a request that outlives it (review 2)", async () => {
+    answers["/v1/shop-application"] = { status: 200, data: { ...DRAFT } };
+    const send = browser((_url, init) => Response.json({ ...DRAFT, ...JSON.parse(init!.body as string), updatedAt: new Date().toISOString() }));
+    await page();
+    fireEvent.change(screen.getByLabelText("En une phrase"), { target: { value: "Une phrase." } });
+    expect(send).not.toHaveBeenCalled();
+    const hidden = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    fireEvent(document, new Event("visibilitychange"));
+    hidden.mockRestore();
+    await waitFor(() => expect(send).toHaveBeenCalledOnce());
+    expect(send.mock.calls[0]![1]!.keepalive).toBe(true);
+    expect(JSON.parse(send.mock.calls[0]![1]!.body as string)).toMatchObject({ tagline: "Une phrase." });
+    // `pagehide` too (the tab closed), once something changed.
+    fireEvent.change(screen.getByLabelText("Adresse et repère"), { target: { value: "Rue 1" } });
+    fireEvent(window, new Event("pagehide"));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+    expect(send.mock.calls[1]![1]!.keepalive).toBe(true);
   });
 
   it("step 5 checks every field before sending: a missing one sends the reader back to step 2, marked (review 1)", async () => {
@@ -502,16 +610,27 @@ describe("the application, in the browser", () => {
       ok: false,
       fields: { name: "nameMissing", city: "cityMissing", district: "districtMissing" },
     });
-    expect(await saveDraft({ ...FULL, tagline: "x".repeat(121), address: "Rue\u202E1" }, true, send as typeof fetch)).toEqual({
-      ok: false,
-      fields: { tagline: "taglineLong", address: "addressHidden" },
-    });
-    expect(await saveDraft({ ...START, name: "!!!" }, true, send as typeof fetch)).toEqual({ ok: false, fields: { name: "nameInvalid" } });
+    expect(await saveDraft({ ...START, tagline: "x".repeat(121), name: "!!!" }, false, send as typeof fetch)).toEqual({ ok: false, fields: { name: "nameInvalid" } });
     expect(send).toHaveBeenCalledOnce();
-    // A draft that exists: what is empty is cleared, or kept when it cannot be (name, city, district, activity).
-    expect(await saveDraft(EMPTY_PROFILE, true, send as typeof fetch)).toMatchObject({ ok: true });
-    expect(send.mock.calls[1]![1]!.method).toBe("PATCH");
-    expect(JSON.parse(send.mock.calls[1]![1]!.body as string)).toEqual({ tagline: "", address: "", specialities: [] });
+    // A draft that exists (review 2): the valid fields are saved, the others left out and named
+    // (`unsaved`), never dropped silently.
+    expect(await saveDraft({ ...FULL, tagline: "x".repeat(121), address: "Rue\u202E1" }, true, send as typeof fetch)).toMatchObject({
+      ok: true,
+      unsaved: { tagline: "taglineLong", address: "addressHidden" },
+    });
+    expect(JSON.parse(send.mock.calls[1]![1]!.body as string)).toEqual({ name: "Page Neuve", city: "YAOUNDE", district: "Bastos", specialities: ["NEUF"], activityType: "MARKET_STAND" });
+    expect(await saveDraft({ ...START, name: "!!!" }, true, send as typeof fetch)).toMatchObject({ ok: true, unsaved: { name: "nameInvalid" } });
+    // A name or a district emptied cannot be saved: unsaved, not cleared.
+    expect(await saveDraft(EMPTY_PROFILE, true, send as typeof fetch)).toMatchObject({
+      ok: true,
+      unsaved: { name: "nameMissing", city: "cityMissing", district: "districtMissing" },
+    });
+    expect(send.mock.calls[3]![1]!.method).toBe("PATCH");
+    expect(JSON.parse(send.mock.calls[3]![1]!.body as string)).toEqual({ tagline: "", address: "", specialities: [] });
+    expect(await saveDraft(FULL, true, send as typeof fetch)).toEqual({ ok: true, application: DRAFT, unsaved: {} });
+    // Leaving the page: the save outlives it.
+    await saveDraft(FULL, true, send as typeof fetch, { keepalive: true });
+    expect(send.mock.calls.at(-1)![1]!.keepalive).toBe(true);
   });
 
   it("sends the draft with the verified number; maps the API's refusals", async () => {

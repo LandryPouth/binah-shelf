@@ -115,25 +115,28 @@ export function checkDraft(values: ShopProfile, creating: boolean): FieldErrors 
   return Object.fromEntries(found) as FieldErrors;
 }
 
-/** Whether the draft can be saved now: it exists, or step 2 holds what creates it. */
-export const draftSavable = (values: ShopProfile, exists: boolean) => Object.keys(checkDraft(values, !exists)).length === 0;
+/** What creates the draft: without them, no `POST`. */
+const CREATES = ["name", "city", "district"] as const;
+
+/** Whether a draft can be created from step 2 now: a name, a city and a district, valid. */
+export const draftCreatable = (values: ShopProfile) => CREATES.every((field) => !checkDraft(values, true)[field]);
 
 /**
- * What a save sends: the texts tidied, an empty sentence or address clearing them; the name,
- * the city, the district and the activity only when given (the API never clears them).
+ * What a save sends: the texts tidied, an empty sentence or address clearing them; a field in
+ * `left` (refused by `checkDraft`: too long, a hidden character, a name or a district emptied,
+ * which the API never clears) is left out, the stored value kept. No activity chosen: left out.
  */
-function draftBody(values: ShopProfile) {
-  const name = tidy(values.name);
-  const district = tidy(values.district);
-  return {
-    ...(name && { name }),
+function draftBody(values: ShopProfile, left: FieldErrors) {
+  const body = {
+    name: tidy(values.name),
     tagline: tidy(values.tagline),
-    ...(values.city && { city: values.city }),
-    ...(district && { district }),
+    city: values.city,
+    district: tidy(values.district),
     address: tidy(values.address),
     specialities: values.specialities,
     ...(values.activityType && { activityType: values.activityType }),
   };
+  return Object.fromEntries(Object.entries(body).filter(([field]) => !(field in left)));
 }
 
 type ApiErrorBody = { error?: { code?: string; details?: unknown } };
@@ -151,14 +154,21 @@ function namedFields(details: unknown, suffix: "Hidden" | "Missing"): FieldError
 }
 
 export type SaveOutcome =
-  | { ok: true; application: ShopApplication }
+  /** `unsaved`: the fields left out of the save, with their error (review 2). */
+  | { ok: true; application: ShopApplication; unsaved?: FieldErrors }
   | { ok: false; signedOut?: true; fields: FieldErrors; form?: ApplicationError };
 
-async function call(path: string, method: "POST" | "PATCH", body: unknown, send: typeof fetch): Promise<Response | null> {
+async function call(path: string, method: "POST" | "PATCH", body: unknown, send: typeof fetch, keepalive = false): Promise<Response | null> {
   try {
     return await fetchWithSession(
       `/api/v1/shop-application${path}`,
-      { method, credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(body) },
+      {
+        method,
+        credentials: "same-origin",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+        ...(keepalive && { keepalive }),
+      },
       send,
     );
   } catch {
@@ -190,19 +200,31 @@ async function refusal(res: Response | null): Promise<{ ok: false; signedOut?: t
 
 /**
  * Saves the draft (story 03-03), half-filled or not (review 1): `POST` creates it once step 2
- * holds a name, a city and a district, `PATCH` saves it after (autosave and « Continuer »). A draft created meanwhile in another tab (`APPLICATION_EXISTS`) is saved
- * instead, and one gone (`NO_APPLICATION`) is created again: the last write wins.
+ * holds a valid name, city and district, `PATCH` saves it after (autosave and « Continuer »).
+ * A field `checkDraft` refuses is left out and named in `unsaved` (review 2: never dropped
+ * silently). A draft created meanwhile in another tab (`APPLICATION_EXISTS`) is saved instead,
+ * and one gone (`NO_APPLICATION`) is created again: the last write wins. `keepalive` lets the
+ * request outlive the page (a tab closed, the app switched).
  */
-export async function saveDraft(values: ShopProfile, exists: boolean, send: typeof fetch = fetch): Promise<SaveOutcome> {
-  const fields = checkDraft(values, !exists);
-  if (Object.keys(fields).length) return { ok: false, fields };
-  const body = draftBody(values);
-  let res = await call("", exists ? "PATCH" : "POST", body, send);
+export async function saveDraft(
+  values: ShopProfile,
+  exists: boolean,
+  send: typeof fetch = fetch,
+  { keepalive = false }: { keepalive?: boolean } = {},
+): Promise<SaveOutcome> {
+  const unsaved = checkDraft(values, true);
+  const blocking = Object.fromEntries(Object.entries(unsaved).filter(([field]) => (CREATES as readonly string[]).includes(field))) as FieldErrors;
+  if (!exists && Object.keys(blocking).length) return { ok: false, fields: blocking };
+  const body = draftBody(values, unsaved);
+  let res = await call("", exists ? "PATCH" : "POST", body, send, keepalive);
   if (res && res.status === 409 && !exists) {
     const code = ((await res.clone().json().catch(() => ({}))) as ApiErrorBody).error?.code;
-    if (code === "APPLICATION_EXISTS") res = await call("", "PATCH", body, send);
-  } else if (res && res.status === 404 && exists) res = await call("", "POST", body, send);
-  if (res?.ok) return { ok: true, application: (await res.json()) as ShopApplication };
+    if (code === "APPLICATION_EXISTS") res = await call("", "PATCH", body, send, keepalive);
+  } else if (res && res.status === 404 && exists) {
+    if (Object.keys(blocking).length) return { ok: false, fields: blocking };
+    res = await call("", "POST", body, send, keepalive);
+  }
+  if (res?.ok) return { ok: true, application: (await res.json()) as ShopApplication, unsaved };
   const { code: _code, ...outcome } = await refusal(res);
   return outcome;
 }

@@ -15,7 +15,7 @@ import {
   type ApplicationError,
   checkDraft,
   checkProfile,
-  draftSavable,
+  draftCreatable,
   EMPTY_PROFILE,
   type FieldErrors,
   profileComplete,
@@ -117,19 +117,24 @@ export function OnboardingFlow({
     latest.current = { values, exists };
   }, [values, exists]);
 
-  /** Saves step 2 when it changed and can be saved; null when nothing was sent. */
-  function persist(): Promise<SaveOutcome | null> {
+  /**
+   * Saves step 2 when it changed and can be saved; null when nothing was sent. A field the draft
+   * cannot take is left out, its error shown, and the label stops claiming a save (review 2).
+   */
+  function persist({ keepalive = false }: { keepalive?: boolean } = {}): Promise<SaveOutcome | null> {
     const run = chain.current.then(async () => {
       const { values: now, exists: saved } = latest.current;
       const key = JSON.stringify(now);
-      if (key === lastSaved.current || !draftSavable(now, saved)) return null;
-      const outcome = await saveDraft(now, saved);
+      if (key === lastSaved.current || (!saved && !draftCreatable(now))) return null;
+      const outcome = await saveDraft(now, saved, undefined, { keepalive });
       if (outcome.ok) {
+        const unsaved = outcome.unsaved ?? {};
         latest.current = { ...latest.current, exists: true };
         lastSaved.current = key;
         setExists(true);
         setSavedAt(outcome.application.updatedAt);
-        setSaveFailed(false);
+        setSaveFailed(Object.keys(unsaved).length > 0);
+        if (Object.keys(unsaved).length) setErrors((current) => ({ ...current, ...unsaved }));
       } else if (outcome.signedOut || outcome.form === "locked") router.refresh();
       else setSaveFailed(true);
       return outcome;
@@ -149,13 +154,36 @@ export function OnboardingFlow({
     return () => clearTimeout(timer);
   }, [step, values]);
 
-  // Leaving a field of step 2 saves it at once.
+  // Leaving a field of step 2 saves it at once, and shows that field's error, if any (review 2;
+  // before the draft exists, an empty field is not one yet).
   useEffect(() => {
     const box = form.current;
     if (step !== 2 || !box) return;
-    const leave = () => void save.current();
+    const leave = (event: FocusEvent) => {
+      const field = (event.target as HTMLElement | null)?.getAttribute("name") as keyof ShopProfile | null;
+      const { values: now, exists: saved } = latest.current;
+      const error = field ? checkDraft(now, saved)[field] : undefined;
+      if (field && error) setErrors((current) => ({ ...current, [field]: error }));
+      void save.current();
+    };
     box.addEventListener("focusout", leave);
     return () => box.removeEventListener("focusout", leave);
+  }, [step]);
+
+  // The page hidden (another app, a tab closed): the change not yet saved goes now, as a request
+  // that outlives the page (review 2).
+  useEffect(() => {
+    if (step !== 2) return;
+    const flush = () => void save.current({ keepalive: true });
+    const hidden = () => {
+      if (document.visibilityState === "hidden") flush();
+    };
+    document.addEventListener("visibilitychange", hidden);
+    window.addEventListener("pagehide", flush);
+    return () => {
+      document.removeEventListener("visibilitychange", hidden);
+      window.removeEventListener("pagehide", flush);
+    };
   }, [step]);
 
   // A new step: its heading takes the focus (never on the page's first render).
@@ -202,17 +230,21 @@ export function OnboardingFlow({
     event.preventDefault();
     if (pending) return;
     if (step === 2) {
-      // Half-filled moves on (review 1): only the rules of form, and what creates the draft.
-      const fields = checkDraft(values, !exists);
+      // Half-filled moves on (review 1): only the rules of form, and a name, a city and a
+      // district (never emptied once the draft exists, review 2).
+      const fields = checkDraft(values, true);
       if (Object.keys(fields).length) return refused({ ok: false, fields });
       setPending(true);
       const outcome = await persist();
       setPending(false);
       if (outcome && !outcome.ok) return refused(outcome);
-      // Leaving step 2: its texts shown as saved, tidied (never while the reader types).
+      // Leaving step 2: its texts shown as saved, tidied — unless the reader typed meanwhile
+      // (review 2): then what they typed stays, and is saved.
       const shown = { ...values, name: tidy(values.name), tagline: tidy(values.tagline), district: tidy(values.district), address: tidy(values.address) };
-      if (lastSaved.current === JSON.stringify(values)) lastSaved.current = JSON.stringify(shown);
-      setValues(shown);
+      const typed = latest.current.values !== values;
+      if (!typed && lastSaved.current === JSON.stringify(values)) lastSaved.current = JSON.stringify(shown);
+      setValues((current) => (current === values ? shown : current));
+      if (typed) void persist();
       setErrors({});
       return go(3);
     }
@@ -417,7 +449,11 @@ export function OnboardingFlow({
               {step === 5 ? t("submit") : t("continue")}
             </Button>
             {step > 1 ? (
-              <Button type="button" variant="outline" className="h-12 px-6 text-[14.5px]" onClick={() => go((step - 1) as Step)}>
+              <Button type="button" variant="outline" className="h-12 px-6 text-[14.5px]" onClick={() => {
+                  if (step === 2) void persist();
+                  go((step - 1) as Step);
+                }}
+              >
                 {t("back")}
               </Button>
             ) : null}
