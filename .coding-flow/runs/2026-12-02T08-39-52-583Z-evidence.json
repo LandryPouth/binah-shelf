@@ -1,0 +1,107 @@
+{
+  "generatedAt": "2026-12-02T08:39:50.378Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-07-my-storefront",
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "provenance": {
+    "capturedAt": "2026-12-02T08:39:50.379Z",
+    "git": {
+      "commit": "5d663610eb08d7f0b3a9f2e94352262e976a5fc7",
+      "shortCommit": "5d66361",
+      "branch": "story-03-07-my-storefront",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "ef38b0ab48f3f587e61b297cc48dacfaec1eb512"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-03-shops/story-03-07-my-storefront",
+  "diffBase": {
+    "ref": "origin/develop",
+    "mergeBase": "5d663610eb08d7f0b3a9f2e94352262e976a5fc7",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "admin",
+      "migration",
+      "database"
+    ],
+    "matchedPaths": [
+      "apps/api/prisma/migrations/20261202140000_store_change_requests/migration.sql",
+      "apps/api/prisma/rollbacks/20261202140000_store_change_requests.down.sql",
+      "apps/api/prisma/schema.prisma"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/prisma/migrations/20261202140000_store_change_requests/migration.sql, apps/api/prisma/rollbacks/20261202140000_store_change_requests.down.sql, apps/api/prisma/schema.prisma."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [
+    "apps/api/openapi.json",
+    "apps/api/prisma/schema.prisma",
+    "apps/api/src/admin/admin.module.ts",
+    "apps/api/src/seller/seller.module.ts",
+    "apps/api/src/shops/public-stores.dto.ts",
+    "apps/api/src/shops/public-stores.service.ts",
+    "apps/api/src/shops/public/index.ts",
+    "apps/api/src/shops/shop-rules.spec.ts",
+    "apps/api/test/shops.e2e-spec.ts",
+    "apps/api/test/stores.e2e-spec.ts",
+    "apps/web/__tests__/admin-desk.test.tsx",
+    "apps/web/__tests__/client-messages.test.ts",
+    "apps/web/__tests__/stores.test.tsx",
+    "apps/web/app/(admin)/admin/page.tsx",
+    "apps/web/app/(seller)/seller/page.tsx",
+    "apps/web/components/admin/desk.tsx",
+    "apps/web/components/shell/placeholder-page.tsx",
+    "apps/web/components/stores/store-page.tsx",
+    "apps/web/lib/admin-shops.ts",
+    "apps/web/lib/client-messages.ts",
+    "apps/web/lib/shops.ts",
+    "apps/web/messages/fr.json",
+    "epics/epic-03-shops/story-03-07-my-storefront/plan.md",
+    "epics/epic-03-shops/story-03-07-my-storefront/spec.md",
+    "epics/epic-03-shops/story-03-07-my-storefront/tasks.md",
+    "packages/openapi-client/src/index.ts",
+    "packages/openapi-client/src/schema.ts",
+    "packages/shared/src/index.ts",
+    "packages/shared/src/shops.test.ts",
+    "packages/shared/src/shops.ts"
+  ],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "- One migration (`20261202140000_store_change_requests`): after `git revert`, a human runs on each database where it was applied `cd apps/api && psql \"$DATABASE_URL\" -v ON_ERROR_STOP=1 -1 -f prisma/rollbacks/20261202140000_store_change_requests.down.sql` (drops `StoreChangeRequest`, its enum, `Store.about` and `Store.hours`, and forgets the migration, in one transaction). Lossy: approved « À propos » and hours texts and all requests (pending and history) are lost; changes already approved on other fields (name, tagline…) stay. Tested on 02/12 on `binah_e0307`: the script ran, `prisma migrate status` listed the migration as not applied, `prisma migrate deploy` applied it again, and `prisma migrate diff` was empty.\n- Journal lines `SHOP_PROFILE_CHANGED` / `SHOP_PROFILE_CHANGE_REFUSED` already written stay and are harmless.\n- Files: `apps/api/src/{shops,seller,admin}/**`, `apps/api/prisma/**`, `apps/web/{app/(seller)/seller,app/(admin)/admin,components/storefront,components/admin,components/stores,lib}/**`, `apps/web/messages/fr.json` (`storefront`, `adminDesk.change`, `adminDesk.brief.changes`), `packages/shared/src/shops.ts`, the regenerated OpenAPI files.",
+  "remainingRisks": []
+}

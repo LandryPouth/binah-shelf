@@ -1,6 +1,6 @@
 "use client";
 
-import type { CallbackRequest, QueuedShop } from "@binah/openapi-client";
+import type { CallbackRequest, QueuedShop, QueuedStoreChange } from "@binah/openapi-client";
 import { formatCameroonPhone } from "@binah/shared";
 import { Button } from "@binah/ui/components/button";
 import { EmptyState } from "@binah/ui/components/states";
@@ -12,6 +12,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { markCallbackDone } from "@/lib/admin-shops";
 import { ApplicationDetail } from "./application-detail";
+import { ChangeRequestDetail } from "./change-request-detail";
 
 export type DeskFilter = "all" | "shops";
 
@@ -41,18 +42,22 @@ function useWait(now: number) {
 /**
  * The guichet's queue (story 03-04, boards Admin-guichet and Admin-guichet-mobile): the chips
  * « Tout · N » and « Boutiques · N », then one row per shop waiting (oldest first) and per
- * callback requested. « Vérifier » opens the application's detail, where the admin decides.
+ * callback requested, and per storefront change request (story 03-07: « Modification · <shop> »).
+ * « Vérifier » opens the application's or the request's detail, where the admin decides.
  * The filter is the URL's `?kind=shops`, so the bar's « Boutiques », the chips and the list
  * always agree (review P2-2). `now` comes from the server, so the waits read the same on both
  * sides of hydration.
  */
 export function Desk({
   shops,
+  changes = [],
   callbacks,
   now,
   cityNames,
 }: {
   shops: QueuedShop[];
+  /** The storefronts' change requests waiting (story 03-07), oldest first; shown under « Boutiques » too. */
+  changes?: QueuedStoreChange[];
   callbacks: CallbackRequest[];
   now: string;
   cityNames: Record<string, string>;
@@ -62,29 +67,38 @@ export function Desk({
   const pathname = usePathname();
   const filter: DeskFilter = useSearchParams().get("kind") === "shops" ? "shops" : "all";
   const [openId, setOpenId] = useState<string | null>(null);
+  const [openChange, setOpenChange] = useState<string | null>(null);
   const opener = useRef<HTMLElement | null>(null);
   const focusNext = useRef<HTMLElement | null>(null);
   const wait = useWait(Date.parse(now));
-  const total = shops.length + callbacks.length;
+  const shopCount = shops.length + changes.length;
+  const total = shopCount + callbacks.length;
   const open = shops.find((shop) => shop.id === openId) ?? null;
-  const listed = rows(shops, filter === "all" ? callbacks : []);
+  const change = changes.find((row) => row.id === openChange) ?? null;
+  const listed = rows(shops, changes, filter === "all" ? callbacks : []);
 
   // The detail is gone (closed or decided): focus goes where `focusNext` says, never to <body>.
   useEffect(() => {
-    if (openId !== null || !focusNext.current) return;
+    if (openId !== null || openChange !== null || !focusNext.current) return;
     focusNext.current.focus();
     focusNext.current = null;
-  }, [openId]);
+  }, [openId, openChange]);
 
   function openDetail(id: string, button: HTMLElement) {
     opener.current = button;
     setOpenId(id);
   }
 
+  function openChangeDetail(id: string, button: HTMLElement) {
+    opener.current = button;
+    setOpenChange(id);
+  }
+
   /** Closed without a decision: back to the row's button. */
   function closeDetail() {
     focusNext.current = opener.current?.isConnected ? opener.current : document.getElementById("desk-title");
     setOpenId(null);
+    setOpenChange(null);
   }
 
   /** Decided (or decided elsewhere): the row leaves; focus goes to the next row's button, else the heading. */
@@ -92,6 +106,7 @@ export function Desk({
     const next = opener.current?.closest("li")?.nextElementSibling?.querySelector<HTMLElement>("a, button");
     focusNext.current = next ?? document.getElementById("desk-title");
     setOpenId(null);
+    setOpenChange(null);
     router.refresh();
   }
 
@@ -110,7 +125,7 @@ export function Desk({
           {t("filters.all", { count: total })}
         </ToggleGroupItem>
         <ToggleGroupItem value="shops" variant="outline" className={chipClass}>
-          {t("filters.shops", { count: shops.length })}
+          {t("filters.shops", { count: shopCount })}
         </ToggleGroupItem>
       </ToggleGroup>
       {listed.length === 0 ? (
@@ -120,6 +135,8 @@ export function Desk({
           {listed.map((row) =>
             row.kind === "shop" ? (
               <ShopRow key={row.shop.id} shop={row.shop} wait={wait(row.shop.submittedAt)} onOpen={(button) => openDetail(row.shop.id, button)} />
+            ) : row.kind === "change" ? (
+              <ChangeRow key={row.change.id} change={row.change} wait={wait(row.change.createdAt)} onOpen={(button) => openChangeDetail(row.change.id, button)} />
             ) : (
               <CallbackRow key={row.callback.id} callback={row.callback} wait={wait(row.callback.requestedAt)} />
             ),
@@ -127,17 +144,22 @@ export function Desk({
         </ul>
       )}
       {open ? <ApplicationDetail key={open.id} shop={open} cityNames={cityNames} onClose={closeDetail} onDecided={decided} /> : null}
+      {change ? <ChangeRequestDetail key={change.id} change={change} cityNames={cityNames} onClose={closeDetail} onDecided={decided} /> : null}
     </>
   );
 }
 
 type Wait = { label: string; late: boolean };
-type Row = { kind: "shop"; shop: QueuedShop; at: number } | { kind: "callback"; callback: CallbackRequest; at: number };
+type Row =
+  | { kind: "shop"; shop: QueuedShop; at: number }
+  | { kind: "change"; change: QueuedStoreChange; at: number }
+  | { kind: "callback"; callback: CallbackRequest; at: number };
 
-/** Shops and callbacks in one queue, the oldest first (each list already comes sorted). */
-function rows(shops: QueuedShop[], callbacks: CallbackRequest[]): Row[] {
+/** Shops, change requests and callbacks in one queue, the oldest first (each list already comes sorted). */
+function rows(shops: QueuedShop[], changes: QueuedStoreChange[], callbacks: CallbackRequest[]): Row[] {
   return [
     ...shops.map((shop): Row => ({ kind: "shop", shop, at: shop.submittedAt ? Date.parse(shop.submittedAt) : 0 })),
+    ...changes.map((change): Row => ({ kind: "change", change, at: Date.parse(change.createdAt) })),
     ...callbacks.map((callback): Row => ({ kind: "callback", callback, at: Date.parse(callback.requestedAt) })),
   ].sort((a, b) => a.at - b.at);
 }
@@ -179,6 +201,34 @@ function ShopRow({ shop, wait, onOpen }: { shop: QueuedShop; wait: Wait; onOpen:
           onClick={(event) => onOpen(event.currentTarget)}
         >
           {shop.ownedByYou ? t("view") : t("verify")}
+        </Button>
+      </span>
+    </li>
+  );
+}
+
+/** « Modification · <shop> » (story 03-07): the fields it changes; « Vérifier » (or « Voir » on one's own shop). */
+function ChangeRow({ change, wait, onOpen }: { change: QueuedStoreChange; wait: Wait; onOpen: (button: HTMLElement) => void }) {
+  const t = useTranslations("adminDesk.change");
+  const row = useTranslations("adminDesk.row");
+  return (
+    <li className={rowClass} data-change-row={change.id}>
+      <KindAndWait kind={t("kind")} wait={wait} className="text-accent-strong" />
+      <span className="min-w-0">
+        <span className="block font-serif text-2xl leading-[1.1] break-words text-ink">{t("title", { name: change.store.name })}</span>
+        <span className="mt-1 block text-[13.5px] text-muted">{change.store.district}</span>
+        {change.ownedByYou ? <span className="mt-1.5 block text-[13.5px] font-medium text-accent-strong">{t("own")}</span> : null}
+      </span>
+      <span className="text-[13.5px] text-ink-2">{t("fields", { fields: change.fields.map((field) => t(`fieldNames.${field}`)).join(", ") })}</span>
+      <span className="flex flex-wrap gap-2 wide:justify-end">
+        <Button
+          type="button"
+          variant={change.ownedByYou ? "outline" : "ink"}
+          className={actionClass}
+          aria-label={change.ownedByYou ? t("viewNamed", { name: change.store.name }) : t("verifyNamed", { name: change.store.name })}
+          onClick={(event) => onOpen(event.currentTarget)}
+        >
+          {change.ownedByYou ? row("view") : row("verify")}
         </Button>
       </span>
     </li>

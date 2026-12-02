@@ -1,4 +1,4 @@
-import type { ApiClient, CallbackRequest, PublicStore, QueuedShop, ShopApplication } from "@binah/openapi-client";
+import type { ApiClient, CallbackRequest, PublicStore, QueuedShop, QueuedStoreChange, SellerStore, ShopApplication } from "@binah/openapi-client";
 import { getTranslations } from "next-intl/server";
 import { api } from "./api";
 
@@ -64,4 +64,28 @@ export async function getCallbackRequests(client: ApiClient): Promise<CallbackRe
 export async function cityNames(): Promise<(city: string) => string> {
   const filters = await getTranslations("search.filters");
   return (city) => filters(`cities.${city as "YAOUNDE"}`);
+}
+
+export type MyStorefront = { kind: "signedOut" } | { kind: "forbidden" } | { kind: "none" } | { kind: "store"; store: SellerStore };
+
+/**
+ * « Ma vitrine » (story 03-07): the seller's approved shop and its latest change request, from
+ * `@Roles('SELLER', 'ADMIN')` with the visitor's cookies; none yet (404 `NO_STORE`), the session
+ * gone (401), or not a seller (403: the layout already shows « réservé »).
+ */
+export async function getMyStorefront(client: ApiClient): Promise<MyStorefront> {
+  const { data, response } = await client.GET("/v1/seller/store", { cache: "no-store" });
+  if (response.status === 401) return { kind: "signedOut" };
+  if (response.status === 403) return { kind: "forbidden" };
+  if (response.status === 404) return { kind: "none" };
+  if (!data) throw new Error(`GET /v1/seller/store failed with status ${response.status}`);
+  return { kind: "store", store: data };
+}
+
+/** The change requests waiting on the guichet (story 03-07), oldest first; null when the API refuses (401/403). */
+export async function getStoreChanges(client: ApiClient): Promise<QueuedStoreChange[] | null> {
+  const { data, response } = await client.GET("/v1/admin/store-change-requests", { cache: "no-store" });
+  if (response.status === 401 || response.status === 403) return null;
+  if (!data) throw new Error(`GET /v1/admin/store-change-requests failed with status ${response.status}`);
+  return data.items;
 }

@@ -110,6 +110,8 @@ export class PublicStoresService {
       select: {
         ...PUBLIC_COLUMNS,
         address: true,
+        about: true,
+        hours: true,
         activityType: true,
         reviewedAt: true,
         createdAt: true,

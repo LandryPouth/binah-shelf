@@ -1,4 +1,4 @@
-import type { ShopApplicationDetail, ShopCheckState } from "@binah/openapi-client";
+import type { ShopApplicationDetail, ShopCheckState, StoreChangeDetail } from "@binah/openapi-client";
 import { SHOP_REVIEW_RULES, type ShopCheck } from "@binah/shared";
 import { fetchWithSession } from "./session-client";
 
@@ -9,7 +9,7 @@ import { fetchWithSession } from "./session-client";
  */
 
 /** Keys of `adminDesk.errors` in fr.json. */
-export type DeskError = "notPending" | "ownerGone" | "own" | "phoneInUse" | "closed" | "signedOut" | "failed";
+export type DeskError = "notPending" | "ownerGone" | "own" | "invalid" | "phoneInUse" | "closed" | "signedOut" | "failed";
 export type DeskOutcome = { ok: true } | { ok: false; error: DeskError };
 
 type ApiErrorBody = { error?: { code?: string } };
@@ -26,7 +26,11 @@ async function refusal(res: Response): Promise<DeskError> {
     case "OWNER_GONE":
       return "ownerGone";
     case "OWN_APPLICATION":
+    case "OWN_REQUEST":
       return "own";
+    // A change request the storefront's rules no longer allow (03-07): it stays, to be refused.
+    case "CHANGE_INVALID":
+      return "invalid";
     case "PHONE_IN_USE":
       return "phoneInUse";
     case "CALLBACK_CLOSED":
@@ -110,4 +114,26 @@ export async function fetchShopDetail(id: string, send: typeof fetch = fetch): P
 /** « Fait » on a callback request. */
 export async function markCallbackDone(id: string, send: typeof fetch = fetch): Promise<DeskOutcome> {
   return outcome(await call(`callback-requests/${encodeURIComponent(id)}/done`, "POST", undefined, send));
+}
+
+const change = (id: string, action = "") => `store-change-requests/${encodeURIComponent(id)}${action}`;
+
+export type ChangeDetailOutcome = { ok: true; detail: StoreChangeDetail } | { ok: false; error: DeskError };
+
+/** A storefront's change request (story 03-07), read when the admin opens it: « ancien → nouveau » and the reason. */
+export async function fetchStoreChange(id: string, send: typeof fetch = fetch): Promise<ChangeDetailOutcome> {
+  const res = await call(change(id), "GET", undefined, send);
+  if (!res) return { ok: false, error: "failed" };
+  if (!res.ok) return { ok: false, error: await refusal(res) };
+  return { ok: true, detail: (await res.json()) as StoreChangeDetail };
+}
+
+/** « Valider » a change request: the values go live. */
+export async function approveStoreChange(id: string, send: typeof fetch = fetch): Promise<DeskOutcome> {
+  return outcome(await call(change(id, "/approve"), "POST", {}, send));
+}
+
+/** « Refuser » a change request, with its reason (10–500 characters). */
+export async function refuseStoreChange(id: string, reason: string, send: typeof fetch = fetch): Promise<DeskOutcome> {
+  return outcome(await call(change(id, "/refuse"), "POST", { reason: tidyReason(reason) }, send));
 }

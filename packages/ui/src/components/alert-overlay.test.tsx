@@ -114,4 +114,33 @@ describe("AlertOverlay", () => {
     await waitFor(() => expect(screen.queryByRole("alertdialog")?.getAttribute("data-state") ?? "closed").toBe("closed"));
     expect(onConfirm).not.toHaveBeenCalled();
   });
+
+  it("an alternative action sits beside the confirmation, at both widths", async () => {
+    for (const width of [1440, 390]) {
+      setViewport(width);
+      const user = userEvent.setup();
+      const onConfirm = vi.fn();
+      const onSelect = vi.fn();
+      const onOpenChange = vi.fn();
+      const view = render(
+        <AlertOverlay
+          open
+          onOpenChange={onOpenChange}
+          title="2 changements ne sont pas envoyés"
+          cancelLabel="Rester"
+          confirmLabel="Envoyer"
+          alternative={{ label: "Abandonner", onSelect }}
+          onConfirm={onConfirm}
+        />,
+      );
+      const alert = await screen.findByRole("alertdialog", { name: "2 changements ne sont pas envoyés" });
+      const footer = alert.querySelector('[data-slot="overlay-footer"]')!;
+      expect(Array.from(footer.querySelectorAll("button")).map((b) => b.textContent)).toEqual(["Rester", "Abandonner", "Envoyer"]);
+      await user.click(screen.getByRole("button", { name: "Abandonner" }));
+      expect(onSelect).toHaveBeenCalledTimes(1);
+      expect(onConfirm).not.toHaveBeenCalled();
+      expect(onOpenChange).toHaveBeenCalledWith(false);
+      view.unmount();
+    }
+  });
 });

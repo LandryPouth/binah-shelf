@@ -592,6 +592,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/seller/store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SellerStoreController_store"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/store/change-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SellerStoreController_history"];
+        put?: never;
+        post: operations["SellerStoreController_request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/store/change-requests/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["SellerStoreController_cancel"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/seller/listings": {
         parameters: {
             query?: never;
@@ -778,6 +826,70 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["CallbackRequestsController_done"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/store-change-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["StoreChangeRequestsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/store-change-requests/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["StoreChangeRequestsController_detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/store-change-requests/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["StoreChangeRequestsController_approve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/store-change-requests/{id}/refuse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["StoreChangeRequestsController_refuse"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1479,6 +1591,13 @@ export interface components {
             inStock: number;
             /** @description Address and landmark, as the seller writes them */
             address: string | null;
+            /** @description « À propos »: plain text, paragraphs kept (story 03-07) */
+            about: string | null;
+            /**
+             * @description « Horaires »: one line (story 03-07)
+             * @example Lun – sam · 9 h – 19 h · dimanche fermé
+             */
+            hours: string | null;
             activityType: components["schemas"]["StoreActivityType"] | null;
             /**
              * Format: date
@@ -1498,6 +1617,82 @@ export interface components {
              * @enum {string}
              */
             role: "READER" | "SELLER" | "ADMIN";
+        };
+        /** @enum {string} */
+        StoreChangeStatus: "PENDING" | "APPROVED" | "REFUSED" | "CANCELLED";
+        ProposedChangesDto: {
+            name?: string;
+            tagline?: string;
+            about?: string | null;
+            city?: components["schemas"]["City"];
+            district?: string;
+            address?: string;
+            hours?: string | null;
+            specialities?: components["schemas"]["StoreSpeciality"][];
+            activityType?: components["schemas"]["StoreActivityType"];
+        };
+        StoreChangeRequestDto: {
+            /** Format: uuid */
+            id: string;
+            status: components["schemas"]["StoreChangeStatus"];
+            proposed: components["schemas"]["ProposedChangesDto"];
+            reason: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            reviewedAt: string | null;
+            /** @description The admin’s reason for a refusal, plain text. */
+            reviewNote: string | null;
+        };
+        SellerStoreDto: {
+            /** @example Page 237 */
+            name: string;
+            tagline: string | null;
+            about: string | null;
+            city: components["schemas"]["City"];
+            district: string;
+            address: string | null;
+            hours: string | null;
+            specialities: components["schemas"]["StoreSpeciality"][];
+            activityType: components["schemas"]["StoreActivityType"] | null;
+            /**
+             * @description Never changes.
+             * @example page-237
+             */
+            slug: string;
+            /**
+             * @description Always APPROVED: a shop not approved is no storefront (404 NO_STORE, human decision of 02/12).
+             * @example APPROVED
+             */
+            status: components["schemas"]["StoreStatus"];
+            /** @description The latest request, whatever its status: pending, or refused with its reason until the next one. */
+            request: components["schemas"]["StoreChangeRequestDto"] | null;
+        };
+        StoreChangesDto: {
+            /** @example Page 237 */
+            name?: string;
+            tagline?: string;
+            /** @description « À propos »: plain text, paragraphs kept. Empty or null clears it. */
+            about?: string | null;
+            city?: components["schemas"]["City"];
+            district?: string;
+            address?: string;
+            /**
+             * @description « Horaires »: one line. Empty or null clears it.
+             * @example Lun – sam · 9 h – 19 h · dimanche fermé
+             */
+            hours?: string | null;
+            /** @description At least one; duplicates collapsed. */
+            specialities?: components["schemas"]["StoreSpeciality"][];
+            activityType?: components["schemas"]["StoreActivityType"];
+        };
+        CreateStoreChangeRequestDto: {
+            changes: components["schemas"]["StoreChangesDto"];
+            /** @example Nous avons déménagé */
+            reason: string;
+        };
+        StoreChangeRequestListDto: {
+            items: components["schemas"]["StoreChangeRequestDto"][];
         };
         CreateListingDto: {
             /**
@@ -1761,6 +1956,74 @@ export interface components {
         };
         CallbackRequestListDto: {
             items: components["schemas"]["CallbackRequestDto"][];
+        };
+        ChangedStoreDto: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            /** @description Its live name. */
+            name: string;
+            city: components["schemas"]["City"];
+            district: string;
+        };
+        /**
+         * @description In the storefront’s order.
+         * @enum {string}
+         */
+        StoreChangeField: "name" | "tagline" | "about" | "city" | "district" | "address" | "hours" | "specialities" | "activityType";
+        QueuedStoreChangeDto: {
+            /** Format: uuid */
+            id: string;
+            store: components["schemas"]["ChangedStoreDto"];
+            /** Format: date-time */
+            createdAt: string;
+            /** @description In the storefront’s order. */
+            fields: components["schemas"]["StoreChangeField"][];
+            /** @description A request on the admin’s own shop: another admin decides it. */
+            ownedByYou: boolean;
+        };
+        StoreChangeQueueDto: {
+            items: components["schemas"]["QueuedStoreChangeDto"][];
+        };
+        StoreProfileDto: {
+            /** @example Page 237 */
+            name: string;
+            tagline: string | null;
+            about: string | null;
+            city: components["schemas"]["City"];
+            district: string;
+            address: string | null;
+            hours: string | null;
+            specialities: components["schemas"]["StoreSpeciality"][];
+            activityType: components["schemas"]["StoreActivityType"] | null;
+        };
+        StoreChangeDetailDto: {
+            /** Format: uuid */
+            id: string;
+            status: components["schemas"]["StoreChangeStatus"];
+            proposed: components["schemas"]["ProposedChangesDto"];
+            reason: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            reviewedAt: string | null;
+            /** @description The admin’s reason for a refusal, plain text. */
+            reviewNote: string | null;
+            store: components["schemas"]["ChangedStoreDto"];
+            /**
+             * @description The shop’s owner; empty once the account is deleted.
+             * @example Brice Ndongo
+             */
+            ownerName: string;
+            ownedByYou: boolean;
+            /** @description The live values, read now. */
+            current: components["schemas"]["StoreProfileDto"];
+            /** @description The shop’s other requests, newest first. */
+            history: components["schemas"]["StoreChangeRequestDto"][];
+        };
+        RefuseStoreChangeDto: {
+            /** @example Le nouveau nom ressemble trop à une autre boutique. */
+            reason: string;
         };
     };
     responses: never;
@@ -3551,6 +3814,216 @@ export interface operations {
             };
         };
     };
+    SellerStoreController_store: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The live shop and its latest change request */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerStoreDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description NO_STORE: the session’s user has no approved shop */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SellerStoreController_history: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreChangeRequestListDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description NO_STORE: the session’s user has no approved shop */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SellerStoreController_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateStoreChangeRequestDto"];
+            };
+        };
+        responses: {
+            /** @description PENDING, holding only the fields that differ from the live shop */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreChangeRequestDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED; NO_CHANGE; INVALID_SHOP_NAME */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description NO_STORE: the session’s user has no approved shop */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description CHANGE_PENDING: another request waits */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SellerStoreController_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CANCELLED */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreChangeRequestDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description NO_STORE: the session’s user has no approved shop; NO_PENDING_CHANGE */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
     SellerListingsController_create: {
         parameters: {
             query?: never;
@@ -4209,6 +4682,221 @@ export interface operations {
                 };
             };
             /** @description CALLBACK_CLOSED: already done, or replaced by a newer request */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    StoreChangeRequestsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pending requests, oldest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreChangeQueueDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    StoreChangeRequestsController_detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreChangeDetailDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description CHANGE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    StoreChangeRequestsController_approve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Approved: the values are live, journaled, the seller emailed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreChangeRequestDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description OWN_REQUEST: a request on the admin’s own shop, another admin decides it */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description CHANGE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description NOT_PENDING (decided, or cancelled by the seller); CHANGE_INVALID (values the storefront rules no longer allow: refuse it) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    StoreChangeRequestsController_refuse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefuseStoreChangeDto"];
+            };
+        };
+        responses: {
+            /** @description Refused with its reason, journaled, the seller emailed; the shop untouched */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreChangeRequestDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: no reason, or not 10 to 500 characters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description OWN_REQUEST: a request on the admin’s own shop, another admin decides it */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description CHANGE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description NOT_PENDING (decided, or cancelled by the seller) */
             409: {
                 headers: {
                     [name: string]: unknown;

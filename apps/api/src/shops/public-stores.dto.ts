@@ -59,6 +59,19 @@ export class PublicStoreDto extends PublicStoreSummaryDto {
   })
   address: string | null;
   @ApiProperty({
+    type: String,
+    nullable: true,
+    description: '« À propos »: plain text, paragraphs kept (story 03-07)',
+  })
+  about: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: '« Horaires »: one line (story 03-07)',
+    example: 'Lun – sam · 9 h – 19 h · dimanche fermé',
+  })
+  hours: string | null;
+  @ApiProperty({
     enum: StoreActivityType,
     enumName: 'StoreActivityType',
     nullable: true,

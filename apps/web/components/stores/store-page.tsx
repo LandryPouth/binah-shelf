@@ -17,7 +17,7 @@ export function monthYear(since: string): string {
  * A shop's page (story 03-05, boards Boutique and Boutique-mobile): the cover and the shop's
  * card (glass, over the cover), the « En stock » figure, « Le rayon », then « À propos » and
  * « Retrait à la boutique » when the shop wrote them. Left out for lack of data: « Suivre » and
- * the clips (Phase 2), preparation, delivery and pickup prices (epic 07), hours (story 03-07),
+ * the clips (Phase 2), preparation, delivery and pickup prices (epic 07),
  * returns (epic 09).
  *
  * `shelf`: the search's first page of the shop's copies; `"empty"` when it has none in stock
@@ -25,6 +25,9 @@ export function monthYear(since: string): string {
  */
 export function StorePage({ store, cityName, shelf }: { store: PublicStore; cityName: string; shelf: SearchResults | "empty" | null }) {
   const t = useTranslations("stores");
+  const storefront = useTranslations("storefront");
+  // « À propos » (story 03-07) once the shop wrote one; its sentence until then.
+  const about = store.about ?? store.tagline;
   const place = t("place", { district: store.district, city: cityName });
   const since = monthYear(store.since);
   return (
@@ -72,19 +75,29 @@ export function StorePage({ store, cityName, shelf }: { store: PublicStore; city
         <StoreShelf slug={store.slug} name={store.name} initial={shelf} />
       )}
 
-      {store.tagline || store.address ? (
+      {about || store.address || store.hours ? (
         <section className="grid gap-9 pt-16 pb-16 desktop:grid-cols-2 desktop:gap-14 desktop:pt-[70px] desktop:pb-[100px]">
-          {store.tagline ? (
+          {about ? (
             <div>
               <h2 className="font-serif text-[30px] leading-tight font-normal text-ink desktop:text-[40px]">{t("page.about")}</h2>
-              <p className="mt-3.5 text-base break-words text-ink-2">{store.tagline}</p>
+              <p className="mt-3.5 text-base break-words whitespace-pre-line text-ink-2">{about}</p>
             </div>
           ) : null}
-          {store.address ? (
+          {store.address || store.hours ? (
             <div className="border-t-2 border-ink pt-[18px]">
               <h2 className="text-xs font-semibold tracking-[0.1em] text-muted uppercase">{t("page.pickup")}</h2>
-              <p className="mt-3.5 text-[15px] break-words text-ink">{store.address}</p>
-              <p className="mt-1 text-[13.5px] text-muted">{place}</p>
+              {store.address ? (
+                <>
+                  <p className="mt-3.5 text-[15px] break-words text-ink">{store.address}</p>
+                  <p className="mt-1 text-[13.5px] text-muted">{place}</p>
+                </>
+              ) : null}
+              {store.hours ? (
+                <p className="mt-3.5 text-[14px] break-words text-ink-2">
+                  <span className="block text-[12.5px] text-muted">{storefront("public.hours")}</span>
+                  {store.hours}
+                </p>
+              ) : null}
             </div>
           ) : null}
         </section>

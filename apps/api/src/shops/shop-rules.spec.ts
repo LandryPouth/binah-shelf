@@ -10,6 +10,7 @@ import { missingFields } from './shop-application.service.js';
 import { REVIEW_REASON_MAX, REVIEW_REASON_MIN, ShopCheck } from './shop-review.dto.js';
 import { checksFor } from './shop-review.service.js';
 import { slugify } from './slug.js';
+import { STORE_ABOUT_FORBIDDEN, STORE_ABOUT_MAX, STORE_CHANGE_FIELDS, STORE_HOURS_MAX, tidyAbout } from './store-change.rules.js';
 
 type Shared = {
   SHOP_RULES: Record<string, unknown>;
@@ -19,6 +20,9 @@ type Shared = {
   SHOP_REVIEW_RULES: Record<string, number>;
   SHOP_CHECKS: readonly string[];
   shopChecksFor: (activityType: StoreActivityType | null) => string[];
+  STORE_CHANGE_RULES: { fields: readonly string[]; aboutMax: number; hoursMax: number };
+  STORE_ABOUT_FORBIDDEN: RegExp;
+  tidyAbout: (value: string) => string;
 };
 
 /** Names the web form and the API must judge alike: Latin, accents, ligatures, wide digits, other scripts. */
@@ -60,5 +64,13 @@ describe('shop application rules', () => {
     expect(shared.SHOP_REVIEW_RULES).toEqual({ reasonMin: REVIEW_REASON_MIN, reasonMax: REVIEW_REASON_MAX });
     expect([...shared.SHOP_CHECKS]).toEqual(Object.values(ShopCheck));
     for (const kind of [...Object.values(StoreActivityType), null]) expect(shared.shopChecksFor(kind)).toEqual(checksFor(kind));
+  }, 20_000);
+
+  it('the storefront’s change rules are the API’s (story 03-07)', async () => {
+    const shared = await load();
+    expect(shared.STORE_CHANGE_RULES).toEqual({ fields: [...STORE_CHANGE_FIELDS], aboutMax: STORE_ABOUT_MAX, hoursMax: STORE_HOURS_MAX });
+    expect(shared.STORE_ABOUT_FORBIDDEN.source).toBe(STORE_ABOUT_FORBIDDEN.source);
+    for (const text of ['  a  b \r\n\r\n\r\n c ', '\tx\u00a0y\n\n\n\nz', ''])
+      expect(shared.tidyAbout(text)).toBe(tidyAbout(text));
   }, 20_000);
 });

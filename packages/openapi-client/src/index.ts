@@ -40,6 +40,15 @@ export type PublicStoreListItem = components['schemas']['PublicStoreListItemDto'
 export type StoreSpeciality = components['schemas']['StoreSpeciality'];
 export type StockCondition = components['schemas']['StockCondition'];
 export type City = components['schemas']['City'];
+/** « Ma vitrine » (story 03-07): the seller's live shop and its latest change request (`/v1/seller/store`). */
+export type SellerStore = components['schemas']['SellerStoreDto'];
+export type StoreProfile = components['schemas']['StoreProfileDto'];
+export type StoreChangeRequest = components['schemas']['StoreChangeRequestDto'];
+export type ProposedChanges = components['schemas']['ProposedChangesDto'];
+export type StoreChangeField = components['schemas']['StoreChangeField'];
+/** A change request on the guichet (`/v1/admin/store-change-requests`). */
+export type QueuedStoreChange = components['schemas']['QueuedStoreChangeDto'];
+export type StoreChangeDetail = components['schemas']['StoreChangeDetailDto'];
 /** The one error shape of the API: `{ error: { code, message, details?, requestId } }`. */
 export type ApiErrorBody = components['schemas']['ApiErrorDto'];
 
