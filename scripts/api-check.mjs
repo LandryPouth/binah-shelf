@@ -14,6 +14,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
 import { findBreakingChanges } from './openapi-breaking.mjs';
+import { exportOpenApi } from './openapi-export.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const COMMITTED_SPEC = join(ROOT, 'apps/api/openapi.json');
@@ -38,19 +39,11 @@ function freshSpecPath() {
   if (values.fresh) return values.fresh;
   const out = join(work, 'openapi.json');
   run('pnpm', ['--filter', '@binah/api', 'run', 'build']);
-  // The export builds the Nest app without querying the database or signing a token: it only needs a URL to
-  // construct the client and a secret the identity module accepts at startup (CI has no apps/api/.env).
-  const env = {
-    ...process.env,
-    OPENAPI_OUT: out,
-    DATABASE_URL: process.env.DATABASE_URL || 'postgresql://openapi@127.0.0.1:1/none',
-    JWT_SECRET: process.env.JWT_SECRET || 'openapi-export-only-never-signs-a-token',
-    // Outside development the API also wants these at startup (story 02-04); the export never sends an email.
-    FRONTEND_URL: process.env.FRONTEND_URL || 'http://localhost:3000',
-    RESEND_API_KEY: process.env.RESEND_API_KEY || 'openapi-export-never-sends',
-    EMAIL_FROM: process.env.EMAIL_FROM || 'Binah Shelf <openapi-export@example.com>',
-  };
-  run(process.execPath, ['dist/openapi/export.js'], { cwd: join(ROOT, 'apps/api'), env });
+  const r = exportOpenApi(out);
+  if (r.status !== 0) {
+    process.stderr.write(r.stdout + r.stderr);
+    throw new Error('api:check: the OpenAPI export (apps/api/dist/openapi/export.js) failed');
+  }
   return out;
 }
 

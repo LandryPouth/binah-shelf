@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { exportOpenApi } from './openapi-export.mjs';
 import { findBreakingChanges } from './openapi-breaking.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -235,4 +236,15 @@ test('security added globally is breaking for operations that do not opt out', (
 test('the stale message does not claim the change is non-breaking', () => {
   const src = readFileSync(join(ROOT, 'scripts/api-check.mjs'), 'utf8');
   assert.doesNotMatch(src, /without breaking clients/);
+});
+
+test('the OpenAPI export boots the app without production secrets, as in CI: no NODE_ENV, no apps/api/.env (story 03-02)', () => {
+  const build = spawnSync('pnpm', ['--filter', '@binah/api', 'run', 'build'], { cwd: ROOT, encoding: 'utf8' });
+  assert.equal(build.status, 0, build.stdout + build.stderr);
+  const dir = mkdtempSync(join(tmpdir(), 'openapi-export-'));
+  const out = join(dir, 'openapi.json');
+  // Only what CI's job has: a PATH and the database URL. No NODE_ENV, no WhatsApp, no pepper, no mail key.
+  const r = exportOpenApi(out, { PATH: process.env.PATH, HOME: process.env.HOME, DATABASE_URL: 'postgresql://ci@127.0.0.1:1/none' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.ok(JSON.parse(readFileSync(out, 'utf8')).paths['/v1/phone-verifications']);
 });
