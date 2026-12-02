@@ -30,7 +30,7 @@ Validation focus: backfill exactness (a migration test on a database with the pr
 - Décidé par l'humain le 02/12: `BookEdition` now; the migration and backfill come first; listings attach to an edition.
 - Décidé par l'humain le 02/12 (outcome asked by the coordinator): the book page stays the work, one shop's copy (P5); editions are shown as the copy's label, not as a list.
 - `Listing.bookId` kept with a composite FK instead of dropped: epic 06's seam and the shelf join on it; the FK makes a mismatch impossible. Reconsidered only if it costs more than it saves.
-- No cover image on the edition (rule P4, brief §5.5); flagged to the human through the coordinator, non-blocking.
+- No cover image on the edition: décidé par l'humain le 02/12 (pictures belong to copies, rule P4, brief §5.5).
 - open-promise: « the epic 06 suites pass » is bounded by the named suites on `develop` at the story's start, not an open input class.
 
 ## Test Plan

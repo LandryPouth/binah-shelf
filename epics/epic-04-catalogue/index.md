@@ -80,7 +80,7 @@ approved by: Landry Pouth (02/12/2026)
 
 - **Epic number 04, not `nextEpicNumber` 07** (02/12/2026): the project numbers epics by `docs/roadmap.md` rows (as epic 03). Checked before writing: no `epics/epic-04*` or `epic-05*` on any of the 47 local and remote refs; `ai-flow doctor` does not check epic numbers.
 - Story 01 is not the seller's walking skeleton: the human asked for the edition migration first (02/12), so the epic's data path is reshaped before anything writes to it. Story 02 is the seller's skeleton.
-- No cover image on the edition: pictures belong to a listing (rule P4, brief §5.5 « Les images d'une annonce sont rattachées à `Listing`, pas automatiquement partagées »); a copy without photo shows the generated cover. Flagged to the coordinator for confirmation (the human listed « cover » among edition fields), non-blocking: adding a column later is additive.
+- No cover image on the edition: pictures belong to a listing (rule P4, brief §5.5 « Les images d'une annonce sont rattachées à `Listing`, pas automatiquement partagées »); a copy without photo shows the generated cover. Confirmed: décidé par l'humain le 02/12 (no shared edition cover for now; pictures belong to copies).
 
 ## Decisions of the human (02/12/2026)
 
@@ -103,11 +103,9 @@ Asked by the coordinator in four rounds; recorded in the stories as « décidé 
 15. Q15 — DRAFT → PUBLISHED ⇄ WITHDRAWN; public only if published, quantity > 0, shop approved, reference approved; a withdrawn copy shows « plus disponible » on a shelf; « Mes livres » at `/seller/books`, `/seller/stock` stays for epic 05 (04-02, 04-06).
 16. Section « 04 Remise » shows « à venir »; the preview's commission from the shared 10 % constant; « Votre référence » ≤ 40 characters (04-02).
 17. Boundaries approved as proposed (02/12).
+18. A known ISBN forces its edition even when another shop's edition is pending: the copy attaches and waits; only « en cours de vérification » is revealed; no duplicate (04-04).
+19. No shared edition cover for now: pictures belong to copies (04-01).
 
 ## Readiness
 
-not ready — one blocking item, in story 04-04 only:
-
-- Assumption (unconfirmed): an ISBN already held by another shop's pending edition forces that edition (the seller's copy attaches and waits with it), or is refused « Cette édition est déjà en cours de vérification » until decided? (`story-04-04-propose-a-missing-book/spec.md`, Edge Cases.) Stories 04-01 to 04-03 do not depend on it and may run.
-
-Every other question is answered and recorded, boundaries approved. Outside dependencies, not questions: story 03-04 merged on `develop` before story 04-05 starts; the Cloudinary environment (done) and its variables in the worktree before story 04-03. Story 04-01 is the first to run.
+ready — every question is answered and recorded (the pending-ISBN case of 04-04 and the edition cover decided by the human on 02/12), boundaries approved. Outside dependencies, not questions: story 03-04 merged on `develop` before story 04-05 starts; the Cloudinary environment (done) and its variables in the worktree before story 04-03. Story 04-01 is the first to run.
