@@ -1,12 +1,12 @@
-import { ApiProperty, PartialType } from '@nestjs/swagger';
+import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
   IsEnum,
-  IsOptional,
   IsString,
   Length,
+  ValidateIf,
 } from 'class-validator';
 import {
   City,
@@ -37,18 +37,81 @@ export const SHOP_TEXT_FIELDS = [
 const tidy = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : value;
 
+/** A text that may be cleared: `null` clears it as an empty one does, then tidied. */
+const tidyOrClear = ({ value }: { value: unknown }) =>
+  value === null ? '' : tidy({ value });
+
+/**
+ * Optional, but never `null`: a field left out is kept, a `null` is validated (and refused) like
+ * any wrong value. `@IsOptional` would let `null` through to the database (review 1).
+ */
+const Optional = () =>
+  ValidateIf((_: object, value: unknown) => value !== undefined);
+
 /** One of each: « Jeunesse, Jeunesse » is « Jeunesse » (story 03-03, edge cases). */
 const unique = ({ value }: { value: unknown }) =>
   Array.isArray(value) ? [...new Set(value)] : value;
 
+/** The profile fields a draft may lack (story 03-03): left out, kept; `null` or empty texts clear. */
+class ShopProfileExtrasDto {
+  @ApiProperty({
+    required: false,
+    example:
+      'Librairie de quartier à Bastos : littérature africaine, jeunesse et nouveautés.',
+    maxLength: SHOP_TAGLINE_MAX,
+    description: '« En une phrase ». Empty or null clears it.',
+  })
+  @Optional()
+  @Transform(tidyOrClear)
+  @IsString()
+  @Length(0, SHOP_TAGLINE_MAX)
+  tagline?: string;
+
+  @ApiProperty({
+    required: false,
+    example: 'Rue 1.839, en face de la pharmacie, à l’étage',
+    maxLength: SHOP_ADDRESS_MAX,
+    description: '« Adresse et repère ». Empty or null clears it.',
+  })
+  @Optional()
+  @Transform(tidyOrClear)
+  @IsString()
+  @Length(0, SHOP_ADDRESS_MAX)
+  address?: string;
+
+  @ApiProperty({
+    required: false,
+    enum: StoreSpeciality,
+    enumName: 'StoreSpeciality',
+    isArray: true,
+    description: '« Ce que vous vendez surtout »; duplicates are collapsed; never null (an empty list clears it).',
+  })
+  @Optional()
+  @Transform(unique)
+  @IsArray()
+  @ArrayMaxSize(Object.keys(StoreSpeciality).length)
+  @IsEnum(StoreSpeciality, { each: true })
+  specialities?: StoreSpeciality[];
+
+  @ApiProperty({
+    required: false,
+    enum: StoreActivityType,
+    enumName: 'StoreActivityType',
+    description: 'Never null: once chosen, it is changed, not cleared.',
+  })
+  @Optional()
+  @IsEnum(StoreActivityType)
+  activityType?: StoreActivityType;
+}
+
 /**
- * `POST /v1/shop-application`: the draft, created at step 2's first « Continuer » (story 03-03).
- * The name, city and district are needed from the start (the slug comes from the name); the
- * rest of the profile may come later, by `PATCH`. The owner is the session's user, the status
- * DRAFT and the slug the server's, so a body naming `ownerId`, `status` or `slug` is refused by
- * the pipe (unknown fields are refused, app.setup.ts). An empty tagline or address clears it.
+ * `POST /v1/shop-application`: the draft, created once step 2 holds a name, a city and a
+ * district (story 03-03; the slug comes from the name). The rest of the profile may come later,
+ * by `PATCH`. The owner is the session's user, the status DRAFT and the slug the server's, so a
+ * body naming `ownerId`, `status` or `slug` is refused by the pipe (unknown fields are refused,
+ * app.setup.ts).
  */
-export class CreateShopApplicationDto {
+export class CreateShopApplicationDto extends ShopProfileExtrasDto {
   @ApiProperty({
     example: 'Page Neuve',
     minLength: 1,
@@ -72,60 +135,42 @@ export class CreateShopApplicationDto {
   @IsString()
   @Length(1, SHOP_DISTRICT_MAX)
   district: string;
-
-  @ApiProperty({
-    required: false,
-    example:
-      'Librairie de quartier à Bastos : littérature africaine, jeunesse et nouveautés.',
-    maxLength: SHOP_TAGLINE_MAX,
-    description: '« En une phrase ». Empty clears it.',
-  })
-  @IsOptional()
-  @Transform(tidy)
-  @IsString()
-  @Length(0, SHOP_TAGLINE_MAX)
-  tagline?: string;
-
-  @ApiProperty({
-    required: false,
-    example: 'Rue 1.839, en face de la pharmacie, à l’étage',
-    maxLength: SHOP_ADDRESS_MAX,
-    description: '« Adresse et repère ». Empty clears it.',
-  })
-  @IsOptional()
-  @Transform(tidy)
-  @IsString()
-  @Length(0, SHOP_ADDRESS_MAX)
-  address?: string;
-
-  @ApiProperty({
-    required: false,
-    enum: StoreSpeciality,
-    enumName: 'StoreSpeciality',
-    isArray: true,
-    description: '« Ce que vous vendez surtout »; duplicates are collapsed.',
-  })
-  @IsOptional()
-  @Transform(unique)
-  @IsArray()
-  @ArrayMaxSize(Object.keys(StoreSpeciality).length)
-  @IsEnum(StoreSpeciality, { each: true })
-  specialities?: StoreSpeciality[];
-
-  @ApiProperty({
-    required: false,
-    enum: StoreActivityType,
-    enumName: 'StoreActivityType',
-  })
-  @IsOptional()
-  @IsEnum(StoreActivityType)
-  activityType?: StoreActivityType;
 }
 
-/** `PATCH /v1/shop-application`: any field of the draft, the others kept. */
-export class UpdateShopApplicationDto extends PartialType(
-  CreateShopApplicationDto,
-) {}
+/**
+ * `PATCH /v1/shop-application`: any field of the draft, the others kept. Not `PartialType`:
+ * its `@IsOptional` would let `null` reach `slugify` and the non-null columns (review 1).
+ */
+export class UpdateShopApplicationDto extends ShopProfileExtrasDto {
+  @ApiProperty({
+    required: false,
+    example: 'Page Neuve',
+    minLength: 1,
+    maxLength: SHOP_NAME_MAX,
+  })
+  @Optional()
+  @Transform(tidy)
+  @IsString()
+  @Length(1, SHOP_NAME_MAX)
+  name?: string;
+
+  @ApiProperty({ required: false, enum: City, enumName: 'City' })
+  @Optional()
+  @IsEnum(City)
+  city?: City;
+
+  @ApiProperty({
+    required: false,
+    example: 'Bastos',
+    minLength: 1,
+    maxLength: SHOP_DISTRICT_MAX,
+  })
+  @Optional()
+  @Transform(tidy)
+  @IsString()
+  @Length(1, SHOP_DISTRICT_MAX)
+  district?: string;
+}
 
 /** `POST /v1/shop-application/submit`: the shop's number, verified by WhatsApp code first. */
 export class SubmitShopApplicationDto {

@@ -76,10 +76,10 @@ export const profileComplete = (profile: ShopProfile) => Object.keys(checkProfil
 
 export const tidy = (value: string) => value.trim().replace(/\s+/g, " ");
 
-/** A required text of at most `max` characters, with no hidden character. */
-function checkText(value: string, max: number, field: "name" | "tagline" | "district" | "address"): ApplicationError | undefined {
+/** A text of at most `max` characters, with no hidden character; required unless `optional`. */
+function checkText(value: string, max: number, field: "name" | "tagline" | "district" | "address", optional = false): ApplicationError | undefined {
   const text = tidy(value);
-  if (!text) return `${field}Missing`;
+  if (!text) return optional ? undefined : `${field}Missing`;
   if (text.length > max) return `${field}Long`;
   if (SHOP_TEXT_FORBIDDEN.test(text)) return `${field}Hidden`;
   return undefined;
@@ -99,6 +99,41 @@ export function checkProfile(values: ShopProfile): FieldErrors {
   // As the API's slug: at least one Latin letter (accents included) or digit.
   if (!found.name && !shopNameHasSlug(tidy(values.name))) found.name = "nameInvalid";
   return Object.fromEntries(SHOP_REQUIRED_FIELDS.flatMap((field) => (found[field] ? [[field, found[field]]] : []))) as FieldErrors;
+}
+
+/**
+ * The rules a draft must meet to be saved half-filled (review 1): every text within its length
+ * and with no hidden character, a name the API can make a slug of; the name, the city and the
+ * district only to create it (`creating`). What is missing waits for the send (`checkProfile`).
+ */
+export function checkDraft(values: ShopProfile, creating: boolean): FieldErrors {
+  const full = checkProfile(values);
+  const found = Object.entries(full).filter(([field, error]) => {
+    if (!error.endsWith("Missing")) return true;
+    return creating && ["name", "city", "district"].includes(field);
+  });
+  return Object.fromEntries(found) as FieldErrors;
+}
+
+/** Whether the draft can be saved now: it exists, or step 2 holds what creates it. */
+export const draftSavable = (values: ShopProfile, exists: boolean) => Object.keys(checkDraft(values, !exists)).length === 0;
+
+/**
+ * What a save sends: the texts tidied, an empty sentence or address clearing them; the name,
+ * the city, the district and the activity only when given (the API never clears them).
+ */
+function draftBody(values: ShopProfile) {
+  const name = tidy(values.name);
+  const district = tidy(values.district);
+  return {
+    ...(name && { name }),
+    tagline: tidy(values.tagline),
+    ...(values.city && { city: values.city }),
+    ...(district && { district }),
+    address: tidy(values.address),
+    specialities: values.specialities,
+    ...(values.activityType && { activityType: values.activityType }),
+  };
 }
 
 type ApiErrorBody = { error?: { code?: string; details?: unknown } };
@@ -154,22 +189,14 @@ async function refusal(res: Response | null): Promise<{ ok: false; signedOut?: t
 }
 
 /**
- * Saves the draft (story 03-03): `POST` creates it at step 2's first « Continuer », `PATCH`
- * saves it after. A draft created meanwhile in another tab (`APPLICATION_EXISTS`) is saved
+ * Saves the draft (story 03-03), half-filled or not (review 1): `POST` creates it once step 2
+ * holds a name, a city and a district, `PATCH` saves it after (autosave and « Continuer »). A draft created meanwhile in another tab (`APPLICATION_EXISTS`) is saved
  * instead, and one gone (`NO_APPLICATION`) is created again: the last write wins.
  */
 export async function saveDraft(values: ShopProfile, exists: boolean, send: typeof fetch = fetch): Promise<SaveOutcome> {
-  const fields = checkProfile(values);
+  const fields = checkDraft(values, !exists);
   if (Object.keys(fields).length) return { ok: false, fields };
-  const body = {
-    name: tidy(values.name),
-    tagline: tidy(values.tagline),
-    city: values.city,
-    district: tidy(values.district),
-    address: tidy(values.address),
-    specialities: values.specialities,
-    activityType: values.activityType,
-  };
+  const body = draftBody(values);
   let res = await call("", exists ? "PATCH" : "POST", body, send);
   if (res && res.status === 409 && !exists) {
     const code = ((await res.clone().json().catch(() => ({}))) as ApiErrorBody).error?.code;

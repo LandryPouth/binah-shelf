@@ -139,8 +139,9 @@ export class ShopApplicationService {
   /**
    * Saves the fields sent, the others kept, while the application is DRAFT or
    * CHANGES_REQUESTED: 404 `NO_APPLICATION` before a draft, 409 `APPLICATION_LOCKED` once sent
-   * (the update is conditional, so a send in between wins). A new name moves the slug with it,
-   * never after approval (nothing is editable then). Two tabs: the last write wins.
+   * (the update is conditional, so a send in between wins). A name with a new slug base moves
+   * the slug with it, never after approval (nothing is editable then). Two tabs: the last write
+   * wins.
    */
   async update(
     user: SessionUser,
@@ -150,14 +151,16 @@ export class ShopApplicationService {
     const base = input.name === undefined ? null : slugBase(input.name);
     const current = await this.prisma.store.findUnique({
       where: { ownerId: user.id },
-      select: { slug: true, status: true },
+      select: { name: true, status: true },
     });
     if (!current) throw noApplication();
     if (!EDITABLE.includes(current.status)) throw applicationLocked();
 
     for (let attempt = 1; ; attempt++) {
       const slug =
-        base === null || slugFollows(current.slug, base)
+        // The same base as the old name's keeps the slug (and its suffix); « Page 237 » renamed
+        // « Page » gets « page » (review 1: a prefix of the old slug is a new base).
+        base === null || base === slugify(current.name)
           ? undefined
           : await this.nextSlug(base);
       try {
@@ -200,26 +203,34 @@ export class ShopApplicationService {
     });
     if (!draft) throw noApplication();
     if (!EDITABLE.includes(draft.status)) throw applicationLocked();
-    const missing = missingFields(draft);
-    if (missing.length)
-      throw new ApiError(
-        HttpStatus.BAD_REQUEST,
-        'APPLICATION_INCOMPLETE',
-        'La demande est incomplète : complétez la présentation de la boutique.',
-        missing.map((field) => ({ field, rules: ['required'] })),
-      );
+    checkComplete(draft);
     const phone = await this.verifiedPhone(user, input.phone);
     try {
+      // Conditional on the profile still being whole: a save emptying a field between the
+      // check above and here leaves the application a draft (review 1). A send forgets the
+      // previous review's date and reviewer; its note stays for now (03-04 decides).
       const row = await this.prisma.store.update({
-        where: { ownerId: user.id, status: { in: EDITABLE } },
-        data: { phone, status: 'PENDING', submittedAt: new Date() },
+        where: { ownerId: user.id, status: { in: EDITABLE }, ...COMPLETE },
+        data: {
+          phone,
+          status: 'PENDING',
+          submittedAt: new Date(),
+          reviewedAt: null,
+          reviewedById: null,
+        },
         select: APPLICATION_COLUMNS,
       });
       return toDto(row);
     } catch (error) {
-      // Sent from another tab meanwhile.
-      if (isNotFound(error)) throw applicationLocked();
-      throw error;
+      if (!isNotFound(error)) throw error;
+      // Sent from another tab, or a field emptied, meanwhile: say which.
+      const now = await this.prisma.store.findUnique({
+        where: { ownerId: user.id },
+        select: APPLICATION_COLUMNS,
+      });
+      if (!now || !EDITABLE.includes(now.status)) throw applicationLocked();
+      checkComplete(now);
+      throw applicationLocked();
     }
   }
 
@@ -294,9 +305,25 @@ function slugBase(name: string): string {
   return base;
 }
 
-/** Whether `slug` already is `base` or one of its suffixed forms: then it stays. */
-const slugFollows = (slug: string, base: string) =>
-  new RegExp(`^${base}(-[0-9]+)?$`).test(slug);
+/** The database's side of `missingFields`: a row whose profile is whole (name, city, district are never null). */
+const COMPLETE = {
+  tagline: { not: null },
+  address: { not: null },
+  activityType: { not: null },
+  NOT: { specialities: { isEmpty: true } },
+} as const satisfies Prisma.StoreWhereInput;
+
+/** 400 `APPLICATION_INCOMPLETE` naming each empty field of the profile. */
+function checkComplete(row: Parameters<typeof missingFields>[0]): void {
+  const missing = missingFields(row);
+  if (missing.length)
+    throw new ApiError(
+      HttpStatus.BAD_REQUEST,
+      'APPLICATION_INCOMPLETE',
+      'La demande est incomplète : complétez la présentation de la boutique.',
+      missing.map((field) => ({ field, rules: ['required'] })),
+    );
+}
 
 /** The profile columns among the fields sent; the others are left out (kept). */
 function profileData(input: UpdateShopApplicationDto) {

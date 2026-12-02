@@ -567,6 +567,60 @@ describe('shops (story 03-01): apply, approve, publish', () => {
       expect(await storedSlug(id)).toBe(slug);
     });
 
+    it('the slug follows a rename to a prefix of the old name (review 1)', async () => {
+      const reader = await account('draft-prefix');
+      const base = `${PREFIX}prefixe ${randomUUID().slice(0, 6)}`;
+      const id = (await draft(reader.cookie, { ...START, name: `${base} 237` }).expect(201)).body.id as string;
+      expect(await storedSlug(id)).toMatch(/-237$/);
+      // « Page 237 » renamed « Page »: the slug is « page », not still « page-237 ».
+      await save(reader.cookie, { name: base }).expect(200);
+      expect(await storedSlug(id)).not.toMatch(/-237$/);
+      expect(await storedSlug(id)).toMatch(/^e2e-shops-prefixe-[0-9a-f]{6}$/);
+    });
+
+    it('null is refused on every field that cannot be cleared, and clears the sentence and the address (review 1)', async () => {
+      const reader = await account('draft-null');
+      for (const field of ['tagline', 'address', 'specialities', 'activityType'])
+        expect((await draft(reader.cookie, { ...START, name: shopName('Nul'), [field]: null })).status).not.toBe(500);
+      // A draft with null fields was never created by a 500 half-way.
+      const none = await http().get('/v1/shop-application').set('Cookie', reader.cookie);
+      if (none.status === 200) await prisma.store.delete({ where: { ownerId: reader.id } });
+      for (const field of ['specialities', 'activityType']) {
+        const res = await draft(reader.cookie, { ...START, name: shopName('Nul'), [field]: null }).expect(400);
+        expect(res.body.error.details.map((d: { field: string }) => d.field)).toContain(field);
+      }
+      await draft(reader.cookie, { ...START, name: shopName('Nul'), ...PROFILE }).expect(201);
+      for (const field of ['name', 'city', 'district', 'specialities', 'activityType']) {
+        const res = await save(reader.cookie, { [field]: null }).expect(400);
+        expect(res.body.error.code).toBe('VALIDATION_FAILED');
+        expect(res.body.error.details.map((d: { field: string }) => d.field)).toContain(field);
+      }
+      const cleared = await save(reader.cookie, { tagline: null, address: null }).expect(200);
+      expect(cleared.body).toMatchObject({ tagline: null, address: null, specialities: PROFILE.specialities, activityType: PROFILE.activityType });
+    });
+
+    it('a send meeting a save that empties a field never sends an incomplete application (review 1)', async () => {
+      for (let round = 0; round < 6; round++) {
+        const reader = await account(`race-${round}`);
+        await draft(reader.cookie, { ...PROFILE, name: shopName('Course'), city: 'YAOUNDE', district: 'Bastos' }).expect(201);
+        const [sent, saved] = await Promise.all([submit(reader.cookie), save(reader.cookie, { tagline: '', address: '' })]);
+        const row = await prisma.store.findUniqueOrThrow({ where: { ownerId: reader.id } });
+        if (row.status === 'PENDING') expect([row.tagline, row.address]).toEqual([PROFILE.tagline, PROFILE.address]);
+        if (sent.status !== 200) expect(['APPLICATION_INCOMPLETE', 'APPLICATION_LOCKED']).toContain(sent.body.error.code);
+        expect([200, 409]).toContain(saved.status);
+      }
+    });
+
+    it('a send after a change request forgets the previous review (review 1)', async () => {
+      const reader = await account('review-reset');
+      const admin = await account('review-reset-desk', { role: 'ADMIN' });
+      const sent = await apply(reader.cookie, { name: shopName('Revue'), city: 'YAOUNDE', district: 'Bastos' }).expect(200);
+      await prisma.store.update({ where: { id: sent.body.id }, data: { status: 'CHANGES_REQUESTED', reviewNote: 'Une note.', reviewedAt: new Date(), reviewedById: admin.id } });
+      const again = await submit(reader.cookie).expect(200);
+      expect(again.body).toMatchObject({ status: 'PENDING', reviewedAt: null });
+      expect(await prisma.store.findUniqueOrThrow({ where: { id: sent.body.id } })).toMatchObject({ reviewedAt: null, reviewedById: null, reviewNote: 'Une note.' });
+    });
+
     it('submit refuses missing fields and a long sentence', async () => {
       const reader = await account('incomplete');
       await draft(reader.cookie, { ...START, name: shopName('Incomplète') }).expect(201);

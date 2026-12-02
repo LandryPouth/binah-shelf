@@ -13,6 +13,9 @@ import { routes } from "@/lib/navigation";
 import type { MyVerifiedPhone } from "@/lib/phone-verification-server";
 import {
   type ApplicationError,
+  checkDraft,
+  checkProfile,
+  draftSavable,
   EMPTY_PROFILE,
   type FieldErrors,
   profileComplete,
@@ -51,6 +54,9 @@ function savedTime(at: Date, format: ReturnType<typeof useFormatter>): string {
   return format.dateTime(at, { ...(!sameDay && { day: "numeric", month: "short" }), hour: "2-digit", minute: "2-digit", timeZone: TIME_ZONE });
 }
 
+/** Step 2 saves itself this long after the last change (review 1). */
+const AUTOSAVE_DELAY = 1500;
+
 const heading = "font-serif text-[40px] leading-[1.02] font-normal text-balance text-ink desktop:text-[56px] focus:outline-none";
 const eyebrow = "font-mono text-[12px] tracking-[0.08em] text-muted uppercase";
 
@@ -58,8 +64,10 @@ const eyebrow = "font-mono text-[12px] tracking-[0.08em] text-muted uppercase";
  * « Ouvrir ma boutique » (story 03-03, boards Vendeur-inscription and -mobile): five steps,
  * « Étape N sur 5 ». 1 the account; 2 the shop, with its live preview (beside the form on a
  * wide screen, in a drawer « Aperçu » on a phone); 3 and 4 « à venir »; 5 the WhatsApp number
- * (story 03-02), a summary and « Envoyer ma demande ». The draft is created at step 2's first
- * « Continuer » and saved at each one after; sent, the page shows where it stands.
+ * (story 03-02), a summary and « Envoyer ma demande ». The draft is created once step 2 holds a
+ * name, a city and a district, then saves itself (1.5 s after the last change, on leaving a
+ * field, on « Continuer »), half-filled or not; step 5 checks every field before the send.
+ * Sent, the page shows where it stands.
  */
 export function OnboardingFlow({
   accountName,
@@ -85,6 +93,7 @@ export function OnboardingFlow({
   const [values, setValues] = useState<ShopProfile>(() => (application ? profileOf(application) : EMPTY_PROFILE));
   const [exists, setExists] = useState(Boolean(application));
   const [savedAt, setSavedAt] = useState<string | null>(application?.updatedAt ?? null);
+  const [saveFailed, setSaveFailed] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<ApplicationError>();
   const [pending, setPending] = useState(false);
@@ -99,6 +108,55 @@ export function OnboardingFlow({
   const blocked = !emailConfirmed || formError === "emailNotConfirmed";
   const cityLabels = new Map(cities.map((c) => [c.value, c.label]));
   const cityName = (city: string) => cityLabels.get(city) ?? city;
+
+  // The saves, one at a time and in order (`chain`), each of the values as they are when it runs.
+  const latest = useRef({ values, exists });
+  const lastSaved = useRef(application ? JSON.stringify(profileOf(application)) : null);
+  const chain = useRef<Promise<unknown>>(Promise.resolve());
+  useEffect(() => {
+    latest.current = { values, exists };
+  }, [values, exists]);
+
+  /** Saves step 2 when it changed and can be saved; null when nothing was sent. */
+  function persist(): Promise<SaveOutcome | null> {
+    const run = chain.current.then(async () => {
+      const { values: now, exists: saved } = latest.current;
+      const key = JSON.stringify(now);
+      if (key === lastSaved.current || !draftSavable(now, saved)) return null;
+      const outcome = await saveDraft(now, saved);
+      if (outcome.ok) {
+        latest.current = { ...latest.current, exists: true };
+        lastSaved.current = key;
+        setExists(true);
+        setSavedAt(outcome.application.updatedAt);
+        setSaveFailed(false);
+      } else if (outcome.signedOut || outcome.form === "locked") router.refresh();
+      else setSaveFailed(true);
+      return outcome;
+    });
+    chain.current = run.catch(() => null);
+    return run;
+  }
+  const save = useRef(persist);
+  useEffect(() => {
+    save.current = persist;
+  });
+
+  // Step 2 saves itself after the last change (review 1); a change meanwhile restarts the wait.
+  useEffect(() => {
+    if (step !== 2 || JSON.stringify(values) === lastSaved.current) return;
+    const timer = setTimeout(() => void save.current(), AUTOSAVE_DELAY);
+    return () => clearTimeout(timer);
+  }, [step, values]);
+
+  // Leaving a field of step 2 saves it at once.
+  useEffect(() => {
+    const box = form.current;
+    if (step !== 2 || !box) return;
+    const leave = () => void save.current();
+    box.addEventListener("focusout", leave);
+    return () => box.removeEventListener("focusout", leave);
+  }, [step]);
 
   // A new step: its heading takes the focus (never on the page's first render).
   const shownStep = useRef(step);
@@ -144,17 +202,24 @@ export function OnboardingFlow({
     event.preventDefault();
     if (pending) return;
     if (step === 2) {
+      // Half-filled moves on (review 1): only the rules of form, and what creates the draft.
+      const fields = checkDraft(values, !exists);
+      if (Object.keys(fields).length) return refused({ ok: false, fields });
       setPending(true);
-      const outcome = await saveDraft(values, exists);
+      const outcome = await persist();
       setPending(false);
-      if (!outcome.ok) return refused(outcome);
-      setExists(true);
-      setSavedAt(outcome.application.updatedAt);
-      setValues(profileOf(outcome.application));
+      if (outcome && !outcome.ok) return refused(outcome);
+      // Leaving step 2: its texts shown as saved, tidied (never while the reader types).
+      const shown = { ...values, name: tidy(values.name), tagline: tidy(values.tagline), district: tidy(values.district), address: tidy(values.address) };
+      if (lastSaved.current === JSON.stringify(values)) lastSaved.current = JSON.stringify(shown);
+      setValues(shown);
       setErrors({});
       return go(3);
     }
     if (step < 5) return go((step + 1) as Step);
+    // Every field before the send; the API checks again (`APPLICATION_INCOMPLETE`).
+    const missing = checkProfile(values);
+    if (Object.keys(missing).length) return refused({ ok: false, fields: missing });
     setPending(true);
     const outcome = await submitApplication(phone);
     setPending(false);
@@ -178,7 +243,7 @@ export function OnboardingFlow({
     setResent(outcome.ok ? "sent" : "failed");
   }
 
-  const savedLabel = savedAt ? t("saved", { time: savedTime(new Date(savedAt), format) }) : null;
+  const savedLabel = saveFailed ? t("saveFailed") : savedAt ? t("saved", { time: savedTime(new Date(savedAt), format) }) : null;
   const place = [tidy(values.district), values.city ? cityName(values.city) : ""].filter(Boolean).join(", ");
 
   return (
@@ -226,7 +291,10 @@ export function OnboardingFlow({
           })}
         </ol>
 
-        <form ref={form} noValidate onSubmit={onSubmit} aria-labelledby={`${id}-title`} className="min-w-0">
+        <form
+          ref={form}
+          noValidate
+          onSubmit={onSubmit} aria-labelledby={`${id}-title`} className="min-w-0">
           <div className="flex items-center justify-between gap-3">
             <p className={eyebrow}>{t("stepOf", { step })}</p>
             {step >= 2 ? (
@@ -322,7 +390,7 @@ export function OnboardingFlow({
                   ].map(([label, value]) => (
                     <div key={label} className="grid gap-0.5 border-b border-line py-3 desktop:grid-cols-[180px_minmax(0,1fr)] desktop:gap-4">
                       <dt className="text-muted">{label}</dt>
-                      <dd className="break-words text-ink">{value}</dd>
+                      <dd className={cn("break-words", value ? "text-ink" : "text-muted")}>{value || t("verification.missing")}</dd>
                     </div>
                   ))}
                 </dl>

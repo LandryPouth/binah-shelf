@@ -1135,44 +1135,46 @@ export interface components {
             updatedAt: string;
         };
         CreateShopApplicationDto: {
+            /**
+             * @description « En une phrase ». Empty or null clears it.
+             * @example Librairie de quartier à Bastos : littérature africaine, jeunesse et nouveautés.
+             */
+            tagline?: string;
+            /**
+             * @description « Adresse et repère ». Empty or null clears it.
+             * @example Rue 1.839, en face de la pharmacie, à l’étage
+             */
+            address?: string;
+            /** @description « Ce que vous vendez surtout »; duplicates are collapsed; never null (an empty list clears it). */
+            specialities?: components["schemas"]["StoreSpeciality"][];
+            /** @description Never null: once chosen, it is changed, not cleared. */
+            activityType?: components["schemas"]["StoreActivityType"];
             /** @example Page Neuve */
             name: string;
             city: components["schemas"]["City"];
             /** @example Bastos */
             district: string;
+        };
+        UpdateShopApplicationDto: {
             /**
-             * @description « En une phrase ». Empty clears it.
+             * @description « En une phrase ». Empty or null clears it.
              * @example Librairie de quartier à Bastos : littérature africaine, jeunesse et nouveautés.
              */
             tagline?: string;
             /**
-             * @description « Adresse et repère ». Empty clears it.
+             * @description « Adresse et repère ». Empty or null clears it.
              * @example Rue 1.839, en face de la pharmacie, à l’étage
              */
             address?: string;
-            /** @description « Ce que vous vendez surtout »; duplicates are collapsed. */
+            /** @description « Ce que vous vendez surtout »; duplicates are collapsed; never null (an empty list clears it). */
             specialities?: components["schemas"]["StoreSpeciality"][];
+            /** @description Never null: once chosen, it is changed, not cleared. */
             activityType?: components["schemas"]["StoreActivityType"];
-        };
-        UpdateShopApplicationDto: {
             /** @example Page Neuve */
             name?: string;
             city?: components["schemas"]["City"];
             /** @example Bastos */
             district?: string;
-            /**
-             * @description « En une phrase ». Empty clears it.
-             * @example Librairie de quartier à Bastos : littérature africaine, jeunesse et nouveautés.
-             */
-            tagline?: string;
-            /**
-             * @description « Adresse et repère ». Empty clears it.
-             * @example Rue 1.839, en face de la pharmacie, à l’étage
-             */
-            address?: string;
-            /** @description « Ce que vous vendez surtout »; duplicates are collapsed. */
-            specialities?: components["schemas"]["StoreSpeciality"][];
-            activityType?: components["schemas"]["StoreActivityType"];
         };
         SubmitShopApplicationDto: {
             /**

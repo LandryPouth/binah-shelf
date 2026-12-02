@@ -3723,6 +3723,33 @@
       "CreateShopApplicationDto": {
         "type": "object",
         "properties": {
+          "tagline": {
+            "type": "string",
+            "example": "Librairie de quartier à Bastos : littérature africaine, jeunesse et nouveautés.",
+            "maxLength": 120,
+            "description": "« En une phrase ». Empty or null clears it."
+          },
+          "address": {
+            "type": "string",
+            "example": "Rue 1.839, en face de la pharmacie, à l’étage",
+            "maxLength": 300,
+            "description": "« Adresse et repère ». Empty or null clears it."
+          },
+          "specialities": {
+            "type": "array",
+            "description": "« Ce que vous vendez surtout »; duplicates are collapsed; never null (an empty list clears it).",
+            "items": {
+              "$ref": "#/components/schemas/StoreSpeciality"
+            }
+          },
+          "activityType": {
+            "description": "Never null: once chosen, it is changed, not cleared.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StoreActivityType"
+              }
+            ]
+          },
           "name": {
             "type": "string",
             "example": "Page Neuve",
@@ -3741,32 +3768,6 @@
             "example": "Bastos",
             "minLength": 1,
             "maxLength": 80
-          },
-          "tagline": {
-            "type": "string",
-            "example": "Librairie de quartier à Bastos : littérature africaine, jeunesse et nouveautés.",
-            "maxLength": 120,
-            "description": "« En une phrase ». Empty clears it."
-          },
-          "address": {
-            "type": "string",
-            "example": "Rue 1.839, en face de la pharmacie, à l’étage",
-            "maxLength": 300,
-            "description": "« Adresse et repère ». Empty clears it."
-          },
-          "specialities": {
-            "type": "array",
-            "description": "« Ce que vous vendez surtout »; duplicates are collapsed.",
-            "items": {
-              "$ref": "#/components/schemas/StoreSpeciality"
-            }
-          },
-          "activityType": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/StoreActivityType"
-              }
-            ]
           }
         },
         "required": [
@@ -3778,6 +3779,33 @@
       "UpdateShopApplicationDto": {
         "type": "object",
         "properties": {
+          "tagline": {
+            "type": "string",
+            "example": "Librairie de quartier à Bastos : littérature africaine, jeunesse et nouveautés.",
+            "maxLength": 120,
+            "description": "« En une phrase ». Empty or null clears it."
+          },
+          "address": {
+            "type": "string",
+            "example": "Rue 1.839, en face de la pharmacie, à l’étage",
+            "maxLength": 300,
+            "description": "« Adresse et repère ». Empty or null clears it."
+          },
+          "specialities": {
+            "type": "array",
+            "description": "« Ce que vous vendez surtout »; duplicates are collapsed; never null (an empty list clears it).",
+            "items": {
+              "$ref": "#/components/schemas/StoreSpeciality"
+            }
+          },
+          "activityType": {
+            "description": "Never null: once chosen, it is changed, not cleared.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StoreActivityType"
+              }
+            ]
+          },
           "name": {
             "type": "string",
             "example": "Page Neuve",
@@ -3796,32 +3824,6 @@
             "example": "Bastos",
             "minLength": 1,
             "maxLength": 80
-          },
-          "tagline": {
-            "type": "string",
-            "example": "Librairie de quartier à Bastos : littérature africaine, jeunesse et nouveautés.",
-            "maxLength": 120,
-            "description": "« En une phrase ». Empty clears it."
-          },
-          "address": {
-            "type": "string",
-            "example": "Rue 1.839, en face de la pharmacie, à l’étage",
-            "maxLength": 300,
-            "description": "« Adresse et repère ». Empty clears it."
-          },
-          "specialities": {
-            "type": "array",
-            "description": "« Ce que vous vendez surtout »; duplicates are collapsed.",
-            "items": {
-              "$ref": "#/components/schemas/StoreSpeciality"
-            }
-          },
-          "activityType": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/StoreActivityType"
-              }
-            ]
           }
         }
       },

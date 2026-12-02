@@ -862,6 +862,7 @@
     "title": "Ouvrir ma boutique",
     "entry": "Ouvrir ma boutique sur Binah Shelf",
     "saved": "Enregistré automatiquement · {time}",
+    "saveFailed": "Modifications non enregistrées : nouvel essai à la prochaine modification",
     "help": "Besoin d’aide ?",
     "stepOf": "Étape {step} sur 5",
     "stepsLabel": "Étapes d’ouverture",
@@ -895,7 +896,7 @@
     "activityTypes": {
       "SHOP_WITH_PREMISES": {
         "title": "Librairie avec local",
-        "hint": "Registre de commerce (RCCM) vérifié par l’équipe à l’étape 5"
+        "hint": "Registre de commerce (RCCM) vérifié par l’équipe, par appel ou visite"
       },
       "MARKET_STAND": {
         "title": "Stand ou bouquiniste de marché",
@@ -919,6 +920,7 @@
       "call": "L’équipe vous appelle pour vérifier votre pièce d’identité.",
       "callWithRccm": "L’équipe vous appelle pour vérifier votre pièce d’identité et votre RCCM.",
       "summary": "Votre demande",
+      "missing": "À compléter",
       "edit": "Modifier"
     },
     "submit": "Envoyer ma demande",
