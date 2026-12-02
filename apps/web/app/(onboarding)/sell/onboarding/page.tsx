@@ -5,6 +5,7 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { SessionRefresh } from "@/components/auth/session-refresh";
 import { OnboardingFlow } from "@/components/onboarding/onboarding-flow";
+import { RefusedState } from "@/components/onboarding/refused-state";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { visitorApi } from "@/lib/api";
 import { routes } from "@/lib/navigation";
@@ -22,8 +23,9 @@ type Props = { searchParams?: Promise<Record<string, string | string[] | undefin
 /**
  * `/sell/onboarding` (stories 03-01, 03-03), from the reader's own application: none yet or a
  * draft → the steps; sent → « en cours de vérification »; a change asked → the team's note and
- * « Modifier ma demande » (`?edit=1`, the steps again); refused → the reason and « Nous
- * contacter »; approved → the way to `/seller`. Each status fills the screen (board Etats).
+ * « Modifier ma demande » (`?edit=1`, the steps again); refused → the reason, « Modifier ma
+ * demande » (story 03-04: a draft again, the history kept) and « Nous contacter »; approved →
+ * the way to `/seller`. Each status fills the screen (board Etats).
  * The layout's guard does not re-run on a soft navigation: the page checks the session too.
  */
 export default async function ShopOnboardingPage({ searchParams }: Props = {}) {
@@ -53,14 +55,9 @@ export default async function ShopOnboardingPage({ searchParams }: Props = {}) {
       );
     case "REFUSED":
       return (
-        <EmptyState
-          level={1}
-          linkAs={Link}
-          label={t("refused.label")}
-          title={t("refused.title")}
-          description={application.reviewNote ?? undefined}
-          actions={[{ href: routes.help, label: t("refused.action"), variant: "ink" }]}
-        />
+        <ClientMessages segment="onboarding">
+          <RefusedState reason={application.reviewNote} />
+        </ClientMessages>
       );
     case "CHANGES_REQUESTED":
       if (!editing)

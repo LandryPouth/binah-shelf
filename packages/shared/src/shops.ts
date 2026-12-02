@@ -48,3 +48,28 @@ export const SHOP_TEXT_FORBIDDEN = /[\p{Cc}\p{Cf}]/u;
 export function shopNameHasSlug(name: string): boolean {
   return /[a-z0-9œæ]/.test(name.normalize('NFKD').toLowerCase());
 }
+
+/**
+ * The admin's review of an application (story 03-04): a reason to refuse it or a note to ask
+ * for a change, trimmed, between these bounds; an optional note on an approval, at most `max`.
+ * The API enforces them (`apps/api/src/shops/shop-review.dto.ts`; shop-rules.spec.ts checks they agree).
+ */
+export const SHOP_REVIEW_RULES = {
+  reasonMin: 10,
+  reasonMax: 500,
+} as const;
+
+/**
+ * What the team checked by a call or a visit before deciding (story 03-04; décidé par l'humain
+ * le 01/12: no document is uploaded). `IDENTITY` for every shop, `RCCM` for a bookshop with
+ * premises, `STAND_PHOTO` for a market stand.
+ */
+export const SHOP_CHECKS = ['IDENTITY', 'RCCM', 'STAND_PHOTO'] as const;
+export type ShopCheck = (typeof SHOP_CHECKS)[number];
+
+/** The checks that apply to a shop of `activityType` (none chosen: the identity only). */
+export function shopChecksFor(activityType: ShopActivityType | null): ShopCheck[] {
+  if (activityType === 'SHOP_WITH_PREMISES') return ['IDENTITY', 'RCCM'];
+  if (activityType === 'MARKET_STAND') return ['IDENTITY', 'STAND_PHOTO'];
+  return ['IDENTITY'];
+}

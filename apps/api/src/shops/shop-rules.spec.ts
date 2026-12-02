@@ -7,6 +7,8 @@ import {
   SHOP_TEXT_FORBIDDEN,
 } from './shop-application.dto.js';
 import { missingFields } from './shop-application.service.js';
+import { REVIEW_REASON_MAX, REVIEW_REASON_MIN, ShopCheck } from './shop-review.dto.js';
+import { checksFor } from './shop-review.service.js';
 import { slugify } from './slug.js';
 
 type Shared = {
@@ -14,6 +16,9 @@ type Shared = {
   SHOP_REQUIRED_FIELDS: readonly string[];
   SHOP_TEXT_FORBIDDEN: RegExp;
   shopNameHasSlug: (name: string) => boolean;
+  SHOP_REVIEW_RULES: Record<string, number>;
+  SHOP_CHECKS: readonly string[];
+  shopChecksFor: (activityType: StoreActivityType | null) => string[];
 };
 
 /** Names the web form and the API must judge alike: Latin, accents, ligatures, wide digits, other scripts. */
@@ -48,5 +53,12 @@ describe('shop application rules', () => {
     expect(missingFields(empty)).toEqual([...SHOP_REQUIRED_FIELDS]);
     const full = { name: 'Page', tagline: 'Une phrase', city: City.YAOUNDE, district: 'Bastos', address: 'Rue 1', specialities: [StoreSpeciality.NEUF], activityType: StoreActivityType.MARKET_STAND };
     expect(missingFields(full)).toEqual([]);
+  }, 20_000);
+
+  it('the review rules and the checks are the API’s (story 03-04)', async () => {
+    const shared = await load();
+    expect(shared.SHOP_REVIEW_RULES).toEqual({ reasonMin: REVIEW_REASON_MIN, reasonMax: REVIEW_REASON_MAX });
+    expect([...shared.SHOP_CHECKS]).toEqual(Object.values(ShopCheck));
+    for (const kind of [...Object.values(StoreActivityType), null]) expect(shared.shopChecksFor(kind)).toEqual(checksFor(kind));
   }, 20_000);
 });

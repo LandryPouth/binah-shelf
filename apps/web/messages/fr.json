@@ -133,7 +133,10 @@
   },
   "adminNav": {
     "title": "Guichet",
-    "home": "Binah Shelf, accueil"
+    "home": "Binah Shelf, accueil",
+    "todo": "À traiter",
+    "shops": "Boutiques",
+    "menu": "Guichet, rubriques"
   },
   "footer": {
     "label": "Pied de page",
@@ -925,6 +928,7 @@
     },
     "submit": "Envoyer ma demande",
     "changesNote": "Demande de l’équipe : {note}",
+    "refusedNote": "Motif du refus : {note}",
     "preview": {
       "label": "Aperçu en direct",
       "open": "Aperçu",
@@ -975,7 +979,9 @@
     "refused": {
       "label": "Demande refusée",
       "title": "Votre demande n’a pas été retenue.",
-      "action": "Nous contacter"
+      "action": "Nous contacter",
+      "reopen": "Modifier ma demande",
+      "failed": "La demande n’a pas pu être rouverte. Réessayez."
     },
     "approved": {
       "label": "Boutique validée",
@@ -1003,6 +1009,136 @@
         "failed": "La validation n’a pas abouti. Réessayez.",
         "ownerGone": "Le compte qui a demandé cette boutique n’existe plus."
       }
+    },
+    "brief": {
+      "sentence": "Ce matin : <link>{count, plural, =0 {aucune boutique} one {# boutique} other {# boutiques}}</link> {count, plural, =0 {n’attend sa vérification} one {attend sa vérification} other {attendent leur vérification}}.",
+      "callbacks": "{count, plural, one {# rappel demandé} other {# rappels demandés}} par des vendeurs que WhatsApp n’a pas joints."
+    },
+    "filters": {
+      "label": "Filtrer le guichet",
+      "all": "Tout · {count}",
+      "shops": "Boutiques · {count}"
+    },
+    "empty": {
+      "label": "Guichet à jour",
+      "title": "Rien à traiter pour l’instant.",
+      "description": "Les boutiques envoyées et les rappels demandés apparaîtront ici, les plus anciens en premier."
+    },
+    "wait": {
+      "minutes": "depuis {count} min",
+      "hours": "depuis {count} h",
+      "days": "depuis {count} j"
+    },
+    "row": {
+      "kind": "Boutique",
+      "title": "{name} · {district}",
+      "phoneVerified": "Numéro WhatsApp vérifié ✓",
+      "checks": {
+        "IDENTITY": {
+          "seen": "Pièce d’identité vue ✓",
+          "todo": "Pièce d’identité à vérifier"
+        },
+        "RCCM": {
+          "seen": "RCCM vu ✓",
+          "todo": "RCCM à vérifier"
+        },
+        "STAND_PHOTO": {
+          "seen": "Photo du stand vue ✓",
+          "todo": "Photo du stand à vérifier"
+        }
+      },
+      "activityTypes": {
+        "SHOP_WITH_PREMISES": "Librairie avec local",
+        "MARKET_STAND": "Stand ou bouquiniste de marché",
+        "none": "Type d’activité non choisi"
+      },
+      "verify": "Vérifier",
+      "verifyNamed": "Vérifier {name}",
+      "view": "Voir",
+      "viewNamed": "Voir {name}",
+      "own": "Votre propre demande : un autre admin doit la traiter",
+      "ownerDeleted": "Compte supprimé"
+    },
+    "callback": {
+      "kind": "Rappel",
+      "title": "Rappel demandé · {phone}",
+      "detail": "{name} · WhatsApp n’a pas pu lui remettre le code",
+      "call": "Appeler",
+      "callNamed": "Appeler le {phone}",
+      "done": "Fait",
+      "doneNamed": "Rappel de {name} fait",
+      "doneToast": "Le rappel de {name} est noté comme fait."
+    },
+    "detail": {
+      "close": "Fermer",
+      "loading": "Chargement de la demande…",
+      "failed": {
+        "label": "Demande indisponible",
+        "title": "La demande n’a pas pu être chargée.",
+        "description": "Vérifiez la connexion, puis réessayez.",
+        "retry": "Réessayer"
+      },
+      "place": "{district}, {city}",
+      "placeLabel": "Lieu",
+      "submittedLabel": "Envoi",
+      "submitted": "Envoyée le {date}",
+      "draft": "Pas encore envoyée",
+      "own": "Votre propre demande : un autre admin doit la traiter.",
+      "ownerDeleted": "Le compte qui a demandé cette boutique a été supprimé : seul un refus est possible.",
+      "applicant": "Le demandeur",
+      "email": "Email",
+      "phone": "Numéro de la boutique",
+      "noPhone": "Aucun numéro envoyé",
+      "shop": "La boutique",
+      "tagline": "En une phrase",
+      "address": "Adresse et repère",
+      "specialities": "Ce qu’elle vend surtout",
+      "activityType": "Type d’activité",
+      "checks": "Vérifications",
+      "checksHint": "Cochez ce que l’équipe a vu par appel ou par visite : aucun document n’est envoyé en ligne.",
+      "checkLabels": {
+        "IDENTITY": "Pièce d’identité vue",
+        "RCCM": "RCCM vu",
+        "STAND_PHOTO": "Photo du stand vue"
+      },
+      "seenBy": "Par {name}, {date}",
+      "previousNote": "Note précédente",
+      "previousNoteDate": "Écrite le {date}",
+      "history": "Historique",
+      "historyEmpty": "Aucune décision pour l’instant.",
+      "decisions": {
+        "APPROVED": "Validée",
+        "REFUSED": "Refusée",
+        "CHANGES_REQUESTED": "Complément demandé",
+        "REOPENED": "Reprise par le vendeur"
+      },
+      "historyBy": "{date} · {name}",
+      "reason": "Raison ou note pour le vendeur",
+      "reasonHint": "Obligatoire pour refuser ou demander un complément : {min} à {max} caractères, envoyés au vendeur par email.",
+      "reasonCount": "{count} / {max} caractères",
+      "reasonShort": "Écrivez au moins {min} caractères pour le vendeur."
+    },
+    "decide": {
+      "approve": "Valider",
+      "refuse": "Refuser",
+      "changes": "Demander un complément",
+      "confirmRefuse": {
+        "title": "Refuser {name} ?",
+        "description": "Le vendeur reçoit la raison par email. Il pourra modifier sa demande et l’envoyer à nouveau.",
+        "cancel": "Annuler"
+      },
+      "refused": "{name} est refusée ; le vendeur est prévenu.",
+      "changesSent": "Complément demandé pour {name} ; le vendeur est prévenu.",
+      "checkFailed": "La vérification n’a pas été enregistrée. Réessayez."
+    },
+    "errors": {
+      "notPending": "Cette demande a déjà été traitée : la liste est à jour.",
+      "ownerGone": "Le compte qui a demandé cette boutique n’existe plus.",
+      "own": "Votre propre demande : un autre admin doit la traiter.",
+      "phoneInUse": "Une boutique validée a déjà ce numéro : demandez-en un autre au vendeur.",
+      "closed": "Ce rappel est déjà traité.",
+      "signedOut": "Votre session a expiré : reconnectez-vous.",
+      "failed": "L’action n’a pas abouti. Réessayez."
     }
   },
   "stores": {

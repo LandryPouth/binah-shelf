@@ -29,14 +29,14 @@ Decision (coordinator, 01/12/2026): 02-03's accepted risk is closed by story 02-
 
 ## Acceptance Criteria
 
-- [ ] Given two pending applications at 390 px and 1440 px, when an admin opens `/admin`, then the rows show oldest first with their wait and checks, matching boards Admin-guichet and Admin-guichet-mobile without the kinds that do not exist yet.
-- [ ] Given an application, when the admin refuses it without a reason, then 400; with a reason, then `REFUSED`, one `AuditEntry` with the reason, and one email to the owner.
-- [ ] Given an application, when the admin asks for a change with a note, then `CHANGES_REQUESTED`, the owner sees the note on `/sell/onboarding`, edits and sends again, and the row comes back to the queue.
-- [ ] Given a refused application, when the owner reopens and sends it, then it is `PENDING` again and the detail shows both decisions in its history.
-- [ ] Given the email provider failing, when the admin validates, then the shop is approved anyway and the failure is logged without the address.
-- [ ] Given a reader or a seller, when they call any review or tick route, then 403; signed out, 401.
-- [ ] Given an admin who signed out, when their old access cookie calls a review route, then 401 (the guard of 02-06).
-- [ ] Given a callback request, when the admin marks it « Fait », then it leaves the queue and the audit records who.
+- [x] Given two pending applications at 390 px and 1440 px, when an admin opens `/admin`, then the rows show oldest first with their wait and checks, matching boards Admin-guichet and Admin-guichet-mobile without the kinds that do not exist yet.
+- [x] Given an application, when the admin refuses it without a reason, then 400; with a reason, then `REFUSED`, one `AuditEntry` with the reason, and one email to the owner.
+- [x] Given an application, when the admin asks for a change with a note, then `CHANGES_REQUESTED`, the owner sees the note on `/sell/onboarding`, edits and sends again, and the row comes back to the queue.
+- [x] Given a refused application, when the owner reopens and sends it, then it is `PENDING` again and the detail shows both decisions in its history.
+- [x] Given the email provider failing, when the admin validates, then the shop is approved anyway and the failure is logged without the address.
+- [x] Given a reader or a seller, when they call any review or tick route, then 403; signed out, 401.
+- [x] Given an admin who signed out, when their old access cookie calls a review route, then 401 (the guard of 02-06).
+- [x] Given a callback request, when the admin marks it « Fait », then it leaves the queue and the audit records who.
 
 ## Edge Cases
 

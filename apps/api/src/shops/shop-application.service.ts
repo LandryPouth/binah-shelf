@@ -1,4 +1,5 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
+import { AuditService } from '../audit/public/index.js';
 import { ApiError } from '../common/errors/api-error.js';
 import { Prisma, type StoreStatus } from '../generated/prisma/client.js';
 import type { SessionUser } from '../identity/public/index.js';
@@ -14,7 +15,8 @@ import {
 } from './shop-application.dto.js';
 import { freeSlug, slugify } from './slug.js';
 
-const APPLICATION_COLUMNS = {
+/** The columns of an application as its owner sees it; the admin's detail adds to them (shop-review.service.ts). */
+export const APPLICATION_COLUMNS = {
   id: true,
   slug: true,
   name: true,
@@ -31,12 +33,12 @@ const APPLICATION_COLUMNS = {
   updatedAt: true,
 } as const satisfies Prisma.StoreSelect;
 
-type ApplicationRow = Prisma.StoreGetPayload<{
+export type ApplicationRow = Prisma.StoreGetPayload<{
   select: typeof APPLICATION_COLUMNS;
 }>;
 
 /** The slug only once approved: before, its suffix would reveal another shop's slug (see the DTO). */
-const toDto = (row: ApplicationRow): ShopApplicationDto => ({
+export const toApplicationDto = (row: ApplicationRow): ShopApplicationDto => ({
   ...row,
   slug: row.status === 'APPROVED' ? row.slug : null,
   submittedAt: row.submittedAt?.toISOString() ?? null,
@@ -79,6 +81,7 @@ export class ShopApplicationService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly phones: PhoneVerifications,
+    private readonly audit: AuditService,
   ) {}
 
   async find(user: SessionUser): Promise<ShopApplicationDto> {
@@ -87,7 +90,7 @@ export class ShopApplicationService {
       select: APPLICATION_COLUMNS,
     });
     if (!row) throw noApplication();
-    return toDto(row);
+    return toApplicationDto(row);
   }
 
   /**
@@ -125,7 +128,7 @@ export class ShopApplicationService {
           },
           select: APPLICATION_COLUMNS,
         });
-        return toDto(row);
+        return toApplicationDto(row);
       } catch (error) {
         const target = uniqueTarget(error);
         // Two creations at once from the same account: the second meets the unique owner.
@@ -169,7 +172,7 @@ export class ShopApplicationService {
           data: { ...profileData(input), ...(slug && { slug }) },
           select: APPLICATION_COLUMNS,
         });
-        return toDto(row);
+        return toApplicationDto(row);
       } catch (error) {
         if (isNotFound(error)) throw applicationLocked();
         if (uniqueTarget(error).includes('slug') && attempt < SLUG_ATTEMPTS)
@@ -208,7 +211,8 @@ export class ShopApplicationService {
     try {
       // Conditional on the profile still being whole: a save emptying a field between the
       // check above and here leaves the application a draft (review 1). A send forgets the
-      // previous review's date and reviewer; its note stays for now (03-04 decides).
+      // previous review's date and reviewer; its note stays, the admin's
+      // « Note précédente » (story 03-04, décidé par l'humain le 02/12).
       const row = await this.prisma.store.update({
         where: { ownerId: user.id, status: { in: EDITABLE }, ...COMPLETE },
         data: {
@@ -220,7 +224,7 @@ export class ShopApplicationService {
         },
         select: APPLICATION_COLUMNS,
       });
-      return toDto(row);
+      return toApplicationDto(row);
     } catch (error) {
       if (!isNotFound(error)) throw error;
       // Sent from another tab, or a field emptied, meanwhile: say which.
@@ -232,6 +236,39 @@ export class ShopApplicationService {
       checkComplete(now);
       throw applicationLocked();
     }
+  }
+
+  /**
+   * « Modifier ma demande » after a refusal (story 03-04): REFUSED → DRAFT, the steps again, then
+   * sent as any draft. The refusal's reason stays (`reviewNote`, shown as « Note précédente » to
+   * the admin) and the history is the journal's: one line `SHOP_REOPENED` naming the owner, in the
+   * same transaction. 404 `NO_APPLICATION`, 409 `NOT_REFUSED` in any other status (the update is
+   * conditional, so two reopenings at once journal one line).
+   */
+  async reopen(user: SessionUser): Promise<ShopApplicationDto> {
+    return this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.store.updateMany({
+        where: { ownerId: user.id, status: 'REFUSED' },
+        data: { status: 'DRAFT' },
+      });
+      const row = await tx.store.findUnique({ where: { ownerId: user.id }, select: APPLICATION_COLUMNS });
+      if (!row) throw noApplication();
+      if (count === 0)
+        throw new ApiError(
+          HttpStatus.CONFLICT,
+          'NOT_REFUSED',
+          'Seule une demande refusée peut être reprise : rechargez la page.',
+        );
+      await this.audit.record(tx, {
+        actorId: user.id,
+        action: 'SHOP_REOPENED',
+        subjectType: 'Store',
+        subjectId: row.id,
+        before: { status: 'REFUSED' },
+        after: { status: 'DRAFT' },
+      });
+      return toApplicationDto(row);
+    });
   }
 
 /** The typed number as E.164, once this account verified it and no other approved shop has it. */

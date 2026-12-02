@@ -1,7 +1,11 @@
 /**
  * What other API modules may use from `phone-verification` (boundaries of epic 03): whether an
- * account verified a number, and the number rule. The sender, the codes and their table stay
- * inside: a code is sent only through this module's routes.
+ * account verified a number, and the number rule; for `admin` only, the callback requests
+ * (story 03-04). The sender, the codes and their table stay inside: a code is sent only through
+ * this module's routes.
  */
 export { PhoneVerificationModule } from '../phone-verification.module.js';
 export { PhoneVerifications } from '../phone-verifications.js';
+export { PhoneCallbacksModule } from '../phone-callbacks.module.js';
+export { PhoneCallbacks, CALLBACK_QUEUE_MAX } from '../phone-callbacks.js';
+export { CallbackRequestDto, CallbackRequestListDto } from '../phone-callbacks.dto.js';

@@ -1,0 +1,346 @@
+import { setViewport } from "@binah/ui/test/viewport";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { createFormatter, createTranslator } from "next-intl";
+import type { ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import messages from "../messages/fr.json";
+import { renderWithIntl } from "./intl";
+
+const refresh = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }), useSearchParams: () => new URLSearchParams() }));
+const SessionRefresh = vi.fn((_props: unknown) => null);
+vi.mock("@/components/auth/session-refresh", () => ({ SessionRefresh }));
+vi.mock("@/components/shell/client-messages", () => ({ ClientMessages: ({ children }: { children: ReactNode }) => children }));
+vi.mock("next-intl/server", () => ({
+  getFormatter: async () => createFormatter({ locale: "fr", timeZone: "Africa/Douala" }),
+  getTranslations: async (namespace: string) => createTranslator({ locale: "fr", messages, namespace: namespace as "adminDesk" }),
+}));
+const toast = vi.hoisted(() => ({ success: vi.fn(), info: vi.fn(), error: vi.fn() }));
+vi.mock("sonner", () => ({ toast }));
+
+type Answer = { status: number; data?: unknown };
+const answers: Record<string, Answer> = {};
+const client = {
+  GET: async (path: string) => {
+    const answer = answers[path] ?? { status: 200, data: { items: [] } };
+    return { data: answer.data, response: new Response(null, { status: answer.status }) };
+  },
+};
+vi.mock("@/lib/api", () => ({ visitorApi: async () => client, api: client }));
+
+const { default: AdminPage } = await import("@/app/(admin)/admin/page");
+const { approveShop, refuseShop, markCallbackDone, reasonFits } = await import("@/lib/admin-shops");
+
+const NOW = new Date("2026-12-02T10:05:00.000Z");
+const hoursAgo = (h: number) => new Date(NOW.getTime() - h * 3_600_000).toISOString();
+
+/** Two shops waiting (the board's « Le Baobab » 31 h, « Mama Rose » 6 h) and one callback. */
+const BAOBAB = {
+  id: "s-1",
+  slug: "le-baobab",
+  name: "Librairie Le Baobab",
+  city: "YAOUNDE",
+  district: "Mvog-Mbi",
+  status: "PENDING",
+  submittedAt: hoursAgo(31),
+  reviewedAt: null,
+  owner: { name: "Aïcha Ngono" },
+  activityType: "SHOP_WITH_PREMISES",
+  checks: [
+    { check: "IDENTITY", seen: true },
+    { check: "RCCM", seen: false },
+  ],
+  phoneVerified: true,
+  ownedByYou: false,
+  ownerDeleted: false,
+};
+const MAMA_ROSE = {
+  ...BAOBAB,
+  id: "s-2",
+  slug: "mama-rose",
+  name: "Stand Mama Rose",
+  district: "Marché central",
+  submittedAt: hoursAgo(6),
+  activityType: "MARKET_STAND",
+  checks: [
+    { check: "IDENTITY", seen: true },
+    { check: "STAND_PHOTO", seen: true },
+  ],
+};
+const CALLBACK = { id: "c-1", requestedAt: hoursAgo(3), name: "Paul Ateba", phoneMasked: "+237 6•• •• •• 21", phone: "+237699124021" };
+
+const DETAIL = {
+  id: "s-1",
+  slug: null,
+  name: "Librairie Le Baobab",
+  city: "YAOUNDE",
+  district: "Mvog-Mbi",
+  tagline: "Littérature africaine et jeunesse.",
+  address: "Rue 1.839, en face de la pharmacie",
+  specialities: ["LITTERATURE_AFRICAINE", "JEUNESSE"],
+  activityType: "SHOP_WITH_PREMISES",
+  status: "PENDING",
+  reviewNote: "Précisez le repère : quelle pharmacie ?",
+  submittedAt: hoursAgo(31),
+  reviewedAt: null,
+  updatedAt: hoursAgo(31),
+  owner: { name: "Aïcha Ngono", email: "aicha@example.com", deleted: false },
+  phone: "+237699124021",
+  ownedByYou: false,
+  checks: [
+    { check: "IDENTITY", seen: true, seenAt: hoursAgo(2), seenBy: "Mireille" },
+    { check: "RCCM", seen: false, seenAt: null, seenBy: null },
+  ],
+  history: [{ decision: "CHANGES_REQUESTED", at: hoursAgo(40), by: "Mireille", reason: "Précisez le repère : quelle pharmacie ?" }],
+  previousNote: { note: "Précisez le repère : quelle pharmacie ?", at: hoursAgo(40) },
+};
+
+function queue(shops: unknown[], callbacks: unknown[] = []) {
+  answers["/v1/admin/shop-applications"] = { status: 200, data: { items: shops } };
+  answers["/v1/admin/callback-requests"] = { status: 200, data: { items: callbacks } };
+}
+
+/** The browser's calls to the API: the detail on GET, `reply` for the rest. */
+function browser(reply: (url: string, init?: RequestInit) => Response = () => Response.json({ id: "s-1", status: "REFUSED" })) {
+  return vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const url = input as string;
+    if ((!init?.method || init.method === "GET") && url.startsWith("/api/v1/admin/shop-applications/")) return Response.json(DETAIL);
+    return reply(url, init);
+  });
+}
+
+const desk = async () => renderWithIntl(await AdminPage());
+const rowOf = (name: string) => screen.getByText(name, { exact: false }).closest("li")!;
+async function openDetail(name = "Librairie Le Baobab") {
+  fireEvent.click(screen.getByRole("button", { name: `Vérifier ${name}` }));
+  return screen.findByRole("dialog", { name });
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(NOW);
+  for (const key of Object.keys(answers)) delete answers[key];
+  refresh.mockReset();
+  for (const fn of Object.values(toast)) fn.mockReset();
+  setViewport(1440);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+describe("/admin: the guichet (story 03-04)", () => {
+  it("rows oldest first with wait and checks", async () => {
+    queue([BAOBAB, MAMA_ROSE], [CALLBACK]);
+    await desk();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Ce matin : 2 boutiques attendent leur vérification.");
+    expect(screen.getByRole("link", { name: "2 boutiques" })).toHaveAttribute("href", "#queue");
+    expect(screen.getByText("Mercredi 2 décembre · 11 h 05")).toBeInTheDocument();
+    // Only the kinds that exist: no fiches livres, litiges or versements.
+    expect(screen.getByRole("radio", { name: "Tout · 3" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Boutiques · 2" })).toBeInTheDocument();
+    expect(screen.getAllByRole("radio")).toHaveLength(2);
+
+    const rows = within(document.getElementById("queue")!).getAllByRole("listitem");
+    expect(rows.map((r) => r.textContent)).toEqual([
+      expect.stringContaining("Librairie Le Baobab · Mvog-Mbi"),
+      expect.stringContaining("Stand Mama Rose · Marché central"),
+      expect.stringContaining("Rappel demandé · +237 6•• •• •• 21"),
+    ]);
+    expect(rows[0]).toHaveTextContent("Boutique");
+    expect(rows[0]).toHaveTextContent("depuis 31 h");
+    expect(rows[0]).toHaveTextContent("Librairie avec local");
+    expect(rows[0]).toHaveTextContent("Numéro WhatsApp vérifié ✓ · Pièce d’identité vue ✓ · RCCM à vérifier");
+    expect(rows[1]).toHaveTextContent("depuis 6 h");
+    expect(rows[1]).toHaveTextContent("Pièce d’identité vue ✓ · Photo du stand vue ✓");
+    // The callback: masked in the row, the full number on « Appeler ».
+    expect(rows[2]).toHaveTextContent("Paul Ateba");
+    expect(rows[2]).toHaveTextContent("+237 6 99 12 40 21");
+    expect(within(rows[2]!).getByRole("link", { name: "Appeler le +237 6 99 12 40 21" })).toHaveAttribute("href", "tel:+237699124021");
+
+    // « Boutiques »: the callbacks leave the list.
+    fireEvent.click(screen.getByRole("radio", { name: "Boutiques · 2" }));
+    expect(within(document.getElementById("queue")!).getAllByRole("listitem")).toHaveLength(2);
+  });
+
+  it("nothing waiting: a drawn empty state; a lost session renews; a reader gets nothing", async () => {
+    queue([]);
+    await desk();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Ce matin : aucune boutique n’attend sa vérification.");
+    expect(screen.getByText("Rien à traiter pour l’instant.")).toBeInTheDocument();
+    answers["/v1/admin/shop-applications"] = { status: 401 };
+    expect(((await AdminPage()) as { props: { next: string } }).props.next).toBe("/admin");
+    answers["/v1/admin/shop-applications"] = { status: 403 };
+    await expect(AdminPage()).resolves.toBeNull();
+  });
+
+  it("the admin's own application: marked, no decision (décidé par l’humain le 02/12)", async () => {
+    queue([{ ...BAOBAB, ownedByYou: true }]);
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json({ ...DETAIL, ownedByYou: true }));
+    await desk();
+    expect(rowOf("Librairie Le Baobab · Mvog-Mbi")).toHaveTextContent("Votre propre demande : un autre admin doit la traiter");
+    expect(screen.queryByRole("button", { name: "Vérifier Librairie Le Baobab" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Voir Librairie Le Baobab" }));
+    const dialog = await screen.findByRole("dialog", { name: "Librairie Le Baobab" });
+    expect(await within(dialog).findByText("Votre propre demande : un autre admin doit la traiter.")).toBeInTheDocument();
+    for (const name of ["Valider", "Refuser", "Demander un complément"]) expect(within(dialog).queryByRole("button", { name })).not.toBeInTheDocument();
+    for (const box of within(dialog).getAllByRole("checkbox")) expect(box).toBeDisabled();
+    fetchMock.mockRestore();
+  });
+
+  it("the detail shows every field, the owner, the checks with who, the previous note and the history", async () => {
+    queue([BAOBAB]);
+    browser();
+    await desk();
+    const dialog = await openDetail();
+    await within(dialog).findByText("aicha@example.com");
+    expect(dialog).toHaveTextContent("Aïcha Ngono");
+    expect(within(dialog).getByRole("link", { name: "+237 6 99 12 40 21" })).toHaveAttribute("href", "tel:+237699124021");
+    expect(dialog).toHaveTextContent("Littérature africaine et jeunesse.");
+    expect(dialog).toHaveTextContent("Rue 1.839, en face de la pharmacie");
+    expect(dialog).toHaveTextContent("Littérature africaine · Jeunesse");
+    expect(within(dialog).getByRole("checkbox", { name: "Pièce d’identité vue" })).toBeChecked();
+    expect(within(dialog).getByRole("checkbox", { name: "RCCM vu" })).not.toBeChecked();
+    expect(dialog).toHaveTextContent(/Par Mireille, 2 décembre/);
+    expect(within(dialog).getByRole("heading", { name: "Note précédente" })).toBeInTheDocument();
+    expect(dialog).toHaveTextContent(/Écrite le 30 novembre/);
+    const history = within(dialog).getByRole("heading", { name: "Historique" }).parentElement!;
+    expect(history).toHaveTextContent("Complément demandé");
+    expect(history).toHaveTextContent("Mireille");
+  });
+
+  it("a tick is sent and shown with who ticked it", async () => {
+    queue([BAOBAB]);
+    const fetchMock = browser(() =>
+      Response.json({ checks: [DETAIL.checks[0], { check: "RCCM", seen: true, seenAt: hoursAgo(0), seenBy: "Mireille" }] }),
+    );
+    await desk();
+    const dialog = await openDetail();
+    fireEvent.click(await within(dialog).findByRole("checkbox", { name: "RCCM vu" }));
+    await waitFor(() => expect(within(dialog).getByRole("checkbox", { name: "RCCM vu" })).toBeChecked());
+    const put = fetchMock.mock.calls.find(([, init]) => init?.method === "PUT")!;
+    expect(put[0]).toBe("/api/v1/admin/shop-applications/s-1/checks/RCCM");
+    expect(JSON.parse(put[1]!.body as string)).toEqual({ seen: true });
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("« Refuser » needs a reason, then asks (AlertOverlay), then refuses and refreshes", async () => {
+    queue([BAOBAB]);
+    const fetchMock = browser();
+    await desk();
+    const dialog = await openDetail();
+    const field = await within(dialog).findByLabelText("Raison ou note pour le vendeur");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Refuser" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Écrivez au moins 10 caractères pour le vendeur.");
+    expect(field).toHaveFocus();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+
+    fireEvent.change(field, { target: { value: "Le RCCM est illisible sur la photo." } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Refuser" }));
+    const ask = await screen.findByRole("alertdialog", { name: "Refuser Librairie Le Baobab ?" });
+    fireEvent.click(within(ask).getByRole("button", { name: "Refuser" }));
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    const post = fetchMock.mock.calls.find(([, init]) => init?.method === "POST")!;
+    expect(post[0]).toBe("/api/v1/admin/shop-applications/s-1/refuse");
+    expect(JSON.parse(post[1]!.body as string)).toEqual({ reason: "Le RCCM est illisible sur la photo." });
+    expect(toast.success).toHaveBeenCalledWith("Librairie Le Baobab est refusée ; le vendeur est prévenu.");
+  });
+
+  it("« Demander un complément » sends the note; « Valider » asks first", async () => {
+    queue([BAOBAB]);
+    const fetchMock = browser(() => Response.json({}));
+    await desk();
+    let dialog = await openDetail();
+    fireEvent.change(await within(dialog).findByLabelText("Raison ou note pour le vendeur"), { target: { value: "Envoyez le RCCM en photo nette." } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Demander un complément" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Complément demandé pour Librairie Le Baobab ; le vendeur est prévenu."));
+    expect(fetchMock.mock.calls.find(([, init]) => init?.method === "POST")![0]).toBe("/api/v1/admin/shop-applications/s-1/request-changes");
+
+    fetchMock.mockClear();
+    dialog = await openDetail();
+    fireEvent.click(await within(dialog).findByRole("button", { name: "Valider" }));
+    const ask = await screen.findByRole("alertdialog", { name: "Valider Librairie Le Baobab ?" });
+    fireEvent.click(within(ask).getByRole("button", { name: "Valider" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Librairie Le Baobab est validée et en ligne."));
+    expect(fetchMock.mock.calls.find(([, init]) => init?.method === "POST")![0]).toBe("/api/v1/admin/shop-applications/s-1/approve");
+  });
+
+  it("an owner whose account is gone: « Compte supprimé », only « Refuser »", async () => {
+    queue([{ ...BAOBAB, ownerDeleted: true, owner: { name: "" } }]);
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json({ ...DETAIL, owner: { name: "", email: null, deleted: true } }));
+    await desk();
+    expect(rowOf("Librairie Le Baobab · Mvog-Mbi")).toHaveTextContent("Compte supprimé");
+    const dialog = await openDetail();
+    expect(await within(dialog).findByRole("button", { name: "Refuser" })).toBeInTheDocument();
+    expect(within(dialog).queryByRole("button", { name: "Valider" })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole("button", { name: "Demander un complément" })).not.toBeInTheDocument();
+  });
+
+  it("a decision already taken by another admin says so and refreshes the row", async () => {
+    queue([BAOBAB]);
+    browser(() => Response.json({ error: { code: "NOT_PENDING" } }, { status: 409 }));
+    await desk();
+    const dialog = await openDetail();
+    fireEvent.click(await within(dialog).findByRole("button", { name: "Valider" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Valider" }));
+    await waitFor(() => expect(toast.info).toHaveBeenCalledWith("Cette demande a déjà été traitée : la liste est à jour."));
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("a reason with HTML is shown as text, never rendered", async () => {
+    queue([BAOBAB]);
+    const html = '<img src=x onerror="alert(1)"> <b>gras</b>';
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+      Response.json({ ...DETAIL, history: [{ ...DETAIL.history[0], reason: html }], previousNote: { note: html, at: hoursAgo(40) } }),
+    );
+    await desk();
+    const dialog = await openDetail();
+    expect((await within(dialog).findAllByText(html)).length).toBe(2);
+    expect(dialog.querySelector("img, b")).toBeNull();
+  });
+
+  it("the detail is a bottom drawer at 390 px, and the refusal's confirmation too", async () => {
+    setViewport(390);
+    queue([BAOBAB]);
+    browser();
+    await desk();
+    fireEvent.click(screen.getByRole("button", { name: "Vérifier Librairie Le Baobab" }));
+    const drawer = await screen.findByRole("dialog", { name: "Librairie Le Baobab" });
+    expect(drawer).toHaveAttribute("data-overlay-mode", "drawer");
+    fireEvent.change(await within(drawer).findByLabelText("Raison ou note pour le vendeur"), { target: { value: "Le RCCM est illisible sur la photo." } });
+    fireEvent.click(within(drawer).getByRole("button", { name: "Refuser" }));
+    expect(await screen.findByRole("alertdialog", { name: "Refuser Librairie Le Baobab ?" })).toHaveAttribute("data-overlay-mode", "alert-drawer");
+  });
+
+  it("« Fait » closes a callback and refreshes", async () => {
+    queue([], [CALLBACK]);
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 204 }));
+    await desk();
+    fireEvent.click(screen.getByRole("button", { name: "Rappel de Paul Ateba fait" }));
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    expect(fetchMock.mock.calls[0]![0]).toBe("/api/v1/admin/callback-requests/c-1/done");
+    expect(toast.success).toHaveBeenCalledWith("Le rappel de Paul Ateba est noté comme fait.");
+  });
+});
+
+describe("the guichet's calls, in the browser", () => {
+  it("map the API's refusals", async () => {
+    const refusing = (status: number, code?: string) => (async () => Response.json(code ? { error: { code } } : {}, { status })) as typeof fetch;
+    expect(await approveShop("s-1", refusing(409, "NOT_PENDING"))).toEqual({ ok: false, error: "notPending" });
+    expect(await approveShop("s-1", refusing(409, "OWNER_GONE"))).toEqual({ ok: false, error: "ownerGone" });
+    expect(await approveShop("s-1", refusing(409, "PHONE_IN_USE"))).toEqual({ ok: false, error: "phoneInUse" });
+    expect(await approveShop("s-1", refusing(404))).toEqual({ ok: false, error: "notPending" });
+    expect(await refuseShop("s-1", "Une raison assez longue.", refusing(403, "OWN_APPLICATION"))).toEqual({ ok: false, error: "own" });
+    expect(await markCallbackDone("c-1", refusing(409, "CALLBACK_CLOSED"))).toEqual({ ok: false, error: "closed" });
+    expect(await refuseShop("s-1", "x", refusing(500))).toEqual({ ok: false, error: "failed" });
+  });
+
+  it("the reason's bounds are the API's, counted once tidied", () => {
+    expect(reasonFits("Trop bref")).toBe(false);
+    expect(reasonFits("   Neuf car.   ")).toBe(false);
+    expect(reasonFits("Assez long")).toBe(true);
+    expect(reasonFits("x".repeat(500))).toBe(true);
+    expect(reasonFits("x".repeat(501))).toBe(false);
+  });
+});

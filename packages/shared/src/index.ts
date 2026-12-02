@@ -13,11 +13,15 @@ export {
   type SearchSort,
 } from './search.ts';
 export {
+  SHOP_CHECKS,
   SHOP_REQUIRED_FIELDS,
+  SHOP_REVIEW_RULES,
   SHOP_RULES,
   SHOP_TEXT_FORBIDDEN,
+  shopChecksFor,
   shopNameHasSlug,
   type ShopActivityType,
+  type ShopCheck,
   type ShopProfileField,
   type ShopSpeciality,
 } from './shops.ts';

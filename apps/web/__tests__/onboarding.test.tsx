@@ -7,11 +7,12 @@ import messages from "../messages/fr.json";
 import { renderWithIntl } from "./intl";
 
 const refresh = vi.fn();
+const push = vi.fn();
 const notFound = vi.fn(() => {
   throw new Error("NEXT_HTTP_ERROR_FALLBACK;404");
 });
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ refresh }),
+  useRouter: () => ({ refresh, push }),
   notFound: () => notFound(),
 }));
 const SessionRefresh = vi.fn((_props: unknown) => null);
@@ -39,8 +40,7 @@ const client = {
 vi.mock("@/lib/api", () => ({ visitorApi: async () => client, api: client }));
 
 const { default: OnboardingPage } = await import("@/app/(onboarding)/sell/onboarding/page");
-const { default: AdminPage } = await import("@/app/(admin)/admin/page");
-const { checkProfile, saveDraft, submitApplication, approveShop, EMPTY_PROFILE } = await import("@/lib/shops-client");
+const { checkProfile, saveDraft, submitApplication, EMPTY_PROFILE } = await import("@/lib/shops-client");
 
 const APPLICATION = {
   id: "s-1",
@@ -535,18 +535,53 @@ describe("/sell/onboarding: status screens", () => {
     expect(screen.getByRole("button", { name: "Envoyer ma demande" })).toBeInTheDocument();
   });
 
-  it("refused: the reason and « Nous contacter »; approved: « Aller à mon espace »", async () => {
+  it("refused: the reason, « Modifier ma demande » (story 03-04) and « Nous contacter »; approved: « Aller à mon espace »", async () => {
     answers["/v1/shop-application"] = { status: 200, data: { ...APPLICATION, status: "REFUSED", reviewNote: "Nous ne vendons pas de manuels piratés." } };
     const { unmount } = await page();
     expect(screen.getByRole("heading", { level: 1, name: "Votre demande n’a pas été retenue." })).toBeInTheDocument();
     expect(screen.getByText("Nous ne vendons pas de manuels piratés.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Nous contacter" })).toHaveAttribute("href", "/help");
+    expect(screen.getByRole("button", { name: "Modifier ma demande" })).toBeInTheDocument();
     unmount();
     answers["/v1/shop-application"] = { status: 200, data: { ...APPLICATION, status: "APPROVED", slug: "page-neuve" } };
     await page(true);
     expect(screen.getByRole("heading", { level: 1, name: "Votre boutique est en ligne" })).toBeInTheDocument();
     expect(screen.getByText(/Page Neuve est visible des lecteurs/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Aller à mon espace" })).toHaveAttribute("href", "/seller");
+  });
+
+  it("« Modifier ma demande » reopens a refused application, then the steps show the reason (story 03-04)", async () => {
+    const reason = "Nous ne vendons pas de manuels piratés.";
+    answers["/v1/shop-application"] = { status: 200, data: { ...APPLICATION, status: "REFUSED", reviewNote: reason } };
+    const fetchMock = browser(() => Response.json({ ...APPLICATION, status: "DRAFT", reviewNote: reason }));
+    const { unmount } = await page();
+    fireEvent.click(screen.getByRole("button", { name: "Modifier ma demande" }));
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    expect(fetchMock.mock.calls[0]![0]).toBe("/api/v1/shop-application/reopen");
+    expect(fetchMock.mock.calls[0]![1]).toMatchObject({ method: "POST" });
+    expect(push).toHaveBeenCalledWith("/sell/onboarding");
+    expect(toast.error).not.toHaveBeenCalled();
+    unmount();
+    // Reopened: a draft again, the steps, with the refusal's reason above them.
+    answers["/v1/shop-application"] = { status: 200, data: { ...APPLICATION, status: "DRAFT", reviewNote: reason } };
+    await page();
+    expect(screen.getByText(`Motif du refus : ${reason}`)).toBeInTheDocument();
+    fetchMock.mockRestore();
+  });
+
+  it("« Modifier ma demande » that fails says so; one no longer refused refreshes the page", async () => {
+    answers["/v1/shop-application"] = { status: 200, data: { ...APPLICATION, status: "REFUSED", reviewNote: "Une raison suffisante." } };
+    let fetchMock = browser(() => new Response(null, { status: 500 }));
+    const { unmount } = await page();
+    fireEvent.click(screen.getByRole("button", { name: "Modifier ma demande" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("La demande n’a pas pu être rouverte. Réessayez."));
+    expect(refresh).not.toHaveBeenCalled();
+    fetchMock.mockRestore();
+    fetchMock = browser(() => Response.json({ error: { code: "NOT_REFUSED" } }, { status: 409 }));
+    fireEvent.click(screen.getByRole("button", { name: "Modifier ma demande" }));
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    unmount();
+    fetchMock.mockRestore();
   });
 });
 
@@ -645,114 +680,5 @@ describe("the application, in the browser", () => {
     expect(await submitApplication("+237699124021", refusing("EMAIL_NOT_CONFIRMED", 403))).toMatchObject({ form: "emailNotConfirmed" });
     expect(await submitApplication("+237699124021", refusing("APPLICATION_LOCKED", 409))).toMatchObject({ form: "locked" });
     expect(await submitApplication("+237699124021", refusing("NO_APPLICATION", 404))).toMatchObject({ form: "failed" });
-  });
-});
-
-describe("/admin: the shops to validate", () => {
-  const SHOP = { ...APPLICATION, owner: { name: "Aïcha Ngono" } };
-  // A desktop by default (the centred AlertDialog); the 390 px case sets its own width.
-  beforeEach(() => {
-    setViewport(1440);
-  });
-
-  it("lists each pending shop with its place, its owner, its date and « Valider »", async () => {
-    answers["/v1/admin/shop-applications"] = { status: 200, data: { items: [SHOP] } };
-    renderWithIntl(await AdminPage());
-    expect(screen.getByRole("heading", { level: 1, name: "Boutiques à valider" })).toBeInTheDocument();
-    const row = screen.getByRole("listitem");
-    expect(row).toHaveTextContent("Page Neuve");
-    expect(row).toHaveTextContent("Bastos, Yaoundé");
-    expect(row).toHaveTextContent("Demandée par Aïcha Ngono le 1 décembre 2026");
-    // Each row's button names its shop.
-    expect(screen.getByRole("button", { name: "Valider Page Neuve" })).toHaveTextContent("Valider");
-  });
-
-  it("says when nothing waits; a lost session renews", async () => {
-    answers["/v1/admin/shop-applications"] = { status: 200, data: { items: [] } };
-    renderWithIntl(await AdminPage());
-    expect(screen.getByText("Aucune boutique n’attend de validation.")).toBeInTheDocument();
-    answers["/v1/admin/shop-applications"] = { status: 401 };
-    const element = (await AdminPage()) as { props: { next: string } };
-    expect(element.props.next).toBe("/admin");
-  });
-
-  it("a reader or a seller (403) gets nothing from the page and no server error: the layout says « réservé »", async () => {
-    answers["/v1/admin/shop-applications"] = { status: 403 };
-    await expect(AdminPage()).resolves.toBeNull();
-  });
-
-  it("« Valider » asks first (AlertOverlay), then posts the shop's id and reads the list again", async () => {
-    answers["/v1/admin/shop-applications"] = { status: 200, data: { items: [SHOP] } };
-    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 200 }));
-    renderWithIntl(await AdminPage());
-    // Cancelled: nothing is sent.
-    fireEvent.click(screen.getByRole("button", { name: "Valider Page Neuve" }));
-    const asked = await screen.findByRole("alertdialog", { name: "Valider Page Neuve ?" });
-    expect(asked).toHaveTextContent("Elle sera en ligne et son propriétaire deviendra libraire.");
-    fireEvent.click(within(asked).getByRole("button", { name: "Annuler" }));
-    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
-    expect(fetchMock).not.toHaveBeenCalled();
-    // Confirmed: approved.
-    fireEvent.click(screen.getByRole("button", { name: "Valider Page Neuve" }));
-    const dialog = await screen.findByRole("alertdialog", { name: "Valider Page Neuve ?" });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Valider" }));
-    await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
-    expect(toast.success).toHaveBeenCalledWith("Page Neuve est validée et en ligne.");
-    expect(fetchMock.mock.calls[0]![0]).toBe("/api/v1/admin/shop-applications/s-1/approve");
-    fetchMock.mockRestore();
-    const conflict = (async () => new Response(null, { status: 409 })) as typeof fetch;
-    expect(await approveShop("s-1", conflict)).toEqual({ ok: false, error: "notPending" });
-  });
-
-  it("after a confirmed approval, focus moves to the next row's « Valider », else to the list heading", async () => {
-    const OTHER = { ...SHOP, id: "s-2", name: "Livres du Wouri" };
-    const approveVia = async (name: string) => {
-      fireEvent.click(screen.getByRole("button", { name: `Valider ${name}` }));
-      const dialog = await screen.findByRole("alertdialog", { name: `Valider ${name} ?` });
-      fireEvent.click(within(dialog).getByRole("button", { name: "Valider" }));
-      await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
-      refresh.mockReset();
-    };
-    // Approved: the next row's « Valider ».
-    answers["/v1/admin/shop-applications"] = { status: 200, data: { items: [SHOP, OTHER] } };
-    let fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 200 }));
-    const { unmount } = renderWithIntl(await AdminPage());
-    await approveVia("Page Neuve");
-    await waitFor(() => expect(screen.getByRole("button", { name: "Valider Livres du Wouri" })).toHaveFocus());
-    unmount();
-    fetchMock.mockRestore();
-    // Already reviewed (notPending), last row: the list heading.
-    fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json({ error: { code: "NOT_PENDING" } }, { status: 409 }));
-    renderWithIntl(await AdminPage());
-    await approveVia("Livres du Wouri");
-    const heading = screen.getByRole("heading", { level: 1, name: "Boutiques à valider" });
-    await waitFor(() => expect(heading).toHaveFocus());
-    expect(heading).toHaveAttribute("tabindex", "-1");
-    fetchMock.mockRestore();
-  });
-
-  it("confirms in a bottom drawer at 390 px", async () => {
-    setViewport(390);
-    answers["/v1/admin/shop-applications"] = { status: 200, data: { items: [SHOP] } };
-    renderWithIntl(await AdminPage());
-    fireEvent.click(screen.getByRole("button", { name: "Valider Page Neuve" }));
-    expect(await screen.findByRole("alertdialog", { name: "Valider Page Neuve ?" })).toHaveAttribute("data-overlay-mode", "alert-drawer");
-  });
-
-  it("a 409 says why: already reviewed, or the owner's account is gone (nothing approved)", async () => {
-    const refusing = (code: string) => (async () => Response.json({ error: { code } }, { status: 409 })) as typeof fetch;
-    expect(await approveShop("s-1", refusing("NOT_PENDING"))).toEqual({ ok: false, error: "notPending" });
-    expect(await approveShop("s-1", refusing("OWNER_GONE"))).toEqual({ ok: false, error: "ownerGone" });
-    expect(await approveShop("s-1", (async () => new Response(null, { status: 404 })) as typeof fetch)).toEqual({ ok: false, error: "notPending" });
-
-    answers["/v1/admin/shop-applications"] = { status: 200, data: { items: [SHOP] } };
-    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json({ error: { code: "OWNER_GONE" } }, { status: 409 }));
-    renderWithIntl(await AdminPage());
-    fireEvent.click(screen.getByRole("button", { name: "Valider Page Neuve" }));
-    const dialog = await screen.findByRole("alertdialog", { name: "Valider Page Neuve ?" });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Valider" }));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Le compte qui a demandé cette boutique n’existe plus."));
-    expect(toast.info).not.toHaveBeenCalled();
-    fetchMock.mockRestore();
   });
 });

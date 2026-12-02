@@ -473,7 +473,7 @@ describe('shops (story 03-01): apply, approve, publish', () => {
     await http().get('/v1/admin/ping').set('Cookie', admin.cookie).expect(200);
   });
 
-  it('a deleted owner is not listed, and approving their shop changes nothing', async () => {
+  it('a deleted owner is listed « Compte supprimé » (story 03-04), and approving their shop changes nothing', async () => {
     const owner = await account('gone');
     const admin = await account('desk-gone', { role: 'ADMIN' });
     const { body: shop } = (await apply(owner.cookie, { name: shopName('Fantôme'), city: 'YAOUNDE', district: 'Bastos' }).expect(200)) as {
@@ -481,7 +481,7 @@ describe('shops (story 03-01): apply, approve, publish', () => {
     };
     await prisma.user.update({ where: { id: owner.id }, data: { deletedAt: new Date() } });
     const queue = await http().get('/v1/admin/shop-applications').set('Cookie', admin.cookie).expect(200);
-    expect((queue.body.items as Application[]).map((i) => i.id)).not.toContain(shop.id);
+    expect((queue.body.items as (Application & { ownerDeleted: boolean })[]).find((i) => i.id === shop.id)).toMatchObject({ ownerDeleted: true });
     const res = await http().post(`/v1/admin/shop-applications/${shop.id}/approve`).set('Cookie', admin.cookie).expect(409);
     expect(res.body.error.code).toBe('OWNER_GONE');
     expect((await prisma.store.findUniqueOrThrow({ where: { id: shop.id } })).status).toBe('PENDING');
