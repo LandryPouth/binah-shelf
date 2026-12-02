@@ -24,6 +24,14 @@ export type SessionUser = components['schemas']['SessionUserDto'];
 export type ShopApplication = components['schemas']['ShopApplicationDto'];
 /** A shop application as the admin desk sees it (`/v1/admin/shop-applications`). */
 export type ReviewedShop = components['schemas']['ReviewedShopDto'];
+/** A row of the guichet (story 03-04): the application, its checks, whose it is. */
+export type QueuedShop = components['schemas']['QueuedShopDto'];
+/** `GET /v1/admin/shop-applications/{id}`: every field, the owner, the checks, the history. */
+export type ShopApplicationDetail = components['schemas']['ShopApplicationDetailDto'];
+export type ShopCheckState = components['schemas']['ShopCheckDto'];
+export type ShopDecisionLine = components['schemas']['ShopDecisionDto'];
+/** « Rappel demandé » on the guichet (`/v1/admin/callback-requests`). */
+export type CallbackRequest = components['schemas']['CallbackRequestDto'];
 /** What a visitor sees of an approved shop (`/v1/stores/{slug}`). */
 export type PublicStore = components['schemas']['PublicStoreDto'];
 export type PublicStoreList = components['schemas']['PublicStoreListDto'];

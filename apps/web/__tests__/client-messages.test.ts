@@ -35,8 +35,15 @@ describe("messages sent to the browser", () => {
     expect(Object.keys(onboarding).sort()).toEqual(["onboarding", "phoneCode", "stores"]);
   });
 
-  it("a group missing from the messages is left out, not sent as undefined", () => {
-    expect(pickMessages({ app: { name: "x" } }, ["app", "ghost"])).toEqual({ app: { name: "x" } });
+  it("/admin gets the guichet's copy and only the specialities' names of the shops' words (story 03-04)", () => {
+    const admin = pickMessages(messages, CLIENT_NAMESPACES.admin);
+    expect(Object.keys(admin).sort()).toEqual(["adminDesk", "stores"]);
+    expect(admin.stores).toEqual({ specialities: messages.stores.specialities });
+  });
+
+  it("a group or a part missing from the messages is left out, not sent as undefined", () => {
+    expect(pickMessages({ app: { name: "x" } }, ["app", "ghost", "app.ghost", "ghost.part"])).toEqual({ app: { name: "x" } });
+    expect(pickMessages({ app: { name: "x", title: "y" } }, ["app.name"])).toEqual({ app: { name: "x" } });
   });
 });
 

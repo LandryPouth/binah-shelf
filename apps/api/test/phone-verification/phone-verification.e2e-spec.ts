@@ -16,6 +16,8 @@ import {
 import { maskPhone } from '../../src/common/phone-messages/phone-mask.js';
 import { PHONE_VERIFICATION_CLEANUP_JOB, PhoneVerificationCleanup } from '../../src/phone-verification/phone-verification-cleanup.service.js';
 import { normalizeCameroonPhone } from '../../src/phone-verification/phone-number.js';
+import { SYSTEM_ACTOR_ID } from '../../src/audit/public/index.js';
+import { PhoneCallbacks } from '../../src/phone-verification/public/index.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import { SchedulerRegistry } from '@nestjs/schedule';
 
@@ -400,6 +402,43 @@ describe('phone verification by WhatsApp code (story 03-02)', () => {
     expect(journal[0]).toMatchObject({ actorId: reader.id, action: 'PHONE_CALLBACK_REQUESTED', subjectType: 'User', after: { phone: e164(first) } });
     expect(journal[1]).toMatchObject({ action: 'PHONE_CALLBACK_REQUESTED', before: { phone: e164(first) }, after: { phone: e164(second) } });
     expect((await callback(reader.cookie, '12').expect(400)).body.error.code).toBe('INVALID_PHONE');
+  });
+
+  it('a callback asked again after « Fait » is a new request, the same day (décidé par l’humain le 02/12)', async () => {
+    const reader = await account('callback-after-done');
+    const callbacks = app.get(PhoneCallbacks);
+    const typed = noWhatsAppNumber();
+    await ask(reader.cookie, typed).expect(422);
+    await callback(reader.cookie, typed).expect(200);
+    const [first] = await prisma.auditEntry.findMany({ where: { subjectId: reader.id, action: 'PHONE_CALLBACK_REQUESTED' } });
+    await callbacks.markDone(first!.id, { id: randomUUID() } as never);
+    expect((await callbacks.open()).map((r) => r.id)).not.toContain(first!.id);
+
+    // The team called, the seller still could not verify: « Être rappelé » is honoured again.
+    expect((await callback(reader.cookie, typed).expect(200)).body).toEqual({ phoneMasked: maskPhone(e164(typed)), replaced: false });
+    const requests = await prisma.auditEntry.findMany({ where: { subjectId: reader.id, action: 'PHONE_CALLBACK_REQUESTED' }, orderBy: { createdAt: 'asc' } });
+    expect(requests).toHaveLength(2);
+    expect((await callbacks.open()).map((r) => r.id)).toContain(requests[1]!.id);
+    // Still open: the same number again changes nothing.
+    await callback(reader.cookie, typed).expect(200);
+    expect(await prisma.auditEntry.count({ where: { subjectId: reader.id, action: 'PHONE_CALLBACK_REQUESTED' } })).toBe(2);
+  });
+
+  it('a number verified by its code closes the account’s open callback, as the platform (décidé par l’humain le 02/12)', async () => {
+    const reader = await account('callback-verified');
+    const failed = noWhatsAppNumber();
+    await ask(reader.cookie, failed).expect(422);
+    await callback(reader.cookie, failed).expect(200);
+    const request = await prisma.auditEntry.findFirstOrThrow({ where: { subjectId: reader.id, action: 'PHONE_CALLBACK_REQUESTED' } });
+    expect((await app.get(PhoneCallbacks).open()).map((r) => r.id)).toContain(request.id);
+
+    const typed = freshNumber();
+    await ask(reader.cookie, typed).expect(201);
+    await check(reader.cookie, lastCode(typed)).expect(200);
+    expect((await app.get(PhoneCallbacks).open()).map((r) => r.id)).not.toContain(request.id);
+    const done = await prisma.auditEntry.findMany({ where: { subjectId: reader.id, action: 'PHONE_CALLBACK_DONE' } });
+    expect(done).toHaveLength(1);
+    expect(done[0]).toMatchObject({ actorId: SYSTEM_ACTOR_ID, subjectType: 'User', after: { requestId: request.id } });
   });
 
   it('verified through the code, the application is accepted', async () => {

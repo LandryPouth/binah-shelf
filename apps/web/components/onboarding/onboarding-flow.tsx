@@ -342,8 +342,11 @@ export function OnboardingFlow({
             {step === 4 && t("soon.payouts.title")}
             {step === 5 && t("verification.title")}
           </h1>
-          {application?.status === "CHANGES_REQUESTED" && application.reviewNote ? (
-            <p className="mt-4 max-w-[560px] border-l-2 border-accent pl-4 text-[14.5px] text-ink">{t("changesNote", { note: application.reviewNote })}</p>
+          {/* The team's note: a change asked, or the reason of a refusal reopened (story 03-04). */}
+          {(application?.status === "CHANGES_REQUESTED" || application?.status === "DRAFT") && application.reviewNote ? (
+            <p className="mt-4 max-w-[560px] border-l-2 border-accent pl-4 text-[14.5px] text-ink">
+              {application.status === "DRAFT" ? t("refusedNote", { note: application.reviewNote }) : t("changesNote", { note: application.reviewNote })}
+            </p>
           ) : null}
 
           {step === 1 && <p className="mt-3.5 max-w-[560px] text-ink-2">{t("account.lead", { name: accountName })}</p>}

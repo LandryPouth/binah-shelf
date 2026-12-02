@@ -31,3 +31,12 @@ export function composeMail(to: string, { subject, line, button, link }: MailCon
 </div></body></html>`;
   return { to, subject, text, html, link };
 }
+
+/**
+ * The web page an email's button opens: `path` on the first origin of `FRONTEND_URL` (the one
+ * identity's emailed links use too), `http://localhost:3000` when unset in development.
+ */
+export function webLink(path: string, env: NodeJS.ProcessEnv = process.env): string {
+  const first = (env.FRONTEND_URL ?? '').split(',').map((origin) => origin.trim()).find(Boolean);
+  return new URL(path, first || 'http://localhost:3000').toString();
+}

@@ -1,4 +1,6 @@
-import { Module } from '@nestjs/common';
+import { Module, type OnModuleInit } from '@nestjs/common';
+import { AuditModule } from '../audit/public/index.js';
+import { AccountDeletionHooks, AccountDeletionHooksModule } from '../identity/public/index.js';
 import { PhoneVerificationModule } from '../phone-verification/public/index.js';
 import { PublicStoresController } from './public-stores.controller.js';
 import { PublicStoresService } from './public-stores.service.js';
@@ -10,8 +12,18 @@ import { ShopApplicationService } from './shop-application.service.js';
  * `ShopReviewModule` (shops/public), imported by `AdminModule`.
  */
 @Module({
-  imports: [PhoneVerificationModule],
+  imports: [PhoneVerificationModule, AuditModule, AccountDeletionHooksModule],
   controllers: [ShopApplicationController, PublicStoresController],
   providers: [ShopApplicationService, PublicStoresService],
 })
-export class ShopsModule {}
+export class ShopsModule implements OnModuleInit {
+  constructor(
+    private readonly hooks: AccountDeletionHooks,
+    private readonly applications: ShopApplicationService,
+  ) {}
+
+  /** A deleted owner's application is refused and its number and address cleared (story 03-04). */
+  onModuleInit(): void {
+    this.hooks.register((tx, userId) => this.applications.forgetOwner(tx, userId));
+  }
+}

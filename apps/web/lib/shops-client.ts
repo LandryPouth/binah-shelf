@@ -253,29 +253,14 @@ export async function submitApplication(phone: string | null, send: typeof fetch
   }
 }
 
-export type ApproveOutcome = { ok: true } | { ok: false; error: "notPending" | "ownerGone" | "signedOut" | "failed" };
-
-/** « Valider » on the guichet. `@Roles('ADMIN')` decides on the API. */
-export async function approveShop(id: string, send: typeof fetch = fetch): Promise<ApproveOutcome> {
-  try {
-    const res = await fetchWithSession(
-      `/api/v1/admin/shop-applications/${encodeURIComponent(id)}/approve`,
-      { method: "POST", credentials: "same-origin" },
-      send,
-    );
-    if (res.ok) return { ok: true };
-    if (res.status === 401) return { ok: false, error: "signedOut" };
-    if (res.status === 409) {
-      const body = (await res.json().catch(() => ({}))) as ApiErrorBody;
-      // The owner deleted their account: nothing was approved, and the admin is told why.
-      if (body.error?.code === "OWNER_GONE") return { ok: false, error: "ownerGone" };
-      // Already reviewed (`NOT_PENDING`): the list is out of date.
-      return { ok: false, error: "notPending" };
-    }
-    // Gone (404): the list is out of date too.
-    if (res.status === 404) return { ok: false, error: "notPending" };
-    return { ok: false, error: "failed" };
-  } catch {
-    return { ok: false, error: "failed" };
-  }
+/**
+ * « Modifier ma demande » after a refusal (story 03-04): the application is a draft again, the
+ * reason kept; the steps follow. `locked` when it is no longer refused (another tab, meanwhile).
+ */
+export async function reopenApplication(send: typeof fetch = fetch): Promise<{ ok: true } | { ok: false; signedOut?: true; form: ApplicationError }> {
+  const res = await call("/reopen", "POST", {}, send);
+  if (res?.ok) return { ok: true };
+  if (res?.status === 401) return { ok: false, signedOut: true, form: "failed" };
+  if (res?.status === 409) return { ok: false, form: "locked" };
+  return { ok: false, form: "failed" };
 }

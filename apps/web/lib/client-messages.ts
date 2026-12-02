@@ -32,12 +32,30 @@ export const CLIENT_NAMESPACES = {
    * (03-02), and the shops' public words its live preview borrows (place, specialities).
    */
   onboarding: ["onboarding", "phoneCode", "stores"],
-  /** /admin: the guichet's « Valider » and its toasts. */
-  admin: ["adminDesk"],
+  /** /admin: the guichet's queue, the application's detail and its decisions, and the specialities' names only (story 03-04). */
+  admin: ["adminDesk", "stores.specialities"],
   /** /seller/*: the seller bar replaces the reader's; the « confirmez » reminder stays. */
   seller: ["app", "shell", "sellerNav", "states", "accountEmails"],
 } as const;
 
+/**
+ * The groups `namespaces` of `messages`. An entry `group.part` sends only that part of the group
+ * (`stores.specialities`); a group or part missing from the messages is left out.
+ */
 export function pickMessages(messages: AbstractIntlMessages, namespaces: readonly string[]): AbstractIntlMessages {
-  return Object.fromEntries(namespaces.filter((ns) => ns in messages).map((ns) => [ns, messages[ns]!]));
+  const picked: Record<string, AbstractIntlMessages[string]> = {};
+  for (const entry of namespaces) {
+    const [group, part] = entry.split(".") as [string, string | undefined];
+    const value = messages[group];
+    if (value === undefined) continue;
+    if (part === undefined) {
+      picked[group] = value;
+      continue;
+    }
+    const sub = typeof value === "object" ? value[part] : undefined;
+    if (sub === undefined) continue;
+    const kept = picked[group];
+    picked[group] = { ...(typeof kept === "object" ? kept : {}), [part]: sub };
+  }
+  return picked;
 }

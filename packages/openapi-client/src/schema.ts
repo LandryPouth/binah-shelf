@@ -512,6 +512,22 @@ export interface paths {
         patch: operations["ShopApplicationController_update"];
         trace?: never;
     };
+    "/v1/shop-application/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ShopApplicationController_reopen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/shop-application/submit": {
         parameters: {
             query?: never;
@@ -608,6 +624,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/shop-applications/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ShopApplicationsController_detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/shop-applications/{id}/approve": {
         parameters: {
             query?: never;
@@ -618,6 +650,86 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["ShopApplicationsController_approve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/shop-applications/{id}/refuse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ShopApplicationsController_refuse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/shop-applications/{id}/request-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ShopApplicationsController_requestChanges"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/shop-applications/{id}/checks/{check}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["ShopApplicationsController_setCheck"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/callback-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CallbackRequestsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/callback-requests/{id}/done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CallbackRequestsController_done"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1149,7 +1261,7 @@ export interface components {
         PhoneCallbackRequestedDto: {
             /** @example +237 6•• •• 00 00 */
             phoneMasked: string;
-            /** @description true when it replaced the request of another number made the same day */
+            /** @description true when it replaced the account’s open request for another number */
             replaced: boolean;
         };
         /** @enum {string} */
@@ -1317,6 +1429,122 @@ export interface components {
             /** @example Aïcha Bello */
             name: string;
         };
+        /** @enum {string} */
+        ShopCheck: "IDENTITY" | "RCCM" | "STAND_PHOTO";
+        ShopCheckStateDto: {
+            check: components["schemas"]["ShopCheck"];
+            seen: boolean;
+        };
+        QueuedShopDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example page-neuve */
+            slug: string;
+            /** @example Page Neuve */
+            name: string;
+            city: components["schemas"]["City"];
+            /** @example Bastos */
+            district: string;
+            status: components["schemas"]["StoreStatus"];
+            /** Format: date-time */
+            submittedAt: string | null;
+            /** Format: date-time */
+            reviewedAt: string | null;
+            owner: components["schemas"]["ApplicantDto"];
+            activityType: components["schemas"]["StoreActivityType"] | null;
+            checks: components["schemas"]["ShopCheckStateDto"][];
+            /** @description Its owner verified the shop’s number by a WhatsApp code (story 03-02); false once the account is deleted. */
+            phoneVerified: boolean;
+            /** @description The admin’s own application: another admin decides it (décidé par l’humain le 02/12). */
+            ownedByYou: boolean;
+            /** @description The owner deleted their account: « Compte supprimé », only « Refuser » is offered. */
+            ownerDeleted: boolean;
+        };
+        ShopApplicationListDto: {
+            items: components["schemas"]["QueuedShopDto"][];
+        };
+        ApplicantDetailDto: {
+            /** @example Aïcha Bello */
+            name: string;
+            /** @description Null once the account is deleted. Admin only. */
+            email: string | null;
+            deleted: boolean;
+        };
+        ShopCheckDto: {
+            check: components["schemas"]["ShopCheck"];
+            seen: boolean;
+            /** Format: date-time */
+            seenAt: string | null;
+            /** @example Mireille */
+            seenBy: string | null;
+        };
+        /** @enum {string} */
+        ShopDecision: "APPROVED" | "REFUSED" | "CHANGES_REQUESTED" | "REOPENED" | "CHECK_SEEN" | "CHECK_CLEARED";
+        ShopDecisionDto: {
+            decision: components["schemas"]["ShopDecision"];
+            /** Format: date-time */
+            at: string;
+            /**
+             * @description Who decided (the owner, for a reopening); null for the platform itself (a deleted account).
+             * @example Mireille
+             */
+            by: string | null;
+            /** @description The reason or note, plain text. */
+            reason: string | null;
+            /** @description The check of a CHECK_SEEN or CHECK_CLEARED line. */
+            check: components["schemas"]["ShopCheck"] | null;
+        };
+        PreviousNoteDto: {
+            note: string;
+            /** Format: date-time */
+            at: string;
+        };
+        ShopApplicationDetailDto: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description Null until the shop is approved.
+             * @example page-neuve
+             */
+            slug: string | null;
+            /** @example Page Neuve */
+            name: string;
+            city: components["schemas"]["City"];
+            /** @example Bastos */
+            district: string;
+            tagline: string | null;
+            address: string | null;
+            specialities: components["schemas"]["StoreSpeciality"][];
+            activityType: components["schemas"]["StoreActivityType"] | null;
+            status: components["schemas"]["StoreStatus"];
+            /** @description The admin’s reason for a refusal or a change request (story 03-04). */
+            reviewNote: string | null;
+            /** Format: date-time */
+            submittedAt: string | null;
+            /** Format: date-time */
+            reviewedAt: string | null;
+            /**
+             * Format: date-time
+             * @description The last save: « Enregistré automatiquement · 14:32 ».
+             */
+            updatedAt: string;
+            owner: components["schemas"]["ApplicantDetailDto"];
+            /**
+             * @description The shop’s number, in full. Admin only.
+             * @example +237699124021
+             */
+            phone: string | null;
+            ownedByYou: boolean;
+            /** @description As in the queue: its owner verified this number by a WhatsApp code. */
+            phoneVerified: boolean;
+            checks: components["schemas"]["ShopCheckDto"][];
+            history: components["schemas"]["ShopDecisionDto"][];
+            previousNote: components["schemas"]["PreviousNoteDto"] | null;
+        };
+        ApproveShopDto: {
+            /** @example Boutique vue sur place le 2 décembre. */
+            note?: string;
+        };
         ReviewedShopDto: {
             /** Format: uuid */
             id: string;
@@ -1334,8 +1562,41 @@ export interface components {
             reviewedAt: string | null;
             owner: components["schemas"]["ApplicantDto"];
         };
-        ShopApplicationListDto: {
-            items: components["schemas"]["ReviewedShopDto"][];
+        RefuseShopDto: {
+            /** @example Le numéro ne répond pas et le RCCM est illisible. */
+            reason: string;
+        };
+        RequestShopChangesDto: {
+            /** @example Précisez le repère : quelle pharmacie ? */
+            note: string;
+        };
+        SetShopCheckDto: {
+            /** @example true */
+            seen: boolean;
+        };
+        ShopChecksDto: {
+            checks: components["schemas"]["ShopCheckDto"][];
+        };
+        CallbackRequestDto: {
+            /**
+             * Format: uuid
+             * @description The request’s journal line.
+             */
+            id: string;
+            /** Format: date-time */
+            requestedAt: string;
+            /** @example Aïcha Bello */
+            name: string;
+            /** @example +237 6•• •• •• 21 */
+            phoneMasked: string;
+            /**
+             * @description In full, for « Appeler » (`tel:`).
+             * @example +237699124021
+             */
+            phone: string;
+        };
+        CallbackRequestListDto: {
+            items: components["schemas"]["CallbackRequestDto"][];
         };
     };
     responses: never;
@@ -2910,6 +3171,53 @@ export interface operations {
             };
         };
     };
+    ShopApplicationController_reopen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description « Modifier ma demande » after a refusal: DRAFT again, the reason kept, the history journaled (story 03-04) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopApplicationDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description NO_APPLICATION */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description NOT_REFUSED: only a refused application is reopened */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
     ShopApplicationController_submit: {
         parameters: {
             query?: never;
@@ -3164,7 +3472,7 @@ export interface operations {
             };
         };
     };
-    ShopApplicationsController_approve: {
+    ShopApplicationsController_detail: {
         parameters: {
             query?: never;
             header?: never;
@@ -3175,13 +3483,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Approved: the shop is public, its owner a seller */
+            /** @description Every field, the owner, the full number, the checks and the history */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ReviewedShopDto"];
+                    "application/json": components["schemas"]["ShopApplicationDetailDto"];
                 };
             };
             /** @description UNAUTHENTICATED */
@@ -3211,7 +3519,376 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description NOT_PENDING (already reviewed), or OWNER_GONE (account deleted) */
+        };
+    };
+    ShopApplicationsController_approve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveShopDto"];
+            };
+        };
+        responses: {
+            /** @description Approved: the shop is public, its owner a seller, emailed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewedShopDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: a note too long or with a hidden character */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description OWN_APPLICATION: the admin’s own application, another admin decides it */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description APPLICATION_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description NOT_PENDING (already reviewed, or not sent); OWNER_GONE (account deleted); PHONE_IN_USE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    ShopApplicationsController_refuse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefuseShopDto"];
+            };
+        };
+        responses: {
+            /** @description Refused with its reason, journaled, the owner emailed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewedShopDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: no reason, or not 10 to 500 characters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description OWN_APPLICATION: the admin’s own application, another admin decides it */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description APPLICATION_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description NOT_PENDING (already reviewed, or not sent) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    ShopApplicationsController_requestChanges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestShopChangesDto"];
+            };
+        };
+        responses: {
+            /** @description Sent back to its owner with the note, journaled, emailed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewedShopDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: no note, or not 10 to 500 characters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description OWN_APPLICATION: the admin’s own application, another admin decides it */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description APPLICATION_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description NOT_PENDING (already reviewed, or not sent); OWNER_GONE (account deleted) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    ShopApplicationsController_setCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                check: components["schemas"]["ShopCheck"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetShopCheckDto"];
+            };
+        };
+        responses: {
+            /** @description The checks of the application, with who ticked them and when */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopChecksDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED; CHECK_NOT_APPLICABLE (another kind of shop) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description OWN_APPLICATION: the admin’s own application, another admin decides it */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description APPLICATION_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description NOT_PENDING (already reviewed, or not sent) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    CallbackRequestsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallbackRequestListDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    CallbackRequestsController_done: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Closed, the admin journaled */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description CALLBACK_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description CALLBACK_CLOSED: already done, or replaced by a newer request */
             409: {
                 headers: {
                     [name: string]: unknown;

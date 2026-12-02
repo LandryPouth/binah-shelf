@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-02T05:28:39.846Z",
+  "story": "epics/epic-03-shops/story-03-04-admin-desk",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "deep",
+    "tests": "deep",
+    "security": "deep",
+    "quality": "skipped",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 3,
+    "p3": 9
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-02T05:28:37.474Z",
+    "git": {
+      "commit": "67947f8d33ce3c416903be46c32aab67fcfb08bd",
+      "shortCommit": "67947f8",
+      "branch": "story-03-04-admin-desk",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "187782cc60afcdaa458ce8194a87be2548164c07"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

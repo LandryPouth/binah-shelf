@@ -7,6 +7,8 @@ import { cn } from "@binah/ui/lib/utils";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { Suspense } from "react";
+import { AdminNavLinks } from "@/components/admin/admin-nav-links";
 import { RoleSection } from "@/components/auth/role-section";
 import { pageFrame, screenColumn } from "@/components/shell/reader-shell";
 import { ShellNotices } from "@/components/shell/shell-notices";
@@ -25,16 +27,21 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
     <RoleSection section={routes.admin} roles={["ADMIN"]} space="admin">
-      {(user) => <AdminShell emailUnconfirmed={!user.emailVerified}>{children}</AdminShell>}
+      {(user) => (
+        <AdminShell name={user.name} emailUnconfirmed={!user.emailVerified}>
+          {children}
+        </AdminShell>
+      )}
     </RoleSection>
   );
 }
 
 /**
- * A plain bar until epic 10 gives the desk its own navigation. `requireRole` lets in a
+ * The guichet's bar (board Admin-guichet, story 03-04): the mark, « GUICHET », the menu of what
+ * exists and the admin's name; epic 10 adds the other sections. `requireRole` lets in a
  * confirmed ADMIN only, so its reminder shows only if that rule ever loosens.
  */
-function AdminShell({ children, emailUnconfirmed }: { children: React.ReactNode; emailUnconfirmed: boolean }) {
+function AdminShell({ children, name, emailUnconfirmed }: { children: React.ReactNode; name: string; emailUnconfirmed: boolean }) {
   const t = useTranslations("adminNav");
   const shell = useTranslations("shell");
   return (
@@ -46,7 +53,12 @@ function AdminShell({ children, emailUnconfirmed }: { children: React.ReactNode;
             <Link href={routes.home} aria-label={t("home")} className={cn("flex min-h-11 items-center rounded-full text-ink no-underline", focusRing)}>
               <Logo size={36} variant="mark" />
             </Link>
-            <span className="font-serif text-[22px] text-ink">{t("title")}</span>
+            <span className="font-mono text-[11px] tracking-[0.08em] text-accent-strong uppercase">{t("title")}</span>
+            <Suspense fallback={null}>
+              <AdminNavLinks label={t("menu")} todo={t("todo")} shops={t("shops")} />
+            </Suspense>
+            <span className="flex-1" />
+            <span className="max-w-[40vw] truncate text-[13.5px] text-ink-2">{name}</span>
           </div>
         </BarFrame>
         <main id="contenu" className={pageFrame}>

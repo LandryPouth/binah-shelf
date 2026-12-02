@@ -93,6 +93,18 @@ export class ShopApplicationController {
     return this.applications.update(user, dto);
   }
 
+  @Post('reopen')
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({
+    type: ShopApplicationDto,
+    description: '« Modifier ma demande » after a refusal: DRAFT again, the reason kept, the history journaled (story 03-04)',
+  })
+  @ApiNotFoundResponse({ type: ApiErrorDto, description: 'NO_APPLICATION' })
+  @ApiConflictResponse({ type: ApiErrorDto, description: 'NOT_REFUSED: only a refused application is reopened' })
+  reopen(@CurrentUser() user: SessionUser): Promise<ShopApplicationDto> {
+    return this.applications.reopen(user);
+  }
+
   @Post('submit')
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({

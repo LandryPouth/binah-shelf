@@ -1,4 +1,4 @@
-import type { ApiClient, PublicStore, ReviewedShop, ShopApplication } from "@binah/openapi-client";
+import type { ApiClient, CallbackRequest, PublicStore, QueuedShop, ShopApplication } from "@binah/openapi-client";
 import { getTranslations } from "next-intl/server";
 import { api } from "./api";
 
@@ -32,7 +32,7 @@ export async function getMyApplication(client: ApiClient): Promise<MyApplication
 export type PendingShops =
   | { kind: "signedOut" }
   | { kind: "forbidden" }
-  | { kind: "queue"; shops: ReviewedShop[] };
+  | { kind: "queue"; shops: QueuedShop[] };
 
 /**
  * The shops waiting for the admin, oldest first; the session gone (401), or not an admin
@@ -47,6 +47,17 @@ export async function getPendingShops(client: ApiClient): Promise<PendingShops> 
   if (response.status === 403) return { kind: "forbidden" };
   if (!data) throw new Error(`GET /v1/admin/shop-applications failed with status ${response.status}`);
   return { kind: "queue", shops: data.items };
+}
+
+/**
+ * The callback requests waiting on the guichet (story 03-04), oldest first; null when the API
+ * refuses (401/403: the shops' answer above already decided what the page shows).
+ */
+export async function getCallbackRequests(client: ApiClient): Promise<CallbackRequest[] | null> {
+  const { data, response } = await client.GET("/v1/admin/callback-requests", { cache: "no-store" });
+  if (response.status === 401 || response.status === 403) return null;
+  if (!data) throw new Error(`GET /v1/admin/callback-requests failed with status ${response.status}`);
+  return data.items;
 }
 
 /** The French name of a city (« Yaoundé »), from the search's filter labels: one list for both. */

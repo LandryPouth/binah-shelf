@@ -92,6 +92,8 @@ model AuditEntry {
   createdAt   DateTime @default(now())
 
   @@index([subjectType, subjectId, createdAt])
+  /// The guichet's open callback requests: every account's lines of one action (story 03-04).
+  @@index([action, subjectType, createdAt])
 }
 
 /// La référence partagée d'un livre ; chaque boutique le vend via sa propre annonce.

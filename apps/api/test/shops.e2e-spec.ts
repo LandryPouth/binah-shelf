@@ -95,9 +95,12 @@ describe('shops (story 03-01): apply, approve, publish', () => {
   /** The slug stored for a shop: the applicant is not told it before approval. */
   const storedSlug = async (id: string) => (await prisma.store.findUniqueOrThrow({ where: { id }, select: { slug: true } })).slug;
 
+  /** Accounts deleted here: anonymised, their email no longer carries the prefix. */
+  const gone: string[] = [];
+
   async function cleanUp(): Promise<void> {
     const shops = await prisma.store.findMany({
-      where: { OR: [{ slug: { startsWith: PREFIX } }, { owner: { email: { startsWith: PREFIX } } }] },
+      where: { OR: [{ slug: { startsWith: PREFIX } }, { owner: { email: { startsWith: PREFIX } } }, { ownerId: { in: gone } }] },
       select: { id: true },
     });
     const shopIds = shops.map((s) => s.id);
@@ -106,7 +109,7 @@ describe('shops (story 03-01): apply, approve, publish', () => {
     await prisma.book.deleteMany({ where: { slug: { startsWith: PREFIX } } });
     await prisma.store.deleteMany({ where: { id: { in: shopIds } } });
     const users = await prisma.user.findMany({ where: { email: { startsWith: PREFIX } }, select: { id: true } });
-    const userIds = users.map((u) => u.id);
+    const userIds = [...users.map((u) => u.id), ...gone];
     await prisma.session.deleteMany({ where: { userId: { in: userIds } } });
     await prisma.user.deleteMany({ where: { id: { in: userIds } } });
   }
@@ -473,19 +476,22 @@ describe('shops (story 03-01): apply, approve, publish', () => {
     await http().get('/v1/admin/ping').set('Cookie', admin.cookie).expect(200);
   });
 
-  it('a deleted owner is not listed, and approving their shop changes nothing', async () => {
+  it('a deleted owner’s application is refused by the platform and leaves the queue (story 03-04, décidé par l’humain le 02/12)', async () => {
     const owner = await account('gone');
     const admin = await account('desk-gone', { role: 'ADMIN' });
     const { body: shop } = (await apply(owner.cookie, { name: shopName('Fantôme'), city: 'YAOUNDE', district: 'Bastos' }).expect(200)) as {
       body: Application;
     };
-    await prisma.user.update({ where: { id: owner.id }, data: { deletedAt: new Date() } });
+    await http().delete('/v1/me').set('Cookie', owner.cookie).send({ confirmation: 'SUPPRIMER', current: READER_PASS }).expect(204);
+    gone.push(owner.id);
     const queue = await http().get('/v1/admin/shop-applications').set('Cookie', admin.cookie).expect(200);
     expect((queue.body.items as Application[]).map((i) => i.id)).not.toContain(shop.id);
+    expect(await prisma.store.findUniqueOrThrow({ where: { id: shop.id } })).toMatchObject({ status: 'REFUSED', phone: null, address: null });
     const res = await http().post(`/v1/admin/shop-applications/${shop.id}/approve`).set('Cookie', admin.cookie).expect(409);
-    expect(res.body.error.code).toBe('OWNER_GONE');
-    expect((await prisma.store.findUniqueOrThrow({ where: { id: shop.id } })).status).toBe('PENDING');
-    expect(await prisma.auditEntry.count({ where: { subjectId: shop.id } })).toBe(0);
+    expect(res.body.error.code).toBe('NOT_PENDING');
+    expect(await prisma.auditEntry.findMany({ where: { subjectId: shop.id }, select: { action: true, reason: true } })).toEqual([
+      { action: 'SHOP_REFUSED', reason: 'Compte supprimé' },
+    ]);
   });
 
   it('the seed shops are approved and have no owner; an owned shop is never approved unreviewed', async () => {
