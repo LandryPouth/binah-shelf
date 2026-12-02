@@ -1,13 +1,16 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { ApiError } from '../common/errors/api-error.js';
-import { Prisma } from '../generated/prisma/client.js';
+import { Prisma, type StoreStatus } from '../generated/prisma/client.js';
 import type { SessionUser } from '../identity/public/index.js';
 import { PhoneVerifications } from '../phone-verification/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   type CreateShopApplicationDto,
+  SHOP_TEXT_FIELDS,
   SHOP_TEXT_FORBIDDEN,
   type ShopApplicationDto,
+  type SubmitShopApplicationDto,
+  type UpdateShopApplicationDto,
 } from './shop-application.dto.js';
 import { freeSlug, slugify } from './slug.js';
 
@@ -17,9 +20,15 @@ const APPLICATION_COLUMNS = {
   name: true,
   city: true,
   district: true,
+  tagline: true,
+  address: true,
+  specialities: true,
+  activityType: true,
   status: true,
+  reviewNote: true,
   submittedAt: true,
   reviewedAt: true,
+  updatedAt: true,
 } as const satisfies Prisma.StoreSelect;
 
 type ApplicationRow = Prisma.StoreGetPayload<{
@@ -32,9 +41,13 @@ const toDto = (row: ApplicationRow): ShopApplicationDto => ({
   slug: row.status === 'APPROVED' ? row.slug : null,
   submittedAt: row.submittedAt?.toISOString() ?? null,
   reviewedAt: row.reviewedAt?.toISOString() ?? null,
+  updatedAt: row.updatedAt.toISOString(),
 });
 
-/** A slug taken between the read and the insert: tried again with the next free one. */
+/** The statuses in which the owner may still change the application (story 03-03). */
+const EDITABLE: StoreStatus[] = ['DRAFT', 'CHANGES_REQUESTED'];
+
+/** A slug taken between the read and the write: tried again with the next free one. */
 const SLUG_ATTEMPTS = 3;
 
 /** Which unique constraint a P2002 hit, as Prisma names its fields (driver adapter or not). */
@@ -47,9 +60,19 @@ function uniqueTarget(error: unknown): string {
   return JSON.stringify(error.meta ?? {});
 }
 
+/** A conditional update that matched no row (the status moved meanwhile). */
+const isNotFound = (error: unknown) =>
+  error instanceof Prisma.PrismaClientKnownRequestError &&
+  error.code === 'P2025';
+
+/** An empty tagline or address clears it (the database refuses an empty one). */
+const orNull = (value: string | undefined) =>
+  value === undefined ? undefined : value || null;
+
 /**
- * A reader's own shop application (story 03-01): always the session's account, never an id
- * from the request. One shop per account (`Store.ownerId` unique).
+ * A reader's own shop application (stories 03-01, 03-03): always the session's account, never
+ * an id from the request. One shop per account (`Store.ownerId` unique). Its life: a DRAFT
+ * saved at each step, sent PENDING, then reviewed (03-04); a change request reopens it.
  */
 @Injectable()
 export class ShopApplicationService {
@@ -63,54 +86,22 @@ export class ShopApplicationService {
       where: { ownerId: user.id },
       select: APPLICATION_COLUMNS,
     });
-    if (!row)
-      throw new ApiError(
-        HttpStatus.NOT_FOUND,
-        'NO_APPLICATION',
-        'Vous n’avez pas encore demandé de boutique.',
-      );
+    if (!row) throw noApplication();
     return toDto(row);
   }
 
   /**
-   * Sends the application: PENDING, its slug from the name (`page-neuve`, then `page-neuve-2`
-   * on a clash). 403 `EMAIL_NOT_CONFIRMED` before anything (the admin's answer goes to that
-   * address), 409 `APPLICATION_EXISTS` for a second one, 400 `INVALID_SHOP_TEXT` for a
-   * control or format character in the name or district, 400 `INVALID_SHOP_NAME` for a name
-   * with no Latin letter or digit (its slug would be empty), 400 `INVALID_PHONE` for a number
-   * that is not Cameroon's, 409 `PHONE_NOT_VERIFIED` unless this account verified that number by
-   * WhatsApp code in the last 30 days (story 03-02), 409 `PHONE_IN_USE` when an approved shop of
-   * another account already has it (one shop per number).
+   * Creates the DRAFT, its slug from the name (`page-neuve`, then `page-neuve-2` on a clash).
+   * 409 `APPLICATION_EXISTS` for a second one, 400 `INVALID_SHOP_TEXT` for a control or format
+   * character in a text, 400 `INVALID_SHOP_NAME` for a name with no Latin letter or digit (its
+   * slug would be empty). Nothing of a draft is visible to anyone but its owner.
    */
   async create(
     user: SessionUser,
     input: CreateShopApplicationDto,
   ): Promise<ShopApplicationDto> {
-    if (!user.emailVerified)
-      throw new ApiError(
-        HttpStatus.FORBIDDEN,
-        'EMAIL_NOT_CONFIRMED',
-        'Confirmez d’abord votre adresse email : la réponse de l’équipe vous sera envoyée.',
-      );
-    const hidden = (['name', 'district'] as const).filter((field) =>
-      SHOP_TEXT_FORBIDDEN.test(input[field]),
-    );
-    if (hidden.length)
-      throw new ApiError(
-        HttpStatus.BAD_REQUEST,
-        'INVALID_SHOP_TEXT',
-        'Le nom et le quartier ne peuvent pas contenir de caractère invisible ou de contrôle : retapez-les.',
-        hidden.map((field) => ({ field, rules: ['noControlOrFormat'] })),
-      );
-    const base = slugify(input.name);
-    if (!base)
-      throw new ApiError(
-        HttpStatus.BAD_REQUEST,
-        'INVALID_SHOP_NAME',
-        'Le nom de la boutique doit contenir au moins une lettre latine (a à z, accents compris) ou un chiffre.',
-        [{ field: 'name', rules: ['hasLatinLetterOrDigit'] }],
-      );
-    const phone = await this.verifiedPhone(user, input.phone);
+    checkTexts(input);
+    const base = slugBase(input.name);
     if (
       await this.prisma.store.findUnique({
         where: { ownerId: user.id },
@@ -125,12 +116,11 @@ export class ShopApplicationService {
         const row = await this.prisma.store.create({
           data: {
             slug,
+            ...profileData(input),
             name: input.name,
             city: input.city,
             district: input.district,
-            phone,
-            status: 'PENDING',
-            submittedAt: new Date(),
+            status: 'DRAFT',
             owner: { connect: { id: user.id } },
           },
           select: APPLICATION_COLUMNS,
@@ -138,7 +128,7 @@ export class ShopApplicationService {
         return toDto(row);
       } catch (error) {
         const target = uniqueTarget(error);
-        // Two sends at once from the same account: the second meets the unique owner.
+        // Two creations at once from the same account: the second meets the unique owner.
         if (target.includes('ownerId')) throw applicationExists();
         if (target.includes('slug') && attempt < SLUG_ATTEMPTS) continue;
         throw error;
@@ -146,7 +136,105 @@ export class ShopApplicationService {
     }
   }
 
-  /** The typed number as E.164, once this account verified it and no other approved shop has it. */
+  /**
+   * Saves the fields sent, the others kept, while the application is DRAFT or
+   * CHANGES_REQUESTED: 404 `NO_APPLICATION` before a draft, 409 `APPLICATION_LOCKED` once sent
+   * (the update is conditional, so a send in between wins). A name with a new slug base moves
+   * the slug with it, never after approval (nothing is editable then). Two tabs: the last write
+   * wins.
+   */
+  async update(
+    user: SessionUser,
+    input: UpdateShopApplicationDto,
+  ): Promise<ShopApplicationDto> {
+    checkTexts(input);
+    const base = input.name === undefined ? null : slugBase(input.name);
+    const current = await this.prisma.store.findUnique({
+      where: { ownerId: user.id },
+      select: { name: true, status: true },
+    });
+    if (!current) throw noApplication();
+    if (!EDITABLE.includes(current.status)) throw applicationLocked();
+
+    for (let attempt = 1; ; attempt++) {
+      const slug =
+        // The same base as the old name's keeps the slug (and its suffix); « Page 237 » renamed
+        // « Page » gets « page » (review 1: a prefix of the old slug is a new base).
+        base === null || base === slugify(current.name)
+          ? undefined
+          : await this.nextSlug(base, user.id);
+      try {
+        const row = await this.prisma.store.update({
+          where: { ownerId: user.id, status: { in: EDITABLE } },
+          data: { ...profileData(input), ...(slug && { slug }) },
+          select: APPLICATION_COLUMNS,
+        });
+        return toDto(row);
+      } catch (error) {
+        if (isNotFound(error)) throw applicationLocked();
+        if (uniqueTarget(error).includes('slug') && attempt < SLUG_ATTEMPTS)
+          continue;
+        throw error;
+      }
+    }
+  }
+
+  /**
+   * Sends the application: PENDING, with its number. 403 `EMAIL_NOT_CONFIRMED` before anything
+   * (the admin's answer goes to that address), 404 `NO_APPLICATION`, 409 `APPLICATION_LOCKED`
+   * unless DRAFT or CHANGES_REQUESTED, 400 `APPLICATION_INCOMPLETE` naming each missing field
+   * of the profile, 400 `INVALID_PHONE` for a number that is not Cameroon's, 409
+   * `PHONE_NOT_VERIFIED` unless this account verified that number by WhatsApp code in the last
+   * 30 days (story 03-02), 409 `PHONE_IN_USE` when an approved shop of another account has it.
+   */
+  async submit(
+    user: SessionUser,
+    input: SubmitShopApplicationDto,
+  ): Promise<ShopApplicationDto> {
+    if (!user.emailVerified)
+      throw new ApiError(
+        HttpStatus.FORBIDDEN,
+        'EMAIL_NOT_CONFIRMED',
+        'Confirmez d’abord votre adresse email : la réponse de l’équipe vous sera envoyée.',
+      );
+    const draft = await this.prisma.store.findUnique({
+      where: { ownerId: user.id },
+      select: APPLICATION_COLUMNS,
+    });
+    if (!draft) throw noApplication();
+    if (!EDITABLE.includes(draft.status)) throw applicationLocked();
+    checkComplete(draft);
+    const phone = await this.verifiedPhone(user, input.phone);
+    try {
+      // Conditional on the profile still being whole: a save emptying a field between the
+      // check above and here leaves the application a draft (review 1). A send forgets the
+      // previous review's date and reviewer; its note stays for now (03-04 decides).
+      const row = await this.prisma.store.update({
+        where: { ownerId: user.id, status: { in: EDITABLE }, ...COMPLETE },
+        data: {
+          phone,
+          status: 'PENDING',
+          submittedAt: new Date(),
+          reviewedAt: null,
+          reviewedById: null,
+        },
+        select: APPLICATION_COLUMNS,
+      });
+      return toDto(row);
+    } catch (error) {
+      if (!isNotFound(error)) throw error;
+      // Sent from another tab, or a field emptied, meanwhile: say which.
+      const now = await this.prisma.store.findUnique({
+        where: { ownerId: user.id },
+        select: APPLICATION_COLUMNS,
+      });
+      if (!now || !EDITABLE.includes(now.status)) throw applicationLocked();
+      checkComplete(now);
+      throw applicationLocked();
+    }
+  }
+
+/** The typed number as E.164, once this account verified it and no other approved shop has it. */
   private async verifiedPhone(user: SessionUser, typed: string): Promise<string> {
     const phone = this.phones.normalize(typed);
     if (!phone)
@@ -175,10 +263,16 @@ export class ShopApplicationService {
     return phone;
   }
 
-  /** `base`, or its first free `base-<n>`, among the slugs already stored (every status). */
-  private async nextSlug(base: string): Promise<string> {
+  /**
+   * `base`, or its first free `base-<n>`, among the slugs already stored (every status) but the
+   * owner's own: « Page » (`page-2`) renamed « Page 2 » keeps `page-2` (review 2).
+   */
+  private async nextSlug(base: string, ownerId?: string): Promise<string> {
     const rows = await this.prisma.store.findMany({
-      where: { OR: [{ slug: base }, { slug: { startsWith: `${base}-` } }] },
+      where: {
+        OR: [{ slug: base }, { slug: { startsWith: `${base}-` } }],
+        ...(ownerId && { NOT: { ownerId } }),
+      },
       select: { slug: true },
     });
     const pattern = new RegExp(`^${base}(-[0-9]+)?$`);
@@ -187,6 +281,110 @@ export class ShopApplicationService {
       rows.map((r) => r.slug).filter((s) => pattern.test(s)),
     );
   }
+}
+
+/** 400 `INVALID_SHOP_TEXT` naming each text with a control or format character. */
+function checkTexts(input: UpdateShopApplicationDto): void {
+  const hidden = SHOP_TEXT_FIELDS.filter((field) => {
+    const value = input[field];
+    return value !== undefined && SHOP_TEXT_FORBIDDEN.test(value);
+  });
+  if (hidden.length)
+    throw new ApiError(
+      HttpStatus.BAD_REQUEST,
+      'INVALID_SHOP_TEXT',
+      'Le texte de la boutique ne peut pas contenir de caractère invisible ou de contrôle : retapez-le.',
+      hidden.map((field) => ({ field, rules: ['noControlOrFormat'] })),
+    );
+}
+
+/** The slug of `name`; 400 `INVALID_SHOP_NAME` when it would be empty. */
+function slugBase(name: string): string {
+  const base = slugify(name);
+  if (!base)
+    throw new ApiError(
+      HttpStatus.BAD_REQUEST,
+      'INVALID_SHOP_NAME',
+      'Le nom de la boutique doit contenir au moins une lettre latine (a à z, accents compris) ou un chiffre.',
+      [{ field: 'name', rules: ['hasLatinLetterOrDigit'] }],
+    );
+  return base;
+}
+
+/** The database's side of `missingFields`: a row whose profile is whole (name, city, district are never null). */
+const COMPLETE = {
+  tagline: { not: null },
+  address: { not: null },
+  activityType: { not: null },
+  NOT: { specialities: { isEmpty: true } },
+} as const satisfies Prisma.StoreWhereInput;
+
+/** 400 `APPLICATION_INCOMPLETE` naming each empty field of the profile. */
+function checkComplete(row: Parameters<typeof missingFields>[0]): void {
+  const missing = missingFields(row);
+  if (missing.length)
+    throw new ApiError(
+      HttpStatus.BAD_REQUEST,
+      'APPLICATION_INCOMPLETE',
+      'La demande est incomplète : complétez la présentation de la boutique.',
+      missing.map((field) => ({ field, rules: ['required'] })),
+    );
+}
+
+/** The profile columns among the fields sent; the others are left out (kept). */
+function profileData(input: UpdateShopApplicationDto) {
+  return {
+    name: input.name,
+    city: input.city,
+    district: input.district,
+    tagline: orNull(input.tagline),
+    address: orNull(input.address),
+    specialities: input.specialities,
+    activityType: input.activityType,
+  } satisfies Prisma.StoreUpdateInput;
+}
+
+/** The fields of the profile still empty, in the form's order (`SHOP_REQUIRED_FIELDS` of packages/shared). */
+export function missingFields(
+  row: Pick<
+    ApplicationRow,
+    | 'name'
+    | 'tagline'
+    | 'city'
+    | 'district'
+    | 'address'
+    | 'specialities'
+    | 'activityType'
+  >,
+): string[] {
+  const filled = {
+    name: Boolean(row.name),
+    tagline: Boolean(row.tagline),
+    city: Boolean(row.city),
+    district: Boolean(row.district),
+    address: Boolean(row.address),
+    specialities: row.specialities.length > 0,
+    activityType: Boolean(row.activityType),
+  };
+  return Object.entries(filled)
+    .filter(([, ok]) => !ok)
+    .map(([field]) => field);
+}
+
+function noApplication(): ApiError {
+  return new ApiError(
+    HttpStatus.NOT_FOUND,
+    'NO_APPLICATION',
+    'Vous n’avez pas encore demandé de boutique.',
+  );
+}
+
+function applicationLocked(): ApiError {
+  return new ApiError(
+    HttpStatus.CONFLICT,
+    'APPLICATION_LOCKED',
+    'Votre demande est envoyée : elle ne peut plus être modifiée.',
+  );
 }
 
 function applicationExists(): ApiError {

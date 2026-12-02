@@ -1,0 +1,157 @@
+"use client";
+
+import { SHOP_RULES, type ShopActivityType, type ShopSpeciality } from "@binah/shared";
+import { ToggleGroup, ToggleGroupItem } from "@binah/ui/components/toggle-group";
+import { cn } from "@binah/ui/lib/utils";
+import { useTranslations } from "next-intl";
+import type { ReactNode } from "react";
+import { TextField } from "@/components/auth/fields";
+import type { ApplicationField, FieldErrors, ShopProfile } from "@/lib/shops-client";
+
+type CityOption = { value: string; label: string };
+
+/** A chip of the board (`.chip`, `.chip.on`): outlined, ink when chosen. */
+const chipClass =
+  "h-11 rounded-full border-line bg-surface px-4 text-[14px] font-medium text-ink-2 data-[state=on]:border-ink data-[state=on]:bg-ink data-[state=on]:text-paper data-[state=on]:hover:bg-ink data-[state=on]:hover:text-paper";
+
+/**
+ * Step 2 « La boutique » (board Vendeur-inscription): the shop as readers will see it. The
+ * fields are controlled by the stepper, which draws the live preview from them; an error sits
+ * under its field, announced, until the field changes.
+ */
+export function ShopStep({
+  id,
+  values,
+  errors,
+  attempt,
+  cities,
+  onChange,
+}: {
+  id: string;
+  values: ShopProfile;
+  errors: FieldErrors;
+  /** Each refused « Continuer » counts: its errors are announced again, even when unchanged. */
+  attempt: number;
+  cities: CityOption[];
+  onChange: (patch: Partial<ShopProfile>) => void;
+}) {
+  const t = useTranslations("onboarding");
+  const tStores = useTranslations("stores");
+  const errorId = (name: ApplicationField) => `${id}-${name}-error`;
+  const fieldError = (name: ApplicationField) =>
+    errors[name] ? (
+      <p key={attempt} id={errorId(name)} role="alert" className="mt-1.5 text-[13px] text-danger">
+        {t(`errors.${errors[name]}`)}
+      </p>
+    ) : null;
+  const text = (name: "name" | "tagline" | "district" | "address", max: number, extra?: ReactNode) => (
+    <TextField
+      id={`${id}-${name}`}
+      name={name}
+      label={t(`fields.${name}`)}
+      value={values[name]}
+      onChange={(event) => onChange({ [name]: event.target.value })}
+      maxLength={max}
+      invalid={Boolean(errors[name])}
+      describedBy={errorId(name)}
+      autoComplete={name === "name" ? "organization" : name === "address" ? "street-address" : "off"}
+    >
+      {extra}
+      {fieldError(name)}
+    </TextField>
+  );
+
+  return (
+    <div className="flex flex-col gap-5">
+      {text("name", SHOP_RULES.nameMax)}
+      {text(
+        "tagline",
+        SHOP_RULES.taglineMax,
+        <span aria-live="polite" className="mt-1.5 block text-[12px] text-muted">
+          {t("fields.taglineCount", { count: values.tagline.length, max: SHOP_RULES.taglineMax })}
+        </span>,
+      )}
+        <fieldset aria-describedby={errors.city ? errorId("city") : undefined} className="min-w-0">
+          <legend id={`${id}-city-legend`} className="mb-2 text-[13px] text-ink-2">
+            {t("fields.city")}
+          </legend>
+          <ToggleGroup
+            type="single"
+            value={values.city}
+            // One city, never none once chosen (the group's « off » click keeps it).
+            onValueChange={(city) => city && onChange({ city })}
+            spacing={2}
+            aria-labelledby={`${id}-city-legend`}
+            aria-invalid={errors.city ? true : undefined}
+            className="flex-wrap"
+          >
+            {cities.map((option) => (
+              <ToggleGroupItem key={option.value} value={option.value} variant="outline" className={chipClass}>
+                {option.label}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+          {fieldError("city")}
+        </fieldset>
+        {text("district", SHOP_RULES.districtMax)}
+      {text("address", SHOP_RULES.addressMax)}
+      <fieldset aria-describedby={errors.specialities ? errorId("specialities") : undefined}>
+        <legend id={`${id}-specialities-legend`} className="mb-2 text-[13px] text-ink-2">
+          {t("fields.specialities")}
+        </legend>
+        <ToggleGroup
+          type="multiple"
+          value={values.specialities}
+          // Kept in the board's order, whatever the order of the taps.
+          onValueChange={(chosen) => onChange({ specialities: SHOP_RULES.specialities.filter((s) => chosen.includes(s)) as ShopSpeciality[] })}
+          spacing={2}
+          aria-labelledby={`${id}-specialities-legend`}
+          aria-invalid={errors.specialities ? true : undefined}
+          className="flex-wrap"
+        >
+          {SHOP_RULES.specialities.map((speciality) => (
+            <ToggleGroupItem key={speciality} value={speciality} variant="outline" className={chipClass}>
+              {tStores(`specialities.${speciality}`)}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+        {fieldError("specialities")}
+      </fieldset>
+      <fieldset aria-describedby={errors.activityType ? errorId("activityType") : undefined}>
+        <legend id={`${id}-activity-legend`} className="mb-2 text-[13px] text-ink-2">
+          {t("fields.activityType")}
+        </legend>
+        <ToggleGroup
+          type="single"
+          value={values.activityType ?? ""}
+          onValueChange={(activityType) => activityType && onChange({ activityType: activityType as ShopActivityType })}
+          aria-labelledby={`${id}-activity-legend`}
+          aria-invalid={errors.activityType ? true : undefined}
+          className="flex w-full flex-col items-stretch gap-2.5"
+        >
+          {SHOP_RULES.activityTypes.map((type) => (
+            <ToggleGroupItem
+              key={type}
+              value={type}
+              variant="outline"
+              className={cn(
+                "group/choice flex h-auto w-full items-start justify-start gap-3.5 rounded-tile border-line bg-surface p-4.5 text-left font-normal whitespace-normal text-ink",
+                "data-[state=on]:border-ink data-[state=on]:bg-surface data-[state=on]:text-ink data-[state=on]:ring-1 data-[state=on]:ring-ink data-[state=on]:hover:bg-surface",
+              )}
+            >
+              <span
+                aria-hidden="true"
+                className="mt-0.5 size-5 shrink-0 rounded-full ring-[1.5px] ring-muted ring-inset group-data-[state=on]/choice:ring-[6px] group-data-[state=on]/choice:ring-ink"
+              />
+              <span className="min-w-0">
+                <b className="block text-[15px] font-semibold">{t(`activityTypes.${type}.title`)}</b>
+                <span className="block text-[13.5px] text-muted">{t(`activityTypes.${type}.hint`)}</span>
+              </span>
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+        {fieldError("activityType")}
+      </fieldset>
+    </div>
+  );
+}

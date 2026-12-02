@@ -2,6 +2,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setViewport } from "@binah/ui/test/viewport";
 import type { AccountDevice, AccountProfile } from "@/components/account/my-account/types";
+import messages from "../messages/fr.json";
 import { renderWithIntl } from "./intl";
 
 const replace = vi.fn();
@@ -40,7 +41,7 @@ const DEVICES: AccountDevice[] = [
 ];
 
 const show = (profile: Partial<AccountProfile> = {}, devices: AccountDevice[] | null = DEVICES) =>
-  renderWithIntl(<AccountView profile={{ ...PROFILE, ...profile }} devices={devices} />);
+  renderWithIntl(<AccountView profile={{ ...PROFILE, ...profile }} devices={devices} sellLabel={messages.onboarding.entry} />);
 const desktop = () => within(document.querySelector<HTMLElement>('[data-slot="account-desktop"]')!);
 const mobile = () => within(document.querySelector<HTMLElement>('[data-slot="account-mobile"]')!);
 
@@ -57,6 +58,12 @@ describe("/account", () => {
     expect(screen.getByText("aicha@example.com · membre depuis mars 2026")).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/Cette année|livres lus|économisé|commandes\b/);
     expect(screen.queryByText(/^\d+$/)).toBeNull();
+  });
+
+  it("« Ouvrir ma boutique sur Binah Shelf » leads to the steps of story 03-03, at both widths (board Compte)", () => {
+    show();
+    expect(desktop().getByRole("link", { name: "Ouvrir ma boutique sur Binah Shelf" })).toHaveAttribute("href", "/sell/onboarding");
+    expect(mobile().getByRole("link", { name: "Ouvrir ma boutique sur Binah Shelf" })).toHaveAttribute("href", "/sell/onboarding");
   });
 
   it("shows the three « à venir » sections in their place, each a full state under a section heading like the others", () => {

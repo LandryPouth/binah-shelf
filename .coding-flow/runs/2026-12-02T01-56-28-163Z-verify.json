@@ -1,0 +1,262 @@
+{
+  "generatedAt": "2026-12-02T01:56:28.163Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-03-open-my-shop-form",
+  "provenance": {
+    "capturedAt": "2026-12-02T01:56:26.103Z",
+    "git": {
+      "commit": "3ee9b8c9bab1401ab51d87904af437cadd9cbbaf",
+      "shortCommit": "3ee9b8c",
+      "branch": "story-03-03-open-my-shop-form",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "845820950dee5cbcbea35aca2ff94d02d2493da8"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-03-shops/story-03-03-open-my-shop-form",
+  "commandSource": "config",
+  "commandsFound": 4,
+  "commandsFingerprint": "2c53e2a5dd98a1d3310fd007b79fe22d46e3a277",
+  "coverageFloor": {
+    "high": "evidence",
+    "medium": "evidence",
+    "low": "not-required"
+  },
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "untrackedDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4",
+  "storyDigest": "ec9becc875f06dea8c2de3ebf24dde38e5393081",
+  "environment": {
+    "node": "v22.15.1",
+    "platform": "linux",
+    "arch": "x64",
+    "lockfile": {
+      "name": "pnpm-lock.yaml",
+      "sha256": "204613e75a4ca9c43cb301d2ce1c2b0f9f383663a9f0ddd1be90dd5ebbb81749"
+    }
+  },
+  "unattended": true,
+  "commandsOk": true,
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "3ee9b8c9bab1401ab51d87904af437cadd9cbbaf",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "coverage": {
+    "required": true,
+    "ok": true,
+    "mode": "test-file",
+    "reason": "6 test file(s) strengthened alongside 19 behavior file(s)",
+    "riskSource": "diff",
+    "changedFiles": [
+      "apps/api/openapi.json",
+      "apps/api/src/shops/shop-application.controller.ts",
+      "apps/api/src/shops/shop-application.dto.ts",
+      "apps/api/src/shops/shop-application.service.ts",
+      "apps/api/src/shops/shop-rules.spec.ts",
+      "apps/api/test/phone-verification/phone-verification.e2e-spec.ts",
+      "apps/api/test/shops.e2e-spec.ts",
+      "apps/web/__tests__/account.test.tsx",
+      "apps/web/__tests__/auth-modal.test.tsx",
+      "apps/web/__tests__/client-messages.test.ts",
+      "apps/web/__tests__/onboarding.test.tsx",
+      "apps/web/app/(onboarding)/layout.tsx",
+      "apps/web/app/(onboarding)/sell/onboarding/page.tsx",
+      "apps/web/app/(reader)/account/page.tsx",
+      "apps/web/components/account/my-account/account-view.tsx",
+      "apps/web/components/auth/auth-form.tsx",
+      "apps/web/components/onboarding/onboarding-flow.tsx",
+      "apps/web/components/onboarding/shop-application-form.tsx",
+      "apps/web/components/onboarding/shop-preview.tsx",
+      "apps/web/components/onboarding/shop-step.tsx",
+      "apps/web/lib/client-messages.ts",
+      "apps/web/lib/shops-client.ts",
+      "apps/web/messages/fr.json",
+      "epics/epic-03-shops/story-03-03-open-my-shop-form/tasks.md",
+      "packages/openapi-client/src/schema.ts",
+      "packages/shared/src/index.ts",
+      "packages/shared/src/shops.ts"
+    ],
+    "testFiles": [
+      "apps/api/src/shops/shop-rules.spec.ts",
+      "apps/api/test/phone-verification/phone-verification.e2e-spec.ts",
+      "apps/api/test/shops.e2e-spec.ts",
+      "apps/web/__tests__/account.test.tsx",
+      "apps/web/__tests__/auth-modal.test.tsx",
+      "apps/web/__tests__/client-messages.test.ts",
+      "apps/web/__tests__/onboarding.test.tsx"
+    ],
+    "neutralTests": [
+      "apps/web/__tests__/client-messages.test.ts"
+    ],
+    "tier": "evidence"
+  },
+  "acceptanceCriteria": {
+    "total": 7,
+    "unchecked": [
+      "Given a reader on step 2 at 390 px and 1440 px, when they fill the fields, then the preview follows each keystroke and the page matches boards Vendeur-inscription and Vendeur-inscription-mobile.",
+      "Given a draft saved at step 2, when the reader comes back the next day, then they land on the step they left, with their fields, and « Enregistré automatiquement » shows the last save.",
+      "Given a draft missing a required field or with a sentence of 121 characters, when it is sent, then the API answers 400 with the field named, whatever the browser checked.",
+      "Given a complete draft and a verified number, when « Envoyer ma demande » is tapped, then the application is `PENDING` and the page shows « en cours de vérification »; a `PATCH` afterwards answers 409.",
+      "Given an application `CHANGES_REQUESTED` with a note, when the owner opens `/sell/onboarding`, then they read the note, edit, and send again.",
+      "Given `REFUSED` or `APPROVED`, when the owner opens `/sell/onboarding`, then the matching full-height state shows with its action.",
+      "Given another account, when it calls `PATCH` or `submit`, then it can only touch its own application (no id in the route)."
+    ],
+    "deferred": []
+  },
+  "contraryPolicy": {
+    "strict": false,
+    "failOnContrarySignals": false,
+    "riskTerms": [
+      "auth",
+      "authorization",
+      "permission",
+      "role",
+      "admin",
+      "payment",
+      "stripe",
+      "secret",
+      "token",
+      "password",
+      "upload",
+      "migration",
+      "database",
+      "sensitive",
+      "private data",
+      "external api",
+      "webhook"
+    ],
+    "riskPaths": [
+      "**/auth/**",
+      "**/*auth.*",
+      "**/*authoriz*",
+      "**/*permission*",
+      "**/*session*",
+      "**/*rbac*",
+      "**/*acl.*",
+      "**/policies/**",
+      "**/*policy.*",
+      "**/middleware.*",
+      "**/migrations/**",
+      "**/migrate/**",
+      "**/*.sql",
+      "**/schema.prisma",
+      "**/*.schema.*",
+      "**/payments/**",
+      "**/*payment*",
+      "**/billing/**",
+      "**/*stripe*",
+      "**/*checkout*",
+      "**/*credential*",
+      "**/*secret*",
+      "**/webhooks/**",
+      "**/*webhook*"
+    ],
+    "policyGlobs": [
+      "**/.eslintrc*",
+      "**/eslint.config.*",
+      "**/.prettierrc*",
+      "**/tsconfig*.json",
+      "**/jest.config.*",
+      "**/vitest.config.*",
+      "**/.c8rc*",
+      "**/.nycrc*",
+      "**/.dependency-cruiser.*",
+      "**/.importlinter*",
+      "**/importlinter*",
+      "**/pyproject.toml",
+      "**/setup.cfg",
+      ".coding-flow/harness.json",
+      ".coding-flow/config.json"
+    ]
+  },
+  "contrary": {
+    "enforced": false,
+    "ok": true,
+    "failures": [],
+    "warnings": {
+      "deletedTests": [],
+      "openCriteria": [
+        "Given a reader on step 2 at 390 px and 1440 px, when they fill the fields, then the preview follows each keystroke and the page matches boards Vendeur-inscription and Vendeur-inscription-mobile.",
+        "Given a draft saved at step 2, when the reader comes back the next day, then they land on the step they left, with their fields, and « Enregistré automatiquement » shows the last save.",
+        "Given a draft missing a required field or with a sentence of 121 characters, when it is sent, then the API answers 400 with the field named, whatever the browser checked.",
+        "Given a complete draft and a verified number, when « Envoyer ma demande » is tapped, then the application is `PENDING` and the page shows « en cours de vérification »; a `PATCH` afterwards answers 409.",
+        "Given an application `CHANGES_REQUESTED` with a note, when the owner opens `/sell/onboarding`, then they read the note, edit, and send again.",
+        "Given `REFUSED` or `APPROVED`, when the owner opens `/sell/onboarding`, then the matching full-height state shows with its action.",
+        "Given another account, when it calls `PATCH` or `submit`, then it can only touch its own application (no id in the route)."
+      ],
+      "assertionsRemoved": [],
+      "criteriaChanged": [],
+      "specInDiff": false,
+      "policyChanged": [],
+      "scanFindings": []
+    }
+  },
+  "scan": {
+    "base": "3ee9b8c9bab1401ab51d87904af437cadd9cbbaf",
+    "findings": [],
+    "suppressed": [],
+    "skipped": []
+  },
+  "ok": true,
+  "results": [
+    {
+      "command": "pnpm run typecheck",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 524,
+      "cache": "full",
+      "cached": 8,
+      "total": 8,
+      "stdoutTail": "\n> binah-shelf@ typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-03-open-my-shop-form\n> turbo typecheck\n\n\n   • turbo 2.11.13\n   • Packages in scope: @binah/api, @binah/openapi-client, @binah/openapi-typegen, @binah/shared, @binah/typescript-config, @binah/ui, @binah/web\n   • Running typecheck in 7 packages\n   • Remote caching disabled, using shared worktree cache\n\n@binah/shared:build: cache hit, replaying logs ebefe003cdce1311\n@binah/shared:build: \n@binah/shared:build: > @binah/shared@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-03-open-my-shop-form/packages/shared\n@binah/shared:build: > tsc --noEmit\n@binah/shared:build: \n@binah/ui:build: cache hit, replaying logs 2c0b01a7c0b4bb28\n@binah/ui:build: \n@binah/ui:build: > @binah/ui@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-06-06-my-shelf/packages/ui\n@binah/ui:build: > tsc --noEmit\n@binah/ui:build: \n@binah/api:typecheck: cache hit, replaying logs 4ea27e8fbc22fb54\n@binah/shared:typecheck: cache hit, replaying logs 905fe0907afb07fc\n@binah/openapi-client:typecheck: cache hit, replaying logs 26cd88581ac2afa9\n@binah/openapi-client:typecheck: \n@binah/openapi-client:typecheck: > @binah/openapi-client@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-03-open-my-shop-form/packages/openapi-client\n@binah/openapi-client:typecheck: > tsc --noEmit\n@binah/openapi-client:typecheck: \n@binah/shared:typecheck: \n@binah/shared:typecheck: > @binah/shared@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-03-open-my-shop-form/packages/shared\n@binah/shared:typecheck: > tsc --noEmit\n@binah/shared:typecheck: \n@binah/ui:typecheck: cache hit, replaying logs c7e176b456078ef6\n@binah/ui:typecheck: \n@binah/ui:typecheck: > @binah/ui@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-06-06-my-shelf/packages/ui\n@binah/ui:typecheck: > tsc --noEmit\n@binah/ui:typecheck: \n@binah/openapi-client:build: cache hit, replaying logs ab76fb16f2d6280a\n@binah/api:typecheck: \n@binah/api:typecheck: > @binah/api@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-03-open-my-shop-form/apps/api\n@binah/api:typecheck: > tsc --noEmit\n@binah/api:typecheck: \n@binah/openapi-client:build: \n@binah/openapi-client:build: > @binah/openapi-client@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-03-open-my-shop-form/packages/openapi-client\n@binah/openapi-client:build: > tsc --noEmit\n@binah/openapi-client:build: \n@binah/web:typecheck: cache hit, replaying logs 2e09020b2a0a3d91\n@binah/web:typecheck: \n@binah/web:typecheck: > @binah/web@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-03-open-my-shop-form/apps/web\n@binah/web:typecheck: > tsc --noEmit\n@binah/web:typecheck: \n\n Tasks:    8 successful, 8 total\nCached:    8 cached, 8 total\n  Time:    67ms >>> FULL TURBO\n\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run test",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 323218,
+      "cache": "partial",
+      "cached": 6,
+      "total": 8,
+      "stdoutTail": "izing variables through\nok 66 - lets radius tokens, token-derived radii and Radix sizing variables through\n  ---\n  duration_ms: 0.606931\n  type: 'test'\n  ...\n# Subtest: closes the remaining token escapes (review 01-03, round 2)\nok 67 - closes the remaining token escapes (review 01-03, round 2)\n  ---\n  duration_ms: 0.570535\n  type: 'test'\n  ...\n# Subtest: keeps token-derived arbitrary values and Radix variables in brackets\nok 68 - keeps token-derived arbitrary values and Radix variables in brackets\n  ---\n  duration_ms: 3.17344\n  type: 'test'\n  ...\n# Subtest: accepts a local DATABASE_URL without DIRECT_URL\nok 69 - accepts a local DATABASE_URL without DIRECT_URL\n  ---\n  duration_ms: 15.532519\n  type: 'test'\n  ...\n# Subtest: refuses a missing DATABASE_URL\nok 70 - refuses a missing DATABASE_URL\n  ---\n  duration_ms: 0.800271\n  type: 'test'\n  ...\n# Subtest: refuses a remote DATABASE_URL\nok 71 - refuses a remote DATABASE_URL\n  ---\n  duration_ms: 1.021143\n  type: 'test'\n  ...\n# Subtest: refuses a remote DIRECT_URL when it is set\nok 72 - refuses a remote DIRECT_URL when it is set\n  ---\n  duration_ms: 0.455129\n  type: 'test'\n  ...\n# Subtest: reads the API env file when the variables are not exported\nok 73 - reads the API env file when the variables are not exported\n  ---\n  duration_ms: 1.756781\n  type: 'test'\n  ...\n# Subtest: the command exits 1 and runs nothing on a remote target\nok 74 - the command exits 1 and runs nothing on a remote target\n  ---\n  duration_ms: 157.120955\n  type: 'test'\n  ...\n# Subtest: accepts the IPv6 loopback, written in brackets in a URL\nok 75 - accepts the IPv6 loopback, written in brackets in a URL\n  ---\n  duration_ms: 0.985981\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports @prisma/client, naming the rule\nok 76 - lint:deps fails when apps/web imports @prisma/client, naming the rule\n  ---\n  duration_ms: 1526.590481\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports the API generated Prisma client, naming the rule\nok 77 - lint:deps fails when apps/web imports the API generated Prisma client, naming the rule\n  ---\n  duration_ms: 1123.414462\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports a SQL driver (postgres), naming the rule\nok 78 - lint:deps fails when apps/web imports a SQL driver (postgres), naming the rule\n  ---\n  duration_ms: 928.049497\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports a package that opens a connection (pg), naming the rule\nok 79 - lint:deps fails when apps/web imports a package that opens a connection (pg), naming the rule\n  ---\n  duration_ms: 981.860506\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when the seller space imports the admin space, naming the rule\nok 80 - lint:deps fails when the seller space imports the admin space, naming the rule\n  ---\n  duration_ms: 903.410988\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when the admin space imports the seller space, naming the rule\nok 81 - lint:deps fails when the admin space imports the seller space, naming the rule\n  ---\n  duration_ms: 809.332105\n  type: 'test'\n  ...\n# Subtest: lint:deps passes on the real tree\nok 82 - lint:deps passes on the real tree\n  ---\n  duration_ms: 2972.316447\n  type: 'test'\n  ...\n# Subtest: the API test task receives the database URLs from the environment\nok 83 - the API test task receives the database URLs from the environment\n  ---\n  duration_ms: 472.311431\n  type: 'test'\n  ...\n# Subtest: the OpenAPI export receives DATABASE_URL from the environment\nok 84 - the OpenAPI export receives DATABASE_URL from the environment\n  ---\n  duration_ms: 251.076683\n  type: 'test'\n  ...\n# Subtest: the API tests are never served from the turbo cache (database state is not in the hash)\nok 85 - the API tests are never served from the turbo cache (database state is not in the hash)\n  ---\n  duration_ms: 260.867143\n  type: 'test'\n  ...\n1..85\n# tests 85\n# suites 0\n# pass 85\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 12183.033815\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 5268,
+      "cache": "full",
+      "cached": 8,
+      "total": 8,
+      "stdoutTail": "nt:build: \n@binah/openapi-client:build: > @binah/openapi-client@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-03-open-my-shop-form/packages/openapi-client\n@binah/openapi-client:build: > tsc --noEmit\n@binah/openapi-client:build: \n@binah/api:lint: cache hit, replaying logs 312c790c7591a485\n@binah/api:lint: \n@binah/api:lint: > @binah/api@0.0.1 lint /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-03-open-my-shop-form/apps/api\n@binah/api:lint: > oxlint --type-aware src/ test/\n@binah/api:lint: \n@binah/api:lint: \n@binah/api:lint:   ! unicorn(no-useless-spread): `Promise.allSettled` accepts an iterable, so it's unnecessary to convert the iterable to an array.\n@binah/api:lint:      ,-[src/identity/account-emails.service.ts:203:57]\n@binah/api:lint:  202 |   async idle(): Promise<void> {\n@binah/api:lint:  203 |     while (this.pending.size) await Promise.allSettled([...this.pending]);\n@binah/api:lint:      :                                                         ^^^\n@binah/api:lint:  204 |   }\n@binah/api:lint:      `----\n@binah/api:lint:   help: Consider removing the spread operator.\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/identity/password-reset.e2e-spec.ts:348:12]\n@binah/api:lint:  347 |     const statuses = (await Promise.all([reset(token, 'premier8'), reset(token, 'second88')])).map((r) => r.status);\n@binah/api:lint:  348 |     expect(statuses.sort()).toEqual([204, 400]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^\n@binah/api:lint:  349 |   });\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint: Found 2 warnings and 0 errors.\n@binah/api:lint: Finished in 2.5s on 175 files with 111 rules using 8 threads.\n@binah/shared:lint: cache hit, replaying logs d3abe39b9ea41a52\n@binah/shared:lint: \n@binah/shared:lint: > @binah/shared@0.0.0 lint /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-03-open-my-shop-form/packages/shared\n@binah/shared:lint: > oxlint --type-aware src\n@binah/shared:lint: \n@binah/shared:lint: Found 0 warnings and 0 errors.\n@binah/shared:lint: Finished in 1.2s on 13 files with 111 rules using 8 threads.\n@binah/ui:build: cache hit, replaying logs 2c0b01a7c0b4bb28\n@binah/ui:build: \n@binah/ui:build: > @binah/ui@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-06-06-my-shelf/packages/ui\n@binah/ui:build: > tsc --noEmit\n@binah/ui:build: \n@binah/web:lint: cache hit, replaying logs 6adb950653894d82\n@binah/web:lint: \n@binah/web:lint: > @binah/web@0.0.1 lint /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-03-open-my-shop-form/apps/web\n@binah/web:lint: > oxlint --type-aware .\n@binah/web:lint: \n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-misused-spread): Using the spread operator on class instances will lose their class prototype.\n@binah/web:lint:      ,-[__tests__/home.test.tsx:495:50]\n@binah/web:lint:  494 |       const original = window.matchMedia;\n@binah/web:lint:  495 |       window.matchMedia = ((query: string) => ({ ...original(query), matches: query.includes(\"reduce\") })) as typeof window.matchMedia;\n@binah/web:lint:      :                                                  ^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  496 |       try {\n@binah/web:lint:      `----\n@binah/web:lint: \n@binah/web:lint: Found 1 warning and 0 errors.\n@binah/web:lint: Finished in 1.2s on 183 files with 171 rules using 8 threads.\n@binah/ui:lint: cache hit, replaying logs 7ba67137fb9f7303\n@binah/ui:lint: \n@binah/ui:lint: > @binah/ui@0.0.0 lint /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-06-06-my-shelf/packages/ui\n@binah/ui:lint: > oxlint --type-aware src\n@binah/ui:lint: \n@binah/ui:lint: Found 0 warnings and 0 errors.\n@binah/ui:lint: Finished in 2.4s on 66 files with 111 rules using 8 threads.\n\n Tasks:    8 successful, 8 total\nCached:    8 cached, 8 total\n  Time:    97ms >>> FULL TURBO\n\napi:check: no breaking change, openapi.json and client types up to date\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint:deps",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 2695,
+      "cache": "unknown",
+      "stdoutTail": "\n> binah-shelf@ lint:deps /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-03-open-my-shop-form\n> depcruise apps packages --config .dependency-cruiser.cjs\n\n\n✔ no dependency violations found (648 modules, 2090 dependencies cruised)\n\n",
+      "stderrTail": ""
+    }
+  ]
+}

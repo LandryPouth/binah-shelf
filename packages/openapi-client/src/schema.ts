@@ -509,6 +509,22 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
+        patch: operations["ShopApplicationController_update"];
+        trace?: never;
+    };
+    "/v1/shop-application/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ShopApplicationController_submit"];
+        delete?: never;
+        options?: never;
+        head?: never;
         patch?: never;
         trace?: never;
     };
@@ -1137,6 +1153,10 @@ export interface components {
             replaced: boolean;
         };
         /** @enum {string} */
+        StoreSpeciality: "LITTERATURE_AFRICAINE" | "JEUNESSE" | "NEUF" | "OCCASION" | "SCOLAIRE" | "BD_MANGAS" | "UNIVERSITAIRE" | "ANGLAIS";
+        /** @enum {string} */
+        StoreActivityType: "SHOP_WITH_PREMISES" | "MARKET_STAND";
+        /** @enum {string} */
         StoreStatus: "DRAFT" | "PENDING" | "APPROVED" | "REFUSED" | "CHANGES_REQUESTED";
         ShopApplicationDto: {
             /** Format: uuid */
@@ -1151,26 +1171,72 @@ export interface components {
             city: components["schemas"]["City"];
             /** @example Bastos */
             district: string;
+            tagline: string | null;
+            address: string | null;
+            specialities: components["schemas"]["StoreSpeciality"][];
+            activityType: components["schemas"]["StoreActivityType"] | null;
             status: components["schemas"]["StoreStatus"];
+            /** @description The admin’s reason for a refusal or a change request (story 03-04). */
+            reviewNote: string | null;
             /** Format: date-time */
             submittedAt: string | null;
             /** Format: date-time */
             reviewedAt: string | null;
+            /**
+             * Format: date-time
+             * @description The last save: « Enregistré automatiquement · 14:32 ».
+             */
+            updatedAt: string;
         };
         CreateShopApplicationDto: {
+            /**
+             * @description « En une phrase ». Empty or null clears it.
+             * @example Librairie de quartier à Bastos : littérature africaine, jeunesse et nouveautés.
+             */
+            tagline?: string;
+            /**
+             * @description « Adresse et repère ». Empty or null clears it.
+             * @example Rue 1.839, en face de la pharmacie, à l’étage
+             */
+            address?: string;
+            /** @description « Ce que vous vendez surtout »; duplicates are collapsed; never null (an empty list clears it). */
+            specialities?: components["schemas"]["StoreSpeciality"][];
+            /** @description Never null: once chosen, it is changed, not cleared. */
+            activityType?: components["schemas"]["StoreActivityType"];
             /** @example Page Neuve */
             name: string;
             city: components["schemas"]["City"];
             /** @example Bastos */
             district: string;
+        };
+        UpdateShopApplicationDto: {
+            /**
+             * @description « En une phrase ». Empty or null clears it.
+             * @example Librairie de quartier à Bastos : littérature africaine, jeunesse et nouveautés.
+             */
+            tagline?: string;
+            /**
+             * @description « Adresse et repère ». Empty or null clears it.
+             * @example Rue 1.839, en face de la pharmacie, à l’étage
+             */
+            address?: string;
+            /** @description « Ce que vous vendez surtout »; duplicates are collapsed; never null (an empty list clears it). */
+            specialities?: components["schemas"]["StoreSpeciality"][];
+            /** @description Never null: once chosen, it is changed, not cleared. */
+            activityType?: components["schemas"]["StoreActivityType"];
+            /** @example Page Neuve */
+            name?: string;
+            city?: components["schemas"]["City"];
+            /** @example Bastos */
+            district?: string;
+        };
+        SubmitShopApplicationDto: {
             /**
              * @description The shop’s contact number (Cameroon), verified by a WhatsApp code first (POST /v1/phone-verifications). Never public.
              * @example 6 99 12 40 21
              */
             phone: string;
         };
-        /** @enum {string} */
-        StoreSpeciality: "LITTERATURE_AFRICAINE" | "JEUNESSE" | "NEUF" | "OCCASION" | "SCOLAIRE" | "BD_MANGAS" | "UNIVERSITAIRE" | "ANGLAIS";
         /** @enum {string} */
         StockCondition: "NEW" | "USED";
         PublicStoreListItemDto: {
@@ -1206,8 +1272,6 @@ export interface components {
             /** @description Per city with any, the approved shops the other filters (not `city`) keep: the chips « Yaoundé · 2 » */
             cities: components["schemas"]["StoreCityCountDto"][];
         };
-        /** @enum {string} */
-        StoreActivityType: "SHOP_WITH_PREMISES" | "MARKET_STAND";
         PublicStoreDto: {
             /** @example page-neuve */
             slug: string;
@@ -2748,7 +2812,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Sent: PENDING until an admin reviews it */
+            /** @description The draft (DRAFT), created at step 2’s first « Continuer » */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -2757,7 +2821,118 @@ export interface operations {
                     "application/json": components["schemas"]["ShopApplicationDto"];
                 };
             };
-            /** @description VALIDATION_FAILED; INVALID_SHOP_TEXT (a control or format character in name or district); INVALID_SHOP_NAME (no Latin letter or digit); INVALID_PHONE (Cameroon only) */
+            /** @description VALIDATION_FAILED; INVALID_SHOP_TEXT (a control or format character in a text); INVALID_SHOP_NAME (no Latin letter or digit) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description APPLICATION_EXISTS: one shop per account */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    ShopApplicationController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateShopApplicationDto"];
+            };
+        };
+        responses: {
+            /** @description Saved; only while DRAFT or CHANGES_REQUESTED */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopApplicationDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED; INVALID_SHOP_TEXT; INVALID_SHOP_NAME */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description NO_APPLICATION */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description APPLICATION_LOCKED: sent, or reviewed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    ShopApplicationController_submit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitShopApplicationDto"];
+            };
+        };
+        responses: {
+            /** @description Sent: PENDING until an admin reviews it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopApplicationDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED; APPLICATION_INCOMPLETE (details name each missing field); INVALID_PHONE (Cameroon only) */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -2784,7 +2959,16 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description APPLICATION_EXISTS: one shop per account; PHONE_NOT_VERIFIED: verify the number by WhatsApp code first; PHONE_IN_USE: an approved shop of another account has it */
+            /** @description NO_APPLICATION */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description APPLICATION_LOCKED: already sent, or reviewed; PHONE_NOT_VERIFIED: verify the number by WhatsApp code first; PHONE_IN_USE: an approved shop of another account has it */
             409: {
                 headers: {
                     [name: string]: unknown;

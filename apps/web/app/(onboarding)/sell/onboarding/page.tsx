@@ -1,22 +1,32 @@
+import { SHOP_RULES } from "@binah/shared";
 import { EmptyState } from "@binah/ui/components/states";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { SessionRefresh } from "@/components/auth/session-refresh";
-import { ShopApplicationForm } from "@/components/onboarding/shop-application-form";
+import { OnboardingFlow } from "@/components/onboarding/onboarding-flow";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { visitorApi } from "@/lib/api";
-import { getMyVerifiedPhone } from "@/lib/phone-verification-server";
 import { routes } from "@/lib/navigation";
+import { getMyVerifiedPhone } from "@/lib/phone-verification-server";
 import { requireSession } from "@/lib/session";
 import { cityNames, getMyApplication } from "@/lib/shops";
-import { SHOP_RULES } from "@binah/shared";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("onboarding");
+  return { title: t("title") };
+}
+
+type Props = { searchParams?: Promise<Record<string, string | string[] | undefined>> };
 
 /**
- * `/sell/onboarding` (story 03-01), three states from the reader's own application: none
- * yet → the form; approved → the way to `/seller`; otherwise → « en cours de vérification ».
+ * `/sell/onboarding` (stories 03-01, 03-03), from the reader's own application: none yet or a
+ * draft → the steps; sent → « en cours de vérification »; a change asked → the team's note and
+ * « Modifier ma demande » (`?edit=1`, the steps again); refused → the reason and « Nous
+ * contacter »; approved → the way to `/seller`. Each status fills the screen (board Etats).
  * The layout's guard does not re-run on a soft navigation: the page checks the session too.
  */
-export default async function ShopOnboardingPage() {
+export default async function ShopOnboardingPage({ searchParams }: Props = {}) {
   const access = await requireSession(routes.sellOnboarding);
   if (!access.user) return <SessionRefresh next={access.next} />;
   const client = await visitorApi();
@@ -24,52 +34,62 @@ export default async function ShopOnboardingPage() {
   if (mine.kind === "signedOut") return <SessionRefresh next={routes.sellOnboarding} />;
 
   const t = await getTranslations("onboarding");
-  const cityName = await cityNames();
+  const application = mine.kind === "application" ? mine.application : null;
+  const editing = (await searchParams)?.edit === "1";
 
-  if (mine.kind === "application") {
-    const { application } = mine;
-    if (application.status === "APPROVED")
+  switch (application?.status) {
+    case "PENDING":
+      return <EmptyState level={1} label={t("pending.label")} title={t("pending.title")} description={t("pending.description")} />;
+    case "APPROVED":
       return (
         <EmptyState
           level={1}
           linkAs={Link}
           label={t("approved.label")}
-          title={t("approved.title", { name: application.name })}
-          description={t("approved.description")}
+          title={t("approved.title")}
+          description={t("approved.description", { name: application.name })}
           actions={[{ href: routes.seller, label: t("approved.action"), variant: "ink" }]}
         />
       );
-    return (
-      <EmptyState
-        level={1}
-        linkAs={Link}
-        label={t("pending.label")}
-        title={t("pending.title")}
-        description={t("pending.description", {
-          name: application.name,
-          district: application.district,
-          city: cityName(application.city),
-        })}
-      />
-    );
+    case "REFUSED":
+      return (
+        <EmptyState
+          level={1}
+          linkAs={Link}
+          label={t("refused.label")}
+          title={t("refused.title")}
+          description={application.reviewNote ?? undefined}
+          actions={[{ href: routes.help, label: t("refused.action"), variant: "ink" }]}
+        />
+      );
+    case "CHANGES_REQUESTED":
+      if (!editing)
+        return (
+          <EmptyState
+            level={1}
+            linkAs={Link}
+            label={t("changes.label")}
+            title={t("changes.title")}
+            description={application.reviewNote ?? undefined}
+            actions={[{ href: `${routes.sellOnboarding}?edit=1`, label: t("changes.action"), variant: "ink" }]}
+          />
+        );
+      break;
+    default:
+      break;
   }
 
+  const cityName = await cityNames();
   const verifiedPhone = await getMyVerifiedPhone(client);
   return (
-    <section aria-labelledby="onboarding-title" className="flex flex-col gap-6">
-      <div className="flex max-w-[560px] flex-col gap-3">
-        <h1 id="onboarding-title" className="font-serif text-4xl leading-none font-normal text-ink desktop:text-[56px]">
-          {t("title")}
-        </h1>
-        <p className="text-[15px] text-ink-2">{t("lead")}</p>
-      </div>
-      <ClientMessages segment="onboarding">
-        <ShopApplicationForm
-          cities={SHOP_RULES.cities.map((value) => ({ value, label: cityName(value) }))}
-          emailConfirmed={access.user.emailVerified}
-          verifiedPhone={verifiedPhone}
-        />
-      </ClientMessages>
-    </section>
+    <ClientMessages segment="onboarding">
+      <OnboardingFlow
+        accountName={access.user.name}
+        application={application}
+        cities={SHOP_RULES.cities.map((value) => ({ value, label: cityName(value) }))}
+        emailConfirmed={access.user.emailVerified}
+        verifiedPhone={verifiedPhone}
+      />
+    </ClientMessages>
   );
 }

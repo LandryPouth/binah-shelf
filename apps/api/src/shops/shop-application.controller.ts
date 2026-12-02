@@ -1,4 +1,13 @@
-import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Patch,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
@@ -18,11 +27,14 @@ import {
 import {
   CreateShopApplicationDto,
   ShopApplicationDto,
+  SubmitShopApplicationDto,
+  UpdateShopApplicationDto,
 } from './shop-application.dto.js';
 import { ShopApplicationService } from './shop-application.service.js';
 
 /**
- * « Ouvrir ma boutique » (story 03-01): any signed-in account, on its own application only.
+ * « Ouvrir ma boutique » (stories 03-01, 03-03): any signed-in account, on its own application
+ * only — no id in any route. A draft, saved at each step, then sent.
  * Not under `/v1/me*`, which belongs to identity's controllers.
  */
 @ApiTags('shops')
@@ -42,26 +54,67 @@ export class ShopApplicationController {
   @Post()
   @ApiCreatedResponse({
     type: ShopApplicationDto,
-    description: 'Sent: PENDING until an admin reviews it',
+    description: 'The draft (DRAFT), created at step 2’s first « Continuer »',
   })
   @ApiBadRequestResponse({
     type: ApiErrorDto,
     description:
-      'VALIDATION_FAILED; INVALID_SHOP_TEXT (a control or format character in name or district); INVALID_SHOP_NAME (no Latin letter or digit); INVALID_PHONE (Cameroon only)',
-  })
-  @ApiForbiddenResponse({
-    type: ApiErrorDto,
-    description: 'EMAIL_NOT_CONFIRMED',
+      'VALIDATION_FAILED; INVALID_SHOP_TEXT (a control or format character in a text); INVALID_SHOP_NAME (no Latin letter or digit)',
   })
   @ApiConflictResponse({
     type: ApiErrorDto,
-    description:
-      'APPLICATION_EXISTS: one shop per account; PHONE_NOT_VERIFIED: verify the number by WhatsApp code first; PHONE_IN_USE: an approved shop of another account has it',
+    description: 'APPLICATION_EXISTS: one shop per account',
   })
   create(
     @CurrentUser() user: SessionUser,
     @Body() dto: CreateShopApplicationDto,
   ): Promise<ShopApplicationDto> {
     return this.applications.create(user, dto);
+  }
+
+  @Patch()
+  @ApiOkResponse({
+    type: ShopApplicationDto,
+    description: 'Saved; only while DRAFT or CHANGES_REQUESTED',
+  })
+  @ApiBadRequestResponse({
+    type: ApiErrorDto,
+    description: 'VALIDATION_FAILED; INVALID_SHOP_TEXT; INVALID_SHOP_NAME',
+  })
+  @ApiNotFoundResponse({ type: ApiErrorDto, description: 'NO_APPLICATION' })
+  @ApiConflictResponse({
+    type: ApiErrorDto,
+    description: 'APPLICATION_LOCKED: sent, or reviewed',
+  })
+  update(
+    @CurrentUser() user: SessionUser,
+    @Body() dto: UpdateShopApplicationDto,
+  ): Promise<ShopApplicationDto> {
+    return this.applications.update(user, dto);
+  }
+
+  @Post('submit')
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({
+    type: ShopApplicationDto,
+    description: 'Sent: PENDING until an admin reviews it',
+  })
+  @ApiBadRequestResponse({
+    type: ApiErrorDto,
+    description:
+      'VALIDATION_FAILED; APPLICATION_INCOMPLETE (details name each missing field); INVALID_PHONE (Cameroon only)',
+  })
+  @ApiForbiddenResponse({ type: ApiErrorDto, description: 'EMAIL_NOT_CONFIRMED' })
+  @ApiNotFoundResponse({ type: ApiErrorDto, description: 'NO_APPLICATION' })
+  @ApiConflictResponse({
+    type: ApiErrorDto,
+    description:
+      'APPLICATION_LOCKED: already sent, or reviewed; PHONE_NOT_VERIFIED: verify the number by WhatsApp code first; PHONE_IN_USE: an approved shop of another account has it',
+  })
+  submit(
+    @CurrentUser() user: SessionUser,
+    @Body() dto: SubmitShopApplicationDto,
+  ): Promise<ShopApplicationDto> {
+    return this.applications.submit(user, dto);
   }
 }

@@ -1,4 +1,4 @@
-import { getFormatter } from "next-intl/server";
+import { getFormatter, getTranslations } from "next-intl/server";
 import { AccountView } from "@/components/account/my-account/account-view";
 import type { AccountDevice } from "@/components/account/my-account/types";
 import { SessionRefresh } from "@/components/auth/session-refresh";
@@ -32,6 +32,7 @@ export default async function AccountPage() {
   if (!me.data) throw new Error(`account: /v1/me answered ${me.response.status}`);
 
   const format = await getFormatter();
+  const onboarding = await getTranslations("onboarding");
   const now = new Date();
   // The device list failing leaves the rest of the page usable: its own error state.
   const devices: AccountDevice[] | null = sessions.data
@@ -62,6 +63,7 @@ export default async function AccountPage() {
           memberSince: format.dateTime(new Date(me.data.memberSince), { month: "long", year: "numeric", timeZone: TIME_ZONE }),
         }}
         devices={devices}
+        sellLabel={onboarding("entry")}
       />
     </ClientMessages>
   );
