@@ -38,6 +38,17 @@ Validation focus: the secret never in a response or a log; verification before a
 - The 10 MB limit is not a preset setting: enforced by reading the asset's `bytes` from Cloudinary on confirm (the response signature covers only `public_id` and `version`, so a client-sent `bytes` is not trusted).
 - Uploads are attached by id at listing create/edit, not keyed on a listing: the seller adds photos before the listing exists, without a draft first.
 - 04-02's e2e « a published copy is found by readers » used a used copy without photo: it is updated to attach one (the rule is new here, not a weakened expectation).
+- Research (04/12/2026, `ctx7` /websites/cloudinary, then checked on the account with two probe uploads into `binah-shelf/listings`, destroyed at once):
+  - Upload signature — https://cloudinary.com/documentation/signatures: « From your POST body, take every parameter except `file`, `cloud_name`, `resource_type`, and `api_key`, and include `timestamp` … sort alphabetically by parameter name, and join the pairs with `&`. Append your API secret … then hash. » The doc vector (`bfd09f95…`) is the unit test's.
+  - Response signature — https://cloudinary.com/documentation/response_signatures: « A string with the `public_id` and `version` parameters … `public_id=sample&version=1315060510abcd` ». The page prints `b4ad47fb…` as its SHA-1, which it is not (`912d90b6…`); the formula itself matched a real upload's `signature`. SHA-256 (64 hex) accepted too.
+  - Admin API `GET /v1_1/<cloud>/resources/image/upload/<public_id>` (basic auth) returns `bytes`, `format`, `width`, `height`, `asset_folder`, `version` (https://cloudinary.com/documentation/ts_how_can_i_get_the_size_or_dimensions_of_an_image_by_its_public_id; checked live). Upload API `POST /image/destroy` (signed) answers `ok`, then `not found` (both count as gone).
+  - `e_improve` is a standard effect (https://cloudinary.com/documentation/ts_why_is_my_image_blurry), `f_auto`, `q_auto`, `c_limit` standard transformations; background removal is the add-on and is not used. Delivery: `c_limit,h_1600,w_1600/e_improve/f_auto,q_auto`.
+- The preset has `use_asset_folder_as_public_id_prefix`: a signed `public_id` is prefixed by the asset folder (a probe with `binah-shelf/listings/x` became `binah-shelf/listings/binah-shelf/listings/x`). So the API signs `asset_folder=<CLOUDINARY_FOLDER>/listings` and a bare `public_id=<uuid>`; the stored id is `<CLOUDINARY_FOLDER>/listings/<uuid>`, which `confirm` verifies. A recreated preset (epic 12) must keep that option (`.env.example` says so).
+- `PhotoUpload.version` is `BIGINT` (Cloudinary's version is Unix seconds: an `INTEGER` overflows in 2038).
+- A ready upload is attachable within 23 h; the cleanup takes unattached uploads after 24 h: the hour between keeps a listing from taking an asset the cleanup is destroying.
+- Refused uploads (size, format, folder) and « Retirer » in the form destroy the asset then delete the row; a Cloudinary failure keeps the row (pending or ready, never attached) for the daily cleanup. Rows deleted this way no longer count in the 60-an-hour limit: a seller could loop « upload, remove », but every asset is destroyed, so the account does not fill (accepted).
+- Tests: the unit suite blanks the five variables; the e2e suite sets test-only values (never `.env`'s), and under `NODE_ENV=test` the real asset store's transport refuses every request; the photo e2e replaces `AssetStore` with an in-memory Cloudinary. `listings/public` exports `PhotoCleanup` for its e2e, as `identity/public` exports the session cleanup.
+- `GET /v1/seller/photo-uploads/availability` tells the form whether photos can be sent (read server-side by `/seller/books/new`). The page's photos: `BookPageDto.listing.photos` (the copy's `ListingPhoto` URLs in order, read through the seam `copyPhotos`); a copy with only `photoUrl` (the seed) shows that one.
 
 ## Test Plan
 
@@ -53,9 +64,9 @@ Validation focus: the secret never in a response or a log; verification before a
 | 2 | bad response signature | `apps/api/src/common/images/cloudinary-signer.spec.ts::rejects a forged response`; e2e `confirm refuses an unverified upload` |
 | 3 | size, format, folder | `apps/api/test/listing-photos.e2e-spec.ts::oversize, wrong format or folder is destroyed` |
 | 4 | cover required for used | `apps/api/test/listing-photos.e2e-spec.ts::used copy needs a photo, new does not` |
-| 5 | order on the book page | `apps/api/test/books.e2e-spec.ts::the copy's photos in order`; `cdt` |
+| 5 | order on the book page | `apps/api/test/listing-photos.e2e-spec.ts::the copy’s photos in order`; `apps/web/__tests__/book-page.test.tsx::the copy's photos in order…`; `cdt` (not run) |
 | 6 | attach rules | `apps/api/test/listing-photos.e2e-spec.ts::seven, foreign or pending uploads are refused` |
-| 7 | cleanup | `apps/api/src/listings/photo-cleanup.service.spec.ts::stale pending destroyed, attached kept, failure retried` |
+| 7 | cleanup | `apps/api/test/listing-photos.e2e-spec.ts::stale pending destroyed, attached kept, failure retried` (real database) |
 | 8 | not configured | `apps/api/test/listing-photos.e2e-spec.ts::503 without configuration`; `apps/api/src/common/images/images.config.spec.ts::production refuses to start` |
 | 9 | no network in tests | `apps/api/src/common/images/images.module.spec.ts::tests use the fake client` |
 

@@ -51,6 +51,8 @@ model Store {
   /// « Horaires » (story 03-07): one line, at most 120 characters (CHECK Store_hours_line).
   hours          String?
   changeRequests StoreChangeRequest[]
+  /// Its sellers' photo uploads (story 04-03).
+  photoUploads   PhotoUpload[]
 
   /// One approved shop per number (story 03-02): the last word at approval, and the PHONE_IN_USE lookup.
   @@unique([phone], map: "Store_phone_approved_key", where: raw("\"status\" = 'APPROVED'"))
@@ -223,6 +225,55 @@ enum ListingStatus {
   WITHDRAWN
 }
 
+/// A photo sent straight to Cloudinary (story 04-03): PENDING until the API checked Cloudinary's
+/// signed answer and its own report of the asset, READY then.
+enum PhotoUploadStatus {
+  PENDING
+  READY
+}
+
+/// One photo a seller sends to Cloudinary (story 04-03, signed direct upload). The API chooses
+/// `publicId` and signs it; the browser posts the file to Cloudinary, then confirms. Size, format
+/// and dimensions are Cloudinary's report, never the client's. Pending for 24 h, or ready and never
+/// attached for 24 h: destroyed by the daily cleanup (photo-cleanup.service.ts).
+model PhotoUpload {
+  id        String            @id @default(uuid()) @db.Uuid
+  storeId   String            @db.Uuid
+  store     Store             @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  /// The full public id at Cloudinary (`<CLOUDINARY_FOLDER>/listings/<uuid>`).
+  publicId  String            @unique
+  status    PhotoUploadStatus @default(PENDING)
+  /// Cloudinary's report on confirm (CHECK PhotoUpload_ready_reported).
+  bytes     Int?
+  format    String?
+  width     Int?
+  height    Int?
+  /// Cloudinary's version (Unix seconds of the upload; bigint, past 2038).
+  version   BigInt?
+  createdAt DateTime          @default(now())
+  readyAt   DateTime?
+  /// The listing it shows, once attached (one listing at most).
+  listingPhoto ListingPhoto?
+
+  @@index([storeId, createdAt])
+  @@index([status, createdAt])
+}
+
+/// A copy's photo at its place (story 04-03): 0 is the main one, at most 6 (CHECK ListingPhoto_position_range).
+model ListingPhoto {
+  id        String      @id @default(uuid()) @db.Uuid
+  listingId String      @db.Uuid
+  listing   Listing     @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  uploadId  String      @unique @db.Uuid
+  upload    PhotoUpload @relation(fields: [uploadId], references: [id], onDelete: Restrict)
+  position  Int
+  /// The delivery URL the API built (CHECK ListingPhoto_url_allowed, the shape of Listing_photoUrl_allowed).
+  url       String
+  createdAt DateTime    @default(now())
+
+  @@unique([listingId, position])
+}
+
 /// The five conditions of the technical brief §5.4 (story 06-02; epic 01's FAIR became ACCEPTABLE).
 enum BookCondition {
   NEW
@@ -260,6 +311,8 @@ model Listing {
   updatedAt DateTime      @updatedAt
   /// The readers keeping this copy (story 06-06); deleted with it.
   keptBy    ShelfItem[]
+  /// Its photos in order (story 04-03); the first is `photoUrl`. Deleted with it.
+  photos    ListingPhoto[]
 
   @@index([bookId])
   @@index([editionId])

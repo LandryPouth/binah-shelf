@@ -67,7 +67,7 @@ const seeded: BookPageData = {
     priceXaf: 7500,
     condition: "NEW",
     quantity: 3,
-    photoUrl: null,
+    photoUrl: null, photos: [],
   },
   lastCopy: false,
   sameRayon: [],
@@ -324,6 +324,38 @@ describe("/books/[slug]", () => {
 
     ({ drawer } = await open(/Résumé/, "Résumé"));
     expect(within(drawer).getByText(seeded.summary!)).toBeInTheDocument();
+  });
+
+  it("the copy's photos in order: the cover as main image, « L’exemplaire » shows them all (story 04-03)", async () => {
+    const photo = (name: string) => `https://res.cloudinary.com/binah/image/upload/c_limit,h_1600,w_1600/e_improve/f_auto,q_auto/v1/binah-shelf/listings/${name}`;
+    const photos = [photo("couverture"), photo("dos"), photo("defaut")];
+    const used: BookPageData = { ...seeded, listing: { ...seeded.listing!, condition: "GOOD", photoUrl: photos[0]!, photos } };
+    const view = await renderPage(used);
+    const stand = document.querySelector("[data-slot=book-stand]")! as HTMLElement;
+    expect(within(stand).getByRole("img", { name: "Photo de l'exemplaire, publiée par Page 237" })).toHaveAttribute("src", photos[0]);
+    expect(within(stand).getByText("1/3")).toBeInTheDocument();
+    // The computer: the row of photos, in order; one shown large on a tap.
+    const tabs = screen.getAllByRole("tab");
+    expect(tabs.map((tab) => tab.querySelector("img")!.getAttribute("src"))).toEqual(photos);
+    expect(tabs[0]).toHaveAttribute("aria-selected", "true");
+    await userEvent.click(screen.getByRole("tab", { name: "Voir la photo 3 sur 3" }));
+    expect(within(stand).getByRole("img", { name: /Photo de l'exemplaire/ })).toHaveAttribute("src", photos[2]);
+    expect(within(stand).getByText("3/3")).toBeInTheDocument();
+    view.unmount();
+    // The phone: « L’exemplaire » lists them in order.
+    await renderPage(used);
+    const rows = document.querySelector("[data-slot=book-rows]")! as HTMLElement;
+    await userEvent.click(within(rows).getByRole("button", { name: /L’exemplaire/ }));
+    const drawer = await screen.findByRole("dialog", { name: "L’exemplaire" });
+    const list = within(drawer).getByRole("list", { name: "Photos de l'exemplaire" });
+    expect(within(list).getAllByRole("img").map((img) => img.getAttribute("src"))).toEqual(photos);
+  });
+
+  it("a copy without photo: its generated cover, no row of photos", async () => {
+    await renderPage(seeded);
+    expect(document.querySelector("[data-slot=book-stand] [data-cover=generated]")).not.toBeNull();
+    expect(screen.queryAllByRole("tab")).toEqual([]);
+    expect(document.querySelector("[data-slot=photo-count]")).toBeNull();
   });
 
   it("the desktop shows the same content on the page", async () => {

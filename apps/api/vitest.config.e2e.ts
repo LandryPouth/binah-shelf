@@ -36,8 +36,14 @@ export default defineConfig({
       WHATSAPP_VERIFY_TOKEN: '',
       // Test-only pepper for the phone codes' hashes (never a real one).
       PHONE_CODE_PEPPER: 'test-only-phone-code-pepper-of-32-chars-or-more',
-      // The platform's Cloudinary cloud, as the photo allow-list reads it (never a real account's name).
+      // The platform's Cloudinary cloud, as the photo allow-list reads it (never a real account's name),
+      // and test-only values for the rest (story 04-03): never the keys of apps/api/.env. Under
+      // NODE_ENV=test the real asset store has no network; photo tests replace it with a fake.
       CLOUDINARY_CLOUD_NAME: 'binah-test',
+      CLOUDINARY_API_KEY: 'test-only-key',
+      CLOUDINARY_API_SECRET: 'test-only-cloudinary-secret',
+      CLOUDINARY_LISTING_PRESET: 'binah_test_listings',
+      CLOUDINARY_FOLDER: 'binah-test',
     },
     fileParallelism: false,
     // Real database and scrypt hashing: 5 s is too short when two stories run their

@@ -1,6 +1,5 @@
 import type { BookPage as BookPageData } from "@binah/openapi-client";
 import { formatXaf } from "@binah/shared";
-import { BookCover } from "@binah/ui/components/book-cover";
 import { GlassBar } from "@binah/ui/components/glass-bar";
 import { Rail, RailItem } from "@binah/ui/components/rail";
 import { focusRing } from "@binah/ui/lib/focus";
@@ -19,6 +18,7 @@ import { storeHref } from "@/lib/stores";
 import { getSessionUser } from "@/lib/session";
 import { readKept } from "@/lib/shelf";
 import { BookSheets } from "./book-sheets";
+import { CopyPhotoList, CopyStand } from "./copy-photos";
 import { BookDetailsList, ConditionMeaning, ConditionTag, useLanguageName } from "./copy-details";
 import { EditionLabel } from "@/components/catalog/edition-label";
 import { LastCopyLine, OtherCopies, SoldOutLine, useWhere } from "./other-copies";
@@ -58,23 +58,21 @@ function BookView({ book, heart }: { book: BookPageData; heart: HeartState }) {
   const languageName = useLanguageName();
   const where = useWhere();
   const { listing } = book;
+  // The copy's photos (story 04-03); a copy listed before them may still carry its one photo.
+  const photos = listing ? (listing.photos?.length ? listing.photos : listing.photoUrl ? [listing.photoUrl] : []) : [];
+  const photoAlt = listing ? t("photoAlt", { shop: listing.store.name }) : "";
   const rayonHref = searchAddressHref({ ...NO_SEARCH_FILTERS, q: null, rayon: book.rayon });
   return (
     <article data-slot="book-page" className="pb-24 desktop:pb-0">
       {listing ? <Breadcrumb book={book} shop={listing.store} rayonHref={rayonHref} /> : null}
       <div className="desktop:mt-7 desktop:grid desktop:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] desktop:items-start desktop:gap-16">
         <div className="desktop:sticky desktop:top-24">
-          <div data-slot="book-stand" className="relative flex aspect-[5/4] items-center justify-center overflow-hidden rounded-tile bg-mist desktop:aspect-[3/4] desktop:rounded-sheet">
+          {/* The copy's photos in order, the main one first (story 04-03); none: the generated cover. */}
+          <CopyStand title={book.title} author={book.author} photos={photos} alt={photoAlt}>
             {/* Phone (board Livre-mobile): the heart on the cover's top-right corner. */}
             {listing ? <BookHeart listingId={listing.id} state={heart} className="absolute top-3 right-3 z-10 desktop:hidden" /> : null}
-            <BookCover
-              title={book.title}
-              author={book.author}
-              photo={listing?.photoUrl ? { src: listing.photoUrl, alt: t("photoAlt", { shop: listing.store.name }) } : undefined}
-              className="w-[40%] desktop:w-[58%]"
-            />
-          </div>
-          {listing?.photoUrl ? <p className="mt-3.5 text-[12.5px] text-muted">{t("photosBy", { shop: listing.store.name })}</p> : null}
+          </CopyStand>
+          {photos.length ? <p className="mt-3.5 text-[12.5px] text-muted">{t("photosBy", { shop: listing!.store.name })}</p> : null}
         </div>
 
         <div className="mt-6 desktop:mt-0">
@@ -131,7 +129,12 @@ function BookView({ book, heart }: { book: BookPageData; heart: HeartState }) {
                     value: t(`conditions.${listing.condition}`),
                     title: t("rows.copy"),
                     description: t(`conditionText.${listing.condition}`),
-                    children: <BookDetailsList book={book} layout="list" />,
+                    children: (
+                      <>
+                        <CopyPhotoList photos={photos} alt={photoAlt} />
+                        <BookDetailsList book={book} layout="list" />
+                      </>
+                    ),
                     action: { label: t("sheets.understood") },
                   },
                   {

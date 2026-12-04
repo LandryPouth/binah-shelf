@@ -28,3 +28,20 @@ export const LISTING_TEXT_FORBIDDEN = SHOP_TEXT_FORBIDDEN;
 
 /** Trimmed, inner spaces collapsed, as the API stores it. */
 export const tidyListingText = (value: string) => value.trim().replace(/\s+/g, ' ');
+
+/**
+ * A copy's photos (story 04-03, decided by the human on 02/12/2026): 1 to 6, ordered, the first is
+ * the main one; at least one to publish a used copy (any condition but `NEW`). The API enforces
+ * them (`apps/api/src/listings/listing-rules.ts`; Cloudinary's own report decides size and format).
+ */
+export const PHOTO_RULES = {
+  max: 6,
+  /** 10 MB. */
+  maxBytes: 10 * 1024 * 1024,
+  /** Cloudinary's formats of an accepted photo. */
+  formats: ['jpg', 'jpeg', 'png', 'webp', 'heic'],
+  /** What the file picker offers, and the client's type check (HEIC may come as `image/heif`, or with no type). */
+  mimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'],
+  /** The condition that publishes without a photo. */
+  optionalFor: 'NEW',
+} as const;

@@ -63,3 +63,7 @@ export type SellerListing = components['schemas']['SellerListingDto'];
 export type CreateListing = components['schemas']['CreateListingDto'];
 export type SellerEdition = components['schemas']['SellerEditionDto'];
 export type ListingShop = components['schemas']['ListingShopDto'];
+/** A copy's photos (story 04-03): the signed upload, a ready photo, whether photos can be sent. */
+export type PhotoUploadTicket = components['schemas']['PhotoUploadTicketDto'];
+export type PhotoUpload = components['schemas']['PhotoUploadDto'];
+export type PhotoUploadsAvailability = components['schemas']['PhotoUploadsAvailabilityDto'];

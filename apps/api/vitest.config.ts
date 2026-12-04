@@ -26,6 +26,12 @@ export default defineConfig({
       WHATSAPP_TEMPLATE_NAME: '',
       // Test-only pepper for the phone codes' hashes (never a real one).
       PHONE_CODE_PEPPER: 'test-only-phone-code-pepper-of-32-chars-or-more',
+      // Never Cloudinary from a test, even with its variables in apps/api/.env (story 04-03).
+      CLOUDINARY_CLOUD_NAME: '',
+      CLOUDINARY_API_KEY: '',
+      CLOUDINARY_API_SECRET: '',
+      CLOUDINARY_LISTING_PRESET: '',
+      CLOUDINARY_FOLDER: '',
     },
   },
 });

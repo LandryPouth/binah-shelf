@@ -1,9 +1,12 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { editionOfWork, readSearchQuery, SellerEditionsService, type SellerEditionDto } from '../catalog/public/index.js';
 import { ApiError } from '../common/errors/api-error.js';
+import { ImageHost } from '../common/images/image-host.js';
 import type { SessionUser } from '../identity/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ownApprovedShop, type OwnApprovedShop } from '../shops/public/index.js';
+import { attachablePhotos, photoRequired } from './listing-photos.js';
+import { PHOTO_OPTIONAL_FOR } from './listing-rules.js';
 import type { CreateListingDto, SellerListingDto } from './seller-listings.dto.js';
 
 const editionNotFound = () => new ApiError(HttpStatus.NOT_FOUND, 'EDITION_NOT_FOUND', 'Ce livre est introuvable dans le catalogue.');
@@ -19,6 +22,7 @@ export class SellerListingsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly editions: SellerEditionsService,
+    private readonly images: ImageHost,
   ) {}
 
   /** The caller's approved shop, or 403 `SHOP_NOT_APPROVED`. */
@@ -38,12 +42,16 @@ export class SellerListingsService {
    * One copy of `dto.editionId` in the caller's approved shop: PUBLISHED now, or a DRAFT. The
    * shop's approval is read in the same transaction as the write (`FOR SHARE`), so a shop losing
    * it meanwhile adds nothing. Not idempotent: a double tap is two copies (recorded risk).
+   * Its photos (story 04-03) are the shop's ready uploads in the order given, written in the same
+   * transaction; the first is `photoUrl`. A used copy is published only with one (`PHOTO_REQUIRED`).
    */
   create(user: SessionUser, dto: CreateListingDto): Promise<SellerListingDto> {
     return this.prisma.$transaction(async (tx) => {
       const shop = await ownApprovedShop(tx, user.id);
       const edition = await editionOfWork(tx, dto.editionId);
       if (!edition) throw editionNotFound();
+      const photos = await attachablePhotos(tx, this.images, shop.id, dto.photoUploadIds ?? []);
+      if (dto.publish && dto.condition !== PHOTO_OPTIONAL_FOR && photos.length === 0) throw photoRequired();
       const listing = await tx.listing.create({
         data: {
           storeId: shop.id,
@@ -56,8 +64,13 @@ export class SellerListingsService {
           sellerRef: dto.sellerRef ?? null,
           status: dto.publish ? 'PUBLISHED' : 'DRAFT',
           publishedAt: dto.publish ? new Date() : null,
+          photoUrl: photos[0]?.url ?? null,
         },
       });
+      if (photos.length)
+        await tx.listingPhoto.createMany({
+          data: photos.map((photo, position) => ({ listingId: listing.id, uploadId: photo.uploadId, position, url: photo.url })),
+        });
       return {
         id: listing.id,
         status: listing.status,
@@ -69,6 +82,7 @@ export class SellerListingsService {
         publishedAt: listing.publishedAt?.toISOString() ?? null,
         createdAt: listing.createdAt.toISOString(),
         book: { slug: edition.bookSlug, title: edition.title },
+        photos: photos.map((photo) => photo.url),
       };
     });
   }

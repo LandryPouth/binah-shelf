@@ -200,6 +200,22 @@ module.exports = {
       from: { path: '^apps/api/src/common/phone-messages/' },
       to: { path: '^apps/api/src/', pathNot: '^apps/api/src/(common|generated)/' },
     },
+    {
+      name: 'images-via-listings-only',
+      comment: 'Epic 04 (story 04-03) : seul listings parle à Cloudinary (common/images détient le secret) ; son e2e remplace le client réseau par un faux.',
+      severity: 'error',
+      from: {
+        path: '^apps/api/(src|test)/',
+        pathNot: '^apps/api/(src/(listings|common/images)/|test/listing-photos\\.e2e-spec\\.ts$)',
+      },
+      to: { path: '^apps/api/src/common/images/' },
+    },
+    {
+      name: 'images-no-domain',
+      severity: 'error',
+      from: { path: '^apps/api/src/common/images/' },
+      to: { path: '^apps/api/src/', pathNot: '^apps/api/src/(common|generated)/' },
+    },
     { name: 'no-circular', severity: 'error', from: {}, to: { circular: true } },
   ],
   options: {

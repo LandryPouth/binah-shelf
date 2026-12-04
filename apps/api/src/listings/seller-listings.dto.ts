@@ -1,11 +1,13 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsEnum, IsInt, IsUUID, Max, Min, ValidateIf } from 'class-validator';
+import { ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsEnum, IsInt, IsUUID, Max, Min, ValidateIf } from 'class-validator';
 import { BookCondition, ListingStatus } from '../generated/prisma/enums.js';
 import {
   DEFECTS_REQUIRED_FOR,
   DESCRIPTION_MAX,
   ListingText,
+  PHOTO_OPTIONAL_FOR,
+  PHOTOS_MAX,
   PRICE_MAX_XAF,
   PRICE_MIN_XAF,
   QUANTITY_MAX,
@@ -58,6 +60,20 @@ export class CreateListingDto {
   @ListingText(SELLER_REF_MAX)
   sellerRef?: string;
 
+  @ApiProperty({
+    required: false,
+    type: [String],
+    format: 'uuid',
+    maxItems: PHOTOS_MAX,
+    description: `The copy's photos in order, the first the main one (story 04-03): ready uploads of the caller's shop (\`POST /v1/seller/photo-uploads\`), on no other listing. At least one to publish, unless the condition is ${PHOTO_OPTIONAL_FOR}`,
+  })
+  @ValidateIf((_: CreateListingDto, value: unknown) => value !== undefined)
+  @IsArray()
+  @ArrayMaxSize(PHOTOS_MAX)
+  @ArrayUnique()
+  @IsUUID('all', { each: true })
+  photoUploadIds?: string[];
+
   @ApiProperty({ description: 'true: PUBLISHED now; false: DRAFT (« Garder en brouillon »)' })
   @IsBoolean()
   publish: boolean;
@@ -80,6 +96,7 @@ export class SellerListingDto {
   @ApiProperty({ type: String, format: 'date-time', nullable: true, description: 'null for a draft' }) publishedAt: string | null;
   @ApiProperty({ type: String, format: 'date-time' }) createdAt: string;
   @ApiProperty({ type: SellerListingBookDto, description: 'The work, for the link to its page' }) book: SellerListingBookDto;
+  @ApiProperty({ type: [String], description: 'Its photos’ delivery URLs in order, the first the main one (story 04-03)' }) photos: string[];
 }
 
 /** The caller's approved shop, as the form's preview names it. */
