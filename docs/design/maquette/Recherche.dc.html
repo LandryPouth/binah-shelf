@@ -74,6 +74,11 @@ a{color:#11151B}a:hover{color:#1A4F86}
 .pf label i{font:400 13px var(--sans);font-style:normal;color:var(--muted);margin-left:4px}
 .res{padding:8px 0 60px 36px;min-width:0}
 .bs{font-size:12.5px;color:#343B46;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Recherche par ISBN (04-01, décidé le 02/12) : l'édition cherchée d'abord, puis les autres éditions de l'œuvre. */
+.be{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.oth{grid-column:1/-1;padding-top:16px}
+.oth .none{font-size:15px;color:var(--ink-2);margin-bottom:24px}
+.oth p.d{font-size:14px;color:var(--muted);margin-top:6px}
 </style>
 </helmet>
 <div class="k">
@@ -106,8 +111,8 @@ a{color:#11151B}a:hover{color:#1A4F86}
     </div>
     <div class="rmain">
       <div class="rtitle">
-        <h1>Résultats pour <em>« Oyono »</em></h1>
-        <p class="rcount"><strong>9 livres</strong> · 12 exemplaires dans 7 boutiques</p>
+        <h1>Résultats pour <em>« {{ q }} »</em></h1>
+        <p class="rcount"><strong>{{ nBooks }}</strong> · {{ nCopies }}</p>
         <div class="sortb">
           <button type="button" aria-expanded="{{ sortExpanded }}" onClick="{{ toggleSort }}">Trier : {{ sortName }} <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
           <sc-if value="{{ sortOpen }}" hint-placeholder-val="{{ false }}">
@@ -160,6 +165,14 @@ a{color:#11151B}a:hover{color:#1A4F86}
   <section class="res">
     <div class="g4" style="margin-top: 14px">
       <sc-for list="{{ books }}" as="b" hint-placeholder-count="9">
+        <sc-if value="{{ b.head }}" hint-placeholder-val="{{ false }}">
+          <div class="oth">
+            <sc-if value="{{ b.none }}" hint-placeholder-val="{{ false }}"><p class="none">Aucun exemplaire de cette édition n'est en stock pour l'instant.</p></sc-if>
+            <h2 class="h3">Autres éditions de ce livre</h2>
+            <p class="d">Le même livre chez un autre éditeur, dans un autre format ou une autre année.</p>
+          </div>
+        </sc-if>
+        <sc-if value="{{ b.card }}" hint-placeholder-val="{{ true }}">
         <a class="booklink" href="Livre.dc.html">
           <div class="stand">
             <div class="amb" style="background: {{ b.amb }}"></div>
@@ -178,9 +191,11 @@ a{color:#11151B}a:hover{color:#1A4F86}
             <div class="bt">{{ b.title }}</div>
             <div class="ba">{{ b.author }}</div>
             <div class="bs">{{ b.shop }} · {{ b.district }}</div>
+            <sc-if value="{{ b.edition }}" hint-placeholder-val="{{ false }}"><div class="be">{{ b.edition }}</div></sc-if>
             <div class="bp" style="justify-content: flex-start; gap: 10px"><span class="price">{{ b.price }} F</span><sc-if value="{{ b.isNew }}" hint-placeholder-val="{{ true }}"><span class="cond new">Neuf</span></sc-if></div>
           </div>
         </a>
+        </sc-if>
       </sc-for>
     </div>
 
@@ -197,13 +212,14 @@ a{color:#11151B}a:hover{color:#1A4F86}
 <dc-import name="Tabbar" active="chercher" hint-size="100%,92px"></dc-import>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"filtres":{"editor":"enum","options":["deux","beaucoup"],"default":"deux"},"$preview":{"width":1440,"height":1900}}'>
+<script type="text/x-dc" data-dc-script data-props='{"filtres":{"editor":"enum","options":["deux","beaucoup"],"default":"deux"},"cas":{"editor":"enum","options":["texte","isbn","isbn-sans-edition"],"default":"texte"},"$preview":{"width":1440,"height":1900}}'>
 class Component extends DCLogic {
   constructor(props) {
     super(props);
     var many = (props && props.filtres) === 'beaucoup';
+    var isbn = ((props && props.cas) || 'texte') !== 'texte';
     this.state = {
-      conds: many ? { NEW: true, LIKE_NEW: true, VERY_GOOD: true, GOOD: true, ACCEPTABLE: true } : { NEW: true, GOOD: true },
+      conds: isbn ? {} : many ? { NEW: true, LIKE_NEW: true, VERY_GOOD: true, GOOD: true, ACCEPTABLE: true } : { NEW: true, GOOD: true },
       price: many ? [2500, 6000] : null,
       language: many ? 'fr' : null, city: many ? 'YAOUNDE' : null, store: null,
       rayon: null, sort: 'relevance', moreOpen: false, sortOpen: false, more: {}, scrolled: false
@@ -228,6 +244,14 @@ class Component extends DCLogic {
       { key: 'store', t: 'Boutique', opts: [['page-237', 'Page 237', 3], ['essos', 'Les Bouquins d’Essos', 2], ['mokolo', 'Kiosque Mokolo', 2], ['petite-bib', 'La Petite Bibliothèque', 2], ['feuillets', 'Feuillets', 1], ['akwa', 'Le Comptoir d’Akwa', 1], ['wouri', 'Rive du Wouri', 1]] }
     ];
     var SHORT = 5;
+    // Recherche par ISBN : un seul livre, ses exemplaires en stock (les comptes des filtres et des rayons suivent).
+    var cas = this.props.cas ?? 'texte', ISBN = cas !== 'texte', OWN = cas === 'isbn';
+    if (ISBN) {
+      var CN = OWN ? { NEW: 2, VERY_GOOD: 1, GOOD: 1 } : { NEW: 1, VERY_GOOD: 1 };
+      var FN = OWN ? { fr: 4, YAOUNDE: 4, 'page-237': 1, essos: 1, mokolo: 1, 'petite-bib': 1 } : { fr: 2, YAOUNDE: 2, essos: 1, 'petite-bib': 1 };
+      CONDS = CONDS.map(function (c) { return [c[0], c[1], CN[c[0]] || 0]; });
+      FAM.forEach(function (g) { g.opts = g.opts.map(function (o) { return [o[0], o[1], FN[o[0]] || 0]; }); });
+    }
 
     // Les filtres actifs, dans l'ordre des familles.
     var active = [];
@@ -245,20 +269,35 @@ class Component extends DCLogic {
     var none = { conds: {}, price: null, language: null, city: null, store: null, moreOpen: false };
 
     var SORTS = [['relevance', 'pertinence'], ['price-asc', 'prix croissant'], ['price-desc', 'prix décroissant'], ['newest', 'nouveautés']];
-    var RAY = [['ROMANS', 'Romans', 9], ['SCOLAIRE', 'Scolaire', 2], ['ESSAIS', 'Essais', 1], ['JEUNESSE', 'Jeunesse', 0], ['BUSINESS', 'Business', 0], ['BD_MANGAS', 'BD & mangas', 0], ['RELIGION', 'Religion', 0]];
+    var RAY = [['ROMANS', 'Romans', ISBN ? (OWN ? 4 : 2) : 9], ['SCOLAIRE', 'Scolaire', ISBN ? 0 : 2], ['ESSAIS', 'Essais', ISBN ? 0 : 1], ['JEUNESSE', 'Jeunesse', 0], ['BUSINESS', 'Business', 0], ['BD_MANGAS', 'BD & mangas', 0], ['RELIGION', 'Religion', 0]];
 
     var WOOD = 'repeating-linear-gradient(94deg, rgb(0 0 0 / .07) 0 2px, transparent 2px 13px), linear-gradient(165deg, #8796AD, #56637A 55%, #3B4656)';
     var DARK = 'radial-gradient(110% 80% at 30% 15%, #4B5563, #1F2630 58%, #0D1117)';
     var TILE = 'linear-gradient(90deg, rgb(0 0 0 / .06) 1px, transparent 1px) 0 0 / 44px 44px, linear-gradient(rgb(0 0 0 / .06) 1px, transparent 1px) 0 0 / 44px 44px, #E7E1D7';
     var SHEET = 'linear-gradient(170deg, #F4F6F8, #DCE1E7)';
     var C = function (title, author, color, fg, motif, mc, price, shop, district) {
-      return { title: title, author: author, kind: 'p-cover', color: color, fg: fg, motif: motif, mc: mc, bg: 'transparent', amb: color, price: price, shop: shop, district: district, used: false, isNew: true };
+      return { title: title, author: author, kind: 'p-cover', color: color, fg: fg, motif: motif, mc: mc, bg: 'transparent', amb: color, price: price, shop: shop, district: district, used: false, isNew: true, card: true, head: false, edition: '' };
     };
     var P = function (title, author, kind, bg, color, fg, motif, mc, price, shop, district) {
-      return { title: title, author: author, kind: kind, color: color, fg: fg, motif: motif, mc: mc, bg: bg, amb: bg, price: price, shop: shop, district: district, used: true, isNew: false };
+      return { title: title, author: author, kind: kind, color: color, fg: fg, motif: motif, mc: mc, bg: bg, amb: bg, price: price, shop: shop, district: district, used: true, isNew: false, card: true, head: false, edition: '' };
     };
+    // Un exemplaire d'une autre édition de l'œuvre : une ligne de plus sous la boutique.
+    var E = function (b, edition) { return Object.assign(b, { edition: edition }); };
+    var HEAD = { head: true, card: false, none: !OWN };
+    var Q = ISBN ? '9782000000002' : 'Oyono';
+    var BOY_OWN = [
+      P('Une vie de boy', 'Ferdinand Oyono', 'p-dark', DARK, '#E6B84A', '#11151B', 'm-arch', '#11151B', '3 000', 'Kiosque Mokolo', 'Mokolo'),
+      C('Une vie de boy', 'Ferdinand Oyono', '#F09BBE', '#11151B', 'm-sun', '#123A66', '4 500', 'Page 237', 'Bastos')
+    ];
+    var BOY_OTHER = [
+      E(P('Une vie de boy', 'Ferdinand Oyono', 'p-land', WOOD, '#C9D4E4', '#11151B', 'm-frame', '#22305C', '2 800', 'Les Bouquins d’Essos', 'Essos'), 'Julliard · broché · 1956'),
+      E(C('Une vie de boy', 'Ferdinand Oyono', '#A9CBEE', '#11151B', 'm-sun', '#F7F8FA', '3 500', 'La Petite Bibliothèque', 'Biyem-Assi'), 'Pocket · poche · 2006')
+    ];
     return {
       bandCls: st.scrolled ? 'glass-bar' : '',
+      q: Q,
+      nBooks: ISBN ? '1 livre' : '9 livres',
+      nCopies: ISBN ? (OWN ? '4 exemplaires dans 4 boutiques' : '2 exemplaires dans 2 boutiques') : '12 exemplaires dans 7 boutiques',
       active: active, shown: active.slice(0, fit), nActive: active.length, hasActive: active.length > 0,
       hasMore: hidden > 0, nHidden: hidden,
       moreLabel: hidden + (hidden > 1 ? ' autres filtres actifs' : ' autre filtre actif'),
@@ -300,7 +339,7 @@ class Component extends DCLogic {
           })
         };
       }),
-      books: [
+      books: ISBN ? (OWN ? BOY_OWN : []).concat([HEAD], BOY_OTHER) : [
         C('Oyono, une lecture', 'Collectif', '#BCD0A4', '#11151B', 'm-frame', 'rgb(255 255 255 / .5)', '7 000', 'Page 237', 'Bastos'),
         P('Trois prétendants… un mari', 'Guillaume Oyônô Mbia', 'p-land', TILE, '#E3E8EE', '#11151B', 'm-stripes', 'rgb(17 21 27 / .12)', '2 500', 'La Petite Bibliothèque', 'Biyem-Assi'),
         P('Chemin d’Europe', 'Ferdinand Oyono', 'p-land', WOOD, '#C9D4E4', '#11151B', 'm-frame', '#22305C', '2 800', 'Les Bouquins d’Essos', 'Essos'),

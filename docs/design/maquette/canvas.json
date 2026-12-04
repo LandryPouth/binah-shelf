@@ -1,1141 +1,1264 @@
 {
- "v": 3,
- "createdOnFiles": {
-  "v": 1,
-  "at": "2026-11-27T10:00:00Z"
- },
- "title": "Binah Shelf — maquette globale",
- "launch": {
-  "view": "canvas",
-  "page": "lecteur"
- },
- "pages": [
-  {
-   "id": "lecteur",
-   "name": "1 · Découvrir"
-  },
-  {
-   "id": "mobile",
-   "name": "1b · Mobile — drawers & modales"
-  },
-  {
-   "id": "acheter",
-   "name": "2 · Acheter & suivre"
-  },
-  {
-   "id": "compte",
-   "name": "3 · Compte & aide"
-  },
-  {
-   "id": "phase2",
-   "name": "4 · Phase 2"
-  },
-  {
-   "id": "vendeur",
-   "name": "5 · Espace vendeur"
-  },
-  {
-   "id": "admin",
-   "name": "6 · Admin & support"
-  },
-  {
-   "id": "identite",
-   "name": "7 · Identité, logo & composants"
-  }
- ],
- "boards": {
-  "Main.dc.html": {
-   "x": 0,
-   "y": 0,
-   "w": 1440,
-   "h": 4300,
-   "title": "Accueil — desktop",
-   "page": "lecteur",
-   "expand": "fill",
-   "is_interactive": true
-  },
-  "Accueil-mobile.dc.html": {
-   "x": 1520,
-   "y": 0,
-   "w": 390,
-   "h": 5200,
-   "title": "Accueil — mobile",
-   "page": "lecteur",
-   "is_interactive": true
-  },
-  "Recherche.dc.html": {
-   "expand": "fill",
-   "h": 1900,
-   "page": "lecteur",
-   "title": "Recherche — desktop (colonne de filtres)",
-   "w": 1440,
-   "x": 2070,
-   "y": 0,
-   "is_interactive": true
-  },
-  "Recherche-mobile.dc.html": {
-   "h": 1300,
-   "is_interactive": true,
-   "page": "lecteur",
-   "title": "Recherche — mobile (pilule « Filtres »)",
-   "w": 390,
-   "x": 3590,
-   "y": 0
-  },
-  "Livre.dc.html": {
-   "x": 4140,
-   "y": 0,
-   "w": 1440,
-   "h": 2200,
-   "title": "Fiche livre — desktop",
-   "page": "lecteur",
-   "expand": "fill",
-   "is_interactive": true
-  },
-  "Livre-mobile.dc.html": {
-   "h": 1400,
-   "is_interactive": true,
-   "page": "lecteur",
-   "title": "Fiche livre — mobile (lignes → drawers)",
-   "w": 390,
-   "x": 5660,
-   "y": 0
-  },
-  "Libraires.dc.html": {
-   "x": 0,
-   "y": 5620,
-   "w": 1440,
-   "h": 1700,
-   "title": "Les libraires — desktop",
-   "page": "lecteur",
-   "expand": "fill"
-  },
-  "Libraires-mobile.dc.html": {
-   "x": 1520,
-   "y": 5620,
-   "w": 390,
-   "h": 3000,
-   "title": "Les libraires — mobile",
-   "page": "lecteur"
-  },
-  "Boutique.dc.html": {
-   "x": 2070,
-   "y": 5620,
-   "w": 1440,
-   "h": 2300,
-   "title": "Page d'un libraire — desktop",
-   "page": "lecteur",
-   "expand": "fill"
-  },
-  "Boutique-mobile.dc.html": {
-   "x": 3590,
-   "y": 5620,
-   "w": 390,
-   "h": 3800,
-   "title": "Page d'un libraire — mobile",
-   "page": "lecteur"
-  },
-  "Favoris.dc.html": {
-   "x": 4140,
-   "y": 5620,
-   "w": 1440,
-   "h": 1400,
-   "title": "Mon étagère (favoris) — desktop",
-   "page": "lecteur",
-   "expand": "fill"
-  },
-  "Favoris-mobile.dc.html": {
-   "x": 5660,
-   "y": 5620,
-   "w": 390,
-   "h": 2200,
-   "title": "Mon étagère — mobile",
-   "page": "lecteur"
-  },
-  "Demande.dc.html": {
-   "x": 0,
-   "y": 9840,
-   "w": 1440,
-   "h": 1800,
-   "title": "On cherche — demander un livre — desktop",
-   "page": "lecteur",
-   "expand": "fill",
-   "is_interactive": true
-  },
-  "Demande-mobile.dc.html": {
-   "x": 1520,
-   "y": 9840,
-   "w": 390,
-   "h": 3300,
-   "title": "On cherche — mobile",
-   "page": "lecteur",
-   "is_interactive": true
-  },
-  "Panier.dc.html": {
-   "x": 0,
-   "y": 0,
-   "w": 1440,
-   "h": 1300,
-   "title": "Panier — desktop",
-   "page": "acheter",
-   "expand": "fill"
-  },
-  "Panier-mobile.dc.html": {
-   "x": 1520,
-   "y": 0,
-   "w": 390,
-   "h": 2000,
-   "title": "Panier — mobile",
-   "page": "acheter"
-  },
-  "Panier-conflit-mobile.dc.html": {
-   "x": 1990,
-   "y": 0,
-   "w": 390,
-   "h": 844,
-   "title": "Panier — autre boutique",
-   "page": "acheter"
-  },
-  "Checkout.dc.html": {
-   "x": 2540,
-   "y": 0,
-   "w": 1440,
-   "h": 1800,
-   "title": "Commande & paiement — desktop",
-   "page": "acheter",
-   "expand": "fill",
-   "is_interactive": true
-  },
-  "Checkout-mobile.dc.html": {
-   "x": 4060,
-   "y": 0,
-   "w": 390,
-   "h": 900,
-   "title": "Commande — mobile (lignes → drawers)",
-   "page": "acheter",
-   "is_interactive": true
-  },
-  "Paiement.dc.html": {
-   "x": 4610,
-   "y": 0,
-   "w": 1440,
-   "h": 1500,
-   "title": "Paiement Mobile Money — desktop",
-   "page": "acheter",
-   "expand": "fill"
-  },
-  "Paiement-mobile.dc.html": {
-   "x": 6130,
-   "y": 0,
-   "w": 390,
-   "h": 2300,
-   "title": "Paiement — mobile",
-   "page": "acheter"
-  },
-  "Commandes.dc.html": {
-   "x": 0,
-   "y": 3420,
-   "w": 1440,
-   "h": 1500,
-   "title": "Mes commandes — desktop",
-   "page": "acheter",
-   "expand": "fill"
-  },
-  "Commandes-mobile.dc.html": {
-   "x": 1520,
-   "y": 3420,
-   "w": 390,
-   "h": 2200,
-   "title": "Mes commandes — mobile",
-   "page": "acheter"
-  },
-  "Suivi.dc.html": {
-   "x": 2070,
-   "y": 3420,
-   "w": 1440,
-   "h": 1600,
-   "title": "Suivi + code de réception — desktop",
-   "page": "acheter",
-   "expand": "fill",
-   "is_interactive": true
-  },
-  "Suivi-mobile.dc.html": {
-   "x": 3590,
-   "y": 3420,
-   "w": 390,
-   "h": 2700,
-   "title": "Suivi + code — mobile",
-   "page": "acheter",
-   "is_interactive": true
-  },
-  "Litige.dc.html": {
-   "x": 4140,
-   "y": 3420,
-   "w": 1440,
-   "h": 1700,
-   "title": "Signaler un problème — desktop",
-   "page": "acheter",
-   "expand": "fill"
-  },
-  "Litige-mobile.dc.html": {
-   "x": 5660,
-   "y": 3420,
-   "w": 390,
-   "h": 2900,
-   "title": "Signaler un problème — mobile",
-   "page": "acheter"
-  },
-  "Connexion.dc.html": {
-   "x": 0,
-   "y": 0,
-   "w": 1440,
-   "h": 900,
-   "title": "Connexion — email, Google, Facebook — desktop",
-   "page": "compte",
-   "expand": "fill"
-  },
-  "Connexion-mobile.dc.html": {
-   "x": 1520,
-   "y": 0,
-   "w": 390,
-   "h": 844,
-   "title": "Connexion — mobile",
-   "page": "compte"
-  },
-  "Compte.dc.html": {
-   "x": 2540,
-   "y": 0,
-   "w": 1440,
-   "h": 1900,
-   "title": "Mon compte — desktop",
-   "page": "compte",
-   "expand": "fill"
-  },
-  "Compte-mobile.dc.html": {
-   "x": 4060,
-   "y": 0,
-   "w": 390,
-   "h": 1000,
-   "title": "Mon compte — mobile (lignes → drawers)",
-   "page": "compte",
-   "is_interactive": true
-  },
-  "Aide.dc.html": {
-   "x": 4610,
-   "y": 0,
-   "w": 1440,
-   "h": 1900,
-   "title": "Aide — desktop",
-   "page": "compte",
-   "expand": "fill"
-  },
-  "Aide-mobile.dc.html": {
-   "x": 6130,
-   "y": 0,
-   "w": 390,
-   "h": 2700,
-   "title": "Aide — mobile",
-   "page": "compte"
-  },
-  "Etats.dc.html": {
-   "x": 0,
-   "y": 3120,
-   "w": 1440,
-   "h": 1900,
-   "title": "États : vide, erreur, hors ligne, 404",
-   "page": "compte",
-   "expand": "fill"
-  },
-  "Etats-mobile.dc.html": {
-   "x": 1520,
-   "y": 3120,
-   "w": 390,
-   "h": 3400,
-   "title": "États — mobile",
-   "page": "compte"
-  },
-  "Clips.dc.html": {
-   "x": 0,
-   "y": 0,
-   "w": 1440,
-   "h": 1000,
-   "title": "Clips — desktop",
-   "page": "phase2",
-   "expand": "fill"
-  },
-  "Clips-mobile.dc.html": {
-   "x": 1520,
-   "y": 0,
-   "w": 390,
-   "h": 844,
-   "title": "Clips — mobile",
-   "page": "phase2"
-  },
-  "Agenda.dc.html": {
-   "x": 2070,
-   "y": 0,
-   "w": 1440,
-   "h": 1700,
-   "title": "Sorties littéraires — desktop",
-   "page": "phase2",
-   "expand": "fill"
-  },
-  "Agenda-mobile.dc.html": {
-   "x": 3590,
-   "y": 0,
-   "w": 390,
-   "h": 2600,
-   "title": "Sorties — mobile",
-   "page": "phase2"
-  },
-  "Evenement.dc.html": {
-   "x": 4140,
-   "y": 0,
-   "w": 1440,
-   "h": 1500,
-   "title": "Une sortie — desktop",
-   "page": "phase2",
-   "expand": "fill"
-  },
-  "Evenement-mobile.dc.html": {
-   "x": 5660,
-   "y": 0,
-   "w": 390,
-   "h": 2600,
-   "title": "Une sortie — mobile",
-   "page": "phase2"
-  },
-  "Carte.dc.html": {
-   "x": 0,
-   "y": 3620,
-   "w": 1440,
-   "h": 1000,
-   "title": "Carte des boutiques — desktop",
-   "page": "phase2",
-   "expand": "fill"
-  },
-  "Carte-mobile.dc.html": {
-   "x": 1520,
-   "y": 3620,
-   "w": 390,
-   "h": 844,
-   "title": "Carte — mobile",
-   "page": "phase2"
-  },
-  "Vendeur-scan-mobile.dc.html": {
-   "x": 2070,
-   "y": 3620,
-   "w": 390,
-   "h": 844,
-   "title": "Scan ISBN / OCR — Phase 2",
-   "page": "phase2"
-  },
-  "Vendre.dc.html": {
-   "x": 0,
-   "y": 0,
-   "w": 1440,
-   "h": 2900,
-   "title": "Vendre sur Binah Shelf — desktop",
-   "page": "vendeur",
-   "expand": "fill"
-  },
-  "Vendre-mobile.dc.html": {
-   "x": 1520,
-   "y": 0,
-   "w": 390,
-   "h": 4800,
-   "title": "Vendre sur Binah Shelf — mobile",
-   "page": "vendeur"
-  },
-  "Vendeur-inscription.dc.html": {
-   "x": 2070,
-   "y": 0,
-   "w": 1440,
-   "h": 1400,
-   "title": "Ouvrir sa boutique — desktop",
-   "page": "vendeur",
-   "expand": "fill"
-  },
-  "Vendeur-inscription-mobile.dc.html": {
-   "x": 3590,
-   "y": 0,
-   "w": 390,
-   "h": 2300,
-   "title": "Ouvrir sa boutique — mobile",
-   "page": "vendeur"
-  },
-  "Vendeur-vitrine.dc.html": {
-   "x": 4140,
-   "y": 0,
-   "w": 1440,
-   "h": 2100,
-   "title": "Ma vitrine — desktop",
-   "page": "vendeur",
-   "expand": "fill"
-  },
-  "Vendeur-vitrine-mobile.dc.html": {
-   "x": 5660,
-   "y": 0,
-   "w": 390,
-   "h": 3800,
-   "title": "Ma vitrine — mobile",
-   "page": "vendeur"
-  },
-  "Vendeur-stock.dc.html": {
-   "x": 0,
-   "y": 5020,
-   "w": 1440,
-   "h": 1900,
-   "title": "Mon étagère (stock) — desktop",
-   "page": "vendeur",
-   "expand": "fill"
-  },
-  "Vendeur-stock-mobile.dc.html": {
-   "x": 1520,
-   "y": 5020,
-   "w": 390,
-   "h": 3200,
-   "title": "Mon étagère — mobile",
-   "page": "vendeur"
-  },
-  "Vendeur-ajout.dc.html": {
-   "x": 2070,
-   "y": 5020,
-   "w": 1440,
-   "h": 2100,
-   "title": "Ajouter un livre — desktop",
-   "page": "vendeur",
-   "expand": "fill"
-  },
-  "Vendeur-ajout-mobile.dc.html": {
-   "x": 3590,
-   "y": 5020,
-   "w": 390,
-   "h": 3700,
-   "title": "Ajouter un livre — mobile",
-   "page": "vendeur"
-  },
-  "Vendeur-remise-mobile.dc.html": {
-   "x": 4140,
-   "y": 5020,
-   "w": 390,
-   "h": 844,
-   "title": "Remise — saisir le code",
-   "page": "vendeur",
-   "is_interactive": true
-  },
-  "Vendeur-colis.dc.html": {
-   "x": 0,
-   "y": 9040,
-   "w": 1440,
-   "h": 1750,
-   "title": "Colis à préparer — desktop",
-   "page": "vendeur",
-   "expand": "fill"
-  },
-  "Vendeur-colis-mobile.dc.html": {
-   "x": 1520,
-   "y": 9040,
-   "w": 390,
-   "h": 2700,
-   "title": "Colis — mobile",
-   "page": "vendeur"
-  },
-  "Vendeur-commande.dc.html": {
-   "x": 2070,
-   "y": 9040,
-   "w": 1440,
-   "h": 1500,
-   "title": "Une commande — desktop",
-   "page": "vendeur",
-   "expand": "fill",
-   "is_interactive": true
-  },
-  "Vendeur-commande-mobile.dc.html": {
-   "x": 3590,
-   "y": 9040,
-   "w": 390,
-   "h": 2500,
-   "title": "Une commande — mobile",
-   "page": "vendeur",
-   "is_interactive": true
-  },
-  "Vendeur-releves.dc.html": {
-   "x": 4140,
-   "y": 9040,
-   "w": 1440,
-   "h": 1800,
-   "title": "Mon argent — desktop",
-   "page": "vendeur",
-   "expand": "fill"
-  },
-  "Vendeur-releves-mobile.dc.html": {
-   "x": 5660,
-   "y": 9040,
-   "w": 390,
-   "h": 3000,
-   "title": "Mon argent — mobile",
-   "page": "vendeur"
-  },
-  "Vendeur-reglages.dc.html": {
-   "x": 0,
-   "y": 12360,
-   "w": 1440,
-   "h": 2200,
-   "title": "Livraison, retrait & paiement — desktop",
-   "page": "vendeur",
-   "expand": "fill"
-  },
-  "Vendeur-reglages-mobile.dc.html": {
-   "x": 1520,
-   "y": 12360,
-   "w": 390,
-   "h": 3300,
-   "title": "Réglages — mobile",
-   "page": "vendeur"
-  },
-  "Vendeur-demandes.dc.html": {
-   "x": 2070,
-   "y": 12360,
-   "w": 1440,
-   "h": 1500,
-   "title": "Demandes des lecteurs — desktop",
-   "page": "vendeur",
-   "expand": "fill",
-   "is_interactive": true
-  },
-  "Vendeur-demandes-mobile.dc.html": {
-   "x": 3590,
-   "y": 12360,
-   "w": 390,
-   "h": 2600,
-   "title": "Demandes des lecteurs — mobile",
-   "page": "vendeur",
-   "is_interactive": true
-  },
-  "Admin-guichet.dc.html": {
-   "x": 0,
-   "y": 0,
-   "w": 1440,
-   "h": 1600,
-   "title": "Le guichet (modération) — desktop",
-   "page": "admin",
-   "expand": "fill"
-  },
-  "Admin-guichet-mobile.dc.html": {
-   "x": 1520,
-   "y": 0,
-   "w": 390,
-   "h": 3200,
-   "title": "Le guichet — mobile",
-   "page": "admin"
-  },
-  "Admin-litige.dc.html": {
-   "x": 2070,
-   "y": 0,
-   "w": 1440,
-   "h": 1700,
-   "title": "Trancher un litige — desktop",
-   "page": "admin",
-   "expand": "fill"
-  },
-  "Admin-litige-mobile.dc.html": {
-   "x": 3590,
-   "y": 0,
-   "w": 390,
-   "h": 3000,
-   "title": "Trancher un litige — mobile",
-   "page": "admin"
-  },
-  "Identite.dc.html": {
-   "x": 0,
-   "y": 4400,
-   "w": 1440,
-   "h": 3600,
-   "title": "Identité, verre & système photo",
-   "page": "identite",
-   "expand": "fill"
-  },
-  "Nav.dc.html": {
-   "x": 1520,
-   "y": 0,
-   "w": 1440,
-   "h": 72,
-   "title": "Composant — barre lecteur",
-   "page": "identite"
-  },
-  "Tabbar.dc.html": {
-   "x": 1520,
-   "y": 200,
-   "w": 390,
-   "h": 96,
-   "title": "Composant — onglets mobile",
-   "page": "identite"
-  },
-  "SellerNav.dc.html": {
-   "x": 1520,
-   "y": 420,
-   "w": 1440,
-   "h": 72,
-   "title": "Composant — barre vendeur",
-   "page": "identite"
-  },
-  "SellerTabbar.dc.html": {
-   "x": 1520,
-   "y": 620,
-   "w": 390,
-   "h": 96,
-   "title": "Composant — onglets vendeur",
-   "page": "identite"
-  },
-  "Logo.dc.html": {
-   "x": 0,
-   "y": 0,
-   "w": 1440,
-   "h": 4300,
-   "title": "Logo, déclinaisons & slogan",
-   "page": "identite"
-  },
-  "Accueil-connecte.dc.html": {
-   "x": 0,
-   "y": -3000,
-   "w": 1440,
-   "h": 2700,
-   "title": "Accueil connecté — desktop",
-   "page": "lecteur",
-   "is_interactive": true
-  },
-  "Accueil-connecte-mobile.dc.html": {
-   "x": 1520,
-   "y": -3000,
-   "w": 390,
-   "h": 2600,
-   "title": "Accueil connecté — mobile",
-   "page": "lecteur"
-  },
-  "Accueil-connecte-gouts-mobile.dc.html": {
-   "x": 0,
-   "y": 150,
-   "w": 390,
-   "h": 844,
-   "title": "Drawer « Vos goûts »",
-   "page": "mobile",
-   "is_interactive": true
-  },
-  "Livre-recevoir-mobile.dc.html": {
-   "x": 0,
-   "y": 2390,
-   "w": 390,
-   "h": 844,
-   "title": "Drawer « Recevoir »",
-   "page": "mobile",
-   "is_interactive": true
-  },
-  "Livre-exemplaire-mobile.dc.html": {
-   "x": 470,
-   "y": 2390,
-   "w": 390,
-   "h": 844,
-   "title": "Drawer « L’exemplaire »",
-   "page": "mobile",
-   "is_interactive": true
-  },
-  "Recherche-resultats-mobile.dc.html": {
-   "x": 0,
-   "y": 1270,
-   "w": 390,
-   "h": 844,
-   "title": "Résultats",
-   "page": "mobile",
-   "is_interactive": true
-  },
-  "Recherche-filtres-mobile.dc.html": {
-   "x": 470,
-   "y": 1270,
-   "w": 390,
-   "h": 844,
-   "title": "Drawer « Filtres »",
-   "page": "mobile",
-   "is_interactive": true
-  },
-  "Checkout-recevoir-mobile.dc.html": {
-   "x": 0,
-   "y": 3510,
-   "w": 390,
-   "h": 844,
-   "title": "Drawer « Recevoir »",
-   "page": "mobile",
-   "is_interactive": true
-  },
-  "Checkout-payer-mobile.dc.html": {
-   "x": 470,
-   "y": 3510,
-   "w": 390,
-   "h": 844,
-   "title": "Drawer « Payer avec »",
-   "page": "mobile",
-   "is_interactive": true
-  },
-  "Compte-notifs-mobile.dc.html": {
-   "x": 0,
-   "y": 4630,
-   "w": 390,
-   "h": 844,
-   "title": "Drawer « Ce qu’on vous envoie »",
-   "page": "mobile",
-   "is_interactive": true
-  },
-  "Compte-deconnexion-mobile.dc.html": {
-   "x": 470,
-   "y": 4630,
-   "w": 390,
-   "h": 844,
-   "title": "Modale « Se déconnecter »",
-   "page": "mobile",
-   "is_interactive": true
-  },
-  "Vendeur-reglages-numero-mobile.dc.html": {
-   "x": 0,
-   "y": 5750,
-   "w": 390,
-   "h": 844,
-   "title": "Modale « Changer de numéro »",
-   "page": "mobile",
-   "is_interactive": true
-  },
-  "Connexion-inscription-mobile.dc.html": {
-   "x": 1990,
-   "y": 0,
-   "w": 390,
-   "h": 844,
-   "title": "Créer un compte — mobile",
-   "page": "compte",
-   "is_interactive": true
-  },
-  "Recherche-live.dc.html": {
-   "x": 1520,
-   "y": 2740,
-   "w": 1440,
-   "h": 900,
-   "title": "Recherche en direct — liste déroulante (PC)",
-   "page": "identite",
-   "is_interactive": true
-  },
-  "Recherche-live-mobile.dc.html": {
-   "x": 1520,
-   "y": 3720,
-   "w": 390,
-   "h": 844,
-   "title": "Recherche en direct — drawer au-dessus du clavier (mobile)",
-   "page": "identite",
-   "is_interactive": true
-  }
- },
- "order": [
-  "Accueil-connecte.dc.html",
-  "Accueil-connecte-mobile.dc.html",
-  "Main.dc.html",
-  "Accueil-mobile.dc.html",
-  "Recherche.dc.html",
-  "Recherche-mobile.dc.html",
-  "Livre.dc.html",
-  "Livre-mobile.dc.html",
-  "Libraires.dc.html",
-  "Libraires-mobile.dc.html",
-  "Boutique.dc.html",
-  "Boutique-mobile.dc.html",
-  "Favoris.dc.html",
-  "Favoris-mobile.dc.html",
-  "Demande.dc.html",
-  "Demande-mobile.dc.html",
-  "Accueil-connecte-gouts-mobile.dc.html",
-  "Recherche-resultats-mobile.dc.html",
-  "Recherche-filtres-mobile.dc.html",
-  "Livre-recevoir-mobile.dc.html",
-  "Livre-exemplaire-mobile.dc.html",
-  "Checkout-recevoir-mobile.dc.html",
-  "Checkout-payer-mobile.dc.html",
-  "Compte-notifs-mobile.dc.html",
-  "Compte-deconnexion-mobile.dc.html",
-  "Vendeur-reglages-numero-mobile.dc.html",
-  "Panier.dc.html",
-  "Panier-mobile.dc.html",
-  "Panier-conflit-mobile.dc.html",
-  "Checkout.dc.html",
-  "Checkout-mobile.dc.html",
-  "Paiement.dc.html",
-  "Paiement-mobile.dc.html",
-  "Commandes.dc.html",
-  "Commandes-mobile.dc.html",
-  "Suivi.dc.html",
-  "Suivi-mobile.dc.html",
-  "Litige.dc.html",
-  "Litige-mobile.dc.html",
-  "Connexion.dc.html",
-  "Connexion-mobile.dc.html",
-  "Compte.dc.html",
-  "Compte-mobile.dc.html",
-  "Aide.dc.html",
-  "Aide-mobile.dc.html",
-  "Etats.dc.html",
-  "Etats-mobile.dc.html",
-  "Clips.dc.html",
-  "Clips-mobile.dc.html",
-  "Agenda.dc.html",
-  "Agenda-mobile.dc.html",
-  "Evenement.dc.html",
-  "Evenement-mobile.dc.html",
-  "Carte.dc.html",
-  "Carte-mobile.dc.html",
-  "Vendeur-scan-mobile.dc.html",
-  "Vendre.dc.html",
-  "Vendre-mobile.dc.html",
-  "Vendeur-inscription.dc.html",
-  "Vendeur-inscription-mobile.dc.html",
-  "Vendeur-vitrine.dc.html",
-  "Vendeur-vitrine-mobile.dc.html",
-  "Vendeur-stock.dc.html",
-  "Vendeur-stock-mobile.dc.html",
-  "Vendeur-ajout.dc.html",
-  "Vendeur-ajout-mobile.dc.html",
-  "Vendeur-remise-mobile.dc.html",
-  "Vendeur-colis.dc.html",
-  "Vendeur-colis-mobile.dc.html",
-  "Vendeur-commande.dc.html",
-  "Vendeur-commande-mobile.dc.html",
-  "Vendeur-releves.dc.html",
-  "Vendeur-releves-mobile.dc.html",
-  "Vendeur-reglages.dc.html",
-  "Vendeur-reglages-mobile.dc.html",
-  "Vendeur-demandes.dc.html",
-  "Vendeur-demandes-mobile.dc.html",
-  "Admin-guichet.dc.html",
-  "Admin-guichet-mobile.dc.html",
-  "Admin-litige.dc.html",
-  "Admin-litige-mobile.dc.html",
-  "Logo.dc.html",
-  "Identite.dc.html",
-  "Nav.dc.html",
-  "Tabbar.dc.html",
-  "SellerNav.dc.html",
-  "SellerTabbar.dc.html"
- ],
- "notes": {
-  "t-lecteur-1": {
-   "x": 0,
-   "y": -300,
-   "text": "Découvrir — accueil, recherche, fiche livre",
-   "kind": "title1",
-   "maxW": 6050,
-   "page": "lecteur"
-  },
-  "t-lecteur-2": {
-   "x": 0,
-   "y": 5320,
-   "text": "Découvrir — libraires, boutique, mon étagère",
-   "kind": "title1",
-   "maxW": 6050,
-   "page": "lecteur"
-  },
-  "t-acheter-1": {
-   "x": 0,
-   "y": -300,
-   "text": "Acheter — panier mono-boutique, commande, Mobile Money",
-   "kind": "title1",
-   "maxW": 6520,
-   "page": "acheter"
-  },
-  "t-acheter-2": {
-   "x": 0,
-   "y": 3120,
-   "text": "Suivre — commandes, code à 4 chiffres, litige",
-   "kind": "title1",
-   "maxW": 6050,
-   "page": "acheter"
-  },
-  "t-compte-1": {
-   "x": 0,
-   "y": -300,
-   "text": "Compte — connexion email, Google ou Facebook, profil, aide",
-   "kind": "title1",
-   "maxW": 6050,
-   "page": "compte"
-  },
-  "t-compte-2": {
-   "x": 0,
-   "y": 2820,
-   "text": "États — vide, erreur, hors ligne",
-   "kind": "title1",
-   "maxW": 1910,
-   "page": "compte"
-  },
-  "t-phase2-1": {
-   "x": 0,
-   "y": -300,
-   "text": "Phase 2 — clips, sorties littéraires",
-   "kind": "title1",
-   "maxW": 6050,
-   "page": "phase2"
-  },
-  "t-phase2-2": {
-   "x": 0,
-   "y": 3320,
-   "text": "Phase 2 — carte, scan ISBN / OCR",
-   "kind": "title1",
-   "maxW": 2460,
-   "page": "phase2"
-  },
-  "t-vendeur-1": {
-   "x": 0,
-   "y": -300,
-   "text": "Vendeur — recrutement, ouverture, vitrine",
-   "kind": "title1",
-   "maxW": 6050,
-   "page": "vendeur"
-  },
-  "t-vendeur-2": {
-   "x": 0,
-   "y": 4720,
-   "text": "Vendeur — étagère (stock), ajout d'un livre, remise",
-   "kind": "title1",
-   "maxW": 4530,
-   "page": "vendeur"
-  },
-  "t-vendeur-3": {
-   "x": 0,
-   "y": 8740,
-   "text": "Vendeur — colis, commande, argent",
-   "kind": "title1",
-   "maxW": 6050,
-   "page": "vendeur"
-  },
-  "t-vendeur-4": {
-   "x": 0,
-   "y": 12060,
-   "text": "Vendeur — réglages, demandes des lecteurs",
-   "kind": "title1",
-   "maxW": 3980,
-   "page": "vendeur"
-  },
-  "t-lecteur-3": {
-   "x": 0,
-   "y": 9540,
-   "text": "On cherche — les livres introuvables",
-   "kind": "title1",
-   "maxW": 1910,
-   "page": "lecteur"
-  },
-  "n-vendeur": {
-   "x": 4610,
-   "y": 5020,
-   "w": 380,
-   "text": "Pas de menu latéral, pas de cartes KPI. Le vendeur voit sa boutique comme ses clients et la corrige sur place ; son stock est une étagère, ses commandes une file de colis, son argent une phrase.",
-   "fill": "orange",
-   "page": "vendeur"
-  },
-  "t-admin": {
-   "x": 0,
-   "y": -300,
-   "text": "Admin & support — un guichet, pas un tableau de bord",
-   "kind": "title1",
-   "maxW": 3980,
-   "page": "admin"
-  },
-  "n-bethl": {
-   "x": 3060,
-   "y": 0,
-   "w": 420,
-   "text": "À reprendre de bethl :\n• Hero lumière → étagère Binah Shelf (useHeroLight)\n• Verre glass / glass-bar / glass-float / glass-panel\n• Upload Cloudinary + Listing Studio → ajout de livre\n• Profil agent public + vitrines → page libraire\n• Clips (lecteur, flux, médias) → clips libraires\n• Geo + carte → carte des boutiques\n• Prise de RDV de visite → créneau de retrait\n• Notifications, chat, console admin",
-   "fill": "teal",
-   "page": "identite"
-  },
-  "n-donnees": {
-   "x": 3060,
-   "y": 620,
-   "w": 420,
-   "text": "Données de la maquette : livres, auteurs et éditeurs réels ; boutiques, clients, prix, stocks et numéros de commande inventés pour l'exemple. Les ISBN restent à remplir depuis le catalogue réel.",
-   "fill": "gray",
-   "page": "identite"
-  },
-  "n-regle-fiche": {
-   "fill": "red",
-   "page": "lecteur",
-   "text": "Règle produit P5 (27/11, livrée en 06-03 le 01/12) : la fiche livre montre l'exemplaire d'une boutique, avec son état et son prix. Les autres boutiques n'apparaissent que si la boutique montrée n'en a plus qu'un (un compte : « Si celui-ci part, N autres boutiques l'ont ») ou plus aucun (une liste : « D'autres boutiques l'ont », la moins chère d'abord). Exemplaire épuisé mais la boutique en a un autre : « Cet exemplaire est épuisé. » et un lien vers l'autre. Plus rien nulle part : « Épuisé partout » et « Voir les livres de <auteur> ». Épuisé : prix barré, pas d'achat. Pas de comparateur d'offres ; une carte = l'exemplaire d'une boutique. Scénarios testables en haut de la fiche (desktop) et par la propriété « stock » (mobile).",
-   "w": 400,
-   "x": 6120,
-   "y": 0
-  },
-  "t-lecteur-0": {
-   "x": 0,
-   "y": -3300,
-   "text": "Lecteur connecté — accueil personnel (algo, similaires, fil) en bento",
-   "kind": "title1",
-   "maxW": 6050,
-   "page": "lecteur"
-  },
-  "t-mobile-0": {
-   "x": 0,
-   "y": -200,
-   "text": "Mobile d’abord — l’essentiel à l’écran, le détail dans un drawer, les confirmations dans une modale",
-   "kind": "title1",
-   "maxW": 2400,
-   "page": "mobile"
-  },
-  "n-mobile-regle": {
-   "x": 1000,
-   "y": 150,
-   "w": 420,
-   "text": "Règle : une ligne résumée (« tap ») ouvre un drawer sur mobile et une fenêtre centrée sur PC, avec le même composant (comme Drawer + Dialog de shadcn). Une action sensible se confirme dans une modale centrée, au moment du geste. Plus de bandeaux d’avertissement permanents.",
-   "fill": "blue",
-   "page": "mobile"
-  },
-  "t-mobile-1": {
-   "x": 0,
-   "y": 0,
-   "text": "Accueil connecté",
-   "kind": "title2",
-   "maxW": 1400,
-   "page": "mobile"
-  },
-  "t-mobile-2": {
-   "x": 0,
-   "y": 1120,
-   "text": "Recherche",
-   "kind": "title2",
-   "maxW": 1400,
-   "page": "mobile"
-  },
-  "t-mobile-3": {
-   "x": 0,
-   "y": 2240,
-   "text": "Fiche livre",
-   "kind": "title2",
-   "maxW": 1400,
-   "page": "mobile"
-  },
-  "t-mobile-4": {
-   "x": 0,
-   "y": 3360,
-   "text": "Commande",
-   "kind": "title2",
-   "maxW": 1400,
-   "page": "mobile"
-  },
-  "t-mobile-5": {
-   "x": 0,
-   "y": 4480,
-   "text": "Mon compte",
-   "kind": "title2",
-   "maxW": 1400,
-   "page": "mobile"
-  },
-  "t-mobile-6": {
-   "x": 0,
-   "y": 5600,
-   "text": "Vendeur — réglages",
-   "kind": "title2",
-   "maxW": 1400,
-   "page": "mobile"
-  }
- }
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "Accueil-connecte-gouts-mobile.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "mobile",
+      "title": "Drawer « Vos goûts »",
+      "w": 390,
+      "x": 0,
+      "y": 150
+    },
+    "Accueil-connecte-mobile.dc.html": {
+      "h": 2600,
+      "page": "lecteur",
+      "title": "Accueil connecté — mobile",
+      "w": 390,
+      "x": 1520,
+      "y": -3000
+    },
+    "Accueil-connecte.dc.html": {
+      "h": 2700,
+      "is_interactive": true,
+      "page": "lecteur",
+      "title": "Accueil connecté — desktop",
+      "w": 1440,
+      "x": 0,
+      "y": -3000
+    },
+    "Accueil-mobile.dc.html": {
+      "h": 5200,
+      "is_interactive": true,
+      "page": "lecteur",
+      "title": "Accueil — mobile",
+      "w": 390,
+      "x": 1520,
+      "y": 0
+    },
+    "Admin-guichet-mobile.dc.html": {
+      "h": 3200,
+      "page": "admin",
+      "title": "Le guichet — mobile",
+      "w": 390,
+      "x": 1520,
+      "y": 0
+    },
+    "Admin-guichet.dc.html": {
+      "expand": "fill",
+      "h": 1600,
+      "page": "admin",
+      "title": "Le guichet (modération) — desktop",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "Admin-litige-mobile.dc.html": {
+      "h": 3000,
+      "page": "admin",
+      "title": "Trancher un litige — mobile",
+      "w": 390,
+      "x": 3590,
+      "y": 0
+    },
+    "Admin-litige.dc.html": {
+      "expand": "fill",
+      "h": 1700,
+      "page": "admin",
+      "title": "Trancher un litige — desktop",
+      "w": 1440,
+      "x": 2070,
+      "y": 0
+    },
+    "Agenda-mobile.dc.html": {
+      "h": 2600,
+      "page": "phase2",
+      "title": "Sorties — mobile",
+      "w": 390,
+      "x": 3590,
+      "y": 0
+    },
+    "Agenda.dc.html": {
+      "expand": "fill",
+      "h": 1700,
+      "page": "phase2",
+      "title": "Sorties littéraires — desktop",
+      "w": 1440,
+      "x": 2070,
+      "y": 0
+    },
+    "Aide-mobile.dc.html": {
+      "h": 2700,
+      "page": "compte",
+      "title": "Aide — mobile",
+      "w": 390,
+      "x": 6130,
+      "y": 0
+    },
+    "Aide.dc.html": {
+      "expand": "fill",
+      "h": 1900,
+      "page": "compte",
+      "title": "Aide — desktop",
+      "w": 1440,
+      "x": 4610,
+      "y": 0
+    },
+    "Boutique-mobile.dc.html": {
+      "h": 3800,
+      "page": "lecteur",
+      "title": "Page d'un libraire — mobile",
+      "w": 390,
+      "x": 3590,
+      "y": 5620
+    },
+    "Boutique.dc.html": {
+      "expand": "fill",
+      "h": 2300,
+      "page": "lecteur",
+      "title": "Page d'un libraire — desktop",
+      "w": 1440,
+      "x": 2070,
+      "y": 5620
+    },
+    "Carte-mobile.dc.html": {
+      "h": 844,
+      "page": "phase2",
+      "title": "Carte — mobile",
+      "w": 390,
+      "x": 1520,
+      "y": 3620
+    },
+    "Carte.dc.html": {
+      "expand": "fill",
+      "h": 1000,
+      "page": "phase2",
+      "title": "Carte des boutiques — desktop",
+      "w": 1440,
+      "x": 0,
+      "y": 3620
+    },
+    "Checkout-mobile.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "acheter",
+      "title": "Commande — mobile (lignes → drawers)",
+      "w": 390,
+      "x": 4060,
+      "y": 0
+    },
+    "Checkout-payer-mobile.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "mobile",
+      "title": "Drawer « Payer avec »",
+      "w": 390,
+      "x": 470,
+      "y": 3510
+    },
+    "Checkout-recevoir-mobile.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "mobile",
+      "title": "Drawer « Recevoir »",
+      "w": 390,
+      "x": 0,
+      "y": 3510
+    },
+    "Checkout.dc.html": {
+      "expand": "fill",
+      "h": 1800,
+      "is_interactive": true,
+      "page": "acheter",
+      "title": "Commande & paiement — desktop",
+      "w": 1440,
+      "x": 2540,
+      "y": 0
+    },
+    "Clips-mobile.dc.html": {
+      "h": 844,
+      "page": "phase2",
+      "title": "Clips — mobile",
+      "w": 390,
+      "x": 1520,
+      "y": 0
+    },
+    "Clips.dc.html": {
+      "expand": "fill",
+      "h": 1000,
+      "page": "phase2",
+      "title": "Clips — desktop",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "Commandes-mobile.dc.html": {
+      "h": 2200,
+      "page": "acheter",
+      "title": "Mes commandes — mobile",
+      "w": 390,
+      "x": 1520,
+      "y": 3420
+    },
+    "Commandes.dc.html": {
+      "expand": "fill",
+      "h": 1500,
+      "page": "acheter",
+      "title": "Mes commandes — desktop",
+      "w": 1440,
+      "x": 0,
+      "y": 3420
+    },
+    "Compte-deconnexion-mobile.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "mobile",
+      "title": "Drawer « Se déconnecter » (confirmation)",
+      "w": 390,
+      "x": 470,
+      "y": 4630
+    },
+    "Compte-mobile.dc.html": {
+      "h": 1000,
+      "is_interactive": true,
+      "page": "compte",
+      "title": "Mon compte — mobile (lignes → drawers)",
+      "w": 390,
+      "x": 4060,
+      "y": 0
+    },
+    "Compte-notifs-mobile.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "mobile",
+      "title": "Drawer « Ce qu’on vous envoie »",
+      "w": 390,
+      "x": 0,
+      "y": 4630
+    },
+    "Compte.dc.html": {
+      "expand": "fill",
+      "h": 1900,
+      "page": "compte",
+      "title": "Mon compte — desktop",
+      "w": 1440,
+      "x": 2540,
+      "y": 0
+    },
+    "Connexion-inscription-mobile.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "compte",
+      "title": "Créer un compte — mobile",
+      "w": 390,
+      "x": 1990,
+      "y": 0
+    },
+    "Connexion-mobile.dc.html": {
+      "h": 844,
+      "page": "compte",
+      "title": "Connexion — mobile",
+      "w": 390,
+      "x": 1520,
+      "y": 0
+    },
+    "Connexion.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "page": "compte",
+      "title": "Connexion — email, Google, Facebook — desktop",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "Demande-mobile.dc.html": {
+      "h": 3300,
+      "is_interactive": true,
+      "page": "lecteur",
+      "title": "On cherche — mobile",
+      "w": 390,
+      "x": 1520,
+      "y": 9840
+    },
+    "Demande.dc.html": {
+      "expand": "fill",
+      "h": 1800,
+      "is_interactive": true,
+      "page": "lecteur",
+      "title": "On cherche — demander un livre — desktop",
+      "w": 1440,
+      "x": 0,
+      "y": 9840
+    },
+    "Etats-mobile.dc.html": {
+      "h": 3400,
+      "page": "compte",
+      "title": "États — mobile",
+      "w": 390,
+      "x": 1520,
+      "y": 3120
+    },
+    "Etats.dc.html": {
+      "expand": "fill",
+      "h": 1900,
+      "page": "compte",
+      "title": "États : vide, erreur, hors ligne, 404",
+      "w": 1440,
+      "x": 0,
+      "y": 3120
+    },
+    "Evenement-mobile.dc.html": {
+      "h": 2600,
+      "page": "phase2",
+      "title": "Une sortie — mobile",
+      "w": 390,
+      "x": 5660,
+      "y": 0
+    },
+    "Evenement.dc.html": {
+      "expand": "fill",
+      "h": 1500,
+      "page": "phase2",
+      "title": "Une sortie — desktop",
+      "w": 1440,
+      "x": 4140,
+      "y": 0
+    },
+    "Favoris-mobile.dc.html": {
+      "h": 2200,
+      "page": "lecteur",
+      "title": "Mon étagère — mobile",
+      "w": 390,
+      "x": 5660,
+      "y": 5620
+    },
+    "Favoris.dc.html": {
+      "expand": "fill",
+      "h": 1400,
+      "page": "lecteur",
+      "title": "Mon étagère (favoris) — desktop",
+      "w": 1440,
+      "x": 4140,
+      "y": 5620
+    },
+    "Identite.dc.html": {
+      "expand": "fill",
+      "h": 3600,
+      "page": "identite",
+      "title": "Identité, verre & système photo",
+      "w": 1440,
+      "x": 0,
+      "y": 4400
+    },
+    "Libraires-mobile.dc.html": {
+      "h": 3000,
+      "page": "lecteur",
+      "title": "Les libraires — mobile",
+      "w": 390,
+      "x": 1520,
+      "y": 5620
+    },
+    "Libraires.dc.html": {
+      "expand": "fill",
+      "h": 1700,
+      "page": "lecteur",
+      "title": "Les libraires — desktop",
+      "w": 1440,
+      "x": 0,
+      "y": 5620
+    },
+    "Litige-mobile.dc.html": {
+      "h": 2900,
+      "page": "acheter",
+      "title": "Signaler un problème — mobile",
+      "w": 390,
+      "x": 5660,
+      "y": 3420
+    },
+    "Litige.dc.html": {
+      "expand": "fill",
+      "h": 1700,
+      "page": "acheter",
+      "title": "Signaler un problème — desktop",
+      "w": 1440,
+      "x": 4140,
+      "y": 3420
+    },
+    "Livre-exemplaire-mobile.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "mobile",
+      "title": "Drawer « L’exemplaire »",
+      "w": 390,
+      "x": 470,
+      "y": 2390
+    },
+    "Livre-mobile.dc.html": {
+      "h": 1400,
+      "is_interactive": true,
+      "page": "lecteur",
+      "title": "Fiche livre — mobile (lignes → drawers)",
+      "w": 390,
+      "x": 5660,
+      "y": 0
+    },
+    "Livre-recevoir-mobile.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "mobile",
+      "title": "Drawer « Recevoir »",
+      "w": 390,
+      "x": 0,
+      "y": 2390
+    },
+    "Livre.dc.html": {
+      "expand": "fill",
+      "h": 2200,
+      "is_interactive": true,
+      "page": "lecteur",
+      "title": "Fiche livre — desktop",
+      "w": 1440,
+      "x": 4140,
+      "y": 0
+    },
+    "Logo.dc.html": {
+      "h": 4300,
+      "page": "identite",
+      "title": "Logo, déclinaisons & slogan",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "Main.dc.html": {
+      "expand": "fill",
+      "h": 4300,
+      "is_interactive": true,
+      "page": "lecteur",
+      "title": "Accueil — desktop",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "Messages-mobile.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "identite",
+      "title": "Messages — bulle et drawer (mobile)",
+      "w": 390,
+      "x": 1520,
+      "y": 1800
+    },
+    "Messages.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "identite",
+      "title": "Messages — bulle flottante (desktop)",
+      "w": 1440,
+      "x": 1520,
+      "y": 820
+    },
+    "Nav.dc.html": {
+      "h": 72,
+      "page": "identite",
+      "title": "Composant — barre lecteur",
+      "w": 1440,
+      "x": 1520,
+      "y": 0
+    },
+    "Paiement-mobile.dc.html": {
+      "h": 2300,
+      "page": "acheter",
+      "title": "Paiement — mobile",
+      "w": 390,
+      "x": 6130,
+      "y": 0
+    },
+    "Paiement.dc.html": {
+      "expand": "fill",
+      "h": 1500,
+      "page": "acheter",
+      "title": "Paiement Mobile Money — desktop",
+      "w": 1440,
+      "x": 4610,
+      "y": 0
+    },
+    "Panier-conflit-mobile.dc.html": {
+      "h": 844,
+      "page": "acheter",
+      "title": "Panier — autre boutique",
+      "w": 390,
+      "x": 1990,
+      "y": 0
+    },
+    "Panier-mobile.dc.html": {
+      "h": 2000,
+      "page": "acheter",
+      "title": "Panier — mobile",
+      "w": 390,
+      "x": 1520,
+      "y": 0
+    },
+    "Panier.dc.html": {
+      "expand": "fill",
+      "h": 1300,
+      "page": "acheter",
+      "title": "Panier — desktop",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "Recherche-filtres-mobile.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "mobile",
+      "title": "Drawer « Filtres »",
+      "w": 390,
+      "x": 470,
+      "y": 1270
+    },
+    "Recherche-mobile.dc.html": {
+      "h": 1300,
+      "is_interactive": true,
+      "page": "lecteur",
+      "title": "Recherche — mobile (pilule « Filtres »)",
+      "w": 390,
+      "x": 3590,
+      "y": 0
+    },
+    "Recherche-resultats-mobile.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "mobile",
+      "title": "Résultats",
+      "w": 390,
+      "x": 0,
+      "y": 1270
+    },
+    "Recherche.dc.html": {
+      "expand": "fill",
+      "h": 1900,
+      "page": "lecteur",
+      "title": "Recherche — desktop (colonne de filtres)",
+      "w": 1440,
+      "x": 2070,
+      "y": 0,
+      "is_interactive": true
+    },
+    "SellerNav.dc.html": {
+      "h": 72,
+      "page": "identite",
+      "title": "Composant — barre vendeur",
+      "w": 1440,
+      "x": 1520,
+      "y": 420
+    },
+    "SellerTabbar.dc.html": {
+      "h": 96,
+      "page": "identite",
+      "title": "Composant — onglets vendeur",
+      "w": 390,
+      "x": 1520,
+      "y": 620
+    },
+    "Suivi-mobile.dc.html": {
+      "h": 2700,
+      "is_interactive": true,
+      "page": "acheter",
+      "title": "Suivi + code — mobile",
+      "w": 390,
+      "x": 3590,
+      "y": 3420
+    },
+    "Suivi.dc.html": {
+      "expand": "fill",
+      "h": 1600,
+      "is_interactive": true,
+      "page": "acheter",
+      "title": "Suivi + code de réception — desktop",
+      "w": 1440,
+      "x": 2070,
+      "y": 3420
+    },
+    "Tabbar.dc.html": {
+      "h": 96,
+      "page": "identite",
+      "title": "Composant — onglets mobile",
+      "w": 390,
+      "x": 1520,
+      "y": 200
+    },
+    "Vendeur-ajout-mobile.dc.html": {
+      "h": 3700,
+      "page": "vendeur",
+      "title": "Ajouter un livre — mobile",
+      "w": 390,
+      "x": 3590,
+      "y": 5020
+    },
+    "Vendeur-ajout.dc.html": {
+      "expand": "fill",
+      "h": 2100,
+      "page": "vendeur",
+      "title": "Ajouter un livre — desktop",
+      "w": 1440,
+      "x": 2070,
+      "y": 5020
+    },
+    "Vendeur-colis-mobile.dc.html": {
+      "h": 2700,
+      "page": "vendeur",
+      "title": "Colis — mobile",
+      "w": 390,
+      "x": 1520,
+      "y": 9040
+    },
+    "Vendeur-colis.dc.html": {
+      "expand": "fill",
+      "h": 1750,
+      "page": "vendeur",
+      "title": "Colis à préparer — desktop",
+      "w": 1440,
+      "x": 0,
+      "y": 9040
+    },
+    "Vendeur-commande-mobile.dc.html": {
+      "h": 2500,
+      "is_interactive": true,
+      "page": "vendeur",
+      "title": "Une commande — mobile",
+      "w": 390,
+      "x": 3590,
+      "y": 9040
+    },
+    "Vendeur-commande.dc.html": {
+      "expand": "fill",
+      "h": 1500,
+      "is_interactive": true,
+      "page": "vendeur",
+      "title": "Une commande — desktop",
+      "w": 1440,
+      "x": 2070,
+      "y": 9040
+    },
+    "Vendeur-demandes-mobile.dc.html": {
+      "h": 2600,
+      "is_interactive": true,
+      "page": "vendeur",
+      "title": "Demandes des lecteurs — mobile",
+      "w": 390,
+      "x": 3590,
+      "y": 12360
+    },
+    "Vendeur-demandes.dc.html": {
+      "expand": "fill",
+      "h": 1500,
+      "is_interactive": true,
+      "page": "vendeur",
+      "title": "Demandes des lecteurs — desktop",
+      "w": 1440,
+      "x": 2070,
+      "y": 12360
+    },
+    "Vendeur-inscription-mobile.dc.html": {
+      "h": 2300,
+      "page": "vendeur",
+      "title": "Ouvrir sa boutique — mobile",
+      "w": 390,
+      "x": 3590,
+      "y": 0
+    },
+    "Vendeur-inscription.dc.html": {
+      "expand": "fill",
+      "h": 1400,
+      "page": "vendeur",
+      "title": "Ouvrir sa boutique — desktop",
+      "w": 1440,
+      "x": 2070,
+      "y": 0
+    },
+    "Vendeur-reglages-mobile.dc.html": {
+      "h": 3300,
+      "page": "vendeur",
+      "title": "Réglages — mobile",
+      "w": 390,
+      "x": 1520,
+      "y": 12360
+    },
+    "Vendeur-reglages-numero-mobile.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "mobile",
+      "title": "Modale « Changer de numéro »",
+      "w": 390,
+      "x": 0,
+      "y": 5750
+    },
+    "Vendeur-reglages.dc.html": {
+      "expand": "fill",
+      "h": 2200,
+      "page": "vendeur",
+      "title": "Livraison, retrait & paiement — desktop",
+      "w": 1440,
+      "x": 0,
+      "y": 12360
+    },
+    "Vendeur-releves-mobile.dc.html": {
+      "h": 3000,
+      "page": "vendeur",
+      "title": "Mon argent — mobile",
+      "w": 390,
+      "x": 5660,
+      "y": 9040
+    },
+    "Vendeur-releves.dc.html": {
+      "expand": "fill",
+      "h": 1800,
+      "page": "vendeur",
+      "title": "Mon argent — desktop",
+      "w": 1440,
+      "x": 4140,
+      "y": 9040
+    },
+    "Vendeur-remise-mobile.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "vendeur",
+      "title": "Remise — saisir le code",
+      "w": 390,
+      "x": 4140,
+      "y": 5020
+    },
+    "Vendeur-scan-mobile.dc.html": {
+      "h": 844,
+      "page": "phase2",
+      "title": "Scan ISBN / OCR — Phase 2",
+      "w": 390,
+      "x": 2070,
+      "y": 3620
+    },
+    "Vendeur-stock-mobile.dc.html": {
+      "h": 3200,
+      "page": "vendeur",
+      "title": "Mon étagère — mobile",
+      "w": 390,
+      "x": 1520,
+      "y": 5020
+    },
+    "Vendeur-stock.dc.html": {
+      "expand": "fill",
+      "h": 1900,
+      "page": "vendeur",
+      "title": "Mon étagère (stock) — desktop",
+      "w": 1440,
+      "x": 0,
+      "y": 5020
+    },
+    "Vendeur-vitrine-mobile.dc.html": {
+      "h": 3800,
+      "page": "vendeur",
+      "title": "Ma vitrine — mobile",
+      "w": 390,
+      "x": 5660,
+      "y": 0
+    },
+    "Vendeur-vitrine.dc.html": {
+      "expand": "fill",
+      "h": 2100,
+      "page": "vendeur",
+      "title": "Ma vitrine — desktop",
+      "w": 1440,
+      "x": 4140,
+      "y": 0
+    },
+    "Vendre-mobile.dc.html": {
+      "h": 4800,
+      "page": "vendeur",
+      "title": "Vendre sur Binah Shelf — mobile",
+      "w": 390,
+      "x": 1520,
+      "y": 0
+    },
+    "Vendre.dc.html": {
+      "expand": "fill",
+      "h": 2900,
+      "page": "vendeur",
+      "title": "Vendre sur Binah Shelf — desktop",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "Recherche-live.dc.html": {
+      "x": 1520,
+      "y": 2740,
+      "w": 1440,
+      "h": 900,
+      "title": "Recherche en direct — liste déroulante (PC)",
+      "page": "identite",
+      "is_interactive": true
+    },
+    "Recherche-live-mobile.dc.html": {
+      "x": 1520,
+      "y": 3720,
+      "w": 390,
+      "h": 844,
+      "title": "Recherche en direct — drawer au-dessus du clavier (mobile)",
+      "page": "identite",
+      "is_interactive": true
+    },
+    "Code-whatsapp.dc.html": {
+      "page": "compte",
+      "title": "Code de vérification par WhatsApp — desktop",
+      "x": 0,
+      "y": 6800,
+      "w": 1440,
+      "h": 900
+    },
+    "Code-whatsapp-mobile.dc.html": {
+      "page": "compte",
+      "title": "Code de vérification par WhatsApp — mobile",
+      "x": 1520,
+      "y": 6800,
+      "w": 390,
+      "h": 844
+    },
+    "Code-whatsapp-etats-mobile.dc.html": {
+      "page": "compte",
+      "title": "Code WhatsApp — code faux, expiré, pas de WhatsApp",
+      "x": 1990,
+      "y": 6800,
+      "w": 1270,
+      "h": 900
+    },
+    "Toasts.dc.html": {
+      "x": 1520,
+      "y": 4700,
+      "w": 1440,
+      "h": 900,
+      "page": "identite",
+      "title": "Toasts — le logo dans une tuile, bleu pour une information"
+    },
+    "Recherche-isbn.dc.html": {
+      "x": 2070,
+      "y": 2000,
+      "w": 1440,
+      "h": 1500,
+      "title": "Recherche par ISBN — desktop (l’édition, puis « Autres éditions »)",
+      "page": "lecteur",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "Recherche-isbn-sans-edition.dc.html": {
+      "x": 2070,
+      "y": 3600,
+      "w": 1440,
+      "h": 1300,
+      "title": "Recherche par ISBN — desktop (aucun exemplaire de cette édition)",
+      "page": "lecteur",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "Recherche-isbn-mobile.dc.html": {
+      "x": 3590,
+      "y": 1400,
+      "w": 390,
+      "h": 1300,
+      "title": "Recherche par ISBN — mobile (l’édition, puis « Autres éditions »)",
+      "page": "lecteur",
+      "is_interactive": true
+    },
+    "Recherche-isbn-sans-edition-mobile.dc.html": {
+      "x": 3590,
+      "y": 2800,
+      "w": 390,
+      "h": 1100,
+      "title": "Recherche par ISBN — mobile (aucun exemplaire de cette édition)",
+      "page": "lecteur",
+      "is_interactive": true
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-11-27T10:00:00Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "page": "lecteur",
+    "view": "canvas"
+  },
+  "notes": {
+    "n-bethl": {
+      "fill": "teal",
+      "page": "identite",
+      "text": "À reprendre de bethl :\n• Hero lumière → étagère Binah Shelf (useHeroLight)\n• Verre glass / glass-bar / glass-float / glass-panel\n• Upload Cloudinary + Listing Studio → ajout de livre\n• Profil agent public + vitrines → page libraire\n• Clips (lecteur, flux, médias) → clips libraires\n• Geo + carte → carte des boutiques\n• Prise de RDV de visite → créneau de retrait\n• Notifications, chat, console admin",
+      "w": 420,
+      "x": 3060,
+      "y": 0
+    },
+    "n-donnees": {
+      "fill": "gray",
+      "page": "identite",
+      "text": "Données de la maquette : livres, auteurs et éditeurs réels ; boutiques, clients, prix, stocks et numéros de commande inventés pour l'exemple. Les ISBN restent à remplir depuis le catalogue réel.",
+      "w": 420,
+      "x": 3060,
+      "y": 620
+    },
+    "n-mobile-regle": {
+      "fill": "blue",
+      "page": "mobile",
+      "text": "Règle : une ligne résumée (« tap ») ouvre un drawer sur mobile et une fenêtre centrée sur PC, avec le même composant (comme Drawer + Dialog de shadcn). Sur mobile, jamais de modale : une action sensible se confirme aussi dans un drawer, au moment du geste (27/11). Plus de bandeaux d’avertissement permanents.",
+      "w": 420,
+      "x": 1000,
+      "y": 150
+    },
+    "n-nav-signet": {
+      "page": "identite",
+      "text": "Navigation « signet » (27/11)\n• L’onglet actif porte un signet bleu qui tombe du haut de la barre, et son libellé passe en serif italique : un titre de chapitre.\n• Desktop : recherche au centre (« Que voulez-vous lire ? ») avec le quartier de livraison, connu seulement si le lecteur l’a donné.\n• Le panier : « Mon panier », chiffre en serif.\n• Vendeur : même langage.\n\nMessages : une bulle par libraire, le livre épinglé en tête du fil, rappel du code de remise. Mobile : bulle au-dessus des onglets, le fil s’ouvre en drawer.\n\nRègle (27/11) : sur mobile, jamais de modale. Tout overlay, confirmation comprise, est un drawer.",
+      "x": 1990,
+      "y": 1800
+    },
+    "n-regle-fiche": {
+      "fill": "red",
+      "page": "lecteur",
+      "text": "Règle produit P5 (27/11, livrée en 06-03 le 01/12) : la fiche livre montre l'exemplaire d'une boutique, avec son état et son prix. Les autres boutiques n'apparaissent que si la boutique montrée n'en a plus qu'un (un compte : « Si celui-ci part, N autres boutiques l'ont ») ou plus aucun (une liste : « D'autres boutiques l'ont », la moins chère d'abord). Exemplaire épuisé mais la boutique en a un autre : « Cet exemplaire est épuisé. » et un lien vers l'autre. Plus rien nulle part : « Épuisé partout » et « Voir les livres de <auteur> ». Épuisé : prix barré, pas d'achat. Pas de comparateur d'offres ; une carte = l'exemplaire d'une boutique. Scénarios testables en haut de la fiche (desktop) et par la propriété « stock » (mobile).",
+      "w": 400,
+      "x": 6120,
+      "y": 0
+    },
+    "n-vendeur": {
+      "fill": "orange",
+      "page": "vendeur",
+      "text": "Pas de menu latéral, pas de cartes KPI. Le vendeur voit sa boutique comme ses clients et la corrige sur place ; son stock est une étagère, ses commandes une file de colis, son argent une phrase.",
+      "w": 380,
+      "x": 4610,
+      "y": 5020
+    },
+    "t-acheter-1": {
+      "kind": "title1",
+      "maxW": 6520,
+      "page": "acheter",
+      "text": "Acheter — panier mono-boutique, commande, Mobile Money",
+      "x": 0,
+      "y": -300
+    },
+    "t-acheter-2": {
+      "kind": "title1",
+      "maxW": 6050,
+      "page": "acheter",
+      "text": "Suivre — commandes, code à 4 chiffres, litige",
+      "x": 0,
+      "y": 3120
+    },
+    "t-admin": {
+      "kind": "title1",
+      "maxW": 3980,
+      "page": "admin",
+      "text": "Admin & support — un guichet, pas un tableau de bord",
+      "x": 0,
+      "y": -300
+    },
+    "t-compte-1": {
+      "kind": "title1",
+      "maxW": 6050,
+      "page": "compte",
+      "text": "Compte — connexion email, Google ou Facebook, profil, aide",
+      "x": 0,
+      "y": -300
+    },
+    "t-compte-2": {
+      "kind": "title1",
+      "maxW": 1910,
+      "page": "compte",
+      "text": "États — vide, erreur, hors ligne",
+      "x": 0,
+      "y": 2820
+    },
+    "t-lecteur-0": {
+      "kind": "title1",
+      "maxW": 6050,
+      "page": "lecteur",
+      "text": "Lecteur connecté — accueil personnel (algo, similaires, fil) en bento",
+      "x": 0,
+      "y": -3300
+    },
+    "t-lecteur-1": {
+      "kind": "title1",
+      "maxW": 6050,
+      "page": "lecteur",
+      "text": "Découvrir — accueil, recherche, fiche livre",
+      "x": 0,
+      "y": -300
+    },
+    "t-lecteur-2": {
+      "kind": "title1",
+      "maxW": 6050,
+      "page": "lecteur",
+      "text": "Découvrir — libraires, boutique, mon étagère",
+      "x": 0,
+      "y": 5320
+    },
+    "t-lecteur-3": {
+      "kind": "title1",
+      "maxW": 1910,
+      "page": "lecteur",
+      "text": "On cherche — les livres introuvables",
+      "x": 0,
+      "y": 9540
+    },
+    "t-mobile-0": {
+      "kind": "title1",
+      "maxW": 2400,
+      "page": "mobile",
+      "text": "Mobile d’abord — l’essentiel à l’écran, le détail dans un drawer, les confirmations dans une modale",
+      "x": 0,
+      "y": -200
+    },
+    "t-mobile-1": {
+      "kind": "title2",
+      "maxW": 1400,
+      "page": "mobile",
+      "text": "Accueil connecté",
+      "x": 0,
+      "y": 0
+    },
+    "t-mobile-2": {
+      "kind": "title2",
+      "maxW": 1400,
+      "page": "mobile",
+      "text": "Recherche",
+      "x": 0,
+      "y": 1120
+    },
+    "t-mobile-3": {
+      "kind": "title2",
+      "maxW": 1400,
+      "page": "mobile",
+      "text": "Fiche livre",
+      "x": 0,
+      "y": 2240
+    },
+    "t-mobile-4": {
+      "kind": "title2",
+      "maxW": 1400,
+      "page": "mobile",
+      "text": "Commande",
+      "x": 0,
+      "y": 3360
+    },
+    "t-mobile-5": {
+      "kind": "title2",
+      "maxW": 1400,
+      "page": "mobile",
+      "text": "Mon compte",
+      "x": 0,
+      "y": 4480
+    },
+    "t-mobile-6": {
+      "kind": "title2",
+      "maxW": 1400,
+      "page": "mobile",
+      "text": "Vendeur — réglages",
+      "x": 0,
+      "y": 5600
+    },
+    "t-phase2-1": {
+      "kind": "title1",
+      "maxW": 6050,
+      "page": "phase2",
+      "text": "Phase 2 — clips, sorties littéraires",
+      "x": 0,
+      "y": -300
+    },
+    "t-phase2-2": {
+      "kind": "title1",
+      "maxW": 2460,
+      "page": "phase2",
+      "text": "Phase 2 — carte, scan ISBN / OCR",
+      "x": 0,
+      "y": 3320
+    },
+    "t-vendeur-1": {
+      "kind": "title1",
+      "maxW": 6050,
+      "page": "vendeur",
+      "text": "Vendeur — recrutement, ouverture, vitrine",
+      "x": 0,
+      "y": -300
+    },
+    "t-vendeur-2": {
+      "kind": "title1",
+      "maxW": 4530,
+      "page": "vendeur",
+      "text": "Vendeur — étagère (stock), ajout d'un livre, remise",
+      "x": 0,
+      "y": 4720
+    },
+    "t-vendeur-3": {
+      "kind": "title1",
+      "maxW": 6050,
+      "page": "vendeur",
+      "text": "Vendeur — colis, commande, argent",
+      "x": 0,
+      "y": 8740
+    },
+    "t-vendeur-4": {
+      "kind": "title1",
+      "maxW": 3980,
+      "page": "vendeur",
+      "text": "Vendeur — réglages, demandes des lecteurs",
+      "x": 0,
+      "y": 12060
+    },
+    "n-recherche-live": {
+      "x": 1990,
+      "y": 3720,
+      "page": "identite",
+      "text": "Recherche en direct (28/11, à construire en epic 06)\n• PC : en tapant, une large liste déroulante sous la recherche (livres avec libraire et prix, auteur, recherches proches). Entrée ou la loupe → page de résultats complète.\n• Mobile : la loupe déplie la recherche dans la barre, clavier levé ; les résultats montent dans un drawer au-dessus du clavier avec « Voir les N résultats ». La loupe → page complète.\n• Accueil : la recherche de la barre (PC et mobile) reste cachée tant que celle du hero est visible."
+    },
+    "n-code-whatsapp": {
+      "page": "compte",
+      "x": 3340,
+      "y": 6800,
+      "w": 440,
+      "fill": "teal",
+      "text": "Code de vérification par WhatsApp (décision du 28/11)\n• Pas de fournisseur SMS au lancement : le code à 6 chiffres part par WhatsApp (modèle « authentification » de Meta, bouton « Copier le code »).\n• Sert à : vérifier le numéro du vendeur (inscription, étape 5), changer le numéro de versement (Réglages), et plus tard le numéro du lecteur.\n• Un seul vrai champ (chiffres, autocomplete one-time-code, collage accepté), validé au 6e chiffre ; Entrée sur PC.\n• Valide 10 min, 3 essais, renvoi après 60 s, 3 codes par heure.\n• Mobile : page plein écran avec le clavier chiffré ; PC : fenêtre centrée.\n• Si WhatsApp ne remet pas le message (webhook d'échec) : « Ce numéro n'a pas WhatsApp ».\n• Le SMS viendra en secours plus tard : un bouton « Recevoir par SMS » à côté de « Renvoyer », seulement quand un fournisseur existe.\n• Notifications (même décision) : suivi de commande, demandes, litiges, invitations d'équipe partent sur WhatsApp (messages « utilitaires » de Meta) et dans l'application. Plus aucune promesse de SMS dans la maquette."
+    }
+  },
+  "order": [
+    "Accueil-connecte.dc.html",
+    "Accueil-connecte-mobile.dc.html",
+    "Main.dc.html",
+    "Accueil-mobile.dc.html",
+    "Recherche.dc.html",
+    "Recherche-mobile.dc.html",
+    "Livre.dc.html",
+    "Livre-mobile.dc.html",
+    "Libraires.dc.html",
+    "Libraires-mobile.dc.html",
+    "Boutique.dc.html",
+    "Boutique-mobile.dc.html",
+    "Favoris.dc.html",
+    "Favoris-mobile.dc.html",
+    "Demande.dc.html",
+    "Demande-mobile.dc.html",
+    "Accueil-connecte-gouts-mobile.dc.html",
+    "Recherche-resultats-mobile.dc.html",
+    "Recherche-filtres-mobile.dc.html",
+    "Livre-recevoir-mobile.dc.html",
+    "Livre-exemplaire-mobile.dc.html",
+    "Checkout-recevoir-mobile.dc.html",
+    "Checkout-payer-mobile.dc.html",
+    "Compte-notifs-mobile.dc.html",
+    "Compte-deconnexion-mobile.dc.html",
+    "Vendeur-reglages-numero-mobile.dc.html",
+    "Panier.dc.html",
+    "Panier-mobile.dc.html",
+    "Panier-conflit-mobile.dc.html",
+    "Checkout.dc.html",
+    "Checkout-mobile.dc.html",
+    "Paiement.dc.html",
+    "Paiement-mobile.dc.html",
+    "Commandes.dc.html",
+    "Commandes-mobile.dc.html",
+    "Suivi.dc.html",
+    "Suivi-mobile.dc.html",
+    "Litige.dc.html",
+    "Litige-mobile.dc.html",
+    "Connexion.dc.html",
+    "Connexion-mobile.dc.html",
+    "Compte.dc.html",
+    "Compte-mobile.dc.html",
+    "Aide.dc.html",
+    "Aide-mobile.dc.html",
+    "Etats.dc.html",
+    "Etats-mobile.dc.html",
+    "Clips.dc.html",
+    "Clips-mobile.dc.html",
+    "Agenda.dc.html",
+    "Agenda-mobile.dc.html",
+    "Evenement.dc.html",
+    "Evenement-mobile.dc.html",
+    "Carte.dc.html",
+    "Carte-mobile.dc.html",
+    "Vendeur-scan-mobile.dc.html",
+    "Vendre.dc.html",
+    "Vendre-mobile.dc.html",
+    "Vendeur-inscription.dc.html",
+    "Vendeur-inscription-mobile.dc.html",
+    "Vendeur-vitrine.dc.html",
+    "Vendeur-vitrine-mobile.dc.html",
+    "Vendeur-stock.dc.html",
+    "Vendeur-stock-mobile.dc.html",
+    "Vendeur-ajout.dc.html",
+    "Vendeur-ajout-mobile.dc.html",
+    "Vendeur-remise-mobile.dc.html",
+    "Vendeur-colis.dc.html",
+    "Vendeur-colis-mobile.dc.html",
+    "Vendeur-commande.dc.html",
+    "Vendeur-commande-mobile.dc.html",
+    "Vendeur-releves.dc.html",
+    "Vendeur-releves-mobile.dc.html",
+    "Vendeur-reglages.dc.html",
+    "Vendeur-reglages-mobile.dc.html",
+    "Vendeur-demandes.dc.html",
+    "Vendeur-demandes-mobile.dc.html",
+    "Admin-guichet.dc.html",
+    "Admin-guichet-mobile.dc.html",
+    "Admin-litige.dc.html",
+    "Admin-litige-mobile.dc.html",
+    "Logo.dc.html",
+    "Identite.dc.html",
+    "Nav.dc.html",
+    "Tabbar.dc.html",
+    "SellerNav.dc.html",
+    "SellerTabbar.dc.html",
+    "Connexion-inscription-mobile.dc.html",
+    "Messages.dc.html",
+    "Messages-mobile.dc.html",
+    "Recherche-live.dc.html",
+    "Recherche-live-mobile.dc.html",
+    "Code-whatsapp.dc.html",
+    "Code-whatsapp-mobile.dc.html",
+    "Code-whatsapp-etats-mobile.dc.html",
+    "Toasts.dc.html",
+    "Recherche-isbn.dc.html",
+    "Recherche-isbn-sans-edition.dc.html",
+    "Recherche-isbn-mobile.dc.html",
+    "Recherche-isbn-sans-edition-mobile.dc.html"
+  ],
+  "pages": [
+    {
+      "id": "lecteur",
+      "name": "1 · Découvrir"
+    },
+    {
+      "id": "mobile",
+      "name": "1b · Mobile — drawers & modales"
+    },
+    {
+      "id": "acheter",
+      "name": "2 · Acheter & suivre"
+    },
+    {
+      "id": "compte",
+      "name": "3 · Compte & aide"
+    },
+    {
+      "id": "phase2",
+      "name": "4 · Phase 2"
+    },
+    {
+      "id": "vendeur",
+      "name": "5 · Espace vendeur"
+    },
+    {
+      "id": "admin",
+      "name": "6 · Admin & support"
+    },
+    {
+      "id": "identite",
+      "name": "7 · Identité, logo & composants"
+    }
+  ],
+  "title": "Binah Shelf — maquette globale"
 }

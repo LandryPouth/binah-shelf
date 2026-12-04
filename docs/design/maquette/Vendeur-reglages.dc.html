@@ -70,7 +70,7 @@ a{color:#11151B}a:hover{color:#1A4F86}
         <div class="listrow" style="padding: 14px 0; border-bottom: 1px solid var(--line)"><span><b>Brice Mballa</b> <span class="cond new">Propriétaire</span><span style="display: block; font-size: 13px; color: #5D6673">Tout, y compris versements</span></span></div>
         <div class="listrow" style="padding: 14px 0; border-bottom: 1px solid var(--line)"><span><b>Serge Ondoa</b> <span class="cond">Livreur</span><span style="display: block; font-size: 13px; color: #5D6673">Voit les colis à livrer, saisit les codes de remise</span></span><button type="button" class="ghost-link">Modifier</button></div>
         <div class="listrow" style="padding: 14px 0; border-bottom: 1px solid var(--line)"><span><b>Nadège F.</b> <span class="cond">Vendeuse</span><span style="display: block; font-size: 13px; color: #5D6673">Stock et préparation, pas d'accès à l'argent</span></span><button type="button" class="ghost-link">Modifier</button></div>
-        <button type="button" class="btn btn-line btn-sm" style="margin-top: 16px">+ Inviter par SMS</button>
+        <button type="button" class="btn btn-line btn-sm" style="margin-top: 16px">+ Inviter par WhatsApp</button>
       </div>
 
       <div class="grp" id="p">
@@ -87,8 +87,8 @@ a{color:#11151B}a:hover{color:#1A4F86}
   <div class="overlay alert"><button type="button" class="backdrop" aria-label="Fermer" tabindex="-1" onClick="{{ closeNum }}"></button>
     <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="num-t" aria-describedby="num-d">
       <h2 class="dt" id="num-t">Changer de numéro ?</h2>
-      <p class="dd" id="num-d">Pour protéger votre argent, on envoie un code SMS au numéro actuel (6 99 •• •• 21). Ensuite, les versements sont suspendus 48 h et l’équipe Binah Shelf vous appelle pour confirmer.</p>
-      <div class="df"><button type="button" class="btn btn-line" onClick="{{ closeNum }}">Garder ce numéro</button><button type="button" class="btn btn-ink" onClick="{{ closeNum }}">Recevoir le code</button></div>
+      <p class="dd" id="num-d">Pour protéger votre argent, on envoie un code à 6 chiffres sur WhatsApp, au numéro actuel (6 99 •• •• 21). Ensuite, les versements sont suspendus 48 h et l’équipe Binah Shelf vous appelle pour confirmer.</p>
+      <div class="df"><button type="button" class="btn btn-line" onClick="{{ closeNum }}">Garder ce numéro</button><a class="btn btn-ink" href="Code-whatsapp.dc.html">Recevoir le code sur WhatsApp</a></div>
     </div>
   </div>
 </sc-if>

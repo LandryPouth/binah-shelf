@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Binah Shelf — Messages (mobile, drawer)</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./binah.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@300..700&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>body{margin:0;background:#F7F8FA}</style>
+</helmet>
+<div class="k" style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #F7F8FA">
+  <div style="padding: 40px 18px 0"><div class="eyebrow">Fiche livre</div><h1 class="serif" style="font-size: 40px; line-height: 1">Une si longue lettre</h1><p class="muted" style="margin-top: 8px">Mariama Bâ · chez Page 237</p></div>
+  <button type="button" class="fab glass" aria-label="Messages, 1 non lu" aria-expanded="{{ open }}" onClick="{{ toggle }}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 5h16v11H9l-5 4Z"></path></svg><span class="dot" aria-hidden="true">1</span></button>
+  <dc-import name="Tabbar" active="accueil" hint-size="100%,92px"></dc-import>
+  <sc-if value="{{ open }}" hint-placeholder-val="{{ true }}">
+    <div class="overlay"><button type="button" class="backdrop" aria-label="Fermer" tabindex="-1" onClick="{{ close }}"></button>
+      <div class="dialog" role="dialog" aria-modal="true" aria-label="Messages" style="height: 88%; padding: 10px 0 0; display: flex; flex-direction: column">
+        <div class="handle" aria-hidden="true"></div>
+        <div style="padding: 0 16px 6px"><div class="dock-row">
+        <sc-for list="{{ bubbles }}" as="b" hint-placeholder-count="2">
+          <button type="button" class="bub " style="background: {{ b.av }}" aria-label="Conversation avec {{ b.shop }}" aria-pressed="{{ b.pressed }}" onClick="{{ b.pick }}">{{ b.ini }}<sc-if value="{{ b.unread }}" hint-placeholder-val="{{ true }}"><span class="dot" aria-label="non lu"></span></sc-if></button>
+        </sc-for></div></div>
+        <div style="flex: 1; min-height: 0"><div class="thread{{ inDrawer }}" role="region" aria-label="Conversation avec {{ t.shop }}">
+  <div class="thread-h">
+    <span class="avatar" style="width: 40px; height: 40px; background: {{ t.av }}">{{ t.ini }}</span>
+    <span class="who"><b>{{ t.shop }}</b><span>{{ t.where }} · répond {{ t.reply }}</span></span>
+    <button type="button" class="iconbtn" aria-label="Fermer la conversation" onClick="{{ close }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+  </div>
+  <a class="about" href="{{ t.href }}">
+    <span class="mini-cov" style="background: {{ t.cov }}"></span>
+    <span class="t"><b>{{ t.book }}</b>{{ t.meta }}</span>
+    <span class="status {{ t.stCls }}">{{ t.st }}</span>
+  </a>
+  <div class="msgs">
+    <span class="day">Aujourd’hui</span>
+    <sc-for list="{{ t.msgs }}" as="m" hint-placeholder-count="4">
+      <sc-if value="{{ m.evt }}" hint-placeholder-val="{{ false }}"><div class="evt"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg>{{ m.text }}</div></sc-if>
+      <sc-if value="{{ m.bubble }}" hint-placeholder-val="{{ true }}"><div class="msg {{ m.who }}">{{ m.text }}<time>{{ m.at }}</time></div></sc-if>
+    </sc-for>
+  </div>
+  <div class="quick" aria-label="Réponses rapides">
+    <sc-for list="{{ quick }}" as="q" hint-placeholder-count="3"><button type="button" class="chip">{{ q }}</button></sc-for>
+  </div>
+  <form class="compose" onSubmit="{{ send }}">
+    <input type="text" aria-label="Votre message à {{ t.shop }}" placeholder="Écrire à {{ t.shop }}…">
+    <button type="submit" class="send" aria-label="Envoyer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button>
+  </form>
+  <p class="guard"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3 5 6v6c0 4.2 3 7.5 7 9 4-1.5 7-4.8 7-9V6Z"></path></svg><span>Payez et récupérez par Binah Shelf : le code de remise vous protège. Ne le donnez qu’avec le livre en main.</span></p>
+</div></div>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"open":{"editor":"boolean","default":true},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.drawer = true; this.state = { open: (props && props.open) ?? true, sel: 'p237' }; }
+  renderVals() {
+    var self = this, st = this.state;
+    var T = [
+      { id: 'p237', shop: 'Page 237', ini: 'P', av: '#A9CBEE', where: 'Bastos, Yaoundé', reply: 'en 1 h', cov: '#1F2C4F', book: 'Une si longue lettre', meta: 'Mariama Bâ · Occasion, très bon état · 4 500 FCFA', st: 'Commande BS-2481', stCls: 'ok', href: 'Commande.dc.html', unread: true,
+        msgs: [
+          { who: 'mine', text: 'Bonjour ! Le livre a-t-il des annotations au crayon ?', at: '09:12', bubble: true },
+          { who: 'them', text: 'Bonjour Aïcha, aucune annotation. Juste un nom au stylo sur la page de garde.', at: '09:20', bubble: true },
+          { evt: true, text: 'Page 237 a accepté la commande BS-2481' },
+          { who: 'them', text: 'Il part demain matin avec le livreur. Vous serez à Bastos vers 10 h ?', at: '11:04', bubble: true }
+        ] },
+      { id: 'essos', shop: 'Les Bouquins d’Essos', ini: 'BE', av: '#BCD0A4', where: 'Marché d’Essos', reply: 'le jour même', cov: '#D8572F', book: 'Ville cruelle', meta: 'Mongo Beti · Occasion · 2 000 FCFA', st: 'Question', stCls: '', href: 'Livre.dc.html', unread: false,
+        msgs: [
+          { who: 'mine', text: 'Vous l’avez aussi en édition de poche ?', at: 'hier', bubble: true },
+          { who: 'them', text: 'Oui, deux exemplaires. Je les mets en ligne ce soir.', at: 'hier', bubble: true }
+        ] }
+    ];
+    var sel = st.sel || 'p237';
+    var t = T.filter(function (x) { return x.id === sel; })[0];
+    return {
+      open: st.open,
+      closed: !st.open,
+      t: t,
+      inDrawer: this.drawer ? ' in-drawer' : '',
+      quick: ['Il est en bon état ?', 'Retrait possible ?', 'Vous l’avez en poche ?'],
+      bubbles: T.map(function (x) { return { ini: x.ini, av: x.av, shop: x.shop, unread: x.unread, pressed: st.open && x.id === sel ? 'true' : 'false', pick: function () { self.setState({ open: true, sel: x.id }); } }; }),
+      toggle: function () { self.setState({ open: !self.state.open }); },
+      close: function () { self.setState({ open: false }); },
+      send: function (e) { e.preventDefault(); }
+    };
+  }
+}
+</script>
+</body>
+</html>

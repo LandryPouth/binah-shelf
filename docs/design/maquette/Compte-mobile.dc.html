@@ -114,7 +114,7 @@ class Component extends DCLogic {
   renderVals() {
     var self = this, s = this.state.sheet, st = this.state;
     var N = [
-      ['Suivi de commande par SMS', 'Acceptée, en route, code prêt'],
+      ['Suivi de commande sur WhatsApp', 'Acceptée, en route, code prêt'],
       ['Prix en baisse sur mon étagère', 'Une fois par semaine au maximum'],
       ['Livre de retour en stock', 'Dès qu’un libraire le remet en rayon'],
       ['Réponses à mes demandes', 'Quand un libraire a le livre cherché'],
@@ -127,7 +127,7 @@ class Component extends DCLogic {
       open: { adr: op('adr'), mm: op('mm'), nt: op('nt'), sec: op('sec'), out: op('out') },
       is: { adr: s === 'adr', mm: s === 'mm', nt: s === 'nt', sec: s === 'sec', out: s === 'out' },
       close: function () { self.setState({ sheet: '' }); },
-      ntSummary: on + ' alertes SMS actives sur ' + N.length,
+      ntSummary: on + ' alertes actives sur ' + N.length,
       notifs: N.map(function (n, i) { var v = !!st.n[i]; return { t: n[0], d: n[1], on: v ? 'on' : '', aria: v ? 'true' : 'false', toggle: function () { var c = Object.assign({}, self.state.n); c[i] = !v; self.setState({ n: c }); } }; })
     };
   }

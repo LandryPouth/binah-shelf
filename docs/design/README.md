@@ -7,9 +7,9 @@
 - **En ligne (rendu réel, interactif)** : https://claude.ai/artifact/GTEcWHUVuHW7ctwii6dgDm
   — un canevas organisé en pages ; chaque board porte le titre cité ci-dessous.
 - **Dans le dépôt (source lisible par un agent)** : `docs/design/maquette/<Board>.dc.html`.
-  Depuis le 01/12/2026, la maquette en ligne n'est plus modifiable depuis ce compte : les boards
-  remis à jour après une livraison (Recherche, Livre, Main, Vendeur-inscription, Demande) ne le sont
-  que dans le dépôt, qui fait alors foi.
+  Le dépôt et la maquette en ligne ont été réalignés le 04/12/2026 (fusion dans les deux sens).
+  Toute retouche d'un board se fait dans les deux : le fichier du dépôt, puis le même fichier
+  envoyé au canevas en ligne (`project/<Board>.dc.html`).
   Chaque fichier contient le balisage, le CSS local (`<style>` du `<helmet>`), les
   textes exacts et la logique d'état (`class Component … renderVals()`).
   `binah.css` contient les styles partagés et les tokens ; `canvas.json` la liste des
@@ -37,7 +37,7 @@ deviennent des seeds de développement, jamais du contenu codé en dur.
 | 01 Fondations | `Identite`, `Logo`, `Nav`, `Tabbar`, `SellerNav`, `SellerTabbar`, `Etats`, `Etats-mobile`, page « 1b · Mobile — drawers & modales » (motif Drawer/Dialog) | shell, `/books/[slug]` (squelette) |
 | 02 Comptes | `Connexion`, `Connexion-mobile`, `Connexion-inscription-mobile`, `Compte`, `Compte-mobile`, `Compte-notifs-mobile`, `Compte-deconnexion-mobile` | `/login`, `/signup`, `/account` |
 | 03 Boutiques | `Vendre`, `Vendre-mobile`, `Vendeur-inscription`, `Vendeur-inscription-mobile`, `Vendeur-vitrine`, `Vendeur-vitrine-mobile`, `Libraires`, `Libraires-mobile`, `Boutique`, `Boutique-mobile`, `Admin-guichet`, `Admin-guichet-mobile` (validation vendeur), `Code-whatsapp`, `Code-whatsapp-mobile`, `Code-whatsapp-etats-mobile` (copiés de la maquette en ligne le 01/12/2026) | `/sell`, `/sell/onboarding`, `/seller`, `/stores`, `/stores/[slug]`, `/admin` |
-| 04 Catalogue | `Vendeur-ajout`, `Vendeur-ajout-mobile`, `Admin-guichet` (références, photos) | `/seller/books/new` |
+| 04 Catalogue | `Vendeur-ajout`, `Vendeur-ajout-mobile`, `Admin-guichet` (références, photos), `Recherche-isbn`, `Recherche-isbn-mobile`, `Recherche-isbn-sans-edition`, `Recherche-isbn-sans-edition-mobile` (recherche par ISBN, « Autres éditions de ce livre »), `Livre`, `Livre-mobile` (libellé d'édition, prop `editions`) | `/seller/books/new`, `/search`, `/books/[slug]` |
 | 05 Stock | `Vendeur-stock`, `Vendeur-stock-mobile` | `/seller/stock` |
 | 06 Découverte | `Main`, `Accueil-mobile`, `Recherche`, `Recherche-mobile`, `Recherche-resultats-mobile`, `Recherche-filtres-mobile`, `Recherche-live`, `Recherche-live-mobile`, `Livre`, `Livre-mobile`, `Livre-recevoir-mobile`, `Livre-exemplaire-mobile`, `Favoris`, `Favoris-mobile` | `/`, `/search`, `/books/[slug]`, `/shelf` |
 | 07 Panier & commande | `Panier`, `Panier-mobile`, `Panier-conflit-mobile`, `Checkout`, `Checkout-mobile`, `Checkout-recevoir-mobile`, `Commandes`, `Commandes-mobile`, `Vendeur-colis`, `Vendeur-colis-mobile`, `Vendeur-commande`, `Vendeur-commande-mobile`, `Vendeur-reglages` (livraison, retrait) | `/cart`, `/checkout`, `/account/orders`, `/seller/orders` |
