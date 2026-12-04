@@ -14,6 +14,7 @@ import {
   StoreSpeciality,
   StoreStatus,
 } from '../generated/prisma/enums.js';
+import { CharLength } from '../common/validation/char-length.js';
 
 /** Same bounds as `SHOP_RULES` of packages/shared (shop-rules.spec.ts checks they agree). */
 export const SHOP_NAME_MAX = 80;
@@ -64,7 +65,7 @@ class ShopProfileExtrasDto {
   @Optional()
   @Transform(tidyOrClear)
   @IsString()
-  @Length(0, SHOP_TAGLINE_MAX)
+  @CharLength(0, SHOP_TAGLINE_MAX)
   tagline?: string;
 
   @ApiProperty({
@@ -76,7 +77,7 @@ class ShopProfileExtrasDto {
   @Optional()
   @Transform(tidyOrClear)
   @IsString()
-  @Length(0, SHOP_ADDRESS_MAX)
+  @CharLength(0, SHOP_ADDRESS_MAX)
   address?: string;
 
   @ApiProperty({
@@ -119,7 +120,7 @@ export class CreateShopApplicationDto extends ShopProfileExtrasDto {
   })
   @Transform(tidy)
   @IsString()
-  @Length(1, SHOP_NAME_MAX)
+  @CharLength(1, SHOP_NAME_MAX)
   name: string;
 
   @ApiProperty({ enum: City, enumName: 'City' })
@@ -133,7 +134,7 @@ export class CreateShopApplicationDto extends ShopProfileExtrasDto {
   })
   @Transform(tidy)
   @IsString()
-  @Length(1, SHOP_DISTRICT_MAX)
+  @CharLength(1, SHOP_DISTRICT_MAX)
   district: string;
 }
 
@@ -151,7 +152,7 @@ export class UpdateShopApplicationDto extends ShopProfileExtrasDto {
   @Optional()
   @Transform(tidy)
   @IsString()
-  @Length(1, SHOP_NAME_MAX)
+  @CharLength(1, SHOP_NAME_MAX)
   name?: string;
 
   @ApiProperty({ required: false, enum: City, enumName: 'City' })
@@ -168,7 +169,7 @@ export class UpdateShopApplicationDto extends ShopProfileExtrasDto {
   @Optional()
   @Transform(tidy)
   @IsString()
-  @Length(1, SHOP_DISTRICT_MAX)
+  @CharLength(1, SHOP_DISTRICT_MAX)
   district?: string;
 }
 

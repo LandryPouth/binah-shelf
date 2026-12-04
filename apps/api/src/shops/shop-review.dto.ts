@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsEnum, IsOptional, IsString, Length, Matches, ValidateIf } from 'class-validator';
+import { IsBoolean, IsEnum, IsOptional, IsString, Matches, ValidateIf } from 'class-validator';
+import { CharLength } from '../common/validation/char-length.js';
 import { City, StoreActivityType, StoreStatus } from '../generated/prisma/enums.js';
 import { ShopApplicationDto } from './shop-application.dto.js';
 
@@ -43,7 +44,7 @@ export class ApproveShopDto {
   @ValidateIf((_: object, value: unknown) => value !== undefined)
   @Transform(tidy)
   @IsString()
-  @Length(0, REVIEW_REASON_MAX)
+  @CharLength(0, REVIEW_REASON_MAX)
   @Matches(PLAIN_TEXT)
   note?: string;
 }
@@ -53,7 +54,7 @@ export class RefuseShopDto {
   @ApiProperty({ minLength: REVIEW_REASON_MIN, maxLength: REVIEW_REASON_MAX, example: 'Le numéro ne répond pas et le RCCM est illisible.' })
   @Transform(tidy)
   @IsString()
-  @Length(REVIEW_REASON_MIN, REVIEW_REASON_MAX)
+  @CharLength(REVIEW_REASON_MIN, REVIEW_REASON_MAX)
   @Matches(PLAIN_TEXT)
   reason: string;
 }
@@ -63,7 +64,7 @@ export class RequestShopChangesDto {
   @ApiProperty({ minLength: REVIEW_REASON_MIN, maxLength: REVIEW_REASON_MAX, example: 'Précisez le repère : quelle pharmacie ?' })
   @Transform(tidy)
   @IsString()
-  @Length(REVIEW_REASON_MIN, REVIEW_REASON_MAX)
+  @CharLength(REVIEW_REASON_MIN, REVIEW_REASON_MAX)
   @Matches(PLAIN_TEXT)
   note: string;
 }
