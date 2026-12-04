@@ -7,9 +7,9 @@
 - **En ligne (rendu réel, interactif)** : https://claude.ai/artifact/GTEcWHUVuHW7ctwii6dgDm
   — un canevas organisé en pages ; chaque board porte le titre cité ci-dessous.
 - **Dans le dépôt (source lisible par un agent)** : `docs/design/maquette/<Board>.dc.html`.
-  Depuis le 01/12/2026, la maquette en ligne n'est plus modifiable depuis ce compte : les boards
-  remis à jour après une livraison (Recherche, Livre, Main, Vendeur-inscription, Demande, Vendeur-ajout) ne le sont
-  que dans le dépôt, qui fait alors foi.
+  Le dépôt et la maquette en ligne ont été réalignés le 04/12/2026 (fusion dans les deux sens).
+  Toute retouche d'un board se fait dans les deux : le fichier du dépôt, puis le même fichier
+  envoyé au canevas en ligne (`project/<Board>.dc.html`).
   Chaque fichier contient le balisage, le CSS local (`<style>` du `<helmet>`), les
   textes exacts et la logique d'état (`class Component … renderVals()`).
   `binah.css` contient les styles partagés et les tokens ; `canvas.json` la liste des
