@@ -1,4 +1,5 @@
 import { registerDecorator, type ValidationOptions } from 'class-validator';
+import { charLength } from '../common/validation/char-length.js';
 
 /*
  * A seller's copy (story 04-02, decided by the human on 02/12/2026): the same bounds as
@@ -24,14 +25,10 @@ export function tidyText({ value }: { value: unknown }): unknown {
   return text === '' ? undefined : text;
 }
 
-/** The length of a text as Postgres `char_length` counts it: in code points, so the API never accepts what a CHECK refuses. */
-export function charLength(value: string): number {
-  let count = 0;
-  for (const _ of value) count += 1;
-  return count;
-}
-
-/** A text of 1 to `max` characters (code points), with no control or format character. */
+/**
+ * A text of 1 to `max` characters counted as the database counts them (`charLength` of
+ * common/validation, the one implementation), with no control or format character.
+ */
 export function ListingText(max: number, options?: ValidationOptions): PropertyDecorator {
   return (target: object, propertyName: string | symbol) =>
     registerDecorator({

@@ -1,4 +1,5 @@
 import { SEARCH_FILTERS } from './search.ts';
+import { SHOP_TEXT_FORBIDDEN } from './shops.ts';
 
 /**
  * A seller's copy (story 04-02, decided by the human on 02/12/2026), one source for the web form
@@ -23,14 +24,7 @@ export const LISTING_RULES = {
 } as const;
 
 /** A control (NUL, escape) or format (zero-width, bidi override) character: refused in a copy's texts. */
-export const LISTING_TEXT_FORBIDDEN = /[\p{Cc}\p{Cf}]/u;
+export const LISTING_TEXT_FORBIDDEN = SHOP_TEXT_FORBIDDEN;
 
 /** Trimmed, inner spaces collapsed, as the API stores it. */
 export const tidyListingText = (value: string) => value.trim().replace(/\s+/g, ' ');
-
-/** The length of a text as Postgres `char_length` counts it: in code points (an emoji is one). */
-export function listingTextLength(value: string): number {
-  let count = 0;
-  for (const _ of value) count += 1;
-  return count;
-}

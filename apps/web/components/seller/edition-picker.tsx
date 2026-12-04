@@ -1,6 +1,7 @@
 "use client";
 
 import type { SellerEdition } from "@binah/openapi-client";
+import { SEARCH_RULES } from "@binah/shared";
 import { BookCover } from "@binah/ui/components/book-cover";
 import { Button } from "@binah/ui/components/button";
 import { Skeleton } from "@binah/ui/components/skeleton";
@@ -21,6 +22,7 @@ const DEBOUNCE_MS = 300;
 type Answer =
   | { kind: "results"; q: string; items: SellerEdition[] }
   | { kind: "failed"; q: string }
+  | { kind: "invalid"; q: string }
   | { kind: "notApproved"; q: string };
 
 /** One edition of the catalogue: its generated cover, the work's title, then « author · publisher · format · year · ISBN ». */
@@ -81,7 +83,7 @@ export function EditionPicker({
           else if (outcome.reason === "notApproved") {
             setAnswer({ kind: "notApproved", q: text });
             onNotApproved();
-          } else setAnswer({ kind: "failed", q: text });
+          } else setAnswer({ kind: outcome.reason, q: text });
         },
         () => undefined, // aborted: a newer question is on its way
       );
@@ -93,9 +95,11 @@ export function EditionPicker({
   }, [asking, text, retry, onNotApproved]);
 
   const errorId = `${id}-error`;
-  const errorLine = error ? (
+  // The form's error (no book chosen) first; else a question the API refused, said at the field.
+  const fieldError = error ?? (shown === "invalid" ? t("invalid", { max: SEARCH_RULES.queryMax }) : undefined);
+  const errorLine = fieldError ? (
     <p key={attempt} id={errorId} role="alert" className="mt-1.5 text-[13px] text-danger">
-      {error}
+      {fieldError}
     </p>
   ) : null;
 
@@ -134,7 +138,8 @@ export function EditionPicker({
         onChange={(event) => setQ(event.target.value)}
         autoComplete="off"
         enterKeyHint="search"
-        invalid={Boolean(error)}
+        maxLength={SEARCH_RULES.queryMax}
+        invalid={Boolean(fieldError)}
         describedBy={errorId}
       >
         {errorLine}

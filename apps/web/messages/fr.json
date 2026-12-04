@@ -1555,6 +1555,7 @@
       "empty": "Aucun livre du catalogue ne correspond à « {q} ».",
       "failed": "La recherche n'a pas abouti.",
       "retry": "Réessayer",
+      "invalid": "Tapez un titre, un auteur ou un ISBN, en {max} caractères au plus.",
       "resultsLabel": "Livres du catalogue",
       "pick": "Choisir",
       "selected": "Sélectionné",
@@ -1577,7 +1578,7 @@
     },
     "delivery": {
       "title": "Remise",
-      "soon": "À venir",
+      "soon": "à venir",
       "description": "Livraison par la boutique, coursier partenaire ou retrait en boutique : vous choisirez bientôt comment vos lecteurs reçoivent leurs livres."
     },
     "publish": "Publier sur ma vitrine",

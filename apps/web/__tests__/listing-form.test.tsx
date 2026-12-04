@@ -79,7 +79,7 @@ describe("« Ajouter un livre » (story 04-02)", () => {
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
       "01Quel livre ?",
       "02Votre exemplaire",
-      "04RemiseÀ venir",
+      "04Remiseà venir",
       "Ce que verront les lecteurs",
     ]);
     expect(document.body).not.toHaveTextContent(/Photos|Pas dans le catalogue|Scanner|code-barres/);
@@ -138,6 +138,21 @@ describe("« Ajouter un livre » (story 04-02)", () => {
     const alerts = await screen.findAllByRole("alert");
     expect(alerts.map((a) => a.textContent)).toEqual(["Choisissez le livre dans le catalogue.", "Choisissez l'état de l'exemplaire.", "Indiquez le prix."]);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("keeps the search inside the API's bound, and says a refused question at the field, with no retry", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+      Response.json({ error: { code: "INVALID_QUERY" } }, { status: 400 }),
+    );
+    const user = userEvent.setup();
+    renderWithIntl(<ListingForm shopName="Page 237" />);
+    const field = screen.getByLabelText("Titre, auteur ou ISBN");
+    expect(field).toHaveAttribute("maxLength", "100");
+    await user.type(field, "ville cruelle");
+    expect(await screen.findByText("Tapez un titre, un auteur ou un ISBN, en 100 caractères au plus.")).toBeInTheDocument();
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(screen.queryByRole("button", { name: "Réessayer" })).not.toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("the quantity stays within 1–99", async () => {

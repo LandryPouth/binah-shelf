@@ -1,6 +1,6 @@
 import { BookCondition } from '../generated/prisma/enums.js';
+import { charLength } from '../common/validation/char-length.js';
 import {
-  charLength,
   DEFECTS_REQUIRED_FOR,
   DESCRIPTION_MAX,
   LISTING_TEXT_FORBIDDEN,
@@ -15,11 +15,11 @@ import {
 type Shared = {
   LISTING_RULES: Record<string, unknown>;
   LISTING_TEXT_FORBIDDEN: RegExp;
-  listingTextLength: (value: string) => number;
+  charLength: (value: string) => number;
   tidyListingText: (value: string) => string;
 };
 
-const TEXTS = ['Coin corné', '  deux   espaces ', '📚 livre', 'é́', 'zéro​largeur', 'nul\u0000', 'ﬁn', 'x'.repeat(600)];
+const TEXTS = ['Coin corné', '❤️ variation',  '  deux   espaces ', '📚 livre', 'é́', 'zéro​largeur', 'nul\u0000', 'ﬁn', 'x'.repeat(600)];
 
 describe('listing rules', () => {
   // A variable specifier: the API's build never compiles packages/shared.
@@ -44,7 +44,7 @@ describe('listing rules', () => {
     const shared = await load();
     for (const text of TEXTS) {
       expect(shared.tidyListingText(text) || undefined, text).toBe(tidyText({ value: text }));
-      expect(shared.listingTextLength(text), text).toBe(charLength(text));
+      expect(shared.charLength(text), text).toBe(charLength(text));
       expect(shared.LISTING_TEXT_FORBIDDEN.test(text), text).toBe(LISTING_TEXT_FORBIDDEN.test(text));
     }
     expect(charLength('📚'.repeat(3))).toBe(3);

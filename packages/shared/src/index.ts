@@ -31,4 +31,5 @@ export {
 } from './shops.ts';
 export { SAFE_NEXT_CASES, safeNext } from './safe-next.ts';
 export { PHONE_CODE_RULES, formatCameroonPhone, normalizeCameroonPhone } from './phone.ts';
-export { LISTING_RULES, LISTING_TEXT_FORBIDDEN, listingTextLength, tidyListingText } from './listings.ts';
+export { LISTING_RULES, LISTING_TEXT_FORBIDDEN, tidyListingText } from './listings.ts';
+export { charLength } from './text.ts';

@@ -1,13 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import pg from 'pg';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { HomeService } from '../src/catalog/home.service.js';
 import type { Role as UserRole, StoreStatus } from '../src/generated/prisma/enums.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { ownApprovedShop } from '../src/shops/public/index.js';
 import { createWork } from './fixtures/works.js';
+import { testDatabaseUrl } from './test-database-url.js';
 
 /** Everything this file creates starts with this prefix and is deleted by it. */
 const PREFIX = 'e2e-listings-';
@@ -198,6 +201,46 @@ describe('a seller lists a copy: /v1/seller/listings, /v1/seller/editions (story
     await prisma.store.update({ where: { id: me.store.id }, data: { status: 'REFUSED' } });
     await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book.editionId)).expect(403);
     expect(await prisma.listing.count({ where: { bookId: book.id } })).toBe(1);
+  });
+
+  it('an approval taken away meanwhile waits for the write it gates (FOR SHARE)', async () => {
+    const me = await seller('verrou');
+    // Another connection, as an admin's decision would come: it may wait 300 ms for a lock.
+    const other = new pg.Client({ connectionString: testDatabaseUrl() });
+    await other.connect();
+    const refuse = async () => {
+      await other.query('BEGIN');
+      try {
+        await other.query(`SET LOCAL lock_timeout = '300ms'`);
+        await other.query(`UPDATE "Store" SET "status" = 'REFUSED' WHERE "id" = $1`, [me.store.id]);
+        await other.query('COMMIT');
+        return 'refused';
+      } catch (error) {
+        await other.query('ROLLBACK');
+        return (error as { code?: string }).code;
+      }
+    };
+    try {
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      let gated!: () => void;
+      const gate = new Promise<void>((resolve) => (gated = resolve));
+      const write = prisma.$transaction(async (tx) => {
+        await ownApprovedShop(tx, me.id);
+        gated();
+        await held; // the copy's insert would run here
+      });
+      await gate;
+      // While the write's transaction holds the shop, the decision cannot land: lock_not_available.
+      expect(await refuse()).toBe('55P03');
+      release();
+      await write;
+      // Once it committed, the decision goes through, and the next write is refused.
+      expect(await refuse()).toBe('refused');
+      await http().get('/v1/seller/listings/shop').set('Cookie', me.cookie).expect(403);
+    } finally {
+      await other.end();
+    }
   });
 
   it('answers the caller’s approved shop for the form', async () => {

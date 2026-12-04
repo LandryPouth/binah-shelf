@@ -1,5 +1,5 @@
 import type { BookCondition, SellerEdition, SellerListing } from "@binah/openapi-client";
-import { COMMISSION_RATE_PERCENT, commissionXaf, LISTING_RULES, LISTING_TEXT_FORBIDDEN, listingTextLength, tidyListingText } from "@binah/shared";
+import { COMMISSION_RATE_PERCENT, commissionXaf, LISTING_RULES, LISTING_TEXT_FORBIDDEN, charLength, tidyListingText } from "@binah/shared";
 import { fetchWithSession } from "./session-client";
 
 /**
@@ -58,7 +58,7 @@ function checkText(value: string, max: number, required: boolean, errors: { miss
   const text = tidyListingText(value);
   if (!text) return required ? errors.missing : undefined;
   if (LISTING_TEXT_FORBIDDEN.test(text)) return errors.hidden;
-  if (listingTextLength(text) > max) return errors.long;
+  if (charLength(text) > max) return errors.long;
   return undefined;
 }
 
@@ -142,7 +142,7 @@ export async function createListing(editionId: string, values: CopyValues, publi
   return { ok: false, fields: {}, form: "failed" };
 }
 
-export type EditionsOutcome = { ok: true; items: SellerEdition[] } | { ok: false; signedOut?: true; reason: "notApproved" | "failed" };
+export type EditionsOutcome = { ok: true; items: SellerEdition[] } | { ok: false; signedOut?: true; reason: "notApproved" | "invalid" | "failed" };
 
 /** « Quel livre ? »: the catalogue's editions for `q` (title, author or ISBN), in stock anywhere or not. */
 export async function searchEditions(q: string, signal?: AbortSignal, send: typeof fetch = fetch): Promise<EditionsOutcome> {
@@ -151,6 +151,8 @@ export async function searchEditions(q: string, signal?: AbortSignal, send: type
     if (res.ok) return { ok: true, items: ((await res.json()) as { items: SellerEdition[] }).items };
     if (res.status === 401) return { ok: false, signedOut: true, reason: "failed" };
     if (res.status === 403) return { ok: false, reason: "notApproved" };
+    // INVALID_QUERY: the question itself is refused, asking again cannot help.
+    if (res.status === 400) return { ok: false, reason: "invalid" };
     return { ok: false, reason: "failed" };
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") throw error;

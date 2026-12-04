@@ -38,6 +38,7 @@ A seller sees every copy they put online and where each stands — draft, waitin
 - A listing whose shop's approval is withdrawn later (epic 10): the page still lists it for the owner; readers see nothing.
 - The price hint never reveals a single competitor's price (3 shops minimum, distinct shops, not copies).
 - Editing photos of a published copy: the main photo changes the reader's card at once; removed assets are destroyed (04-03).
+- From 04-02 review: a `WITHDRAWN` copy passes the shelf's `status <> 'DRAFT'` (`catalog/in-stock-copies.ts` `copiesWithStock`, `catalog-copies.service.ts` `isReachable`), so a reader can still newly keep it (`PUT /v1/shelf/<id>`) and its shop, district and price stay readable there. Q15 only covers a copy already kept (« plus disponible »). 04-06 brings the first `WITHDRAWN` writer: decide whether a new keep of a withdrawn copy is refused (404 like a draft) or intended, with the human if unsure, and test it.
 
 ## UX
 

@@ -216,7 +216,6 @@ enum City {
   BAFOUSSAM
 }
 
-/// The five conditions of the technical brief §5.4 (story 06-02; epic 01's FAIR became ACCEPTABLE).
 /// A copy's life (story 04-02): DRAFT → PUBLISHED ⇄ WITHDRAWN (story 04-06).
 enum ListingStatus {
   DRAFT
@@ -224,6 +223,7 @@ enum ListingStatus {
   WITHDRAWN
 }
 
+/// The five conditions of the technical brief §5.4 (story 06-02; epic 01's FAIR became ACCEPTABLE).
 enum BookCondition {
   NEW
   LIKE_NEW

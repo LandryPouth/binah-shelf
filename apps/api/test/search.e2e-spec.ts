@@ -7,6 +7,7 @@ import { buildOpenApiDocument } from '../src/openapi/document.js';
 import type { SearchFilters, SearchSort } from '../src/catalog/search-filters.js';
 import { decodeCursor, readSearchQuery } from '../src/catalog/search-query.js';
 import { SearchService } from '../src/catalog/search.service.js';
+import { SellerEditionsService } from '../src/catalog/seller-editions.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import type { City } from '../src/generated/prisma/enums.js';
 import { createWork } from './fixtures/works.js';
@@ -470,6 +471,25 @@ describe('GET /v1/search', () => {
       rayonNewest: await p95([null], 'search', { filters: { rayon: 'ROMANS' }, sort: 'newest' }),
       cityPriceDesc: await p95([null], 'search', { filters: { city: 'YAOUNDE' }, sort: 'price-desc' }),
     };
+    // The seller's « Quel livre ? » (story 04-02, review 1): every edition, in stock or not,
+    // from two letters (the form's minimum) up, best first, at most 10.
+    const editions = app.get(SellerEditionsService);
+    const editionsP95 = async (queries: string[]): Promise<number> => {
+      await editions.find(readSearchQuery(queries[0])!);
+      const timings: number[] = [];
+      for (let i = 0; i < 20; i++) {
+        const started = performance.now();
+        const found = await editions.find(readSearchQuery(queries[i % queries.length])!);
+        timings.push(performance.now() - started);
+        expect(found.length, `editions for « ${queries[i % queries.length]} »`).toBeGreaterThan(0);
+      }
+      timings.sort((a, b) => a - b);
+      return timings[Math.ceil(0.95 * timings.length) - 1]!;
+    };
+    Object.assign(measured, {
+      sellerEditionsTwoLetters: await editionsP95(['de', 'ma']),
+      sellerEditionsWords: await editionsP95([vocabulary[3]!, `${vocabulary[7]!.slice(0, 2)}z${vocabulary[7]!.slice(3)}`, sixWords[0]!]),
+    });
     // Reported with the test, so a run's numbers can be recorded (tasks.md Result).
     await annotate(`search p95 on ${BOOKS} books (ms): ${JSON.stringify(Object.fromEntries(Object.entries(measured).map(([k, v]) => [k, Math.round(v)])))}`);
     for (const [kind, value] of Object.entries(measured)) {
