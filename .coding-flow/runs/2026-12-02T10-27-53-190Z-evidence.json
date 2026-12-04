@@ -1,0 +1,79 @@
+{
+  "generatedAt": "2026-12-02T10:27:51.045Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-04-02-list-a-copy",
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "provenance": {
+    "capturedAt": "2026-12-02T10:27:51.045Z",
+    "git": {
+      "commit": "154daa6a21edcf4c08afb32eeb017404ef48b0f6",
+      "shortCommit": "154daa6",
+      "branch": "story-04-02-list-a-copy",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "36cf2c7fb9ae6701fbeeb20a04141d9d9ae14748"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-04-catalogue/story-04-02-list-a-copy",
+  "diffBase": {
+    "ref": "origin/develop",
+    "mergeBase": "386dea3c958979fc6c5b2226c77166f955999147",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "role",
+      "admin",
+      "migration",
+      "database",
+      "sensitive",
+      "private data"
+    ],
+    "matchedPaths": [
+      "apps/api/prisma/migrations/20261202150000_listing_status/migration.sql",
+      "apps/api/prisma/rollbacks/20261202150000_listing_status.down.sql",
+      "apps/api/prisma/schema.prisma"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/prisma/migrations/20261202150000_listing_status/migration.sql, apps/api/prisma/rollbacks/20261202150000_listing_status.down.sql, apps/api/prisma/schema.prisma."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "- Code: revert the merge. Data: `psql \"$DATABASE_URL\" -v ON_ERROR_STOP=1 -1 -f apps/api/prisma/rollbacks/20261202150000_listing_status.down.sql` deletes the copies not `PUBLISHED` (a draft or withdrawn copy would turn public without its status; their shelf rows cascade), drops the defects, references and dates, the CHECKs and the enum, and forgets the migration. Not lossless for drafts and the sellers' texts: take a backup first if any exist.\n- Files: `apps/api/prisma/{schema.prisma,migrations/20261202150000_listing_status,rollbacks/…}`, `apps/api/src/{listings/**,catalog/{in-stock-copies,search.service,catalog.module,seller-editions.*,public/index}.ts,shops/{own-shop.ts,public/index.ts},app.module.ts}`, `.dependency-cruiser.cjs`, `packages/shared/src/{listings,index}.ts`, `apps/web/{app/(seller)/seller/books/new,components/seller,lib/seller-listings*.ts,lib/navigation.ts,lib/client-messages.ts,components/shell/seller-navigation.tsx,messages/fr.json}`, generated OpenAPI files, tests.",
+  "remainingRisks": []
+}

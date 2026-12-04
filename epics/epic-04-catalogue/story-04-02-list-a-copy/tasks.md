@@ -2,7 +2,7 @@
 
 ## Status
 
-in-progress
+done
 
 ## Pre-Implementation
 
@@ -45,6 +45,8 @@ in-progress
 - P3-6: the seller edition search joins 06-02's budget test (`search.e2e-spec.ts`, CI=true, 20 000 books): two letters, words, a typo, six words, p95 < 100 ms. Run locally with `CI=true` through `heavy`: `Tests 1 passed`. The two-letter minimum stays.
 - P3-7: « Remise » says « à venir » (criterion): the test expecting `04Remiseà venir` failed on `04RemiseÀ venir`, then passed. « Acceptable » kept (Decisions).
 - Targeted runs after the fixes: api `src/listings` 4 passed, `seller-listings.e2e-spec.ts` 8 passed, web `listing-form.test.tsx` 11 passed.
+
+- Browser recheck after round 1 (04/12, 390 and 1440, API 4192 / web 3190): the search field caps at 100 characters, « Ville cruelle » lists both editions with their label (Présence Africaine · poche · 1971, Éditions Africaines · broché · 1954), the « Remise » chip reads « à venir », the condition chips end on « Acceptable », commission 10 %; no console error.
 
 ### Rollback Notes
 
