@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Binah Shelf — Toasts</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./binah.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@300..700&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#F7F8FA}
+.t-toast{position:relative;display:flex;align-items:flex-start;gap:12px;width:356px;box-sizing:border-box;padding:12px 44px 12px 12px;border-radius:22px;background:rgb(255 255 255 / 0.95);box-shadow:inset 0 0 0 1px rgb(255 255 255 / 0.55),0 1px 2px rgb(17 21 27 / 0.08),0 12px 30px -14px rgb(17 21 27 / 0.4);font-family:Geist,system-ui,sans-serif;color:#11151B}
+.t-tile{flex:none;width:40px;height:40px;border-radius:14px;display:flex;align-items:center;justify-content:center;color:#FFFFFF}
+.t-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;padding-top:2px}
+.t-brand{font-size:13px;font-weight:600;color:#1A4F86}
+.t-title{font-size:15px;font-weight:500;line-height:1.35}
+.t-desc{font-size:14px;line-height:1.5;color:#5D6673}
+.t-close{position:absolute;right:8px;top:8px;width:32px;height:32px;border:0;border-radius:999px;background:transparent;color:#5D6673;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.t-action{align-self:center;flex:none;border:0;border-radius:16px;background:#2563A6;color:#FFFFFF;font:600 13px Geist,system-ui,sans-serif;padding:8px 14px;cursor:pointer}
+.t-label{font:500 12px 'Geist Mono',monospace;letter-spacing:.08em;text-transform:uppercase;color:#5D6673;margin:0 0 6px}
+.t-page{background:repeating-linear-gradient(135deg,#A9CBEE 0 10px,#E4EEF9 10px 20px)}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; box-sizing: border-box; padding: 64px; background: #F7F8FA; display: grid; grid-template-columns: 420px 1fr 390px; gap: 56px; font-family: Geist, system-ui, sans-serif; color: #11151B">
+
+  <div style="display: flex; flex-direction: column; gap: 18px">
+    <h2 style="margin: 0 0 4px; font: 400 44px/1.05 'Instrument Serif', serif">Toasts</h2>
+    <p style="margin: 0 0 10px; font-size: 15px; line-height: 1.55; color: #5D6673">Le logo dans une tuile dont la couleur dit comment la nouvelle tombe. En haut au centre, 16 px des bords sur mobile, sous la zone sûre. Disparaît seul ; « Fermer » pour l’écarter.</p>
+
+    <div><p class="t-label">Information · bleu</p>
+      <div class="t-toast"><span class="t-tile" style="background: #2563A6" aria-hidden="true"><svg viewBox="0 0 100 100" width="28" height="28" aria-hidden="true"><g transform="translate(-0.5 0.5)" fill="currentColor"><rect x="25" y="26" width="16" height="60" rx="3" transform="rotate(-12 25 86)"></rect><rect x="44" y="22" width="16" height="64" rx="3"></rect><rect x="65" y="34" width="16" height="52" rx="3"></rect><circle cx="82" cy="20" r="7"></circle></g></svg></span>
+        <div class="t-body"><span class="t-brand">Binah Shelf</span><span class="t-title">Vous êtes déconnecté.</span><span class="t-desc">À bientôt parmi les livres.</span></div>
+        <button class="t-close" aria-label="Fermer"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></div></div>
+
+    <div><p class="t-label">Réussite · vert</p>
+      <div class="t-toast"><span class="t-tile" style="background: #2C6A3E" aria-hidden="true"><svg viewBox="0 0 100 100" width="28" height="28" aria-hidden="true"><g transform="translate(-0.5 0.5)" fill="currentColor"><rect x="25" y="26" width="16" height="60" rx="3" transform="rotate(-12 25 86)"></rect><rect x="44" y="22" width="16" height="64" rx="3"></rect><rect x="65" y="34" width="16" height="52" rx="3"></rect><circle cx="82" cy="20" r="7"></circle></g></svg></span>
+        <div class="t-body"><span class="t-brand">Binah Shelf</span><span class="t-title">Compte créé.</span><span class="t-desc">Bienvenue, Aïcha.</span></div>
+        <button class="t-close" aria-label="Fermer"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></div></div>
+
+    <div><p class="t-label">Échec · rouge</p>
+      <div class="t-toast"><span class="t-tile" style="background: #B4261B" aria-hidden="true"><svg viewBox="0 0 100 100" width="28" height="28" aria-hidden="true"><g transform="translate(-0.5 0.5)" fill="currentColor"><rect x="25" y="26" width="16" height="60" rx="3" transform="rotate(-12 25 86)"></rect><rect x="44" y="22" width="16" height="64" rx="3"></rect><rect x="65" y="34" width="16" height="52" rx="3"></rect><circle cx="82" cy="20" r="7"></circle></g></svg></span>
+        <div class="t-body"><span class="t-brand">Binah Shelf</span><span class="t-title">Connexion impossible.</span><span class="t-desc">Vérifiez votre connexion internet.</span></div>
+        <button class="t-close" aria-label="Fermer"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></div></div>
+
+    <div><p class="t-label">Avertissement ou attente · encre</p>
+      <div class="t-toast"><span class="t-tile" style="background: #11151B" aria-hidden="true"><svg viewBox="0 0 100 100" width="28" height="28" aria-hidden="true"><g transform="translate(-0.5 0.5)" fill="currentColor"><rect x="25" y="26" width="16" height="60" rx="3" transform="rotate(-12 25 86)"></rect><rect x="44" y="22" width="16" height="64" rx="3"></rect><rect x="65" y="34" width="16" height="52" rx="3"></rect><circle cx="82" cy="20" r="7"></circle></g></svg></span>
+        <div class="t-body"><span class="t-brand">Binah Shelf</span><span class="t-title">Votre panier expire dans 2 min.</span></div>
+        <button class="t-close" aria-label="Fermer"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></div></div>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 14px; padding-top: 120px">
+    <p class="t-label">Avec une action</p>
+    <div class="t-toast" style="width: 400px"><span class="t-tile" style="background: #2563A6" aria-hidden="true"><svg viewBox="0 0 100 100" width="28" height="28" aria-hidden="true"><g transform="translate(-0.5 0.5)" fill="currentColor"><rect x="25" y="26" width="16" height="60" rx="3" transform="rotate(-12 25 86)"></rect><rect x="44" y="22" width="16" height="64" rx="3"></rect><rect x="65" y="34" width="16" height="52" rx="3"></rect><circle cx="82" cy="20" r="7"></circle></g></svg></span>
+      <div class="t-body"><span class="t-brand">Binah Shelf</span><span class="t-title">Livre ajouté à votre étagère.</span></div>
+      <button class="t-action">Voir</button>
+      <button class="t-close" aria-label="Fermer"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></div>
+    <p style="margin: 18px 0 0; max-width: 400px; font-size: 14px; line-height: 1.55; color: #5D6673">« Binah Shelf » au-dessus de chaque message, jamais traduit. La tuile : bleu pour une information, vert pour ce qui est passé, rouge pour ce qui a échoué, encre pour un avertissement ou une attente (le logo laisse alors place à un indicateur qui tourne).</p>
+  </div>
+
+  <div>
+    <p class="t-label">Mobile · 390 px</p>
+    <div class="t-page" style="width: 390px; height: 640px; border-radius: 28px; overflow: hidden; position: relative; box-shadow: 0 0 0 1px rgb(17 21 27 / 0.06)">
+      <div class="t-toast" style="position: absolute; top: 12px; left: 16px; width: 358px"><span class="t-tile" style="background: #2563A6" aria-hidden="true"><svg viewBox="0 0 100 100" width="28" height="28" aria-hidden="true"><g transform="translate(-0.5 0.5)" fill="currentColor"><rect x="25" y="26" width="16" height="60" rx="3" transform="rotate(-12 25 86)"></rect><rect x="44" y="22" width="16" height="64" rx="3"></rect><rect x="65" y="34" width="16" height="52" rx="3"></rect><circle cx="82" cy="20" r="7"></circle></g></svg></span>
+        <div class="t-body"><span class="t-brand">Binah Shelf</span><span class="t-title">Livre ajouté à votre étagère.</span></div>
+        <button class="t-action">Voir</button>
+        <button class="t-close" aria-label="Fermer"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

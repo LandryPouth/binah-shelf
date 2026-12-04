@@ -356,9 +356,8 @@
   .handle { display: block; }
   .dialog .df { flex-direction: column-reverse; }
   .dialog .df .btn { width: 100%; }
-  /* Une confirmation reste une petite fenêtre centrée, même sur mobile (AlertDialog) */
-  .overlay.alert { align-items: center; padding: 22px; }
-  .overlay.alert .dialog { border-radius: 22px; padding: 22px; animation: bs-pop .22s cubic-bezier(.2,.9,.25,1) both; }
+  /* Règle (27/11) : sur mobile, jamais de modale centrée ; une confirmation est aussi un drawer */
+  .overlay.alert .dialog::before { content: ""; display: block; width: 44px; height: 5px; border-radius: 99px; background: var(--line-2); margin: 0 auto 14px; }
 }
 
 /* Ligne « tap » : un réglage résumé en une ligne, le détail s'ouvre au toucher */
@@ -425,6 +424,7 @@ a.tile:hover { box-shadow: 0 0 0 1px rgb(17 21 27 / .1), 0 14px 30px -18px rgb(1
 .bsearch input::placeholder { font-size: 19px; }
 .bsearch { transition: opacity .25s ease, transform .25s ease, box-shadow .2s; }
 /* Accueil : la recherche du hero suffit ; celle de la barre apparaît une fois le hero dépassé */
+.iconbtn.is-hidden { opacity: 0; pointer-events: none; transition: opacity .25s ease; }
 .bsearch.is-hidden { opacity: 0; transform: translateY(-6px) scale(.98); pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .bsearch { transition: none; } }
 /* Un seul signe à droite de la recherche. Au repos : la touche « / » (le raccourci), discrète.
@@ -478,4 +478,102 @@ a.tile:hover { box-shadow: 0 0 0 1px rgb(17 21 27 / .1), 0 14px 30px -18px rgb(1
 .btab .cnt { position: absolute; top: 10px; left: calc(50% + 5px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: var(--laterite); color: #fff; font: 400 13px/18px var(--serif); text-align: center; }
 .btab .me { width: 24px; height: 24px; border-radius: 99px; background: var(--mangue); color: var(--ink); font: 600 9.5px/24px var(--sans); text-align: center; }
 .btab a[aria-current="page"] .me { box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px var(--ink); }
-@media (prefers-reduced-motion: reduce) { .bnav a::before, .btab a::before { animation: none !important; } .topbar { transition: none; } }
+
+/* ---------- Messages : la bulle flottante (27/11) ----------
+   Une bulle par libraire avec qui vous parlez ; chaque fil part d'un livre ou d'une commande.
+   Desktop : une carte au-dessus de la bulle. Mobile : la bulle au-dessus des onglets, le fil en drawer. */
+.dock { position: absolute; right: 28px; bottom: 28px; z-index: 60; display: flex; flex-direction: column; align-items: flex-end; gap: 14px; }
+.dock-row { display: flex; align-items: center; gap: 10px; }
+.bub { position: relative; width: 48px; height: 48px; border-radius: 99px; border: 0; padding: 0; cursor: pointer; display: grid; place-items: center; font: 600 14px var(--sans); color: var(--ink); }
+.bub[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--ink); }
+.bub .dot { position: absolute; top: 0; right: 0; width: 13px; height: 13px; border-radius: 99px; background: var(--laterite); box-shadow: 0 0 0 2.5px var(--paper); }
+.dock-btn { display: inline-flex; align-items: center; gap: 10px; height: 52px; padding: 0 20px 0 16px; border: 0; border-radius: 999px; cursor: pointer; font: 500 15px var(--sans); color: var(--ink); }
+.dock-btn .n { font: 400 20px/1 var(--serif); color: var(--laterite-d); }
+.fab { position: absolute; right: 16px; bottom: 92px; z-index: 60; width: 56px; height: 56px; border-radius: 99px; border: 0; cursor: pointer; display: grid; place-items: center; color: var(--ink); }
+.fab .dot { position: absolute; top: 2px; right: 2px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 99px; background: var(--laterite); color: #fff; font: 400 14px/20px var(--serif); text-align: center; box-shadow: 0 0 0 2.5px var(--paper); }
+.thread { width: 396px; height: 590px; display: flex; flex-direction: column; background: #fff; border-radius: 22px; overflow: hidden; box-shadow: 0 0 0 1px rgb(17 21 27 / .06), 0 30px 60px -20px rgb(17 21 27 / .38); animation: bs-pop .22s cubic-bezier(.2,.9,.25,1) both; }
+.thread.in-drawer { width: auto; height: 100%; border-radius: 0; box-shadow: none; animation: none; }
+.thread-h { display: flex; align-items: center; gap: 12px; padding: 14px 10px 12px 16px; }
+.thread-h .who { flex: 1; min-width: 0; line-height: 1.15; }
+.thread-h .who b { display: block; font: 400 22px/1.05 var(--serif); }
+.thread-h .who span { font-size: 12.5px; color: var(--muted); }
+.about { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: var(--paper); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); text-decoration: none; color: inherit; }
+.about .mini-cov { width: 30px; height: 44px; flex: none; border-radius: 2px 4px 4px 2px; box-shadow: 0 1px 1px rgb(0 0 0 / .15), 0 8px 14px -8px rgb(0 0 0 / .55); }
+.about .t { flex: 1; min-width: 0; font-size: 13px; line-height: 1.3; }
+.about .t b { display: block; font-weight: 600; font-size: 13.5px; }
+.msgs { flex: 1; min-height: 0; overflow: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+.day { align-self: center; font: 500 11px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 4px 0; }
+.msg { max-width: 80%; padding: 10px 13px 8px; border-radius: 18px; font-size: 14.5px; line-height: 1.4; }
+.msg.them { align-self: flex-start; background: var(--paper-2); color: var(--ink); border-bottom-left-radius: 6px; }
+.msg.mine { align-self: flex-end; background: var(--ink); color: #fff; border-bottom-right-radius: 6px; }
+.msg time { display: block; margin-top: 3px; font: 11px var(--mono); opacity: .66; text-align: right; }
+.evt { align-self: stretch; display: flex; align-items: center; gap: 10px; padding: 10px 12px; margin: 4px 0; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--line); font-size: 13px; color: var(--ink-2); }
+.evt svg { flex: none; color: var(--ok); }
+.guard { display: flex; gap: 8px; align-items: flex-start; padding: 9px 16px; font-size: 12px; line-height: 1.4; color: var(--muted); border-top: 1px solid var(--line); }
+.guard svg { flex: none; margin-top: 1px; }
+.quick { display: flex; gap: 6px; overflow-x: auto; padding: 10px 16px 0; }
+.quick .chip { height: 32px; font-size: 12.5px; }
+.compose { display: flex; gap: 8px; align-items: center; padding: 10px 12px 12px 16px; }
+.compose input { flex: 1; min-width: 0; height: 44px; border-radius: 999px; border: 1px solid var(--line-2); padding: 0 16px; font: 15px var(--sans); background: #fff; color: var(--ink); }
+.compose input:focus { outline: 0; border-color: var(--laterite); box-shadow: 0 0 0 1px var(--laterite); }
+.send { width: 44px; height: 44px; flex: none; border-radius: 99px; border: 0; background: var(--laterite); color: #fff; display: grid; place-items: center; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .bnav a::before, .btab a::before, .thread { animation: none !important; } }
+
+
+/* ---------- Recherche en direct (28/11) ----------
+   PC : sous la recherche centrale, une large liste déroulante ; Entrée ou la loupe ouvrent la page complète.
+   Mobile : la loupe déplie la recherche dans la barre (clavier levé), les résultats montent dans un drawer
+   au-dessus du clavier, avec « Voir les N résultats » ; la loupe mène aussi à la page complète.
+   Sur l'accueil, la recherche de la barre (PC et mobile) attend que celle du hero soit dépassée. */
+.sr-scrim { position: absolute; inset: 70px 0 0; background: rgb(10 14 20 / .18); }
+.sr-drop { position: absolute; top: 66px; left: 50%; transform: translateX(-50%); width: min(820px, calc(100% - 80px)); display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 8px 28px; padding: 22px 24px 0; background: #fff; border-radius: 24px; box-shadow: 0 1px 2px rgb(17 21 27 / .07), 0 30px 60px -20px rgb(17 21 27 / .38), 0 0 0 1px rgb(17 21 27 / .04); animation: bs-pop .2s cubic-bezier(.2,.9,.25,1) both; z-index: 60; }
+.sr-sec { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.sr-side { display: flex; flex-direction: column; gap: 22px; }
+.sr-h { display: block; font: 600 11px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+.sr-row { display: flex; align-items: center; gap: 14px; padding: 9px 10px; margin: 0 -10px; border-radius: 14px; text-decoration: none; color: var(--ink); }
+.sr-row:hover, .sr-row:focus-visible { background: var(--paper); }
+.sr-cov { width: 34px; height: 50px; flex: none; border-radius: 2px 4px 4px 2px; box-shadow: 0 1px 1px rgb(0 0 0 / .15), 0 8px 14px -8px rgb(0 0 0 / .55); }
+.sr-t { flex: 1; min-width: 0; line-height: 1.25; }
+.sr-t b { display: block; font: 400 19px/1.1 var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sr-t span { font-size: 12.5px; color: var(--muted); }
+.sr-p { text-align: right; font-size: 12px; color: var(--muted); line-height: 1.25; white-space: nowrap; }
+.sr-p b { font-size: 15px; color: var(--ink); }
+.sr-p span { display: block; }
+.sr-chip { display: flex; align-items: center; gap: 12px; padding: 8px 10px; margin: 0 -10px; border-radius: 14px; text-decoration: none; color: var(--ink); line-height: 1.25; }
+.sr-chip:hover { background: var(--paper); }
+.sr-chip span span { display: block; font-size: 12.5px; color: var(--muted); }
+.sr-all { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; margin: 12px -24px 0; padding: 16px 24px; border-top: 1px solid var(--line); border-radius: 0 0 24px 24px; text-decoration: none; color: var(--ink); font-weight: 500; }
+.sr-all:hover { background: var(--paper); }
+.sr-all kbd { font: 500 12px var(--mono); color: var(--muted); background: var(--paper-2); border-radius: 8px; padding: 4px 8px; }
+.msearch { display: flex; align-items: center; gap: 6px; height: 76px; padding: 0 12px 0 6px; }
+.bsearch-go.on { background: var(--laterite); color: #fff; }
+.bsearch-go.on .slash { opacity: 0; }
+.bsearch-go.on svg { opacity: 1; transform: none; }
+.kbd-sim { position: absolute; left: 0; right: 0; bottom: 0; height: 290px; background: #D6DAE0; display: grid; place-items: center; font: 500 12px var(--mono); color: var(--muted); letter-spacing: .08em; text-transform: uppercase; }
+@media (max-width: 700px) { .sr-row { margin: 0; padding: 10px 0; } }
+
+/* ---------- Code de vérification par WhatsApp (28/11) ----------
+   Pas de fournisseur SMS au lancement : le code à 6 chiffres part dans WhatsApp.
+   Un seul vrai champ (inputmode numeric, autocomplete one-time-code, collage accepté) ;
+   les 6 cases ne sont que son dessin. Validation automatique au 6e chiffre. */
+.otpw { display: flex; align-items: center; gap: 8px; margin-top: 26px; }
+.otpw .gap { width: 10px; flex: none; }
+.otpw .b { flex: 1; min-width: 0; height: 60px; border-radius: 14px; background: #fff; box-shadow: inset 0 0 0 1px var(--line-2); display: grid; place-items: center; font: 500 26px var(--mono); color: var(--ink); position: relative; }
+.otpw .b.cur { box-shadow: inset 0 0 0 2px var(--ink); }
+.otpw .b.cur::after { content: ""; width: 2px; height: 26px; background: var(--ink); animation: otp-caret 1s steps(1) infinite; }
+.otpw.err .b { box-shadow: inset 0 0 0 1.5px var(--dot); color: var(--dot); }
+.otpw.done .b { box-shadow: inset 0 0 0 1.5px var(--ok); color: var(--ok); }
+@keyframes otp-caret { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .otpw .b.cur::after { animation: none; } }
+.wa-note { display: flex; gap: 12px; align-items: flex-start; padding: 14px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin-top: 22px; font-size: 14px; color: var(--ink-2); }
+.wa-note svg { flex: none; color: var(--ok); margin-top: 1px; }
+.wa-note b { display: block; color: var(--ink); font-weight: 500; }
+.otp-msg { font-size: 14px; margin-top: 12px; min-height: 21px; }
+.otp-msg.err { color: var(--dot); }
+.otp-msg.ok { color: var(--ok); }
+.resend { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.resend .chip[aria-disabled="true"] { color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); cursor: default; }
+.kbd-num { position: absolute; left: 0; right: 0; bottom: 0; background: #D6DAE0; padding: 8px 6px 26px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.kbd-num span { height: 48px; border-radius: 8px; background: #fff; display: grid; place-items: center; font: 400 22px var(--sans); color: var(--ink); box-shadow: 0 1px 0 rgb(17 21 27 / .18); }
+.kbd-num span.k0 { background: transparent; box-shadow: none; }
+.kbd-num .sugg { grid-column: 1 / -1; height: 38px; background: transparent; box-shadow: none; font: 500 14px var(--sans); color: var(--ink-2); }
