@@ -37,9 +37,9 @@ export const CLIENT_NAMESPACES = {
   admin: ["adminDesk", "stores.specialities", "stores.activityTypes"],
   /**
    * /seller/books/new (story 04-02): the form, its edition search (the editions' labels), the
-   * condition names, its toasts.
+   * condition names, its toasts; « Pas dans le catalogue ? » and the rayons' names its chips show (story 04-04).
    */
-  listingForm: ["listingForm", "book", "catalogEditions"],
+  listingForm: ["listingForm", "book", "catalogEditions", "editionProposal", "search.filters.rayonNames"],
   /** /seller/*: the seller bar replaces the reader's; the « confirmez » reminder stays. */
   seller: ["app", "shell", "sellerNav", "states", "accountEmails"],
   /**

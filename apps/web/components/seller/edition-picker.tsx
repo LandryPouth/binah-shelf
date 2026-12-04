@@ -25,8 +25,14 @@ type Answer =
   | { kind: "invalid"; q: string }
   | { kind: "notApproved"; q: string };
 
+/** « En attente de vérification » (story 04-04): a reference the seller's shop proposed, not yet checked. */
+export function PendingBadge() {
+  const t = useTranslations("editionProposal");
+  return <span className="inline-flex h-7 items-center rounded-full bg-mist px-3 text-[12.5px] font-semibold whitespace-nowrap text-ink-2">{t("pending")}</span>;
+}
+
 /** One edition of the catalogue: its generated cover, the work's title, then « author · publisher · format · year · ISBN ». */
-function EditionRow({ edition, aside }: { edition: SellerEdition; aside?: React.ReactNode }) {
+export function EditionRow({ edition, aside }: { edition: SellerEdition; aside?: React.ReactNode }) {
   return (
     <span className="grid grid-cols-[52px_minmax(0,1fr)_auto] items-center gap-3.5 desktop:grid-cols-[70px_minmax(0,1fr)_auto] desktop:gap-4">
       <BookCover title={edition.title} author={edition.author} className="w-[52px] desktop:w-[70px]" />
@@ -46,7 +52,10 @@ function EditionRow({ edition, aside }: { edition: SellerEdition; aside?: React.
 /**
  * Section 01 « Quel livre ? » (boards Vendeur-ajout, Vendeur-ajout-mobile): the catalogue's
  * editions as the seller types, in stock anywhere or not; one picked shows « Sélectionné ».
- * « Pas dans le catalogue ? » is story 04-04's; « Scanner le code-barres » is Phase 2.
+ * Under the search, « Pas dans le catalogue ? Créer la fiche du livre » (story 04-04), and under
+ * a picked approved edition « Une autre édition de ce livre »: both open the proposal in place
+ * (`onPropose`), on both widths. The shop's own pending references show « En attente de
+ * vérification ». « Scanner le code-barres » is Phase 2 (not rendered).
  */
 export function EditionPicker({
   id,
@@ -55,6 +64,7 @@ export function EditionPicker({
   error,
   attempt,
   onNotApproved,
+  onPropose,
 }: {
   id: string;
   selected: SellerEdition | null;
@@ -62,8 +72,11 @@ export function EditionPicker({
   error?: string;
   attempt: number;
   onNotApproved: () => void;
+  /** Opens the proposal: a new book (`null`), or another edition of `work`. */
+  onPropose: (work: SellerEdition | null) => void;
 }) {
   const t = useTranslations("listingForm.edition");
+  const tProposal = useTranslations("editionProposal");
   const [q, setQ] = useState("");
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [retry, setRetry] = useState(0);
@@ -109,20 +122,33 @@ export function EditionPicker({
         <div className="border-b border-line py-4">
           <EditionRow
             edition={selected}
-            aside={<span className="inline-flex h-7 items-center rounded-full bg-ok-soft px-3 text-[12.5px] font-semibold text-ok">{t("selected")}</span>}
+            aside={
+              selected.status === "PENDING_REVIEW" ? (
+                <PendingBadge />
+              ) : (
+                <span className="inline-flex h-7 items-center rounded-full bg-ok-soft px-3 text-[12.5px] font-semibold text-ok">{t("selected")}</span>
+              )
+            }
           />
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          className="mt-3 h-11 px-4"
-          onClick={() => {
-            onSelect(null);
-            requestAnimationFrame(() => input.current?.focus());
-          }}
-        >
-          {t("change")}
-        </Button>
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Button
+            type="button"
+            variant="outline"
+            className="h-11 px-4"
+            onClick={() => {
+              onSelect(null);
+              requestAnimationFrame(() => input.current?.focus());
+            }}
+          >
+            {t("change")}
+          </Button>
+          {selected.status === "APPROVED" ? (
+            <button type="button" onClick={() => onPropose(selected)} className={cn("min-h-11 rounded-sm text-[13.5px] font-medium text-accent underline-offset-4 hover:underline", focusRing)}>
+              {tProposal("otherEdition")}
+            </button>
+          ) : null}
+        </div>
       </div>
     );
 
@@ -183,13 +209,28 @@ export function EditionPicker({
                   onClick={() => onSelect(edition)}
                   className={cn("w-full rounded-sm py-4 text-left transition-colors hover:bg-surface", focusRing)}
                 >
-                  <EditionRow edition={edition} aside={<span className="text-[13px] font-medium text-accent">{t("pick")}</span>} />
+                  <EditionRow
+                    edition={edition}
+                    aside={
+                      <span className="flex flex-col items-end gap-1.5">
+                        {edition.status === "PENDING_REVIEW" ? <PendingBadge /> : null}
+                        <span className="text-[13px] font-medium text-accent">{t("pick")}</span>
+                      </span>
+                    }
+                  />
                 </button>
               </li>
             ))}
           </ul>
         ) : null}
       </div>
+      <p className="mt-3 text-[13px] text-muted">
+        {tProposal("missing")}{" "}
+        <button type="button" onClick={() => onPropose(null)} className={cn("min-h-11 rounded-sm font-medium text-accent underline-offset-4 hover:underline", focusRing)}>
+          {tProposal("create")}
+        </button>{" "}
+        {tProposal("checked")}
+      </p>
     </div>
   );
 }

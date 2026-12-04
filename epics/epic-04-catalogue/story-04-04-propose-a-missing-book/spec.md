@@ -26,15 +26,15 @@ Many books sold in Cameroon are local or old editions missing from any catalogue
 
 ## Acceptance Criteria
 
-- [ ] Given a seller of an approved shop proposing « Sous l'orage », Seydou Badian, French, Romans, no ISBN, with no similar work, when sent with a published « Bon état » copy, then a pending work and edition exist, the copy is not in any reader answer, and the form says « En attente de vérification ».
-- [ ] Given an ISBN-10 with a valid checksum, when proposed, then the edition stores the matching ISBN-13 digits; given an ISBN with a wrong checksum, then 400 `ISBN_INVALID`.
-- [ ] Given an ISBN that an approved edition already has, when proposed, then 409 `ISBN_EXISTS` names that edition and nothing is created.
-- [ ] Given an ISBN held by a pending edition proposed by shop A, when a seller of shop B proposes it with a published copy, then no edition is created, shop B's copy is attached to that pending edition and shows « En attente de vérification », and the answer contains neither shop A nor the pending edition's title, author or other fields.
-- [ ] Given an approved work « Ville cruelle » by Eza Boto, when a seller proposes « Ville cruele », Eza Boto without `notADuplicate`, then 409 `SIMILAR_EXISTS` with that work among at most 5 suggestions; with `notADuplicate: true`, then the proposal is created with its `duplicateScore`.
-- [ ] Given a pending edition proposed by shop A, when a seller of shop B searches its title in « Quel livre ? » or a reader searches it, then it is absent; when a seller of shop A searches it, then it is present, marked « En attente de vérification ».
-- [ ] Given a pending edition, when a seller of another shop or a reader patches it, then 403; when its proposing shop patches it, then it changes; once approved (set directly in the test), the proposing shop's patch answers 409 `NOT_PENDING`.
-- [ ] Given a published copy on a pending edition, when the edition and its work are approved (set directly in the test), then the copy appears in the reader search without any seller action.
-- [ ] Given the form at 390 px and 1440 px, when « Pas dans le catalogue ? » is used, then the proposal fields, suggestions and « ce n'est pas celui-ci » appear as specified, with no scan button.
+- [x] Given a seller of an approved shop proposing « Sous l'orage », Seydou Badian, French, Romans, no ISBN, with no similar work, when sent with a published « Bon état » copy, then a pending work and edition exist, the copy is not in any reader answer, and the form says « En attente de vérification ».
+- [x] Given an ISBN-10 with a valid checksum, when proposed, then the edition stores the matching ISBN-13 digits; given an ISBN with a wrong checksum, then 400 `ISBN_INVALID`.
+- [x] Given an ISBN that an approved edition already has, when proposed, then 409 `ISBN_EXISTS` names that edition and nothing is created.
+- [x] Given an ISBN held by a pending edition proposed by shop A, when a seller of shop B proposes it with a published copy, then no edition is created, shop B's copy is attached to that pending edition and shows « En attente de vérification », and the answer contains neither shop A nor the pending edition's title, author or other fields.
+- [x] Given an approved work « Ville cruelle » by Eza Boto, when a seller proposes « Ville cruele », Eza Boto without `notADuplicate`, then 409 `SIMILAR_EXISTS` with that work among at most 5 suggestions; with `notADuplicate: true`, then the proposal is created with its `duplicateScore`.
+- [x] Given a pending edition proposed by shop A, when a seller of shop B searches its title in « Quel livre ? » or a reader searches it, then it is absent; when a seller of shop A searches it, then it is present, marked « En attente de vérification ».
+- [x] Given a pending edition, when a seller of another shop or a reader patches it, then 403; when its proposing shop patches it, then it changes; once approved (set directly in the test), the proposing shop's patch answers 409 `NOT_PENDING`.
+- [x] Given a published copy on a pending edition, when the edition and its work are approved (set directly in the test), then the copy appears in the reader search without any seller action.
+- [x] Given the form at 390 px and 1440 px, when « Pas dans le catalogue ? » is used, then the proposal fields, suggestions and « ce n'est pas celui-ci » appear as specified, with no scan button.
 
 ## Edge Cases
 

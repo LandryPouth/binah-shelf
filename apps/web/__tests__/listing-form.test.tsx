@@ -75,14 +75,14 @@ describe("« Ajouter un livre » (story 04-02)", () => {
     expect(preview).toHaveTextContent(loose("Commission · 10 %250 F"));
     expect(preview).not.toHaveTextContent(/5 %|pilote/);
 
-    // Sections 01, 02 and 04; no photos (04-03), no « Pas dans le catalogue ? » (04-04), no scan (Phase 2).
+    // Sections 01, 02 and 04; no photos (04-03), no scan (Phase 2). « Pas dans le catalogue ? » is story 04-04's (edition-proposal.test.tsx).
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
       "01Quel livre ?",
       "02Votre exemplaire",
       "04Remiseà venir",
       "Ce que verront les lecteurs",
     ]);
-    expect(document.body).not.toHaveTextContent(/Photos|Pas dans le catalogue|Scanner|code-barres/);
+    expect(document.body).not.toHaveTextContent(/Photos|Scanner|code-barres/);
   });
 
   it("publishes, then a toast leads to the copy's page and the form starts again", async () => {
