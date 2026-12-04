@@ -829,6 +829,44 @@
    "title": "Recherche en direct — drawer au-dessus du clavier (mobile)",
    "page": "identite",
    "is_interactive": true
+  },
+  "Recherche-isbn.dc.html": {
+   "x": 2070,
+   "y": 2000,
+   "w": 1440,
+   "h": 1500,
+   "title": "Recherche par ISBN — desktop (l’édition, puis « Autres éditions »)",
+   "page": "lecteur",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "Recherche-isbn-sans-edition.dc.html": {
+   "x": 2070,
+   "y": 3600,
+   "w": 1440,
+   "h": 1300,
+   "title": "Recherche par ISBN — desktop (aucun exemplaire de cette édition)",
+   "page": "lecteur",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "Recherche-isbn-mobile.dc.html": {
+   "x": 3590,
+   "y": 1400,
+   "w": 390,
+   "h": 1300,
+   "title": "Recherche par ISBN — mobile (l’édition, puis « Autres éditions »)",
+   "page": "lecteur",
+   "is_interactive": true
+  },
+  "Recherche-isbn-sans-edition-mobile.dc.html": {
+   "x": 3590,
+   "y": 2800,
+   "w": 390,
+   "h": 1100,
+   "title": "Recherche par ISBN — mobile (aucun exemplaire de cette édition)",
+   "page": "lecteur",
+   "is_interactive": true
   }
  },
  "order": [

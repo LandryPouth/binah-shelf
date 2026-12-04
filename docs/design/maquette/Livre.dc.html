@@ -104,7 +104,7 @@ a{color:#11151B}a:hover{color:#1A4F86}
         <div>Format<b>Broché</b></div>
         <div>Pages<b>[nombre]</b></div>
         <div>Langue<b>Français</b></div>
-        <div>ISBN<b class="mono" style="font-size: 13px">[ISBN-13]</b></div>
+        <div>ISBN<b class="mono" style="font-size: 13px">9782000000001</b></div>
       </div>
 
       <div style="margin-top: 40px">
@@ -117,6 +117,7 @@ a{color:#11151B}a:hover{color:#1A4F86}
           <span class="price" style="font-size: 40px; letter-spacing: -0.02em; color: {{ priceColor }}; text-decoration: {{ priceDeco }}">{{ off.price }} F</span>
           <span class="cond {{ off.condCls }}">{{ off.cond }}</span>
           <span style="font-size: 13.5px; font-weight: 600; color: {{ off.stockColor }}">{{ off.stock }}</span>
+          <sc-if value="{{ edition }}" hint-placeholder-val="{{ true }}"><span style="width: 100%; font-size: 13px; color: #5D6673"><span class="sr">Édition</span> {{ off.edition }}</span></sc-if>
         </div>
         <div class="reg"><span>Remise</span><span>{{ off.modes }}</span></div>
         <div class="reg"><span>Délai</span><span>{{ off.delay }}</span></div>
@@ -133,7 +134,7 @@ a{color:#11151B}a:hover{color:#1A4F86}
         <div class="notice warn" style="margin-top: 16px; font-size: 15px; flex-direction: column; gap: 8px">
           <span style="display: flex; gap: 10px; align-items: flex-start"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true" style="flex: none; margin-top: 2px"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v5M12 16h.01"></path></svg><b>{{ outText }}</b></span>
           <sc-if value="{{ stillHere }}" hint-placeholder-val="{{ false }}">
-            <a href="Livre.dc.html" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding-left: 28px; font-weight: 500; color: #1A4F86; text-decoration: none">{{ off.shop }} en a un autre :<span class="cond">Bon état</span><span class="mono" style="font-size: 14px">3 500 F →</span></a>
+            <a href="Livre.dc.html" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding-left: 28px; font-weight: 500; color: #1A4F86; text-decoration: none">{{ off.shop }} en a un autre :<span class="cond">Bon état</span><span class="mono" style="font-size: 14px">3 500 F →</span><sc-if value="{{ edition }}" hint-placeholder-val="{{ true }}"><span style="width: 100%; font-size: 13px; font-weight: 400; color: #5D6673">{{ off.edition }}</span></sc-if></a>
           </sc-if>
         </div>
       </sc-if>
@@ -155,7 +156,7 @@ a{color:#11151B}a:hover{color:#1A4F86}
           <div style="margin-top: 14px; border-top: 2px solid #11151B">
             <sc-for list="{{ alts }}" as="o" hint-placeholder-count="3">
               <a class="alt" href="Livre.dc.html">
-                <span style="min-width: 0"><span style="display: block; font-weight: 600; font-size: 15px">{{ o.shop }}</span><span style="display: block; font-size: 12.5px; color: #5D6673">{{ o.where }}</span></span>
+                <span style="min-width: 0"><span style="display: block; font-weight: 600; font-size: 15px">{{ o.shop }}</span><span style="display: block; font-size: 12.5px; color: #5D6673">{{ o.where }}</span><sc-if value="{{ edition }}" hint-placeholder-val="{{ true }}"><span style="display: block; font-size: 12.5px; color: #5D6673; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ o.edition }}</span></sc-if></span>
                 <span class="cond {{ o.condCls }}">{{ o.cond }}</span>
                 <span class="price" style="font-size: 15px">{{ o.price }} F</span>
               </a>
@@ -197,7 +198,7 @@ a{color:#11151B}a:hover{color:#1A4F86}
 </section>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2200}}'>
+<script type="text/x-dc" data-dc-script data-props='{"editions":{"editor":"enum","options":["plusieurs","une"],"default":"plusieurs"},"$preview":{"width":1440,"height":2200}}'>
 class Component extends DCLogic {
   constructor(props) {
     super(props);
@@ -216,13 +217,13 @@ class Component extends DCLogic {
       return p;
     };
     var OFFERS = [
-      { shop: 'Page 237', where: 'Bastos, Yaoundé', ini: 'P', av: '#A9CBEE', cond: 'Neuf', condCls: 'new', modes: 'Livraison dès 1 000 F · Retrait', delay: 'Prêt demain', price: '7 500', stock: '3 en stock', stockColor: '#5D6673', note: '', photoTag: 'Photos de la boutique', photoWhat: 'l\u2019édition', 
+      { shop: 'Page 237', where: 'Bastos, Yaoundé', ini: 'P', av: '#A9CBEE', cond: 'Neuf', condCls: 'new', modes: 'Livraison dès 1 000 F · Retrait', delay: 'Prêt demain', price: '7 500', edition: 'Emmanuelle Collas · broché · 2020', stock: '3 en stock', stockColor: '#5D6673', note: '', photoTag: 'Photos de la boutique', photoWhat: 'l\u2019édition', 
         condText: "Exemplaire jamais lu, vendu tel qu'il sort de chez l'éditeur.",
         photos: [ph('Couverture', 'p-cover', 'transparent', cover), ph('Quatrième de couverture', 'p-cover', 'transparent', backc, true)] },
-      { shop: "Le Comptoir d'Akwa", where: 'Akwa, Douala', ini: 'CA', av: '#B7C6E0', cond: 'Neuf', condCls: 'new', modes: 'Livraison 2 000 F', delay: 'Prêt sous 48 h', price: '7 800', stock: '1 en stock', stockColor: '#1A4F86', note: '', photoTag: "Photo de l'exemplaire", photoWhat: 'l\u2019exemplaire que vous recevrez',
+      { shop: "Le Comptoir d'Akwa", where: 'Akwa, Douala', ini: 'CA', av: '#B7C6E0', cond: 'Neuf', condCls: 'new', modes: 'Livraison 2 000 F', delay: 'Prêt sous 48 h', price: '7 800', edition: 'Emmanuelle Collas · broché · 2020', stock: '1 en stock', stockColor: '#1A4F86', note: '', photoTag: "Photo de l'exemplaire", photoWhat: 'l\u2019exemplaire que vous recevrez',
         condText: "Exemplaire jamais lu, vendu tel qu'il sort de chez l'éditeur.",
         photos: [ph('Couverture', 'p-square', SHEET, cover), ph('Quatrième de couverture', 'p-square', SHEET, backc, true)] },
-      { shop: "Les Bouquins d'Essos", where: 'Marché d’Essos, Yaoundé', ini: 'BE', av: '#BCD0A4', cond: 'Très bon état', condCls: '', modes: 'Retrait au marché · Livraison 1 000 F', delay: "Prêt aujourd'hui", price: '4 500', stock: 'Dernier exemplaire', stockColor: '#1A4F86', note: 'Un nom écrit au stylo sur la page de garde. Aucune autre marque.', photoTag: "Photo de l'exemplaire", photoWhat: 'l\u2019exemplaire que vous recevrez',
+      { shop: "Les Bouquins d'Essos", where: 'Marché d’Essos, Yaoundé', ini: 'BE', av: '#BCD0A4', cond: 'Très bon état', condCls: '', modes: 'Retrait au marché · Livraison 1 000 F', delay: "Prêt aujourd'hui", price: '4 500', edition: 'J’ai lu · poche · 2022', stock: 'Dernier exemplaire', stockColor: '#1A4F86', note: 'Un nom écrit au stylo sur la page de garde. Aucune autre marque.', photoTag: "Photo de l'exemplaire", photoWhat: 'l\u2019exemplaire que vous recevrez',
         condText: "Le livre a été lu mais il est propre : pas de page cornée ni de tache. Les petites marques sont décrites et photographiées par la boutique.",
         photos: [
           ph('Couverture', 'p-land', WOOD, cover),
@@ -230,7 +231,7 @@ class Component extends DCLogic {
           ph('Tranche', 'p-dark', DARK, cover),
           ph('Défaut : nom sur la page de garde', 'p-land', WOOD, { color: '#F4EEE3', fg: '#11151B', motif: '', mc: '' }, true, true, { mx: 44, my: 30, lx: 52, ly: 18, label: 'Nom au stylo' })
         ] },
-      { shop: 'Feuillets', where: 'Bonapriso, Douala', ini: 'F', av: '#F09BBE', cond: 'Bon état', condCls: '', modes: 'Livraison 1 500 F', delay: 'Prêt demain', price: '3 800', stock: 'Épuisé', stockColor: '#1A4F86', note: 'Coin inférieur corné, couverture légèrement pâlie.', photoTag: "Photo de l'exemplaire", photoWhat: 'l\u2019exemplaire que vous recevrez',
+      { shop: 'Feuillets', where: 'Bonapriso, Douala', ini: 'F', av: '#F09BBE', cond: 'Bon état', condCls: '', modes: 'Livraison 1 500 F', delay: 'Prêt demain', price: '3 800', edition: 'J’ai lu · poche · 2022', stock: 'Épuisé', stockColor: '#1A4F86', note: 'Coin inférieur corné, couverture légèrement pâlie.', photoTag: "Photo de l'exemplaire", photoWhat: 'l\u2019exemplaire que vous recevrez',
         condText: "Le livre a vécu : traces d'usage visibles (coins, couverture), mais toutes les pages sont là et lisibles.",
         photos: [
           ph('Couverture', 'p-dark', DARK, cover),
@@ -252,7 +253,9 @@ class Component extends DCLogic {
     var pi = this.state.photo;
     var off = sc.o;
     if (pi >= off.photos.length) { pi = 0; }
+    // Plusieurs éditions de l'œuvre (04-01) : chaque exemplaire porte la sienne, éditeur · format · année ; une seule, aucune ligne.
     return {
+      edition: (this.props.editions ?? 'plusieurs') === 'plusieurs',
       off: off,
       cur: off.photos[pi],
       nphotos: off.photos.length,
