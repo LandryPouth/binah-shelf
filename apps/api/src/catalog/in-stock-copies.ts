@@ -18,15 +18,26 @@ import { approvedShop, inApprovedShop } from '../shops/public/index.js';
  */
 
 /**
- * A copy its seller published (story 04-02): a DRAFT, or a copy WITHDRAWN (story 04-06), is
- * no reader's. Read from `l` (Listing).
+ * A copy of an approved reference (story 04-04, decided by the human on 02/12/2026): its edition
+ * and its work both APPROVED. A copy of a reference a seller proposed waits « En attente de
+ * vérification » and is no reader's until Binah Shelf approves it; then it is public with no
+ * write on the copy. Read as « no unapproved edition or work by this id » (the partial indexes
+ * Book_unapproved_idx and BookEdition_unapproved_idx hold only the few waiting or refused ones,
+ * so the broadest search does not read every edition). Read from `l` (Listing).
  */
-const PUBLISHED = Prisma.sql`l."status" = 'PUBLISHED'::"ListingStatus"`;
+const APPROVED_REFERENCE = Prisma.sql`NOT EXISTS (SELECT 1 FROM "BookEdition" ue WHERE ue."id" = l."editionId" AND ue."status" <> 'APPROVED'::"ReferenceStatus")
+  AND NOT EXISTS (SELECT 1 FROM "Book" ub WHERE ub."id" = l."bookId" AND ub."status" <> 'APPROVED'::"ReferenceStatus")`;
 
 /**
- * A public copy in stock (decided by the human on 02/12/2026): published, and rule P3, its
- * quantity above zero. Every fragment below also keeps only approved shops (and, from story
- * 04-04, approved references). Read from `l` (Listing).
+ * A copy its seller published (story 04-02): a DRAFT, or a copy WITHDRAWN (story 04-06), is
+ * no reader's; nor, from story 04-04, a copy of a reference not approved. Read from `l` (Listing).
+ */
+const PUBLISHED = Prisma.sql`l."status" = 'PUBLISHED'::"ListingStatus" AND ${APPROVED_REFERENCE}`;
+
+/**
+ * A public copy in stock (decided by the human on 02/12/2026): published (of an approved
+ * reference), and rule P3, its quantity above zero. Every fragment below also keeps only
+ * approved shops. Read from `l` (Listing).
  */
 const IN_STOCK = Prisma.sql`${PUBLISHED} AND l."quantity" > 0`;
 

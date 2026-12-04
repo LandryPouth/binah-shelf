@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { CatalogModule } from '../catalog/public/index.js';
-import { SellerEditionsController, SellerListingsController } from './seller-listings.controller.js';
+import { SellerEditionsController } from './seller-editions.controller.js';
+import { SellerListingsController } from './seller-listings.controller.js';
 import { SellerListingsService } from './seller-listings.service.js';
 
 /**
