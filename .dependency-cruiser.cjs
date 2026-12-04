@@ -103,10 +103,34 @@ module.exports = {
     },
     {
       name: 'catalog-no-shelf-no-identity',
-      comment: 'Epic 06 : le catalogue ne dépend ni de shelf ni de identity.',
+      comment: 'Epics 06 et 04 : le catalogue ne dépend ni de shelf, ni de identity, ni de listings.',
       severity: 'error',
       from: { path: '^apps/api/src/catalog/' },
-      to: { path: '^apps/api/src/(shelf|identity)/' },
+      to: { path: '^apps/api/src/(shelf|identity|listings)/' },
+    },
+    {
+      name: 'listings-boundaries',
+      comment: 'Epic 04 (approuvé le 02/12) : listings n\'utilise que identity/public, shops/public (la boutique validée de l\'appelant), catalog/public (trouver une édition), audit/public, prisma, common et le client Prisma généré ; jamais les internes du catalogue, des boutiques ou de identity.',
+      severity: 'error',
+      from: { path: '^apps/api/src/listings/' },
+      to: {
+        path: '^apps/api/src/',
+        pathNot: '^apps/api/src/(listings/|identity/public/|shops/public/|catalog/public/|audit/public/|prisma/|common/|generated/)',
+      },
+    },
+    {
+      name: 'listings-public-only',
+      comment: 'Epic 04 : les autres modules n\'utilisent que listings/public.',
+      severity: 'error',
+      from: { path: '^apps/api/(src|test)/', pathNot: '^apps/api/src/(listings/|app\\.module)' },
+      to: { path: '^apps/api/src/listings/', pathNot: '^apps/api/src/listings/public/' },
+    },
+    {
+      name: 'catalog-public-only',
+      comment: 'Epic 04 : listings et admin n\'utilisent que catalog/public (recherche d\'éditions, proposition, modération).',
+      severity: 'error',
+      from: { path: '^apps/api/src/(listings|admin)/' },
+      to: { path: '^apps/api/src/catalog/', pathNot: '^apps/api/src/catalog/public/' },
     },
     {
       name: 'shops-public-only',

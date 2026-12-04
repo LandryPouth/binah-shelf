@@ -26,6 +26,9 @@ export const routes = {
   sellOnboarding: "/sell/onboarding",
   seller: "/seller",
   sellerStock: "/seller/stock",
+  /** « Mes livres » (story 04-06); `new`: « Ajouter un livre » (story 04-02). */
+  sellerBooks: "/seller/books",
+  sellerBookNew: "/seller/books/new",
   sellerOrders: "/seller/orders",
   sellerMoney: "/seller/money",
   sellerSettings: "/seller/settings",
@@ -68,7 +71,7 @@ const READER_LINKS: Rule<ReaderLink>[] = [
 
 const SELLER_TABS: Rule<SellerTab>[] = [
   { key: "storefront", exact: [routes.seller] },
-  { key: "stock", prefixes: [routes.sellerStock] },
+  { key: "stock", prefixes: [routes.sellerStock, routes.sellerBooks] },
   { key: "orders", prefixes: [routes.sellerOrders] },
   { key: "money", prefixes: [routes.sellerMoney] },
   { key: "settings", prefixes: [routes.sellerSettings] },

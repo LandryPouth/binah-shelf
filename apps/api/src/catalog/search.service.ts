@@ -74,7 +74,7 @@ export const SEARCH_STATEMENT_TIMEOUT_MS = 2_000;
 export const SUGGEST_STATEMENT_TIMEOUT_MS = 500;
 
 /** The query's text and words after `binah_normalise`, the same normalisation as the books'. */
-type Normalised = { text: string; words: string[] };
+export type Normalised = { text: string; words: string[] };
 
 /** Where a 1–2 letter word may start: the text's start, or after a space, an apostrophe or a hyphen. */
 const WORD_STARTS = ['', '% ', "%'", '%-'];
@@ -109,8 +109,8 @@ function wordMatches(word: string): Prisma.Sql {
   return Prisma.sql`(${anyOf(anchors.map((anchor) => `%${anchor}%`))} AND ${anyOf(patterns)})`;
 }
 
-/** No query (story 06-02: a filter alone): every book. */
-function matches(query: SearchQuery | null, normalised: Normalised): Prisma.Sql {
+/** No query (story 06-02: a filter alone): every book. Read from `b` (Book); the sellers' edition search (story 04-02) reads it too. */
+export function matches(query: SearchQuery | null, normalised: Normalised): Prisma.Sql {
   if (query === null) return Prisma.sql`TRUE`;
   if (query.kind === 'isbn')
     return Prisma.sql`${SEARCH_TEXT} LIKE ${`%${query.digits}%`}`;
@@ -123,7 +123,7 @@ function matches(query: SearchQuery | null, normalised: Normalised): Prisma.Sql 
  * Exact title first, then the query inside the title, then inside the author, then the rest
  * (the publisher, a typo). Read from the stored, normalised columns of the title and author.
  */
-function rank(query: SearchQuery | null, normalised: Normalised): Prisma.Sql {
+export function rank(query: SearchQuery | null, normalised: Normalised): Prisma.Sql {
   if (query === null || query.kind === 'isbn') return Prisma.sql`0`;
   const inside = `%${escapeLike(normalised.text)}%`;
   return Prisma.sql`CASE
@@ -532,17 +532,21 @@ export class SearchService {
     }
   }
 
-  /** One round trip so the words are normalised by the SQL function the index uses, not by a JS copy of it. */
-  private async normalise(query: SearchQuery | null): Promise<Normalised> {
-    if (query === null) return { text: '', words: [] };
-    if (query.kind === 'isbn') return { text: query.text, words: [] };
-    const values = [query.text, ...query.words];
-    const rows = await this.prisma.$queryRaw<Array<{ normalised: string[] }>>(
-      Prisma.sql`SELECT ARRAY[${Prisma.join(values.map((value) => Prisma.sql`public.binah_normalise(${value})`))}]::text[] AS "normalised"`,
-    );
-    const [text = '', ...words] = rows[0]!.normalised;
-    return { text, words };
+  private normalise(query: SearchQuery | null): Promise<Normalised> {
+    return normaliseQuery(this.prisma, query);
   }
+}
+
+/** One round trip so the words are normalised by the SQL function the index uses, not by a JS copy of it. */
+export async function normaliseQuery(prisma: Pick<PrismaService, '$queryRaw'>, query: SearchQuery | null): Promise<Normalised> {
+  if (query === null) return { text: '', words: [] };
+  if (query.kind === 'isbn') return { text: query.text, words: [] };
+  const values = [query.text, ...query.words];
+  const rows = await prisma.$queryRaw<Array<{ normalised: string[] }>>(
+    Prisma.sql`SELECT ARRAY[${Prisma.join(values.map((value) => Prisma.sql`public.binah_normalise(${value})`))}]::text[] AS "normalised"`,
+  );
+  const [text = '', ...words] = rows[0]!.normalised;
+  return { text, words };
 }
 
 /**

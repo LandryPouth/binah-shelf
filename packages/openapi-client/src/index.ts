@@ -58,3 +58,8 @@ export function createApiClient(baseUrl: string, init?: { fetch?: typeof fetch; 
 }
 
 export type ApiClient = ReturnType<typeof createApiClient>;
+/** Story 04-02: a seller's copy, the catalogue's editions as a seller finds them, and the shop the copies go to. */
+export type SellerListing = components['schemas']['SellerListingDto'];
+export type CreateListing = components['schemas']['CreateListingDto'];
+export type SellerEdition = components['schemas']['SellerEditionDto'];
+export type ListingShop = components['schemas']['ListingShopDto'];
