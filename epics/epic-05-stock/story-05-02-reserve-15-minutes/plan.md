@@ -9,7 +9,7 @@ Likely files:
 - web: 04-06's row component (« Réservé » column), `fr.json` (`stockHolds`);
 - tests: `apps/api/test/stock-holds.e2e-spec.ts`, `apps/api/test/{search,books,home,stores,shelf}.e2e-spec.ts` (held copy is « Épuisé »), `apps/api/src/inventory/stock-holds.spec.ts` (expiry arithmetic).
 
-Search anchors: `IN_STOCK`, `l."quantity"`, `stockPerShop`, `lastCopy`, `copy.quantity`, `PHOTO_CLEANUP_JOB` (the `@Cron` pattern), `seed-guard`.
+Search anchors (`lastCopy` is gone once 04-09 has landed: then `offers`, `shopsCount`, `minPriceXaf`): `IN_STOCK`, `l."quantity"`, `stockPerShop`, `lastCopy`, `copy.quantity`, `PHOTO_CLEANUP_JOB` (the `@Cron` pattern), `seed-guard`.
 
 Execution mode: `STRICT` (concurrency on stock, the seam every reader path uses, a public API other epics will build on). Scout pre-step: `yes`: every reader of `quantity` (`rg -n "quantity" apps/api/src apps/web --glob '!**/generated/**'`), to switch each to available stock or leave it on hand on purpose.
 

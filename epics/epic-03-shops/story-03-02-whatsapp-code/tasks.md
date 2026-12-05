@@ -29,8 +29,8 @@ done
 
 - [ ] (before: deploy) Meta prerequisites of the epic's `## Human prerequisites`, then `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_TEMPLATE_NAME` (approved French authentication template with a copy-code button) in the API's environment; the API refuses to start in production without them
 - [ ] (before: deploy) `PHONE_CODE_PEPPER` (32+ random characters, `openssl rand -base64 48`) in the API's environment; production refuses to start without it
-- [ ] (later) Read the « Rest of Africa » authentication rate in Meta's rate card (https://developers.facebook.com/docs/whatsapp/pricing) and record the cost per code for the pilot
-- [ ] (later) Try one code on a real phone with Meta's test number (recipient added in the app dashboard) and on the Android emulator (paste from WhatsApp, numeric keyboard)
+- [ ] (before: later) Read the « Rest of Africa » authentication rate in Meta's rate card (https://developers.facebook.com/docs/whatsapp/pricing) and record the cost per code for the pilot
+- [ ] (before: later) Try one code on a real phone with Meta's test number (recipient added in the app dashboard) and on the Android emulator (paste from WhatsApp, numeric keyboard)
 
 ## Result
 

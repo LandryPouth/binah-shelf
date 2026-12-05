@@ -4,13 +4,14 @@
 
 - Problem: an approved bookseller cannot put one copy online: `Listing` rows exist only in the seed, `/seller/books/new` does not exist, no reference can be created, and `Book` mixes the work with one edition (ISBN, publisher, format on the same row). *(repo-observed: `apps/api/prisma/schema.prisma`, `apps/web/app/(seller)/seller/`, `docs/design/README.md`)*
 - Actors: an approved seller, often on a phone; an admin on the guichet (03-04); Cloudinary, a new external service; visitors, who only read.
-- Success signal: a seller finds « Ville cruelle » (Présence Africaine, poche), sets « Bon état », 2 500 F, quantity 1, adds a cover photo and publishes; the copy is in `/search` and on its book page under their shop, with its edition. A book missing from the catalogue is proposed, waits « En attente de vérification », and the admin validates, corrects, merges or refuses it. At 390 px and 1440 px. *(user-stated: `docs/roadmap.md` row 04)*
-- Appetite: 6 stories.
+- Success signal: a seller finds « Ville cruelle » (Présence Africaine, poche), sets « Bon état », 2 500 F, quantity 1, adds a cover photo and publishes; the copy is in `/search` and on its book page under their shop, with its edition. A book missing from the catalogue is proposed, waits « En attente de vérification », and the admin validates, corrects, merges or refuses it. At 390 px and 1440 px. *(user-stated: `docs/roadmap.md` row 04)* Since 05/12/2026 (stories 07–10), the signal becomes: a shop types « Ville cr », taps the book, adds 2 500 F, « Bon état » and one photo, and the copy is online at once. A customer searching « Ville cruelle » sees one card « 3 boutiques · dès 2 500 F », and its page lists the three offers. *(user-stated: owner's decision of 05/12/2026)*
+- Appetite: 6 stories, then 4 more for the simplification of 05/12/2026 (stories 07–10: no review of book sheets, a one-form sale, one card per book). *(user-stated: owner's decision of 05/12/2026)*
 - No-gos: no stock movements, alerts or reservation (epic 05); no delivery modes (epic 07, section « 04 Remise » shows « à venir »); no scan or OCR (P6); no suspension of a listing or reference, no merge of two approved references, no « Catalogue » admin page (epic 10); no document upload (decided). Must not change: epic 06's search, home, book page and shelf behaviour (beyond the « public copy » rule below); 03-04's shop decisions.
 - Assumptions:
   - (feasibility) splitting `Book` into a work and its editions keeps every epic 06 test green and the search p95 within its 06-02 budget, with ISBN and publisher still searchable. Tested by story 04-01 (riskiest).
   - (feasibility) signed direct upload from Android Chrome to Cloudinary, size and format bounded, verified by the API without the secret leaving it. Tested by story 04-03, on the emulator.
-  - (value) pre-moderation of new references does not stall pilot sellers (they wait only for books missing from the catalogue). Tested by stories 04-04 and 04-05.
+  - ~~(value) pre-moderation of new references does not stall pilot sellers. Tested by stories 04-04 and 04-05.~~ Dropped on 05/12/2026: the owner runs Binah alone and will not review sheets. Stories 04-07 and 04-08 replace it with « online at once ».
+  - (value) a shop that is not technical publishes a book in one short form, with no review, and duplicates stay rare enough to be harmless. Tested by stories 04-07 (riskiest of the simplification) and 04-10.
 
 ## Backbone
 
@@ -24,6 +25,11 @@ s1
         └── s5
 
 s6
+└── s7
+    └── s8
+
+s9
+└── s10
 ```
 
 - Story 01 reshapes the data path every later story writes to (decided by the human on 02/12: the edition migration comes first). It crosses database, API and the public book page, the only layers that exist for it; story 02 is the seller's walking skeleton (form → API → seam → search).
@@ -31,13 +37,14 @@ s6
 - **s5 also needs story 03-04 merged on `develop`** (the desk, its filter chips and side menu).
 - **s6 (« Mes livres ») is drawn as a root because it has several parents: it starts only once s3 (photos to edit) and s5 (refused references, whose reason it shows) have landed on the epic branch.**
 - Migrations: s1, s2, s3, s4. s3 and s4 add different tables or columns; never edit a landed migration folder.
+- **Simplification (05/12/2026, stories 07–10).** Two chains that run in parallel. **s7 → s8** is the seller and owner side: s7 replaces the selling form, so new books publish at once and the proposal flow goes; only then does s8 remove the desk's « Fiches livres » and the reference statuses and migrate their data. In that order, a shop can always add a missing book. **s9 → s10** is the customer side: s9 makes the book page list every offer, then s10 makes every card a book that opens that page. Shared files between the chains: `apps/api/src/catalog/{search.service,book-page,home.service,in-stock-copies}.ts` (s7 makes rayon and language null-safe, s8 drops `APPROVED_REFERENCE`, s9 and s10 reshape the answers), `fr.json`, the generated OpenAPI files. The second to land merges `develop` first. Migrations: s7, s8 only.
 
 ## Boundaries
 
 - allowed: `apps/api/src/listings` (new: a seller's listings and photos) → `apps/api/src/identity/public`, `apps/api/src/shops/public` (the caller's approved shop), `apps/api/src/catalog/public` (find or propose an edition), `apps/api/src/common/images`, `apps/api/src/audit/public`, `apps/api/src/prisma`, `apps/api/src/common`, `packages/shared`
 - allowed: `apps/api/src/common/images` (new: Cloudinary signing and signed-response verification) → nothing of the domain
 - allowed: `apps/api/src/catalog` → `apps/api/src/shops/public`, `apps/api/src/prisma`, `apps/api/src/common` (unchanged); it gains `catalog/public` (edition search for sellers, proposal, moderation)
-- allowed: `apps/api/src/admin` → `apps/api/src/catalog/public`, `apps/api/src/listings/public` (a merge or refusal runs in one transaction the admin service hands down)
+- allowed: `apps/api/src/admin` → `apps/api/src/catalog/public`, `apps/api/src/listings/public` (a merge or refusal runs in one transaction the admin service hands down). **Removed by story 04-08** (05/12/2026): the desk no longer decides on book sheets; this line and its dependency-cruiser rule go with it.
 - forbidden: `catalog` → `listings`, `identity`, `shelf`; `listings` → the internals of `catalog`, `shops` or `identity`
 - forbidden: any module other than `listings` → `common/images`
 - forbidden: `apps/web` receiving `CLOUDINARY_API_SECRET`; the browser choosing the folder, `public_id`, preset or transformations (all signed by the API)
@@ -53,10 +60,14 @@ approved by: Landry Pouth (02/12/2026)
 4. [story-04-04-propose-a-missing-book](story-04-04-propose-a-missing-book/spec.md) — « Pas dans le catalogue ? »: ISBN checked, similar references first, a pending work or edition; the copy waits « En attente de vérification » *(STRICT)*
 5. [story-04-05-desk-book-references](story-04-05-desk-book-references/spec.md) — the guichet's « Fiches livres »: validate, correct then validate, merge, refuse; journaled; the seller told *(STRICT)*
 6. [story-04-06-my-books](story-04-06-my-books/spec.md) — `/seller/books`: my listings by status, edit, withdraw and republish, the price hint *(STANDARD)*
+7. [story-04-07-sell-in-one-form](story-04-07-sell-in-one-form/spec.md) — type the title, tap a known book to prefill (all editable) or type it; title, author, price, condition, 1 photo required; online at once; optional genre and language *(STRICT)*
+8. [story-04-08-no-book-review](story-04-08-no-book-review/spec.md) — the desk's « Fiches livres » and the pending and refused states are removed; pending sheets go online, refused ones become ordinary or are deleted *(STRICT)*
+9. [story-04-09-book-page-every-offer](story-04-09-book-page-every-offer/spec.md) — one book page for every book, listing each shop's offer with its photos, condition, description and price; rule P5 replaced *(STANDARD)*
+10. [story-04-10-one-card-per-book](story-04-10-one-card-per-book/spec.md) — search, live search and home show one card per book, « 3 boutiques · dès 2 500 F » *(STANDARD)*
 
 ## Context Strategy
 
-- Default execution mode: `STRICT` (a migration of the catalogue every reader path uses, a new external trust boundary, admin decisions). Story 06 is `STANDARD`.
+- Default execution mode: `STRICT` (a migration of the catalogue every reader path uses, a new external trust boundary, admin decisions). Stories 06, 09 and 10 are `STANDARD` (read-side, no migration). 07 and 08 are `STRICT` (migrations, an unreviewed write path into the shared catalogue, rows deleted).
 - Scout pre-step: story 01 only (every reader of `Book` columns: `rg -n "isbn|publisher|publishedYear|format|pages" apps/api/src apps/web apps/api/test apps/api/prisma/seed.ts`).
 - Patterns in the repo:
   - the catalogue seam: `apps/api/src/catalog/in-stock-copies.ts` (its header names epic 04); search normalisation `apps/api/src/catalog/search-query.ts`, `search.service.ts`; generated search columns in migrations `20261129120000_book_search`, `20261201120000_catalogue_reference`;
@@ -84,6 +95,8 @@ approved by: Landry Pouth (02/12/2026)
 
 - **One « Mes livres » page** (décidé par l'humain le 05/12/2026, while planning epic 05): story 04-06 lays `/seller/books` out as boards Vendeur-stock / Vendeur-stock-mobile; epic 05 adds its stock tools there and redirects `/seller/stock`. Q15's « `/seller/stock` stays for epic 05 » is replaced by this.
 
+- **Ten stories, over doctor's soft limit of 7** (05/12/2026): the coordinator asked for the simplification to be appended to epic 04 as 04-07 to 04-10, because it reworks this epic's own catalogue, form and desk. Stories 01–06 are done, so only four are open. `ai-flow doctor` warns `epic-04-catalogue has 10 stories`; this is accepted, not fixed.
+
 ## Decisions of the human (02/12/2026)
 
 Asked by the coordinator in four rounds; recorded in the stories as « décidé par l'humain le 02/12 ».
@@ -108,6 +121,26 @@ Asked by the coordinator in four rounds; recorded in the stories as « décidé 
 18. A known ISBN forces its edition even when another shop's edition is pending: the copy attaches and waits; only « en cours de vérification » is revealed; no duplicate (04-04).
 19. No shared edition cover for now: pictures belong to copies (04-01).
 
+## Decisions (05/12/2026) — simplification, by the owner
+
+Décidé par le propriétaire (Landry Pouth) le 05/12/2026; it is authoritative and supersedes the parts of 02/12 named below. Recorded in stories 04-07 to 04-10 as « décidé par le propriétaire le 05/12/2026 ».
+
+The owner runs Binah alone, with no team. Approving book sheets is daily work he does not want, and a shop gains nothing by posting a fake book. So:
+
+1. **No more review of book sheets.** A book a shop puts on sale goes online at once. The admin desk for book sheets (story 04-05) is removed entirely: no approve, refuse or merge. A rare duplicate book simply shows as two cards, which is acceptable. Shop applications stay approved by the owner (epic 03, unchanged). → 04-07, 04-08. Supersedes Q2 (after approval only an admin edits: there is no approval), Q3 (pre-moderation), the pending and refused parts of Q5, Q6, Q7, Q15 (« reference approved ») and Q18.
+2. **Selling form for a non-technical shop, fast.** The shop types the title. If the book already exists on Binah, suggestions appear and one tap prefills the fields, everything still editable. If not, it types them in. Required: title, author, price, condition, 1 photo. Optional: the shop's own description, publisher, year, ISBN, language, genre, number of pages, quantity (1 by default). Publish → online immediately, with no « propose a reference » step and no pending state. → 04-07. Supersedes Q5's « without ISBN: language, rayon required », Q9's « cover optional for NEW » (one photo for every condition), Q13's « defects required for ACCEPTABLE » (description optional).
+3. **Customer.** Search shows **one card per book** (« 3 boutiques · dès 2 500 F »). The book page has the same format for every book and lists each shop's offer with its own photos, condition and description. Customers just want to find the book. → 04-09, 04-10. Replaces rule P5 (`docs/product/business-rules.md`, `RULES.md`, story 06-03), rewritten by 04-09.
+4. **MVP scope** (précisé par le propriétaire le 05/12/2026): a shop signs up, the owner approves it (no paid plans, everything free; the owner's approval is the only gate), posts books and sells, with all the security mechanics behind it. A customer browses, signs in and orders; identity verification and similar checks come later. → no plan, subscription or billing gate in the selling form (04-07), no identity check for customers anywhere in this epic.
+
+Planner choices, open to the owner's veto (each in its story's `## Decisions`): pending sheets go online and refused ones become ordinary (with copies) or are deleted (without) (04-08); a shop only fills blanks of a shared book, never overwrites (04-07); genre and language nullable rather than defaulted (04-07); price hint per work (04-07); offers are rows, only in-stock ones (04-09); card counts follow the filters and show the cheapest copy's photo (04-10).
+
 ## Readiness
 
-ready — every question is answered and recorded (the pending-ISBN case of 04-04 and the edition cover decided by the human on 02/12), boundaries approved. Outside dependencies, not questions: story 03-04 merged on `develop` before story 04-05 starts; the Cloudinary environment (done) and its variables in the worktree before story 04-03. Story 04-01 is the first to run.
+**not ready** for stories 04-07 to 04-10. Stories 04-01 to 04-06 are done. Blocking items, the `Assumption (unconfirmed):` lines the owner must confirm (recommendations in the stories):
+
+- A1 (04-07): a copy joins an existing book only by a known ISBN, an unchanged suggestion, or the same normalised title and author; otherwise it is a separate book.
+- A2 (04-07): « Garder en brouillon » stays.
+- A3 (04-07): a published copy's book fields stay editable and may move it to another book.
+- A4 (04-10): one card per book in search, live search, home and « Du même rayon »; the store page and the shelf stay one card per copy; an ISBN search shows the book once.
+
+Once confirmed, there are two parallel chains: 04-07 then 04-08, and 04-09 then 04-10. Story 04-07 and story 04-09 are the first to run. Earlier verdict (02/12): ready for 04-01 to 04-06, all done.

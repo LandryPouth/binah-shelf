@@ -43,7 +43,11 @@ the proof-derived state comes from `ai-flow status`.
 - 04-03 · Les photos de mon exemplaire · done
 - 04-04 · Créer la fiche d'un livre absent · done
 - 04-05 · Le guichet : les fiches livres · done
-- 04-06 · Mes livres · planned
+- 04-06 · Mes livres · done
+- 04-07 · Vendre un livre en un seul formulaire · planned
+- 04-08 · Plus de vérification des fiches livres · planned
+- 04-09 · La fiche livre montre chaque boutique qui l'a · planned
+- 04-10 · Une carte par livre dans la recherche · planned
 
 ### Epic 05 — Stock (`epics/epic-05-stock/`)
 
