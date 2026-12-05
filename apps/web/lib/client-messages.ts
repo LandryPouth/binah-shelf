@@ -37,9 +37,10 @@ export const CLIENT_NAMESPACES = {
    * /admin: the guichet's queue, the application's, the change request's and the book reference's
    * detail and their decisions, and the specialities', kinds' and conditions' names only, and the
    * search filters' words for the rayons' names (stories 03-04, 03-07, 04-05; `pickMessages` keeps
-   * two levels, so `search.filters` goes whole, public copy).
+   * two levels, so `search.filters` goes whole, public copy); « Corriger la fiche » draws the
+   * seller's reference fields, with their labels, errors and the formats' names (review 04-05, P3-11).
    */
-  admin: ["adminDesk", "stores.specialities", "stores.activityTypes", "book.conditions", "search.filters"],
+  admin: ["adminDesk", "stores.specialities", "stores.activityTypes", "book.conditions", "book.formats", "search.filters", "editionProposal.fields", "editionProposal.errors"],
   /**
    * /seller/books/new (story 04-02): the form, its edition search (the editions' labels), the
    * condition names, its toasts; its photo section (story 04-03); « Pas dans le catalogue ? » and the

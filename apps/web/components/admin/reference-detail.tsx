@@ -4,7 +4,6 @@ import type { MergeLevel, QueuedReference, ReferenceDetail as Detail, SellerEdit
 import { formatXaf, SHOP_REVIEW_RULES } from "@binah/shared";
 import { AlertOverlay } from "@binah/ui/components/alert-overlay";
 import { Button } from "@binah/ui/components/button";
-import { Input } from "@binah/ui/components/input";
 import { Label } from "@binah/ui/components/label";
 import { Overlay } from "@binah/ui/components/overlay";
 import { Skeleton } from "@binah/ui/components/skeleton";
@@ -13,9 +12,9 @@ import { Textarea } from "@binah/ui/components/textarea";
 import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
-import { fieldClass } from "@/components/auth/fields";
 import {
   approveReference,
+  checkCorrection,
   correctionChanges,
   correctionForm,
   type CorrectionForm,
@@ -24,8 +23,13 @@ import {
   mergeReference,
   refuseReference,
 } from "@/lib/admin-references";
-import { type DeskOutcome, reasonFits } from "@/lib/admin-shops";
+import { type DeskError, type DeskOutcome, reasonFits } from "@/lib/admin-shops";
+import type { ProposalErrors } from "@/lib/edition-proposals";
+import { ReferenceFields } from "@/components/seller/reference-fields";
 import { MergePicker } from "./merge-picker";
+
+/** The refusals with something to change in the form or the choice: said in place, the detail stays open. */
+const SAID_IN_PLACE: DeskError[] = ["isbnInvalid", "isbnExists", "isbnPending", "workApproved", "workHasEditions", "nothingToCorrect", "targetGone"];
 
 /** What the detail opens on: the reference, its correction, or its merge. */
 export type ReferenceMode = "view" | "correct" | "merge";
@@ -63,6 +67,8 @@ export function ReferenceDetail({
   const [attempt, setAttempt] = useState(0);
   const [mode, setMode] = useState<ReferenceMode>(initialMode);
   const [form, setForm] = useState<CorrectionForm | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<ProposalErrors>({});
+  const [attemptFields, setAttemptFields] = useState(0);
   const [target, setTarget] = useState<{ level: MergeLevel; edition: SellerEdition } | null>(null);
   const [reason, setReason] = useState("");
   const [reasonError, setReasonError] = useState(false);
@@ -96,16 +102,21 @@ export function ReferenceDetail({
     const outcome = await run();
     setPending(false);
     if (outcome.ok) toast.success(success);
-    else if (outcome.error === "notPending") toast.info(desk("errors.notPending"));
-    else if (outcome.error === "isbnInvalid" || outcome.error === "isbnExists" || outcome.error === "workApproved" || outcome.error === "targetGone")
+    else if (outcome.error === "notPending" || outcome.error === "crossed") toast.info(desk(`errors.${outcome.error}`));
+    else if (SAID_IN_PLACE.includes(outcome.error))
       // Something to change in the form or the choice: said in place, the detail stays open.
       setNotice(desk(`errors.${outcome.error}`));
     else toast.error(desk(`errors.${outcome.error}`));
-    if (outcome.ok || outcome.error === "notPending") onDecided();
+    if (outcome.ok || outcome.error === "notPending" || outcome.error === "crossed") onDecided();
   }
 
   function correct() {
     if (!detail || !form) return;
+    // The rules of 04-04, said at their field before anything is sent (P3-12).
+    const errors = checkCorrection(detail, form);
+    setFieldErrors(errors);
+    setAttemptFields((n) => n + 1);
+    if (Object.keys(errors).length > 0) return;
     const changes = correctionChanges(detail, form);
     if (Object.keys(changes).length === 0) {
       setNotice(t("correction.nothing"));
@@ -199,7 +210,16 @@ export function ReferenceDetail({
               </p>
             ) : null}
             {decidable && mode === "correct" && form ? (
-              <CorrectionFields detail={load.detail} form={form} onChange={setForm} />
+              <CorrectionFields
+                detail={load.detail}
+                form={form}
+                errors={fieldErrors}
+                attempt={attemptFields}
+                onChange={(patch) => {
+                  setForm({ ...form, ...patch });
+                  setNotice(null);
+                }}
+              />
             ) : decidable && mode === "merge" ? (
               <MergePicker
                 detail={load.detail}
@@ -269,42 +289,29 @@ export function ReferenceDetail({
   );
 }
 
-/** The correction form: the work's title and author for a new book, the edition's fields always. */
-function CorrectionFields({ detail, form, onChange }: { detail: Detail; form: CorrectionForm; onChange: (form: CorrectionForm) => void }) {
+/** The correction form: every field of the work for a new book, the edition's always, with 04-04's rules (P3-11). */
+function CorrectionFields({
+  detail,
+  form,
+  errors,
+  attempt,
+  onChange,
+}: {
+  detail: Detail;
+  form: CorrectionForm;
+  errors: ProposalErrors;
+  attempt: number;
+  onChange: (patch: Partial<CorrectionForm>) => void;
+}) {
   const t = useTranslations("adminDesk.reference");
   const id = useId();
-  const fields: { key: keyof CorrectionForm; inputMode?: "numeric"; work?: true }[] = [
-    { key: "title", work: true },
-    { key: "author", work: true },
-    { key: "isbn" },
-    { key: "publisher" },
-    { key: "publishedYear", inputMode: "numeric" },
-    { key: "pages", inputMode: "numeric" },
-  ];
   return (
     <section aria-labelledby={`${id}-heading`}>
       <h3 id={`${id}-heading`} className={sectionTitle}>
         {t("correction.title")}
       </h3>
       <p className="mt-1.5 text-[13px] text-muted">{detail.newWork ? t("correction.hint") : t("detail.otherEdition")}</p>
-      <div className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-3.5 desktop:grid-cols-2">
-        {fields
-          .filter((field) => !field.work || detail.newWork)
-          .map((field) => (
-            <div key={field.key}>
-              <Label htmlFor={`${id}-${field.key}`} className="text-[13px] font-normal text-ink-2">
-                {t(`detail.fields.${field.key}`)}
-              </Label>
-              <Input
-                id={`${id}-${field.key}`}
-                value={form[field.key]}
-                inputMode={field.inputMode}
-                onChange={(event) => onChange({ ...form, [field.key]: event.target.value })}
-                className={`mt-1.5 ${fieldClass}`}
-              />
-            </div>
-          ))}
-      </div>
+      <ReferenceFields id={id} withWork={detail.newWork} values={form} errors={errors} attempt={attempt} onChange={onChange} allOpen />
     </section>
   );
 }
@@ -371,16 +378,25 @@ function ReferenceBody({ detail }: { detail: Detail }) {
         ) : (
           <ul className="mt-2.5 flex flex-col gap-2.5">
             {detail.copies.map((copy) => (
-              <li key={copy.id} className="flex items-center gap-3">
-                {copy.photoUrl ? (
-                  // A copy's photo, already an allowed URL (the API's allowedPhotoUrl), drawn as BookCover draws one.
-                  <img src={copy.photoUrl} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-[50px] w-[38px] shrink-0 rounded-cover bg-mist object-cover" />
-                ) : (
-                  <span aria-hidden="true" className="h-[50px] w-[38px] shrink-0 rounded-cover bg-mist" />
-                )}
+              <li key={copy.id} className="flex flex-col gap-2">
                 <span className="min-w-0 break-words">
                   {t("copy", { condition: book(`conditions.${copy.condition}`), price: formatXaf(copy.priceXaf), shop: copy.shopName })}
                   <span className="text-muted"> · {t(`copyStatuses.${copy.status}`)}</span>
+                </span>
+                {/* Every photo of the copy, in its order (story 04-03); the legacy main photo alone for an older copy. */}
+                <span className="flex flex-wrap gap-1.5" data-slot="copy-photos">
+                  {(copy.photos.length ? copy.photos : copy.photoUrl ? [copy.photoUrl] : []).map((src, index) => (
+                    // Already allowed URLs (the API's allowedPhotoUrl), drawn as BookCover draws one.
+                    <img
+                      key={`${src}-${index}`}
+                      src={src}
+                      alt={t("copyPhoto", { position: index + 1 })}
+                      loading="lazy"
+                      referrerPolicy="no-referrer"
+                      className="h-[96px] w-[72px] shrink-0 rounded-cover bg-mist object-cover"
+                    />
+                  ))}
+                  {copy.photos.length === 0 && !copy.photoUrl ? <span className="text-[13px] text-muted">{t("copyNoPhoto")}</span> : null}
                 </span>
               </li>
             ))}

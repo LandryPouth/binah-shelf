@@ -80,6 +80,8 @@ export class QueuedReferenceDto {
   @ApiProperty({ example: 'Sous l’orage' }) title: string;
   @ApiProperty({ example: 'Seydou Badian' }) author: string;
   @ApiProperty({ type: String, nullable: true, description: 'Null: « ISBN manquant »' }) isbn: string | null;
+  @ApiProperty({ type: String, nullable: true, description: 'The check line of a row with no likely duplicate' }) publisher: string | null;
+  @ApiProperty({ type: Number, nullable: true }) publishedYear: number | null;
   @ApiProperty({ type: String, format: 'date-time' }) submittedAt: string;
   @ApiProperty({ description: 'A new book; false: « une autre édition » of an approved work' }) newWork: boolean;
   @ApiProperty({ type: ProposingShopDto }) shop: ProposingShopDto;
@@ -92,6 +94,7 @@ export class QueuedReferenceDto {
 export class ReferenceQueueDto {
   /** Oldest first; at most 200. */
   @ApiProperty({ type: [QueuedReferenceDto] }) items: QueuedReferenceDto[];
+  @ApiProperty({ description: 'How many references wait in all; more than `items` when the queue is capped' }) total: number;
 }
 
 export class ReferenceWorkDto {
@@ -121,6 +124,7 @@ export class DeskCopyDto {
   @ApiProperty() priceXaf: number;
   @ApiProperty({ enum: ListingStatus, enumName: 'ListingStatus' }) status: ListingStatus;
   @ApiProperty({ type: String, nullable: true }) photoUrl: string | null;
+  @ApiProperty({ type: [String], description: 'Every photo of the copy, in order (story 04-03); the first is `photoUrl`' }) photos: string[];
   @ApiProperty() shopName: string;
 }
 

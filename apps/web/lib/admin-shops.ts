@@ -22,18 +22,23 @@ export type DeskError =
   | "targetGone"
   | "isbnInvalid"
   | "isbnExists"
-  | "workApproved";
+  | "isbnPending"
+  | "workApproved"
+  // Review round 1 of 04-05.
+  | "workHasEditions"
+  | "nothingToCorrect"
+  | "crossed";
 export type DeskOutcome = { ok: true } | { ok: false; error: DeskError };
 
-type ApiErrorBody = { error?: { code?: string } };
+type ApiErrorBody = { error?: { code?: string; details?: { status?: string } } };
 
 /** The API's refusal as the desk says it: a decision already taken (or the row gone) refreshes the list. */
 export async function refusal(res: Response): Promise<DeskError> {
   if (res.status === 401) return "signedOut";
   // Gone (an unknown id): the list is out of date, as for a decision already taken.
   if (res.status === 404) return "notPending";
-  const code = ((await res.json().catch(() => ({}))) as ApiErrorBody).error?.code;
-  switch (code) {
+  const error = ((await res.json().catch(() => ({}))) as ApiErrorBody).error;
+  switch (error?.code) {
     case "NOT_PENDING":
       return "notPending";
     case "OWNER_GONE":
@@ -46,10 +51,18 @@ export async function refusal(res: Response): Promise<DeskError> {
       return "targetGone";
     case "ISBN_INVALID":
       return "isbnInvalid";
+    // An approved reference holds it: merge instead; another shop's pending one: decide that one first.
     case "ISBN_EXISTS":
-      return "isbnExists";
+      return error.details?.status === "PENDING_REVIEW" ? "isbnPending" : "isbnExists";
     case "WORK_APPROVED":
       return "workApproved";
+    case "WORK_HAS_EDITIONS":
+      return "workHasEditions";
+    case "NOTHING_TO_CORRECT":
+      return "nothingToCorrect";
+    // Another decision touched the same book at the same instant: the list is reloaded.
+    case "DECISION_CROSSED":
+      return "crossed";
     // A change request the storefront's rules no longer allow (03-07): it stays, to be refused.
     case "CHANGE_INVALID":
       return "invalid";

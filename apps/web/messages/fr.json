@@ -1149,8 +1149,12 @@
       "failed": "L’action n’a pas abouti. Réessayez.",
       "targetGone": "Cette fiche n’est plus une fiche validée du catalogue : choisissez-en une autre.",
       "isbnInvalid": "Cet ISBN n’est pas valide : vérifiez ses chiffres.",
-      "isbnExists": "Une autre fiche porte déjà cet ISBN : fusionnez plutôt avec elle.",
-      "workApproved": "Ce livre est déjà validé : seule son édition se corrige ou se fusionne ici."
+      "isbnExists": "Une fiche validée du catalogue porte déjà cet ISBN : fusionnez plutôt avec elle.",
+      "workApproved": "Ce livre est déjà validé : seule son édition se corrige ou se fusionne ici.",
+      "isbnPending": "Cet ISBN est déjà en attente de vérification chez une autre boutique : traitez d’abord cette fiche.",
+      "workHasEditions": "Ce livre en attente porte d’autres éditions : décidez-les d’abord, ou fusionnez cette édition avec une édition validée.",
+      "nothingToCorrect": "Aucun champ n’a changé : validez la fiche telle quelle, ou corrigez un champ.",
+      "crossed": "Une autre décision vient de toucher ce livre : la file est rechargée, recommencez si besoin."
     },
     "change": {
       "kind": "Modification",
@@ -1285,7 +1289,9 @@
           "REFUSED": "Refusée"
         },
         "reason": "Raison du refus, pour le vendeur",
-        "reasonHint": "Obligatoire pour refuser : {min} à {max} caractères, envoyés au vendeur par email."
+        "reasonHint": "Obligatoire pour refuser : {min} à {max} caractères, envoyés au vendeur par email.",
+        "copyPhoto": "Photo {position}",
+        "copyNoPhoto": "Sans photo"
       },
       "correction": {
         "title": "Corriger la fiche",
@@ -1327,7 +1333,14 @@
         "title": "Refuser « {title} » ?",
         "description": "Ses exemplaires repassent en brouillon et le vendeur reçoit la raison par email.",
         "cancel": "Annuler"
-      }
+      },
+      "checks": {
+        "complete": "Éditeur et année renseignés",
+        "publisherMissing": "Éditeur à compléter",
+        "yearMissing": "Année à compléter",
+        "bothMissing": "Éditeur et année à compléter"
+      },
+      "capped": "Les {shown} fiches les plus anciennes sont affichées sur {total} : les suivantes apparaissent à mesure que vous les traitez."
     }
   },
   "stores": {

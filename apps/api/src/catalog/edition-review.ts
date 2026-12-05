@@ -48,8 +48,22 @@ export async function lockPendingEdition(tx: Tx, editionId: string): Promise<Rev
   return row as ReviewedEdition;
 }
 
+/**
+ * The works `workIds` locked `FOR UPDATE`, in id order (review 04-05, P2-2): the
+ * BookEdition_search_text trigger locks the works an edition leaves or joins `FOR UPDATE`, so a
+ * decision takes those locks first, the strongest at once, never upgrading a weaker one while
+ * another decision waits on it. Called right after `lockPendingEdition`.
+ */
+export async function lockWorks(tx: Tx, workIds: string[]): Promise<void> {
+  const ids = [...new Set(workIds)].sort();
+  await tx.$queryRaw`SELECT 1 FROM "Book" WHERE "id" = ANY(${ids}::uuid[]) ORDER BY "id" FOR UPDATE`;
+}
+
 /** Who decided and when, written on the edition. */
 const reviewed = (adminId: string, note: string | null = null) => ({ reviewedAt: new Date(), reviewedById: adminId, reviewNote: note });
+
+/** A decision clears the likely duplicate 04-04 noted: « Garder séparée » dismissed it, any other decision settled it (P3-7). */
+const NO_DUPLICATE = { duplicateOfEditionId: null, duplicateScore: null };
 
 /** The statuses before and after, as the journal keeps them. */
 export type StatusChange = { status: ReferenceStatus; workStatus: ReferenceStatus };
@@ -59,7 +73,7 @@ export type StatusChange = { status: ReferenceStatus; workStatus: ReferenceStatu
  * copies become public by themselves (the readers' seam, 04-04): no copy is written.
  */
 export async function approveEdition(tx: Tx, edition: ReviewedEdition, adminId: string): Promise<{ before: StatusChange; after: StatusChange }> {
-  await tx.bookEdition.update({ where: { id: edition.id }, data: { status: 'APPROVED', ...reviewed(adminId) } });
+  await tx.bookEdition.update({ where: { id: edition.id }, data: { status: 'APPROVED', ...NO_DUPLICATE, ...reviewed(adminId) } });
   if (edition.book.status === 'PENDING_REVIEW') await tx.book.update({ where: { id: edition.bookId }, data: { status: 'APPROVED' } });
   return {
     before: { status: 'PENDING_REVIEW', workStatus: edition.book.status },
@@ -82,7 +96,7 @@ type Values = Partial<Record<Field, string | number | null>>;
  * edition holding it, for the desk only); the work's fields only while the work itself waits (409
  * `WORK_APPROVED`: an approved work is edited in epic 10); a new title gives a new slug. No
  * similarity check: the desk sees the duplicates. Answers only the fields that changed, before
- * and after, for the journal.
+ * and after, for the journal; 400 `NOTHING_TO_CORRECT` when none does (P3-10).
  */
 export async function correctEdition(tx: Tx, edition: ReviewedEdition, patch: ReferenceCorrection): Promise<{ before: Values; after: Values }> {
   const touchesWork = WORK_FIELDS.some((field) => patch[field] !== undefined);
@@ -98,10 +112,8 @@ export async function correctEdition(tx: Tx, edition: ReviewedEdition, patch: Re
     before[field] = current[field] ?? null;
     after[field] = value;
   }
-  if (typeof after.isbn === 'string') {
-    const held = await tx.bookEdition.findUnique({ where: { isbn: after.isbn }, select: { id: true } });
-    if (held) throw new ApiError(HttpStatus.CONFLICT, 'ISBN_EXISTS', 'Une autre fiche porte déjà cet ISBN : fusionnez plutôt avec elle.', { editionId: held.id });
-  }
+  if (Object.keys(after).length === 0) throw new ApiError(HttpStatus.BAD_REQUEST, 'NOTHING_TO_CORRECT', 'Aucun champ n’a changé : validez la fiche telle quelle, ou corrigez un champ.');
+  if (typeof after.isbn === 'string') await isbnFree(tx, after.isbn);
   const work = WORK_FIELDS.filter((field) => field in after);
   if (work.length) {
     const title = after.title as string | undefined;
@@ -116,6 +128,22 @@ export async function correctEdition(tx: Tx, edition: ReviewedEdition, patch: Re
 }
 
 /**
+ * 409 `ISBN_EXISTS` when an edition holds `isbn`, worded by what it is (P3-9): an approved one is
+ * merged into, another shop's pending one waits for its own decision. The unique index decides
+ * too: a concurrent proposal of this ISBN fails the correction on P2002, and the admin service
+ * runs the decision once more, which then finds it here.
+ */
+export async function isbnFree(tx: Tx, isbn: string): Promise<void> {
+  const held = await tx.bookEdition.findUnique({ where: { isbn }, select: { id: true, status: true } });
+  if (!held) return;
+  const message =
+    held.status === 'APPROVED'
+      ? 'Une fiche validée du catalogue porte déjà cet ISBN : fusionnez plutôt avec elle.'
+      : 'Cet ISBN est déjà en attente de vérification chez une autre boutique : traitez d’abord cette fiche.';
+  throw new ApiError(HttpStatus.CONFLICT, 'ISBN_EXISTS', message, { editionId: held.id, status: held.status });
+}
+
+/**
  * « Refuser »: the edition REFUSED with the reason (its work too when it waited), and its ISBN
  * given back (kept in `refusedIsbn` for the desk) so the real book can be proposed again (CHECK
  * BookEdition_refused_releases_isbn). Its copies go back to draft through `listings/public`.
@@ -123,7 +151,7 @@ export async function correctEdition(tx: Tx, edition: ReviewedEdition, patch: Re
 export async function refuseEdition(tx: Tx, edition: ReviewedEdition, adminId: string, reason: string): Promise<{ before: Values & { status: string }; after: Values & { status: string; refusedIsbn: string | null } }> {
   await tx.bookEdition.update({
     where: { id: edition.id },
-    data: { status: 'REFUSED', isbn: null, refusedIsbn: edition.isbn, duplicateOfEditionId: null, duplicateScore: null, ...reviewed(adminId, reason) },
+    data: { status: 'REFUSED', isbn: null, refusedIsbn: edition.isbn, ...NO_DUPLICATE, ...reviewed(adminId, reason) },
   });
   if (edition.book.status === 'PENDING_REVIEW') await tx.book.update({ where: { id: edition.bookId }, data: { status: 'REFUSED' } });
   return {
@@ -155,10 +183,12 @@ export async function approvedEditionTarget(tx: Tx, editionId: string): Promise<
 
 /**
  * Once its copies moved to an approved edition (`listings/public`), the pending edition is
- * deleted, and its work too when it waited and is now empty. A copy still on it makes the delete
+ * deleted, and its work too when it waited and is now empty. Other proposals that named it as
+ * their likely duplicate name the target instead (P3-8). A copy still on it makes the delete
  * fail (Listing_editionId_bookId_fkey, ON DELETE RESTRICT): the whole merge rolls back.
  */
-export async function removeMergedEdition(tx: Tx, edition: ReviewedEdition): Promise<void> {
+export async function removeMergedEdition(tx: Tx, edition: ReviewedEdition, target: MergeTarget): Promise<void> {
+  await tx.bookEdition.updateMany({ where: { duplicateOfEditionId: edition.id, NOT: { id: target.editionId } }, data: { duplicateOfEditionId: target.editionId } });
   await tx.bookEdition.delete({ where: { id: edition.id } });
   if (edition.book.status === 'PENDING_REVIEW' && (await tx.bookEdition.count({ where: { bookId: edition.bookId } })) === 0)
     await tx.book.delete({ where: { id: edition.bookId } });
@@ -170,17 +200,20 @@ export async function removeMergedEdition(tx: Tx, edition: ReviewedEdition): Pro
  * (Listing_editionId_bookId_fkey, ON UPDATE CASCADE) in the same statement; the pending work, now
  * empty, is deleted. Only a new book's edition moves (409 `WORK_APPROVED` for « une autre
  * édition » of an approved work: moving it between approved works is epic 10); the target must be
- * an approved work other than its own (409 `MERGE_TARGET_NOT_APPROVED`).
+ * an approved work other than its own (409 `MERGE_TARGET_NOT_APPROVED`). A pending work holding
+ * another edition is not deleted under it (409 `WORK_HAS_EDITIONS`, P3-6). The caller locked both
+ * works first (`lockWorks`).
  */
 export async function moveEditionToWork(tx: Tx, edition: ReviewedEdition, workId: string, adminId: string): Promise<MergeTarget> {
   if (edition.book.status !== 'PENDING_REVIEW')
     throw new ApiError(HttpStatus.CONFLICT, 'WORK_APPROVED', 'Cette édition est déjà rattachée à un livre validé : fusionnez-la avec une édition, ou validez-la.');
-  await tx.$queryRaw`SELECT 1 FROM "Book" WHERE "id" = ${workId}::uuid FOR SHARE`;
   const work = await tx.book.findFirst({ where: { id: workId, status: 'APPROVED' }, select: { id: true, title: true } });
   if (!work || work.id === edition.bookId) throw targetNotApproved();
+  if ((await tx.bookEdition.count({ where: { bookId: edition.bookId, NOT: { id: edition.id } } })) > 0)
+    throw new ApiError(HttpStatus.CONFLICT, 'WORK_HAS_EDITIONS', 'Ce livre en attente porte d’autres éditions : décidez-les d’abord, ou fusionnez cette édition avec une édition validée.');
   await tx.bookEdition.update({
     where: { id: edition.id },
-    data: { bookId: work.id, status: 'APPROVED', duplicateOfEditionId: null, duplicateScore: null, ...reviewed(adminId) },
+    data: { bookId: work.id, status: 'APPROVED', ...NO_DUPLICATE, ...reviewed(adminId) },
   });
   await tx.book.delete({ where: { id: edition.bookId } });
   return { editionId: edition.id, bookId: work.id, title: work.title };

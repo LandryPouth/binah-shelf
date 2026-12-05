@@ -33,6 +33,9 @@ export type QueuedReference = {
   title: string;
   author: string;
   isbn: string | null;
+  /** The check line of a row without a likely duplicate (board Admin-guichet): are they filled? */
+  publisher: string | null;
+  publishedYear: number | null;
   submittedAt: Date;
   /** A new book (its work waits too), not « une autre édition » of an approved work. */
   newWork: boolean;
@@ -47,8 +50,6 @@ export type DeskReference = QueuedReference & {
   workStatus: ReferenceStatus;
   status: ReferenceStatus;
   refusedIsbn: string | null;
-  publisher: string | null;
-  publishedYear: number | null;
   format: BookFormat | null;
   pages: number | null;
   reviewedAt: Date | null;
@@ -111,6 +112,8 @@ function toQueued(row: Row): QueuedReference {
     title: row.book.title,
     author: row.book.author,
     isbn: row.isbn,
+    publisher: row.publisher,
+    publishedYear: row.publishedYear,
     // Every proposal names its shop and when (CHECK BookEdition_pending_proposed); a desk row always does.
     submittedAt: row.submittedAt!,
     newWork: row.book.status !== 'APPROVED',
@@ -130,6 +133,11 @@ export async function pendingReferences(db: Db): Promise<QueuedReference[]> {
   return rows.map(toQueued);
 }
 
+/** How many references wait, the queue's cap aside (« 200 premières sur 214 », P3-14). */
+export function pendingReferenceCount(db: Db): Promise<number> {
+  return db.bookEdition.count({ where: { status: 'PENDING_REVIEW' } });
+}
+
 /** A proposed reference in full, whatever became of it; null for an unknown id or the catalogue's own edition. */
 export async function deskReference(db: Db, editionId: string): Promise<DeskReference | null> {
   const row = await db.bookEdition.findFirst({ where: { id: editionId, proposedByStoreId: { not: null } }, select: COLUMNS });
@@ -142,8 +150,6 @@ export async function deskReference(db: Db, editionId: string): Promise<DeskRefe
     workStatus: row.book.status,
     status: row.status,
     refusedIsbn: row.refusedIsbn,
-    publisher: row.publisher,
-    publishedYear: row.publishedYear,
     format: row.format,
     pages: row.pages,
     reviewedAt: row.reviewedAt,

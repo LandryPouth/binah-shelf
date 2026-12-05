@@ -2422,6 +2422,9 @@ export interface components {
             author: string;
             /** @description Null: « ISBN manquant » */
             isbn: string | null;
+            /** @description The check line of a row with no likely duplicate */
+            publisher: string | null;
+            publishedYear: number | null;
             /** Format: date-time */
             submittedAt: string;
             /** @description A new book; false: « une autre édition » of an approved work */
@@ -2437,6 +2440,8 @@ export interface components {
         };
         ReferenceQueueDto: {
             items: components["schemas"]["QueuedReferenceDto"][];
+            /** @description How many references wait in all; more than `items` when the queue is capped */
+            total: number;
         };
         ReferenceWorkDto: {
             title: string;
@@ -2468,6 +2473,8 @@ export interface components {
             priceXaf: number;
             status: components["schemas"]["ListingStatus"];
             photoUrl: string | null;
+            /** @description Every photo of the copy, in order (story 04-03); the first is `photoUrl` */
+            photos: string[];
             shopName: string;
         };
         /** @enum {string} */
@@ -4600,6 +4607,15 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
+            /** @description REFERENCE_DECIDED: the shop's pending reference was refused or merged away by the desk meanwhile (story 04-05) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
         };
     };
     SellerListingsController_shop: {
@@ -5985,7 +6001,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description NOT_PENDING (already approved, refused or merged, or the catalogue’s own edition) */
+            /** @description NOT_PENDING (already approved, refused or merged, or the catalogue’s own edition); DECISION_CROSSED (another decision touched the same works at the same instant) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -6020,7 +6036,7 @@ export interface operations {
                     "application/json": components["schemas"]["DecidedReferenceDto"];
                 };
             };
-            /** @description VALIDATION_FAILED; ISBN_INVALID */
+            /** @description VALIDATION_FAILED; ISBN_INVALID; NOTHING_TO_CORRECT (no field changes) */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -6056,7 +6072,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description NOT_PENDING (already approved, refused or merged, or the catalogue’s own edition); ISBN_EXISTS (`details.editionId`: merge instead); WORK_APPROVED (the work of « une autre édition » is not corrected here) */
+            /** @description NOT_PENDING (already approved, refused or merged, or the catalogue’s own edition); DECISION_CROSSED (another decision touched the same works at the same instant); ISBN_EXISTS (`details.editionId` and `details.status`: an approved one, merge instead; a pending one, decide it first); WORK_APPROVED (the work of « une autre édition » is not corrected here) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -6127,7 +6143,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description NOT_PENDING (already approved, refused or merged, or the catalogue’s own edition); MERGE_TARGET_NOT_APPROVED (unknown, gone or not approved); WORK_APPROVED (WORK level for « une autre édition ») */
+            /** @description NOT_PENDING (already approved, refused or merged, or the catalogue’s own edition); DECISION_CROSSED (another decision touched the same works at the same instant); MERGE_TARGET_NOT_APPROVED (unknown, gone or not approved); WORK_APPROVED (WORK level for « une autre édition »); WORK_HAS_EDITIONS (the pending work holds another edition) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -6198,7 +6214,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description NOT_PENDING (already approved, refused or merged, or the catalogue’s own edition) */
+            /** @description NOT_PENDING (already approved, refused or merged, or the catalogue’s own edition); DECISION_CROSSED (another decision touched the same works at the same instant) */
             409: {
                 headers: {
                     [name: string]: unknown;

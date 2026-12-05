@@ -2459,6 +2459,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "REFERENCE_DECIDED: the shop's pending reference was refused or merged away by the desk meanwhile (story 04-05)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -4134,7 +4144,7 @@
             }
           },
           "409": {
-            "description": "NOT_PENDING (already approved, refused or merged, or the catalogue’s own edition)",
+            "description": "NOT_PENDING (already approved, refused or merged, or the catalogue’s own edition); DECISION_CROSSED (another decision touched the same works at the same instant)",
             "content": {
               "application/json": {
                 "schema": {
@@ -4184,7 +4194,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED; ISBN_INVALID",
+            "description": "VALIDATION_FAILED; ISBN_INVALID; NOTHING_TO_CORRECT (no field changes)",
             "content": {
               "application/json": {
                 "schema": {
@@ -4224,7 +4234,7 @@
             }
           },
           "409": {
-            "description": "NOT_PENDING (already approved, refused or merged, or the catalogue’s own edition); ISBN_EXISTS (`details.editionId`: merge instead); WORK_APPROVED (the work of « une autre édition » is not corrected here)",
+            "description": "NOT_PENDING (already approved, refused or merged, or the catalogue’s own edition); DECISION_CROSSED (another decision touched the same works at the same instant); ISBN_EXISTS (`details.editionId` and `details.status`: an approved one, merge instead; a pending one, decide it first); WORK_APPROVED (the work of « une autre édition » is not corrected here)",
             "content": {
               "application/json": {
                 "schema": {
@@ -4314,7 +4324,7 @@
             }
           },
           "409": {
-            "description": "NOT_PENDING (already approved, refused or merged, or the catalogue’s own edition); MERGE_TARGET_NOT_APPROVED (unknown, gone or not approved); WORK_APPROVED (WORK level for « une autre édition »)",
+            "description": "NOT_PENDING (already approved, refused or merged, or the catalogue’s own edition); DECISION_CROSSED (another decision touched the same works at the same instant); MERGE_TARGET_NOT_APPROVED (unknown, gone or not approved); WORK_APPROVED (WORK level for « une autre édition »); WORK_HAS_EDITIONS (the pending work holds another edition)",
             "content": {
               "application/json": {
                 "schema": {
@@ -4404,7 +4414,7 @@
             }
           },
           "409": {
-            "description": "NOT_PENDING (already approved, refused or merged, or the catalogue’s own edition)",
+            "description": "NOT_PENDING (already approved, refused or merged, or the catalogue’s own edition); DECISION_CROSSED (another decision touched the same works at the same instant)",
             "content": {
               "application/json": {
                 "schema": {
@@ -8257,6 +8267,15 @@
             "nullable": true,
             "description": "Null: « ISBN manquant »"
           },
+          "publisher": {
+            "type": "string",
+            "nullable": true,
+            "description": "The check line of a row with no likely duplicate"
+          },
+          "publishedYear": {
+            "type": "number",
+            "nullable": true
+          },
           "submittedAt": {
             "type": "string",
             "format": "date-time"
@@ -8299,6 +8318,8 @@
           "title",
           "author",
           "isbn",
+          "publisher",
+          "publishedYear",
           "submittedAt",
           "newWork",
           "shop",
@@ -8316,10 +8337,15 @@
             "items": {
               "$ref": "#/components/schemas/QueuedReferenceDto"
             }
+          },
+          "total": {
+            "type": "number",
+            "description": "How many references wait in all; more than `items` when the queue is capped"
           }
         },
         "required": [
-          "items"
+          "items",
+          "total"
         ]
       },
       "ReferenceWorkDto": {
@@ -8453,6 +8479,13 @@
             "type": "string",
             "nullable": true
           },
+          "photos": {
+            "description": "Every photo of the copy, in order (story 04-03); the first is `photoUrl`",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "shopName": {
             "type": "string"
           }
@@ -8463,6 +8496,7 @@
           "priceXaf",
           "status",
           "photoUrl",
+          "photos",
           "shopName"
         ]
       },

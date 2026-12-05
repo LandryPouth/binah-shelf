@@ -1,7 +1,8 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { AuditService } from '../audit/public/index.js';
 import { ApiError } from '../common/errors/api-error.js';
-import { MailDeliveryError, MailSender } from '../common/mail/mail-sender.js';
+import { deliverLater } from '../common/mail/deliver-later.js';
+import { MailSender } from '../common/mail/mail-sender.js';
 import { composeMail } from '../common/mail/templates.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { StoreStatus } from '../generated/prisma/enums.js';
@@ -305,28 +306,9 @@ export class StoreChangeRequestsService {
     if (count === 0) throw notPending();
   }
 
-  /** Emails the seller after the commit, without holding the admin's answer; tried twice, then logged (never the address). */
+  /** Emails the seller after the commit, without holding the admin's answer (`deliverLater`: tried twice, then logged, never the address). */
   private tell(email: string | null, decision: 'APPROVED' | 'REFUSED', shopName: string, reason: string | null, requestId: string): void {
     if (!email) return;
-    this.send(email, decision, shopName, reason, requestId).catch(() =>
-      this.logger.error('Store change email not delivered', { decision, requestId, errorCode: 'MAIL_UNEXPECTED' }),
-    );
-  }
-
-  private async send(email: string, decision: 'APPROVED' | 'REFUSED', shopName: string, reason: string | null, requestId: string): Promise<void> {
-    const message = composeMail(email, storeChangeMail(decision, shopName, reason));
-    for (let attempt = 1; attempt <= 2; attempt++) {
-      try {
-        await this.mail.send(message);
-        return;
-      } catch (error) {
-        if (attempt < 2) continue;
-        this.logger.error('Store change email not delivered', {
-          decision,
-          requestId,
-          errorCode: error instanceof MailDeliveryError ? error.code : 'MAIL_UNEXPECTED',
-        });
-      }
-    }
+    deliverLater(this.mail, this.logger, () => composeMail(email, storeChangeMail(decision, shopName, reason)), 'Store change email not delivered', { decision, requestId });
   }
 }

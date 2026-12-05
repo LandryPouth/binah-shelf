@@ -5,7 +5,6 @@ import { formatCameroonPhone } from "@binah/shared";
 import { Button } from "@binah/ui/components/button";
 import { EmptyState } from "@binah/ui/components/states";
 import { ToggleGroup, ToggleGroupItem } from "@binah/ui/components/toggle-group";
-import { cn } from "@binah/ui/lib/utils";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
@@ -14,7 +13,7 @@ import { markCallbackDone } from "@/lib/admin-shops";
 import { ApplicationDetail } from "./application-detail";
 import { ChangeRequestDetail } from "./change-request-detail";
 import { ReferenceDetail, type ReferenceMode } from "./reference-detail";
-import { actionClass, KindAndWait, kindClass, rowClass, useWait, type Wait } from "./desk-row";
+import { actionClass, KindAndWait, rowClass, useWait, type Wait } from "./desk-row";
 import { ReferenceRow } from "./reference-row";
 
 export type DeskFilter = "all" | "shops" | "books";
@@ -41,6 +40,7 @@ export function Desk({
   shops,
   changes = [],
   references = [],
+  referenceTotal = references.length,
   callbacks,
   now,
   cityNames,
@@ -50,6 +50,8 @@ export function Desk({
   changes?: QueuedStoreChange[];
   /** The book references waiting (story 04-05), oldest first; shown under « Fiches livres ». */
   references?: QueuedReference[];
+  /** How many references wait in all: more than `references` when the queue is capped (200). */
+  referenceTotal?: number;
   callbacks: CallbackRequest[];
   now: string;
   cityNames: Record<string, string>;
@@ -65,7 +67,7 @@ export function Desk({
   const focusNext = useRef<HTMLElement | null>(null);
   const wait = useWait(Date.parse(now));
   const shopCount = shops.length + changes.length;
-  const total = shopCount + references.length + callbacks.length;
+  const total = shopCount + referenceTotal + callbacks.length;
   const open = shops.find((shop) => shop.id === openId) ?? null;
   const change = changes.find((row) => row.id === openChange) ?? null;
   const reference = references.find((row) => row.id === openReference?.id) ?? null;
@@ -134,7 +136,7 @@ export function Desk({
           {t("filters.shops", { count: shopCount })}
         </ToggleGroupItem>
         <ToggleGroupItem value="books" variant="outline" className={chipClass}>
-          {t("filters.books", { count: references.length })}
+          {t("filters.books", { count: referenceTotal })}
         </ToggleGroupItem>
       </ToggleGroup>
       {listed.length === 0 ? (
@@ -168,6 +170,9 @@ export function Desk({
           )}
         </ul>
       )}
+      {filter !== "shops" && referenceTotal > references.length ? (
+        <p className="mt-3 text-[13.5px] text-muted">{t("reference.capped", { shown: references.length, total: referenceTotal })}</p>
+      ) : null}
       {open ? <ApplicationDetail key={open.id} shop={open} cityNames={cityNames} onClose={closeDetail} onDecided={decided} /> : null}
       {reference && openReference ? (
         <ReferenceDetail key={reference.id} reference={reference} initialMode={openReference.mode} onClose={closeDetail} onDecided={decided} />

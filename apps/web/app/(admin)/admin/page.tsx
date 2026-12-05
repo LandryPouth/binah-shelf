@@ -29,7 +29,10 @@ export default async function AdminPage() {
   if (pending.kind === "forbidden") return null;
   const callbacks = (await getCallbackRequests(client)) ?? [];
   const changes = (await getStoreChanges(client)) ?? [];
-  const references = (await getPendingReferences(client)) ?? [];
+  const queued = await getPendingReferences(client);
+  const references = queued?.items ?? [];
+  // Every reference waiting, the queue's cap of 200 aside (review 04-05, P3-14).
+  const referenceTotal = queued?.total ?? references.length;
   const { shops } = pending;
   const t = await getTranslations("adminDesk");
   const format = await getFormatter();
@@ -46,7 +49,7 @@ export default async function AdminPage() {
     </a>
   );
 
-  const brief = { count: shops.length, books: references.length, link: queueLink, booksLink };
+  const brief = { count: shops.length, books: referenceTotal, link: queueLink, booksLink };
 
   return (
     <section aria-labelledby="desk-title" className="flex flex-col">
@@ -63,6 +66,7 @@ export default async function AdminPage() {
           shops={shops}
           changes={changes}
           references={references}
+          referenceTotal={referenceTotal}
           callbacks={callbacks}
           now={now.toISOString()}
           cityNames={Object.fromEntries(SHOP_RULES.cities.map((city) => [city, cityName(city)]))}

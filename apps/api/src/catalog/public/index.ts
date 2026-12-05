@@ -9,7 +9,7 @@
  */
 export { CatalogModule } from '../catalog.module.js';
 export { EditionSearchModule } from '../edition-search.module.js';
-export { editionOfWork, type EditionOfWork, SELLER_EDITIONS_MAX, SellerEditionsService } from '../seller-editions.service.js';
+export { editionOfWork, type EditionOfWork, referenceDecided, SELLER_EDITIONS_MAX, SellerEditionsService } from '../seller-editions.service.js';
 export { SellerEditionDto, SellerEditionsDto } from '../seller-editions.dto.js';
 export { readSearchQuery } from '../search-query.js';
 export { type EditionProposal, patchPendingEdition, PROPOSALS_PER_DAY, proposeEdition, type ProposedEdition, type SharedWithOtherShops } from '../edition-proposals.js';
@@ -19,6 +19,7 @@ export {
   approvedEditionTarget,
   correctEdition,
   lockPendingEdition,
+  lockWorks,
   type MergeTarget,
   moveEditionToWork,
   type ReferenceCorrection,
@@ -28,5 +29,5 @@ export {
   removeMergedEdition,
   type ReviewedEdition,
 } from '../edition-review.js';
-export { deskReference, type DeskReference, type DuplicateOf, pendingReferences, type QueuedReference, REFERENCE_QUEUE_MAX } from '../desk-references.js';
+export { deskReference, type DeskReference, type DuplicateOf, pendingReferenceCount, pendingReferences, type QueuedReference, REFERENCE_QUEUE_MAX } from '../desk-references.js';
 export { allowedPhotoUrl } from '../search.service.js';

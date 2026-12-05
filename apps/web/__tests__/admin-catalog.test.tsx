@@ -34,7 +34,7 @@ const client = {
 vi.mock("@/lib/api", () => ({ visitorApi: async () => client, api: client }));
 
 const { default: AdminPage } = await import("@/app/(admin)/admin/page");
-const { correctionChanges } = await import("@/lib/admin-references");
+const { correctionChanges, correctionForm } = await import("@/lib/admin-references");
 
 const NOW = new Date("2026-12-02T10:05:00.000Z");
 const hoursAgo = (h: number) => new Date(NOW.getTime() - h * 3_600_000).toISOString();
@@ -46,6 +46,8 @@ const ORAGE = {
   title: "Sous l’orage",
   author: "Seydou Badian",
   isbn: null,
+  publisher: null,
+  publishedYear: null,
   submittedAt: hoursAgo(4),
   newWork: true,
   shop: { id: "st-1", name: "Kiosque Mokolo" },
@@ -61,6 +63,8 @@ const MATHS = {
   title: "Mathématiques Tle C",
   author: "Ciam",
   isbn: "9789956000001",
+  publisher: "Ciam",
+  publishedYear: 2024,
   submittedAt: hoursAgo(3),
   shop: { id: "st-2", name: "La Petite Bibliothèque" },
   duplicate: null,
@@ -75,14 +79,16 @@ const DETAIL = {
   work: { title: "Sous l’orage", author: "Seydou Badian", language: "fr", rayon: "ROMANS", summary: null, status: "PENDING_REVIEW" },
   edition: { isbn: null, refusedIsbn: null, publisher: null, publishedYear: null, format: null, pages: null, status: "PENDING_REVIEW", reviewedAt: null, reviewNote: null },
   shop: { id: "st-1", name: "Kiosque Mokolo" },
-  copies: [{ id: "l-1", condition: "GOOD", priceXaf: 2500, status: "PUBLISHED", photoUrl: null, shopName: "Kiosque Mokolo" }],
+  copies: [
+    { id: "l-1", condition: "GOOD", priceXaf: 2500, status: "PUBLISHED", photoUrl: "/seed/listings/a.webp", photos: ["/seed/listings/a.webp", "/seed/listings/b.webp"], shopName: "Kiosque Mokolo" },
+  ],
   duplicate: ORAGE.duplicate,
   history: [],
   ownedByYou: false,
 };
 
-function queue(references: unknown[]) {
-  answers["/v1/admin/book-references"] = { status: 200, data: { items: references } };
+function queue(references: unknown[], total = references.length) {
+  answers["/v1/admin/book-references"] = { status: 200, data: { items: references, total } };
 }
 
 /** The browser's calls: the detail on GET, `reply` for the rest. */
@@ -137,6 +143,9 @@ describe("/admin: the book references (story 04-05)", () => {
     expect(rows[1]).toHaveTextContent("Créée par La Petite Bibliothèque");
     expect(rows[1]).not.toHaveTextContent("ISBN manquant");
     expect(rows[1]).toHaveTextContent("1 exemplaire en attente");
+    // The board's check line without a duplicate (review 04-05, P3-14).
+    expect(rows[0]).toHaveTextContent("2 exemplaires en attente");
+    expect(rows[1]).toHaveTextContent("Éditeur et année renseignés");
     expect(within(rows[1]!).getByRole("button", { name: "Valider Mathématiques Tle C" })).toBeInTheDocument();
     expect(within(rows[1]!).getByRole("button", { name: "Corriger Mathématiques Tle C" })).toBeInTheDocument();
   });
@@ -171,6 +180,11 @@ describe("/admin: the book references (story 04-05)", () => {
     const dialog = await screen.findByRole("dialog", { name: "Sous l’orage — Seydou Badian" });
     await within(dialog).findByText("Exemplaires rattachés (1)");
     expect(dialog).toHaveTextContent("Bon état · 2 500 F");
+    // Every photo of the copy, in order (P3-14).
+    expect(within(dialog).getAllByRole("img", { name: /^Photo / }).map((img) => [img.getAttribute("alt"), img.getAttribute("src")])).toEqual([
+      ["Photo 1", "/seed/listings/a.webp"],
+      ["Photo 2", "/seed/listings/b.webp"],
+    ]);
     expect(dialog).toHaveTextContent("Doublon possible (92 %)");
     expect(dialog).toHaveTextContent("Présence Africaine");
     expect(dialog).toHaveTextContent("au catalogue");
@@ -204,20 +218,43 @@ describe("/admin: the book references (story 04-05)", () => {
     expect(sent(fetch, "book-references/e-1/merge")).toEqual([{ level: "WORK", targetId: "w-9" }]);
   });
 
-  it("« Corriger » sends only the fields changed; an invalid ISBN is said in place", async () => {
+  it("« Corriger » checks each field before sending, then sends only the fields changed; the API's refusal is said in place", async () => {
     queue([{ ...ORAGE, duplicate: null }]);
     const fetch = browser((target) =>
-      target.endsWith("/correct") ? Response.json({ error: { code: "ISBN_INVALID", message: "x" } }, { status: 400 }) : Response.json({}),
+      target.endsWith("/correct") ? Response.json({ error: { code: "ISBN_EXISTS", message: "x", details: { editionId: "e-5", status: "PENDING_REVIEW" } } }, { status: 409 }) : Response.json({}),
     );
     await desk();
     fireEvent.click(screen.getByRole("button", { name: "Corriger Sous l’orage" }));
     const dialog = await screen.findByRole("dialog", { name: "Sous l’orage — Seydou Badian" });
-    fireEvent.change(await within(dialog).findByLabelText("ISBN"), { target: { value: "978-2-7087-0123-0" } });
-    fireEvent.change(within(dialog).getByLabelText("Titre"), { target: { value: "Sous l'orage" } });
+    // Every field of a new book, with 04-04's rules (P3-11): language, rayon, format, summary too.
+    expect(await within(dialog).findByLabelText("Titre")).toBeInTheDocument();
+    for (const name of ["Français", "Romans", "Broché"]) expect(within(dialog).getByRole("radio", { name })).toBeInTheDocument();
+    expect(within(dialog).getByLabelText("Résumé")).toBeInTheDocument();
+
+    // An invalid ISBN and a year that is not one: said at their field, nothing sent (P3-12).
+    fireEvent.change(within(dialog).getByLabelText("ISBN (facultatif)"), { target: { value: "978-2-7087-0123-0" } });
+    fireEvent.change(within(dialog).getByLabelText("Année"), { target: { value: "63" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Corriger et valider" }));
-    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Cet ISBN n’est pas valide");
-    expect(sent(fetch, "book-references/e-1/correct")).toEqual([{ title: "Sous l'orage", isbn: "978-2-7087-0123-0" }]);
+    const alerts = (await within(dialog).findAllByRole("alert")).map((a) => a.textContent);
+    expect(alerts).toEqual(expect.arrayContaining(["Cet ISBN n'est pas valide : vérifiez ses chiffres.", "Une année entre 1450 et 2100."]));
+    expect(sent(fetch, "book-references/e-1/correct")).toEqual([]);
+
+    fireEvent.change(within(dialog).getByLabelText("ISBN (facultatif)"), { target: { value: "978-2-7087-0123-6" } });
+    fireEvent.change(within(dialog).getByLabelText("Année"), { target: { value: "1963" } });
+    fireEvent.change(within(dialog).getByLabelText("Titre"), { target: { value: "Sous l'orage" } });
+    fireEvent.click(within(dialog).getByRole("radio", { name: "Poche" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Corriger et valider" }));
+    expect(await within(dialog).findByText("Cet ISBN est déjà en attente de vérification chez une autre boutique : traitez d’abord cette fiche.")).toBeInTheDocument();
+    expect(sent(fetch, "book-references/e-1/correct")).toEqual([{ title: "Sous l'orage", isbn: "978-2-7087-0123-6", publishedYear: 1963, format: "POCHE" }]);
     expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("a capped queue says how many wait in all", async () => {
+    queue([ORAGE, MATHS], 214);
+    await desk();
+    expect(screen.getByRole("radio", { name: "Fiches livres · 214" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("214 fiches livres sont à valider");
+    expect(screen.getByText("Les 2 fiches les plus anciennes sont affichées sur 214 : les suivantes apparaissent à mesure que vous les traitez.")).toBeInTheDocument();
   });
 
   it("the admin's own shop's reference shows no decision", async () => {
@@ -229,8 +266,22 @@ describe("/admin: the book references (story 04-05)", () => {
   });
 
   it("correctionChanges: emptied fields are null, the work's fields only for a new book", () => {
-    const form = { title: "Autre", author: "Seydou Badian", isbn: "", publisher: " Clé ", publishedYear: "1963", pages: "" };
-    expect(correctionChanges(DETAIL as never, form)).toEqual({ title: "Autre", publisher: "Clé", publishedYear: 1963 });
-    expect(correctionChanges({ ...DETAIL, newWork: false } as never, form)).toEqual({ publisher: "Clé", publishedYear: 1963 });
+    const form = {
+      title: "Autre",
+      author: "Seydou Badian",
+      language: "en" as const,
+      rayon: "JEUNESSE" as const,
+      summary: " Un résumé ",
+      isbn: "",
+      publisher: " Clé ",
+      year: "1963",
+      format: "RELIE" as const,
+      pages: "",
+    };
+    expect(correctionChanges(DETAIL as never, form)).toEqual({ title: "Autre", language: "en", rayon: "JEUNESSE", summary: "Un résumé", publisher: "Clé", publishedYear: 1963, format: "RELIE" });
+    expect(correctionChanges({ ...DETAIL, newWork: false } as never, form)).toEqual({ publisher: "Clé", publishedYear: 1963, format: "RELIE" });
+    // A field emptied: null.
+    const filled = { ...DETAIL, work: { ...DETAIL.work, summary: "Ancien" }, edition: { ...DETAIL.edition, pages: 120 } };
+    expect(correctionChanges(filled as never, { ...correctionForm(filled as never), summary: "  ", pages: "" })).toEqual({ summary: null, pages: null });
   });
 });

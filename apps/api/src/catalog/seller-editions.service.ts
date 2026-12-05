@@ -103,17 +103,32 @@ function found(query: SearchQuery, normalised: Normalised, storeId: string): Pri
       WHERE x."isbn" = ${query.digits} AND x."status" = 'PENDING_REVIEW'::"ReferenceStatus" AND x."proposedByStoreId" = ${storeId}::uuid)`;
 }
 
+/** A copy's edition, decided by the desk between the seller's search and their « Publier » (review 04-05, P2-3). */
+export const referenceDecided = () =>
+  new ApiError(HttpStatus.CONFLICT, 'REFERENCE_DECIDED', 'Binah Shelf vient de traiter la fiche de ce livre : cherchez-le à nouveau pour y ajouter votre exemplaire.');
+
 /**
  * The edition `editionId` and its work when the shop `storeId` may list a copy of it (it may see
- * it: `visibleEditionWhere`), read with `db` (a transaction's client); else null, as for an
- * unknown one.
+ * it: `visibleEditionWhere`), read inside the transaction `tx`; else null, as for an unknown one.
+ * A pending reference (its own shop's, 04-04) is then locked `FOR KEY SHARE` and read again: a
+ * desk decision holds it `FOR UPDATE`, so the copy is written either before the decision (which
+ * then drafts or moves it) or after it, on what it became: approved, or moved under an approved
+ * work. Refused or merged away meanwhile: 409 `REFERENCE_DECIDED`, never a copy on a refused one.
  */
-export async function editionOfWork(db: Pick<Prisma.TransactionClient, 'bookEdition'>, editionId: string, storeId: string): Promise<EditionOfWork | null> {
-  const edition = await db.bookEdition.findFirst({
-    where: { id: editionId, ...visibleEditionWhere(storeId) },
-    select: { id: true, bookId: true, status: true, book: { select: { slug: true, title: true, status: true } } },
-  });
-  return edition && toEditionOfWork(edition);
+export async function editionOfWork(tx: Pick<Prisma.TransactionClient, 'bookEdition' | '$queryRaw'>, editionId: string, storeId: string): Promise<EditionOfWork | null> {
+  const read = () =>
+    tx.bookEdition.findFirst({
+      where: { id: editionId, ...visibleEditionWhere(storeId) },
+      select: { id: true, bookId: true, status: true, book: { select: { slug: true, title: true, status: true } } },
+    });
+  const edition = await read();
+  if (!edition) return null;
+  const seen = toEditionOfWork(edition);
+  if (!seen.waitingReview) return seen;
+  await tx.$queryRaw`SELECT 1 FROM "BookEdition" WHERE "id" = ${editionId}::uuid FOR KEY SHARE`;
+  const now = await read();
+  if (!now) throw referenceDecided();
+  return toEditionOfWork(now);
 }
 
 /** An edition row (with its work) as a copy needs it. */

@@ -4,5 +4,5 @@
  * `admin`, the copies of a proposed reference, moved by a merge or set back to draft by a refusal
  * inside the admin's transaction (story 04-05). Everything else is internal.
  */
-export { copiesOfEditions, type DeskCopy, DESK_THUMBNAILS_MAX, draftCopies, moveCopies } from '../listing-moves.js';
+export { copiesOfEdition, copiesOfEditions, type DecidedCopy, type DeskCopy, DESK_THUMBNAILS_MAX, draftCopies, moveCopies } from '../listing-moves.js';
 export { PHOTO_CLEANUP_JOB, PhotoCleanup } from '../photo-cleanup.service.js';

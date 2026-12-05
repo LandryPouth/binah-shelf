@@ -47,8 +47,13 @@ export function ReferenceRow({
     t("createdBy", { shop: reference.shop.name }),
     ...(reference.isbn ? [] : [t("isbnMissing")]),
     ...(reference.newWork ? [] : [t("otherEdition")]),
+    t("copies", { count: reference.copies }),
   ];
   const duplicate = reference.duplicate;
+  // The board's check line: the likely duplicate, else whether the publisher and the year are filled (« Éditeur et année renseignés »).
+  const check = duplicate
+    ? t("duplicate", { score: duplicate.score })
+    : t(`checks.${reference.publisher ? (reference.publishedYear ? "complete" : "yearMissing") : reference.publishedYear ? "publisherMissing" : "bothMissing"}`);
 
   return (
     <li className={rowClass} data-reference-row={reference.id}>
@@ -66,9 +71,7 @@ export function ReferenceRow({
         ) : null}
         {reference.ownedByYou ? <span className="mt-1.5 block text-[13.5px] font-medium text-accent-strong">{t("own")}</span> : null}
       </span>
-      <span className="text-[13.5px] text-ink-2">
-        {duplicate ? t("duplicate", { score: duplicate.score }) : t("copies", { count: reference.copies })}
-      </span>
+      <span className="text-[13.5px] text-ink-2">{check}</span>
       <span className="flex flex-wrap gap-2 wide:justify-end">
         {reference.ownedByYou ? (
           <Button type="button" variant="outline" className={actionClass} aria-label={t("viewNamed", named)} onClick={(event) => onOpen("view", event.currentTarget)}>

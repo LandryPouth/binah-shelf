@@ -27,7 +27,7 @@ const referenceId = new ParseUUIDPipe({
 });
 
 const OWN = 'OWN_REFERENCE: proposed by the admin’s own shop, another admin decides it';
-const CONFLICTS = 'NOT_PENDING (already approved, refused or merged, or the catalogue’s own edition)';
+const CONFLICTS = 'NOT_PENDING (already approved, refused or merged, or the catalogue’s own edition); DECISION_CROSSED (another decision touched the same works at the same instant)';
 
 /**
  * The guichet's « Fiches livres » (story 04-05): the references sellers proposed (04-04), and
@@ -42,7 +42,7 @@ export class BookReferencesController {
   @Get()
   @ApiOkResponse({ type: ReferenceQueueDto })
   async list(@CurrentUser() admin: SessionUser): Promise<ReferenceQueueDto> {
-    return { items: await this.review.queue(admin) };
+    return this.review.queue(admin);
   }
 
   @Get('merge-targets')
@@ -73,10 +73,10 @@ export class BookReferencesController {
   @Post(':id/correct')
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ type: DecidedReferenceDto, description: '« Corriger puis valider »: the fields changed, then approved; before and after journaled' })
-  @ApiBadRequestResponse({ type: ApiErrorDto, description: 'VALIDATION_FAILED; ISBN_INVALID' })
+  @ApiBadRequestResponse({ type: ApiErrorDto, description: 'VALIDATION_FAILED; ISBN_INVALID; NOTHING_TO_CORRECT (no field changes)' })
   @ApiForbiddenResponse({ type: ApiErrorDto, description: OWN })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: 'REFERENCE_NOT_FOUND' })
-  @ApiConflictResponse({ type: ApiErrorDto, description: `${CONFLICTS}; ISBN_EXISTS (\`details.editionId\`: merge instead); WORK_APPROVED (the work of « une autre édition » is not corrected here)` })
+  @ApiConflictResponse({ type: ApiErrorDto, description: `${CONFLICTS}; ISBN_EXISTS (\`details.editionId\` and \`details.status\`: an approved one, merge instead; a pending one, decide it first); WORK_APPROVED (the work of « une autre édition » is not corrected here)` })
   correct(@Param('id', referenceId) id: string, @Body() dto: CorrectReferenceDto, @CurrentUser() admin: SessionUser): Promise<DecidedReferenceDto> {
     return this.review.correct(id, admin, dto);
   }
@@ -87,7 +87,7 @@ export class BookReferencesController {
   @ApiBadRequestResponse({ type: ApiErrorDto, description: 'VALIDATION_FAILED' })
   @ApiForbiddenResponse({ type: ApiErrorDto, description: OWN })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: 'REFERENCE_NOT_FOUND' })
-  @ApiConflictResponse({ type: ApiErrorDto, description: `${CONFLICTS}; MERGE_TARGET_NOT_APPROVED (unknown, gone or not approved); WORK_APPROVED (WORK level for « une autre édition »)` })
+  @ApiConflictResponse({ type: ApiErrorDto, description: `${CONFLICTS}; MERGE_TARGET_NOT_APPROVED (unknown, gone or not approved); WORK_APPROVED (WORK level for « une autre édition »); WORK_HAS_EDITIONS (the pending work holds another edition)` })
   merge(@Param('id', referenceId) id: string, @Body() dto: MergeReferenceDto, @CurrentUser() admin: SessionUser): Promise<DecidedReferenceDto> {
     return this.review.merge(id, admin, dto.level, dto.targetId);
   }

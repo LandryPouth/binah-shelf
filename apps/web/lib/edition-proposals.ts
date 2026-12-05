@@ -63,7 +63,7 @@ function checkText(value: string, max: number, required: boolean, missing: Propo
 }
 
 /** A whole number within bounds, or undefined when nothing is typed; null when it is not one. */
-function readWhole(typed: string, min: number, max: number): number | null | undefined {
+export function readWhole(typed: string, min: number, max: number): number | null | undefined {
   const text = typed.replace(/\s/g, "");
   if (!text) return undefined;
   if (!/^\d{1,6}$/.test(text)) return null;
