@@ -82,6 +82,8 @@ approved by: Landry Pouth (02/12/2026)
 - Story 01 is not the seller's walking skeleton: the human asked for the edition migration first (02/12), so the epic's data path is reshaped before anything writes to it. Story 02 is the seller's skeleton.
 - No cover image on the edition: pictures belong to a listing (rule P4, brief §5.5 « Les images d'une annonce sont rattachées à `Listing`, pas automatiquement partagées »); a copy without photo shows the generated cover. Confirmed: décidé par l'humain le 02/12 (no shared edition cover for now; pictures belong to copies).
 
+- **One « Mes livres » page** (décidé par l'humain le 05/12/2026, while planning epic 05): story 04-06 lays `/seller/books` out as boards Vendeur-stock / Vendeur-stock-mobile; epic 05 adds its stock tools there and redirects `/seller/stock`. Q15's « `/seller/stock` stays for epic 05 » is replaced by this.
+
 ## Decisions of the human (02/12/2026)
 
 Asked by the coordinator in four rounds; recorded in the stories as « décidé par l'humain le 02/12 ».
