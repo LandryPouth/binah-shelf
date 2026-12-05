@@ -13,34 +13,44 @@
 <style>
 body{margin:0;background:#F7F8FA}
 a{color:#11151B}a:hover{color:#1A4F86}
-.bookgrid{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:64px;align-items:start}
+.bookgrid{display:grid;grid-template-columns:340px minmax(0,1fr);gap:64px;align-items:start}
 .gal{position:sticky;top:96px}
-.thumbs{display:flex;gap:10px;margin-top:14px}
-.thumb{width:76px;flex:none;border:0;padding:0;background:none;cursor:pointer;border-radius:12px;outline-offset:3px}
-.thumb .stand{border-radius:12px}
-.thumb.on .stand{box-shadow:0 0 0 2px #11151B}
-.seller{display:flex;align-items:center;gap:14px;padding:18px 0;border-top:2px solid #11151B;border-bottom:1px solid var(--line)}
-.reg{display:grid;grid-template-columns:120px minmax(0,1fr);gap:18px;padding:14px 0;border-bottom:1px solid var(--line);font-size:14.5px}
+.reg{display:grid;grid-template-columns:96px minmax(0,1fr);gap:16px;padding:12px 0;border-bottom:1px solid var(--line);font-size:14.5px}
 .reg > span:first-child{font:500 12.5px var(--mono);color:#5D6673;padding-top:2px}
-.alt{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:14px;align-items:center;padding:14px 4px;border-bottom:1px solid var(--line);text-decoration:none;transition:background-color .2s}
-.alt:hover{background:rgb(238 241 245/.6)}
 .mock{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px;border-radius:999px}
 .mock b{font:500 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:#5D6673;padding:0 8px}
 .mock button{height:32px;padding:0 12px;border-radius:999px;border:0;background:transparent;font:500 13px var(--sans);color:#343B46;cursor:pointer}
 .mock button.on{background:#11151B;color:#F7F8FA}
-.btn[aria-disabled="true"]{background:#DDE2E9;color:#5D6673;pointer-events:none}
-.meta{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:#5D6673;margin-top:8px}
-.meta span{display:inline-flex;align-items:center;gap:5px}
+.count-line{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-top:18px;font-size:16px}
+.count-line .price{font-size:18px}
+.offers{margin-top:14px;border-top:2px solid #11151B}
+.offer{display:grid;grid-template-columns:104px minmax(0,1fr) 168px;gap:22px;padding:20px 4px;border-bottom:1px solid var(--line);scroll-margin-top:96px;transition:background-color .2s}
+.offer.mark{background:var(--laterite-soft);box-shadow:inset 3px 0 0 var(--laterite);padding-left:16px;padding-right:12px}
+.pic{display:block;width:104px;border:0;padding:0;background:none;cursor:zoom-in;border-radius:14px;outline-offset:3px}
+.pic .stand{border-radius:14px}
+.shopname{font-weight:600;font-size:16px;text-decoration:none}
+.sub{display:block;font-size:13px;color:#5D6673}
+.condrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
+.linkbtn{border:0;background:none;padding:0;font:500 13px var(--sans);color:#1A4F86;cursor:pointer;text-decoration:underline;text-decoration-color:rgb(26 79 134/.35);text-underline-offset:3px}
+.linkbtn:hover{text-decoration-color:currentColor}
+.desc{font-size:14.5px;color:#343B46;margin-top:10px;max-width:560px;white-space:pre-line;overflow-wrap:anywhere}
+.desc.clamp{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.minis{display:flex;gap:6px;margin-top:12px;align-items:center}
+.minis .pic{width:38px;border-radius:8px}
+.minis .pic .stand{border-radius:8px}
+.side{display:flex;flex-direction:column;align-items:flex-end;gap:6px;text-align:right}
+.side .price{font-size:24px;letter-spacing:-.03em}
+.heart{margin-top:2px;margin-right:-10px}
+.marktag{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:6px;background:#fff;font:600 11px var(--sans);color:#1A4F86;margin-left:8px;vertical-align:2px}
 .back{position:absolute;inset:0;padding:12% 11%;display:flex;flex-direction:column;gap:5%}
 .back i{display:block;height:2.2%;border-radius:2px;background:currentColor;opacity:.28}
 .marker{position:absolute;width:64px;height:64px;border-radius:99px;box-shadow:0 0 0 2px #fff,0 0 0 4px rgb(176 67 42/.9);z-index:2}
 .markerlabel{position:absolute;z-index:3;height:28px;padding:0 10px;border-radius:999px;display:inline-flex;align-items:center;font:600 11.5px var(--sans)}
-.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border-radius:16px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--line)}
-.facts div{background:#F7F8FA;padding:12px 14px;font-size:12px;color:#5D6673}
-.facts b{display:block;font:500 14px var(--sans);color:#11151B;margin-top:2px}
-.buybar{position:sticky;bottom:16px;z-index:20;margin-top:20px;border-radius:22px;padding:12px 12px 12px 20px;display:flex;align-items:center;gap:14px}
-@media (max-width:900px){.bookgrid{grid-template-columns:minmax(0,1fr);gap:28px}.gal{position:static}.facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:700px){.thumb{width:62px}.reg{grid-template-columns:96px minmax(0,1fr)}.alt{grid-template-columns:minmax(0,1fr) auto}.alt .cond{display:none}}
+.vthumbs{display:flex;gap:8px;margin-top:12px}
+.vthumbs .pic{width:56px;border-radius:10px}
+.vthumbs .pic.on{box-shadow:0 0 0 2px #11151B}
+@media (max-width:900px){.bookgrid{grid-template-columns:minmax(0,1fr);gap:28px}.gal{position:static;max-width:320px}}
+@media (max-width:700px){.offer{grid-template-columns:72px minmax(0,1fr) auto;gap:14px}.pic{width:72px}}
 </style>
 </helmet>
 <div class="k">
@@ -48,134 +58,109 @@ a{color:#11151B}a:hover{color:#1A4F86}
 <dc-import name="Nav" active="livres" cart="{{ 2 }}" hint-size="100%,70px"></dc-import>
 
 <div class="wrap" style="padding-top: 22px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px">
-  <div style="font-size: 13px; color: #5D6673"><a href="Recherche.dc.html" style="color: #5D6673" title="Les livres de {{ off.shop }}">{{ off.shop }}</a> / <a href="Recherche.dc.html" style="color: #5D6673">Romans</a> / <span style="color: #11151B">Les Impatientes</span></div>
-  <div class="mock glass" role="group" aria-label="Maquette : scénario de stock"><b>Maquette</b>
-    <sc-for list="{{ scen }}" as="c" hint-placeholder-count="3"><button type="button" class="{{ c.on }}" aria-pressed="{{ c.pressed }}" onClick="{{ c.pick }}">{{ c.t }}</button></sc-for>
+  <div style="font-size: 13px; color: #5D6673"><a href="Recherche.dc.html" style="color: #5D6673">Livres</a> / <a href="Recherche.dc.html" style="color: #5D6673">Romans</a> / <span style="color: #11151B">Les Impatientes</span></div>
+  <div class="mock glass" role="group" aria-label="Maquette : scénario"><b>Maquette</b>
+    <sc-for list="{{ scen }}" as="c" hint-placeholder-count="4"><button type="button" class="{{ c.on }}" aria-pressed="{{ c.pressed }}" onClick="{{ c.pick }}">{{ c.t }}</button></sc-for>
   </div>
 </div>
 
 <section style="padding: 26px 0 80px">
   <div class="wrap bookgrid">
 
+    <!-- Colonne gauche : la couverture (photo principale de l'offre la moins chère, sinon couverture générée) et la fiche de l'œuvre. -->
     <div class="gal">
-      <div class="stand" style="border-radius: 28px">
-        <div class="amb" style="background: {{ cur.bg }}"></div>
-        <div class="photo {{ cur.kind }}" style="background: {{ cur.bg }}">
-          <div class="cov {{ cur.motif }}" style="background: {{ cur.color }}; color: {{ cur.fg }}; --motif: {{ cur.mc }}">
-            <sc-if value="{{ cur.back }}" hint-placeholder-val="{{ false }}">
-              <div class="back"><i style="width: 70%"></i><i></i><i></i><i style="width: 85%"></i><i></i><i style="width: 60%"></i><i style="width: 40%; margin-top: auto"></i></div>
-            </sc-if>
-            <sc-if value="{{ cur.front }}" hint-placeholder-val="{{ true }}">
-              <div class="t">Les Impatientes</div>
-              <div class="a">Djaïli Amadou Amal</div>
-            </sc-if>
-          </div>
-          <sc-if value="{{ cur.defect }}" hint-placeholder-val="{{ false }}">
-            <span class="marker" style="left: {{ cur.mx }}%; top: {{ cur.my }}%"></span>
-            <span class="markerlabel glass-panel" style="left: {{ cur.lx }}%; top: {{ cur.ly }}%">{{ cur.label }}</span>
-          </sc-if>
+      <div class="stand" style="border-radius: 24px">
+        <div class="amb" style="background: #123A66"></div>
+        <div class="photo p-cover"><div class="cov m-sun" style="background: #123A66; color: #EAF1FA; --motif: #E0A33A"><div class="t">Les Impatientes</div><div class="a">Djaïli Amadou Amal</div></div></div>
+      </div>
+      <sc-if value="{{ oneEdition }}" hint-placeholder-val="{{ false }}">
+        <div style="margin-top: 26px; border-top: 2px solid #11151B">
+          <div class="reg"><span>Éditeur</span><span>Emmanuelle Collas</span></div>
+          <div class="reg"><span>Année</span><span class="num">2020</span></div>
+          <div class="reg"><span>Format</span><span>Broché</span></div>
+          <div class="reg"><span>Pages</span><span class="num">240</span></div>
+          <div class="reg"><span>ISBN</span><span class="mono" style="font-size: 13px">9782000000001</span></div>
         </div>
-        <span class="tag glass-dark" style="left: 16px; top: 16px">{{ off.photoTag }}</span>
-        <span class="count glass-dark" style="right: 16px; bottom: 16px">{{ photoPos }}</span>
-      </div>
-      <div class="thumbs" role="tablist" aria-label="Photos de l'offre">
-        <sc-for list="{{ thumbs }}" as="p" hint-placeholder-count="4">
-          <button type="button" class="thumb {{ p.on }}" onClick="{{ p.pick }}" aria-label="{{ p.name }}">
-            <span class="stand">
-              <span class="amb" style="background: {{ p.bg }}"></span>
-              <span class="photo {{ p.kind }}" style="background: {{ p.bg }}">
-                <span class="cov {{ p.motif }}" style="background: {{ p.color }}; color: {{ p.fg }}; --motif: {{ p.mc }}"></span>
-              </span>
-            </span>
-          </button>
-        </sc-for>
-      </div>
-      <p style="font-size: 12.5px; color: #5D6673; margin-top: 14px; display: flex; gap: 8px; align-items: flex-start"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true" style="flex: none; margin-top: 1px"><path d="M4 8h3l2-3h6l2 3h3v11H4Z"></path><circle cx="12" cy="13" r="3.5"></circle></svg>Photos publiées par {{ off.shop }}. Pour un livre d'occasion, elles montrent l'exemplaire que vous recevrez.</p>
+      </sc-if>
     </div>
 
     <div>
       <div style="display: flex; gap: 8px; flex-wrap: wrap"><span class="chip" style="height: 28px">Romans</span><span class="chip" style="height: 28px">Français</span></div>
-      <h1 class="serif" style="font-size: clamp(52px, 6vw, 92px); line-height: .92; margin-top: 18px; letter-spacing: -0.025em">Les Impatientes</h1>
+      <h1 class="serif" style="font-size: clamp(52px, 6vw, 88px); line-height: .92; margin-top: 18px; letter-spacing: -0.025em">Les Impatientes</h1>
       <p style="font-size: 18px; margin-top: 10px">Djaïli Amadou Amal</p>
-      <p style="font-size: 16px; color: #343B46; margin-top: 22px; max-width: 600px">Trois femmes du Sahel, trois destins liés par le mariage forcé et la polygamie. Un roman sur la patience qu'on exige des femmes, et sur ce qu'elle leur coûte.</p>
-      <div class="facts" style="margin-top: 26px">
-        <div>Éditeur<b>Emmanuelle Collas</b></div>
-        <div>Année<b class="num">2020</b></div>
-        <div>Format<b>Broché</b></div>
-        <div>Pages<b>[nombre]</b></div>
-        <div>Langue<b>Français</b></div>
-        <div>ISBN<b class="mono" style="font-size: 13px">9782000000001</b></div>
-      </div>
-
-      <div style="margin-top: 40px">
-        <div class="seller">
-          <span class="avatar" style="width: 48px; height: 48px; background: {{ off.av }}">{{ off.ini }}</span>
-          <span style="flex: 1; min-width: 0"><span style="display: block; font-size: 12.5px; color: #5D6673">Vendu par</span><a href="Boutique.dc.html" style="font-weight: 600; font-size: 16.5px; text-decoration: none">{{ off.shop }}</a><span style="font-size: 13px; color: #5D6673"> · {{ off.where }}</span></span>
-          <span class="status ok hide-sm">Boutique vérifiée</span>
-        </div>
-        <div style="display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; padding: 20px 0 16px; border-bottom: 1px solid var(--line)">
-          <span class="price" style="font-size: 40px; letter-spacing: -0.02em; color: {{ priceColor }}; text-decoration: {{ priceDeco }}">{{ off.price }} F</span>
-          <span class="cond {{ off.condCls }}">{{ off.cond }}</span>
-          <span style="font-size: 13.5px; font-weight: 600; color: {{ off.stockColor }}">{{ off.stock }}</span>
-          <sc-if value="{{ edition }}" hint-placeholder-val="{{ true }}"><span style="width: 100%; font-size: 13px; color: #5D6673"><span class="sr">Édition</span> {{ off.edition }}</span></sc-if>
-        </div>
-        <div class="reg"><span>Remise</span><span>{{ off.modes }}</span></div>
-        <div class="reg"><span>Délai</span><span>{{ off.delay }}</span></div>
-        <div class="reg"><span>Photos</span><span>{{ nphotos }} photos de {{ off.photoWhat }}</span></div>
-        <sc-if value="{{ off.note }}" hint-placeholder-val="{{ false }}">
-          <div class="reg"><span>Défauts</span><span>{{ off.note }}</span></div>
-        </sc-if>
-      </div>
-
-      <sc-if value="{{ isLast }}" hint-placeholder-val="{{ false }}">
-        <p style="margin-top: 16px; padding-left: 14px; border-left: 2px solid #2563A6"><span class="eyebrow" style="display: block">Dernier exemplaire ici</span><span style="display: block; margin-top: 4px; font-size: 15px">Si celui-ci part, 2 autres boutiques l'ont</span></p>
-      </sc-if>
-      <sc-if value="{{ isOut }}" hint-placeholder-val="{{ false }}">
-        <div class="notice warn" style="margin-top: 16px; font-size: 15px; flex-direction: column; gap: 8px">
-          <span style="display: flex; gap: 10px; align-items: flex-start"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true" style="flex: none; margin-top: 2px"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v5M12 16h.01"></path></svg><b>{{ outText }}</b></span>
-          <sc-if value="{{ stillHere }}" hint-placeholder-val="{{ false }}">
-            <a href="Livre.dc.html" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding-left: 28px; font-weight: 500; color: #1A4F86; text-decoration: none">{{ off.shop }} en a un autre :<span class="cond">Bon état</span><span class="mono" style="font-size: 14px">3 500 F →</span><sc-if value="{{ edition }}" hint-placeholder-val="{{ true }}"><span style="width: 100%; font-size: 13px; font-weight: 400; color: #5D6673">{{ off.edition }}</span></sc-if></a>
-          </sc-if>
-        </div>
+      <sc-if value="{{ hasOffers }}" hint-placeholder-val="{{ true }}">
+        <p class="count-line"><span>{{ countText }}</span><span style="color: #B7BFCA" aria-hidden="true">·</span><span>{{ fromWord }} <span class="price">{{ minPrice }} F</span></span></p>
       </sc-if>
 
-      <div class="buybar glass">
-        <span style="min-width: 0; flex: 1">
-          <span style="display: block; font-size: 12px; color: #5D6673">Chez {{ off.shop }} · {{ off.cond }}</span>
-          <span class="price" style="display: block; font-size: 22px; color: {{ priceColor }}; text-decoration: {{ priceDeco }}">{{ off.price }} F</span>
-        </span>
-        <sc-if value="{{ canBuy }}" hint-placeholder-val="{{ true }}"><a class="btn btn-accent" href="Panier.dc.html">Ajouter au panier</a></sc-if>
-        <sc-if value="{{ isOut }}" hint-placeholder-val="{{ false }}"><span style="font-size: 13.5px; font-weight: 600; color: #1A4F86">Épuisé</span></sc-if>
+      <div style="margin-top: 26px; max-width: 640px">
+        <div class="eyebrow">Résumé</div>
+        <p style="font-size: 16px; color: #343B46; margin-top: 8px">Ramla, Hindou et Safira : trois femmes du Sahel, trois destins liés par le mariage forcé et la polygamie. Une seule consigne leur est répétée, comme une loi : <i>munyal</i>, la patience.</p>
       </div>
-      <p style="font-size: 12.5px; color: #5D6673; margin-top: 10px">Payé sur Binah Shelf, versé à la boutique seulement quand vous donnez le code de remise.</p>
 
-      <sc-if value="{{ showAlts }}" hint-placeholder-val="{{ false }}">
-        <div style="margin-top: 40px">
-          <div class="eyebrow">Ailleurs sur Binah Shelf</div>
-          <h2 class="h3" style="margin-top: 8px">D'autres boutiques l'ont</h2>
-          <div style="margin-top: 14px; border-top: 2px solid #11151B">
-            <sc-for list="{{ alts }}" as="o" hint-placeholder-count="3">
-              <a class="alt" href="Livre.dc.html">
-                <span style="min-width: 0"><span style="display: block; font-weight: 600; font-size: 15px">{{ o.shop }}</span><span style="display: block; font-size: 12.5px; color: #5D6673">{{ o.where }}</span><sc-if value="{{ edition }}" hint-placeholder-val="{{ true }}"><span style="display: block; font-size: 12.5px; color: #5D6673; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ o.edition }}</span></sc-if></span>
-                <span class="cond {{ o.condCls }}">{{ o.cond }}</span>
-                <span class="price" style="font-size: 15px">{{ o.price }} F</span>
-              </a>
+      <!-- Où l'acheter : une ligne par offre en stock, de la moins chère à la plus chère (pas de cartes). -->
+      <section id="ou-l-acheter" style="margin-top: 44px" aria-labelledby="h-offres">
+        <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap">
+          <h2 class="h3" id="h-offres">Où l'acheter</h2>
+          <sc-if value="{{ manyOffers }}" hint-placeholder-val="{{ true }}"><span style="font-size: 13px; color: #5D6673">Du moins cher au plus cher</span></sc-if>
+        </div>
+
+        <sc-if value="{{ hasOffers }}" hint-placeholder-val="{{ true }}">
+          <div class="offers">
+            <sc-for list="{{ offers }}" as="o" hint-placeholder-count="5">
+              <article class="offer {{ o.markCls }}" aria-label="{{ o.aria }}">
+                <button type="button" class="pic" onClick="{{ o.view0 }}" aria-label="{{ o.picLabel }}">
+                  <span class="stand">
+                    <span class="amb" style="background: {{ o.main.bg }}"></span>
+                    <span class="photo {{ o.main.kind }}" style="background: {{ o.main.bg }}">
+                      <span class="cov {{ o.main.motif }}" style="background: {{ o.main.color }}; color: {{ o.main.fg }}; --motif: {{ o.main.mc }}"><sc-if value="{{ o.noPhoto }}" hint-placeholder-val="{{ false }}"><span class="t">Les Impatientes</span><span class="a">Djaïli Amadou Amal</span></sc-if></span>
+                    </span>
+                  </span>
+                </button>
+
+                <div style="min-width: 0">
+                  <a class="shopname" href="Boutique.dc.html">{{ o.shop }}</a><sc-if value="{{ o.marked }}" hint-placeholder-val="{{ false }}"><span class="marktag">Celui que vous avez ouvert</span></sc-if>
+                  <span class="sub">{{ o.where }}</span>
+                  <sc-if value="{{ manyEditions }}" hint-placeholder-val="{{ true }}"><span class="sub"><span class="sr">Édition</span> {{ o.ed }}</span></sc-if>
+                  <div class="condrow">
+                    <span class="cond {{ o.cc }}">{{ o.cond }}</span>
+                    <button type="button" class="linkbtn" onClick="{{ o.openCond }}">Ce que veut dire « {{ o.cond }} »</button>
+                  </div>
+                  <sc-if value="{{ o.hasDesc }}" hint-placeholder-val="{{ true }}">
+                    <p class="desc {{ o.clampCls }}">{{ o.desc }}</p>
+                    <sc-if value="{{ o.long }}" hint-placeholder-val="{{ false }}"><button type="button" class="linkbtn" style="margin-top: 4px" aria-expanded="{{ o.expanded }}" onClick="{{ o.toggleDesc }}">{{ o.moreText }}</button></sc-if>
+                  </sc-if>
+                  <sc-if value="{{ o.hasPhotos }}" hint-placeholder-val="{{ true }}">
+                    <div class="minis">
+                      <sc-for list="{{ o.photos }}" as="p" hint-placeholder-count="3">
+                        <button type="button" class="pic" onClick="{{ p.view }}" aria-label="{{ p.name }}">
+                          <span class="stand"><span class="amb" style="background: {{ p.bg }}"></span><span class="photo {{ p.kind }}" style="background: {{ p.bg }}"><span class="cov {{ p.motif }}" style="background: {{ p.color }}; color: {{ p.fg }}; --motif: {{ p.mc }}"></span></span></span>
+                        </button>
+                      </sc-for>
+                      <span style="font-size: 12.5px; color: #5D6673; margin-left: 4px">{{ o.photosText }}</span>
+                    </div>
+                  </sc-if>
+                </div>
+
+                <div class="side">
+                  <span class="price">{{ o.priceText }} F</span>
+                  <span style="font-size: 13px; font-weight: {{ o.stockWeight }}; color: {{ o.stockColor }}">{{ o.stock }}</span>
+                  <button type="button" class="iconbtn heart" aria-label="{{ o.heartLabel }}" aria-pressed="{{ o.keptPressed }}" onClick="{{ o.toggleKeep }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="{{ o.keptFill }}" stroke="currentColor" stroke-width="1.7" aria-hidden="true" style="color: {{ o.keptColor }}"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"></path></svg></button>
+                  <sc-if value="{{ withCart }}" hint-placeholder-val="{{ false }}"><a class="btn btn-accent btn-sm" href="Panier.dc.html">Ajouter au panier</a></sc-if>
+                </div>
+              </article>
             </sc-for>
           </div>
-        </div>
-      </sc-if>
-      <sc-if value="{{ noneLeft }}" hint-placeholder-val="{{ false }}">
-        <div style="margin-top: 40px">
-          <div class="eyebrow">Épuisé partout</div>
-          <h2 class="h3" style="margin-top: 8px">Plus aucune boutique ne l'a pour l'instant.</h2>
-          <p style="color: #343B46; margin-top: 8px">Aucune boutique de Binah Shelf n'a d'exemplaire en rayon aujourd'hui.</p>
-          <a class="btn btn-line" href="Recherche.dc.html" style="margin-top: 18px">Voir les livres de Djaïli Amadou Amal</a>
-        </div>
-      </sc-if>
-      <div style="margin-top: 48px">
-        <h2 class="h3">Ce que veut dire « {{ off.cond }} »</h2>
-        <p style="color: #343B46; margin-top: 10px; max-width: 600px">{{ off.condText }}</p>
-      </div>
+          <p style="font-size: 12.5px; color: #5D6673; margin-top: 14px">Chaque boutique publie ses propres photos : pour un livre d'occasion, elles montrent l'exemplaire que vous recevrez.</p>
+        </sc-if>
+
+        <sc-if value="{{ noneLeft }}" hint-placeholder-val="{{ false }}">
+          <div style="margin-top: 14px; border-top: 2px solid #11151B; padding-top: 24px">
+            <p class="serif" style="font-size: 28px; line-height: 1.1">Plus aucune boutique ne l'a pour l'instant.</p>
+            <p style="color: #343B46; margin-top: 8px">Aucune boutique de Binah Shelf n'a d'exemplaire en rayon aujourd'hui.</p>
+            <a class="btn btn-line" href="Recherche.dc.html" style="margin-top: 18px">Voir les livres de Djaïli Amadou Amal</a>
+          </div>
+        </sc-if>
+      </section>
     </div>
   </div>
 </section>
@@ -196,80 +181,139 @@ a{color:#11151B}a:hover{color:#1A4F86}
     </div>
   </div>
 </section>
+
+<!-- Visionneuse des photos d'une offre (04-03). -->
+<sc-if value="{{ viewing }}" hint-placeholder-val="{{ false }}">
+  <div class="overlay"><button type="button" class="backdrop" aria-label="Fermer" tabindex="-1" onClick="{{ closeAll }}"></button>
+    <div class="dialog wide" role="dialog" aria-modal="true" aria-labelledby="d-view">
+      <div class="dh"><div><h2 class="dt" id="d-view" style="font-size: 26px">Photos de {{ vo.shop }}</h2><p class="dd">{{ vo.cond }} · {{ vo.priceText }} F · {{ vPos }}</p></div><button type="button" class="x" aria-label="Fermer" onClick="{{ closeAll }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></div>
+      <div class="stand" style="border-radius: 20px; aspect-ratio: 4 / 3; margin-top: 16px">
+        <div class="amb" style="background: {{ vp.bg }}"></div>
+        <div class="photo {{ vp.kind }}" style="background: {{ vp.bg }}; width: 62%">
+          <div class="cov {{ vp.motif }}" style="background: {{ vp.color }}; color: {{ vp.fg }}; --motif: {{ vp.mc }}">
+            <sc-if value="{{ vp.back }}" hint-placeholder-val="{{ false }}"><div class="back"><i style="width: 70%"></i><i></i><i></i><i style="width: 85%"></i><i></i><i style="width: 60%"></i></div></sc-if>
+            <sc-if value="{{ vp.front }}" hint-placeholder-val="{{ true }}"><div class="t">Les Impatientes</div><div class="a">Djaïli Amadou Amal</div></sc-if>
+          </div>
+          <sc-if value="{{ vp.defect }}" hint-placeholder-val="{{ false }}">
+            <span class="marker" style="left: {{ vp.mx }}%; top: {{ vp.my }}%"></span>
+            <span class="markerlabel glass-panel" style="left: {{ vp.lx }}%; top: {{ vp.ly }}%">{{ vp.label }}</span>
+          </sc-if>
+        </div>
+      </div>
+      <div class="vthumbs">
+        <sc-for list="{{ vThumbs }}" as="p" hint-placeholder-count="3">
+          <button type="button" class="pic {{ p.on }}" onClick="{{ p.view }}" aria-label="{{ p.name }}">
+            <span class="stand"><span class="amb" style="background: {{ p.bg }}"></span><span class="photo {{ p.kind }}" style="background: {{ p.bg }}"><span class="cov {{ p.motif }}" style="background: {{ p.color }}; color: {{ p.fg }}; --motif: {{ p.mc }}"></span></span></span>
+          </button>
+        </sc-for>
+      </div>
+    </div>
+  </div>
+</sc-if>
+
+<!-- « Ce que veut dire « <état> » » : l'explication de l'état, au clic. -->
+<sc-if value="{{ condOpen }}" hint-placeholder-val="{{ false }}">
+  <div class="overlay"><button type="button" class="backdrop" aria-label="Fermer" tabindex="-1" onClick="{{ closeAll }}"></button>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="d-cond">
+      <div class="dh"><h2 class="dt" id="d-cond">Ce que veut dire « {{ co.cond }} »</h2><button type="button" class="x" aria-label="Fermer" onClick="{{ closeAll }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></div>
+      <p style="font-size: 15px; color: #343B46; margin-top: 12px">{{ co.condText }}</p>
+      <div class="df"><button type="button" class="btn btn-ink" onClick="{{ closeAll }}">Compris</button></div>
+    </div>
+  </div>
+</sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"editions":{"editor":"enum","options":["plusieurs","une"],"default":"plusieurs"},"$preview":{"width":1440,"height":2200}}'>
+<script type="text/x-dc" data-dc-script data-props='{"editions":{"editor":"enum","options":["plusieurs","une"],"default":"plusieurs"},"panier":{"editor":"enum","options":["avant-epic-07","epic-07"],"default":"avant-epic-07"},"$preview":{"width":1440,"height":2400}}'>
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    this.state = { scen: 0, photo: 0 };
+    this.state = { scen: 0, kept: {}, open: {}, view: null, cond: null };
   }
   renderVals() {
-    var self = this;
+    var self = this, st = this.state;
     var WOOD = 'repeating-linear-gradient(94deg, rgb(0 0 0 / .07) 0 2px, transparent 2px 13px), linear-gradient(165deg, #8796AD, #56637A 55%, #3B4656)';
     var DARK = 'radial-gradient(110% 80% at 30% 15%, #4B5563, #1F2630 58%, #0D1117)';
     var SHEET = 'linear-gradient(170deg, #F4F6F8, #DCE1E7)';
     var cover = { color: '#123A66', fg: '#EAF1FA', motif: 'm-sun', mc: '#E0A33A' };
     var backc = { color: '#123A66', fg: '#EAF1FA', motif: '', mc: '' };
-    var ph = function (name, kind, bg, c, back, defect, extra) {
-      var p = { name: name, kind: kind, bg: bg, color: c.color, fg: c.fg, motif: c.motif, mc: c.mc, back: !!back, front: !back, defect: !!defect, mx: 0, my: 0, lx: 0, ly: 0, label: '' };
-      if (extra) { for (var k in extra) { p[k] = extra[k]; } }
+    var page = { color: '#F4EEE3', fg: '#11151B', motif: '', mc: '' };
+    var ph = function (name, kind, bg, c, back, extra) {
+      var p = { name: name, kind: kind, bg: bg, color: c.color, fg: c.fg, motif: c.motif, mc: c.mc, back: !!back, front: !back, defect: false, mx: 0, my: 0, lx: 0, ly: 0, label: '' };
+      if (extra) { p.defect = true; for (var k in extra) { p[k] = extra[k]; } }
       return p;
     };
-    var OFFERS = [
-      { shop: 'Page 237', where: 'Bastos, Yaoundé', ini: 'P', av: '#A9CBEE', cond: 'Neuf', condCls: 'new', modes: 'Livraison dès 1 000 F · Retrait', delay: 'Prêt demain', price: '7 500', edition: 'Emmanuelle Collas · broché · 2020', stock: '3 en stock', stockColor: '#5D6673', note: '', photoTag: 'Photos de la boutique', photoWhat: 'l\u2019édition', 
-        condText: "Exemplaire jamais lu, vendu tel qu'il sort de chez l'éditeur.",
-        photos: [ph('Couverture', 'p-cover', 'transparent', cover), ph('Quatrième de couverture', 'p-cover', 'transparent', backc, true)] },
-      { shop: "Le Comptoir d'Akwa", where: 'Akwa, Douala', ini: 'CA', av: '#B7C6E0', cond: 'Neuf', condCls: 'new', modes: 'Livraison 2 000 F', delay: 'Prêt sous 48 h', price: '7 800', edition: 'Emmanuelle Collas · broché · 2020', stock: '1 en stock', stockColor: '#1A4F86', note: '', photoTag: "Photo de l'exemplaire", photoWhat: 'l\u2019exemplaire que vous recevrez',
-        condText: "Exemplaire jamais lu, vendu tel qu'il sort de chez l'éditeur.",
+    var CT = {
+      'Neuf': "Exemplaire jamais lu, vendu tel qu'il sort de chez l'éditeur.",
+      'Très bon état': "Le livre a été lu mais il est propre : pas de page cornée ni de tache. Les petites marques sont décrites et photographiées par la boutique.",
+      'Bon état': "Le livre a vécu : traces d'usage visibles (coins, couverture), mais toutes les pages sont là et lisibles."
+    };
+    // Les offres en stock du livre (règle P5 réécrite par 04-09) : de la moins chère à la plus chère, puis la plus ancienne.
+    var ALL = [
+      { id: 'f', shop: 'Feuillets', where: 'Bonapriso, Douala', cond: 'Bon état', cc: '', price: 3800, qty: 1, ed: 'J’ai lu · poche · 2022',
+        desc: 'Coin inférieur corné, couverture légèrement pâlie. Toutes les pages sont là, aucune annotation.',
+        photos: [ph('Couverture', 'p-dark', DARK, cover), ph('Défaut : coin corné', 'p-dark', DARK, cover, false, { mx: 62, my: 70, lx: 30, ly: 86, label: 'Coin corné' }), ph('Quatrième de couverture', 'p-dark', DARK, backc, true)] },
+      { id: 'e2', shop: 'Les Bouquins d’Essos', where: 'Marché d’Essos, Yaoundé', cond: 'Bon état', cc: '', price: 4000, qty: 1, ed: 'J’ai lu · poche · 2022',
+        desc: 'Quelques passages soulignés au crayon à papier dans les deux premiers chapitres.\nLe reste est propre.',
+        photos: [ph('Couverture', 'p-land', WOOD, cover), ph('Pages soulignées', 'p-land', WOOD, page, true, { mx: 40, my: 40, lx: 50, ly: 26, label: 'Crayon' })] },
+      { id: 'e1', shop: 'Les Bouquins d’Essos', where: 'Marché d’Essos, Yaoundé', cond: 'Très bon état', cc: '', price: 4500, qty: 1, ed: 'J’ai lu · poche · 2022',
+        desc: 'Un nom écrit au stylo sur la page de garde. Aucune autre marque.',
+        photos: [ph('Couverture', 'p-land', WOOD, cover), ph('Quatrième de couverture', 'p-land', WOOD, backc, true), ph('Tranche', 'p-dark', DARK, cover), ph('Défaut : nom sur la page de garde', 'p-land', WOOD, page, true, { mx: 44, my: 30, lx: 52, ly: 18, label: 'Nom au stylo' })] },
+      { id: 'p', shop: 'Page 237', where: 'Bastos, Yaoundé', cond: 'Neuf', cc: 'new', price: 7500, qty: 3, ed: 'Emmanuelle Collas · broché · 2020',
+        desc: "Exemplaire neuf, reçu de l'éditeur et vendu sous film. Prix Goncourt des lycéens 2020 : nous l'avons toujours en rayon, et nous pouvons le mettre de côté une semaine si vous préférez le chercher en boutique un samedi matin.",
         photos: [ph('Couverture', 'p-square', SHEET, cover), ph('Quatrième de couverture', 'p-square', SHEET, backc, true)] },
-      { shop: "Les Bouquins d'Essos", where: 'Marché d’Essos, Yaoundé', ini: 'BE', av: '#BCD0A4', cond: 'Très bon état', condCls: '', modes: 'Retrait au marché · Livraison 1 000 F', delay: "Prêt aujourd'hui", price: '4 500', edition: 'J’ai lu · poche · 2022', stock: 'Dernier exemplaire', stockColor: '#1A4F86', note: 'Un nom écrit au stylo sur la page de garde. Aucune autre marque.', photoTag: "Photo de l'exemplaire", photoWhat: 'l\u2019exemplaire que vous recevrez',
-        condText: "Le livre a été lu mais il est propre : pas de page cornée ni de tache. Les petites marques sont décrites et photographiées par la boutique.",
-        photos: [
-          ph('Couverture', 'p-land', WOOD, cover),
-          ph('Quatrième de couverture', 'p-land', WOOD, backc, true),
-          ph('Tranche', 'p-dark', DARK, cover),
-          ph('Défaut : nom sur la page de garde', 'p-land', WOOD, { color: '#F4EEE3', fg: '#11151B', motif: '', mc: '' }, true, true, { mx: 44, my: 30, lx: 52, ly: 18, label: 'Nom au stylo' })
-        ] },
-      { shop: 'Feuillets', where: 'Bonapriso, Douala', ini: 'F', av: '#F09BBE', cond: 'Bon état', condCls: '', modes: 'Livraison 1 500 F', delay: 'Prêt demain', price: '3 800', edition: 'J’ai lu · poche · 2022', stock: 'Épuisé', stockColor: '#1A4F86', note: 'Coin inférieur corné, couverture légèrement pâlie.', photoTag: "Photo de l'exemplaire", photoWhat: 'l\u2019exemplaire que vous recevrez',
-        condText: "Le livre a vécu : traces d'usage visibles (coins, couverture), mais toutes les pages sont là et lisibles.",
-        photos: [
-          ph('Couverture', 'p-dark', DARK, cover),
-          ph('Défaut : coin corné', 'p-dark', DARK, cover, false, true, { mx: 62, my: 70, lx: 30, ly: 86, label: 'Coin corné' }),
-          ph('Quatrième de couverture', 'p-dark', DARK, backc, true)
-        ] }
+      { id: 'c', shop: 'Le Comptoir d’Akwa', where: 'Akwa, Douala', cond: 'Neuf', cc: 'new', price: 7800, qty: 2, ed: 'Emmanuelle Collas · broché · 2020',
+        desc: '', photos: [] }
     ];
-    // Règle P5, par boutique : les autres boutiques n'apparaissent que si la boutique montrée n'en a plus qu'un (un compte) ou plus aucun (une liste).
-    var OUT2 = Object.assign({}, OFFERS[2], { stock: 'Épuisé' });
-    var OUT3 = Object.assign({}, OFFERS[3], { stock: 'Épuisé' });
     var SC = [
-      { t: 'En stock', o: OFFERS[0], alts: [] },
-      { t: 'Dernier exemplaire', o: OFFERS[2], alts: [], last: true },
-      { t: 'Il en reste un autre ici', o: OUT2, alts: [], out: true, still: true },
-      { t: 'Épuisé ici', o: OUT3, alts: [2, 0, 1], out: true },
-      { t: 'Épuisé partout', o: OUT3, alts: [], out: true, none: true }
+      { t: 'Plusieurs boutiques', ids: ['f', 'e2', 'e1', 'p', 'c'], mark: null },
+      { t: 'Ouvert depuis un lien', ids: ['f', 'e2', 'e1', 'p', 'c'], mark: 'e1' },
+      { t: 'Une boutique', ids: ['p'], mark: null },
+      { t: 'Aucune en stock', ids: [], mark: null }
     ];
-    var si = this.state.scen, sc = SC[si];
-    var pi = this.state.photo;
-    var off = sc.o;
-    if (pi >= off.photos.length) { pi = 0; }
-    // Plusieurs éditions de l'œuvre (04-01) : chaque exemplaire porte la sienne, éditeur · format · année ; une seule, aucune ligne.
+    var sc = SC[st.scen];
+    var fmt = function (n) { return n.toLocaleString('fr-FR').replace(/[  ]/g, ' '); };
+    var gen = ph('Couverture générée', 'p-cover', 'transparent', cover);
+    var list = ALL.filter(function (o) { return sc.ids.indexOf(o.id) >= 0; });
+    var shops = {};
+    list.forEach(function (o) { shops[o.shop] = 1; });
+    var nShops = Object.keys(shops).length;
+    var close = function () { self.setState({ view: null, cond: null }); };
+    var offers = list.map(function (o) {
+      var kept = !!st.kept[o.id], open = !!st.open[o.id], long = o.desc.length > 160;
+      var viewer = function (i) { return function () { self.setState({ view: { id: o.id, i: i } }); }; };
+      return Object.assign({}, o, {
+        main: o.photos[0] || gen, noPhoto: o.photos.length === 0, hasPhotos: o.photos.length > 1,
+        photos: o.photos.map(function (p, i) { return Object.assign({}, p, { view: viewer(i) }); }),
+        photosText: o.photos.length + ' photos', view0: o.photos.length ? viewer(0) : function () {},
+        picLabel: o.photos.length ? 'Voir les photos de ' + o.shop : 'Pas de photo : couverture générée',
+        priceText: fmt(o.price), stock: o.qty === 1 ? 'Dernier exemplaire' : o.qty + ' en stock',
+        stockColor: o.qty === 1 ? '#1A4F86' : '#5D6673', stockWeight: o.qty === 1 ? 600 : 400,
+        hasDesc: !!o.desc, long: long, clampCls: long && !open ? 'clamp' : '', expanded: open ? 'true' : 'false', moreText: open ? 'Réduire' : 'Lire la suite',
+        toggleDesc: function () { var n = Object.assign({}, st.open); n[o.id] = !open; self.setState({ open: n }); },
+        openCond: function () { self.setState({ cond: o.id }); },
+        marked: sc.mark === o.id, markCls: sc.mark === o.id ? 'mark' : '',
+        aria: o.shop + ', ' + o.cond + ', ' + fmt(o.price) + ' F',
+        heartLabel: kept ? 'Retirer de mon étagère' : 'Garder cet exemplaire sur mon étagère',
+        keptPressed: kept ? 'true' : 'false', keptFill: kept ? 'currentColor' : 'none', keptColor: kept ? '#D93A26' : 'inherit',
+        toggleKeep: function () { var n = Object.assign({}, st.kept); n[o.id] = !kept; self.setState({ kept: n }); }
+      });
+    });
+    var byId = function (id) { return offers.filter(function (o) { return o.id === id; })[0]; };
+    var vo = st.view ? byId(st.view.id) : null;
+    var co = st.cond ? byId(st.cond) : null;
+    // Plusieurs éditions parmi les offres (04-01) : chaque offre porte la sienne et la fiche ne garde que l'œuvre ; une seule : la liste de l'édition à gauche.
+    var many = (this.props.editions ?? 'plusieurs') === 'plusieurs' && list.length > 1;
     return {
-      edition: (this.props.editions ?? 'plusieurs') === 'plusieurs',
-      off: off,
-      cur: off.photos[pi],
-      nphotos: off.photos.length,
-      photoPos: (pi + 1) + '/' + off.photos.length,
-      thumbs: off.photos.map(function (p, i) {
-        return Object.assign({}, p, { on: i === pi ? 'on' : '', pick: function () { self.setState({ photo: i }); } });
-      }),
-      scen: SC.map(function (c, i) { return { t: c.t, on: i === si ? 'on' : '', pressed: i === si ? 'true' : 'false', pick: function () { self.setState({ scen: i, photo: 0 }); } }; }),
-      isOut: !!sc.out, canBuy: !sc.out, isLast: !!sc.last,
-      stillHere: !!sc.still, noneLeft: !!sc.none,
-      outText: sc.still ? 'Cet exemplaire est épuisé.' : off.shop + " n'en a plus.",
-      priceColor: sc.out ? '#5D6673' : 'inherit', priceDeco: sc.out ? 'line-through' : 'none',
-      showAlts: sc.alts.length > 0,
-      alts: sc.alts.map(function (k) { return OFFERS[k]; }),
+      scen: SC.map(function (c, i) { return { t: c.t, on: i === st.scen ? 'on' : '', pressed: i === st.scen ? 'true' : 'false', pick: function () { self.setState({ scen: i, view: null, cond: null, open: {} }); } }; }),
+      offers: offers, hasOffers: offers.length > 0, noneLeft: offers.length === 0, manyOffers: offers.length > 1,
+      manyEditions: many, oneEdition: !many,
+      countText: nShops === 1 ? '1 boutique' : nShops + ' boutiques', fromWord: nShops === 1 && offers.length === 1 ? '' : 'dès',
+      minPrice: offers.length ? fmt(offers[0].price) : '',
+      withCart: (this.props.panier ?? 'avant-epic-07') === 'epic-07',
+      viewing: !!vo, vo: vo || {}, vp: vo ? vo.photos[st.view.i] : {}, vPos: vo ? (st.view.i + 1) + '/' + vo.photos.length : '',
+      vThumbs: vo ? vo.photos.map(function (p, i) { return Object.assign({}, p, { on: i === st.view.i ? 'on' : '' }); }) : [],
+      condOpen: !!co, co: co ? { cond: co.cond, condText: CT[co.cond] } : {},
+      closeAll: close,
       more: [
         { title: 'Munyal', author: 'Djaïli Amadou Amal', color: '#2D4A3A', fg: '#F1F4F8', motif: 'm-arch', mc: '#C9A24A', price: '6 000', shop: 'Page 237', district: 'Bastos' },
         { title: "La Saison de l'ombre", author: 'Léonora Miano', color: '#1F2C4F', fg: '#ECEFF3', motif: 'm-arch', mc: '#3B4C7E', price: '9 000', shop: 'Page 237', district: 'Bastos' },
