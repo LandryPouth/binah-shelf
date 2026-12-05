@@ -2169,7 +2169,7 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "The live shop and its latest change request",
+            "description": "The live shop",
             "content": {
               "application/json": {
                 "schema": {
@@ -2212,29 +2212,27 @@
         "tags": [
           "seller"
         ]
-      }
-    },
-    "/v1/seller/store/change-requests": {
-      "post": {
-        "operationId": "SellerStoreController_request",
+      },
+      "patch": {
+        "operationId": "SellerStoreController_update",
         "parameters": [],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreateStoreChangeRequestDto"
+                "$ref": "#/components/schemas/UpdateStorefrontDto"
               }
             }
           }
         },
         "responses": {
-          "201": {
-            "description": "PENDING, holding only the fields that differ from the live shop",
+          "200": {
+            "description": "The shop as it is now live: the fields that differed are written and journaled (SHOP_PROFILE_CHANGED)",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/StoreChangeRequestDto"
+                  "$ref": "#/components/schemas/SellerStoreDto"
                 }
               }
             }
@@ -2271,116 +2269,6 @@
           },
           "404": {
             "description": "NO_STORE: the session’s user has no approved shop",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "CHANGE_PENDING: another request waits",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "seller"
-        ]
-      },
-      "get": {
-        "operationId": "SellerStoreController_history",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Newest first",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StoreChangeRequestListDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "UNAUTHENTICATED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "FORBIDDEN",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "NO_STORE: the session’s user has no approved shop",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "seller"
-        ]
-      }
-    },
-    "/v1/seller/store/change-requests/current": {
-      "delete": {
-        "operationId": "SellerStoreController_cancel",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "CANCELLED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StoreChangeRequestDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "UNAUTHENTICATED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "FORBIDDEN",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "NO_STORE: the session’s user has no approved shop; NO_PENDING_CHANGE",
             "content": {
               "application/json": {
                 "schema": {
@@ -4130,267 +4018,6 @@
           },
           "409": {
             "description": "CALLBACK_CLOSED: already done, or replaced by a newer request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "admin"
-        ]
-      }
-    },
-    "/v1/admin/store-change-requests": {
-      "get": {
-        "operationId": "StoreChangeRequestsController_list",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "The pending requests, oldest first",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StoreChangeQueueDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "UNAUTHENTICATED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "FORBIDDEN",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "admin"
-        ]
-      }
-    },
-    "/v1/admin/store-change-requests/{id}": {
-      "get": {
-        "operationId": "StoreChangeRequestsController_detail",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StoreChangeDetailDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "UNAUTHENTICATED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "FORBIDDEN",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "CHANGE_NOT_FOUND",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "admin"
-        ]
-      }
-    },
-    "/v1/admin/store-change-requests/{id}/approve": {
-      "post": {
-        "operationId": "StoreChangeRequestsController_approve",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Approved: the values are live, journaled, the seller emailed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StoreChangeRequestDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "UNAUTHENTICATED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "OWN_REQUEST: a request on the admin’s own shop, another admin decides it",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "CHANGE_NOT_FOUND",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "NOT_PENDING (decided, or cancelled by the seller); CHANGE_INVALID (values the storefront rules no longer allow: refuse it)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "admin"
-        ]
-      }
-    },
-    "/v1/admin/store-change-requests/{id}/refuse": {
-      "post": {
-        "operationId": "StoreChangeRequestsController_refuse",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RefuseStoreChangeDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Refused with its reason, journaled, the seller emailed; the shop untouched",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StoreChangeRequestDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "VALIDATION_FAILED: no reason, or not 10 to 500 characters",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "UNAUTHENTICATED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "OWN_REQUEST: a request on the admin’s own shop, another admin decides it",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "CHANGE_NOT_FOUND",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "NOT_PENDING (decided, or cancelled by the seller)",
             "content": {
               "application/json": {
                 "schema": {
@@ -6887,105 +6514,6 @@
           "role"
         ]
       },
-      "StoreChangeStatus": {
-        "type": "string",
-        "enum": [
-          "PENDING",
-          "APPROVED",
-          "REFUSED",
-          "CANCELLED"
-        ]
-      },
-      "ProposedChangesDto": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "tagline": {
-            "type": "string"
-          },
-          "about": {
-            "type": "string",
-            "nullable": true
-          },
-          "city": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/City"
-              }
-            ]
-          },
-          "district": {
-            "type": "string"
-          },
-          "address": {
-            "type": "string"
-          },
-          "hours": {
-            "type": "string",
-            "nullable": true
-          },
-          "specialities": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/StoreSpeciality"
-            }
-          },
-          "activityType": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/StoreActivityType"
-              }
-            ]
-          }
-        }
-      },
-      "StoreChangeRequestDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "status": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/StoreChangeStatus"
-              }
-            ]
-          },
-          "proposed": {
-            "$ref": "#/components/schemas/ProposedChangesDto"
-          },
-          "reason": {
-            "type": "string"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "reviewedAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "reviewNote": {
-            "type": "string",
-            "nullable": true,
-            "description": "The admin’s reason for a refusal, plain text."
-          }
-        },
-        "required": [
-          "id",
-          "status",
-          "proposed",
-          "reason",
-          "createdAt",
-          "reviewedAt",
-          "reviewNote"
-        ]
-      },
       "SellerStoreDto": {
         "type": "object",
         "properties": {
@@ -7046,16 +6574,6 @@
                 "$ref": "#/components/schemas/StoreStatus"
               }
             ]
-          },
-          "request": {
-            "nullable": true,
-            "description": "The latest request, whatever its status: pending, or refused with its reason until the next one.",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/StoreChangeRequestDto"
-              }
-            ]
           }
         },
         "required": [
@@ -7069,8 +6587,7 @@
           "specialities",
           "activityType",
           "slug",
-          "status",
-          "request"
+          "status"
         ]
       },
       "StoreChangesDto": {
@@ -7133,36 +6650,15 @@
           }
         }
       },
-      "CreateStoreChangeRequestDto": {
+      "UpdateStorefrontDto": {
         "type": "object",
         "properties": {
           "changes": {
             "$ref": "#/components/schemas/StoreChangesDto"
-          },
-          "reason": {
-            "type": "string",
-            "minLength": 10,
-            "maxLength": 500,
-            "example": "Nous avons déménagé"
           }
         },
         "required": [
-          "changes",
-          "reason"
-        ]
-      },
-      "StoreChangeRequestListDto": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/StoreChangeRequestDto"
-            }
-          }
-        },
-        "required": [
-          "items"
+          "changes"
         ]
       },
       "CreateListingDto": {
@@ -8684,252 +8180,6 @@
         },
         "required": [
           "items"
-        ]
-      },
-      "ChangedStoreDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "slug": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string",
-            "description": "Its live name."
-          },
-          "city": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/City"
-              }
-            ]
-          },
-          "district": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "slug",
-          "name",
-          "city",
-          "district"
-        ]
-      },
-      "StoreChangeField": {
-        "type": "string",
-        "enum": [
-          "name",
-          "tagline",
-          "about",
-          "city",
-          "district",
-          "address",
-          "hours",
-          "specialities",
-          "activityType"
-        ],
-        "description": "In the storefront’s order."
-      },
-      "QueuedStoreChangeDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "store": {
-            "$ref": "#/components/schemas/ChangedStoreDto"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "fields": {
-            "type": "array",
-            "description": "In the storefront’s order.",
-            "items": {
-              "$ref": "#/components/schemas/StoreChangeField"
-            }
-          },
-          "ownedByYou": {
-            "type": "boolean",
-            "description": "A request on the admin’s own shop: another admin decides it."
-          }
-        },
-        "required": [
-          "id",
-          "store",
-          "createdAt",
-          "fields",
-          "ownedByYou"
-        ]
-      },
-      "StoreChangeQueueDto": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/QueuedStoreChangeDto"
-            }
-          }
-        },
-        "required": [
-          "items"
-        ]
-      },
-      "StoreProfileDto": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "example": "Page 237"
-          },
-          "tagline": {
-            "type": "string",
-            "nullable": true
-          },
-          "about": {
-            "type": "string",
-            "nullable": true
-          },
-          "city": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/City"
-              }
-            ]
-          },
-          "district": {
-            "type": "string"
-          },
-          "address": {
-            "type": "string",
-            "nullable": true
-          },
-          "hours": {
-            "type": "string",
-            "nullable": true
-          },
-          "specialities": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/StoreSpeciality"
-            }
-          },
-          "activityType": {
-            "nullable": true,
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/StoreActivityType"
-              }
-            ]
-          }
-        },
-        "required": [
-          "name",
-          "tagline",
-          "about",
-          "city",
-          "district",
-          "address",
-          "hours",
-          "specialities",
-          "activityType"
-        ]
-      },
-      "StoreChangeDetailDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "status": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/StoreChangeStatus"
-              }
-            ]
-          },
-          "proposed": {
-            "$ref": "#/components/schemas/ProposedChangesDto"
-          },
-          "reason": {
-            "type": "string"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "reviewedAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "reviewNote": {
-            "type": "string",
-            "nullable": true,
-            "description": "The admin’s reason for a refusal, plain text."
-          },
-          "store": {
-            "$ref": "#/components/schemas/ChangedStoreDto"
-          },
-          "ownerName": {
-            "type": "string",
-            "example": "Brice Ndongo",
-            "description": "The shop’s owner; empty once the account is deleted."
-          },
-          "ownedByYou": {
-            "type": "boolean"
-          },
-          "current": {
-            "description": "The live values, read now.",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/StoreProfileDto"
-              }
-            ]
-          },
-          "history": {
-            "description": "The shop’s other requests, newest first.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/StoreChangeRequestDto"
-            }
-          }
-        },
-        "required": [
-          "id",
-          "status",
-          "proposed",
-          "reason",
-          "createdAt",
-          "reviewedAt",
-          "reviewNote",
-          "store",
-          "ownerName",
-          "ownedByYou",
-          "current",
-          "history"
-        ]
-      },
-      "RefuseStoreChangeDto": {
-        "type": "object",
-        "properties": {
-          "reason": {
-            "type": "string",
-            "minLength": 10,
-            "maxLength": 500,
-            "example": "Le nouveau nom ressemble trop à une autre boutique."
-          }
-        },
-        "required": [
-          "reason"
         ]
       },
       "ProposingShopDto": {
