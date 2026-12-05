@@ -1,6 +1,10 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { afterEach } from "vitest";
+
+// findBy*/waitFor give up after 1 s by default: too short for focus moved in an effect on a
+// loaded CI runner (05/12). Assertions are unchanged; they only get time to become true.
+configure({ asyncUtilTimeout: 5_000 });
 
 // jsdom n'implémente ni `matchMedia` ni `ResizeObserver`, utilisés par les
 // modales des overlays (Dialog/Drawer).
