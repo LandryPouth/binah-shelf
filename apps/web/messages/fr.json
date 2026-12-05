@@ -136,7 +136,8 @@
     "home": "Binah Shelf, accueil",
     "todo": "À traiter",
     "shops": "Boutiques",
-    "menu": "Guichet, rubriques"
+    "menu": "Guichet, rubriques",
+    "catalogue": "Catalogue"
   },
   "footer": {
     "label": "Pied de page",
@@ -987,24 +988,30 @@
   },
   "adminDesk": {
     "brief": {
-      "morning": "Ce matin : <link>{count, plural, =0 {aucune boutique} one {# boutique} other {# boutiques}}</link> {count, plural, =0 {n’attend sa vérification} one {attend sa vérification} other {attendent leur vérification}}.",
-      "today": "Aujourd’hui : <link>{count, plural, =0 {aucune boutique} one {# boutique} other {# boutiques}}</link> {count, plural, =0 {n’attend sa vérification} one {attend sa vérification} other {attendent leur vérification}}.",
+      "morning": "Ce matin : <link>{count, plural, =0 {aucune boutique} one {# boutique} other {# boutiques}}</link> {count, plural, =0 {n’attend sa vérification} one {attend sa vérification} other {attendent leur vérification}}{books, plural, =0 {} one { et <booksLink># fiche livre</booksLink> est à valider} other { et <booksLink># fiches livres</booksLink> sont à valider}}.",
+      "today": "Aujourd’hui : <link>{count, plural, =0 {aucune boutique} one {# boutique} other {# boutiques}}</link> {count, plural, =0 {n’attend sa vérification} one {attend sa vérification} other {attendent leur vérification}}{books, plural, =0 {} one { et <booksLink># fiche livre</booksLink> est à valider} other { et <booksLink># fiches livres</booksLink> sont à valider}}.",
       "callbacks": "{count, plural, one {# rappel demandé} other {# rappels demandés}} par des vendeurs que WhatsApp n’a pas joints.",
       "changes": "{count, plural, one {# modification de vitrine attend} other {# modifications de vitrine attendent}} votre validation."
     },
     "filters": {
       "label": "Filtrer le guichet",
       "all": "Tout · {count}",
-      "shops": "Boutiques · {count}"
+      "shops": "Boutiques · {count}",
+      "books": "Fiches livres · {count}"
     },
     "empty": {
       "label": "Guichet à jour",
       "title": "Rien à traiter pour l’instant.",
-      "description": "Les boutiques envoyées et les rappels demandés apparaîtront ici, les plus anciens en premier.",
+      "description": "Les boutiques envoyées, les fiches livres proposées et les rappels demandés apparaîtront ici, les plus anciens en premier.",
       "shops": {
         "label": "Aucune boutique à vérifier",
         "title": "Aucune boutique n’attend sa vérification.",
         "description": "Les rappels demandés restent dans « Tout »."
+      },
+      "books": {
+        "label": "Aucune fiche livre à valider",
+        "title": "Aucune fiche livre n’attend sa vérification.",
+        "description": "Les livres que les vendeurs ajoutent au catalogue apparaîtront ici, les plus anciens en premier."
       }
     },
     "wait": {
@@ -1134,7 +1141,11 @@
       "phoneInUse": "Une boutique validée a déjà ce numéro : demandez-en un autre au vendeur.",
       "closed": "Ce rappel est déjà traité.",
       "signedOut": "Votre session a expiré : reconnectez-vous.",
-      "failed": "L’action n’a pas abouti. Réessayez."
+      "failed": "L’action n’a pas abouti. Réessayez.",
+      "targetGone": "Cette fiche n’est plus une fiche validée du catalogue : choisissez-en une autre.",
+      "isbnInvalid": "Cet ISBN n’est pas valide : vérifiez ses chiffres.",
+      "isbnExists": "Une autre fiche porte déjà cet ISBN : fusionnez plutôt avec elle.",
+      "workApproved": "Ce livre est déjà validé : seule son édition se corrige ou se fusionne ici."
     },
     "change": {
       "kind": "Modification",
@@ -1187,6 +1198,131 @@
       },
       "approved": "La modification de {name} est en ligne.",
       "refused": "La modification de {name} est refusée ; le vendeur est prévenu."
+    },
+    "reference": {
+      "kind": "Fiche livre",
+      "title": "{title} — {author}",
+      "createdBy": "Créée par {shop}",
+      "isbnMissing": "ISBN manquant",
+      "otherEdition": "autre édition d’un livre validé",
+      "duplicate": "Doublon possible avec une fiche existante ({score} %)",
+      "copies": "{count, plural, =0 {Aucun exemplaire rattaché} one {# exemplaire en attente} other {# exemplaires en attente}}",
+      "own": "Proposée par votre boutique : un autre admin doit la traiter.",
+      "merge": "Fusionner",
+      "keepSeparate": "Garder séparée",
+      "approve": "Valider",
+      "correct": "Corriger",
+      "view": "Voir",
+      "open": "Voir la fiche",
+      "mergeNamed": "Fusionner {title}",
+      "keepSeparateNamed": "Garder séparée : {title}",
+      "approveNamed": "Valider {title}",
+      "correctNamed": "Corriger {title}",
+      "viewNamed": "Voir {title}",
+      "approved": "« {title} » est validée : ses exemplaires sont en ligne.",
+      "corrected": "« {title} » est corrigée et validée.",
+      "merged": "« {title} » est fusionnée ; le vendeur est prévenu.",
+      "refused": "« {title} » est refusée ; le vendeur est prévenu.",
+      "detail": {
+        "loading": "Chargement de la fiche…",
+        "submitted": "Proposée le {date} par {shop}",
+        "work": "Le livre",
+        "edition": "L’édition",
+        "fields": {
+          "title": "Titre",
+          "author": "Auteur",
+          "language": "Langue",
+          "rayon": "Rayon",
+          "summary": "Résumé",
+          "isbn": "ISBN",
+          "refusedIsbn": "ISBN rendu par le refus",
+          "publisher": "Éditeur",
+          "publishedYear": "Année",
+          "format": "Format",
+          "pages": "Pages"
+        },
+        "formats": {
+          "BROCHE": "Broché",
+          "POCHE": "Poche",
+          "RELIE": "Relié"
+        },
+        "empty": "—",
+        "statuses": {
+          "PENDING_REVIEW": "En attente de vérification",
+          "APPROVED": "Validée",
+          "REFUSED": "Refusée"
+        },
+        "status": "Statut",
+        "otherEdition": "Une autre édition d’un livre déjà validé : seuls les champs de l’édition se corrigent.",
+        "copies": "Exemplaires rattachés ({count})",
+        "copiesEmpty": "Aucun exemplaire rattaché.",
+        "copy": "{condition} · {price} · {shop}",
+        "copyStatuses": {
+          "DRAFT": "brouillon",
+          "PUBLISHED": "publié",
+          "WITHDRAWN": "retiré"
+        },
+        "duplicate": "Doublon possible ({score} %)",
+        "thisOne": "Cette fiche",
+        "existing": "Fiche existante",
+        "duplicateStatuses": {
+          "PENDING_REVIEW": "proposée par une autre boutique, en attente",
+          "APPROVED": "au catalogue",
+          "REFUSED": "refusée"
+        },
+        "history": "Historique",
+        "historyEmpty": "Aucune décision pour l’instant.",
+        "historyBy": "{date} · {name}",
+        "decisions": {
+          "APPROVED": "Validée",
+          "CORRECTED": "Corrigée puis validée",
+          "MERGED": "Fusionnée",
+          "REFUSED": "Refusée"
+        },
+        "reason": "Raison du refus, pour le vendeur",
+        "reasonHint": "Obligatoire pour refuser : {min} à {max} caractères, envoyés au vendeur par email."
+      },
+      "correction": {
+        "title": "Corriger la fiche",
+        "hint": "Seuls les champs modifiés sont enregistrés, puis la fiche est validée.",
+        "submit": "Corriger et valider",
+        "cancel": "Annuler la correction",
+        "nothing": "Aucun champ n’a changé : validez la fiche telle quelle."
+      },
+      "mergePicker": {
+        "title": "Fusionner avec une fiche du catalogue",
+        "level": "Ce qui est en double",
+        "levels": {
+          "EDITION": "Même édition",
+          "WORK": "Autre édition de ce livre"
+        },
+        "levelHints": {
+          "EDITION": "Les exemplaires passent sur l’édition choisie ; cette fiche disparaît.",
+          "WORK": "Cette édition est rattachée au livre choisi et validée ; ses exemplaires suivent."
+        },
+        "workLevelOff": "Cette édition appartient déjà à un livre validé : seule la fusion « même édition » est possible.",
+        "search": "Chercher une fiche validée",
+        "searchHint": "Titre, auteur ou ISBN",
+        "searchSubmit": "Chercher",
+        "suggested": "Doublon suggéré",
+        "results": "Résultats",
+        "none": "Aucune fiche validée ne correspond.",
+        "choose": "Choisir",
+        "chosen": "Choisie",
+        "submit": "Fusionner",
+        "pick": "Choisissez la fiche avec laquelle fusionner.",
+        "cancel": "Annuler la fusion"
+      },
+      "confirmMerge": {
+        "title": "Fusionner « {title} » avec « {target} » ?",
+        "description": "Les exemplaires rejoignent la fiche du catalogue et le vendeur est prévenu par email. Ce n’est pas réversible ici.",
+        "cancel": "Annuler"
+      },
+      "confirmRefuse": {
+        "title": "Refuser « {title} » ?",
+        "description": "Ses exemplaires repassent en brouillon et le vendeur reçoit la raison par email.",
+        "cancel": "Annuler"
+      }
     }
   },
   "stores": {
@@ -1677,7 +1813,6 @@
     },
     "isbnExists": "Cet ISBN est déjà dans le catalogue : sa fiche est choisie. Vérifiez, puis publiez.",
     "formErrors": {
-      "isbnRefused": "Binah Shelf a déjà refusé une fiche avec cet ISBN : vérifiez-le, ou laissez-le vide.",
       "workGone": "Ce livre n'est plus dans le catalogue : cherchez-le à nouveau.",
       "proposalLimit": "Votre boutique a atteint sa limite de fiches proposées pour 24 heures : réessayez demain, ou choisissez un livre du catalogue."
     },

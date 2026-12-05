@@ -33,8 +33,13 @@ export const CLIENT_NAMESPACES = {
    * (03-02), and the shops' public words its live preview borrows (place, specialities).
    */
   onboarding: ["onboarding", "phoneCode", "stores"],
-  /** /admin: the guichet's queue, the application's and the change request's detail and their decisions, and the specialities' and kinds' names only (stories 03-04, 03-07). */
-  admin: ["adminDesk", "stores.specialities", "stores.activityTypes"],
+  /**
+   * /admin: the guichet's queue, the application's, the change request's and the book reference's
+   * detail and their decisions, and the specialities', kinds' and conditions' names only, and the
+   * search filters' words for the rayons' names (stories 03-04, 03-07, 04-05; `pickMessages` keeps
+   * two levels, so `search.filters` goes whole, public copy).
+   */
+  admin: ["adminDesk", "stores.specialities", "stores.activityTypes", "book.conditions", "search.filters"],
   /**
    * /seller/books/new (story 04-02): the form, its edition search (the editions' labels), the
    * condition names, its toasts; « Pas dans le catalogue ? » and the rayons' names its chips show (story 04-04).

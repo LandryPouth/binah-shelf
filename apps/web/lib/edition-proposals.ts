@@ -113,7 +113,7 @@ export type ProposeOutcome =
   | { ok: false; similar: SellerEdition[] }
   /** ISBN_EXISTS: the form switches to this edition. */
   | { ok: false; isbnExists: SellerEdition }
-  | { ok: false; signedOut?: true; fields?: ProposalErrors; copyFields?: CopyErrors; form?: "notApproved" | "isbnRefused" | "workGone" | "proposalLimit" | "rateLimited" | "failed" };
+  | { ok: false; signedOut?: true; fields?: ProposalErrors; copyFields?: CopyErrors; form?: "notApproved" | "workGone" | "proposalLimit" | "rateLimited" | "failed" };
 
 /**
  * « Publier sur ma vitrine » (`publish`) or « Garder en brouillon » with a proposed reference: the
@@ -166,8 +166,6 @@ export async function proposeEdition(
       return details?.edition ? { ok: false, isbnExists: details.edition } : { ok: false, form: "failed" };
     case "ISBN_INVALID":
       return { ok: false, fields: { isbn: "isbnInvalid" } };
-    case "ISBN_REFUSED":
-      return { ok: false, form: "isbnRefused" };
     case "WORK_NOT_FOUND":
       return { ok: false, form: "workGone" };
     case "VALIDATION_FAILED":

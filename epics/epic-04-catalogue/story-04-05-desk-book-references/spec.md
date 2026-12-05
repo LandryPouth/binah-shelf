@@ -25,17 +25,17 @@ The team keeps one clean catalogue: every proposed book is checked within a day,
 
 ## Acceptance Criteria
 
-- [ ] Given two pending editions at 390 px and 1440 px, when an admin opens `/admin`, then « Fiches livres · 2 » and the rows appear oldest first with wait, shop, « ISBN manquant » and duplicate score as on boards Admin-guichet and Admin-guichet-mobile.
-- [ ] Given a pending edition with a published copy, when the admin validates it, then the edition and work are `APPROVED`, one `AuditEntry` is written, and the copy is in the reader search.
-- [ ] Given a pending edition, when the admin corrects its title and ISBN and validates, then the reference carries the new values and the `AuditEntry` holds the before and after; an invalid ISBN in the correction answers 400.
-- [ ] Given a pending edition with two copies and an approved edition of the same book, when the admin merges « même édition », then both copies point at the approved edition, the pending edition and its empty pending work are gone, and the owner gets one email.
-- [ ] Given a pending new work whose edition is really another edition of an approved work, when the admin merges « autre édition de ce livre », then the edition is approved under that work, its copies' `bookId` follow, and the pending work is gone.
-- [ ] Given a pending edition, when the admin refuses it without a reason or with 9 characters, then 400; with a 10-character reason, then it is `REFUSED`, its copies are `DRAFT`, an `AuditEntry` holds the reason and the owner gets one email.
-- [ ] Given a pending edition with an ISBN, when the admin refuses it, then its `isbn` is set to null and kept in a new `refusedIsbn` column the desk still shows, so the same ISBN may be proposed again later (a seller's proposal of it answers no longer `ISBN_REFUSED` but proposes, story 04-04 review round 1).
-- [ ] Given an approved edition, when an admin tries to merge it into another approved one, or to decide on it, then 409 `NOT_PENDING`.
-- [ ] Given a reader or a seller, when they call any reference decision route, then 403; signed out, 401.
-- [ ] Given the email provider failing, when the admin refuses, then the refusal stands and the failure is logged without the address.
-- [ ] Given a failure in the middle of a merge (forced in the test), when it happens, then nothing has moved: listings, editions and the audit are as before.
+- [x] Given two pending editions at 390 px and 1440 px, when an admin opens `/admin`, then « Fiches livres · 2 » and the rows appear oldest first with wait, shop, « ISBN manquant » and duplicate score as on boards Admin-guichet and Admin-guichet-mobile.
+- [x] Given a pending edition with a published copy, when the admin validates it, then the edition and work are `APPROVED`, one `AuditEntry` is written, and the copy is in the reader search.
+- [x] Given a pending edition, when the admin corrects its title and ISBN and validates, then the reference carries the new values and the `AuditEntry` holds the before and after; an invalid ISBN in the correction answers 400.
+- [x] Given a pending edition with two copies and an approved edition of the same book, when the admin merges « même édition », then both copies point at the approved edition, the pending edition and its empty pending work are gone, and the owner gets one email.
+- [x] Given a pending new work whose edition is really another edition of an approved work, when the admin merges « autre édition de ce livre », then the edition is approved under that work, its copies' `bookId` follow, and the pending work is gone.
+- [x] Given a pending edition, when the admin refuses it without a reason or with 9 characters, then 400; with a 10-character reason, then it is `REFUSED`, its copies are `DRAFT`, an `AuditEntry` holds the reason and the owner gets one email.
+- [x] Given a pending edition with an ISBN, when the admin refuses it, then its `isbn` is set to null and kept in a new `refusedIsbn` column the desk still shows, so the same ISBN may be proposed again later (a seller's proposal of it answers no longer `ISBN_REFUSED` but proposes, story 04-04 review round 1).
+- [x] Given an approved edition, when an admin tries to merge it into another approved one, or to decide on it, then 409 `NOT_PENDING`.
+- [x] Given a reader or a seller, when they call any reference decision route, then 403; signed out, 401.
+- [x] Given the email provider failing, when the admin refuses, then the refusal stands and the failure is logged without the address.
+- [x] Given a failure in the middle of a merge (forced in the test), when it happens, then nothing has moved: listings, editions and the audit are as before.
 
 ## Edge Cases
 

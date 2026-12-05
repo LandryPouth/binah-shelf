@@ -32,7 +32,7 @@ function Section({ number, title, aside, children }: { number: string; title: st
 
 type FormError = "notApproved" | "editionGone" | "rateLimited" | "failed";
 /** Story 04-04: what only a proposal can meet (keys of `editionProposal.formErrors`). */
-type ProposalFormError = "isbnRefused" | "workGone" | "proposalLimit";
+type ProposalFormError = "workGone" | "proposalLimit";
 
 /**
  * « Pas dans le catalogue ? » open (story 04-04): a new book (`work` null) or another edition of
@@ -160,7 +160,7 @@ export function ListingForm({ shopName }: { shopName: string }) {
     setAttempt((n) => n + 1);
     if (outcome.fields) setProposal({ ...open, errors: outcome.fields });
     if (outcome.copyFields) setErrors(outcome.copyFields);
-    if (outcome.form === "isbnRefused" || outcome.form === "workGone" || outcome.form === "proposalLimit") setProposalError(outcome.form);
+    if (outcome.form === "workGone" || outcome.form === "proposalLimit") setProposalError(outcome.form);
     else if (outcome.form) setFormError(outcome.form);
     if (outcome.form === "workGone") setProposal({ ...open, work: null });
   }

@@ -9,13 +9,26 @@ import { fetchWithSession } from "./session-client";
  */
 
 /** Keys of `adminDesk.errors` in fr.json. */
-export type DeskError = "notPending" | "ownerGone" | "own" | "invalid" | "phoneInUse" | "closed" | "signedOut" | "failed";
+export type DeskError =
+  | "notPending"
+  | "ownerGone"
+  | "own"
+  | "invalid"
+  | "phoneInUse"
+  | "closed"
+  | "signedOut"
+  | "failed"
+  // The book references (story 04-05).
+  | "targetGone"
+  | "isbnInvalid"
+  | "isbnExists"
+  | "workApproved";
 export type DeskOutcome = { ok: true } | { ok: false; error: DeskError };
 
 type ApiErrorBody = { error?: { code?: string } };
 
 /** The API's refusal as the desk says it: a decision already taken (or the row gone) refreshes the list. */
-async function refusal(res: Response): Promise<DeskError> {
+export async function refusal(res: Response): Promise<DeskError> {
   if (res.status === 401) return "signedOut";
   // Gone (an unknown id): the list is out of date, as for a decision already taken.
   if (res.status === 404) return "notPending";
@@ -27,7 +40,16 @@ async function refusal(res: Response): Promise<DeskError> {
       return "ownerGone";
     case "OWN_APPLICATION":
     case "OWN_REQUEST":
+    case "OWN_REFERENCE":
       return "own";
+    case "MERGE_TARGET_NOT_APPROVED":
+      return "targetGone";
+    case "ISBN_INVALID":
+      return "isbnInvalid";
+    case "ISBN_EXISTS":
+      return "isbnExists";
+    case "WORK_APPROVED":
+      return "workApproved";
     // A change request the storefront's rules no longer allow (03-07): it stays, to be refused.
     case "CHANGE_INVALID":
       return "invalid";
@@ -40,7 +62,7 @@ async function refusal(res: Response): Promise<DeskError> {
   }
 }
 
-async function call(path: string, method: "GET" | "POST" | "PUT", body: unknown, send: typeof fetch): Promise<Response | null> {
+export async function call(path: string, method: "GET" | "POST" | "PUT", body: unknown, send: typeof fetch): Promise<Response | null> {
   try {
     return await fetchWithSession(
       `/api/v1/admin/${path}`,
@@ -56,7 +78,7 @@ async function call(path: string, method: "GET" | "POST" | "PUT", body: unknown,
   }
 }
 
-async function outcome(res: Response | null): Promise<DeskOutcome> {
+export async function outcome(res: Response | null): Promise<DeskOutcome> {
   if (!res) return { ok: false, error: "failed" };
   return res.ok ? { ok: true } : { ok: false, error: await refusal(res) };
 }

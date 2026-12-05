@@ -79,7 +79,15 @@ export class SellerEditionsService {
       throw error;
     }
   }
+
+  /** The desk's merge picker (story 04-05): the approved editions of approved works `query` finds, as `find` ranks them. */
+  findApproved(query: SearchQuery): Promise<SellerEditionDto[]> {
+    return this.find(query, NO_SHOP);
+  }
 }
+
+/** No shop has this id (the nil UUID): the references it may see are the approved ones only. */
+const NO_SHOP = '00000000-0000-0000-0000-000000000000';
 
 /**
  * The works `query` finds, read from `b`: the search's matching, plus, for an ISBN, the work of

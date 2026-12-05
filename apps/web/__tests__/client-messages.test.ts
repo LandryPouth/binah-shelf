@@ -49,10 +49,13 @@ describe("messages sent to the browser", () => {
     expect(storefront).not.toHaveProperty("adminDesk");
   });
 
-  it("/admin gets the guichet's copy and only the specialities' names of the shops' words (story 03-04)", () => {
+  it("/admin gets the guichet's copy and only the names it shows of the shops', books' and search's words (stories 03-04, 04-05)", () => {
     const admin = pickMessages(messages, CLIENT_NAMESPACES.admin);
-    expect(Object.keys(admin).sort()).toEqual(["adminDesk", "stores"]);
+    expect(Object.keys(admin).sort()).toEqual(["adminDesk", "book", "search", "stores"]);
     expect(admin.stores).toEqual({ specialities: messages.stores.specialities, activityTypes: messages.stores.activityTypes });
+    // Story 04-05: a copy's condition and a work's rayon in the book reference's detail, nothing else.
+    expect(admin.book).toEqual({ conditions: messages.book.conditions });
+    expect(admin.search).toEqual({ filters: messages.search.filters });
   });
 
   it("a group or a part missing from the messages is left out, not sent as undefined", () => {

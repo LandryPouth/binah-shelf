@@ -55,7 +55,7 @@ export class SellerEditionsController {
   @ApiConflictResponse({
     type: ApiErrorDto,
     description:
-      'ISBN_EXISTS: `details.edition` holds this ISBN (pick it); SIMILAR_EXISTS: `details.suggestions`, up to 5 similar references (pick one, or send again with `notADuplicate: true`); ISBN_REFUSED: a reference Binah Shelf refused. Nothing is created',
+      'ISBN_EXISTS: `details.edition` holds this ISBN (pick it); SIMILAR_EXISTS: `details.suggestions`, up to 5 similar references (pick one, or send again with `notADuplicate: true`). Nothing is created',
   })
   @ApiTooManyRequestsResponse({ type: ApiErrorDto, description: `PROPOSAL_LIMIT: the shop proposed ${PROPOSALS_PER_DAY} references in the last 24 hours` })
   propose(@CurrentUser() user: SessionUser, @Body() dto: ProposeEditionDto): Promise<EditionProposalDto> {
@@ -70,7 +70,7 @@ export class SellerEditionsController {
   @ApiConflictResponse({
     type: ApiErrorDto,
     description:
-      'NOT_PENDING: already approved or refused (or the work of « une autre édition », approved); ISBN_EXISTS; ISBN_UNDER_REVIEW; ISBN_REFUSED; SIMILAR_EXISTS: a new title or author is close to `details.suggestions` (send again with `notADuplicate: true`); REFERENCE_SHARED: another shop has a copy of it, so its ISBN, title, author and format no longer change',
+      'NOT_PENDING: already approved or refused (or the work of « une autre édition », approved); ISBN_EXISTS; ISBN_UNDER_REVIEW; SIMILAR_EXISTS: a new title or author is close to `details.suggestions` (send again with `notADuplicate: true`); REFERENCE_SHARED: another shop has a copy of it, so its ISBN, title, author and format no longer change',
   })
   correct(
     @CurrentUser() user: SessionUser,

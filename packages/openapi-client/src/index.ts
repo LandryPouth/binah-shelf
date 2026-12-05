@@ -67,3 +67,9 @@ export type ListingShop = components['schemas']['ListingShopDto'];
 export type ProposeEdition = components['schemas']['ProposeEditionDto'];
 export type EditionProposal = components['schemas']['EditionProposalDto'];
 export type Rayon = components['schemas']['Rayon'];
+// The guichet's « Fiches livres » (story 04-05).
+export type QueuedReference = components['schemas']['QueuedReferenceDto'];
+export type ReferenceDetail = components['schemas']['ReferenceDetailDto'];
+export type DuplicateReference = components['schemas']['DuplicateReferenceDto'];
+export type ReferenceCorrection = components['schemas']['CorrectReferenceDto'];
+export type MergeLevel = components['schemas']['MergeLevel'];

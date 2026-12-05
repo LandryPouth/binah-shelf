@@ -198,6 +198,9 @@ model BookEdition {
   reviewedBy           User?           @relation("EditionReviewer", fields: [reviewedById], references: [id], onDelete: Restrict)
   /// The admin's reason (story 04-05), at most 500 characters (CHECK BookEdition_reviewNote_length).
   reviewNote           String?
+  /// The ISBN a refused edition gave back (story 04-05): "isbn" is null once REFUSED
+  /// (CHECK BookEdition_refused_releases_isbn), so the real book can be proposed again; only the desk reads it.
+  refusedIsbn          String?
   /// The most similar reference when proposed, and how similar (0–100), for « Doublon possible (N %) ».
   duplicateOfEditionId String?         @db.Uuid
   duplicateOf          BookEdition?    @relation("EditionDuplicate", fields: [duplicateOfEditionId], references: [id], onDelete: SetNull)
