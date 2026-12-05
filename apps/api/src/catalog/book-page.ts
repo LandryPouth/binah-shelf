@@ -1,3 +1,5 @@
+import { hasStock } from './in-stock-copies.js';
+
 /**
  * Which copy a book page shows, and what it may say of the other shops (rule P5: the page
  * shows only the listing's shop; other shops only for the last copy, or when it has none
@@ -46,7 +48,7 @@ const cheapestFirst = (a: PageCopy, b: PageCopy) =>
  * - 0: other shops' copies in stock, cheapest first, at most 5.
  */
 export function whatThePageMayShow<C extends PageCopy>(copy: PageCopy, copies: C[]): WhatThePageMayShow<C> {
-  const others = copies.filter((c) => c.id !== copy.id && c.quantity > 0);
+  const others = copies.filter((c) => c.id !== copy.id && hasStock(c));
   const sameShop = others.filter((c) => c.storeId === copy.storeId).sort(cheapestFirst);
   const elsewhere = others.filter((c) => c.storeId !== copy.storeId);
   if (copy.quantity === 0 && sameShop[0]) return { lastCopy: false, sameShopCopy: sameShop[0] };
@@ -65,7 +67,7 @@ export function whatThePageMayShow<C extends PageCopy>(copy: PageCopy, copies: C
 export function chosenCopy<C extends PageCopy>(copies: C[], requestedId: string | undefined): C | null {
   const requested = requestedId === undefined ? undefined : copies.find((c) => c.id === requestedId);
   if (requested) return requested;
-  const inStock = copies.filter((c) => c.quantity > 0).sort(cheapestFirst);
+  const inStock = copies.filter(hasStock).sort(cheapestFirst);
   if (inStock[0]) return inStock[0];
   const lastSoldOut = [...copies].sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime() || a.id.localeCompare(b.id));
   return lastSoldOut[0] ?? null;

@@ -58,7 +58,9 @@ describe("« Ajouter un livre » (story 04-02)", () => {
     const user = userEvent.setup();
     renderWithIntl(<ListingForm shopName="Page 237" />);
     expect(screen.getByRole("heading", { level: 1, name: "Ajouter un livre" })).toBeInTheDocument();
-    expect(screen.getByText("Mes livres · nouveau livre")).toBeInTheDocument();
+    // The crumb « Mes livres · nouveau livre », its first word leading back to the list (story 04-06).
+    expect(screen.getByRole("link", { name: "Mes livres" })).toHaveAttribute("href", "/seller/books");
+    expect(screen.getByRole("link", { name: "Mes livres" }).parentElement).toHaveTextContent("Mes livres · nouveau livre");
     // Before anything: a drawn preview, never an empty block.
     const preview = screen.getByRole("complementary", { name: "Ce que verront les lecteurs" });
     expect(preview).toHaveTextContent("Votre livre");

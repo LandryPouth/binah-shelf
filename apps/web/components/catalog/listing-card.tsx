@@ -47,29 +47,31 @@ type CardItem = Omit<SearchItem, "store"> & { store: SearchItem["store"] | null 
  * (mobile); it still opens its page. `actionSpace`: the mobile row leaves room on its right for
  * a button laid over the card (the shelf's heart), which a link cannot hold. A kept copy whose
  * shop is no longer approved (story 03-01) comes with no shop: the card then names none.
+ * `withdrawn` (story 04-06, decided by the human on 02/12/2026): its shop withdrew it; dimmed the
+ * same way with « Plus disponible », and no link: there is no page to buy it from.
  */
 export function ListingCard({
   item,
   layout = "responsive",
-  soldOut = false,
+  soldOut: outOfStock = false,
+  withdrawn = false,
   actionSpace = false,
 }: {
   item: CardItem;
   layout?: keyof typeof LAYOUT;
   soldOut?: boolean;
+  withdrawn?: boolean;
   actionSpace?: boolean;
 }) {
+  const soldOut = outOfStock || withdrawn;
   const l = LAYOUT[layout];
   const t = useTranslations("book");
   const tCard = useTranslations("search.card");
   const condition = t(`conditions.${item.condition satisfies BookCondition}`);
   const photo = item.photoUrl ? { src: item.photoUrl, alt: tCard("photoAlt") } : undefined;
-  return (
-    <Link
-      href={listingHref(item.book.slug, item.listingId)}
-      data-sold-out={soldOut || undefined}
-      className={cn("group grid rounded-sm", l.link, actionSpace && "pr-12 desktop:pr-0", focusRing)}
-    >
+  const outLabel = withdrawn ? tCard("unavailable") : tCard("soldOut");
+  const body = (
+    <>
       <div className="relative">
         <BookCover
           title={item.book.title}
@@ -82,7 +84,7 @@ export function ListingCard({
             data-slot="sold-out-tag"
             className={`absolute inset-x-2 bottom-2 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-paper glass-dark ${l.tileOnly}`}
           >
-            {tCard("soldOut")}
+            {outLabel}
           </span>
         ) : photo ? (
           <span
@@ -107,7 +109,7 @@ export function ListingCard({
         <p className={`mt-1.5 flex gap-1.5 ${l.rowOnly}`}>
           {soldOut ? (
             <span data-slot="sold-out-chip" className="rounded-full bg-ink px-2.5 py-0.5 text-xs text-paper">
-              {tCard("soldOut")}
+              {outLabel}
             </span>
           ) : (
             <span className={`rounded-full px-2.5 py-0.5 text-xs ${conditionTone(item.condition)}`}>{condition}</span>
@@ -128,6 +130,18 @@ export function ListingCard({
         </p>
       </div>
       <span className={cn("font-mono text-sm whitespace-nowrap", soldOut ? "text-muted" : "text-ink", l.rowOnly)}>{formatXaf(item.priceXaf)}</span>
+    </>
+  );
+  const className = cn("group grid rounded-sm", l.link, actionSpace && "pr-12 desktop:pr-0");
+  if (withdrawn)
+    return (
+      <div data-sold-out data-withdrawn className={className}>
+        {body}
+      </div>
+    );
+  return (
+    <Link href={listingHref(item.book.slug, item.listingId)} data-sold-out={soldOut || undefined} className={cn(className, focusRing)}>
+      {body}
     </Link>
   );
 }

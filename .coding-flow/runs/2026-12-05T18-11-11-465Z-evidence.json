@@ -1,0 +1,70 @@
+{
+  "generatedAt": "2026-12-05T18:11:09.912Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-04-06-my-books",
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "provenance": {
+    "capturedAt": "2026-12-05T18:11:09.913Z",
+    "git": {
+      "commit": "256702ba648f8f908e8d939df3fdd15d71f55299",
+      "shortCommit": "256702b",
+      "branch": "story-04-06-my-books",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "f27e0adfba645643eb583958de1e57dfdc459b88"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-04-catalogue/story-04-06-my-books",
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "3713f28b744fe3a96177fd3820f6f09e4715605c",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "admin",
+      "migration"
+    ],
+    "matchedPaths": [
+      "apps/api/prisma/migrations/20261205100000_refused_isbn/migration.sql",
+      "apps/api/prisma/rollbacks/20261205100000_refused_isbn.down.sql",
+      "apps/api/prisma/schema.prisma"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/prisma/migrations/20261205100000_refused_isbn/migration.sql, apps/api/prisma/rollbacks/20261205100000_refused_isbn.down.sql, apps/api/prisma/schema.prisma."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      }
+    ]
+  },
+  "rollbackNotes": "- Revert the story's commits. No migration, no data change: statuses written meanwhile stay (WITHDRAWN copies stay out of every reader answer, as the seam already reads PUBLISHED only; republish them by SQL `UPDATE \"Listing\" SET status = 'PUBLISHED' WHERE status = 'WITHDRAWN'` if the list is reverted for long). Deleted drafts are gone (they were never public); their uploads are DISCARDED and cleaned up by the daily job.\n- Generated files (`apps/api/openapi.json`, `packages/openapi-client/src/schema.ts`) revert with the commits.",
+  "remainingRisks": []
+}

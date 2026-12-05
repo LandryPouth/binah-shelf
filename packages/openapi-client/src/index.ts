@@ -77,3 +77,8 @@ export type ReferenceDetail = components['schemas']['ReferenceDetailDto'];
 export type DuplicateReference = components['schemas']['DuplicateReferenceDto'];
 export type ReferenceCorrection = components['schemas']['CorrectReferenceDto'];
 export type MergeLevel = components['schemas']['MergeLevel'];
+/** « Mes livres » (story 04-06): the seller's copies and where each stands, a change, the other shops' price range. */
+export type MyListing = components['schemas']['MyListingDto'];
+export type MyListingState = components['schemas']['MyListingState'];
+export type UpdateListing = components['schemas']['UpdateListingDto'];
+export type PriceRange = components['schemas']['PriceRangeDto'];

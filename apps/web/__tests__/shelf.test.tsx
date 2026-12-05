@@ -50,6 +50,7 @@ const copy = (n: number, inStock = true): ShelfCopy => ({
   photoUrl: null,
   priceXaf: 1000 * n,
   inStock,
+  withdrawn: false,
 });
 
 /** The address a `fetch` was called with, whatever form it took. */
@@ -369,6 +370,22 @@ describe("/shelf (boards Favoris, Favoris-mobile)", () => {
     expect(hearts[0]).not.toHaveAttribute("aria-pressed");
     // Every card's condition read from the messages the browser has.
     expect(links[0]).toHaveTextContent("Bon état");
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("a withdrawn copy shows « Plus disponible », dimmed, with no link to buy (story 04-06)", () => {
+    const withdrawn = { ...copy(2, false), withdrawn: true };
+    const { container, onError } = renderShelf(<ShelfView userId={READER_A} firstName="Aïcha" items={[copy(1), withdrawn]} />);
+    const list = within(screen.getByRole("list", { name: "Mon étagère" }));
+    // Only the copy still sold opens a page.
+    expect(list.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual([`/books/livre-1?listing=${copy(1).listingId}`]);
+    const card = container.querySelector("[data-withdrawn]")!;
+    expect(card).toHaveTextContent("Plus disponible");
+    expect(card).not.toHaveTextContent("Plus en stock");
+    expect(card.querySelector("[data-slot=book-cover]")).toHaveClass("grayscale");
+    // Its spine opens nothing either; its heart still takes it off.
+    expect(container.querySelector("[data-slot=shelf-spines]")!.querySelectorAll("a")).toHaveLength(1);
+    expect(list.getByRole("button", { name: removeLabel(2) })).toBeInTheDocument();
     expect(onError).not.toHaveBeenCalled();
   });
 

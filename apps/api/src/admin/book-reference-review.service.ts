@@ -23,6 +23,7 @@ import {
   type SellerEditionDto,
 } from '../catalog/public/index.js';
 import { ApiError } from '../common/errors/api-error.js';
+import { crossedAnotherTransaction } from '../common/errors/crossed-transaction.js';
 import { deliverLater } from '../common/mail/deliver-later.js';
 import { MailSender } from '../common/mail/mail-sender.js';
 import { composeMail } from '../common/mail/templates.js';
@@ -57,17 +58,6 @@ const ownReference = () => new ApiError(HttpStatus.FORBIDDEN, 'OWN_REFERENCE', '
 
 /** What a decision answers, and the emails it sends after its commit. */
 type Decided = { answer: DecidedReferenceDto; mails: { to: string; content: ReferenceMail }[] };
-
-/**
- * Two decisions crossing on the same works: PostgreSQL broke a deadlock (40P01) or a
- * serialization failure (40001); Prisma names them P2034, a raw statement carries the SQLSTATE.
- * The other decision went through: 409, never a 500 (review 04-05, P2-2).
- */
-function crossedAnotherDecision(error: unknown): boolean {
-  if (!(error instanceof Prisma.PrismaClientKnownRequestError || error instanceof Prisma.PrismaClientUnknownRequestError)) return false;
-  if ('code' in error && error.code === 'P2034') return true;
-  return /40P01|40001|deadlock detected|could not serialize/i.test(`${error.message} ${JSON.stringify((error as { meta?: unknown }).meta ?? {})}`);
-}
 
 const decisionCrossed = () =>
   new ApiError(HttpStatus.CONFLICT, 'DECISION_CROSSED', 'Une autre décision vient de toucher ce livre : rechargez la file, puis recommencez.');
@@ -276,7 +266,8 @@ export class BookReferenceReviewService {
       });
     } catch (error) {
       if (error instanceof ApiError && error.code === 'REFERENCE_NOT_FOUND' && (await this.wasMerged(id))) throw referenceNotPending();
-      if (crossedAnotherDecision(error)) throw decisionCrossed();
+      // Two decisions crossing on the same works: the other one went through (review 04-05, P2-2).
+      if (crossedAnotherTransaction(error)) throw decisionCrossed();
       throw error;
     }
     for (const mail of decided.mails)

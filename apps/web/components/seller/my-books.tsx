@@ -1,0 +1,89 @@
+import type { MyListing } from "@binah/openapi-client";
+import { EmptyState } from "@binah/ui/components/states";
+import { focusRing } from "@binah/ui/lib/focus";
+import { cn } from "@binah/ui/lib/utils";
+import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { sectionTitleClass } from "@/components/home/section-head";
+import { type BookFilter, chipsOf, filterHref, keeps } from "@/lib/my-books";
+import { routes } from "@/lib/navigation";
+import { BookRow, BookRowsHead } from "./book-row";
+
+/** A chip of the board (`.chip`, `.chip.on`): a link here, the filter lives in the URL. */
+const chip = cn(
+  "inline-flex h-11 items-center rounded-full px-4 text-[13.5px] font-medium whitespace-nowrap text-ink-2 no-underline ring-1 ring-line-strong ring-inset hover:bg-surface",
+  "aria-[current=page]:bg-ink aria-[current=page]:text-paper aria-[current=page]:ring-0",
+  focusRing,
+);
+
+/**
+ * « Mes livres » (story 04-06; boards Vendeur-stock and Vendeur-stock-mobile, decided by the human
+ * on 05/12): the head with « Ajouter un livre », the chips (the filter is `?filtre=`), the table of
+ * the shop's copies, newest first, and the board's `lay2` right column, left empty: epic 05 puts
+ * « Corriger un stock » and « Derniers mouvements » there (`data-slot="stock-panel"`), the
+ * eyebrow's totals and the shelf view above the table (05-05). « Scanner » is Phase 2.
+ */
+export function MyBooks({ items, filter }: { items: MyListing[]; filter: BookFilter }) {
+  const t = useTranslations("myBooks");
+  const shown = items.filter((item) => keeps(filter, item));
+  const head = (
+    <header className="flex flex-wrap items-end justify-between gap-5 pt-2 pb-7 desktop:pt-6">
+      <h1 className={cn("text-ink", sectionTitleClass)}>{t("title")}</h1>
+      <Link
+        href={routes.sellerBookNew}
+        className={cn("inline-flex h-12 items-center rounded-full bg-accent px-6 text-[15px] font-medium text-paper no-underline hover:bg-accent-strong", focusRing)}
+      >
+        {t("add")}
+      </Link>
+    </header>
+  );
+  // No copy yet: the head stays (« Mes livres », « Ajouter un livre »), the empty state under it (review P3-8).
+  if (items.length === 0)
+    return (
+      <div data-slot="my-books">
+        {head}
+        <EmptyState
+          linkAs={Link}
+          level={2}
+          art="empty"
+          label={t("empty.label")}
+          title={t("empty.title")}
+          description={t("empty.description")}
+          actions={[{ href: routes.sellerBookNew, label: t("empty.action"), variant: "ink" }]}
+        />
+      </div>
+    );
+  return (
+    <div data-slot="my-books">
+      {head}
+      <div className="grid grid-cols-1 items-start gap-7 pb-16 wide:grid-cols-[minmax(0,1.45fr)_minmax(0,0.95fr)] wide:gap-12">
+        <section aria-label={t("tableLabel")} className="min-w-0">
+          <nav aria-label={t("filtersLabel")} className="mb-4.5 flex flex-wrap gap-2">
+            {chipsOf(items, filter).map(({ filter: key, count }) => (
+              <Link key={key} href={filterHref(routes.sellerBooks, key)} aria-current={key === filter ? "page" : undefined} className={chip}>
+                {t(`filters.${key}`, { count })}
+              </Link>
+            ))}
+          </nav>
+          <BookRowsHead />
+          {shown.length ? (
+            <ul aria-label={t("tableLabel")}>
+              {shown.map((listing) => (
+                <BookRow key={listing.id} listing={listing} />
+              ))}
+            </ul>
+          ) : (
+            <p className="py-8 text-[14.5px] text-ink-2">
+              {t("emptyFilter")}{" "}
+              <Link href={routes.sellerBooks} className={cn("rounded-sm text-accent underline-offset-4 hover:underline", focusRing)}>
+                {t("showAll")}
+              </Link>
+            </p>
+          )}
+        </section>
+        {/* The board's right column: epic 05's stock panel and movements (stories 05-01, 05-03). */}
+        <aside data-slot="stock-panel" className="hidden wide:block" />
+      </div>
+    </div>
+  );
+}

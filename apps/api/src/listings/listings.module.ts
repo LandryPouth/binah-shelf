@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { CatalogModule } from '../catalog/public/index.js';
 import { ImagesModule } from '../common/images/images.module.js';
+import { MyListingsService } from './my-listings.service.js';
 import { PhotoCleanup } from './photo-cleanup.service.js';
 import { PhotoUploadsController } from './photo-uploads.controller.js';
 import { PhotoUploadsService } from './photo-uploads.service.js';
@@ -17,6 +18,6 @@ import { SellerListingsService } from './seller-listings.service.js';
 @Module({
   imports: [CatalogModule, ImagesModule],
   controllers: [SellerListingsController, SellerEditionsController, PhotoUploadsController],
-  providers: [SellerListingsService, PhotoUploadsService, PhotoCleanup],
+  providers: [SellerListingsService, MyListingsService, PhotoUploadsService, PhotoCleanup],
 })
 export class ListingsModule {}

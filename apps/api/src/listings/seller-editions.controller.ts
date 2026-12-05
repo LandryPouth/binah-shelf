@@ -15,7 +15,8 @@ import { EditionPatchDto, PROPOSALS_PER_DAY, SellerEditionDto, SellerEditionsDto
 import { ApiError, ApiErrorDto } from '../common/errors/api-error.js';
 import { CurrentUser, Roles, type SessionUser } from '../identity/public/index.js';
 import { NOT_APPROVED } from './seller-listings.controller.js';
-import { EditionProposalDto, ProposeEditionDto } from './seller-listings.dto.js';
+import { MyListingsService } from './my-listings.service.js';
+import { EditionProposalDto, PriceRangeDto, PriceRangeQueryDto, ProposeEditionDto } from './seller-listings.dto.js';
 import { SellerListingsService } from './seller-listings.service.js';
 
 /** An id that is not a UUID names no edition. */
@@ -32,7 +33,10 @@ const editionIdPipe = new ParseUUIDPipe({
 @Roles('SELLER')
 @Controller('seller/editions')
 export class SellerEditionsController {
-  constructor(private readonly listings: SellerListingsService) {}
+  constructor(
+    private readonly listings: SellerListingsService,
+    private readonly mine: MyListingsService,
+  ) {}
 
   @Get()
   @ApiQuery({ name: 'q', required: true, description: 'Title, author or ISBN, 1–100 characters' })
@@ -78,5 +82,14 @@ export class SellerEditionsController {
     @Body() dto: EditionPatchDto,
   ): Promise<SellerEditionDto> {
     return this.listings.correctEdition(user, id, dto);
+  }
+
+  @Get(':id/price-range')
+  @ApiOkResponse({ type: PriceRangeDto, description: '« Autres « bon état » : 2 000 – 3 500 F » (story 04-06): other shops only, 3 at least' })
+  @ApiBadRequestResponse({ type: ApiErrorDto, description: 'VALIDATION_FAILED: `condition` missing or unknown' })
+  @ApiForbiddenResponse({ type: ApiErrorDto, description: NOT_APPROVED })
+  @ApiNotFoundResponse({ type: ApiErrorDto, description: 'EDITION_NOT_FOUND: unknown, or one the shop may not see' })
+  async priceRange(@CurrentUser() user: SessionUser, @Param('id', editionIdPipe) id: string, @Query() query: PriceRangeQueryDto): Promise<PriceRangeDto> {
+    return { range: await this.mine.priceRange(user, id, query.condition) };
   }
 }

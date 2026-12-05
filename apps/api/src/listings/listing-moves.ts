@@ -76,11 +76,12 @@ export function copiesOfEdition(tx: Tx, editionId: string): Promise<DecidedCopy[
 
 /**
  * « Refuser »: every published copy of the edition `editionId` back to draft (the seller sees why
- * in « Mes livres », 04-06); a draft stays one, a copy its seller withdrew stays withdrawn. Answers
- * the copies drafted.
+ * in « Mes livres », 04-06); a draft stays one, a copy its seller withdrew stays withdrawn. One
+ * statement, the status in its condition: a copy its seller withdraws while the refusal waits on
+ * its row is read again once free, and stays withdrawn (review 04-06, P3-1). Answers the copies
+ * drafted.
  */
 export async function draftCopies(tx: Tx, editionId: string): Promise<DecidedCopy[]> {
-  const copies = await tx.listing.findMany({ where: { editionId, status: 'PUBLISHED' }, select: { id: true, storeId: true }, orderBy: { id: 'asc' } });
-  if (copies.length) await tx.listing.updateMany({ where: { id: { in: copies.map((c) => c.id) } }, data: { status: 'DRAFT' } });
-  return copies;
+  const copies = await tx.listing.updateManyAndReturn({ where: { editionId, status: 'PUBLISHED' }, data: { status: 'DRAFT' }, select: { id: true, storeId: true } });
+  return copies.sort((a, b) => a.id.localeCompare(b.id));
 }
