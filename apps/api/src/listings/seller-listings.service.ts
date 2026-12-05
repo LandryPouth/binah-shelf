@@ -6,6 +6,7 @@ import {
   patchPendingEdition,
   proposeEdition,
   readSearchQuery,
+  referenceDecided,
   SellerEditionsService,
   type SellerEditionDto,
   type SharedWithOtherShops,
@@ -70,8 +71,19 @@ export class SellerListingsService {
    * it meanwhile adds nothing. Not idempotent: a double tap is two copies (recorded risk).
    * Its photos (story 04-03) are the shop's ready uploads in the order given, written in the same
    * transaction; the first is `photoUrl`. A used copy is published only with one (`PHOTO_REQUIRED`).
+   * A pending reference decided by the desk meanwhile answers 409 `REFERENCE_DECIDED` (review
+   * 04-05, P2-3: `editionOfWork` locks it; the foreign key's own failure is caught the same way).
    */
-  create(user: SessionUser, dto: CreateListingDto): Promise<SellerListingDto> {
+  async create(user: SessionUser, dto: CreateListingDto): Promise<SellerListingDto> {
+    try {
+      return await this.createCopy(user, dto);
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') throw referenceDecided();
+      throw error;
+    }
+  }
+
+  private createCopy(user: SessionUser, dto: CreateListingDto): Promise<SellerListingDto> {
     return this.prisma.$transaction(async (tx) => {
       const shop = await ownApprovedShop(tx, user.id);
       const edition = await editionOfWork(tx, dto.editionId, shop.id);

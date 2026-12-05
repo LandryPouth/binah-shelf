@@ -206,6 +206,8 @@ describe("the rules the form checks before the API", () => {
     const answer = (status: number, body: unknown) => (async () => Response.json(body, { status })) as typeof fetch;
     expect(await createListing("e", good, true, answer(403, { error: { code: "SHOP_NOT_APPROVED" } }))).toEqual({ ok: false, fields: {}, form: "notApproved" });
     expect(await createListing("e", good, true, answer(404, { error: { code: "EDITION_NOT_FOUND" } }))).toEqual({ ok: false, fields: { edition: "editionMissing" }, form: "editionGone" });
+    // The shop's pending reference refused or merged away by the desk meanwhile (story 04-05, review P2-3): choose the book again.
+    expect(await createListing("e", good, true, answer(409, { error: { code: "REFERENCE_DECIDED" } }))).toEqual({ ok: false, fields: { edition: "editionMissing" }, form: "editionGone" });
     expect(await createListing("e", good, true, answer(400, { error: { code: "VALIDATION_FAILED", details: [{ field: "priceXaf" }] } }))).toEqual({ ok: false, fields: { price: "priceInvalid" } });
     expect(await createListing("e", good, true, answer(500, {}))).toEqual({ ok: false, fields: {}, form: "failed" });
   });

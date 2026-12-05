@@ -1,7 +1,8 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { type AuditLine, AuditService, SYSTEM_ACTOR_ID } from '../audit/public/index.js';
 import { ApiError } from '../common/errors/api-error.js';
-import { MailDeliveryError, MailSender } from '../common/mail/mail-sender.js';
+import { deliverLater } from '../common/mail/deliver-later.js';
+import { MailSender } from '../common/mail/mail-sender.js';
 import { composeMail } from '../common/mail/templates.js';
 import { Prisma, type StoreActivityType, type StoreStatus } from '../generated/prisma/client.js';
 import { RoleGrants, type SessionUser } from '../identity/public/index.js';
@@ -374,32 +375,14 @@ export class ShopReviewService {
 
   /**
    * Emails the owner the decision, after its commit, without holding the answer: a slow provider
-   * never delays the admin (review P3-8). Tried twice, then logged with the provider's code, the
-   * decision and the shop, never the address. It never fails, so nothing is left unhandled.
+   * never delays the admin (review P3-8). `deliverLater`: tried twice, then logged with the
+   * provider's code, the decision and the shop, never the address.
    */
   private tell(email: string | null, shop: ReviewedShopDto, decision: Decision): void {
     if (!email) return;
-    // `send` catches the provider's failures; this catches anything else (a template that throws).
-    this.send(email, shop, decision).catch(() =>
-      this.logger.error('Shop decision email not delivered', { decision: decision.mailed, shopId: shop.id, errorCode: 'MAIL_UNEXPECTED' }),
-    );
-  }
-
-  private async send(email: string, shop: ReviewedShopDto, decision: Decision): Promise<void> {
-    const message = composeMail(email, shopDecisionMail(decision.mailed, shop.name, decision.note));
-    for (let attempt = 1; attempt <= 2; attempt++) {
-      try {
-        await this.mail.send(message);
-        return;
-      } catch (error) {
-        if (attempt < 2) continue;
-        this.logger.error('Shop decision email not delivered', {
-          decision: decision.mailed,
-          shopId: shop.id,
-          errorCode: error instanceof MailDeliveryError ? error.code : 'MAIL_UNEXPECTED',
-          ...(error instanceof MailDeliveryError && error.status !== undefined && { status: error.status }),
-        });
-      }
-    }
+    deliverLater(this.mail, this.logger, () => composeMail(email, shopDecisionMail(decision.mailed, shop.name, decision.note)), 'Shop decision email not delivered', {
+      decision: decision.mailed,
+      shopId: shop.id,
+    });
   }
 }

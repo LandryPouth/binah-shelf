@@ -2459,6 +2459,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "REFERENCE_DECIDED: the shop's pending reference was refused or merged away by the desk meanwhile (story 04-05)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -2640,7 +2650,7 @@
             }
           },
           "409": {
-            "description": "ISBN_EXISTS: `details.edition` holds this ISBN (pick it); SIMILAR_EXISTS: `details.suggestions`, up to 5 similar references (pick one, or send again with `notADuplicate: true`); ISBN_REFUSED: a reference Binah Shelf refused. Nothing is created",
+            "description": "ISBN_EXISTS: `details.edition` holds this ISBN (pick it); SIMILAR_EXISTS: `details.suggestions`, up to 5 similar references (pick one, or send again with `notADuplicate: true`). Nothing is created",
             "content": {
               "application/json": {
                 "schema": {
@@ -2740,7 +2750,7 @@
             }
           },
           "409": {
-            "description": "NOT_PENDING: already approved or refused (or the work of « une autre édition », approved); ISBN_EXISTS; ISBN_UNDER_REVIEW; ISBN_REFUSED; SIMILAR_EXISTS: a new title or author is close to `details.suggestions` (send again with `notADuplicate: true`); REFERENCE_SHARED: another shop has a copy of it, so its ISBN, title, author and format no longer change",
+            "description": "NOT_PENDING: already approved or refused (or the work of « une autre édition », approved); ISBN_EXISTS; ISBN_UNDER_REVIEW; SIMILAR_EXISTS: a new title or author is close to `details.suggestions` (send again with `notADuplicate: true`); REFERENCE_SHARED: another shop has a copy of it, so its ISBN, title, author and format no longer change",
             "content": {
               "application/json": {
                 "schema": {
@@ -3905,6 +3915,506 @@
           },
           "409": {
             "description": "NOT_PENDING (decided, or cancelled by the seller)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/book-references": {
+      "get": {
+        "operationId": "BookReferencesController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReferenceQueueDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/book-references/merge-targets": {
+      "get": {
+        "operationId": "BookReferencesController_mergeTargets",
+        "parameters": [
+          {
+            "name": "q",
+            "required": true,
+            "in": "query",
+            "description": "A title, an author or an ISBN",
+            "schema": {}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Approved editions of approved works only, the most relevant first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerEditionsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_QUERY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/book-references/{id}": {
+      "get": {
+        "operationId": "BookReferencesController_detail",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReferenceDetailDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "REFERENCE_NOT_FOUND (unknown, or the catalogue’s own edition)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/book-references/{id}/approve": {
+      "post": {
+        "operationId": "BookReferencesController_approve",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "« Valider » / « Garder séparée »: approved with its work, its waiting copies public, journaled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecidedReferenceDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "OWN_REFERENCE: proposed by the admin’s own shop, another admin decides it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "REFERENCE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "NOT_PENDING (already approved, refused or merged, or the catalogue’s own edition); DECISION_CROSSED (another decision touched the same works at the same instant)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/book-references/{id}/correct": {
+      "post": {
+        "operationId": "BookReferencesController_correct",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectReferenceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "« Corriger puis valider »: the fields changed, then approved; before and after journaled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecidedReferenceDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED; ISBN_INVALID; NOTHING_TO_CORRECT (no field changes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "OWN_REFERENCE: proposed by the admin’s own shop, another admin decides it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "REFERENCE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "NOT_PENDING (already approved, refused or merged, or the catalogue’s own edition); DECISION_CROSSED (another decision touched the same works at the same instant); ISBN_EXISTS (`details.editionId` and `details.status`: an approved one, merge instead; a pending one, decide it first); WORK_APPROVED (the work of « une autre édition » is not corrected here)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/book-references/{id}/merge": {
+      "post": {
+        "operationId": "BookReferencesController_merge",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeReferenceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "« Fusionner »: the copies follow, the pending reference is folded in, journaled, the shop emailed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecidedReferenceDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "OWN_REFERENCE: proposed by the admin’s own shop, another admin decides it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "REFERENCE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "NOT_PENDING (already approved, refused or merged, or the catalogue’s own edition); DECISION_CROSSED (another decision touched the same works at the same instant); MERGE_TARGET_NOT_APPROVED (unknown, gone or not approved); WORK_APPROVED (WORK level for « une autre édition »); WORK_HAS_EDITIONS (the pending work holds another edition)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/book-references/{id}/refuse": {
+      "post": {
+        "operationId": "BookReferencesController_refuse",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefuseReferenceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Refused with its reason, its ISBN given back, its copies drafted, journaled, the shop emailed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecidedReferenceDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: no reason, or not 10 to 500 characters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "OWN_REFERENCE: proposed by the admin’s own shop, another admin decides it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "REFERENCE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "NOT_PENDING (already approved, refused or merged, or the catalogue’s own edition); DECISION_CROSSED (another decision touched the same works at the same instant)",
             "content": {
               "application/json": {
                 "schema": {
@@ -7635,6 +8145,595 @@
             "minLength": 10,
             "maxLength": 500,
             "example": "Le nouveau nom ressemble trop à une autre boutique."
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "ProposingShopDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "Kiosque Mokolo"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "ReferenceStatus": {
+        "type": "string",
+        "enum": [
+          "PENDING_REVIEW",
+          "APPROVED",
+          "REFUSED"
+        ],
+        "description": "APPROVED: a merge target; else another proposal"
+      },
+      "DuplicateReferenceDto": {
+        "type": "object",
+        "properties": {
+          "editionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "score": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "example": 92
+          },
+          "title": {
+            "type": "string"
+          },
+          "author": {
+            "type": "string"
+          },
+          "isbn": {
+            "type": "string",
+            "nullable": true
+          },
+          "publisher": {
+            "type": "string",
+            "nullable": true
+          },
+          "publishedYear": {
+            "type": "number",
+            "nullable": true
+          },
+          "format": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookFormat"
+              }
+            ]
+          },
+          "status": {
+            "description": "APPROVED: a merge target; else another proposal",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReferenceStatus"
+              }
+            ]
+          }
+        },
+        "required": [
+          "editionId",
+          "workId",
+          "score",
+          "title",
+          "author",
+          "isbn",
+          "publisher",
+          "publishedYear",
+          "format",
+          "status"
+        ]
+      },
+      "QueuedReferenceDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The edition"
+          },
+          "workId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "example": "Sous l’orage"
+          },
+          "author": {
+            "type": "string",
+            "example": "Seydou Badian"
+          },
+          "isbn": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null: « ISBN manquant »"
+          },
+          "publisher": {
+            "type": "string",
+            "nullable": true,
+            "description": "The check line of a row with no likely duplicate"
+          },
+          "publishedYear": {
+            "type": "number",
+            "nullable": true
+          },
+          "submittedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "newWork": {
+            "type": "boolean",
+            "description": "A new book; false: « une autre édition » of an approved work"
+          },
+          "shop": {
+            "$ref": "#/components/schemas/ProposingShopDto"
+          },
+          "duplicate": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DuplicateReferenceDto"
+              }
+            ]
+          },
+          "copies": {
+            "type": "number",
+            "description": "Copies attached, any shop, any status"
+          },
+          "thumbnails": {
+            "description": "Up to 3 main photos of the attached copies",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "ownedByYou": {
+            "type": "boolean",
+            "description": "Proposed by the admin’s own shop: another admin decides it"
+          }
+        },
+        "required": [
+          "id",
+          "workId",
+          "title",
+          "author",
+          "isbn",
+          "publisher",
+          "publishedYear",
+          "submittedAt",
+          "newWork",
+          "shop",
+          "duplicate",
+          "copies",
+          "thumbnails",
+          "ownedByYou"
+        ]
+      },
+      "ReferenceQueueDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QueuedReferenceDto"
+            }
+          },
+          "total": {
+            "type": "number",
+            "description": "How many references wait in all; more than `items` when the queue is capped"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ]
+      },
+      "ReferenceWorkDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "author": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string",
+            "example": "fr"
+          },
+          "rayon": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Rayon"
+              }
+            ]
+          },
+          "summary": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReferenceStatus"
+              }
+            ]
+          }
+        },
+        "required": [
+          "title",
+          "author",
+          "language",
+          "rayon",
+          "summary",
+          "status"
+        ]
+      },
+      "ReferenceEditionDto": {
+        "type": "object",
+        "properties": {
+          "isbn": {
+            "type": "string",
+            "nullable": true
+          },
+          "refusedIsbn": {
+            "type": "string",
+            "nullable": true,
+            "description": "The ISBN a refusal gave back; desk only"
+          },
+          "publisher": {
+            "type": "string",
+            "nullable": true
+          },
+          "publishedYear": {
+            "type": "number",
+            "nullable": true
+          },
+          "format": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookFormat"
+              }
+            ]
+          },
+          "pages": {
+            "type": "number",
+            "nullable": true
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReferenceStatus"
+              }
+            ]
+          },
+          "reviewedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "reviewNote": {
+            "type": "string",
+            "nullable": true,
+            "description": "The refusal’s reason"
+          }
+        },
+        "required": [
+          "isbn",
+          "refusedIsbn",
+          "publisher",
+          "publishedYear",
+          "format",
+          "pages",
+          "status",
+          "reviewedAt",
+          "reviewNote"
+        ]
+      },
+      "DeskCopyDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "condition": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookCondition"
+              }
+            ]
+          },
+          "priceXaf": {
+            "type": "number"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ListingStatus"
+              }
+            ]
+          },
+          "photoUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "photos": {
+            "description": "Every photo of the copy, in order (story 04-03); the first is `photoUrl`",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "shopName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "condition",
+          "priceXaf",
+          "status",
+          "photoUrl",
+          "photos",
+          "shopName"
+        ]
+      },
+      "ReferenceDecision": {
+        "type": "string",
+        "enum": [
+          "APPROVED",
+          "CORRECTED",
+          "MERGED",
+          "REFUSED"
+        ]
+      },
+      "ReferenceHistoryDto": {
+        "type": "object",
+        "properties": {
+          "decision": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReferenceDecision"
+              }
+            ]
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "by": {
+            "type": "string",
+            "example": "Mireille"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "decision",
+          "at",
+          "by",
+          "reason"
+        ]
+      },
+      "ReferenceDetailDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "submittedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "newWork": {
+            "type": "boolean"
+          },
+          "work": {
+            "$ref": "#/components/schemas/ReferenceWorkDto"
+          },
+          "edition": {
+            "$ref": "#/components/schemas/ReferenceEditionDto"
+          },
+          "shop": {
+            "$ref": "#/components/schemas/ProposingShopDto"
+          },
+          "copies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeskCopyDto"
+            }
+          },
+          "duplicate": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DuplicateReferenceDto"
+              }
+            ]
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReferenceHistoryDto"
+            }
+          },
+          "ownedByYou": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "workId",
+          "submittedAt",
+          "newWork",
+          "work",
+          "edition",
+          "shop",
+          "copies",
+          "duplicate",
+          "history",
+          "ownedByYou"
+        ]
+      },
+      "DecidedReferenceDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The reference decided (a merged one no longer exists)"
+          },
+          "decision": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReferenceDecision"
+              }
+            ]
+          },
+          "editionId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The edition its copies are on now"
+          },
+          "workId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "That edition’s work"
+          }
+        },
+        "required": [
+          "id",
+          "decision",
+          "editionId",
+          "workId"
+        ]
+      },
+      "CorrectReferenceDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "author": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "language": {
+            "type": "string",
+            "example": "fr"
+          },
+          "rayon": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Rayon"
+              }
+            ]
+          },
+          "summary": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 1200
+          },
+          "isbn": {
+            "type": "string",
+            "nullable": true,
+            "description": "ISBN-10 or ISBN-13 (400 ISBN_INVALID otherwise)"
+          },
+          "publisher": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "publishedYear": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 1450,
+            "maximum": 2100
+          },
+          "format": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookFormat"
+              }
+            ]
+          },
+          "pages": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 10000
+          }
+        }
+      },
+      "MergeLevel": {
+        "type": "string",
+        "enum": [
+          "EDITION",
+          "WORK"
+        ],
+        "description": "EDITION: `targetId` is an approved edition; WORK: an approved work"
+      },
+      "MergeReferenceDto": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "description": "EDITION: `targetId` is an approved edition; WORK: an approved work",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MergeLevel"
+              }
+            ]
+          },
+          "targetId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "level",
+          "targetId"
+        ]
+      },
+      "RefuseReferenceDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 500,
+            "example": "Fiche en double, photo illisible."
           }
         },
         "required": [

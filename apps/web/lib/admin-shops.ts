@@ -9,25 +9,60 @@ import { fetchWithSession } from "./session-client";
  */
 
 /** Keys of `adminDesk.errors` in fr.json. */
-export type DeskError = "notPending" | "ownerGone" | "own" | "invalid" | "phoneInUse" | "closed" | "signedOut" | "failed";
+export type DeskError =
+  | "notPending"
+  | "ownerGone"
+  | "own"
+  | "invalid"
+  | "phoneInUse"
+  | "closed"
+  | "signedOut"
+  | "failed"
+  // The book references (story 04-05).
+  | "targetGone"
+  | "isbnInvalid"
+  | "isbnExists"
+  | "isbnPending"
+  | "workApproved"
+  // Review round 1 of 04-05.
+  | "workHasEditions"
+  | "nothingToCorrect"
+  | "crossed";
 export type DeskOutcome = { ok: true } | { ok: false; error: DeskError };
 
-type ApiErrorBody = { error?: { code?: string } };
+type ApiErrorBody = { error?: { code?: string; details?: { status?: string } } };
 
 /** The API's refusal as the desk says it: a decision already taken (or the row gone) refreshes the list. */
-async function refusal(res: Response): Promise<DeskError> {
+export async function refusal(res: Response): Promise<DeskError> {
   if (res.status === 401) return "signedOut";
   // Gone (an unknown id): the list is out of date, as for a decision already taken.
   if (res.status === 404) return "notPending";
-  const code = ((await res.json().catch(() => ({}))) as ApiErrorBody).error?.code;
-  switch (code) {
+  const error = ((await res.json().catch(() => ({}))) as ApiErrorBody).error;
+  switch (error?.code) {
     case "NOT_PENDING":
       return "notPending";
     case "OWNER_GONE":
       return "ownerGone";
     case "OWN_APPLICATION":
     case "OWN_REQUEST":
+    case "OWN_REFERENCE":
       return "own";
+    case "MERGE_TARGET_NOT_APPROVED":
+      return "targetGone";
+    case "ISBN_INVALID":
+      return "isbnInvalid";
+    // An approved reference holds it: merge instead; another shop's pending one: decide that one first.
+    case "ISBN_EXISTS":
+      return error.details?.status === "PENDING_REVIEW" ? "isbnPending" : "isbnExists";
+    case "WORK_APPROVED":
+      return "workApproved";
+    case "WORK_HAS_EDITIONS":
+      return "workHasEditions";
+    case "NOTHING_TO_CORRECT":
+      return "nothingToCorrect";
+    // Another decision touched the same book at the same instant: the list is reloaded.
+    case "DECISION_CROSSED":
+      return "crossed";
     // A change request the storefront's rules no longer allow (03-07): it stays, to be refused.
     case "CHANGE_INVALID":
       return "invalid";
@@ -40,7 +75,7 @@ async function refusal(res: Response): Promise<DeskError> {
   }
 }
 
-async function call(path: string, method: "GET" | "POST" | "PUT", body: unknown, send: typeof fetch): Promise<Response | null> {
+export async function call(path: string, method: "GET" | "POST" | "PUT", body: unknown, send: typeof fetch): Promise<Response | null> {
   try {
     return await fetchWithSession(
       `/api/v1/admin/${path}`,
@@ -56,7 +91,7 @@ async function call(path: string, method: "GET" | "POST" | "PUT", body: unknown,
   }
 }
 
-async function outcome(res: Response | null): Promise<DeskOutcome> {
+export async function outcome(res: Response | null): Promise<DeskOutcome> {
   if (!res) return { ok: false, error: "failed" };
   return res.ok ? { ok: true } : { ok: false, error: await refusal(res) };
 }
