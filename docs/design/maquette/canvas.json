@@ -589,7 +589,7 @@
       "y": 200
     },
     "Vendeur-ajout-mobile.dc.html": {
-      "h": 3700,
+      "h": 3800,
       "page": "vendeur",
       "title": "Ajouter un livre — mobile",
       "w": 390,
@@ -598,7 +598,7 @@
     },
     "Vendeur-ajout.dc.html": {
       "expand": "fill",
-      "h": 2100,
+      "h": 2450,
       "page": "vendeur",
       "title": "Ajouter un livre — desktop",
       "w": 1440,
@@ -875,6 +875,14 @@
       "title": "Recherche par ISBN — mobile (aucun exemplaire de cette édition)",
       "page": "lecteur",
       "is_interactive": true
+    },
+    "Vendeur-ajout-isbn-mobile.dc.html": {
+      "h": 1500,
+      "page": "vendeur",
+      "title": "Ajouter un livre — mobile (ISBN d’un autre livre)",
+      "w": 390,
+      "x": 4140,
+      "y": 5984
     }
   },
   "createdOnFiles": {
@@ -1191,6 +1199,7 @@
     "Vendeur-stock-mobile.dc.html",
     "Vendeur-ajout.dc.html",
     "Vendeur-ajout-mobile.dc.html",
+    "Vendeur-ajout-isbn-mobile.dc.html",
     "Vendeur-remise-mobile.dc.html",
     "Vendeur-colis.dc.html",
     "Vendeur-colis-mobile.dc.html",
