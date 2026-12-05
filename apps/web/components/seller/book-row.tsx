@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl";
 import { EditionLabel } from "@/components/catalog/edition-label";
 import { conditionTone } from "@/components/catalog/listing-card";
 import { routes } from "@/lib/navigation";
+import { RefusedRowActions } from "./refused-row-actions";
 
 /**
  * The columns of `.srow` (board Vendeur-stock): spine or photo, the book, « État », « Prix »,
@@ -52,7 +53,8 @@ function Spine({ listing }: { listing: MyListing }) {
 /**
  * One copy in « Mes livres » (story 04-06): its photo or spine, its title in serif and its note
  * line (where it stands, the desk's reason for a refused reference, its edition), its condition,
- * price and stock. The title opens its edit view.
+ * price and stock, each cell named for a screen reader (review P3-8). The title opens its edit
+ * view. A refused reference's copy also says how to go on, with « Supprimer » (D1, 05/12).
  */
 export function BookRow({ listing }: { listing: MyListing }) {
   const t = useTranslations("myBooks");
@@ -77,13 +79,21 @@ export function BookRow({ listing }: { listing: MyListing }) {
           <span className="min-[1101px]:hidden"> · {formatXaf(listing.priceXaf)}</span>
         </span>
         <EditionLabel edition={{ ...listing.edition, isbn: listing.edition.isbn ?? undefined }} className="block truncate text-[12.5px]" />
+        {listing.state === "REFUSED" ? <RefusedRowActions listing={listing} /> : null}
       </span>
-      <span className={STATE_COLUMN}>
-        <span className={cn("inline-flex h-6 items-center rounded-check px-2.5 text-[11.5px] font-semibold whitespace-nowrap", conditionTone(listing.condition))}>
+      <span data-slot="condition-cell" className={STATE_COLUMN}>
+        <span
+          aria-hidden="true"
+          className={cn("inline-flex h-6 items-center rounded-check px-2.5 text-[11.5px] font-semibold whitespace-nowrap", conditionTone(listing.condition))}
+        >
           {tBook(`conditions.${listing.condition}`)}
         </span>
+        <span className="sr-only">{t("conditionNamed", { condition: tBook(`conditions.${listing.condition}`) })}</span>
       </span>
-      <span className={cn(PRICE_COLUMN, "font-mono text-[15px] tracking-[-0.02em] whitespace-nowrap text-ink tabular-nums")}>{formatXaf(listing.priceXaf)}</span>
+      <span data-slot="price-cell" className={cn(PRICE_COLUMN, "font-mono text-[15px] tracking-[-0.02em] whitespace-nowrap text-ink tabular-nums")}>
+        <span aria-hidden="true">{formatXaf(listing.priceXaf)}</span>
+        <span className="sr-only">{t("priceNamed", { price: formatXaf(listing.priceXaf) })}</span>
+      </span>
       <StockCell listing={listing} />
     </li>
   );

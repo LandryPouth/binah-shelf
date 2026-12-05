@@ -6,6 +6,7 @@ import { ToggleGroup, ToggleGroupItem } from "@binah/ui/components/toggle-group"
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import { useTranslations } from "next-intl";
+import { useState } from "react";
 import { TextField } from "@/components/auth/fields";
 import { type CopyErrors, type CopyField, type CopyValues, clampQuantity } from "@/lib/seller-listings";
 import { PriceHint } from "./price-hint";
@@ -50,6 +51,10 @@ export function CopyFields({
   const tBook = useTranslations("book");
   const tEditor = useTranslations("myBooks.editor");
   const errorId = (field: CopyField) => `${id}-${field}-error`;
+  // The price hint, once shown, describes the price input too (review P3-8).
+  const [hintShown, setHintShown] = useState(false);
+  const hintId = `${id}-price-hint`;
+  const priceDescribedBy = [errors.price ? errorId("price") : null, hintShown ? hintId : null].filter(Boolean).join(" ") || undefined;
   const errorLine = (field: CopyField) =>
     errors[field] ? (
       <p key={attempt} id={errorId(field)} role="alert" className="mt-1.5 text-[13px] text-danger">
@@ -113,12 +118,12 @@ export function CopyFields({
           value={values.price}
           onChange={(event) => onChange({ price: event.target.value })}
           invalid={Boolean(errors.price)}
-          describedBy={errorId("price")}
+          aria-describedby={priceDescribedBy}
           autoComplete="off"
           className="font-mono"
         >
           {errorLine("price")}
-          <PriceHint editionId={editionId} condition={values.condition} />
+          <PriceHint id={hintId} editionId={editionId} condition={values.condition} onShown={setHintShown} />
         </TextField>
         {quantityLocked ? (
           <div className="min-w-0">

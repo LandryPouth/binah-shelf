@@ -18,6 +18,10 @@ describe("messages sent to the browser", () => {
     expect(account).not.toHaveProperty("adminNav");
   });
 
+  it("« Mes livres » gets its own copy only (story 04-06, a refused row's « Supprimer »)", () => {
+    expect(Object.keys(pickMessages(messages, CLIENT_NAMESPACES.myBooks))).toEqual(["myBooks"]);
+  });
+
   it("seller pages get the seller bar instead of the reader's", () => {
     const seller = pickMessages(messages, CLIENT_NAMESPACES.seller);
     expect(seller).toHaveProperty("sellerNav", messages.sellerNav);

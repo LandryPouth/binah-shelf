@@ -1,15 +1,16 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
-import { editionOfWork, editionToPublish, othersPriceRange, referenceDecided, type PriceRange } from '../catalog/public/index.js';
+import { editionOfWork, type EditionOfWork, editionToPublish, lockReferences, othersPriceRange, referenceDecided, type PriceRange } from '../catalog/public/index.js';
 import { ApiError } from '../common/errors/api-error.js';
+import { crossedAnotherTransaction } from '../common/errors/crossed-transaction.js';
 import { ImageHost } from '../common/images/image-host.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { BookCondition } from '../generated/prisma/enums.js';
 import type { SessionUser } from '../identity/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { ownApprovedShop } from '../shops/public/index.js';
+import { ownApprovedShop, ownShop } from '../shops/public/index.js';
 import { attachablePhotos, destroyDiscarded, photoRequired } from './listing-photos.js';
 import { DEFECTS_REQUIRED_FOR, PHOTO_OPTIONAL_FOR } from './listing-rules.js';
-import { deletable, shownStatus } from './listing-status.js';
+import { deletable, referenceRefused, shownStatus } from './listing-status.js';
 import type { MyListingDto, UpdateListingDto } from './seller-listings.dto.js';
 
 type Tx = Prisma.TransactionClient;
@@ -17,7 +18,7 @@ type Tx = Prisma.TransactionClient;
 export const listingNotFound = () => new ApiError(HttpStatus.NOT_FOUND, 'LISTING_NOT_FOUND', 'Ce livre est introuvable dans votre boutique.');
 const notDeletable = () =>
   new ApiError(HttpStatus.CONFLICT, 'LISTING_NOT_DELETABLE', 'Ce livre a déjà été en ligne : retirez-le de la vente plutôt que de le supprimer.');
-const referenceRefused = () =>
+const refusedReference = () =>
   new ApiError(HttpStatus.CONFLICT, 'REFERENCE_REFUSED', 'La fiche de ce livre a été refusée : choisissez une autre édition avant de le publier.');
 const editionLocked = () =>
   new ApiError(HttpStatus.CONFLICT, 'EDITION_LOCKED', 'Le livre d’un exemplaire déjà publié ne change plus : retirez-le et ajoutez le bon livre.');
@@ -49,8 +50,22 @@ const MY_LISTING = {
 
 type MyListingRow = Prisma.ListingGetPayload<{ select: typeof MY_LISTING }>;
 
+/** A copy as a write reads it once locked. */
+type LockedCopy = {
+  id: string;
+  status: Prisma.ListingGetPayload<{ select: { status: true } }>['status'];
+  condition: BookCondition;
+  description: string | null;
+  publishedAt: Date | null;
+  editionId: string;
+  edition: { status: MyListingRow['edition']['status'] };
+  book: { status: MyListingRow['book']['status'] };
+  photos: Array<{ uploadId: string; url: string }>;
+};
+
 function toMyListing(row: MyListingRow): MyListingDto {
-  const state = shownStatus(row, { edition: row.edition.status, work: row.book.status });
+  const reference = { edition: row.edition.status, work: row.book.status };
+  const state = shownStatus(row, reference);
   return {
     id: row.id,
     status: row.status,
@@ -63,7 +78,7 @@ function toMyListing(row: MyListingRow): MyListingDto {
     sellerRef: row.sellerRef,
     publishedAt: row.publishedAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
-    deletable: deletable(row),
+    deletable: deletable(row, reference),
     book: { slug: row.book.slug, title: row.book.title, author: row.book.author },
     edition: {
       id: row.edition.id,
@@ -79,9 +94,10 @@ function toMyListing(row: MyListingRow): MyListingDto {
 
 /**
  * « Mes livres » (story 04-06): the caller's own copies, listed, changed, withdrawn, published
- * again, a draft deleted. Every action works on the shop the session's account owns, once
- * approved (`ownApprovedShop`, read `FOR SHARE` in the same transaction); another shop's copy
- * answers 404 as an unknown one. Each write locks the copy's row first (`FOR UPDATE`), so two
+ * again, a draft deleted. Every write works on the shop the session's account owns, once
+ * approved (`ownApprovedShop`, read `FOR SHARE` in the same transaction); the reads on the shop
+ * it owns whatever its status (`ownShop`: one whose approval was taken away still sees its
+ * copies, review P3-2). Another shop's copy answers 404 as an unknown one. Each write locks the copy's row first (`FOR UPDATE`), so two
  * actions on one copy are served one after the other and the second sees what the first did.
  * Quantity is never written here (epic 05's `inventory` owns it).
  */
@@ -97,7 +113,7 @@ export class MyListingsService {
   /** Every copy of the caller's shop, newest first, unpaged. */
   list(user: SessionUser): Promise<MyListingDto[]> {
     return this.prisma.$transaction(async (tx) => {
-      const shop = await ownApprovedShop(tx, user.id);
+      const shop = await ownShop(tx, user.id);
       const rows = await tx.listing.findMany({ where: { storeId: shop.id }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], select: MY_LISTING });
       return rows.map(toMyListing);
     });
@@ -106,7 +122,7 @@ export class MyListingsService {
   /** One copy of the caller's shop, for its edit view. */
   one(user: SessionUser, id: string): Promise<MyListingDto> {
     return this.prisma.$transaction(async (tx) => {
-      const shop = await ownApprovedShop(tx, user.id);
+      const shop = await ownShop(tx, user.id);
       return toMyListing(await this.read(tx, shop.id, id));
     });
   }
@@ -116,14 +132,23 @@ export class MyListingsService {
    * published keeps at least one photo (a withdrawn one may lose them all, `publish` then asks); an
    * « Acceptable » copy keeps its defects. A published copy's change is public at once. Photos
    * left out are removed: their uploads marked DISCARDED, then destroyed (best effort, the
-   * daily cleanup catches a failure). Only a draft changes edition.
+   * daily cleanup catches a failure). Only a draft changes edition, or a copy of a refused
+   * reference its seller had withdrawn (review P2-1: no reader ever saw it); the references it
+   * leaves and joins are locked before the copy, as the desk locks them (review P2-2).
    */
   async update(user: SessionUser, id: string, dto: UpdateListingDto): Promise<MyListingDto> {
+    let target: EditionOfWork | null = null;
+    const references = async (tx: Tx, storeId: string, editionId: string) => {
+      if (dto.editionId === undefined || dto.editionId === editionId) return;
+      await lockReferences(tx, [editionId, dto.editionId]);
+      target = await editionOfWork(tx, dto.editionId, storeId);
+    };
     const { listing, discarded } = await this.write(user, id, async (tx, storeId, current) => {
       const data: Prisma.ListingUncheckedUpdateInput = {};
       if (dto.editionId !== undefined && dto.editionId !== current.editionId) {
-        if (current.status !== 'DRAFT') throw editionLocked();
-        const edition = await editionOfWork(tx, dto.editionId, storeId);
+        const refused = referenceRefused({ edition: current.edition.status, work: current.book.status });
+        if (current.status !== 'DRAFT' && !(current.status === 'WITHDRAWN' && refused)) throw editionLocked();
+        const edition: EditionOfWork | null = target;
         if (!edition) throw editionNotFound();
         data.editionId = edition.editionId;
         data.bookId = edition.bookId;
@@ -148,7 +173,7 @@ export class MyListingsService {
       if (current.status === 'PUBLISHED' && condition !== PHOTO_OPTIONAL_FOR && photoCount === 0) throw photoRequired();
       if (Object.keys(data).length) await tx.listing.update({ where: { id }, data });
       return discarded;
-    });
+    }, dto.editionId === undefined ? undefined : references);
     await this.destroy(discarded);
     return listing;
   }
@@ -175,16 +200,22 @@ export class MyListingsService {
       if (current.condition !== PHOTO_OPTIONAL_FOR && current.photos.length === 0) throw photoRequired();
       await tx.listing.update({ where: { id }, data: { status: 'PUBLISHED', publishedAt: current.publishedAt ?? new Date() } });
       return [];
-    }, true);
+    }, async (tx, _storeId, editionId) => {
+      if ((await editionToPublish(tx, editionId)).kind === 'refused') throw refusedReference();
+    });
     return listing;
   }
 
-  /** « Supprimer » a draft never published: gone, its photos destroyed; anything else 409 `LISTING_NOT_DELETABLE`. */
+  /**
+   * « Supprimer » a draft never published, or a copy not public of a refused reference (D1,
+   * 05/12): gone, its photos destroyed; anything else 409 `LISTING_NOT_DELETABLE`. A refused
+   * reference stays refused: reading it after the copy's lock needs no lock of its own.
+   */
   async remove(user: SessionUser, id: string): Promise<void> {
     const discarded = await this.prisma.$transaction(async (tx) => {
       const shop = await ownApprovedShop(tx, user.id);
       const current = await this.lock(tx, shop.id, id);
-      if (!deletable(current)) throw notDeletable();
+      if (!deletable(current, { edition: current.edition.status, work: current.book.status })) throw notDeletable();
       const uploads = current.photos.map((photo) => photo.uploadId);
       await tx.listing.delete({ where: { id } });
       return this.discard(tx, uploads);
@@ -204,34 +235,40 @@ export class MyListingsService {
   /**
    * Runs `change` on the copy `id` of the caller's approved shop, locked, in one transaction;
    * answers the copy as it then is, and the public ids of the photos `change` discarded.
-   * `withEdition`: the copy's reference is read (and a pending one locked) before the copy, the
-   * order the desk takes them in (04-05), so the two never wait on each other; a refused one is
-   * 409 `REFERENCE_REFUSED`, one decided between the two reads 409 `REFERENCE_DECIDED`.
+   * `references`: run on the copy's edition, read unlocked, before the copy is locked, to lock
+   * (and check) its reference first, the order the desk takes them in (04-05), so the two never
+   * wait on each other; the copy moved meanwhile (a decision merged its edition away) is 409
+   * `REFERENCE_DECIDED`, and so is a deadlock or serialization failure with a decision, never a 500.
    */
   private async write(
     user: SessionUser,
     id: string,
-    change: (tx: Tx, storeId: string, current: Awaited<ReturnType<MyListingsService['lock']>>) => Promise<string[]>,
-    withEdition = false,
+    change: (tx: Tx, storeId: string, current: LockedCopy) => Promise<string[]>,
+    references?: (tx: Tx, storeId: string, editionId: string) => Promise<void>,
   ): Promise<{ listing: MyListingDto; discarded: string[] }> {
-    return this.prisma.$transaction(async (tx) => {
-      const shop = await ownApprovedShop(tx, user.id);
-      let editionId: string | null = null;
-      if (withEdition) {
-        const seen = await tx.listing.findFirst({ where: { id, storeId: shop.id }, select: { editionId: true } });
-        if (!seen) throw listingNotFound();
-        if ((await editionToPublish(tx, seen.editionId)).kind === 'refused') throw referenceRefused();
-        editionId = seen.editionId;
-      }
-      const current = await this.lock(tx, shop.id, id);
-      if (editionId !== null && current.editionId !== editionId) throw referenceDecided();
-      const discarded = await change(tx, shop.id, current);
-      return { listing: toMyListing(await this.read(tx, shop.id, id)), discarded };
-    });
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const shop = await ownApprovedShop(tx, user.id);
+        let editionId: string | null = null;
+        if (references) {
+          const seen = await tx.listing.findFirst({ where: { id, storeId: shop.id }, select: { editionId: true } });
+          if (!seen) throw listingNotFound();
+          await references(tx, shop.id, seen.editionId);
+          editionId = seen.editionId;
+        }
+        const current = await this.lock(tx, shop.id, id);
+        if (editionId !== null && current.editionId !== editionId) throw referenceDecided();
+        const discarded = await change(tx, shop.id, current);
+        return { listing: toMyListing(await this.read(tx, shop.id, id)), discarded };
+      });
+    } catch (error) {
+      if (crossedAnotherTransaction(error)) throw referenceDecided();
+      throw error;
+    }
   }
 
-  /** The copy `id` of the shop `storeId`, locked `FOR UPDATE`, with its photos; else 404. */
-  private async lock(tx: Tx, storeId: string, id: string) {
+  /** The copy `id` of the shop `storeId`, locked `FOR UPDATE`, with its photos and its reference's statuses; else 404. */
+  private async lock(tx: Tx, storeId: string, id: string): Promise<LockedCopy> {
     const [row] = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
       SELECT "id" FROM "Listing" WHERE "id" = ${id}::uuid AND "storeId" = ${storeId}::uuid FOR UPDATE`);
     if (!row) throw listingNotFound();
@@ -244,6 +281,8 @@ export class MyListingsService {
         description: true,
         publishedAt: true,
         editionId: true,
+        edition: { select: { status: true } },
+        book: { select: { status: true } },
         photos: { orderBy: { position: 'asc' }, select: { uploadId: true, url: true } },
       },
     });

@@ -1908,8 +1908,12 @@
       "REFUSED": "Fiche refusée"
     },
     "refusedBecause": "Fiche refusée : {reason}",
+    "refusedNext": "Choisissez une autre édition, ou supprimez ce livre puis proposez-le à nouveau avec « Ajouter un livre ».",
     "stockNamed": "{count, plural, =0 {aucun exemplaire} one {# exemplaire} other {# exemplaires}} en stock",
+    "conditionNamed": "État : {condition}",
+    "priceNamed": "Prix : {price}",
     "edit": "Modifier « {title} »",
+    "removeNamed": "Supprimer « {title} »",
     "empty": {
       "label": "Aucun livre",
       "title": "Vous n'avez pas encore de livre en vente",
@@ -1931,6 +1935,8 @@
       "republish": "Remettre en ligne",
       "withdraw": "Retirer de la vente",
       "remove": "Supprimer le brouillon",
+      "removeRefused": "Supprimer ce livre",
+      "repropose": "Ce livre n'est pas au catalogue sous la bonne édition ? Supprimez-le, puis proposez-le à nouveau avec « Ajouter un livre ».",
       "withdrawConfirm": {
         "title": "Retirer « {title} » de la vente ?",
         "description": "Les lecteurs ne le verront plus. Ceux qui l'ont gardé sur leur étagère le verront « Plus disponible ». Vous pourrez le remettre en ligne.",
@@ -1939,6 +1945,7 @@
       },
       "removeConfirm": {
         "title": "Supprimer ce brouillon ?",
+        "titleRefused": "Supprimer ce livre ?",
         "description": "« {title} » et ses photos seront effacés. Cette action est définitive.",
         "cancel": "Garder",
         "confirm": "Supprimer"
@@ -1948,7 +1955,8 @@
         "published": "« {title} » est en vente sur votre vitrine.",
         "waiting": "« {title} » est publié : il attend la vérification de sa fiche.",
         "withdrawn": "« {title} » est retiré de la vente.",
-        "removed": "Le brouillon « {title} » est supprimé."
+        "removed": "Le brouillon « {title} » est supprimé.",
+        "removedRefused": "« {title} » est supprimé. Proposez-le à nouveau avec « Ajouter un livre »."
       },
       "formErrors": {
         "notApproved": "Votre boutique n'est pas validée pour l'instant : vous ne pouvez pas modifier vos livres.",

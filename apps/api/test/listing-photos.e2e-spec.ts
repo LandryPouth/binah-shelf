@@ -84,6 +84,7 @@ describe('a copy’s photos: /v1/seller/photo-uploads (story 04-03)', () => {
     return {
       get: (url: string) => at(agent.get(url)),
       post: (url: string) => at(agent.post(url)),
+      patch: (url: string) => at(agent.patch(url)),
       delete: (url: string) => at(agent.delete(url)),
     };
   };
@@ -495,6 +496,35 @@ describe('a copy’s photos: /v1/seller/photo-uploads (story 04-03)', () => {
     cloudinary.failing = true;
     await http().delete(`/v1/seller/photo-uploads/${kept.id}`).set('Cookie', me.cookie).expect(204);
     expect((await prisma.photoUpload.findUniqueOrThrow({ where: { id: kept.id } })).status).toBe('DISCARDED');
+  });
+
+  it('« Mes livres »: a photo an edit removes, and a deleted draft’s photos, are destroyed (story 04-06)', async () => {
+    const me = await seller('mes-livres');
+    const book = await work('mes-livres', 'Zephyrine Mes Livres');
+    // An edit that replaces the photo: the old asset destroyed once committed, the new one kept.
+    const first = await ready(me);
+    const id = (await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book.editionId, { photoUploadIds: [first.id] })).expect(201)).body.id as string;
+    const second = await ready(me);
+    await http().patch(`/v1/seller/listings/${id}`).set('Cookie', me.cookie).send({ photoUploadIds: [second.id] }).expect(200);
+    expect(cloudinary.destroyed).toContain(first.publicId);
+    expect(cloudinary.destroyed).not.toContain(second.publicId);
+    // A draft deleted: each of its photos destroyed.
+    const photos = [await ready(me), await ready(me)];
+    const draft = (
+      await http()
+        .post('/v1/seller/listings')
+        .set('Cookie', me.cookie)
+        .send(copy(book.editionId, { publish: false, photoUploadIds: photos.map((p) => p.id) }))
+        .expect(201)
+    ).body.id as string;
+    await http().delete(`/v1/seller/listings/${draft}`).set('Cookie', me.cookie).expect(204);
+    for (const photo of photos) expect(cloudinary.destroyed).toContain(photo.publicId);
+    // Cloudinary down: the edit is answered all the same, the upload left DISCARDED for the daily cleanup.
+    const third = await ready(me);
+    cloudinary.failing = true;
+    await http().patch(`/v1/seller/listings/${id}`).set('Cookie', me.cookie).send({ photoUploadIds: [third.id] }).expect(200);
+    expect(cloudinary.destroyed).not.toContain(second.publicId);
+    expect((await prisma.photoUpload.findUniqueOrThrow({ where: { id: second.id } })).status).toBe('DISCARDED');
   });
 
   it('a removed upload’s ticket used later: refused, and the cleanup destroys the asset', async () => {

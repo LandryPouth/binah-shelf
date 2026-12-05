@@ -23,3 +23,15 @@ export async function ownApprovedShop(db: Pick<Prisma.TransactionClient, '$query
   if (!shop || shop.status !== 'APPROVED') throw shopNotApproved();
   return { id: shop.id, slug: shop.slug, name: shop.name };
 }
+
+/**
+ * The shop the account `ownerId` owns, whatever its status, or 403 `SHOP_NOT_APPROVED` without
+ * one: for reading its own copies only (« Mes livres », review 04-06 P3-2), so a shop whose
+ * approval was taken away (a change asked) still sees what it listed. Every write still goes
+ * through `ownApprovedShop`. Not locked: a read gates nothing.
+ */
+export async function ownShop(db: Pick<Prisma.TransactionClient, '$queryRaw'>, ownerId: string): Promise<OwnApprovedShop> {
+  const [shop] = await db.$queryRaw<OwnApprovedShop[]>(Prisma.sql`SELECT s."id", s."slug", s."name" FROM "Store" s WHERE s."ownerId" = ${ownerId}::uuid`);
+  if (!shop) throw shopNotApproved();
+  return shop;
+}

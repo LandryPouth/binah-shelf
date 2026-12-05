@@ -2089,7 +2089,7 @@ export interface components {
             publishedAt: string | null;
             /** Format: date-time */
             createdAt: string;
-            /** @description A draft never published: « Supprimer » is offered */
+            /** @description « Supprimer » is offered: a draft never published, or a copy not public of a refused reference (readers never saw it) */
             deletable: boolean;
             book: components["schemas"]["MyListingBookDto"];
             edition: components["schemas"]["MyListingEditionDto"];
@@ -4741,7 +4741,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved */
+            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop (one whose approval was taken away still reads its copies) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4888,7 +4888,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved */
+            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop (one whose approval was taken away still reads its copies) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4919,7 +4919,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The draft is gone, its photos destroyed */
+            /** @description The draft, or the copy of a refused reference, is gone, its photos destroyed */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -4953,7 +4953,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description LISTING_NOT_DELETABLE: published once (published, withdrawn, or back to draft): withdraw it instead */
+            /** @description LISTING_NOT_DELETABLE: published once (published, withdrawn, or back to draft) and its reference not refused: withdraw it instead */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -5024,7 +5024,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description EDITION_LOCKED: a copy once published keeps its edition; REFERENCE_DECIDED: the new pending edition was decided meanwhile */
+            /** @description EDITION_LOCKED: a copy once published keeps its edition (but a withdrawn copy of a refused reference); REFERENCE_DECIDED: its edition or the new pending one was decided meanwhile */
             409: {
                 headers: {
                     [name: string]: unknown;

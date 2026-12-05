@@ -4,10 +4,11 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { SessionRefresh } from "@/components/auth/session-refresh";
 import { MyBooks } from "@/components/seller/my-books";
+import { ClientMessages } from "@/components/shell/client-messages";
 import { visitorApi } from "@/lib/api";
 import { readFilter } from "@/lib/my-books";
 import { routes } from "@/lib/navigation";
-import { getMyListings } from "@/lib/seller-listings-server";
+import { getListingShop, getMyListings } from "@/lib/seller-listings-server";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("myBooks");
@@ -15,9 +16,10 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * `/seller/books` (story 04-06): « Mes livres », the copies of the seller's approved shop, read
- * from `@Roles('SELLER')` with the visitor's cookies (the layout's gate is UX only, RULES.md).
- * A shop not approved → the state that leads to its application.
+ * `/seller/books` (story 04-06): « Mes livres », the copies of the seller's shop, read from
+ * `@Roles('SELLER')` with the visitor's cookies (the layout's gate is UX only, RULES.md). A shop
+ * whose approval was taken away still lists its copies (review P3-2; its writes are refused); one
+ * with no copy and no approval (pending, refused) → the state that leads to its application.
  */
 export default async function MyBooksPage({ searchParams }: { searchParams: Promise<{ filtre?: string | string[] }> }) {
   const api = await visitorApi();
@@ -25,7 +27,8 @@ export default async function MyBooksPage({ searchParams }: { searchParams: Prom
   if (mine.kind === "signedOut") return <SessionRefresh next={routes.sellerBooks} />;
   // An admin, or a reader: the layout shows « réservé » or the seller space without a shop.
   if (mine.kind === "forbidden") return null;
-  if (mine.kind === "notApproved") {
+  const unapproved = mine.kind === "notApproved" || (mine.kind === "listings" && mine.items.length === 0 && (await getListingShop(api)).kind === "notApproved");
+  if (unapproved) {
     const t = await getTranslations("listingForm");
     return (
       <EmptyState
@@ -38,6 +41,11 @@ export default async function MyBooksPage({ searchParams }: { searchParams: Prom
       />
     );
   }
+  if (mine.kind !== "listings") return null;
   const { filtre } = await searchParams;
-  return <MyBooks items={mine.items} filter={readFilter(filtre)} />;
+  return (
+    <ClientMessages segment="myBooks">
+      <MyBooks items={mine.items} filter={readFilter(filtre)} />
+    </ClientMessages>
+  );
 }

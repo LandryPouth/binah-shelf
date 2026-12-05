@@ -23,6 +23,8 @@ const listingIdPipe = new ParseUUIDPipe({
 });
 
 const NOT_YOURS = 'LISTING_NOT_FOUND: unknown, or another shop\'s copy (its existence is not said)';
+/** The reads of « Mes livres » need a shop, not its approval (review 04-06 P3-2). */
+const NO_SHOP = 'FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop (one whose approval was taken away still reads its copies)';
 
 /**
  * « Ajouter un livre » (story 04-02) and « Mes livres » (story 04-06): the caller's own shop,
@@ -61,14 +63,14 @@ export class SellerListingsController {
 
   @Get()
   @ApiOkResponse({ type: MyListingsDto, description: '« Mes livres »: every copy of the caller\'s shop, newest first, with where it stands' })
-  @ApiForbiddenResponse({ type: ApiErrorDto, description: NOT_APPROVED })
+  @ApiForbiddenResponse({ type: ApiErrorDto, description: NO_SHOP })
   async list(@CurrentUser() user: SessionUser): Promise<MyListingsDto> {
     return { items: await this.mine.list(user) };
   }
 
   @Get(':id')
   @ApiOkResponse({ type: MyListingDto, description: 'One copy of the caller\'s shop, for its edit view' })
-  @ApiForbiddenResponse({ type: ApiErrorDto, description: NOT_APPROVED })
+  @ApiForbiddenResponse({ type: ApiErrorDto, description: NO_SHOP })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: NOT_YOURS })
   one(@CurrentUser() user: SessionUser, @Param('id', listingIdPipe) id: string): Promise<MyListingDto> {
     return this.mine.one(user, id);
@@ -83,7 +85,7 @@ export class SellerListingsController {
   })
   @ApiForbiddenResponse({ type: ApiErrorDto, description: NOT_APPROVED })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: `${NOT_YOURS}; EDITION_NOT_FOUND: an edition the shop may not see` })
-  @ApiConflictResponse({ type: ApiErrorDto, description: 'EDITION_LOCKED: a copy once published keeps its edition; REFERENCE_DECIDED: the new pending edition was decided meanwhile' })
+  @ApiConflictResponse({ type: ApiErrorDto, description: 'EDITION_LOCKED: a copy once published keeps its edition (but a withdrawn copy of a refused reference); REFERENCE_DECIDED: its edition or the new pending one was decided meanwhile' })
   update(@CurrentUser() user: SessionUser, @Param('id', listingIdPipe) id: string, @Body() dto: UpdateListingDto): Promise<MyListingDto> {
     return this.mine.update(user, id, dto);
   }
@@ -114,10 +116,10 @@ export class SellerListingsController {
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiNoContentResponse({ description: 'The draft is gone, its photos destroyed' })
+  @ApiNoContentResponse({ description: 'The draft, or the copy of a refused reference, is gone, its photos destroyed' })
   @ApiForbiddenResponse({ type: ApiErrorDto, description: NOT_APPROVED })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: NOT_YOURS })
-  @ApiConflictResponse({ type: ApiErrorDto, description: 'LISTING_NOT_DELETABLE: published once (published, withdrawn, or back to draft): withdraw it instead' })
+  @ApiConflictResponse({ type: ApiErrorDto, description: 'LISTING_NOT_DELETABLE: published once (published, withdrawn, or back to draft) and its reference not refused: withdraw it instead' })
   remove(@CurrentUser() user: SessionUser, @Param('id', listingIdPipe) id: string): Promise<void> {
     return this.mine.remove(user, id);
   }

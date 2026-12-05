@@ -10,9 +10,20 @@ import { getPriceRange } from "@/lib/my-books";
  * « Autres « bon état » : 2 000 – 3 500 F » under the price (story 04-06, board Vendeur-ajout;
  * decided by the human on 02/12/2026): what three or more other approved shops ask for the same
  * edition in the same condition. Nothing at all below three shops, without an edition or a
- * condition, or when the question fails: the hint is a help, never a step.
+ * condition, or when the question fails: the hint is a help, never a step. `id`: the price input
+ * names it in its `aria-describedby` while it is shown (`onShown`, review P3-8).
  */
-export function PriceHint({ editionId, condition }: { editionId: string | null; condition: BookCondition | null }) {
+export function PriceHint({
+  id,
+  editionId,
+  condition,
+  onShown,
+}: {
+  id?: string;
+  editionId: string | null;
+  condition: BookCondition | null;
+  onShown?: (shown: boolean) => void;
+}) {
   const t = useTranslations("listingForm.copy");
   const tBook = useTranslations("book");
   const [range, setRange] = useState<{ key: string; minXaf: number; maxXaf: number } | null>(null);
@@ -28,9 +39,11 @@ export function PriceHint({ editionId, condition }: { editionId: string | null; 
   }, [editionId, condition]);
 
   // A range answered for another edition or condition is not said.
-  if (!range || range.key !== key || !condition) return null;
+  const shown = Boolean(range && range.key === key && condition);
+  useEffect(() => onShown?.(shown), [onShown, shown]);
+  if (!range || !shown || !condition) return null;
   return (
-    <p data-slot="price-hint" className="mt-1.5 text-[12.5px] text-muted">
+    <p id={id} data-slot="price-hint" className="mt-1.5 text-[12.5px] text-muted">
       {t("priceHint", { condition: tBook(`conditions.${condition}`).toLocaleLowerCase("fr"), min: xafDigits(range.minXaf), max: xafDigits(range.maxXaf) })}
     </p>
   );

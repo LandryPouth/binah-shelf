@@ -48,15 +48,17 @@ export function chipsOf(items: Array<Pick<MyListing, "state" | "condition">>, ch
 export const filterHref = (base: string, filter: BookFilter) => (filter === "tout" ? base : `${base}?filtre=${filter}`);
 
 /** What the edit view may do with a copy in each state. */
-export function actionsOf(copy: Pick<MyListing, "state" | "deletable">) {
+export function actionsOf(copy: Pick<MyListing, "state" | "status" | "deletable">) {
   const published = copy.state === "ONLINE" || copy.state === "SOLD_OUT" || copy.state === "WAITING_REVIEW";
+  const withdrawn = copy.status === "WITHDRAWN";
   return {
-    /** A draft (or a refused reference's) picks its book again. */
+    /** A draft, or any copy of a refused reference (a withdrawn one too, review P2-1), picks its book again. */
     changeEdition: copy.state === "DRAFT" || copy.state === "REFUSED",
     withdraw: published,
-    /** « Publier sur ma vitrine » a draft, « Remettre en ligne » a withdrawn copy. */
-    publish: copy.state === "DRAFT" || copy.state === "REFUSED" ? ("publish" as const) : copy.state === "WITHDRAWN" ? ("republish" as const) : null,
-    remove: copy.deletable,
+    /** « Publier sur ma vitrine » a draft, « Remettre en ligne » a withdrawn copy (once it has a book again, if refused). */
+    publish: copy.state === "DRAFT" || copy.state === "WITHDRAWN" || copy.state === "REFUSED" ? (withdrawn ? ("republish" as const) : ("publish" as const)) : null,
+    /** « Supprimer le brouillon », or « Supprimer ce livre » for a refused reference's copy (D1, 05/12). */
+    remove: copy.deletable ? (copy.state === "REFUSED" ? ("removeRefused" as const) : ("remove" as const)) : null,
   };
 }
 
@@ -148,7 +150,7 @@ export async function saveListing(
 export const withdrawListing = (id: string, send: typeof fetch = fetch) => call(`${id}/withdraw`, { method: "POST" }, send);
 /** « Publier sur ma vitrine » a draft, « Remettre en ligne » a withdrawn copy. */
 export const publishListing = (id: string, send: typeof fetch = fetch) => call(`${id}/publish`, { method: "POST" }, send);
-/** « Supprimer le brouillon ». */
+/** « Supprimer le brouillon », or a refused reference's copy. */
 export const deleteListing = (id: string, send: typeof fetch = fetch) => call(id, { method: "DELETE" }, send);
 
 /**

@@ -41,6 +41,14 @@ const PUBLISHED = Prisma.sql`l."status" = 'PUBLISHED'::"ListingStatus" AND ${APP
  */
 const IN_STOCK = Prisma.sql`${PUBLISHED} AND l."quantity" > 0`;
 
+/**
+ * Rule P3 for a copy already read, the TypeScript twin of `IN_STOCK`'s quantity test: in stock
+ * while its quantity is above zero (« En ligne », else « Épuisé » in « Mes livres », 04-06; the
+ * book page's copies). The two change together: epic 05 makes it « available = on hand −
+ * reserved » (inventory), here and in `IN_STOCK`, nowhere else.
+ */
+export const hasStock = (copy: { quantity: number }): boolean => copy.quantity > 0;
+
 /** What a reader sees of a copy's shop, read from `s` (Store), under the names of `CopyDetails`. */
 const STORE_COLUMNS = Prisma.sql`s."slug" AS "storeSlug", s."name" AS "storeName", s."district"`;
 

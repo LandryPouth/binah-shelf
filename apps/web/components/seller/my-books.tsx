@@ -37,12 +37,14 @@ export function MyBooks({ items, filter }: { items: MyListing[]; filter: BookFil
       </Link>
     </header>
   );
+  // No copy yet: the head stays (« Mes livres », « Ajouter un livre »), the empty state under it (review P3-8).
   if (items.length === 0)
     return (
-      <div>
+      <div data-slot="my-books">
+        {head}
         <EmptyState
           linkAs={Link}
-          level={1}
+          level={2}
           art="empty"
           label={t("empty.label")}
           title={t("empty.title")}
