@@ -30,6 +30,9 @@ Validation focus: book resolution is deterministic and runs inside the listing's
 ## Decisions
 
 - **Décidé par le propriétaire le 05/12/2026** (epic index, « Simplification »): no review of book sheets; a copy is online on publish; required title, author, price, condition, 1 photo; everything else optional; quantity 1 by default; no plan or subscription gate (MVP).
+- **A1, décidé par le propriétaire le 05/12/2026:** a copy joins an existing book only by a known ISBN, an untouched suggestion, or the same title and author ignoring accents, case and spaces; any other edit of the title or author makes a separate book (a separate card).
+- **A2, décidé par le propriétaire le 05/12/2026:** « Garder en brouillon » stays next to « Publier sur ma vitrine »; a draft needs no photo and is never public.
+- **A3, décidé par le propriétaire le 05/12/2026:** a shop can change the book fields of a published copy; the change may move the copy to another book; the copy keeps its id and its readers' shelves.
 - Resolution order ISBN → unchanged suggestion → same normalised title and author → new. Reason: deterministic, never merges different books, needs no human. A duplicate stays two cards, which the owner accepts.
 - Fill blanks only on shared rows. Reason: nobody reviews, so no shop may change what another shop's buyers read.
 - `rayon` and `language` become nullable, not defaulted. Reason: vault rule *ui-no-fake-data*: an unknown genre must not show « Romans ».

@@ -6,7 +6,6 @@ planned
 
 ## Pre-Implementation
 
-- [ ] Assumptions A1–A3 of `spec.md` confirmed by the owner; otherwise stop
 - [ ] Story 04-06 on `develop` (it is, c6d74f8); `develop` merged into the story branch
 - [ ] Scout: every reader of `rayon` and `language` (`plan.md`)
 - [ ] Boards Vendeur-ajout and Vendeur-ajout-mobile rewritten (repo and online canvas), shown to the owner in Chrome

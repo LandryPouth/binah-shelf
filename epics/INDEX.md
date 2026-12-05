@@ -48,6 +48,7 @@ the proof-derived state comes from `ai-flow status`.
 - 04-08 · Plus de vérification des fiches livres · planned
 - 04-09 · La fiche livre montre chaque boutique qui l'a · planned
 - 04-10 · Une carte par livre dans la recherche · planned
+- 04-11 · Les changements de vitrine en ligne aussitôt · planned
 
 ### Epic 05 — Stock (`epics/epic-05-stock/`)
 

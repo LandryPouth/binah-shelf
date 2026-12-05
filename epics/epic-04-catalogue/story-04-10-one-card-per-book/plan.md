@@ -22,7 +22,7 @@ Validation focus: each book once across pages and cursors in every sort; counts 
 - **Décidé par le propriétaire le 05/12/2026:** search shows one card per book, « 3 boutiques · dès 2 500 F ».
 - Counts and « dès » follow the active filters. Reason: a reader who filtered « Neuf » must see the new copies' price, not a used one's.
 - The card's photo is the cheapest matching copy's main photo. Reason: the picture and the price shown are the same copy's.
-- The store page and the shelf keep one card per copy. Reason: they are about one shop's copies (A4 to confirm).
+- **A4, décidé par le propriétaire le 05/12/2026:** one card per book in search, live search, home and the book page's « Du même rayon »; an ISBN search shows the book once; the shop page and the shelf stay one card per copy (they are about one shop's copies).
 - The ISBN search's « Autres éditions » split leaves the results; the book page labels each offer's edition (04-09).
 
 ## Test Plan

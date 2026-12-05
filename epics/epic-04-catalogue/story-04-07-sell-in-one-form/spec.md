@@ -14,14 +14,14 @@ A bookshop owner who is not technical puts a book on sale in under a minute: the
   - **02 « Votre exemplaire »**: « Prix » (required, 100–500 000 F whole), « État » (required, the five conditions), « Quantité » (optional, 1 by default, 1–99), « Votre description » (optional, ≤ 500 characters, for every condition; it replaces « Défauts à signaler »), « Votre référence » (optional, unchanged).
   - **03 « Photos »**: 04-03's section. **At least one photo to publish, whatever the condition** (`PHOTO_OPTIONAL_FOR` goes); up to 6.
   - **04 « Remise »**: « à venir », unchanged.
-  - « Publier sur ma vitrine » → `PUBLISHED`, public at once. « Garder en brouillon » stays (see Assumption A2).
+  - « Publier sur ma vitrine » → `PUBLISHED`, public at once. « Garder en brouillon » stays (A2, décidé par le propriétaire le 05/12/2026).
 - **API** — `POST /v1/seller/listings` takes `book: { title, author, publisher?, publishedYear?, isbn?, language?, rayon?, pages? }`, an optional `fromEditionId` (the suggestion tapped), and the copy fields. In one transaction it finds or creates the work and the edition, then the copy. `editionId` is no longer accepted. Which book the copy joins:
   1. a valid ISBN (ISBN-10 or 13 checksum, normalised to 13) that Binah knows → that edition and its work. If the title or author typed differs from that work after `binah_normalise`, the API answers 409 `ISBN_OTHER_BOOK` with that book and writes nothing. The form says « Cet ISBN est celui de « <titre> » de <auteur> » and offers « C'est ce livre », which fills the fields;
   2. `fromEditionId` given, and title, author, publisher, year, ISBN and pages as that edition has them → that edition;
   3. otherwise the oldest work with the same normalised title and the same normalised author, or a new work. Inside it, an edition with the same ISBN, or the same normalised publisher, year and pages (an empty field equals an empty field), or a new edition.
   Every work and edition a shop creates is public with its first published copy: no pending state (`status` written `APPROVED`; story 04-08 removes the column). `proposedByStoreId` records the creating shop and is never shown.
 - **A shop never overwrites a shared book.** Joining an existing work or edition, a value the shop typed only fills a field that is empty there (language, genre, publisher, year, pages). It never replaces a value. The copy's own fields (price, condition, description, photos) are the shop's alone.
-- **Edit** (`/seller/books/[id]`, `PATCH /v1/seller/listings/{id}`): section 01 shows the same « Le livre » fields, for every status (Assumption A3). A change runs the same rules and may move the copy to another work or edition. A work or edition left with no copy at all is deleted in the same transaction. The copy keeps its id, so a reader's shelf keeps it.
+- **Edit** (`/seller/books/[id]`, `PATCH /v1/seller/listings/{id}`): section 01 shows the same « Le livre » fields, for every status (A3, décidé par le propriétaire le 05/12/2026). A change runs the same rules and may move the copy to another work or edition. A work or edition left with no copy at all is deleted in the same transaction. The copy keeps its id, so a reader's shelf keeps it.
 - **Optional genre and language** (migration): `Book.rayon` and `Book.language` become nullable, with no default. The `Book_language_iso` CHECK holds when the value is set. Readers: a book without genre or language shows no tag and no « Du même rayon » rail, is counted under no value of that facet, and is left out by that filter.
 - **Price hint** (04-06) reads the copies of the same **work** and condition, every edition counted. Free-typed editions would otherwise leave each edition alone. The 3-other-shops floor stays.
 - **Removed from the seller side:** the proposal flow of 04-04: `EditionProposal`, `POST /v1/seller/editions`, `PATCH /v1/seller/editions/{id}`, the similar-references check and the `proposalLimit`. References already pending stay as they are until story 04-08.
@@ -55,12 +55,6 @@ A bookshop owner who is not technical puts a book on sale in under a minute: the
 ## UX
 
 Boards `Vendeur-ajout`, `Vendeur-ajout-mobile` (rewritten by this story) and `Vendeur-stock*` for the edit view's place. Copy in `fr.json` under `listingForm` (the `editionProposal` keys go). Suggestions are a listbox under the title field (keyboard: arrows, Enter; on mobile, rows ≥ 44 px). The optional block is a disclosure, not a drawer.
-
-## Assumptions
-
-- Assumption (unconfirmed): A1 — a copy joins an existing book only by a known ISBN, an unchanged tapped suggestion, or the same title **and** author after normalisation (accents, case, spaces). Any other edit of the title or author makes a separate book, so a separate card. Question: is this the matching the owner wants? Recommended: yes. It never merges two different books, and a duplicate is accepted.
-- Assumption (unconfirmed): A2 — « Garder en brouillon » stays next to « Publier sur ma vitrine ». A draft needs no photo and is never public. Question: keep drafts, or keep only « Publier »? Recommended: keep them. They already exist (04-02, 04-06) and are not a review state.
-- Assumption (unconfirmed): A3 — the book fields of a copy stay editable after it is published, and a change can move the copy to another book (04-06 had locked the book once published). Question: may a shop change the book of a published copy? Recommended: yes. The owner said « everything stays editable », and shops correct typos. The copy keeps its id and its readers' shelves.
 
 ## Out of Scope
 

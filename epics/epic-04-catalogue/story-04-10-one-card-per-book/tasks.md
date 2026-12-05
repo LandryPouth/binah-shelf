@@ -6,7 +6,6 @@ planned
 
 ## Pre-Implementation
 
-- [ ] Assumption A4 of `spec.md` confirmed by the owner; otherwise stop
 - [ ] Story 04-09 merged on `develop`, `develop` merged into the story branch; otherwise stop
 - [ ] Boards Recherche*, Main, Accueil-mobile rewritten (repo and online canvas), shown to the owner in Chrome
 

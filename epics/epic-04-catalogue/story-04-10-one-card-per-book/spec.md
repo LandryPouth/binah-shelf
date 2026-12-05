@@ -16,7 +16,7 @@ A customer searching « Ville cruelle » sees the book once — « 3 boutiques �
   - an ISBN search returns the work's one card. Its counts cover every edition's copies, and the « Autres éditions de ce livre » split of 04-01 goes from the results (the book page labels each offer's edition);
   - the 06-02 p95 budget (100 ms on 20 000 books, CI) holds for search and suggest.
 - `GET /v1/search/suggest`: its items are books, the same shape. Authors unchanged.
-- Home (`GET /v1/home`): the arrivals and the example item become book cards of the same shape (each book once, its newest copy dating it). The book page's « Du même rayon » rail (04-09) uses the same card (Assumption A4).
+- Home (`GET /v1/home`): the arrivals and the example item become book cards of the same shape (each book once, its newest copy dating it). The book page's « Du même rayon » rail (04-09) uses the same card (A4, décidé par le propriétaire le 05/12/2026).
 - Web: one card component for a book (`BookCard`): cover or photo, title, author, « 3 boutiques · dès 2 500 F » or « 1 boutique · 2 500 F ». It links to `/books/{slug}` with no `listing`. It is used by the results, the live search dropdown and drawer, the home rails and « Du même rayon ». The header line « <N> livres » counts books.
 - Unchanged (they are one shop's copies by nature): the store page `/stores/[slug]` and the shelf `/shelf` keep `ListingCard`, one per copy, opening `/books/{slug}?listing=<id>`.
 
@@ -42,10 +42,6 @@ A customer searching « Ville cruelle » sees the book once — « 3 boutiques �
 ## UX
 
 Boards listed above, rewritten by this story. The card is the existing result tile's shape with its price line replaced by « N boutiques · dès X F ». It is not a new visual card, per `ui-rules.md`. Copy in `fr.json` with plural rules (`{count, plural, one {# boutique} other {# boutiques}}`). Both widths.
-
-## Assumptions
-
-- Assumption (unconfirmed): A4 — « one card per book » applies to **every** place a customer browses books (search, live search, home rails, the book page's « Du même rayon »), but not to a shop's own page or to the shelf, which stay one card per copy. An ISBN search also shows the book once. Question: is that the scope the owner wants? Recommended: yes. The same book should never appear twice in a list a customer browses, while a shop page and a kept copy name one shop by nature.
 
 ## Out of Scope
 
