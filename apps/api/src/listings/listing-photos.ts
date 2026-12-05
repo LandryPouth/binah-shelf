@@ -1,0 +1,54 @@
+import { HttpStatus } from '@nestjs/common';
+import type { ImageHost } from '../common/images/image-host.js';
+import { ApiError } from '../common/errors/api-error.js';
+import { Prisma } from '../generated/prisma/client.js';
+
+/**
+ * How long a ready upload may wait for its listing (story 04-03): the daily cleanup destroys
+ * the ones never attached after 24 h, so a listing takes them only within 23 h. The hour between
+ * keeps a listing from taking an upload the cleanup is destroying at that moment. It is also far
+ * beyond a signed ticket's life at Cloudinary (one hour): a removed upload's row stays until then.
+ */
+export const UPLOAD_TTL_MS = 24 * 60 * 60 * 1000;
+export const ATTACH_WITHIN_MS = UPLOAD_TTL_MS - 60 * 60 * 1000;
+
+export const photoRequired = () =>
+  new ApiError(HttpStatus.BAD_REQUEST, 'PHOTO_REQUIRED', 'Ajoutez au moins la photo de couverture : un livre d’occasion se vend sur ses photos.');
+const photosUnavailable = () =>
+  new ApiError(HttpStatus.BAD_REQUEST, 'PHOTO_NOT_AVAILABLE', 'Une des photos n’est plus disponible. Retirez-la et envoyez-la de nouveau.');
+
+export type AttachablePhoto = { uploadId: string; url: string };
+
+/**
+ * The photos `uploadIds` in their order, each a ready upload of the shop `storeId`, recent, and on
+ * no listing yet; otherwise 400 `PHOTO_NOT_AVAILABLE` (an unknown upload, another shop's, a
+ * pending one, an attached one: one answer, nothing revealed). Rows are locked (`FOR UPDATE`) for
+ * the transaction: two listings asking the same upload at once are served one after the other,
+ * and the second is refused.
+ */
+export async function attachablePhotos(
+  tx: Prisma.TransactionClient,
+  host: ImageHost,
+  storeId: string,
+  uploadIds: readonly string[],
+  now = new Date(),
+): Promise<AttachablePhoto[]> {
+  if (uploadIds.length === 0) return [];
+  const rows = await tx.$queryRaw<Array<{ id: string; publicId: string; version: bigint | null }>>(Prisma.sql`
+    SELECT u."id", u."publicId", u."version"
+    FROM "PhotoUpload" u
+    WHERE u."id" IN (${Prisma.join(uploadIds.map((id) => Prisma.sql`${id}::uuid`))})
+      AND u."storeId" = ${storeId}::uuid
+      AND u."status" = 'READY'
+      AND u."createdAt" > ${new Date(now.getTime() - ATTACH_WITHIN_MS)}
+    ORDER BY u."id"
+    FOR UPDATE`);
+  if (rows.length !== uploadIds.length) throw photosUnavailable();
+  const attached = await tx.listingPhoto.count({ where: { uploadId: { in: [...uploadIds] } } });
+  if (attached > 0) throw photosUnavailable();
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  return uploadIds.map((id) => {
+    const row = byId.get(id)!;
+    return { uploadId: id, url: host.url(row.publicId, Number(row.version)) };
+  });
+}

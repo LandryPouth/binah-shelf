@@ -1,0 +1,77 @@
+"use client";
+
+import { BookCover } from "@binah/ui/components/book-cover";
+import { focusRing } from "@binah/ui/lib/focus";
+import { cn } from "@binah/ui/lib/utils";
+import { useTranslations } from "next-intl";
+import { type ReactNode, useState } from "react";
+
+/**
+ * The stand of the book page (boards Livre, Livre-mobile): the copy's photo shown large — its main
+ * one first — with « 1/3 » and, on a computer, the row of its photos in order (« Photos de
+ * l'exemplaire », story 04-03) to show another: plain buttons in a labelled fieldset, the shown one `aria-pressed` (a
+ * tablist would promise arrow keys and a tab panel). Without photo, the generated cover. `children`:
+ * what sits on the stand (the phone's heart).
+ */
+export function CopyStand({ title, author, photos, alt, children }: { title: string; author: string; photos: string[]; alt: string; children?: ReactNode }) {
+  const t = useTranslations("book.copyPhotos");
+  const [shown, setShown] = useState(0);
+  const current = photos[Math.min(shown, photos.length - 1)];
+  return (
+    <>
+      <div
+        data-slot="book-stand"
+        className="relative flex aspect-[5/4] items-center justify-center overflow-hidden rounded-tile bg-mist desktop:aspect-[3/4] desktop:rounded-sheet"
+      >
+        {children}
+        <BookCover title={title} author={author} photo={current ? { src: current, alt } : undefined} className="w-[40%] desktop:w-[58%]" />
+        {photos.length > 1 ? (
+          <span data-slot="photo-count" className="absolute right-4 bottom-4 rounded-full px-2.5 py-0.5 text-xs text-paper glass-dark">
+            {t("count", { n: shown + 1, total: photos.length })}
+          </span>
+        ) : null}
+      </div>
+      {photos.length > 1 ? (
+        <fieldset aria-label={t("label")} className="m-0 mt-3.5 hidden min-w-0 gap-2.5 border-0 p-0 desktop:flex">
+          {photos.map((photo, index) => (
+            <button
+              key={photo}
+              type="button"
+              aria-pressed={index === shown}
+              aria-label={t("show", { n: index + 1, total: photos.length })}
+              onClick={() => setShown(index)}
+              className={cn("w-[76px] shrink-0 overflow-hidden rounded-tile", index === shown && "ring-2 ring-ink", focusRing)}
+            >
+              {/* Cloudinary already delivers it optimised (f_auto,q_auto), as BookCover's photo. */}
+              {/* oxlint-disable-next-line nextjs/no-img-element */}
+              <img src={photo} alt="" loading="lazy" referrerPolicy="no-referrer" className="aspect-[3/4] w-full bg-mist object-cover" />
+            </button>
+          ))}
+        </fieldset>
+      ) : null}
+    </>
+  );
+}
+
+/** « L'exemplaire » on a phone (its drawer): the copy's photos in order, the main one first. */
+export function CopyPhotoList({ photos, alt }: { photos: string[]; alt: string }) {
+  const t = useTranslations("book.copyPhotos");
+  if (photos.length === 0) return null;
+  return (
+    <ol aria-label={t("label")} className="mb-4 flex gap-2.5 overflow-x-auto">
+      {photos.map((photo, index) => (
+        <li key={photo} className="w-[96px] shrink-0">
+          {/* Cloudinary already delivers it optimised (f_auto,q_auto), as BookCover's photo. */}
+          {/* oxlint-disable-next-line nextjs/no-img-element */}
+          <img
+            src={photo}
+            alt={`${alt} (${t("count", { n: index + 1, total: photos.length })})`}
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            className="aspect-[3/4] w-full rounded-tile bg-mist object-cover"
+          />
+        </li>
+      ))}
+    </ol>
+  );
+}

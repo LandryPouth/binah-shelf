@@ -27,8 +27,12 @@ function cookieHeader(res: request.Response): string {
 /** A word no other test file uses, so the searches below find only this file's books. */
 const unique = (word: string) => `${word}${randomUUID().replace(/[^a-f]/g, '').slice(0, 6)}`;
 
-/** « Bon état », 2 500 F, quantity 1, published. */
-const COPY = { condition: 'GOOD', priceXaf: 2500, quantity: 1, publish: true };
+/**
+ * « Neuf », 2 500 F, quantity 1, published. A new copy publishes without photo (story 04-03, merged
+ * after 04-04): these tests are about the reference; a used copy's photo rule on a proposal is
+ * pinned in « a used copy of a proposed reference needs its photo ».
+ */
+const COPY = { condition: 'NEW', priceXaf: 2500, quantity: 1, publish: true };
 
 /** Valid ISBNs no seed book has (check digits computed): an ISBN-13 for each test, and an ISBN-10. */
 function isbn13(seed: number): string {
@@ -72,6 +76,7 @@ describe('a seller proposes a missing book: /v1/seller/editions (story 04-04)', 
     const books = await prisma.book.findMany({ where: { slug: { startsWith: PREFIX } }, select: { id: true } });
     const bookIds = [...books.map((b) => b.id), ...proposed.map((e) => e.bookId)];
     await prisma.listing.deleteMany({ where: { OR: [{ storeId: { in: storeIds } }, { bookId: { in: bookIds } }] } });
+    await prisma.photoUpload.deleteMany({ where: { storeId: { in: storeIds } } });
     await prisma.bookEdition.deleteMany({ where: { OR: [{ id: { in: proposed.map((e) => e.id) } }, { bookId: { in: bookIds } }] } });
     await prisma.book.deleteMany({ where: { id: { in: bookIds } } });
     await prisma.store.deleteMany({ where: { id: { in: storeIds } } });
@@ -542,6 +547,36 @@ describe('a seller proposes a missing book: /v1/seller/editions (story 04-04)', 
     // Another book of the author, no title word in common: not suggested, not the desk's duplicate.
     const far = await propose(me.cookie, newBook('Les nuits de Douala', author)).expect(201);
     expect((await prisma.bookEdition.findUniqueOrThrow({ where: { id: far.body.edition.id } })).duplicateOfEditionId).not.toBe(known.editionId);
+  });
+
+  it('a used copy of a proposed reference needs its photo (story 04-03)', async () => {
+    const me = await seller('photo');
+    const used = { ...COPY, condition: 'GOOD' };
+    const word = unique('photo');
+    const refused = await propose(me.cookie, { ...newBook(`Fiche ${word}`, 'Auteur Photo'), copy: used }).expect(400);
+    expect(refused.body.error.code).toBe('PHOTO_REQUIRED');
+    // Nothing written: no reference, no copy.
+    expect(await prisma.bookEdition.count({ where: { proposedByStoreId: me.store.id } })).toBe(0);
+    expect(await prisma.listing.count({ where: { storeId: me.store.id } })).toBe(0);
+    // With a ready upload of the shop: proposed, the copy waits with its photo.
+    const upload = await prisma.photoUpload.create({
+      data: {
+        storeId: me.store.id,
+        publicId: `${process.env.CLOUDINARY_FOLDER}/listings/${randomUUID()}`,
+        status: 'READY',
+        bytes: 1000,
+        format: 'jpg',
+        width: 1500,
+        height: 2000,
+        version: 1796411361n,
+        readyAt: new Date(),
+      },
+    });
+    const res = await propose(me.cookie, { ...newBook(`Fiche ${word}`, 'Auteur Photo'), copy: { ...used, photoUploadIds: [upload.id] } }).expect(201);
+    expect(res.body).toMatchObject({ outcome: 'PROPOSED', listing: { status: 'PUBLISHED', waitingReview: true } });
+    const listing = await prisma.listing.findUniqueOrThrow({ where: { id: res.body.listing.id }, include: { photos: true } });
+    expect(listing.photos.map((p) => p.uploadId)).toEqual([upload.id]);
+    expect(listing.photoUrl).toBe(listing.photos[0]!.url);
   });
 
   it('refuses what a proposal may not carry', async () => {

@@ -9,7 +9,7 @@ import { payout } from "@/lib/seller-listings";
 
 /**
  * « Ce que verront les lecteurs » (boards Vendeur-ajout, Vendeur-ajout-mobile): the copy as a
- * reader will meet it — its generated cover until 04-03 brings photos, the title, the author,
+ * reader will meet it — the main photo (story 04-03) or else its generated cover, the title, the author,
  * the price and the shop — then what the seller receives at the shared rate (rule A1, 10 %,
  * `COMMISSION_RATE_PERCENT` through `commissionXaf`; not the board's « pilote · 5 % »).
  */
@@ -18,11 +18,14 @@ export function ListingPreview({
   condition,
   priceXaf,
   shopName,
+  photoUrl = null,
 }: {
   edition: SellerEdition | null;
   condition: BookCondition | null;
   priceXaf: number | null;
   shopName: string;
+  /** The main photo's local preview, once the seller picked one. */
+  photoUrl?: string | null;
 }) {
   const t = useTranslations("listingForm.preview");
   const tBook = useTranslations("book");
@@ -33,8 +36,15 @@ export function ListingPreview({
       <h2 className="mb-3.5 text-[12px] font-semibold tracking-[0.1em] text-muted uppercase">{t("title")}</h2>
       <div className="flex max-w-[280px] gap-4 wide:block">
         <div className="relative w-[96px] shrink-0 wide:w-full">
-          <BookCover title={title} author={edition?.author ?? ""} className={edition ? "w-full" : "w-full opacity-60"} />
-          <span className="absolute bottom-2 left-2 hidden rounded-full px-2.5 py-0.5 text-xs text-paper glass-dark wide:inline-block">{t("generated")}</span>
+          <BookCover
+            title={title}
+            author={edition?.author ?? ""}
+            photo={photoUrl ? { src: photoUrl, alt: t("photo") } : undefined}
+            className={edition || photoUrl ? "w-full" : "w-full opacity-60"}
+          />
+          <span className="absolute bottom-2 left-2 hidden rounded-full px-2.5 py-0.5 text-xs text-paper glass-dark wide:inline-block">
+            {photoUrl ? t("photo") : t("generated")}
+          </span>
         </div>
         <div className="min-w-0 wide:mt-3">
           <p className={edition ? "truncate font-serif text-lg leading-tight text-ink" : "truncate font-serif text-lg leading-tight text-muted"}>{title}</p>

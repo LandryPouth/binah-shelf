@@ -3,7 +3,8 @@ import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ListingForm } from "@/components/seller/listing-form";
-import { checkProposal, EMPTY_PROPOSAL } from "@/lib/edition-proposals";
+import { checkProposal, EMPTY_PROPOSAL, proposeEdition } from "@/lib/edition-proposals";
+import { EMPTY_COPY } from "@/lib/seller-listings";
 import { renderWithIntl } from "./intl";
 
 const push = vi.fn();
@@ -65,7 +66,8 @@ async function fillOrage(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText("Titre"), "Sous l'orage");
   await user.type(screen.getByLabelText("Auteur"), "Seydou Badian");
   await user.click(screen.getByRole("radio", { name: "Romans" }));
-  await user.click(screen.getByRole("radio", { name: "Bon état" }));
+  // « Neuf »: publishes without photo (story 04-03); a used copy's photo rule is « a used copy waits for its photo ».
+  await user.click(screen.getByRole("radio", { name: "Neuf" }));
   await user.type(screen.getByLabelText(/^Prix/), "2 500");
 }
 
@@ -124,7 +126,7 @@ describe("« Pas dans le catalogue ? » (story 04-04)", () => {
         body: {
           work: { title: "Sous l'orage", author: "Seydou Badian", language: "fr", rayon: "ROMANS" },
           edition: {},
-          copy: { condition: "GOOD", priceXaf: 2500, quantity: 1, publish: true },
+          copy: { condition: "NEW", priceXaf: 2500, quantity: 1, publish: true },
         },
       },
     ]);
@@ -252,7 +254,7 @@ describe("« Pas dans le catalogue ? » (story 04-04)", () => {
     expect(screen.getByRole("heading", { name: "Une autre édition de « Ville cruelle »" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Titre")).toBeNull();
     expect(screen.queryByLabelText("Auteur")).toBeNull();
-    await user.click(screen.getByRole("radio", { name: "Bon état" }));
+    await user.click(screen.getByRole("radio", { name: "Neuf" }));
     await user.type(screen.getByLabelText(/^Prix/), "2 500");
     await user.click(screen.getByRole("button", { name: /Éditeur, année, format/ }));
     await user.type(screen.getByLabelText("Éditeur"), "Clé");
@@ -271,12 +273,40 @@ describe("« Pas dans le catalogue ? » (story 04-04)", () => {
     // Its state instead of « Sélectionné », and no « autre édition » of a work not yet checked.
     expect(screen.getByText("En attente de vérification")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Une autre édition de ce livre" })).toBeNull();
-    await user.click(screen.getByRole("radio", { name: "Bon état" }));
+    await user.click(screen.getByRole("radio", { name: "Neuf" }));
     await user.type(screen.getByLabelText(/^Prix/), "2 500");
     await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
     await waitFor(() => expect(toastSuccess).toHaveBeenCalled());
     expect(toastSuccess.mock.calls[0]![0]).toMatch(/« Sous l'orage » est en attente de vérification/);
     // No « Voir sa page »: its page exists only once approved.
     expect(toastSuccess.mock.calls[0]![1]).toBeUndefined();
+  });
+
+  it("a used copy waits for its photo; its photos go with the proposal (story 04-03)", async () => {
+    api([]);
+    const user = userEvent.setup();
+    renderWithIntl(<ListingForm shopName="Page 237" />);
+    await openProposal(user);
+    await fillOrage(user);
+    await user.click(screen.getByRole("radio", { name: "Bon état" }));
+    await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
+    expect(await screen.findByText("Ajoutez au moins la photo de couverture : un livre d'occasion se vend sur ses photos.")).toBeInTheDocument();
+    expect(proposals()).toEqual([]);
+
+    // The client: the ready photos in order with the copy, and the API's photo refusals.
+    const values = { ...EMPTY_PROPOSAL, title: "T", author: "A", rayon: "ROMANS" as const };
+    const copy = { ...EMPTY_COPY, condition: "GOOD" as const, price: "2500" };
+    let body: { copy?: Record<string, unknown> } = {};
+    const capture = (async (_url: string, init: RequestInit) => {
+      body = JSON.parse(init.body as string);
+      return Response.json(PROPOSED, { status: 201 });
+    }) as unknown as typeof fetch;
+    await proposeEdition(values, null, copy, true, false, capture, ["u1", "u2"]);
+    expect(body.copy).toMatchObject({ condition: "GOOD", photoUploadIds: ["u1", "u2"] });
+    await proposeEdition(values, null, { ...copy, condition: "NEW" }, true, false, capture);
+    expect(body.copy).not.toHaveProperty("photoUploadIds");
+    const refuse = (code: string) => (async () => Response.json({ error: { code } }, { status: 400 })) as unknown as typeof fetch;
+    expect(await proposeEdition(values, null, copy, true, false, refuse("PHOTO_REQUIRED"))).toEqual({ ok: false, copyFields: { photos: "photoMissing" } });
+    expect(await proposeEdition(values, null, copy, true, false, refuse("PHOTO_NOT_AVAILABLE"), ["u1"])).toEqual({ ok: false, copyFields: { photos: "photoGone" } });
   });
 });

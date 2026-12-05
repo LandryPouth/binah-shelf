@@ -4,6 +4,10 @@ import {
   DEFECTS_REQUIRED_FOR,
   DESCRIPTION_MAX,
   LISTING_TEXT_FORBIDDEN,
+  PHOTO_BYTES_MAX,
+  PHOTO_FORMATS,
+  PHOTO_OPTIONAL_FOR,
+  PHOTOS_MAX,
   PRICE_MAX_XAF,
   PRICE_MIN_XAF,
   QUANTITY_MAX,
@@ -14,6 +18,7 @@ import {
 
 type Shared = {
   LISTING_RULES: Record<string, unknown>;
+  PHOTO_RULES: Record<string, unknown>;
   LISTING_TEXT_FORBIDDEN: RegExp;
   charLength: (value: string) => number;
   tidyListingText: (value: string) => string;
@@ -38,6 +43,12 @@ describe('listing rules', () => {
       conditions: Object.values(BookCondition),
       defectsRequiredFor: DEFECTS_REQUIRED_FOR,
     });
+  });
+
+  it('photo rules match the ones the photo section keeps to (story 04-03)', async () => {
+    const { PHOTO_RULES } = await load();
+    expect(PHOTO_RULES).toMatchObject({ max: PHOTOS_MAX, maxBytes: PHOTO_BYTES_MAX, formats: [...PHOTO_FORMATS], optionalFor: PHOTO_OPTIONAL_FOR });
+    expect(PHOTO_BYTES_MAX).toBe(10_485_760);
   });
 
   it('tidy, measure and refuse a text alike', async () => {

@@ -32,7 +32,7 @@ const page: BookPage = {
     priceXaf: 7500,
     condition: "NEW",
     quantity: 3,
-    photoUrl: null,
+    photoUrl: null, photos: [],
   },
   lastCopy: false,
   sameRayon: [],

@@ -26,6 +26,11 @@ export class ListingDto {
     description: "The seller's photo of this copy, under the rules of `SearchItemDto.photoUrl`; null: the web draws a cover",
   })
   photoUrl: string | null;
+  @ApiProperty({
+    type: [String],
+    description: "« L'exemplaire » (story 04-03): the copy's photos in order, the first `photoUrl`, under the same rules; empty: the web draws a cover",
+  })
+  photos: string[];
   @ApiPropertyOptional(EDITION_LABEL) edition?: EditionLabelDto;
 }
 

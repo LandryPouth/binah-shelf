@@ -1,5 +1,5 @@
 import type { BookCondition, SellerEdition, SellerListing } from "@binah/openapi-client";
-import { COMMISSION_RATE_PERCENT, commissionXaf, LISTING_RULES, LISTING_TEXT_FORBIDDEN, charLength, tidyListingText } from "@binah/shared";
+import { COMMISSION_RATE_PERCENT, commissionXaf, LISTING_RULES, LISTING_TEXT_FORBIDDEN, PHOTO_RULES, charLength, tidyListingText } from "@binah/shared";
 import { fetchWithSession } from "./session-client";
 
 /**
@@ -21,7 +21,7 @@ export type CopyValues = {
 
 export const EMPTY_COPY: CopyValues = { condition: null, description: "", price: "", quantity: 1, sellerRef: "" };
 
-export type CopyField = "edition" | "condition" | "description" | "price" | "sellerRef";
+export type CopyField = "edition" | "condition" | "description" | "price" | "sellerRef" | "photos";
 /** Keys of `listingForm.errors` in fr.json. */
 export type CopyError =
   | "editionMissing"
@@ -34,7 +34,13 @@ export type CopyError =
   | "priceLow"
   | "priceHigh"
   | "refLong"
-  | "refHidden";
+  | "refHidden"
+  /** Story 04-03: the photos (section 03). */
+  | "photoMissing"
+  | "photoGone"
+  | "photosBusy"
+  | "photosFailed"
+  | "photosUnavailable";
 export type CopyErrors = Partial<Record<CopyField, CopyError>>;
 
 /** The price typed, read as whole francs: spaces (« 2 500 ») and a trailing « F » allowed; null when it is not a whole number. */
@@ -103,8 +109,34 @@ export type CreateOutcome =
   | { ok: true; listing: SellerListing }
   | { ok: false; signedOut?: true; fields: CopyErrors; form?: "notApproved" | "editionGone" | "rateLimited" | "failed" };
 
-/** « Publier sur ma vitrine » (`publish`) or « Garder en brouillon »: one copy in the caller's shop. */
-export async function createListing(editionId: string, values: CopyValues, publish: boolean, send: typeof fetch = fetch): Promise<CreateOutcome> {
+/**
+ * The photos' rule (story 04-03), checked first: none still on its way, none failed (the seller
+ * sends it again or removes it: never saved without the photo they think is there), and at least
+ * one to publish a used copy (any condition but `NEW`).
+ */
+export function checkPhotos(
+  publish: boolean,
+  condition: BookCondition | null,
+  photos: { ids: string[]; busy: boolean; failed: boolean },
+  available: boolean,
+): CopyError | undefined {
+  if (photos.busy) return "photosBusy";
+  if (photos.failed) return "photosFailed";
+  if (publish && condition && condition !== PHOTO_RULES.optionalFor && photos.ids.length === 0) return available ? "photoMissing" : "photosUnavailable";
+  return undefined;
+}
+
+/**
+ * « Publier sur ma vitrine » (`publish`) or « Garder en brouillon »: one copy in the caller's shop,
+ * with its ready photos in order (`photoUploadIds`, story 04-03).
+ */
+export async function createListing(
+  editionId: string,
+  values: CopyValues,
+  publish: boolean,
+  send: typeof fetch = fetch,
+  photoUploadIds: string[] = [],
+): Promise<CreateOutcome> {
   const fields = checkCopy(editionId, values);
   if (Object.keys(fields).length) return { ok: false, fields };
   const description = tidyListingText(values.description);
@@ -116,6 +148,7 @@ export async function createListing(editionId: string, values: CopyValues, publi
     quantity: clampQuantity(values.quantity),
     ...(description && { description }),
     ...(sellerRef && { sellerRef }),
+    ...(photoUploadIds.length && { photoUploadIds }),
     publish,
   };
   let res: Response;
@@ -134,6 +167,8 @@ export async function createListing(editionId: string, values: CopyValues, publi
   if (res.status === 429) return { ok: false, fields: {}, form: "rateLimited" };
   const error = ((await res.json().catch(() => ({}))) as { error?: { code?: string; details?: unknown } }).error;
   if (res.status === 403) return { ok: false, fields: {}, form: "notApproved" };
+  if (error?.code === "PHOTO_REQUIRED") return { ok: false, fields: { photos: "photoMissing" } };
+  if (error?.code === "PHOTO_NOT_AVAILABLE") return { ok: false, fields: { photos: "photoGone" } };
   if (error?.code === "EDITION_NOT_FOUND") return { ok: false, fields: { edition: "editionMissing" }, form: "editionGone" };
   if (error?.code === "VALIDATION_FAILED") {
     const named = refusedFields(error.details, values);

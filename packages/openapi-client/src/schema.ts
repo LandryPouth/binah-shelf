@@ -704,6 +704,70 @@ export interface paths {
         patch: operations["SellerEditionsController_correct"];
         trace?: never;
     };
+    "/v1/seller/photo-uploads/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PhotoUploadsController_availability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/photo-uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PhotoUploadsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/photo-uploads/{id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PhotoUploadsController_confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/photo-uploads/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["PhotoUploadsController_discard"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/ping": {
         parameters: {
             query?: never;
@@ -1099,6 +1163,8 @@ export interface components {
             quantity: number;
             /** @description The seller's photo of this copy, under the rules of `SearchItemDto.photoUrl`; null: the web draws a cover */
             photoUrl: string | null;
+            /** @description « L'exemplaire » (story 04-03): the copy's photos in order, the first `photoUrl`, under the same rules; empty: the web draws a cover */
+            photos: string[];
             /** @description Only when the work has more than one edition: this copy's edition, to label it */
             edition?: components["schemas"]["EditionLabelDto"];
         };
@@ -1844,6 +1910,8 @@ export interface components {
              * @example RAYON-B3
              */
             sellerRef?: string;
+            /** @description The copy's photos in order, the first the main one (story 04-03): ready uploads of the caller's shop (`POST /v1/seller/photo-uploads`), on no other listing. At least one to publish, unless the condition is NEW */
+            photoUploadIds?: string[];
             /** @description true: PUBLISHED now (public at once, or « En attente de vérification » on a reference not yet approved); false: DRAFT (« Garder en brouillon ») */
             publish: boolean;
             /**
@@ -1882,6 +1950,8 @@ export interface components {
             createdAt: string;
             /** @description The work, for the link to its page */
             book: components["schemas"]["SellerListingBookDto"];
+            /** @description Its photos’ delivery URLs in order, the first the main one (story 04-03) */
+            photos: string[];
         };
         ListingShopDto: {
             /** @example page-237 */
@@ -1997,6 +2067,78 @@ export interface components {
             pages?: number | null;
             /** @description « Ce n'est pas celui-ci »: a new title or author is close to references the seller saw; save anyway */
             notADuplicate?: boolean;
+        };
+        PhotoUploadsAvailabilityDto: {
+            available: boolean;
+            /**
+             * @description Bytes, as Cloudinary stores the photo
+             * @example 10485760
+             */
+            maxBytes: number;
+            /**
+             * @example [
+             *       "jpg",
+             *       "jpeg",
+             *       "png",
+             *       "webp",
+             *       "heic"
+             *     ]
+             */
+            formats: string[];
+        };
+        PhotoUploadTicketDto: {
+            /**
+             * Format: uuid
+             * @description The upload, for `confirm` (and the listing’s `photoUploadIds`)
+             */
+            id: string;
+            /** @example https://api.cloudinary.com/v1_1/demo/image/upload */
+            uploadUrl: string;
+            /** @example demo */
+            cloudName: string;
+            /** @description Cloudinary’s public API key (`api_key`) */
+            apiKey: string;
+            /**
+             * @description Unix seconds, signed; Cloudinary accepts it for one hour
+             * @example 1796411361
+             */
+            timestamp: number;
+            /** @description `upload_preset` */
+            uploadPreset: string;
+            /**
+             * @description `asset_folder`
+             * @example binah-shelf/listings
+             */
+            assetFolder: string;
+            /**
+             * Format: uuid
+             * @description `public_id`, chosen by the API
+             */
+            publicId: string;
+            /** @description `signature` */
+            signature: string;
+        };
+        ConfirmPhotoUploadDto: {
+            /**
+             * @description Cloudinary’s `version`
+             * @example 1796411361
+             */
+            version: number;
+            /**
+             * @description Cloudinary’s `signature` of the answer (hex)
+             * @example 912d90b6fe28aa6820cf928bc440a65a0f36e002
+             */
+            signature: string;
+        };
+        PhotoUploadDto: {
+            /** Format: uuid */
+            id: string;
+            /** @description Its delivery URL (built by the API) */
+            url: string;
+            /** @example 1500 */
+            width: number;
+            /** @example 2000 */
+            height: number;
         };
         ApplicantDto: {
             /** @example Aïcha Bello */
@@ -4422,7 +4564,7 @@ export interface operations {
                     "application/json": components["schemas"]["SellerListingDto"];
                 };
             };
-            /** @description VALIDATION_FAILED, `details` naming each field: price 100–500 000 whole, quantity 1–99, defects required for ACCEPTABLE and ≤ 500 characters, reference ≤ 40, no hidden character; an unknown field (`storeId`, `status`…) */
+            /** @description VALIDATION_FAILED, `details` naming each field: price 100–500 000 whole, quantity 1–99, defects required for ACCEPTABLE and ≤ 500 characters, reference ≤ 40, no hidden character, `photoUploadIds` at most 6 distinct uuids; an unknown field (`storeId`, `status`…). PHOTO_REQUIRED: a used copy (not NEW) published without a photo. PHOTO_NOT_AVAILABLE: a photo unknown, another shop’s, not ready, removed, older than 23 h or on a listing already */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -4695,6 +4837,236 @@ export interface operations {
             };
             /** @description NOT_PENDING: already approved or refused (or the work of « une autre édition », approved); ISBN_EXISTS; ISBN_UNDER_REVIEW; SIMILAR_EXISTS: a new title or author is close to `details.suggestions` (send again with `notADuplicate: true`); REFERENCE_SHARED: another shop has a copy of it, so its ISBN, title, author and format no longer change */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    PhotoUploadsController_availability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Whether the form can offer photos */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhotoUploadsAvailabilityDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN (not a seller) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    PhotoUploadsController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A pending upload and the parameters the API signed */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhotoUploadTicketDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description TOO_MANY_UPLOADS: per shop, 60 an hour, 150 a day, or 30 on no listing (removed ones included, until the daily cleanup) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description IMAGES_NOT_CONFIGURED: photos are not configured on this API */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    PhotoUploadsController_confirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmPhotoUploadDto"];
+            };
+        };
+        responses: {
+            /** @description Ready: verified, then checked with Cloudinary’s own report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhotoUploadDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED; UPLOAD_NOT_VERIFIED (the answer’s signature, public id, version or folder, or a side over 2000 px: not sent through the preset); PHOTO_TOO_LARGE (over 10 MB); PHOTO_FORMAT_REFUSED (not JPEG, PNG, WebP or HEIC). A refused upload is removed and its asset destroyed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UPLOAD_NOT_FOUND: unknown, removed or refused, or not the caller’s shop’s */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description IMAGES_NOT_CONFIGURED: photos are not configured on this API; IMAGES_UNAVAILABLE: Cloudinary did not answer */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    PhotoUploadsController_discard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed from the form: the asset destroyed (or left for the daily cleanup) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UPLOAD_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description PHOTO_ATTACHED: on a listing already */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description IMAGES_NOT_CONFIGURED: photos are not configured on this API */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

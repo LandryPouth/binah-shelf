@@ -69,6 +69,7 @@ describe('a seller lists a copy: /v1/seller/listings, /v1/seller/editions (story
     const books = await prisma.book.findMany({ where: { slug: { startsWith: PREFIX } }, select: { id: true } });
     const bookIds = books.map((b) => b.id);
     await prisma.listing.deleteMany({ where: { OR: [{ storeId: { in: storeIds } }, { bookId: { in: bookIds } }] } });
+    await prisma.photoUpload.deleteMany({ where: { storeId: { in: storeIds } } });
     await prisma.store.deleteMany({ where: { id: { in: storeIds } } });
     await prisma.book.deleteMany({ where: { id: { in: bookIds } } });
     const users = await prisma.user.findMany({ where: { email: { startsWith: PREFIX, endsWith: '@example.com' } }, select: { id: true } });
@@ -111,10 +112,31 @@ describe('a seller lists a copy: /v1/seller/listings, /v1/seller/editions (story
 
   const listingsOf = (storeId: string) => prisma.listing.findMany({ where: { storeId } });
 
+  /**
+   * `body` with a ready photo of the shop `storeId` (story 04-03: a used copy is published with
+   * at least one). The upload row stands for one the photo routes confirmed (listing-photos.e2e-spec.ts).
+   */
+  async function withPhoto(storeId: string, body: Record<string, unknown>) {
+    const upload = await prisma.photoUpload.create({
+      data: {
+        storeId,
+        publicId: `${process.env.CLOUDINARY_FOLDER}/listings/${randomUUID()}`,
+        status: 'READY',
+        bytes: 1000,
+        format: 'jpg',
+        width: 1500,
+        height: 2000,
+        version: 1796411361n,
+        readyAt: new Date(),
+      },
+    });
+    return { ...body, photoUploadIds: [upload.id] };
+  }
+
   it('a published copy is found by readers', async () => {
     const me = await seller('publie');
     const book = await work('publie', 'Zephyrine Publiee');
-    const res = await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book.editionId, { sellerRef: 'RAYON-B3' })).expect(201);
+    const res = await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(await withPhoto(me.store.id, copy(book.editionId, { sellerRef: 'RAYON-B3' }))).expect(201);
     expect(res.body).toMatchObject({
       status: 'PUBLISHED',
       condition: 'GOOD',
@@ -197,7 +219,7 @@ describe('a seller lists a copy: /v1/seller/listings, /v1/seller/editions (story
 
     // A shop that loses its approval: its seller is refused from the next request.
     const me = await seller('revoquee');
-    await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book.editionId)).expect(201);
+    await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(await withPhoto(me.store.id, copy(book.editionId))).expect(201);
     await prisma.store.update({ where: { id: me.store.id }, data: { status: 'REFUSED' } });
     await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book.editionId)).expect(403);
     expect(await prisma.listing.count({ where: { bookId: book.id } })).toBe(1);
@@ -294,7 +316,8 @@ describe('a seller lists a copy: /v1/seller/listings, /v1/seller/editions (story
       { sellerRef: 'R'.repeat(40), description: '' },
       { sellerRef: '   ' },
     ];
-    for (const change of accepted) await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book.editionId, change)).expect(201);
+    for (const change of accepted)
+      await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(await withPhoto(me.store.id, copy(book.editionId, change))).expect(201);
     const rows = await prisma.listing.findMany({ where: { storeId: me.store.id }, orderBy: { createdAt: 'asc' } });
     expect(rows.map((r) => [r.priceXaf, r.quantity, r.condition])).toEqual([
       [100, 99, 'GOOD'],
@@ -331,7 +354,7 @@ describe('a seller lists a copy: /v1/seller/listings, /v1/seller/editions (story
       expect(res.body.error.code).toBe('VALIDATION_FAILED');
     }
     expect(await prisma.listing.count({ where: { bookId: book.id } })).toBe(0);
-    await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book.editionId)).expect(201);
+    await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(await withPhoto(me.store.id, copy(book.editionId))).expect(201);
     expect(await listingsOf(me.store.id)).toHaveLength(1);
     expect(await listingsOf(other.store.id)).toHaveLength(0);
   });
@@ -361,7 +384,7 @@ describe('a seller lists a copy: /v1/seller/listings, /v1/seller/editions (story
     expect(byIsbn.body.items[0].id).toBe(book.editionId);
 
     // A copy of the second edition published: still both, nothing of a shop in the answer.
-    await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(second.id)).expect(201);
+    await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(await withPhoto(me.store.id, copy(second.id))).expect(201);
     const after = await http().get('/v1/seller/editions').query({ q: title }).set('Cookie', me.cookie).expect(200);
     expect(after.body.items).toHaveLength(2);
     expect(JSON.stringify(after.body)).not.toMatch(/store|price|listing/i);

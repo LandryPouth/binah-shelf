@@ -125,7 +125,9 @@ describe('the guichet’s book references: /v1/admin/book-references (story 04-0
    * story 04-04 does; `copies` more published copies of it are listed after. Answers the edition id.
    */
   async function proposal(shop: Shop, opts: { title?: string; author?: string; isbn?: string; workId?: string; copies?: number; photoUrl?: string } = {}) {
-    const copy = { condition: 'GOOD', priceXaf: 2500, quantity: 1, publish: true };
+    // « Neuf »: a new copy publishes without a photo (story 04-03, merged after this story was written);
+    // the copies' photos riding along a decision are pinned by « photos follow their copy ».
+    const copy = { condition: 'NEW', priceXaf: 2500, quantity: 1, publish: true };
     const body = opts.workId
       ? { workId: opts.workId, edition: { isbn: opts.isbn }, copy }
       : { work: { title: opts.title ?? `Proposé ${unique('p')}`, author: opts.author ?? 'Auteur Proposé', language: 'fr', rayon: 'ROMANS' }, edition: { isbn: opts.isbn }, copy, notADuplicate: true };
@@ -283,7 +285,7 @@ describe('the guichet’s book references: /v1/admin/book-references (story 04-0
     const attached = await http()
       .post('/v1/seller/editions')
       .set('Cookie', other.cookie)
-      .send({ work: { title: `Autre ${unique('o')}`, author: 'X', language: 'fr', rayon: 'ROMANS' }, edition: { isbn }, copy: { condition: 'GOOD', priceXaf: 2000, quantity: 1, publish: true } })
+      .send({ work: { title: `Autre ${unique('o')}`, author: 'X', language: 'fr', rayon: 'ROMANS' }, edition: { isbn }, copy: { condition: 'NEW', priceXaf: 2000, quantity: 1, publish: true } })
       .expect(201);
     expect(attached.body.outcome).toBe('ISBN_UNDER_REVIEW');
 
@@ -313,7 +315,7 @@ describe('the guichet’s book references: /v1/admin/book-references (story 04-0
     const again = await http()
       .post('/v1/seller/editions')
       .set('Cookie', other.cookie)
-      .send({ work: { title: `Le vrai ${unique('v')}`, author: 'Y', language: 'fr', rayon: 'ROMANS' }, edition: { isbn }, copy: { condition: 'GOOD', priceXaf: 2000, quantity: 1, publish: true }, notADuplicate: true })
+      .send({ work: { title: `Le vrai ${unique('v')}`, author: 'Y', language: 'fr', rayon: 'ROMANS' }, edition: { isbn }, copy: { condition: 'NEW', priceXaf: 2000, quantity: 1, publish: true }, notADuplicate: true })
       .expect(201);
     expect(again.body).toMatchObject({ outcome: 'PROPOSED', edition: { isbn, status: 'PENDING_REVIEW' } });
   });
@@ -450,7 +452,7 @@ describe('the guichet’s book references: /v1/admin/book-references (story 04-0
       work: { title: `Picker ${word} bis`, status: 'PENDING_REVIEW', language: 'fr', rayon: 'ROMANS' },
       edition: { status: 'PENDING_REVIEW', isbn: null },
       shop: { name: shop.store.name },
-      copies: [{ condition: 'GOOD', priceXaf: 2500, status: 'PUBLISHED', photoUrl: SEED_PHOTO, shopName: shop.store.name }],
+      copies: [{ condition: 'NEW', priceXaf: 2500, status: 'PUBLISHED', photoUrl: SEED_PHOTO, shopName: shop.store.name }],
       duplicate: { score: 88, editionId: approved.editionId, workId: approved.id, title: `Picker ${word}`, status: 'APPROVED' },
       history: [],
       ownedByYou: false,

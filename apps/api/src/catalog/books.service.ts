@@ -6,7 +6,7 @@ import { chosenCopy, whatThePageMayShow } from './book-page.js';
 import { type BookPageDto, SAME_RAYON_MAX } from './book-page.dto.js';
 import type { EditionLabelDto } from './edition-label.dto.js';
 import { COPIES_WITH_BOOKS, type CopyRow, HOME_MAX_AGE_S, HOME_STATEMENT_TIMEOUT_MS, toItem } from './home.service.js';
-import { type BookCopy, bookCopies } from './in-stock-copies.js';
+import { type BookCopy, type CopyPhoto, bookCopies, copyPhotos } from './in-stock-copies.js';
 import type { SearchItemDto } from './search.dto.js';
 import { allowedPhotoUrl, stoppedByTimeout } from './search.service.js';
 
@@ -106,6 +106,7 @@ export class BooksService {
       return { ...work, ...reference(editions.length === 1 ? editions[0] : undefined), listing: null, lastCopy: false, sameRayon };
     const label = labeller(editions);
     const { otherCopies, sameShopCopy, ...rule } = whatThePageMayShow(copy, copies);
+    const photos = await this.photos(copy.id, copy.photoUrl);
     return {
       ...work,
       ...reference(editions.find((e) => e.id === copy.editionId)),
@@ -116,6 +117,7 @@ export class BooksService {
         condition: copy.condition,
         quantity: copy.quantity,
         photoUrl: allowedPhotoUrl(copy.photoUrl),
+        photos,
         ...label(copy.editionId),
       },
       ...rule,
@@ -142,6 +144,16 @@ export class BooksService {
         : {}),
       sameRayon,
     };
+  }
+
+  /**
+   * « L'exemplaire »: the copy's photos in order (story 04-03), each one a reader may see
+   * (`allowedPhotoUrl`). A copy listed before photos had places (the seed) shows its one photo.
+   */
+  private async photos(listingId: string, photoUrl: string | null): Promise<string[]> {
+    const rows = await this.prisma.$queryRaw<CopyPhoto[]>(copyPhotos(listingId));
+    const urls = rows.length ? rows.map((row) => row.url) : photoUrl ? [photoUrl] : [];
+    return urls.map((url) => allowedPhotoUrl(url)).filter((url): url is string => url !== null);
   }
 
   /** Every copy of the book, in stock or not, as the P5 rule and the page read it. */

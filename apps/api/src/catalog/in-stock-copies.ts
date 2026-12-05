@@ -248,3 +248,18 @@ export function bookCopies(bookId: string): Prisma.Sql {
     JOIN "Store" s ON s."id" = l."storeId" AND ${approvedShop()}
     WHERE l."bookId" = ${bookId}::uuid AND ${PUBLISHED}`;
 }
+
+/** A copy's photo, as `copyPhotos` reads it. */
+export type CopyPhoto = { url: string };
+
+/**
+ * The photos of the copy `listingId` in their order (story 04-03), the first its main one
+ * (`Listing.photoUrl`). For the book page's « L'exemplaire », once `bookCopies` chose the copy
+ * shown (so only a published copy of an approved shop). The value is a bound parameter.
+ */
+export function copyPhotos(listingId: string): Prisma.Sql {
+  return Prisma.sql`
+    SELECT p."url" FROM "ListingPhoto" p
+    WHERE p."listingId" = ${listingId}::uuid
+    ORDER BY p."position"`;
+}
