@@ -27,7 +27,7 @@ s1
 - s1 is the walking skeleton: the stepper and panel on 04-06's rows → `inventory` API → conditional update and movement in one transaction → the reader search.
 - s2 (holds) and s3 (history) run in parallel after s1. s2 owns `StockReservation`, `reservedQuantity`, the seam change in `catalog/in-stock-copies.ts` and the « Réservé » column. s3 owns the history routes and the history drawer and side panel (`apps/web/components/seller/stock-history*.tsx`). Shared files: `apps/api/src/inventory/inventory.module.ts` (one provider line each), `fr.json` (keys `stockHolds`, `stockHistory`), the generated OpenAPI files. s3 shows hold lines once s2 has landed: whichever lands second adds the labels it lacks.
 - s4 needs s2's `reservedQuantity` (the « Réservés » chip, « stock bas » on available stock). s5 needs s4's threshold (blue badge).
-- Migrations: s1, s2, s4. Never edit a landed migration folder. Each migration's timestamp comes after 04-05's `20261205100000_refused_isbn` and any 04-06 migration.
+- Migrations: s1, s2, s4. Never edit a landed migration folder. Each migration's timestamp comes after 04-05's `20261205100000_refused_isbn`, any 04-06 migration, and the migrations of 04-07 and 04-08 that have landed (planned 05/12/2026; they may run in parallel with this epic: pick the timestamp when the story starts, after every landed one).
 
 ## Boundaries
 
@@ -52,7 +52,7 @@ approved by: Landry Pouth (05/12/2026)
 - Default execution mode: `STRICT` for s1 and s2 (a new module, a migration on the table every reader path uses, concurrency on stock). s3 and s4 are `STANDARD`; s5 is `QUICK`.
 - Scout pre-step: story 05-02 only (every reader of `quantity`: `rg -n "quantity" apps/api/src apps/web --glob '!**/generated/**'`).
 - Patterns in the repo:
-  - the catalogue seam and its public-copy rule: `IN_STOCK` in `apps/api/src/catalog/in-stock-copies.ts`, `ShopStockReader` (`catalog/shop-stock.service.ts`), `catalog/book-page.ts` (« Dernier exemplaire », counts);
+  - the catalogue seam and its public-copy rule: `IN_STOCK` in `apps/api/src/catalog/in-stock-copies.ts`, `ShopStockReader` (`catalog/shop-stock.service.ts`), `catalog/book-page.ts` (« Dernier exemplaire », counts; reshaped by story 04-09 on 05/12/2026 into one row per in-stock offer, read it as it is when 05-02 starts). `in-stock-copies.ts` also loses its reference-status condition in story 04-08: whichever lands second merges `develop` first;
   - shop gate read `FOR SHARE` in the write's transaction: `ownApprovedShop` (`shops/public`), as `seller-listings.service.ts` uses it; `retriedOnce` there for unique-index races;
   - jobs: `@Cron` in `listings/photo-cleanup.service.ts`, `identity/session-cleanup.service.ts`; operator scripts: `apps/api/src/identity/scripts/grant-role.ts` (`admin:grant`);
   - rules shared web/API, held equal by a spec: `packages/shared/src/listings.ts` ↔ `apps/api/src/listings/listing-rules.ts` (`listing-rules.spec.ts`);
@@ -85,6 +85,10 @@ Asked by the coordinator in one round of 8; each answer is the recommended optio
 6. Q6 — low stock at ≤ 1 by default, per book 0–99 (0 = no alert); alerts in the app only: chip, row note, storefront sentence (05-04).
 7. Q7 — the quantity ceiling becomes 999, at creation and in the database CHECK, in 05-01's migration.
 8. Q8 — holds appear in the history as lines (« réservé », « libéré », « vendu ») that do not change the on-hand quantity shown. Movements are kept forever; the author of a deleted account reads « compte supprimé » (05-02, 05-03).
+
+## Decisions / notes — after epic 04's simplification (05/12/2026)
+
+- The owner's decision of 05/12/2026 (epic 04 index, « Decisions (05/12/2026) ») changes nothing in this epic's scope. It only touches the lines updated on that date: 05-02 (the public-copy rule has no reference status after 04-08; the book page lists every offer after 04-09), 05-03 (no admin correction of a book, a shop edits its copy's book in 04-07), and the migration timestamps and seam notes above. No story here refers to the desk for book sheets or to refused sheets beyond those lines.
 
 ## Readiness
 

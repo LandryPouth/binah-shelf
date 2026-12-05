@@ -1,0 +1,65 @@
+# Plan — Story 04-08
+
+## Implementation Context
+
+Likely files:
+- `apps/api/prisma/schema.prisma`, migration `<timestamp>_no_reference_moderation` (after 04-07's), `apps/api/prisma/rollbacks/<same>.down.sql`, `apps/api/prisma/seed.ts`;
+- `apps/api/test/migrations/no-reference-moderation.e2e-spec.ts` (new, on the model of `book-editions.e2e-spec.ts`: rows written before the migration, read after);
+- API removals and simplifications: `apps/api/src/admin/{admin.module,book-references.controller,book-reference-review.service,book-references.dto,reference-decision-mail}.ts`, `apps/api/src/catalog/{desk-references,edition-review,similar-references,in-stock-copies,seller-editions.service,seller-editions.dto,catalog.module}.ts`, `catalog/public/index.ts`, `apps/api/src/listings/{listing-status,listing-moves,my-listings.service,seller-listings.dto,seller-listings.service,photo-uploads.service,photo-uploads.controller}.ts`, `listings/public/index.ts`, `apps/api/src/common/mail/templates.ts` (reference emails), `apps/api/src/roles-coverage.spec.ts`;
+- `.dependency-cruiser.cjs` (the `admin` → `catalog/public`, `listings/public` allowance);
+- tests deleted with their feature (`trash`): `apps/api/test/book-reference-review.e2e-spec.ts`, `apps/web/__tests__/admin-catalog.test.tsx`. Updated: `my-books.e2e-spec.ts`, `seller-listings.e2e-spec.ts`, `listing-photos.e2e-spec.ts`, `listing-status.spec.ts`, `apps/web/__tests__/{my-books,admin-desk}.test.tsx`;
+- web: `apps/web/components/admin/{desk,desk-row,admin-nav-links,reference-row,reference-detail,merge-picker}.tsx`, `apps/web/components/seller/{my-books,book-row,refused-row-actions,listing-editor}.tsx`, `apps/web/lib/{my-books,admin-references}.ts`, `messages/fr.json` (`adminCatalog`, `myBooks` statuses);
+- generated: `apps/api/openapi.json`, `packages/openapi-client/src/schema.ts` (`pnpm run generate:api`);
+- docs: `docs/roadmap.md`, `docs/design/README.md`, `docs/design/maquette/Admin-guichet*.dc.html`, epic 04 `index.md` Boundaries.
+
+Search anchors: `ReferenceStatus`, `PENDING_REVIEW`, `REFUSED`, `refusedIsbn`, `reviewNote`, `duplicateOf`, `APPROVED_REFERENCE`, `visibleToShop`, `waitingReview`, `WAITING_REVIEW`, `referenceRefused`, `REFERENCE_`, `adminCatalog`, `Fiches livres`.
+
+Execution mode: `STRICT`. A destructive migration of the catalogue (rows deleted, columns dropped) and an admin surface removed. Scout pre-step: `no` (the anchors above are the scout).
+
+Avoid: 03-04's shop decisions, `shops/**`, `AuditEntry` rows (history stays); 04-07's resolution rules.
+
+Validation focus: the migration on a realistic before-state (pending, refused with and without copies, ISBN given back or taken); the public-copy rule simplified in one place (`in-stock-copies.ts`) with the search p95 budget still held; no dead export left (`lint:deps`, typecheck); rollback.
+
+## Security Questions (for the STRICT review)
+
+- After `APPROVED_REFERENCE` goes, is every copy that becomes public a `PUBLISHED`, in-stock copy of an approved shop? Test a draft and a withdrawn copy of a formerly pending edition: they stay hidden.
+- Does any admin route or response still return proposer data (shop email) that was only there for the desk? Remove it with the routes.
+- Do `roles-coverage.spec.ts` and the route list stay consistent once the routes are deleted?
+
+## Decisions
+
+- **Décidé par le propriétaire le 05/12/2026:** no review of book sheets; the desk for book sheets is removed entirely; shop applications stay approved by the owner.
+- **Pending → public, refused → ordinary or gone** (planner, asked to choose by the coordinator on 05/12/2026). A pending sheet was waiting only for the review that no longer exists, so its copies go online. A refused sheet with no copy is deleted, because it would only pollute the sellers' suggestions. One with copies is kept as an ordinary book, because those copies are the shop's drafts and the shop decides whether to publish them. The refusal reason is dropped with the column: the shop no longer needs it, and the audit log keeps it.
+- `proposedByStoreId` kept (04-07), the rest of the moderation columns dropped. A column nobody writes or reads only costs.
+- The audit lines of past decisions are not deleted. The journal is append-only.
+
+## Test Plan
+
+- TDD the migration test first (before-state rows, after-state reads), then e2e criteria 5–8, Vitest for « Mes livres » and the desk, rollback run on the test database, `cdt` at 390 and 1440 px as an admin and as a seller.
+
+## Acceptance Traceability
+
+| # | Criterion | Proof |
+|---|---|---|
+| 1 | pending → public | `apps/api/test/migrations/no-reference-moderation.e2e-spec.ts::a pending edition's published copy is public` |
+| 2 | refused without copy deleted | `apps/api/test/migrations/no-reference-moderation.e2e-spec.ts::a refused edition without copy is deleted with its empty work` |
+| 3 | refused with copy kept, ISBN back | `apps/api/test/migrations/no-reference-moderation.e2e-spec.ts::a refused edition with a draft keeps it and gets its ISBN back` |
+| 4 | ISBN taken | `apps/api/test/migrations/no-reference-moderation.e2e-spec.ts::an ISBN taken since stays with its holder` |
+| 5 | desk without « Fiches livres » | `apps/web/__tests__/admin-desk.test.tsx::no book sheet chip`; `apps/api/test/conventions.e2e-spec.ts` or a route test: `GET /v1/admin/book-references` 404; `cdt` |
+| 6 | « Mes livres » statuses | `apps/web/__tests__/my-books.test.tsx`; `apps/api/src/listings/listing-status.spec.ts` |
+| 7 | every reference visible to sellers | `apps/api/test/seller-listings.e2e-spec.ts::another shop's new book is a suggestion` |
+| 8 | shop review unchanged | `apps/api/test/shop-review.e2e-spec.ts` (unchanged, green) |
+| 9 | rollback | rollback then `prisma migrate deploy` on the test database, recorded in `## Result` |
+
+## Commands
+
+```bash
+pnpm run typecheck
+pnpm run lint
+pnpm run lint:deps
+pnpm run test
+```
+
+## Rollback
+
+Revert the merge and run `apps/api/prisma/rollbacks/<timestamp>_no_reference_moderation.down.sql` (columns back, every row `APPROVED`, migration row deleted). It is lossy: refusal reasons, pending states and deleted refused rows are not restored. Restore them from a dump taken before the migration if ever needed (no production database exists before epic 12).

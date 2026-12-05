@@ -38,7 +38,7 @@ A bookseller who finds a quantity they did not expect sees what happened, when a
 
 ## Edge Cases
 
-- A book renamed after a movement (edition corrected by the admin, 04-05): the line shows the current title. The movement stores the listing, not a copy of the title.
+- A book renamed after a movement (since 05/12/2026 there is no admin correction: the shop edits its copy's book fields, which may move the copy to another book, story 04-07): the line shows the current title. The movement stores the listing, not a copy of the title.
 - A deleted never-published draft: its lines are gone (05-01's cascade). A shop history never points at a missing book.
 - Two movements in the same millisecond: the cursor orders by `(createdAt, id)`, so no line is skipped or repeated.
 - Hold lines exist only once 05-02 has landed. This story renders every type of the enum, and its tests insert hold lines directly.
