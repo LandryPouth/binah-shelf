@@ -81,7 +81,7 @@ describe("the WhatsApp code step (boards Code-whatsapp*)", () => {
     const field = codeField();
     expect(field).toHaveAttribute("inputmode", "numeric");
     expect(field).toHaveAttribute("autocomplete", "one-time-code");
-    expect(field).toHaveFocus();
+    await waitFor(() => expect(field).toHaveFocus());
   });
 
   it("a foreign or short number is refused before any request", async () => {

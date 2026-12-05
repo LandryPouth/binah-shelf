@@ -49,5 +49,7 @@ export default defineConfig({
     // Real database and scrypt hashing: 5 s is too short when two stories run their
     // suites at once (02-02 beside 06-01 on 29/11, load ~24). Assertions are unchanged.
     testTimeout: 20_000,
+    // Hooks seed and clean the 20 000-book p95 corpus: 10 s ran out on a slow CI runner (05/12).
+    hookTimeout: 60_000,
   },
 });

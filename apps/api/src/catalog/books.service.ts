@@ -67,7 +67,7 @@ export class BooksService {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
-   * The book page of `slug`, or null when the book is unknown: the copy `listingId` when it
+   * The book page of `slug`, or null when the book is unknown or not approved (story 04-04): the copy `listingId` when it
    * is one of the book's, else the default one (`chosenCopy`), and only what rule P5 lets the
    * page say of other shops (`whatThePageMayShow`). The copies are read through the catalog's
    * seam (`bookCopies`), approved shops only (story 03-01): a book whose copies are all in
@@ -79,8 +79,9 @@ export class BooksService {
    * none when it has several), and each copy is labelled with its edition when there are several.
    */
   async findBookPage(slug: string, listingId: string | undefined): Promise<BookPageDto | null> {
-    const book = await this.prisma.book.findUnique({
-      where: { slug },
+    // A work a seller proposed is no reader's until approved (story 04-04): a pending or refused one is unknown here.
+    const book = await this.prisma.book.findFirst({
+      where: { slug, status: 'APPROVED' },
       select: {
         id: true,
         slug: true,
@@ -90,6 +91,8 @@ export class BooksService {
         language: true,
         summary: true,
         editions: {
+          // Only approved editions: a pending « autre édition » says nothing on the page (story 04-04).
+          where: { status: 'APPROVED' },
           select: { id: true, isbn: true, publisher: true, publishedYear: true, format: true, pages: true },
           orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
         },

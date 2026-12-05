@@ -681,11 +681,27 @@ export interface paths {
         };
         get: operations["SellerEditionsController_find"];
         put?: never;
-        post?: never;
+        post: operations["SellerEditionsController_propose"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/editions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["SellerEditionsController_correct"];
         trace?: never;
     };
     "/v1/seller/photo-uploads/availability": {
@@ -1761,11 +1777,6 @@ export interface components {
             items: components["schemas"]["StoreChangeRequestDto"][];
         };
         CreateListingDto: {
-            /**
-             * Format: uuid
-             * @description The edition this copy is (`GET /v1/seller/editions`)
-             */
-            editionId: string;
             condition: components["schemas"]["BookCondition"];
             /**
              * @description Whole francs CFA
@@ -1789,8 +1800,13 @@ export interface components {
             sellerRef?: string;
             /** @description The copy's photos in order, the first the main one (story 04-03): ready uploads of the caller's shop (`POST /v1/seller/photo-uploads`), on no other listing. At least one to publish, unless the condition is NEW */
             photoUploadIds?: string[];
-            /** @description true: PUBLISHED now; false: DRAFT (« Garder en brouillon ») */
+            /** @description true: PUBLISHED now (public at once, or « En attente de vérification » on a reference not yet approved); false: DRAFT (« Garder en brouillon ») */
             publish: boolean;
+            /**
+             * Format: uuid
+             * @description The edition this copy is (`GET /v1/seller/editions`): approved, or proposed by the caller's shop
+             */
+            editionId: string;
         };
         /** @enum {string} */
         ListingStatus: "DRAFT" | "PUBLISHED" | "WITHDRAWN";
@@ -1801,6 +1817,8 @@ export interface components {
             title: string;
         };
         SellerListingDto: {
+            /** @description PUBLISHED on a reference Binah Shelf has not approved yet: « En attente de vérification », public by itself once approved (story 04-04) */
+            waitingReview: boolean;
             /** Format: uuid */
             id: string;
             status: components["schemas"]["ListingStatus"];
@@ -1829,12 +1847,22 @@ export interface components {
             /** @example Page 237 */
             name: string;
         };
+        /**
+         * @description PENDING_REVIEW: proposed by the caller's shop, waiting for Binah Shelf; its copies wait too
+         * @enum {string}
+         */
+        SellerEditionStatus: "APPROVED" | "PENDING_REVIEW";
         SellerEditionDto: {
             /**
              * Format: uuid
              * @description The edition (`editionId` of `POST /v1/seller/listings`)
              */
             id: string;
+            /**
+             * Format: uuid
+             * @description Its work (`workId` of `POST /v1/seller/editions`, « Une autre édition de ce livre »)
+             */
+            workId: string;
             /** @example Ville cruelle */
             title: string;
             /** @example Eza Boto */
@@ -1846,13 +1874,87 @@ export interface components {
             publishedYear: number | null;
             /**
              * @description ISBN-13, 13 digits
-             * @example 9782708701231
+             * @example 9782708701236
              */
             isbn: string | null;
+            /** @description PENDING_REVIEW: proposed by the caller's shop, waiting for Binah Shelf; its copies wait too */
+            status: components["schemas"]["SellerEditionStatus"];
         };
         SellerEditionsDto: {
             /** @description At most 10, the most relevant first; in stock anywhere or not */
             items: components["schemas"]["SellerEditionDto"][];
+        };
+        ProposedWorkDto: {
+            /** @example Sous l’orage */
+            title: string;
+            /** @example Seydou Badian */
+            author: string;
+            /**
+             * @description ISO 639-1, two lower-case letters
+             * @example fr
+             */
+            language: string;
+            rayon: components["schemas"]["Rayon"];
+            summary?: string;
+        };
+        ProposedEditionDto: {
+            /**
+             * @description ISBN-10 or ISBN-13 with a valid check digit (else 400 ISBN_INVALID); stored as 13 digits
+             * @example 978-2-7087-0123-6
+             */
+            isbn?: string;
+            /** @example Présence Africaine */
+            publisher?: string;
+            /** @example 1963 */
+            publishedYear?: number;
+            format?: components["schemas"]["BookFormat"];
+            pages?: number;
+        };
+        ProposeEditionDto: {
+            /** @description A new book: its work. Not with `workId` */
+            work?: components["schemas"]["ProposedWorkDto"];
+            /**
+             * Format: uuid
+             * @description « Une autre édition de ce livre »: an approved work (`SellerEdition.workId`). Not with `work`
+             */
+            workId?: string;
+            /** @description The edition; every field optional */
+            edition?: components["schemas"]["ProposedEditionDto"];
+            /** @description « Ce n'est pas celui-ci »: the similar references were seen; create anyway */
+            notADuplicate?: boolean;
+            /** @description The seller's copy, with the rules of `POST /v1/seller/listings` */
+            copy: components["schemas"]["ListingCopyDto"];
+        };
+        /** @enum {string} */
+        EditionProposalOutcome: "PROPOSED" | "ISBN_UNDER_REVIEW";
+        ProposedListingDto: {
+            /** Format: uuid */
+            id: string;
+            status: components["schemas"]["ListingStatus"];
+            /** @description true for a published copy: « En attente de vérification » */
+            waitingReview: boolean;
+        };
+        EditionProposalDto: {
+            outcome: components["schemas"]["EditionProposalOutcome"];
+            /** @description The proposed reference (PENDING_REVIEW); null for ISBN_UNDER_REVIEW */
+            edition: components["schemas"]["SellerEditionDto"] | null;
+            listing: components["schemas"]["ProposedListingDto"];
+        };
+        EditionPatchDto: {
+            title?: string;
+            author?: string;
+            /** @example fr */
+            language?: string;
+            rayon?: components["schemas"]["Rayon"];
+            summary?: string | null;
+            /** @description ISBN-10 or ISBN-13 (400 ISBN_INVALID otherwise) */
+            isbn?: string | null;
+            publisher?: string | null;
+            publishedYear?: number | null;
+            format?: components["schemas"]["BookFormat"] | null;
+            pages?: number | null;
+            /** @description « Ce n'est pas celui-ci »: a new title or author is close to references the seller saw; save anyway */
+            notADuplicate?: boolean;
         };
         PhotoUploadsAvailabilityDto: {
             available: boolean;
@@ -4215,7 +4317,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description EDITION_NOT_FOUND */
+            /** @description EDITION_NOT_FOUND (unknown, or a reference the caller's shop may not see) */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -4276,6 +4378,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Approved editions, and the caller's shop's own pending ones (`status`) */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -4313,6 +4416,153 @@ export interface operations {
             };
             /** @description SEARCH_TOO_SLOW */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SellerEditionsController_propose: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProposeEditionDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditionProposalDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED (`details` naming each field; exactly one of `work` and `workId`); ISBN_INVALID: not an ISBN-10 or ISBN-13, or a wrong check digit */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description WORK_NOT_FOUND: `workId` is not an approved work */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description ISBN_EXISTS: `details.edition` holds this ISBN (pick it); SIMILAR_EXISTS: `details.suggestions`, up to 5 similar references (pick one, or send again with `notADuplicate: true`); ISBN_REFUSED: a reference Binah Shelf refused. Nothing is created */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description PROPOSAL_LIMIT: the shop proposed 20 references in the last 24 hours */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SellerEditionsController_correct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditionPatchDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerEditionDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED; ISBN_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved; NOT_YOUR_REFERENCE: proposed by another shop, or the catalogue's own */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description EDITION_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description NOT_PENDING: already approved or refused (or the work of « une autre édition », approved); ISBN_EXISTS; ISBN_UNDER_REVIEW; ISBN_REFUSED; SIMILAR_EXISTS: a new title or author is close to `details.suggestions` (send again with `notADuplicate: true`); REFERENCE_SHARED: another shop has a copy of it, so its ISBN, title, author and format no longer change */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

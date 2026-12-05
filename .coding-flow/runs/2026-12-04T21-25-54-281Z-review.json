@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-04T21:25:54.281Z",
+  "story": "epics/epic-04-catalogue/story-04-04-propose-a-missing-book",
+  "ok": false,
+  "verdict": "fail",
+  "round": 1,
+  "dimensions": {
+    "architecture": "deep",
+    "tests": "deep",
+    "security": "deep",
+    "quality": "skipped",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 1,
+    "p2": 3,
+    "p3": 7
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-04T21:25:52.378Z",
+    "git": {
+      "commit": "0a5455979553e2b0dc67c68b08de3aa1e48d06ad",
+      "shortCommit": "0a54559",
+      "branch": "story-04-04-propose-a-missing-book",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "cb5d7ee8754990c101cf79b96d3ea418a0caafd9"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

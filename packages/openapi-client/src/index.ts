@@ -67,3 +67,7 @@ export type ListingShop = components['schemas']['ListingShopDto'];
 export type PhotoUploadTicket = components['schemas']['PhotoUploadTicketDto'];
 export type PhotoUpload = components['schemas']['PhotoUploadDto'];
 export type PhotoUploadsAvailability = components['schemas']['PhotoUploadsAvailabilityDto'];
+/** Story 04-04: a reference a seller proposes with their copy, and what the API answers. */
+export type ProposeEdition = components['schemas']['ProposeEditionDto'];
+export type EditionProposal = components['schemas']['EditionProposalDto'];
+export type Rayon = components['schemas']['Rayon'];

@@ -371,8 +371,9 @@ describe('a seller lists a copy: /v1/seller/listings, /v1/seller/editions (story
     const res = await http().get('/v1/seller/editions').query({ q: title.toLowerCase() }).set('Cookie', me.cookie).expect(200);
     expect(res.body.items).toEqual(
       expect.arrayContaining([
-        { id: book.editionId, title, author: 'Auteur Témoin', publisher: 'Présence Africaine', format: 'POCHE', publishedYear: 1971, isbn },
-        { id: second.id, title, author: 'Auteur Témoin', publisher: 'Éditions Africaines', format: 'BROCHE', publishedYear: 1954, isbn: null },
+        // workId and status: story 04-04 (« Une autre édition de ce livre », a pending reference).
+        { id: book.editionId, workId: book.id, title, author: 'Auteur Témoin', publisher: 'Présence Africaine', format: 'POCHE', publishedYear: 1971, isbn, status: 'APPROVED' },
+        { id: second.id, workId: book.id, title, author: 'Auteur Témoin', publisher: 'Éditions Africaines', format: 'BROCHE', publishedYear: 1954, isbn: null, status: 'APPROVED' },
       ]),
     );
     expect(res.body.items).toHaveLength(2);

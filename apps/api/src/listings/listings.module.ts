@@ -4,7 +4,8 @@ import { ImagesModule } from '../common/images/images.module.js';
 import { PhotoCleanup } from './photo-cleanup.service.js';
 import { PhotoUploadsController } from './photo-uploads.controller.js';
 import { PhotoUploadsService } from './photo-uploads.service.js';
-import { SellerEditionsController, SellerListingsController } from './seller-listings.controller.js';
+import { SellerEditionsController } from './seller-editions.controller.js';
+import { SellerListingsController } from './seller-listings.controller.js';
 import { SellerListingsService } from './seller-listings.service.js';
 
 /**

@@ -49,7 +49,7 @@ describe("/forgot-password", () => {
     expect(fetchMock.mock.calls[0]![0]).toBe("/api/v1/auth/password/forgot");
     expect(sentBody()).toEqual({ email: "aicha@example.com" });
     // The form is gone: focus moves to the new title, which screen readers then read.
-    expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveFocus());
   });
 
   it("clears the error once the address is edited, and says the same error again on the next try", async () => {
@@ -170,7 +170,7 @@ describe("/confirm-email", () => {
     expect(fetchMock.mock.calls[0]![0]).toBe("/api/v1/auth/email/confirm");
     expect(sentBody()).toEqual({ token: "confirm_ok" });
     expect(refresh).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveFocus());
   });
 
   it("a used or expired link says so", async () => {
