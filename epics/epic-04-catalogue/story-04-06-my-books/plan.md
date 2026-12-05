@@ -9,17 +9,18 @@ Likely files:
 - tests: `apps/api/test/my-books.e2e-spec.ts`, `apps/api/test/shelf.e2e-spec.ts` (withdrawn copy), `apps/web/__tests__/my-books.test.tsx`, `apps/web/__tests__/shelf.test.tsx`;
 - web: `apps/web/app/(seller)/seller/books/page.tsx`, `apps/web/app/(seller)/seller/books/[id]/page.tsx` (edit), `apps/web/components/seller/{my-books,book-row,price-hint}.tsx`, `apps/web/components/shelf/shelf-view.tsx` (« Plus disponible »), `apps/web/lib/navigation.ts`, `fr.json` (`myBooks`).
 
-Search anchors: `soldOut={!item.inStock}` in `shelf-view.tsx`, `IN_STOCK`, 04-02's `listing-rules.ts`, 04-03's attach.
+Search anchors: `soldOut={!item.inStock}` in `shelf-view.tsx`, `IN_STOCK`, 04-02's `listing-rules.ts`, 04-03's attach; boards `docs/design/maquette/Vendeur-stock.dc.html` (`.srow`, `.chip`, `lay2`).
 
 Execution mode: `STANDARD` (seller-owned rows, rules already written by 04-02 to 04-04; no new trust boundary or migration). Scout pre-step: `no`.
 
-Avoid: `apps/web/app/(seller)/seller/stock/**` (epic 05).
+Avoid: `apps/web/app/(seller)/seller/stock/**` (epic 05 redirects it); any write of `Listing.quantity` (epic 05's `inventory` becomes its only writer). Leave the table's « Stock » cell and the `lay2` right column as single, named spots (`StockCell`, an empty aside slot) so epic 05 adds its stepper and panel without reshaping the page.
 
 Validation focus: ownership on every route (404 on another shop's id), publish rules reused not rewritten, the hint's 3-shop floor.
 
 ## Decisions
 
 - Décidé par l'humain le 02/12: « Mes livres » at `/seller/books`, `/seller/stock` for epic 05; DRAFT → PUBLISHED ⇄ WITHDRAWN; withdrawn copy « plus disponible » on a shelf; quantity not editable before epic 05; price hint over ≥ 3 other shops, same edition and condition.
+- Décidé par l'humain le 05/12: one « Mes livres » page. This story lays `/seller/books` out as boards Vendeur-stock / Vendeur-stock-mobile (head, chips « Tout », « Occasion », « Brouillons » then its own status chips, the `.srow` table); epic 05 adds the stock tools to it and redirects `/seller/stock` here. Statuses, edit, withdraw, delete and the price hint stay this story's scope.
 - Another shop's listing answers 404, not 403: its existence is not the caller's business.
 - Only never-published drafts are deletable; withdrawal is the seller's « remove ».
 
