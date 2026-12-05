@@ -31,19 +31,27 @@ the proof-derived state comes from `ai-flow status`.
 - 03-01 · Demander une boutique, la valider, la voir en ligne · done
 - 03-02 · Le numéro vérifié par un code WhatsApp · done
 - 03-03 · « Ouvrir ma boutique », comme sur la maquette · done
-- 03-04 · Le guichet : valider, refuser ou faire compléter une boutique · planned
+- 03-04 · Le guichet : valider, refuser ou faire compléter une boutique · done
 - 03-05 · Les libraires, la page d'une boutique et « Vendre » · done
 - 03-06 · Le webhook WhatsApp : savoir si le code est arrivé · done
-- 03-07 · Ma vitrine, et les changements validés par l'équipe · planned
+- 03-07 · Ma vitrine, et les changements validés par l'équipe · done
 
 ### Epic 04 — Catalogue & annonces (`epics/epic-04-catalogue/`)
 
-- 04-01 · Une œuvre et ses éditions · planned
-- 04-02 · Mettre un exemplaire en vente · planned
-- 04-03 · Les photos de mon exemplaire · planned
-- 04-04 · Créer la fiche d'un livre absent · planned
+- 04-01 · Une œuvre et ses éditions · done
+- 04-02 · Mettre un exemplaire en vente · done
+- 04-03 · Les photos de mon exemplaire · done
+- 04-04 · Créer la fiche d'un livre absent · done
 - 04-05 · Le guichet : les fiches livres · planned
 - 04-06 · Mes livres · planned
+
+### Epic 05 — Stock (`epics/epic-05-stock/`)
+
+- 05-01 · Corriger un stock, avec un motif · planned
+- 05-02 · Réserver 15 minutes, jamais en négatif · planned
+- 05-03 · L'historique des mouvements · planned
+- 05-04 · Stock bas et épuisés : seuils, filtres, alertes · planned
+- 05-05 · L'étagère vue de profil et le résumé · planned
 
 ### Epic 06 — Découverte (`epics/epic-06-discovery/`)
 
