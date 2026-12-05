@@ -139,7 +139,7 @@ async function withinDailyLimit(tx: Tx, storeId: string, now: Date): Promise<voi
     throw new ApiError(
       HttpStatus.TOO_MANY_REQUESTS,
       'PROPOSAL_LIMIT',
-      `Votre boutique a déjà proposé ${PROPOSALS_PER_DAY} fiches en 24 h : réessayez demain, ou choisissez un livre du catalogue.`,
+      `Votre boutique a atteint sa limite de ${PROPOSALS_PER_DAY} fiches proposées en 24 h : réessayez demain, ou choisissez un livre du catalogue.`,
     );
 }
 

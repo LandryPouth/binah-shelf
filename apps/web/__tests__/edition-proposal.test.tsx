@@ -199,7 +199,7 @@ describe("« Pas dans le catalogue ? » (story 04-04)", () => {
     await openProposal(user);
     await fillOrage(user);
     await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
-    expect(await screen.findByText("Votre boutique a déjà proposé 20 fiches en 24 heures : réessayez demain, ou choisissez un livre du catalogue.")).toBeInTheDocument();
+    expect(await screen.findByText("Votre boutique a atteint sa limite de fiches proposées pour 24 heures : réessayez demain, ou choisissez un livre du catalogue.")).toBeInTheDocument();
     expect(toastSuccess).not.toHaveBeenCalled();
   });
 

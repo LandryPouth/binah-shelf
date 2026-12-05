@@ -1679,7 +1679,7 @@
     "formErrors": {
       "isbnRefused": "Binah Shelf a déjà refusé une fiche avec cet ISBN : vérifiez-le, ou laissez-le vide.",
       "workGone": "Ce livre n'est plus dans le catalogue : cherchez-le à nouveau.",
-      "proposalLimit": "Votre boutique a déjà proposé 20 fiches en 24 heures : réessayez demain, ou choisissez un livre du catalogue."
+      "proposalLimit": "Votre boutique a atteint sa limite de fiches proposées pour 24 heures : réessayez demain, ou choisissez un livre du catalogue."
     },
     "toasts": {
       "drafted": "« {title} » est gardé en brouillon. Sa fiche sera vérifiée par Binah Shelf.",

@@ -336,8 +336,10 @@ describe('a seller proposes a missing book: /v1/seller/editions (story 04-04)', 
     const shopA = await seller(`${label}-a`);
     const shopB = await seller(`${label}-b`);
     const isbn = nextIsbn();
-    const title = `Partage ${unique('titre')}`;
-    const author = `Auteur ${unique('partage')}`;
+    // Fully random words: the test database keeps earlier runs' proposals, and a shared
+    // prefix (« Partage … ») would make them similar (409 SIMILAR_EXISTS) on the next run.
+    const title = `T${randomUUID().replace(/-/g, '')}`;
+    const author = `A${randomUUID().replace(/-/g, '')}`;
     const first = await propose(shopA.cookie, newBook(title, author, { isbn, publisher: 'Éditeur Partage', format: 'POCHE' })).expect(201);
     const second = await propose(shopB.cookie, newBook('Titre de B', 'Auteur de B', { isbn })).expect(201);
     expect(second.body.outcome).toBe('ISBN_UNDER_REVIEW');
