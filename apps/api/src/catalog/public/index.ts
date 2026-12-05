@@ -9,5 +9,5 @@ export { CatalogModule } from '../catalog.module.js';
 export { editionOfWork, type EditionOfWork, SELLER_EDITIONS_MAX, SellerEditionsService } from '../seller-editions.service.js';
 export { SellerEditionDto, SellerEditionsDto } from '../seller-editions.dto.js';
 export { readSearchQuery } from '../search-query.js';
-export { type EditionProposal, patchPendingEdition, proposeEdition, type ProposedEdition } from '../edition-proposals.js';
+export { type EditionProposal, patchPendingEdition, PROPOSALS_PER_DAY, proposeEdition, type ProposedEdition, type SharedWithOtherShops } from '../edition-proposals.js';
 export { EditionPatchDto, ProposedEditionDto, ProposedWorkDto, REFERENCE_RULES } from '../edition-proposal.dto.js';

@@ -110,10 +110,14 @@ export function EditionProposal({
         </button>
       </div>
       <p className="mt-1 max-w-[560px] text-[13.5px] text-ink-2">{t("intro")}</p>
+      {/* Always in the page, so screen readers hear the suggestions arrive; the heading stays a heading. */}
+      <output aria-live="polite" data-slot="edition-similar-status" className="sr-only">
+        {similar && similar.length > 0 ? t("similar.announce", { count: similar.length }) : ""}
+      </output>
 
       {similar && similar.length > 0 ? (
         <section aria-labelledby={similarId} data-slot="edition-similar" className="mt-5 border-y border-line py-4">
-          <h4 ref={similarHeading} id={similarId} tabIndex={-1} role="alert" className="text-[15px] font-semibold text-ink outline-none">
+          <h4 ref={similarHeading} id={similarId} tabIndex={-1} className="text-[15px] font-semibold text-ink outline-none">
             {t("similar.title")}
           </h4>
           <p className="mt-1 text-[13.5px] text-ink-2">{t("similar.description")}</p>

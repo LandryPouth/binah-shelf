@@ -2648,6 +2648,16 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "PROPOSAL_LIMIT: the shop proposed 20 references in the last 24 hours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -2730,7 +2740,7 @@
             }
           },
           "409": {
-            "description": "NOT_PENDING: already approved or refused (or the work of « une autre édition », approved); ISBN_EXISTS; ISBN_UNDER_REVIEW; ISBN_REFUSED",
+            "description": "NOT_PENDING: already approved or refused (or the work of « une autre édition », approved); ISBN_EXISTS; ISBN_UNDER_REVIEW; ISBN_REFUSED; SIMILAR_EXISTS: a new title or author is close to `details.suggestions` (send again with `notADuplicate: true`); REFERENCE_SHARED: another shop has a copy of it, so its ISBN, title, author and format no longer change",
             "content": {
               "application/json": {
                 "schema": {
@@ -6379,6 +6389,10 @@
             "nullable": true,
             "minimum": 1,
             "maximum": 10000
+          },
+          "notADuplicate": {
+            "type": "boolean",
+            "description": "« Ce n'est pas celui-ci »: a new title or author is close to references the seller saw; save anyway"
           }
         }
       },

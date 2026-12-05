@@ -1672,15 +1672,16 @@
       "description": "Choisissez-le s'il s'agit du même : votre exemplaire sera en vente sans attendre de vérification.",
       "pick": "C'est celui-ci",
       "notIt": "Ce n'est pas celui-ci",
-      "label": "Livres semblables du catalogue"
+      "label": "Livres semblables du catalogue",
+      "announce": "{count, plural, one {Un livre semblable est peut-être déjà dans le catalogue} other {# livres semblables sont peut-être déjà dans le catalogue}} : vérifiez avant d'envoyer."
     },
     "isbnExists": "Cet ISBN est déjà dans le catalogue : sa fiche est choisie. Vérifiez, puis publiez.",
     "formErrors": {
       "isbnRefused": "Binah Shelf a déjà refusé une fiche avec cet ISBN : vérifiez-le, ou laissez-le vide.",
-      "workGone": "Ce livre n'est plus dans le catalogue : cherchez-le à nouveau."
+      "workGone": "Ce livre n'est plus dans le catalogue : cherchez-le à nouveau.",
+      "proposalLimit": "Votre boutique a déjà proposé 20 fiches en 24 heures : réessayez demain, ou choisissez un livre du catalogue."
     },
     "toasts": {
-      "published": "« {title} » attend la vérification de sa fiche : en attente de vérification, puis en vente sur votre vitrine.",
       "drafted": "« {title} » est gardé en brouillon. Sa fiche sera vérifiée par Binah Shelf.",
       "underReview": "Cet ISBN est déjà en cours de vérification : votre exemplaire y est rattaché, en attente de vérification.",
       "underReviewDraft": "Cet ISBN est déjà en cours de vérification : votre exemplaire y est rattaché, gardé en brouillon.",

@@ -36,8 +36,9 @@ function validIsbn10(isbn: string): boolean {
  */
 export function isbn13Of(typed: string): string | null {
   const isbn = typed.replace(/[\s-]/g, '').toUpperCase();
-  if (/^\d{13}$/.test(isbn)) return isbn13CheckDigit(isbn) === Number(isbn[12]) ? isbn : null;
-  if (/^\d{9}[\dX]$/.test(isbn) && validIsbn10(isbn)) {
+  // An ISBN-13 is a « Bookland » EAN (978 or 979); a body of zeros is a placeholder, never a book (review 04-04).
+  if (/^97[89]\d{10}$/.test(isbn)) return !/^97[89]0{9}/.test(isbn) && isbn13CheckDigit(isbn) === Number(isbn[12]) ? isbn : null;
+  if (/^\d{9}[\dX]$/.test(isbn) && !/^0{9}/.test(isbn) && validIsbn10(isbn)) {
     const first12 = `978${isbn.slice(0, 9)}`;
     return `${first12}${isbn13CheckDigit(first12)}`;
   }

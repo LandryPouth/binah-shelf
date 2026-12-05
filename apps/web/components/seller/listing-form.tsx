@@ -32,7 +32,7 @@ function Section({ number, title, aside, children }: { number: string; title: st
 
 type FormError = "notApproved" | "editionGone" | "rateLimited" | "failed";
 /** Story 04-04: what only a proposal can meet (keys of `editionProposal.formErrors`). */
-type ProposalFormError = "isbnRefused" | "workGone";
+type ProposalFormError = "isbnRefused" | "workGone" | "proposalLimit";
 
 /**
  * « Pas dans le catalogue ? » open (story 04-04): a new book (`work` null) or another edition of
@@ -103,7 +103,9 @@ export function ListingForm({ shopName }: { shopName: string }) {
       if (!current) return current;
       const errors = { ...current.errors };
       for (const field of Object.keys(patch)) delete errors[field as keyof ProposalErrors];
-      return { ...current, values: { ...current.values, ...patch }, errors };
+      // The suggestions answered the title and author sent: another one asks the API again.
+      const renamed = ("title" in patch && patch.title !== current.values.title) || ("author" in patch && patch.author !== current.values.author);
+      return { ...current, values: { ...current.values, ...patch }, errors, similar: renamed ? null : current.similar };
     });
   const pickSimilar = (picked: SellerEdition) => {
     setProposal(null);
@@ -137,7 +139,7 @@ export function ListingForm({ shopName }: { shopName: string }) {
       const { result } = outcome;
       const title = result.edition?.title ?? "";
       if (result.outcome === "ISBN_UNDER_REVIEW") toast.success(publish ? tProposal("toasts.underReview") : tProposal("toasts.underReviewDraft"));
-      else toast.success(publish ? tProposal("toasts.published", { title }) : tProposal("toasts.drafted", { title }));
+      else toast.success(publish ? tProposal("toasts.waiting", { title }) : tProposal("toasts.drafted", { title }));
       startAgain();
       return;
     }
@@ -158,7 +160,7 @@ export function ListingForm({ shopName }: { shopName: string }) {
     setAttempt((n) => n + 1);
     if (outcome.fields) setProposal({ ...open, errors: outcome.fields });
     if (outcome.copyFields) setErrors(outcome.copyFields);
-    if (outcome.form === "isbnRefused" || outcome.form === "workGone") setProposalError(outcome.form);
+    if (outcome.form === "isbnRefused" || outcome.form === "workGone" || outcome.form === "proposalLimit") setProposalError(outcome.form);
     else if (outcome.form) setFormError(outcome.form);
     if (outcome.form === "workGone") setProposal({ ...open, work: null });
   }

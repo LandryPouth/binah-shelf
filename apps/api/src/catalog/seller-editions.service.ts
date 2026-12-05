@@ -68,7 +68,7 @@ export class SellerEditionsService {
                  e."status"::text AS "status"
           FROM "Book" b
           JOIN "BookEdition" e ON e."bookId" = b."id"
-          WHERE ${found(query, normalised)} AND ${visibleToShop(storeId)}
+          WHERE ${found(query, normalised, storeId)} AND ${visibleToShop(storeId)}
           ORDER BY ${first}, b."title", e."publishedYear" DESC NULLS LAST, e."id"
           LIMIT ${SELLER_EDITIONS_MAX}`),
       ]);
@@ -83,13 +83,16 @@ export class SellerEditionsService {
 
 /**
  * The works `query` finds, read from `b`: the search's matching, plus, for an ISBN, the work of
- * the edition holding it (a pending edition is not in the search text, so its own shop finds it
- * here). Two index lookups, never an OR across the join.
+ * the caller's own pending edition holding it (a pending edition is not in the search text, so
+ * its own shop finds it here). Only its own: another shop's pending « autre édition » would
+ * otherwise tie that ISBN to its approved work (review 04-04, P2). An approved edition's ISBN is
+ * in the search text already. Two index lookups, never an OR across the join.
  */
-function found(query: SearchQuery, normalised: Normalised): Prisma.Sql {
+function found(query: SearchQuery, normalised: Normalised, storeId: string): Prisma.Sql {
   if (query.kind !== 'isbn') return matches(query, normalised);
   return Prisma.sql`b."id" IN (SELECT b."id" FROM "Book" b WHERE ${matches(query, normalised)}
-    UNION ALL SELECT x."bookId" FROM "BookEdition" x WHERE x."isbn" = ${query.digits})`;
+    UNION ALL SELECT x."bookId" FROM "BookEdition" x
+      WHERE x."isbn" = ${query.digits} AND x."status" = 'PENDING_REVIEW'::"ReferenceStatus" AND x."proposedByStoreId" = ${storeId}::uuid)`;
 }
 
 /**

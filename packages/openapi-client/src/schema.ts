@@ -1883,6 +1883,8 @@ export interface components {
             publishedYear?: number | null;
             format?: components["schemas"]["BookFormat"] | null;
             pages?: number | null;
+            /** @description « Ce n'est pas celui-ci »: a new title or author is close to references the seller saw; save anyway */
+            notADuplicate?: boolean;
         };
         ApplicantDto: {
             /** @example Aïcha Bello */
@@ -4347,6 +4349,15 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
+            /** @description PROPOSAL_LIMIT: the shop proposed 20 references in the last 24 hours */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
         };
     };
     SellerEditionsController_correct: {
@@ -4408,7 +4419,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description NOT_PENDING: already approved or refused (or the work of « une autre édition », approved); ISBN_EXISTS; ISBN_UNDER_REVIEW; ISBN_REFUSED */
+            /** @description NOT_PENDING: already approved or refused (or the work of « une autre édition », approved); ISBN_EXISTS; ISBN_UNDER_REVIEW; ISBN_REFUSED; SIMILAR_EXISTS: a new title or author is close to `details.suggestions` (send again with `notADuplicate: true`); REFERENCE_SHARED: another shop has a copy of it, so its ISBN, title, author and format no longer change */
             409: {
                 headers: {
                     [name: string]: unknown;

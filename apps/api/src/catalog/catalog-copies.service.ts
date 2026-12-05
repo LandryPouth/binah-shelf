@@ -18,8 +18,9 @@ export class CatalogCopiesService {
 
   /**
    * The copies of `listingIds` that exist, in the order given (an unknown or deleted one is
-   * left out), each naming its own shop (rule P5), sold out or not; a copy of a shop not
-   * approved is listed with no shop and not in stock (story 03-01). One statement; every id
+   * left out, and so is a copy of a reference not approved, story 04-04), each naming its own
+   * shop (rule P5), sold out or not; a copy of a shop not approved is listed with no shop and not
+   * in stock (story 03-01). One statement; every id
    * is a bound parameter. Ids are matched without regard to case (Postgres answers in lower case).
    */
   async copies(listingIds: readonly string[]): Promise<ListingCopyDto[]> {
@@ -40,8 +41,8 @@ export class CatalogCopiesService {
 
   /**
    * Whether `listingId` is a copy a reader may reach: it exists, in stock or sold out, and its
-   * shop is approved (story 03-01). A copy of a shop not approved answers as an unknown one, as
-   * on the book page.
+   * shop is approved (story 03-01), and so is its reference (story 04-04). A copy of a shop or a
+   * reference not approved answers as an unknown one, as on the book page.
    */
   async isReachable(listingId: string): Promise<boolean> {
     const [copy] = await this.copies([listingId]);

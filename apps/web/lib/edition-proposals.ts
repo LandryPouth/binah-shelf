@@ -113,7 +113,7 @@ export type ProposeOutcome =
   | { ok: false; similar: SellerEdition[] }
   /** ISBN_EXISTS: the form switches to this edition. */
   | { ok: false; isbnExists: SellerEdition }
-  | { ok: false; signedOut?: true; fields?: ProposalErrors; copyFields?: CopyErrors; form?: "notApproved" | "isbnRefused" | "workGone" | "rateLimited" | "failed" };
+  | { ok: false; signedOut?: true; fields?: ProposalErrors; copyFields?: CopyErrors; form?: "notApproved" | "isbnRefused" | "workGone" | "proposalLimit" | "rateLimited" | "failed" };
 
 /**
  * « Publier sur ma vitrine » (`publish`) or « Garder en brouillon » with a proposed reference: the
@@ -154,9 +154,10 @@ export async function proposeEdition(
   }
   if (res.ok) return { ok: true, result: (await res.json()) as EditionProposal };
   if (res.status === 401) return { ok: false, signedOut: true };
-  if (res.status === 429) return { ok: false, form: "rateLimited" };
   if (res.status === 403) return { ok: false, form: "notApproved" };
   const error = ((await res.json().catch(() => ({}))) as { error?: { code?: string; details?: unknown } }).error;
+  // The shop's 20 proposals a day (PROPOSAL_LIMIT), or the general rate of requests.
+  if (res.status === 429) return { ok: false, form: error?.code === "PROPOSAL_LIMIT" ? "proposalLimit" : "rateLimited" };
   const details = error?.details as { suggestions?: SellerEdition[]; edition?: SellerEdition } | undefined;
   switch (error?.code) {
     case "SIMILAR_EXISTS":

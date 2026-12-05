@@ -9,8 +9,9 @@ import {
   ApiQuery,
   ApiServiceUnavailableResponse,
   ApiTags,
+  ApiTooManyRequestsResponse,
 } from '@nestjs/swagger';
-import { EditionPatchDto, SellerEditionDto, SellerEditionsDto } from '../catalog/public/index.js';
+import { EditionPatchDto, PROPOSALS_PER_DAY, SellerEditionDto, SellerEditionsDto } from '../catalog/public/index.js';
 import { ApiError, ApiErrorDto } from '../common/errors/api-error.js';
 import { CurrentUser, Roles, type SessionUser } from '../identity/public/index.js';
 import { NOT_APPROVED } from './seller-listings.controller.js';
@@ -56,6 +57,7 @@ export class SellerEditionsController {
     description:
       'ISBN_EXISTS: `details.edition` holds this ISBN (pick it); SIMILAR_EXISTS: `details.suggestions`, up to 5 similar references (pick one, or send again with `notADuplicate: true`); ISBN_REFUSED: a reference Binah Shelf refused. Nothing is created',
   })
+  @ApiTooManyRequestsResponse({ type: ApiErrorDto, description: `PROPOSAL_LIMIT: the shop proposed ${PROPOSALS_PER_DAY} references in the last 24 hours` })
   propose(@CurrentUser() user: SessionUser, @Body() dto: ProposeEditionDto): Promise<EditionProposalDto> {
     return this.listings.propose(user, dto);
   }
@@ -67,7 +69,8 @@ export class SellerEditionsController {
   @ApiNotFoundResponse({ type: ApiErrorDto, description: 'EDITION_NOT_FOUND' })
   @ApiConflictResponse({
     type: ApiErrorDto,
-    description: 'NOT_PENDING: already approved or refused (or the work of « une autre édition », approved); ISBN_EXISTS; ISBN_UNDER_REVIEW; ISBN_REFUSED',
+    description:
+      'NOT_PENDING: already approved or refused (or the work of « une autre édition », approved); ISBN_EXISTS; ISBN_UNDER_REVIEW; ISBN_REFUSED; SIMILAR_EXISTS: a new title or author is close to `details.suggestions` (send again with `notADuplicate: true`); REFERENCE_SHARED: another shop has a copy of it, so its ISBN, title, author and format no longer change',
   })
   correct(
     @CurrentUser() user: SessionUser,

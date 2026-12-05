@@ -205,7 +205,10 @@ export type CopyWithStock = Omit<CopyDetails, 'storeSlug' | 'storeName' | 'distr
  * `approvedShop()` accepts (story 03-01). A copy of a shop not approved stays (the reader's
  * shelf row is kept, and is whole again once the shop is approved) but answers
  * `inStock = false` and no shop: such a shop is named nowhere public, so neither its slug, nor
- * its name, nor its district leaves this fragment (see the note on `topShops`).
+ * its name, nor its district leaves this fragment (see the note on `topShops`). A copy of a
+ * reference not approved (story 04-04: a seller's proposal under review, or refused) is left out
+ * altogether, like a draft: its title, author, price and photo are no reader's, so the shelf can
+ * neither keep it nor show it.
  */
 export function copiesWithStock(copies: CteName): Prisma.Sql {
   return Prisma.sql`
@@ -215,7 +218,7 @@ export function copiesWithStock(copies: CteName): Prisma.Sql {
            CASE WHEN ${approvedShop()} THEN s."name" END AS "storeName",
            CASE WHEN ${approvedShop()} THEN s."district" END AS "district"
     FROM ${copies} c
-    JOIN "Listing" l ON l."id" = c."listingId" AND l."status" <> 'DRAFT'::"ListingStatus"
+    JOIN "Listing" l ON l."id" = c."listingId" AND l."status" <> 'DRAFT'::"ListingStatus" AND ${APPROVED_REFERENCE}
     JOIN "Store" s ON s."id" = l."storeId"`;
 }
 

@@ -8,6 +8,7 @@ import {
   readSearchQuery,
   SellerEditionsService,
   type SellerEditionDto,
+  type SharedWithOtherShops,
 } from '../catalog/public/index.js';
 import { ApiError } from '../common/errors/api-error.js';
 import { Prisma } from '../generated/prisma/client.js';
@@ -115,7 +116,7 @@ export class SellerListingsService {
   correctEdition(user: SessionUser, editionId: string, patch: EditionPatchDto): Promise<SellerEditionDto> {
     return retriedOnce(this.prisma, async (tx) => {
       const shop = await ownApprovedShop(tx, user.id);
-      return patchPendingEdition(tx, shop.id, editionId, patch);
+      return patchPendingEdition(tx, shop.id, editionId, patch, copiedByOtherShops);
     });
   }
 
@@ -137,3 +138,10 @@ export class SellerListingsService {
     });
   }
 }
+
+/**
+ * Whether a shop other than `proposerId` has a copy (any status) of `editionId`: read here, the
+ * module that owns Listing, for the catalog's REFERENCE_SHARED rule (review 04-04).
+ */
+const copiedByOtherShops: SharedWithOtherShops = async (tx, editionId, proposerId) =>
+  (await tx.listing.count({ where: { editionId, NOT: { storeId: proposerId } }, take: 1 })) > 0;

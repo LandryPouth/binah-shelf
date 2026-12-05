@@ -25,6 +25,17 @@ describe('isbn13Of (story 04-04: ISBN-10 or ISBN-13, checksum checked, stored as
     expect(isbn13Of('0804429578')).toBeNull();
   });
 
+  it('refuses an ISBN-13 outside 978/979 and placeholders of zeros (review 04-04)', () => {
+    // A valid EAN-13 check digit, but not a book's.
+    expect(isbn13Of('4006381333931')).toBeNull();
+    expect(isbn13Of('0000000000000')).toBeNull();
+    expect(isbn13Of('9780000000002')).toBeNull();
+    expect(isbn13Of('9790000000001')).toBeNull();
+    // 0000000000 passes the ISBN-10 checksum (0 mod 11): refused as a placeholder.
+    expect(isbn13Of('0000000000')).toBeNull();
+    expect(isbn13Of('000-000-000-0')).toBeNull();
+  });
+
   it('refuses anything else', () => {
     for (const bad of ['', '123', '97827087012366', 'X804429570', '978270870123X', '2708701231X', 'abcdefghij', '９７８２７０８７０１２３１', '978_2708701236'])
       expect(isbn13Of(bad), bad).toBeNull();

@@ -94,6 +94,9 @@ function readIsbn(typed: string | null | undefined): string | null {
  * Null when no edition has it. `except` is the edition being corrected.
  */
 async function editionHoldingIsbn(tx: Tx, isbn: string, storeId: string, except?: string): Promise<EditionRow | null> {
+  // Locked (FOR SHARE) before it is read: a copy attached to it is written against the edition as
+  // read here, never one its proposer is correcting at the same instant (that takes FOR UPDATE).
+  await tx.$queryRaw`SELECT 1 FROM "BookEdition" WHERE "isbn" = ${isbn} FOR SHARE`;
   const held = await tx.bookEdition.findUnique({ where: { isbn }, select: EDITION_COLUMNS });
   if (!held || held.id === except) return null;
   if (refused(held.status, held.book.status))
@@ -118,6 +121,34 @@ async function bookSlug(tx: Tx, title: string, except?: string): Promise<string>
   );
 }
 
+/** New references a shop may propose in PROPOSAL_WINDOW_MS (review 04-04: the desk is people). */
+export const PROPOSALS_PER_DAY = 20;
+const PROPOSAL_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * 429 `PROPOSAL_LIMIT` once the shop `storeId` proposed PROPOSALS_PER_DAY references in the last
+ * 24 hours (whatever became of them). The shop's proposals are serialised by a transaction-scoped
+ * advisory lock, so two at once cannot both pass the count.
+ */
+async function withinDailyLimit(tx: Tx, storeId: string, now: Date): Promise<void> {
+  await tx.$queryRaw`SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtextextended(${`edition-proposals:${storeId}`}, 0))) l`;
+  const recent = await tx.bookEdition.count({
+    where: { proposedByStoreId: storeId, submittedAt: { gte: new Date(now.getTime() - PROPOSAL_WINDOW_MS) } },
+  });
+  if (recent >= PROPOSALS_PER_DAY)
+    throw new ApiError(
+      HttpStatus.TOO_MANY_REQUESTS,
+      'PROPOSAL_LIMIT',
+      `Votre boutique a déjà proposé ${PROPOSALS_PER_DAY} fiches en 24 h : réessayez demain, ou choisissez un livre du catalogue.`,
+    );
+}
+
+/** 409 SIMILAR_EXISTS with the suggestions a seller may see. */
+const similarExists = (shown: SellerEditionDto[]) =>
+  new ApiError(HttpStatus.CONFLICT, 'SIMILAR_EXISTS', 'Ce livre est peut-être déjà dans le catalogue : choisissez-le, ou confirmez que ce n’est pas celui-ci.', {
+    suggestions: shown,
+  });
+
 /** The edition's columns from a proposal (the ISBN already read). */
 function editionData(edition: ProposedEditionDto, isbn: string | null) {
   return {
@@ -133,7 +164,8 @@ function editionData(edition: ProposedEditionDto, isbn: string | null) {
  * The seller of `storeId` proposes a reference (story 04-04), inside `tx`. In this order, before
  * any write: the ISBN (checksum, then the edition holding it), then for a new work the similar
  * references (409 `SIMILAR_EXISTS` with up to 5 the seller may see, unless `notADuplicate`).
- * The proposal is written PENDING_REVIEW, with the closest reference and its score for the desk.
+ * The proposal is written PENDING_REVIEW, with the closest reference and its score for the desk,
+ * within PROPOSALS_PER_DAY a shop (attaching a copy to an ISBN under review creates none).
  * A concurrent proposal of the same ISBN or slug fails on the unique index (P2002): the caller
  * runs the transaction again, which then finds it.
  */
@@ -148,6 +180,7 @@ export async function proposeEdition(tx: Tx, storeId: string, proposal: EditionP
     if (held) return { kind: 'isbnUnderReview', target: toEditionOfWork(held) };
   }
   const now = new Date();
+  await withinDailyLimit(tx, storeId, now);
   const pending = { status: 'PENDING_REVIEW' as const, proposedByStoreId: storeId, submittedAt: now };
 
   let created: EditionRow;
@@ -161,10 +194,7 @@ export async function proposeEdition(tx: Tx, storeId: string, proposal: EditionP
   } else {
     const work = proposal.work!;
     const similar = await similarReferences(tx, work.title, work.author, storeId);
-    if (similar.shown.length > 0 && !proposal.notADuplicate)
-      throw new ApiError(HttpStatus.CONFLICT, 'SIMILAR_EXISTS', 'Ce livre est peut-être déjà dans le catalogue : choisissez-le, ou confirmez que ce n’est pas celui-ci.', {
-        suggestions: similar.shown,
-      });
+    if (similar.shown.length > 0 && !proposal.notADuplicate) throw similarExists(similar.shown);
     const book = await tx.book.create({
       data: {
         slug: await bookSlug(tx, work.title),
@@ -195,13 +225,30 @@ export async function proposeEdition(tx: Tx, storeId: string, proposal: EditionP
 const WORK_FIELDS = ['title', 'author', 'language', 'rayon', 'summary'] as const;
 
 /**
+ * Whether another shop than the proposer has a copy of the edition, read by `listings` (the owner
+ * of Listing) inside the same transaction, after the edition is locked.
+ */
+export type SharedWithOtherShops = (tx: Tx, editionId: string, proposerId: string) => Promise<boolean>;
+
+/**
  * The shop `storeId` corrects its pending reference `editionId` (story 04-04, decided by the
  * human on 02/12/2026: only the proposing shop, only while PENDING_REVIEW; once approved only an
  * admin, story 04-05; a refused one nobody). The edition is locked (`FOR UPDATE`) so a decision
  * of the desk and a correction never cross: whichever comes second sees the other's result.
  * 404 `EDITION_NOT_FOUND`, 403 `NOT_YOUR_REFERENCE`, 409 `NOT_PENDING`; the ISBN as on a proposal.
+ * Once another shop has a copy of it (an ISBN under review attached it), what names the book —
+ * ISBN, title, author, format — no longer changes: 409 `REFERENCE_SHARED` (decided by the
+ * coordinator, review 04-04); the rest stays the proposer's to correct. A new title or author is
+ * compared with the catalogue again, as on a proposal (409 `SIMILAR_EXISTS` unless
+ * `notADuplicate`), and the closest reference and its score are kept for the desk.
  */
-export async function patchPendingEdition(tx: Tx, storeId: string, editionId: string, patch: EditionPatchDto): Promise<SellerEditionDto> {
+export async function patchPendingEdition(
+  tx: Tx,
+  storeId: string,
+  editionId: string,
+  patch: EditionPatchDto,
+  sharedWithOtherShops: SharedWithOtherShops,
+): Promise<SellerEditionDto> {
   await tx.$queryRaw`SELECT 1 FROM "BookEdition" WHERE "id" = ${editionId}::uuid FOR UPDATE`;
   const edition = await tx.bookEdition.findUnique({ where: { id: editionId }, select: EDITION_COLUMNS });
   if (!edition) throw new ApiError(HttpStatus.NOT_FOUND, 'EDITION_NOT_FOUND', 'Ce livre est introuvable dans le catalogue.');
@@ -214,17 +261,32 @@ export async function patchPendingEdition(tx: Tx, storeId: string, editionId: st
   if (touchesWork && edition.book.status !== 'PENDING_REVIEW') throw notPending();
 
   const isbn = patch.isbn === undefined ? undefined : readIsbn(patch.isbn);
+  const title = patch.title !== undefined && patch.title !== edition.book.title ? patch.title : undefined;
+  const author = patch.author !== undefined && patch.author !== edition.book.author ? patch.author : undefined;
+  const renames = (isbn !== undefined && isbn !== edition.isbn) || title !== undefined || author !== undefined || (patch.format !== undefined && patch.format !== edition.format);
+  if (renames && (await sharedWithOtherShops(tx, edition.id, storeId)))
+    throw new ApiError(
+      HttpStatus.CONFLICT,
+      'REFERENCE_SHARED',
+      'Une autre boutique a rattaché un exemplaire à cette fiche : son ISBN, son titre, son auteur et son format ne se changent plus. Binah Shelf les vérifiera.',
+    );
   if (isbn && (await editionHoldingIsbn(tx, isbn, storeId, edition.id)))
     // Another shop's pending edition: one reference per ISBN; nothing of it is revealed.
     throw new ApiError(HttpStatus.CONFLICT, 'ISBN_UNDER_REVIEW', 'Cet ISBN est déjà en cours de vérification par Binah Shelf.');
 
+  let duplicate: { duplicateOfEditionId: string | null; duplicateScore: number | null } | undefined;
+  if (title !== undefined || author !== undefined) {
+    const similar = await similarReferences(tx, title ?? edition.book.title, author ?? edition.book.author, storeId, edition.bookId);
+    if (similar.shown.length > 0 && !patch.notADuplicate) throw similarExists(similar.shown);
+    duplicate = { duplicateOfEditionId: similar.best?.editionId ?? null, duplicateScore: similar.best?.score ?? null };
+  }
+
   if (touchesWork) {
-    const title = patch.title;
     await tx.book.update({
       where: { id: edition.bookId },
       data: {
-        ...(title !== undefined && title !== edition.book.title && { title, slug: await bookSlug(tx, title, edition.bookId) }),
-        ...(patch.author !== undefined && { author: patch.author }),
+        ...(title !== undefined && { title, slug: await bookSlug(tx, title, edition.bookId) }),
+        ...(author !== undefined && { author }),
         ...(patch.language !== undefined && { language: patch.language }),
         ...(patch.rayon !== undefined && { rayon: patch.rayon }),
         ...(patch.summary !== undefined && { summary: patch.summary }),
@@ -239,6 +301,7 @@ export async function patchPendingEdition(tx: Tx, storeId: string, editionId: st
       ...(patch.publishedYear !== undefined && { publishedYear: patch.publishedYear }),
       ...(patch.format !== undefined && { format: patch.format }),
       ...(patch.pages !== undefined && { pages: patch.pages }),
+      ...duplicate,
     },
     select: EDITION_COLUMNS,
   });

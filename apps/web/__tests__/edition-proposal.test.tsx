@@ -128,7 +128,7 @@ describe("« Pas dans le catalogue ? » (story 04-04)", () => {
         },
       },
     ]);
-    expect(toastSuccess.mock.calls[0]![0]).toMatch(/« Sous l'orage » attend la vérification de sa fiche : en attente de vérification/);
+    expect(toastSuccess.mock.calls[0]![0]).toBe("« Sous l'orage » est en attente de vérification : il sera en vente dès que Binah Shelf aura vérifié sa fiche.");
     // The form starts again.
     expect(screen.getByLabelText("Titre, auteur ou ISBN")).toHaveValue("");
   });
@@ -152,6 +152,55 @@ describe("« Pas dans le catalogue ? » (story 04-04)", () => {
       [undefined, false],
       [true, false],
     ]);
+  });
+
+  it("the suggestions are announced; their title stays a heading and takes the focus (review 04-04)", async () => {
+    api([], [{ status: 409, body: { error: { code: "SIMILAR_EXISTS", message: "…", details: { suggestions: [VILLE, MINE] } } } }]);
+    const user = userEvent.setup();
+    const { container } = renderWithIntl(<ListingForm shopName="Page 237" />);
+    await openProposal(user);
+    const status = container.querySelector('[data-slot="edition-similar-status"]')!;
+    expect(status).toHaveAttribute("aria-live", "polite");
+    expect(status).toHaveTextContent("");
+    await fillOrage(user);
+    await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
+    const heading = await screen.findByRole("heading", { level: 4, name: "Ce livre est peut-être déjà dans le catalogue" });
+    expect(heading).not.toHaveAttribute("role");
+    expect(screen.queryByRole("alert", { name: /Ce livre est peut-être/ })).toBeNull();
+    expect(status).toHaveTextContent("2 livres semblables sont peut-être déjà dans le catalogue : vérifiez avant d'envoyer.");
+    await waitFor(() => expect(heading).toHaveFocus());
+  });
+
+  it("a new title or author clears the suggestions, and the next send asks again (review 04-04)", async () => {
+    api([], [{ status: 409, body: { error: { code: "SIMILAR_EXISTS", message: "…", details: { suggestions: [VILLE] } } } }]);
+    const user = userEvent.setup();
+    renderWithIntl(<ListingForm shopName="Page 237" />);
+    await openProposal(user);
+    await fillOrage(user);
+    await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
+    await screen.findByRole("list", { name: "Livres semblables du catalogue" });
+    // Another field keeps them.
+    await user.type(screen.getByLabelText(/^Prix/), "0");
+    expect(screen.getByRole("list", { name: "Livres semblables du catalogue" })).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Auteur"), " fils");
+    expect(screen.queryByRole("list", { name: "Livres semblables du catalogue" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalled());
+    expect(proposals().map((p) => [p.body!.notADuplicate, (p.body!.work as { author: string }).author])).toEqual([
+      [undefined, "Seydou Badian"],
+      [undefined, "Seydou Badian fils"],
+    ]);
+  });
+
+  it("the shop's daily proposals are counted: 20 in 24 hours (review 04-04)", async () => {
+    api([], [{ status: 429, body: { error: { code: "PROPOSAL_LIMIT", message: "…" } } }]);
+    const user = userEvent.setup();
+    renderWithIntl(<ListingForm shopName="Page 237" />);
+    await openProposal(user);
+    await fillOrage(user);
+    await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
+    expect(await screen.findByText("Votre boutique a déjà proposé 20 fiches en 24 heures : réessayez demain, ou choisissez un livre du catalogue.")).toBeInTheDocument();
+    expect(toastSuccess).not.toHaveBeenCalled();
   });
 
   it("picking a similar reference lists the copy on it instead", async () => {

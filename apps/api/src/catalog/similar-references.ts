@@ -45,6 +45,8 @@ export async function similarReferences(
   title: string,
   author: string,
   storeId: string,
+  /** The work being corrected (story 04-04, PATCH): never similar to itself. */
+  exceptWork?: string,
 ): Promise<SimilarReferences> {
   const rows = await db.$queryRaw<Candidate[]>(Prisma.sql`
     WITH q AS (SELECT public.binah_normalise(${title}) AS "t", public.binah_normalise(${author}) AS "a")
@@ -58,6 +60,7 @@ export async function similarReferences(
     JOIN "Book" b ON (q."t" OPERATOR(public.<%) b."searchText" OR q."a" OPERATOR(public.<%) b."searchText")
     JOIN "BookEdition" e ON e."bookId" = b."id"
     WHERE b."status" <> 'REFUSED'::"ReferenceStatus" AND e."status" <> 'REFUSED'::"ReferenceStatus"
+      ${exceptWork === undefined ? Prisma.empty : Prisma.sql`AND b."id" <> ${exceptWork}::uuid`}
     ORDER BY 2 * public.similarity(b."searchTitle", q."t") + public.similarity(b."searchAuthor", q."a") DESC, b."title", e."id"
     LIMIT ${CANDIDATES_MAX}`);
   const similar = rows

@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsEnum, IsInt, IsString, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
+import { IsBoolean, IsEnum, IsInt, IsString, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
 import { CharLength } from '../common/validation/char-length.js';
 import { BookFormat, Rayon } from '../generated/prisma/enums.js';
 
@@ -170,4 +170,8 @@ export class EditionPatchDto {
   @Min(REFERENCE_RULES.pagesMin)
   @Max(REFERENCE_RULES.pagesMax)
   pages?: number | null;
+  @ApiProperty({ required: false, description: '« Ce n\'est pas celui-ci »: a new title or author is close to references the seller saw; save anyway' })
+  @ValidateIf((_: object, value: unknown) => value !== undefined)
+  @IsBoolean()
+  notADuplicate?: boolean;
 }
