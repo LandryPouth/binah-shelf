@@ -226,10 +226,13 @@ enum ListingStatus {
 }
 
 /// A photo sent straight to Cloudinary (story 04-03): PENDING until the API checked Cloudinary's
-/// signed answer and its own report of the asset, READY then.
+/// signed answer and its own report of the asset, READY then. DISCARDED: removed from the form or
+/// refused; its signed ticket may still be used for an hour, so the row stays (it counts in the
+/// limits) until the daily cleanup destroys the asset again, after the ticket expired.
 enum PhotoUploadStatus {
   PENDING
   READY
+  DISCARDED
 }
 
 /// One photo a seller sends to Cloudinary (story 04-03, signed direct upload). The API chooses
@@ -252,6 +255,10 @@ model PhotoUpload {
   version   BigInt?
   createdAt DateTime          @default(now())
   readyAt   DateTime?
+  /// When it was removed or refused (CHECK PhotoUpload_discarded_dated).
+  discardedAt   DateTime?
+  /// The cleanup's last failed destroy: such rows go after the others (no starvation).
+  cleanupFailedAt DateTime?
   /// The listing it shows, once attached (one listing at most).
   listingPhoto ListingPhoto?
 

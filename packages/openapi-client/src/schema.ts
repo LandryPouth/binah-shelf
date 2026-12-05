@@ -4188,7 +4188,7 @@ export interface operations {
                     "application/json": components["schemas"]["SellerListingDto"];
                 };
             };
-            /** @description VALIDATION_FAILED, `details` naming each field: price 100–500 000 whole, quantity 1–99, defects required for ACCEPTABLE and ≤ 500 characters, reference ≤ 40, no hidden character; an unknown field (`storeId`, `status`…) */
+            /** @description VALIDATION_FAILED, `details` naming each field: price 100–500 000 whole, quantity 1–99, defects required for ACCEPTABLE and ≤ 500 characters, reference ≤ 40, no hidden character, `photoUploadIds` at most 6 distinct uuids; an unknown field (`storeId`, `status`…). PHOTO_REQUIRED: a used copy (not NEW) published without a photo. PHOTO_NOT_AVAILABLE: a photo unknown, another shop’s, not ready, removed, older than 23 h or on a listing already */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -4396,7 +4396,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description TOO_MANY_UPLOADS: 60 an hour per shop */
+            /** @description TOO_MANY_UPLOADS: per shop, 60 an hour, 150 a day, or 30 on no listing (removed ones included, until the daily cleanup) */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -4440,7 +4440,7 @@ export interface operations {
                     "application/json": components["schemas"]["PhotoUploadDto"];
                 };
             };
-            /** @description VALIDATION_FAILED; UPLOAD_NOT_VERIFIED (the answer’s signature, public id, version or folder); PHOTO_TOO_LARGE (over 10 MB); PHOTO_FORMAT_REFUSED (not JPEG, PNG, WebP or HEIC). A refused asset is destroyed */
+            /** @description VALIDATION_FAILED; UPLOAD_NOT_VERIFIED (the answer’s signature, public id, version or folder, or a side over 2000 px: not sent through the preset); PHOTO_TOO_LARGE (over 10 MB); PHOTO_FORMAT_REFUSED (not JPEG, PNG, WebP or HEIC). A refused upload is removed and its asset destroyed */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -4467,7 +4467,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description UPLOAD_NOT_FOUND: unknown, or not the caller’s shop’s */
+            /** @description UPLOAD_NOT_FOUND: unknown, removed or refused, or not the caller’s shop’s */
             404: {
                 headers: {
                     [name: string]: unknown;

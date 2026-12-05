@@ -33,6 +33,15 @@ describe('readImagesConfig', () => {
     expect(readImagesConfig({ NODE_ENV: 'test', CLOUDINARY_API_SECRET: ' ' })).toBeNull();
   });
 
+  it('the cloud’s name alone (the readers’ allow-list) is « unavailable » in development and tests, refused in production', () => {
+    for (const NODE_ENV of ['development', 'test']) expect(readImagesConfig({ NODE_ENV, CLOUDINARY_CLOUD_NAME: 'binah-test' })).toBeNull();
+    expect(thrown(() => readImagesConfig({ NODE_ENV: 'production', CLOUDINARY_CLOUD_NAME: 'binah-test' }))?.message).toMatch(
+      /CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET, CLOUDINARY_LISTING_PRESET, CLOUDINARY_FOLDER/,
+    );
+    // Any other part alone stays a typo, refused everywhere.
+    expect(() => readImagesConfig({ NODE_ENV: 'development', CLOUDINARY_API_SECRET: 'x' })).toThrow(/half configured/);
+  });
+
   it('production refuses to start without them, naming every variable', () => {
     for (const env of [{ NODE_ENV: 'production' }, {}]) {
       expect(thrown(() => readImagesConfig(env))?.message).toMatch(

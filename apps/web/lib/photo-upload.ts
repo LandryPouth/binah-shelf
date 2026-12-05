@@ -13,12 +13,12 @@ import { fetchWithSession } from "./session-client";
 export type PhotoError = "type" | "large" | "unavailable" | "tooMany" | "failed" | "notApproved";
 
 /** What the file picker offers: the accepted types, HEIC by its extension too (a phone may give it no type). */
-export const PHOTO_ACCEPT = [...PHOTO_RULES.mimeTypes, ".heic", ".heif"].join(",");
+export const PHOTO_ACCEPT = [...PHOTO_RULES.mimeTypes, ".heic"].join(",");
 
 /** A file the API would refuse anyway, said before sending: not JPEG, PNG, WebP or HEIC, or over 10 MB. */
 export function checkPhotoFile(file: Pick<File, "name" | "size" | "type">): PhotoError | null {
   const type = file.type.toLowerCase();
-  const heicByName = type === "" && /\.(heic|heif)$/i.test(file.name);
+  const heicByName = type === "" && /\.heic$/i.test(file.name);
   if (!heicByName && !(PHOTO_RULES.mimeTypes as readonly string[]).includes(type)) return "type";
   if (file.size > PHOTO_RULES.maxBytes) return "large";
   return null;

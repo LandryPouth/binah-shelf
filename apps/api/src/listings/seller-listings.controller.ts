@@ -29,7 +29,7 @@ export class SellerListingsController {
   @ApiBadRequestResponse({
     type: ApiErrorDto,
     description:
-      'VALIDATION_FAILED, `details` naming each field: price 100–500 000 whole, quantity 1–99, defects required for ACCEPTABLE and ≤ 500 characters, reference ≤ 40, no hidden character; an unknown field (`storeId`, `status`…)',
+      'VALIDATION_FAILED, `details` naming each field: price 100–500 000 whole, quantity 1–99, defects required for ACCEPTABLE and ≤ 500 characters, reference ≤ 40, no hidden character, `photoUploadIds` at most 6 distinct uuids; an unknown field (`storeId`, `status`…). PHOTO_REQUIRED: a used copy (not NEW) published without a photo. PHOTO_NOT_AVAILABLE: a photo unknown, another shop’s, not ready, removed, older than 23 h or on a listing already',
   })
   @ApiForbiddenResponse({ type: ApiErrorDto, description: NOT_APPROVED })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: 'EDITION_NOT_FOUND' })

@@ -55,3 +55,5 @@ export const PHOTO_BYTES_MAX = 10 * 1024 * 1024;
 export const PHOTO_FORMATS = ['jpg', 'jpeg', 'png', 'webp', 'heic'] as const;
 /** The condition a copy may be published in without a photo (its generated cover is drawn). */
 export const PHOTO_OPTIONAL_FOR = 'NEW';
+/** Cloudinary's preset limits each side to 2000 px (incoming transformation `c_limit`); bigger means the preset was skipped. */
+export const PHOTO_SIDE_MAX = 2000;

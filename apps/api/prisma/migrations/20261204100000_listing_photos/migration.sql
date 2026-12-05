@@ -5,7 +5,7 @@
 -- (`ListingPhoto`). Its reverse is prisma/rollbacks/20261204100000_listing_photos.down.sql.
 
 -- CreateEnum
-CREATE TYPE "PhotoUploadStatus" AS ENUM ('PENDING', 'READY');
+CREATE TYPE "PhotoUploadStatus" AS ENUM ('PENDING', 'READY', 'DISCARDED');
 
 -- CreateTable
 CREATE TABLE "PhotoUpload" (
@@ -20,6 +20,8 @@ CREATE TABLE "PhotoUpload" (
     "version" BIGINT,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "readyAt" TIMESTAMP(3),
+    "discardedAt" TIMESTAMP(3),
+    "cleanupFailedAt" TIMESTAMP(3),
 
     CONSTRAINT "PhotoUpload_pkey" PRIMARY KEY ("id")
 );
@@ -68,6 +70,8 @@ ALTER TABLE "PhotoUpload"
     OR ("bytes" IS NOT NULL AND "format" IS NOT NULL AND "width" IS NOT NULL AND "height" IS NOT NULL
         AND "version" IS NOT NULL AND "readyAt" IS NOT NULL)
   ),
+  -- A removed or refused upload says when (its ticket may be used for an hour after).
+  ADD CONSTRAINT "PhotoUpload_discarded_dated" CHECK ("status" <> 'DISCARDED' OR "discardedAt" IS NOT NULL),
   -- At most 10 MB, stored (the API refuses and destroys anything larger before it is ready).
   ADD CONSTRAINT "PhotoUpload_bytes_max" CHECK ("bytes" IS NULL OR "bytes" BETWEEN 1 AND 10485760);
 

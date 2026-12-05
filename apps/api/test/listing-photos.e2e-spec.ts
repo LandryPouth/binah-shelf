@@ -41,6 +41,10 @@ class FakeCloudinary extends AssetStore {
   destroyed: string[] = [];
   reads: string[] = [];
   failing = false;
+  /** Assets whose destroy always fails (a permanently failing row for the cleanup). */
+  failFor = new Set<string>();
+  /** Runs inside `read`, before it answers: plays what happens meanwhile (another request). */
+  onRead: (() => Promise<void>) | null = null;
 
   /** The browser's upload: the asset stored, and Cloudinary's signed answer. */
   put(publicId: string, report: Partial<AssetReport> = {}) {
@@ -49,14 +53,16 @@ class FakeCloudinary extends AssetStore {
     return { version, signature: createHash('sha1').update(`public_id=${publicId}&version=${version}${SECRET}`).digest('hex') };
   }
 
-  read(publicId: string): Promise<AssetReport | null> {
+  async read(publicId: string): Promise<AssetReport | null> {
     this.reads.push(publicId);
-    if (this.failing) return Promise.reject(new ImageHostUnavailable(500));
-    return Promise.resolve(this.assets.get(publicId) ?? null);
+    if (this.failing) throw new ImageHostUnavailable(500);
+    const report = this.assets.get(publicId) ?? null;
+    if (this.onRead) await this.onRead();
+    return report;
   }
 
   destroy(publicId: string): Promise<void> {
-    if (this.failing) return Promise.reject(new ImageHostUnavailable(500));
+    if (this.failing || this.failFor.has(publicId)) return Promise.reject(new ImageHostUnavailable(500));
     this.destroyed.push(publicId);
     this.assets.delete(publicId);
     return Promise.resolve();
@@ -92,6 +98,8 @@ describe('a copy’s photos: /v1/seller/photo-uploads (story 04-03)', () => {
   beforeEach(() => {
     ip = nextIp();
     cloudinary.failing = false;
+    cloudinary.failFor.clear();
+    cloudinary.onRead = null;
   });
 
   afterAll(async () => {
@@ -154,6 +162,21 @@ describe('a copy’s photos: /v1/seller/photo-uploads (story 04-03)', () => {
     return { id: ticket.id as string, publicId, url: res.body.url as string };
   }
 
+  /** `count` uploads of `me`'s shop already on listings (six a listing), created at `createdAt`. */
+  async function attachedUploads(me: Seller, count: number, createdAt = new Date()) {
+    const book = await work('attachees', 'Zephyrine Attachees');
+    for (let start = 0; start < count; start += 6) {
+      const listing = await prisma.listing.create({
+        data: { bookId: book.id, editionId: book.editionId, storeId: me.store.id, priceXaf: 2500, condition: 'GOOD', quantity: 1 },
+      });
+      for (let position = 0; position < Math.min(6, count - start); position += 1) {
+        const publicId = `${FOLDER}/${randomUUID()}`;
+        const upload = await prisma.photoUpload.create({ data: { storeId: me.store.id, publicId, createdAt } });
+        await prisma.listingPhoto.create({ data: { listingId: listing.id, uploadId: upload.id, position, url: urlOf(publicId) } });
+      }
+    }
+  }
+
   const copy = (editionId: string, extra: Record<string, unknown> = {}) => ({ editionId, condition: 'GOOD', priceXaf: 2500, quantity: 1, publish: true, ...extra });
 
   it('upload parameters are signed and carry no secret', async () => {
@@ -192,15 +215,55 @@ describe('a copy’s photos: /v1/seller/photo-uploads (story 04-03)', () => {
     });
   });
 
-  it('at most 60 uploads an hour per shop', async () => {
+  it('at most 60 uploads an hour per shop, removed ones included', async () => {
     const me = await seller('limite');
-    await prisma.photoUpload.createMany({
-      data: Array.from({ length: 59 }, () => ({ storeId: me.store.id, publicId: `${FOLDER}/${randomUUID()}` })),
-    });
+    await attachedUploads(me, 58);
+    // A removed upload still counts: its ticket can still be used for an hour.
+    const removed = await sent(me);
+    await http().delete(`/v1/seller/photo-uploads/${removed.ticket.id}`).set('Cookie', me.cookie).expect(204);
     await http().post('/v1/seller/photo-uploads').set('Cookie', me.cookie).expect(201);
     expect((await http().post('/v1/seller/photo-uploads').set('Cookie', me.cookie).expect(429)).body.error.code).toBe('TOO_MANY_UPLOADS');
     // An hour later, room again.
     await prisma.photoUpload.updateMany({ where: { storeId: me.store.id }, data: { createdAt: new Date(Date.now() - 61 * 60_000) } });
+    await http().post('/v1/seller/photo-uploads').set('Cookie', me.cookie).expect(201);
+  });
+
+  it('at most 150 uploads a day per shop', async () => {
+    const me = await seller('jour');
+    await attachedUploads(me, 149, new Date(Date.now() - 2 * 3600_000));
+    await http().post('/v1/seller/photo-uploads').set('Cookie', me.cookie).expect(201);
+    const res = await http().post('/v1/seller/photo-uploads').set('Cookie', me.cookie).expect(429);
+    expect(res.body.error).toMatchObject({ code: 'TOO_MANY_UPLOADS', message: expect.stringContaining('aujourd’hui') });
+    // A day later, room again.
+    await prisma.photoUpload.updateMany({ where: { storeId: me.store.id }, data: { createdAt: new Date(Date.now() - 25 * 3600_000) } });
+    await http().post('/v1/seller/photo-uploads').set('Cookie', me.cookie).expect(201);
+  });
+
+  it('at most 30 uploads on no listing per shop, until the cleanup', async () => {
+    const me = await seller('en-attente');
+    const twoHours = new Date(Date.now() - 2 * 3600_000);
+    const statuses = ['PENDING', 'DISCARDED', 'READY'] as const;
+    await prisma.photoUpload.createMany({
+      data: Array.from({ length: 29 }, (_, i) => {
+        const status = statuses[i % 3]!;
+        return {
+          storeId: me.store.id,
+          publicId: `${FOLDER}/${randomUUID()}`,
+          createdAt: twoHours,
+          status,
+          ...(status === 'DISCARDED' && { discardedAt: twoHours }),
+          ...(status === 'READY' && { bytes: 1, format: 'jpg', width: 1, height: 1, version: 1n, readyAt: twoHours }),
+        };
+      }),
+    });
+    // Attached ones do not count.
+    await attachedUploads(me, 6);
+    await http().post('/v1/seller/photo-uploads').set('Cookie', me.cookie).expect(201);
+    const res = await http().post('/v1/seller/photo-uploads').set('Cookie', me.cookie).expect(429);
+    expect(res.body.error).toMatchObject({ code: 'TOO_MANY_UPLOADS', message: expect.stringContaining('sans être publiées') });
+    // Once the daily cleanup took them, room again.
+    await prisma.photoUpload.updateMany({ where: { storeId: me.store.id, listingPhoto: null }, data: { createdAt: new Date(Date.now() - 25 * 3600_000) } });
+    await app.get(PhotoCleanup).purge();
     await http().post('/v1/seller/photo-uploads').set('Cookie', me.cookie).expect(201);
   });
 
@@ -259,6 +322,9 @@ describe('a copy’s photos: /v1/seller/photo-uploads (story 04-03)', () => {
       ['a GIF', { format: 'gif' }, 'PHOTO_FORMAT_REFUSED'],
       ['a PDF', { format: 'pdf' }, 'PHOTO_FORMAT_REFUSED'],
       ['outside the folder', { assetFolder: 'elsewhere' }, 'UPLOAD_NOT_VERIFIED'],
+      // The preset limits each side to 2000 px: bigger did not go through it.
+      ['2400 px wide', { width: 2400 }, 'UPLOAD_NOT_VERIFIED'],
+      ['2001 px high', { height: 2001 }, 'UPLOAD_NOT_VERIFIED'],
     ];
     for (const [label, report, code] of cases) {
       const { ticket, publicId, answer } = await sent(me, report);
@@ -266,9 +332,19 @@ describe('a copy’s photos: /v1/seller/photo-uploads (story 04-03)', () => {
       expect(res.status, label).toBe(400);
       expect(res.body.error.code, label).toBe(code);
       expect(cloudinary.destroyed, label).toContain(publicId);
-      expect(await prisma.photoUpload.findUnique({ where: { id: ticket.id } }), label).toBeNull();
+      // The row stays, removed, until the cleanup (the ticket may still be used for an hour).
+      expect(await prisma.photoUpload.findUniqueOrThrow({ where: { id: ticket.id } }), label).toMatchObject({
+        status: 'DISCARDED',
+        discardedAt: expect.any(Date),
+      });
+      // Confirmed again: « introuvable », nothing read.
+      const reads = cloudinary.reads.length;
+      expect((await http().post(`/v1/seller/photo-uploads/${ticket.id}/confirm`).set('Cookie', me.cookie).send(answer).expect(404)).body.error.code, label).toBe(
+        'UPLOAD_NOT_FOUND',
+      );
+      expect(cloudinary.reads.length, label).toBe(reads);
     }
-    // Cloudinary down while destroying: refused all the same, the row left pending for the cleanup.
+    // Cloudinary down while destroying: refused all the same, the row removed for the cleanup.
     const { ticket, answer } = await sent(me, { format: 'gif' });
     const stored = cloudinary.assets.get(`${FOLDER}/${ticket.publicId}`)!;
     cloudinary.read = () => Promise.resolve(stored);
@@ -281,9 +357,29 @@ describe('a copy’s photos: /v1/seller/photo-uploads (story 04-03)', () => {
       cloudinary.failing = false;
       delete (cloudinary as Partial<FakeCloudinary>).read;
     }
-    expect((await prisma.photoUpload.findUniqueOrThrow({ where: { id: ticket.id } })).status).toBe('PENDING');
-    // 10 MB exactly, HEIC and WebP pass.
-    for (const report of [{ bytes: 10 * MB }, { format: 'heic' }, { format: 'webp' }, { format: 'PNG' }]) await ready(me, report);
+    expect((await prisma.photoUpload.findUniqueOrThrow({ where: { id: ticket.id } })).status).toBe('DISCARDED');
+    // 10 MB exactly, 2000 px a side, HEIC and WebP pass.
+    for (const report of [{ bytes: 10 * MB }, { width: 2000, height: 2000 }, { format: 'heic' }, { format: 'webp' }, { format: 'PNG' }]) await ready(me, report);
+  });
+
+  it('two confirms of one upload at once answer the same', async () => {
+    const me = await seller('double');
+    const { ticket, publicId, answer } = await sent(me);
+    // While this confirm reads Cloudinary, the other one marks the upload ready.
+    cloudinary.onRead = async () => {
+      cloudinary.onRead = null;
+      await http().post(`/v1/seller/photo-uploads/${ticket.id}/confirm`).set('Cookie', me.cookie).send(answer).expect(200);
+    };
+    const res = await http().post(`/v1/seller/photo-uploads/${ticket.id}/confirm`).set('Cookie', me.cookie).send(answer).expect(200);
+    expect(res.body).toEqual({ id: ticket.id, url: urlOf(publicId), width: 1500, height: 2000 });
+    // Removed meanwhile instead: « introuvable ».
+    const gone = await sent(me);
+    cloudinary.onRead = async () => {
+      cloudinary.onRead = null;
+      await http().delete(`/v1/seller/photo-uploads/${gone.ticket.id}`).set('Cookie', me.cookie).expect(204);
+    };
+    await http().post(`/v1/seller/photo-uploads/${gone.ticket.id}/confirm`).set('Cookie', me.cookie).send(gone.answer).expect(404);
+    expect((await prisma.photoUpload.findUniqueOrThrow({ where: { id: gone.ticket.id } })).status).toBe('DISCARDED');
   });
 
   it('used copy needs a photo, new does not', async () => {
@@ -384,16 +480,63 @@ describe('a copy’s photos: /v1/seller/photo-uploads (story 04-03)', () => {
 
   it('removing a photo from the form destroys it', async () => {
     const me = await seller('retrait');
+    const book = await work('retrait', 'Zephyrine Retrait');
     const photo = await ready(me);
     await http().delete(`/v1/seller/photo-uploads/${photo.id}`).set('Cookie', (await seller('retrait-autre')).cookie).expect(404);
     await http().delete(`/v1/seller/photo-uploads/${photo.id}`).set('Cookie', me.cookie).expect(204);
     expect(cloudinary.destroyed).toContain(photo.publicId);
-    expect(await prisma.photoUpload.findUnique({ where: { id: photo.id } })).toBeNull();
-    // Cloudinary down: answered all the same, the row left for the daily cleanup.
+    expect(await prisma.photoUpload.findUniqueOrThrow({ where: { id: photo.id } })).toMatchObject({ status: 'DISCARDED', discardedAt: expect.any(Date) });
+    // Removed: no listing takes it; removing again changes nothing.
+    const taken = await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book.editionId, { photoUploadIds: [photo.id] })).expect(400);
+    expect(taken.body.error.code).toBe('PHOTO_NOT_AVAILABLE');
+    await http().delete(`/v1/seller/photo-uploads/${photo.id}`).set('Cookie', me.cookie).expect(204);
+    // Cloudinary down: answered all the same, the row removed and left for the daily cleanup.
     const kept = await ready(me);
     cloudinary.failing = true;
     await http().delete(`/v1/seller/photo-uploads/${kept.id}`).set('Cookie', me.cookie).expect(204);
-    expect(await prisma.photoUpload.findUnique({ where: { id: kept.id } })).not.toBeNull();
+    expect((await prisma.photoUpload.findUniqueOrThrow({ where: { id: kept.id } })).status).toBe('DISCARDED');
+  });
+
+  it('a removed upload’s ticket used later: refused, and the cleanup destroys the asset', async () => {
+    const me = await seller('ticket-tardif');
+    // Removed while still pending (the seller pressed « Retirer » mid-upload)…
+    const { ticket, publicId } = await sent(me);
+    cloudinary.assets.delete(publicId);
+    await http().delete(`/v1/seller/photo-uploads/${ticket.id}`).set('Cookie', me.cookie).expect(204);
+    // …then the same signed ticket used anyway: the asset lands at Cloudinary.
+    const late = cloudinary.put(publicId);
+    expect((await http().post(`/v1/seller/photo-uploads/${ticket.id}/confirm`).set('Cookie', me.cookie).send(late).expect(404)).body.error.code).toBe(
+      'UPLOAD_NOT_FOUND',
+    );
+    expect(cloudinary.assets.has(publicId)).toBe(true);
+    // Its row is still there, removed, and counts; the cleanup, once the ticket expired, destroys it.
+    expect(await prisma.photoUpload.count({ where: { id: ticket.id, status: 'DISCARDED' } })).toBe(1);
+    await prisma.photoUpload.update({ where: { id: ticket.id }, data: { createdAt: new Date(Date.now() - 25 * 3600_000) } });
+    await app.get(PhotoCleanup).purge();
+    expect(cloudinary.assets.has(publicId)).toBe(false);
+    expect(await prisma.photoUpload.findUnique({ where: { id: ticket.id } })).toBeNull();
+  });
+
+  it('removing and listing one photo at once: one wins, never both', async () => {
+    const me = await seller('course');
+    const book = await work('course', 'Zephyrine Course');
+    for (let round = 0; round < 4; round += 1) {
+      const photo = await ready(me);
+      const [removed, listed] = await Promise.all([
+        http().delete(`/v1/seller/photo-uploads/${photo.id}`).set('Cookie', me.cookie),
+        http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book.editionId, { photoUploadIds: [photo.id] })),
+      ]);
+      const row = await prisma.photoUpload.findUniqueOrThrow({ where: { id: photo.id }, include: { listingPhoto: true } });
+      if (listed.status === 201) {
+        expect(removed.status, `round ${round}`).toBe(409);
+        expect(row.status).toBe('READY');
+        expect(row.listingPhoto).not.toBeNull();
+      } else {
+        expect([removed.status, listed.body.error.code], `round ${round}`).toEqual([204, 'PHOTO_NOT_AVAILABLE']);
+        expect(row.status).toBe('DISCARDED');
+        expect(row.listingPhoto).toBeNull();
+      }
+    }
   });
 
   it('stale pending destroyed, attached kept, failure retried', async () => {
@@ -428,6 +571,25 @@ describe('a copy’s photos: /v1/seller/photo-uploads (story 04-03)', () => {
     await app.get(PhotoCleanup).purge();
     expect(cloudinary.destroyed.slice(again).filter((id) => [attached.publicId, fresh.publicId].includes(id))).toEqual([]);
     expect(await rowsOf()).toEqual([attached.publicId, fresh.publicId].sort());
+  });
+
+  it('a row that always fails does not block the cleanup of the others', async () => {
+    const me = await seller('bloque');
+    const failing = (await sent(me)).publicId;
+    const next = (await sent(me)).publicId;
+    // The oldest rows of the whole table, so a batch of one takes them first.
+    await prisma.photoUpload.update({ where: { publicId: failing }, data: { createdAt: new Date('2000-01-01T00:00:00Z') } });
+    await prisma.photoUpload.update({ where: { publicId: next }, data: { createdAt: new Date('2000-01-02T00:00:00Z') } });
+    cloudinary.failFor.add(failing);
+    const cleanup = app.get(PhotoCleanup);
+    expect(await cleanup.purge(new Date(), 1)).toMatchObject({ destroyed: 0, kept: 1 });
+    // The next run tries the row never tried before the one that failed.
+    expect((await cleanup.purge(new Date(), 1)).destroyed).toBe(1);
+    expect(cloudinary.destroyed).toContain(next);
+    expect(await prisma.photoUpload.findUnique({ where: { publicId: next } })).toBeNull();
+    // The failing row stays, dated, and is counted as stuck.
+    expect(await prisma.photoUpload.findUniqueOrThrow({ where: { publicId: failing } })).toMatchObject({ cleanupFailedAt: expect.any(Date) });
+    expect((await cleanup.purge(new Date(), 1)).stuck).toBeGreaterThanOrEqual(1);
   });
 
   it('503 without configuration', async () => {

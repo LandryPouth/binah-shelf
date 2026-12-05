@@ -83,8 +83,7 @@
     "copyPhotos": {
       "label": "Photos de l'exemplaire",
       "count": "{n}/{total}",
-      "show": "Voir la photo {n} sur {total}",
-      "tag": "Photo de l'exemplaire"
+      "show": "Voir la photo {n} sur {total}"
     }
   },
   "nav": {
@@ -1616,6 +1615,7 @@
       "photoMissing": "Ajoutez au moins la photo de couverture : un livre d'occasion se vend sur ses photos.",
       "photoGone": "Une photo n'est plus disponible : retirez-la et ajoutez-la de nouveau.",
       "photosBusy": "Attendez la fin de l'envoi des photos.",
+      "photosFailed": "Une photo n'a pas été envoyée : réessayez-la ou retirez-la.",
       "photosUnavailable": "Les photos sont indisponibles : publiez un livre neuf, ou gardez celui-ci en brouillon."
     },
     "formErrors": {
@@ -1637,7 +1637,6 @@
     }
   },
   "listingPhotos": {
-    "title": "Photos de l'exemplaire",
     "intro": "Posez le livre à plat, cadrez-le dans les pointillés. Pour l'occasion, photographiez les défauts.",
     "tip": "Photos nettes, livre entier visible.",
     "rule": "La couverture d'abord : elle est obligatoire pour un livre d'occasion. Jusqu'à {max} photos, JPEG, PNG, WebP ou HEIC, 10 Mo chacune.",
@@ -1662,7 +1661,7 @@
       "type": "Format refusé : JPEG, PNG, WebP ou HEIC.",
       "large": "Photo trop lourde : 10 Mo au plus.",
       "unavailable": "Les photos sont indisponibles pour le moment.",
-      "tooMany": "Trop de photos envoyées en une heure : réessayez plus tard.",
+      "tooMany": "Trop de photos envoyées pour le moment : publiez vos livres en cours, ou réessayez plus tard.",
       "failed": "L'envoi n'a pas abouti.",
       "notApproved": "Votre boutique n'est pas validée pour l'instant."
     }

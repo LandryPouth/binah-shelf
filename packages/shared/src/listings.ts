@@ -40,8 +40,11 @@ export const PHOTO_RULES = {
   maxBytes: 10 * 1024 * 1024,
   /** Cloudinary's formats of an accepted photo. */
   formats: ['jpg', 'jpeg', 'png', 'webp', 'heic'],
-  /** What the file picker offers, and the client's type check (HEIC may come as `image/heif`, or with no type). */
-  mimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'],
+  /**
+   * What the file picker offers, and the client's type check (a HEIC may come with no type: its
+   * name decides). No HEIF: the Cloudinary preset accepts jpg, jpeg, png, webp and heic only.
+   */
+  mimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/heic'],
   /** The condition that publishes without a photo. */
   optionalFor: 'NEW',
 } as const;

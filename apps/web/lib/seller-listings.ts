@@ -39,6 +39,7 @@ export type CopyError =
   | "photoMissing"
   | "photoGone"
   | "photosBusy"
+  | "photosFailed"
   | "photosUnavailable";
 export type CopyErrors = Partial<Record<CopyField, CopyError>>;
 
@@ -109,11 +110,18 @@ export type CreateOutcome =
   | { ok: false; signedOut?: true; fields: CopyErrors; form?: "notApproved" | "editionGone" | "rateLimited" | "failed" };
 
 /**
- * The photos' rule (story 04-03), checked first: none still on its way, and at least one to
- * publish a used copy (any condition but `NEW`).
+ * The photos' rule (story 04-03), checked first: none still on its way, none failed (the seller
+ * sends it again or removes it: never saved without the photo they think is there), and at least
+ * one to publish a used copy (any condition but `NEW`).
  */
-export function checkPhotos(publish: boolean, condition: BookCondition | null, photos: { ids: string[]; busy: boolean }, available: boolean): CopyError | undefined {
+export function checkPhotos(
+  publish: boolean,
+  condition: BookCondition | null,
+  photos: { ids: string[]; busy: boolean; failed: boolean },
+  available: boolean,
+): CopyError | undefined {
   if (photos.busy) return "photosBusy";
+  if (photos.failed) return "photosFailed";
   if (publish && condition && condition !== PHOTO_RULES.optionalFor && photos.ids.length === 0) return available ? "photoMissing" : "photosUnavailable";
   return undefined;
 }

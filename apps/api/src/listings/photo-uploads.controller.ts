@@ -40,7 +40,7 @@ export class PhotoUploadsController {
   @Post()
   @ApiCreatedResponse({ type: PhotoUploadTicketDto, description: 'A pending upload and the parameters the API signed' })
   @ApiForbiddenResponse({ type: ApiErrorDto, description: NOT_APPROVED })
-  @ApiTooManyRequestsResponse({ type: ApiErrorDto, description: 'TOO_MANY_UPLOADS: 60 an hour per shop' })
+  @ApiTooManyRequestsResponse({ type: ApiErrorDto, description: 'TOO_MANY_UPLOADS: per shop, 60 an hour, 150 a day, or 30 on no listing (removed ones included, until the daily cleanup)' })
   @ApiServiceUnavailableResponse({ type: ApiErrorDto, description: NOT_CONFIGURED })
   create(@CurrentUser() user: SessionUser): Promise<PhotoUploadTicketDto> {
     return this.uploads.create(user);
@@ -52,10 +52,10 @@ export class PhotoUploadsController {
   @ApiBadRequestResponse({
     type: ApiErrorDto,
     description:
-      'VALIDATION_FAILED; UPLOAD_NOT_VERIFIED (the answer’s signature, public id, version or folder); PHOTO_TOO_LARGE (over 10 MB); PHOTO_FORMAT_REFUSED (not JPEG, PNG, WebP or HEIC). A refused asset is destroyed',
+      'VALIDATION_FAILED; UPLOAD_NOT_VERIFIED (the answer’s signature, public id, version or folder, or a side over 2000 px: not sent through the preset); PHOTO_TOO_LARGE (over 10 MB); PHOTO_FORMAT_REFUSED (not JPEG, PNG, WebP or HEIC). A refused upload is removed and its asset destroyed',
   })
   @ApiForbiddenResponse({ type: ApiErrorDto, description: NOT_APPROVED })
-  @ApiNotFoundResponse({ type: ApiErrorDto, description: 'UPLOAD_NOT_FOUND: unknown, or not the caller’s shop’s' })
+  @ApiNotFoundResponse({ type: ApiErrorDto, description: 'UPLOAD_NOT_FOUND: unknown, removed or refused, or not the caller’s shop’s' })
   @ApiServiceUnavailableResponse({ type: ApiErrorDto, description: `${NOT_CONFIGURED}; IMAGES_UNAVAILABLE: Cloudinary did not answer` })
   confirm(@CurrentUser() user: SessionUser, @Param('id', uploadId) id: string, @Body() dto: ConfirmPhotoUploadDto): Promise<PhotoUploadDto> {
     return this.uploads.confirm(user, id, dto);

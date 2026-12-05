@@ -24,6 +24,8 @@ const VILLE = { id: "11111111-1111-4111-8111-111111111111", title: "Ville cruell
 /** Cloudinary, played by a fake XHR: what each upload posted, and how it answers. */
 const posted: Array<{ url: string; fields: Record<string, string> }> = [];
 let cloudinaryAnswers = true;
+/** Cloudinary still receiving: 37 % sent, no answer yet. */
+let cloudinaryHolds = false;
 class FakeXhr {
   upload: { onprogress: ((e: ProgressEvent) => void) | null } = { onprogress: null };
   onload: (() => void) | null = null;
@@ -40,6 +42,7 @@ class FakeXhr {
     form.forEach((value, key) => (fields[key] = typeof value === "string" ? value : "<file>"));
     posted.push({ url: this.url, fields });
     setTimeout(() => {
+      if (cloudinaryHolds) return this.upload.onprogress?.({ lengthComputable: true, loaded: 37, total: 100 } as ProgressEvent);
       this.upload.onprogress?.({ lengthComputable: true, loaded: 1, total: 2 } as ProgressEvent);
       if (!cloudinaryAnswers) return this.onerror?.();
       this.status = 200;
@@ -88,6 +91,7 @@ const photoNames = () => within(screen.getByRole("list", { name: "Photos, dans l
 beforeEach(() => {
   posted.length = 0;
   cloudinaryAnswers = true;
+  cloudinaryHolds = false;
   vi.stubGlobal("XMLHttpRequest", FakeXhr);
   let n = 0;
   URL.createObjectURL = vi.fn(() => `blob:preview-${++n}`);
@@ -107,7 +111,7 @@ describe("« Photos de l'exemplaire » (story 04-03)", () => {
     expect(screen.getAllByRole("button", { name: /^Ajouter : / }).map((b) => b.textContent)).toEqual(["+Ajouter : CouvertureCouverture", "+Ajouter : DosDos", "+Ajouter : DéfautDéfaut", "+Ajouter : TrancheTranche"]);
     // The picker: the four formats (HEIC by extension too), several at once, no `capture` (camera and gallery both offered).
     expect(picker()).toHaveAttribute("accept", PHOTO_ACCEPT);
-    expect(PHOTO_ACCEPT).toBe("image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif");
+    expect(PHOTO_ACCEPT).toBe("image/jpeg,image/png,image/webp,image/heic,.heic");
     expect(picker()).toHaveAttribute("multiple");
     expect(picker()).not.toHaveAttribute("capture");
     expect(document.body).not.toHaveTextContent(/harmonise|éclaircie|fond/i);
@@ -143,7 +147,7 @@ describe("« Photos de l'exemplaire » (story 04-03)", () => {
       ["POST", "/api/v1/seller/photo-uploads", undefined],
       ["POST", "/api/v1/seller/photo-uploads/upload-1/confirm", { version: 1796411361, signature: "b".repeat(40) }],
     ]);
-    expect(onChange).toHaveBeenLastCalledWith({ ids: ["upload-1"], busy: false, main: "blob:preview-1" });
+    expect(onChange).toHaveBeenLastCalledWith({ ids: ["upload-1"], busy: false, failed: false, main: "blob:preview-1" });
   });
 
   it("orders, reorders and removes: the first is the main one", async () => {
@@ -161,8 +165,57 @@ describe("« Photos de l'exemplaire » (story 04-03)", () => {
     expect(screen.getByRole("button", { name: "Reculer la photo 3" })).toBeDisabled();
     // Removing the cover: the next one is the main one, and the API destroys the removed one.
     await user.click(screen.getByRole("button", { name: "Retirer la photo 1" }));
-    expect(onChange).toHaveBeenLastCalledWith({ ids: ["upload-3", "upload-2"], busy: false, main: "blob:preview-3" });
+    expect(onChange).toHaveBeenLastCalledWith({ ids: ["upload-3", "upload-2"], busy: false, failed: false, main: "blob:preview-3" });
     expect(calls.at(-1)).toMatchObject({ method: "DELETE", url: "/api/v1/seller/photo-uploads/upload-1" });
+  });
+
+  it("keeps the focus on the moved photo, on its other arrow once this one is disabled", async () => {
+    api();
+    const onChange = vi.fn();
+    const user = userEvent.setup();
+    renderWithIntl(<ListingPhotos id="p" available onChange={onChange} attempt={0} />);
+    await user.upload(picker(), [jpeg("a.jpg"), jpeg("b.jpg"), jpeg("c.jpg")]);
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ busy: false })));
+    // Third to second: the same arrow, at its new place.
+    await user.click(screen.getByRole("button", { name: "Avancer la photo 3" }));
+    expect(screen.getByRole("button", { name: "Avancer la photo 2" })).toHaveFocus();
+    // Second to first: « Avancer » is disabled there, so « Reculer » of the same photo.
+    await user.keyboard("{Enter}");
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ ids: ["upload-3", "upload-1", "upload-2"] }));
+    expect(screen.getByRole("button", { name: "Avancer la photo 1" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Reculer la photo 1" })).toHaveFocus();
+    // And back to the end: « Avancer » of the last place.
+    await user.keyboard("{Enter}");
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("button", { name: "Reculer la photo 3" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Avancer la photo 3" })).toHaveFocus();
+  });
+
+  it("says the progress to screen readers at a few steps, not every percent", async () => {
+    api();
+    cloudinaryHolds = true;
+    const user = userEvent.setup();
+    renderWithIntl(<ListingPhotos id="p" available onChange={vi.fn()} attempt={0} />);
+    await user.upload(picker(), jpeg());
+    const shown = await screen.findByText("Envoi… 37 %");
+    expect(shown).toHaveAttribute("aria-hidden", "true");
+    const spoken = screen.getByText("Envoi… 0 %");
+    expect(spoken).toHaveClass("sr-only");
+    expect(spoken.closest("[aria-live]")).not.toBeNull();
+  });
+
+  it("the main photo is the first ready one; a failed one is reported to the form", async () => {
+    api();
+    const onChange = vi.fn();
+    const user = userEvent.setup();
+    renderWithIntl(<ListingPhotos id="p" available onChange={onChange} attempt={0} />);
+    cloudinaryAnswers = false;
+    await user.upload(picker(), jpeg("rate.jpg"));
+    expect(await screen.findByText(/L'envoi n'a pas abouti\./)).toBeInTheDocument();
+    expect(onChange).toHaveBeenLastCalledWith({ ids: [], busy: false, failed: true, main: null });
+    cloudinaryAnswers = true;
+    await user.upload(picker(), jpeg("dos.jpg"));
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith({ ids: ["upload-2"], busy: false, failed: true, main: "blob:preview-2" }));
   });
 
   it("six at most; a failed send says so and can be sent again", async () => {
@@ -223,6 +276,30 @@ describe("the form with its photos", () => {
     expect(calls.at(-1)!.body).toMatchObject({ condition: "GOOD", photoUploadIds: ["upload-2", "upload-1"], publish: true });
   });
 
+  it("a failed photo stops the send until it is sent again or removed", async () => {
+    api();
+    const user = userEvent.setup();
+    renderWithIntl(<ListingForm shopName="Page 237" />);
+    await fill(user);
+    await user.upload(picker(), jpeg("couverture.jpg"));
+    await screen.findByText("Couverture ✓");
+    cloudinaryAnswers = false;
+    await user.upload(picker(), jpeg("dos.jpg"));
+    await screen.findByText(/L'envoi n'a pas abouti\./);
+    // The preview keeps the ready cover.
+    const preview = screen.getByRole("complementary", { name: "Ce que verront les lecteurs" });
+    expect(within(preview).getByRole("img", { name: "Photo de l'exemplaire" })).toHaveAttribute("src", "blob:preview-1");
+    for (const action of ["Publier sur ma vitrine", "Garder en brouillon"]) {
+      await user.click(screen.getByRole("button", { name: action }));
+      expect(await screen.findByText("Une photo n'a pas été envoyée : réessayez-la ou retirez-la.")).toBeInTheDocument();
+    }
+    expect(calls.some((c) => c.url === "/api/v1/seller/listings")).toBe(false);
+    await user.click(screen.getByRole("button", { name: "Retirer la photo 2" }));
+    await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
+    await waitFor(() => expect(calls.at(-1)!.url).toBe("/api/v1/seller/listings"));
+    expect(calls.at(-1)!.body).toMatchObject({ photoUploadIds: ["upload-1"], publish: true });
+  });
+
   it("a new copy publishes without photo, a used one may wait as a draft, even with photos unavailable", async () => {
     api();
     const user = userEvent.setup();
@@ -236,11 +313,14 @@ describe("the form with its photos", () => {
     expect(calls.at(-1)!.body).not.toHaveProperty("photoUploadIds");
   });
 
-  it("waits for a photo on its way", () => {
-    expect(checkPhotos(false, "GOOD", { ids: ["a"], busy: true }, true)).toBe("photosBusy");
-    expect(checkPhotos(true, "NEW", { ids: [], busy: false }, true)).toBeUndefined();
-    expect(checkPhotos(true, "LIKE_NEW", { ids: [], busy: false }, true)).toBe("photoMissing");
-    expect(checkPhotos(false, "ACCEPTABLE", { ids: [], busy: false }, true)).toBeUndefined();
+  it("waits for a photo on its way, refuses a failed one", () => {
+    const none = { ids: [], busy: false, failed: false };
+    expect(checkPhotos(false, "GOOD", { ids: ["a"], busy: true, failed: false }, true)).toBe("photosBusy");
+    expect(checkPhotos(true, "GOOD", { ids: ["a"], busy: false, failed: true }, true)).toBe("photosFailed");
+    expect(checkPhotos(false, "NEW", { ids: [], busy: false, failed: true }, true)).toBe("photosFailed");
+    expect(checkPhotos(true, "NEW", none, true)).toBeUndefined();
+    expect(checkPhotos(true, "LIKE_NEW", none, true)).toBe("photoMissing");
+    expect(checkPhotos(false, "ACCEPTABLE", none, true)).toBeUndefined();
   });
 
   it("maps the API's photo refusals", async () => {
@@ -260,6 +340,9 @@ describe("the photo client", () => {
     expect(checkPhotoFile({ name: "a.webp", size: 1, type: "image/webp" })).toBeNull();
     expect(checkPhotoFile({ name: "a.gif", size: 1, type: "image/gif" })).toBe("type");
     expect(checkPhotoFile({ name: "a.pdf", size: 1, type: "" })).toBe("type");
+    // No HEIF: the Cloudinary preset accepts HEIC only.
+    expect(checkPhotoFile({ name: "a.heif", size: 1, type: "image/heif" })).toBe("type");
+    expect(checkPhotoFile({ name: "a.heif", size: 1, type: "" })).toBe("type");
   });
 
   it("says why an upload was refused", async () => {

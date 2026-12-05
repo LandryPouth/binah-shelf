@@ -335,10 +335,13 @@ describe("/books/[slug]", () => {
     expect(within(stand).getByRole("img", { name: "Photo de l'exemplaire, publiée par Page 237" })).toHaveAttribute("src", photos[0]);
     expect(within(stand).getByText("1/3")).toBeInTheDocument();
     // The computer: the row of photos, in order; one shown large on a tap.
-    const tabs = screen.getAllByRole("tab");
-    expect(tabs.map((tab) => tab.querySelector("img")!.getAttribute("src"))).toEqual(photos);
-    expect(tabs[0]).toHaveAttribute("aria-selected", "true");
-    await userEvent.click(screen.getByRole("tab", { name: "Voir la photo 3 sur 3" }));
+    // Plain buttons, the shown one pressed (no tablist: no arrow keys nor tab panel promised).
+    expect(screen.queryAllByRole("tab")).toEqual([]);
+    const thumbs = within(screen.getByRole("group", { name: "Photos de l'exemplaire" })).getAllByRole("button");
+    expect(thumbs.map((thumb) => thumb.querySelector("img")!.getAttribute("src"))).toEqual(photos);
+    expect(thumbs.map((thumb) => thumb.getAttribute("aria-pressed"))).toEqual(["true", "false", "false"]);
+    await userEvent.click(screen.getByRole("button", { name: "Voir la photo 3 sur 3" }));
+    expect(screen.getByRole("button", { name: "Voir la photo 3 sur 3" })).toHaveAttribute("aria-pressed", "true");
     expect(within(stand).getByRole("img", { name: /Photo de l'exemplaire/ })).toHaveAttribute("src", photos[2]);
     expect(within(stand).getByText("3/3")).toBeInTheDocument();
     view.unmount();
@@ -354,7 +357,7 @@ describe("/books/[slug]", () => {
   it("a copy without photo: its generated cover, no row of photos", async () => {
     await renderPage(seeded);
     expect(document.querySelector("[data-slot=book-stand] [data-cover=generated]")).not.toBeNull();
-    expect(screen.queryAllByRole("tab")).toEqual([]);
+    expect(screen.queryByRole("group", { name: "Photos de l'exemplaire" })).toBeNull();
     expect(document.querySelector("[data-slot=photo-count]")).toBeNull();
   });
 

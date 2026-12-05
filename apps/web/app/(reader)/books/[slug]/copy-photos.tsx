@@ -9,7 +9,8 @@ import { type ReactNode, useState } from "react";
 /**
  * The stand of the book page (boards Livre, Livre-mobile): the copy's photo shown large — its main
  * one first — with « 1/3 » and, on a computer, the row of its photos in order (« Photos de
- * l'exemplaire », story 04-03) to show another. Without photo, the generated cover. `children`:
+ * l'exemplaire », story 04-03) to show another: plain buttons in a labelled fieldset, the shown one `aria-pressed` (a
+ * tablist would promise arrow keys and a tab panel). Without photo, the generated cover. `children`:
  * what sits on the stand (the phone's heart).
  */
 export function CopyStand({ title, author, photos, alt, children }: { title: string; author: string; photos: string[]; alt: string; children?: ReactNode }) {
@@ -31,13 +32,12 @@ export function CopyStand({ title, author, photos, alt, children }: { title: str
         ) : null}
       </div>
       {photos.length > 1 ? (
-        <div role="tablist" aria-label={t("label")} className="mt-3.5 hidden gap-2.5 desktop:flex">
+        <fieldset aria-label={t("label")} className="m-0 mt-3.5 hidden min-w-0 gap-2.5 border-0 p-0 desktop:flex">
           {photos.map((photo, index) => (
             <button
               key={photo}
               type="button"
-              role="tab"
-              aria-selected={index === shown}
+              aria-pressed={index === shown}
               aria-label={t("show", { n: index + 1, total: photos.length })}
               onClick={() => setShown(index)}
               className={cn("w-[76px] shrink-0 overflow-hidden rounded-tile", index === shown && "ring-2 ring-ink", focusRing)}
@@ -47,7 +47,7 @@ export function CopyStand({ title, author, photos, alt, children }: { title: str
               <img src={photo} alt="" loading="lazy" referrerPolicy="no-referrer" className="aspect-[3/4] w-full bg-mist object-cover" />
             </button>
           ))}
-        </div>
+        </fieldset>
       ) : null}
     </>
   );

@@ -6,7 +6,8 @@ import { Prisma } from '../generated/prisma/client.js';
 /**
  * How long a ready upload may wait for its listing (story 04-03): the daily cleanup destroys
  * the ones never attached after 24 h, so a listing takes them only within 23 h. The hour between
- * keeps a listing from taking an upload the cleanup is destroying at that moment.
+ * keeps a listing from taking an upload the cleanup is destroying at that moment. It is also far
+ * beyond a signed ticket's life at Cloudinary (one hour): a removed upload's row stays until then.
  */
 export const UPLOAD_TTL_MS = 24 * 60 * 60 * 1000;
 export const ATTACH_WITHIN_MS = UPLOAD_TTL_MS - 60 * 60 * 1000;

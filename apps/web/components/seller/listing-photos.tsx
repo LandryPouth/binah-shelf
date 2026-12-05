@@ -7,8 +7,11 @@ import { useTranslations } from "next-intl";
 import { type ChangeEvent, useEffect, useRef, useState } from "react";
 import { discardPhoto, PHOTO_ACCEPT, type PhotoError, uploadPhoto } from "@/lib/photo-upload";
 
-/** What the form needs of the photos: the ready ones in order, whether one is still on its way, the main one's preview. */
-export type PhotosState = { ids: string[]; busy: boolean; main: string | null };
+/**
+ * What the form needs of the photos: the ready ones in order, whether one is still on its way or
+ * failed (both stop the send), and the main one's preview: the first ready one, as readers will see.
+ */
+export type PhotosState = { ids: string[]; busy: boolean; failed: boolean; main: string | null };
 
 type Item = {
   key: string;
@@ -23,6 +26,8 @@ type Item = {
 
 /** The four guided places of the board, then free ones up to six. */
 const GUIDES = 4;
+/** The progress said to screen readers: when it starts, half way, done (not every percent). */
+const spokenStep = (progress: number) => (progress >= 1 ? 100 : progress >= 0.5 ? 50 : 0);
 /** An error that sending again cannot fix. */
 const FINAL: PhotoError[] = ["type", "large", "notApproved", "unavailable"];
 
@@ -59,15 +64,23 @@ export function ListingPhotos({
   const input = useRef<HTMLInputElement>(null);
   const removed = useRef(new Set<string>());
   const live = useRef<Item[]>([]);
+  const list = useRef<HTMLOListElement>(null);
+  /** After a move, the control to focus again: the moved photo's same arrow, or its other one once that is disabled. */
+  const refocus = useRef<{ key: string; control: "earlier" | "later" } | null>(null);
   useEffect(() => {
     live.current = items;
+    const target = refocus.current;
+    if (!target) return;
+    refocus.current = null;
+    list.current?.querySelector<HTMLButtonElement>(`[data-key="${target.key}"] [data-control="${target.control}"]`)?.focus();
   }, [items]);
 
   useEffect(() => {
     onChange({
       ids: items.flatMap((item) => (item.status === "ready" && item.uploadId ? [item.uploadId] : [])),
       busy: items.some((item) => item.status === "uploading"),
-      main: items[0]?.preview ?? null,
+      failed: items.some((item) => item.status === "failed"),
+      main: items.find((item) => item.status === "ready")?.preview ?? null,
     });
   }, [items, onChange]);
 
@@ -110,12 +123,17 @@ export function ListingPhotos({
     setItems((current) => current.filter((other) => other.key !== item.key));
   };
 
-  const move = (index: number, by: -1 | 1) =>
+  const move = (index: number, by: -1 | 1) => {
+    const to = index + by;
+    const atEnd = by === -1 ? to === 0 : to === items.length - 1;
+    const same = by === -1 ? "earlier" : "later";
+    refocus.current = { key: items[index]!.key, control: atEnd ? (same === "earlier" ? "later" : "earlier") : same };
     setItems((current) => {
       const next = [...current];
       [next[index], next[index + by]] = [next[index + by]!, next[index]!];
       return next;
     });
+  };
 
   const slotName = (index: number) => (index < GUIDES ? t(`guides.${index as 0 | 1 | 2 | 3}`) : t("extra", { n: index + 1 }));
   const empties = Math.min(PHOTO_RULES.max, Math.max(GUIDES, items.length + 1)) - items.length;
@@ -137,21 +155,29 @@ export function ListingPhotos({
             aria-label={t("add", { slot: slotName(items.length) })}
             onChange={pick}
           />
-          <ol aria-label={t("listLabel")} aria-describedby={error ? errorId : undefined} className="mt-4 grid grid-cols-2 gap-3.5 wide:grid-cols-4">
+          <ol ref={list} aria-label={t("listLabel")} aria-describedby={error ? errorId : undefined} className="mt-4 grid grid-cols-2 gap-3.5 wide:grid-cols-4">
             {items.map((item, index) => (
-              <li key={item.key} data-slot="photo" data-status={item.status} className="relative aspect-[3/4] overflow-hidden rounded-tile bg-mist">
+              <li key={item.key} data-key={item.key} data-slot="photo" data-status={item.status} className="relative aspect-[3/4] overflow-hidden rounded-tile bg-mist">
                 {/* A local preview the seller just picked: a blob: URL, nothing for next/image to optimise. */}
                 {/* oxlint-disable-next-line nextjs/no-img-element */}
                 <img src={item.preview} alt={slotName(index)} className="size-full object-cover" />
                 <span aria-hidden="true" className="pointer-events-none absolute inset-[14%_18%] rounded-check border-2 border-dashed border-paper" />
                 <div className="absolute inset-x-2 top-2 flex justify-between gap-1">
                   <span className="flex gap-1">
-                    <button type="button" className={roundButton} disabled={index === 0} onClick={() => move(index, -1)} aria-label={t("earlier", { n: index + 1 })}>
+                    <button
+                      type="button"
+                      data-control="earlier"
+                      className={roundButton}
+                      disabled={index === 0}
+                      onClick={() => move(index, -1)}
+                      aria-label={t("earlier", { n: index + 1 })}
+                    >
                       ←
                     </button>
                     <button
                       type="button"
                       className={roundButton}
+                      data-control="later"
                       disabled={index === items.length - 1}
                       onClick={() => move(index, 1)}
                       aria-label={t("later", { n: index + 1 })}
@@ -168,7 +194,8 @@ export function ListingPhotos({
                     t("ready", { slot: slotName(index) })
                   ) : item.status === "uploading" ? (
                     <>
-                      {t("uploading", { percent: Math.round(item.progress * 100) })}
+                      <span aria-hidden="true">{t("uploading", { percent: Math.round(item.progress * 100) })}</span>
+                      <span className="sr-only">{t("uploading", { percent: spokenStep(item.progress) })}</span>
                       <span aria-hidden="true" className="mt-1 block h-1 overflow-hidden rounded-full bg-line">
                         <span className="block h-full bg-accent transition-[width]" style={{ width: `${Math.round(item.progress * 100)}%` }} />
                       </span>

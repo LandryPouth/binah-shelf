@@ -11,11 +11,14 @@ export const PHOTO_CLEANUP_JOB = 'photo-upload-cleanup';
 const BATCH = 500;
 
 /**
- * Once a day (story 04-03, decided by the human on 02/12/2026): uploads pending for more than
- * 24 h (the seller left mid-upload) and ready ones no listing took within 24 h (removed from the
- * form, or the listing is gone) are destroyed on Cloudinary, then their rows deleted. An attached
- * photo is never touched. Idempotent: a Cloudinary failure leaves the row for the next run, and a
- * row a listing took meanwhile is kept (a listing takes an upload only within 23 h).
+ * Once a day (story 04-03, decided by the human on 02/12/2026): every upload on no listing more
+ * than 24 h old is destroyed on Cloudinary, then its row deleted: pending ones (the seller left
+ * mid-upload), ready ones no listing took (the listing is gone), and removed or refused ones
+ * (DISCARDED: destroyed once already, destroyed again here because their signed ticket was usable
+ * for an hour after, so a late upload is caught). An attached photo is never touched. Idempotent:
+ * a Cloudinary failure dates the row (`cleanupFailedAt`) and leaves it for the next run, after the
+ * rows never tried, so failing rows never block the others; a row a listing took meanwhile is kept
+ * (a listing takes an upload only within 23 h).
  */
 @Injectable()
 export class PhotoCleanup {
@@ -29,16 +32,18 @@ export class PhotoCleanup {
   @Cron(CronExpression.EVERY_DAY_AT_4AM, { name: PHOTO_CLEANUP_JOB })
   async run(): Promise<void> {
     if (!this.host.available) return;
-    const { destroyed, kept } = await this.purge();
-    this.logger.log(`Photo uploads destroyed: ${destroyed}, left for the next run: ${kept}`);
+    const { destroyed, kept, stuck } = await this.purge();
+    this.logger.log(`Photo uploads destroyed: ${destroyed}, left for the next run: ${kept}, failing at least once: ${stuck}`);
   }
 
-  async purge(now = new Date()): Promise<{ destroyed: number; kept: number }> {
+  /** `stuck`: due rows whose destroy failed at least once and are still there (to watch in the logs). */
+  async purge(now = new Date(), batch = BATCH): Promise<{ destroyed: number; kept: number; stuck: number }> {
+    const due = { createdAt: { lt: new Date(now.getTime() - UPLOAD_TTL_MS) }, listingPhoto: null };
     const stale = await this.prisma.photoUpload.findMany({
-      where: { createdAt: { lt: new Date(now.getTime() - UPLOAD_TTL_MS) }, listingPhoto: null },
+      where: due,
       select: { id: true, publicId: true },
-      orderBy: { createdAt: 'asc' },
-      take: BATCH,
+      orderBy: [{ cleanupFailedAt: { sort: 'asc', nulls: 'first' } }, { createdAt: 'asc' }],
+      take: batch,
     });
     let destroyed = 0;
     let kept = 0;
@@ -47,12 +52,14 @@ export class PhotoCleanup {
         await this.host.destroy(upload.publicId);
       } catch (error) {
         if (!(error instanceof ImageHostUnavailable)) throw error;
+        await this.prisma.photoUpload.update({ where: { id: upload.id }, data: { cleanupFailedAt: now } });
         kept += 1;
         continue;
       }
       const gone = await this.prisma.photoUpload.deleteMany({ where: { id: upload.id, listingPhoto: null } });
       destroyed += gone.count;
     }
-    return { destroyed, kept };
+    const stuck = await this.prisma.photoUpload.count({ where: { ...due, cleanupFailedAt: { not: null } } });
+    return { destroyed, kept, stuck };
   }
 }
