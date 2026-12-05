@@ -286,14 +286,14 @@ describe("search results, continued on scroll", () => {
     fireEvent.click(more);
     // In place while it loads, the keyboard on it…
     await waitFor(() => expect(more).toHaveAttribute("aria-disabled", "true"));
-    expect(document.activeElement).toBe(more);
+    await waitFor(() => expect(document.activeElement).toBe(more));
     // …then on the first copy it brought.
     await waitFor(() => expect(cards()).toHaveLength(48));
     await waitFor(() => expect(document.activeElement).toBe(cards()[24]));
     fireEvent.click(screen.getByRole("button", { name: "Voir la suite" }));
     await waitFor(() => expect(cards()).toHaveLength(60));
     expect(screen.queryByRole("button", { name: "Voir la suite" })).not.toBeInTheDocument();
-    expect(document.activeElement).toBe(cards()[48]);
+    await waitFor(() => expect(document.activeElement).toBe(cards()[48]));
   });
 
   it("a page of copies all shown already moves the focus to the last copy, not the page's start", async () => {

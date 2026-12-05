@@ -21,7 +21,8 @@ export default defineConfig({
     include: ["__tests__/**/*.test.{ts,tsx}"],
     restoreMocks: true,
     testTimeout: 20_000,
-    maxWorkers: 3,
+    // CI runners have 4 vCPUs: 2 workers keep timing-sensitive focus tests from starving (05/12).
+    maxWorkers: process.env.CI ? 2 : 3,
     passWithNoTests: true,
   },
 });
