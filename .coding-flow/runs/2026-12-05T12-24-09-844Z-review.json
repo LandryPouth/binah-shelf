@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-05T12:24:09.844Z",
+  "story": "epics/epic-04-catalogue/story-04-05-desk-book-references",
+  "ok": false,
+  "verdict": "fail",
+  "round": 1,
+  "dimensions": {
+    "architecture": "deep",
+    "tests": "deep",
+    "security": "deep",
+    "quality": "skipped",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 1,
+    "p2": 4,
+    "p3": 10
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-05T12:24:08.059Z",
+    "git": {
+      "commit": "302871579dca90538648c11d0f0317e5e9784fc4",
+      "shortCommit": "3028715",
+      "branch": "story-04-05-desk-book-references",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "8039cbd739cc42c06bf558e3e16a9d05b0ab012f"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

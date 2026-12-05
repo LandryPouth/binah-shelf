@@ -1,0 +1,76 @@
+{
+  "generatedAt": "2026-12-05T09:17:50.242Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-04-05-desk-book-references",
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "provenance": {
+    "capturedAt": "2026-12-05T09:17:50.242Z",
+    "git": {
+      "commit": "302871579dca90538648c11d0f0317e5e9784fc4",
+      "shortCommit": "3028715",
+      "branch": "story-04-05-desk-book-references",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": false,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "8039cbd739cc42c06bf558e3e16a9d05b0ab012f"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-04-catalogue/story-04-05-desk-book-references",
+  "diffBase": {
+    "ref": "origin/develop",
+    "mergeBase": "aa9702efbc3b84754f9c630b757ce35612fdda6d",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "admin",
+      "migration",
+      "database"
+    ],
+    "matchedPaths": [
+      "apps/api/prisma/migrations/20261205100000_refused_isbn/migration.sql",
+      "apps/api/prisma/rollbacks/20261205100000_refused_isbn.down.sql",
+      "apps/api/prisma/schema.prisma"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/prisma/migrations/20261205100000_refused_isbn/migration.sql, apps/api/prisma/rollbacks/20261205100000_refused_isbn.down.sql, apps/api/prisma/schema.prisma."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "- Revert the merge. The decisions taken stay in statuses and `AuditEntry`; pending references wait again (approve them by script if the desk is reverted for long).\n- Then on each database: `psql \"$DATABASE_URL\" -v ON_ERROR_STOP=1 -1 -f apps/api/prisma/rollbacks/20261205100000_refused_isbn.down.sql` — drops the two CHECKs, gives each refused edition its ISBN back unless that ISBN was proposed again meanwhile (then it stays without one), drops `refusedIsbn` and the migration's `_prisma_migrations` row. Tested on `binah_e0405`: the refused « Annales Bac C 2024 » got its ISBN back, `prisma migrate deploy` applied the migration again (ISBN moved back to `refusedIsbn`), `prisma migrate diff` database → schema empty.\n- Reverting restores 04-04's `ISBN_REFUSED` branch; with the down script run, refused editions hold their ISBN again and it fires as before.",
+  "remainingRisks": []
+}

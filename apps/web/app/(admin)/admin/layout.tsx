@@ -55,7 +55,7 @@ function AdminShell({ children, name, emailUnconfirmed }: { children: React.Reac
             </Link>
             <span className="font-mono text-[11px] tracking-[0.08em] text-accent-strong uppercase">{t("title")}</span>
             <Suspense fallback={null}>
-              <AdminNavLinks label={t("menu")} todo={t("todo")} shops={t("shops")} />
+              <AdminNavLinks label={t("menu")} todo={t("todo")} shops={t("shops")} catalogue={t("catalogue")} />
             </Suspense>
             <span className="flex-1" />
             <span className="max-w-[40vw] truncate text-[13.5px] text-ink-2">{name}</span>

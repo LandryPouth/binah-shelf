@@ -5,6 +5,7 @@ import request from 'supertest';
 import { vi } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
+import { mailRetry } from '../src/common/mail/deliver-later.js';
 import { type MailMessage, MailSender } from '../src/common/mail/mail-sender.js';
 import type { UserRole } from '../src/identity/public/index.js';
 import { PhoneCallbacks } from '../src/phone-verification/public/index.js';
@@ -112,6 +113,8 @@ describe('the guichet (story 03-04): refuse, ask for a change, checks, callbacks
   }
 
   beforeAll(async () => {
+    // The second try of a failed email comes at once here (30 s in the app).
+    mailRetry.delayMs = 0;
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(MailSender).useValue(mail).compile();
     app = configureApp(moduleRef.createNestApplication());
     await app.init();

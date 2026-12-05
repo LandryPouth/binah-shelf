@@ -431,34 +431,38 @@ describe('a seller proposes a missing book: /v1/seller/editions (story 04-04)', 
     });
   });
 
-  it('an ISBN held elsewhere: refused, under review, or in the catalogue (review 04-04, P3)', async () => {
+  it('an ISBN held elsewhere: given back by a refusal, under review, or in the catalogue (review 04-04, P3; story 04-05)', async () => {
     const me = await seller('isbn-pris');
     const other = await seller('isbn-pris-b');
+    // Refused by the desk (story 04-05): the edition gave its ISBN back (`refusedIsbn`).
     const refusedIsbn = nextIsbn();
-    const refused = await catalogueWork(`Refusé ${unique('refus')}`, 'Auteur Refusé', { isbn: refusedIsbn });
-    await prisma.bookEdition.update({ where: { id: refused.editionId }, data: { status: 'REFUSED', reviewedAt: new Date() } });
+    const refused = await catalogueWork(`Refusé ${unique('refus')}`, 'Auteur Refusé', { isbn: null });
+    await prisma.bookEdition.update({ where: { id: refused.editionId }, data: { status: 'REFUSED', refusedIsbn, reviewedAt: new Date() } });
+    // An edition cannot be refused and keep its ISBN (CHECK BookEdition_refused_releases_isbn).
+    await expect(prisma.bookEdition.update({ where: { id: refused.editionId }, data: { isbn: refusedIsbn } })).rejects.toThrow();
     const approvedIsbn = nextIsbn();
     const approved = await catalogueWork(`Approuvé ${unique('ok')}`, 'Auteur Approuvé', { isbn: approvedIsbn });
     const reviewIsbn = nextIsbn();
     await propose(other.cookie, newBook(`Revue ${unique('revue')}`, 'Auteur Revue', { isbn: reviewIsbn })).expect(201);
 
-    const before = await prisma.bookEdition.count();
-    const onPropose = await propose(me.cookie, newBook(`Nouveau ${unique('nouveau')}`, 'Auteur Nouveau', { isbn: refusedIsbn })).expect(409);
-    expect(onPropose.body.error.code).toBe('ISBN_REFUSED');
-    expect(await prisma.bookEdition.count()).toBe(before);
-
     const mine = await propose(me.cookie, newBook(`Mienne ${unique('mienne')}`, 'Auteur Mien')).expect(201);
     const url = `/v1/seller/editions/${mine.body.edition.id}`;
     const codes: string[] = [];
-    for (const isbn of [refusedIsbn, reviewIsbn, approvedIsbn])
+    for (const isbn of [reviewIsbn, approvedIsbn])
       codes.push((await http().patch(url).set('Cookie', me.cookie).send({ isbn }).expect(409)).body.error.code);
-    expect(codes).toEqual(['ISBN_REFUSED', 'ISBN_UNDER_REVIEW', 'ISBN_EXISTS']);
+    expect(codes).toEqual(['ISBN_UNDER_REVIEW', 'ISBN_EXISTS']);
     const exists = await http().patch(url).set('Cookie', me.cookie).send({ isbn: approvedIsbn }).expect(409);
     expect(exists.body.error.details.edition).toMatchObject({ id: approved.editionId, status: 'APPROVED' });
     // ISBN_UNDER_REVIEW names nothing of the other shop's reference.
     const underReview = await http().patch(url).set('Cookie', me.cookie).send({ isbn: reviewIsbn }).expect(409);
     expect(JSON.stringify(underReview.body)).not.toMatch(/Revue|Auteur Revue|details/);
     expect((await prisma.bookEdition.findUniqueOrThrow({ where: { id: mine.body.edition.id } })).isbn).toBeNull();
+
+    // The ISBN a refusal gave back: proposed again (no ISBN_REFUSED any more), on a PATCH as on a POST.
+    await http().patch(url).set('Cookie', me.cookie).send({ isbn: refusedIsbn }).expect(200);
+    await http().patch(url).set('Cookie', me.cookie).send({ isbn: null }).expect(200);
+    const again = await propose(me.cookie, newBook(`Nouveau ${unique('nouveau')}`, 'Auteur Nouveau', { isbn: refusedIsbn })).expect(201);
+    expect(again.body).toMatchObject({ outcome: 'PROPOSED', edition: { isbn: refusedIsbn, status: 'PENDING_REVIEW' } });
   });
 
   it('two shops proposing one ISBN at the same instant: the second attaches (retriedOnce, P2002)', async () => {

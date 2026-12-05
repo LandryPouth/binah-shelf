@@ -70,12 +70,11 @@ function toSellerEdition(row: EditionRow): SellerEditionDto {
   };
 }
 
-const refused = (status: string, bookStatus: string) => status === 'REFUSED' || bookStatus === 'REFUSED';
 const visibleTo = (row: EditionRow, storeId: string) =>
   (row.status === 'APPROVED' && row.book.status === 'APPROVED') || (row.status === 'PENDING_REVIEW' && row.proposedByStoreId === storeId);
 
-/** The 13 digits of a typed ISBN, null when none was typed, or 400 `ISBN_INVALID`. */
-function readIsbn(typed: string | null | undefined): string | null {
+/** The 13 digits of a typed ISBN, null when none was typed, or 400 `ISBN_INVALID`. Also the desk's correction (story 04-05). */
+export function readIsbn(typed: string | null | undefined): string | null {
   if (typed === undefined || typed === null) return null;
   const isbn = isbn13Of(typed);
   if (!isbn)
@@ -89,7 +88,8 @@ function readIsbn(typed: string | null | undefined): string | null {
  * The edition already holding `isbn`, as the rules decided on 02/12/2026 say:
  * - one the seller may see (approved, or their own pending one): 409 `ISBN_EXISTS` naming it, and
  *   the form switches to it;
- * - a refused one: 409 `ISBN_REFUSED` (Binah Shelf already turned this reference down);
+ * A refused edition holds no ISBN any more (story 04-05: it gave it back, `refusedIsbn`, CHECK
+ * BookEdition_refused_releases_isbn), so the real book can be proposed again with it.
  * - another shop's pending one: it, so the copy attaches to it (`isbnUnderReview`).
  * Null when no edition has it. `except` is the edition being corrected.
  */
@@ -99,8 +99,6 @@ async function editionHoldingIsbn(tx: Tx, isbn: string, storeId: string, except?
   await tx.$queryRaw`SELECT 1 FROM "BookEdition" WHERE "isbn" = ${isbn} FOR SHARE`;
   const held = await tx.bookEdition.findUnique({ where: { isbn }, select: EDITION_COLUMNS });
   if (!held || held.id === except) return null;
-  if (refused(held.status, held.book.status))
-    throw new ApiError(HttpStatus.CONFLICT, 'ISBN_REFUSED', 'Cet ISBN correspond à une fiche refusée par Binah Shelf.');
   if (visibleTo(held, storeId))
     throw new ApiError(HttpStatus.CONFLICT, 'ISBN_EXISTS', 'Ce livre est déjà dans le catalogue : sa fiche a été choisie.', {
       edition: toSellerEdition(held),
@@ -109,7 +107,7 @@ async function editionHoldingIsbn(tx: Tx, isbn: string, storeId: string, except?
 }
 
 /** A free slug for a new work's title (`livre` when the title gives none). Unique by the database too (Book_slug_key). */
-async function bookSlug(tx: Tx, title: string, except?: string): Promise<string> {
+export async function bookSlug(tx: Tx, title: string, except?: string): Promise<string> {
   const base = slugify(title) || 'livre';
   const taken = await tx.book.findMany({
     where: { OR: [{ slug: base }, { slug: { startsWith: `${base}-` } }], ...(except && { NOT: { id: except } }) },

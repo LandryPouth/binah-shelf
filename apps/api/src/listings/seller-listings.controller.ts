@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Post } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
+  ApiConflictResponse,
   ApiCreatedResponse,
   ApiForbiddenResponse,
   ApiNotFoundResponse,
@@ -30,6 +31,7 @@ export class SellerListingsController {
   })
   @ApiForbiddenResponse({ type: ApiErrorDto, description: NOT_APPROVED })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: 'EDITION_NOT_FOUND (unknown, or a reference the caller\'s shop may not see)' })
+  @ApiConflictResponse({ type: ApiErrorDto, description: 'REFERENCE_DECIDED: the shop\'s pending reference was refused or merged away by the desk meanwhile (story 04-05)' })
   create(@CurrentUser() user: SessionUser, @Body() dto: CreateListingDto): Promise<SellerListingDto> {
     return this.listings.create(user, dto);
   }

@@ -169,7 +169,8 @@ export async function createListing(
   if (res.status === 403) return { ok: false, fields: {}, form: "notApproved" };
   if (error?.code === "PHOTO_REQUIRED") return { ok: false, fields: { photos: "photoMissing" } };
   if (error?.code === "PHOTO_NOT_AVAILABLE") return { ok: false, fields: { photos: "photoGone" } };
-  if (error?.code === "EDITION_NOT_FOUND") return { ok: false, fields: { edition: "editionMissing" }, form: "editionGone" };
+  // Gone, or the shop's pending reference decided by the desk meanwhile (REFERENCE_DECIDED, story 04-05): choose the book again.
+  if (error?.code === "EDITION_NOT_FOUND" || error?.code === "REFERENCE_DECIDED") return { ok: false, fields: { edition: "editionMissing" }, form: "editionGone" };
   if (error?.code === "VALIDATION_FAILED") {
     const named = refusedFields(error.details, values);
     if (Object.keys(named).length) return { ok: false, fields: named };

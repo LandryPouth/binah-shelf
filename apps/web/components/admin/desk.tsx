@@ -1,11 +1,10 @@
 "use client";
 
-import type { CallbackRequest, QueuedShop, QueuedStoreChange } from "@binah/openapi-client";
+import type { CallbackRequest, QueuedReference, QueuedShop, QueuedStoreChange } from "@binah/openapi-client";
 import { formatCameroonPhone } from "@binah/shared";
 import { Button } from "@binah/ui/components/button";
 import { EmptyState } from "@binah/ui/components/states";
 import { ToggleGroup, ToggleGroupItem } from "@binah/ui/components/toggle-group";
-import { cn } from "@binah/ui/lib/utils";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
@@ -13,44 +12,35 @@ import { toast } from "sonner";
 import { markCallbackDone } from "@/lib/admin-shops";
 import { ApplicationDetail } from "./application-detail";
 import { ChangeRequestDetail } from "./change-request-detail";
+import { ReferenceDetail, type ReferenceMode } from "./reference-detail";
+import { actionClass, KindAndWait, rowClass, useWait, type Wait } from "./desk-row";
+import { ReferenceRow } from "./reference-row";
 
-export type DeskFilter = "all" | "shops";
+export type DeskFilter = "all" | "shops" | "books";
+
+/** The filter the URL's `?kind=` names (the bar's « Boutiques » and « Catalogue »). */
+export function deskFilter(kind: string | null): DeskFilter {
+  return kind === "shops" || kind === "books" ? kind : "all";
+}
 
 /** A chip of the board (`.chip`, `.chip.on`): outlined, ink when chosen. */
 const chipClass =
   "h-11 rounded-full border-line bg-surface px-4 text-[14px] font-medium text-ink-2 data-[state=on]:border-ink data-[state=on]:bg-ink data-[state=on]:text-paper data-[state=on]:hover:bg-ink data-[state=on]:hover:text-paper";
-/** A row of board Admin-guichet (`.q`): kind and wait, what it is, what is checked, the actions; one column on a phone. */
-const rowClass = "grid grid-cols-[minmax(0,1fr)] gap-3 border-b border-line px-1 py-5 wide:grid-cols-[150px_minmax(0,1fr)_190px_210px] wide:items-center wide:gap-6";
-const kindClass = "font-mono text-[11.5px] font-medium tracking-[0.05em] uppercase";
-const actionClass = "h-11 px-4 text-[14px]";
-/** Past a day, the wait is shown in the accent: it is late (board: « depuis 31 h »). */
-const LATE_MS = 24 * 60 * 60 * 1000;
-
-/** « depuis 31 h »: minutes under an hour, hours under three days, then days. */
-function useWait(now: number) {
-  const t = useTranslations("adminDesk.wait");
-  return (since: string | null) => {
-    const ms = Math.max(0, now - (since ? Date.parse(since) : now));
-    const minutes = Math.floor(ms / 60_000);
-    if (minutes < 60) return { label: t("minutes", { count: minutes }), late: false };
-    const hours = Math.floor(minutes / 60);
-    if (hours < 72) return { label: t("hours", { count: hours }), late: ms > LATE_MS };
-    return { label: t("days", { count: Math.floor(hours / 24) }), late: true };
-  };
-}
-
 /**
  * The guichet's queue (story 03-04, boards Admin-guichet and Admin-guichet-mobile): the chips
  * « Tout · N » and « Boutiques · N », then one row per shop waiting (oldest first) and per
- * callback requested, and per storefront change request (story 03-07: « Modification · <shop> »).
+ * callback requested, and per storefront change request (story 03-07: « Modification · <shop> »),
+ * and per book reference a seller proposed (story 04-05: « Fiche livre », chip « Fiches livres »).
  * « Vérifier » opens the application's or the request's detail, where the admin decides.
- * The filter is the URL's `?kind=shops`, so the bar's « Boutiques », the chips and the list
+ * The filter is the URL's `?kind=shops` or `?kind=books`, so the bar's links, the chips and the list
  * always agree (review P2-2). `now` comes from the server, so the waits read the same on both
  * sides of hydration.
  */
 export function Desk({
   shops,
   changes = [],
+  references = [],
+  referenceTotal = references.length,
   callbacks,
   now,
   cityNames,
@@ -58,6 +48,10 @@ export function Desk({
   shops: QueuedShop[];
   /** The storefronts' change requests waiting (story 03-07), oldest first; shown under « Boutiques » too. */
   changes?: QueuedStoreChange[];
+  /** The book references waiting (story 04-05), oldest first; shown under « Fiches livres ». */
+  references?: QueuedReference[];
+  /** How many references wait in all: more than `references` when the queue is capped (200). */
+  referenceTotal?: number;
   callbacks: CallbackRequest[];
   now: string;
   cityNames: Record<string, string>;
@@ -65,24 +59,31 @@ export function Desk({
   const t = useTranslations("adminDesk");
   const router = useRouter();
   const pathname = usePathname();
-  const filter: DeskFilter = useSearchParams().get("kind") === "shops" ? "shops" : "all";
+  const filter = deskFilter(useSearchParams().get("kind"));
   const [openId, setOpenId] = useState<string | null>(null);
   const [openChange, setOpenChange] = useState<string | null>(null);
+  const [openReference, setOpenReference] = useState<{ id: string; mode: ReferenceMode } | null>(null);
   const opener = useRef<HTMLElement | null>(null);
   const focusNext = useRef<HTMLElement | null>(null);
   const wait = useWait(Date.parse(now));
   const shopCount = shops.length + changes.length;
-  const total = shopCount + callbacks.length;
+  const total = shopCount + referenceTotal + callbacks.length;
   const open = shops.find((shop) => shop.id === openId) ?? null;
   const change = changes.find((row) => row.id === openChange) ?? null;
-  const listed = rows(shops, changes, filter === "all" ? callbacks : []);
+  const reference = references.find((row) => row.id === openReference?.id) ?? null;
+  const listed = rows(
+    filter === "books" ? [] : shops,
+    filter === "books" ? [] : changes,
+    filter === "shops" ? [] : references,
+    filter === "all" ? callbacks : [],
+  );
 
   // The detail is gone (closed or decided): focus goes where `focusNext` says, never to <body>.
   useEffect(() => {
-    if (openId !== null || openChange !== null || !focusNext.current) return;
+    if (openId !== null || openChange !== null || openReference !== null || !focusNext.current) return;
     focusNext.current.focus();
     focusNext.current = null;
-  }, [openId, openChange]);
+  }, [openId, openChange, openReference]);
 
   function openDetail(id: string, button: HTMLElement) {
     opener.current = button;
@@ -94,11 +95,17 @@ export function Desk({
     setOpenChange(id);
   }
 
+  function openReferenceDetail(id: string, mode: ReferenceMode, button: HTMLElement) {
+    opener.current = button;
+    setOpenReference({ id, mode });
+  }
+
   /** Closed without a decision: back to the row's button. */
   function closeDetail() {
     focusNext.current = opener.current?.isConnected ? opener.current : document.getElementById("desk-title");
     setOpenId(null);
     setOpenChange(null);
+    setOpenReference(null);
   }
 
   /** Decided (or decided elsewhere): the row leaves; focus goes to the next row's button, else the heading. */
@@ -107,12 +114,13 @@ export function Desk({
     focusNext.current = next ?? document.getElementById("desk-title");
     setOpenId(null);
     setOpenChange(null);
+    setOpenReference(null);
     router.refresh();
   }
 
   function choose(value: string) {
     if (!value) return;
-    router.replace(value === "shops" ? `${pathname}?kind=shops` : pathname, { scroll: false });
+    router.replace(value === "all" ? pathname : `${pathname}?kind=${value}`, { scroll: false });
   }
 
   if (total === 0)
@@ -127,14 +135,33 @@ export function Desk({
         <ToggleGroupItem value="shops" variant="outline" className={chipClass}>
           {t("filters.shops", { count: shopCount })}
         </ToggleGroupItem>
+        <ToggleGroupItem value="books" variant="outline" className={chipClass}>
+          {t("filters.books", { count: referenceTotal })}
+        </ToggleGroupItem>
       </ToggleGroup>
       {listed.length === 0 ? (
-        <EmptyState level={2} label={t("empty.shops.label")} title={t("empty.shops.title")} description={t("empty.shops.description")} />
+        <EmptyState
+          level={2}
+          label={t(`empty.${filter === "books" ? "books" : "shops"}.label`)}
+          title={t(`empty.${filter === "books" ? "books" : "shops"}.title`)}
+          description={t(`empty.${filter === "books" ? "books" : "shops"}.description`)}
+        />
       ) : (
         <ul id="queue" className="border-t-2 border-ink">
           {listed.map((row) =>
             row.kind === "shop" ? (
               <ShopRow key={row.shop.id} shop={row.shop} wait={wait(row.shop.submittedAt)} onOpen={(button) => openDetail(row.shop.id, button)} />
+            ) : row.kind === "reference" ? (
+              <ReferenceRow
+                key={row.reference.id}
+                reference={row.reference}
+                wait={wait(row.reference.submittedAt)}
+                onOpen={(mode, button) => openReferenceDetail(row.reference.id, mode, button)}
+                onDecided={(button) => {
+                  opener.current = button;
+                  decided();
+                }}
+              />
             ) : row.kind === "change" ? (
               <ChangeRow key={row.change.id} change={row.change} wait={wait(row.change.createdAt)} onOpen={(button) => openChangeDetail(row.change.id, button)} />
             ) : (
@@ -143,34 +170,32 @@ export function Desk({
           )}
         </ul>
       )}
+      {filter !== "shops" && referenceTotal > references.length ? (
+        <p className="mt-3 text-[13.5px] text-muted">{t("reference.capped", { shown: references.length, total: referenceTotal })}</p>
+      ) : null}
       {open ? <ApplicationDetail key={open.id} shop={open} cityNames={cityNames} onClose={closeDetail} onDecided={decided} /> : null}
+      {reference && openReference ? (
+        <ReferenceDetail key={reference.id} reference={reference} initialMode={openReference.mode} onClose={closeDetail} onDecided={decided} />
+      ) : null}
       {change ? <ChangeRequestDetail key={change.id} change={change} cityNames={cityNames} onClose={closeDetail} onDecided={decided} /> : null}
     </>
   );
 }
 
-type Wait = { label: string; late: boolean };
 type Row =
   | { kind: "shop"; shop: QueuedShop; at: number }
   | { kind: "change"; change: QueuedStoreChange; at: number }
+  | { kind: "reference"; reference: QueuedReference; at: number }
   | { kind: "callback"; callback: CallbackRequest; at: number };
 
-/** Shops, change requests and callbacks in one queue, the oldest first (each list already comes sorted). */
-function rows(shops: QueuedShop[], changes: QueuedStoreChange[], callbacks: CallbackRequest[]): Row[] {
+/** Shops, change requests, book references and callbacks in one queue, the oldest first (each list already comes sorted). */
+function rows(shops: QueuedShop[], changes: QueuedStoreChange[], references: QueuedReference[], callbacks: CallbackRequest[]): Row[] {
   return [
+    ...references.map((reference): Row => ({ kind: "reference", reference, at: Date.parse(reference.submittedAt) })),
     ...shops.map((shop): Row => ({ kind: "shop", shop, at: shop.submittedAt ? Date.parse(shop.submittedAt) : 0 })),
     ...changes.map((change): Row => ({ kind: "change", change, at: Date.parse(change.createdAt) })),
     ...callbacks.map((callback): Row => ({ kind: "callback", callback, at: Date.parse(callback.requestedAt) })),
   ].sort((a, b) => a.at - b.at);
-}
-
-function KindAndWait({ kind, wait, className }: { kind: string; wait: Wait; className: string }) {
-  return (
-    <span>
-      <span className={cn(kindClass, className)}>{kind}</span>
-      <span className={cn("mt-1.5 block font-mono text-[13px] font-medium", wait.late ? "text-accent-strong" : "text-muted")}>{wait.label}</span>
-    </span>
-  );
 }
 
 /** A shop waiting: its name and district, its kind, the checks line; « Vérifier » (or « Voir » on one's own). */

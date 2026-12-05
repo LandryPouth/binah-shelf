@@ -156,10 +156,11 @@ describe("/admin: the guichet (story 03-04)", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Ce matin : 2 boutiques attendent leur vérification.");
     expect(screen.getByRole("link", { name: "2 boutiques" })).toHaveAttribute("href", "#queue");
     expect(screen.getByText("Mercredi 2 décembre · 11 h 05")).toBeInTheDocument();
-    // Only the kinds that exist: no fiches livres, litiges or versements.
+    // Only the kinds that exist: no litiges or versements (the book references came with story 04-05).
     expect(screen.getByRole("radio", { name: "Tout · 3" })).toBeChecked();
     expect(screen.getByRole("radio", { name: "Boutiques · 2" })).toBeInTheDocument();
-    expect(screen.getAllByRole("radio")).toHaveLength(2);
+    expect(screen.getByRole("radio", { name: "Fiches livres · 0" })).toBeInTheDocument();
+    expect(screen.getAllByRole("radio")).toHaveLength(3);
 
     const rows = within(document.getElementById("queue")!).getAllByRole("listitem");
     expect(rows.map((r) => r.textContent)).toEqual([

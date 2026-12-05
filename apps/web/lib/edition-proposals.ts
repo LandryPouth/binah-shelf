@@ -63,7 +63,7 @@ function checkText(value: string, max: number, required: boolean, missing: Propo
 }
 
 /** A whole number within bounds, or undefined when nothing is typed; null when it is not one. */
-function readWhole(typed: string, min: number, max: number): number | null | undefined {
+export function readWhole(typed: string, min: number, max: number): number | null | undefined {
   const text = typed.replace(/\s/g, "");
   if (!text) return undefined;
   if (!/^\d{1,6}$/.test(text)) return null;
@@ -113,7 +113,7 @@ export type ProposeOutcome =
   | { ok: false; similar: SellerEdition[] }
   /** ISBN_EXISTS: the form switches to this edition. */
   | { ok: false; isbnExists: SellerEdition }
-  | { ok: false; signedOut?: true; fields?: ProposalErrors; copyFields?: CopyErrors; form?: "notApproved" | "isbnRefused" | "workGone" | "proposalLimit" | "rateLimited" | "failed" };
+  | { ok: false; signedOut?: true; fields?: ProposalErrors; copyFields?: CopyErrors; form?: "notApproved" | "workGone" | "proposalLimit" | "rateLimited" | "failed" };
 
 /**
  * « Publier sur ma vitrine » (`publish`) or « Garder en brouillon » with a proposed reference: the
@@ -168,8 +168,6 @@ export async function proposeEdition(
       return details?.edition ? { ok: false, isbnExists: details.edition } : { ok: false, form: "failed" };
     case "ISBN_INVALID":
       return { ok: false, fields: { isbn: "isbnInvalid" } };
-    case "ISBN_REFUSED":
-      return { ok: false, form: "isbnRefused" };
     case "WORK_NOT_FOUND":
       return { ok: false, form: "workGone" };
     case "PHOTO_REQUIRED":
