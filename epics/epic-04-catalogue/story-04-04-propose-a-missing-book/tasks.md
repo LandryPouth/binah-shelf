@@ -2,7 +2,7 @@
 
 ## Status
 
-in-progress
+done
 
 ## Pre-Implementation
 
@@ -61,6 +61,8 @@ in-progress
 
 - **Review round 1**: 8 new e2e cases in `test/edition-proposals.e2e-spec.ts` (19 in all): the shelf (P1), the seller ISBN search of another shop's « autre édition », PATCH similarity, `REFERENCE_SHARED`, ISBN_REFUSED / ISBN_UNDER_REVIEW / ISBN_EXISTS on POST and PATCH, the P2002 race forced (shop A's edition written in an open transaction; shop B's insert seen waiting in `pg_stat_activity`; A commits; B's second run attaches), the daily limit, the same-author similarity pinned at 56; `isbn.spec.ts` (978/979, zeros); 3 web cases (announcement and heading, suggestions cleared on rename, `PROPOSAL_LIMIT`). Red → green, each fix removed alone then restored: seam rule out of `copiesWithStock` → shelf case red (PUT 201); ISBN lookup unrestricted → « autre édition » search red (1 item); PATCH similarity skipped → red (200); `copiedByOtherShops` always false → `REFERENCE_SHARED` red (200); daily limit skipped → red (201); `retriedOnce` not retrying → race red (500); old `isbn13Of` → 978/979 case red; suggestions kept on rename and `role="alert"` on the heading → both web cases red. All green again.
 - Sweep of every read of `Listing`/`Book`/`BookEdition` (review P1): reader search, suggest, facets and shop pages (`inStockCopies`, `copyDetails`, `topShops`, `shopsInStock`), home (`inStockCopyDetails`), shop stock (`stockPerShop`), book page (`Book.status = APPROVED`, approved editions, `bookCopies` with `PUBLISHED`), shelf (`copiesWithStock`, now with the reference rule; `isKept` answers only the reader's own row as a boolean) all go through `in-stock-copies.ts`, whose `PUBLISHED`/`IN_STOCK` carry `APPROVED_REFERENCE`. Seller reads: `SellerEditionsService.find` and `editionOfWork` (`visibleToShop`/`visibleEditionWhere`), suggestions (`visible` flag), `ISBN_UNDER_REVIEW` answer (ids and status only). The ISBN search's `editionRank` reads an edition id by ISBN only to order copies that are all approved. No order, message or admin read of these tables exists yet.
+
+- Closure (05/12): 7ee7e7e drops the hard-coded « 20 » from the limit message and makes the REFERENCE_SHARED test data random (shared « Partage … » titles matched earlier runs left in the test database → 409 SIMILAR_EXISTS). Final verify green: `.coding-flow/runs/2026-12-05T02-47-51-066Z-verify.json`.
 
 ### Rollback Notes
 
