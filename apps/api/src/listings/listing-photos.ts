@@ -1,4 +1,5 @@
-import { HttpStatus } from '@nestjs/common';
+import { HttpStatus, type Logger } from '@nestjs/common';
+import { ImageHostUnavailable } from '../common/images/cloudinary-client.js';
 import type { ImageHost } from '../common/images/image-host.js';
 import { ApiError } from '../common/errors/api-error.js';
 import { Prisma } from '../generated/prisma/client.js';
@@ -51,4 +52,18 @@ export async function attachablePhotos(
     const row = byId.get(id)!;
     return { uploadId: id, url: host.url(row.publicId, Number(row.version)) };
   });
+}
+
+/**
+ * Destroys at Cloudinary an asset whose upload is already marked DISCARDED (best effort): a
+ * failure, or no Cloudinary at all, is left to the daily cleanup, which destroys it again.
+ */
+export async function destroyDiscarded(host: ImageHost, publicId: string, logger: Logger): Promise<void> {
+  if (!host.available) return;
+  try {
+    await host.destroy(publicId);
+  } catch (error) {
+    if (!(error instanceof ImageHostUnavailable)) throw error;
+    logger.warn('Photo upload not destroyed: left for the daily cleanup');
+  }
 }

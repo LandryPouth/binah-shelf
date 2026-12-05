@@ -25,7 +25,8 @@ const SPINES_MAX = 40;
  * « Mon étagère » (boards Favoris, Favoris-mobile; story 06-06): the reader's first name and
  * count, the title and its one sentence (the alerts sentence waits for epic 11), the row of
  * spines, then the kept copies: a grid on desktop, a list on a phone, each opening its page,
- * a sold-out one dimmed with « Plus en stock ». The heart on each (« Retirer « titre » de mon
+ * a sold-out one dimmed with « Plus en stock », a withdrawn one with « Plus disponible » and no
+ * link (story 04-06). The heart on each (« Retirer « titre » de mon
  * étagère ») takes it off at once, said aloud, the keyboard moving to the next heart; a
  * refused request puts it back in its place, with an error toast (a session gone opens the
  * sign-in, back to `/shelf`). The last one taken off leaves the empty state, focused on its
@@ -119,7 +120,7 @@ export function ShelfView({ userId, firstName, items: initial }: { userId: strin
           >
             {items.map((item) => (
               <li key={item.listingId} className="relative">
-                <ListingCard item={item} soldOut={!item.inStock} actionSpace />
+                <ListingCard item={item} soldOut={!item.inStock} withdrawn={item.withdrawn} actionSpace />
                 <HeartButton
                   ref={(button) => {
                     if (button) hearts.current.set(item.listingId, button);
@@ -153,23 +154,34 @@ function Spines({ items }: { items: ShelfCopy[] }) {
     >
       {items.slice(0, SPINES_MAX).map((item, index) => {
         const look = coverStyle(item.book.title);
+        const spine = cn(
+          "flex w-[34px] flex-none items-center justify-center rounded-t-cover no-underline ring-[1.5px] ring-ink/55 ring-inset desktop:w-[46px]",
+          look.surface,
+          look.text,
+          !item.inStock && "opacity-55 grayscale",
+        );
+        const style = { height: `${spineHeight(index) * 100}%` };
+        const label = (
+          <span className="max-h-[88%] rotate-180 overflow-hidden text-[9.5px] font-semibold tracking-[0.12em] whitespace-nowrap uppercase [writing-mode:vertical-rl] desktop:text-[11.5px]">
+            {item.book.title}
+          </span>
+        );
+        // A withdrawn copy (story 04-06) has no page to open.
+        if (item.withdrawn)
+          return (
+            <span key={item.listingId} style={style} className={spine}>
+              {label}
+            </span>
+          );
         return (
           <Link
             key={item.listingId}
             href={listingHref(item.book.slug, item.listingId)}
             tabIndex={-1}
-            style={{ height: `${spineHeight(index) * 100}%` }}
-            className={cn(
-              "flex w-[34px] flex-none items-center justify-center rounded-t-cover no-underline ring-[1.5px] ring-ink/55 ring-inset desktop:w-[46px]",
-              "motion-safe:transition-transform motion-safe:duration-250 motion-safe:hover:-translate-y-3.5",
-              look.surface,
-              look.text,
-              !item.inStock && "opacity-55 grayscale",
-            )}
+            style={style}
+            className={cn(spine, "motion-safe:transition-transform motion-safe:duration-250 motion-safe:hover:-translate-y-3.5")}
           >
-            <span className="max-h-[88%] rotate-180 overflow-hidden text-[9.5px] font-semibold tracking-[0.12em] whitespace-nowrap uppercase [writing-mode:vertical-rl] desktop:text-[11.5px]">
-              {item.book.title}
-            </span>
+            {label}
           </Link>
         );
       })}

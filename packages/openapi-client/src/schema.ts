@@ -647,7 +647,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["SellerListingsController_list"];
         put?: never;
         post: operations["SellerListingsController_create"];
         delete?: never;
@@ -666,6 +666,54 @@ export interface paths {
         get: operations["SellerListingsController_shop"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/listings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SellerListingsController_one"];
+        put?: never;
+        post?: never;
+        delete: operations["SellerListingsController_remove"];
+        options?: never;
+        head?: never;
+        patch: operations["SellerListingsController_update"];
+        trace?: never;
+    };
+    "/v1/seller/listings/{id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SellerListingsController_withdraw"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/listings/{id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SellerListingsController_publish"];
         delete?: never;
         options?: never;
         head?: never;
@@ -702,6 +750,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["SellerEditionsController_correct"];
+        trace?: never;
+    };
+    "/v1/seller/editions/{id}/price-range": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SellerEditionsController_priceRange"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/seller/photo-uploads/availability": {
@@ -1544,6 +1608,8 @@ export interface components {
             store: components["schemas"]["StoreSummaryDto"] | null;
             /** @description At least one copy left at this shop (rule P3), in an approved shop; false: sold out, or its shop is not approved; the copy still opens its page */
             inStock: boolean;
+            /** @description Its shop withdrew it (story 04-06): « Plus disponible », not in stock, and no page to buy it from; it stays on the reader's shelf */
+            withdrawn: boolean;
         };
         ShelfDto: {
             /** @description The reader's kept copies, newest first; a sold-out one stays, `inStock: false`, and so does one of a shop no longer approved (`inStock: false`, `store: null`) */
@@ -1960,6 +2026,100 @@ export interface components {
             name: string;
         };
         /**
+         * @description DRAFT « Brouillon »; WAITING_REVIEW « En attente de vérification » (published, its reference not approved yet); ONLINE « En ligne »; SOLD_OUT « Épuisé » (published, quantity 0); WITHDRAWN « Retiré »; REFUSED « Fiche refusée » (its reference was refused: `refusalReason`)
+         * @enum {string}
+         */
+        MyListingState: "DRAFT" | "WAITING_REVIEW" | "ONLINE" | "SOLD_OUT" | "WITHDRAWN" | "REFUSED";
+        MyListingBookDto: {
+            /** @example ville-cruelle */
+            slug: string;
+            /** @example Ville cruelle */
+            title: string;
+            /** @example Eza Boto */
+            author: string;
+        };
+        /**
+         * @description The reference's own status, or its work's when that one is not approved
+         * @enum {string}
+         */
+        ReferenceStatus: "PENDING_REVIEW" | "APPROVED" | "REFUSED";
+        MyListingEditionDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example Présence Africaine */
+            publisher: string | null;
+            format: components["schemas"]["BookFormat"] | null;
+            /** @example 1971 */
+            publishedYear: number | null;
+            /** @description ISBN-13; null when it has none (a refused one gave it back) */
+            isbn: string | null;
+            /** @description The reference's own status, or its work's when that one is not approved */
+            status: components["schemas"]["ReferenceStatus"];
+        };
+        MyListingPhotoDto: {
+            /**
+             * Format: uuid
+             * @description The upload, to keep it in `photoUploadIds`
+             */
+            id: string;
+            url: string;
+        };
+        MyListingDto: {
+            /** Format: uuid */
+            id: string;
+            status: components["schemas"]["ListingStatus"];
+            /** @description DRAFT « Brouillon »; WAITING_REVIEW « En attente de vérification » (published, its reference not approved yet); ONLINE « En ligne »; SOLD_OUT « Épuisé » (published, quantity 0); WITHDRAWN « Retiré »; REFUSED « Fiche refusée » (its reference was refused: `refusalReason`) */
+            state: components["schemas"]["MyListingState"];
+            /** @description REFUSED: the desk's reason, when it gave one */
+            refusalReason: string | null;
+            condition: components["schemas"]["BookCondition"];
+            /** @example 2500 */
+            priceXaf: number;
+            /**
+             * @description Read only here (epic 05 changes it)
+             * @example 1
+             */
+            quantity: number;
+            description: string | null;
+            sellerRef: string | null;
+            /**
+             * Format: date-time
+             * @description Its first publication; null for a draft never published
+             */
+            publishedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description A draft never published: « Supprimer » is offered */
+            deletable: boolean;
+            book: components["schemas"]["MyListingBookDto"];
+            edition: components["schemas"]["MyListingEditionDto"];
+            /** @description In order, the first the main one */
+            photos: components["schemas"]["MyListingPhotoDto"][];
+        };
+        MyListingsDto: {
+            /** @description Every copy of the caller's shop, newest first, unpaged */
+            items: components["schemas"]["MyListingDto"][];
+        };
+        UpdateListingDto: {
+            /**
+             * Format: uuid
+             * @description A draft only: another edition the shop may see (approved, or its own pending one)
+             */
+            editionId?: string;
+            condition?: components["schemas"]["BookCondition"];
+            /**
+             * @description Whole francs CFA; live at once on a published copy
+             * @example 3000
+             */
+            priceXaf?: number;
+            /** @description « Défauts à signaler », trimmed; null clears it (refused while the condition is ACCEPTABLE); blank is left unchanged */
+            description?: string | null;
+            /** @description « Votre référence », trimmed; null clears it */
+            sellerRef?: string | null;
+            /** @description The new list of photos in order, the first the main one: the copy's own (`photos[].id`) and new ready uploads of the shop */
+            photoUploadIds?: string[];
+        };
+        /**
          * @description PENDING_REVIEW: proposed by the caller's shop, waiting for Binah Shelf; its copies wait too
          * @enum {string}
          */
@@ -2067,6 +2227,16 @@ export interface components {
             pages?: number | null;
             /** @description « Ce n'est pas celui-ci »: a new title or author is close to references the seller saw; save anyway */
             notADuplicate?: boolean;
+        };
+        PriceRangeValueDto: {
+            /** @example 2000 */
+            minXaf: number;
+            /** @example 3500 */
+            maxXaf: number;
+        };
+        PriceRangeDto: {
+            /** @description The lowest and highest price of the edition in this condition in 3 or more other approved shops (published, in stock); null below 3 shops */
+            range: components["schemas"]["PriceRangeValueDto"] | null;
         };
         PhotoUploadsAvailabilityDto: {
             available: boolean;
@@ -2387,11 +2557,6 @@ export interface components {
             /** @example Kiosque Mokolo */
             name: string;
         };
-        /**
-         * @description APPROVED: a merge target; else another proposal
-         * @enum {string}
-         */
-        ReferenceStatus: "PENDING_REVIEW" | "APPROVED" | "REFUSED";
         DuplicateReferenceDto: {
             /** Format: uuid */
             editionId: string;
@@ -4549,6 +4714,44 @@ export interface operations {
             };
         };
     };
+    SellerListingsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description « Mes livres »: every copy of the caller's shop, newest first, with where it stands */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyListingsDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
     SellerListingsController_create: {
         parameters: {
             query?: never;
@@ -4647,6 +4850,307 @@ export interface operations {
             };
             /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SellerListingsController_one: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One copy of the caller's shop, for its edit view */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyListingDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description LISTING_NOT_FOUND: unknown, or another shop's copy (its existence is not said) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SellerListingsController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The draft is gone, its photos destroyed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description LISTING_NOT_FOUND: unknown, or another shop's copy (its existence is not said) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description LISTING_NOT_DELETABLE: published once (published, withdrawn, or back to draft): withdraw it instead */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SellerListingsController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateListingDto"];
+            };
+        };
+        responses: {
+            /** @description Changed; a published copy's change is public at once */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyListingDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: the rules of `POST` (`details` naming each field; `quantity`, `status` or any unknown field refused; defects required for ACCEPTABLE). PHOTO_REQUIRED: a published used copy left without a photo. PHOTO_NOT_AVAILABLE: a new photo unknown, another shop's, not ready or on a listing already */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description LISTING_NOT_FOUND: unknown, or another shop's copy (its existence is not said); EDITION_NOT_FOUND: an edition the shop may not see */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description EDITION_LOCKED: a copy once published keeps its edition; REFERENCE_DECIDED: the new pending edition was decided meanwhile */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SellerListingsController_withdraw: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description « Retirer »: WITHDRAWN, in no reader answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyListingDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description LISTING_NOT_FOUND: unknown, or another shop's copy (its existence is not said) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description NOT_PUBLISHED: a draft, or withdrawn already */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SellerListingsController_publish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description « Publier » a draft, « Remettre en ligne » a withdrawn copy: PUBLISHED (WAITING_REVIEW while its reference is pending) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyListingDto"];
+                };
+            };
+            /** @description PHOTO_REQUIRED: a used copy without a photo */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description LISTING_NOT_FOUND: unknown, or another shop's copy (its existence is not said) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description ALREADY_PUBLISHED; REFERENCE_REFUSED: its reference was refused (pick another edition first); REFERENCE_DECIDED: decided by the desk meanwhile */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4853,6 +5357,66 @@ export interface operations {
             };
             /** @description NOT_PENDING: already approved or refused (or the work of « une autre édition », approved); ISBN_EXISTS; ISBN_UNDER_REVIEW; SIMILAR_EXISTS: a new title or author is close to `details.suggestions` (send again with `notADuplicate: true`); REFERENCE_SHARED: another shop has a copy of it, so its ISBN, title, author and format no longer change */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SellerEditionsController_priceRange: {
+        parameters: {
+            query: {
+                condition: components["schemas"]["BookCondition"];
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description « Autres « bon état » : 2 000 – 3 500 F » (story 04-06): other shops only, 3 at least */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceRangeDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: `condition` missing or unknown */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description EDITION_NOT_FOUND: unknown, or one the shop may not see */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

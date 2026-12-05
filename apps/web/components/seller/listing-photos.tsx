@@ -15,9 +15,12 @@ export type PhotosState = { ids: string[]; busy: boolean; failed: boolean; main:
 
 type Item = {
   key: string;
-  file: File;
-  /** A local preview (object URL): the seller sees the photo before Cloudinary has it. */
+  /** None for a photo the copy already has (the edit view, story 04-06). */
+  file?: File;
+  /** A local preview (object URL): the seller sees the photo before Cloudinary has it; an attached photo's own URL. */
   preview: string;
+  /** Already on the copy (story 04-06): removing it only leaves the list, the save discards it. */
+  attached?: boolean;
   status: "uploading" | "ready" | "failed";
   progress: number;
   uploadId?: string;
@@ -44,6 +47,8 @@ const roundButton = cn(
  * camera (no `capture`: the gallery stays offered too). A file the API would refuse is said before
  * sending; the API decides. The board's « Peu importe le fond : Binah Shelf l'harmonise » and
  * « on l'a éclaircie automatiquement » are not said: nothing does it (decided by the human on 02/12/2026).
+ * In the edit view (story 04-06) it starts from the copy's photos (`initial`); one removed there
+ * is discarded by the save, not at once.
  */
 export function ListingPhotos({
   id,
@@ -51,15 +56,20 @@ export function ListingPhotos({
   onChange,
   error,
   attempt,
+  initial = [],
 }: {
   id: string;
   available: boolean;
   onChange: (state: PhotosState) => void;
   error?: string;
   attempt: number;
+  /** The copy's photos in order (`MyListing.photos`). */
+  initial?: Array<{ id: string; url: string }>;
 }) {
   const t = useTranslations("listingPhotos");
-  const [items, setItems] = useState<Item[]>([]);
+  const [items, setItems] = useState<Item[]>(() =>
+    initial.map((photo) => ({ key: photo.id, preview: photo.url, attached: true, status: "ready", progress: 1, uploadId: photo.id })),
+  );
   const [full, setFull] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const removed = useRef(new Set<string>());
@@ -85,13 +95,15 @@ export function ListingPhotos({
   }, [items, onChange]);
 
   // Previews are freed with the section (the form starts again after a send).
-  useEffect(() => () => live.current.forEach((item) => URL.revokeObjectURL(item.preview)), []);
+  useEffect(() => () => live.current.forEach((item) => item.file && URL.revokeObjectURL(item.preview)), []);
 
   const update = (key: string, patch: Partial<Item>) => setItems((current) => current.map((item) => (item.key === key ? { ...item, ...patch } : item)));
 
   async function send(item: Item) {
+    if (!item.file) return;
     update(item.key, { status: "uploading", progress: 0, error: undefined });
-    const outcome = await uploadPhoto(item.file, (progress) => update(item.key, { progress }));
+    const file = item.file;
+    const outcome = await uploadPhoto(file, (progress) => update(item.key, { progress }));
     if (removed.current.has(item.key)) {
       if (outcome.ok) void discardPhoto(outcome.photo.id);
       return;
@@ -117,8 +129,8 @@ export function ListingPhotos({
 
   const remove = (item: Item) => {
     removed.current.add(item.key);
-    URL.revokeObjectURL(item.preview);
-    if (item.uploadId) void discardPhoto(item.uploadId);
+    if (item.file) URL.revokeObjectURL(item.preview);
+    if (item.uploadId && !item.attached) void discardPhoto(item.uploadId);
     setFull(false);
     setItems((current) => current.filter((other) => other.key !== item.key));
   };

@@ -7,6 +7,7 @@ import { Prisma } from '../generated/prisma/client.js';
 import type { SessionUser } from '../identity/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ownApprovedShop } from '../shops/public/index.js';
+import { destroyDiscarded } from './listing-photos.js';
 import { PHOTO_BYTES_MAX, PHOTO_FORMATS, PHOTO_SIDE_MAX } from './listing-rules.js';
 import type { ConfirmPhotoUploadDto, PhotoUploadDto, PhotoUploadTicketDto, PhotoUploadsAvailabilityDto } from './photo-uploads.dto.js';
 
@@ -160,13 +161,8 @@ export class PhotoUploadsService {
   }
 
   /** Destroys an asset already marked DISCARDED; a failure is left to the daily cleanup. */
-  private async destroy(publicId: string): Promise<void> {
-    try {
-      await this.host.destroy(publicId);
-    } catch (error) {
-      if (!(error instanceof ImageHostUnavailable)) throw error;
-      this.logger.warn('Photo upload not destroyed: left for the daily cleanup');
-    }
+  private destroy(publicId: string): Promise<void> {
+    return destroyDiscarded(this.host, publicId, this.logger);
   }
 
   /** The caller's approved shop's upload `id`, or 404 (another shop's upload is not revealed). */

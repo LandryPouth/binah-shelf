@@ -72,8 +72,8 @@ export function EditionPicker({
   error?: string;
   attempt: number;
   onNotApproved: () => void;
-  /** Opens the proposal: a new book (`null`), or another edition of `work`. */
-  onPropose: (work: SellerEdition | null) => void;
+  /** Opens the proposal: a new book (`null`), or another edition of `work`. None: no proposal offered (the edit view, story 04-06). */
+  onPropose?: (work: SellerEdition | null) => void;
 }) {
   const t = useTranslations("listingForm.edition");
   const tProposal = useTranslations("editionProposal");
@@ -143,7 +143,7 @@ export function EditionPicker({
           >
             {t("change")}
           </Button>
-          {selected.status === "APPROVED" ? (
+          {selected.status === "APPROVED" && onPropose ? (
             <button type="button" onClick={() => onPropose(selected)} className={cn("min-h-11 rounded-sm text-[13.5px] font-medium text-accent underline-offset-4 hover:underline", focusRing)}>
               {tProposal("otherEdition")}
             </button>
@@ -224,6 +224,7 @@ export function EditionPicker({
           </ul>
         ) : null}
       </div>
+      {onPropose ? (
       <p className="mt-3 text-[13px] text-muted">
         {tProposal("missing")}{" "}
         <button type="button" onClick={() => onPropose(null)} className={cn("min-h-11 rounded-sm font-medium text-accent underline-offset-4 hover:underline", focusRing)}>
@@ -231,6 +232,7 @@ export function EditionPicker({
         </button>{" "}
         {tProposal("checked")}
       </p>
+      ) : null}
     </div>
   );
 }

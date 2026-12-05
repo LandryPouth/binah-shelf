@@ -2474,6 +2474,45 @@
         "tags": [
           "seller"
         ]
+      },
+      "get": {
+        "operationId": "SellerListingsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "« Mes livres »: every copy of the caller's shop, newest first, with where it stands",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyListingsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
       }
     },
     "/v1/seller/listings/shop": {
@@ -2503,6 +2542,365 @@
           },
           "403": {
             "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/v1/seller/listings/{id}": {
+      "get": {
+        "operationId": "SellerListingsController_one",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One copy of the caller's shop, for its edit view",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyListingDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "LISTING_NOT_FOUND: unknown, or another shop's copy (its existence is not said)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      },
+      "patch": {
+        "operationId": "SellerListingsController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateListingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Changed; a published copy's change is public at once",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyListingDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: the rules of `POST` (`details` naming each field; `quantity`, `status` or any unknown field refused; defects required for ACCEPTABLE). PHOTO_REQUIRED: a published used copy left without a photo. PHOTO_NOT_AVAILABLE: a new photo unknown, another shop's, not ready or on a listing already",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "LISTING_NOT_FOUND: unknown, or another shop's copy (its existence is not said); EDITION_NOT_FOUND: an edition the shop may not see",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "EDITION_LOCKED: a copy once published keeps its edition; REFERENCE_DECIDED: the new pending edition was decided meanwhile",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      },
+      "delete": {
+        "operationId": "SellerListingsController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The draft is gone, its photos destroyed"
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "LISTING_NOT_FOUND: unknown, or another shop's copy (its existence is not said)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "LISTING_NOT_DELETABLE: published once (published, withdrawn, or back to draft): withdraw it instead",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/v1/seller/listings/{id}/withdraw": {
+      "post": {
+        "operationId": "SellerListingsController_withdraw",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "« Retirer »: WITHDRAWN, in no reader answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyListingDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "LISTING_NOT_FOUND: unknown, or another shop's copy (its existence is not said)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "NOT_PUBLISHED: a draft, or withdrawn already",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/v1/seller/listings/{id}/publish": {
+      "post": {
+        "operationId": "SellerListingsController_publish",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "« Publier » a draft, « Remettre en ligne » a withdrawn copy: PUBLISHED (WAITING_REVIEW while its reference is pending)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyListingDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "PHOTO_REQUIRED: a used copy without a photo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "LISTING_NOT_FOUND: unknown, or another shop's copy (its existence is not said)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ALREADY_PUBLISHED; REFERENCE_REFUSED: its reference was refused (pick another edition first); REFERENCE_DECIDED: decided by the desk meanwhile",
             "content": {
               "application/json": {
                 "schema": {
@@ -2751,6 +3149,84 @@
           },
           "409": {
             "description": "NOT_PENDING: already approved or refused (or the work of « une autre édition », approved); ISBN_EXISTS; ISBN_UNDER_REVIEW; SIMILAR_EXISTS: a new title or author is close to `details.suggestions` (send again with `notADuplicate: true`); REFERENCE_SHARED: another shop has a copy of it, so its ISBN, title, author and format no longer change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/v1/seller/editions/{id}/price-range": {
+      "get": {
+        "operationId": "SellerEditionsController_priceRange",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "condition",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/BookCondition"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "« Autres « bon état » : 2 000 – 3 500 F » (story 04-06): other shops only, 3 at least",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceRangeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: `condition` missing or unknown",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "EDITION_NOT_FOUND: unknown, or one the shop may not see",
             "content": {
               "application/json": {
                 "schema": {
@@ -5690,6 +6166,10 @@
           "inStock": {
             "type": "boolean",
             "description": "At least one copy left at this shop (rule P3), in an approved shop; false: sold out, or its shop is not approved; the copy still opens its page"
+          },
+          "withdrawn": {
+            "type": "boolean",
+            "description": "Its shop withdrew it (story 04-06): « Plus disponible », not in stock, and no page to buy it from; it stays on the reader's shelf"
           }
         },
         "required": [
@@ -5699,7 +6179,8 @@
           "photoUrl",
           "priceXaf",
           "store",
-          "inStock"
+          "inStock",
+          "withdrawn"
         ]
       },
       "ShelfDto": {
@@ -6871,6 +7352,271 @@
           "name"
         ]
       },
+      "MyListingState": {
+        "type": "string",
+        "enum": [
+          "DRAFT",
+          "WAITING_REVIEW",
+          "ONLINE",
+          "SOLD_OUT",
+          "WITHDRAWN",
+          "REFUSED"
+        ],
+        "description": "DRAFT « Brouillon »; WAITING_REVIEW « En attente de vérification » (published, its reference not approved yet); ONLINE « En ligne »; SOLD_OUT « Épuisé » (published, quantity 0); WITHDRAWN « Retiré »; REFUSED « Fiche refusée » (its reference was refused: `refusalReason`)"
+      },
+      "MyListingBookDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "example": "ville-cruelle"
+          },
+          "title": {
+            "type": "string",
+            "example": "Ville cruelle"
+          },
+          "author": {
+            "type": "string",
+            "example": "Eza Boto"
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "author"
+        ]
+      },
+      "ReferenceStatus": {
+        "type": "string",
+        "enum": [
+          "PENDING_REVIEW",
+          "APPROVED",
+          "REFUSED"
+        ],
+        "description": "The reference's own status, or its work's when that one is not approved"
+      },
+      "MyListingEditionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "publisher": {
+            "type": "string",
+            "nullable": true,
+            "example": "Présence Africaine"
+          },
+          "format": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookFormat"
+              }
+            ]
+          },
+          "publishedYear": {
+            "type": "number",
+            "nullable": true,
+            "example": 1971
+          },
+          "isbn": {
+            "type": "string",
+            "nullable": true,
+            "description": "ISBN-13; null when it has none (a refused one gave it back)"
+          },
+          "status": {
+            "description": "The reference's own status, or its work's when that one is not approved",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReferenceStatus"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "publisher",
+          "format",
+          "publishedYear",
+          "isbn",
+          "status"
+        ]
+      },
+      "MyListingPhotoDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The upload, to keep it in `photoUploadIds`"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "url"
+        ]
+      },
+      "MyListingDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ListingStatus"
+              }
+            ]
+          },
+          "state": {
+            "description": "DRAFT « Brouillon »; WAITING_REVIEW « En attente de vérification » (published, its reference not approved yet); ONLINE « En ligne »; SOLD_OUT « Épuisé » (published, quantity 0); WITHDRAWN « Retiré »; REFUSED « Fiche refusée » (its reference was refused: `refusalReason`)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MyListingState"
+              }
+            ]
+          },
+          "refusalReason": {
+            "type": "string",
+            "nullable": true,
+            "description": "REFUSED: the desk's reason, when it gave one"
+          },
+          "condition": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookCondition"
+              }
+            ]
+          },
+          "priceXaf": {
+            "type": "number",
+            "example": 2500
+          },
+          "quantity": {
+            "type": "number",
+            "example": 1,
+            "description": "Read only here (epic 05 changes it)"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "sellerRef": {
+            "type": "string",
+            "nullable": true
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Its first publication; null for a draft never published"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "deletable": {
+            "type": "boolean",
+            "description": "A draft never published: « Supprimer » is offered"
+          },
+          "book": {
+            "$ref": "#/components/schemas/MyListingBookDto"
+          },
+          "edition": {
+            "$ref": "#/components/schemas/MyListingEditionDto"
+          },
+          "photos": {
+            "description": "In order, the first the main one",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MyListingPhotoDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "state",
+          "refusalReason",
+          "condition",
+          "priceXaf",
+          "quantity",
+          "description",
+          "sellerRef",
+          "publishedAt",
+          "createdAt",
+          "deletable",
+          "book",
+          "edition",
+          "photos"
+        ]
+      },
+      "MyListingsDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "Every copy of the caller's shop, newest first, unpaged",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MyListingDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "UpdateListingDto": {
+        "type": "object",
+        "properties": {
+          "editionId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A draft only: another edition the shop may see (approved, or its own pending one)"
+          },
+          "condition": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookCondition"
+              }
+            ]
+          },
+          "priceXaf": {
+            "type": "number",
+            "minimum": 100,
+            "maximum": 500000,
+            "example": 3000,
+            "description": "Whole francs CFA; live at once on a published copy"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500,
+            "description": "« Défauts à signaler », trimmed; null clears it (refused while the condition is ACCEPTABLE); blank is left unchanged"
+          },
+          "sellerRef": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 40,
+            "description": "« Votre référence », trimmed; null clears it"
+          },
+          "photoUploadIds": {
+            "maxItems": 6,
+            "description": "The new list of photos in order, the first the main one: the copy's own (`photos[].id`) and new ready uploads of the shop",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
       "SellerEditionStatus": {
         "type": "string",
         "enum": [
@@ -7195,6 +7941,41 @@
             "description": "« Ce n'est pas celui-ci »: a new title or author is close to references the seller saw; save anyway"
           }
         }
+      },
+      "PriceRangeValueDto": {
+        "type": "object",
+        "properties": {
+          "minXaf": {
+            "type": "number",
+            "example": 2000
+          },
+          "maxXaf": {
+            "type": "number",
+            "example": 3500
+          }
+        },
+        "required": [
+          "minXaf",
+          "maxXaf"
+        ]
+      },
+      "PriceRangeDto": {
+        "type": "object",
+        "properties": {
+          "range": {
+            "nullable": true,
+            "description": "The lowest and highest price of the edition in this condition in 3 or more other approved shops (published, in stock); null below 3 shops",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PriceRangeValueDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "range"
+        ]
       },
       "PhotoUploadsAvailabilityDto": {
         "type": "object",
@@ -8167,15 +8948,6 @@
           "id",
           "name"
         ]
-      },
-      "ReferenceStatus": {
-        "type": "string",
-        "enum": [
-          "PENDING_REVIEW",
-          "APPROVED",
-          "REFUSED"
-        ],
-        "description": "APPROVED: a merge target; else another proposal"
       },
       "DuplicateReferenceDto": {
         "type": "object",

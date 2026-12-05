@@ -194,13 +194,15 @@ describe("reader shell", () => {
 
 describe("seller shell", () => {
   it("seller routes use seller nav", async () => {
-    pathname.mockReturnValue("/seller/stock");
+    pathname.mockReturnValue("/seller/books");
     renderWithIntl(<SellerShell>page</SellerShell>);
     expect(screen.getByRole("navigation", { name: "Espace vendeur" })).toBeInTheDocument();
     expect(screen.queryByRole("navigation", { name: "Principale" })).not.toBeInTheDocument();
     expect(screen.queryByRole("navigation", { name: "Navigation mobile" })).not.toBeInTheDocument();
     const tabs = screen.getByRole("navigation", { name: "Espace vendeur, navigation mobile" });
     expect(within(tabs).getByRole("link", { name: "Livres" })).toHaveAttribute("aria-current", "page");
+    // « Mes livres » lives at /seller/books (story 04-06).
+    expect(within(tabs).getByRole("link", { name: "Livres" })).toHaveAttribute("href", "/seller/books");
     expect(screen.getByRole("link", { name: "Aller au contenu" })).toHaveAttribute("href", "#contenu");
   });
 });

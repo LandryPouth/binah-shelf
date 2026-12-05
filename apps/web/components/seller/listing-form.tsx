@@ -2,12 +2,15 @@
 
 import type { SellerEdition } from "@binah/openapi-client";
 import { Button } from "@binah/ui/components/button";
+import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { type FormEvent, type ReactNode, useCallback, useId, useState } from "react";
 import { toast } from "sonner";
 import { checkProposal, EMPTY_PROPOSAL, type ProposalErrors, type ProposalValues, proposeEdition } from "@/lib/edition-proposals";
+import { routes } from "@/lib/navigation";
 import { listingHref } from "@/lib/search";
 import { type CopyErrors, type CopyValues, checkCopy, checkPhotos, createListing, EMPTY_COPY, readPrice } from "@/lib/seller-listings";
 import { CopyFields } from "./copy-fields";
@@ -17,7 +20,7 @@ import { ListingPhotos, type PhotosState } from "./listing-photos";
 import { ListingPreview } from "./listing-preview";
 
 /** A numbered section of the board (`.blk`): a 2 px ink rule, its number in mono blue, a serif title. */
-function Section({ number, title, aside, children }: { number: string; title: string; aside?: ReactNode; children: ReactNode }) {
+export function Section({ number, title, aside, children }: { number: string; title: string; aside?: ReactNode; children: ReactNode }) {
   const id = useId();
   return (
     <section aria-labelledby={id} className="mb-11 border-t-2 border-ink pt-5 desktop:mb-13">
@@ -219,7 +222,10 @@ export function ListingForm({ shopName, photosAvailable = true }: { shopName: st
     <div>
       <header className="mb-8 desktop:mb-12">
         <p className="text-[13px] text-muted">
-          {t("crumb")} · {t("crumbHere")}
+          <Link href={routes.sellerBooks} className={cn("rounded-sm text-muted underline-offset-4 hover:underline", focusRing)}>
+            {t("crumb")}
+          </Link>{" "}
+          · {t("crumbHere")}
         </p>
         <h1 className="mt-1.5 font-serif text-[40px] leading-[1.02] font-normal tracking-[-0.01em] text-ink desktop:text-[56px]">{t("title")}</h1>
       </header>
@@ -257,7 +263,7 @@ export function ListingForm({ shopName, photosAvailable = true }: { shopName: st
             ) : null}
           </Section>
           <Section number="02" title={t("copy.title")}>
-            <CopyFields id={`${id}-copy`} values={values} errors={errors} attempt={attempt} onChange={change} />
+            <CopyFields id={`${id}-copy`} values={values} errors={errors} attempt={attempt} onChange={change} editionId={proposal ? null : (edition?.id ?? null)} />
           </Section>
           <Section number="03" title={t("photos")}>
             <ListingPhotos

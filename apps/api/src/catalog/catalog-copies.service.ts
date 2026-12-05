@@ -42,11 +42,13 @@ export class CatalogCopiesService {
   /**
    * Whether `listingId` is a copy a reader may reach: it exists, in stock or sold out, and its
    * shop is approved (story 03-01), and so is its reference (story 04-04). A copy of a shop or a
-   * reference not approved answers as an unknown one, as on the book page.
+   * reference not approved answers as an unknown one, as on the book page. So does a copy its
+   * seller withdrew (story 04-06, decided by the implementer: a withdrawn copy is in no reader
+   * answer, so it is not newly kept; a reader who kept it before still sees it « Plus disponible »).
    */
   async isReachable(listingId: string): Promise<boolean> {
     const [copy] = await this.copies([listingId]);
-    return copy !== undefined && copy.store !== null;
+    return copy !== undefined && copy.store !== null && !copy.withdrawn;
   }
 }
 
@@ -59,4 +61,5 @@ const toCopy = (row: CopyRow): ListingCopyDto => ({
   photoUrl: allowedPhotoUrl(row.photoUrl),
   priceXaf: row.priceXaf,
   inStock: row.inStock,
+  withdrawn: row.withdrawn,
 });

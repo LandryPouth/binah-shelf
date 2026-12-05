@@ -10,7 +10,8 @@ import { activeSellerTab, currentPathOf, routes } from "@/lib/navigation";
 
 const SECTIONS = [
   { key: "storefront", href: routes.seller, Icon: ShowcaseIcon },
-  { key: "stock", href: routes.sellerStock, Icon: StockIcon },
+  // « Mes livres » (story 04-06): epic 05 redirects /seller/stock here.
+  { key: "stock", href: routes.sellerBooks, Icon: StockIcon },
   { key: "orders", href: routes.sellerOrders, Icon: ParcelIcon },
   { key: "money", href: routes.sellerMoney, Icon: MoneyIcon },
   { key: "settings", href: routes.sellerSettings, Icon: SettingsIcon },

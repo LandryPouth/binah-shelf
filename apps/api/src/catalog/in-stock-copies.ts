@@ -196,6 +196,8 @@ export type CopyWithStock = Omit<CopyDetails, 'storeSlug' | 'storeName' | 'distr
   bookId: string;
   priceXaf: number;
   inStock: boolean;
+  /** Its seller withdrew it (story 04-06): « Plus disponible », never in stock. */
+  withdrawn: boolean;
 };
 
 /**
@@ -208,12 +210,14 @@ export type CopyWithStock = Omit<CopyDetails, 'storeSlug' | 'storeName' | 'distr
  * its name, nor its district leaves this fragment (see the note on `topShops`). A copy of a
  * reference not approved (story 04-04: a seller's proposal under review, or refused) is left out
  * altogether, like a draft: its title, author, price and photo are no reader's, so the shelf can
- * neither keep it nor show it.
+ * neither keep it nor show it. A copy its seller withdrew (story 04-06) stays, with `withdrawn`
+ * (« Plus disponible »), never in stock.
  */
 export function copiesWithStock(copies: CteName): Prisma.Sql {
   return Prisma.sql`
     SELECT c."listingId", l."bookId", l."priceXaf", l."condition", l."photoUrl",
            (${IN_STOCK} AND ${approvedShop()}) AS "inStock",
+           (l."status" = 'WITHDRAWN'::"ListingStatus") AS "withdrawn",
            CASE WHEN ${approvedShop()} THEN s."slug" END AS "storeSlug",
            CASE WHEN ${approvedShop()} THEN s."name" END AS "storeName",
            CASE WHEN ${approvedShop()} THEN s."district" END AS "district"
@@ -262,4 +266,21 @@ export function copyPhotos(listingId: string): Prisma.Sql {
     SELECT p."url" FROM "ListingPhoto" p
     WHERE p."listingId" = ${listingId}::uuid
     ORDER BY p."position"`;
+}
+
+/** What `priceRangeOfOthers` answers: how many distinct shops, and their lowest and highest price (null with none). */
+export type OthersPriceRange = { shops: number; minXaf: number | null; maxXaf: number | null };
+
+/**
+ * The prices of the public copies in stock (`IN_STOCK`, approved shops only) of the edition
+ * `editionId` in the condition `condition`, in shops other than `storeId` (story 04-06, « Autres
+ * « bon état » »): the number of distinct shops, never of copies, and the lowest and highest
+ * price. One row. Every value is a bound parameter.
+ */
+export function priceRangeOfOthers(editionId: string, condition: string, storeId: string): Prisma.Sql {
+  return Prisma.sql`
+    SELECT count(DISTINCT l."storeId")::int AS "shops", min(l."priceXaf")::int AS "minXaf", max(l."priceXaf")::int AS "maxXaf"
+    FROM "Listing" l
+    WHERE l."editionId" = ${editionId}::uuid AND l."condition" = ${condition}::"BookCondition" AND l."storeId" <> ${storeId}::uuid
+      AND ${IN_STOCK} AND ${inApprovedShop(Prisma.sql`l."storeId"`)}`;
 }

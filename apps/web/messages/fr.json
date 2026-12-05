@@ -320,7 +320,8 @@
       "photoTag": "Photo de l’exemplaire",
       "photoAlt": "Photo d’un exemplaire",
       "photoChip": "Photo",
-      "soldOut": "Plus en stock"
+      "soldOut": "Plus en stock",
+      "unavailable": "Plus disponible"
     },
     "pastLast": {
       "label": "Fin des résultats",
@@ -1728,7 +1729,8 @@
       "less": "Un de moins",
       "more": "Un de plus",
       "ref": "Votre référence (facultatif)",
-      "refHint": "Pour vous retrouver dans vos rayons. Les lecteurs ne la voient pas."
+      "refHint": "Pour vous retrouver dans vos rayons. Les lecteurs ne la voient pas.",
+      "priceHint": "Autres « {condition} » : {min} – {max} F"
     },
     "photos": "Photos de l'exemplaire",
     "delivery": {
@@ -1876,6 +1878,95 @@
       "underReview": "Cet ISBN est déjà en cours de vérification : votre exemplaire y est rattaché, en attente de vérification.",
       "underReviewDraft": "Cet ISBN est déjà en cours de vérification : votre exemplaire y est rattaché, gardé en brouillon.",
       "waiting": "« {title} » est en attente de vérification : il sera en vente dès que Binah Shelf aura vérifié sa fiche."
+    }
+  },
+  "myBooks": {
+    "title": "Mes livres",
+    "add": "Ajouter un livre",
+    "filtersLabel": "Filtrer mes livres",
+    "filters": {
+      "tout": "Tout · {count}",
+      "occasion": "Occasion · {count}",
+      "brouillons": "Brouillons · {count}",
+      "en-attente": "En attente · {count}",
+      "retires": "Retirés · {count}",
+      "refusees": "Fiches refusées · {count}"
+    },
+    "columns": {
+      "book": "Livre",
+      "condition": "État",
+      "price": "Prix",
+      "stock": "Stock"
+    },
+    "tableLabel": "Mes livres",
+    "states": {
+      "DRAFT": "Brouillon",
+      "WAITING_REVIEW": "En attente de vérification",
+      "ONLINE": "En ligne",
+      "SOLD_OUT": "Épuisé",
+      "WITHDRAWN": "Retiré",
+      "REFUSED": "Fiche refusée"
+    },
+    "refusedBecause": "Fiche refusée : {reason}",
+    "stockNamed": "{count, plural, =0 {aucun exemplaire} one {# exemplaire} other {# exemplaires}} en stock",
+    "edit": "Modifier « {title} »",
+    "empty": {
+      "label": "Aucun livre",
+      "title": "Vous n'avez pas encore de livre en vente",
+      "description": "Ajoutez votre premier livre : il apparaîtra ici avec son état, son prix et son stock.",
+      "action": "Ajouter un livre"
+    },
+    "emptyFilter": "Aucun livre dans ce filtre.",
+    "showAll": "Voir tous mes livres",
+    "editor": {
+      "crumbHere": "modifier",
+      "book": "Le livre",
+      "bookLocked": "Le livre d'un exemplaire déjà publié ne change plus.",
+      "status": "Statut : {state}",
+      "quantity": "Quantité en stock",
+      "quantityLater": "Le stock se corrige bientôt depuis « Mes livres ».",
+      "save": "Enregistrer",
+      "saving": "Enregistrement…",
+      "publish": "Publier sur ma vitrine",
+      "republish": "Remettre en ligne",
+      "withdraw": "Retirer de la vente",
+      "remove": "Supprimer le brouillon",
+      "withdrawConfirm": {
+        "title": "Retirer « {title} » de la vente ?",
+        "description": "Les lecteurs ne le verront plus. Ceux qui l'ont gardé sur leur étagère le verront « Plus disponible ». Vous pourrez le remettre en ligne.",
+        "cancel": "Garder en ligne",
+        "confirm": "Retirer"
+      },
+      "removeConfirm": {
+        "title": "Supprimer ce brouillon ?",
+        "description": "« {title} » et ses photos seront effacés. Cette action est définitive.",
+        "cancel": "Garder",
+        "confirm": "Supprimer"
+      },
+      "toasts": {
+        "saved": "« {title} » est à jour.",
+        "published": "« {title} » est en vente sur votre vitrine.",
+        "waiting": "« {title} » est publié : il attend la vérification de sa fiche.",
+        "withdrawn": "« {title} » est retiré de la vente.",
+        "removed": "Le brouillon « {title} » est supprimé."
+      },
+      "formErrors": {
+        "notApproved": "Votre boutique n'est pas validée pour l'instant : vous ne pouvez pas modifier vos livres.",
+        "gone": "Ce livre n'est plus dans votre boutique.",
+        "editionGone": "Ce livre n'est plus dans le catalogue : choisissez-en un autre.",
+        "editionLocked": "Le livre d'un exemplaire déjà publié ne change plus.",
+        "refused": "La fiche de ce livre a été refusée : choisissez une autre édition avant de le publier.",
+        "notDeletable": "Ce livre a déjà été en ligne : retirez-le de la vente plutôt que de le supprimer.",
+        "conflict": "Ce livre vient de changer : la page est à jour, réessayez.",
+        "rateLimited": "Trop d'envois d'un coup : réessayez dans un instant.",
+        "failed": "L'envoi n'a pas abouti. Vos informations sont gardées : réessayez."
+      },
+      "notFound": {
+        "label": "Introuvable",
+        "title": "Ce livre n'est pas dans votre boutique",
+        "description": "Il a peut-être été supprimé.",
+        "action": "Revenir à mes livres"
+      }
     }
   }
 }

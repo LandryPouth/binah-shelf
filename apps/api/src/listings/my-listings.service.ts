@@ -1,0 +1,290 @@
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { editionOfWork, editionToPublish, othersPriceRange, referenceDecided, type PriceRange } from '../catalog/public/index.js';
+import { ApiError } from '../common/errors/api-error.js';
+import { ImageHost } from '../common/images/image-host.js';
+import { Prisma } from '../generated/prisma/client.js';
+import type { BookCondition } from '../generated/prisma/enums.js';
+import type { SessionUser } from '../identity/public/index.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { ownApprovedShop } from '../shops/public/index.js';
+import { attachablePhotos, destroyDiscarded, photoRequired } from './listing-photos.js';
+import { DEFECTS_REQUIRED_FOR, PHOTO_OPTIONAL_FOR } from './listing-rules.js';
+import { deletable, shownStatus } from './listing-status.js';
+import type { MyListingDto, UpdateListingDto } from './seller-listings.dto.js';
+
+type Tx = Prisma.TransactionClient;
+
+export const listingNotFound = () => new ApiError(HttpStatus.NOT_FOUND, 'LISTING_NOT_FOUND', 'Ce livre est introuvable dans votre boutique.');
+const notDeletable = () =>
+  new ApiError(HttpStatus.CONFLICT, 'LISTING_NOT_DELETABLE', 'Ce livre a déjà été en ligne : retirez-le de la vente plutôt que de le supprimer.');
+const referenceRefused = () =>
+  new ApiError(HttpStatus.CONFLICT, 'REFERENCE_REFUSED', 'La fiche de ce livre a été refusée : choisissez une autre édition avant de le publier.');
+const editionLocked = () =>
+  new ApiError(HttpStatus.CONFLICT, 'EDITION_LOCKED', 'Le livre d’un exemplaire déjà publié ne change plus : retirez-le et ajoutez le bon livre.');
+const notWithdrawable = () => new ApiError(HttpStatus.CONFLICT, 'NOT_PUBLISHED', 'Ce livre n’est pas en ligne.');
+const alreadyPublished = () => new ApiError(HttpStatus.CONFLICT, 'ALREADY_PUBLISHED', 'Ce livre est déjà en ligne.');
+const editionNotFound = () => new ApiError(HttpStatus.NOT_FOUND, 'EDITION_NOT_FOUND', 'Ce livre est introuvable dans le catalogue.');
+const defectsMissing = () =>
+  new ApiError(HttpStatus.BAD_REQUEST, 'VALIDATION_FAILED', 'Certaines informations envoyées sont invalides.', [
+    { field: 'description', rules: ['required'] },
+  ]);
+
+/** What a row of « Mes livres » reads. */
+const MY_LISTING = {
+  id: true,
+  status: true,
+  condition: true,
+  priceXaf: true,
+  quantity: true,
+  description: true,
+  sellerRef: true,
+  publishedAt: true,
+  createdAt: true,
+  storeId: true,
+  editionId: true,
+  book: { select: { slug: true, title: true, author: true, status: true } },
+  edition: { select: { id: true, publisher: true, format: true, publishedYear: true, isbn: true, status: true, reviewNote: true } },
+  photos: { orderBy: { position: 'asc' }, select: { uploadId: true, url: true } },
+} satisfies Prisma.ListingSelect;
+
+type MyListingRow = Prisma.ListingGetPayload<{ select: typeof MY_LISTING }>;
+
+function toMyListing(row: MyListingRow): MyListingDto {
+  const state = shownStatus(row, { edition: row.edition.status, work: row.book.status });
+  return {
+    id: row.id,
+    status: row.status,
+    state,
+    refusalReason: state === 'REFUSED' ? row.edition.reviewNote : null,
+    condition: row.condition,
+    priceXaf: row.priceXaf,
+    quantity: row.quantity,
+    description: row.description,
+    sellerRef: row.sellerRef,
+    publishedAt: row.publishedAt?.toISOString() ?? null,
+    createdAt: row.createdAt.toISOString(),
+    deletable: deletable(row),
+    book: { slug: row.book.slug, title: row.book.title, author: row.book.author },
+    edition: {
+      id: row.edition.id,
+      publisher: row.edition.publisher,
+      format: row.edition.format,
+      publishedYear: row.edition.publishedYear,
+      isbn: row.edition.isbn,
+      status: row.edition.status === 'APPROVED' ? row.book.status : row.edition.status,
+    },
+    photos: row.photos.map((photo) => ({ id: photo.uploadId, url: photo.url })),
+  };
+}
+
+/**
+ * « Mes livres » (story 04-06): the caller's own copies, listed, changed, withdrawn, published
+ * again, a draft deleted. Every action works on the shop the session's account owns, once
+ * approved (`ownApprovedShop`, read `FOR SHARE` in the same transaction); another shop's copy
+ * answers 404 as an unknown one. Each write locks the copy's row first (`FOR UPDATE`), so two
+ * actions on one copy are served one after the other and the second sees what the first did.
+ * Quantity is never written here (epic 05's `inventory` owns it).
+ */
+@Injectable()
+export class MyListingsService {
+  private readonly logger = new Logger(MyListingsService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly images: ImageHost,
+  ) {}
+
+  /** Every copy of the caller's shop, newest first, unpaged. */
+  list(user: SessionUser): Promise<MyListingDto[]> {
+    return this.prisma.$transaction(async (tx) => {
+      const shop = await ownApprovedShop(tx, user.id);
+      const rows = await tx.listing.findMany({ where: { storeId: shop.id }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], select: MY_LISTING });
+      return rows.map(toMyListing);
+    });
+  }
+
+  /** One copy of the caller's shop, for its edit view. */
+  one(user: SessionUser, id: string): Promise<MyListingDto> {
+    return this.prisma.$transaction(async (tx) => {
+      const shop = await ownApprovedShop(tx, user.id);
+      return toMyListing(await this.read(tx, shop.id, id));
+    });
+  }
+
+  /**
+   * Changes the copy `id` (only the fields sent), with the rules of its creation: a used copy
+   * published keeps at least one photo (a withdrawn one may lose them all, `publish` then asks); an
+   * « Acceptable » copy keeps its defects. A published copy's change is public at once. Photos
+   * left out are removed: their uploads marked DISCARDED, then destroyed (best effort, the
+   * daily cleanup catches a failure). Only a draft changes edition.
+   */
+  async update(user: SessionUser, id: string, dto: UpdateListingDto): Promise<MyListingDto> {
+    const { listing, discarded } = await this.write(user, id, async (tx, storeId, current) => {
+      const data: Prisma.ListingUncheckedUpdateInput = {};
+      if (dto.editionId !== undefined && dto.editionId !== current.editionId) {
+        if (current.status !== 'DRAFT') throw editionLocked();
+        const edition = await editionOfWork(tx, dto.editionId, storeId);
+        if (!edition) throw editionNotFound();
+        data.editionId = edition.editionId;
+        data.bookId = edition.bookId;
+      }
+      if (dto.condition !== undefined) data.condition = dto.condition;
+      if (dto.priceXaf !== undefined) data.priceXaf = dto.priceXaf;
+      if (dto.description !== undefined) data.description = dto.description;
+      if (dto.sellerRef !== undefined) data.sellerRef = dto.sellerRef;
+      const condition: BookCondition = dto.condition ?? current.condition;
+      const description = dto.description === undefined ? current.description : dto.description;
+      if (condition === DEFECTS_REQUIRED_FOR && !description) throw defectsMissing();
+
+      let discarded: string[] = [];
+      let photoCount = current.photos.length;
+      if (dto.photoUploadIds !== undefined) {
+        const result = await this.replacePhotos(tx, storeId, current, dto.photoUploadIds);
+        discarded = result.discarded;
+        photoCount = dto.photoUploadIds.length;
+        data.photoUrl = result.mainUrl;
+      }
+      // A public copy keeps its photo; a draft or a withdrawn one may lose it (publishing again asks for one).
+      if (current.status === 'PUBLISHED' && condition !== PHOTO_OPTIONAL_FOR && photoCount === 0) throw photoRequired();
+      if (Object.keys(data).length) await tx.listing.update({ where: { id }, data });
+      return discarded;
+    });
+    await this.destroy(discarded);
+    return listing;
+  }
+
+  /** « Retirer »: a published copy leaves every reader answer (WITHDRAWN); readers who kept it see it « Plus disponible ». */
+  async withdraw(user: SessionUser, id: string): Promise<MyListingDto> {
+    const { listing } = await this.write(user, id, async (tx, _storeId, current) => {
+      if (current.status !== 'PUBLISHED') throw notWithdrawable();
+      await tx.listing.update({ where: { id }, data: { status: 'WITHDRAWN' } });
+      return [];
+    });
+    return listing;
+  }
+
+  /**
+   * « Publier » a draft or « Remettre en ligne » a withdrawn copy, under the rules of a
+   * publication: a used copy needs a photo (400 `PHOTO_REQUIRED`); a refused reference, 409
+   * `REFERENCE_REFUSED` until the seller picks another edition; a reference still pending, the
+   * copy waits « En attente de vérification ». `publishedAt` keeps its first publication.
+   */
+  async publish(user: SessionUser, id: string): Promise<MyListingDto> {
+    const { listing } = await this.write(user, id, async (tx, _storeId, current) => {
+      if (current.status === 'PUBLISHED') throw alreadyPublished();
+      if (current.condition !== PHOTO_OPTIONAL_FOR && current.photos.length === 0) throw photoRequired();
+      await tx.listing.update({ where: { id }, data: { status: 'PUBLISHED', publishedAt: current.publishedAt ?? new Date() } });
+      return [];
+    }, true);
+    return listing;
+  }
+
+  /** « Supprimer » a draft never published: gone, its photos destroyed; anything else 409 `LISTING_NOT_DELETABLE`. */
+  async remove(user: SessionUser, id: string): Promise<void> {
+    const discarded = await this.prisma.$transaction(async (tx) => {
+      const shop = await ownApprovedShop(tx, user.id);
+      const current = await this.lock(tx, shop.id, id);
+      if (!deletable(current)) throw notDeletable();
+      const uploads = current.photos.map((photo) => photo.uploadId);
+      await tx.listing.delete({ where: { id } });
+      return this.discard(tx, uploads);
+    });
+    await this.destroy(discarded);
+  }
+
+  /** « Autres « bon état » »: the other shops' price range for an edition the caller's shop may see; null below three shops. */
+  async priceRange(user: SessionUser, editionId: string, condition: BookCondition): Promise<PriceRange | null> {
+    return this.prisma.$transaction(async (tx) => {
+      const shop = await ownApprovedShop(tx, user.id);
+      if (!(await editionOfWork(tx, editionId, shop.id))) throw editionNotFound();
+      return othersPriceRange(tx, editionId, condition, shop.id);
+    });
+  }
+
+  /**
+   * Runs `change` on the copy `id` of the caller's approved shop, locked, in one transaction;
+   * answers the copy as it then is, and the public ids of the photos `change` discarded.
+   * `withEdition`: the copy's reference is read (and a pending one locked) before the copy, the
+   * order the desk takes them in (04-05), so the two never wait on each other; a refused one is
+   * 409 `REFERENCE_REFUSED`, one decided between the two reads 409 `REFERENCE_DECIDED`.
+   */
+  private async write(
+    user: SessionUser,
+    id: string,
+    change: (tx: Tx, storeId: string, current: Awaited<ReturnType<MyListingsService['lock']>>) => Promise<string[]>,
+    withEdition = false,
+  ): Promise<{ listing: MyListingDto; discarded: string[] }> {
+    return this.prisma.$transaction(async (tx) => {
+      const shop = await ownApprovedShop(tx, user.id);
+      let editionId: string | null = null;
+      if (withEdition) {
+        const seen = await tx.listing.findFirst({ where: { id, storeId: shop.id }, select: { editionId: true } });
+        if (!seen) throw listingNotFound();
+        if ((await editionToPublish(tx, seen.editionId)).kind === 'refused') throw referenceRefused();
+        editionId = seen.editionId;
+      }
+      const current = await this.lock(tx, shop.id, id);
+      if (editionId !== null && current.editionId !== editionId) throw referenceDecided();
+      const discarded = await change(tx, shop.id, current);
+      return { listing: toMyListing(await this.read(tx, shop.id, id)), discarded };
+    });
+  }
+
+  /** The copy `id` of the shop `storeId`, locked `FOR UPDATE`, with its photos; else 404. */
+  private async lock(tx: Tx, storeId: string, id: string) {
+    const [row] = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+      SELECT "id" FROM "Listing" WHERE "id" = ${id}::uuid AND "storeId" = ${storeId}::uuid FOR UPDATE`);
+    if (!row) throw listingNotFound();
+    return tx.listing.findUniqueOrThrow({
+      where: { id },
+      select: {
+        id: true,
+        status: true,
+        condition: true,
+        description: true,
+        publishedAt: true,
+        editionId: true,
+        photos: { orderBy: { position: 'asc' }, select: { uploadId: true, url: true } },
+      },
+    });
+  }
+
+  private async read(tx: Tx, storeId: string, id: string): Promise<MyListingRow> {
+    const row = await tx.listing.findFirst({ where: { id, storeId }, select: MY_LISTING });
+    if (!row) throw listingNotFound();
+    return row;
+  }
+
+  /**
+   * The copy's photos become `uploadIds` in this order: its own kept as they are, new ones
+   * taken from the shop's ready uploads (`attachablePhotos`: 400 `PHOTO_NOT_AVAILABLE` otherwise),
+   * the rest discarded. Answers the new main photo's URL and the public ids to destroy.
+   */
+  private async replacePhotos(
+    tx: Tx,
+    storeId: string,
+    current: { id: string; photos: Array<{ uploadId: string; url: string }> },
+    uploadIds: string[],
+  ): Promise<{ mainUrl: string | null; discarded: string[] }> {
+    const own = new Map(current.photos.map((photo) => [photo.uploadId, photo.url]));
+    const added = await attachablePhotos(tx, this.images, storeId, uploadIds.filter((uploadId) => !own.has(uploadId)));
+    const urls = new Map([...own, ...added.map((photo) => [photo.uploadId, photo.url] as const)]);
+    const removed = current.photos.map((photo) => photo.uploadId).filter((uploadId) => !uploadIds.includes(uploadId));
+    await tx.listingPhoto.deleteMany({ where: { listingId: current.id } });
+    if (uploadIds.length)
+      await tx.listingPhoto.createMany({ data: uploadIds.map((uploadId, position) => ({ listingId: current.id, uploadId, position, url: urls.get(uploadId)! })) });
+    return { mainUrl: uploadIds.length ? urls.get(uploadIds[0]!)! : null, discarded: await this.discard(tx, removed) };
+  }
+
+  /** Marks the uploads `uploadIds` DISCARDED (a listing can no longer take them); answers their public ids, to destroy once committed. */
+  private async discard(tx: Tx, uploadIds: string[]): Promise<string[]> {
+    if (uploadIds.length === 0) return [];
+    await tx.photoUpload.updateMany({ where: { id: { in: uploadIds } }, data: { status: 'DISCARDED', discardedAt: new Date() } });
+    const rows = await tx.photoUpload.findMany({ where: { id: { in: uploadIds } }, select: { publicId: true } });
+    return rows.map((row) => row.publicId);
+  }
+
+  private async destroy(publicIds: string[]): Promise<void> {
+    for (const publicId of publicIds) await destroyDiscarded(this.images, publicId, this.logger);
+  }
+}

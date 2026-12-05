@@ -146,3 +146,29 @@ export function toEditionOfWork(edition: {
     waitingReview: edition.status !== 'APPROVED' || edition.book.status !== 'APPROVED',
   };
 }
+
+/** A copy's own edition, as « Remettre en ligne » / « Publier » needs it (story 04-06). */
+export type EditionToPublish = { kind: 'refused' } | { kind: 'publishable'; waitingReview: boolean };
+
+/**
+ * Whether a copy of the edition `editionId` may be published again (story 04-06), read inside
+ * `tx`: refused (the edition or its work), or gone (merged away meanwhile): `refused`; else
+ * publishable, `waitingReview` while it or its work is not approved yet. A reference still
+ * pending is any shop's here (a copy attached to another shop's proposal under review, 04-04
+ * `ISBN_UNDER_REVIEW`, waits with it). A pending one is locked `FOR KEY SHARE` and read again, as
+ * in `editionOfWork`: a desk decision then comes wholly before or after. Called before the copy's
+ * own row is locked, as the desk locks the edition before its copies.
+ */
+export async function editionToPublish(tx: Pick<Prisma.TransactionClient, 'bookEdition' | '$queryRaw'>, editionId: string): Promise<EditionToPublish> {
+  const read = () => tx.bookEdition.findUnique({ where: { id: editionId }, select: { status: true, book: { select: { status: true } } } });
+  let edition = await read();
+  const decide = (row: typeof edition): EditionToPublish => {
+    if (!row || row.status === 'REFUSED' || row.book.status === 'REFUSED') return { kind: 'refused' };
+    return { kind: 'publishable', waitingReview: row.status !== 'APPROVED' || row.book.status !== 'APPROVED' };
+  };
+  const seen = decide(edition);
+  if (seen.kind === 'refused' || !seen.waitingReview) return seen;
+  await tx.$queryRaw`SELECT 1 FROM "BookEdition" WHERE "id" = ${editionId}::uuid FOR KEY SHARE`;
+  edition = await read();
+  return decide(edition);
+}

@@ -106,6 +106,7 @@ describe('/v1/shelf (story 06-06): a reader keeps copies aside, their own only',
           photoUrl: null,
           priceXaf: 3500,
           inStock: true,
+          withdrawn: false,
         },
       ],
     });
@@ -224,6 +225,7 @@ describe('/v1/shelf (story 06-06): a reader keeps copies aside, their own only',
           photoUrl: null,
           priceXaf: 4200,
           inStock: false,
+          withdrawn: false,
         },
       ]);
       expect(JSON.stringify(listed.body)).not.toMatch(/Cachée|cachee|Bastos/);
@@ -245,6 +247,36 @@ describe('/v1/shelf (story 06-06): a reader keeps copies aside, their own only',
     // Approved again: the same row is back in stock, with its shop.
     const back = await http().get('/v1/shelf').set('Cookie', reader.cookie).expect(200);
     expect(back.body.items).toMatchObject([{ listingId: hidden, inStock: true, store: { slug: `${PREFIX}cachee`, name: 'Librairie Cachée', district: 'Bastos' } }]);
+  });
+
+  it('withdrawn copy shows plus disponible (story 04-06): kept, not in stock, its shop named; keeping it anew is 404', async () => {
+    const reader = await signedIn('withdrawn');
+    const other = await signedIn('withdrawn-other');
+    await http().put(`/v1/shelf/${inStock}`).set('Cookie', reader.cookie).expect(201);
+    await prisma.listing.update({ where: { id: inStock }, data: { status: 'WITHDRAWN' } });
+    try {
+      const listed = await http().get('/v1/shelf').set('Cookie', reader.cookie).expect(200);
+      expect(listed.body.items).toEqual([
+        {
+          listingId: inStock,
+          book: { slug: SLUG, title: 'Le Vieux Nègre et la Médaille', author: 'Ferdinand Oyono' },
+          store: { slug: SLUG, name: 'Étagère e2e', district: 'Akwa' },
+          condition: 'GOOD',
+          photoUrl: null,
+          priceXaf: 3500,
+          inStock: false,
+          withdrawn: true,
+        },
+      ]);
+      // Not newly kept, as an unknown copy; the reader who kept it still has it.
+      await http().put(`/v1/shelf/${inStock}`).set('Cookie', other.cookie).expect(404);
+      expect(await prisma.shelfItem.count({ where: { userId: other.id } })).toBe(0);
+      expect(await prisma.shelfItem.count({ where: { userId: reader.id } })).toBe(1);
+    } finally {
+      await prisma.listing.update({ where: { id: inStock }, data: { status: 'PUBLISHED' } });
+    }
+    const back = await http().get('/v1/shelf').set('Cookie', reader.cookie).expect(200);
+    expect(back.body.items).toMatchObject([{ listingId: inStock, inStock: true, withdrawn: false }]);
   });
 
   it('deleting the account of a shop owner who kept copies: 204, anonymised, shelf emptied, the shop kept (owner FK RESTRICT)', async () => {
