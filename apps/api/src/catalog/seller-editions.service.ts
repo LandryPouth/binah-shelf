@@ -3,20 +3,46 @@ import { ApiError } from '../common/errors/api-error.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { SearchQuery } from './search-query.js';
-import { matches, normaliseQuery, rank, SEARCH_STATEMENT_TIMEOUT_MS, stoppedByTimeout } from './search.service.js';
+import { matches, type Normalised, normaliseQuery, rank, SEARCH_STATEMENT_TIMEOUT_MS, stoppedByTimeout } from './search.service.js';
 import type { SellerEditionDto } from './seller-editions.dto.js';
 
 /** Editions « Quel livre ? » shows at most (story 04-02). */
 export const SELLER_EDITIONS_MAX = 10;
 
-/** What a copy needs of its edition: its work, for the listing's composite key and the link to the book page. */
-export type EditionOfWork = { editionId: string; bookId: string; bookSlug: string; title: string };
+/**
+ * What a copy needs of its edition: its work, for the listing's composite key and the link to the
+ * book page, and whether it waits for Binah Shelf (`waitingReview`: the edition or its work is
+ * not approved yet; its published copies wait « En attente de vérification », story 04-04).
+ */
+export type EditionOfWork = { editionId: string; bookId: string; bookSlug: string; title: string; waitingReview: boolean };
 
 /**
- * The catalogue as a seller sees it (story 04-02): every edition of the catalogue, in stock
- * anywhere or not (every edition is approved until story 04-04 brings pending ones). Found
- * as readers find books (title, author, publisher, ISBN; 06-01's normalisation, the same
- * matching as the search), never through the copies. Reads only Book and BookEdition.
+ * The references a seller of the shop `storeId` may see (story 04-04, decided by the human on
+ * 02/12/2026): an approved edition of an approved work, or a pending one their own shop
+ * proposed. Another shop's pending reference, and any refused one, never. Read from `e`
+ * (BookEdition) and `b` (Book).
+ */
+export function visibleToShop(storeId: string): Prisma.Sql {
+  return Prisma.sql`((e."status" = 'APPROVED'::"ReferenceStatus" AND b."status" = 'APPROVED'::"ReferenceStatus")
+    OR (e."status" = 'PENDING_REVIEW'::"ReferenceStatus" AND e."proposedByStoreId" = ${storeId}::uuid))`;
+}
+
+/** The same rule for Prisma's client: `where` of a BookEdition. */
+export function visibleEditionWhere(storeId: string): Prisma.BookEditionWhereInput {
+  return {
+    OR: [
+      { status: 'APPROVED', book: { status: 'APPROVED' } },
+      { status: 'PENDING_REVIEW', proposedByStoreId: storeId },
+    ],
+  };
+}
+
+/**
+ * The catalogue as a seller sees it (story 04-02): every edition they may see (`visibleToShop`),
+ * in stock anywhere or not. Found as readers find books (title, author, publisher, ISBN; 06-01's
+ * normalisation, the same matching as the search), never through the copies; an ISBN also finds
+ * the caller's own pending edition directly (a pending edition is not in the search text, story
+ * 04-04). Reads only Book and BookEdition.
  */
 @Injectable()
 export class SellerEditionsService {
@@ -30,7 +56,7 @@ export class SellerEditionsService {
    * first, then the search's rank (exact title, title, author, the rest), then by title and
    * the newest edition. Every value a bound parameter.
    */
-  async find(query: SearchQuery): Promise<SellerEditionDto[]> {
+  async find(query: SearchQuery, storeId: string): Promise<SellerEditionDto[]> {
     try {
       const normalised = await normaliseQuery(this.prisma, query);
       // An ISBN: its own edition first. Words: the search's rank. (Never a bare integer: ORDER BY reads it as a column's position.)
@@ -38,10 +64,11 @@ export class SellerEditionsService {
       const [, rows] = await this.prisma.$transaction([
         this.prisma.$executeRaw`SELECT set_config('statement_timeout', ${String(this.statementTimeoutMs)}, true)`,
         this.prisma.$queryRaw<SellerEditionDto[]>(Prisma.sql`
-          SELECT e."id", b."title", b."author", e."publisher", e."format", e."publishedYear", e."isbn"
+          SELECT e."id", b."id" AS "workId", b."title", b."author", e."publisher", e."format", e."publishedYear", e."isbn",
+                 e."status"::text AS "status"
           FROM "Book" b
           JOIN "BookEdition" e ON e."bookId" = b."id"
-          WHERE ${matches(query, normalised)}
+          WHERE ${found(query, normalised, storeId)} AND ${visibleToShop(storeId)}
           ORDER BY ${first}, b."title", e."publishedYear" DESC NULLS LAST, e."id"
           LIMIT ${SELLER_EDITIONS_MAX}`),
       ]);
@@ -54,11 +81,45 @@ export class SellerEditionsService {
   }
 }
 
-/** The edition `editionId` and its work, read with `db` (a transaction's client), or null when there is none. */
-export async function editionOfWork(db: Pick<Prisma.TransactionClient, 'bookEdition'>, editionId: string): Promise<EditionOfWork | null> {
-  const edition = await db.bookEdition.findUnique({
-    where: { id: editionId },
-    select: { id: true, bookId: true, book: { select: { slug: true, title: true } } },
+/**
+ * The works `query` finds, read from `b`: the search's matching, plus, for an ISBN, the work of
+ * the caller's own pending edition holding it (a pending edition is not in the search text, so
+ * its own shop finds it here). Only its own: another shop's pending « autre édition » would
+ * otherwise tie that ISBN to its approved work (review 04-04, P2). An approved edition's ISBN is
+ * in the search text already. Two index lookups, never an OR across the join.
+ */
+function found(query: SearchQuery, normalised: Normalised, storeId: string): Prisma.Sql {
+  if (query.kind !== 'isbn') return matches(query, normalised);
+  return Prisma.sql`b."id" IN (SELECT b."id" FROM "Book" b WHERE ${matches(query, normalised)}
+    UNION ALL SELECT x."bookId" FROM "BookEdition" x
+      WHERE x."isbn" = ${query.digits} AND x."status" = 'PENDING_REVIEW'::"ReferenceStatus" AND x."proposedByStoreId" = ${storeId}::uuid)`;
+}
+
+/**
+ * The edition `editionId` and its work when the shop `storeId` may list a copy of it (it may see
+ * it: `visibleEditionWhere`), read with `db` (a transaction's client); else null, as for an
+ * unknown one.
+ */
+export async function editionOfWork(db: Pick<Prisma.TransactionClient, 'bookEdition'>, editionId: string, storeId: string): Promise<EditionOfWork | null> {
+  const edition = await db.bookEdition.findFirst({
+    where: { id: editionId, ...visibleEditionWhere(storeId) },
+    select: { id: true, bookId: true, status: true, book: { select: { slug: true, title: true, status: true } } },
   });
-  return edition && { editionId: edition.id, bookId: edition.bookId, bookSlug: edition.book.slug, title: edition.book.title };
+  return edition && toEditionOfWork(edition);
+}
+
+/** An edition row (with its work) as a copy needs it. */
+export function toEditionOfWork(edition: {
+  id: string;
+  bookId: string;
+  status: string;
+  book: { slug: string; title: string; status: string };
+}): EditionOfWork {
+  return {
+    editionId: edition.id,
+    bookId: edition.bookId,
+    bookSlug: edition.book.slug,
+    title: edition.book.title,
+    waitingReview: edition.status !== 'APPROVED' || edition.book.status !== 'APPROVED',
+  };
 }

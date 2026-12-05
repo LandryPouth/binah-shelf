@@ -2451,7 +2451,7 @@
             }
           },
           "404": {
-            "description": "EDITION_NOT_FOUND",
+            "description": "EDITION_NOT_FOUND (unknown, or a reference the caller's shop may not see)",
             "content": {
               "application/json": {
                 "schema": {
@@ -2521,7 +2521,7 @@
         ],
         "responses": {
           "200": {
-            "description": "",
+            "description": "Approved editions, and the caller's shop's own pending ones (`status`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -2562,6 +2562,185 @@
           },
           "503": {
             "description": "SEARCH_TOO_SLOW",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      },
+      "post": {
+        "operationId": "SellerEditionsController_propose",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposeEditionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditionProposalDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (`details` naming each field; exactly one of `work` and `workId`); ISBN_INVALID: not an ISBN-10 or ISBN-13, or a wrong check digit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "WORK_NOT_FOUND: `workId` is not an approved work",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ISBN_EXISTS: `details.edition` holds this ISBN (pick it); SIMILAR_EXISTS: `details.suggestions`, up to 5 similar references (pick one, or send again with `notADuplicate: true`); ISBN_REFUSED: a reference Binah Shelf refused. Nothing is created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "PROPOSAL_LIMIT: the shop proposed 20 references in the last 24 hours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/v1/seller/editions/{id}": {
+      "patch": {
+        "operationId": "SellerEditionsController_correct",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditionPatchDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerEditionDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED; ISBN_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved; NOT_YOUR_REFERENCE: proposed by another shop, or the catalogue's own",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "EDITION_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "NOT_PENDING: already approved or refused (or the work of « une autre édition », approved); ISBN_EXISTS; ISBN_UNDER_REVIEW; ISBN_REFUSED; SIMILAR_EXISTS: a new title or author is close to `details.suggestions` (send again with `notADuplicate: true`); REFERENCE_SHARED: another shop has a copy of it, so its ISBN, title, author and format no longer change",
             "content": {
               "application/json": {
                 "schema": {
@@ -5725,11 +5904,6 @@
       "CreateListingDto": {
         "type": "object",
         "properties": {
-          "editionId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "The edition this copy is (`GET /v1/seller/editions`)"
-          },
           "condition": {
             "allOf": [
               {
@@ -5765,15 +5939,20 @@
           },
           "publish": {
             "type": "boolean",
-            "description": "true: PUBLISHED now; false: DRAFT (« Garder en brouillon »)"
+            "description": "true: PUBLISHED now (public at once, or « En attente de vérification » on a reference not yet approved); false: DRAFT (« Garder en brouillon »)"
+          },
+          "editionId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The edition this copy is (`GET /v1/seller/editions`): approved, or proposed by the caller's shop"
           }
         },
         "required": [
-          "editionId",
           "condition",
           "priceXaf",
           "quantity",
-          "publish"
+          "publish",
+          "editionId"
         ]
       },
       "ListingStatus": {
@@ -5804,6 +5983,10 @@
       "SellerListingDto": {
         "type": "object",
         "properties": {
+          "waitingReview": {
+            "type": "boolean",
+            "description": "PUBLISHED on a reference Binah Shelf has not approved yet: « En attente de vérification », public by itself once approved (story 04-04)"
+          },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -5858,6 +6041,7 @@
           }
         },
         "required": [
+          "waitingReview",
           "id",
           "status",
           "condition",
@@ -5887,6 +6071,14 @@
           "name"
         ]
       },
+      "SellerEditionStatus": {
+        "type": "string",
+        "enum": [
+          "APPROVED",
+          "PENDING_REVIEW"
+        ],
+        "description": "PENDING_REVIEW: proposed by the caller's shop, waiting for Binah Shelf; its copies wait too"
+      },
       "SellerEditionDto": {
         "type": "object",
         "properties": {
@@ -5894,6 +6086,11 @@
             "type": "string",
             "format": "uuid",
             "description": "The edition (`editionId` of `POST /v1/seller/listings`)"
+          },
+          "workId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Its work (`workId` of `POST /v1/seller/editions`, « Une autre édition de ce livre »)"
           },
           "title": {
             "type": "string",
@@ -5924,18 +6121,28 @@
           "isbn": {
             "type": "string",
             "nullable": true,
-            "example": "9782708701231",
+            "example": "9782708701236",
             "description": "ISBN-13, 13 digits"
+          },
+          "status": {
+            "description": "PENDING_REVIEW: proposed by the caller's shop, waiting for Binah Shelf; its copies wait too",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SellerEditionStatus"
+              }
+            ]
           }
         },
         "required": [
           "id",
+          "workId",
           "title",
           "author",
           "publisher",
           "format",
           "publishedYear",
-          "isbn"
+          "isbn",
+          "status"
         ]
       },
       "SellerEditionsDto": {
@@ -5952,6 +6159,242 @@
         "required": [
           "items"
         ]
+      },
+      "ProposedWorkDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "example": "Sous l’orage"
+          },
+          "author": {
+            "type": "string",
+            "maxLength": 200,
+            "example": "Seydou Badian"
+          },
+          "language": {
+            "type": "string",
+            "example": "fr",
+            "description": "ISO 639-1, two lower-case letters"
+          },
+          "rayon": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Rayon"
+              }
+            ]
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 1200
+          }
+        },
+        "required": [
+          "title",
+          "author",
+          "language",
+          "rayon"
+        ]
+      },
+      "ProposedEditionDto": {
+        "type": "object",
+        "properties": {
+          "isbn": {
+            "type": "string",
+            "example": "978-2-7087-0123-6",
+            "description": "ISBN-10 or ISBN-13 with a valid check digit (else 400 ISBN_INVALID); stored as 13 digits"
+          },
+          "publisher": {
+            "type": "string",
+            "maxLength": 200,
+            "example": "Présence Africaine"
+          },
+          "publishedYear": {
+            "type": "number",
+            "minimum": 1450,
+            "maximum": 2100,
+            "example": 1963
+          },
+          "format": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookFormat"
+              }
+            ]
+          },
+          "pages": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 10000
+          }
+        }
+      },
+      "ProposeEditionDto": {
+        "type": "object",
+        "properties": {
+          "work": {
+            "description": "A new book: its work. Not with `workId`",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProposedWorkDto"
+              }
+            ]
+          },
+          "workId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "« Une autre édition de ce livre »: an approved work (`SellerEdition.workId`). Not with `work`"
+          },
+          "edition": {
+            "description": "The edition; every field optional",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProposedEditionDto"
+              }
+            ]
+          },
+          "notADuplicate": {
+            "type": "boolean",
+            "description": "« Ce n'est pas celui-ci »: the similar references were seen; create anyway"
+          },
+          "copy": {
+            "description": "The seller's copy, with the rules of `POST /v1/seller/listings`",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ListingCopyDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "copy"
+        ]
+      },
+      "EditionProposalOutcome": {
+        "type": "string",
+        "enum": [
+          "PROPOSED",
+          "ISBN_UNDER_REVIEW"
+        ]
+      },
+      "ProposedListingDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ListingStatus"
+              }
+            ]
+          },
+          "waitingReview": {
+            "type": "boolean",
+            "description": "true for a published copy: « En attente de vérification »"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "waitingReview"
+        ]
+      },
+      "EditionProposalDto": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EditionProposalOutcome"
+              }
+            ]
+          },
+          "edition": {
+            "nullable": true,
+            "description": "The proposed reference (PENDING_REVIEW); null for ISBN_UNDER_REVIEW",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SellerEditionDto"
+              }
+            ]
+          },
+          "listing": {
+            "$ref": "#/components/schemas/ProposedListingDto"
+          }
+        },
+        "required": [
+          "outcome",
+          "edition",
+          "listing"
+        ]
+      },
+      "EditionPatchDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "author": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "language": {
+            "type": "string",
+            "example": "fr"
+          },
+          "rayon": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Rayon"
+              }
+            ]
+          },
+          "summary": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 1200
+          },
+          "isbn": {
+            "type": "string",
+            "nullable": true,
+            "description": "ISBN-10 or ISBN-13 (400 ISBN_INVALID otherwise)"
+          },
+          "publisher": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "publishedYear": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 1450,
+            "maximum": 2100
+          },
+          "format": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookFormat"
+              }
+            ]
+          },
+          "pages": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 10000
+          },
+          "notADuplicate": {
+            "type": "boolean",
+            "description": "« Ce n'est pas celui-ci »: a new title or author is close to references the seller saw; save anyway"
+          }
+        }
       },
       "ApplicantDto": {
         "type": "object",

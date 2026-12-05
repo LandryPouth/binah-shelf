@@ -63,3 +63,7 @@ export type SellerListing = components['schemas']['SellerListingDto'];
 export type CreateListing = components['schemas']['CreateListingDto'];
 export type SellerEdition = components['schemas']['SellerEditionDto'];
 export type ListingShop = components['schemas']['ListingShopDto'];
+/** Story 04-04: a reference a seller proposes with their copy, and what the API answers. */
+export type ProposeEdition = components['schemas']['ProposeEditionDto'];
+export type EditionProposal = components['schemas']['EditionProposalDto'];
+export type Rayon = components['schemas']['Rayon'];

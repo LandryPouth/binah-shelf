@@ -1623,5 +1623,69 @@
       "description": "Vous pourrez mettre vos livres en vente dès que Binah Shelf l'aura validée.",
       "action": "Voir ma demande"
     }
+  },
+  "editionProposal": {
+    "missing": "Pas dans le catalogue ?",
+    "create": "Créer la fiche du livre",
+    "checked": "(vérifiée par Binah Shelf sous 24 h)",
+    "otherEdition": "Une autre édition de ce livre",
+    "pending": "En attente de vérification",
+    "title": "Nouvelle fiche",
+    "titleEdition": "Une autre édition de « {title} »",
+    "intro": "Binah Shelf vérifie la fiche sous 24 h. Votre exemplaire attend jusque-là, puis il est en vente sans que vous ayez rien à refaire.",
+    "back": "Revenir à la recherche",
+    "fields": {
+      "title": "Titre",
+      "author": "Auteur",
+      "language": "Langue",
+      "languages": {
+        "fr": "Français",
+        "en": "Anglais"
+      },
+      "rayon": "Rayon",
+      "isbn": "ISBN (facultatif)",
+      "isbnHint": "Au dos du livre, 10 ou 13 chiffres. Sans ISBN, la fiche est vérifiée sur le titre et l'auteur.",
+      "more": "Éditeur, année, format, pages, résumé (facultatif)",
+      "less": "Masquer les détails",
+      "publisher": "Éditeur",
+      "year": "Année",
+      "format": "Format",
+      "pages": "Pages",
+      "summary": "Résumé"
+    },
+    "errors": {
+      "titleMissing": "Indiquez le titre.",
+      "titleLong": "200 caractères au plus.",
+      "authorMissing": "Indiquez l'auteur.",
+      "authorLong": "200 caractères au plus.",
+      "textHidden": "Ce texte contient un caractère invisible : retapez-le.",
+      "languageMissing": "Choisissez la langue du livre.",
+      "rayonMissing": "Choisissez le rayon.",
+      "summaryLong": "1 200 caractères au plus.",
+      "isbnInvalid": "Cet ISBN n'est pas valide : vérifiez ses chiffres.",
+      "publisherLong": "200 caractères au plus.",
+      "yearInvalid": "Une année entre 1450 et 2100.",
+      "pagesInvalid": "Un nombre de pages entre 1 et 10 000."
+    },
+    "similar": {
+      "title": "Ce livre est peut-être déjà dans le catalogue",
+      "description": "Choisissez-le s'il s'agit du même : votre exemplaire sera en vente sans attendre de vérification.",
+      "pick": "C'est celui-ci",
+      "notIt": "Ce n'est pas celui-ci",
+      "label": "Livres semblables du catalogue",
+      "announce": "{count, plural, one {Un livre semblable est peut-être déjà dans le catalogue} other {# livres semblables sont peut-être déjà dans le catalogue}} : vérifiez avant d'envoyer."
+    },
+    "isbnExists": "Cet ISBN est déjà dans le catalogue : sa fiche est choisie. Vérifiez, puis publiez.",
+    "formErrors": {
+      "isbnRefused": "Binah Shelf a déjà refusé une fiche avec cet ISBN : vérifiez-le, ou laissez-le vide.",
+      "workGone": "Ce livre n'est plus dans le catalogue : cherchez-le à nouveau.",
+      "proposalLimit": "Votre boutique a atteint sa limite de fiches proposées pour 24 heures : réessayez demain, ou choisissez un livre du catalogue."
+    },
+    "toasts": {
+      "drafted": "« {title} » est gardé en brouillon. Sa fiche sera vérifiée par Binah Shelf.",
+      "underReview": "Cet ISBN est déjà en cours de vérification : votre exemplaire y est rattaché, en attente de vérification.",
+      "underReviewDraft": "Cet ISBN est déjà en cours de vérification : votre exemplaire y est rattaché, gardé en brouillon.",
+      "waiting": "« {title} » est en attente de vérification : il sera en vente dès que Binah Shelf aura vérifié sa fiche."
+    }
   }
 }

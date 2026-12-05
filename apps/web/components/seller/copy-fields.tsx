@@ -10,7 +10,7 @@ import { TextField } from "@/components/auth/fields";
 import { type CopyErrors, type CopyField, type CopyValues, clampQuantity } from "@/lib/seller-listings";
 
 /** A chip of the board (`.chip`, `.chip.on`): outlined, ink when chosen. */
-const chipClass =
+export const chipClass =
   "h-11 rounded-full border-line bg-surface px-4 text-[14px] font-medium text-ink-2 data-[state=on]:border-ink data-[state=on]:bg-ink data-[state=on]:text-paper data-[state=on]:hover:bg-ink data-[state=on]:hover:text-paper";
 
 /** The − and + of `.qty`. */
