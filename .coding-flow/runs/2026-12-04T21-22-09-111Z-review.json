@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-04T21:22:09.111Z",
+  "story": "epics/epic-04-catalogue/story-04-03-copy-photos",
+  "ok": false,
+  "verdict": "fail",
+  "round": 1,
+  "dimensions": {
+    "architecture": "deep",
+    "tests": "deep",
+    "security": "deep",
+    "quality": "skipped",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 1,
+    "p2": 2,
+    "p3": 9
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-04T21:22:07.003Z",
+    "git": {
+      "commit": "ad4ae268e5289eef5ff907aea75fb9c78703d338",
+      "shortCommit": "ad4ae26",
+      "branch": "story-04-03-copy-photos",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "b9bae4c3d113e96095f69670732b066b77011e6d"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

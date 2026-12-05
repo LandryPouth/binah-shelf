@@ -118,7 +118,7 @@ export type ProposeOutcome =
 /**
  * « Publier sur ma vitrine » (`publish`) or « Garder en brouillon » with a proposed reference: the
  * reference and the copy in the caller's approved shop. `notADuplicate` once the seller said
- * « Ce n'est pas celui-ci ».
+ * « Ce n'est pas celui-ci ». The copy's ready photos in order go with it (`photoUploadIds`, story 04-03).
  */
 export async function proposeEdition(
   values: ProposalValues,
@@ -127,6 +127,7 @@ export async function proposeEdition(
   publish: boolean,
   notADuplicate: boolean,
   send: typeof fetch = fetch,
+  photoUploadIds: string[] = [],
 ): Promise<ProposeOutcome> {
   const description = tidyListingText(copy.description);
   const sellerRef = tidyListingText(copy.sellerRef);
@@ -139,6 +140,7 @@ export async function proposeEdition(
       quantity: clampQuantity(copy.quantity),
       ...(description && { description }),
       ...(sellerRef && { sellerRef }),
+      ...(photoUploadIds.length && { photoUploadIds }),
       publish,
     },
   };
@@ -170,6 +172,10 @@ export async function proposeEdition(
       return { ok: false, form: "isbnRefused" };
     case "WORK_NOT_FOUND":
       return { ok: false, form: "workGone" };
+    case "PHOTO_REQUIRED":
+      return { ok: false, copyFields: { photos: "photoMissing" } };
+    case "PHOTO_NOT_AVAILABLE":
+      return { ok: false, copyFields: { photos: "photoGone" } };
     case "VALIDATION_FAILED":
       return { ok: false, ...refusedFields(error.details) };
     default:

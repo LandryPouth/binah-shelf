@@ -1,0 +1,369 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ListingForm } from "@/components/seller/listing-form";
+import { ListingPhotos } from "@/components/seller/listing-photos";
+import { checkPhotoFile, PHOTO_ACCEPT, sendToCloudinary, uploadPhoto } from "@/lib/photo-upload";
+import { checkPhotos, createListing, EMPTY_COPY } from "@/lib/seller-listings";
+import { renderWithIntl } from "./intl";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+
+const TICKET = {
+  uploadUrl: "https://api.cloudinary.com/v1_1/demo/image/upload",
+  cloudName: "demo",
+  apiKey: "123",
+  timestamp: 1796411361,
+  uploadPreset: "binah_shelf_listings",
+  assetFolder: "binah-shelf/listings",
+  signature: "a".repeat(40),
+};
+const VILLE = { id: "11111111-1111-4111-8111-111111111111", title: "Ville cruelle", author: "Eza Boto", publisher: null, format: null, publishedYear: null, isbn: null };
+
+/** Cloudinary, played by a fake XHR: what each upload posted, and how it answers. */
+const posted: Array<{ url: string; fields: Record<string, string> }> = [];
+let cloudinaryAnswers = true;
+/** Cloudinary still receiving: 37 % sent, no answer yet. */
+let cloudinaryHolds = false;
+class FakeXhr {
+  upload: { onprogress: ((e: ProgressEvent) => void) | null } = { onprogress: null };
+  onload: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  onabort: (() => void) | null = null;
+  status = 0;
+  responseText = "";
+  private url = "";
+  open(_method: string, url: string) {
+    this.url = url;
+  }
+  send(form: FormData) {
+    const fields: Record<string, string> = {};
+    form.forEach((value, key) => (fields[key] = typeof value === "string" ? value : "<file>"));
+    posted.push({ url: this.url, fields });
+    setTimeout(() => {
+      if (cloudinaryHolds) return this.upload.onprogress?.({ lengthComputable: true, loaded: 37, total: 100 } as ProgressEvent);
+      this.upload.onprogress?.({ lengthComputable: true, loaded: 1, total: 2 } as ProgressEvent);
+      if (!cloudinaryAnswers) return this.onerror?.();
+      this.status = 200;
+      this.responseText = JSON.stringify({ version: 1796411361, signature: "b".repeat(40), public_id: fields.public_id, bytes: 99 });
+      this.onload?.();
+    }, 0);
+  }
+}
+
+/** The API: tickets numbered in order, each confirmed ready; `photos` says which calls were made. */
+let calls: Array<{ url: string; method: string; body?: unknown }> = [];
+let ticketCount = 0;
+function api({ available = true, listing = {} as Record<string, unknown> } = {}) {
+  calls = [];
+  ticketCount = 0;
+  return vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const url = input as string;
+    const method = init?.method ?? "GET";
+    calls.push({ url, method, body: typeof init?.body === "string" ? JSON.parse(init.body) : undefined });
+    if (url === "/api/v1/seller/photo-uploads" && method === "POST") {
+      if (!available) return Response.json({ error: { code: "IMAGES_NOT_CONFIGURED" } }, { status: 503 });
+      ticketCount += 1;
+      return Response.json({ ...TICKET, id: `upload-${ticketCount}`, publicId: `name-${ticketCount}` }, { status: 201 });
+    }
+    const confirm = /^\/api\/v1\/seller\/photo-uploads\/(upload-\d+)\/confirm$/.exec(url);
+    if (confirm) return Response.json({ id: confirm[1], url: `https://res.cloudinary.com/demo/image/upload/v1/${confirm[1]}`, width: 3, height: 4 });
+    if (method === "DELETE") return new Response(null, { status: 204 });
+    if (url.startsWith("/api/v1/seller/editions")) return Response.json({ items: [VILLE] });
+    if (url === "/api/v1/seller/listings")
+      return Response.json(
+        { id: "l1", status: "PUBLISHED", condition: "GOOD", priceXaf: 2500, quantity: 1, description: null, sellerRef: null, publishedAt: null, createdAt: "", book: { slug: "ville-cruelle", title: "Ville cruelle" }, photos: [], ...listing },
+        { status: 201 },
+      );
+    return new Response(null, { status: 404 });
+  });
+}
+
+const jpeg = (name = "couverture.jpg", size = 1000, type = "image/jpeg") => {
+  const file = new File(["x"], name, { type });
+  Object.defineProperty(file, "size", { value: size });
+  return file;
+};
+const picker = () => document.querySelector<HTMLInputElement>('input[type="file"]')!;
+const photoNames = () => within(screen.getByRole("list", { name: "Photos, dans l'ordre des lecteurs" })).queryAllByRole("img").map((img) => img.getAttribute("alt"));
+
+beforeEach(() => {
+  posted.length = 0;
+  cloudinaryAnswers = true;
+  cloudinaryHolds = false;
+  vi.stubGlobal("XMLHttpRequest", FakeXhr);
+  let n = 0;
+  URL.createObjectURL = vi.fn(() => `blob:preview-${++n}`);
+  URL.revokeObjectURL = vi.fn();
+  window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe("« Photos de l'exemplaire » (story 04-03)", () => {
+  it("four guided places, the framing advice, the camera offered, and no promise of a harmonised background", () => {
+    api();
+    renderWithIntl(<ListingPhotos id="p" available onChange={vi.fn()} attempt={0} />);
+    expect(screen.getByText("Posez le livre à plat, cadrez-le dans les pointillés. Pour l'occasion, photographiez les défauts.")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /^Ajouter : / }).map((b) => b.textContent)).toEqual(["+Ajouter : CouvertureCouverture", "+Ajouter : DosDos", "+Ajouter : DéfautDéfaut", "+Ajouter : TrancheTranche"]);
+    // The picker: the four formats (HEIC by extension too), several at once, no `capture` (camera and gallery both offered).
+    expect(picker()).toHaveAttribute("accept", PHOTO_ACCEPT);
+    expect(PHOTO_ACCEPT).toBe("image/jpeg,image/png,image/webp,image/heic,.heic");
+    expect(picker()).toHaveAttribute("multiple");
+    expect(picker()).not.toHaveAttribute("capture");
+    expect(document.body).not.toHaveTextContent(/harmonise|éclaircie|fond/i);
+  });
+
+  it("refuses a file over 10 MB or of another type before sending", async () => {
+    const fetchMock = api();
+    const user = userEvent.setup({ applyAccept: false });
+    renderWithIntl(<ListingPhotos id="p" available onChange={vi.fn()} attempt={0} />);
+    await user.upload(picker(), [jpeg("lourde.jpg", 10 * 1024 * 1024 + 1), jpeg("anim.gif", 100, "image/gif")]);
+    expect(await screen.findByText("Photo trop lourde : 10 Mo au plus.")).toBeInTheDocument();
+    expect(screen.getByText("Format refusé : JPEG, PNG, WebP ou HEIC.")).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(posted).toEqual([]);
+    // Nothing to send again: no « Réessayer ».
+    expect(screen.queryByRole("button", { name: "Réessayer" })).not.toBeInTheDocument();
+  });
+
+  it("sends each photo straight to Cloudinary with the API's signed parameters, then confirms it", async () => {
+    api();
+    const onChange = vi.fn();
+    const user = userEvent.setup();
+    renderWithIntl(<ListingPhotos id="p" available onChange={onChange} attempt={0} />);
+    await user.upload(picker(), jpeg());
+    expect(await screen.findByText("Couverture ✓")).toBeInTheDocument();
+    expect(posted).toEqual([
+      {
+        url: TICKET.uploadUrl,
+        fields: { file: "<file>", api_key: "123", timestamp: "1796411361", upload_preset: TICKET.uploadPreset, asset_folder: TICKET.assetFolder, public_id: "name-1", signature: TICKET.signature },
+      },
+    ]);
+    expect(calls.map((c) => [c.method, c.url, c.body])).toEqual([
+      ["POST", "/api/v1/seller/photo-uploads", undefined],
+      ["POST", "/api/v1/seller/photo-uploads/upload-1/confirm", { version: 1796411361, signature: "b".repeat(40) }],
+    ]);
+    expect(onChange).toHaveBeenLastCalledWith({ ids: ["upload-1"], busy: false, failed: false, main: "blob:preview-1" });
+  });
+
+  it("orders, reorders and removes: the first is the main one", async () => {
+    api();
+    const onChange = vi.fn();
+    const user = userEvent.setup();
+    renderWithIntl(<ListingPhotos id="p" available onChange={onChange} attempt={0} />);
+    await user.upload(picker(), [jpeg("a.jpg"), jpeg("b.jpg"), jpeg("c.jpg")]);
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ ids: ["upload-1", "upload-2", "upload-3"], busy: false })));
+    expect(photoNames()).toEqual(["Couverture", "Dos", "Défaut"]);
+    // The third becomes the second: the place's name follows the place.
+    await user.click(screen.getByRole("button", { name: "Avancer la photo 3" }));
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ ids: ["upload-1", "upload-3", "upload-2"] }));
+    expect(screen.getByRole("button", { name: "Avancer la photo 1" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Reculer la photo 3" })).toBeDisabled();
+    // Removing the cover: the next one is the main one, and the API destroys the removed one.
+    await user.click(screen.getByRole("button", { name: "Retirer la photo 1" }));
+    expect(onChange).toHaveBeenLastCalledWith({ ids: ["upload-3", "upload-2"], busy: false, failed: false, main: "blob:preview-3" });
+    expect(calls.at(-1)).toMatchObject({ method: "DELETE", url: "/api/v1/seller/photo-uploads/upload-1" });
+  });
+
+  it("keeps the focus on the moved photo, on its other arrow once this one is disabled", async () => {
+    api();
+    const onChange = vi.fn();
+    const user = userEvent.setup();
+    renderWithIntl(<ListingPhotos id="p" available onChange={onChange} attempt={0} />);
+    await user.upload(picker(), [jpeg("a.jpg"), jpeg("b.jpg"), jpeg("c.jpg")]);
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ busy: false })));
+    // Third to second: the same arrow, at its new place.
+    await user.click(screen.getByRole("button", { name: "Avancer la photo 3" }));
+    expect(screen.getByRole("button", { name: "Avancer la photo 2" })).toHaveFocus();
+    // Second to first: « Avancer » is disabled there, so « Reculer » of the same photo.
+    await user.keyboard("{Enter}");
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ ids: ["upload-3", "upload-1", "upload-2"] }));
+    expect(screen.getByRole("button", { name: "Avancer la photo 1" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Reculer la photo 1" })).toHaveFocus();
+    // And back to the end: « Avancer » of the last place.
+    await user.keyboard("{Enter}");
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("button", { name: "Reculer la photo 3" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Avancer la photo 3" })).toHaveFocus();
+  });
+
+  it("says the progress to screen readers at a few steps, not every percent", async () => {
+    api();
+    cloudinaryHolds = true;
+    const user = userEvent.setup();
+    renderWithIntl(<ListingPhotos id="p" available onChange={vi.fn()} attempt={0} />);
+    await user.upload(picker(), jpeg());
+    const shown = await screen.findByText("Envoi… 37 %");
+    expect(shown).toHaveAttribute("aria-hidden", "true");
+    const spoken = screen.getByText("Envoi… 0 %");
+    expect(spoken).toHaveClass("sr-only");
+    expect(spoken.closest("[aria-live]")).not.toBeNull();
+  });
+
+  it("the main photo is the first ready one; a failed one is reported to the form", async () => {
+    api();
+    const onChange = vi.fn();
+    const user = userEvent.setup();
+    renderWithIntl(<ListingPhotos id="p" available onChange={onChange} attempt={0} />);
+    cloudinaryAnswers = false;
+    await user.upload(picker(), jpeg("rate.jpg"));
+    expect(await screen.findByText(/L'envoi n'a pas abouti\./)).toBeInTheDocument();
+    expect(onChange).toHaveBeenLastCalledWith({ ids: [], busy: false, failed: true, main: null });
+    cloudinaryAnswers = true;
+    await user.upload(picker(), jpeg("dos.jpg"));
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith({ ids: ["upload-2"], busy: false, failed: true, main: "blob:preview-2" }));
+  });
+
+  it("six at most; a failed send says so and can be sent again", async () => {
+    api();
+    const onChange = vi.fn();
+    const user = userEvent.setup();
+    renderWithIntl(<ListingPhotos id="p" available onChange={onChange} attempt={0} />);
+    await user.upload(picker(), Array.from({ length: 7 }, (_, i) => jpeg(`${i}.jpg`)));
+    expect(await screen.findByText("6 photos au plus : les autres n'ont pas été ajoutées.")).toBeInTheDocument();
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ busy: false })));
+    expect(photoNames()).toEqual(["Couverture", "Dos", "Défaut", "Tranche", "Photo 5", "Photo 6"]);
+    expect(screen.queryByRole("button", { name: /^Ajouter/ })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Retirer la photo 6" }));
+    cloudinaryAnswers = false;
+    await user.upload(picker(), jpeg("lent.jpg"));
+    expect(await screen.findByText(/L'envoi n'a pas abouti\./)).toBeInTheDocument();
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ busy: false }));
+    expect(onChange.mock.lastCall![0].ids).toHaveLength(5);
+    cloudinaryAnswers = true;
+    await user.click(screen.getByRole("button", { name: "Réessayer" }));
+    await waitFor(() => expect(onChange.mock.lastCall![0].ids).toHaveLength(6));
+  });
+
+  it("says photos are unavailable when the API has no Cloudinary", () => {
+    api();
+    renderWithIntl(<ListingPhotos id="p" available={false} onChange={vi.fn()} attempt={0} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Les photos sont indisponibles pour le moment. Un livre neuf peut être publié sans photo");
+    expect(document.querySelector('input[type="file"]')).toBeNull();
+  });
+});
+
+describe("the form with its photos", () => {
+  async function fill(user: ReturnType<typeof userEvent.setup>, condition = "Bon état") {
+    await user.type(screen.getByLabelText("Titre, auteur ou ISBN"), "ville cruelle");
+    await user.click(await screen.findByRole("button", { name: /Ville cruelle/ }));
+    await user.click(screen.getByRole("radio", { name: condition }));
+    await user.type(screen.getByLabelText(/^Prix/), "2500");
+  }
+
+  it("a used copy is published with its cover, the photos in order; the preview shows it", async () => {
+    api();
+    const user = userEvent.setup();
+    renderWithIntl(<ListingForm shopName="Page 237" />);
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toContain("03Photos de l'exemplaire");
+    await fill(user);
+    await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
+    expect(await screen.findByText("Ajoutez au moins la photo de couverture : un livre d'occasion se vend sur ses photos.")).toBeInTheDocument();
+    expect(calls.some((c) => c.url === "/api/v1/seller/listings")).toBe(false);
+
+    await user.upload(picker(), [jpeg("dos.jpg"), jpeg("couverture.jpg")]);
+    await screen.findByText("Dos ✓");
+    await user.click(screen.getByRole("button", { name: "Avancer la photo 2" }));
+    const preview = screen.getByRole("complementary", { name: "Ce que verront les lecteurs" });
+    expect(within(preview).getByRole("img", { name: "Photo de l'exemplaire" })).toHaveAttribute("src", "blob:preview-2");
+    await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
+    await waitFor(() => expect(calls.at(-1)!.url).toBe("/api/v1/seller/listings"));
+    expect(calls.at(-1)!.body).toMatchObject({ condition: "GOOD", photoUploadIds: ["upload-2", "upload-1"], publish: true });
+  });
+
+  it("a failed photo stops the send until it is sent again or removed", async () => {
+    api();
+    const user = userEvent.setup();
+    renderWithIntl(<ListingForm shopName="Page 237" />);
+    await fill(user);
+    await user.upload(picker(), jpeg("couverture.jpg"));
+    await screen.findByText("Couverture ✓");
+    cloudinaryAnswers = false;
+    await user.upload(picker(), jpeg("dos.jpg"));
+    await screen.findByText(/L'envoi n'a pas abouti\./);
+    // The preview keeps the ready cover.
+    const preview = screen.getByRole("complementary", { name: "Ce que verront les lecteurs" });
+    expect(within(preview).getByRole("img", { name: "Photo de l'exemplaire" })).toHaveAttribute("src", "blob:preview-1");
+    for (const action of ["Publier sur ma vitrine", "Garder en brouillon"]) {
+      await user.click(screen.getByRole("button", { name: action }));
+      expect(await screen.findByText("Une photo n'a pas été envoyée : réessayez-la ou retirez-la.")).toBeInTheDocument();
+    }
+    expect(calls.some((c) => c.url === "/api/v1/seller/listings")).toBe(false);
+    await user.click(screen.getByRole("button", { name: "Retirer la photo 2" }));
+    await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
+    await waitFor(() => expect(calls.at(-1)!.url).toBe("/api/v1/seller/listings"));
+    expect(calls.at(-1)!.body).toMatchObject({ photoUploadIds: ["upload-1"], publish: true });
+  });
+
+  it("a new copy publishes without photo, a used one may wait as a draft, even with photos unavailable", async () => {
+    api();
+    const user = userEvent.setup();
+    renderWithIntl(<ListingForm shopName="Page 237" photosAvailable={false} />);
+    expect(screen.getByText(/Les photos sont indisponibles pour le moment/)).toBeInTheDocument();
+    await fill(user);
+    await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
+    expect(await screen.findByText("Les photos sont indisponibles : publiez un livre neuf, ou gardez celui-ci en brouillon.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Garder en brouillon" }));
+    await waitFor(() => expect(calls.at(-1)!.body).toMatchObject({ condition: "GOOD", publish: false }));
+    expect(calls.at(-1)!.body).not.toHaveProperty("photoUploadIds");
+  });
+
+  it("waits for a photo on its way, refuses a failed one", () => {
+    const none = { ids: [], busy: false, failed: false };
+    expect(checkPhotos(false, "GOOD", { ids: ["a"], busy: true, failed: false }, true)).toBe("photosBusy");
+    expect(checkPhotos(true, "GOOD", { ids: ["a"], busy: false, failed: true }, true)).toBe("photosFailed");
+    expect(checkPhotos(false, "NEW", { ids: [], busy: false, failed: true }, true)).toBe("photosFailed");
+    expect(checkPhotos(true, "NEW", none, true)).toBeUndefined();
+    expect(checkPhotos(true, "LIKE_NEW", none, true)).toBe("photoMissing");
+    expect(checkPhotos(false, "ACCEPTABLE", none, true)).toBeUndefined();
+  });
+
+  it("maps the API's photo refusals", async () => {
+    const good = { ...EMPTY_COPY, condition: "GOOD" as const, price: "2500" };
+    const answer = (status: number, body: unknown) => (async () => Response.json(body, { status })) as typeof fetch;
+    expect(await createListing("e", good, true, answer(400, { error: { code: "PHOTO_REQUIRED" } }))).toEqual({ ok: false, fields: { photos: "photoMissing" } });
+    expect(await createListing("e", good, true, answer(400, { error: { code: "PHOTO_NOT_AVAILABLE" } }), ["u"])).toEqual({ ok: false, fields: { photos: "photoGone" } });
+  });
+});
+
+describe("the photo client", () => {
+  it("checks type and size as the API does, HEIC included", () => {
+    expect(checkPhotoFile({ name: "a.jpg", size: 10 * 1024 * 1024, type: "image/jpeg" })).toBeNull();
+    expect(checkPhotoFile({ name: "a.jpg", size: 10 * 1024 * 1024 + 1, type: "image/jpeg" })).toBe("large");
+    expect(checkPhotoFile({ name: "IMG_0001.HEIC", size: 1, type: "" })).toBeNull();
+    expect(checkPhotoFile({ name: "a.heic", size: 1, type: "image/heic" })).toBeNull();
+    expect(checkPhotoFile({ name: "a.webp", size: 1, type: "image/webp" })).toBeNull();
+    expect(checkPhotoFile({ name: "a.gif", size: 1, type: "image/gif" })).toBe("type");
+    expect(checkPhotoFile({ name: "a.pdf", size: 1, type: "" })).toBe("type");
+    // No HEIF: the Cloudinary preset accepts HEIC only.
+    expect(checkPhotoFile({ name: "a.heif", size: 1, type: "image/heif" })).toBe("type");
+    expect(checkPhotoFile({ name: "a.heif", size: 1, type: "" })).toBe("type");
+  });
+
+  it("says why an upload was refused", async () => {
+    const answer = (status: number, code?: string) => (async () => Response.json({ error: { code } }, { status })) as typeof fetch;
+    expect(await uploadPhoto(jpeg(), vi.fn(), answer(503, "IMAGES_NOT_CONFIGURED"))).toEqual({ ok: false, error: "unavailable" });
+    expect(await uploadPhoto(jpeg(), vi.fn(), answer(429, "TOO_MANY_UPLOADS"))).toEqual({ ok: false, error: "tooMany" });
+    expect(await uploadPhoto(jpeg(), vi.fn(), answer(403, "SHOP_NOT_APPROVED"))).toEqual({ ok: false, error: "notApproved" });
+    const confirmRefused = (code: string) =>
+      (async (url: string) =>
+        url.endsWith("/confirm") ? Response.json({ error: { code } }, { status: 400 }) : Response.json({ ...TICKET, id: "u", publicId: "n" }, { status: 201 })) as unknown as typeof fetch;
+    const cloud = async () => ({ version: 1, signature: "c".repeat(40) });
+    expect(await uploadPhoto(jpeg(), vi.fn(), confirmRefused("PHOTO_TOO_LARGE"), cloud)).toEqual({ ok: false, error: "large" });
+    expect(await uploadPhoto(jpeg(), vi.fn(), confirmRefused("PHOTO_FORMAT_REFUSED"), cloud)).toEqual({ ok: false, error: "type" });
+    expect(await uploadPhoto(jpeg(), vi.fn(), confirmRefused("UPLOAD_NOT_VERIFIED"), cloud)).toEqual({ ok: false, error: "failed" });
+  });
+
+  it("posts only the ticket's fields, and reads only Cloudinary's version and signature", async () => {
+    const progress = vi.fn();
+    const answer = await sendToCloudinary({ ...TICKET, id: "u", publicId: "n" }, jpeg(), progress, new FakeXhr() as unknown as XMLHttpRequest);
+    expect(answer).toEqual({ version: 1796411361, signature: "b".repeat(40) });
+    expect(progress).toHaveBeenCalledWith(0.5);
+    expect(Object.keys(posted.at(-1)!.fields).sort()).toEqual(["api_key", "asset_folder", "file", "public_id", "signature", "timestamp", "upload_preset"]);
+  });
+});

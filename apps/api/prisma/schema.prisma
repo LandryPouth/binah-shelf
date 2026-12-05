@@ -38,21 +38,23 @@ model Store {
 
   /// The profile of board Vendeur-inscription step 2, filled by stories 03-02 and 03-03.
   /// At most 120 characters (CHECK Store_tagline_length).
-  tagline        String?
+  tagline          String?
   /// Address and landmark, as the seller writes them.
-  address        String?
-  specialities   StoreSpeciality[]    @default([])
-  activityType   StoreActivityType?
+  address          String?
+  specialities     StoreSpeciality[]    @default([])
+  activityType     StoreActivityType?
   /// E.164 (CHECK Store_phone_e164): the shop's contact number, verified by WhatsApp in 03-02. Never public.
-  phone          String?
+  phone            String?
   /// « À propos » (story 03-07): plain text, at most 1 000 characters (CHECK Store_about_length).
   /// Written only by an approved change request.
-  about          String?
+  about            String?
   /// « Horaires » (story 03-07): one line, at most 120 characters (CHECK Store_hours_line).
-  hours          String?
-  changeRequests StoreChangeRequest[]
+  hours            String?
+  changeRequests   StoreChangeRequest[]
+  /// Its sellers' photo uploads (story 04-03).
+  photoUploads     PhotoUpload[]
   /// The references this shop proposed (story 04-04).
-  proposedEditions BookEdition[] @relation("EditionProposer")
+  proposedEditions BookEdition[]        @relation("EditionProposer")
 
   /// One approved shop per number (story 03-02): the last word at approval, and the PHONE_IN_USE lookup.
   @@unique([phone], map: "Store_phone_approved_key", where: raw("\"status\" = 'APPROVED'"))
@@ -139,33 +141,33 @@ model AuditEntry {
 /// portent l'ISBN, l'éditeur, l'année, le format et les pages. Chaque boutique vend une édition
 /// via sa propre annonce.
 model Book {
-  id            String        @id @default(uuid()) @db.Uuid
-  slug          String        @unique
-  title         String
-  author        String
+  id           String          @id @default(uuid()) @db.Uuid
+  slug         String          @unique
+  title        String
+  author       String
   /// One of a fixed list (decision of 01/12/2026), one per book; admin-editable in epic 10.
-  rayon         Rayon         @default(ROMANS)
+  rayon        Rayon           @default(ROMANS)
   /// ISO 639-1, two lower-case letters (CHECK Book_language_iso).
-  language      String        @default("fr")
+  language     String          @default("fr")
   /// Plain text, at most 1 200 characters (CHECK Book_summary_length).
-  summary       String?
+  summary      String?
   /// The editions' publishers and ISBN digits, oldest edition first: kept by the trigger
   /// BookEdition_search_text (migration 20261202130000_book_editions). Never written by the app.
-  editionsText  String?       @ignore
+  editionsText String?         @ignore
   /// Title, author and `editionsText`, normalised: a column Postgres generates and stores
   /// (migrations 20261129120000_book_search, 20261202130000_book_editions). Never written by the app; search reads it.
-  searchText    String?       @default(dbgenerated("binah_book_search_text(title, author, \"editionsText\")")) @ignore
+  searchText   String?         @default(dbgenerated("binah_book_search_text(title, author, \"editionsText\")")) @ignore
   /// The title alone, normalised the same way (generated, stored); ranks title matches.
-  searchTitle   String?       @default(dbgenerated("binah_normalise(title)")) @ignore
+  searchTitle  String?         @default(dbgenerated("binah_normalise(title)")) @ignore
   /// The author alone, normalised the same way (generated, stored); ranks author matches, names the live search's authors.
-  searchAuthor  String?       @default(dbgenerated("binah_normalise(author)")) @ignore
-  editions      BookEdition[]
-  listings      Listing[]
+  searchAuthor String?         @default(dbgenerated("binah_normalise(author)")) @ignore
+  editions     BookEdition[]
+  listings     Listing[]
   /// A proposed work carries the status of its first edition (story 04-04): only an APPROVED work
   /// and edition are public (in-stock-copies.ts). The default serves the seed and older rows.
-  status        ReferenceStatus @default(APPROVED)
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
+  status       ReferenceStatus @default(APPROVED)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
 
   @@index([searchText(ops: raw("gin_trgm_ops"))], type: Gin, map: "Book_searchText_idx")
   /// The few works not approved: what the readers' seam leaves out (in-stock-copies.ts).
@@ -176,16 +178,16 @@ model Book {
 /// constraints (BookEdition_isbn_13, _publisher_length, _publishedYear_range, _pages_range).
 /// No cover: pictures belong to a copy (rule P4).
 model BookEdition {
-  id            String      @id @default(uuid()) @db.Uuid
-  bookId        String      @db.Uuid
-  book          Book        @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  id                   String          @id @default(uuid()) @db.Uuid
+  bookId               String          @db.Uuid
+  book                 Book            @relation(fields: [bookId], references: [id], onDelete: Cascade)
   /// The 13 digits of an ISBN-13, no separator; one edition per ISBN.
-  isbn          String?     @unique
-  publisher     String?
-  publishedYear Int?
-  format        BookFormat?
-  pages         Int?
-  listings      Listing[]
+  isbn                 String?         @unique
+  publisher            String?
+  publishedYear        Int?
+  format               BookFormat?
+  pages                Int?
+  listings             Listing[]
   /// Moderation (story 04-04): a seller's proposal waits PENDING_REVIEW, seen only by its shop;
   /// the admin's desk (story 04-05) approves or refuses it. Every older edition is APPROVED.
   status               ReferenceStatus @default(APPROVED)
@@ -203,8 +205,8 @@ model BookEdition {
   duplicateOf          BookEdition?    @relation("EditionDuplicate", fields: [duplicateOfEditionId], references: [id], onDelete: SetNull)
   duplicates           BookEdition[]   @relation("EditionDuplicate")
   duplicateScore       Int?
-  createdAt     DateTime    @default(now())
-  updatedAt     DateTime    @updatedAt
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
 
   /// What a copy's composite key names: an edition AND its work.
   @@unique([id, bookId])
@@ -259,6 +261,62 @@ enum ListingStatus {
   WITHDRAWN
 }
 
+/// A photo sent straight to Cloudinary (story 04-03): PENDING until the API checked Cloudinary's
+/// signed answer and its own report of the asset, READY then. DISCARDED: removed from the form or
+/// refused; its signed ticket may still be used for an hour, so the row stays (it counts in the
+/// limits) until the daily cleanup destroys the asset again, after the ticket expired.
+enum PhotoUploadStatus {
+  PENDING
+  READY
+  DISCARDED
+}
+
+/// One photo a seller sends to Cloudinary (story 04-03, signed direct upload). The API chooses
+/// `publicId` and signs it; the browser posts the file to Cloudinary, then confirms. Size, format
+/// and dimensions are Cloudinary's report, never the client's. Pending for 24 h, or ready and never
+/// attached for 24 h: destroyed by the daily cleanup (photo-cleanup.service.ts).
+model PhotoUpload {
+  id              String            @id @default(uuid()) @db.Uuid
+  storeId         String            @db.Uuid
+  store           Store             @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  /// The full public id at Cloudinary (`<CLOUDINARY_FOLDER>/listings/<uuid>`).
+  publicId        String            @unique
+  status          PhotoUploadStatus @default(PENDING)
+  /// Cloudinary's report on confirm (CHECK PhotoUpload_ready_reported).
+  bytes           Int?
+  format          String?
+  width           Int?
+  height          Int?
+  /// Cloudinary's version (Unix seconds of the upload; bigint, past 2038).
+  version         BigInt?
+  createdAt       DateTime          @default(now())
+  readyAt         DateTime?
+  /// When it was removed or refused (CHECK PhotoUpload_discarded_dated).
+  discardedAt     DateTime?
+  /// The cleanup's last failed destroy: such rows go after the others (no starvation).
+  cleanupFailedAt DateTime?
+  /// The listing it shows, once attached (one listing at most).
+  listingPhoto    ListingPhoto?
+
+  @@index([storeId, createdAt])
+  @@index([status, createdAt])
+}
+
+/// A copy's photo at its place (story 04-03): 0 is the main one, at most 6 (CHECK ListingPhoto_position_range).
+model ListingPhoto {
+  id        String      @id @default(uuid()) @db.Uuid
+  listingId String      @db.Uuid
+  listing   Listing     @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  uploadId  String      @unique @db.Uuid
+  upload    PhotoUpload @relation(fields: [uploadId], references: [id], onDelete: Restrict)
+  position  Int
+  /// The delivery URL the API built (CHECK ListingPhoto_url_allowed, the shape of Listing_photoUrl_allowed).
+  url       String
+  createdAt DateTime    @default(now())
+
+  @@unique([listingId, position])
+}
+
 /// The five conditions of the technical brief §5.4 (story 06-02; epic 01's FAIR became ACCEPTABLE).
 enum BookCondition {
   NEW
@@ -270,32 +328,34 @@ enum BookCondition {
 
 /// L'annonce d'une boutique pour un livre : son prix, son état, son stock.
 model Listing {
-  id        String        @id @default(uuid()) @db.Uuid
-  bookId    String        @db.Uuid
+  id          String         @id @default(uuid()) @db.Uuid
+  bookId      String         @db.Uuid
   /// The edition this copy is; always an edition of `bookId` (composite key Listing_editionId_bookId_fkey).
-  editionId String        @db.Uuid
-  storeId   String        @db.Uuid
-  book      Book          @relation(fields: [bookId], references: [id])
-  edition   BookEdition   @relation(fields: [editionId, bookId], references: [id, bookId], onDelete: Restrict, map: "Listing_editionId_bookId_fkey")
-  store     Store         @relation(fields: [storeId], references: [id])
-  priceXaf  Int
-  condition BookCondition
-  quantity  Int           @default(0)
+  editionId   String         @db.Uuid
+  storeId     String         @db.Uuid
+  book        Book           @relation(fields: [bookId], references: [id])
+  edition     BookEdition    @relation(fields: [editionId, bookId], references: [id, bookId], onDelete: Restrict, map: "Listing_editionId_bookId_fkey")
+  store       Store          @relation(fields: [storeId], references: [id])
+  priceXaf    Int
+  condition   BookCondition
+  quantity    Int            @default(0)
   /// The seller's photo of this copy (path or URL); none: a cover is generated.
-  photoUrl  String?
+  photoUrl    String?
   /// Story 04-02: only a PUBLISHED copy, in stock, in an approved shop is public (in-stock-copies.ts).
   /// The default serves copies written without it (the seed, tests); the listings module always sets it.
-  status      ListingStatus @default(PUBLISHED)
+  status      ListingStatus  @default(PUBLISHED)
   /// When it was published (CHECK Listing_published_dated); null for a draft never published.
-  publishedAt DateTime?     @default(now())
+  publishedAt DateTime?      @default(now())
   /// « Défauts à signaler »: 1–500 characters (CHECK Listing_description_length); required by the API for ACCEPTABLE.
   description String?
   /// « Votre référence »: the seller's own, 1–40 characters (CHECK Listing_sellerRef_length). Never shown to a reader.
   sellerRef   String?
-  createdAt DateTime      @default(now())
-  updatedAt DateTime      @updatedAt
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
   /// The readers keeping this copy (story 06-06); deleted with it.
-  keptBy    ShelfItem[]
+  keptBy      ShelfItem[]
+  /// Its photos in order (story 04-03); the first is `photoUrl`. Deleted with it.
+  photos      ListingPhoto[]
 
   @@index([bookId])
   @@index([editionId])

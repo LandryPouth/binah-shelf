@@ -2421,7 +2421,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED, `details` naming each field: price 100–500 000 whole, quantity 1–99, defects required for ACCEPTABLE and ≤ 500 characters, reference ≤ 40, no hidden character; an unknown field (`storeId`, `status`…)",
+            "description": "VALIDATION_FAILED, `details` naming each field: price 100–500 000 whole, quantity 1–99, defects required for ACCEPTABLE and ≤ 500 characters, reference ≤ 40, no hidden character, `photoUploadIds` at most 6 distinct uuids; an unknown field (`storeId`, `status`…). PHOTO_REQUIRED: a used copy (not NEW) published without a photo. PHOTO_NOT_AVAILABLE: a photo unknown, another shop’s, not ready, removed, older than 23 h or on a listing already",
             "content": {
               "application/json": {
                 "schema": {
@@ -2741,6 +2741,271 @@
           },
           "409": {
             "description": "NOT_PENDING: already approved or refused (or the work of « une autre édition », approved); ISBN_EXISTS; ISBN_UNDER_REVIEW; ISBN_REFUSED; SIMILAR_EXISTS: a new title or author is close to `details.suggestions` (send again with `notADuplicate: true`); REFERENCE_SHARED: another shop has a copy of it, so its ISBN, title, author and format no longer change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/v1/seller/photo-uploads/availability": {
+      "get": {
+        "operationId": "PhotoUploadsController_availability",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Whether the form can offer photos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoUploadsAvailabilityDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/v1/seller/photo-uploads": {
+      "post": {
+        "operationId": "PhotoUploadsController_create",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "A pending upload and the parameters the API signed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoUploadTicketDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "TOO_MANY_UPLOADS: per shop, 60 an hour, 150 a day, or 30 on no listing (removed ones included, until the daily cleanup)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "IMAGES_NOT_CONFIGURED: photos are not configured on this API",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/v1/seller/photo-uploads/{id}/confirm": {
+      "post": {
+        "operationId": "PhotoUploadsController_confirm",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmPhotoUploadDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ready: verified, then checked with Cloudinary’s own report",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoUploadDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED; UPLOAD_NOT_VERIFIED (the answer’s signature, public id, version or folder, or a side over 2000 px: not sent through the preset); PHOTO_TOO_LARGE (over 10 MB); PHOTO_FORMAT_REFUSED (not JPEG, PNG, WebP or HEIC). A refused upload is removed and its asset destroyed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "UPLOAD_NOT_FOUND: unknown, removed or refused, or not the caller’s shop’s",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "IMAGES_NOT_CONFIGURED: photos are not configured on this API; IMAGES_UNAVAILABLE: Cloudinary did not answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/v1/seller/photo-uploads/{id}": {
+      "delete": {
+        "operationId": "PhotoUploadsController_discard",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed from the form: the asset destroyed (or left for the daily cleanup)"
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "UPLOAD_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PHOTO_ATTACHED: on a listing already",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "IMAGES_NOT_CONFIGURED: photos are not configured on this API",
             "content": {
               "application/json": {
                 "schema": {
@@ -3843,6 +4108,13 @@
             "nullable": true,
             "description": "The seller's photo of this copy, under the rules of `SearchItemDto.photoUrl`; null: the web draws a cover"
           },
+          "photos": {
+            "description": "« L'exemplaire » (story 04-03): the copy's photos in order, the first `photoUrl`, under the same rules; empty: the web draws a cover",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "edition": {
             "description": "Only when the work has more than one edition: this copy's edition, to label it",
             "allOf": [
@@ -3858,7 +4130,8 @@
           "priceXaf",
           "condition",
           "quantity",
-          "photoUrl"
+          "photoUrl",
+          "photos"
         ]
       },
       "OtherCopyDto": {
@@ -5937,6 +6210,15 @@
             "example": "RAYON-B3",
             "description": "« Votre référence », trimmed; never shown to a reader. Empty is none"
           },
+          "photoUploadIds": {
+            "maxItems": 6,
+            "description": "The copy's photos in order, the first the main one (story 04-03): ready uploads of the caller's shop (`POST /v1/seller/photo-uploads`), on no other listing. At least one to publish, unless the condition is NEW",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
           "publish": {
             "type": "boolean",
             "description": "true: PUBLISHED now (public at once, or « En attente de vérification » on a reference not yet approved); false: DRAFT (« Garder en brouillon »)"
@@ -6038,6 +6320,13 @@
                 "$ref": "#/components/schemas/SellerListingBookDto"
               }
             ]
+          },
+          "photos": {
+            "description": "Its photos’ delivery URLs in order, the first the main one (story 04-03)",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -6051,7 +6340,8 @@
           "sellerRef",
           "publishedAt",
           "createdAt",
-          "book"
+          "book",
+          "photos"
         ]
       },
       "ListingShopDto": {
@@ -6395,6 +6685,139 @@
             "description": "« Ce n'est pas celui-ci »: a new title or author is close to references the seller saw; save anyway"
           }
         }
+      },
+      "PhotoUploadsAvailabilityDto": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "maxBytes": {
+            "type": "number",
+            "example": 10485760,
+            "description": "Bytes, as Cloudinary stores the photo"
+          },
+          "formats": {
+            "example": [
+              "jpg",
+              "jpeg",
+              "png",
+              "webp",
+              "heic"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "available",
+          "maxBytes",
+          "formats"
+        ]
+      },
+      "PhotoUploadTicketDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The upload, for `confirm` (and the listing’s `photoUploadIds`)"
+          },
+          "uploadUrl": {
+            "type": "string",
+            "example": "https://api.cloudinary.com/v1_1/demo/image/upload"
+          },
+          "cloudName": {
+            "type": "string",
+            "example": "demo"
+          },
+          "apiKey": {
+            "type": "string",
+            "description": "Cloudinary’s public API key (`api_key`)"
+          },
+          "timestamp": {
+            "type": "number",
+            "example": 1796411361,
+            "description": "Unix seconds, signed; Cloudinary accepts it for one hour"
+          },
+          "uploadPreset": {
+            "type": "string",
+            "description": "`upload_preset`"
+          },
+          "assetFolder": {
+            "type": "string",
+            "example": "binah-shelf/listings",
+            "description": "`asset_folder`"
+          },
+          "publicId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "`public_id`, chosen by the API"
+          },
+          "signature": {
+            "type": "string",
+            "description": "`signature`"
+          }
+        },
+        "required": [
+          "id",
+          "uploadUrl",
+          "cloudName",
+          "apiKey",
+          "timestamp",
+          "uploadPreset",
+          "assetFolder",
+          "publicId",
+          "signature"
+        ]
+      },
+      "ConfirmPhotoUploadDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "number",
+            "example": 1796411361,
+            "description": "Cloudinary’s `version`"
+          },
+          "signature": {
+            "type": "string",
+            "example": "912d90b6fe28aa6820cf928bc440a65a0f36e002",
+            "description": "Cloudinary’s `signature` of the answer (hex)"
+          }
+        },
+        "required": [
+          "version",
+          "signature"
+        ]
+      },
+      "PhotoUploadDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "url": {
+            "type": "string",
+            "description": "Its delivery URL (built by the API)"
+          },
+          "width": {
+            "type": "number",
+            "example": 1500
+          },
+          "height": {
+            "type": "number",
+            "example": 2000
+          }
+        },
+        "required": [
+          "id",
+          "url",
+          "width",
+          "height"
+        ]
       },
       "ApplicantDto": {
         "type": "object",

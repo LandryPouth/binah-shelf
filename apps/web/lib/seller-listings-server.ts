@@ -20,3 +20,13 @@ export async function getListingShop(client: ApiClient): Promise<MyListingShop> 
   if (!data) throw new Error(`GET /v1/seller/listings/shop failed with status ${response.status}`);
   return { kind: "shop", shop: data };
 }
+
+/**
+ * Whether the form can offer photos (story 04-03): the API answers it from its Cloudinary
+ * configuration. Anything but a clear yes says they are unavailable (the form still works, a new
+ * copy publishes without one).
+ */
+export async function getPhotosAvailable(client: ApiClient): Promise<boolean> {
+  const { data } = await client.GET("/v1/seller/photo-uploads/availability", { cache: "no-store" }).catch(() => ({ data: undefined }));
+  return data?.available === true;
+}

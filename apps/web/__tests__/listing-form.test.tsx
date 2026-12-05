@@ -75,14 +75,15 @@ describe("« Ajouter un livre » (story 04-02)", () => {
     expect(preview).toHaveTextContent(loose("Commission · 10 %250 F"));
     expect(preview).not.toHaveTextContent(/5 %|pilote/);
 
-    // Sections 01, 02 and 04; no photos (04-03), no scan (Phase 2). « Pas dans le catalogue ? » is story 04-04's (edition-proposal.test.tsx).
+    // Sections 01 to 04 (photos: story 04-03, listing-photos.test.tsx); no scan (Phase 2). « Pas dans le catalogue ? » is story 04-04's (edition-proposal.test.tsx).
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
       "01Quel livre ?",
       "02Votre exemplaire",
+      "03Photos de l'exemplaire",
       "04Remiseà venir",
       "Ce que verront les lecteurs",
     ]);
-    expect(document.body).not.toHaveTextContent(/Photos|Scanner|code-barres/);
+    expect(document.body).not.toHaveTextContent(/Scanner|code-barres/);
   });
 
   it("publishes, then a toast leads to the copy's page and the form starts again", async () => {
@@ -90,13 +91,15 @@ describe("« Ajouter un livre » (story 04-02)", () => {
     const user = userEvent.setup();
     renderWithIntl(<ListingForm shopName="Page 237" />);
     await fill(user);
+    // A new copy publishes without photo (story 04-03; a used one with its photos: listing-photos.test.tsx).
+    await user.click(screen.getByRole("radio", { name: "Neuf" }));
     await user.click(screen.getByRole("button", { name: "Un de plus" }));
     await user.type(screen.getByLabelText("Votre référence (facultatif)"), "  RAYON-B3 ");
     await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
     await waitFor(() => expect(toastSuccess).toHaveBeenCalled());
     expect(sent.at(-1)).toEqual({
       url: "/api/v1/seller/listings",
-      body: { editionId: VILLE.id, condition: "GOOD", priceXaf: 2500, quantity: 2, sellerRef: "RAYON-B3", publish: true },
+      body: { editionId: VILLE.id, condition: "NEW", priceXaf: 2500, quantity: 2, sellerRef: "RAYON-B3", publish: true },
     });
     const [message, options] = toastSuccess.mock.calls[0] as [string, { action: { label: string; onClick: () => void } }];
     expect(message).toBe("« Ville cruelle » est en vente sur votre vitrine.");
@@ -127,7 +130,8 @@ describe("« Ajouter un livre » (story 04-02)", () => {
     expect(screen.getByText(/Pour un exemplaire « Acceptable », décrivez/)).toBeInTheDocument();
     const calls = fetchMock.mock.calls.length;
     await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Décrivez les défauts d'un exemplaire « Acceptable ».");
+    // Said at its field (the cover photo's rule, story 04-03, is said at the photos).
+    expect(await screen.findByText("Décrivez les défauts d'un exemplaire « Acceptable ».")).toHaveAttribute("role", "alert");
     expect(fetchMock.mock.calls.length).toBe(calls);
   });
 

@@ -7,7 +7,7 @@ import { ListingForm } from "@/components/seller/listing-form";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { visitorApi } from "@/lib/api";
 import { routes } from "@/lib/navigation";
-import { getListingShop } from "@/lib/seller-listings-server";
+import { getListingShop, getPhotosAvailable } from "@/lib/seller-listings-server";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("listingForm");
@@ -20,7 +20,8 @@ export async function generateMetadata(): Promise<Metadata> {
  * under review) → the state that leads to its application.
  */
 export default async function NewBookPage() {
-  const mine = await getListingShop(await visitorApi());
+  const api = await visitorApi();
+  const mine = await getListingShop(api);
   if (mine.kind === "signedOut") return <SessionRefresh next={routes.sellerBookNew} />;
   // An admin, or a reader: the layout shows « réservé » or the seller space without a shop.
   const t = await getTranslations("listingForm");
@@ -35,9 +36,11 @@ export default async function NewBookPage() {
         actions={[{ href: routes.sellOnboarding, label: t("notApproved.action"), variant: "ink" }]}
       />
     );
+  // Story 04-03: without Cloudinary on the API, the photo section says photos are unavailable.
+  const photosAvailable = await getPhotosAvailable(api);
   return (
     <ClientMessages segment="listingForm">
-      <ListingForm shopName={mine.shop.name} />
+      <ListingForm shopName={mine.shop.name} photosAvailable={photosAvailable} />
     </ClientMessages>
   );
 }

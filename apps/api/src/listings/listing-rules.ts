@@ -43,3 +43,17 @@ export function ListingText(max: number, options?: ValidationOptions): PropertyD
       },
     });
 }
+
+/*
+ * A copy's photos (story 04-03, decided by the human on 02/12/2026): `PHOTO_RULES` of
+ * packages/shared, which the photo section keeps to (listing-rules.spec.ts checks they agree).
+ */
+export const PHOTOS_MAX = 6;
+/** 10 MB, as Cloudinary reports the stored asset (the client's size is never trusted). */
+export const PHOTO_BYTES_MAX = 10 * 1024 * 1024;
+/** Cloudinary's `format` of an accepted photo (the preset's allowed formats). */
+export const PHOTO_FORMATS = ['jpg', 'jpeg', 'png', 'webp', 'heic'] as const;
+/** The condition a copy may be published in without a photo (its generated cover is drawn). */
+export const PHOTO_OPTIONAL_FOR = 'NEW';
+/** Cloudinary's preset limits each side to 2000 px (incoming transformation `c_limit`); bigger means the preset was skipped. */
+export const PHOTO_SIDE_MAX = 2000;

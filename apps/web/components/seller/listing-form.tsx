@@ -9,10 +9,11 @@ import { type FormEvent, type ReactNode, useCallback, useId, useState } from "re
 import { toast } from "sonner";
 import { checkProposal, EMPTY_PROPOSAL, type ProposalErrors, type ProposalValues, proposeEdition } from "@/lib/edition-proposals";
 import { listingHref } from "@/lib/search";
-import { type CopyErrors, type CopyValues, checkCopy, createListing, EMPTY_COPY, readPrice } from "@/lib/seller-listings";
+import { type CopyErrors, type CopyValues, checkCopy, checkPhotos, createListing, EMPTY_COPY, readPrice } from "@/lib/seller-listings";
 import { CopyFields } from "./copy-fields";
 import { EditionPicker } from "./edition-picker";
 import { EditionProposal } from "./edition-proposal";
+import { ListingPhotos, type PhotosState } from "./listing-photos";
 import { ListingPreview } from "./listing-preview";
 
 /** A numbered section of the board (`.blk`): a 2 px ink rule, its number in mono blue, a serif title. */
@@ -51,14 +52,15 @@ function proposedPreview({ work, values }: Proposal): SellerEdition | null {
  * « Ajouter un livre » (story 04-02, boards Vendeur-ajout and Vendeur-ajout-mobile): 01 « Quel
  * livre ? », 02 « Votre exemplaire », 04 « Remise » « à venir » (epic 07), then « Publier sur ma
  * vitrine » or « Garder en brouillon », beside « Ce que verront les lecteurs » (below the form on
- * a phone, as on the board). Section 03 « Photos » is story 04-03's (one mount line here then).
+ * a phone, as on the board). Section 03 « Photos de l'exemplaire » is story 04-03's
+ * (`ListingPhotos`; `photosAvailable` false when the API has no Cloudinary).
  * The rules are said before sending; the API decides. A send in flight disables both buttons (a
  * double tap is one copy). Published: a toast with the link to its page; a draft: a toast. Then
  * the form starts again for the next book. A book missing from the catalogue is proposed in
  * section 01 (story 04-04) and sent with the copy in one request; its copy waits « En attente de
  * vérification ».
  */
-export function ListingForm({ shopName }: { shopName: string }) {
+export function ListingForm({ shopName, photosAvailable = true }: { shopName: string; photosAvailable?: boolean }) {
   const t = useTranslations("listingForm");
   const tProposal = useTranslations("editionProposal");
   const router = useRouter();
@@ -73,6 +75,11 @@ export function ListingForm({ shopName }: { shopName: string }) {
   const [attempt, setAttempt] = useState(0);
   const [pending, setPending] = useState<"publish" | "draft" | null>(null);
   const [round, setRound] = useState(0);
+  const [photos, setPhotos] = useState<PhotosState>({ ids: [], busy: false, failed: false, main: null });
+  const photosChanged = useCallback((next: PhotosState) => {
+    setPhotos(next);
+    setErrors(({ photos: _photos, ...rest }) => rest);
+  }, []);
 
   const change = (patch: Partial<CopyValues>) => {
     setValues((current) => ({ ...current, ...patch }));
@@ -124,7 +131,8 @@ export function ListingForm({ shopName }: { shopName: string }) {
 
   /** Story 04-04: the proposal and the copy in one request. `notADuplicate`: « Ce n'est pas celui-ci ». */
   async function sendProposal(open: Proposal, publish: boolean, notADuplicate: boolean) {
-    const copyErrors = checkCopy("proposal", values);
+    const photoError = checkPhotos(publish, values.condition, photos, photosAvailable);
+    const copyErrors: CopyErrors = { ...checkCopy("proposal", values), ...(photoError && { photos: photoError }) };
     const found = checkProposal(open.values, !open.work);
     if (Object.keys(copyErrors).length || Object.keys(found).length) {
       setErrors(copyErrors);
@@ -133,7 +141,7 @@ export function ListingForm({ shopName }: { shopName: string }) {
       return;
     }
     setPending(publish ? "publish" : "draft");
-    const outcome = await proposeEdition(open.values, open.work, values, publish, notADuplicate);
+    const outcome = await proposeEdition(open.values, open.work, values, publish, notADuplicate, fetch, photos.ids);
     setPending(null);
     if (outcome.ok) {
       const { result } = outcome;
@@ -170,14 +178,15 @@ export function ListingForm({ shopName }: { shopName: string }) {
     setFormError(null);
     setProposalError(null);
     if (proposal) return sendProposal(proposal, publish, false);
-    const found = checkCopy(edition?.id ?? null, values);
+    const photoError = checkPhotos(publish, values.condition, photos, photosAvailable);
+    const found: CopyErrors = { ...checkCopy(edition?.id ?? null, values), ...(photoError && { photos: photoError }) };
     if (!edition || Object.keys(found).length) {
       setErrors(found);
       setAttempt((n) => n + 1);
       return;
     }
     setPending(publish ? "publish" : "draft");
-    const outcome = await createListing(edition.id, values, publish);
+    const outcome = await createListing(edition.id, values, publish, fetch, photos.ids);
     setPending(null);
     if (outcome.ok) {
       const { listing } = outcome;
@@ -250,6 +259,16 @@ export function ListingForm({ shopName }: { shopName: string }) {
           <Section number="02" title={t("copy.title")}>
             <CopyFields id={`${id}-copy`} values={values} errors={errors} attempt={attempt} onChange={change} />
           </Section>
+          <Section number="03" title={t("photos")}>
+            <ListingPhotos
+              key={`photos-${round}`}
+              id={`${id}-photos`}
+              available={photosAvailable}
+              onChange={photosChanged}
+              error={errors.photos ? t(`errors.${errors.photos}`) : undefined}
+              attempt={attempt}
+            />
+          </Section>
           <Section
             number="04"
             title={t("delivery.title")}
@@ -289,7 +308,13 @@ export function ListingForm({ shopName }: { shopName: string }) {
           </div>
         </form>
         <aside aria-label={t("preview.title")} className="wide:sticky wide:top-28">
-          <ListingPreview edition={proposal ? proposedPreview(proposal) : edition} condition={values.condition} priceXaf={readPrice(values.price)} shopName={shopName} />
+          <ListingPreview
+            edition={proposal ? proposedPreview(proposal) : edition}
+            condition={values.condition}
+            priceXaf={readPrice(values.price)}
+            shopName={shopName}
+            photoUrl={photos.main}
+          />
         </aside>
       </div>
     </div>
