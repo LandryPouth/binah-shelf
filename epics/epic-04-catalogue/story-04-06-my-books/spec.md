@@ -16,9 +16,9 @@ A seller sees every copy they put online and where each stands — draft, waitin
   - « Retiré » (`WITHDRAWN`);
   - « Fiche refusée » with the admin's reason (`DRAFT` on a refused edition).
   Filter chips: « Tout · N », « Occasion · N », « Brouillons · N » from the board, then « En attente · N », « Retirés · N », « Fiches refusées · N » (shown only when N > 0); the filter is in the URL (`?filtre=`). Epic 05 (story 05-04) inserts « Stock bas », « Épuisés », « Réservés » after « Tout ». Empty state with « Ajouter un livre ».
-- Edit (`PATCH /v1/seller/listings/{id}`, own shop only): condition, price, defects, `sellerRef`, photos (04-03's uploads), and for a draft the edition (pick another, or propose one, 04-04). Same rules as at creation; **quantity is not editable** (epic 05, *décidé par l'humain le 02/12*). A change to a published copy is live at once.
+- Edit (`PATCH /v1/seller/listings/{id}`, own shop only): condition, price, defects, `sellerRef`, photos (04-03's uploads), and for a draft the edition (pick another existing one; proposing one from here is out of scope, *décidé par l'humain le 05/12*). Same rules as at creation; **quantity is not editable** (epic 05, *décidé par l'humain le 02/12*). A change to a published copy is live at once.
 - **Withdraw / republish** (*décidé par l'humain le 02/12*: DRAFT → PUBLISHED ⇄ WITHDRAWN): « Retirer » makes it `WITHDRAWN` (out of every reader answer); « Remettre en ligne » makes it `PUBLISHED` again under the publish rules (photo for a used copy; waits if its edition is pending; refused edition → 409).
-- Delete a draft that was never published; a published or withdrawn listing cannot be deleted (shelf items and, later, orders refer to it).
+- Delete a draft that was never published; a published or withdrawn listing cannot be deleted (shelf items and, later, orders refer to it). Exception (*décidé par l'humain le 05/12*): a draft or withdrawn copy of a **refused** reference can be deleted even if it was published once (readers never saw it); the seller then proposes the book again through « Ajouter un livre », and the refused row and the edit view say so and offer « Supprimer ».
 - A withdrawn copy on a reader's shelf stays there, greyed, with « Plus disponible » and no link to buy (*décidé par l'humain le 02/12*).
 - **Price hint** (*décidé par l'humain le 02/12*): on the form (04-02) and in the edit view, « Autres "<condition>" : <min> – <max> F », the range of published, in-stock copies of **the same edition and condition** in **3 or more other approved shops**; hidden below 3 shops. `GET /v1/seller/editions/{id}/price-range?condition=`.
 
@@ -46,4 +46,4 @@ Boards `Vendeur-stock` and `Vendeur-stock-mobile` for the page (*décidé par l'
 
 ## Out of Scope
 
-Stock changes and the stepper, movements, holds and « Réservé », thresholds, the stock chips and notes, the shelf view and totals, the `/seller/stock` redirect (epic 05, on this same page); bulk actions; suspension by an admin (epic 10).
+Stock changes and the stepper, movements, holds and « Réservé », thresholds, the stock chips and notes, the shelf view and totals, the `/seller/stock` redirect (epic 05, on this same page); bulk actions; suspension by an admin (epic 10); proposing a new reference (04-04) from a draft's edit view (*décidé par l'humain le 05/12*: the seller deletes the refused copy and proposes the book through « Ajouter un livre »).
