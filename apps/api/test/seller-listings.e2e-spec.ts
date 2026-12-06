@@ -164,6 +164,29 @@ describe('a seller lists a copy: /v1/seller/listings, /v1/seller/editions (story
     for (const body of [found.body, page.body]) expect(JSON.stringify(body)).not.toMatch(/RAYON-B3|sellerRef/);
   });
 
+  it('a copy of 120 opens its stock', async () => {
+    // Story 05-01: the copy is written at 0, then inventory/public opens it, in one transaction.
+    const me = await seller('ouverture');
+    const book = await work('ouverture', 'Zephyrine Ouverture');
+    const res = await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(await withPhoto(me.store.id, copy(book, { quantity: 120 }))).expect(201);
+    expect(res.body.quantity).toBe(120);
+    expect((await prisma.listing.findUniqueOrThrow({ where: { id: res.body.id } })).quantity).toBe(120);
+    const movements = await prisma.stockMovement.findMany({ where: { listingId: res.body.id } });
+    expect(movements).toEqual([
+      expect.objectContaining({ storeId: me.store.id, type: 'OPENING_BALANCE', reason: null, delta: 120, quantityAfter: 120, note: null, actorId: me.id }),
+    ]);
+    // A draft opens its stock too; left out, the quantity is 1.
+    const draft = await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book, { publish: false, condition: 'NEW' })).expect(201);
+    expect(draft.body.quantity).toBe(1);
+    expect(await prisma.stockMovement.findMany({ where: { listingId: draft.body.id }, select: { type: true, delta: true, quantityAfter: true } })).toEqual([
+      { type: 'OPENING_BALANCE', delta: 1, quantityAfter: 1 },
+    ]);
+    // A refused creation (an unknown photo) leaves neither a copy nor a movement.
+    await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book, { quantity: 3, photoUploadIds: [randomUUID()] })).expect(400);
+    expect(await prisma.listing.count({ where: { storeId: me.store.id } })).toBe(2);
+    expect(await prisma.stockMovement.count({ where: { storeId: me.store.id } })).toBe(2);
+  });
+
   it('a draft is in no reader answer', async () => {
     const me = await seller('brouillon');
     const book = await work('brouillon', 'Zephyrine Brouillon');
@@ -283,7 +306,7 @@ describe('a seller lists a copy: /v1/seller/listings, /v1/seller/editions (story
       ['price 2 500.5', { priceXaf: 2500.5 }, 'priceXaf'],
       ['price as text', { priceXaf: '2500' }, 'priceXaf'],
       ['quantity 0', { quantity: 0 }, 'quantity'],
-      ['quantity 100', { quantity: 100 }, 'quantity'],
+      ['quantity 1 000 (ceiling 999, story 05-01)', { quantity: 1000 }, 'quantity'],
       ['quantity 1.5', { quantity: 1.5 }, 'quantity'],
       ['defects over 500', { description: 'é'.repeat(501) }, 'description'],
       ['defects over 500 by code points', { description: '📚'.repeat(501) }, 'description'],
@@ -307,7 +330,7 @@ describe('a seller lists a copy: /v1/seller/listings, /v1/seller/editions (story
 
     // The bounds themselves pass, texts tidied (an empty reference is none).
     const accepted: Array<Record<string, unknown>> = [
-      { priceXaf: 100, quantity: 99 },
+      { priceXaf: 100, quantity: 999 },
       { priceXaf: 500_000 },
       { condition: 'ACCEPTABLE', description: `  ${'📚'.repeat(498)}  x  ` },
       // « Acceptable » with no description: optional for every condition (story 04-07).
@@ -318,7 +341,7 @@ describe('a seller lists a copy: /v1/seller/listings, /v1/seller/editions (story
       await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(await withPhoto(me.store.id, copy(book, change))).expect(201);
     const rows = await prisma.listing.findMany({ where: { storeId: me.store.id }, orderBy: { createdAt: 'asc' } });
     expect(rows.map((r) => [r.priceXaf, r.quantity, r.condition])).toEqual([
-      [100, 99, 'GOOD'],
+      [100, 999, 'GOOD'],
       [500_000, 1, 'GOOD'],
       [2500, 1, 'ACCEPTABLE'],
       [2500, 1, 'GOOD'],
@@ -335,7 +358,7 @@ describe('a seller lists a copy: /v1/seller/listings, /v1/seller/editions (story
     const refusedByDb: Array<[string, Record<string, unknown>]> = [
       ['Listing_priceXaf_range', { priceXaf: 99, quantity: 1 }],
       ['Listing_priceXaf_range', { priceXaf: 500_001, quantity: 1 }],
-      ['Listing_quantity_max', { priceXaf: 2500, quantity: 100 }],
+      ['Listing_quantity_max', { priceXaf: 2500, quantity: 1000 }],
       ['Listing_description_length', { priceXaf: 2500, quantity: 1, description: '📚'.repeat(501) }],
       ['Listing_description_length', { priceXaf: 2500, quantity: 1, description: '' }],
       ['Listing_sellerRef_length', { priceXaf: 2500, quantity: 1, sellerRef: 'R'.repeat(41) }],

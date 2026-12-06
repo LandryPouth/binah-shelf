@@ -44,7 +44,7 @@ export class SellerListingsController {
   @ApiBadRequestResponse({
     type: ApiErrorDto,
     description:
-      'VALIDATION_FAILED, `details` naming each field: `book.title` and `book.author` required, `book.*` within their bounds, price 100–500 000 whole, quantity 1–99, description ≤ 500 characters, reference ≤ 40, no hidden character, `photoUploadIds` at most 6 distinct uuids; an unknown field (`storeId`, `status`, `editionId`…). ISBN_INVALID: `book.isbn` is no ISBN-10 or ISBN-13. PHOTO_REQUIRED: published without a photo, whatever the condition (story 04-07). PHOTO_NOT_AVAILABLE: a photo unknown, another shop’s, not ready, removed, older than 23 h or on a listing already',
+      'VALIDATION_FAILED, `details` naming each field: `book.title` and `book.author` required, `book.*` within their bounds, price 100–500 000 whole, quantity 1–999, description ≤ 500 characters, reference ≤ 40, no hidden character, `photoUploadIds` at most 6 distinct uuids; an unknown field (`storeId`, `status`, `editionId`…). ISBN_INVALID: `book.isbn` is no ISBN-10 or ISBN-13. PHOTO_REQUIRED: published without a photo, whatever the condition (story 04-07). PHOTO_NOT_AVAILABLE: a photo unknown, another shop’s, not ready, removed, older than 23 h or on a listing already',
   })
   @ApiForbiddenResponse({ type: ApiErrorDto, description: NOT_APPROVED })
   @ApiConflictResponse({

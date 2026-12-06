@@ -8,6 +8,7 @@ import { sectionTitleClass } from "@/components/home/section-head";
 import { type BookFilter, chipsOf, filterHref, keeps } from "@/lib/my-books";
 import { routes } from "@/lib/navigation";
 import { BookRow, BookRowsHead } from "./book-row";
+import { StockCorrectionAside, StockCorrectionOverlay } from "./stock-correction";
 
 /** A chip of the board (`.chip`, `.chip.on`): a link here, the filter lives in the URL. */
 const chip = cn(
@@ -19,9 +20,10 @@ const chip = cn(
 /**
  * « Mes livres » (story 04-06; boards Vendeur-stock and Vendeur-stock-mobile, decided by the human
  * on 05/12): the head with « Ajouter un livre », the chips (the filter is `?filtre=`), the table of
- * the shop's copies, newest first, and the board's `lay2` right column, left empty: epic 05 puts
- * « Corriger un stock » and « Derniers mouvements » there (`data-slot="stock-panel"`), the
- * eyebrow's totals and the shelf view above the table (05-05). « Scanner » is Phase 2.
+ * the shop's copies, newest first, and the board's `lay2` right column (`data-slot="stock-panel"`):
+ * « Corriger un stock » (story 05-01, inside the page's `StockCorrectionProvider`; over the page
+ * below the wide layout), then « Derniers mouvements » (05-03); the eyebrow's totals and the shelf
+ * view above the table (05-05). « Scanner » is Phase 2.
  */
 export function MyBooks({ items, filter }: { items: MyListing[]; filter: BookFilter }) {
   const t = useTranslations("myBooks");
@@ -81,9 +83,12 @@ export function MyBooks({ items, filter }: { items: MyListing[]; filter: BookFil
             </p>
           )}
         </section>
-        {/* The board's right column: epic 05's stock panel and movements (stories 05-01, 05-03). */}
-        <aside data-slot="stock-panel" className="hidden wide:block" />
+        {/* The board's right column (`.aside.side`): « Corriger un stock » (05-01), then the movements (05-03). */}
+        <aside data-slot="stock-panel" className="hidden self-stretch wide:block">
+          <StockCorrectionAside />
+        </aside>
       </div>
+      <StockCorrectionOverlay />
     </div>
   );
 }

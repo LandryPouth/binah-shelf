@@ -45,7 +45,7 @@ export class ListingCopyDto {
   @Max(PRICE_MAX_XAF)
   priceXaf: number;
 
-  @ApiProperty({ required: false, minimum: QUANTITY_MIN, maximum: QUANTITY_MAX, example: 1, description: 'The opening quantity, 1 when left out (story 04-07); changes wait for epic 05' })
+  @ApiProperty({ required: false, minimum: QUANTITY_MIN, maximum: QUANTITY_MAX, example: 1, description: 'The opening quantity, 1 when left out (story 04-07), 1–999 (story 05-01): written as its opening stock movement; later changes are stock movements (POST /v1/seller/listings/{id}/stock-movements)' })
   @ValidateIf((_: ListingCopyDto, value: unknown) => value !== undefined)
   @IsInt()
   @Min(QUANTITY_MIN)
@@ -243,7 +243,7 @@ export class MyListingDto {
   @ApiProperty({ type: String, nullable: true, description: 'REFUSED: the desk\'s reason, when it gave one' }) refusalReason: string | null;
   @ApiProperty({ enum: BookCondition, enumName: 'BookCondition' }) condition: BookCondition;
   @ApiProperty({ example: 2500 }) priceXaf: number;
-  @ApiProperty({ example: 1, description: 'Read only here (epic 05 changes it)' }) quantity: number;
+  @ApiProperty({ example: 1, description: 'On hand; read only here, changed by a stock movement (story 05-01)' }) quantity: number;
   @ApiProperty({ type: String, nullable: true }) description: string | null;
   @ApiProperty({ type: String, nullable: true }) sellerRef: string | null;
   @ApiProperty({ type: String, format: 'date-time', nullable: true, description: 'Its first publication; null for a draft never published' }) publishedAt: string | null;

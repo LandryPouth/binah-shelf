@@ -79,3 +79,7 @@ export type MyListing = components['schemas']['MyListingDto'];
 export type MyListingState = components['schemas']['MyListingState'];
 export type UpdateListing = components['schemas']['UpdateListingDto'];
 export type PriceRange = components['schemas']['PriceRangeDto'];
+/** Story 05-01: « Corriger un stock » (`POST /v1/seller/listings/{id}/stock-movements`), its reason and its answer. */
+export type StockReason = components['schemas']['StockReason'];
+export type CreateStockMovement = components['schemas']['CreateStockMovementDto'];
+export type StockCorrection = components['schemas']['StockCorrectionDto'];

@@ -784,6 +784,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/seller/listings/{id}/stock-movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["StockMovementsController_correct"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/ping": {
         parameters: {
             query?: never;
@@ -1808,7 +1824,7 @@ export interface components {
              */
             priceXaf: number;
             /**
-             * @description The opening quantity, 1 when left out (story 04-07); changes wait for epic 05
+             * @description The opening quantity, 1 when left out (story 04-07), 1–999 (story 05-01): written as its opening stock movement; later changes are stock movements (POST /v1/seller/listings/{id}/stock-movements)
              * @example 1
              */
             quantity?: number;
@@ -1928,7 +1944,7 @@ export interface components {
             /** @example 2500 */
             priceXaf: number;
             /**
-             * @description Read only here (epic 05 changes it)
+             * @description On hand; read only here, changed by a stock movement (story 05-01)
              * @example 1
              */
             quantity: number;
@@ -2100,6 +2116,54 @@ export interface components {
             width: number;
             /** @example 2000 */
             height: number;
+        };
+        /**
+         * @description Why. « + »: RESTOCK_RECEIVED « Réassort reçu », COUNT_ERROR « Erreur de comptage ». « − »: SOLD_IN_SHOP « Vendu en boutique », DAMAGED « Abîmé, retiré de la vente », LOST « Perdu », COUNT_ERROR. A reason of the other sign is refused
+         * @enum {string}
+         */
+        StockReason: "RESTOCK_RECEIVED" | "COUNT_ERROR" | "SOLD_IN_SHOP" | "DAMAGED" | "LOST";
+        CreateStockMovementDto: {
+            /**
+             * @description The change of the on-hand quantity: a whole number, not 0; the result stays within 0–999
+             * @example -1
+             */
+            delta: number;
+            /** @description Why. « + »: RESTOCK_RECEIVED « Réassort reçu », COUNT_ERROR « Erreur de comptage ». « − »: SOLD_IN_SHOP « Vendu en boutique », DAMAGED « Abîmé, retiré de la vente », LOST « Perdu », COUNT_ERROR. A reason of the other sign is refused */
+            reason: components["schemas"]["StockReason"];
+            /**
+             * @description « Note », trimmed, 1–200 characters; empty is none; null is refused
+             * @example Vendu au comptoir
+             */
+            note?: string;
+            /**
+             * @description The quantity the seller saw: the change lands only if the stock still holds it (409 STOCK_CHANGED otherwise), so a double tap or a stale screen never moves it twice
+             * @example 1
+             */
+            expectedQuantity: number;
+        };
+        /** @enum {string} */
+        StockMovementType: "OPENING_BALANCE" | "RESTOCK" | "MANUAL_ADJUSTMENT" | "DAMAGE" | "LOSS" | "RESERVATION" | "RESERVATION_RELEASE" | "SALE" | "RETURN" | "CANCELLATION" | "ADMIN_CORRECTION";
+        StockMovementDto: {
+            /** Format: uuid */
+            id: string;
+            type: components["schemas"]["StockMovementType"];
+            /** @enum {string|null} */
+            reason: "RESTOCK_RECEIVED" | "COUNT_ERROR" | "SOLD_IN_SHOP" | "DAMAGED" | "LOST" | null;
+            /** @example -1 */
+            delta: number;
+            /** @example 0 */
+            quantityAfter: number;
+            /** @example Vendu au comptoir */
+            note: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        StockCorrectionDto: {
+            /** Format: uuid */
+            listingId: string;
+            /** @example 0 */
+            quantity: number;
+            movement: components["schemas"]["StockMovementDto"];
         };
         ApplicantDto: {
             /** @example Aïcha Bello */
@@ -4343,7 +4407,7 @@ export interface operations {
                     "application/json": components["schemas"]["SellerListingDto"];
                 };
             };
-            /** @description VALIDATION_FAILED, `details` naming each field: `book.title` and `book.author` required, `book.*` within their bounds, price 100–500 000 whole, quantity 1–99, description ≤ 500 characters, reference ≤ 40, no hidden character, `photoUploadIds` at most 6 distinct uuids; an unknown field (`storeId`, `status`, `editionId`…). ISBN_INVALID: `book.isbn` is no ISBN-10 or ISBN-13. PHOTO_REQUIRED: published without a photo, whatever the condition (story 04-07). PHOTO_NOT_AVAILABLE: a photo unknown, another shop’s, not ready, removed, older than 23 h or on a listing already */
+            /** @description VALIDATION_FAILED, `details` naming each field: `book.title` and `book.author` required, `book.*` within their bounds, price 100–500 000 whole, quantity 1–999, description ≤ 500 characters, reference ≤ 40, no hidden character, `photoUploadIds` at most 6 distinct uuids; an unknown field (`storeId`, `status`, `editionId`…). ISBN_INVALID: `book.isbn` is no ISBN-10 or ISBN-13. PHOTO_REQUIRED: published without a photo, whatever the condition (story 04-07). PHOTO_NOT_AVAILABLE: a photo unknown, another shop’s, not ready, removed, older than 23 h or on a listing already */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -5060,6 +5124,77 @@ export interface operations {
             };
             /** @description IMAGES_NOT_CONFIGURED: photos are not configured on this API */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    StockMovementsController_correct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateStockMovementDto"];
+            };
+        };
+        responses: {
+            /** @description The stock moved: its new quantity and the movement (author, reason, note, quantity after) */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockCorrectionDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED, `details` naming each field: `delta` a whole number, not 0, keeping `expectedQuantity + delta` within 0–999; `reason` one of StockReason fitting the sign of `delta`; `note` 1–200 characters, no hidden character; `expectedQuantity` 0–999; an unknown field. Nothing is written */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description LISTING_NOT_FOUND: unknown, or another shop's copy (its existence is not said) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description STOCK_CHANGED « Le stock de ce livre vient de changer. »: the stock no longer holds `expectedQuantity` (a double tap, a stale screen); nothing is written */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

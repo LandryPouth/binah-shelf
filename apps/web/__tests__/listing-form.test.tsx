@@ -301,14 +301,14 @@ describe("« Ajouter un livre » in one form (story 04-07)", () => {
     expect(lastListing()).toMatchObject({ fromEditionId: other.id, book: { title: "Le Pauvre Christ de Bomba", author: "Mongo Beti", isbn: "9782000000013" } });
   });
 
-  it("the quantity stays within 1–99", async () => {
+  it("the quantity stays within 1–999 (ceiling 999, story 05-01)", async () => {
     api();
     renderWithIntl(<ListingForm shopName="Page 237" />);
     const less = screen.getByRole("button", { name: "Un de moins" });
     expect(less).toBeDisabled();
     const more = screen.getByRole("button", { name: "Un de plus" });
-    for (let i = 0; i < 120; i++) act(() => more.click());
-    expect(screen.getByRole("group", { name: "Quantité" })).toHaveTextContent("99");
+    for (let i = 0; i < 1020; i++) act(() => more.click());
+    expect(screen.getByRole("group", { name: "Quantité" })).toHaveTextContent("999");
     expect(more).toBeDisabled();
   });
 });

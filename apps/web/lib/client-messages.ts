@@ -48,8 +48,11 @@ export const CLIENT_NAMESPACES = {
    * edit mode, with « Mes livres »'s words (states, actions, confirmations, toasts).
    */
   listingForm: ["listingForm", "book", "catalogEditions", "listingPhotos", "search.filters.rayonNames", "myBooks"],
-  /** /seller/books (story 04-06): a refused reference's row, its « Supprimer », confirmation and toasts (D1, review round 1). */
-  myBooks: ["myBooks"],
+  /**
+   * /seller/books (story 04-06): a refused reference's row, its « Supprimer », confirmation and toasts (D1, review round 1);
+   * the stock's − / + and « Corriger un stock » with its reasons, errors and toasts (story 05-01).
+   */
+  myBooks: ["myBooks", "stock"],
   /** /seller/*: the seller bar replaces the reader's; the « confirmez » reminder stays. */
   seller: ["app", "shell", "sellerNav", "states", "accountEmails"],
   /**

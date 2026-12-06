@@ -5,6 +5,7 @@ import { crossedAnotherTransaction } from '../common/errors/crossed-transaction.
 import { ImageHost } from '../common/images/image-host.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { SessionUser } from '../identity/public/index.js';
+import { openingBalance } from '../inventory/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ownApprovedShop, type OwnApprovedShop } from '../shops/public/index.js';
 import { attachablePhotos, photoRequired } from './listing-photos.js';
@@ -89,14 +90,14 @@ export class SellerListingsService {
   private async createCopy(tx: Prisma.TransactionClient, user: SessionUser, dto: CreateListingDto): Promise<SellerListingDto> {
     const shop = await ownApprovedShop(tx, user.id);
     const edition = await resolveBook(tx, shop.id, dto.book, dto.fromEditionId);
-    const { listing, photos } = await this.writeCopy(tx, shop.id, edition, dto);
+    const { listing, photos, quantity } = await this.writeCopy(tx, shop.id, edition, dto, user.id);
     return {
       id: listing.id,
       status: listing.status,
       waitingReview: listing.status === 'PUBLISHED' && edition.waitingReview,
       condition: listing.condition,
       priceXaf: listing.priceXaf,
-      quantity: listing.quantity,
+      quantity,
       description: listing.description,
       sellerRef: listing.sellerRef,
       publishedAt: listing.publishedAt?.toISOString() ?? null,
@@ -109,9 +110,12 @@ export class SellerListingsService {
   /**
    * The copy `copy` of `edition` in the shop `storeId`, inside `tx`, with its photos (story 04-03):
    * the shop's ready uploads in the order given, the first one `photoUrl`; a copy is published
-   * only with one, whatever its condition (`PHOTO_REQUIRED`, story 04-07). Quantity 1 when left out.
+   * only with one, whatever its condition (`PHOTO_REQUIRED`, story 04-07). Its stock (story 05-01): the
+   * copy is written at 0, then `inventory/public` opens it at `copy.quantity` (1 when left out) with
+   * its `OPENING_BALANCE` movement by `actorId`, in the same transaction; `listings` never writes
+   * `Listing.quantity` itself.
    */
-  private async writeCopy(tx: Prisma.TransactionClient, storeId: string, edition: EditionOfWork, copy: ListingCopyDto) {
+  private async writeCopy(tx: Prisma.TransactionClient, storeId: string, edition: EditionOfWork, copy: ListingCopyDto, actorId: string) {
     const photos = await attachablePhotos(tx, this.images, storeId, copy.photoUploadIds ?? []);
     if (copy.publish && photos.length === 0) throw photoRequired();
     const listing = await tx.listing.create({
@@ -121,7 +125,6 @@ export class SellerListingsService {
         editionId: edition.editionId,
         condition: copy.condition,
         priceXaf: copy.priceXaf,
-        quantity: copy.quantity ?? QUANTITY_MIN,
         description: copy.description ?? null,
         sellerRef: copy.sellerRef ?? null,
         status: copy.publish ? 'PUBLISHED' : 'DRAFT',
@@ -129,10 +132,11 @@ export class SellerListingsService {
         photoUrl: photos[0]?.url ?? null,
       },
     });
+    const quantity = await openingBalance(tx, { listingId: listing.id, storeId }, copy.quantity ?? QUANTITY_MIN, actorId);
     if (photos.length)
       await tx.listingPhoto.createMany({
         data: photos.map((photo, position) => ({ listingId: listing.id, uploadId: photo.uploadId, position, url: photo.url })),
       });
-    return { listing, photos };
+    return { listing, photos, quantity };
   }
 }

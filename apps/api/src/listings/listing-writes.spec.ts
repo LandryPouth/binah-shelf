@@ -3,7 +3,8 @@ import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /*
- * Only `listings` writes `Listing` (story 04-02 Decisions, review 1). `Listing.status` defaults
+ * Only `listings` writes `Listing` (story 04-02 Decisions, review 1), and `inventory` its stock
+ * columns (epic 05, amended on 05/12/2026: inventory-writes.spec.ts holds it to those columns). `Listing.status` defaults
  * to PUBLISHED so the fixtures of epic 06 stay public: a writer elsewhere that forgets `status`
  * would publish at once. dependency-cruiser cannot see a Prisma model, so this reads the source:
  * a write through the client (`x.listing.create(…)`, `update`, `upsert`, `delete`, their `Many`)
@@ -12,6 +13,8 @@ import { fileURLToPath } from 'node:url';
  */
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OWNER = `listings${sep}`;
+/** Writes `Listing.quantity` (and later `reservedQuantity`, `lowStockThreshold`) only: inventory-writes.spec.ts. */
+const STOCK_OWNER = `inventory${sep}`;
 const WRITE = /\.listing\s*\.\s*(?:create|createMany|createManyAndReturn|update|updateMany|updateManyAndReturn|upsert|delete|deleteMany)\s*\(|(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+"Listing"/;
 
 function sources(dir: string): string[] {
@@ -23,7 +26,7 @@ function sources(dir: string): string[] {
 }
 
 function listingWritersOutside(files: Array<{ path: string; text: string }>): string[] {
-  return files.filter(({ path, text }) => !path.startsWith(OWNER) && WRITE.test(text)).map(({ path }) => path);
+  return files.filter(({ path, text }) => !path.startsWith(OWNER) && !path.startsWith(STOCK_OWNER) && WRITE.test(text)).map(({ path }) => path);
 }
 
 describe('Listing writes', () => {
@@ -43,5 +46,6 @@ describe('Listing writes', () => {
     expect(at(`catalog${sep}x.ts`, 'tx.listing.findMany({ where })')).toEqual([]);
     expect(at(`catalog${sep}x.ts`, 'JOIN "Listing" l ON l."bookId" = b."id"')).toEqual([]);
     expect(at(`listings${sep}x.ts`, 'await tx.listing.create({ data })')).toEqual([]);
+    expect(at(`inventory${sep}x.ts`, 'tx.$queryRaw`UPDATE "Listing" SET "quantity" = 0`')).toEqual([]);
   });
 });

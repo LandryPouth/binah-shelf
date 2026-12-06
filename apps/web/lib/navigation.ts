@@ -25,6 +25,7 @@ export const routes = {
   sell: "/sell",
   sellOnboarding: "/sell/onboarding",
   seller: "/seller",
+  /** The stock lives on « Mes livres » (story 05-01): this path redirects there (`PERMANENT_REDIRECTS`). */
   sellerStock: "/seller/stock",
   /** « Mes livres » (story 04-06); `new`: « Ajouter un livre » (story 04-02). */
   sellerBooks: "/seller/books",
@@ -34,6 +35,16 @@ export const routes = {
   sellerSettings: "/seller/settings",
   admin: "/admin",
 } as const;
+
+/**
+ * Paths that moved for good, answered 308 by Next before any page (`redirects()` of
+ * next.config.ts): `/seller/stock` is « Mes livres » (story 05-01, decided by the human on
+ * 05/12/2026). The « Livres » tab stays lit on both (`SELLER_TABS`).
+ */
+export const PERMANENT_REDIRECTS = [
+  { source: routes.sellerStock, destination: routes.sellerBooks, permanent: true },
+  { source: `${routes.sellerStock}/:path*`, destination: routes.sellerBooks, permanent: true },
+] as const;
 
 type Rule<K> = { key: K; exact?: string[]; prefixes?: string[] };
 

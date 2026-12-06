@@ -26,7 +26,7 @@ const stepClass = cn(
 /**
  * Section 02 « Votre exemplaire » (boards Vendeur-ajout, Vendeur-ajout-mobile; order of story
  * 04-07): the price in whole francs with the other shops' range under it (`PriceHint`, story
- * 04-06, for the work of the suggestion tapped), the opening quantity (− 1 +, 1 to 99), the
+ * 04-06, for the work of the suggestion tapped), the opening quantity (− 1 +, 1 to 999), the
  * condition (five chips), « Votre description (facultatif) » for every condition with its count,
  * and « Votre référence ». In the edit view (`quantityLocked`, story 04-06) the quantity is only
  * read: epic 05 corrects stock.
