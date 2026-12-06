@@ -1,0 +1,78 @@
+{
+  "generatedAt": "2026-12-06T17:22:27.591Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-04-11-storefront-changes-live",
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "provenance": {
+    "capturedAt": "2026-12-06T17:22:27.592Z",
+    "git": {
+      "commit": "89e2929988ac3b716c1d557d1340f8542ae5007c",
+      "shortCommit": "89e2929",
+      "branch": "story-04-11-storefront-changes-live",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "b023fdc26cf8c14967622d7da587cbe7a5e8e102"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-04-catalogue/story-04-11-storefront-changes-live",
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "1d5f974ab9f4ffd56deb58f5cd9e984b8c55d166",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "role",
+      "admin",
+      "migration",
+      "database"
+    ],
+    "matchedPaths": [
+      "apps/api/prisma/migrations/20261205140000_storefront_changes_live/migration.sql",
+      "apps/api/prisma/rollbacks/20261205140000_storefront_changes_live.down.sql",
+      "apps/api/prisma/schema.prisma",
+      "apps/api/test/migrations/storefront-changes-live.e2e-spec.ts"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/prisma/migrations/20261205140000_storefront_changes_live/migration.sql, apps/api/prisma/rollbacks/20261205140000_storefront_changes_live.down.sql, apps/api/prisma/schema.prisma, …."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "- Revert the merge, then on the database: `psql \"$DATABASE_URL\" -v ON_ERROR_STOP=1 -1 -f apps/api/prisma/rollbacks/20261205140000_storefront_changes_live.down.sql` (empty `StoreChangeRequest`, its enum, indexes, CHECKs and foreign keys back; migration row deleted). Lossy: the pending requests the migration applied stay applied (their journal lines say `appliedBy: migration`), the refused, cancelled and approved requests are gone. No production database before epic 12.\n- No config or feature flag. Files: `apps/api/src/{shops,seller,admin}`, `apps/api/prisma/{schema.prisma,migrations,rollbacks}`, `apps/web/{components/storefront,components/admin,lib,app/(admin),app/(seller),messages/fr.json}`, `packages/openapi-client`, `packages/shared/src/shops.ts` (comment).",
+  "remainingRisks": []
+}
