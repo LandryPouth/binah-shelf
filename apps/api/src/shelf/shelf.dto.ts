@@ -16,8 +16,3 @@ export class ShelfDto {
   items: ListingCopyDto[];
 }
 
-/** Whether the reader keeps one copy: the first state of its page's heart (no flash). */
-export class KeptDto {
-  @ApiProperty({ description: 'This copy is on the reader\'s shelf' })
-  kept: boolean;
-}

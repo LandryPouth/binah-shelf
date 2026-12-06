@@ -1197,64 +1197,6 @@
       }
     },
     "/v1/shelf/{listingId}": {
-      "get": {
-        "operationId": "ShelfController_kept",
-        "parameters": [
-          {
-            "name": "listingId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/KeptDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "VALIDATION_FAILED: a field was sent (the reader comes from the session)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "UNAUTHENTICATED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "LISTING_NOT_FOUND: not a listing id",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "shelf"
-        ]
-      },
       "put": {
         "operationId": "ShelfController_keep",
         "parameters": [
@@ -6097,18 +6039,6 @@
         },
         "required": [
           "items"
-        ]
-      },
-      "KeptDto": {
-        "type": "object",
-        "properties": {
-          "kept": {
-            "type": "boolean",
-            "description": "This copy is on the reader's shelf"
-          }
-        },
-        "required": [
-          "kept"
         ]
       },
       "NoFieldsDto": {

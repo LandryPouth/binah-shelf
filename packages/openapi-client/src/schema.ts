@@ -423,7 +423,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["ShelfController_kept"];
+        get?: never;
         put: operations["ShelfController_keep"];
         post?: never;
         delete: operations["ShelfController_remove"];
@@ -1582,10 +1582,6 @@ export interface components {
         ShelfDto: {
             /** @description The reader's kept copies, newest first; a sold-out one stays, `inStock: false`, and so does one of a shop no longer approved (`inStock: false`, `store: null`) */
             items: components["schemas"]["ListingCopyDto"][];
-        };
-        KeptDto: {
-            /** @description This copy is on the reader's shelf */
-            kept: boolean;
         };
         NoFieldsDto: Record<string, never>;
         VerifiedPhoneDto: {
@@ -3654,54 +3650,6 @@ export interface operations {
             };
             /** @description UNAUTHENTICATED */
             401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-        };
-    };
-    ShelfController_kept: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                listingId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KeptDto"];
-                };
-            };
-            /** @description VALIDATION_FAILED: a field was sent (the reader comes from the session) */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description UNAUTHENTICATED */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description LISTING_NOT_FOUND: not a listing id */
-            404: {
                 headers: {
                     [name: string]: unknown;
                 };

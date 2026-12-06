@@ -9,12 +9,10 @@ import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { ConditionTag } from "./copy-details";
 import { CopyPhotoList, CopyStand } from "./copy-photos";
 
-/** A description longer than this, or of more than three lines, is clamped on the row with « Lire la suite ». */
-const LONG_DESCRIPTION = 160;
 const ACTION = "h-12 px-5.5 text-[15px] no-underline";
 
 export type OfferRowProps = {
@@ -32,7 +30,25 @@ export type OfferRowProps = {
   heart: ReactNode;
   /** The address's `?listing=` names this offer: the row is marked and scrolled to. */
   marked: boolean;
+  /** Quantity 1 and no other offer of this shop on the page: « Dernier exemplaire ». */
+  lastCopy: boolean;
 };
+
+/** Whether `element`'s clamped text runs past its lines, measured again when its width changes. */
+function useOverflows(element: RefObject<HTMLElement | null>, active: boolean): boolean {
+  const [overflows, setOverflows] = useState(false);
+  useEffect(() => {
+    const node = element.current;
+    if (!node || !active) return;
+    const measure = () => setOverflows(node.scrollHeight > node.clientHeight + 1);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [element, active]);
+  return overflows;
+}
 
 /**
  * One row of « Où l'acheter » (story 04-09, boards Livre and Livre-mobile): a line, never a card.
@@ -42,18 +58,21 @@ export type OfferRowProps = {
  * edition — a drawer on a phone, a window on a computer, where the row already shows the same
  * content and « Ce que veut dire » opens the condition's explanation alone.
  */
-export function OfferRow({ offer, title, author, where, shopHref, edition, heart, marked }: OfferRowProps) {
+export function OfferRow({ offer, title, author, where, shopHref, edition, heart, marked, lastCopy }: OfferRowProps) {
   const t = useTranslations("book");
   const [open, setOpen] = useState<null | { photo: number }>(null);
   const [meaning, setMeaning] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const row = useRef<HTMLLIElement>(null);
+  const description = useRef<HTMLParagraphElement>(null);
+  // Measured while clamped; once opened, « Réduire » stays.
+  const clamped = useOverflows(description, !expanded);
   const shop = offer.store.name;
   const condition = t(`conditions.${offer.condition}`);
   const alt = t("photoAlt", { shop });
   const main = offer.photos[0];
-  const long = (offer.description?.length ?? 0) > LONG_DESCRIPTION || (offer.description?.split("\n").length ?? 0) > 3;
-  const last = offer.quantity === 1;
+  const last = lastCopy;
+  const priced = { condition, price: formatXaf(offer.priceXaf) };
 
   useEffect(() => {
     // The offer a shared link, the shelf or a shop page pointed to: brought into view once.
@@ -66,6 +85,7 @@ export function OfferRow({ offer, title, author, where, shopHref, edition, heart
       id={`offre-${offer.listingId}`}
       data-slot="offer"
       data-marked={marked || undefined}
+      aria-current={marked ? "true" : undefined}
       className={cn(
         "grid scroll-mt-24 grid-cols-[68px_minmax(0,1fr)_auto] gap-3 border-b border-line py-4",
         "desktop:grid-cols-[104px_minmax(0,1fr)_168px] desktop:gap-5.5 desktop:px-1 desktop:py-5",
@@ -75,7 +95,7 @@ export function OfferRow({ offer, title, author, where, shopHref, edition, heart
       <button
         type="button"
         onClick={() => setOpen({ photo: 0 })}
-        aria-label={main ? t("offers.seePhotos", { shop }) : t("offers.copyOf", { shop })}
+        aria-label={main ? t("offers.seePhotos", { shop, ...priced }) : t("offers.copyOf", { shop, ...priced })}
         className={cn("block self-start rounded-tile desktop:cursor-zoom-in", focusRing)}
       >
         <span className="flex aspect-[3/4] items-center justify-center overflow-hidden rounded-tile bg-mist">
@@ -110,24 +130,35 @@ export function OfferRow({ offer, title, author, where, shopHref, edition, heart
         {offer.description ? (
           <>
             <p
+              ref={description}
               data-slot="offer-description"
               className={cn(
                 "mt-2 max-w-[560px] text-[13.5px] whitespace-pre-line text-ink-2 [overflow-wrap:anywhere] desktop:mt-2.5 desktop:text-[14.5px]",
-                "line-clamp-2",
-                expanded ? "desktop:line-clamp-none" : "desktop:line-clamp-3",
+                expanded ? "line-clamp-3 desktop:line-clamp-none" : "line-clamp-3",
               )}
             >
               {offer.description}
             </p>
-            {long ? (
-              <button
-                type="button"
-                aria-expanded={expanded}
-                onClick={() => setExpanded(!expanded)}
-                className={cn("mt-1 hidden cursor-pointer text-[13px] font-medium text-accent-strong underline decoration-accent-strong/35 underline-offset-3 desktop:inline", focusRing)}
-              >
-                {expanded ? t("offers.readLess") : t("offers.readMore")}
-              </button>
+            {clamped || expanded ? (
+              <>
+                {/* The phone opens the copy's drawer, where the whole text is; the computer opens it in place. */}
+                <button
+                  type="button"
+                  onClick={() => setOpen({ photo: 0 })}
+                  className={cn("mt-0.5 inline-flex min-h-11 cursor-pointer items-center text-[13px] font-medium text-accent-strong desktop:hidden", focusRing)}
+                >
+                  {t("offers.readMore")}
+                  <span className="sr-only"> {t("offers.copyOf", { shop, ...priced })}</span>
+                </button>
+                <button
+                  type="button"
+                  aria-expanded={expanded}
+                  onClick={() => setExpanded(!expanded)}
+                  className={cn("mt-1 hidden cursor-pointer text-[13px] font-medium text-accent-strong underline decoration-accent-strong/35 underline-offset-3 desktop:inline", focusRing)}
+                >
+                  {expanded ? t("offers.readLess") : t("offers.readMore")}
+                </button>
+              </>
             ) : null}
           </>
         ) : null}
@@ -135,7 +166,7 @@ export function OfferRow({ offer, title, author, where, shopHref, edition, heart
           <div className="mt-3 hidden items-center gap-1.5 desktop:flex">
             {offer.photos.map((photo, index) => (
               <button
-                key={photo}
+                key={`${index}-${photo}`}
                 type="button"
                 onClick={() => setOpen({ photo: index })}
                 aria-label={t("copyPhotos.show", { n: index + 1, total: offer.photos.length })}
@@ -155,7 +186,7 @@ export function OfferRow({ offer, title, author, where, shopHref, edition, heart
           className={cn("-mb-3 inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-[13.5px] font-medium text-accent-strong desktop:hidden", focusRing)}
         >
           {t("offers.copy")}
-          <span className="sr-only"> {t("offers.copyOf", { shop })}</span>
+          <span className="sr-only"> {t("offers.copyOf", { shop, ...priced })}</span>
           <span className="font-normal text-muted">· {offer.photos.length ? t("offers.photos", { count: offer.photos.length }) : t("offers.noPhoto")}</span>
         </button>
       </div>

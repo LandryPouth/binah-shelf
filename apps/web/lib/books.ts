@@ -16,7 +16,8 @@ export async function getBookPage(slug: string, client: ApiClient = api): Promis
 
 /** The offer an address marks (`?listing=<id>`, story 04-09): its id when it is one of `offers`, else null (sold out, withdrawn, another book's, malformed). */
 export function markedOffer(listing: string | string[] | undefined, offers: { listingId: string }[]): string | null {
-  const id = Array.isArray(listing) ? listing[0] : listing;
+  // Ids as Postgres writes them (lower case): an upper-case link marks the same offer.
+  const id = (Array.isArray(listing) ? listing[0] : listing)?.toLowerCase();
   return id !== undefined && offers.some((offer) => offer.listingId === id) ? id : null;
 }
 

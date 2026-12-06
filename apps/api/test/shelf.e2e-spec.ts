@@ -87,13 +87,16 @@ describe('/v1/shelf (story 06-06): a reader keeps copies aside, their own only',
     await app.close();
   });
 
+  it('the page no longer asks one copy: GET /v1/shelf/{listingId} is gone (story 04-09, one shelf read)', async () => {
+    const reader = await signedIn('gone');
+    await http().get(`/v1/shelf/${inStock}`).set('Cookie', reader.cookie).expect(404);
+  });
+
   it('keep is idempotent and listed once: 201 then 200, one row, with its shop, price and inStock', async () => {
     const reader = await signedIn('idem');
     await http().put(`/v1/shelf/${inStock}`).set('Cookie', reader.cookie).expect(201);
     await http().put(`/v1/shelf/${inStock}`).set('Cookie', reader.cookie).expect(200);
     expect(await prisma.shelfItem.count({ where: { userId: reader.id } })).toBe(1);
-    expect((await http().get(`/v1/shelf/${inStock}`).set('Cookie', reader.cookie).expect(200)).body).toEqual({ kept: true });
-    expect((await http().get(`/v1/shelf/${soldOut}`).set('Cookie', reader.cookie).expect(200)).body).toEqual({ kept: false });
 
     const res = await http().get('/v1/shelf').set('Cookie', reader.cookie).expect(200);
     expect(res.body).toEqual({
@@ -139,7 +142,6 @@ describe('/v1/shelf (story 06-06): a reader keeps copies aside, their own only',
 
     const seen = await http().get('/v1/shelf').set('Cookie', b.cookie).expect(200);
     expect(seen.body).toEqual({ items: [] });
-    expect((await http().get(`/v1/shelf/${inStock}`).set('Cookie', b.cookie).expect(200)).body).toEqual({ kept: false });
     await http().delete(`/v1/shelf/${inStock}`).set('Cookie', b.cookie).expect(204);
 
     const kept = await prisma.shelfItem.findMany({ where: { listingId: inStock, userId: { in: [a.id, b.id] } } });
@@ -151,7 +153,6 @@ describe('/v1/shelf (story 06-06): a reader keeps copies aside, their own only',
   it('401 without session, userId field refused', async () => {
     for (const call of [
       http().get('/v1/shelf'),
-      http().get(`/v1/shelf/${inStock}`),
       http().put(`/v1/shelf/${inStock}`),
       http().delete(`/v1/shelf/${inStock}`),
     ]) {
@@ -164,7 +165,6 @@ describe('/v1/shelf (story 06-06): a reader keeps copies aside, their own only',
     await http().put(`/v1/shelf/${inStock}`).set('Cookie', a.cookie).expect(201);
     const refused = [
       http().get(`/v1/shelf?userId=${a.id}`).set('Cookie', b.cookie),
-      http().get(`/v1/shelf/${inStock}?userId=${a.id}`).set('Cookie', b.cookie),
       http().put(`/v1/shelf/${soldOut}?userId=${a.id}`).set('Cookie', b.cookie),
       http().put(`/v1/shelf/${soldOut}`).set('Cookie', b.cookie).send({ userId: a.id }),
       http().delete(`/v1/shelf/${inStock}`).set('Cookie', b.cookie).send({ userId: a.id }),
@@ -186,7 +186,7 @@ describe('/v1/shelf (story 06-06): a reader keeps copies aside, their own only',
       expect(res.body.error.code).toBe('LISTING_NOT_FOUND');
     }
     // The same pipe on every route: not a listing id, not a listing.
-    for (const call of [http().get('/v1/shelf/not-a-uuid'), http().delete('/v1/shelf/not-a-uuid')]) {
+    for (const call of [http().delete('/v1/shelf/not-a-uuid')]) {
       const res = await call.set('Cookie', reader.cookie).expect(404);
       expect(res.body.error.code).toBe('LISTING_NOT_FOUND');
     }
@@ -300,7 +300,7 @@ describe('/v1/shelf (story 06-06): a reader keeps copies aside, their own only',
     const upper = inStock.toUpperCase();
     await http().put(`/v1/shelf/${upper}`).set('Cookie', reader.cookie).expect(201);
     await http().put(`/v1/shelf/${inStock}`).set('Cookie', reader.cookie).expect(200);
-    expect((await http().get(`/v1/shelf/${upper}`).set('Cookie', reader.cookie).expect(200)).body).toEqual({ kept: true });
+    expect((await http().get('/v1/shelf').set('Cookie', reader.cookie).expect(200)).body.items.map((i: { listingId: string }) => i.listingId)).toEqual([inStock]);
     await http().delete(`/v1/shelf/${upper}`).set('Cookie', reader.cookie).expect(204);
     expect(await prisma.shelfItem.count({ where: { userId: reader.id } })).toBe(0);
   });

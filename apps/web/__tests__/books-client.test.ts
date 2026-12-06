@@ -70,6 +70,11 @@ describe("markedOffer", () => {
     expect(markedOffer(["a", "b"], offers)).toBe("a");
   });
 
+  it("an upper-case id is the same offer (ids are lower case)", () => {
+    const id = "8b0c7d7e-1c1f-4f63-9a43-1f0f3a4b5c6d";
+    expect(markedOffer(id.toUpperCase(), [{ listingId: id }])).toBe(id);
+  });
+
   it("a sold-out, withdrawn or another book's copy, or none: nothing marked", () => {
     expect(markedOffer("gone", offers)).toBeNull();
     expect(markedOffer(undefined, offers)).toBeNull();

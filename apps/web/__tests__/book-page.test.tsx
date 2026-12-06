@@ -2,7 +2,7 @@ import type { BookPage as BookPageData } from "@binah/openapi-client";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from "vitest";
 import messages from "../messages/fr.json";
 
 const getBookPage = vi.fn();
@@ -162,22 +162,62 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
     expect(screen.queryByText(/Si celui-ci part|D'autres boutiques l'ont|Cet exemplaire est épuisé|Vendu par/)).toBeNull();
   });
 
+  it("« Dernier exemplaire »: quantity 1 and no other offer of that shop on the page", async () => {
+    const second = offer(4, "Feuillets", 5200, { quantity: 1, store: FEUILLETS.store });
+    const lone = offer(5, "Kiosque", 6000, { quantity: 1 });
+    await renderPage({ ...book, offers: [FEUILLETS, second, lone] });
+    const [first, other, third] = rows();
+    // Feuillets has two copies here, one each: neither is its last.
+    expect(within(first!).queryAllByText("Dernier exemplaire")).toEqual([]);
+    expect(within(other!).queryAllByText("Dernier exemplaire")).toEqual([]);
+    expect(within(first!).getAllByText("1 en stock").length).toBeGreaterThan(0);
+    expect(within(third!).getAllByText("Dernier exemplaire").length).toBeGreaterThan(0);
+  });
+
   it("the shop's description is text, its line breaks kept, never HTML", async () => {
     await renderPage({ ...book, offers: [{ ...FEUILLETS, description: "<b>Gras</b> et <img src=x onerror=alert(1)>\nSeconde ligne" }] });
     const description = rows()[0]!.querySelector<HTMLElement>("[data-slot=offer-description]")!;
     expect(description.textContent).toBe("<b>Gras</b> et <img src=x onerror=alert(1)>\nSeconde ligne");
     expect(description.querySelector("b, img")).toBeNull();
-    expect(description).toHaveClass("whitespace-pre-line", "line-clamp-2");
+    expect(description).toHaveClass("whitespace-pre-line", "line-clamp-3");
   });
 
-  it("a long description opens on « Lire la suite » (computer)", async () => {
-    const long = "Exemplaire neuf, reçu de l'éditeur et vendu sous film. ".repeat(5);
-    await renderPage({ ...book, offers: [{ ...PAGE, description: long }] });
-    const more = screen.getByRole("button", { name: "Lire la suite" });
-    expect(more).toHaveAttribute("aria-expanded", "false");
-    await userEvent.click(more);
-    expect(screen.getByRole("button", { name: "Réduire" })).toHaveAttribute("aria-expanded", "true");
-    expect(rows()[0]!.querySelector("[data-slot=offer-description]")).toHaveClass("desktop:line-clamp-none");
+  describe("a description clamped to three lines", () => {
+    /** The description's paragraph is `lines` tall for a three-line box (jsdom does no layout). */
+    let spies: MockInstance[] = [];
+    function measured(lines: number) {
+      spies = [
+        vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(function (this: HTMLElement) {
+          return this.dataset.slot === "offer-description" ? lines * 20 : 0;
+        }),
+        vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(function (this: HTMLElement) {
+          return this.dataset.slot === "offer-description" ? 60 : 0;
+        }),
+      ];
+    }
+    afterEach(() => spies.forEach((spy) => spy.mockRestore()));
+
+    it("that fits: no « Lire la suite », whatever its length", async () => {
+      measured(3);
+      await renderPage({ ...book, offers: [{ ...PAGE, description: "Exemplaire neuf. ".repeat(20) }] });
+      expect(rows()[0]!.querySelector("[data-slot=offer-description]")).toHaveClass("line-clamp-3");
+      expect(screen.queryByRole("button", { name: /Lire la suite/ })).toBeNull();
+    });
+
+    it("that runs over: the computer opens it in place, the phone opens the copy's drawer", async () => {
+      measured(5);
+      await renderPage({ ...book, offers: [{ ...PAGE, description: "Court." }] });
+      const [phone, computer] = within(rows()[0]!).getAllByRole("button", { name: /^Lire la suite/ });
+      expect(phone).toHaveClass("desktop:hidden");
+      expect(computer).toHaveClass("hidden", "desktop:inline");
+      expect(computer).toHaveAttribute("aria-expanded", "false");
+      await userEvent.click(computer!);
+      expect(screen.getByRole("button", { name: "Réduire" })).toHaveAttribute("aria-expanded", "true");
+      expect(rows()[0]!.querySelector("[data-slot=offer-description]")).toHaveClass("desktop:line-clamp-none");
+      await userEvent.click(phone!);
+      const drawer = await screen.findByRole("dialog", { name: "L’exemplaire" });
+      expect(within(drawer).getByText("Court.")).toBeInTheDocument();
+    });
   });
 
   it("no offer shows the empty state", async () => {
@@ -187,7 +227,7 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
     expect(rows()).toEqual([]);
     expect(document.querySelector("[data-slot=offers-count]")).toBeNull();
     expect(document.querySelector("[data-slot=glass-bar]")).toBeNull();
-    expect(screen.queryAllByRole("button", { name: /mon étagère/ })).toEqual([]);
+    expect(screen.queryAllByRole("button", { name: /^Garder/ })).toEqual([]);
     expect(getSessionUser).not.toHaveBeenCalled();
   });
 
@@ -199,8 +239,16 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
       expect(marked[0]).toHaveAttribute("id", `offre-${ESSOS.listingId}`);
       expect(within(marked[0]!).getByText("Celui que vous avez ouvert")).toBeInTheDocument();
       expect(marked[0]).toHaveClass("bg-accent-soft", "border-l-accent");
+      expect(marked[0]).toHaveAttribute("aria-current", "true");
+      expect(rows().filter((row) => row.hasAttribute("aria-current"))).toHaveLength(1);
       expect(scrollIntoView).toHaveBeenCalledOnce();
       expect(redirect).not.toHaveBeenCalled();
+    });
+
+    it("an upper-case id in the address marks the same offer", async () => {
+      const lettered = { ...ESSOS, listingId: "8b0c7d7e-1c1f-4f63-9a43-1f0f3a4b5c6d" };
+      await renderPage({ ...book, offers: [FEUILLETS, lettered, PAGE] }, lettered.listingId.toUpperCase());
+      expect(rows().filter((row) => row.hasAttribute("data-marked")).map((row) => row.id)).toEqual([`offre-${lettered.listingId}`]);
     });
 
     it("a withdrawn, sold-out or another book's copy: the book as usual, nothing marked, the address kept", async () => {
@@ -209,6 +257,7 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
         expect(rows()).toHaveLength(3);
         expect(rows().some((row) => row.hasAttribute("data-marked"))).toBe(false);
         expect(screen.queryByText("Celui que vous avez ouvert")).toBeNull();
+        expect(rows().some((row) => row.hasAttribute("aria-current"))).toBe(false);
         view.unmount();
       }
       expect(scrollIntoView).not.toHaveBeenCalled();
@@ -219,7 +268,7 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
   it("an offer's drawer: its photos, condition, explanation, description and edition", async () => {
     const edition = { publisher: "J’ai lu", format: "POCHE" as const, publishedYear: 2022 };
     await renderPage({ ...book, offers: [{ ...FEUILLETS, edition }, ESSOS], publisher: null, publishedYear: null, format: null, pages: null, isbn: null });
-    await userEvent.click(within(rows()[0]!).getByRole("button", { name: /^L’exemplaire\s*L’exemplaire de Feuillets/ }));
+    await userEvent.click(within(rows()[0]!).getByRole("button", { name: /^L’exemplaire\s*L’exemplaire de Feuillets, Bon état/ }));
     const drawer = await screen.findByRole("dialog", { name: "L’exemplaire" });
     expect(drawer).toHaveAttribute("data-overlay-mode", "drawer");
     expect(within(drawer).getByText("Feuillets · Akwa, Douala")).toBeInTheDocument();
@@ -364,12 +413,26 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
 
   describe("one heart per offer (story 06-06)", () => {
     const READER = { id: "u1", name: "Aïcha Ngono", email: "aicha@example.com", roles: ["READER"] };
-    const hearts = () => screen.getAllByRole("button", { name: /mon étagère/ });
+    const hearts = () => screen.getAllByRole("button", { name: /^Garder l’exemplaire de/ });
 
     it("one heart per offer", async () => {
       await renderPage(book);
       expect(hearts()).toHaveLength(3);
-      rows().forEach((row) => expect(within(row).getAllByRole("button", { name: /mon étagère/ })).toHaveLength(1));
+      rows().forEach((row) => expect(within(row).getAllByRole("button", { name: /^Garder l’exemplaire de/ })).toHaveLength(1));
+    });
+
+    it("each heart and photo is named after its offer, so two offers of one shop differ", async () => {
+      const second = offer(4, "Feuillets", 5200, { condition: "LIKE_NEW", store: FEUILLETS.store });
+      await renderPage({ ...book, offers: [FEUILLETS, second, PAGE] });
+      // The price's spaces are the formatter's no-break ones: compared as plain spaces.
+      const plain = (name: string | null) => name?.replace(/\s/g, " ");
+      expect(hearts().map((heart) => plain(heart.getAttribute("aria-label")))).toEqual([
+        "Garder l’exemplaire de Feuillets, Bon état, 3 800 F",
+        "Garder l’exemplaire de Feuillets, Comme neuf, 5 200 F",
+        "Garder l’exemplaire de Page 237, Neuf, 7 500 F",
+      ]);
+      expect(within(rows()[0]!).getByRole("button", { name: /^Voir les photos de Feuillets, Bon état, 3\s800\sF$/ })).toBeInTheDocument();
+      expect(within(rows()[1]!).getByRole("button", { name: /^L’exemplaire de Feuillets, Comme neuf, 5\s200\sF$/ })).toBeInTheDocument();
     });
 
     it("signed out: off, nothing asked of the shelf, a tap opens the sign-in back to this page", async () => {
@@ -400,6 +463,50 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
       fireEvent.click(hearts()[0]!);
       await waitFor(() => expect(toast.error).toHaveBeenCalledWith(messages.shelf.errors.failed));
       expect(hearts()[0]).toHaveAttribute("aria-pressed", "false");
+    });
+
+    it("two quick taps: one request at a time, the last tap is what the server ends with", async () => {
+      getSessionUser.mockResolvedValue(READER);
+      let answerPut!: (res: Response) => void;
+      fetchMock.mockImplementationOnce(() => new Promise<Response>((resolve) => (answerPut = resolve)));
+      fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+      await renderPage(book);
+
+      fireEvent.click(hearts()[0]!);
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+      expect(fetchMock.mock.calls[0]![1]).toMatchObject({ method: "PUT" });
+      // Un-kept while the PUT is still on its way: no DELETE racing it.
+      fireEvent.click(hearts()[0]!);
+      expect(hearts()[0]).toHaveAttribute("aria-pressed", "false");
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+
+      // The PUT lands, then the DELETE goes: the server ends with the last tap.
+      answerPut(new Response(null, { status: 201 }));
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+      expect(fetchMock.mock.calls[1]![1]).toMatchObject({ method: "DELETE" });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(hearts()[0]).toHaveAttribute("aria-pressed", "false");
+      expect(toast.error).not.toHaveBeenCalled();
+    });
+
+    it("three quick taps back to on: the PUT in flight is enough, nothing more is sent", async () => {
+      getSessionUser.mockResolvedValue(READER);
+      let answerPut!: (res: Response) => void;
+      fetchMock.mockImplementationOnce(() => new Promise<Response>((resolve) => (answerPut = resolve)));
+      await renderPage(book);
+
+      fireEvent.click(hearts()[0]!);
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+      fireEvent.click(hearts()[0]!);
+      fireEvent.click(hearts()[0]!);
+      expect(hearts()[0]).toHaveAttribute("aria-pressed", "true");
+
+      answerPut(new Response(null, { status: 201 }));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(hearts()[0]).toHaveAttribute("aria-pressed", "true");
     });
   });
 });

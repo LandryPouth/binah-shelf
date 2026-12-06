@@ -163,6 +163,9 @@ function OffersCount({ book, className }: { book: BookPageData; className?: stri
 function Offers({ book, marked, hearts }: { book: BookPageData; marked: string | null; hearts: Hearts }) {
   const t = useTranslations("book");
   const tFilters = useTranslations("search.filters");
+  // « Dernier exemplaire » keeps its per-shop meaning: the shop's one copy of this book on the page.
+  const perShop = new Map<string, number>();
+  for (const offer of book.offers) perShop.set(offer.store.slug, (perShop.get(offer.store.slug) ?? 0) + 1);
   return (
     <section id={OFFERS_ID} aria-labelledby="h-offres" className="mt-8 scroll-mt-20 desktop:mt-11">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
@@ -185,10 +188,16 @@ function Offers({ book, marked, hearts }: { book: BookPageData; marked: string |
                 edition={offer.edition ? <EditionLabel edition={offer.edition} /> : null}
                 heart={
                   <ClientMessages segment="keepHeart">
-                    <KeepHeart listingId={offer.listingId} initialKept={hearts.kept.has(offer.listingId)} userId={hearts.userId} />
+                    <KeepHeart
+                      listingId={offer.listingId}
+                      initialKept={hearts.kept.has(offer.listingId)}
+                      userId={hearts.userId}
+                      label={t("offers.keep", { shop: offer.store.name, condition: t(`conditions.${offer.condition}`), price: formatXaf(offer.priceXaf) })}
+                    />
                   </ClientMessages>
                 }
                 marked={offer.listingId === marked}
+                lastCopy={offer.quantity === 1 && perShop.get(offer.store.slug) === 1}
               />
             ))}
           </ol>

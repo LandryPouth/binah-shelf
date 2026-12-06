@@ -30,9 +30,9 @@
       "marked": "Celui que vous avez ouvert",
       "photos": "{count, plural, one {# photo} other {# photos}}",
       "noPhoto": "sans photo",
-      "seePhotos": "Voir les photos de {shop}",
+      "seePhotos": "Voir les photos de {shop}, {condition}, {price}",
       "copy": "L’exemplaire",
-      "copyOf": "L’exemplaire de {shop}",
+      "copyOf": "L’exemplaire de {shop}, {condition}, {price}",
       "readMore": "Lire la suite",
       "readLess": "Réduire",
       "meaning": "Ce que veut dire « {condition} » :",
@@ -41,7 +41,8 @@
       "seeShop": "Voir la boutique",
       "photosNote": "Chaque boutique publie ses propres photos : pour un livre d'occasion, elles montrent l'exemplaire que vous recevrez.",
       "seeOffers": "Voir les offres",
-      "seeOffer": "Voir l’offre"
+      "seeOffer": "Voir l’offre",
+      "keep": "Garder l’exemplaire de {shop}, {condition}, {price}"
     },
     "noneLeft": {
       "title": "Plus aucune boutique ne l'a pour l'instant.",
