@@ -16,18 +16,16 @@ import { fetchWithSession } from "./session-client";
  * shown only when they hold a copy. Epic 05 (story 05-04) puts « Stock bas », « Épuisés »,
  * « Réservés » after « Tout ». The key is the URL's `?filtre=`.
  */
-export const BOOK_FILTERS = ["tout", "occasion", "brouillons", "en-attente", "retires", "refusees"] as const;
+export const BOOK_FILTERS = ["tout", "occasion", "brouillons", "retires"] as const;
 export type BookFilter = (typeof BOOK_FILTERS)[number];
-/** Chips shown only when their count is above zero. */
-const SHOWN_WHEN_ANY: readonly BookFilter[] = ["en-attente", "retires", "refusees"];
+/** Chips shown only when their count is above zero. No book sheet is reviewed (story 04-08): no « En attente », no « Fiches refusées ». */
+const SHOWN_WHEN_ANY: readonly BookFilter[] = ["retires"];
 
 const KEEPS: Record<BookFilter, (copy: Pick<MyListing, "state" | "condition">) => boolean> = {
   tout: () => true,
   occasion: (copy) => copy.condition !== "NEW",
   brouillons: (copy) => copy.state === "DRAFT",
-  "en-attente": (copy) => copy.state === "WAITING_REVIEW",
   retires: (copy) => copy.state === "WITHDRAWN",
-  refusees: (copy) => copy.state === "REFUSED",
 };
 
 /** The URL's `?filtre=`, « Tout » when missing or unknown. */
@@ -50,14 +48,13 @@ export const filterHref = (base: string, filter: BookFilter) => (filter === "tou
 
 /** What the edit view may do with a copy in each state. */
 export function actionsOf(copy: Pick<MyListing, "state" | "status" | "deletable">) {
-  const published = copy.state === "ONLINE" || copy.state === "SOLD_OUT" || copy.state === "WAITING_REVIEW";
-  const withdrawn = copy.status === "WITHDRAWN";
+  const published = copy.state === "ONLINE" || copy.state === "SOLD_OUT";
   return {
     withdraw: published,
-    /** « Publier sur ma vitrine » a draft, « Remettre en ligne » a withdrawn copy (once it has a book again, if refused). */
-    publish: copy.state === "DRAFT" || copy.state === "WITHDRAWN" || copy.state === "REFUSED" ? (withdrawn ? ("republish" as const) : ("publish" as const)) : null,
-    /** « Supprimer le brouillon », or « Supprimer ce livre » for a refused reference's copy (D1, 05/12). */
-    remove: copy.deletable ? (copy.state === "REFUSED" ? ("removeRefused" as const) : ("remove" as const)) : null,
+    /** « Publier sur ma vitrine » a draft, « Remettre en ligne » a withdrawn copy. */
+    publish: copy.state === "DRAFT" ? ("publish" as const) : copy.state === "WITHDRAWN" ? ("republish" as const) : null,
+    /** « Supprimer le brouillon »: a draft never published. */
+    remove: copy.deletable ? ("remove" as const) : null,
   };
 }
 
@@ -83,7 +80,7 @@ export const valuesOf = (copy: MyListing): CopyValues => ({
   sellerRef: copy.sellerRef ?? "",
 });
 
-export type EditFailure = "notApproved" | "gone" | "refused" | "notDeletable" | "conflict" | "rateLimited" | "failed";
+export type EditFailure = "notApproved" | "gone" | "notDeletable" | "conflict" | "rateLimited" | "failed";
 export type EditOutcome =
   | { ok: true; listing: MyListing | null }
   | ({ ok: false; signedOut?: true; form?: EditFailure } & Partial<BookRefusal> & { fields: CopyErrors });
@@ -105,12 +102,9 @@ async function call(path: string, init: RequestInit, send: typeof fetch): Promis
   switch (error?.code) {
     case "LISTING_NOT_FOUND":
       return { ok: false, fields: {}, form: "gone" };
-    // The copy's book was refused by the desk (a reference proposed before story 04-07): correct « Le livre », then publish.
-    case "REFERENCE_REFUSED":
-      return { ok: false, fields: {}, form: "refused" };
     case "LISTING_NOT_DELETABLE":
       return { ok: false, fields: {}, form: "notDeletable" };
-    // The copy changed meanwhile, or the desk decided its pending reference while the edit ran (REFERENCE_DECIDED): the page is read again.
+    // The copy changed meanwhile (another tab, REFERENCE_DECIDED): the page is read again.
     case "NOT_PUBLISHED":
     case "ALREADY_PUBLISHED":
     case "REFERENCE_DECIDED":
@@ -153,7 +147,7 @@ export async function saveListing(
 export const withdrawListing = (id: string, send: typeof fetch = fetch) => call(`${id}/withdraw`, { method: "POST" }, send);
 /** « Publier sur ma vitrine » a draft, « Remettre en ligne » a withdrawn copy. */
 export const publishListing = (id: string, send: typeof fetch = fetch) => call(`${id}/publish`, { method: "POST" }, send);
-/** « Supprimer le brouillon », or a refused reference's copy. */
+/** « Supprimer le brouillon ». */
 export const deleteListing = (id: string, send: typeof fetch = fetch) => call(id, { method: "DELETE" }, send);
 
 /**

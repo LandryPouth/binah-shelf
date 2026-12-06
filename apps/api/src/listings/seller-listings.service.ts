@@ -57,12 +57,13 @@ export class SellerListingsService {
     return this.prisma.$transaction((tx) => ownApprovedShop(tx, user.id));
   }
 
-  /** « Le livre »: the books matching `q` a seller of the caller's approved shop may see, as suggestions (story 04-07; its own pending ones included, story 04-04). */
+  /** « Le livre »: the books matching `q`, every shop's (story 04-08), as suggestions for a seller of an approved shop (story 04-07). */
   async findEditions(user: SessionUser, q: unknown): Promise<SellerEditionDto[]> {
-    const shop = await this.shop(user);
+    // Only a seller of an approved shop searches (403 otherwise); the answer is the same for every shop.
+    await this.shop(user);
     const query = readSearchQuery(q);
     if (!query) throw new ApiError(HttpStatus.BAD_REQUEST, 'INVALID_QUERY', 'Tapez un titre, un auteur ou un ISBN.');
-    return this.editions.find(query, shop.id);
+    return this.editions.find(query);
   }
 
   /**
@@ -73,14 +74,13 @@ export class SellerListingsService {
    * shop's approval is read in the same transaction (`FOR SHARE`), so a shop losing it meanwhile
    * adds nothing. Not idempotent: a double tap is two copies (recorded risk). Its photos (story
    * 04-03) are the shop's ready uploads in the order given; published, it needs one, whatever the
-   * condition (`PHOTO_REQUIRED`). A pending reference (04-04) decided by the desk meanwhile
-   * answers 409 `REFERENCE_DECIDED`.
+   * condition (`PHOTO_REQUIRED`). Races lost on every run answer 409 `REFERENCE_DECIDED`.
    */
   async create(user: SessionUser, dto: CreateListingDto): Promise<SellerListingDto> {
     try {
       return await retriedOnRace(this.prisma, (tx) => this.createCopy(tx, user, dto));
     } catch (error) {
-      // A reference decided meanwhile (P2003), or races lost on every run: 409, the seller searches the book again.
+      // A work or edition deleted meanwhile (P2003), or races lost on every run: 409, the seller searches the book again.
       if (lostARace(error)) throw referenceDecided();
       throw error;
     }
@@ -93,7 +93,6 @@ export class SellerListingsService {
     return {
       id: listing.id,
       status: listing.status,
-      waitingReview: listing.status === 'PUBLISHED' && edition.waitingReview,
       condition: listing.condition,
       priceXaf: listing.priceXaf,
       quantity: listing.quantity,

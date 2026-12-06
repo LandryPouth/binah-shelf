@@ -1,12 +1,10 @@
-import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsEnum, IsInt, IsString, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
+import { Matches } from 'class-validator';
 import { CharLength } from '../common/validation/char-length.js';
-import { BookFormat, Rayon } from '../generated/prisma/enums.js';
 
 /*
  * A book reference's fields (story 04-04, decided by the human on 02/12/2026; from story 04-07 a
- * shop types them in « Le livre », book-fields.dto.ts, and the desk corrects them), within the bounds of 04-01's CHECKs
+ * shop types them in « Le livre », book-fields.dto.ts), within the bounds of 04-01's CHECKs
  * (BookEdition_publisher_length, _publishedYear_range, _pages_range, Book_summary_length,
  * Book_language_iso). Text is stored and shown as text (never HTML); control and format
  * characters (NUL, zero-width, bidi override) are refused. The web form keeps to the same
@@ -48,72 +46,3 @@ export function ReferenceText(max: number): PropertyDecorator {
 
 /** Left out is none; on a PATCH, `null` clears the field. */
 export const given = (_: object, value: unknown) => value !== undefined && value !== null;
-
-/**
- * A pending reference corrected at the desk (story 04-05; the shops' own correction route went
- * with story 04-07). Only the fields sent change; `null` clears an optional one. The work's
- * fields only while the work itself waits (a new book), never for « une autre édition » of an
- * approved work.
- */
-export class EditionPatchDto {
-  @ApiProperty({ required: false, maxLength: REFERENCE_RULES.titleMax })
-  @ValidateIf((_: object, value: unknown) => value !== undefined)
-  @ReferenceText(REFERENCE_RULES.titleMax)
-  title?: string;
-
-  @ApiProperty({ required: false, maxLength: REFERENCE_RULES.authorMax })
-  @ValidateIf((_: object, value: unknown) => value !== undefined)
-  @ReferenceText(REFERENCE_RULES.authorMax)
-  author?: string;
-
-  @ApiProperty({ required: false, example: 'fr' })
-  @ValidateIf((_: object, value: unknown) => value !== undefined)
-  @IsString()
-  @Matches(LANGUAGE)
-  language?: string;
-
-  @ApiProperty({ required: false, enum: Rayon, enumName: 'Rayon' })
-  @ValidateIf((_: object, value: unknown) => value !== undefined)
-  @IsEnum(Rayon)
-  rayon?: Rayon;
-
-  @ApiProperty({ required: false, type: String, nullable: true, maxLength: REFERENCE_RULES.summaryMax })
-  @ValidateIf(given)
-  @ReferenceText(REFERENCE_RULES.summaryMax)
-  summary?: string | null;
-
-  @ApiProperty({ required: false, type: String, nullable: true, description: 'ISBN-10 or ISBN-13 (400 ISBN_INVALID otherwise)' })
-  @ValidateIf(given)
-  @IsString()
-  @MaxLength(REFERENCE_RULES.isbnTypedMax)
-  @Transform(tidy)
-  isbn?: string | null;
-
-  @ApiProperty({ required: false, type: String, nullable: true, maxLength: REFERENCE_RULES.publisherMax })
-  @ValidateIf(given)
-  @ReferenceText(REFERENCE_RULES.publisherMax)
-  publisher?: string | null;
-
-  @ApiProperty({ required: false, type: Number, nullable: true, minimum: REFERENCE_RULES.yearMin, maximum: REFERENCE_RULES.yearMax })
-  @ValidateIf(given)
-  @IsInt()
-  @Min(REFERENCE_RULES.yearMin)
-  @Max(REFERENCE_RULES.yearMax)
-  publishedYear?: number | null;
-
-  @ApiProperty({ required: false, enum: BookFormat, enumName: 'BookFormat', nullable: true })
-  @ValidateIf(given)
-  @IsEnum(BookFormat)
-  format?: BookFormat | null;
-
-  @ApiProperty({ required: false, type: Number, nullable: true, minimum: REFERENCE_RULES.pagesMin, maximum: REFERENCE_RULES.pagesMax })
-  @ValidateIf(given)
-  @IsInt()
-  @Min(REFERENCE_RULES.pagesMin)
-  @Max(REFERENCE_RULES.pagesMax)
-  pages?: number | null;
-  @ApiProperty({ required: false, description: '« Ce n\'est pas celui-ci »: a new title or author is close to references the seller saw; save anyway' })
-  @ValidateIf((_: object, value: unknown) => value !== undefined)
-  @IsBoolean()
-  notADuplicate?: boolean;
-}

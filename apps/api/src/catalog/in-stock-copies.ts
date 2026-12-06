@@ -18,25 +18,14 @@ import { approvedShop, inApprovedShop } from '../shops/public/index.js';
  */
 
 /**
- * A copy of an approved reference (story 04-04, decided by the human on 02/12/2026): its edition
- * and its work both APPROVED. A copy of a reference a seller proposed waits « En attente de
- * vérification » and is no reader's until Binah Shelf approves it; then it is public with no
- * write on the copy. Read as « no unapproved edition or work by this id » (the partial indexes
- * Book_unapproved_idx and BookEdition_unapproved_idx hold only the few waiting or refused ones,
- * so the broadest search does not read every edition). Read from `l` (Listing).
- */
-const APPROVED_REFERENCE = Prisma.sql`NOT EXISTS (SELECT 1 FROM "BookEdition" ue WHERE ue."id" = l."editionId" AND ue."status" <> 'APPROVED'::"ReferenceStatus")
-  AND NOT EXISTS (SELECT 1 FROM "Book" ub WHERE ub."id" = l."bookId" AND ub."status" <> 'APPROVED'::"ReferenceStatus")`;
-
-/**
  * A copy its seller published (story 04-02): a DRAFT, or a copy WITHDRAWN (story 04-06), is
- * no reader's; nor, from story 04-04, a copy of a reference not approved. Read from `l` (Listing).
+ * no reader's. Its book needs no review (story 04-08, decided by the owner on 05/12/2026): a
+ * published copy of any reference is public. Read from `l` (Listing).
  */
-const PUBLISHED = Prisma.sql`l."status" = 'PUBLISHED'::"ListingStatus" AND ${APPROVED_REFERENCE}`;
+const PUBLISHED = Prisma.sql`l."status" = 'PUBLISHED'::"ListingStatus"`;
 
 /**
- * A public copy in stock (decided by the human on 02/12/2026): published (of an approved
- * reference), and rule P3, its quantity above zero. Every fragment below also keeps only
+ * A public copy in stock (decided by the human on 02/12/2026): published, and rule P3, its quantity above zero. Every fragment below also keeps only
  * approved shops. Read from `l` (Listing).
  */
 const IN_STOCK = Prisma.sql`${PUBLISHED} AND l."quantity" > 0`;
@@ -214,10 +203,8 @@ export type CopyWithStock = Omit<CopyDetails, 'storeSlug' | 'storeName' | 'distr
  * `approvedShop()` accepts (story 03-01). A copy of a shop not approved stays (the reader's
  * shelf row is kept, and is whole again once the shop is approved) but answers
  * `inStock = false` and no shop: such a shop is named nowhere public, so neither its slug, nor
- * its name, nor its district leaves this fragment (see the note on `topShops`). A copy of a
- * reference not approved (story 04-04: a seller's proposal under review, or refused) is left out
- * altogether, like a draft: its title, author, price and photo are no reader's, so the shelf can
- * neither keep it nor show it. A copy its seller withdrew (story 04-06) stays, with `withdrawn`
+ * its name, nor its district leaves this fragment (see the note on `topShops`). A draft is left
+ * out altogether: it was never public. A copy its seller withdrew (story 04-06) stays, with `withdrawn`
  * (« Plus disponible »), never in stock.
  */
 export function copiesWithStock(copies: CteName): Prisma.Sql {
@@ -229,7 +216,7 @@ export function copiesWithStock(copies: CteName): Prisma.Sql {
            CASE WHEN ${approvedShop()} THEN s."name" END AS "storeName",
            CASE WHEN ${approvedShop()} THEN s."district" END AS "district"
     FROM ${copies} c
-    JOIN "Listing" l ON l."id" = c."listingId" AND l."status" <> 'DRAFT'::"ListingStatus" AND ${APPROVED_REFERENCE}
+    JOIN "Listing" l ON l."id" = c."listingId" AND l."status" <> 'DRAFT'::"ListingStatus"
     JOIN "Store" s ON s."id" = l."storeId"`;
 }
 
@@ -246,8 +233,8 @@ export type BookOffer = CopyDetails & {
 
 /**
  * The offers of the book `bookId` (the work: every edition, story 04-01), for its page (story
- * 04-09, rule P5 rewritten): every public copy in stock (`IN_STOCK`: published, of an approved
- * reference, quantity above zero) of an approved shop, cheapest first, then the oldest, then by
+ * 04-09, rule P5 rewritten): every public copy in stock (`IN_STOCK`: published, quantity above
+ * zero) of an approved shop, cheapest first, then the oldest, then by
  * id (two offers never tie). The columns of `BookOffer`, `description` the shop's own words on
  * the copy. Not paged: a book has a handful of offers at pilot scale. The value is a bound parameter.
  */
