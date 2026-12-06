@@ -1,14 +1,10 @@
 import type { MyListing } from "@binah/openapi-client";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ListingEditor } from "@/components/seller/listing-editor";
 import { MyBooks } from "@/components/seller/my-books";
 import { PriceHint } from "@/components/seller/price-hint";
-import { RefusedRowActions } from "@/components/seller/refused-row-actions";
-import { CLIENT_NAMESPACES, pickMessages } from "@/lib/client-messages";
-import { NextIntlClientProvider } from "next-intl";
-import messages from "../messages/fr.json";
 import { actionsOf, bookValuesOf, chipsOf, readFilter, saveListing, valuesOf } from "@/lib/my-books";
 import { renderWithIntl } from "./intl";
 
@@ -23,9 +19,8 @@ function listing(state: MyListing["state"], extra: Partial<MyListing> = {}): MyL
   n += 1;
   return {
     id: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
-    status: state === "DRAFT" || state === "REFUSED" ? "DRAFT" : state === "WITHDRAWN" ? "WITHDRAWN" : "PUBLISHED",
+    status: state === "DRAFT" ? "DRAFT" : state === "WITHDRAWN" ? "WITHDRAWN" : "PUBLISHED",
     state,
-    refusalReason: state === "REFUSED" ? "Couverture illisible" : null,
     condition: "GOOD",
     priceXaf: 2500,
     quantity: state === "SOLD_OUT" ? 0 : 1,
@@ -33,15 +28,15 @@ function listing(state: MyListing["state"], extra: Partial<MyListing> = {}): MyL
     sellerRef: null,
     publishedAt: state === "DRAFT" ? null : "2026-12-02T10:00:00.000Z",
     createdAt: "2026-12-02T10:00:00.000Z",
-    deletable: state === "DRAFT" || state === "REFUSED",
+    deletable: state === "DRAFT",
     book: { slug: `livre-${n}`, title: `Livre ${state}`, author: "Mongo Beti", language: "fr", rayon: "ROMANS" },
-    edition: { id: `11111111-1111-4111-8111-${String(n).padStart(12, "0")}`, publisher: "Clé", format: "POCHE", publishedYear: 1971, isbn: null, pages: 180, status: state === "WAITING_REVIEW" ? "PENDING_REVIEW" : "APPROVED" },
+    edition: { id: `11111111-1111-4111-8111-${String(n).padStart(12, "0")}`, publisher: "Clé", format: "POCHE", publishedYear: 1971, isbn: null, pages: 180 },
     photos: [{ id: `22222222-2222-4222-8222-${String(n).padStart(12, "0")}`, url: "https://res.cloudinary.com/x/image/upload/v1/a.jpg" }],
     ...extra,
   };
 }
 
-const ALL = (["DRAFT", "WAITING_REVIEW", "ONLINE", "SOLD_OUT", "WITHDRAWN", "REFUSED"] as const).map((state) => listing(state));
+const ALL = (["DRAFT", "ONLINE", "SOLD_OUT", "WITHDRAWN"] as const).map((state) => listing(state));
 
 let sent: Array<{ url: string; method?: string; body?: unknown }> = [];
 function api(answer: (url: string, method: string) => Response = () => Response.json({ range: null })) {
@@ -62,20 +57,21 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe("« Mes livres » (story 04-06)", () => {
-  it("every status and the refusal reason", () => {
+  it("every status; none names a pending or refused book sheet (story 04-08)", () => {
     renderWithIntl(<MyBooks items={ALL} filter="tout" />);
     expect(screen.getByRole("heading", { level: 1, name: "Mes livres" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Ajouter un livre" })).toHaveAttribute("href", "/seller/books/new");
     const rows = within(screen.getByRole("list", { name: "Mes livres" })).getAllByRole("listitem");
     const notes = rows.map((row) => row.querySelector("[data-slot=book-note]")!.firstChild!.textContent);
-    expect(notes).toEqual(["Brouillon", "En attente de vérification", "En ligne", "Épuisé", "Retiré", "Fiche refusée : Couverture illisible"]);
+    expect(notes).toEqual(["Brouillon", "En ligne", "Épuisé", "Retiré"]);
+    expect(document.body).not.toHaveTextContent(/vérification|refusée|En attente/);
     // The row: its title opens its edit view, its condition, price and stock (a plain number).
-    const online = within(rows[2]!);
-    expect(online.getByRole("link", { name: "Modifier « Livre ONLINE »" })).toHaveAttribute("href", `/seller/books/${ALL[2]!.id}`);
-    expect(rows[2]).toHaveTextContent("Bon état");
-    expect(rows[2]).toHaveTextContent(/2\s500\sF/);
-    expect(rows[2]!.querySelector("[data-slot=stock-cell]")).toHaveTextContent("1");
-    expect(rows[3]!.querySelector("[data-slot=stock-cell]")).toHaveTextContent("0");
+    const online = within(rows[1]!);
+    expect(online.getByRole("link", { name: "Modifier « Livre ONLINE »" })).toHaveAttribute("href", `/seller/books/${ALL[1]!.id}`);
+    expect(rows[1]).toHaveTextContent("Bon état");
+    expect(rows[1]).toHaveTextContent(/2\s500\sF/);
+    expect(rows[1]!.querySelector("[data-slot=stock-cell]")).toHaveTextContent("1");
+    expect(rows[2]!.querySelector("[data-slot=stock-cell]")).toHaveTextContent("0");
     // Epic 05's places: no stepper, no « Réservé » yet; the right column waits empty.
     expect(screen.queryByRole("button", { name: /exemplaire/ })).not.toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(/Réservé|Corriger un stock|Scanner/);
@@ -86,13 +82,14 @@ describe("« Mes livres » (story 04-06)", () => {
     const used = listing("ONLINE", { condition: "NEW" });
     const items = [...ALL, used];
     expect(chipsOf(items, "tout").map(({ filter, count }) => [filter, count])).toEqual([
-      ["tout", 7],
-      ["occasion", 6],
+      ["tout", 5],
+      ["occasion", 4],
       ["brouillons", 1],
-      ["en-attente", 1],
       ["retires", 1],
-      ["refusees", 1],
     ]);
+    // « En attente » and « Fiches refusées » are gone (story 04-08): their old URLs read « Tout ».
+    expect(readFilter("en-attente")).toBe("tout");
+    expect(readFilter("refusees")).toBe("tout");
     // A chip of this story shows only when it holds a copy; the board's three always.
     expect(chipsOf([used], "tout").map(({ filter }) => filter)).toEqual(["tout", "occasion", "brouillons"]);
     expect(readFilter("retires")).toBe("retires");
@@ -100,18 +97,16 @@ describe("« Mes livres » (story 04-06)", () => {
     expect(readFilter("inconnu")).toBe("tout");
     expect(readFilter(undefined)).toBe("tout");
 
-    renderWithIntl(<MyBooks items={items} filter="refusees" />);
+    renderWithIntl(<MyBooks items={items} filter="retires" />);
     const chips = within(screen.getByRole("navigation", { name: "Filtrer mes livres" })).getAllByRole("link");
-    expect(chips.map((chip) => chip.textContent)).toEqual(["Tout · 7", "Occasion · 6", "Brouillons · 1", "En attente · 1", "Retirés · 1", "Fiches refusées · 1"]);
+    expect(chips.map((chip) => chip.textContent)).toEqual(["Tout · 5", "Occasion · 4", "Brouillons · 1", "Retirés · 1"]);
     expect(chips.map((chip) => chip.getAttribute("href"))).toEqual([
       "/seller/books",
       "/seller/books?filtre=occasion",
       "/seller/books?filtre=brouillons",
-      "/seller/books?filtre=en-attente",
       "/seller/books?filtre=retires",
-      "/seller/books?filtre=refusees",
     ]);
-    expect(chips[5]).toHaveAttribute("aria-current", "page");
+    expect(chips[3]).toHaveAttribute("aria-current", "page");
     expect(within(screen.getByRole("list", { name: "Mes livres" })).getAllByRole("listitem")).toHaveLength(1);
   });
 
@@ -127,7 +122,7 @@ describe("« Mes livres » (story 04-06)", () => {
   });
 
   it("each cell of a row is named for a screen reader (review P3-8)", () => {
-    renderWithIntl(<MyBooks items={[ALL[2]!]} filter="tout" />);
+    renderWithIntl(<MyBooks items={[ALL[1]!]} filter="tout" />);
     const [row] = within(screen.getByRole("list", { name: "Mes livres" })).getAllByRole("listitem");
     const condition = row!.querySelector("[data-slot=condition-cell]")!;
     expect(within(condition as HTMLElement).getByText("État : Bon état")).toHaveClass("sr-only");
@@ -138,52 +133,19 @@ describe("« Mes livres » (story 04-06)", () => {
     expect(within(row!.querySelector("[data-slot=stock-cell]") as HTMLElement).getByText("1 exemplaire en stock")).toHaveClass("sr-only");
   });
 
-  it("a refused reference's row says how to go on, and deletes once confirmed (D1)", async () => {
-    const copy = listing("REFUSED", { status: "WITHDRAWN" });
-    api((_url, method) => (method === "DELETE" ? new Response(null, { status: 204 }) : Response.json({ range: null })));
-    const user = userEvent.setup();
-    renderWithIntl(<MyBooks items={[copy, ALL[2]!]} filter="tout" />);
-    const [refusedRow, onlineRow] = within(screen.getByRole("list", { name: "Mes livres" })).getAllByRole("listitem");
-    expect(refusedRow).toHaveTextContent("Fiche refusée : Couverture illisible");
-    expect(refusedRow).toHaveTextContent("Corrigez le titre ou l’auteur du livre, ou supprimez ce livre puis ajoutez-le à nouveau avec « Ajouter un livre ».");
-    expect(onlineRow!.querySelector("[data-slot=refused-next]")).toBeNull();
-    await user.click(within(refusedRow!).getByRole("button", { name: `Supprimer « ${copy.book.title} »` }));
-    const dialog = await screen.findByRole("alertdialog");
-    expect(dialog).toHaveTextContent("Supprimer ce livre ?");
-    expect(sent.filter((s) => s.method === "DELETE")).toEqual([]);
-    await user.click(within(dialog).getByRole("button", { name: "Supprimer" }));
-    await waitFor(() => expect(refresh).toHaveBeenCalled());
-    expect(sent.filter((s) => s.method === "DELETE").map((s) => s.url)).toEqual([`/api/v1/seller/listings/${copy.id}`]);
-    expect(toastSuccess).toHaveBeenCalledWith(`« ${copy.book.title} » est supprimé. Ajoutez-le à nouveau avec « Ajouter un livre ».`);
-  });
-
-  it("the refused row's words reach the browser with the page's messages, never as keys (browser re-check, round 1)", () => {
-    render(
-      <NextIntlClientProvider locale="fr" messages={pickMessages(messages, CLIENT_NAMESPACES.myBooks)}>
-        <RefusedRowActions listing={listing("REFUSED")} />
-      </NextIntlClientProvider>,
-    );
-    expect(screen.getByText(/^Corrigez le titre ou l’auteur du livre/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^Supprimer « Livre REFUSED »$/ })).toHaveTextContent("Supprimer ce livre");
-  });
-
   it("what each state may do", () => {
     const of = (state: MyListing["state"]) => actionsOf(listing(state));
     // « Le livre » is editable in every state (story 04-07, A3): no state decides it any more.
     expect(of("DRAFT")).toEqual({ withdraw: false, publish: "publish", remove: "remove" });
     expect(actionsOf(listing("DRAFT", { deletable: false }))).toMatchObject({ remove: null });
-    expect(of("REFUSED")).toEqual({ withdraw: false, publish: "publish", remove: "removeRefused" });
-    // A withdrawn copy of a reference refused later (review P2-1): its book corrected, then « Remettre en ligne », or deleted.
-    expect(actionsOf(listing("REFUSED", { status: "WITHDRAWN" }))).toEqual({ withdraw: false, publish: "republish", remove: "removeRefused" });
     expect(of("ONLINE")).toEqual({ withdraw: true, publish: null, remove: null });
     expect(of("SOLD_OUT")).toMatchObject({ withdraw: true, publish: null });
-    expect(of("WAITING_REVIEW")).toMatchObject({ withdraw: true, publish: null });
     expect(of("WITHDRAWN")).toEqual({ withdraw: false, publish: "republish", remove: null });
   });
 
   it("a save sends the copy without its quantity, clearing empty texts; the book only when it changed", async () => {
-    api(() => Response.json(ALL[2]));
-    const copy = ALL[2]!;
+    api(() => Response.json(ALL[1]));
+    const copy = ALL[1]!;
     const outcome = await saveListing(copy, null, { ...valuesOf(copy), price: "3 000" }, ["p1"]);
     expect(outcome.ok).toBe(true);
     expect(sent).toEqual([
@@ -290,22 +252,6 @@ describe("« Mes livres » (story 04-06)", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it("a refused reference's draft shows the reason; publishing sends its book, so it leaves the refused one (story 04-07)", async () => {
-    const copy = listing("REFUSED");
-    api((url, method) => (method === "PATCH" ? Response.json(copy) : url.endsWith("/publish") ? Response.json({ ...copy, state: "ONLINE" }) : Response.json({ range: null })));
-    const user = userEvent.setup();
-    renderWithIntl(<ListingEditor listing={copy} shopName="Page 237" />);
-    expect(screen.getByText("Fiche refusée : Couverture illisible")).toBeInTheDocument();
-    expect(screen.getByRole("combobox", { name: "Titre" })).toHaveValue(copy.book.title);
-    // No proposal from the edit view.
-    expect(screen.queryByRole("button", { name: /Créer la fiche du livre/ })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/seller/books"));
-    const writes = sent.filter((s) => s.method !== "GET");
-    expect(writes.map((s) => s.method)).toEqual(["PATCH", "POST"]);
-    expect(writes[0]!.body).toMatchObject({ book: { title: copy.book.title, author: "Mongo Beti" }, fromEditionId: copy.edition.id });
-  });
-
   it("an edited author goes with the save; unchanged, the book is not sent", async () => {
     const copy = listing("ONLINE");
     api((_url, method) => (method === "PATCH" ? Response.json(copy) : Response.json({ range: null })));
@@ -340,24 +286,6 @@ describe("« Mes livres » (story 04-06)", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it("a withdrawn copy of a refused reference: its book corrected, « Remettre en ligne », or « Supprimer ce livre » and added again (P2-1, D1)", async () => {
-    const copy = listing("REFUSED", { status: "WITHDRAWN" });
-    api((_url, method) => (method === "DELETE" ? new Response(null, { status: 204 }) : Response.json({ range: null })));
-    const user = userEvent.setup();
-    renderWithIntl(<ListingEditor listing={copy} shopName="Page 237" />);
-    expect(screen.getByText("Fiche refusée : Couverture illisible")).toBeInTheDocument();
-    expect(screen.getByText("Ce livre n'est pas au catalogue sous la bonne fiche ? Corrigez « Le livre », ou supprimez-le et ajoutez-le à nouveau.")).toBeInTheDocument();
-    expect(screen.getByRole("combobox", { name: "Titre" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Remettre en ligne" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Retirer de la vente" })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Supprimer ce livre" }));
-    const dialog = await screen.findByRole("alertdialog");
-    expect(dialog).toHaveTextContent("Supprimer ce livre ?");
-    await user.click(within(dialog).getByRole("button", { name: "Supprimer" }));
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/seller/books"));
-    expect(sent.filter((s) => s.method === "DELETE").map((s) => s.url)).toEqual([`/api/v1/seller/listings/${copy.id}`]);
-    expect(toastSuccess).toHaveBeenCalledWith(`« ${copy.book.title} » est supprimé. Ajoutez-le à nouveau avec « Ajouter un livre ».`);
-  });
 });
 
 describe("the price hint (story 04-06)", () => {

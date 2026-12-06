@@ -504,14 +504,12 @@ describe('GET /v1/search', () => {
     // The seller's « Quel livre ? » (story 04-02, review 1): every edition, in stock or not,
     // from two letters (the form's minimum) up, best first, at most 10.
     const editions = app.get(SellerEditionsService);
-    // A shop with no proposal of its own (story 04-04): the approved catalogue only.
-    const NO_SHOP = '00000000-0000-4000-8000-000000000000';
     const editionsP95 = async (queries: string[]): Promise<number> => {
-      await editions.find(readSearchQuery(queries[0])!, NO_SHOP);
+      await editions.find(readSearchQuery(queries[0])!);
       const timings: number[] = [];
       for (let i = 0; i < 20; i++) {
         const started = performance.now();
-        const found = await editions.find(readSearchQuery(queries[i % queries.length])!, NO_SHOP);
+        const found = await editions.find(readSearchQuery(queries[i % queries.length])!);
         timings.push(performance.now() - started);
         expect(found.length, `editions for « ${queries[i % queries.length]} »`).toBeGreaterThan(0);
       }

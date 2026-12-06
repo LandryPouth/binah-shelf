@@ -362,7 +362,7 @@ describe('a seller lists a copy: /v1/seller/listings, /v1/seller/editions (story
     expect(await listingsOf(other.store.id)).toHaveLength(0);
   });
 
-  it('sellers find approved editions out of stock too', async () => {
+  it('sellers find every edition out of stock too', async () => {
     const me = await seller('editions');
     const title = `Zephyrine Ville ${randomUUID().slice(0, 4)}`;
     const isbn = `979${String(Math.floor(Math.random() * 1e10)).padStart(10, '0')}`;
@@ -374,9 +374,9 @@ describe('a seller lists a copy: /v1/seller/listings, /v1/seller/editions (story
     const res = await http().get('/v1/seller/editions').query({ q: title.toLowerCase() }).set('Cookie', me.cookie).expect(200);
     expect(res.body.items).toEqual(
       expect.arrayContaining([
-        // workId and status: story 04-04; language, rayon and pages: what a tap fills (story 04-07).
-        { id: book.editionId, workId: book.id, title, author: 'Auteur Témoin', publisher: 'Présence Africaine', format: 'POCHE', publishedYear: 1971, isbn, language: 'fr', rayon: 'ROMANS', pages: null, status: 'APPROVED' },
-        { id: second.id, workId: book.id, title, author: 'Auteur Témoin', publisher: 'Éditions Africaines', format: 'BROCHE', publishedYear: 1954, isbn: null, language: 'fr', rayon: 'ROMANS', pages: null, status: 'APPROVED' },
+        // workId: story 04-04; language, rayon and pages: what a tap fills (story 04-07); no status (story 04-08).
+        { id: book.editionId, workId: book.id, title, author: 'Auteur Témoin', publisher: 'Présence Africaine', format: 'POCHE', publishedYear: 1971, isbn, language: 'fr', rayon: 'ROMANS', pages: null },
+        { id: second.id, workId: book.id, title, author: 'Auteur Témoin', publisher: 'Éditions Africaines', format: 'BROCHE', publishedYear: 1954, isbn: null, language: 'fr', rayon: 'ROMANS', pages: null },
       ]),
     );
     expect(res.body.items).toHaveLength(2);
@@ -438,7 +438,8 @@ describe('a seller lists a copy: /v1/seller/listings, /v1/seller/editions (story
       const { title: t, author, publisher, publishedYear, language, rayon, pages } = suggestion;
       const body = { book: { title: t, author, publisher, publishedYear, isbn: suggestion.isbn, language, rayon, pages }, fromEditionId: suggestion.id, condition: 'GOOD', priceXaf: 2500, publish: true };
       const res = await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(await withPhoto(me.store.id, body)).expect(201);
-      expect(res.body).toMatchObject({ status: 'PUBLISHED', waitingReview: false, quantity: 1, book: { slug: book.slug, title } });
+      expect(res.body).toMatchObject({ status: 'PUBLISHED', quantity: 1, book: { slug: book.slug, title } });
+      expect(res.body).not.toHaveProperty('waitingReview');
       expect(await listingsOf(me.store.id)).toEqual([expect.objectContaining({ editionId: book.editionId, bookId: book.id })]);
       expect((await http().get('/v1/search').query({ q: title }).expect(200)).body.items.map((i: { slug: string }) => i.slug)).toEqual([book.slug]);
       expect((await http().get(`/v1/books/${book.slug}`).expect(200)).body.offers.map((o: { listingId: string }) => o.listingId)).toEqual([res.body.id]);
@@ -455,9 +456,9 @@ describe('a seller lists a copy: /v1/seller/listings, /v1/seller/editions (story
       const res = await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(await withPhoto(me.store.id, copy({ title, author: 'Plume Inconnue' }))).expect(201);
       const works = await worksTitled(title);
       expect(works).toHaveLength(1);
-      expect(works[0]).toMatchObject({ status: 'APPROVED', rayon: null, language: null, author: 'Plume Inconnue' });
+      expect(works[0]).toMatchObject({ rayon: null, language: null, author: 'Plume Inconnue' });
       expect(works[0]!.editions).toEqual([
-        expect.objectContaining({ status: 'APPROVED', isbn: null, publisher: null, publishedYear: null, pages: null, proposedByStoreId: me.store.id }),
+        expect.objectContaining({ isbn: null, publisher: null, publishedYear: null, pages: null, proposedByStoreId: me.store.id }),
       ]);
       // The slug is the API's own, from the title.
       expect(res.body.book.slug).toBe(works[0]!.slug);
@@ -468,6 +469,26 @@ describe('a seller lists a copy: /v1/seller/listings, /v1/seller/editions (story
       expect((await http().get('/v1/search').query({ q: title }).expect(200)).body.items).toHaveLength(1);
       // Never shown: the creating shop.
       expect(JSON.stringify(page)).not.toMatch(/proposedBy/);
+    });
+
+    it("another shop's new book is a suggestion (story 04-08: no review, every reference is every seller's)", async () => {
+      const creator = await seller('cree-par-a');
+      const me = await seller('cherche-b');
+      const title = `Zéphyrine Partagée ${unique()}`;
+      created.push(title);
+      // A draft is enough: the book exists from its first copy, published or not.
+      await http().post('/v1/seller/listings').set('Cookie', creator.cookie).send(copy({ title, author: 'Plume Partagée' }, { publish: false })).expect(201);
+      const [work] = await worksTitled(title);
+      const found = (await http().get('/v1/seller/editions').query({ q: title.slice(0, 18) }).set('Cookie', me.cookie).expect(200)).body.items;
+      expect(found).toEqual(expect.arrayContaining([expect.objectContaining({ id: work!.editions[0]!.id, workId: work!.id, title, author: 'Plume Partagée' })]));
+      // Tapped, it is the copy's book: no second work.
+      await http()
+        .post('/v1/seller/listings')
+        .set('Cookie', me.cookie)
+        .send(await withPhoto(me.store.id, copy({ title, author: 'Plume Partagée' }, { fromEditionId: work!.editions[0]!.id })))
+        .expect(201);
+      expect(await worksTitled(title)).toHaveLength(1);
+      expect((await listingsOf(me.store.id)).map((l) => l.editionId)).toEqual([work!.editions[0]!.id]);
     });
 
     it('same title and author, typed with other accents, case and spaces, join the work: no second one', async () => {
@@ -580,14 +601,14 @@ describe('a seller lists a copy: /v1/seller/listings, /v1/seller/editions (story
       expect(await prisma.book.findUniqueOrThrow({ where: { id: book.id } })).toMatchObject({ language: 'fr', rayon: 'ESSAIS' });
     });
 
-    it('a suggestion id is a hint: unknown, hidden or edited, the typed book decides', async () => {
+    it('a suggestion id is a hint: unknown, another book or edited, the typed book decides', async () => {
       const me = await seller('indice');
       const other = await seller('indice-autre');
       const title = `Zéphyrine Indice ${unique()}`;
       const book = await work('indice', title, { publisher: 'Clé' });
-      // Another shop's pending reference (04-04): never the copy's, whatever the id says.
+      // Another shop's book of another title: never the copy's, whatever the id says.
       const hidden = await prisma.book.create({
-        data: { slug: `${PREFIX}cache-${unique()}`, title: `Cachée ${unique()}`, author: 'X', status: 'PENDING_REVIEW', editions: { create: { status: 'PENDING_REVIEW', proposedByStoreId: other.store.id, submittedAt: new Date() } } },
+        data: { slug: `${PREFIX}cache-${unique()}`, title: `Cachée ${unique()}`, author: 'X', editions: { create: { proposedByStoreId: other.store.id } } },
         include: { editions: true },
       });
       for (const fromEditionId of [randomUUID(), hidden.editions[0]!.id]) {

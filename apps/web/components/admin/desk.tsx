@@ -1,6 +1,6 @@
 "use client";
 
-import type { CallbackRequest, QueuedReference, QueuedShop } from "@binah/openapi-client";
+import type { CallbackRequest, QueuedShop } from "@binah/openapi-client";
 import { formatCameroonPhone } from "@binah/shared";
 import { Button } from "@binah/ui/components/button";
 import { EmptyState } from "@binah/ui/components/states";
@@ -11,15 +11,13 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { markCallbackDone } from "@/lib/admin-shops";
 import { ApplicationDetail } from "./application-detail";
-import { ReferenceDetail, type ReferenceMode } from "./reference-detail";
 import { actionClass, KindAndWait, rowClass, useWait, type Wait } from "./desk-row";
-import { ReferenceRow } from "./reference-row";
 
-export type DeskFilter = "all" | "shops" | "books";
+export type DeskFilter = "all" | "shops";
 
-/** The filter the URL's `?kind=` names (the bar's « Boutiques » and « Catalogue »). */
+/** The filter the URL's `?kind=` names (the bar's « Boutiques »). */
 export function deskFilter(kind: string | null): DeskFilter {
-  return kind === "shops" || kind === "books" ? kind : "all";
+  return kind === "shops" ? kind : "all";
 }
 
 /** A chip of the board (`.chip`, `.chip.on`): outlined, ink when chosen. */
@@ -28,26 +26,19 @@ const chipClass =
 /**
  * The guichet's queue (story 03-04, boards Admin-guichet and Admin-guichet-mobile): the chips
  * « Tout · N » and « Boutiques · N », then one row per shop waiting (oldest first) and per
- * callback requested, and per book reference a seller proposed (story 04-05: « Fiche livre », chip
- * « Fiches livres »). Storefront changes go online at once (story 04-11): no row here.
- * « Vérifier » opens the application's detail, where the admin decides.
- * The filter is the URL's `?kind=shops` or `?kind=books`, so the bar's links, the chips and the list
+ * callback requested. Storefront changes go online at once (story 04-11) and book sheets are
+ * not reviewed (story 04-08): no row for either. « Vérifier » opens the application's detail,
+ * where the admin decides. The filter is the URL's `?kind=shops`, so the bar's links, the chips and the list
  * always agree (review P2-2). `now` comes from the server, so the waits read the same on both
  * sides of hydration.
  */
 export function Desk({
   shops,
-  references = [],
-  referenceTotal = references.length,
   callbacks,
   now,
   cityNames,
 }: {
   shops: QueuedShop[];
-  /** The book references waiting (story 04-05), oldest first; shown under « Fiches livres ». */
-  references?: QueuedReference[];
-  /** How many references wait in all: more than `references` when the queue is capped (200). */
-  referenceTotal?: number;
   callbacks: CallbackRequest[];
   now: string;
   cityNames: Record<string, string>;
@@ -57,42 +48,30 @@ export function Desk({
   const pathname = usePathname();
   const filter = deskFilter(useSearchParams().get("kind"));
   const [openId, setOpenId] = useState<string | null>(null);
-  const [openReference, setOpenReference] = useState<{ id: string; mode: ReferenceMode } | null>(null);
   const opener = useRef<HTMLElement | null>(null);
   const focusNext = useRef<HTMLElement | null>(null);
   const wait = useWait(Date.parse(now));
   const shopCount = shops.length;
-  const total = shopCount + referenceTotal + callbacks.length;
+  const total = shopCount + callbacks.length;
   const open = shops.find((shop) => shop.id === openId) ?? null;
-  const reference = references.find((row) => row.id === openReference?.id) ?? null;
-  const listed = rows(
-    filter === "books" ? [] : shops,
-    filter === "shops" ? [] : references,
-    filter === "all" ? callbacks : [],
-  );
+  const listed = rows(shops, filter === "all" ? callbacks : []);
 
   // The detail is gone (closed or decided): focus goes where `focusNext` says, never to <body>.
   useEffect(() => {
-    if (openId !== null || openReference !== null || !focusNext.current) return;
+    if (openId !== null || !focusNext.current) return;
     focusNext.current.focus();
     focusNext.current = null;
-  }, [openId, openReference]);
+  }, [openId]);
 
   function openDetail(id: string, button: HTMLElement) {
     opener.current = button;
     setOpenId(id);
   }
 
-  function openReferenceDetail(id: string, mode: ReferenceMode, button: HTMLElement) {
-    opener.current = button;
-    setOpenReference({ id, mode });
-  }
-
   /** Closed without a decision: back to the row's button. */
   function closeDetail() {
     focusNext.current = opener.current?.isConnected ? opener.current : document.getElementById("desk-title");
     setOpenId(null);
-    setOpenReference(null);
   }
 
   /** Decided (or decided elsewhere): the row leaves; focus goes to the next row's button, else the heading. */
@@ -100,7 +79,6 @@ export function Desk({
     const next = opener.current?.closest("li")?.nextElementSibling?.querySelector<HTMLElement>("a, button");
     focusNext.current = next ?? document.getElementById("desk-title");
     setOpenId(null);
-    setOpenReference(null);
     router.refresh();
   }
 
@@ -121,59 +99,30 @@ export function Desk({
         <ToggleGroupItem value="shops" variant="outline" className={chipClass}>
           {t("filters.shops", { count: shopCount })}
         </ToggleGroupItem>
-        <ToggleGroupItem value="books" variant="outline" className={chipClass}>
-          {t("filters.books", { count: referenceTotal })}
-        </ToggleGroupItem>
       </ToggleGroup>
       {listed.length === 0 ? (
-        <EmptyState
-          level={2}
-          label={t(`empty.${filter === "books" ? "books" : "shops"}.label`)}
-          title={t(`empty.${filter === "books" ? "books" : "shops"}.title`)}
-          description={t(`empty.${filter === "books" ? "books" : "shops"}.description`)}
-        />
+        <EmptyState level={2} label={t("empty.shops.label")} title={t("empty.shops.title")} description={t("empty.shops.description")} />
       ) : (
         <ul id="queue" className="border-t-2 border-ink">
           {listed.map((row) =>
             row.kind === "shop" ? (
               <ShopRow key={row.shop.id} shop={row.shop} wait={wait(row.shop.submittedAt)} onOpen={(button) => openDetail(row.shop.id, button)} />
-            ) : row.kind === "reference" ? (
-              <ReferenceRow
-                key={row.reference.id}
-                reference={row.reference}
-                wait={wait(row.reference.submittedAt)}
-                onOpen={(mode, button) => openReferenceDetail(row.reference.id, mode, button)}
-                onDecided={(button) => {
-                  opener.current = button;
-                  decided();
-                }}
-              />
             ) : (
               <CallbackRow key={row.callback.id} callback={row.callback} wait={wait(row.callback.requestedAt)} />
             ),
           )}
         </ul>
       )}
-      {filter !== "shops" && referenceTotal > references.length ? (
-        <p className="mt-3 text-[13.5px] text-muted">{t("reference.capped", { shown: references.length, total: referenceTotal })}</p>
-      ) : null}
       {open ? <ApplicationDetail key={open.id} shop={open} cityNames={cityNames} onClose={closeDetail} onDecided={decided} /> : null}
-      {reference && openReference ? (
-        <ReferenceDetail key={reference.id} reference={reference} initialMode={openReference.mode} onClose={closeDetail} onDecided={decided} />
-      ) : null}
     </>
   );
 }
 
-type Row =
-  | { kind: "shop"; shop: QueuedShop; at: number }
-  | { kind: "reference"; reference: QueuedReference; at: number }
-  | { kind: "callback"; callback: CallbackRequest; at: number };
+type Row = { kind: "shop"; shop: QueuedShop; at: number } | { kind: "callback"; callback: CallbackRequest; at: number };
 
-/** Shops, book references and callbacks in one queue, the oldest first (each list already comes sorted). */
-function rows(shops: QueuedShop[], references: QueuedReference[], callbacks: CallbackRequest[]): Row[] {
+/** Shops and callbacks in one queue, the oldest first (each list already comes sorted). */
+function rows(shops: QueuedShop[], callbacks: CallbackRequest[]): Row[] {
   return [
-    ...references.map((reference): Row => ({ kind: "reference", reference, at: Date.parse(reference.submittedAt) })),
     ...shops.map((shop): Row => ({ kind: "shop", shop, at: shop.submittedAt ? Date.parse(shop.submittedAt) : 0 })),
     ...callbacks.map((callback): Row => ({ kind: "callback", callback, at: Date.parse(callback.requestedAt) })),
   ].sort((a, b) => a.at - b.at);

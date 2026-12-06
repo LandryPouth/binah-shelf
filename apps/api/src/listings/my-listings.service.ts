@@ -1,5 +1,5 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
-import { editionOfWork, editionToPublish, lockLeftEdition, othersPriceRange, referenceDecided, removeIfOrphan, resolveBook, type PriceRange } from '../catalog/public/index.js';
+import { editionOfWork, lockLeftEdition, othersPriceRange, referenceDecided, removeIfOrphan, resolveBook, type PriceRange } from '../catalog/public/index.js';
 import { ApiError } from '../common/errors/api-error.js';
 import { crossedAnotherTransaction } from '../common/errors/crossed-transaction.js';
 import { ImageHost } from '../common/images/image-host.js';
@@ -18,8 +18,6 @@ type Tx = Prisma.TransactionClient;
 export const listingNotFound = () => new ApiError(HttpStatus.NOT_FOUND, 'LISTING_NOT_FOUND', 'Ce livre est introuvable dans votre boutique.');
 const notDeletable = () =>
   new ApiError(HttpStatus.CONFLICT, 'LISTING_NOT_DELETABLE', 'Ce livre a déjà été en ligne : retirez-le de la vente plutôt que de le supprimer.');
-const refusedReference = () =>
-  new ApiError(HttpStatus.CONFLICT, 'REFERENCE_REFUSED', 'La fiche de ce livre a été refusée : choisissez une autre édition avant de le publier.');
 const notWithdrawable = () => new ApiError(HttpStatus.CONFLICT, 'NOT_PUBLISHED', 'Ce livre n’est pas en ligne.');
 const alreadyPublished = () => new ApiError(HttpStatus.CONFLICT, 'ALREADY_PUBLISHED', 'Ce livre est déjà en ligne.');
 const editionNotFound = () => new ApiError(HttpStatus.NOT_FOUND, 'EDITION_NOT_FOUND', 'Ce livre est introuvable dans le catalogue.');
@@ -37,8 +35,8 @@ const MY_LISTING = {
   createdAt: true,
   storeId: true,
   editionId: true,
-  book: { select: { slug: true, title: true, author: true, language: true, rayon: true, status: true } },
-  edition: { select: { id: true, publisher: true, format: true, publishedYear: true, isbn: true, pages: true, status: true, reviewNote: true } },
+  book: { select: { slug: true, title: true, author: true, language: true, rayon: true } },
+  edition: { select: { id: true, publisher: true, format: true, publishedYear: true, isbn: true, pages: true } },
   photos: { orderBy: { position: 'asc' }, select: { uploadId: true, url: true } },
 } satisfies Prisma.ListingSelect;
 
@@ -53,19 +51,14 @@ type LockedCopy = {
   publishedAt: Date | null;
   editionId: string;
   bookId: string;
-  edition: { status: MyListingRow['edition']['status'] };
-  book: { status: MyListingRow['book']['status'] };
   photos: Array<{ uploadId: string; url: string }>;
 };
 
 function toMyListing(row: MyListingRow): MyListingDto {
-  const reference = { edition: row.edition.status, work: row.book.status };
-  const state = shownStatus(row, reference);
   return {
     id: row.id,
     status: row.status,
-    state,
-    refusalReason: state === 'REFUSED' ? row.edition.reviewNote : null,
+    state: shownStatus(row),
     condition: row.condition,
     priceXaf: row.priceXaf,
     quantity: row.quantity,
@@ -73,7 +66,7 @@ function toMyListing(row: MyListingRow): MyListingDto {
     sellerRef: row.sellerRef,
     publishedAt: row.publishedAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
-    deletable: deletable(row, reference),
+    deletable: deletable(row),
     book: { slug: row.book.slug, title: row.book.title, author: row.book.author, language: row.book.language, rayon: row.book.rayon },
     edition: {
       id: row.edition.id,
@@ -82,7 +75,6 @@ function toMyListing(row: MyListingRow): MyListingDto {
       publishedYear: row.edition.publishedYear,
       isbn: row.edition.isbn,
       pages: row.edition.pages,
-      status: row.edition.status === 'APPROVED' ? row.book.status : row.edition.status,
     },
     photos: row.photos.map((photo) => ({ id: photo.uploadId, url: photo.url })),
   };
@@ -181,9 +173,8 @@ export class MyListingsService {
   /**
    * « Publier » a draft or « Remettre en ligne » a withdrawn copy, under the rules of a
    * publication: a photo, whatever the condition (400 `PHOTO_REQUIRED`, story 04-07; a copy
-   * published before without one stays online until withdrawn); a refused reference, 409
-   * `REFERENCE_REFUSED` until the seller picks another edition; a reference still pending, the
-   * copy waits « En attente de vérification ». `publishedAt` keeps its first publication.
+   * published before without one stays online until withdrawn). Public at once: no book sheet is
+   * reviewed (story 04-08). `publishedAt` keeps its first publication.
    */
   async publish(user: SessionUser, id: string): Promise<MyListingDto> {
     const { listing } = await this.write(user, id, async (tx, _storeId, current) => {
@@ -191,27 +182,24 @@ export class MyListingsService {
       if (current.photos.length === 0) throw photoRequired();
       await tx.listing.update({ where: { id }, data: { status: 'PUBLISHED', publishedAt: current.publishedAt ?? new Date() } });
       return [];
-    }, async (tx, _storeId, editionId) => {
-      if ((await editionToPublish(tx, editionId)).kind === 'refused') throw refusedReference();
     });
     return listing;
   }
 
   /**
-   * « Supprimer » a draft never published, or a copy not public of a refused reference (D1,
-   * 05/12): gone, its photos destroyed; anything else 409 `LISTING_NOT_DELETABLE`. The work and
+   * « Supprimer » a draft never published: gone, its photos destroyed; anything else 409 `LISTING_NOT_DELETABLE`. The work and
    * edition a shop made, left with no copy, are deleted with it (story 04-07, `removeIfOrphan`).
    */
   async remove(user: SessionUser, id: string): Promise<void> {
     const discarded = await this.prisma.$transaction(async (tx) => {
       const shop = await ownApprovedShop(tx, user.id);
-      // Its edition first, in the desk's order (04-05), so the cleanup below already holds it.
+      // Its edition first, then the copy (the order every write takes), so the cleanup below already holds it.
       const seen = await tx.listing.findFirst({ where: { id, storeId: shop.id }, select: { editionId: true } });
       if (!seen) throw listingNotFound();
       await lockLeftEdition(tx, seen.editionId);
       const current = await this.lock(tx, shop.id, id);
       if (current.editionId !== seen.editionId) throw referenceDecided();
-      if (!deletable(current, { edition: current.edition.status, work: current.book.status })) throw notDeletable();
+      if (!deletable(current)) throw notDeletable();
       const uploads = current.photos.map((photo) => photo.uploadId);
       await tx.listing.delete({ where: { id } });
       // The work and edition a shop made, left with no copy, go with it (story 04-07).
@@ -221,11 +209,11 @@ export class MyListingsService {
     await this.destroy(discarded);
   }
 
-  /** « Autres « bon état » »: the other shops' price range for an edition the caller's shop may see; null below three shops. */
+  /** « Autres « bon état » »: the other shops' price range for an edition; null below three shops. */
   async priceRange(user: SessionUser, editionId: string, condition: BookCondition): Promise<PriceRange | null> {
     return this.prisma.$transaction(async (tx) => {
       const shop = await ownApprovedShop(tx, user.id);
-      if (!(await editionOfWork(tx, editionId, shop.id))) throw editionNotFound();
+      if (!(await editionOfWork(tx, editionId))) throw editionNotFound();
       return othersPriceRange(tx, editionId, condition, shop.id);
     });
   }
@@ -234,9 +222,9 @@ export class MyListingsService {
    * Runs `change` on the copy `id` of the caller's approved shop, locked, in one transaction;
    * answers the copy as it then is, and the public ids of the photos `change` discarded.
    * `references`: run on the copy's edition, read unlocked, before the copy is locked, to lock
-   * (and check) its reference first, the order the desk takes them in (04-05), so the two never
-   * wait on each other; the copy moved meanwhile (a decision merged its edition away) is 409
-   * `REFERENCE_DECIDED`, and so is a deadlock or serialization failure with a decision, never a 500.
+   * its edition first (an edit of its book, story 04-07: the edition, then its copies, the one
+   * order every write takes); the copy moved meanwhile (another edit of it) is 409
+   * `REFERENCE_DECIDED`, and so is a deadlock or serialization failure, never a 500.
    */
   private async write(
     user: SessionUser,
@@ -280,7 +268,7 @@ export class MyListingsService {
     }
   }
 
-  /** The copy `id` of the shop `storeId`, locked `FOR UPDATE`, with its photos and its reference's statuses; else 404. */
+  /** The copy `id` of the shop `storeId`, locked `FOR UPDATE`, with its photos; else 404. */
   private async lock(tx: Tx, storeId: string, id: string): Promise<LockedCopy> {
     const [row] = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
       SELECT "id" FROM "Listing" WHERE "id" = ${id}::uuid AND "storeId" = ${storeId}::uuid FOR UPDATE`);
@@ -295,8 +283,6 @@ export class MyListingsService {
         publishedAt: true,
         editionId: true,
         bookId: true,
-        edition: { select: { status: true } },
-        book: { select: { status: true } },
         photos: { orderBy: { position: 'asc' }, select: { uploadId: true, url: true } },
       },
     });

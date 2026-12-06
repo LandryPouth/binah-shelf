@@ -67,17 +67,16 @@ export class BooksService {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
-   * The book page of `slug` (story 04-09, rule P5 rewritten), or null when the book is unknown or
-   * not approved (story 04-04): the work, and every offer in stock of the book read through the
+   * The book page of `slug` (story 04-09, rule P5 rewritten), or null when the book is unknown
+   * (every book is public at once, story 04-08): the work, and every offer in stock of the book read through the
    * catalog's seam (`bookOffers`: public copies of approved shops, cheapest first), each with its
    * photos. The book is the work (story 04-01): its offers are of every edition. The details are
    * the edition of every offer (with none, the work's only edition); offers of several editions
    * leave them empty and carry their own label (`editionOfThePage`).
    */
   async findBookPage(slug: string): Promise<BookPageDto | null> {
-    // A work a seller proposed is no reader's until approved (story 04-04): a pending or refused one is unknown here.
-    const book = await this.prisma.book.findFirst({
-      where: { slug, status: 'APPROVED' },
+    const book = await this.prisma.book.findUnique({
+      where: { slug },
       select: {
         id: true,
         slug: true,
@@ -87,8 +86,6 @@ export class BooksService {
         language: true,
         summary: true,
         editions: {
-          // Only approved editions: a pending « autre édition » says nothing on the page (story 04-04).
-          where: { status: 'APPROVED' },
           select: { id: true, isbn: true, publisher: true, publishedYear: true, format: true, pages: true },
           orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
         },

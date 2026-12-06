@@ -73,12 +73,6 @@ export type PhotoUploadsAvailability = components['schemas']['PhotoUploadsAvaila
 /** Story 04-07: the book of a copy as the one form sends it (title and author, the rest optional). */
 export type BookFields = components['schemas']['BookFieldsDto'];
 export type Rayon = components['schemas']['Rayon'];
-// The guichet's « Fiches livres » (story 04-05).
-export type QueuedReference = components['schemas']['QueuedReferenceDto'];
-export type ReferenceDetail = components['schemas']['ReferenceDetailDto'];
-export type DuplicateReference = components['schemas']['DuplicateReferenceDto'];
-export type ReferenceCorrection = components['schemas']['CorrectReferenceDto'];
-export type MergeLevel = components['schemas']['MergeLevel'];
 /** « Mes livres » (story 04-06): the seller's copies and where each stands, a change, the other shops' price range. */
 export type MyListing = components['schemas']['MyListingDto'];
 export type MyListingState = components['schemas']['MyListingState'];
