@@ -1,4 +1,4 @@
-import { REFERENCE_RULES } from './edition-proposal.dto.js';
+import { REFERENCE_RULES } from './reference-text.js';
 import { isbn13Of } from './isbn.js';
 
 type Shared = { REFERENCE_RULES: Record<string, unknown>; isbn13Of: (typed: string) => string | null };

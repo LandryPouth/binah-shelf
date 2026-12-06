@@ -46,7 +46,7 @@ s11
 - allowed: `apps/api/src/listings` (new: a seller's listings and photos) → `apps/api/src/identity/public`, `apps/api/src/shops/public` (the caller's approved shop), `apps/api/src/catalog/public` (find or propose an edition), `apps/api/src/common/images`, `apps/api/src/audit/public`, `apps/api/src/prisma`, `apps/api/src/common`, `packages/shared`
 - allowed: `apps/api/src/common/images` (new: Cloudinary signing and signed-response verification) → nothing of the domain
 - allowed: `apps/api/src/catalog` → `apps/api/src/shops/public`, `apps/api/src/prisma`, `apps/api/src/common` (unchanged); it gains `catalog/public` (edition search for sellers, proposal, moderation)
-- allowed: `apps/api/src/admin` → `apps/api/src/catalog/public`, `apps/api/src/listings/public` (a merge or refusal runs in one transaction the admin service hands down). **Removed by story 04-08** (05/12/2026): the desk no longer decides on book sheets; this line and its dependency-cruiser rule go with it.
+- forbidden: `apps/api/src/admin` → `apps/api/src/catalog`, `apps/api/src/listings` (story 04-08, 05/12/2026: the desk no longer decides on book sheets; rule `admin-no-catalog-listings` of `.dependency-cruiser.cjs`).
 - forbidden: `catalog` → `listings`, `identity`, `shelf`; `listings` → the internals of `catalog`, `shops` or `identity`
 - forbidden: any module other than `listings` → `common/images`
 - forbidden: `apps/web` receiving `CLOUDINARY_API_SECRET`; the browser choosing the folder, `public_id`, preset or transformations (all signed by the API)

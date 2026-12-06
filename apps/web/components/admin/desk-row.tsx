@@ -3,7 +3,6 @@
 import { cn } from "@binah/ui/lib/utils";
 import { useTranslations } from "next-intl";
 
-/** The pieces every row of the guichet's queue shares (desk.tsx and reference-row.tsx; kept apart so neither imports the other). */
 /** A row of board Admin-guichet (`.q`): kind and wait, what it is, what is checked, the actions; one column on a phone. */
 export const rowClass = "grid grid-cols-[minmax(0,1fr)] gap-3 border-b border-line px-1 py-5 wide:grid-cols-[150px_minmax(0,1fr)_190px_210px] wide:items-center wide:gap-6";
 export const kindClass = "font-mono text-[11.5px] font-medium tracking-[0.05em] uppercase";

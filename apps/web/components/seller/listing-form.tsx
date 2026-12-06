@@ -39,7 +39,7 @@ type FormError = "notApproved" | "rateLimited" | "failed";
 export function previewOf(book: BookValues): SellerEdition | null {
   const title = book.title.trim();
   if (!title) return null;
-  return { id: "", workId: "", title, author: book.author.trim(), publisher: null, format: null, publishedYear: null, isbn: null, language: null, rayon: null, pages: null, status: "APPROVED" };
+  return { id: "", workId: "", title, author: book.author.trim(), publisher: null, format: null, publishedYear: null, isbn: null, language: null, rayon: null, pages: null };
 }
 
 /** « Effacer » beside « Le livre »: empties the section. */

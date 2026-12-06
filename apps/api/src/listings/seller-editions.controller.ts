@@ -37,7 +37,7 @@ export class SellerEditionsController {
 
   @Get()
   @ApiQuery({ name: 'q', required: true, description: 'Title, author or ISBN, 1–100 characters' })
-  @ApiOkResponse({ type: SellerEditionsDto, description: 'At most 10 suggestions: approved editions, and the caller\'s shop\'s own pending ones (`status`), with every field a tap fills' })
+  @ApiOkResponse({ type: SellerEditionsDto, description: 'At most 10 suggestions: any shop\'s editions (story 04-08: no review), with every field a tap fills' })
   @ApiBadRequestResponse({ type: ApiErrorDto, description: 'INVALID_QUERY' })
   @ApiForbiddenResponse({ type: ApiErrorDto, description: NOT_APPROVED })
   @ApiServiceUnavailableResponse({ type: ApiErrorDto, description: 'SEARCH_TOO_SLOW' })

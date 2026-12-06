@@ -18,7 +18,7 @@ export class CatalogCopiesService {
 
   /**
    * The copies of `listingIds` that exist, in the order given (an unknown or deleted one is
-   * left out, and so is a copy of a reference not approved, story 04-04), each naming its own
+   * left out, and so is a draft), each naming its own
    * shop (rule P5), sold out or not; a copy of a shop not approved is listed with no shop and not
    * in stock (story 03-01). One statement; every id
    * is a bound parameter. Ids are matched without regard to case (Postgres answers in lower case).
@@ -41,8 +41,8 @@ export class CatalogCopiesService {
 
   /**
    * Whether `listingId` is a copy a reader may reach: it exists, in stock or sold out, and its
-   * shop is approved (story 03-01), and so is its reference (story 04-04). A copy of a shop or a
-   * reference not approved answers as an unknown one, as on the book page. So does a copy its
+   * shop is approved (story 03-01). A copy of a shop not approved answers as an unknown one, as on
+   * the book page. So does a copy its
    * seller withdrew (story 04-06, decided by the implementer: a withdrawn copy is in no reader
    * answer, so it is not newly kept; a reader who kept it before still sees it « Plus disponible »).
    */
