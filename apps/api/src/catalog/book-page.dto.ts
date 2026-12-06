@@ -1,6 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { BookCondition, BookFormat, Rayon } from '../generated/prisma/enums.js';
-import { OTHER_COPIES_MAX } from './book-page.js';
 import { EditionLabelDto } from './edition-label.dto.js';
 import { SearchItemDto } from './search.dto.js';
 import { CopyStoreDto } from './store-summary.dto.js';
@@ -8,61 +7,38 @@ import { CopyStoreDto } from './store-summary.dto.js';
 /** The rail « Du même rayon »: at most this many copies. */
 export const SAME_RAYON_MAX = 8;
 
-const EDITION_LABEL = {
-  type: EditionLabelDto,
-  description: "Only when the work has more than one edition: this copy's edition, to label it",
-};
-
-/** The one copy the page shows: one shop's copy (rule P5). */
-export class ListingDto {
-  @ApiProperty({ format: 'uuid', description: 'The copy shown; the page\'s address names it (`?listing=`)' }) id: string;
+/** One shop's copy in stock of the book, as a row of « Où l'acheter » (story 04-09). */
+export class OfferDto {
+  @ApiProperty({ format: 'uuid', description: 'The copy; `/books/{slug}?listing={listingId}` marks its row' }) listingId: string;
   @ApiProperty({ type: CopyStoreDto }) store: CopyStoreDto;
   @ApiProperty({ description: 'Price in whole CFA francs (XAF)', example: 7500 }) priceXaf: number;
   @ApiProperty({ enum: BookCondition, enumName: 'BookCondition' }) condition: BookCondition;
-  @ApiProperty({ example: 3, description: '0: sold out at this shop' }) quantity: number;
-  @ApiProperty({
-    type: String,
-    nullable: true,
-    description: "The seller's photo of this copy, under the rules of `SearchItemDto.photoUrl`; null: the web draws a cover",
-  })
-  photoUrl: string | null;
+  @ApiProperty({ example: 3, minimum: 1, description: 'In stock at this shop: 1 reads « Dernier exemplaire »' }) quantity: number;
   @ApiProperty({
     type: [String],
-    description: "« L'exemplaire » (story 04-03): the copy's photos in order, the first `photoUrl`, under the same rules; empty: the web draws a cover",
+    description: "The copy's photos in order (story 04-03), the first its main one, each under the rules of `SearchItemDto.photoUrl`; empty: the web draws a cover",
   })
   photos: string[];
-  @ApiPropertyOptional(EDITION_LABEL) edition?: EditionLabelDto;
-}
-
-/** Another shop's copy in stock, listed only under a sold-out copy (rule P5). */
-export class OtherCopyDto {
-  @ApiProperty({ format: 'uuid', description: '`/books/{slug}?listing={listingId}` opens this copy' }) listingId: string;
-  @ApiProperty({ type: CopyStoreDto }) store: CopyStoreDto;
-  @ApiProperty({ enum: BookCondition, enumName: 'BookCondition' }) condition: BookCondition;
-  @ApiProperty({ description: 'Price in whole CFA francs (XAF)', example: 4500 }) priceXaf: number;
-  @ApiPropertyOptional(EDITION_LABEL) edition?: EditionLabelDto;
-}
-
-/** The shop's copy in stock, offered when the copy shown is sold out there (rule P5: the same shop, never another). */
-export class SameShopCopyDto {
-  @ApiProperty({ format: 'uuid', description: '`/books/{slug}?listing={listingId}` opens this copy' }) listingId: string;
-  @ApiProperty({ enum: BookCondition, enumName: 'BookCondition' }) condition: BookCondition;
-  @ApiProperty({ description: 'Price in whole CFA francs (XAF)', example: 7500 }) priceXaf: number;
-  @ApiPropertyOptional(EDITION_LABEL) edition?: EditionLabelDto;
+  @ApiProperty({ type: String, nullable: true, description: "The shop's own words on the copy, plain text (line breaks kept); never HTML" })
+  description: string | null;
+  @ApiPropertyOptional({
+    type: EditionLabelDto,
+    description: "Only when the offers are of more than one edition: this copy's edition, to label it",
+  })
+  edition?: EditionLabelDto;
 }
 
 /**
- * What the book page may show: the work, the reference of the copy's edition (`isbn`,
- * `publisher`, `publishedYear`, `format`, `pages`; with no copy, the work's only edition, or
- * all null when it has several), the one copy it shows, and only what rule P5 lets it say of
- * other shops, counted per shop (its copies of the work, every edition, added up). With
- * 2 or more in stock at the shop, neither `otherShopsCount` nor `otherCopies` is in the response.
+ * The book page (story 04-09, rule P5 rewritten): the work, the details of its edition (`isbn`,
+ * `publisher`, `publishedYear`, `format`, `pages`: the one edition of every offer; with no offer,
+ * the work's only edition; all null when the offers are of several, each then labelled), and
+ * every offer in stock of the book, every shop, cheapest first.
  */
 export class BookPageDto {
   @ApiProperty({ example: 'les-impatientes' }) slug: string;
   @ApiProperty({ example: 'Les Impatientes' }) title: string;
   @ApiProperty({ example: 'Djaïli Amadou Amal' }) author: string;
-  @ApiProperty({ type: String, nullable: true, description: "The copy's edition's ISBN-13, 13 digits", example: '9782708701231' }) isbn: string | null;
+  @ApiProperty({ type: String, nullable: true, description: "The edition's ISBN-13, 13 digits", example: '9782708701231' }) isbn: string | null;
   @ApiProperty({ enum: Rayon, enumName: 'Rayon' }) rayon: Rayon;
   @ApiProperty({ description: 'ISO 639-1', example: 'fr' }) language: string;
   @ApiProperty({ type: String, nullable: true, example: 'Emmanuelle Collas' }) publisher: string | null;
@@ -70,22 +46,13 @@ export class BookPageDto {
   @ApiProperty({ enum: BookFormat, enumName: 'BookFormat', nullable: true }) format: BookFormat | null;
   @ApiProperty({ type: Number, nullable: true, example: 240 }) pages: number | null;
   @ApiProperty({ type: String, nullable: true }) summary: string | null;
-  @ApiProperty({ type: ListingDto, nullable: true, description: 'null: no approved shop has ever listed the book (copies of a shop not approved are never shown, story 03-01)' })
-  listing: ListingDto | null;
-  @ApiProperty({ description: 'The copy shown is the last copy of the book at its shop (the shop\'s copies add up to 1)' }) lastCopy: boolean;
-  @ApiPropertyOptional({ description: 'Only when `lastCopy`: how many OTHER shops have the book in stock', example: 2 })
-  otherShopsCount?: number;
-  @ApiPropertyOptional({
-    type: [OtherCopyDto],
-    maxItems: OTHER_COPIES_MAX,
-    description: `Only when the shop has none left: other shops' copies in stock, cheapest first, at most ${OTHER_COPIES_MAX}`,
+  @ApiProperty({
+    type: [OfferDto],
+    description: 'Every public copy in stock of the book (published, quantity above 0, approved shop), every edition and shop, cheapest first then the oldest; not paged. Empty: no shop has it in stock',
   })
-  otherCopies?: OtherCopyDto[];
-  @ApiPropertyOptional({
-    type: SameShopCopyDto,
-    description: "Only when the copy shown is sold out and its shop has another copy of the book in stock: that one (its cheapest)",
-  })
-  sameShopCopy?: SameShopCopyDto;
+  offers: OfferDto[];
+  @ApiProperty({ example: 3, description: 'How many shops have an offer' }) shopsCount: number;
+  @ApiProperty({ type: Number, nullable: true, example: 2500, description: "The cheapest offer's price; null with none" }) minPriceXaf: number | null;
   @ApiProperty({
     type: [SearchItemDto],
     maxItems: SAME_RAYON_MAX,

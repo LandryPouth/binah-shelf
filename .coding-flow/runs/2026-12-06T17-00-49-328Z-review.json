@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-06T17:00:49.328Z",
+  "story": "epics/epic-04-catalogue/story-04-09-book-page-every-offer",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "deep",
+    "tests": "deep",
+    "security": "deep",
+    "quality": "skipped",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 3,
+    "p3": 5
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-06T17:00:47.852Z",
+    "git": {
+      "commit": "2354e5d5422e975aee750c74ca02817147ecac98",
+      "shortCommit": "2354e5d",
+      "branch": "story-04-09-book-page-every-offer",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": false,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "3c06fefca7d593f857de7fc06a4dcc499745a9a1"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

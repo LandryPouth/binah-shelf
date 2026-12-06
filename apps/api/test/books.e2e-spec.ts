@@ -32,7 +32,7 @@ describe('GET /v1/books/:slug', () => {
     expect(book?.listings[0]?.store.name).toBe('Page 237');
   });
 
-  it('returns the seeded book with its listing', async () => {
+  it('returns the seeded book with its offer', async () => {
     const res = await request(app.getHttpServer()).get('/v1/books/les-impatientes').expect(200);
     expect(res.body).toMatchObject({
       slug: 'les-impatientes',
@@ -45,41 +45,20 @@ describe('GET /v1/books/:slug', () => {
       publishedYear: 2020,
       format: 'BROCHE',
       pages: null,
-      listing: {
-        store: { slug: 'page-237', name: 'Page 237', district: 'Bastos', city: 'YAOUNDE' },
-        priceXaf: 7500,
-        condition: 'NEW',
-        quantity: 3,
-        photoUrl: null,
-      },
-      lastCopy: false,
+      offers: [
+        {
+          store: { slug: 'page-237', name: 'Page 237', district: 'Bastos', city: 'YAOUNDE' },
+          priceXaf: 7500,
+          condition: 'NEW',
+          quantity: 3,
+          photos: [],
+          description: null,
+        },
+      ],
+      shopsCount: 1,
+      minPriceXaf: 7500,
     });
-    expect(res.body.listing.id).toMatch(/^[0-9a-f-]{36}$/);
-    expect(res.body).not.toHaveProperty('otherShopsCount');
-    expect(res.body).not.toHaveProperty('otherCopies');
-  });
-
-  it('prefers a listing with stock over an older sold-out one', async () => {
-    const prisma = app.get(PrismaService);
-    const slug = 'e2e-stock-choice';
-    const book = await createWork(prisma, { slug, title: 'Choix du stock', author: 'Test' });
-    const soldOut = await prisma.store.create({ data: { slug: `${slug}-a`, name: 'Épuisée', district: 'Mvog-Ada' } });
-    const inStock = await prisma.store.create({ data: { slug: `${slug}-b`, name: 'En stock', district: 'Essos' } });
-    try {
-      await prisma.listing.create({
-        data: { bookId: book.id, editionId: book.editionId, storeId: soldOut.id, priceXaf: 5000, condition: 'GOOD', quantity: 0, createdAt: new Date('2026-01-01') },
-      });
-      await prisma.listing.create({
-        data: { bookId: book.id, editionId: book.editionId, storeId: inStock.id, priceXaf: 6000, condition: 'NEW', quantity: 2, createdAt: new Date('2026-02-01') },
-      });
-      const res = await request(app.getHttpServer()).get(`/v1/books/${slug}`).expect(200);
-      expect(res.body.listing.store.name).toBe('En stock');
-      expect(res.body.listing.quantity).toBe(2);
-    } finally {
-      await prisma.listing.deleteMany({ where: { bookId: book.id } });
-      await prisma.book.delete({ where: { id: book.id } });
-      await prisma.store.deleteMany({ where: { id: { in: [soldOut.id, inStock.id] } } });
-    }
+    expect(res.body.offers[0].listingId).toMatch(/^[0-9a-f-]{36}$/);
   });
 
   it('404 on unknown slug', async () => {
@@ -87,17 +66,17 @@ describe('GET /v1/books/:slug', () => {
     expect(res.body.error).toMatchObject({ code: 'BOOK_NOT_FOUND', message: 'Ce livre est introuvable.' });
   });
 
-  it('exposes no internal id but the copies\' own', async () => {
+  it("exposes no internal id but the copies' own", async () => {
     const res = await request(app.getHttpServer()).get('/v1/books/une-vie-de-boy').expect(200);
     const text = JSON.stringify(res.body);
-    expect(text).not.toMatch(/bookId|storeId|createdAt|updatedAt/);
-    // The only `id` is the copy shown (the page's address names it); others are `listingId`.
-    expect(text.match(/"id"/g)).toHaveLength(1);
+    expect(text).not.toMatch(/bookId|storeId|editionId|createdAt|updatedAt|sellerRef|"id"/);
   });
 
-  describe('rule P5: what the page may say of other shops', () => {
-    type Fixture = { slug: string; listings: Record<string, string>; stores: Record<string, string> };
+  describe('every offer of the book (story 04-09, rule P5 rewritten)', () => {
+    type Fixture = { slug: string; bookId: string; listings: Record<string, string>; stores: Record<string, string> };
     type Edition = { publisher?: string; format?: 'BROCHE' | 'POCHE' | 'RELIE'; publishedYear?: number; isbn?: string; pages?: number };
+    /** `[key, shop, price, quantity, edition?, extra?]`: the first edition when left out; a shop key repeated is one shop. */
+    type Copy = [key: string, shop: string, priceXaf: number, quantity: number, edition?: string, extra?: Record<string, unknown>];
     let created: { bookIds: string[]; storeIds: string[] };
 
     beforeEach(() => {
@@ -116,15 +95,8 @@ describe('GET /v1/books/:slug', () => {
       await prisma.store.deleteMany({ where: { id: { in: created.storeIds } } });
     });
 
-    /**
-     * A book in rayon RELIGION, its `editions` (one, empty, unless given) and its copies:
-     * `[key, shop, price, quantity, edition?]` (the first edition when left out); a shop key repeated is one shop.
-     */
-    async function fixture(
-      slug: string,
-      copies: [key: string, shop: string, priceXaf: number, quantity: number, edition?: string][],
-      editions: Record<string, Edition> = { only: {} },
-    ): Promise<Fixture> {
+    /** A book in rayon RELIGION, its `editions` (one, empty, unless given) and its copies, created a day apart in order. */
+    async function fixture(slug: string, copies: Copy[], editions: Record<string, Edition> = { only: {} }, shopStatus: Record<string, 'PENDING'> = {}): Promise<Fixture> {
       const prisma = app.get(PrismaService);
       const [[first, firstEdition], ...more] = Object.entries(editions) as [[string, Edition], ...[string, Edition][]];
       const book = await createWork(prisma, { slug, title: `Livre ${slug}`, author: 'Test', rayon: 'RELIGION' }, firstEdition);
@@ -134,181 +106,163 @@ describe('GET /v1/books/:slug', () => {
       const stores: Record<string, string> = {};
       const listings: Record<string, string> = {};
       let day = 1;
-      for (const [key, shop, priceXaf, quantity, edition = first] of copies) {
+      for (const [key, shop, priceXaf, quantity, edition = first, extra = {}] of copies) {
         if (!stores[shop]) {
-          const store = await prisma.store.create({ data: { slug: `${slug}-${shop}`, name: `Boutique ${shop}`, district: 'Bastos', city: 'DOUALA' } });
+          const store = await prisma.store.create({
+            data: { slug: `${slug}-${shop}`, name: `Boutique ${shop}`, district: 'Bastos', city: 'DOUALA', status: shopStatus[shop] ?? 'APPROVED' },
+          });
           created.storeIds.push(store.id);
           stores[shop] = store.id;
         }
         const listing = await prisma.listing.create({
-          data: { bookId: book.id, editionId: editionIds[edition]!, storeId: stores[shop], priceXaf, condition: 'GOOD', quantity, createdAt: new Date(`2026-01-${String(day++).padStart(2, '0')}`) },
+          data: {
+            bookId: book.id,
+            editionId: editionIds[edition]!,
+            storeId: stores[shop],
+            priceXaf,
+            condition: 'GOOD',
+            quantity,
+            createdAt: new Date(`2026-01-${String(day++).padStart(2, '0')}`),
+            ...extra,
+          },
         });
         listings[key] = listing.id;
       }
-      return { slug, listings, stores };
+      return { slug, bookId: book.id, listings, stores };
     }
 
     const get = (slug: string, query = '') => request(app.getHttpServer()).get(`/v1/books/${slug}${query}`).expect(200);
+    const ids = (body: { offers: { listingId: string }[] }) => body.offers.map((o) => o.listingId);
 
     const PRESENCE: Edition = { publisher: 'Présence Africaine', format: 'POCHE', publishedYear: 1971, isbn: '9782708701231', pages: 219 };
     const AFRICAINES: Edition = { publisher: 'Éditions Africaines', format: 'BROCHE', publishedYear: 1954 };
 
-    it("names the copy's edition when the work has several", async () => {
+    it("lists every shop's offer cheapest first", async () => {
+      const f = await fixture('e2e-offers-all', [
+        ['dear', 'a', 7800, 2, undefined, { condition: 'NEW', description: 'Sous film.' }],
+        ['cheap', 'b', 3800, 1, undefined, { description: 'Coin corné.\nToutes les pages.' }],
+        ['twinOld', 'c', 4500, 1],
+        ['twinNew', 'c', 4500, 3, undefined, { condition: 'VERY_GOOD' }],
+      ]);
+      const res = await get(f.slug);
+      // Cheapest first, then the oldest: the shop with two copies has two rows.
+      expect(ids(res.body)).toEqual([f.listings.cheap, f.listings.twinOld, f.listings.twinNew, f.listings.dear]);
+      expect(res.body.offers[0]).toEqual({
+        listingId: f.listings.cheap,
+        store: { slug: `${f.slug}-b`, name: 'Boutique b', district: 'Bastos', city: 'DOUALA' },
+        priceXaf: 3800,
+        condition: 'GOOD',
+        quantity: 1,
+        photos: [],
+        description: 'Coin corné.\nToutes les pages.',
+      });
+      expect(res.body.offers[3]).toMatchObject({ condition: 'NEW', quantity: 2, description: 'Sous film.' });
+      expect(res.body).toMatchObject({ shopsCount: 3, minPriceXaf: 3800 });
+      // Rule P5 of 06-03 is gone with its fields.
+      for (const gone of ['listing', 'lastCopy', 'otherShopsCount', 'otherCopies', 'sameShopCopy']) expect(res.body).not.toHaveProperty(gone);
+    });
+
+    it('drafts, withdrawn, sold-out and pending shops are not offers', async () => {
       const f = await fixture(
-        'e2e-editions-two',
-        [['poche', 'a', 3500, 2, 'presence'], ['broche', 'b', 2500, 0, 'africaines'], ['other', 'c', 4000, 1, 'presence']],
+        'e2e-offers-public',
+        [
+          ['public', 'a', 5000, 2],
+          ['draft', 'b', 1000, 2, undefined, { status: 'DRAFT', publishedAt: null }],
+          ['withdrawn', 'c', 1100, 2, undefined, { status: 'WITHDRAWN' }],
+          ['soldOut', 'd', 1200, 0],
+          ['pending', 'e', 1300, 2],
+        ],
+        undefined,
+        { e: 'PENDING' },
+      );
+      const res = await get(f.slug);
+      expect(ids(res.body)).toEqual([f.listings.public]);
+      expect(res.body).toMatchObject({ shopsCount: 1, minPriceXaf: 5000 });
+      for (const hidden of ['draft', 'withdrawn', 'soldOut', 'pending']) expect(JSON.stringify(res.body)).not.toContain(f.listings[hidden]!);
+      expect(JSON.stringify(res.body)).not.toMatch(/Boutique [bcde]/);
+    });
+
+    it('no offer: an empty list, no count, no price', async () => {
+      const f = await fixture('e2e-offers-none', [['soldOut', 'a', 5000, 0]]);
+      const res = await get(f.slug);
+      expect(res.body).toMatchObject({ offers: [], shopsCount: 0, minPriceXaf: null });
+    });
+
+    it("each offer's photos: a copy listed before photos had places shows its one; another cloud's never", async () => {
+      // The ordered photos of an uploaded copy are proven in listing-photos.e2e-spec.ts (« the copy's photos in order »).
+      const f = await fixture('e2e-offers-photos', [
+        ['legacy', 'a', 4000, 1, undefined, { photoUrl: '/seed/listings/legacy-copy.webp' }],
+        ['foreign', 'b', 5000, 1, undefined, { photoUrl: 'https://res.cloudinary.com/another-cloud/image/upload/x.jpg' }],
+      ]);
+      const res = await get(f.slug);
+      const photos = Object.fromEntries((res.body.offers as { listingId: string; photos: string[] }[]).map((o) => [o.listingId, o.photos]));
+      expect(photos[f.listings.legacy!]).toEqual(['/seed/listings/legacy-copy.webp']);
+      expect(photos[f.listings.foreign!]).toEqual([]);
+    });
+
+    it('two editions label each offer', async () => {
+      const f = await fixture(
+        'e2e-offers-editions',
+        [['poche', 'a', 3500, 2, 'presence'], ['broche', 'b', 2500, 1, 'africaines'], ['other', 'c', 4000, 1, 'presence']],
         { presence: PRESENCE, africaines: AFRICAINES },
       );
-      // The reference block reads the copy's edition, and the copy is labelled with it.
-      const poche = await get(f.slug, `?listing=${f.listings.poche}`);
-      expect(poche.body).toMatchObject({ isbn: '9782708701231', publisher: 'Présence Africaine', publishedYear: 1971, format: 'POCHE', pages: 219 });
-      expect(poche.body.listing.edition).toEqual({ publisher: 'Présence Africaine', format: 'POCHE', publishedYear: 1971 });
-      const broche = await get(f.slug, `?listing=${f.listings.broche}`);
-      expect(broche.body).toMatchObject({ isbn: null, publisher: 'Éditions Africaines', publishedYear: 1954, format: 'BROCHE', pages: null });
-      expect(broche.body.listing.edition).toEqual({ publisher: 'Éditions Africaines', format: 'BROCHE', publishedYear: 1954 });
-      // Sold out at its shop: « D'autres boutiques l'ont » lists every edition's copies, each naming its edition.
-      expect(broche.body.otherCopies).toEqual([
-        expect.objectContaining({ listingId: f.listings.poche, edition: { publisher: 'Présence Africaine', format: 'POCHE', publishedYear: 1971 } }),
-        expect.objectContaining({ listingId: f.listings.other, edition: { publisher: 'Présence Africaine', format: 'POCHE', publishedYear: 1971 } }),
+      const res = await get(f.slug);
+      expect(res.body.offers.map((o: { listingId: string; edition: unknown }) => [o.listingId, o.edition])).toEqual([
+        [f.listings.broche, { publisher: 'Éditions Africaines', format: 'BROCHE', publishedYear: 1954 }],
+        [f.listings.poche, { publisher: 'Présence Africaine', format: 'POCHE', publishedYear: 1971 }],
+        [f.listings.other, { publisher: 'Présence Africaine', format: 'POCHE', publishedYear: 1971 }],
       ]);
-      // A work with one edition: its reference, and no edition label anywhere.
-      const single = await fixture('e2e-editions-one', [['shown', 'a', 3000, 0], ['b', 'b', 2000, 1]], {
-        only: { ...PRESENCE, isbn: '9782070360024' },
-      });
-      const one = await get(single.slug, `?listing=${single.listings.shown}`);
-      expect(one.body).toMatchObject({ publisher: 'Présence Africaine', isbn: '9782070360024' });
-      expect(one.body.listing).not.toHaveProperty('edition');
-      expect(one.body.otherCopies[0]).not.toHaveProperty('edition');
-      expect(JSON.stringify(one.body)).not.toMatch(/editionId|"edition"/);
+      // The details list holds only the work's fields: no edition's.
+      expect(res.body).toMatchObject({ isbn: null, publisher: null, publishedYear: null, format: null, pages: null });
+    });
+
+    it("one edition among the offers: its details, and no label", async () => {
+      // The work has two editions, but every copy in stock is of one (the other's copy is sold out).
+      const f = await fixture(
+        'e2e-offers-one-edition',
+        [['poche', 'a', 3500, 2, 'presence'], ['broche', 'b', 2500, 0, 'africaines']],
+        { presence: PRESENCE, africaines: AFRICAINES },
+      );
+      const res = await get(f.slug);
+      expect(res.body).toMatchObject({ isbn: '9782708701231', publisher: 'Présence Africaine', publishedYear: 1971, format: 'POCHE', pages: 219 });
+      expect(res.body.offers[0]).not.toHaveProperty('edition');
+      expect(JSON.stringify(res.body)).not.toMatch(/"edition"/);
     });
 
     it('two editions that would read alike are told apart by their ISBN', async () => {
       const f = await fixture(
-        'e2e-editions-alike',
-        [['first', 'a', 3500, 0, 'first'], ['second', 'b', 2500, 1, 'second'], ['third', 'c', 2800, 1, 'third']],
+        'e2e-offers-alike',
+        [['first', 'a', 3500, 1, 'first'], ['second', 'b', 2500, 1, 'second'], ['third', 'c', 2800, 1, 'third']],
         {
           first: { ...PRESENCE, isbn: '9782708705550' },
           second: { ...PRESENCE, isbn: '9782708706663', pages: 240 },
           third: AFRICAINES,
         },
       );
-      const res = await get(f.slug, `?listing=${f.listings.first}`);
-      expect(res.body.listing.edition).toEqual({ publisher: 'Présence Africaine', format: 'POCHE', publishedYear: 1971, isbn: '9782708705550' });
-      const byId = Object.fromEntries((res.body.otherCopies as { listingId: string; edition: unknown }[]).map((c) => [c.listingId, c.edition]));
+      const res = await get(f.slug);
+      const byId = Object.fromEntries((res.body.offers as { listingId: string; edition: unknown }[]).map((c) => [c.listingId, c.edition]));
+      expect(byId[f.listings.first!]).toEqual({ publisher: 'Présence Africaine', format: 'POCHE', publishedYear: 1971, isbn: '9782708705550' });
       expect(byId[f.listings.second!]).toEqual({ publisher: 'Présence Africaine', format: 'POCHE', publishedYear: 1971, isbn: '9782708706663' });
-      // An edition no other reads like keeps the short label.
       expect(byId[f.listings.third!]).toEqual({ publisher: 'Éditions Africaines', format: 'BROCHE', publishedYear: 1954 });
     });
 
-    it('last copy counts other shops of every edition', async () => {
-      const f = await fixture(
-        'e2e-editions-last',
-        [['shown', 'a', 3500, 1, 'presence'], ['elsewhere', 'b', 2500, 1, 'africaines']],
-        { presence: PRESENCE, africaines: AFRICAINES },
-      );
-      const res = await get(f.slug, `?listing=${f.listings.shown}`);
-      expect(res.body).toMatchObject({ lastCopy: true, otherShopsCount: 1 });
-      expect(res.body).not.toHaveProperty('otherCopies');
-      // The same shop's copy of another edition counts for the shop (P5 is about the work).
-      const same = await fixture(
-        'e2e-editions-same-shop',
-        [['shown', 'a', 3500, 1, 'presence'], ['sameShop', 'a', 2500, 1, 'africaines']],
-        { presence: { publisher: 'Clé' }, africaines: { publisher: 'Pocket' } },
-      );
-      expect((await get(same.slug, `?listing=${same.listings.shown}`)).body.lastCopy).toBe(false);
-    });
-
-    it('without a copy, the reference is the only edition, or none when there are several', async () => {
+    it('without an offer, the details are the only edition, or none when there are several', async () => {
       const prisma = app.get(PrismaService);
-      const one = await createWork(prisma, { slug: 'e2e-editions-no-copy', title: 'Sans copie', author: 'Test', rayon: 'RELIGION' }, PRESENCE);
+      const one = await createWork(prisma, { slug: 'e2e-offers-no-copy', title: 'Sans copie', author: 'Test', rayon: 'RELIGION' }, PRESENCE);
       created.bookIds.push(one.id);
-      expect((await get(one.slug)).body).toMatchObject({ listing: null, publisher: 'Présence Africaine', format: 'POCHE' });
+      expect((await get(one.slug)).body).toMatchObject({ offers: [], publisher: 'Présence Africaine', format: 'POCHE' });
       await prisma.bookEdition.create({ data: { bookId: one.id, ...AFRICAINES } });
-      expect((await get(one.slug)).body).toMatchObject({ listing: null, isbn: null, publisher: null, publishedYear: null, format: null, pages: null });
+      expect((await get(one.slug)).body).toMatchObject({ offers: [], isbn: null, publisher: null, publishedYear: null, format: null, pages: null });
     });
 
-    it('no other shop with stock 3', async () => {
-      const f = await fixture('e2e-p5-three', [['shown', 'a', 5000, 3], ['b', 'b', 4000, 2], ['c', 'c', 3000, 1]]);
-      const res = await get(f.slug, `?listing=${f.listings.shown}`);
-      expect(res.body.listing.id).toBe(f.listings.shown);
-      expect(res.body.lastCopy).toBe(false);
-      expect(res.body).not.toHaveProperty('otherShopsCount');
-      expect(res.body).not.toHaveProperty('otherCopies');
-      expect(JSON.stringify(res.body)).not.toContain('Boutique b');
-      expect(JSON.stringify(res.body)).not.toContain('Boutique c');
-    });
-
-    it('last copy counts the other shops, lists none', async () => {
-      const f = await fixture('e2e-p5-last', [
-        ['shown', 'a', 5000, 1],
-        ['sameShopOut', 'a', 9000, 0],
-        ['b', 'b', 4000, 2],
-        ['c', 'c', 3000, 1],
-        ['soldOut', 'd', 3000, 0],
-      ]);
-      const res = await get(f.slug, `?listing=${f.listings.shown}`);
-      expect(res.body).toMatchObject({ lastCopy: true, otherShopsCount: 2 });
-      expect(res.body).not.toHaveProperty('otherCopies');
-      expect(JSON.stringify(res.body)).not.toContain('Boutique b');
-    });
-
-    it("sold out lists the other shops' copies, cheapest first", async () => {
-      const f = await fixture('e2e-p5-out', [
-        ['shown', 'a', 5000, 0],
-        ['sameShopOut', 'a', 1000, 0],
-        ['dear', 'b', 7800, 2],
-        ['cheap', 'c', 3800, 1],
-        ['middle', 'd', 4500, 1],
-      ]);
-      const res = await get(f.slug, `?listing=${f.listings.shown}`);
-      expect(res.body.listing).toMatchObject({ id: f.listings.shown, quantity: 0 });
-      expect(res.body.lastCopy).toBe(false);
-      expect(res.body).not.toHaveProperty('otherShopsCount');
-      expect(res.body.otherCopies).toEqual([
-        { listingId: f.listings.cheap, store: { slug: `${f.slug}-c`, name: 'Boutique c', district: 'Bastos', city: 'DOUALA' }, condition: 'GOOD', priceXaf: 3800 },
-        { listingId: f.listings.middle, store: { slug: `${f.slug}-d`, name: 'Boutique d', district: 'Bastos', city: 'DOUALA' }, condition: 'GOOD', priceXaf: 4500 },
-        { listingId: f.listings.dear, store: { slug: `${f.slug}-b`, name: 'Boutique b', district: 'Bastos', city: 'DOUALA' }, condition: 'GOOD', priceXaf: 7800 },
-      ]);
-    });
-
-    it('P5 is per shop: a copy at 1 beside the same shop\'s other copy in stock is not the last one', async () => {
-      const f = await fixture('e2e-p5-shop-last', [['shown', 'a', 5000, 1], ['sameShop', 'a', 9000, 4], ['b', 'b', 4000, 2]]);
-      const res = await get(f.slug, `?listing=${f.listings.shown}`);
-      expect(res.body.lastCopy).toBe(false);
-      expect(res.body).not.toHaveProperty('otherShopsCount');
-      expect(res.body).not.toHaveProperty('otherCopies');
-      expect(res.body).not.toHaveProperty('sameShopCopy');
-    });
-
-    it('P5 is per shop: a sold-out copy points to its shop\'s copy in stock, never to other shops', async () => {
-      const f = await fixture('e2e-p5-shop-out', [
-        ['shown', 'a', 5000, 0],
-        ['dear', 'a', 9000, 3],
-        ['cheap', 'a', 6000, 1],
-        ['b', 'b', 1000, 2],
-      ]);
-      const res = await get(f.slug, `?listing=${f.listings.shown}`);
-      expect(res.body.listing).toMatchObject({ id: f.listings.shown, quantity: 0 });
-      expect(res.body.lastCopy).toBe(false);
-      expect(res.body.sameShopCopy).toEqual({ listingId: f.listings.cheap, condition: 'GOOD', priceXaf: 6000 });
-      expect(res.body).not.toHaveProperty('otherShopsCount');
-      expect(res.body).not.toHaveProperty('otherCopies');
-      expect(JSON.stringify(res.body)).not.toContain('Boutique b');
-    });
-
-    it('sold out with none left anywhere: an empty list', async () => {
-      const f = await fixture('e2e-p5-none', [['shown', 'a', 5000, 0], ['b', 'b', 4000, 0]]);
-      const res = await get(f.slug, `?listing=${f.listings.shown}`);
-      expect(res.body.otherCopies).toEqual([]);
-    });
-
-    it('no or foreign listing gives the default copy', async () => {
-      const f = await fixture('e2e-p5-default', [['dear', 'a', 6000, 2], ['cheapOut', 'b', 1000, 0], ['cheap', 'c', 4000, 3], ['cheapLater', 'd', 4000, 1]]);
-      const other = await fixture('e2e-p5-foreign', [['x', 'x', 2000, 1]]);
-      for (const query of ['', `?listing=${other.listings.x}`, '?listing=not-a-uuid', '?listing=00000000-0000-4000-8000-000000000000', `?listing=${f.listings.cheap}&listing=${f.listings.dear}`]) {
-        const res = await get(f.slug, query);
-        expect(res.body.listing.id, query).toBe(f.listings.cheap);
+    it('a ?listing= is no longer read: any value, even another book\'s copy, gives the same page', async () => {
+      const f = await fixture('e2e-offers-anchor', [['a', 'a', 6000, 2], ['b', 'b', 4000, 1]]);
+      const other = await fixture('e2e-offers-anchor-other', [['x', 'x', 2000, 1]]);
+      const plain = (await get(f.slug)).body;
+      for (const query of [`?listing=${f.listings.a}`, `?listing=${other.listings.x}`, '?listing=not-a-uuid']) {
+        expect((await get(f.slug, query)).body, query).toEqual(plain);
       }
+      expect(JSON.stringify(plain.offers)).not.toContain(other.listings.x);
     });
 
     it('same rayon: other books, one copy each, naming its shop', async () => {
@@ -355,7 +309,7 @@ describe('GET /v1/books/:slug', () => {
       try {
         const res = await get(f.slug);
         expect(res.body.sameRayon).toEqual([]);
-        expect(res.body.listing.id).toBe(f.listings.x);
+        expect(res.body.offers[0].listingId).toBe(f.listings.x);
         expect(performance.now() - started).toBeLessThan(2500);
         // Remembered briefly: the next page of the rayon does not wait for the limit again.
         const again = performance.now();
@@ -376,7 +330,7 @@ describe('GET /v1/books/:slug', () => {
       try {
         const res = await get(f.slug);
         expect(res.body.sameRayon).toEqual([]);
-        expect(res.body.listing.id).toBe(f.listings.x);
+        expect(res.body.offers[0].listingId).toBe(f.listings.x);
       } finally {
         broken.mockRestore();
       }

@@ -3,6 +3,7 @@ import type { components, paths } from './schema.ts';
 
 export type { components, paths } from './schema.ts';
 export type BookPage = components['schemas']['BookPageDto'];
+export type BookOffer = components['schemas']['OfferDto'];
 export type BookCondition = components['schemas']['BookCondition'];
 /** A page of `GET /v1/search`: copies in stock, one item per listing. */
 export type SearchResults = components['schemas']['SearchResultsDto'];

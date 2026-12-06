@@ -2,15 +2,11 @@ import type { ApiClient, BookPage } from "@binah/openapi-client";
 import { api } from "./api";
 
 /**
- * The book page of `slug` from the API, opened on the copy `listing` (absent: the API picks
- * the default copy; its answer's `listing.id` names the copy it chose), or null when the API
- * answers 404.
+ * The book page of `slug` from the API, every offer of the book (story 04-09), or null when the
+ * API answers 404. A `?listing=` of the address is the page's anchor: the API never reads it.
  */
-export async function getBookPage(slug: string, listing: string | undefined, client: ApiClient = api): Promise<BookPage | null> {
-  const { data, error, response } = await client.GET("/v1/books/{slug}", {
-    params: { path: { slug }, query: listing === undefined ? {} : { listing } },
-    cache: "no-store",
-  });
+export async function getBookPage(slug: string, client: ApiClient = api): Promise<BookPage | null> {
+  const { data, error, response } = await client.GET("/v1/books/{slug}", { params: { path: { slug } }, cache: "no-store" });
   if (response.status === 404) return null;
   if (error !== undefined || !data) {
     throw new Error(`GET /v1/books/${slug} failed with status ${response.status}`);
@@ -18,20 +14,11 @@ export async function getBookPage(slug: string, listing: string | undefined, cli
   return data;
 }
 
-/**
- * The book page's canonical address: `/books/<slug>?listing=<the copy shown>` (none when the book
- * has no copy), keeping every other parameter of the address it came from (a shared link's
- * `utm_*`), in their order, after `listing`.
- */
-export function canonicalBookHref(slug: string, listingId: string | undefined, params: Record<string, string | string[] | undefined>): string {
-  const query = new URLSearchParams();
-  if (listingId !== undefined) query.set("listing", listingId);
-  for (const [key, value] of Object.entries(params)) {
-    if (key === "listing" || value === undefined) continue;
-    for (const one of Array.isArray(value) ? value : [value]) query.append(key, one);
-  }
-  const search = query.toString();
-  return `/books/${encodeURIComponent(slug)}${search ? `?${search}` : ""}`;
+/** The offer an address marks (`?listing=<id>`, story 04-09): its id when it is one of `offers`, else null (sold out, withdrawn, another book's, malformed). */
+export function markedOffer(listing: string | string[] | undefined, offers: { listingId: string }[]): string | null {
+  // Ids as Postgres writes them (lower case): an upper-case link marks the same offer.
+  const id = (Array.isArray(listing) ? listing[0] : listing)?.toLowerCase();
+  return id !== undefined && offers.some((offer) => offer.listingId === id) ? id : null;
 }
 
 /** A sentence ends at « . ! ? … » before a space, never after an initial or a title (« M. », « Dr. »), or at « : ». */

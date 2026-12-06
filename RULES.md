@@ -78,8 +78,9 @@ photos and stock. Sources of truth, in this order:
 Business rules every story must respect:
 
 - One shop per cart and per order; adding a book from another shop asks first.
-- The book page shows only the listing's shop. Other shops appear only when it is
-  the last copy, or when this shop has none left.
+- The book page lists every in-stock offer of the book, each with its shop, photos,
+  condition, description and price (rule P5, owner's decision of 05/12/2026); a
+  book card is one book.
 - Stock never goes negative, even under concurrency; checkout reserves for 15 min.
 - Commission: a configurable rate (10 % at launch) on books only, never on
   delivery; the rate is copied onto the order at payment and never recomputed.

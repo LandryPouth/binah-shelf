@@ -423,7 +423,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["ShelfController_kept"];
+        get?: never;
         put: operations["ShelfController_keep"];
         post?: never;
         delete: operations["ShelfController_remove"];
@@ -1111,12 +1111,12 @@ export interface components {
              */
             isbn?: string;
         };
-        ListingDto: {
+        OfferDto: {
             /**
              * Format: uuid
-             * @description The copy shown; the page's address names it (`?listing=`)
+             * @description The copy; `/books/{slug}?listing={listingId}` marks its row
              */
-            id: string;
+            listingId: string;
             store: components["schemas"]["CopyStoreDto"];
             /**
              * @description Price in whole CFA francs (XAF)
@@ -1125,46 +1125,15 @@ export interface components {
             priceXaf: number;
             condition: components["schemas"]["BookCondition"];
             /**
-             * @description 0: sold out at this shop
+             * @description In stock at this shop: 1 reads « Dernier exemplaire »
              * @example 3
              */
             quantity: number;
-            /** @description The seller's photo of this copy, under the rules of `SearchItemDto.photoUrl`; null: the web draws a cover */
-            photoUrl: string | null;
-            /** @description « L'exemplaire » (story 04-03): the copy's photos in order, the first `photoUrl`, under the same rules; empty: the web draws a cover */
+            /** @description The copy's photos in order (story 04-03), the first its main one, each under the rules of `SearchItemDto.photoUrl`; empty: the web draws a cover */
             photos: string[];
-            /** @description Only when the work has more than one edition: this copy's edition, to label it */
-            edition?: components["schemas"]["EditionLabelDto"];
-        };
-        OtherCopyDto: {
-            /**
-             * Format: uuid
-             * @description `/books/{slug}?listing={listingId}` opens this copy
-             */
-            listingId: string;
-            store: components["schemas"]["CopyStoreDto"];
-            condition: components["schemas"]["BookCondition"];
-            /**
-             * @description Price in whole CFA francs (XAF)
-             * @example 4500
-             */
-            priceXaf: number;
-            /** @description Only when the work has more than one edition: this copy's edition, to label it */
-            edition?: components["schemas"]["EditionLabelDto"];
-        };
-        SameShopCopyDto: {
-            /**
-             * Format: uuid
-             * @description `/books/{slug}?listing={listingId}` opens this copy
-             */
-            listingId: string;
-            condition: components["schemas"]["BookCondition"];
-            /**
-             * @description Price in whole CFA francs (XAF)
-             * @example 7500
-             */
-            priceXaf: number;
-            /** @description Only when the work has more than one edition: this copy's edition, to label it */
+            /** @description The shop's own words on the copy, plain text (line breaks kept); never HTML */
+            description: string | null;
+            /** @description Only when the offers are of more than one edition: this copy's edition, to label it */
             edition?: components["schemas"]["EditionLabelDto"];
         };
         SearchBookDto: {
@@ -1213,7 +1182,7 @@ export interface components {
             /** @example Djaïli Amadou Amal */
             author: string;
             /**
-             * @description The copy's edition's ISBN-13, 13 digits
+             * @description The edition's ISBN-13, 13 digits
              * @example 9782708701231
              */
             isbn: string | null;
@@ -1231,19 +1200,18 @@ export interface components {
             /** @example 240 */
             pages: number | null;
             summary: string | null;
-            /** @description null: no approved shop has ever listed the book (copies of a shop not approved are never shown, story 03-01) */
-            listing: components["schemas"]["ListingDto"] | null;
-            /** @description The copy shown is the last copy of the book at its shop (the shop's copies add up to 1) */
-            lastCopy: boolean;
+            /** @description Every public copy in stock of the book (published, quantity above 0, approved shop), every edition and shop, cheapest first then the oldest; not paged. Empty: no shop has it in stock */
+            offers: components["schemas"]["OfferDto"][];
             /**
-             * @description Only when `lastCopy`: how many OTHER shops have the book in stock
-             * @example 2
+             * @description How many shops have an offer
+             * @example 3
              */
-            otherShopsCount?: number;
-            /** @description Only when the shop has none left: other shops' copies in stock, cheapest first, at most 5 */
-            otherCopies?: components["schemas"]["OtherCopyDto"][];
-            /** @description Only when the copy shown is sold out and its shop has another copy of the book in stock: that one (its cheapest) */
-            sameShopCopy?: components["schemas"]["SameShopCopyDto"];
+            shopsCount: number;
+            /**
+             * @description The cheapest offer's price; null with none
+             * @example 2500
+             */
+            minPriceXaf: number | null;
             /** @description Copies in stock of other books of the same rayon, one per book (its cheapest), each naming its shop; at most 8 */
             sameRayon: components["schemas"]["SearchItemDto"][];
         };
@@ -1518,10 +1486,6 @@ export interface components {
         ShelfDto: {
             /** @description The reader's kept copies, newest first; a sold-out one stays, `inStock: false`, and so does one of a shop no longer approved (`inStock: false`, `store: null`) */
             items: components["schemas"]["ListingCopyDto"][];
-        };
-        KeptDto: {
-            /** @description This copy is on the reader's shelf */
-            kept: boolean;
         };
         NoFieldsDto: Record<string, never>;
         VerifiedPhoneDto: {
@@ -2556,10 +2520,7 @@ export interface operations {
     };
     BooksController_getBookPage: {
         parameters: {
-            query?: {
-                /** @description The copy to show. Unknown, of another book, or not a UUID: the default copy (in stock and cheapest, then the oldest; else the most recently sold out). The response's `listing.id` says which */
-                listing?: string;
-            };
+            query?: never;
             header?: never;
             path: {
                 slug: string;
@@ -3492,54 +3453,6 @@ export interface operations {
             };
             /** @description UNAUTHENTICATED */
             401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-        };
-    };
-    ShelfController_kept: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                listingId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KeptDto"];
-                };
-            };
-            /** @description VALIDATION_FAILED: a field was sent (the reader comes from the session) */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description UNAUTHENTICATED */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description LISTING_NOT_FOUND: not a listing id */
-            404: {
                 headers: {
                     [name: string]: unknown;
                 };

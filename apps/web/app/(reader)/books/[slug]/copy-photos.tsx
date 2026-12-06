@@ -7,15 +7,30 @@ import { useTranslations } from "next-intl";
 import { type ReactNode, useState } from "react";
 
 /**
- * The stand of the book page (boards Livre, Livre-mobile): the copy's photo shown large — its main
- * one first — with « 1/3 » and, on a computer, the row of its photos in order (« Photos de
- * l'exemplaire », story 04-03) to show another: plain buttons in a labelled fieldset, the shown one `aria-pressed` (a
- * tablist would promise arrow keys and a tab panel). Without photo, the generated cover. `children`:
- * what sits on the stand (the phone's heart).
+ * A copy's photos on a stand (story 04-03; on the book page, an offer's « L'exemplaire » on a
+ * computer, story 04-09): one shown large, with « 1/3 » and, on a computer, the row of its
+ * photos in order (« Photos de l'exemplaire ») to show another: plain buttons in a labelled
+ * fieldset, the shown one `aria-pressed` (a tablist would promise arrow keys and a tab panel).
+ * Without photo, the generated cover. `children`: what sits on the stand.
  */
-export function CopyStand({ title, author, photos, alt, children }: { title: string; author: string; photos: string[]; alt: string; children?: ReactNode }) {
+export function CopyStand({
+  title,
+  author,
+  photos,
+  alt,
+  initial = 0,
+  children,
+}: {
+  title: string;
+  author: string;
+  photos: string[];
+  alt: string;
+  /** The photo shown first (a thumbnail tapped on an offer's row). */
+  initial?: number;
+  children?: ReactNode;
+}) {
   const t = useTranslations("book.copyPhotos");
-  const [shown, setShown] = useState(0);
+  const [shown, setShown] = useState(initial);
   const current = photos[Math.min(shown, photos.length - 1)];
   return (
     <>

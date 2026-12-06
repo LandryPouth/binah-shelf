@@ -21,7 +21,7 @@ Ce document intègre les décisions suivantes. Elles doivent rester les référe
 8. **La réception est confirmée par un code à 4 chiffres**, généré par le système et communiqué au client. Le code est saisi par le vendeur ou le livreur autorisé après remise et inspection du colis.
 9. **Trois modes de remise sont prévus :** livraison par le vendeur, livraison par un partenaire du vendeur, ou retrait par le client à un point de retrait convenu.
 10. **Le vendeur reste responsable de son stock.** La plateforme fournit les outils, les alertes, les réservations temporaires et la traçabilité ; elle ne garantit pas physiquement l'existence des exemplaires.
-11. **La page de détail d'un livre ne montre que la boutique de l'annonce.** Les autres boutiques n'apparaissent que si c'est le dernier exemplaire ou si cette boutique n'en a plus (voir 7.1).
+11. **La page de détail d'un livre ne montre que la boutique de l'annonce.** Les autres boutiques n'apparaissent que si c'est le dernier exemplaire ou si cette boutique n'en a plus (voir 7.1). *Remplacée le 05/12/2026 par le propriétaire : la fiche livre liste toutes les offres en stock (règle P5 de `business-rules.md`, story 04-09).*
 12. **Commission de 10 % sur les livres** (décision du 27/11/2026, remplace les taux de 5 % et 8 % du 3.1). Le taux est un paramètre réglable dans l'administration et il est enregistré sur chaque commande au moment du paiement. Pas d'abonnement vendeur au MVP.
 13. **Connexion par email et mot de passe, Google ou Facebook** (décision du 27/11/2026), sur le modèle de BeThl. Le numéro de téléphone est demandé à la première commande, pour la livraison ; il ne sert pas à se connecter.
 

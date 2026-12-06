@@ -2,13 +2,13 @@ import type { BookPage as BookPageData } from "@binah/openapi-client";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from "vitest";
 import messages from "../messages/fr.json";
 
 const getBookPage = vi.fn();
 vi.mock("@/lib/books", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/books")>()),
-  getBookPage: (slug: string, listing: string | undefined) => getBookPage(slug, listing),
+  getBookPage: (...args: unknown[]) => getBookPage(...args),
 }));
 
 const notFound = vi.fn(() => {
@@ -23,17 +23,17 @@ vi.mock("next/navigation", () => ({
   redirect: (to: string) => redirect(to),
   usePathname: () => "/books/les-impatientes",
   useRouter: () => ({ push, replace: vi.fn(), prefetch: vi.fn(), refresh: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(`listing=${ID}`),
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 /** The heart (story 06-06): the session and the kept state the server reads for its first paint. */
 const getSessionUser = vi.fn();
 vi.mock("@/lib/session", () => ({ getSessionUser: () => getSessionUser() }));
 vi.mock("@/lib/api", () => ({ visitorApi: () => Promise.resolve({}) }));
-const readKept = vi.fn();
+const readKeptIds = vi.fn();
 vi.mock("@/lib/shelf", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/shelf")>()),
-  readKept: (_client: unknown, listingId: string) => readKept(listingId),
+  readKeptIds: () => readKeptIds(),
 }));
 /** A server component in the app; here its children render inside the test's own provider. */
 vi.mock("@/components/shell/client-messages", () => ({
@@ -46,14 +46,36 @@ const fetchMock = vi.fn<typeof fetch>();
 const { default: BookPage } = await import("@/app/(reader)/books/[slug]/page");
 const { resetShelfSync } = await import("@/lib/shelf-sync");
 
-const ID = "8b0c7d7e-1c1f-4f63-9a43-1f0f3a4b5c6d";
-const NBSP = " ";
+const NBSP = " ";
+const F = (n: string) => `${n.replace(" ", NBSP)}${NBSP}F`;
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const photo = (name: string) => `https://res.cloudinary.com/binah/image/upload/c_limit,h_1600,w_1600/e_improve/f_auto,q_auto/v1/binah-shelf/listings/${name}`;
 
-const seeded: BookPageData = {
+type Offer = BookPageData["offers"][number];
+const offer = (n: number, name: string, priceXaf: number, over: Partial<Offer> = {}): Offer => ({
+  listingId: id(n),
+  store: { slug: name.toLowerCase().replace(/\W+/g, "-"), name, district: "Akwa", city: "DOUALA" },
+  priceXaf,
+  condition: "GOOD",
+  quantity: 2,
+  photos: [],
+  description: null,
+  ...over,
+});
+
+const FEUILLETS = offer(1, "Feuillets", 3800, {
+  quantity: 1,
+  description: "Coin inférieur corné.\nToutes les pages sont là.",
+  photos: [photo("couverture"), photo("coin"), photo("dos")],
+});
+const ESSOS = offer(2, "Les Bouquins d’Essos", 4500, { condition: "VERY_GOOD", store: { slug: "essos", name: "Les Bouquins d’Essos", district: "Essos", city: "YAOUNDE" } });
+const PAGE = offer(3, "Page 237", 7500, { condition: "NEW", quantity: 3, store: { slug: "page-237", name: "Page 237", district: "Bastos", city: "YAOUNDE" } });
+
+const book: BookPageData = {
   slug: "les-impatientes",
   title: "Les Impatientes",
   author: "Djaïli Amadou Amal",
-  isbn: "978-2-490155-11-1",
+  isbn: "9782490155111",
   rayon: "ROMANS",
   language: "fr",
   publisher: "Emmanuelle Collas",
@@ -61,37 +83,18 @@ const seeded: BookPageData = {
   format: "BROCHE",
   pages: 240,
   summary: "Trois femmes du Sahel, trois destins liés par le mariage forcé et la polygamie.",
-  listing: {
-    id: ID,
-    store: { slug: "page-237", name: "Page 237", district: "Bastos", city: "YAOUNDE" },
-    priceXaf: 7500,
-    condition: "NEW",
-    quantity: 3,
-    photoUrl: null, photos: [],
-  },
-  lastCopy: false,
+  offers: [FEUILLETS, ESSOS, PAGE],
+  shopsCount: 3,
+  minPriceXaf: 3800,
   sameRayon: [],
 };
 
-const other = (listingId: string, name: string, priceXaf: number) => ({
-  listingId,
-  store: { slug: name.toLowerCase().replace(/\W+/g, "-"), name, district: "Akwa", city: "DOUALA" as const },
-  condition: "GOOD" as const,
-  priceXaf,
-});
-
-const withListing = (over: Partial<NonNullable<BookPageData["listing"]>>, page: Partial<BookPageData> = {}): BookPageData => ({
-  ...seeded,
-  ...page,
-  listing: { ...seeded.listing!, ...over },
-});
-
 /** `listing`: the address's `?listing=` (null: none). */
-async function renderPage(book: BookPageData | null, listing: string | string[] | null = ID, extra: Record<string, string> = {}) {
-  getBookPage.mockResolvedValue(book);
+async function renderPage(page: BookPageData | null, listing: string | string[] | null = null) {
+  getBookPage.mockResolvedValue(page);
   const element = await BookPage({
     params: Promise.resolve({ slug: "les-impatientes" }),
-    searchParams: Promise.resolve(listing === null ? { ...extra } : { listing, ...extra }),
+    searchParams: Promise.resolve(listing === null ? {} : { listing }),
   });
   return render(
     <NextIntlClientProvider locale="fr" messages={messages}>
@@ -100,12 +103,13 @@ async function renderPage(book: BookPageData | null, listing: string | string[] 
   );
 }
 
-const price = (text: string) => screen.getAllByText(text, { normalizer: (t) => t })[0]!;
+const rows = () => [...document.querySelectorAll<HTMLElement>("[data-slot=offer]")];
+const scrollIntoView = vi.fn();
 
-describe("/books/[slug]", () => {
+describe("/books/[slug] (story 04-09: every shop's offer)", () => {
   beforeEach(() => {
     getSessionUser.mockReset().mockResolvedValue(null);
-    readKept.mockReset().mockResolvedValue(false);
+    readKeptIds.mockReset().mockResolvedValue(new Set());
     push.mockReset();
     toast.error.mockReset();
     fetchMock.mockReset();
@@ -113,284 +117,280 @@ describe("/books/[slug]", () => {
     getBookPage.mockReset();
     notFound.mockClear();
     redirect.mockClear();
+    scrollIntoView.mockReset();
+    Element.prototype.scrollIntoView = scrollIntoView;
     // Each test is a new tab: no copy turned yet.
     resetShelfSync();
   });
 
-  it("shows title, author, shop, price, condition and stock", async () => {
-    await renderPage(seeded);
-    expect(getBookPage).toHaveBeenCalledWith("les-impatientes", ID);
+  it("the header: title, author, tags, and « 3 boutiques · dès 3 800 F »", async () => {
+    await renderPage(book);
+    expect(getBookPage).toHaveBeenCalledWith("les-impatientes");
     expect(screen.getByRole("heading", { level: 1, name: "Les Impatientes" })).toHaveClass("font-serif", "text-ink");
     expect(screen.getAllByText("Djaïli Amadou Amal").length).toBeGreaterThan(0);
-    expect(screen.getByText("Vendu par")).toBeInTheDocument();
-    expect(screen.getAllByText("Page 237").length).toBeGreaterThan(0);
-    expect(screen.getByText("· Bastos, Yaoundé", { exact: false })).toBeInTheDocument();
-    expect(price(`7${NBSP}500${NBSP}F`)).toHaveClass("font-serif");
-    expect(screen.getByText("3 en stock")).toBeInTheDocument();
     expect(screen.getAllByText("Romans").length).toBeGreaterThan(0);
-    expect(screen.getByText(messages.book.paidOnBinah)).toBeInTheDocument();
+    expect(screen.getByText("Français")).toBeInTheDocument();
+    const count = document.querySelector<HTMLElement>("[data-slot=offers-count]")!;
+    expect(count).toHaveTextContent(`3 boutiques·dès ${F("3 800")}`);
   });
 
-  it("keeps the positive ok badge for a new book only", async () => {
-    const { unmount } = await renderPage(seeded);
-    expect(within(document.querySelector("[data-slot=price-row]")!).getByText("Neuf")).toHaveClass("bg-ok-soft", "text-ok");
-    unmount();
-    await renderPage(withListing({ condition: "GOOD" }));
-    const badge = within(document.querySelector("[data-slot=price-row]")!).getByText("Bon état");
-    expect(badge).toHaveClass("bg-mist", "text-ink-2");
-    expect(badge).not.toHaveClass("text-ok");
+  it("one offer: « 1 boutique · 7 500 F », no « dès »", async () => {
+    await renderPage({ ...book, offers: [PAGE], shopsCount: 1, minPriceXaf: 7500 });
+    expect(document.querySelector("[data-slot=offers-count]")).toHaveTextContent(`1 boutique·${F("7 500")}`);
   });
 
-  it("explains the condition", async () => {
-    await renderPage(withListing({ condition: "VERY_GOOD" }));
-    expect(screen.getByRole("heading", { name: "Ce que veut dire « Très bon état »" })).toBeInTheDocument();
-    expect(screen.getByText(messages.book.conditionText.VERY_GOOD)).toBeInTheDocument();
-  });
-
-  it("no purchase button before the cart exists (epic 07)", async () => {
-    await renderPage(seeded);
+  it("lists every offer in the API's order: shop, where, condition, price, stock", async () => {
+    await renderPage(book);
+    expect(screen.getByRole("heading", { level: 2, name: "Où l'acheter" })).toBeInTheDocument();
+    expect(screen.getByText("Du moins cher au plus cher")).toBeInTheDocument();
+    expect(rows()).toHaveLength(3);
+    const [first, second, third] = rows();
+    expect(within(first!).getByRole("link", { name: "Feuillets" })).toHaveAttribute("href", "/stores/feuillets");
+    expect(within(first!).getByText("Akwa, Douala")).toBeInTheDocument();
+    expect(within(first!).getAllByText("Bon état").length).toBeGreaterThan(0);
+    expect(within(first!).getAllByText(F("3 800"))[0]).toHaveClass("font-mono");
+    // Quantity 1 is the shop's last copy of it; more is a count.
+    expect(within(first!).getAllByText("Dernier exemplaire")[0]).toHaveClass("text-accent-strong");
+    expect(within(second!).getByText("Les Bouquins d’Essos")).toBeInTheDocument();
+    expect(within(second!).getAllByText("Très bon état").length).toBeGreaterThan(0);
+    expect(within(third!).getAllByText("3 en stock").length).toBeGreaterThan(0);
+    expect(within(third!).getAllByText("Neuf")[0]).toHaveClass("bg-ok-soft", "text-ok");
+    // Rows, not cards (ui-rules), in a list.
+    expect(screen.getAllByRole("list").some((list) => list.getAttribute("data-slot") === "offers")).toBe(true);
+    // No purchase before the cart exists (epic 07).
     expect(screen.queryByRole("button", { name: /panier/i })).toBeNull();
-    const bar = document.querySelector("[data-slot=glass-bar]")!;
-    expect(bar).toHaveAttribute("data-purchase", "open");
-    expect(within(bar as HTMLElement).getByText("Chez Page 237 · Neuf")).toBeInTheDocument();
+    expect(screen.queryByText(/Si celui-ci part|D'autres boutiques l'ont|Cet exemplaire est épuisé|Vendu par/)).toBeNull();
   });
 
-  describe("address names the copy shown", () => {
-    it("without a listing, it moves to the copy the API chose", async () => {
-      await expect(renderPage(seeded, null)).rejects.toThrow(`NEXT_REDIRECT /books/les-impatientes?listing=${ID}`);
-      expect(getBookPage).toHaveBeenCalledWith("les-impatientes", undefined);
+  it("« Dernier exemplaire »: quantity 1 and no other offer of that shop on the page", async () => {
+    const second = offer(4, "Feuillets", 5200, { quantity: 1, store: FEUILLETS.store });
+    const lone = offer(5, "Kiosque", 6000, { quantity: 1 });
+    await renderPage({ ...book, offers: [FEUILLETS, second, lone] });
+    const [first, other, third] = rows();
+    // Feuillets has two copies here, one each: neither is its last.
+    expect(within(first!).queryAllByText("Dernier exemplaire")).toEqual([]);
+    expect(within(other!).queryAllByText("Dernier exemplaire")).toEqual([]);
+    expect(within(first!).getAllByText("1 en stock").length).toBeGreaterThan(0);
+    expect(within(third!).getAllByText("Dernier exemplaire").length).toBeGreaterThan(0);
+  });
+
+  it("the shop's description is text, its line breaks kept, never HTML", async () => {
+    await renderPage({ ...book, offers: [{ ...FEUILLETS, description: "<b>Gras</b> et <img src=x onerror=alert(1)>\nSeconde ligne" }] });
+    const description = rows()[0]!.querySelector<HTMLElement>("[data-slot=offer-description]")!;
+    expect(description.textContent).toBe("<b>Gras</b> et <img src=x onerror=alert(1)>\nSeconde ligne");
+    expect(description.querySelector("b, img")).toBeNull();
+    expect(description).toHaveClass("whitespace-pre-line", "line-clamp-3");
+  });
+
+  describe("a description clamped to three lines", () => {
+    /** The description's paragraph is `lines` tall for a three-line box (jsdom does no layout). */
+    let spies: MockInstance[] = [];
+    function measured(lines: number) {
+      spies = [
+        vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(function (this: HTMLElement) {
+          return this.dataset.slot === "offer-description" ? lines * 20 : 0;
+        }),
+        vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(function (this: HTMLElement) {
+          return this.dataset.slot === "offer-description" ? 60 : 0;
+        }),
+      ];
+    }
+    afterEach(() => spies.forEach((spy) => spy.mockRestore()));
+
+    it("that fits: no « Lire la suite », whatever its length", async () => {
+      measured(3);
+      await renderPage({ ...book, offers: [{ ...PAGE, description: "Exemplaire neuf. ".repeat(20) }] });
+      expect(rows()[0]!.querySelector("[data-slot=offer-description]")).toHaveClass("line-clamp-3");
+      expect(screen.queryByRole("button", { name: /Lire la suite/ })).toBeNull();
     });
 
-    it("with a listing the API did not choose (stale, foreign, malformed), it moves too", async () => {
-      await expect(renderPage(seeded, "not-a-uuid")).rejects.toThrow(`NEXT_REDIRECT /books/les-impatientes?listing=${ID}`);
-      await expect(renderPage(seeded, [ID, ID])).rejects.toThrow(`NEXT_REDIRECT /books/les-impatientes?listing=${ID}`);
+    it("that runs over: the computer opens it in place, the phone opens the copy's drawer", async () => {
+      measured(5);
+      await renderPage({ ...book, offers: [{ ...PAGE, description: "Court." }] });
+      const [phone, computer] = within(rows()[0]!).getAllByRole("button", { name: /^Lire la suite/ });
+      expect(phone).toHaveClass("desktop:hidden");
+      expect(computer).toHaveClass("hidden", "desktop:inline");
+      expect(computer).toHaveAttribute("aria-expanded", "false");
+      await userEvent.click(computer!);
+      expect(screen.getByRole("button", { name: "Réduire" })).toHaveAttribute("aria-expanded", "true");
+      expect(rows()[0]!.querySelector("[data-slot=offer-description]")).toHaveClass("desktop:line-clamp-none");
+      await userEvent.click(phone!);
+      const drawer = await screen.findByRole("dialog", { name: "L’exemplaire" });
+      expect(within(drawer).getByText("Court.")).toBeInTheDocument();
+    });
+  });
+
+  it("no offer shows the empty state", async () => {
+    await renderPage({ ...book, offers: [], shopsCount: 0, minPriceXaf: null });
+    expect(screen.getByText("Plus aucune boutique ne l'a pour l'instant.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Voir les livres de Djaïli Amadou Amal" })).toBeInTheDocument();
+    expect(rows()).toEqual([]);
+    expect(document.querySelector("[data-slot=offers-count]")).toBeNull();
+    expect(document.querySelector("[data-slot=glass-bar]")).toBeNull();
+    expect(screen.queryAllByRole("button", { name: /^Garder/ })).toEqual([]);
+    expect(getSessionUser).not.toHaveBeenCalled();
+  });
+
+  describe("the listing in the address", () => {
+    it("the listing in the address is marked and scrolled to", async () => {
+      await renderPage(book, ESSOS.listingId);
+      const marked = rows().filter((row) => row.hasAttribute("data-marked"));
+      expect(marked).toHaveLength(1);
+      expect(marked[0]).toHaveAttribute("id", `offre-${ESSOS.listingId}`);
+      expect(within(marked[0]!).getByText("Celui que vous avez ouvert")).toBeInTheDocument();
+      expect(marked[0]).toHaveClass("bg-accent-soft", "border-l-accent");
+      expect(marked[0]).toHaveAttribute("aria-current", "true");
+      expect(rows().filter((row) => row.hasAttribute("aria-current"))).toHaveLength(1);
+      expect(scrollIntoView).toHaveBeenCalledOnce();
+      expect(redirect).not.toHaveBeenCalled();
     });
 
-    it("keeps the address's other parameters", async () => {
-      await expect(renderPage(seeded, null, { utm_source: "whatsapp" })).rejects.toThrow(
-        `NEXT_REDIRECT /books/les-impatientes?listing=${ID}&utm_source=whatsapp`,
-      );
+    it("an upper-case id in the address marks the same offer", async () => {
+      const lettered = { ...ESSOS, listingId: "8b0c7d7e-1c1f-4f63-9a43-1f0f3a4b5c6d" };
+      await renderPage({ ...book, offers: [FEUILLETS, lettered, PAGE] }, lettered.listingId.toUpperCase());
+      expect(rows().filter((row) => row.hasAttribute("data-marked")).map((row) => row.id)).toEqual([`offre-${lettered.listingId}`]);
     });
 
-    it("with the listing shown, it stays", async () => {
-      await renderPage(seeded, ID);
+    it("a withdrawn, sold-out or another book's copy: the book as usual, nothing marked, the address kept", async () => {
+      for (const listing of [id(99), "not-a-uuid", [id(99), ESSOS.listingId]]) {
+        const view = await renderPage(book, listing);
+        expect(rows()).toHaveLength(3);
+        expect(rows().some((row) => row.hasAttribute("data-marked"))).toBe(false);
+        expect(screen.queryByText("Celui que vous avez ouvert")).toBeNull();
+        expect(rows().some((row) => row.hasAttribute("aria-current"))).toBe(false);
+        view.unmount();
+      }
+      expect(scrollIntoView).not.toHaveBeenCalled();
       expect(redirect).not.toHaveBeenCalled();
     });
   });
 
-  describe("rule P5", () => {
-    it("last copy line only for quantity 1", async () => {
-      const { unmount } = await renderPage(withListing({ quantity: 1 }, { lastCopy: true, otherShopsCount: 2 }));
-      expect(screen.getByText("Si celui-ci part, 2 autres boutiques l'ont")).toBeInTheDocument();
-      expect(screen.getAllByText("Dernier exemplaire").length).toBeGreaterThan(0);
-      unmount();
+  it("an offer's drawer: its photos, condition, explanation, description and edition", async () => {
+    const edition = { publisher: "J’ai lu", format: "POCHE" as const, publishedYear: 2022 };
+    await renderPage({ ...book, offers: [{ ...FEUILLETS, edition }, ESSOS], publisher: null, publishedYear: null, format: null, pages: null, isbn: null });
+    await userEvent.click(within(rows()[0]!).getByRole("button", { name: /^L’exemplaire\s*L’exemplaire de Feuillets, Bon état/ }));
+    const drawer = await screen.findByRole("dialog", { name: "L’exemplaire" });
+    expect(drawer).toHaveAttribute("data-overlay-mode", "drawer");
+    expect(within(drawer).getByText("Feuillets · Akwa, Douala")).toBeInTheDocument();
+    const list = within(drawer).getByRole("list", { name: "Photos de l'exemplaire" });
+    expect(within(list).getAllByRole("img").map((img) => img.getAttribute("src"))).toEqual(FEUILLETS.photos);
+    expect(within(drawer).getByText("Ce que veut dire « Bon état » :")).toBeInTheDocument();
+    expect(within(drawer).getByText(messages.book.conditionText.GOOD)).toBeInTheDocument();
+    expect(within(drawer).getByText("Le mot de la boutique")).toBeInTheDocument();
+    expect(within(drawer).getByText(/Coin inférieur corné/)).toBeInTheDocument();
+    expect(within(drawer).getByText("J’ai lu · poche · 2022")).toBeInTheDocument();
+    expect(within(drawer).getByRole("link", { name: "Voir la boutique" })).toHaveAttribute("href", "/stores/feuillets");
+  });
 
-      await renderPage(withListing({ quantity: 1 }, { lastCopy: true, otherShopsCount: 1 }));
-      expect(screen.getByText("Si celui-ci part, 1 autre boutique l'a")).toBeInTheDocument();
-    });
+  it("an offer without photo: its generated cover, « sans photo »", async () => {
+    await renderPage({ ...book, offers: [ESSOS], shopsCount: 1, minPriceXaf: 4500 });
+    expect(rows()[0]!.querySelector("[data-cover=generated]")).not.toBeNull();
+    expect(within(rows()[0]!).getByText("· sans photo")).toBeInTheDocument();
+    // The header too: the cheapest offer has no photo.
+    expect(document.querySelector("[data-slot=book-stand] [data-cover=generated]")).not.toBeNull();
+  });
 
-    it("a copy at 1 beside the shop's other copies is not « Dernier exemplaire » (P5 per shop)", async () => {
-      await renderPage(withListing({ quantity: 1 }, { lastCopy: false }));
-      const row = document.querySelector("[data-slot=price-row]") as HTMLElement;
-      expect(within(row).getByText("1 en stock")).toBeInTheDocument();
-      expect(screen.queryByText("Dernier exemplaire")).toBeNull();
-    });
+  it("the header shows the cheapest offer's main photo; the computer's row its photos, each opening the viewer", async () => {
+    await renderPage(book);
+    const stand = document.querySelector<HTMLElement>("[data-slot=book-stand]")!;
+    expect(within(stand).getByRole("img", { name: "Photo de l'exemplaire, publiée par Feuillets" })).toHaveAttribute("src", FEUILLETS.photos[0]);
+    const row = rows()[0]!;
+    expect(within(row).getByText("3 photos")).toBeInTheDocument();
+    await userEvent.click(within(row).getByRole("button", { name: "Voir la photo 3 sur 3" }));
+    const viewer = await screen.findByRole("dialog", { name: "L’exemplaire" });
+    const shown = viewer.querySelector<HTMLElement>("[data-slot=book-stand]")!;
+    expect(within(shown).getByRole("img")).toHaveAttribute("src", FEUILLETS.photos[2]);
+    expect(within(shown).getByText("3/3")).toBeInTheDocument();
+  });
 
-    it("no last-copy line when no other shop has it, nor with stock 3", async () => {
-      const { unmount } = await renderPage(withListing({ quantity: 1 }, { lastCopy: true, otherShopsCount: 0 }));
-      expect(screen.queryByText(/Si celui-ci part/)).toBeNull();
-      unmount();
-      await renderPage(seeded);
-      expect(screen.queryByText(/Si celui-ci part/)).toBeNull();
-      expect(screen.queryByText("D'autres boutiques l'ont")).toBeNull();
-    });
-
-    it("sold out disables and lists other copies", async () => {
-      const copies = [other("11111111-1111-4111-8111-111111111111", "Le Comptoir", 3800), other("22222222-2222-4222-8222-222222222222", "Feuillets", 4500)];
-      await renderPage(withListing({ quantity: 0 }, { otherCopies: copies }));
-      expect(screen.getByText("Page 237 n'en a plus.")).toBeInTheDocument();
-      const bar = document.querySelector("[data-slot=glass-bar]")!;
-      expect(bar).toHaveAttribute("data-purchase", "disabled");
-      expect(within(bar as HTMLElement).getByText("Épuisé")).toBeInTheDocument();
-      expect(screen.queryByText(/Me prévenir/)).toBeNull();
-      expect(screen.queryByText(/Demander ce livre/)).toBeNull();
-
-      const section = screen.getByRole("region", { name: "D'autres boutiques l'ont" });
-      const links = within(section).getAllByRole("link");
-      expect(links.map((a) => a.getAttribute("href"))).toEqual([
-        "/books/les-impatientes?listing=11111111-1111-4111-8111-111111111111",
-        "/books/les-impatientes?listing=22222222-2222-4222-8222-222222222222",
-      ]);
-      expect(within(links[0]!).getByText("Le Comptoir")).toBeInTheDocument();
-      expect(within(links[0]!).getByText("Akwa, Douala")).toBeInTheDocument();
-    });
-
-    it("sold out here but the shop has another copy: that copy, and no other shop", async () => {
-      const otherId = "44444444-4444-4444-8444-444444444444";
-      await renderPage(withListing({ quantity: 0, condition: "VERY_GOOD" }, { sameShopCopy: { listingId: otherId, condition: "NEW", priceXaf: 9000 } }));
-      expect(screen.getByText("Cet exemplaire est épuisé.")).toBeInTheDocument();
-      expect(screen.queryByText("Page 237 n'en a plus.")).toBeNull();
-      const link = document.querySelector("[data-slot=same-shop-copy]") as HTMLAnchorElement;
-      expect(link).toHaveAttribute("href", `/books/les-impatientes?listing=${otherId}`);
-      expect(within(link).getByText("Page 237 en a un autre :")).toBeInTheDocument();
-      expect(within(link).getByText("Neuf")).toBeInTheDocument();
-      expect(within(link).getByText(`9${NBSP}000${NBSP}F →`, { normalizer: (t) => t })).toBeInTheDocument();
-      expect(screen.queryByRole("region", { name: "D'autres boutiques l'ont" })).toBeNull();
-      expect(screen.queryByText(/Plus aucune boutique/)).toBeNull();
-      expect(document.querySelector("[data-slot=glass-bar]")).toHaveAttribute("data-purchase", "disabled");
-    });
-
-    it("sold out with none left anywhere shows the empty state", async () => {
-      await renderPage(withListing({ quantity: 0 }, { otherCopies: [] }));
-      expect(screen.getByRole("heading", { name: "Plus aucune boutique ne l'a pour l'instant." })).toBeInTheDocument();
-      expect(screen.queryByRole("region", { name: "D'autres boutiques l'ont" })).toBeNull();
-    });
+  it("« Ce que veut dire » explains the condition (computer)", async () => {
+    await renderPage(book);
+    await userEvent.click(within(rows()[1]!).getByRole("button", { name: "Ce que veut dire « Très bon état »" }));
+    const dialog = await screen.findByRole("dialog", { name: "Ce que veut dire « Très bon état »" });
+    expect(within(dialog).getByText(messages.book.conditionText.VERY_GOOD)).toBeInTheDocument();
   });
 
   describe("editions (story 04-01)", () => {
-    const presence = { publisher: "Présence Africaine", format: "POCHE" as const, publishedYear: 1971 };
-    const africaines = { publisher: "Éditions Africaines", format: "BROCHE" as const, publishedYear: 1954 };
+    it("offers of several editions: each its label, and no edition details", async () => {
+      const poche = { publisher: "J’ai lu", format: "POCHE" as const, publishedYear: 2022 };
+      const broche = { publisher: "Emmanuelle Collas", format: "BROCHE" as const, publishedYear: 2020, isbn: "9782490155111" };
+      await renderPage({
+        ...book,
+        offers: [{ ...FEUILLETS, edition: poche }, { ...PAGE, edition: broche }],
+        isbn: null,
+        publisher: null,
+        publishedYear: null,
+        format: null,
+        pages: null,
+      });
+      expect(within(rows()[0]!).getByText("J’ai lu · poche · 2022")).toBeInTheDocument();
+      expect(within(rows()[1]!).getByText("Emmanuelle Collas · broché · 2020 · ISBN 9782490155111")).toBeInTheDocument();
+      expect(document.querySelector("[data-slot=book-details]")).toBeNull();
+      expect(screen.queryByRole("button", { name: /Le livre/ })).toBeNull();
+    });
 
-    it("edition label only with several editions", async () => {
-      // The API sends `edition` only when the work has more than one: the copy's line names it.
-      const { unmount } = await renderPage(withListing({ edition: presence }));
-      const row = document.querySelector("[data-slot=price-row]") as HTMLElement;
-      expect(within(row).getByText("Présence Africaine · poche · 1971")).toBeInTheDocument();
-      expect(within(row).getByText("Édition")).toHaveClass("sr-only");
-      unmount();
-
-      // One edition: no label anywhere.
-      await renderPage(seeded);
+    it("one edition: its details under the cover, no label on the rows", async () => {
+      await renderPage(book);
       expect(document.querySelector("[data-slot=edition-label]")).toBeNull();
+      const details = document.querySelector<HTMLElement>("[data-slot=book-details]")!;
+      expect(within(details).getByText("Emmanuelle Collas")).toBeInTheDocument();
+      expect(within(details).getByText("240")).toBeInTheDocument();
+      expect(within(details).getByText("Broché")).toBeInTheDocument();
+      expect(within(details).getByText("9782490155111")).toBeInTheDocument();
+      // The language is a tag of the header, not a detail.
+      expect(within(details).queryByText("Langue")).toBeNull();
     });
 
-    it("each other shop's copy, and the same shop's copy, name their edition", async () => {
-      const copies = [{ ...other("11111111-1111-4111-8111-111111111111", "Le Comptoir", 3800), edition: africaines }];
-      const { unmount } = await renderPage(withListing({ quantity: 0, edition: presence }, { otherCopies: copies }));
-      const section = screen.getByRole("region", { name: "D'autres boutiques l'ont" });
-      expect(within(section).getByText("Éditions Africaines · broché · 1954")).toBeInTheDocument();
-      unmount();
-
-      const otherId = "44444444-4444-4444-8444-444444444444";
-      await renderPage(
-        withListing({ quantity: 0, edition: presence }, { sameShopCopy: { listingId: otherId, condition: "NEW", priceXaf: 9000, edition: africaines } }),
-      );
-      const link = document.querySelector("[data-slot=same-shop-copy]") as HTMLAnchorElement;
-      expect(within(link).getByText("Éditions Africaines · broché · 1954")).toBeInTheDocument();
-    });
-
-    it("two editions that would read alike: each label adds its ISBN", async () => {
-      await renderPage(withListing({ edition: { ...presence, isbn: "9782708705550" } }));
-      const row = document.querySelector("[data-slot=price-row]") as HTMLElement;
-      expect(within(row).getByText("Présence Africaine · poche · 1971 · ISBN 9782708705550")).toBeInTheDocument();
-    });
-
-    it("an edition with only some values says only those", async () => {
-      await renderPage(withListing({ edition: { publisher: null, format: "RELIE", publishedYear: null } }));
-      expect(within(document.querySelector("[data-slot=price-row]") as HTMLElement).getByText("relié")).toBeInTheDocument();
+    it("missing details are left out", async () => {
+      await renderPage({ ...book, publisher: null, pages: null, publishedYear: 2020, format: null, isbn: null, summary: null });
+      const details = document.querySelector<HTMLElement>("[data-slot=book-details]")!;
+      expect(within(details).queryByText("Éditeur")).toBeNull();
+      expect(within(details).queryByText("Pages")).toBeNull();
+      expect(within(details).getByText("Année")).toBeInTheDocument();
+      expect(document.body.textContent).not.toMatch(/\[nombre\]|\[ISBN|null|undefined/);
+      expect(screen.queryByRole("button", { name: /Résumé/ })).toBeNull();
     });
   });
 
-  it("rows open drawers on mobile", async () => {
-    // One render per row: jsdom never ends the drawer's closing animation, which keeps the page inert.
+  it("the phone's rows open drawers: « Résumé », « Le livre »", async () => {
     const open = async (row: RegExp, name: string) => {
-      const view = await renderPage(seeded);
-      const rows = document.querySelector("[data-slot=book-rows]")! as HTMLElement;
-      await userEvent.click(within(rows).getByRole("button", { name: row }));
+      const view = await renderPage(book);
+      const sheetRows = document.querySelector<HTMLElement>("[data-slot=book-rows]")!;
+      await userEvent.click(within(sheetRows).getByRole("button", { name: row }));
       const drawer = await screen.findByRole("dialog", { name });
       expect(drawer).toHaveAttribute("data-overlay-mode", "drawer");
       return { drawer, view };
     };
-
-    let { drawer, view } = await open(/L’exemplaire/, "L’exemplaire");
-    expect(within(drawer).getByText(messages.book.conditionText.NEW)).toBeInTheDocument();
+    let { drawer, view } = await open(/Résumé/, "Résumé");
+    expect(within(drawer).getByText(book.summary!)).toBeInTheDocument();
+    view.unmount();
+    ({ drawer, view } = await open(/Le livre/, "Le livre"));
     expect(within(drawer).getByText("Emmanuelle Collas")).toBeInTheDocument();
     expect(within(drawer).getByRole("button", { name: "Compris" })).toBeInTheDocument();
     view.unmount();
-
-    ({ drawer, view } = await open(/La boutique/, "Page 237"));
-    expect(within(drawer).getByText("Bastos, Yaoundé")).toBeInTheDocument();
-    // No shop type before shops have one (epic 03): never « Librairie » for every shop.
-    expect(within(drawer).queryByText(/Librairie/)).toBeNull();
-    // « Voir la vitrine » opens the shop's page (story 03-05; hidden by 06-03 until it existed).
-    expect(within(drawer).getByRole("link", { name: "Voir la vitrine" })).toHaveAttribute("href", "/stores/page-237");
-    view.unmount();
-
-    // The row is a button: its name is a short teaser, never the whole summary.
-    const view3 = await renderPage(seeded);
-    const row = within(view3.container.querySelector("[data-slot=book-rows]") as HTMLElement).getByRole("button", { name: /Résumé/ });
-    expect(row).toHaveAccessibleName(/^Résumé\s?Trois femmes du Sahel, trois destins liés par le mariage…$/);
-    view3.unmount();
-
-    ({ drawer } = await open(/Résumé/, "Résumé"));
-    expect(within(drawer).getByText(seeded.summary!)).toBeInTheDocument();
+    // The row's name is short: the summary's teaser; the edition, its pages apart.
+    const view3 = await renderPage(book);
+    const sheetRows = view3.container.querySelector<HTMLElement>("[data-slot=book-rows]")!;
+    expect(within(sheetRows).getByRole("button", { name: /Résumé/ })).toHaveAccessibleName(/^Résumé\s?Trois femmes du Sahel, trois destins liés par le mariage…/);
+    expect(within(sheetRows).getByRole("button", { name: /Le livre/ })).toHaveAccessibleName(/Emmanuelle Collas · 2020 · Broché\s?240 p\./);
   });
 
-  it("the copy's photos in order: the cover as main image, « L’exemplaire » shows them all (story 04-03)", async () => {
-    const photo = (name: string) => `https://res.cloudinary.com/binah/image/upload/c_limit,h_1600,w_1600/e_improve/f_auto,q_auto/v1/binah-shelf/listings/${name}`;
-    const photos = [photo("couverture"), photo("dos"), photo("defaut")];
-    const used: BookPageData = { ...seeded, listing: { ...seeded.listing!, condition: "GOOD", photoUrl: photos[0]!, photos } };
-    const view = await renderPage(used);
-    const stand = document.querySelector("[data-slot=book-stand]")! as HTMLElement;
-    expect(within(stand).getByRole("img", { name: "Photo de l'exemplaire, publiée par Page 237" })).toHaveAttribute("src", photos[0]);
-    expect(within(stand).getByText("1/3")).toBeInTheDocument();
-    // The computer: the row of photos, in order; one shown large on a tap.
-    // Plain buttons, the shown one pressed (no tablist: no arrow keys nor tab panel promised).
-    expect(screen.queryAllByRole("tab")).toEqual([]);
-    const thumbs = within(screen.getByRole("group", { name: "Photos de l'exemplaire" })).getAllByRole("button");
-    expect(thumbs.map((thumb) => thumb.querySelector("img")!.getAttribute("src"))).toEqual(photos);
-    expect(thumbs.map((thumb) => thumb.getAttribute("aria-pressed"))).toEqual(["true", "false", "false"]);
-    await userEvent.click(screen.getByRole("button", { name: "Voir la photo 3 sur 3" }));
-    expect(screen.getByRole("button", { name: "Voir la photo 3 sur 3" })).toHaveAttribute("aria-pressed", "true");
-    expect(within(stand).getByRole("img", { name: /Photo de l'exemplaire/ })).toHaveAttribute("src", photos[2]);
-    expect(within(stand).getByText("3/3")).toBeInTheDocument();
-    view.unmount();
-    // The phone: « L’exemplaire » lists them in order.
-    await renderPage(used);
-    const rows = document.querySelector("[data-slot=book-rows]")! as HTMLElement;
-    await userEvent.click(within(rows).getByRole("button", { name: /L’exemplaire/ }));
-    const drawer = await screen.findByRole("dialog", { name: "L’exemplaire" });
-    const list = within(drawer).getByRole("list", { name: "Photos de l'exemplaire" });
-    expect(within(list).getAllByRole("img").map((img) => img.getAttribute("src"))).toEqual(photos);
+  it("the phone's bar sums the offers up and leads to them", async () => {
+    await renderPage(book);
+    const bar = document.querySelector<HTMLElement>("[data-slot=glass-bar]")!;
+    expect(bar).toHaveClass("desktop:hidden");
+    expect(within(bar).getByText("3 boutiques")).toBeInTheDocument();
+    expect(within(bar).getByText(`dès ${F("3 800")}`)).toBeInTheDocument();
+    expect(within(bar).getByRole("link", { name: "Voir les offres" })).toHaveAttribute("href", "#ou-l-acheter");
+    expect(document.getElementById("ou-l-acheter")).not.toBeNull();
   });
 
-  it("a copy without photo: its generated cover, no row of photos", async () => {
-    await renderPage(seeded);
-    expect(document.querySelector("[data-slot=book-stand] [data-cover=generated]")).not.toBeNull();
-    expect(screen.queryByRole("group", { name: "Photos de l'exemplaire" })).toBeNull();
-    expect(document.querySelector("[data-slot=photo-count]")).toBeNull();
-  });
-
-  it("the desktop shows the same content on the page", async () => {
-    await renderPage(seeded);
-    // « Vendu par » names the shop and opens its page (story 03-05, board Livre).
-    const seller = document.querySelector("[data-slot=seller]")! as HTMLElement;
-    expect(within(seller).getByRole("link", { name: "Page 237" })).toHaveAttribute("href", "/stores/page-237");
-    const details = document.querySelector("[data-slot=book-details]")! as HTMLElement;
-    expect(within(details).getByText("Éditeur")).toBeInTheDocument();
-    expect(within(details).getByText("240")).toBeInTheDocument();
-    expect(within(details).getByText("Broché")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Ce que veut dire « Neuf »" })).toBeInTheDocument();
-    expect(screen.getAllByText(seeded.summary!).length).toBeGreaterThan(0);
-  });
-
-  it("missing details are left out", async () => {
-    await renderPage({ ...seeded, publisher: null, pages: null, publishedYear: null, format: null, isbn: null, summary: null });
-    const details = document.querySelector("[data-slot=book-details]")! as HTMLElement;
-    expect(within(details).queryByText("Éditeur")).toBeNull();
-    expect(within(details).queryByText("Pages")).toBeNull();
-    expect(within(details).queryByText("ISBN")).toBeNull();
-    expect(within(details).getByText("Langue")).toBeInTheDocument();
-    expect(document.body.textContent).not.toMatch(/\[nombre\]|\[ISBN|null|undefined/);
-    expect(screen.queryByRole("button", { name: /Résumé/ })).toBeNull();
-  });
-
-  it("the same-rayon rail names each copy's shop, hidden when empty", async () => {
-    const { unmount } = await renderPage(seeded);
+  it("the same-rayon rail is kept, hidden when empty", async () => {
+    const { unmount } = await renderPage(book);
     expect(screen.queryByRole("heading", { name: "Du même rayon" })).toBeNull();
     unmount();
     await renderPage({
-      ...seeded,
+      ...book,
       sameRayon: [
         {
           listingId: "33333333-3333-4333-8333-333333333333",
@@ -404,15 +404,6 @@ describe("/books/[slug]", () => {
     });
     const rail = screen.getByRole("list", { name: "Livres du même rayon" });
     expect(within(rail).getByRole("link")).toHaveAttribute("href", "/books/munyal?listing=33333333-3333-4333-8333-333333333333");
-    // Each copy names its own shop and where it is (rule P5; « shop · district » since 06-02).
-    expect(rail.querySelector("[data-slot=listing-place]")?.textContent).toBe("Page 237 · Bastos");
-    expect(rail.textContent).not.toMatch(/dès/);
-  });
-
-  it("says when no shop has ever listed the book", async () => {
-    await renderPage({ ...seeded, listing: null }, null);
-    expect(redirect).not.toHaveBeenCalled();
-    expect(screen.getByText(messages.book.noListing)).toBeInTheDocument();
   });
 
   it("renders the 404 page for an unknown book", async () => {
@@ -420,58 +411,58 @@ describe("/books/[slug]", () => {
     expect(notFound).toHaveBeenCalledOnce();
   });
 
-  describe("the heart (story 06-06)", () => {
+  describe("one heart per offer (story 06-06)", () => {
     const READER = { id: "u1", name: "Aïcha Ngono", email: "aicha@example.com", roles: ["READER"] };
-    /** One heart per width: the phone's on the cover, the computer's beside the title. */
-    const hearts = () => screen.getAllByRole("button", { name: /mon étagère/ });
+    const hearts = () => screen.getAllByRole("button", { name: /^Garder l’exemplaire de/ });
 
-    it("signed out: off, nothing asked of the shelf, a tap opens the sign-in back to this copy", async () => {
-      await renderPage(seeded);
-      expect(readKept).not.toHaveBeenCalled();
-      const [phone, desktop] = hearts();
-      expect(hearts()).toHaveLength(2);
-      expect(phone!.closest('[data-slot="book-stand"]')).not.toBeNull();
-      expect(phone).toHaveClass("desktop:hidden");
-      expect(desktop!.closest('[data-slot="title-row"]')).not.toBeNull();
-      expect(desktop).toHaveClass("hidden", "desktop:inline-flex");
-      for (const heart of hearts()) {
-        expect(heart).toHaveAccessibleName("Garder sur mon étagère");
-        expect(heart).toHaveAttribute("aria-pressed", "false");
-      }
-      fireEvent.click(desktop!);
+    it("one heart per offer", async () => {
+      await renderPage(book);
+      expect(hearts()).toHaveLength(3);
+      rows().forEach((row) => expect(within(row).getAllByRole("button", { name: /^Garder l’exemplaire de/ })).toHaveLength(1));
+    });
+
+    it("each heart and photo is named after its offer, so two offers of one shop differ", async () => {
+      const second = offer(4, "Feuillets", 5200, { condition: "LIKE_NEW", store: FEUILLETS.store });
+      await renderPage({ ...book, offers: [FEUILLETS, second, PAGE] });
+      // The price's spaces are the formatter's no-break ones: compared as plain spaces.
+      const plain = (name: string | null) => name?.replace(/\s/g, " ");
+      expect(hearts().map((heart) => plain(heart.getAttribute("aria-label")))).toEqual([
+        "Garder l’exemplaire de Feuillets, Bon état, 3 800 F",
+        "Garder l’exemplaire de Feuillets, Comme neuf, 5 200 F",
+        "Garder l’exemplaire de Page 237, Neuf, 7 500 F",
+      ]);
+      expect(within(rows()[0]!).getByRole("button", { name: /^Voir les photos de Feuillets, Bon état, 3\s800\sF$/ })).toBeInTheDocument();
+      expect(within(rows()[1]!).getByRole("button", { name: /^L’exemplaire de Feuillets, Comme neuf, 5\s200\sF$/ })).toBeInTheDocument();
+    });
+
+    it("signed out: off, nothing asked of the shelf, a tap opens the sign-in back to this page", async () => {
+      await renderPage(book, ESSOS.listingId);
+      expect(readKeptIds).not.toHaveBeenCalled();
+      for (const heart of hearts()) expect(heart).toHaveAttribute("aria-pressed", "false");
+      fireEvent.click(hearts()[1]!);
       expect(fetchMock).not.toHaveBeenCalled();
       const target = new URL(push.mock.calls[0]![0] as string, "https://binah.test");
       expect(target.searchParams.get("modal")).toBe("login");
-      expect(target.searchParams.get("next")).toBe(`/books/les-impatientes?listing=${ID}`);
+      expect(target.searchParams.get("next")).toMatch(/^\/books\/les-impatientes/);
     });
 
-    it("signed in: the first state comes from the server, for the copy shown", async () => {
+    it("signed in: each heart starts from the shelf, read once; a tap keeps that copy", async () => {
       getSessionUser.mockResolvedValue(READER);
-      readKept.mockResolvedValue(true);
-      await renderPage(seeded);
-      expect(readKept).toHaveBeenCalledWith(ID);
-      // A toggle: its name stays the same, `aria-pressed` alone says it is on (WAI-ARIA APG).
-      for (const heart of hearts()) {
-        expect(heart).toHaveAccessibleName("Garder sur mon étagère");
-        expect(heart).toHaveAttribute("aria-pressed", "true");
-      }
-    });
-
-    it("a tap turns both hearts at once and keeps the copy; refused, both turn back with a toast", async () => {
-      getSessionUser.mockResolvedValue(READER);
+      readKeptIds.mockResolvedValue(new Set([ESSOS.listingId]));
       fetchMock.mockResolvedValueOnce(new Response(null, { status: 201 }));
-      await renderPage(seeded);
-      fireEvent.click(hearts()[0]!);
-      for (const heart of hearts()) expect(heart).toHaveAttribute("aria-pressed", "true");
+      await renderPage(book);
+      expect(readKeptIds).toHaveBeenCalledOnce();
+      expect(hearts().map((heart) => heart.getAttribute("aria-pressed"))).toEqual(["false", "true", "false"]);
+      fireEvent.click(hearts()[2]!);
+      expect(hearts()[2]).toHaveAttribute("aria-pressed", "true");
       await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-      expect(fetchMock.mock.calls[0]![0]).toBe(`/api/v1/shelf/${ID}`);
+      expect(fetchMock.mock.calls[0]![0]).toBe(`/api/v1/shelf/${PAGE.listingId}`);
       expect(fetchMock.mock.calls[0]![1]).toMatchObject({ method: "PUT" });
-
+      // Refused: back off, with a toast.
       fetchMock.mockResolvedValueOnce(new Response(null, { status: 500 }));
-      fireEvent.click(hearts()[1]!);
-      for (const heart of hearts()) expect(heart).toHaveAttribute("aria-pressed", "false");
+      fireEvent.click(hearts()[0]!);
       await waitFor(() => expect(toast.error).toHaveBeenCalledWith(messages.shelf.errors.failed));
-      for (const heart of hearts()) expect(heart).toHaveAttribute("aria-pressed", "true");
+      expect(hearts()[0]).toHaveAttribute("aria-pressed", "false");
     });
 
     it("two quick taps: one request at a time, the last tap is what the server ends with", async () => {
@@ -479,14 +470,14 @@ describe("/books/[slug]", () => {
       let answerPut!: (res: Response) => void;
       fetchMock.mockImplementationOnce(() => new Promise<Response>((resolve) => (answerPut = resolve)));
       fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
-      await renderPage(seeded);
+      await renderPage(book);
 
       fireEvent.click(hearts()[0]!);
       await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
       expect(fetchMock.mock.calls[0]![1]).toMatchObject({ method: "PUT" });
       // Un-kept while the PUT is still on its way: no DELETE racing it.
-      fireEvent.click(hearts()[1]!);
-      for (const heart of hearts()) expect(heart).toHaveAttribute("aria-pressed", "false");
+      fireEvent.click(hearts()[0]!);
+      expect(hearts()[0]).toHaveAttribute("aria-pressed", "false");
       await new Promise((resolve) => setTimeout(resolve, 20));
       expect(fetchMock).toHaveBeenCalledTimes(1);
 
@@ -496,7 +487,7 @@ describe("/books/[slug]", () => {
       expect(fetchMock.mock.calls[1]![1]).toMatchObject({ method: "DELETE" });
       await new Promise((resolve) => setTimeout(resolve, 20));
       expect(fetchMock).toHaveBeenCalledTimes(2);
-      for (const heart of hearts()) expect(heart).toHaveAttribute("aria-pressed", "false");
+      expect(hearts()[0]).toHaveAttribute("aria-pressed", "false");
       expect(toast.error).not.toHaveBeenCalled();
     });
 
@@ -504,25 +495,18 @@ describe("/books/[slug]", () => {
       getSessionUser.mockResolvedValue(READER);
       let answerPut!: (res: Response) => void;
       fetchMock.mockImplementationOnce(() => new Promise<Response>((resolve) => (answerPut = resolve)));
-      await renderPage(seeded);
+      await renderPage(book);
 
       fireEvent.click(hearts()[0]!);
       await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
       fireEvent.click(hearts()[0]!);
       fireEvent.click(hearts()[0]!);
-      for (const heart of hearts()) expect(heart).toHaveAttribute("aria-pressed", "true");
+      expect(hearts()[0]).toHaveAttribute("aria-pressed", "true");
 
       answerPut(new Response(null, { status: 201 }));
       await new Promise((resolve) => setTimeout(resolve, 20));
       expect(fetchMock).toHaveBeenCalledTimes(1);
-      for (const heart of hearts()) expect(heart).toHaveAttribute("aria-pressed", "true");
-    });
-
-    it("no heart without a copy", async () => {
-      getSessionUser.mockResolvedValue(READER);
-      await renderPage({ ...seeded, listing: null }, null);
-      expect(screen.queryAllByRole("button", { name: /mon étagère/ })).toEqual([]);
-      expect(readKept).not.toHaveBeenCalled();
+      expect(hearts()[0]).toHaveAttribute("aria-pressed", "true");
     });
   });
 });
