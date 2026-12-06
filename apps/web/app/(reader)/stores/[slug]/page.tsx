@@ -5,7 +5,7 @@ import { cache } from "react";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { StorePage as StoreView } from "@/components/stores/store-page";
 import { visitorApi } from "@/lib/api";
-import { NO_SEARCH_FILTERS, searchListings } from "@/lib/search";
+import { NO_SEARCH_FILTERS, shopCopies } from "@/lib/search";
 import { cityNames, getStore } from "@/lib/shops";
 
 /** Once per request: the metadata and the page both ask. */
@@ -37,7 +37,7 @@ export default async function StorePage({ params }: Props) {
   const shelf =
     store.inStock === 0
       ? "empty"
-      : await searchListings(null, 1, await visitorApi(), { filters: { ...NO_SEARCH_FILTERS, store: store.slug } }).catch(() => null);
+      : await shopCopies(null, 1, await visitorApi(), { filters: { ...NO_SEARCH_FILTERS, store: store.slug } }).catch(() => null);
   const cityName = await cityNames();
   return (
     <ClientMessages segment="stores">

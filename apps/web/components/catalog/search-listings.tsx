@@ -3,32 +3,12 @@
 import { createApiClient, type SearchResults } from "@binah/openapi-client";
 import { Button } from "@binah/ui/components/button";
 import { useTranslations } from "next-intl";
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ListingCard } from "@/components/catalog/listing-card";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { BookCard } from "@/components/catalog/book-card";
 import { lastSearchPage, type SearchAddress, searchAddressHref, searchListings, searchPageHref } from "@/lib/search";
 
-/** The copies of the list, not the « Autres éditions » heading between them. */
-const COPY = ":scope > li[data-slot=search-copy]";
-
-/**
- * An ISBN search (story 04-01, décidé par l'humain le 02/12): the ISBN's own copies first, then,
- * under this heading, the copies of the work's other editions (the API labels those with their
- * `edition`). When the ISBN's edition has no copy in stock, a line says so above it.
- */
-function OtherEditionsHeading({ noneOfThisEdition }: { noneOfThisEdition: boolean }) {
-  const t = useTranslations("catalogEditions.otherEditions");
-  return (
-    <li data-slot="other-editions" className="py-6 desktop:col-span-full desktop:py-0 desktop:pt-4">
-      {noneOfThisEdition ? (
-        <p data-slot="none-of-this-edition" className="mb-6 text-[15px] text-ink-2">
-          {t("noneOfThisEdition")}
-        </p>
-      ) : null}
-      <h2 className="font-serif text-[28px] leading-tight text-ink desktop:text-[34px]">{t("title")}</h2>
-      <p className="mt-1.5 text-sm text-muted">{t("description")}</p>
-    </li>
-  );
-}
+/** The books of the list. */
+const COPY = ":scope > li[data-slot=search-book]";
 
 /** The next page starts loading about a screen and a half before the reader reaches the grid's end. */
 const PRELOAD_MARGIN = "0px 0px 1400px 0px";
@@ -62,27 +42,27 @@ function writeSaved(saved: Saved) {
 
 /**
  * The results grid, continued as the reader scrolls: the first page comes rendered by
- * the server, the following ones (24 copies each) load in the browser before the reader
+ * the server, the following ones (24 books each, story 04-10) load in the browser before the reader
  * reaches the end, through the site's own `/api` (each reader on their own rate limit).
- * Each next page starts right after the last copy shown (the API's `next` cursor), so a
- * copy sold out meanwhile leaves no gap.
+ * Each next page starts right after the last book shown (the API's `next` cursor), so a
+ * book sold out meanwhile leaves no gap.
  *
- * - While a page loads, a line under the grid says so; a page that fails keeps the copies
+ * - While a page loads, a line under the grid says so; a page that fails keeps the books
  *   shown and waits for « Réessayer » (the sentinel, still on screen, would otherwise ask
  *   again in a loop). « Réessayer » and « Voir la suite » stay in place while they load
  *   (disabled, « Chargement… »), so the focus never falls back to the page's start.
  * - While another page can still load, the footer is held back (`data-footer-held`,
  *   read by the reader shell only when scripting is on): the reader never meets it with
- *   copies still to come, and a reader without JavaScript keeps it.
+ *   books still to come, and a reader without JavaScript keeps it.
  * - A browser without IntersectionObserver gets a « Voir la suite » button instead.
  * - Each loaded page is announced politely to screen readers with the running count
- *   (« 24 exemplaires de plus, 72 affichés »: a new text each time, so each one is read),
+ *   (« 24 livres de plus, 72 affichés »: a new text each time, so each one is read),
  *   then the end line; after « Réessayer » or « Voir la suite », focus moves to the first
- *   new copy.
- * - The loaded pages and the position are kept in the history entry: opening a copy and
+ *   new book.
+ * - The loaded pages and the position are kept in the history entry: opening a book and
  *   coming back finds the same list, at the same place.
  * - At the end of a list that needed more than one page, read from page 1, a thin rule and
- *   « Vous avez vu les N exemplaires », N being the copies actually shown.
+ *   « Vous avez vu les N livres », N being the books actually shown.
  * - Without JavaScript, a `?page=` link (in `<noscript>`) leads to the next page; the way
  *   back is the page's own « ← Résultats précédents ».
  */
@@ -104,7 +84,7 @@ export function SearchListings({ initial, address }: { initial: SearchResults; a
   const last = pages[pages.length - 1]!;
   const hasNext = last.next !== null && last.items.length > 0;
 
-  // Back from a copy: the pages loaded before, then the position, before the first paint.
+  // Back from a book: the pages loaded before, then the position, before the first paint.
   useLayoutEffect(() => {
     const saved = readSaved(key);
     if (!saved || saved.pages.length < 2) return;
@@ -124,7 +104,7 @@ export function SearchListings({ initial, address }: { initial: SearchResults; a
     if (pages.length > 1) writeSaved({ key, pages, scrollY: window.scrollY });
   }, [key, pages]);
 
-  // The position as the reader leaves: a click on a copy, or the page going away.
+  // The position as the reader leaves: a click on a book, or the page going away.
   useEffect(() => {
     const keep = () => {
       const saved = readSaved(key);
@@ -167,8 +147,8 @@ export function SearchListings({ initial, address }: { initial: SearchResults; a
     if (typeof IntersectionObserver !== "function") setObserverMissing(true);
   }, []);
 
-  // After « Réessayer » or « Voir la suite » succeeds, focus moves to the first copy it
-  // brought; if every copy was already shown, to the last one, never to the page's start.
+  // After « Réessayer » or « Voir la suite » succeeds, focus moves to the first book it
+  // brought; if every book was already shown, to the last one, never to the page's start.
   useEffect(() => {
     if (focusFrom.current === null) return;
     const children = list.current?.querySelectorAll(COPY);
@@ -190,12 +170,10 @@ export function SearchListings({ initial, address }: { initial: SearchResults; a
     return () => observer.disconnect();
   }, [hasNext, loadingNow, failed, loadNext]);
 
-  // A copy can be on two pages when stock moves between them: shown once, counted once.
-  const shownBefore = new Set(pages.slice(0, -1).flatMap((page) => page.items.map((item) => item.listingId)));
-  const items = [...new Map(pages.flatMap((page) => page.items).map((item) => [item.listingId, item])).values()];
+  // A book can be on two pages when stock moves between them: shown once, counted once.
+  const shownBefore = new Set(pages.slice(0, -1).flatMap((page) => page.items.map((item) => item.slug)));
+  const items = [...new Map(pages.flatMap((page) => page.items).map((item) => [item.slug, item])).values()];
   const added = items.length - shownBefore.size;
-  // An ISBN search: where the copies of the work's other editions start (-1: none).
-  const firstOther = items.findIndex((item) => item.edition);
   const showsEnd = !hasNext && pages.length > 1 && initial.page === 1;
 
   // Screen readers hear each loaded page with the running count, then the end line, without
@@ -213,13 +191,10 @@ export function SearchListings({ initial, address }: { initial: SearchResults; a
         aria-busy={loadingNow}
         className="mt-4 divide-y divide-line desktop:mt-6 desktop:grid desktop:grid-cols-[repeat(auto-fill,minmax(176px,1fr))] desktop:gap-x-6 desktop:gap-y-10 desktop:divide-y-0"
       >
-        {items.map((item, index) => (
-          <Fragment key={item.listingId}>
-            {index === firstOther ? <OtherEditionsHeading noneOfThisEdition={index === 0 && initial.page === 1} /> : null}
-            <li data-slot="search-copy">
-              <ListingCard item={item} />
-            </li>
-          </Fragment>
+        {items.map((item) => (
+          <li key={item.slug} data-slot="search-book">
+            <BookCard book={item} />
+          </li>
         ))}
       </ul>
 

@@ -41,14 +41,14 @@ describe('GET /v1/home', () => {
     await app.close();
   });
 
-  it('public, in stock, one copy per book', async () => {
+  it('public, in stock; arrivals are books, each once (story 04-10)', async () => {
     const shop = await prisma.store.create({ data: { slug: `${PREFIX}rayon`, name: 'Rayon Témoin', district: 'Essos' } });
     const empty = await prisma.store.create({ data: { slug: `${PREFIX}vide`, name: 'Boutique Vide', district: 'Akwa' } });
     const book = await createWork(prisma, { slug: `${PREFIX}deux-copies`, title: 'Deux Copies Témoins', author: 'Auteur Témoin' });
     const soon = new Date(Date.now() + 60_000);
-    // Two copies of one book in stock, and a newer one sold out: one item, the newest in stock.
+    // Two copies of one book in stock, and a newer one sold out: one card, dated by its newest copy in stock.
     await prisma.listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId: shop.id, priceXaf: 3000, condition: 'GOOD', quantity: 1, createdAt: new Date(soon.getTime() - 2000) } });
-    const newest = await prisma.listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId: shop.id, priceXaf: 5000, condition: 'NEW', quantity: 2, createdAt: new Date(soon.getTime() - 1000) } });
+    await prisma.listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId: shop.id, priceXaf: 5000, condition: 'NEW', quantity: 2, createdAt: new Date(soon.getTime() - 1000) } });
     await prisma.listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId: empty.id, priceXaf: 4000, condition: 'ACCEPTABLE', quantity: 0, createdAt: soon } });
 
     // No cookie, no session: the home answers, and may be cached 60 s.
@@ -58,13 +58,15 @@ describe('GET /v1/home', () => {
     const body = res.body as HomeDto;
     expect(Object.keys(body).sort()).toEqual(['arrivals', 'example', 'shelf', 'stores']);
 
-    const ids = body.arrivals.items.map((i) => i.listingId);
-    const listings = await prisma.listing.findMany({ where: { id: { in: ids } }, select: { quantity: true, bookId: true } });
-    expect(listings).toHaveLength(ids.length);
-    expect(listings.every((l) => l.quantity > 0)).toBe(true);
-    expect(new Set(listings.map((l) => l.bookId)).size).toBe(ids.length);
-    expect(ids.length).toBeLessThanOrEqual(12);
-    expect(body.arrivals.items[0]).toMatchObject({ listingId: newest.id, priceXaf: 5000, store: { name: 'Rayon Témoin' } });
+    const slugs = body.arrivals.items.map((i) => i.slug);
+    const arrived = await prisma.book.findMany({ where: { slug: { in: slugs }, listings: { some: { quantity: { gt: 0 } } } }, select: { slug: true } });
+    expect(arrived).toHaveLength(slugs.length);
+    expect(new Set(slugs).size).toBe(slugs.length);
+    expect(slugs.length).toBeLessThanOrEqual(12);
+    // The book's card: its shop (the sold-out copy's shop does not count), its lowest price in stock.
+    expect(body.arrivals.items[0]).toEqual({
+      slug: book.slug, title: 'Deux Copies Témoins', author: 'Auteur Témoin', photoUrl: null, shopsCount: 1, minPriceXaf: 3000,
+    });
     // The shelf: books in stock, each once (which ones is the day's mix, tested below).
     expect(body.shelf.length).toBeGreaterThan(0);
     expect(body.shelf.length).toBeLessThanOrEqual(6);
@@ -343,30 +345,50 @@ describe('GET /v1/home', () => {
     });
   });
 
+  it('arrivals are books: each once, counted over every copy in stock, dated by its newest (story 04-10)', async () => {
+    const a = await prisma.store.create({ data: { slug: `${PREFIX}arr-a`, name: 'Arrivage A', district: 'Bastos' } });
+    const b = await prisma.store.create({ data: { slug: `${PREFIX}arr-b`, name: 'Arrivage B', district: 'Akwa' } });
+    const later = Date.now() + 120_000;
+    const book = await createWork(prisma, { slug: `${PREFIX}arr-book`, title: 'Arrivage Groupé', author: 'Auteur Arrivage' });
+    // An old cheap copy with a photo, a new dearer one elsewhere: the book is dated by the new one,
+    // shows « 2 boutiques · dès 1 500 F », and the cheap copy's photo.
+    await prisma.listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId: a.id, priceXaf: 1500, condition: 'GOOD', quantity: 1, photoUrl: '/seed/listings/open-book-apples.webp', createdAt: new Date(later - 40 * DAY) } });
+    await prisma.listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId: b.id, priceXaf: 6000, condition: 'NEW', quantity: 1, createdAt: new Date(later) } });
+    await prisma.listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId: b.id, priceXaf: 5000, condition: 'NEW', quantity: 1, createdAt: new Date(later - 1000) } });
+    const { arrivals } = await home.home(new Date(later + 1000));
+    expect(arrivals.items[0]).toEqual({
+      slug: book.slug, title: 'Arrivage Groupé', author: 'Auteur Arrivage', photoUrl: '/seed/listings/open-book-apples.webp', shopsCount: 2, minPriceXaf: 1500,
+    });
+    expect(arrivals.items.filter((i) => i.slug === book.slug)).toHaveLength(1);
+  });
+
   describe('this week, in Douala days', () => {
     // A « now » a month ahead: the seed's copies are all older than this week, these are the newest.
     const now = new Date(Date.now() + 30 * DAY);
     const start = weekStart(now).getTime();
 
+    /** One book per date, one copy each; answers the books' slugs, in order. */
+    const listingOf = new Map<string, string>();
     async function copies(dates: Date[]): Promise<string[]> {
       const shop = await prisma.store.create({ data: { slug: `${PREFIX}semaine`, name: 'Rayon Semaine', district: 'Bastos' } });
-      const ids: string[] = [];
+      const slugs: string[] = [];
       for (const [index, createdAt] of dates.entries()) {
         const book = await createWork(prisma, { slug: `${PREFIX}livre-${index}`, title: `Livre Témoin ${index}`, author: 'Auteur Témoin' });
         const listing = await prisma.listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId: shop.id, priceXaf: 2000 + index, condition: 'GOOD', quantity: 1, createdAt } });
-        ids.push(listing.id);
+        listingOf.set(book.slug, listing.id);
+        slugs.push(book.slug);
       }
-      return ids;
+      return slugs;
     }
 
-    it('2 this week and 10 older: « Derniers arrivés », the most recent copies', async () => {
+    it('2 this week and 10 older: « Derniers arrivés », the most recent books', async () => {
       const ids = await copies([
         ...[1, 2].map((h) => new Date(now.getTime() - h * 3_600_000)),
         ...Array.from({ length: 10 }, (_, i) => new Date(start - (i + 1) * DAY)),
       ]);
       const { arrivals } = await home.home(now);
       expect(arrivals.thisWeek).toBe(false);
-      expect(arrivals.items.map((i) => i.listingId)).toEqual(ids);
+      expect(arrivals.items.map((i) => i.slug)).toEqual(ids);
     });
 
     it('5 this week: « Arrivés cette semaine » with those 5', async () => {
@@ -376,7 +398,7 @@ describe('GET /v1/home', () => {
       ]);
       const { arrivals } = await home.home(now);
       expect(arrivals.thisWeek).toBe(true);
-      expect(arrivals.items.map((i) => i.listingId)).toEqual(ids.slice(0, 5));
+      expect(arrivals.items.map((i) => i.slug)).toEqual(ids.slice(0, 5));
     });
 
     it('the week starts at midnight in Douala six days ago, not a millisecond before', async () => {
@@ -384,12 +406,12 @@ describe('GET /v1/home', () => {
       const atStart = await copies([...recent, new Date(start)]);
       const counted = await home.home(now);
       expect(counted.arrivals.thisWeek).toBe(true);
-      expect(counted.arrivals.items.map((i) => i.listingId)).toEqual(atStart);
+      expect(counted.arrivals.items.map((i) => i.slug)).toEqual(atStart);
 
-      await prisma.listing.update({ where: { id: atStart[3] }, data: { createdAt: new Date(start - 1) } });
+      await prisma.listing.update({ where: { id: listingOf.get(atStart[3]!)! }, data: { createdAt: new Date(start - 1) } });
       const missed = await home.home(now);
       expect(missed.arrivals.thisWeek).toBe(false);
-      expect(missed.arrivals.items.slice(0, 4).map((i) => i.listingId)).toEqual(atStart);
+      expect(missed.arrivals.items.slice(0, 4).map((i) => i.slug)).toEqual(atStart);
     });
   });
 });

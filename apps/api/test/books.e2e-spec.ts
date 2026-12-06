@@ -265,17 +265,18 @@ describe('GET /v1/books/:slug', () => {
       expect(JSON.stringify(plain.offers)).not.toContain(other.listings.x);
     });
 
-    it('same rayon: other books, one copy each, naming its shop', async () => {
+    it('same rayon: other books as book cards, each once (story 04-10, A4)', async () => {
       const f = await fixture('e2e-p5-rayon', [['shown', 'a', 5000, 2]]);
       const g = await fixture('e2e-p5-rayon-g', [['dear', 'a', 6000, 2], ['cheap', 'b', 3000, 1], ['out', 'c', 1000, 0]]);
       const res = await get(f.slug);
-      const items = res.body.sameRayon as { listingId: string; book: { slug: string }; store: { name: string } }[];
+      const items = res.body.sameRayon as Array<{ slug: string; shopsCount: number; minPriceXaf: number }>;
       expect(items.length).toBeLessThanOrEqual(8);
-      expect(items.some((i) => i.book.slug === f.slug)).toBe(false);
-      const ofG = items.filter((i) => i.book.slug === g.slug);
-      expect(ofG).toHaveLength(1);
-      expect(ofG[0]).toMatchObject({ listingId: g.listings.cheap, store: { name: 'Boutique b' }, priceXaf: 3000 });
-      expect(new Set(items.map((i) => i.book.slug)).size).toBe(items.length);
+      expect(items.some((i) => i.slug === f.slug)).toBe(false);
+      const ofG = items.filter((i) => i.slug === g.slug);
+      // Two shops in stock (the sold-out copy's shop does not count), « dès » its cheapest copy.
+      expect(ofG).toEqual([expect.objectContaining({ slug: g.slug, shopsCount: 2, minPriceXaf: 3000 })]);
+      expect(ofG[0]).not.toHaveProperty('listingId');
+      expect(new Set(items.map((i) => i.slug)).size).toBe(items.length);
     });
 
     it('the rail is read once per rayon for 60 s, whatever the book', async () => {
@@ -289,9 +290,9 @@ describe('GET /v1/books/:slug', () => {
         const second = await get(g.slug);
         expect(read).toHaveBeenCalledOnce();
         // The same rail, each page leaving its own book out.
-        expect(first.body.sameRayon.some((i: { book: { slug: string } }) => i.book.slug === g.slug)).toBe(true);
-        expect(second.body.sameRayon.some((i: { book: { slug: string } }) => i.book.slug === f.slug)).toBe(true);
-        expect(second.body.sameRayon.some((i: { book: { slug: string } }) => i.book.slug === g.slug)).toBe(false);
+        expect(first.body.sameRayon.some((i: { slug: string }) => i.slug === g.slug)).toBe(true);
+        expect(second.body.sameRayon.some((i: { slug: string }) => i.slug === f.slug)).toBe(true);
+        expect(second.body.sameRayon.some((i: { slug: string }) => i.slug === g.slug)).toBe(false);
       } finally {
         read.mockRestore();
       }

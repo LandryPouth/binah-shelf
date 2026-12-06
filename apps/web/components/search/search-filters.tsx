@@ -378,7 +378,7 @@ export function SortMenu({ address }: { address: SearchAddress }) {
 /**
  * The filters of a phone (approved design, story 06-02): the dock's « Filtres » pill
  * (`SearchDock`) opens every family, and the order, in a bottom drawer. Choices are staged: each
- * count, and « Voir N exemplaires », says what they would leave before they are applied
+ * count, and « Voir N livres », says what they would leave before they are applied
  * (`useFilterPreview`).
  */
 export function SearchFilterDrawer({ address, total, facets }: Props & { total: number }) {

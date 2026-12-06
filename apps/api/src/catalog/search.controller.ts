@@ -4,7 +4,7 @@ import { ApiBadRequestResponse, ApiOkResponse, ApiServiceUnavailableResponse, Ap
 import { ApiError, ApiErrorDto } from '../common/errors/api-error.js';
 import { hasFilter, readSearchFilters } from './search-filters.js';
 import { decodeCursor, QUERY_MAX_LENGTH, readSearchQuery, searchScope, SUGGEST_MIN_LENGTH } from './search-query.js';
-import { SearchQueryDto, SearchResultsDto, SuggestQueryDto, SuggestResultsDto } from './search.dto.js';
+import { CopyResultsDto, SearchQueryDto, SearchResultsDto, SuggestQueryDto, SuggestResultsDto } from './search.dto.js';
 import { SearchService } from './search.service.js';
 
 /** How long a suggestion may be reused: a copy sold out meanwhile still shows that long; its page says so. */
@@ -46,6 +46,35 @@ export class SearchController {
     if (!cursor || cursor.sort !== sort || cursor.scope !== searchScope(query, filters))
       throw new ApiError(HttpStatus.BAD_REQUEST, 'INVALID_CURSOR', 'Cette suite de résultats n’est plus valable : relancez la recherche.');
     return this.searchService.search(query, cursor, { filters, sort });
+  }
+
+  /**
+   * A shop's copies (story 04-10): its page keeps one card per copy, each opening its own offer,
+   * while the search shows one card per book. The search's parameters, `store` required. Public,
+   * throttled like every route (global guard).
+   */
+  @Get('copies')
+  @ApiOkResponse({ type: CopyResultsDto })
+  @ApiBadRequestResponse({
+    description:
+      '`INVALID_FILTER` (no `store`, an unknown or malformed filter or sort), `INVALID_QUERY` (out of bounds), `INVALID_CURSOR` (an `after` that is not a `next` of this list, with `page`, or made for another sort or search), or `VALIDATION_FAILED` for an unknown field or a bad page',
+    type: ApiErrorDto,
+  })
+  @ApiServiceUnavailableResponse({ description: '`SEARCH_TOO_SLOW`: the database stopped the search at its time limit', type: ApiErrorDto })
+  async copies(@Query() params: SearchQueryDto): Promise<CopyResultsDto> {
+    const read = readSearchFilters(params);
+    if (!read.ok) throw new ApiError(HttpStatus.BAD_REQUEST, 'INVALID_FILTER', read.message);
+    const { filters, sort } = read;
+    if (filters.store === null) throw new ApiError(HttpStatus.BAD_REQUEST, 'INVALID_FILTER', 'Choisissez une boutique.');
+    const blank = params.q === undefined || (typeof params.q === 'string' && params.q.trim() === '');
+    const query = blank ? null : readSearchQuery(params.q);
+    if (!blank && query === null)
+      throw new ApiError(HttpStatus.BAD_REQUEST, 'INVALID_QUERY', `La recherche doit faire entre 1 et ${QUERY_MAX_LENGTH} caractères.`);
+    if (params.after === undefined) return this.searchService.copies(query, params.page ?? 1, { filters, sort });
+    const cursor = params.page === undefined ? decodeCursor(params.after, 'copy') : null;
+    if (!cursor || cursor.sort !== sort || cursor.scope !== searchScope(query, filters))
+      throw new ApiError(HttpStatus.BAD_REQUEST, 'INVALID_CURSOR', 'Cette suite de résultats n’est plus valable : relancez la recherche.');
+    return this.searchService.copies(query, cursor, { filters, sort });
   }
 
   /**

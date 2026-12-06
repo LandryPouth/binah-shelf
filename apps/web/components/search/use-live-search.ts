@@ -1,6 +1,6 @@
 "use client";
 
-import { type BookCondition, createApiClient, type SuggestResults } from "@binah/openapi-client";
+import { createApiClient, type SuggestResults } from "@binah/openapi-client";
 import { SEARCH_RULES, searchQueryText, suggestQueryText, xafDigits } from "@binah/shared";
 import type { LiveSearchAnswer, LiveSearchSource } from "@binah/ui/components/live-search";
 import Link from "next/link";
@@ -9,7 +9,7 @@ import { useTranslations } from "next-intl";
 import { useMemo } from "react";
 import { initialsOf } from "@/lib/initials";
 import { addRecentSearch } from "@/lib/recent-searches";
-import { listingHref, quietAfterRateLimit, searchHref, suggestListings } from "@/lib/search";
+import { bookHref, quietAfterRateLimit, searchHref, suggestListings } from "@/lib/search";
 
 /** The browser's client of the API, on the site's own origin (`/api`, next.config rewrites). */
 const browserApi = createApiClient("/api");
@@ -25,20 +25,20 @@ const askSuggest = quietAfterRateLimit((q: string, signal: AbortSignal) => sugge
  */
 export function useLiveSearchSource(): LiveSearchSource {
   const t = useTranslations("liveSearch");
-  const tBook = useTranslations("book");
   const router = useRouter();
   return useMemo(() => {
     const toAnswer = (results: SuggestResults): LiveSearchAnswer => ({
       query: results.query,
       total: results.total,
+      // One row per book (story 04-10): « 3 boutiques », « dès 2 000 F »; one shop, no « dès ».
       books: results.items.map((item) => ({
-        id: item.listingId,
-        href: listingHref(item.book.slug, item.listingId),
-        title: item.book.title,
-        author: item.book.author,
-        byline: t("byline", { author: item.book.author, shop: item.store.name }),
-        price: t("price", { price: xafDigits(item.priceXaf) }),
-        condition: tBook(`conditions.${item.condition satisfies BookCondition}`),
+        id: item.slug,
+        href: bookHref(item.slug),
+        title: item.title,
+        author: item.author,
+        byline: t("byline", { author: item.author, shops: item.shopsCount }),
+        price: t("price", { price: xafDigits(item.minPriceXaf) }),
+        from: item.shopsCount > 1 ? t("from") : undefined,
         photo: item.photoUrl,
       })),
       // A name the search would refuse as a query (over SEARCH_RULES.queryMax) would open an error page: not offered.
@@ -70,5 +70,5 @@ export function useLiveSearchSource(): LiveSearchSource {
         announce: (total, query) => t("announce", { total, query }),
       },
     };
-  }, [t, tBook, router]);
+  }, [t, router]);
 }

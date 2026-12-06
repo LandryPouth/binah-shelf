@@ -1,4 +1,4 @@
-import type { ApiClient, SearchResults, SuggestResults } from "@binah/openapi-client";
+import type { ApiClient, CopyResults, SearchResults, SuggestResults } from "@binah/openapi-client";
 import {
   type BookConditionKey,
   type City,
@@ -154,6 +154,33 @@ export async function searchListings(
   return data;
 }
 
+/**
+ * A shop's copies (`GET /v1/search/copies`, story 04-10): its page keeps one card per copy while
+ * the search shows one card per book. Same words, filters (the shop's `store` required), pages
+ * and cursors as `searchListings`.
+ */
+export async function shopCopies(
+  q: string | null,
+  from: number | { after: string },
+  client: ApiClient,
+  options: { filters: SearchFilterValues; signal?: AbortSignal },
+): Promise<CopyResults> {
+  const { filters, signal } = options;
+  const { data, error, response } = await client.GET("/v1/search/copies", {
+    params: {
+      query: {
+        ...(q === null ? {} : { q }),
+        ...filterQuery(filters),
+        ...(typeof from === "number" ? { page: from } : { after: from.after }),
+      },
+    },
+    cache: "no-store",
+    signal,
+  });
+  if (error !== undefined || !data) throw new Error(`GET /v1/search/copies failed with status ${response.status}`);
+  return data;
+}
+
 /** A live search the API did not answer: its HTTP status, and for a 429 how long to wait (`Retry-After`, seconds). */
 export class SuggestError extends Error {
   constructor(
@@ -200,6 +227,11 @@ export function quietAfterRateLimit<A extends unknown[], R>(ask: (...args: A) =>
       throw error;
     }
   };
+}
+
+/** The book page with every shop's offer (story 04-10: a book card opens it, with no `listing`). */
+export function bookHref(bookSlug: string): string {
+  return `/books/${encodeURIComponent(bookSlug)}`;
 }
 
 /** The book page opened on this copy (story 06-03 reads `listing`). */

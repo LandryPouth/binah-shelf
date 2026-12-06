@@ -8,13 +8,13 @@ import { SearchDrawer } from "./search-drawer.tsx";
 import { TopNav } from "./top-nav.tsx";
 
 const books = ["Ville cruelle", "Le Pauvre Christ de Bomba", "Mission terminée", "Perpétue"].map((title, index) => ({
-  id: `l${index}`,
-  href: `/books/b${index}?listing=l${index}`,
+  id: `b${index}`,
+  href: `/books/b${index}`,
   title,
   author: "Mongo Beti",
-  byline: `Mongo Beti · chez Boutique ${index}`,
-  price: `${index + 2} 000 FCFA`,
-  condition: "Occasion",
+  byline: `Mongo Beti · ${index + 1} boutiques`,
+  price: `${index + 2} 000 F`,
+  from: index > 0 ? "dès" : undefined,
 }));
 
 const answerFor = (query: string, total = 37): LiveSearchAnswer => ({
@@ -103,7 +103,7 @@ describe("LiveSearch on a computer", () => {
     expect(second).toHaveAttribute("aria-selected", "true");
     expect(input).toHaveFocus();
     await user.keyboard("{Enter}");
-    expect(live.navigate).toHaveBeenCalledWith("/books/b1?listing=l1");
+    expect(live.navigate).toHaveBeenCalledWith("/books/b1");
     expect(screen.queryByRole("listbox")).toBeNull();
 
     // Typing again reopens; Escape closes and keeps the text and the focus.

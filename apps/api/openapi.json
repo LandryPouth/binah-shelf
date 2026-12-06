@@ -188,7 +188,7 @@
             "name": "after",
             "required": false,
             "in": "query",
-            "description": "The `next` of the previous page: continue right after its last copy (the continued list). Not with `page`.",
+            "description": "The `next` of the previous page: continue right after its last book (the continued list). Not with `page`.",
             "schema": {
               "maxLength": 240,
               "type": "string"
@@ -208,6 +208,173 @@
           },
           "400": {
             "description": "`INVALID_QUERY` (out of bounds, or absent with no filter), `INVALID_FILTER` (an unknown or malformed filter or sort, a minimum price above the maximum), `INVALID_CURSOR` (an `after` that is not a `next`, with `page`, or made for another sort), or `VALIDATION_FAILED` for an unknown field or a bad page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`SEARCH_TOO_SLOW`: the database stopped the search at its time limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "search"
+        ]
+      }
+    },
+    "/v1/search/copies": {
+      "get": {
+        "operationId": "SearchController_copies",
+        "parameters": [
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Title, author, publisher or ISBN; trimmed, 1 to 100 characters. Optional only when a filter is set.",
+            "schema": {
+              "maxLength": 100,
+              "example": "Oyono",
+              "type": "string"
+            }
+          },
+          {
+            "name": "rayon",
+            "required": false,
+            "in": "query",
+            "description": "One rayon",
+            "schema": {
+              "$ref": "#/components/schemas/Rayon"
+            }
+          },
+          {
+            "name": "condition",
+            "required": false,
+            "in": "query",
+            "description": "Any of these conditions; repeat the field (`condition=NEW&condition=GOOD`)",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "NEW",
+                  "LIKE_NEW",
+                  "VERY_GOOD",
+                  "GOOD",
+                  "ACCEPTABLE"
+                ]
+              }
+            }
+          },
+          {
+            "name": "priceMin",
+            "required": false,
+            "in": "query",
+            "description": "Whole CFA francs; at most `priceMax`",
+            "schema": {
+              "minimum": 0,
+              "maximum": 100000000,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "priceMax",
+            "required": false,
+            "in": "query",
+            "description": "Whole CFA francs",
+            "schema": {
+              "minimum": 0,
+              "maximum": 100000000,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "language",
+            "required": false,
+            "in": "query",
+            "description": "ISO 639-1",
+            "schema": {
+              "pattern": "^[a-z]{2}$",
+              "example": "en",
+              "type": "string"
+            }
+          },
+          {
+            "name": "city",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/City"
+            }
+          },
+          {
+            "name": "store",
+            "required": false,
+            "in": "query",
+            "description": "A shop's slug; an unknown one leaves no result",
+            "schema": {
+              "maxLength": 120,
+              "pattern": "^[a-z0-9-]+$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "relevance",
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/SearchSort"
+                }
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "after",
+            "required": false,
+            "in": "query",
+            "description": "The `next` of the previous page: continue right after its last book (the continued list). Not with `page`.",
+            "schema": {
+              "maxLength": 240,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopyResultsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`INVALID_FILTER` (no `store`, an unknown or malformed filter or sort), `INVALID_QUERY` (out of bounds), `INVALID_CURSOR` (an `after` that is not a `next` of this list, with `page`, or made for another sort or search), or `VALIDATION_FAILED` for an unknown field or a bad page",
             "content": {
               "application/json": {
                 "schema": {
@@ -4492,98 +4659,46 @@
           "description"
         ]
       },
-      "SearchBookDto": {
+      "BookCardDto": {
         "type": "object",
         "properties": {
           "slug": {
             "type": "string",
-            "example": "une-vie-de-boy"
+            "example": "ville-cruelle"
           },
           "title": {
             "type": "string",
-            "example": "Une vie de boy"
+            "example": "Ville cruelle"
           },
           "author": {
             "type": "string",
-            "example": "Ferdinand Oyono"
+            "example": "Eza Boto"
+          },
+          "photoUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "The main photo of the cheapest copy counted (then the oldest), under the rules of `SearchItemDto.photoUrl`; null: that copy has no photo the reader may see, the web draws a cover",
+            "example": "/seed/listings/open-book-apples.webp"
+          },
+          "shopsCount": {
+            "type": "number",
+            "minimum": 1,
+            "description": "Distinct shops with a copy counted",
+            "example": 3
+          },
+          "minPriceXaf": {
+            "type": "number",
+            "description": "The lowest price of the copies counted, whole CFA francs (XAF)",
+            "example": 2500
           }
         },
         "required": [
           "slug",
           "title",
-          "author"
-        ]
-      },
-      "StoreSummaryDto": {
-        "type": "object",
-        "properties": {
-          "slug": {
-            "type": "string",
-            "example": "page-237"
-          },
-          "name": {
-            "type": "string",
-            "example": "Page 237"
-          },
-          "district": {
-            "type": "string",
-            "example": "Bastos"
-          }
-        },
-        "required": [
-          "slug",
-          "name",
-          "district"
-        ]
-      },
-      "SearchItemDto": {
-        "type": "object",
-        "properties": {
-          "listingId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "The listing: `/books/{slug}?listing={listingId}` opens this copy"
-          },
-          "book": {
-            "$ref": "#/components/schemas/SearchBookDto"
-          },
-          "store": {
-            "$ref": "#/components/schemas/StoreSummaryDto"
-          },
-          "condition": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/BookCondition"
-              }
-            ]
-          },
-          "photoUrl": {
-            "type": "string",
-            "nullable": true,
-            "description": "The seller's photo of this copy: an uploaded image of the platform's Cloudinary cloud (https://res.cloudinary.com/<cloud>/image/upload/…), or a dev-seed file (/seed/listings/<name>.webp, development only), nothing else; null: the web draws a cover",
-            "example": "/seed/listings/open-book-apples.webp"
-          },
-          "priceXaf": {
-            "type": "number",
-            "description": "Price in whole CFA francs (XAF)",
-            "example": 3000
-          },
-          "edition": {
-            "description": "Only in an ISBN search: this copy is of another edition of the work than the ISBN's (listed after the ISBN's own copies, « Autres éditions de ce livre »); its edition, to label it",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/EditionLabelDto"
-              }
-            ]
-          }
-        },
-        "required": [
-          "listingId",
-          "book",
-          "store",
-          "condition",
+          "author",
           "photoUrl",
-          "priceXaf"
+          "shopsCount",
+          "minPriceXaf"
         ]
       },
       "BookPageDto": {
@@ -4669,10 +4784,10 @@
           },
           "sameRayon": {
             "maxItems": 8,
-            "description": "Copies in stock of other books of the same rayon, one per book (its cheapest), each naming its shop; at most 8",
+            "description": "Other books of the same rayon in stock, as cards (story 04-10: each book once, counted over all its copies in stock), the newest copy first; at most 8",
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/SearchItemDto"
+              "$ref": "#/components/schemas/BookCardDto"
             }
           }
         },
@@ -4733,6 +4848,7 @@
           },
           "count": {
             "type": "number",
+            "description": "Books",
             "example": 3
           }
         },
@@ -4787,7 +4903,7 @@
             }
           },
           "stores": {
-            "description": "At most 30 shops, the most copies first, plus the chosen one (`store`) even when it is not among them",
+            "description": "At most 30 shops, the most books first, plus the chosen one (`store`) even when it is not among them",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/SearchFacetStoreDto"
@@ -4839,17 +4955,12 @@
           },
           "total": {
             "type": "number",
-            "description": "Copies in stock that match",
-            "example": 38
-          },
-          "books": {
-            "type": "number",
-            "description": "Distinct books among them",
+            "description": "Books with a copy in stock that matches the words and every filter",
             "example": 20
           },
           "shops": {
             "type": "number",
-            "description": "Distinct shops among them",
+            "description": "Distinct shops among those copies",
             "example": 9
           },
           "next": {
@@ -4858,9 +4969,10 @@
             "description": "Pass as `after` for the page that follows; null on the last page"
           },
           "items": {
+            "description": "One per book, in the sort order (every order ends on the book id)",
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/SearchItemDto"
+              "$ref": "#/components/schemas/BookCardDto"
             }
           },
           "facets": {
@@ -4879,11 +4991,141 @@
           "page",
           "pageSize",
           "total",
-          "books",
           "shops",
           "next",
           "items",
           "facets"
+        ]
+      },
+      "SearchBookDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "example": "une-vie-de-boy"
+          },
+          "title": {
+            "type": "string",
+            "example": "Une vie de boy"
+          },
+          "author": {
+            "type": "string",
+            "example": "Ferdinand Oyono"
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "author"
+        ]
+      },
+      "StoreSummaryDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "example": "page-237"
+          },
+          "name": {
+            "type": "string",
+            "example": "Page 237"
+          },
+          "district": {
+            "type": "string",
+            "example": "Bastos"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "district"
+        ]
+      },
+      "SearchItemDto": {
+        "type": "object",
+        "properties": {
+          "listingId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The listing: `/books/{slug}?listing={listingId}` opens this copy"
+          },
+          "book": {
+            "$ref": "#/components/schemas/SearchBookDto"
+          },
+          "store": {
+            "$ref": "#/components/schemas/StoreSummaryDto"
+          },
+          "condition": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookCondition"
+              }
+            ]
+          },
+          "photoUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "The seller's photo of this copy: an uploaded image of the platform's Cloudinary cloud (https://res.cloudinary.com/<cloud>/image/upload/…), or a dev-seed file (/seed/listings/<name>.webp, development only), nothing else; null: the web draws a cover",
+            "example": "/seed/listings/open-book-apples.webp"
+          },
+          "priceXaf": {
+            "type": "number",
+            "description": "Price in whole CFA francs (XAF)",
+            "example": 3000
+          }
+        },
+        "required": [
+          "listingId",
+          "book",
+          "store",
+          "condition",
+          "photoUrl",
+          "priceXaf"
+        ]
+      },
+      "CopyResultsDto": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "nullable": true,
+            "description": "The query as searched: trimmed, spaces collapsed; null for the shop alone",
+            "example": "Oyono"
+          },
+          "page": {
+            "type": "number",
+            "example": 1,
+            "description": "This page's number: the one asked for, or the one after the cursor's"
+          },
+          "pageSize": {
+            "type": "number",
+            "example": 24
+          },
+          "total": {
+            "type": "number",
+            "description": "Copies in stock that match the words and every filter",
+            "example": 14
+          },
+          "next": {
+            "type": "string",
+            "nullable": true,
+            "description": "Pass as `after` for the page that follows; null on the last page"
+          },
+          "items": {
+            "description": "One per copy, in the sort order (every order ends on the listing id)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchItemDto"
+            }
+          }
+        },
+        "required": [
+          "query",
+          "page",
+          "pageSize",
+          "total",
+          "next",
+          "items"
         ]
       },
       "SuggestAuthorDto": {
@@ -4921,15 +5163,15 @@
           },
           "total": {
             "type": "number",
-            "description": "Copies in stock that match: the full search's `total`",
-            "example": 37
+            "description": "Books in stock that match: the full search's `total`",
+            "example": 9
           },
           "items": {
-            "description": "The first 4 copies of the full search, in its order",
+            "description": "The first 4 books of the full search, in its order",
             "maxItems": 4,
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/SearchItemDto"
+              "$ref": "#/components/schemas/BookCardDto"
             }
           },
           "authors": {
@@ -4975,13 +5217,13 @@
         "properties": {
           "thisWeek": {
             "type": "boolean",
-            "description": "True: every item was published in the last 7 days (Africa/Douala calendar days, today included) and there are at least 4. False: the most recent copies, whatever their week"
+            "description": "True: every item's newest copy was published in the last 7 days (Africa/Douala calendar days, today included) and there are at least 4. False: the most recent books, whatever their week"
           },
           "items": {
-            "description": "Copies in stock, one per book (its newest copy), newest first, at most 12",
+            "description": "Books in stock as cards (story 04-10: each book once, counted over all its copies in stock), dated by their newest copy, newest first, at most 12",
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/SearchItemDto"
+              "$ref": "#/components/schemas/BookCardDto"
             }
           }
         },
@@ -5033,7 +5275,7 @@
           },
           "example": {
             "nullable": true,
-            "description": "A used copy in stock (one with a photo first), the example of « Le principe »; null when there is none",
+            "description": "A used copy in stock (one with a photo first), the example of « Le principe »: one copy, naming its shop (décidé par le propriétaire le 06/12/2026), opened at `/books/{slug}?listing={listingId}`; null when there is none",
             "type": "object",
             "allOf": [
               {
@@ -5429,14 +5671,6 @@
             "type": "number",
             "description": "Price in whole CFA francs (XAF)",
             "example": 3000
-          },
-          "edition": {
-            "description": "Only in an ISBN search: this copy is of another edition of the work than the ISBN's (listed after the ISBN's own copies, « Autres éditions de ce livre »); its edition, to label it",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/EditionLabelDto"
-              }
-            ]
           },
           "store": {
             "nullable": true,

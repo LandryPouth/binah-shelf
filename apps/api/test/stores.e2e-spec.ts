@@ -364,22 +364,60 @@ describe("public shops (story 03-05): the list and a shop's page", () => {
     ).toBe(0);
   });
 
-  it("the shop page's copies come from the search with its shop filter, 24 a page", async () => {
+  it("the shop page's copies: one per copy from GET /v1/search/copies, its words and filters (story 04-10)", async () => {
     const first = await http()
-      .get('/v1/search')
+      .get('/v1/search/copies')
       .query({ store: ango.slug })
       .expect(200);
-    // Two listings (19 new, 6 used): the search counts listings, the page's figure copies.
-    expect(first.body).toMatchObject({ total: 2 });
+    // Two listings (19 new, 6 used): one item each, the page's figure counts copies.
+    expect(first.body).toMatchObject({ total: 2, next: null, page: 1 });
+    expect(first.body.items.map((item: { store: { slug: string } }) => item.store.slug)).toEqual([ango.slug, ango.slug]);
     const narrowed = await http()
-      .get('/v1/search')
+      .get('/v1/search/copies')
       .query({ store: ango.slug, q: 'Plume Publique' })
       .expect(200);
     expect(narrowed.body.total).toBe(2);
     const nothing = await http()
-      .get('/v1/search')
+      .get('/v1/search/copies')
       .query({ store: ango.slug, q: 'Introuvable Zzz' })
       .expect(200);
     expect(nothing.body.total).toBe(0);
+    // A pending shop's copies are in no list.
+    expect((await http().get('/v1/search/copies').query({ store: pending.slug }).expect(200)).body.total).toBe(0);
+    // A shop's list only: no `store`, no list.
+    const refused = await http().get('/v1/search/copies').query({ q: 'Plume Publique' }).expect(400);
+    expect(refused.body.error.code).toBe('INVALID_FILTER');
+  });
+
+  it("a shop's two copies of one book: two cards on its page, one book in the search, every copy once across pages (story 04-10)", async () => {
+    // Outside this file's speciality list, so the shop list's counts stay its own.
+    const twice = await shop('Deux Fois', { specialities: [] });
+    const work = await createWork(prisma, { slug: `${PREFIX}twice-${run}`, title: `${PREFIX}deux ${run}`, author: 'Plume Publique' });
+    const listings = [];
+    for (let i = 0; i < 26; i++)
+      listings.push(
+        await prisma.listing.create({
+          data: { bookId: work.id, editionId: work.editionId, storeId: twice.id, priceXaf: 1000 + (i % 5) * 100, condition: i % 2 ? 'GOOD' : 'NEW', quantity: 1 },
+        }),
+      );
+    const books = await http().get('/v1/search').query({ store: twice.slug }).expect(200);
+    expect(books.body).toMatchObject({ total: 1, items: [{ slug: work.slug, shopsCount: 1, minPriceXaf: 1000 }] });
+
+    for (const sort of ['relevance', 'price-asc', 'price-desc', 'newest']) {
+      const seen: string[] = [];
+      let res = await http().get('/v1/search/copies').query({ store: twice.slug, sort }).expect(200);
+      expect(res.body.total).toBe(26);
+      seen.push(...res.body.items.map((item: { listingId: string }) => item.listingId));
+      expect(res.body.next).not.toBeNull();
+      // The search's cursor is not this list's, nor the other way round.
+      expect((await http().get('/v1/search').query({ store: twice.slug, sort, after: res.body.next }).expect(400)).body.error.code).toBe('INVALID_CURSOR');
+      res = await http().get('/v1/search/copies').query({ store: twice.slug, sort, after: res.body.next }).expect(200);
+      seen.push(...res.body.items.map((item: { listingId: string }) => item.listingId));
+      expect(res.body).toMatchObject({ page: 2, next: null });
+      expect([...seen].sort()).toEqual(listings.map((l) => l.id).sort());
+      const byNumber = await http().get('/v1/search/copies').query({ store: twice.slug, sort, page: 2 }).expect(200);
+      expect(byNumber.body.items.map((item: { listingId: string }) => item.listingId)).toEqual(seen.slice(24));
+    }
+    expect(books.body.next).toBeNull();
   });
 });

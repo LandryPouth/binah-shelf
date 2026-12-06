@@ -1,4 +1,4 @@
-import type { HomeData, SearchItem } from "@binah/openapi-client";
+import type { BookCard, HomeData, SearchItem } from "@binah/openapi-client";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
@@ -36,11 +36,19 @@ function copies(count: number): SearchItem[] {
   });
 }
 
+/** The arrivals' card of a copy's book (story 04-10: one card per book): every other one at two shops. */
+const card = (item: SearchItem, index: number): BookCard => ({
+  ...item.book,
+  photoUrl: item.photoUrl,
+  shopsCount: 1 + (index % 2),
+  minPriceXaf: item.priceXaf,
+});
+
 function home({ count = 12, thisWeek = true, example = true, stores = true }: { count?: number; thisWeek?: boolean; example?: boolean; stores?: boolean } = {}): HomeData {
   const items = copies(count);
   return {
     shelf: items.slice(0, 6).map((item) => item.book),
-    arrivals: { thisWeek, items },
+    arrivals: { thisWeek, items: items.map(card) },
     example: example ? (items.find((item) => item.condition !== "NEW") ?? null) : null,
     stores: stores
       ? [
@@ -93,14 +101,15 @@ describe("/ (public home)", () => {
       "Ouvrez votre boutique en une après-midi.",
     ]);
 
-    // Every copy, shop and price comes from the API's data.
+    // Every book, its shops and lowest price come from the API's data: one book card each (story 04-10).
     const rail = screen.getByRole("list", { name: "Livres arrivés sur les étagères" });
     const cards = within(rail).getAllByRole("link");
     expect(cards).toHaveLength(6);
-    expect(cards[0]).toHaveAttribute("href", "/books/livre-0?listing=00000000-0000-4000-8000-000000000000");
+    expect(cards[0]).toHaveAttribute("href", "/books/livre-0");
     expect(cards[0]).toHaveTextContent("Livre fictif 0");
-    expect(cards[0]).toHaveTextContent("Page 237");
-    expect(cards[0]).toHaveTextContent(/2\s000\sF/);
+    expect(cards[0]!.querySelector("[data-slot=book-offers]")!.textContent!.replace(/\s+/g, " ")).toBe("1 boutique · 2 000 F");
+    expect(cards[1]!.querySelector("[data-slot=book-offers]")!.textContent!.replace(/\s+/g, " ")).toBe("2 boutiques · dès 2 100 F");
+    expect(cards[0]).not.toHaveTextContent("Page 237");
 
     const shops = screen.getByRole("heading", { name: "Les libraires" }).closest("section")!;
     // Each shop opens its page (story 03-05).
@@ -203,7 +212,7 @@ describe("/ (public home)", () => {
 
   it("a few books: the shelf stays full, and an example without a photo has no « Les photos » line", async () => {
     const data = home({ count: 2 });
-    data.example = { ...data.arrivals.items[1]!, photoUrl: null };
+    data.example = { ...copies(2)[1]!, photoUrl: null };
     getHome.mockResolvedValue(data);
     await renderHome();
     // Two books, the bookshops' spine, three empty places: six places, as with a full shelf.
@@ -306,7 +315,7 @@ describe("/ (public home)", () => {
       [5, 5, 0],
     ])("the shelf with %i book(s): the books, the bookshops' spine, the empty places — six in all", async (count, books, places) => {
       const data = home({ count: 12 });
-      data.shelf = data.arrivals.items.slice(0, count).map((item) => item.book);
+      data.shelf = copies(12).slice(0, count).map((item) => item.book);
       getHome.mockResolvedValue(data);
       const { container } = await renderHome();
       const shelf = shelfList();
@@ -383,7 +392,7 @@ describe("/ (public home)", () => {
 
     it("one copy, one shop: every data section still filled with real content or an action", async () => {
       const data = home({ count: 1 });
-      data.shelf = data.arrivals.items.map((item) => item.book);
+      data.shelf = copies(1).map((item) => item.book);
       data.example = null;
       data.stores = [{ slug: "page-237", name: "Page 237", district: "Bastos", inStock: 1 }];
       getHome.mockResolvedValue(data);

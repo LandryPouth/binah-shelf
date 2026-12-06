@@ -14,8 +14,9 @@ import {
 } from './home-week.js';
 import type { HomeBookDto, HomeDto, HomeStoreDto } from './home.dto.js';
 import { inStockCopyDetails, type InStockCopy, shopsInStock } from './in-stock-copies.js';
+import { type BookCardRow, bookCards } from './book-cards.js';
 import type { SearchItemDto } from './search.dto.js';
-import { allowedPhotoUrl, stoppedByTimeout } from './search.service.js';
+import { allowedPhotoUrl, stoppedByTimeout, toCard } from './search.service.js';
 
 /** Seconds the home's answer is reused, in this process and by every cache on the way. */
 export const HOME_MAX_AGE_S = 60;
@@ -135,7 +136,7 @@ export class HomeService {
    */
   async home(now: Date = new Date()): Promise<HomeDto> {
     const day = doualaDay(now);
-    let latest: CopyRow[];
+    let latest: BookCardRow[];
     let shelf: ShelfRow[];
     let examples: CopyRow[];
     let stores: HomeStoreDto[];
@@ -159,8 +160,8 @@ export class HomeService {
       throw error;
     }
     const since = weekStart(now).getTime();
-    // Newest first: this week's copies are the head of the list.
-    const week = latest.filter((row) => row.createdAt.getTime() >= since);
+    // Newest first: this week's books (dated by their newest copy) are the head of the list.
+    const week = latest.filter((row) => row.newestAt.getTime() >= since);
     const thisWeek = week.length >= WEEK_MIN_ARRIVALS;
     // A copy whose photo the reader will see first; otherwise the newest used copy.
     const example = examples.find((row) => allowedPhotoUrl(row.photoUrl) !== null) ?? examples[0];
@@ -168,23 +169,16 @@ export class HomeService {
       shelf: pickShelf(shelf),
       arrivals: {
         thisWeek,
-        items: (thisWeek ? week : latest).map(toItem),
+        items: (thisWeek ? week : latest).map(toCard),
       },
       example: example ? toItem(example) : null,
       stores,
     };
   }
 
-  /** Each book's newest copy in stock, the newest books first (one per book, at most 12). */
+  /** The books in stock as cards (story 04-10), dated by their newest copy, the newest first (at most 12). */
   private latestPerBook() {
-    return this.prisma.$queryRaw<CopyRow[]>(Prisma.sql`
-      SELECT * FROM (
-        SELECT DISTINCT ON (copies."bookId") copies.*
-        FROM (${COPIES_WITH_BOOKS}) copies
-        ORDER BY copies."bookId", copies."createdAt" DESC, copies."listingId" DESC
-      ) newest
-      ORDER BY "createdAt" DESC, "listingId" DESC
-      LIMIT ${ARRIVALS_MAX}`);
+    return this.prisma.$queryRaw<BookCardRow[]>(bookCards(Prisma.sql`TRUE`, ARRIVALS_MAX));
   }
 
   /**

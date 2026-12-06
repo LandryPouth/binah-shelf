@@ -394,25 +394,18 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
     expect(document.body.textContent).not.toMatch(/rayonNames|null|undefined/);
   });
 
-  it("the same-rayon rail is kept, hidden when empty", async () => {
+  it("the same-rayon rail: one book card each, opening the book (story 04-10, A4); hidden when empty", async () => {
     const { unmount } = await renderPage(book);
     expect(screen.queryByRole("heading", { name: "Du même rayon" })).toBeNull();
     unmount();
     await renderPage({
       ...book,
-      sameRayon: [
-        {
-          listingId: "33333333-3333-4333-8333-333333333333",
-          book: { slug: "munyal", title: "Munyal", author: "Djaïli Amadou Amal" },
-          store: { slug: "page-237", name: "Page 237", district: "Bastos" },
-          condition: "NEW",
-          photoUrl: null,
-          priceXaf: 6000,
-        },
-      ],
+      sameRayon: [{ slug: "munyal", title: "Munyal", author: "Djaïli Amadou Amal", photoUrl: null, shopsCount: 2, minPriceXaf: 6000 }],
     });
     const rail = screen.getByRole("list", { name: "Livres du même rayon" });
-    expect(within(rail).getByRole("link")).toHaveAttribute("href", "/books/munyal?listing=33333333-3333-4333-8333-333333333333");
+    const link = within(rail).getByRole("link");
+    expect(link).toHaveAttribute("href", "/books/munyal");
+    expect(link.querySelector("[data-slot=book-offers]")!.textContent!.replace(/\s+/g, " ")).toBe("2 boutiques · dès 6 000 F");
   });
 
   it("renders the 404 page for an unknown book", async () => {

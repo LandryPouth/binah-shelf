@@ -155,7 +155,10 @@ describe('a seller lists a copy: /v1/seller/listings, /v1/seller/editions (story
     expect(row).toMatchObject({ id: res.body.id, status: 'PUBLISHED', bookId: book.id, editionId: book.editionId, storeId: me.store.id });
 
     const found = await http().get('/v1/search').query({ q: 'zephyrine publiee' }).expect(200);
-    expect(found.body.items).toEqual([
+    // The search: one card for its book (story 04-10); the shop's page: the copy itself.
+    expect(found.body.items).toEqual([expect.objectContaining({ slug: book.slug, minPriceXaf: 2500, shopsCount: 1 })]);
+    const shelf = await http().get('/v1/search/copies').query({ q: 'zephyrine publiee', store: me.store.slug }).expect(200);
+    expect(shelf.body.items).toEqual([
       expect.objectContaining({ listingId: res.body.id, priceXaf: 2500, condition: 'GOOD', store: expect.objectContaining({ slug: me.store.slug }) }),
     ]);
     const page = await http().get(`/v1/books/${book.slug}`).expect(200);
@@ -437,7 +440,7 @@ describe('a seller lists a copy: /v1/seller/listings, /v1/seller/editions (story
       const res = await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(await withPhoto(me.store.id, body)).expect(201);
       expect(res.body).toMatchObject({ status: 'PUBLISHED', waitingReview: false, quantity: 1, book: { slug: book.slug, title } });
       expect(await listingsOf(me.store.id)).toEqual([expect.objectContaining({ editionId: book.editionId, bookId: book.id })]);
-      expect((await http().get('/v1/search').query({ q: title }).expect(200)).body.items.map((i: { listingId: string }) => i.listingId)).toEqual([res.body.id]);
+      expect((await http().get('/v1/search').query({ q: title }).expect(200)).body.items.map((i: { slug: string }) => i.slug)).toEqual([book.slug]);
       expect((await http().get(`/v1/books/${book.slug}`).expect(200)).body.offers.map((o: { listingId: string }) => o.listingId)).toEqual([res.body.id]);
       const mine = (await http().get('/v1/seller/listings').set('Cookie', me.cookie).expect(200)).body.items;
       expect(mine).toEqual([expect.objectContaining({ id: res.body.id, state: 'ONLINE' })]);

@@ -3,7 +3,6 @@ import { Type } from 'class-transformer';
 import { IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 import { BookCondition, City, Rayon } from '../generated/prisma/enums.js';
 import { PRICE_MAX, SEARCH_SORTS, STORE_FACET_LIMIT, STORE_MAX_LENGTH, STORE_SLUG } from './search-filters.js';
-import { EditionLabelDto } from './edition-label.dto.js';
 import { StoreSummaryDto } from './store-summary.dto.js';
 import { CURSOR_MAX_LENGTH, QUERY_MAX_LENGTH, SEARCH_MAX_PAGE, SEARCH_PAGE_SIZE, SUGGEST_AUTHORS, SUGGEST_MIN_LENGTH, SUGGEST_SIZE } from './search-query.js';
 
@@ -70,7 +69,7 @@ export class SearchQueryDto {
   page?: number;
 
   @ApiPropertyOptional({
-    description: 'The `next` of the previous page: continue right after its last copy (the continued list). Not with `page`.',
+    description: 'The `next` of the previous page: continue right after its last book (the continued list). Not with `page`.',
     maxLength: CURSOR_MAX_LENGTH,
   })
   @IsOptional()
@@ -85,7 +84,10 @@ export class SearchBookDto {
   @ApiProperty({ example: 'Ferdinand Oyono' }) author: string;
 }
 
-/** One copy in stock at one shop (rule P5: a result names one shop, never « N boutiques »). */
+/**
+ * One copy in stock at one shop, naming it: the home's « Le principe » example, a shop's copies
+ * (`GET /v1/search/copies`), and (as `ListingCopyDto`) the reader's shelf.
+ */
 export class SearchItemDto {
   @ApiProperty({ format: 'uuid', description: 'The listing: `/books/{slug}?listing={listingId}` opens this copy' })
   listingId: string;
@@ -101,15 +103,31 @@ export class SearchItemDto {
   })
   photoUrl: string | null;
   @ApiProperty({ description: 'Price in whole CFA francs (XAF)', example: 3000 }) priceXaf: number;
-  @ApiPropertyOptional({
-    type: EditionLabelDto,
-    description:
-      "Only in an ISBN search: this copy is of another edition of the work than the ISBN's (listed after the ISBN's own copies, « Autres éditions de ce livre »); its edition, to label it",
-  })
-  edition?: EditionLabelDto;
 }
 
-/** One value of a facet and the copies it would leave, the other filters applied. */
+/**
+ * One book (the work, every edition) as a card: « 3 boutiques · dès 2 500 F » (story 04-10,
+ * décidé par le propriétaire le 05/12/2026: one card per book). Counted over the copies in
+ * stock the list kept (in a search: the words and every active filter). `/books/{slug}` opens
+ * the book with every offer.
+ */
+export class BookCardDto {
+  @ApiProperty({ example: 'ville-cruelle' }) slug: string;
+  @ApiProperty({ example: 'Ville cruelle' }) title: string;
+  @ApiProperty({ example: 'Eza Boto' }) author: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      "The main photo of the cheapest copy counted (then the oldest), under the rules of `SearchItemDto.photoUrl`; null: that copy has no photo the reader may see, the web draws a cover",
+    example: '/seed/listings/open-book-apples.webp',
+  })
+  photoUrl: string | null;
+  @ApiProperty({ minimum: 1, description: 'Distinct shops with a copy counted', example: 3 }) shopsCount: number;
+  @ApiProperty({ description: 'The lowest price of the copies counted, whole CFA francs (XAF)', example: 2500 }) minPriceXaf: number;
+}
+
+/** One value of a facet and the books it would leave, the other filters applied. */
 export class SearchFacetCountDto {
   @ApiProperty({ example: 'NEW' }) value: string;
   @ApiProperty({ example: 14 }) count: number;
@@ -118,7 +136,7 @@ export class SearchFacetCountDto {
 export class SearchFacetStoreDto {
   @ApiProperty({ example: 'page-237' }) slug: string;
   @ApiProperty({ example: 'Page 237' }) name: string;
-  @ApiProperty({ example: 3 }) count: number;
+  @ApiProperty({ description: 'Books', example: 3 }) count: number;
 }
 
 export class SearchPriceRangeDto {
@@ -127,10 +145,11 @@ export class SearchPriceRangeDto {
 }
 
 /**
- * For each filter family, what each value would leave with the OTHER filters applied (a
- * value at 0 is listed, not hidden). Rayons, conditions and cities: every value, in their
- * fixed order. Languages and shops: those of the copies the words match, most copies first,
- * plus the one selected. The price range: of the copies every filter but the price leaves.
+ * For each filter family, how many books each value would leave with the OTHER filters
+ * applied (story 04-10: books, not copies; a value at 0 is listed, not hidden). Rayons,
+ * conditions and cities: every value, in their fixed order. Languages and shops: those of the
+ * copies the words match, most books first, plus the one selected. The price range: of the
+ * copies every filter but the price leaves.
  */
 export class SearchFacetsDto {
   @ApiProperty({ type: [SearchFacetCountDto] }) rayons: SearchFacetCountDto[];
@@ -139,7 +158,7 @@ export class SearchFacetsDto {
   @ApiProperty({ type: [SearchFacetCountDto] }) cities: SearchFacetCountDto[];
   @ApiProperty({
     type: [SearchFacetStoreDto],
-    description: `At most ${STORE_FACET_LIMIT} shops, the most copies first, plus the chosen one (\`store\`) even when it is not among them`,
+    description: `At most ${STORE_FACET_LIMIT} shops, the most books first, plus the chosen one (\`store\`) even when it is not among them`,
   })
   stores: SearchFacetStoreDto[];
   @ApiProperty({ description: 'How many shops have a copy the words match, listed or not: more than `stores` lists when it is capped', example: 8 })
@@ -152,18 +171,33 @@ export class SearchResultsDto {
   query: string | null;
   @ApiProperty({ example: 1, description: 'This page\'s number: the one asked for, or the one after the cursor\'s' }) page: number;
   @ApiProperty({ example: SEARCH_PAGE_SIZE }) pageSize: number;
-  @ApiProperty({ description: 'Copies in stock that match', example: 38 }) total: number;
-  @ApiProperty({ description: 'Distinct books among them', example: 20 }) books: number;
-  @ApiProperty({ description: 'Distinct shops among them', example: 9 }) shops: number;
+  @ApiProperty({ description: 'Books with a copy in stock that matches the words and every filter', example: 20 }) total: number;
+  @ApiProperty({ description: 'Distinct shops among those copies', example: 9 }) shops: number;
   @ApiProperty({
     type: String,
     nullable: true,
     description: 'Pass as `after` for the page that follows; null on the last page',
   })
   next: string | null;
-  @ApiProperty({ type: [SearchItemDto] }) items: SearchItemDto[];
+  @ApiProperty({ type: [BookCardDto], description: 'One per book, in the sort order (every order ends on the book id)' }) items: BookCardDto[];
   @ApiProperty({ type: SearchFacetsDto, nullable: true, description: 'For an address (a page number); null on a continued page (`after`)' })
   facets: SearchFacetsDto | null;
+}
+
+/**
+ * `GET /v1/search/copies`: a shop's copies (story 04-10: the search shows one card per book, a
+ * shop's page keeps one card per copy, each opening its own offer). The search's words, filters,
+ * orders, pages and cursors, the `store` filter required; no facets.
+ */
+export class CopyResultsDto {
+  @ApiProperty({ type: String, nullable: true, description: 'The query as searched: trimmed, spaces collapsed; null for the shop alone', example: 'Oyono' })
+  query: string | null;
+  @ApiProperty({ example: 1, description: 'This page\'s number: the one asked for, or the one after the cursor\'s' }) page: number;
+  @ApiProperty({ example: SEARCH_PAGE_SIZE }) pageSize: number;
+  @ApiProperty({ description: 'Copies in stock that match the words and every filter', example: 14 }) total: number;
+  @ApiProperty({ type: String, nullable: true, description: 'Pass as `after` for the page that follows; null on the last page' })
+  next: string | null;
+  @ApiProperty({ type: [SearchItemDto], description: 'One per copy, in the sort order (every order ends on the listing id)' }) items: SearchItemDto[];
 }
 
 /** `GET /v1/search/suggest?q=`. `q` is checked by the controller, so a bad one is `INVALID_QUERY`. */
@@ -186,12 +220,12 @@ export class SuggestAuthorDto {
   @ApiProperty({ description: 'Distinct shops that have them', example: 5 }) shops: number;
 }
 
-/** The live search: the full search's first copies and total, and the matching authors. No facets, no cursor. */
+/** The live search: the full search's first books and total, and the matching authors. No facets, no cursor. */
 export class SuggestResultsDto {
   @ApiProperty({ description: 'The query as searched: trimmed, spaces collapsed', example: 'mongo' }) query: string;
-  @ApiProperty({ description: 'Copies in stock that match: the full search\'s `total`', example: 37 }) total: number;
-  @ApiProperty({ type: [SearchItemDto], description: `The first ${SUGGEST_SIZE} copies of the full search, in its order`, maxItems: SUGGEST_SIZE })
-  items: SearchItemDto[];
+  @ApiProperty({ description: 'Books in stock that match: the full search\'s `total`', example: 9 }) total: number;
+  @ApiProperty({ type: [BookCardDto], description: `The first ${SUGGEST_SIZE} books of the full search, in its order`, maxItems: SUGGEST_SIZE })
+  items: BookCardDto[];
   @ApiProperty({ type: [SuggestAuthorDto], description: `Up to ${SUGGEST_AUTHORS}, most books first`, maxItems: SUGGEST_AUTHORS })
   authors: SuggestAuthorDto[];
 }

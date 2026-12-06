@@ -17,38 +17,23 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 
 const { default: SearchPage } = await import("@/app/(reader)/search/page");
 
+/** Two books: « Une vie de boy » at two shops, « Chemin d’Europe » at one (story 04-10: one card per book). */
 const results: SearchResults = {
   query: "Oyono",
   page: 1,
   pageSize: 24,
-  total: 3,
-  books: 2,
-  shops: 2,
+  total: 2,
+  shops: 3,
   next: null,
   items: [
+    { slug: "une-vie-de-boy", title: "Une vie de boy", author: "Ferdinand Oyono", photoUrl: null, shopsCount: 2, minPriceXaf: 3000 },
     {
-      listingId: "11111111-1111-4111-8111-111111111111",
-      book: { slug: "une-vie-de-boy", title: "Une vie de boy", author: "Ferdinand Oyono" },
-      store: { slug: "kiosque-mokolo", name: "Kiosque Mokolo", district: "Mokolo" },
-      condition: "GOOD",
-      photoUrl: null,
-      priceXaf: 3000,
-    },
-    {
-      listingId: "22222222-2222-4222-8222-222222222222",
-      book: { slug: "une-vie-de-boy", title: "Une vie de boy", author: "Ferdinand Oyono" },
-      store: { slug: "page-237", name: "Page 237", district: "Bastos" },
-      condition: "NEW",
-      photoUrl: null,
-      priceXaf: 4500,
-    },
-    {
-      listingId: "33333333-3333-4333-8333-333333333333",
-      book: { slug: "chemin-d-europe", title: "Chemin d’Europe", author: "Ferdinand Oyono" },
-      store: { slug: "les-bouquins-d-essos", name: "Les Bouquins d’Essos", district: "Essos" },
-      condition: "ACCEPTABLE",
+      slug: "chemin-d-europe",
+      title: "Chemin d’Europe",
+      author: "Ferdinand Oyono",
       photoUrl: "/seed/listings/open-book-apples.webp",
-      priceXaf: 2800,
+      shopsCount: 1,
+      minPriceXaf: 2800,
     },
   ],
   facets: null,
@@ -69,7 +54,7 @@ describe("/search", () => {
     refresh.mockClear();
   });
 
-  it("cards link to the copy", async () => {
+  it("cards link to the book, one per book, with its shops and lowest price (story 04-10)", async () => {
     searchListings.mockResolvedValue(results);
     await renderPage({ q: "  Oyono " });
 
@@ -80,65 +65,53 @@ describe("/search", () => {
     for (const title of titles) expect(title).toHaveTextContent("Résultats pour « Oyono »");
     expect(titles[0]!.closest("[data-slot=search-phone-head]")).toHaveClass("desktop:hidden");
     expect(titles[1]!.closest("[data-slot=search-band]")).not.toBeNull();
-    expect(screen.getByText(/exemplaires dans/)).toHaveTextContent("2 livres · 3 exemplaires dans 2 boutiques");
+    // The header counts books (board Recherche: « 7 livres dans 7 boutiques »; phone « 7 livres · 7 boutiques »).
+    expect(screen.getByText(/dans 3 boutiques/)).toHaveTextContent("2 livres dans 3 boutiques");
+    expect(screen.getByText("2 livres · 3 boutiques")).toBeInTheDocument();
     expect(screen.getByText("Seuls les livres en stock sont affichés")).toBeInTheDocument();
 
-    // One item per copy: the same book at two shops is two links, each naming its shop.
-    const list = screen.getByRole("list", { name: "Exemplaires trouvés" });
+    // One item per book: the book at two shops is one link, to its page with every offer.
+    const list = screen.getByRole("list", { name: "Livres trouvés" });
     const links = within(list).getAllByRole("link");
-    expect(links.map((link) => link.getAttribute("href"))).toEqual([
-      "/books/une-vie-de-boy?listing=11111111-1111-4111-8111-111111111111",
-      "/books/une-vie-de-boy?listing=22222222-2222-4222-8222-222222222222",
-      "/books/chemin-d-europe?listing=33333333-3333-4333-8333-333333333333",
-    ]);
-    // Each copy names its shop and where it is (story 06-02), once, on its own line.
-    expect(within(links[0]!).getByText("Kiosque Mokolo · Mokolo")).toHaveAttribute("data-slot", "listing-place");
-    expect(within(links[0]!).getAllByText("Bon état").length).toBeGreaterThan(0);
-    expect(within(links[1]!).getAllByText("Neuf").length).toBeGreaterThan(0);
-    expect(within(links[1]!).getAllByText("4 500 F").length).toBeGreaterThan(0);
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(["/books/une-vie-de-boy", "/books/chemin-d-europe"]);
+    const offers = (link: HTMLElement) => link.querySelector("[data-slot=book-offers]")!.textContent!.replace(/\s+/g, " ");
+    expect(offers(links[0]!)).toBe("2 boutiques · dès 3 000 F");
+    expect(offers(links[1]!)).toBe("1 boutique · 2 800 F");
+    // A card names no shop and no condition: the book page lists them.
+    expect(within(links[0]!).queryByText(/Mokolo|Bon état|Neuf/)).not.toBeInTheDocument();
     // Without a seller's photo the cover is generated from the title, never a stock image.
     expect(links[0]!.querySelector('[data-cover="generated"]')).not.toBeNull();
-    // Three copies fit one page: nothing more to load, so neither the footer hold nor the end line.
+    // Two books fit one page: nothing more to load, so neither the footer hold nor the end line.
     expect(document.querySelector("[data-footer-held]")).toBeNull();
     expect(screen.queryByText(/Vous avez vu/)).not.toBeInTheDocument();
   });
 
-  it("a copy with the seller's photo shows it, the others a generated cover; « Neuf » only on new copies", async () => {
+  it("a book whose cheapest copy has a photo shows it, the others a generated cover", async () => {
     searchListings.mockResolvedValue(results);
     await renderPage({ q: "Oyono" });
-    const links = within(screen.getByRole("list", { name: "Exemplaires trouvés" })).getAllByRole("link");
+    const links = within(screen.getByRole("list", { name: "Livres trouvés" })).getAllByRole("link");
 
-    const photo = within(links[2]!).getByRole("img", { name: "Photo d’un exemplaire" });
+    const photo = within(links[1]!).getByRole("img", { name: "Photo d’un exemplaire" });
     expect(photo).toHaveAttribute("referrerpolicy", "no-referrer");
     expect(photo).toHaveAttribute("src", "/seed/listings/open-book-apples.webp");
-    expect(links[2]!.querySelector('[data-cover="photo"]')).not.toBeNull();
-    expect(within(links[2]!).getByText("Photo de l’exemplaire")).toBeInTheDocument();
-    for (const link of links.slice(0, 2)) {
-      expect(link.querySelector('[data-cover="generated"]')).not.toBeNull();
-      expect(within(link).queryByText("Photo de l’exemplaire")).not.toBeInTheDocument();
-    }
+    expect(links[1]!.querySelector('[data-cover="photo"]')).not.toBeNull();
+    expect(links[0]!.querySelector('[data-cover="generated"]')).not.toBeNull();
 
-    // The tile's tags: « Neuf » on the new copy only, beside the price, never over the cover
-    // (where it hid the generated cover's title); the photo label over the photo.
     const slot = (link: HTMLElement, name: string) => [...link.querySelectorAll(`[data-slot="${name}"]`)];
-    expect(slot(links[1]!, "new-tag").map((tag) => tag.textContent)).toEqual(["Neuf"]);
-    expect(slot(links[1]!, "new-tag")[0]!.closest('[data-slot="book-cover"]')).toBeNull();
-    expect(slot(links[1]!, "new-tag")[0]!.parentElement!.textContent).toMatch(/4\s500/u);
-    expect(slot(links[0]!, "new-tag")).toEqual([]);
-    expect(slot(links[2]!, "new-tag")).toEqual([]);
-    expect(slot(links[2]!, "photo-tag").map((tag) => tag.textContent)).toEqual(["Photo de l’exemplaire"]);
-    // Mobile row: no room on the 58 px picture, so a short « Photo » chip beside the condition.
-    expect(slot(links[2]!, "photo-chip").map((tag) => tag.textContent)).toEqual(["Photo"]);
+    expect(slot(links[1]!, "photo-tag").map((tag) => tag.textContent)).toEqual(["Photo de l’exemplaire"]);
+    expect(slot(links[0]!, "photo-tag")).toEqual([]);
+    // Mobile row: no room on the 58 px picture, so a short « Photo » chip under the shops.
+    expect(slot(links[1]!, "photo-chip").map((tag) => tag.textContent)).toEqual(["Photo"]);
     expect(slot(links[0]!, "photo-chip")).toEqual([]);
     // The card's keyboard focus is the shell's accent ring.
     expect(links[0]!.className).toContain("focus-visible:ring-accent");
   });
 
   it("a link that only changes the page or the query starts the grid again from the new results", async () => {
-    const second = { ...results, page: 2, total: 50, items: [results.items[2]!] };
+    const second = { ...results, page: 2, total: 50, items: [results.items[1]!] };
     searchListings.mockResolvedValue(second);
     const view = await renderPage({ q: "Oyono", page: "2" });
-    expect(within(screen.getByRole("list", { name: "Exemplaires trouvés" })).getAllByRole("link")).toHaveLength(1);
+    expect(within(screen.getByRole("list", { name: "Livres trouvés" })).getAllByRole("link")).toHaveLength(1);
 
     // Next keeps the page mounted when only the search params change: same tree, new results.
     searchListings.mockResolvedValue({ ...results, total: 50 });
@@ -148,10 +121,10 @@ describe("/search", () => {
         {element}
       </NextIntlClientProvider>,
     );
-    const titles = within(screen.getByRole("list", { name: "Exemplaires trouvés" }))
+    const titles = within(screen.getByRole("list", { name: "Livres trouvés" }))
       .getAllByRole("link")
       .map((link) => link.querySelector("p")!.textContent);
-    expect(titles).toEqual(["Une vie de boy", "Une vie de boy", "Chemin d’Europe"]);
+    expect(titles).toEqual(["Une vie de boy", "Chemin d’Europe"]);
     expect(screen.queryByRole("link", { name: "← Résultats précédents" })).not.toBeInTheDocument();
 
     // Same page number, another query (the bar's field on /search): the grid starts again too.
@@ -160,11 +133,7 @@ describe("/search", () => {
       query: "Beti",
       total: 1,
       items: [
-        {
-          ...results.items[0]!,
-          listingId: "44444444-4444-4444-8444-444444444444",
-          book: { slug: "ville-cruelle", title: "Ville cruelle", author: "Mongo Beti" },
-        },
+        { ...results.items[0]!, slug: "ville-cruelle", title: "Ville cruelle", author: "Mongo Beti" },
       ],
     };
     searchListings.mockResolvedValue(beti);
@@ -174,7 +143,7 @@ describe("/search", () => {
         {other}
       </NextIntlClientProvider>,
     );
-    const betiTitles = within(screen.getByRole("list", { name: "Exemplaires trouvés" }))
+    const betiTitles = within(screen.getByRole("list", { name: "Livres trouvés" }))
       .getAllByRole("link")
       .map((link) => link.querySelector("p")!.textContent);
     expect(betiTitles).toEqual(["Ville cruelle"]);
@@ -203,7 +172,7 @@ describe("/search", () => {
   });
 
   it("empty and error states", async () => {
-    searchListings.mockResolvedValue({ ...results, query: "zzzz", total: 0, books: 0, shops: 0, items: [] });
+    searchListings.mockResolvedValue({ ...results, query: "zzzz", total: 0, shops: 0, items: [] });
     const empty = await renderPage({ q: "zzzz" });
     expect(screen.getByRole("heading", { level: 1, name: "Aucun livre en stock pour « zzzz »." })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Nouvelle recherche" })).toHaveAttribute("href", "/search");

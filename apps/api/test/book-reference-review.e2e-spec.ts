@@ -228,7 +228,12 @@ describe('the guichet’s book references: /v1/admin/book-references (story 04-0
   const correct = (id: string, cookie: string, body: Record<string, unknown>) => http().post(desk(`/${id}/correct`)).set('Cookie', cookie).send(body);
   const merge = (id: string, cookie: string, body: Record<string, unknown>) => http().post(desk(`/${id}/merge`)).set('Cookie', cookie).send(body);
   const refuse = (id: string, cookie: string, reason?: unknown) => http().post(desk(`/${id}/refuse`)).set('Cookie', cookie).send(reason === undefined ? {} : { reason });
-  const readerSearch = async (q: string) => (await http().get('/v1/search').query({ q }).expect(200)).body.items as { listingId: string }[];
+  /** The copies a reader finds for `q`: the search's books (story 04-10: one card per book), then each book page's offers. */
+  const readerSearch = async (q: string) => {
+    const books = (await http().get('/v1/search').query({ q }).expect(200)).body.items as Array<{ slug: string }>;
+    const offers = await Promise.all(books.map(async ({ slug }) => (await http().get(`/v1/books/${slug}`).expect(200)).body.offers as { listingId: string }[]));
+    return offers.flat();
+  };
   const journal = (subjectId: string) => prisma.auditEntry.findMany({ where: { subjectType: 'BookEdition', subjectId }, orderBy: { createdAt: 'asc' } });
   const sellerBooksMails = (to: string) => mail.to(to).filter((m) => new URL(m.link).pathname === '/seller/books');
 
