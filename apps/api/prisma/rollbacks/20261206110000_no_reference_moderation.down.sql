@@ -5,8 +5,8 @@
 -- a later `prisma migrate deploy` applies it again.
 -- Lossy: the columns, enum, indexes and CHECKs of 20261204110000_reference_moderation and
 -- 20261205100000_refused_isbn come back with every work and edition APPROVED. Pending states,
--- refusal reasons, reviewers, duplicate hints and the refused rows the migration deleted do not
--- come back (the AuditEntry lines still name the past decisions). Restore them from a dump taken
+-- refusal reasons, the ISBNs refused editions had set aside ("refusedIsbn"), reviewers, duplicate
+-- hints and the refused rows the migration deleted do not come back (the AuditEntry lines still name the past decisions). Restore them from a dump taken
 -- before the migration if ever needed.
 
 CREATE TYPE "ReferenceStatus" AS ENUM ('PENDING_REVIEW', 'APPROVED', 'REFUSED');

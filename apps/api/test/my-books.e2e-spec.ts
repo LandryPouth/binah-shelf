@@ -658,6 +658,36 @@ describe('« Mes livres »: /v1/seller/listings (story 04-06)', () => {
       expect(await prisma.listing.count({ where: { bookId: book.id } })).toBe(12);
     });
 
+    it('a shop moving its copy off a book while another shop joins that book at the same instant: never a 500 (review 04-08, P3-3)', async () => {
+      const mover = await seller('quitte');
+      const joiners = await Promise.all(['rejoint-a', 'rejoint-b', 'rejoint-c'].map((label) => seller(label)));
+      for (let round = 0; round < 6; round++) {
+        const title = `Livre ${uniqueWord()}`;
+        typedTitles.push(title, `${title} bis`);
+        const copy = await typedBook(mover, title, 'Auteur Croisé');
+        const [moved, ...joined] = await Promise.all([
+          http().patch(`/v1/seller/listings/${copy.id}`).set('Cookie', mover.cookie).send({ book: { title: `${title} bis`, author: 'Auteur Croisé' } }),
+          ...joiners.map((joiner) =>
+            http()
+              .post('/v1/seller/listings')
+              .set('Cookie', joiner.cookie)
+              .send({ book: { title, author: 'Auteur Croisé' }, fromEditionId: copy.editionId, condition: 'GOOD', priceXaf: 2500, publish: false, photoUploadIds: [] }),
+          ),
+        ]);
+        expect(moved.status).toBe(200);
+        for (const answer of joined) {
+          // Either it joined in time (the book then stays), joined a book made anew, or was told the book just changed.
+          expect([201, 409]).toContain(answer.status);
+          if (answer.status === 409) expect(answer.body.error.code).toBe('REFERENCE_DECIDED');
+          else {
+            const theirs = await prisma.listing.findUniqueOrThrow({ where: { id: answer.body.id } });
+            expect(await prisma.bookEdition.findUnique({ where: { id: theirs.editionId } })).not.toBeNull();
+            expect(await prisma.book.findUnique({ where: { id: theirs.bookId } })).not.toBeNull();
+          }
+        }
+      }
+    });
+
     it('a known ISBN of a book another shop created is 409 naming it; its own title and author join it and fill its blanks (story 04-08)', async () => {
       const me = await seller('isbn-attente');
       const owner = await seller('isbn-attente-autre');

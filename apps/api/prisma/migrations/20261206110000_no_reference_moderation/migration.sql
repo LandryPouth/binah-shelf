@@ -34,22 +34,14 @@ WITH deleted AS (
 )
 INSERT INTO "_emptied_work" ("id") SELECT DISTINCT "bookId" FROM deleted;
 
---    A REFUSED edition with copies is kept as an ordinary edition. It gets its ISBN back when no
---    other edition holds it (and, for an ISBN refused twice, only its latest refusal); otherwise it
---    keeps none. Its copies keep their status: a draft stays a draft until its shop publishes it.
+--    A REFUSED edition with copies is kept as an ordinary edition, with no ISBN: its refused ISBN
+--    is not given back (decided on 06/12/2026, review of story 04-08). A refusal often meant a
+--    wrong ISBN, and given back it could hold a real book's ISBN with no desk left to free it; the
+--    shop types it again in « Modifier le livre », under story 04-07's checks. Its copies keep their
+--    status: a draft stays a draft until its shop publishes it.
 ALTER TABLE "BookEdition"
   DROP CONSTRAINT "BookEdition_refusedIsbn_refused",
   DROP CONSTRAINT "BookEdition_refused_releases_isbn";
-
-UPDATE "BookEdition" e SET "isbn" = latest."refusedIsbn"
-  FROM (
-    SELECT DISTINCT ON ("refusedIsbn") "id", "refusedIsbn"
-      FROM "BookEdition"
-     WHERE "refusedIsbn" IS NOT NULL
-     ORDER BY "refusedIsbn", "reviewedAt" DESC NULLS LAST, "id"
-  ) latest
- WHERE e."id" = latest."id"
-   AND NOT EXISTS (SELECT 1 FROM "BookEdition" o WHERE o."isbn" = latest."refusedIsbn");
 
 -- 3. A REFUSED work left with no edition is deleted, and so is a work whose editions were all
 --    deleted in step 2. A work with no edition has no copy (a copy names an edition of its work).
@@ -86,7 +78,11 @@ CREATE TRIGGER "BookEdition_search_text"
   AFTER INSERT OR DELETE OR UPDATE OF "bookId", "publisher", "isbn" ON "BookEdition"
   FOR EACH ROW EXECUTE FUNCTION public.binah_book_editions_changed();
 
--- The formerly pending editions' publishers and ISBNs, and the ISBNs given back, join the search text.
-UPDATE "Book" b SET "editionsText" = public.binah_book_editions_text(b."id");
+-- The formerly pending and refused editions' publishers and ISBNs join the search text: only the
+-- works with an edition carrying one can change, and only those whose text does are written.
+UPDATE "Book" b SET "editionsText" = public.binah_book_editions_text(b."id")
+ WHERE EXISTS (SELECT 1 FROM "BookEdition" e
+                WHERE e."bookId" = b."id" AND nullif(concat_ws(' ', e."publisher", e."isbn"), '') IS NOT NULL)
+   AND b."editionsText" IS DISTINCT FROM public.binah_book_editions_text(b."id");
 
 COMMIT;

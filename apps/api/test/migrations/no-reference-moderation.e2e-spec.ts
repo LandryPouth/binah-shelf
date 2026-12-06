@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
+import { Prisma } from '../../src/generated/prisma/client.js';
+import { bookOffers, cte, inStockCopies, inStockCopyDetails } from '../../src/catalog/in-stock-copies.js';
 import { testDatabaseUrl } from '../test-database-url.js';
 
 /**
@@ -29,9 +31,9 @@ const SHOP = id(2);
 const W_PENDING = id(101); // pending work, pending edition with copies
 const W_REFUSED_EMPTY = id(102); // refused work, refused edition without copy
 const W_APPROVED = id(103); // approved work: an approved edition and a refused one without copy
-const W_REFUSED_DRAFT = id(104); // refused work, refused edition with a draft, ISBN free
-const W_REFUSED_TAKEN = id(105); // refused work, refused edition with a withdrawn copy, ISBN taken since
-const W_HOLDER = id(106); // approved work holding the ISBN W_REFUSED_TAKEN gave back
+const W_REFUSED_DRAFT = id(104); // refused work, refused edition with a draft (its refused ISBN set aside)
+const W_REFUSED_WITHDRAWN = id(105); // refused work, refused edition with a withdrawn copy
+const W_HOLDER = id(106); // approved work, an approved edition with an ISBN
 const W_PENDING_TWO = id(107); // pending work: a pending edition and a refused one without copy
 const W_ONLY_REFUSED = id(108); // approved work whose only edition is refused without copy
 // Editions.
@@ -40,7 +42,7 @@ const E_REFUSED_EMPTY = id(202);
 const E_APPROVED = id(203);
 const E_REFUSED_SIBLING = id(204);
 const E_REFUSED_DRAFT = id(205);
-const E_REFUSED_TAKEN = id(206);
+const E_REFUSED_WITHDRAWN = id(206);
 const E_HOLDER = id(207);
 const E_PENDING_TWO_A = id(208);
 const E_PENDING_TWO_B = id(209);
@@ -50,12 +52,13 @@ const L_PENDING_PUBLISHED = id(301);
 const L_PENDING_DRAFT = id(302);
 const L_PENDING_WITHDRAWN = id(303);
 const L_REFUSED_DRAFT = id(304);
-const L_REFUSED_TAKEN = id(305);
+const L_REFUSED_WITHDRAWN = id(305);
 
 const ISBN_PENDING = '9780000000011';
 const ISBN_REFUSED_EMPTY = '9780000000028';
-const ISBN_REFUSED_FREE = '9780000000035';
-const ISBN_TAKEN = '9780000000042';
+const ISBN_REFUSED_DRAFT = '9780000000035';
+const ISBN_REFUSED_WITHDRAWN = '9780000000042';
+const ISBN_HOLDER = '9780000000059';
 
 function scratchUrl(): { url: string; admin: string; name: string } {
   const url = new URL(testDatabaseUrl());
@@ -102,7 +105,7 @@ describe(`migration ${MIGRATION}`, () => {
         ('${W_REFUSED_EMPTY}', 'refusee-vide', 'Refusée vide', 'Auteur B', 'REFUSED', now()),
         ('${W_APPROVED}', 'approuvee', 'Approuvée', 'Auteur C', 'APPROVED', now()),
         ('${W_REFUSED_DRAFT}', 'refusee-brouillon', 'Refusée brouillon', 'Auteur D', 'REFUSED', now()),
-        ('${W_REFUSED_TAKEN}', 'refusee-isbn-pris', 'Refusée ISBN pris', 'Auteur E', 'REFUSED', now()),
+        ('${W_REFUSED_WITHDRAWN}', 'refusee-retiree', 'Refusée retirée', 'Auteur E', 'REFUSED', now()),
         ('${W_HOLDER}', 'detentrice', 'Détentrice', 'Auteur F', 'APPROVED', now()),
         ('${W_PENDING_TWO}', 'en-attente-deux', 'En attente deux', 'Auteur G', 'PENDING_REVIEW', now()),
         ('${W_ONLY_REFUSED}', 'seule-refusee', 'Seule refusée', 'Auteur H', 'APPROVED', now());
@@ -112,9 +115,9 @@ describe(`migration ${MIGRATION}`, () => {
         ('${E_REFUSED_EMPTY}', '${W_REFUSED_EMPTY}', NULL, NULL, 'REFUSED', '${SHOP}', now(), now(), '${ADMIN}', 'Doublon.', '${ISBN_REFUSED_EMPTY}', now()),
         ('${E_APPROVED}', '${W_APPROVED}', NULL, 'Présence africaine', 'APPROVED', NULL, NULL, NULL, NULL, NULL, NULL, now()),
         ('${E_REFUSED_SIBLING}', '${W_APPROVED}', NULL, NULL, 'REFUSED', '${SHOP}', now(), now(), '${ADMIN}', NULL, NULL, now()),
-        ('${E_REFUSED_DRAFT}', '${W_REFUSED_DRAFT}', NULL, NULL, 'REFUSED', '${SHOP}', now(), now(), '${ADMIN}', 'Titre mal saisi.', '${ISBN_REFUSED_FREE}', now()),
-        ('${E_REFUSED_TAKEN}', '${W_REFUSED_TAKEN}', NULL, NULL, 'REFUSED', '${SHOP}', now(), now(), '${ADMIN}', NULL, '${ISBN_TAKEN}', now()),
-        ('${E_HOLDER}', '${W_HOLDER}', '${ISBN_TAKEN}', NULL, 'APPROVED', NULL, NULL, NULL, NULL, NULL, NULL, now()),
+        ('${E_REFUSED_DRAFT}', '${W_REFUSED_DRAFT}', NULL, NULL, 'REFUSED', '${SHOP}', now(), now(), '${ADMIN}', 'Titre mal saisi.', '${ISBN_REFUSED_DRAFT}', now()),
+        ('${E_REFUSED_WITHDRAWN}', '${W_REFUSED_WITHDRAWN}', NULL, NULL, 'REFUSED', '${SHOP}', now(), now(), '${ADMIN}', NULL, '${ISBN_REFUSED_WITHDRAWN}', now()),
+        ('${E_HOLDER}', '${W_HOLDER}', '${ISBN_HOLDER}', NULL, 'APPROVED', NULL, NULL, NULL, NULL, NULL, NULL, now()),
         ('${E_PENDING_TWO_A}', '${W_PENDING_TWO}', NULL, NULL, 'PENDING_REVIEW', '${SHOP}', now(), NULL, NULL, NULL, NULL, now()),
         ('${E_PENDING_TWO_B}', '${W_PENDING_TWO}', NULL, NULL, 'REFUSED', '${SHOP}', now(), now(), '${ADMIN}', NULL, NULL, now()),
         ('${E_ONLY_REFUSED}', '${W_ONLY_REFUSED}', NULL, NULL, 'REFUSED', '${SHOP}', now(), now(), '${ADMIN}', NULL, NULL, now());
@@ -123,7 +126,7 @@ describe(`migration ${MIGRATION}`, () => {
         ('${L_PENDING_DRAFT}', '${W_PENDING}', '${E_PENDING}', '${SHOP}', 5000, 'GOOD', 1, 'DRAFT', NULL, now()),
         ('${L_PENDING_WITHDRAWN}', '${W_PENDING}', '${E_PENDING}', '${SHOP}', 5000, 'GOOD', 1, 'WITHDRAWN', now(), now()),
         ('${L_REFUSED_DRAFT}', '${W_REFUSED_DRAFT}', '${E_REFUSED_DRAFT}', '${SHOP}', 4000, 'GOOD', 1, 'DRAFT', NULL, now()),
-        ('${L_REFUSED_TAKEN}', '${W_REFUSED_TAKEN}', '${E_REFUSED_TAKEN}', '${SHOP}', 4000, 'GOOD', 1, 'WITHDRAWN', now(), now());
+        ('${L_REFUSED_WITHDRAWN}', '${W_REFUSED_WITHDRAWN}', '${E_REFUSED_WITHDRAWN}', '${SHOP}', 4000, 'GOOD', 1, 'WITHDRAWN', now(), now());
       INSERT INTO "AuditEntry" ("id", "actorId", "action", "subjectType", "subjectId", "reason") VALUES
         (gen_random_uuid(), '${ADMIN}', 'REFERENCE_REFUSED', 'BookEdition', '${E_REFUSED_EMPTY}', 'Doublon.'),
         (gen_random_uuid(), '${ADMIN}', 'REFERENCE_REFUSED', 'BookEdition', '${E_REFUSED_DRAFT}', 'Titre mal saisi.');
@@ -135,6 +138,9 @@ describe(`migration ${MIGRATION}`, () => {
     await db?.end();
     await asAdmin(`DROP DATABASE IF EXISTS "${scratch.name}"`);
   });
+
+  /** Runs one of the catalogue's own fragments (catalog/in-stock-copies.ts) on the scratch database. */
+  const run = async (sql: Prisma.Sql) => (await db.query(sql.text, sql.values as unknown[])).rows;
 
   it("a pending edition's published copy is public", async () => {
     // The pending work and edition are ordinary references: nothing marks them any more.
@@ -148,6 +154,13 @@ describe(`migration ${MIGRATION}`, () => {
       { id: L_PENDING_DRAFT, status: 'DRAFT' },
       { id: L_PENDING_WITHDRAWN, status: 'WITHDRAWN' },
     ]);
+    // The readers' own queries (catalog/in-stock-copies.ts): only the published copy in stock is
+    // public, on the book page, in the search and on the home; the draft and the withdrawn one are not.
+    expect((await run(bookOffers(W_PENDING))).map((row) => row.listingId)).toEqual([L_PENDING_PUBLISHED]);
+    const searched = await run(Prisma.sql`WITH books AS (SELECT "id" FROM "Book" WHERE "id" = ${W_PENDING}::uuid) ${inStockCopies(cte('books'), Prisma.sql`f."id" AS "work"`)}`);
+    expect(searched.map((row) => row.listingId)).toEqual([L_PENDING_PUBLISHED]);
+    const home = await run(Prisma.sql`WITH copies AS (${inStockCopyDetails()}) SELECT "listingId" FROM copies WHERE "bookId" = ${W_PENDING}::uuid`);
+    expect(home.map((row) => row.listingId)).toEqual([L_PENDING_PUBLISHED]);
     // The search finds it by its edition's ISBN and publisher (the search text counts every edition).
     const found = await db.query(`SELECT "id" FROM "Book" WHERE "searchText" LIKE $1`, [`%${ISBN_PENDING}%`]);
     expect(found.rows).toEqual([{ id: W_PENDING }]);
@@ -172,9 +185,11 @@ describe(`migration ${MIGRATION}`, () => {
     expect((await db.query(`SELECT count(*)::int AS n FROM "AuditEntry" WHERE "action" = 'REFERENCE_REFUSED'`)).rows[0].n).toBe(2);
   });
 
-  it('a refused edition with a draft keeps it and gets its ISBN back', async () => {
+  it('a refused edition with a draft keeps it, with no ISBN: its refused ISBN is not given back', async () => {
     const edition = await db.query(`SELECT "bookId", "isbn", "proposedByStoreId" FROM "BookEdition" WHERE "id" = $1`, [E_REFUSED_DRAFT]);
-    expect(edition.rows).toEqual([{ bookId: W_REFUSED_DRAFT, isbn: ISBN_REFUSED_FREE, proposedByStoreId: SHOP }]);
+    expect(edition.rows).toEqual([{ bookId: W_REFUSED_DRAFT, isbn: null, proposedByStoreId: SHOP }]);
+    // No edition holds the refused ISBN: a refusal often meant a wrong one, and no desk could free it now.
+    expect((await db.query(`SELECT 1 FROM "BookEdition" WHERE "isbn" IN ($1, $2)`, [ISBN_REFUSED_DRAFT, ISBN_REFUSED_WITHDRAWN])).rowCount).toBe(0);
     const copy = await db.query(`SELECT "status"::text, "publishedAt" FROM "Listing" WHERE "id" = $1`, [L_REFUSED_DRAFT]);
     expect(copy.rows).toEqual([{ status: 'DRAFT', publishedAt: null }]);
     // Its shop can publish it: nothing in the database stands in the way.
@@ -182,14 +197,16 @@ describe(`migration ${MIGRATION}`, () => {
     await db.query(`UPDATE "Listing" SET "status" = 'DRAFT', "publishedAt" = NULL WHERE "id" = $1`, [L_REFUSED_DRAFT]);
   });
 
-  it('an ISBN taken since stays with its holder', async () => {
-    const editions = await db.query(`SELECT "id", "isbn" FROM "BookEdition" WHERE "id" IN ($1, $2) ORDER BY "id"`, [E_REFUSED_TAKEN, E_HOLDER]);
+  it('a refused edition with a withdrawn copy stays, with no ISBN; the other ISBNs are untouched', async () => {
+    const editions = await db.query(`SELECT "id", "isbn" FROM "BookEdition" WHERE "id" IN ($1, $2, $3) ORDER BY "id"`, [E_PENDING, E_REFUSED_WITHDRAWN, E_HOLDER]);
     expect(editions.rows).toEqual([
-      { id: E_REFUSED_TAKEN, isbn: null },
-      { id: E_HOLDER, isbn: ISBN_TAKEN },
+      { id: E_PENDING, isbn: ISBN_PENDING },
+      { id: E_REFUSED_WITHDRAWN, isbn: null },
+      { id: E_HOLDER, isbn: ISBN_HOLDER },
     ]);
-    expect((await db.query(`SELECT "status"::text FROM "Listing" WHERE "id" = $1`, [L_REFUSED_TAKEN])).rows).toEqual([{ status: 'WITHDRAWN' }]);
-    expect(await ids('Book')).toContain(W_REFUSED_TAKEN);
+    expect((await db.query(`SELECT "status"::text FROM "Listing" WHERE "id" = $1`, [L_REFUSED_WITHDRAWN])).rows).toEqual([{ status: 'WITHDRAWN' }]);
+    expect(await ids('Book')).toContain(W_REFUSED_WITHDRAWN);
+    expect(await run(bookOffers(W_REFUSED_WITHDRAWN))).toEqual([]);
   });
 
   it('drops every moderation column, index, CHECK and the enum, and keeps the provenance', async () => {

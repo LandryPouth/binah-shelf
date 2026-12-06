@@ -2,7 +2,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsEnum, IsInt, IsString, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
 import { Rayon } from '../generated/prisma/enums.js';
-import { given, LANGUAGE, REFERENCE_RULES, ReferenceText, tidy } from './edition-proposal.dto.js';
+import { given, LANGUAGE, REFERENCE_RULES, ReferenceText, tidy } from './reference-text.js';
 
 /**
  * « Le livre » (story 04-07, decided by the owner on 05/12/2026): what a shop types of the book
