@@ -70,7 +70,7 @@ approved by: Landry (01/12/2026)
 4. [story-03-04-admin-desk](story-03-04-admin-desk/spec.md) — the guichet lists shops awaiting review; the admin validates, refuses or asks for a change, with a reason, journaled, and the seller is told *(STRICT)*
 5. [story-03-05-bookshops-pages](story-03-05-bookshops-pages/spec.md) — `/stores` lists approved shops with filters; `/stores/<slug>` shows one shop and its copies in stock; `/sell` leads to « Ouvrir ma boutique » *(STANDARD)*
 6. [story-03-06-whatsapp-webhook](story-03-06-whatsapp-webhook/spec.md) — Meta's signed webhook reports delivery and « pas de WhatsApp » on the code step; verified signature, replay-safe, idempotent, playable in dev *(STRICT)*
-7. [story-03-07-my-storefront](story-03-07-my-storefront/spec.md) — on `/seller`, the seller sees their shop as clients do and sends changes with a reason; the admin validates them in the guichet before they go live *(STRICT)*
+7. [story-03-07-my-storefront](story-03-07-my-storefront/spec.md) — on `/seller`, the seller sees their shop as clients do and sends changes with a reason; the admin validates them in the guichet before they go live *(STRICT)* — reversed by 04-11 (05/12/2026): changes go live at once
 
 ## Context Strategy
 
@@ -122,6 +122,7 @@ Asked in one round by the coordinator; recorded in the stories as `Decision (hum
 11. 02-03's accepted admin-token risk is closed by story 02-06 (session `sid` check on the access-token guard, every route). 03-04 only proves a revoked admin session gets 401 on a desk route, and waits for 02-06 on `develop`.
 12. `/sell`: 10 % from the shared constant, « Validation sous 48 h », no counter, no testimonial (03-05).
 13. **Changed from the recommendation:** every change after approval goes back to admin review, as a change request with a required reason; the live shop keeps the approved values until validated; the guichet shows the diff and the reason; the seller sees the status; hours stay one line of text. Story 03-07 is STRICT and now also depends on 03-04.
+    - **Reversed on 05/12/2026** (décidé par le propriétaire): storefront changes go online at once, with no review and no reason; the shop itself is still approved once at signup. Done by story 04-11 ([epic 04](../epic-04-catalogue/story-04-11-storefront-changes-live/spec.md)), which applies the pending requests and drops the change-request table.
 
 ## Readiness
 

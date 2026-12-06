@@ -16,16 +16,16 @@ An approved bookshop changes its name, sentence, « À propos », address, hours
   1. every `PENDING` request is applied to its shop: each field in `proposed` is written to its column. Its values passed 03-03's rules when sent, and the CHECKs hold them again. One `AuditEntry` `SHOP_PROFILE_CHANGED` per request is written, with the shop's owner as actor and `after.appliedBy = 'migration'`;
   2. the `StoreChangeRequest` table and the `StoreChangeRequestStatus` enum are dropped, with the `reviewedStoreChanges` relation on `User`. Past approved changes stay in the audit journal; refused and cancelled requests are dropped (they changed nothing).
 - **Rollback** `apps/api/prisma/rollbacks/<same>.down.sql`: re-creates the empty table, enum, indexes and CHECK, then deletes the migration row. It is lossy: the applied changes stay applied and the old requests are gone.
-- **Docs:** epic 03 `index.md` gets a dated note that 03-07's review step is reversed by 04-11. `docs/design/README.md`'s Admin-guichet row loses « validation » of changes if it says so. The boards `Vendeur-vitrine*` already say « Publier les changements », so no board change is needed beyond the desk's change rows (`Admin-guichet*`, repo and online canvas).
+- **Docs:** epic 03 `index.md` gets a dated note that 03-07's review step is reversed by 04-11. `docs/design/README.md`'s Admin-guichet row loses « validation » of changes if it says so. No board change: `Vendeur-vitrine*` already say « Publier les changements » with no pending state, and `Admin-guichet*` never drew « Modification · » rows (checked 05/12/2026, repo and online canvas identical). The desk's change rows are removed from the code only.
 
 ## Acceptance Criteria
 
-- [ ] Given an approved seller at 390 px and 1440 px, when they change the name and hours on `/seller` and tap « Publier les changements · 2 », then `/stores/<slug>` shows the new values at once with the same slug, and one `SHOP_PROFILE_CHANGED` audit line holds before/after with the seller as actor.
-- [ ] Given a 121-character sentence, an unknown speciality, or no actual change, when sent, then 400 and the shop is unchanged.
-- [ ] Given seller A, when they send changes with any shop id in the body, then only A's shop changes. A reader gets 403, the seller of a pending or refused shop 403, no session 401.
-- [ ] Given the desk at 390 px and 1440 px, when an admin opens it, then shop applications are there and no « Modification · » row is. The removed change-request routes answer 404.
-- [ ] Given a pending change request before the migration, when it runs, then the shop shows the proposed values, an audit line records them, and the table is gone. Given only refused or cancelled requests, then nothing about the shop changes.
-- [ ] Given the migrated test database, when the rollback runs and then `prisma migrate deploy`, then both succeed.
+- [x] Given an approved seller at 390 px and 1440 px, when they change the name and hours on `/seller` and tap « Publier les changements · 2 », then `/stores/<slug>` shows the new values at once with the same slug, and one `SHOP_PROFILE_CHANGED` audit line holds before/after with the seller as actor.
+- [x] Given a 121-character sentence, an unknown speciality, or no actual change, when sent, then 400 and the shop is unchanged.
+- [x] Given seller A, when they send changes with any shop id in the body, then only A's shop changes. A reader gets 403, the seller of a pending or refused shop 403, no session 401.
+- [x] Given the desk at 390 px and 1440 px, when an admin opens it, then shop applications are there and no « Modification · » row is. The removed change-request routes answer 404.
+- [x] Given a pending change request before the migration, when it runs, then the shop shows the proposed values, an audit line records them, and the table is gone. Given only refused or cancelled requests, then nothing about the shop changes.
+- [x] Given the migrated test database, when the rollback runs and then `prisma migrate deploy`, then both succeed.
 
 ## Edge Cases
 
@@ -37,7 +37,7 @@ An approved bookshop changes its name, sentence, « À propos », address, hours
 
 ## UX
 
-Boards `Vendeur-vitrine`, `Vendeur-vitrine-mobile` (« Publier les changements · N », as drawn), `Admin-guichet*` (the change rows removed), `Toasts`. Both widths.
+Boards `Vendeur-vitrine`, `Vendeur-vitrine-mobile` (« Publier les changements · N », as drawn), `Admin-guichet*` (no change row: never drawn; removed from the code), `Toasts` (« Avec une action »). Both widths.
 
 ## Out of Scope
 
