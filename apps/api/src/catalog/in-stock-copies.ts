@@ -280,8 +280,9 @@ export function offerPhotos(listingIds: string[]): Prisma.Sql {
 export type OthersPriceRange = { shops: number; minXaf: number | null; maxXaf: number | null };
 
 /**
- * The prices of the public copies in stock (`IN_STOCK`, approved shops only) of the edition
- * `editionId` in the condition `condition`, in shops other than `storeId` (story 04-06, « Autres
+ * The prices of the public copies in stock (`IN_STOCK`, approved shops only) of the work of the
+ * edition `editionId`, every edition counted (story 04-07: free-typed editions would leave each
+ * one alone), in the condition `condition`, in shops other than `storeId` (story 04-06, « Autres
  * « bon état » »): the number of distinct shops, never of copies, and the lowest and highest
  * price. One row. Every value is a bound parameter.
  */
@@ -289,6 +290,6 @@ export function priceRangeOfOthers(editionId: string, condition: string, storeId
   return Prisma.sql`
     SELECT count(DISTINCT l."storeId")::int AS "shops", min(l."priceXaf")::int AS "minXaf", max(l."priceXaf")::int AS "maxXaf"
     FROM "Listing" l
-    WHERE l."editionId" = ${editionId}::uuid AND l."condition" = ${condition}::"BookCondition" AND l."storeId" <> ${storeId}::uuid
+    WHERE l."bookId" = (SELECT e."bookId" FROM "BookEdition" e WHERE e."id" = ${editionId}::uuid) AND l."condition" = ${condition}::"BookCondition" AND l."storeId" <> ${storeId}::uuid
       AND ${IN_STOCK} AND ${inApprovedShop(Prisma.sql`l."storeId"`)}`;
 }

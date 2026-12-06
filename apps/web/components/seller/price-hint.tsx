@@ -9,8 +9,9 @@ import { getPriceRange } from "@/lib/my-books";
 /**
  * « Autres « bon état » : 2 000 – 3 500 F » under the price (story 04-06, board Vendeur-ajout;
  * decided by the human on 02/12/2026): what three or more other approved shops ask for the same
- * edition in the same condition. Nothing at all below three shops, without an edition or a
- * condition, or when the question fails: the hint is a help, never a step. `id`: the price input
+ * work in the same condition, every edition counted (story 04-07), asked through one of its
+ * editions (the suggestion tapped, or the copy's). Nothing at all below three shops, without an
+ * edition or a condition, or when the question fails: the hint is a help, never a step. `id`: the price input
  * names it in its `aria-describedby` while it is shown (`onShown`, review P3-8).
  */
 export function PriceHint({

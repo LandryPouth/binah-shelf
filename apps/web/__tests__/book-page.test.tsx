@@ -385,6 +385,15 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
     expect(document.getElementById("ou-l-acheter")).not.toBeNull();
   });
 
+  it("a book with no genre or language (story 04-07): no tag, no rayon in the trail, no same-rayon rail", async () => {
+    await renderPage({ ...book, rayon: null, language: null, publisher: null, pages: null, publishedYear: null, format: null, isbn: null, summary: null });
+    expect(screen.getByRole("heading", { level: 1, name: book.title })).toBeInTheDocument();
+    expect(screen.queryByText("Romans")).toBeNull();
+    expect(screen.queryByText("Français")).toBeNull();
+    expect(screen.queryByText("Langue")).toBeNull();
+    expect(document.body.textContent).not.toMatch(/rayonNames|null|undefined/);
+  });
+
   it("the same-rayon rail is kept, hidden when empty", async () => {
     const { unmount } = await renderPage(book);
     expect(screen.queryByRole("heading", { name: "Du même rayon" })).toBeNull();

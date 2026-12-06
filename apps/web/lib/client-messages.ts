@@ -40,14 +40,14 @@ export const CLIENT_NAMESPACES = {
    * two levels, so `search.filters` goes whole, public copy); « Corriger la fiche » draws the
    * seller's reference fields, with their labels, errors and the formats' names (review 04-05, P3-11).
    */
-  admin: ["adminDesk", "stores.specialities", "stores.activityTypes", "book.conditions", "book.formats", "search.filters", "editionProposal.fields", "editionProposal.errors"],
+  admin: ["adminDesk", "stores.specialities", "stores.activityTypes", "book.conditions", "book.formats", "search.filters", "referenceFields"],
   /**
    * /seller/books/new (story 04-02): the form, its edition search (the editions' labels), the
    * condition names, its toasts; its photo section (story 04-03); « Pas dans le catalogue ? » and the
    * rayons' names its chips show (story 04-04). /seller/books/{id} (story 04-06): the same form in
    * edit mode, with « Mes livres »'s words (states, actions, confirmations, toasts).
    */
-  listingForm: ["listingForm", "book", "catalogEditions", "listingPhotos", "editionProposal", "search.filters.rayonNames", "myBooks"],
+  listingForm: ["listingForm", "book", "catalogEditions", "listingPhotos", "search.filters.rayonNames", "myBooks"],
   /** /seller/books (story 04-06): a refused reference's row, its « Supprimer », confirmation and toasts (D1, review round 1). */
   myBooks: ["myBooks"],
   /** /seller/*: the seller bar replaces the reader's; the « confirmez » reminder stays. */

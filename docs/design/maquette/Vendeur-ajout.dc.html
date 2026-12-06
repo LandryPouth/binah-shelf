@@ -16,7 +16,22 @@ a{color:#11151B}a:hover{color:#1A4F86}
 .blk{padding-top:20px;border-top:2px solid #11151B;margin-bottom:52px}
 .blk h2{font-family:var(--serif);font-weight:400;font-size:34px;line-height:1;display:flex;gap:14px;align-items:baseline}
 .blk h2 i{font:500 13px var(--mono);font-style:normal;color:#2563A6}
-.found{display:grid;grid-template-columns:70px minmax(0,1fr) auto;gap:16px;align-items:center;padding:16px 0;border-bottom:1px solid var(--line);margin-top:14px}
+.combo{position:relative}
+.sug{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:5;list-style:none;margin:0;padding:6px;border-radius:18px;display:flex;flex-direction:column;gap:2px}
+.sug li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:14px;align-items:center;min-height:62px;padding:6px 10px;border-radius:12px;cursor:pointer}
+.sug li.on,.sug li:hover{background:var(--paper)}
+.sug .st{min-width:0;line-height:1.25}
+.sug .st b{display:block;font:400 19px/1.1 var(--serif);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sug .st span{display:block;font-size:12.5px;color:#5D6673}
+.hint{font-size:13px;color:#5D6673;margin-top:8px}
+.more{margin-top:18px;border-top:1px solid var(--line)}
+.more summary{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;min-height:48px;padding:14px 0 8px;font:500 14.5px var(--sans);cursor:pointer}
+.more summary span{font-size:12.5px;font-weight:400;color:#5D6673}
+.more .f3{margin-top:6px;row-gap:16px}
+.field.bad{box-shadow:inset 0 0 0 1.5px var(--dot)}
+.area{height:auto;padding:12px 14px;resize:vertical;line-height:1.45}
+.isbn-other{margin-top:16px;align-items:flex-start}
+.isbn-other .sr-cov{width:34px;height:50px}
 .slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:16px}
 .slot{position:relative;aspect-ratio:3/4;border-radius:18px;overflow:hidden}
 .slot .guide{position:absolute;inset:14% 18%;border:2px dashed rgb(255 255 255/.85);border-radius:6px}
@@ -36,33 +51,66 @@ a{color:#11151B}a:hover{color:#1A4F86}
   <div class="wrap lay2">
     <div>
       <div class="blk">
-        <h2><i>01</i>Quel livre ?</h2>
-        <label class="label" for="s" style="margin-top: 16px">Titre, auteur ou ISBN</label>
-        <input class="field" id="s" value="ville cruelle">
-        <div class="found">
-          <span class="cov m-frame" style="width: 70px; aspect-ratio: 2/3; background: #E6EBF1; --motif: #2563A6; border-radius: 4px"></span>
-          <span><span class="serif" style="font-size: 24px; display: block">Ville cruelle</span><span style="font-size: 13px; color: #5D6673">Eza Boto · Présence Africaine · Poche · ISBN [ISBN-13]</span></span>
-          <span class="status ok">Sélectionné</span>
+        <h2><i>01</i>Le livre<sc-if value="{{ filled }}" hint-placeholder-val="{{ true }}"><button type="button" class="btn btn-line btn-sm" style="margin-left: auto">Effacer</button></sc-if></h2>
+        <div class="combo">
+          <label class="label" for="ti" style="margin-top: 16px">Titre</label>
+          <input class="field" id="ti" value="{{ title }}" role="combobox" aria-autocomplete="list" aria-expanded="{{ sug }}" aria-controls="sug" autocomplete="off">
+          <sc-if value="{{ sug }}" hint-placeholder-val="{{ false }}">
+            <ul class="sug glass-panel" id="sug" role="listbox" aria-label="Livres que Binah connaît déjà">
+              <sc-for list="{{ suggestions }}" as="b" hint-placeholder-count="3">
+                <li role="option" aria-selected="{{ b.on }}" class="{{ b.cls }}"><span class="sr-cov" style="background: {{ b.cov }}"></span><span class="st"><b>{{ b.t }}</b><span>{{ b.a }}</span><span>{{ b.e }}</span></span></li>
+              </sc-for>
+            </ul>
+          </sc-if>
         </div>
-        <p style="font-size: 13px; color: #5D6673; margin-top: 12px">Pas dans le catalogue ? <a href="#">Créer la fiche du livre</a> (vérifiée par Binah Shelf sous 24 h) · <a href="Vendeur-scan-mobile.dc.html">Scanner le code-barres</a> <span class="p2">P2</span></p>
+        <sc-if value="{{ sug }}" hint-placeholder-val="{{ false }}"><p class="hint">Binah connaît ce livre ? Touchez-le : tout se remplit, et tout reste modifiable. Sinon, continuez à taper.</p></sc-if>
+        <sc-if value="{{ filled }}" hint-placeholder-val="{{ true }}"><p class="hint">Rempli depuis le catalogue de Binah. Tout reste modifiable.</p></sc-if>
+        <label class="label" for="au" style="margin-top: 16px">Auteur</label>
+        <input class="field" id="au" value="{{ author }}">
+        <sc-if value="{{ sug }}" hint-placeholder-val="{{ false }}">
+          <details class="more"><summary>Plus de détails (facultatif)<span>éditeur, année, ISBN, langue, genre, pages</span></summary></details>
+        </sc-if>
+        <sc-if value="{{ open }}" hint-placeholder-val="{{ true }}">
+          <details class="more" open="{{ true }}">
+            <summary>Plus de détails (facultatif)<span>éditeur, année, ISBN, langue, genre, pages</span></summary>
+            <div class="f3">
+              <div><label class="label" for="ed">Éditeur</label><input class="field" id="ed" value="Présence Africaine"></div>
+              <div><label class="label" for="yr">Année</label><input class="field mono" id="yr" value="1954" inputmode="numeric"></div>
+              <div><label class="label" for="isbn">ISBN</label><input class="field mono {{ isbnCls }}" id="isbn" value="{{ isbnValue }}" inputmode="numeric" aria-invalid="{{ isbn }}" aria-describedby="isbn-msg"></div>
+              <div><label class="label" for="lg">Langue</label><select class="field" id="lg"><option>Français</option><option>Anglais</option><option value="">Non précisée</option></select></div>
+              <div><label class="label" for="gr">Genre</label><select class="field" id="gr"><option>Romans</option><option>Scolaire</option><option>Jeunesse</option><option>Business &amp; développement personnel</option><option>BD &amp; mangas</option><option>Religion</option><option>Essais &amp; documents</option><option value="">Non précisé</option></select></div>
+              <div><label class="label" for="pg">Nombre de pages</label><input class="field mono" id="pg" value="220" inputmode="numeric"></div>
+            </div>
+            <sc-if value="{{ isbn }}" hint-placeholder-val="{{ false }}">
+              <div class="notice warn isbn-other" id="isbn-msg" role="alert">
+                <span class="sr-cov" style="background: #1F2C4F"></span>
+                <span><b>Cet ISBN est celui de « Le Pauvre Christ de Bomba » de Mongo Beti.</b><span style="display: block; margin-top: 4px">C'est bien ce livre ? Tout se remplit. Sinon, corrigez ou effacez l'ISBN.</span>
+                <button type="button" class="btn btn-ink btn-sm" style="margin-top: 12px">C'est ce livre</button></span>
+              </div>
+            </sc-if>
+          </details>
+        </sc-if>
       </div>
 
       <div class="blk">
         <h2><i>02</i>Votre exemplaire</h2>
+        <div class="f3" style="margin-top: 16px">
+          <div><label class="label" for="px">Prix</label><input class="field mono" id="px" value="2 500 F" inputmode="numeric"><span style="font-size: 12px; color: #5D6673">Autres « bon état » : 2 000 – 3 500 F</span></div>
+          <div><label class="label" for="qt">Quantité</label><span class="qty" style="height: 52px"><button type="button" aria-label="Un de moins">−</button><span id="qt">1</span><button type="button" aria-label="Un de plus">+</button></span></div>
+        </div>
         <span class="label" style="margin-top: 16px">État</span>
         <div style="display: flex; gap: 8px; flex-wrap: wrap" role="radiogroup" aria-label="État"><button type="button" class="chip">Neuf</button><button type="button" class="chip">Comme neuf</button><button type="button" class="chip">Très bon état</button><button type="button" class="chip on" aria-pressed="true">Bon état</button><button type="button" class="chip">Acceptable</button></div>
-        <label class="label" for="df" style="margin-top: 16px">Défauts à signaler</label>
-        <input class="field" id="df" value="Coin inférieur corné, couverture légèrement pâlie">
-        <div class="f3" style="margin-top: 16px">
-          <div><label class="label" for="px">Prix</label><input class="field mono" id="px" value="2 500 F"><span style="font-size: 12px; color: #5D6673">Autres « bon état » : 2 000 – 3 500 F</span></div>
-          <div><label class="label" for="qt">Quantité</label><span class="qty" style="height: 52px"><button type="button" aria-label="Moins">−</button><span>1</span><button type="button" aria-label="Plus">+</button></span></div>
-          <div><label class="label" for="rf">Votre référence (facultatif)</label><input class="field mono" id="rf" value="RAYON-B3"></div>
-        </div>
+        <label class="label" for="ds" style="margin-top: 16px">Votre description (facultatif)</label>
+        <textarea class="field area" id="ds" rows="3">Coin inférieur corné, couverture légèrement pâlie.</textarea>
+        <span style="font-size: 12px; color: #5D6673">Ce que le lecteur doit savoir de cet exemplaire. 51 / 500</span>
+        <label class="label" for="rf" style="margin-top: 16px">Votre référence (facultatif)</label>
+        <input class="field mono" id="rf" value="RAYON-B3" style="max-width: 320px">
       </div>
 
       <div class="blk">
         <h2><i>03</i>Photos de l'exemplaire</h2>
         <p style="color: #343B46; margin-top: 10px; font-size: 14.5px">Posez le livre à plat, cadrez-le dans les pointillés. Pour l'occasion, photographiez les défauts.</p>
+        <p style="font-size: 13px; color: #5D6673; margin-top: 6px">Une photo au moins pour publier, neuf comme occasion. Jusqu'à 6 photos.</p>
         <div class="slots">
           <div class="slot" style="background: repeating-linear-gradient(94deg, rgb(0 0 0 / .07) 0 2px, transparent 2px 13px), linear-gradient(165deg, #8796AD, #56637A 55%, #3B4656)"><span class="cov m-frame" style="position: absolute; inset: 16% 20%; background: #E6EBF1; --motif: #2563A6"></span><span class="cap glass-panel">Couverture ✓</span></div>
           <div class="slot" style="background: repeating-linear-gradient(94deg, rgb(0 0 0 / .07) 0 2px, transparent 2px 13px), linear-gradient(165deg, #8796AD, #56637A 55%, #3B4656)"><span class="cov" style="position: absolute; inset: 16% 20%; background: #E6EBF1"></span><span class="cap glass-panel">Dos ✓</span></div>
@@ -80,6 +128,7 @@ a{color:#11151B}a:hover{color:#1A4F86}
       </div>
 
       <div style="display: flex; gap: 12px; flex-wrap: wrap"><button type="button" class="btn btn-accent btn-lg">Publier sur ma vitrine</button><button type="button" class="btn btn-line btn-lg">Garder en brouillon</button></div>
+      <p style="font-size: 13px; color: #5D6673; margin-top: 12px">Publié, le livre est en ligne tout de suite : sur votre vitrine et dans la recherche. Un brouillon reste invisible des lecteurs.</p>
     </div>
 
     <aside class="aside prev">
@@ -103,9 +152,23 @@ a{color:#11151B}a:hover{color:#1A4F86}
 <dc-import name="SellerTabbar" active="etagere" hint-size="100%,92px"></dc-import>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2100}}'>
+<script type="text/x-dc" data-dc-script data-props='{"etat":{"editor":"enum","options":["rempli","suggestions","isbn"],"default":"rempli"},"$preview":{"width":1440,"height":2450}}'>
 class Component extends DCLogic {
-  renderVals() { return {}; }
+  renderVals() {
+    var etat = this.props.etat ?? 'rempli', SUG = etat === 'suggestions', ISBN = etat === 'isbn';
+    return {
+      sug: SUG, filled: etat === 'rempli', isbn: ISBN, open: !SUG,
+      title: SUG ? 'Ville cr' : 'Ville cruelle',
+      author: SUG ? '' : 'Eza Boto',
+      isbnValue: ISBN ? '9782000000019' : '9782000000002',
+      isbnCls: ISBN ? 'bad' : '',
+      suggestions: [
+        { t: 'Ville cruelle', a: 'Eza Boto', e: 'Présence Africaine · 1954', cov: '#D8572F', on: 'true', cls: 'on' },
+        { t: 'Ville cruelle', a: 'Eza Boto', e: 'Présence Africaine · 1971', cov: '#2563A6', on: 'false', cls: '' },
+        { t: 'Ville cruelle', a: 'Eza Boto', e: 'Présence Africaine · 2000', cov: '#BCD0A4', on: 'false', cls: '' }
+      ]
+    };
+  }
 }
 </script>
 </body>

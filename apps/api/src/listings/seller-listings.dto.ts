@@ -14,13 +14,11 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
-import { ProposedEditionDto, ProposedWorkDto, SellerEditionDto } from '../catalog/public/index.js';
-import { BookCondition, BookFormat, ListingStatus, ReferenceStatus } from '../generated/prisma/enums.js';
+import { BookFieldsDto } from '../catalog/public/index.js';
+import { BookCondition, BookFormat, ListingStatus, Rayon, ReferenceStatus } from '../generated/prisma/enums.js';
 import {
-  DEFECTS_REQUIRED_FOR,
   DESCRIPTION_MAX,
   ListingText,
-  PHOTO_OPTIONAL_FOR,
   PHOTOS_MAX,
   PRICE_MAX_XAF,
   PRICE_MIN_XAF,
@@ -32,9 +30,9 @@ import {
 import { SHOWN_STATUSES, type ShownStatus } from './listing-status.js';
 
 /**
- * The copy itself (section 02 « Votre exemplaire », story 04-02): no shop, no status, no book:
- * the shop is the caller's, the status follows `publish`, the work follows the edition. Unknown
- * fields are refused (the global pipe). Every rule is checked here, before any write.
+ * The copy itself (section 02 « Votre exemplaire », story 04-02; 04-07): no shop, no status: the
+ * shop is the caller's, the status follows `publish`. Unknown fields are refused (the global
+ * pipe). Every rule is checked here, before any write.
  */
 export class ListingCopyDto {
   @ApiProperty({ enum: BookCondition, enumName: 'BookCondition' })
@@ -47,21 +45,21 @@ export class ListingCopyDto {
   @Max(PRICE_MAX_XAF)
   priceXaf: number;
 
-  @ApiProperty({ minimum: QUANTITY_MIN, maximum: QUANTITY_MAX, example: 1, description: 'The opening quantity; changes wait for epic 05' })
+  @ApiProperty({ required: false, minimum: QUANTITY_MIN, maximum: QUANTITY_MAX, example: 1, description: 'The opening quantity, 1 when left out (story 04-07); changes wait for epic 05' })
+  @ValidateIf((_: ListingCopyDto, value: unknown) => value !== undefined)
   @IsInt()
   @Min(QUANTITY_MIN)
   @Max(QUANTITY_MAX)
-  quantity: number;
+  quantity?: number;
 
   @ApiProperty({
     required: false,
     maxLength: DESCRIPTION_MAX,
     example: 'Coin inférieur corné, couverture légèrement pâlie',
-    description: `« Défauts à signaler », trimmed; required when the condition is ${DEFECTS_REQUIRED_FOR}. Empty is none; null is refused`,
+    description: '« Votre description (facultatif) », trimmed, for every condition (story 04-07). Empty is none; null is refused',
   })
   @Transform(tidyText)
-  // Left out (or blank) is none, except for a copy whose defects must be written.
-  @ValidateIf((dto: ListingCopyDto, value: unknown) => value !== undefined || dto.condition === DEFECTS_REQUIRED_FOR)
+  @ValidateIf((_: ListingCopyDto, value: unknown) => value !== undefined)
   @ListingText(DESCRIPTION_MAX)
   description?: string;
 
@@ -76,7 +74,7 @@ export class ListingCopyDto {
     type: [String],
     format: 'uuid',
     maxItems: PHOTOS_MAX,
-    description: `The copy's photos in order, the first the main one (story 04-03): ready uploads of the caller's shop (\`POST /v1/seller/photo-uploads\`), on no other listing. At least one to publish, unless the condition is ${PHOTO_OPTIONAL_FOR}`,
+    description: "The copy's photos in order, the first the main one (story 04-03): ready uploads of the caller's shop (`POST /v1/seller/photo-uploads`), on no other listing. At least one to publish, whatever the condition (story 04-07)",
   })
   @ValidateIf((_: CreateListingDto, value: unknown) => value !== undefined)
   @IsArray()
@@ -85,53 +83,31 @@ export class ListingCopyDto {
   @IsUUID('all', { each: true })
   photoUploadIds?: string[];
 
-  @ApiProperty({ description: 'true: PUBLISHED now (public at once, or « En attente de vérification » on a reference not yet approved); false: DRAFT (« Garder en brouillon »)' })
+  @ApiProperty({ description: 'true: PUBLISHED now, public at once (« En attente de vérification » only on a reference proposed before story 04-07 and still pending); false: DRAFT (« Garder en brouillon »)' })
   @IsBoolean()
   publish: boolean;
 }
 
-/** « Publier sur ma vitrine » or « Garder en brouillon » (story 04-02): a copy of an edition the seller may see. */
-export class CreateListingDto extends ListingCopyDto {
-  @ApiProperty({ format: 'uuid', description: 'The edition this copy is (`GET /v1/seller/editions`): approved, or proposed by the caller\'s shop' })
-  @IsUUID()
-  editionId: string;
-}
-
 /**
- * « Pas dans le catalogue ? Créer la fiche du livre » (story 04-04): a reference the caller's shop
- * proposes, with the copy it is made for, in one request. Exactly one of `work` (a new book) and
- * `workId` (« Une autre édition de ce livre », an approved work).
+ * « Publier sur ma vitrine » or « Garder en brouillon » (story 04-07, one form): the book as the
+ * shop typed it or tapped it, and its copy. The API finds or creates the work and the edition
+ * (`resolveBook` of catalog), then the copy, in one transaction. `editionId` is no longer taken.
  */
-export class ProposeEditionDto {
-  @ApiProperty({ required: false, type: ProposedWorkDto, description: 'A new book: its work. Not with `workId`' })
-  @ValidateIf((_: ProposeEditionDto, value: unknown) => value !== undefined)
+export class CreateListingDto extends ListingCopyDto {
+  @ApiProperty({ type: BookFieldsDto, description: '« Le livre »: title and author required, the rest optional' })
   @IsObject()
   @ValidateNested()
-  @Type(() => ProposedWorkDto)
-  work?: ProposedWorkDto;
+  @Type(() => BookFieldsDto)
+  book: BookFieldsDto;
 
-  @ApiProperty({ required: false, format: 'uuid', description: '« Une autre édition de ce livre »: an approved work (`SellerEdition.workId`). Not with `work`' })
-  @ValidateIf((_: ProposeEditionDto, value: unknown) => value !== undefined)
+  @ApiProperty({
+    required: false,
+    format: 'uuid',
+    description: 'The suggestion tapped (`GET /v1/seller/editions`): a hint only; the copy joins it when `book` is as that edition has it, else the rules of `book` apply',
+  })
+  @ValidateIf((_: CreateListingDto, value: unknown) => value !== undefined)
   @IsUUID()
-  workId?: string;
-
-  @ApiProperty({ required: false, type: ProposedEditionDto, description: 'The edition; every field optional' })
-  @ValidateIf((_: ProposeEditionDto, value: unknown) => value !== undefined)
-  @IsObject()
-  @ValidateNested()
-  @Type(() => ProposedEditionDto)
-  edition?: ProposedEditionDto;
-
-  @ApiProperty({ required: false, description: '« Ce n\'est pas celui-ci »: the similar references were seen; create anyway' })
-  @ValidateIf((_: ProposeEditionDto, value: unknown) => value !== undefined)
-  @IsBoolean()
-  notADuplicate?: boolean;
-
-  @ApiProperty({ type: ListingCopyDto, description: 'The seller\'s copy, with the rules of `POST /v1/seller/listings`' })
-  @IsObject()
-  @ValidateNested()
-  @Type(() => ListingCopyDto)
-  copy: ListingCopyDto;
+  fromEditionId?: string;
 }
 
 export class SellerListingBookDto {
@@ -162,42 +138,27 @@ export class ListingShopDto {
   @ApiProperty({ example: 'Page 237' }) name: string;
 }
 
-/** The copy of a proposal: no book (an ISBN under review names none). */
-export class ProposedListingDto {
-  @ApiProperty({ format: 'uuid' }) id: string;
-  @ApiProperty({ enum: ListingStatus, enumName: 'ListingStatus' }) status: ListingStatus;
-  @ApiProperty({ description: 'true for a published copy: « En attente de vérification »' }) waitingReview: boolean;
-}
-
-/**
- * What a proposal answers (story 04-04). `PROPOSED`: the new pending reference and the copy.
- * `ISBN_UNDER_REVIEW`: the ISBN is already a reference another shop proposed, still under review
- * (decided by the human on 02/12/2026): the copy is attached to it and waits; nothing of that
- * reference is said, neither its shop nor its title, author or other fields.
- */
-export class EditionProposalDto {
-  @ApiProperty({ enum: ['PROPOSED', 'ISBN_UNDER_REVIEW'], enumName: 'EditionProposalOutcome' })
-  outcome: 'PROPOSED' | 'ISBN_UNDER_REVIEW';
-
-  @ApiProperty({ type: SellerEditionDto, nullable: true, description: 'The proposed reference (PENDING_REVIEW); null for ISBN_UNDER_REVIEW' })
-  edition: SellerEditionDto | null;
-
-  @ApiProperty({ type: ProposedListingDto })
-  listing: ProposedListingDto;
-}
-
 /**
  * A change to one of the caller's copies (story 04-06, `PATCH /v1/seller/listings/{id}`): only
  * the fields sent change, with the rules of `POST /v1/seller/listings`. `description` and
  * `sellerRef`: null clears them. `photoUploadIds`: the whole new list in order, the copy's own
  * photos (`MyListing.photos[].id`) and new ready uploads; a photo left out is removed and
- * destroyed. `editionId`: a draft only. No quantity (epic 05), no status (`/publish`, `/withdraw`).
+ * destroyed. `book` (story 04-07, any status): the book's fields as the form shows them; the
+ * copy may move to another work or edition, keeping its id. No quantity (epic 05), no status
+ * (`/publish`, `/withdraw`).
  */
 export class UpdateListingDto {
-  @ApiProperty({ required: false, format: 'uuid', description: 'A draft only: another edition the shop may see (approved, or its own pending one)' })
+  @ApiProperty({ required: false, type: BookFieldsDto, description: '« Le livre », whole: found or created with the rules of `POST`; the emptied work or edition a shop made is deleted' })
+  @ValidateIf((_: UpdateListingDto, value: unknown) => value !== undefined)
+  @IsObject()
+  @ValidateNested()
+  @Type(() => BookFieldsDto)
+  book?: BookFieldsDto;
+
+  @ApiProperty({ required: false, format: 'uuid', description: 'With `book`: the suggestion tapped, a hint only' })
   @ValidateIf((_: UpdateListingDto, value: unknown) => value !== undefined)
   @IsUUID()
-  editionId?: string;
+  fromEditionId?: string;
 
   @ApiProperty({ required: false, enum: BookCondition, enumName: 'BookCondition' })
   @ValidateIf((_: UpdateListingDto, value: unknown) => value !== undefined)
@@ -216,7 +177,7 @@ export class UpdateListingDto {
     type: String,
     nullable: true,
     maxLength: DESCRIPTION_MAX,
-    description: `« Défauts à signaler », trimmed; null clears it (refused while the condition is ${DEFECTS_REQUIRED_FOR}); blank is left unchanged`,
+    description: '« Votre description », trimmed; null clears it; blank is left unchanged',
   })
   @Transform(tidyText)
   @ValidateIf((_: UpdateListingDto, value: unknown) => value !== undefined && value !== null)
@@ -248,15 +209,18 @@ export class MyListingBookDto {
   @ApiProperty({ example: 'ville-cruelle' }) slug: string;
   @ApiProperty({ example: 'Ville cruelle' }) title: string;
   @ApiProperty({ example: 'Eza Boto' }) author: string;
+  @ApiProperty({ type: String, nullable: true, example: 'fr' }) language: string | null;
+  @ApiProperty({ enum: Rayon, enumName: 'Rayon', nullable: true }) rayon: Rayon | null;
 }
 
-/** The copy's edition: its label, and its id for the edit view (a draft may pick another). */
+/** The copy's edition: its label, and what the edit view shows of it (story 04-07). */
 export class MyListingEditionDto {
   @ApiProperty({ format: 'uuid' }) id: string;
   @ApiProperty({ type: String, nullable: true, example: 'Présence Africaine' }) publisher: string | null;
   @ApiProperty({ enum: BookFormat, enumName: 'BookFormat', nullable: true }) format: BookFormat | null;
   @ApiProperty({ type: Number, nullable: true, example: 1971 }) publishedYear: number | null;
   @ApiProperty({ type: String, nullable: true, description: 'ISBN-13; null when it has none (a refused one gave it back)' }) isbn: string | null;
+  @ApiProperty({ type: Number, nullable: true }) pages: number | null;
   @ApiProperty({ enum: ReferenceStatus, enumName: 'ReferenceStatus', description: 'The reference\'s own status, or its work\'s when that one is not approved' }) status: ReferenceStatus;
 }
 
@@ -310,7 +274,7 @@ export class PriceRangeDto {
   @ApiProperty({
     type: PriceRangeValueDto,
     nullable: true,
-    description: 'The lowest and highest price of the edition in this condition in 3 or more other approved shops (published, in stock); null below 3 shops',
+    description: 'The lowest and highest price of the work (every edition, story 04-07) in this condition in 3 or more other approved shops (published, in stock); null below 3 shops',
   })
   range: PriceRangeValueDto | null;
 }

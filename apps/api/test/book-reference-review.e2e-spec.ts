@@ -128,27 +128,52 @@ describe('the guichet’s book references: /v1/admin/book-references (story 04-0
     createWork(prisma, { slug: `${PREFIX}${randomUUID().slice(0, 8)}`, title, author }, { isbn });
 
   /**
-   * `shop` proposes a new book (or « une autre édition » of `workId`) with a published copy, as
-   * story 04-04 does; `copies` more published copies of it are listed after. Answers the edition id.
+   * A reference waiting for the desk, as story 04-04 left them (story 04-07 no longer makes any;
+   * those already pending stay until 04-08): `shop` types a new book (or « une autre édition » of
+   * `workId`) with a published copy and `copies` more, through the one form, then the rows it made
+   * are put back in review. Answers the edition id.
    */
   async function proposal(
     shop: Shop,
     opts: { title?: string; author?: string; isbn?: string; workId?: string; copies?: number; photoUrl?: string; photoUploadIds?: string[] } = {},
   ) {
-    // « Neuf »: a new copy publishes without a photo (story 04-03, merged after this story was written);
-    // a used copy with its real uploads is pinned by « photos follow their copy ».
-    const copy = opts.photoUploadIds
-      ? { condition: 'GOOD', priceXaf: 2500, quantity: 1, publish: true, photoUploadIds: opts.photoUploadIds }
-      : { condition: 'NEW', priceXaf: 2500, quantity: 1, publish: true };
-    const body = opts.workId
-      ? { workId: opts.workId, edition: { isbn: opts.isbn }, copy }
-      : { work: { title: opts.title ?? `Proposé ${unique('p')}`, author: opts.author ?? 'Auteur Proposé', language: 'fr', rayon: 'ROMANS' }, edition: { isbn: opts.isbn }, copy, notADuplicate: true };
-    const res = await http().post('/v1/seller/editions').set('Cookie', shop.cookie).send(body).expect(201);
-    const editionId = res.body.edition.id as string;
-    for (let i = 0; i < (opts.copies ?? 0); i++)
-      await http().post('/v1/seller/listings').set('Cookie', shop.cookie).send({ condition: 'NEW', priceXaf: 2500, quantity: 1, publish: true, editionId }).expect(201);
+    const work = opts.workId ? await prisma.book.findUniqueOrThrow({ where: { id: opts.workId } }) : null;
+    const book = work
+      ? { title: work.title, author: work.author, publisher: `Autre édition ${unique('e')}`, isbn: opts.isbn }
+      : { title: opts.title ?? `Proposé ${unique('p')}`, author: opts.author ?? 'Auteur Proposé', language: 'fr', rayon: 'ROMANS', isbn: opts.isbn };
+    // « Neuf » unless real uploads are given (« photos follow their copy »); a photo either way (story 04-07).
+    const sell = async (photoUploadIds?: string[]) => {
+      const copy = photoUploadIds
+        ? { condition: 'GOOD', photoUploadIds }
+        : { condition: 'NEW', photoUploadIds: [(await readyUpload(shop)).id] };
+      const res = await http().post('/v1/seller/listings').set('Cookie', shop.cookie).send({ book, priceXaf: 2500, publish: true, ...copy }).expect(201);
+      return prisma.listing.findUniqueOrThrow({ where: { id: res.body.id } });
+    };
+    const first = await sell(opts.photoUploadIds);
+    const editionId = first.editionId;
+    for (let i = 0; i < (opts.copies ?? 0); i++) expect((await sell()).editionId).toBe(editionId);
+    // A « Neuf » copy of 04-04 carried no photo: so do these, as the desk's data holds them.
+    if (!opts.photoUploadIds) {
+      const bare = await prisma.listing.findMany({ where: { editionId, condition: 'NEW' }, select: { id: true } });
+      await prisma.listingPhoto.deleteMany({ where: { listingId: { in: bare.map((l) => l.id) } } });
+      await prisma.listing.updateMany({ where: { id: { in: bare.map((l) => l.id) } }, data: { photoUrl: null } });
+    }
+    await prisma.bookEdition.update({ where: { id: editionId }, data: { status: 'PENDING_REVIEW', submittedAt: new Date() } });
+    if (!work) await prisma.book.update({ where: { id: first.bookId }, data: { status: 'PENDING_REVIEW' } });
     if (opts.photoUrl) await prisma.listing.updateMany({ where: { editionId }, data: { photoUrl: opts.photoUrl } });
     return editionId;
+  }
+
+  /** Another shop's copy typed with the ISBN of a pending reference: it joins it and waits (story 04-07, D: a known ISBN counts as known). */
+  async function attachedByIsbn(shop: Shop, editionId: string) {
+    const edition = await prisma.bookEdition.findUniqueOrThrow({ where: { id: editionId }, include: { book: true } });
+    const res = await http()
+      .post('/v1/seller/listings')
+      .set('Cookie', shop.cookie)
+      .send({ book: { title: edition.book.title, author: edition.book.author, isbn: edition.isbn }, condition: 'NEW', priceXaf: 2000, publish: true, photoUploadIds: [(await readyUpload(shop)).id] })
+      .expect(201);
+    expect(await prisma.listing.findUniqueOrThrow({ where: { id: res.body.id } })).toMatchObject({ editionId });
+    return res;
   }
 
   /** A photo the shop uploaded and Cloudinary confirmed (story 04-03), ready to attach to a copy. */
@@ -346,13 +371,8 @@ describe('the guichet’s book references: /v1/admin/book-references (story 04-0
     const other = await seller('refuse-other');
     const isbn = nextIsbn();
     const id = await proposal(shop, { title: `Refusé ${unique('r')}`, isbn });
-    // Another shop's copy attached to the ISBN under review (04-04).
-    const attached = await http()
-      .post('/v1/seller/editions')
-      .set('Cookie', other.cookie)
-      .send({ work: { title: `Autre ${unique('o')}`, author: 'X', language: 'fr', rayon: 'ROMANS' }, edition: { isbn }, copy: { condition: 'NEW', priceXaf: 2000, quantity: 1, publish: true } })
-      .expect(201);
-    expect(attached.body.outcome).toBe('ISBN_UNDER_REVIEW');
+    // Another shop's copy attached to the ISBN under review.
+    await attachedByIsbn(other, id);
 
     for (const reason of [undefined, '', 'Neuf char', 'x'.repeat(501)]) {
       const res = await refuse(id, admin.cookie, reason).expect(400);
@@ -379,13 +399,13 @@ describe('the guichet’s book references: /v1/admin/book-references (story 04-0
     // The desk still shows the ISBN it gave back.
     const detail = await http().get(desk(`/${id}`)).set('Cookie', admin.cookie).expect(200);
     expect(detail.body.edition).toMatchObject({ isbn: null, refusedIsbn: isbn, status: 'REFUSED', reviewNote: 'Dix carac.' });
-    // The real book can be proposed again with that ISBN: no ISBN_REFUSED any more.
+    // The real book can be typed again with that ISBN: a new book, online at once (story 04-07).
     const again = await http()
-      .post('/v1/seller/editions')
+      .post('/v1/seller/listings')
       .set('Cookie', other.cookie)
-      .send({ work: { title: `Le vrai ${unique('v')}`, author: 'Y', language: 'fr', rayon: 'ROMANS' }, edition: { isbn }, copy: { condition: 'NEW', priceXaf: 2000, quantity: 1, publish: true }, notADuplicate: true })
+      .send({ book: { title: `Le vrai ${unique('v')}`, author: 'Y', isbn }, condition: 'NEW', priceXaf: 2000, publish: true, photoUploadIds: [(await readyUpload(other)).id] })
       .expect(201);
-    expect(again.body).toMatchObject({ outcome: 'PROPOSED', edition: { isbn, status: 'PENDING_REVIEW' } });
+    expect(await prisma.listing.findUniqueOrThrow({ where: { id: again.body.id }, include: { edition: true } })).toMatchObject({ edition: { isbn, status: 'APPROVED' } });
   });
 
   it('approved references cannot be decided', async () => {
@@ -597,22 +617,28 @@ describe('the guichet’s book references: /v1/admin/book-references (story 04-0
     it('a seller’s copy racing a refusal: never published on the refused reference (P2-3)', async () => {
       const admin = await account('srace-desk', 'ADMIN');
       const shop = await seller('srace');
-      const id = await proposal(shop);
-      const edition = await prisma.bookEdition.findUniqueOrThrow({ where: { id } });
+      const id = await proposal(shop, { isbn: nextIsbn() });
+      const edition = await prisma.bookEdition.findUniqueOrThrow({ where: { id }, include: { book: true } });
       // The test holds the reference's work: the desk locks the edition, then waits on the work.
       const hold = holdOpen((tx) => tx.$queryRaw`SELECT 1 FROM "Book" WHERE "id" = ${edition.bookId}::uuid FOR UPDATE`);
       await hold.ready;
       const decision = refuse(id, admin.cookie, REASON).then((res) => res);
       await waitingOnLocks(1);
       // Meanwhile the seller lists one more copy of their pending reference.
-      const copy = http().post('/v1/seller/listings').set('Cookie', shop.cookie).send({ condition: 'NEW', priceXaf: 2500, quantity: 1, publish: true, editionId: id }).then((res) => res);
+      // The same book typed again, with its ISBN and the pending edition as the hint (story 04-07).
+      const copy = http()
+        .post('/v1/seller/listings')
+        .set('Cookie', shop.cookie)
+        .send({ book: { title: edition.book.title, author: edition.book.author, isbn: edition.isbn }, fromEditionId: id, condition: 'NEW', priceXaf: 2500, publish: true, photoUploadIds: [(await readyUpload(shop)).id] })
+        .then((res) => res);
       await waitingOnLocks(2);
       hold.release();
       await hold.done;
       const [decided, listed] = await Promise.all([decision, copy]);
       expect(decided.status).toBe(200);
-      expect(listed.status).toBe(409);
-      expect(listed.body.error.code).toBe('REFERENCE_DECIDED');
+      // The refusal came first: the copy is told, or it lands on a book of its own, never on the refused one.
+      if (listed.status === 201) expect((await prisma.listing.findUniqueOrThrow({ where: { id: listed.body.id } })).editionId).not.toBe(id);
+      else expect([listed.status, listed.body.error.code]).toEqual([409, 'REFERENCE_DECIDED']);
       // No copy of the refused reference is public.
       expect(await prisma.listing.count({ where: { editionId: id, status: 'PUBLISHED' } })).toBe(0);
     });
@@ -621,22 +647,33 @@ describe('the guichet’s book references: /v1/admin/book-references (story 04-0
       const admin = await account('mrace-desk', 'ADMIN');
       const shop = await seller('mrace');
       const target = await catalogueWork(`Cible course ${unique('c')}`, 'Auteur Cible');
-      const id = await proposal(shop);
-      const edition = await prisma.bookEdition.findUniqueOrThrow({ where: { id } });
+      const id = await proposal(shop, { isbn: nextIsbn() });
+      const edition = await prisma.bookEdition.findUniqueOrThrow({ where: { id }, include: { book: true } });
       vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
       const hold = holdOpen((tx) => tx.$queryRaw`SELECT 1 FROM "Book" WHERE "id" = ${edition.bookId}::uuid FOR UPDATE`);
       await hold.ready;
       const decision = merge(id, admin.cookie, { level: 'EDITION', targetId: target.editionId }).then((res) => res);
       await waitingOnLocks(1);
-      const copy = http().post('/v1/seller/listings').set('Cookie', shop.cookie).send({ condition: 'NEW', priceXaf: 2500, quantity: 1, publish: true, editionId: id }).then((res) => res);
+      // The same book typed again, with its ISBN and the pending edition as the hint (story 04-07).
+      const copy = http()
+        .post('/v1/seller/listings')
+        .set('Cookie', shop.cookie)
+        .send({ book: { title: edition.book.title, author: edition.book.author, isbn: edition.isbn }, fromEditionId: id, condition: 'NEW', priceXaf: 2500, publish: true, photoUploadIds: [(await readyUpload(shop)).id] })
+        .then((res) => res);
       await waitingOnLocks(2);
       hold.release();
       await hold.done;
       const [decided, listed] = await Promise.all([decision, copy]);
       expect(decided.status).toBe(200);
-      expect(listed.status).toBe(409);
-      expect(listed.body.error.code).toBe('REFERENCE_DECIDED');
-      expect(await prisma.listing.count({ where: { storeId: shop.store.id } })).toBe(1);
+      // Never a 500: told (409), or listed on a living edition, never the merged one.
+      if (listed.status === 201) {
+        expect((await prisma.listing.findUniqueOrThrow({ where: { id: listed.body.id } })).editionId).not.toBe(id);
+        // The proposal's copy and this one: none lost, none doubled (review 04-07 P3-4).
+        expect(await prisma.listing.count({ where: { storeId: shop.store.id } })).toBe(2);
+      } else {
+        expect([listed.status, listed.body.error.code]).toEqual([409, 'REFERENCE_DECIDED']);
+        expect(await prisma.listing.count({ where: { storeId: shop.store.id } })).toBe(1);
+      }
     });
 
     it('a failed WORK-level merge and a failed refusal leave everything as it was (P2-5)', async () => {
@@ -767,12 +804,7 @@ describe('the guichet’s book references: /v1/admin/book-references (story 04-0
       const target = await catalogueWork(`Cible dite ${unique('c')}`, 'Auteur Cible');
       const isbn = nextIsbn();
       const id = await proposal(shop, { isbn });
-      for (let i = 0; i < 2; i++)
-        await http()
-          .post('/v1/seller/editions')
-          .set('Cookie', other.cookie)
-          .send({ work: { title: `Autre ${unique('o')}`, author: 'X', language: 'fr', rayon: 'ROMANS' }, edition: { isbn }, copy: { condition: 'NEW', priceXaf: 2000, quantity: 1, publish: true } })
-          .expect(201);
+      for (let i = 0; i < 2; i++) await attachedByIsbn(other, id);
       await merge(id, admin.cookie, { level: 'EDITION', targetId: target.editionId }).expect(200);
       expect(sellerBooksMails(shop.email)).toHaveLength(1);
       const told = sellerBooksMails(other.email);

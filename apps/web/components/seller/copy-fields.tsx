@@ -1,13 +1,15 @@
 "use client";
 
 import type { BookCondition } from "@binah/openapi-client";
-import { LISTING_RULES } from "@binah/shared";
+import { LISTING_RULES, charLength, tidyListingText } from "@binah/shared";
+import { Label } from "@binah/ui/components/label";
+import { Textarea } from "@binah/ui/components/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@binah/ui/components/toggle-group";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
-import { TextField } from "@/components/auth/fields";
+import { fieldClass, TextField } from "@/components/auth/fields";
 import { type CopyErrors, type CopyField, type CopyValues, clampQuantity } from "@/lib/seller-listings";
 import { PriceHint } from "./price-hint";
 
@@ -22,11 +24,12 @@ const stepClass = cn(
 );
 
 /**
- * Section 02 « Votre exemplaire » (boards Vendeur-ajout, Vendeur-ajout-mobile): the condition
- * (five chips), « Défauts à signaler » (required for « Acceptable », said before sending), the
- * price in whole francs with the other shops' range under it (`PriceHint`, story 04-06), the
- * opening quantity (− 1 +, 1 to 99) and « Votre référence ». In the edit view (`quantityLocked`,
- * story 04-06) the quantity is only read: epic 05 corrects stock.
+ * Section 02 « Votre exemplaire » (boards Vendeur-ajout, Vendeur-ajout-mobile; order of story
+ * 04-07): the price in whole francs with the other shops' range under it (`PriceHint`, story
+ * 04-06, for the work of the suggestion tapped), the opening quantity (− 1 +, 1 to 99), the
+ * condition (five chips), « Votre description (facultatif) » for every condition with its count,
+ * and « Votre référence ». In the edit view (`quantityLocked`, story 04-06) the quantity is only
+ * read: epic 05 corrects stock.
  */
 export function CopyFields({
   id,
@@ -42,7 +45,7 @@ export function CopyFields({
   errors: CopyErrors;
   attempt: number;
   onChange: (patch: Partial<CopyValues>) => void;
-  /** The edition chosen, for the price hint. */
+  /** The suggestion tapped (or the copy's edition), for the price hint. */
   editionId?: string | null;
   quantityLocked?: boolean;
 }) {
@@ -61,10 +64,66 @@ export function CopyFields({
         {tForm(`errors.${errors[field]}`)}
       </p>
     ) : null;
-  const defectsRequired = values.condition === LISTING_RULES.defectsRequiredFor;
+  const descriptionHint = `${id}-description-hint`;
 
   return (
     <div className="mt-4 flex flex-col gap-5">
+      <div className="grid gap-5 wide:grid-cols-3 wide:gap-3.5">
+        <TextField
+          id={`${id}-price`}
+          label={t("price")}
+          labelAside={<span className="text-[12px] text-muted">{t("priceUnit")}</span>}
+          inputMode="numeric"
+          placeholder="2 500"
+          value={values.price}
+          onChange={(event) => onChange({ price: event.target.value })}
+          aria-required
+          invalid={Boolean(errors.price)}
+          aria-describedby={priceDescribedBy}
+          autoComplete="off"
+          className="font-mono"
+        >
+          {errorLine("price")}
+          <PriceHint id={hintId} editionId={editionId} condition={values.condition} onShown={setHintShown} />
+        </TextField>
+        {quantityLocked ? (
+          <div className="min-w-0">
+            <p className="mb-2 text-[13px] text-ink-2">{tEditor("quantity")}</p>
+            <p data-slot="quantity" className="flex h-12 items-center font-mono text-[15px] text-ink">
+              {values.quantity}
+            </p>
+            <p className="mt-1.5 text-[12.5px] text-muted">{tEditor("quantityLater")}</p>
+          </div>
+        ) : (
+          <fieldset className="min-w-0">
+            <legend className="mb-2 text-[13px] text-ink-2">{t("quantity")}</legend>
+            <span className="inline-flex h-12 items-center rounded-full ring-1 ring-line-strong ring-inset">
+              <button
+                type="button"
+                className={stepClass}
+                aria-label={t("less")}
+                disabled={values.quantity <= LISTING_RULES.quantityMin}
+                onClick={() => onChange({ quantity: clampQuantity(values.quantity - 1) })}
+              >
+                −
+              </button>
+              <output aria-live="polite" className="min-w-8 text-center font-mono text-[15px] text-ink">
+                {values.quantity}
+              </output>
+              <button
+                type="button"
+                className={stepClass}
+                aria-label={t("more")}
+                disabled={values.quantity >= LISTING_RULES.quantityMax}
+                onClick={() => onChange({ quantity: clampQuantity(values.quantity + 1) })}
+              >
+                +
+              </button>
+            </span>
+          </fieldset>
+        )}
+      </div>
+
       <fieldset aria-describedby={errors.condition ? errorId("condition") : undefined} className="min-w-0">
         <legend id={`${id}-condition-legend`} className="mb-2 text-[13px] text-ink-2">
           {t("condition")}
@@ -88,79 +147,28 @@ export function CopyFields({
         {errorLine("condition")}
       </fieldset>
 
-      <TextField
-        id={`${id}-description`}
-        label={defectsRequired ? t("defectsRequired") : t("defects")}
-        placeholder={t("defectsPlaceholder")}
-        value={values.description}
-        onChange={(event) => onChange({ description: event.target.value })}
-        maxLength={LISTING_RULES.descriptionMax * 2}
-        aria-required={defectsRequired || undefined}
-        invalid={Boolean(errors.description)}
-        describedBy={errorId("description")}
-        autoComplete="off"
-      >
-        {defectsRequired && !errors.description ? (
-          <p data-slot="defects-rule" className="mt-1.5 text-[12.5px] text-muted">
-            {t("defectsRule")}
-          </p>
-        ) : null}
+      <div>
+        <Label htmlFor={`${id}-description`} className="mb-2 text-[13px] text-ink-2">
+          {t("description")}
+        </Label>
+        <Textarea
+          id={`${id}-description`}
+          rows={3}
+          placeholder={t("descriptionPlaceholder")}
+          value={values.description}
+          onChange={(event) => onChange({ description: event.target.value })}
+          maxLength={LISTING_RULES.descriptionMax * 2}
+          aria-invalid={errors.description ? true : undefined}
+          aria-describedby={[errors.description ? errorId("description") : null, descriptionHint].filter(Boolean).join(" ")}
+          className={cn(fieldClass, "h-auto min-h-24 resize-y py-3 leading-[1.45]")}
+        />
+        <p id={descriptionHint} className="mt-1.5 text-[12px] text-muted">
+          {t("descriptionHint", { count: charLength(tidyListingText(values.description)), max: LISTING_RULES.descriptionMax })}
+        </p>
         {errorLine("description")}
-      </TextField>
+      </div>
 
-      <div className="grid gap-5 wide:grid-cols-3 wide:gap-3.5">
-        <TextField
-          id={`${id}-price`}
-          label={t("price")}
-          labelAside={<span className="text-[12px] text-muted">{t("priceUnit")}</span>}
-          inputMode="numeric"
-          placeholder="2 500"
-          value={values.price}
-          onChange={(event) => onChange({ price: event.target.value })}
-          invalid={Boolean(errors.price)}
-          aria-describedby={priceDescribedBy}
-          autoComplete="off"
-          className="font-mono"
-        >
-          {errorLine("price")}
-          <PriceHint id={hintId} editionId={editionId} condition={values.condition} onShown={setHintShown} />
-        </TextField>
-        {quantityLocked ? (
-          <div className="min-w-0">
-            <p className="mb-2 text-[13px] text-ink-2">{tEditor("quantity")}</p>
-            <p data-slot="quantity" className="flex h-12 items-center font-mono text-[15px] text-ink">
-              {values.quantity}
-            </p>
-            <p className="mt-1.5 text-[12.5px] text-muted">{tEditor("quantityLater")}</p>
-          </div>
-        ) : (
-        <fieldset className="min-w-0">
-          <legend className="mb-2 text-[13px] text-ink-2">{t("quantity")}</legend>
-          <span className="inline-flex h-12 items-center rounded-full ring-1 ring-line-strong ring-inset">
-            <button
-              type="button"
-              className={stepClass}
-              aria-label={t("less")}
-              disabled={values.quantity <= LISTING_RULES.quantityMin}
-              onClick={() => onChange({ quantity: clampQuantity(values.quantity - 1) })}
-            >
-              −
-            </button>
-            <output aria-live="polite" className="min-w-8 text-center font-mono text-[15px] text-ink">
-              {values.quantity}
-            </output>
-            <button
-              type="button"
-              className={stepClass}
-              aria-label={t("more")}
-              disabled={values.quantity >= LISTING_RULES.quantityMax}
-              onClick={() => onChange({ quantity: clampQuantity(values.quantity + 1) })}
-            >
-              +
-            </button>
-          </span>
-        </fieldset>
-        )}
+      <div className="wide:max-w-[320px]">
         <TextField
           id={`${id}-ref`}
           label={t("ref")}

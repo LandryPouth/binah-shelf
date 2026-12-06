@@ -39,8 +39,8 @@ export class BookPageDto {
   @ApiProperty({ example: 'Les Impatientes' }) title: string;
   @ApiProperty({ example: 'Djaïli Amadou Amal' }) author: string;
   @ApiProperty({ type: String, nullable: true, description: "The edition's ISBN-13, 13 digits", example: '9782708701231' }) isbn: string | null;
-  @ApiProperty({ enum: Rayon, enumName: 'Rayon' }) rayon: Rayon;
-  @ApiProperty({ description: 'ISO 639-1', example: 'fr' }) language: string;
+  @ApiProperty({ enum: Rayon, enumName: 'Rayon', nullable: true, description: 'null: not given (story 04-07): no tag, no « Du même rayon »' }) rayon: Rayon | null;
+  @ApiProperty({ type: String, nullable: true, description: 'ISO 639-1; null: not given (story 04-07), no row', example: 'fr' }) language: string | null;
   @ApiProperty({ type: String, nullable: true, example: 'Emmanuelle Collas' }) publisher: string | null;
   @ApiProperty({ type: Number, nullable: true, example: 2020 }) publishedYear: number | null;
   @ApiProperty({ enum: BookFormat, enumName: 'BookFormat', nullable: true }) format: BookFormat | null;

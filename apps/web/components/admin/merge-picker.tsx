@@ -40,7 +40,7 @@ export function MergePicker({
   const dup = detail.duplicate;
   const suggested: SellerEdition | null =
     dup && dup.status === "APPROVED"
-      ? { id: dup.editionId, workId: dup.workId, title: dup.title, author: dup.author, publisher: dup.publisher, format: dup.format, publishedYear: dup.publishedYear, isbn: dup.isbn, status: "APPROVED" }
+      ? { id: dup.editionId, workId: dup.workId, title: dup.title, author: dup.author, publisher: dup.publisher, format: dup.format, publishedYear: dup.publishedYear, isbn: dup.isbn, language: null, rayon: null, pages: null, status: "APPROVED" }
       : null;
 
   async function search(event: React.FormEvent) {

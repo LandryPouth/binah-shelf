@@ -17,10 +17,10 @@ const LANGUAGES = ["fr", "en"] as const;
 const FORMATS = ["BROCHE", "POCHE", "RELIE"] as const;
 
 /**
- * The fields of a book reference (story 04-04, board Vendeur-ajout section 01), with their rules
- * said in place: for a new book (`withWork`) its title, author, language and rayon, then the ISBN;
- * the rest (publisher, year, pages, format, summary) opens on tap unless `allOpen`. The seller's
- * « Créer la fiche du livre » and the desk's « Corriger la fiche » (story 04-05) both draw them.
+ * The fields of a book reference (story 04-04), with their rules said in place: for a new book
+ * (`withWork`) its title, author, language and rayon, then the ISBN; the rest (publisher, year,
+ * pages, format, summary) opens on tap unless `allOpen`. Drawn by the guichet's « Corriger la
+ * fiche » (story 04-05) until story 04-08; the seller's one form (04-07) has its own `BookFields`.
  */
 export function ReferenceFields({
   id,
@@ -40,7 +40,7 @@ export function ReferenceFields({
   /** Every field shown, no « Plus de détails » (the desk's correction). */
   allOpen?: boolean;
 }) {
-  const t = useTranslations("editionProposal");
+  const t = useTranslations("referenceFields");
   const tFilters = useTranslations("search.filters");
   const tBook = useTranslations("book");
   const [more, setMore] = useState(false);

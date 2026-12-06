@@ -87,10 +87,13 @@ function BookView({ book, marked, hearts }: { book: BookPageData; marked: string
         </div>
 
         <div className="mt-5 desktop:mt-0">
-          <p className="flex flex-wrap gap-2">
-            <span className="rounded-full px-3 py-1 text-[13px] text-ink-2 ring-1 ring-line-strong ring-inset">{tFilters(`rayonNames.${book.rayon}`)}</span>
-            <span className="rounded-full px-3 py-1 text-[13px] text-ink-2 ring-1 ring-line-strong ring-inset">{languageName(book.language)}</span>
-          </p>
+          {/* No genre or language given (story 04-07): no tag. */}
+          {book.rayon || book.language ? (
+            <p className="flex flex-wrap gap-2">
+              {book.rayon ? <span className="rounded-full px-3 py-1 text-[13px] text-ink-2 ring-1 ring-line-strong ring-inset">{tFilters(`rayonNames.${book.rayon}`)}</span> : null}
+              {book.language ? <span className="rounded-full px-3 py-1 text-[13px] text-ink-2 ring-1 ring-line-strong ring-inset">{languageName(book.language)}</span> : null}
+            </p>
+          ) : null}
           <h1 className="mt-3 font-serif text-[38px] leading-[0.98] tracking-[-0.02em] text-balance text-ink desktop:mt-4.5 desktop:text-[clamp(52px,6vw,88px)] desktop:leading-[0.92] desktop:tracking-[-0.025em]">
             {book.title}
           </h1>
@@ -257,12 +260,14 @@ function Breadcrumb({ book, rayonHref }: { book: BookPageData; rayonHref: string
           </Link>
           <span aria-hidden="true"> /</span>
         </li>
-        <li>
-          <Link href={rayonHref} className={link}>
-            {tFilters(`rayonNames.${book.rayon}`)}
-          </Link>
-          <span aria-hidden="true"> /</span>
-        </li>
+        {book.rayon ? (
+          <li>
+            <Link href={rayonHref} className={link}>
+              {tFilters(`rayonNames.${book.rayon}`)}
+            </Link>
+            <span aria-hidden="true"> /</span>
+          </li>
+        ) : null}
         <li aria-current="page" className="text-ink">
           {book.title}
         </li>
@@ -275,7 +280,7 @@ function Breadcrumb({ book, rayonHref }: { book: BookPageData; rayonHref: string
 function SameRayon({ book, rayonHref }: { book: BookPageData; rayonHref: string }) {
   const t = useTranslations("book.sameRayon");
   const tFilters = useTranslations("search.filters");
-  if (book.sameRayon.length === 0) return null;
+  if (book.sameRayon.length === 0 || !book.rayon) return null;
   return (
     <section aria-labelledby="meme-rayon" className="pt-16 desktop:pt-24">
       <SectionHead id="meme-rayon" eyebrow={tFilters(`rayonNames.${book.rayon}`)} title={t("title")} more={{ href: rayonHref, label: t("more") }} />

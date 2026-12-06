@@ -1,41 +1,42 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import {
-  editionOfWork,
-  type EditionOfWork,
-  type EditionPatchDto,
-  patchPendingEdition,
-  proposeEdition,
-  readSearchQuery,
-  referenceDecided,
-  SellerEditionsService,
-  type SellerEditionDto,
-  type SharedWithOtherShops,
-} from '../catalog/public/index.js';
+import { type EditionOfWork, readSearchQuery, referenceDecided, resolveBook, SellerEditionsService, type SellerEditionDto } from '../catalog/public/index.js';
 import { ApiError } from '../common/errors/api-error.js';
+import { crossedAnotherTransaction } from '../common/errors/crossed-transaction.js';
 import { ImageHost } from '../common/images/image-host.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { SessionUser } from '../identity/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ownApprovedShop, type OwnApprovedShop } from '../shops/public/index.js';
 import { attachablePhotos, photoRequired } from './listing-photos.js';
-import { PHOTO_OPTIONAL_FOR } from './listing-rules.js';
-import type { CreateListingDto, EditionProposalDto, ListingCopyDto, ProposeEditionDto, SellerListingDto } from './seller-listings.dto.js';
+import { QUANTITY_MIN } from './listing-rules.js';
+import type { CreateListingDto, ListingCopyDto, SellerListingDto } from './seller-listings.dto.js';
 
 /**
- * `work` run in a transaction, once more when it lost a race on a unique index (P2002): two
- * sellers proposing the same ISBN, or two new works with the same slug, at the same instant. The
- * second run reads what the first one wrote (an ISBN then forces its edition).
+ * Whether `error` is a race lost to another shop's write at the same instant (story 04-07): a
+ * new ISBN or a new work's slug taken meanwhile (P2002, unique index), or a work or edition an
+ * edit's cleanup deleted meanwhile (P2003, the copy's foreign key), or a deadlock with it (two
+ * shops adding to one work while an edit cleans it up, review 04-07 P2-1).
  */
-async function retriedOnce<T>(prisma: PrismaService, work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
-  try {
-    return await prisma.$transaction(work);
-  } catch (error) {
-    if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')) throw error;
-    return prisma.$transaction(work);
+export const lostARace = (error: unknown) =>
+  (error instanceof Prisma.PrismaClientKnownRequestError && (error.code === 'P2002' || error.code === 'P2003')) || crossedAnotherTransaction(error);
+
+/** How many times a creation runs when it keeps losing races (review 04-07 round 2, P3-B). */
+const RACE_ATTEMPTS = 3;
+
+/**
+ * `work` run in a transaction, again when it lost a race (`lostARace`), up to `RACE_ATTEMPTS`
+ * runs. Each run reads what the others wrote: the ISBN then names its edition (rule 1), the
+ * deleted work is gone. The last loss is the caller's to answer (409, never a 500).
+ */
+export async function retriedOnRace<T>(prisma: PrismaService, work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await prisma.$transaction(work);
+    } catch (error) {
+      if (!lostARace(error) || attempt === RACE_ATTEMPTS) throw error;
+    }
   }
 }
-
-const editionNotFound = () => new ApiError(HttpStatus.NOT_FOUND, 'EDITION_NOT_FOUND', 'Ce livre est introuvable dans le catalogue.');
 
 /**
  * A seller's own copies (story 04-02). Every action works on the shop the session's account owns
@@ -56,7 +57,7 @@ export class SellerListingsService {
     return this.prisma.$transaction((tx) => ownApprovedShop(tx, user.id));
   }
 
-  /** « Quel livre ? »: the editions matching `q` a seller of the caller's approved shop may see (its own pending ones included, story 04-04). */
+  /** « Le livre »: the books matching `q` a seller of the caller's approved shop may see, as suggestions (story 04-07; its own pending ones included, story 04-04). */
   async findEditions(user: SessionUser, q: unknown): Promise<SellerEditionDto[]> {
     const shop = await this.shop(user);
     const query = readSearchQuery(q);
@@ -65,88 +66,54 @@ export class SellerListingsService {
   }
 
   /**
-   * One copy of `dto.editionId` in the caller's approved shop: PUBLISHED now, or a DRAFT. The
-   * edition must be one the shop may see (approved, or its own pending one, story 04-04). The
-   * shop's approval is read in the same transaction as the write (`FOR SHARE`), so a shop losing
-   * it meanwhile adds nothing. Not idempotent: a double tap is two copies (recorded risk).
-   * Its photos (story 04-03) are the shop's ready uploads in the order given, written in the same
-   * transaction; the first is `photoUrl`. A used copy is published only with one (`PHOTO_REQUIRED`).
-   * A pending reference decided by the desk meanwhile answers 409 `REFERENCE_DECIDED` (review
-   * 04-05, P2-3: `editionOfWork` locks it; the foreign key's own failure is caught the same way).
+   * « Publier sur ma vitrine » or « Garder en brouillon » (story 04-07, one form): the book
+   * `dto.book` found or created (`resolveBook` of catalog: ISBN, the suggestion left unchanged,
+   * the same normalised title and author, or new; public at once), then one copy of it in the
+   * caller's approved shop, in one transaction: nothing is written when any step refuses. The
+   * shop's approval is read in the same transaction (`FOR SHARE`), so a shop losing it meanwhile
+   * adds nothing. Not idempotent: a double tap is two copies (recorded risk). Its photos (story
+   * 04-03) are the shop's ready uploads in the order given; published, it needs one, whatever the
+   * condition (`PHOTO_REQUIRED`). A pending reference (04-04) decided by the desk meanwhile
+   * answers 409 `REFERENCE_DECIDED`.
    */
   async create(user: SessionUser, dto: CreateListingDto): Promise<SellerListingDto> {
     try {
-      return await this.createCopy(user, dto);
+      return await retriedOnRace(this.prisma, (tx) => this.createCopy(tx, user, dto));
     } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') throw referenceDecided();
+      // A reference decided meanwhile (P2003), or races lost on every run: 409, the seller searches the book again.
+      if (lostARace(error)) throw referenceDecided();
       throw error;
     }
   }
 
-  private createCopy(user: SessionUser, dto: CreateListingDto): Promise<SellerListingDto> {
-    return this.prisma.$transaction(async (tx) => {
-      const shop = await ownApprovedShop(tx, user.id);
-      const edition = await editionOfWork(tx, dto.editionId, shop.id);
-      if (!edition) throw editionNotFound();
-      const { listing, photos } = await this.writeCopy(tx, shop.id, edition, dto);
-      return {
-        id: listing.id,
-        status: listing.status,
-        waitingReview: listing.status === 'PUBLISHED' && edition.waitingReview,
-        condition: listing.condition,
-        priceXaf: listing.priceXaf,
-        quantity: listing.quantity,
-        description: listing.description,
-        sellerRef: listing.sellerRef,
-        publishedAt: listing.publishedAt?.toISOString() ?? null,
-        createdAt: listing.createdAt.toISOString(),
-        book: { slug: edition.bookSlug, title: edition.title },
-        photos: photos.map((photo) => photo.url),
-      };
-    });
-  }
-
-  /**
-   * « Pas dans le catalogue ? » (story 04-04): the caller's approved shop proposes a reference and
-   * lists its copy of it, in one transaction (`proposeEdition` of `catalog/public` decides the
-   * reference: ISBN, similar references, pending). Published, the copy waits « En attente de
-   * vérification » and is public by itself once Binah Shelf approves the reference; a draft stays
-   * a draft. When the ISBN is another shop's pending reference, the copy goes to it and the answer
-   * names nothing of it.
-   */
-  propose(user: SessionUser, dto: ProposeEditionDto): Promise<EditionProposalDto> {
-    return retriedOnce(this.prisma, async (tx) => {
-      const shop = await ownApprovedShop(tx, user.id);
-      const proposed = await proposeEdition(tx, shop.id, {
-        workId: dto.workId,
-        work: dto.work,
-        edition: dto.edition ?? {},
-        notADuplicate: dto.notADuplicate ?? false,
-      });
-      const { listing } = await this.writeCopy(tx, shop.id, proposed.target, dto.copy);
-      const copy = { id: listing.id, status: listing.status, waitingReview: listing.status === 'PUBLISHED' };
-      return proposed.kind === 'proposed'
-        ? { outcome: 'PROPOSED', edition: proposed.edition, listing: copy }
-        : { outcome: 'ISBN_UNDER_REVIEW', edition: null, listing: copy };
-    });
-  }
-
-  /** `PATCH /v1/seller/editions/{id}`: the caller's shop corrects the reference it proposed, while it waits (story 04-04). */
-  correctEdition(user: SessionUser, editionId: string, patch: EditionPatchDto): Promise<SellerEditionDto> {
-    return retriedOnce(this.prisma, async (tx) => {
-      const shop = await ownApprovedShop(tx, user.id);
-      return patchPendingEdition(tx, shop.id, editionId, patch, copiedByOtherShops);
-    });
+  private async createCopy(tx: Prisma.TransactionClient, user: SessionUser, dto: CreateListingDto): Promise<SellerListingDto> {
+    const shop = await ownApprovedShop(tx, user.id);
+    const edition = await resolveBook(tx, shop.id, dto.book, dto.fromEditionId);
+    const { listing, photos } = await this.writeCopy(tx, shop.id, edition, dto);
+    return {
+      id: listing.id,
+      status: listing.status,
+      waitingReview: listing.status === 'PUBLISHED' && edition.waitingReview,
+      condition: listing.condition,
+      priceXaf: listing.priceXaf,
+      quantity: listing.quantity,
+      description: listing.description,
+      sellerRef: listing.sellerRef,
+      publishedAt: listing.publishedAt?.toISOString() ?? null,
+      createdAt: listing.createdAt.toISOString(),
+      book: { slug: edition.bookSlug, title: edition.title },
+      photos: photos.map((photo) => photo.url),
+    };
   }
 
   /**
    * The copy `copy` of `edition` in the shop `storeId`, inside `tx`, with its photos (story 04-03):
-   * the shop's ready uploads in the order given, the first one `photoUrl`; a used copy is
-   * published only with one (`PHOTO_REQUIRED`), a proposed reference's copy too.
+   * the shop's ready uploads in the order given, the first one `photoUrl`; a copy is published
+   * only with one, whatever its condition (`PHOTO_REQUIRED`, story 04-07). Quantity 1 when left out.
    */
   private async writeCopy(tx: Prisma.TransactionClient, storeId: string, edition: EditionOfWork, copy: ListingCopyDto) {
     const photos = await attachablePhotos(tx, this.images, storeId, copy.photoUploadIds ?? []);
-    if (copy.publish && copy.condition !== PHOTO_OPTIONAL_FOR && photos.length === 0) throw photoRequired();
+    if (copy.publish && photos.length === 0) throw photoRequired();
     const listing = await tx.listing.create({
       data: {
         storeId,
@@ -154,7 +121,7 @@ export class SellerListingsService {
         editionId: edition.editionId,
         condition: copy.condition,
         priceXaf: copy.priceXaf,
-        quantity: copy.quantity,
+        quantity: copy.quantity ?? QUANTITY_MIN,
         description: copy.description ?? null,
         sellerRef: copy.sellerRef ?? null,
         status: copy.publish ? 'PUBLISHED' : 'DRAFT',
@@ -169,10 +136,3 @@ export class SellerListingsService {
     return { listing, photos };
   }
 }
-
-/**
- * Whether a shop other than `proposerId` has a copy (any status) of `editionId`: read here, the
- * module that owns Listing, for the catalog's REFERENCE_SHARED rule (review 04-04).
- */
-const copiedByOtherShops: SharedWithOtherShops = async (tx, editionId, proposerId) =>
-  (await tx.listing.count({ where: { editionId, NOT: { storeId: proposerId } }, take: 1 })) > 0;

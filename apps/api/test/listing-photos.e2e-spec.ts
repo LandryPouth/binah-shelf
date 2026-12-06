@@ -178,7 +178,15 @@ describe('a copy’s photos: /v1/seller/photo-uploads (story 04-03)', () => {
     }
   }
 
-  const copy = (editionId: string, extra: Record<string, unknown> = {}) => ({ editionId, condition: 'GOOD', priceXaf: 2500, quantity: 1, publish: true, ...extra });
+  /** A copy of `book`'s edition as « Le livre » sends it once tapped (story 04-07). */
+  const copy = (book: { title: string; author: string; editionId: string }, extra: Record<string, unknown> = {}) => ({
+    book: { title: book.title, author: book.author },
+    fromEditionId: book.editionId,
+    condition: 'GOOD',
+    priceXaf: 2500,
+    publish: true,
+    ...extra,
+  });
 
   it('upload parameters are signed and carry no secret', async () => {
     const me = await seller('ticket');
@@ -383,25 +391,23 @@ describe('a copy’s photos: /v1/seller/photo-uploads (story 04-03)', () => {
     expect((await prisma.photoUpload.findUniqueOrThrow({ where: { id: gone.ticket.id } })).status).toBe('DISCARDED');
   });
 
-  it('used copy needs a photo, new does not', async () => {
+  it('every published copy needs a photo, « Neuf » too (story 04-07)', async () => {
     const me = await seller('requise');
     const book = await work('requise', 'Zephyrine Photo Requise');
-    for (const condition of ['LIKE_NEW', 'GOOD', 'ACCEPTABLE']) {
+    for (const condition of ['NEW', 'LIKE_NEW', 'GOOD', 'ACCEPTABLE']) {
       const res = await http()
         .post('/v1/seller/listings')
         .set('Cookie', me.cookie)
-        .send(copy(book.editionId, { condition, description: 'Coin corné' }))
+        .send(copy(book, { condition, description: 'Coin corné' }))
         .expect(400);
       expect(res.body.error.code, condition).toBe('PHOTO_REQUIRED');
     }
     expect(await prisma.listing.count({ where: { storeId: me.store.id } })).toBe(0);
-    // A draft may wait for its photos.
-    await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book.editionId, { publish: false })).expect(201);
-    // A new copy publishes without one: readers see the generated cover.
-    const neuf = await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book.editionId, { condition: 'NEW' })).expect(201);
-    expect(neuf.body).toMatchObject({ status: 'PUBLISHED', photos: [] });
-    const page = await http().get(`/v1/books/${book.slug}`).expect(200);
-    expect(page.body.offers).toMatchObject([{ listingId: neuf.body.id, photos: [] }]);
+    // A draft may wait for its photos, « Neuf » or used.
+    await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book, { publish: false })).expect(201);
+    const neuf = await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book, { condition: 'NEW', publish: false })).expect(201);
+    expect(neuf.body).toMatchObject({ status: 'DRAFT', photos: [] });
+    expect((await http().get(`/v1/books/${book.slug}`).expect(200)).body.offers).toEqual([]);
   });
 
   it('the copy’s photos in order', async () => {
@@ -413,7 +419,7 @@ describe('a copy’s photos: /v1/seller/photo-uploads (story 04-03)', () => {
     const res = await http()
       .post('/v1/seller/listings')
       .set('Cookie', me.cookie)
-      .send(copy(book.editionId, { photoUploadIds: [cover.id, back.id, defect.id] }))
+      .send(copy(book, { photoUploadIds: [cover.id, back.id, defect.id] }))
       .expect(201);
     expect(res.body.photos).toEqual([cover.url, back.url, defect.url]);
     const listing = await prisma.listing.findUniqueOrThrow({ where: { id: res.body.id }, include: { photos: { orderBy: { position: 'asc' } } } });
@@ -444,7 +450,7 @@ describe('a copy’s photos: /v1/seller/photo-uploads (story 04-03)', () => {
     const old = await ready(me);
     await prisma.photoUpload.update({ where: { id: old.id }, data: { createdAt: new Date(Date.now() - 23.5 * 3600_000) } });
 
-    const seven = await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book.editionId, { photoUploadIds: mine.map((p) => p.id) })).expect(400);
+    const seven = await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book, { photoUploadIds: mine.map((p) => p.id) })).expect(400);
     expect(seven.body.error.code).toBe('VALIDATION_FAILED');
     expect(seven.body.error.details.map((d: { field: string }) => d.field)).toContain('photoUploadIds');
     for (const [label, ids] of [
@@ -453,20 +459,20 @@ describe('a copy’s photos: /v1/seller/photo-uploads (story 04-03)', () => {
       ['unknown', [randomUUID()]],
       ['older than 23 h', [old.id]],
     ] as const) {
-      const res = await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book.editionId, { photoUploadIds: ids }));
+      const res = await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book, { photoUploadIds: ids }));
       expect(res.status, label).toBe(400);
       expect(res.body.error.code, label).toBe('PHOTO_NOT_AVAILABLE');
     }
     for (const ids of [[mine[0]!.id, mine[0]!.id], ['not-a-uuid'], 'x'])
-      expect((await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book.editionId, { photoUploadIds: ids })).expect(400)).body.error.code).toBe(
+      expect((await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book, { photoUploadIds: ids })).expect(400)).body.error.code).toBe(
         'VALIDATION_FAILED',
       );
     expect(await prisma.listing.count({ where: { storeId: me.store.id } })).toBe(0);
     expect(await prisma.listingPhoto.count({ where: { uploadId: { in: mine.map((p) => p.id) } } })).toBe(0);
 
     // Six pass; a photo already on a listing does not go on a second one.
-    await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book.editionId, { photoUploadIds: mine.slice(0, 6).map((p) => p.id) })).expect(201);
-    const twice = await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book.editionId, { photoUploadIds: [mine[5]!.id, mine[6]!.id] })).expect(400);
+    await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book, { photoUploadIds: mine.slice(0, 6).map((p) => p.id) })).expect(201);
+    const twice = await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book, { photoUploadIds: [mine[5]!.id, mine[6]!.id] })).expect(400);
     expect(twice.body.error.code).toBe('PHOTO_NOT_AVAILABLE');
     expect(await prisma.listing.count({ where: { storeId: me.store.id } })).toBe(1);
     // The database holds the places and the URL's shape too.
@@ -488,7 +494,7 @@ describe('a copy’s photos: /v1/seller/photo-uploads (story 04-03)', () => {
     expect(cloudinary.destroyed).toContain(photo.publicId);
     expect(await prisma.photoUpload.findUniqueOrThrow({ where: { id: photo.id } })).toMatchObject({ status: 'DISCARDED', discardedAt: expect.any(Date) });
     // Removed: no listing takes it; removing again changes nothing.
-    const taken = await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book.editionId, { photoUploadIds: [photo.id] })).expect(400);
+    const taken = await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book, { photoUploadIds: [photo.id] })).expect(400);
     expect(taken.body.error.code).toBe('PHOTO_NOT_AVAILABLE');
     await http().delete(`/v1/seller/photo-uploads/${photo.id}`).set('Cookie', me.cookie).expect(204);
     // Cloudinary down: answered all the same, the row removed and left for the daily cleanup.
@@ -503,7 +509,7 @@ describe('a copy’s photos: /v1/seller/photo-uploads (story 04-03)', () => {
     const book = await work('mes-livres', 'Zephyrine Mes Livres');
     // An edit that replaces the photo: the old asset destroyed once committed, the new one kept.
     const first = await ready(me);
-    const id = (await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book.editionId, { photoUploadIds: [first.id] })).expect(201)).body.id as string;
+    const id = (await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book, { photoUploadIds: [first.id] })).expect(201)).body.id as string;
     const second = await ready(me);
     await http().patch(`/v1/seller/listings/${id}`).set('Cookie', me.cookie).send({ photoUploadIds: [second.id] }).expect(200);
     expect(cloudinary.destroyed).toContain(first.publicId);
@@ -514,7 +520,7 @@ describe('a copy’s photos: /v1/seller/photo-uploads (story 04-03)', () => {
       await http()
         .post('/v1/seller/listings')
         .set('Cookie', me.cookie)
-        .send(copy(book.editionId, { publish: false, photoUploadIds: photos.map((p) => p.id) }))
+        .send(copy(book, { publish: false, photoUploadIds: photos.map((p) => p.id) }))
         .expect(201)
     ).body.id as string;
     await http().delete(`/v1/seller/listings/${draft}`).set('Cookie', me.cookie).expect(204);
@@ -554,7 +560,7 @@ describe('a copy’s photos: /v1/seller/photo-uploads (story 04-03)', () => {
       const photo = await ready(me);
       const [removed, listed] = await Promise.all([
         http().delete(`/v1/seller/photo-uploads/${photo.id}`).set('Cookie', me.cookie),
-        http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book.editionId, { photoUploadIds: [photo.id] })),
+        http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book, { photoUploadIds: [photo.id] })),
       ]);
       const row = await prisma.photoUpload.findUniqueOrThrow({ where: { id: photo.id }, include: { listingPhoto: true } });
       if (listed.status === 201) {
@@ -577,7 +583,7 @@ describe('a copy’s photos: /v1/seller/photo-uploads (story 04-03)', () => {
     const staleReady = await ready(me);
     const fresh = await sent(me);
     const attached = await ready(me);
-    await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book.editionId, { photoUploadIds: [attached.id] })).expect(201);
+    await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book, { photoUploadIds: [attached.id] })).expect(201);
     const day = new Date(Date.now() - 25 * 3600_000);
     await prisma.photoUpload.updateMany({ where: { publicId: { in: [stale, staleReady.publicId, attached.publicId] } }, data: { createdAt: day } });
     const rowsOf = async () =>
@@ -637,10 +643,10 @@ describe('a copy’s photos: /v1/seller/photo-uploads (story 04-03)', () => {
           .code,
       ).toBe('IMAGES_NOT_CONFIGURED');
       expect((await http(bare).delete(`/v1/seller/photo-uploads/${id}`).set('Cookie', me.cookie).expect(503)).body.error.code).toBe('IMAGES_NOT_CONFIGURED');
-      // A new copy still publishes; a used one waits as a draft.
-      await http(bare).post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book.editionId, { condition: 'NEW' })).expect(201);
-      await http(bare).post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book.editionId, { publish: false })).expect(201);
-      expect((await http(bare).post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book.editionId)).expect(400)).body.error.code).toBe('PHOTO_REQUIRED');
+      // No photo can be sent: every copy waits as a draft (story 04-07: « Neuf » too).
+      await http(bare).post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book, { publish: false })).expect(201);
+      for (const condition of ['NEW', 'GOOD'])
+        expect((await http(bare).post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book, { condition })).expect(400)).body.error.code).toBe('PHOTO_REQUIRED');
     } finally {
       await bare.close();
     }

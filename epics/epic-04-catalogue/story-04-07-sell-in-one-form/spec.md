@@ -29,25 +29,25 @@ A bookshop owner who is not technical puts a book on sale in under a minute: the
 
 ## Acceptance Criteria
 
-- [ ] Given an approved shop on `/seller/books/new`, when it types « Ville cr », then at most 10 suggestions show (title, author, publisher · year), and tapping one fills title, author, publisher, year, ISBN, language, genre and pages, each still editable.
-- [ ] Given a tapped suggestion left unchanged, 2 500 F, « Bon état » and one photo, when « Publier sur ma vitrine » is sent, then the copy is on that edition, in `/search` and on the book page at once, and « Mes livres » shows it « En ligne ».
-- [ ] Given a title and author no book has and no optional field, when published, then one work and one edition are created, the copy is public at once, and its book page shows no publisher, year, pages, language or genre row or tag.
-- [ ] Given « ville  cruelle » / « mongo beti » typed without tapping a suggestion, while the work « Ville cruelle » by « Mongo Beti » exists, when published, then the copy joins that work, and no second work is created.
-- [ ] Given a missing title, author, price or condition, when sent, then 400 names the field and nothing is written. Given no photo, when published, then 400 `PHOTO_REQUIRED` for every condition, « Neuf » included.
-- [ ] Given a known ISBN with another book's title, when sent, then 409 `ISBN_OTHER_BOOK` carries that book and nothing is written, and the form offers « C'est ce livre ».
-- [ ] Given a work in « fr » with an empty genre, when another shop publishes a copy of it with « en » and « Essais », then the work stays « fr » and its genre becomes « Essais ».
-- [ ] Given a published copy alone on its work, when its shop corrects the author in the edit view, then the copy moves to the matching or a new work, the emptied work and edition are deleted, readers see the change at once, and a reader's shelf still holds the copy.
-- [ ] Given no quantity, when published, then quantity is 1. Given 0 or 100, then 400.
-- [ ] Given a reader, the seller of a pending shop, or no session, when they post a listing, then 403, 403, 401.
-- [ ] Given the migration applied, when a book has no genre or language, then the search facets count it under no rayon or language and its page shows no tag. Given the rollback script, then every null becomes `ROMANS` / `fr` and the columns are NOT NULL again.
-- [ ] Given the form at 390 px and 1440 px, when it is filled and published, then it follows the rewritten boards Vendeur-ajout and Vendeur-ajout-mobile.
+- [x] Given an approved shop on `/seller/books/new`, when it types « Ville cr », then at most 10 suggestions show (title, author, publisher · year), and tapping one fills title, author, publisher, year, ISBN, language, genre and pages, each still editable.
+- [x] Given a tapped suggestion left unchanged, 2 500 F, « Bon état » and one photo, when « Publier sur ma vitrine » is sent, then the copy is on that edition, in `/search` and on the book page at once, and « Mes livres » shows it « En ligne ».
+- [x] Given a title and author no book has and no optional field, when published, then one work and one edition are created, the copy is public at once, and its book page shows no publisher, year, pages, language or genre row or tag.
+- [x] Given « ville  cruelle » / « mongo beti » typed without tapping a suggestion, while the work « Ville cruelle » by « Mongo Beti » exists, when published, then the copy joins that work, and no second work is created.
+- [x] Given a missing title, author, price or condition, when sent, then 400 names the field and nothing is written. Given no photo, when published, then 400 `PHOTO_REQUIRED` for every condition, « Neuf » included.
+- [x] Given a known ISBN with another book's title, when sent, then 409 `ISBN_OTHER_BOOK` carries that book and nothing is written, and the form offers « C'est ce livre ».
+- [x] Given a work in « fr » with an empty genre, when another shop publishes a copy of it with « en » and « Essais », then the work stays « fr » and its genre becomes « Essais ».
+- [x] Given a published copy alone on its work, when its shop corrects the author in the edit view, then the copy moves to the matching or a new work, the emptied work and edition are deleted, readers see the change at once, and a reader's shelf still holds the copy.
+- [x] Given no quantity, when published, then quantity is 1. Given 0 or 100, then 400.
+- [x] Given a reader, the seller of a pending shop, or no session, when they post a listing, then 403, 403, 401.
+- [x] Given the migration applied, when a book has no genre or language, then the search facets count it under no rayon or language and its page shows no tag. Given the rollback script, then every null becomes `ROMANS` / `fr` and the columns are NOT NULL again.
+- [x] Given the form at 390 px and 1440 px, when it is filled and published, then it follows the rewritten boards Vendeur-ajout and Vendeur-ajout-mobile.
 
 ## Edge Cases
 
 - Two shops create the same new book at the same moment → two works (two cards). This is accepted (*décidé par le propriétaire le 05/12*: a rare duplicate is two cards). There is no lock across shops.
 - A suggestion tapped, then the title edited → rule 3, not rule 2: the copy may join another work or create one.
 - An ISBN with a bad checksum → 400 on `isbn`, as in 04-04.
-- Title or author with only spaces or control characters → 400 (`ListingText`). Title ≤ 200, author ≤ 120 (04-04's bounds).
+- Title or author with only spaces or control characters → 400 (`ListingText`). Title ≤ 200, author ≤ 200 (the reference bounds, `REFERENCE_RULES`; see plan Decisions).
 - Slug of a new work: 04-04's slug writer (unique suffix), never a client value.
 - An edit that leaves an edition with copies of other shops → nothing is deleted.
 - An existing published « Neuf » copy without a photo stays online (the rule is not retroactive). Republishing it after a withdrawal needs a photo.

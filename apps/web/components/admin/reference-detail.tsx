@@ -330,8 +330,8 @@ function ReferenceBody({ detail }: { detail: Detail }) {
   const work: [string, string][] = [
     [t("fields.title"), detail.work.title],
     [t("fields.author"), detail.work.author],
-    [t("fields.language"), detail.work.language],
-    [t("fields.rayon"), filters(`rayonNames.${detail.work.rayon}`)],
+    [t("fields.language"), shown(detail.work.language)],
+    [t("fields.rayon"), detail.work.rayon ? filters(`rayonNames.${detail.work.rayon}`) : t("empty")],
     [t("fields.summary"), shown(detail.work.summary)],
     [t("status"), t(`statuses.${detail.work.status}`)],
   ];

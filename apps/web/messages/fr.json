@@ -1621,28 +1621,53 @@
     "title": "Ajouter un livre",
     "crumb": "Mes livres",
     "crumbHere": "nouveau livre",
-    "edition": {
-      "title": "Quel livre ?",
-      "label": "Titre, auteur ou ISBN",
-      "placeholder": "Ville cruelle, Eza Boto, 978…",
-      "hint": "Tapez au moins deux lettres : tout le catalogue répond, même les livres qu'aucune boutique n'a encore.",
-      "searching": "Recherche dans le catalogue…",
-      "empty": "Aucun livre du catalogue ne correspond à « {q} ».",
-      "failed": "La recherche n'a pas abouti.",
-      "retry": "Réessayer",
-      "invalid": "Tapez un titre, un auteur ou un ISBN, en {max} caractères au plus.",
-      "resultsLabel": "Livres du catalogue",
-      "pick": "Choisir",
-      "selected": "Sélectionné",
-      "change": "Changer de livre"
+    "book": {
+      "title": "Le livre",
+      "clear": "Effacer",
+      "titleLabel": "Titre",
+      "authorLabel": "Auteur",
+      "suggestionsLabel": "Livres que Binah connaît déjà",
+      "suggestHint": "Binah connaît ce livre ? Touchez-le : tout se remplit, et tout reste modifiable. Sinon, continuez à taper.",
+      "searching": "Recherche des livres que Binah connaît…",
+      "suggestionCount": "{count, plural, =0 {Aucun livre connu : continuez à taper.} one {Un livre connu : flèches pour le choisir, Entrée pour le prendre.} other {# livres connus : flèches pour choisir, Entrée pour prendre.}}",
+      "filled": "Rempli depuis le catalogue de Binah. Tout reste modifiable.",
+      "more": "Plus de détails (facultatif)",
+      "moreHint": "éditeur, année, ISBN, langue, genre, pages",
+      "publisher": "Éditeur",
+      "year": "Année",
+      "isbn": "ISBN",
+      "language": "Langue",
+      "languages": {
+        "fr": "Français",
+        "en": "Anglais",
+        "none": "Non précisée"
+      },
+      "rayon": "Genre",
+      "rayonNone": "Non précisé",
+      "pages": "Nombre de pages",
+      "isbnOther": "Cet ISBN est celui de « {title} » de {author}.",
+      "isbnOtherHint": "C'est bien ce livre ? Tout se remplit. Sinon, corrigez ou effacez l'ISBN.",
+      "isbnOtherTake": "C'est ce livre",
+      "errors": {
+        "titleMissing": "Indiquez le titre.",
+        "titleLong": "200 caractères au plus.",
+        "authorMissing": "Indiquez l'auteur.",
+        "authorLong": "200 caractères au plus.",
+        "textHidden": "Ce texte contient un caractère invisible : retapez-le.",
+        "publisherLong": "200 caractères au plus.",
+        "yearInvalid": "Une année entre 1450 et 2100.",
+        "isbnInvalid": "Cet ISBN n'est pas valide : vérifiez ses chiffres.",
+        "pagesInvalid": "Un nombre de pages entre 1 et 10 000.",
+        "shared": "D'autres boutiques vendent ce livre : il garde celui de sa fiche.",
+        "isbnTaken": "Cet ISBN est celui d'un autre livre : corrigez-le ou effacez-le."
+      }
     },
     "copy": {
       "title": "Votre exemplaire",
       "condition": "État",
-      "defects": "Défauts à signaler",
-      "defectsRequired": "Défauts à signaler (obligatoire)",
-      "defectsRule": "Pour un exemplaire « Acceptable », décrivez ce qui se voit : annotations, taches, couverture abîmée…",
-      "defectsPlaceholder": "Coin inférieur corné, couverture légèrement pâlie",
+      "description": "Votre description (facultatif)",
+      "descriptionPlaceholder": "Coin inférieur corné, couverture légèrement pâlie.",
+      "descriptionHint": "Ce que le lecteur doit savoir de cet exemplaire. {count} / {max}",
       "price": "Prix",
       "priceUnit": "en francs CFA",
       "quantity": "Quantité",
@@ -1672,26 +1697,23 @@
       "note": "Prélevée seulement quand le lecteur a donné son code."
     },
     "errors": {
-      "editionMissing": "Choisissez le livre dans le catalogue.",
       "conditionMissing": "Choisissez l'état de l'exemplaire.",
-      "defectsMissing": "Décrivez les défauts d'un exemplaire « Acceptable ».",
-      "defectsLong": "500 caractères au plus.",
-      "defectsHidden": "Ce texte contient un caractère invisible : retapez-le.",
+      "descriptionLong": "500 caractères au plus.",
+      "descriptionHidden": "Ce texte contient un caractère invisible : retapez-le.",
       "priceMissing": "Indiquez le prix.",
       "priceInvalid": "Un prix en francs entiers, sans centimes : 2 500.",
       "priceLow": "100 F au moins.",
       "priceHigh": "500 000 F au plus.",
       "refLong": "40 caractères au plus.",
       "refHidden": "Cette référence contient un caractère invisible : retapez-la.",
-      "photoMissing": "Ajoutez au moins la photo de couverture : un livre d'occasion se vend sur ses photos.",
+      "photoMissing": "Ajoutez au moins une photo du livre pour le publier : les lecteurs achètent sur photo.",
       "photoGone": "Une photo n'est plus disponible : retirez-la et ajoutez-la de nouveau.",
       "photosBusy": "Attendez la fin de l'envoi des photos.",
       "photosFailed": "Une photo n'a pas été envoyée : réessayez-la ou retirez-la.",
-      "photosUnavailable": "Les photos sont indisponibles : publiez un livre neuf, ou gardez celui-ci en brouillon."
+      "photosUnavailable": "Les photos sont indisponibles pour l'instant : gardez ce livre en brouillon, et publiez-le plus tard."
     },
     "formErrors": {
       "notApproved": "Votre boutique n'est pas validée pour l'instant : vous ne pouvez pas mettre de livre en vente.",
-      "editionGone": "Ce livre n'est plus dans le catalogue : choisissez-en un autre.",
       "rateLimited": "Trop d'envois d'un coup : réessayez dans un instant.",
       "failed": "L'envoi n'a pas abouti. Vos informations sont gardées : réessayez."
     },
@@ -1710,7 +1732,7 @@
   "listingPhotos": {
     "intro": "Posez le livre à plat, cadrez-le dans les pointillés. Pour l'occasion, photographiez les défauts.",
     "tip": "Photos nettes, livre entier visible.",
-    "rule": "La couverture d'abord : elle est obligatoire pour un livre d'occasion. Jusqu'à {max} photos, JPEG, PNG, WebP ou HEIC, 10 Mo chacune.",
+    "rule": "Une photo au moins pour publier, neuf comme occasion : la couverture d'abord. Jusqu'à {max} photos, JPEG, PNG, WebP ou HEIC, 10 Mo chacune.",
     "guides": {
       "0": "Couverture",
       "1": "Dos",
@@ -1727,7 +1749,7 @@
     "retry": "Réessayer",
     "full": "{max} photos au plus : les autres n'ont pas été ajoutées.",
     "listLabel": "Photos, dans l'ordre des lecteurs",
-    "unavailable": "Les photos sont indisponibles pour le moment. Un livre neuf peut être publié sans photo ; un livre d'occasion peut être gardé en brouillon.",
+    "unavailable": "Les photos sont indisponibles pour le moment : gardez ce livre en brouillon, et publiez-le quand elles reviennent.",
     "errors": {
       "type": "Format refusé : JPEG, PNG, WebP ou HEIC.",
       "large": "Photo trop lourde : 10 Mo au plus.",
@@ -1737,16 +1759,7 @@
       "notApproved": "Votre boutique n'est pas validée pour l'instant."
     }
   },
-  "editionProposal": {
-    "missing": "Pas dans le catalogue ?",
-    "create": "Créer la fiche du livre",
-    "checked": "(vérifiée par Binah Shelf sous 24 h)",
-    "otherEdition": "Une autre édition de ce livre",
-    "pending": "En attente de vérification",
-    "title": "Nouvelle fiche",
-    "titleEdition": "Une autre édition de « {title} »",
-    "intro": "Binah Shelf vérifie la fiche sous 24 h. Votre exemplaire attend jusque-là, puis il est en vente sans que vous ayez rien à refaire.",
-    "back": "Revenir à la recherche",
+  "referenceFields": {
     "fields": {
       "title": "Titre",
       "author": "Auteur",
@@ -1779,25 +1792,6 @@
       "publisherLong": "200 caractères au plus.",
       "yearInvalid": "Une année entre 1450 et 2100.",
       "pagesInvalid": "Un nombre de pages entre 1 et 10 000."
-    },
-    "similar": {
-      "title": "Ce livre est peut-être déjà dans le catalogue",
-      "description": "Choisissez-le s'il s'agit du même : votre exemplaire sera en vente sans attendre de vérification.",
-      "pick": "C'est celui-ci",
-      "notIt": "Ce n'est pas celui-ci",
-      "label": "Livres semblables du catalogue",
-      "announce": "{count, plural, one {Un livre semblable est peut-être déjà dans le catalogue} other {# livres semblables sont peut-être déjà dans le catalogue}} : vérifiez avant d'envoyer."
-    },
-    "isbnExists": "Cet ISBN est déjà dans le catalogue : sa fiche est choisie. Vérifiez, puis publiez.",
-    "formErrors": {
-      "workGone": "Ce livre n'est plus dans le catalogue : cherchez-le à nouveau.",
-      "proposalLimit": "Votre boutique a atteint sa limite de fiches proposées pour 24 heures : réessayez demain, ou choisissez un livre du catalogue."
-    },
-    "toasts": {
-      "drafted": "« {title} » est gardé en brouillon. Sa fiche sera vérifiée par Binah Shelf.",
-      "underReview": "Cet ISBN est déjà en cours de vérification : votre exemplaire y est rattaché, en attente de vérification.",
-      "underReviewDraft": "Cet ISBN est déjà en cours de vérification : votre exemplaire y est rattaché, gardé en brouillon.",
-      "waiting": "« {title} » est en attente de vérification : il sera en vente dès que Binah Shelf aura vérifié sa fiche."
     }
   },
   "myBooks": {
@@ -1828,7 +1822,7 @@
       "REFUSED": "Fiche refusée"
     },
     "refusedBecause": "Fiche refusée : {reason}",
-    "refusedNext": "Choisissez une autre édition, ou supprimez ce livre puis proposez-le à nouveau avec « Ajouter un livre ».",
+    "refusedNext": "Corrigez le titre ou l’auteur du livre, ou supprimez ce livre puis ajoutez-le à nouveau avec « Ajouter un livre ».",
     "stockNamed": "{count, plural, =0 {aucun exemplaire} one {# exemplaire} other {# exemplaires}} en stock",
     "conditionNamed": "État : {condition}",
     "priceNamed": "Prix : {price}",
@@ -1844,8 +1838,7 @@
     "showAll": "Voir tous mes livres",
     "editor": {
       "crumbHere": "modifier",
-      "book": "Le livre",
-      "bookLocked": "Le livre d'un exemplaire déjà publié ne change plus.",
+      "title": "Modifier le livre",
       "status": "Statut : {state}",
       "quantity": "Quantité en stock",
       "quantityLater": "Le stock se corrige bientôt depuis « Mes livres ».",
@@ -1856,7 +1849,7 @@
       "withdraw": "Retirer de la vente",
       "remove": "Supprimer le brouillon",
       "removeRefused": "Supprimer ce livre",
-      "repropose": "Ce livre n'est pas au catalogue sous la bonne édition ? Supprimez-le, puis proposez-le à nouveau avec « Ajouter un livre ».",
+      "repropose": "Ce livre n'est pas au catalogue sous la bonne fiche ? Corrigez « Le livre », ou supprimez-le et ajoutez-le à nouveau.",
       "withdrawConfirm": {
         "title": "Retirer « {title} » de la vente ?",
         "description": "Les lecteurs ne le verront plus. Ceux qui l'ont gardé sur leur étagère le verront « Plus disponible ». Vous pourrez le remettre en ligne.",
@@ -1876,14 +1869,12 @@
         "waiting": "« {title} » est publié : il attend la vérification de sa fiche.",
         "withdrawn": "« {title} » est retiré de la vente.",
         "removed": "Le brouillon « {title} » est supprimé.",
-        "removedRefused": "« {title} » est supprimé. Proposez-le à nouveau avec « Ajouter un livre »."
+        "removedRefused": "« {title} » est supprimé. Ajoutez-le à nouveau avec « Ajouter un livre »."
       },
       "formErrors": {
         "notApproved": "Votre boutique n'est pas validée pour l'instant : vous ne pouvez pas modifier vos livres.",
         "gone": "Ce livre n'est plus dans votre boutique.",
-        "editionGone": "Ce livre n'est plus dans le catalogue : choisissez-en un autre.",
-        "editionLocked": "Le livre d'un exemplaire déjà publié ne change plus.",
-        "refused": "La fiche de ce livre a été refusée : choisissez une autre édition avant de le publier.",
+        "refused": "La fiche de ce livre a été refusée : vérifiez le titre et l'auteur dans « Le livre », puis publiez-le.",
         "notDeletable": "Ce livre a déjà été en ligne : retirez-le de la vente plutôt que de le supprimer.",
         "conflict": "Ce livre vient de changer : la page est à jour, réessayez.",
         "rateLimited": "Trop d'envois d'un coup : réessayez dans un instant.",

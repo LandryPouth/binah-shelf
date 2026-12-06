@@ -95,7 +95,7 @@ export class BooksService {
     });
     if (!book) return null;
     const { id: bookId, editions, ...work } = book;
-    const [offers, sameRayon] = await Promise.all([this.offers(bookId), this.sameRayon(book.slug, book.rayon)]);
+    const [offers, sameRayon] = await Promise.all([this.offers(bookId), book.rayon ? this.sameRayon(book.slug, book.rayon) : []]);
     const photos = await this.photos(offers);
     const { shown, labelled } = editionOfThePage(offers, editions.map((e) => e.id));
     const among = new Set(offers.map((o) => o.editionId));

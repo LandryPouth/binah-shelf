@@ -100,8 +100,8 @@ export class ReferenceQueueDto {
 export class ReferenceWorkDto {
   @ApiProperty() title: string;
   @ApiProperty() author: string;
-  @ApiProperty({ example: 'fr' }) language: string;
-  @ApiProperty({ enum: Rayon, enumName: 'Rayon' }) rayon: Rayon;
+  @ApiProperty({ type: String, nullable: true, example: 'fr' }) language: string | null;
+  @ApiProperty({ enum: Rayon, enumName: 'Rayon', nullable: true }) rayon: Rayon | null;
   @ApiProperty({ type: String, nullable: true }) summary: string | null;
   @ApiProperty({ enum: ReferenceStatus, enumName: 'ReferenceStatus' }) status: ReferenceStatus;
 }

@@ -44,8 +44,8 @@ export type QueuedReference = {
 };
 
 export type DeskReference = QueuedReference & {
-  language: string;
-  rayon: Rayon;
+  language: string | null;
+  rayon: Rayon | null;
   summary: string | null;
   workStatus: ReferenceStatus;
   status: ReferenceStatus;

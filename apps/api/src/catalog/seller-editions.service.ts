@@ -65,7 +65,7 @@ export class SellerEditionsService {
         this.prisma.$executeRaw`SELECT set_config('statement_timeout', ${String(this.statementTimeoutMs)}, true)`,
         this.prisma.$queryRaw<SellerEditionDto[]>(Prisma.sql`
           SELECT e."id", b."id" AS "workId", b."title", b."author", e."publisher", e."format", e."publishedYear", e."isbn",
-                 e."status"::text AS "status"
+                 b."language", b."rayon"::text AS "rayon", e."pages", e."status"::text AS "status"
           FROM "Book" b
           JOIN "BookEdition" e ON e."bookId" = b."id"
           WHERE ${found(query, normalised, storeId)} AND ${visibleToShop(storeId)}
@@ -131,23 +131,6 @@ export async function editionOfWork(tx: Pick<Prisma.TransactionClient, 'bookEdit
   return toEditionOfWork(now);
 }
 
-/**
- * Before a draft changes edition (story 04-06), the references it leaves and joins, locked in
- * the order the desk takes them (04-05: the edition, then the works), never after the copy: the
- * editions `editionIds` `FOR KEY SHARE` in id order, then their works `FOR KEY SHARE` in id order.
- * A desk decision holds its edition `FOR UPDATE`, so it comes wholly before the change (which then
- * reads the copy where the decision moved it) or wholly after it (the copy has left its
- * edition). An edition merged away meanwhile has no row to lock: the caller sees its copy moved
- * (review 04-06, P2-2).
- */
-export async function lockReferences(tx: Pick<Prisma.TransactionClient, '$queryRaw'>, editionIds: string[]): Promise<void> {
-  const ids = [...new Set(editionIds)].sort();
-  const editions = await tx.$queryRaw<Array<{ bookId: string }>>`
-    SELECT "bookId" FROM "BookEdition" WHERE "id" = ANY(${ids}::uuid[]) ORDER BY "id" FOR KEY SHARE`;
-  const works = [...new Set(editions.map((edition) => edition.bookId))].sort();
-  if (works.length) await tx.$queryRaw`SELECT 1 FROM "Book" WHERE "id" = ANY(${works}::uuid[]) ORDER BY "id" FOR KEY SHARE`;
-}
-
 /** An edition row (with its work) as a copy needs it. */
 export function toEditionOfWork(edition: {
   id: string;
@@ -171,8 +154,8 @@ export type EditionToPublish = { kind: 'refused' } | { kind: 'publishable'; wait
  * Whether a copy of the edition `editionId` may be published again (story 04-06), read inside
  * `tx`: refused (the edition or its work), or gone (merged away meanwhile): `refused`; else
  * publishable, `waitingReview` while it or its work is not approved yet. A reference still
- * pending is any shop's here (a copy attached to another shop's proposal under review, 04-04
- * `ISBN_UNDER_REVIEW`, waits with it). A pending one is locked `FOR KEY SHARE` and read again, as
+ * pending is any shop's here (a copy typed with the ISBN of another shop's reference still under
+ * review joins it and waits with it, story 04-07). A pending one is locked `FOR KEY SHARE` and read again, as
  * in `editionOfWork`: a desk decision then comes wholly before or after. Called before the copy's
  * own row is locked, as the desk locks the edition before its copies.
  */

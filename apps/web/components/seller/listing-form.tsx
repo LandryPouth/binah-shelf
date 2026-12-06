@@ -9,13 +9,12 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { type FormEvent, type ReactNode, useCallback, useId, useState } from "react";
 import { toast } from "sonner";
-import { checkProposal, EMPTY_PROPOSAL, type ProposalErrors, type ProposalValues, proposeEdition } from "@/lib/edition-proposals";
+import { type BookErrors, type BookValues, bookOf, checkBook, EMPTY_BOOK, isEmptyBook } from "@/lib/book-fields";
 import { routes } from "@/lib/navigation";
 import { listingHref } from "@/lib/search";
 import { type CopyErrors, type CopyValues, checkCopy, checkPhotos, createListing, EMPTY_COPY, readPrice } from "@/lib/seller-listings";
+import { BookFields } from "./book-fields";
 import { CopyFields } from "./copy-fields";
-import { EditionPicker } from "./edition-picker";
-import { EditionProposal } from "./edition-proposal";
 import { ListingPhotos, type PhotosState } from "./listing-photos";
 import { ListingPreview } from "./listing-preview";
 
@@ -34,47 +33,85 @@ export function Section({ number, title, aside, children }: { number: string; ti
   );
 }
 
-type FormError = "notApproved" | "editionGone" | "rateLimited" | "failed";
-/** Story 04-04: what only a proposal can meet (keys of `editionProposal.formErrors`). */
-type ProposalFormError = "workGone" | "proposalLimit";
+type FormError = "notApproved" | "rateLimited" | "failed";
 
-/**
- * « Pas dans le catalogue ? » open (story 04-04): a new book (`work` null) or another edition of
- * `work`; the API's similar references once it found some, and the button they answered.
- */
-type Proposal = { work: SellerEdition | null; values: ProposalValues; errors: ProposalErrors; similar: SellerEdition[] | null; publish: boolean };
-
-/** The preview of a proposal: what the seller typed, as an edition would read. */
-function proposedPreview({ work, values }: Proposal): SellerEdition | null {
-  const title = work?.title ?? values.title.trim();
+/** « Le livre » as the preview reads it: what the seller typed, as an edition would show. */
+export function previewOf(book: BookValues): SellerEdition | null {
+  const title = book.title.trim();
   if (!title) return null;
-  return { id: "", workId: "", title, author: work?.author ?? values.author.trim(), publisher: null, format: values.format, publishedYear: null, isbn: null, status: "PENDING_REVIEW" };
+  return { id: "", workId: "", title, author: book.author.trim(), publisher: null, format: null, publishedYear: null, isbn: null, language: null, rayon: null, pages: null, status: "APPROVED" };
+}
+
+/** « Effacer » beside « Le livre »: empties the section. */
+export function ClearBook({ onClear }: { onClear: () => void }) {
+  const t = useTranslations("listingForm.book");
+  return (
+    <Button type="button" variant="outline" onClick={onClear} className="ml-auto h-11 self-center rounded-full border-line-strong bg-transparent px-4 font-sans text-[14px]">
+      {t("clear")}
+    </Button>
+  );
 }
 
 /**
- * « Ajouter un livre » (story 04-02, boards Vendeur-ajout and Vendeur-ajout-mobile): 01 « Quel
- * livre ? », 02 « Votre exemplaire », 04 « Remise » « à venir » (epic 07), then « Publier sur ma
- * vitrine » or « Garder en brouillon », beside « Ce que verront les lecteurs » (below the form on
- * a phone, as on the board). Section 03 « Photos de l'exemplaire » is story 04-03's
- * (`ListingPhotos`; `photosAvailable` false when the API has no Cloudinary).
- * The rules are said before sending; the API decides. A send in flight disables both buttons (a
- * double tap is one copy). Published: a toast with the link to its page; a draft: a toast. Then
- * the form starts again for the next book. A book missing from the catalogue is proposed in
- * section 01 (story 04-04) and sent with the copy in one request; its copy waits « En attente de
- * vérification ».
+ * The book of the one form (story 04-07): the values, the suggestion tapped (a hint the API reads
+ * with them), the errors said, and the book an ISBN typed belongs to. Shared by « Ajouter un
+ * livre » and the edit view.
+ */
+export function useBookState(initial: BookValues, initialEditionId: string | null) {
+  const [values, setValues] = useState<BookValues>(initial);
+  const [fromEditionId, setFromEditionId] = useState<string | null>(initialEditionId);
+  const [filled, setFilled] = useState(false);
+  const [errors, setErrors] = useState<BookErrors>({});
+  const [isbnOther, setIsbnOther] = useState<SellerEdition | null>(null);
+  const change = (patch: Partial<BookValues>) => {
+    setValues((current) => ({ ...current, ...patch }));
+    setErrors((current) => {
+      const next = { ...current };
+      for (const field of Object.keys(patch)) delete next[field as keyof BookErrors];
+      return next;
+    });
+    if ("isbn" in patch || "title" in patch || "author" in patch) setIsbnOther(null);
+    // A new title or author is another book: the suggestion tapped no longer says which (the API then reads the fields).
+    if ("title" in patch || "author" in patch) {
+      setFromEditionId(null);
+      setFilled(false);
+    }
+  };
+  const pick = (edition: SellerEdition) => {
+    setValues(bookOf(edition));
+    setFromEditionId(edition.id);
+    setFilled(true);
+    setErrors({});
+    setIsbnOther(null);
+  };
+  const clear = () => {
+    setValues(EMPTY_BOOK);
+    setFromEditionId(null);
+    setFilled(false);
+    setErrors({});
+    setIsbnOther(null);
+  };
+  return { values, fromEditionId, filled, errors, isbnOther, change, pick, clear, setErrors, setIsbnOther };
+}
+
+/**
+ * « Ajouter un livre » in one form (story 04-07, boards Vendeur-ajout and Vendeur-ajout-mobile):
+ * 01 « Le livre » (title with suggestions, author, the optional details), 02 « Votre exemplaire »,
+ * 03 « Photos de l'exemplaire » (story 04-03; at least one to publish, whatever the condition), 04
+ * « Remise » « à venir » (epic 07), then « Publier sur ma vitrine » or « Garder en brouillon »,
+ * beside « Ce que verront les lecteurs » (below the form on a phone, as on the board). Published,
+ * the copy is online at once: nobody reviews it (décidé par le propriétaire le 05/12/2026). The
+ * rules are said before sending; the API decides which book the copy joins. A send in flight
+ * disables both buttons (a double tap is one copy). Then the form starts again for the next book.
  */
 export function ListingForm({ shopName, photosAvailable = true }: { shopName: string; photosAvailable?: boolean }) {
   const t = useTranslations("listingForm");
-  const tProposal = useTranslations("editionProposal");
   const router = useRouter();
   const id = useId();
-  const [edition, setEdition] = useState<SellerEdition | null>(null);
+  const book = useBookState(EMPTY_BOOK, null);
   const [values, setValues] = useState<CopyValues>(EMPTY_COPY);
   const [errors, setErrors] = useState<CopyErrors>({});
   const [formError, setFormError] = useState<FormError | null>(null);
-  const [proposal, setProposal] = useState<Proposal | null>(null);
-  const [proposalError, setProposalError] = useState<ProposalFormError | null>(null);
-  const [isbnFound, setIsbnFound] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [pending, setPending] = useState<"publish" | "draft" | null>(null);
   const [round, setRound] = useState(0);
@@ -83,6 +120,7 @@ export function ListingForm({ shopName, photosAvailable = true }: { shopName: st
     setPhotos(next);
     setErrors(({ photos: _photos, ...rest }) => rest);
   }, []);
+  const notApproved = useCallback(() => setFormError("notApproved"), []);
 
   const change = (patch: Partial<CopyValues>) => {
     setValues((current) => ({ ...current, ...patch }));
@@ -90,112 +128,36 @@ export function ListingForm({ shopName, photosAvailable = true }: { shopName: st
     setErrors((current) => {
       const next = { ...current };
       for (const field of Object.keys(patch)) delete next[field as keyof CopyErrors];
-      if ("condition" in patch) delete next.description;
       return next;
     });
   };
-  const pick = (picked: SellerEdition | null) => {
-    setEdition(picked);
-    setIsbnFound(false);
-    setErrors(({ edition: _edition, ...rest }) => rest);
-    if (formError === "editionGone") setFormError(null);
-  };
-  const notApproved = useCallback(() => setFormError("notApproved"), []);
-  const propose = (work: SellerEdition | null) => {
-    setProposal({ work, values: EMPTY_PROPOSAL, errors: {}, similar: null, publish: true });
-    setEdition(null);
-    setIsbnFound(false);
-    setProposalError(null);
-    setErrors(({ edition: _edition, ...rest }) => rest);
-  };
-  const changeProposal = (patch: Partial<ProposalValues>) =>
-    setProposal((current) => {
-      if (!current) return current;
-      const errors = { ...current.errors };
-      for (const field of Object.keys(patch)) delete errors[field as keyof ProposalErrors];
-      // The suggestions answered the title and author sent: another one asks the API again.
-      const renamed = ("title" in patch && patch.title !== current.values.title) || ("author" in patch && patch.author !== current.values.author);
-      return { ...current, values: { ...current.values, ...patch }, errors, similar: renamed ? null : current.similar };
-    });
-  const pickSimilar = (picked: SellerEdition) => {
-    setProposal(null);
-    pick(picked);
-  };
 
   const startAgain = () => {
-    setEdition(null);
-    setProposal(null);
-    setIsbnFound(false);
+    book.clear();
     setValues(EMPTY_COPY);
     setErrors({});
     setRound((n) => n + 1);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  /** Story 04-04: the proposal and the copy in one request. `notADuplicate`: « Ce n'est pas celui-ci ». */
-  async function sendProposal(open: Proposal, publish: boolean, notADuplicate: boolean) {
-    const photoError = checkPhotos(publish, values.condition, photos, photosAvailable);
-    const copyErrors: CopyErrors = { ...checkCopy("proposal", values), ...(photoError && { photos: photoError }) };
-    const found = checkProposal(open.values, !open.work);
-    if (Object.keys(copyErrors).length || Object.keys(found).length) {
-      setErrors(copyErrors);
-      setProposal({ ...open, errors: found });
-      setAttempt((n) => n + 1);
-      return;
-    }
-    setPending(publish ? "publish" : "draft");
-    const outcome = await proposeEdition(open.values, open.work, values, publish, notADuplicate, fetch, photos.ids);
-    setPending(null);
-    if (outcome.ok) {
-      const { result } = outcome;
-      const title = result.edition?.title ?? "";
-      if (result.outcome === "ISBN_UNDER_REVIEW") toast.success(publish ? tProposal("toasts.underReview") : tProposal("toasts.underReviewDraft"));
-      else toast.success(publish ? tProposal("toasts.waiting", { title }) : tProposal("toasts.drafted", { title }));
-      startAgain();
-      return;
-    }
-    if ("similar" in outcome) {
-      setProposal({ ...open, similar: outcome.similar, publish });
-      return;
-    }
-    if ("isbnExists" in outcome) {
-      setProposal(null);
-      setEdition(outcome.isbnExists);
-      setIsbnFound(true);
-      return;
-    }
-    if (outcome.signedOut) {
-      router.refresh();
-      return;
-    }
-    setAttempt((n) => n + 1);
-    if (outcome.fields) setProposal({ ...open, errors: outcome.fields });
-    if (outcome.copyFields) setErrors(outcome.copyFields);
-    if (outcome.form === "workGone" || outcome.form === "proposalLimit") setProposalError(outcome.form);
-    else if (outcome.form) setFormError(outcome.form);
-    if (outcome.form === "workGone") setProposal({ ...open, work: null });
-  }
-
   async function send(publish: boolean) {
     if (pending) return;
     setFormError(null);
-    setProposalError(null);
-    if (proposal) return sendProposal(proposal, publish, false);
-    const photoError = checkPhotos(publish, values.condition, photos, photosAvailable);
-    const found: CopyErrors = { ...checkCopy(edition?.id ?? null, values), ...(photoError && { photos: photoError }) };
-    if (!edition || Object.keys(found).length) {
+    const photoError = checkPhotos(publish, photos, photosAvailable);
+    const found: CopyErrors = { ...checkCopy(values), ...(photoError && { photos: photoError }) };
+    const bookFound = checkBook(book.values);
+    if (Object.keys(found).length || Object.keys(bookFound).length) {
       setErrors(found);
+      book.setErrors(bookFound);
       setAttempt((n) => n + 1);
       return;
     }
     setPending(publish ? "publish" : "draft");
-    const outcome = await createListing(edition.id, values, publish, fetch, photos.ids);
+    const outcome = await createListing({ values: book.values, fromEditionId: book.fromEditionId }, values, publish, fetch, photos.ids);
     setPending(null);
     if (outcome.ok) {
       const { listing } = outcome;
-      // A reference the shop proposed, not checked yet: no page to open (story 04-04).
-      if (listing.waitingReview) toast.success(tProposal("toasts.waiting", { title: listing.book.title }));
-      else if (listing.status === "PUBLISHED")
+      if (listing.status === "PUBLISHED")
         toast.success(t("toasts.published", { title: listing.book.title }), {
           action: { label: t("toasts.view"), onClick: () => router.push(listingHref(listing.book.slug, listing.id)) },
         });
@@ -208,8 +170,9 @@ export function ListingForm({ shopName, photosAvailable = true }: { shopName: st
       return;
     }
     setErrors(outcome.fields);
+    book.setErrors(outcome.book ?? {});
+    book.setIsbnOther(outcome.isbnOther ?? null);
     setAttempt((n) => n + 1);
-    if (outcome.form === "editionGone") setEdition(null);
     setFormError(outcome.form ?? null);
   }
 
@@ -231,39 +194,22 @@ export function ListingForm({ shopName, photosAvailable = true }: { shopName: st
       </header>
       <div className="grid grid-cols-1 items-start gap-7 wide:grid-cols-[minmax(0,1.45fr)_minmax(0,0.95fr)] wide:gap-12">
         <form noValidate onSubmit={onSubmit} aria-describedby={formError ? `${id}-form-error` : undefined}>
-          <Section number="01" title={t("edition.title")}>
-            {proposal ? (
-              <EditionProposal
-                id={`${id}-proposal`}
-                work={proposal.work}
-                values={proposal.values}
-                errors={proposal.errors}
-                attempt={attempt}
-                onChange={changeProposal}
-                similar={proposal.similar}
-                onPick={pickSimilar}
-                onNotIt={() => void sendProposal(proposal, proposal.publish, true)}
-                onBack={() => setProposal(null)}
-                busy={pending !== null}
-              />
-            ) : (
-              <EditionPicker
-                key={`edition-${round}`}
-                id={`${id}-edition`}
-                selected={edition}
-                onSelect={pick}
-                error={errors.edition ? t(`errors.${errors.edition}`) : undefined}
-                attempt={attempt}
-                onNotApproved={notApproved}
-                onPropose={propose}
-              />
-            )}
-            {isbnFound ? (
-              <output className="mt-3 block text-[13.5px] text-ink-2">{tProposal("isbnExists")}</output>
-            ) : null}
+          <Section number="01" title={t("book.title")} aside={isEmptyBook(book.values) ? null : <ClearBook onClear={book.clear} />}>
+            <BookFields
+              key={`book-${round}`}
+              id={`${id}-book`}
+              values={book.values}
+              errors={book.errors}
+              attempt={attempt}
+              filled={book.filled}
+              isbnOther={book.isbnOther}
+              onChange={book.change}
+              onPick={book.pick}
+              onNotApproved={notApproved}
+            />
           </Section>
           <Section number="02" title={t("copy.title")}>
-            <CopyFields id={`${id}-copy`} values={values} errors={errors} attempt={attempt} onChange={change} editionId={proposal ? null : (edition?.id ?? null)} />
+            <CopyFields id={`${id}-copy`} values={values} errors={errors} attempt={attempt} onChange={change} editionId={book.fromEditionId} />
           </Section>
           <Section number="03" title={t("photos")}>
             <ListingPhotos
@@ -282,11 +228,6 @@ export function ListingForm({ shopName, photosAvailable = true }: { shopName: st
           >
             <p className="mt-3 max-w-[560px] text-[14.5px] text-ink-2">{t("delivery.description")}</p>
           </Section>
-          {proposalError ? (
-            <p key={`proposal-${attempt}`} role="alert" className="mb-4 text-[14px] text-danger">
-              {tProposal(`formErrors.${proposalError}`)}
-            </p>
-          ) : null}
           {formError ? (
             <p key={attempt} id={`${id}-form-error`} role="alert" className="mb-4 text-[14px] text-danger">
               {t(`formErrors.${formError}`)}
@@ -315,7 +256,7 @@ export function ListingForm({ shopName, photosAvailable = true }: { shopName: st
         </form>
         <aside aria-label={t("preview.title")} className="wide:sticky wide:top-28">
           <ListingPreview
-            edition={proposal ? proposedPreview(proposal) : edition}
+            edition={previewOf(book.values)}
             condition={values.condition}
             priceXaf={readPrice(values.price)}
             shopName={shopName}

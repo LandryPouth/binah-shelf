@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-06T16:48:42.285Z",
+  "story": "epics/epic-04-catalogue/story-04-07-sell-in-one-form",
+  "ok": false,
+  "verdict": "fail",
+  "round": 1,
+  "dimensions": {
+    "architecture": "skipped",
+    "tests": "skipped",
+    "security": "skipped",
+    "quality": "skipped",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 1,
+    "p2": 5,
+    "p3": 6
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-06T16:48:40.765Z",
+    "git": {
+      "commit": "ccdb9179cfe60c4c1c094af71dc79cdf5d75c8af",
+      "shortCommit": "ccdb917",
+      "branch": "story-04-07-sell-in-one-form",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "90236f803446fb76c0f68aa9a923e251d83b4dba"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}
