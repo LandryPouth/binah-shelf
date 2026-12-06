@@ -6,12 +6,12 @@ import { Button } from "@binah/ui/components/button";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { eyebrowClass } from "@/components/home/section-head";
 import { StoreCover } from "@/components/stores/storefront";
 import { initialsOf } from "@/lib/initials";
-import { changedFields, changesOf, publishStorefront, type StorefrontValues, valuesOf } from "@/lib/seller-store";
+import { changedFields, changesOf, publishStorefront, rebaseValues, type StorefrontValues, valuesOf } from "@/lib/seller-store";
 import { routes } from "@/lib/navigation";
 import { type Block, BLOCK_FIELDS, BlockEditor, type BlockEditorHandle, Editable } from "./block-editor";
 import { useLeaveGuard } from "./use-leave-guard";
@@ -41,6 +41,13 @@ export function StorefrontEditor({ store, greeting, cityNames }: { store: Seller
   const applied = useRef<StorefrontValues | null>(null);
   /** The shop as it is live: the page's, then each publish's answer. */
   const [live, setLive] = useState<SellerStore>(store);
+  /** The page's shop last seen: a newer one (router.refresh, another tab's publish) resyncs `live` (review 1, P3-4). */
+  const [seen, setSeen] = useState<SellerStore>(store);
+  if (store !== seen) {
+    setSeen(store);
+    setLive(store);
+    setValues((current) => rebaseValues(current, valuesOf(live), store));
+  }
   const [publishing, setPublishing] = useState(false);
   const [leaving, setLeaving] = useState<string | null>(null);
   const changed = changedFields(live, values);
@@ -50,6 +57,11 @@ export function StorefrontEditor({ store, greeting, cityNames }: { store: Seller
   const page = `${routes.stores}/${encodeURIComponent(store.slug)}`;
 
   useLeaveGuard(unsent.length > 0 && !publishing, setLeaving);
+  /** Read by the toast's « Voir ma page », clicked later: it goes through the leave prompt too (review 1, P3-7). */
+  const unsentNow = useRef(0);
+  useEffect(() => {
+    unsentNow.current = unsent.length;
+  });
 
   function closeEditor() {
     setEditing(null);
@@ -65,12 +77,20 @@ export function StorefrontEditor({ store, greeting, cityNames }: { store: Seller
   async function publish(next: StorefrontValues = values, then: string | null = null) {
     if (publishing) return;
     setPublishing(true);
-    const outcome = await publishStorefront(changesOf(live, next));
-    setPublishing(false);
+    let outcome: Awaited<ReturnType<typeof publishStorefront>>;
+    try {
+      outcome = await publishStorefront(changesOf(live, next));
+    } finally {
+      setPublishing(false);
+    }
     if (outcome.ok) {
-      setLive(outcome.store);
-      setValues(valuesOf(outcome.store));
-      toast.success(t("publish.done"), { action: { label: t("viewPage"), onClick: () => go(page) } });
+      const store = outcome.store;
+      setLive(store);
+      // Edits made while it was sent are kept (review 1, P2-1).
+      setValues((current) => rebaseValues(current, next, store));
+      toast.success(t("publish.done"), {
+        action: { label: t("viewPage"), onClick: () => (unsentNow.current > 0 ? setLeaving(page) : go(page)) },
+      });
       router.refresh();
       if (then) go(then);
       return;
@@ -79,7 +99,11 @@ export function StorefrontEditor({ store, greeting, cityNames }: { store: Seller
       // The shop is no longer the seller's: the page says where it stands.
       toast.info(t("publish.errors.noStore"));
       router.refresh();
-    } else toast.error(t(`publish.errors.${outcome.error}`));
+      return;
+    }
+    toast.error(t(`publish.errors.${outcome.error}`));
+    // « Rien n'a changé »: the live shop moved meanwhile (another tab); the page brings it back (P3-4).
+    if (outcome.error === "noChange") router.refresh();
   }
 
   const editable = (block: Block, children: React.ReactNode, className?: string) => (

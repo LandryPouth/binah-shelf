@@ -74,6 +74,18 @@ export function changedFields(live: StoreProfile, values: StorefrontValues): Sto
   return STORE_CHANGE_RULES.fields.filter((field) => kept(field, before) !== kept(field, values));
 }
 
+/**
+ * `current` moved onto a new live shop (review 1 of 04-11, P2-1 and P3-4): a field the seller
+ * changed since `base` keeps their value, any other takes `server`'s. After a publish, `base` is
+ * what was sent; when the page brings a newer shop, it is the shop the edits started from.
+ */
+export function rebaseValues(current: StorefrontValues, base: StorefrontValues, server: StoreProfile): StorefrontValues {
+  const fresh = valuesOf(server);
+  const out = { ...fresh };
+  for (const field of STORE_CHANGE_RULES.fields) if (kept(field, current) !== kept(field, base)) (out as Record<string, unknown>)[field] = current[field];
+  return out;
+}
+
 /** What a publish holds: only the changed fields, as the API keeps them. */
 export function changesOf(live: StoreProfile, values: StorefrontValues): StoreChanges {
   const changes: Record<string, unknown> = {};
@@ -117,7 +129,14 @@ export async function publishStorefront(
   } catch {
     return { ok: false, error: "failed" };
   }
-  if (res.ok) return { ok: true, store: (await res.json()) as SellerStore };
+  // A 2xx that is not the shop (a proxy's page, a cut answer): failed, never a throw.
+  if (res.ok) {
+    try {
+      return { ok: true, store: (await res.json()) as SellerStore };
+    } catch {
+      return { ok: false, error: "failed" };
+    }
+  }
   if (res.status === 401) return { ok: false, error: "signedOut" };
   const code = ((await res.json().catch(() => ({}))) as ApiErrorBody).error?.code;
   switch (code) {

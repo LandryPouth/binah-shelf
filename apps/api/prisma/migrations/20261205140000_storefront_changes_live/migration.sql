@@ -4,16 +4,16 @@
 -- file in one transaction.
 
 -- 1. Every pending request is journaled, then applied: the shop asked for it, its values passed
---    03-03's rules when sent, and the Store CHECKs hold them again. The owner is the actor; `after`
---    says it was applied by this migration. Refused and cancelled requests changed nothing and are
+--    03-03's rules when sent, and the Store CHECKs hold them again. The owner is the actor (the
+--    system, SYSTEM_ACTOR_ID, for a shop with no owner); `after` says it was applied by this migration. Refused and cancelled requests changed nothing and are
 --    dropped; approved ones are already in the journal.
 INSERT INTO "AuditEntry" ("id", "actorId", "action", "subjectType", "subjectId", "reason", "before", "after")
-SELECT gen_random_uuid(), s."ownerId", 'SHOP_PROFILE_CHANGED', 'Store', s."id", r."reason",
+SELECT gen_random_uuid(), COALESCE(s."ownerId", '00000000-0000-0000-0000-000000000000'::uuid), 'SHOP_PROFILE_CHANGED', 'Store', s."id", r."reason",
        (SELECT jsonb_object_agg(field, to_jsonb(s) -> field) FROM jsonb_object_keys(r."proposed") AS field),
        r."proposed" || jsonb_build_object('appliedBy', 'migration', 'requestId', r."id")
 FROM "StoreChangeRequest" r
 JOIN "Store" s ON s."id" = r."storeId"
-WHERE r."status" = 'PENDING' AND s."ownerId" IS NOT NULL;
+WHERE r."status" = 'PENDING';
 
 UPDATE "Store" s SET
   "name"         = CASE WHEN r."proposed" ? 'name'         THEN r."proposed" ->> 'name'         ELSE s."name" END,

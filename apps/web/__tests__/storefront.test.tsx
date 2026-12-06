@@ -1,6 +1,6 @@
 import { setViewport } from "@binah/ui/test/viewport";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { createFormatter, createTranslator } from "next-intl";
+import { createFormatter, createTranslator, NextIntlClientProvider } from "next-intl";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import messages from "../messages/fr.json";
@@ -25,7 +25,8 @@ const client = { GET: async () => ({ data: answer.data, response: new Response(n
 vi.mock("@/lib/api", () => ({ visitorApi: async () => client, api: client }));
 
 const { default: SellerPage } = await import("@/app/(seller)/seller/page");
-const { changesOf, checkValues, valuesOf } = await import("@/lib/seller-store");
+const { changesOf, checkValues, publishStorefront, rebaseValues, valuesOf } = await import("@/lib/seller-store");
+const { StorefrontEditor } = await import("@/components/storefront/storefront-editor");
 
 const NOW = new Date("2026-11-27T09:00:00.000Z");
 
@@ -195,6 +196,67 @@ describe("/seller « Ma vitrine » (stories 03-07, 04-11)", () => {
     expect(router.push).not.toHaveBeenCalled();
   });
 
+  it("edits made while a publish is in flight are kept (review 1, P2-1)", async () => {
+    let answer!: (response: Response) => void;
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(() => new Promise<Response>((resolve) => (answer = resolve)));
+    await page();
+    await editField("Changer le nom", "Nom de la boutique", "Page 237 bis");
+    fireEvent.click(screen.getByRole("button", { name: "Publier les changements · 1" }));
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(1));
+    // While the publish waits, the seller changes the hours.
+    await editField("Changer les horaires", "Horaires", "Tous les jours");
+    answer(Response.json({ ...STORE, name: "Page 237 bis" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    expect(screen.getByRole("heading", { level: 2, name: "Page 237 bis" })).toBeInTheDocument();
+    expect(screen.getByText("Tous les jours")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Publier les changements · 1" })).toBeEnabled();
+  });
+
+  it("a 2xx answer that is not JSON fails cleanly: the button and the leave guard work again (review 1, P3-3)", async () => {
+    api(() => new Response("<html>proxy</html>", { status: 200, headers: { "content-type": "text/html" } }));
+    await page();
+    await editField("Changer les horaires", "Horaires", "Tous les jours");
+    fireEvent.click(screen.getByRole("button", { name: "Publier les changements · 1" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(messages.storefront.publish.errors.failed));
+    expect(screen.getByRole("button", { name: "Publier les changements · 1" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("link", { name: "Voir ma page" }));
+    expect(await screen.findByRole("alertdialog", { name: "Un changement n’est pas publié" })).toBeInTheDocument();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it("the toast's « Voir ma page » goes through the leave prompt when new edits are unpublished (review 1, P3-7)", async () => {
+    api();
+    await page();
+    await editField("Changer les horaires", "Horaires", "Tous les jours");
+    fireEvent.click(screen.getByRole("button", { name: "Publier les changements · 1" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    const [, options] = toast.success.mock.calls[0]! as [string, { action: { onClick: () => void } }];
+    await editField("Changer le nom", "Nom de la boutique", "Page 237 bis");
+    options.action.onClick();
+    expect(await screen.findByRole("alertdialog", { name: "Un changement n’est pas publié" })).toBeInTheDocument();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it("a new live shop from the page resyncs the storefront, keeping the seller's own edits; « rien n’a changé » reloads it (review 1, P3-4)", async () => {
+    const cityNames = { YAOUNDE: "Yaoundé", DOUALA: "Douala" };
+    const { rerender } = renderWithIntl(<StorefrontEditor store={STORE as never} greeting="Bonjour" cityNames={cityNames} />);
+    await editField("Changer le nom", "Nom de la boutique", "Page 237 bis");
+    // Another tab published new hours: the page sends the new live shop.
+    rerender(
+      <NextIntlClientProvider locale="fr" messages={messages}>
+        <StorefrontEditor store={{ ...STORE, hours: "Tous les jours" } as never} greeting="Bonjour" cityNames={cityNames} />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getByText("Tous les jours")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Page 237 bis" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Publier les changements · 1" })).toBeEnabled();
+
+    api(() => Response.json({ error: { code: "NO_CHANGE" } }, { status: 400 }));
+    fireEvent.click(screen.getByRole("button", { name: "Publier les changements · 1" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(router.refresh).toHaveBeenCalled();
+  });
+
   it("seller without a shop: the full-height state leads to « Ouvrir ma boutique »", async () => {
     answer = { status: 404 };
     await page();
@@ -217,6 +279,18 @@ describe("the storefront's changes", () => {
   it("hold only what differs, tidied; clearing what is empty is no change", () => {
     const values = { ...valuesOf(live), name: "  Page   237 ", about: "", specialities: ["JEUNESSE", "LITTERATURE_AFRICAINE"] as never, hours: " 9 h – 19 h " };
     expect(changesOf(live, values)).toEqual({ hours: "9 h – 19 h" });
+  });
+
+  it("rebase: a field changed since the base is kept, the others take the server's value", () => {
+    const base = valuesOf(live);
+    const current = { ...base, name: "Page 237 bis" };
+    const server = { ...live, hours: "Tous les jours", name: "Page 237" } as Parameters<typeof valuesOf>[0];
+    expect(rebaseValues(current, base, server)).toEqual({ ...base, name: "Page 237 bis", hours: "Tous les jours" });
+  });
+
+  it("a publish whose 2xx body is not JSON is « failed », never a throw", async () => {
+    const send = (async () => new Response("not json", { status: 200 })) as typeof fetch;
+    expect(await publishStorefront({ hours: "x" }, send)).toEqual({ ok: false, error: "failed" });
   });
 
   it("check « À propos » and « Horaires » by the shared rules", () => {

@@ -1079,7 +1079,6 @@
       "submitted": "Envoyée le {date}",
       "draft": "Pas encore envoyée",
       "own": "Votre propre demande : un autre admin doit la traiter.",
-      "invalid": "Ces valeurs ne respectent plus les règles de la vitrine : refusez la demande en expliquant pourquoi.",
       "ownerDeleted": "Le compte qui a demandé cette boutique a été supprimé : seul un refus est possible.",
       "applicant": "Le demandeur",
       "email": "Email",

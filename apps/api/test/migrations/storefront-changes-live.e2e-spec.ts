@@ -35,11 +35,16 @@ function scratchUrl(): { url: string; admin: string; name: string } {
 const ADMIN = '00000000-0000-4000-8000-000000000030';
 const OWNER_PENDING = '00000000-0000-4000-8000-000000000031';
 const OWNER_DECIDED = '00000000-0000-4000-8000-000000000032';
-/** A shop with a pending request holding every field (text, enum, enum array, cleared texts). */
+/** A shop with a pending request holding every field (text, enum, enum array). */
 const SHOP_PENDING = '00000000-0000-4000-8000-000000000001';
 /** A shop with only refused and cancelled requests (and an approved one, already applied). */
 const SHOP_DECIDED = '00000000-0000-4000-8000-000000000002';
 const REQUEST_PENDING = '00000000-0000-4000-8000-000000000041';
+/** A seed shop (no owner) whose pending request only clears « À propos » and the hours. */
+const SHOP_CLEARED = '00000000-0000-4000-8000-000000000003';
+const REQUEST_CLEARED = '00000000-0000-4000-8000-000000000042';
+/** The journal's actor when no account acted (`SYSTEM_ACTOR_ID`). */
+const SYSTEM_ACTOR = '00000000-0000-0000-0000-000000000000';
 
 const EVERY_FIELD = {
   name: 'Page 237 neuve',
@@ -90,12 +95,15 @@ describe(`migration ${MIGRATION}`, () => {
          'Librairie de quartier.', 'Rue 1.839', '{LITTERATURE_AFRICAINE}', 'SHOP_WITH_PREMISES', NULL, NULL, now()),
         ('${SHOP_DECIDED}', 'mama-rose', 'Stand Mama Rose', 'Marché central', 'YAOUNDE', '${OWNER_DECIDED}', 'APPROVED', now(), '${ADMIN}',
          'Bouquiniste de marché.', 'Allée 4', '{SCOLAIRE}', 'MARKET_STAND', 'Depuis 1998.', '7 h – 18 h', now());
+      INSERT INTO "Store" ("id", "slug", "name", "district", "city", "about", "hours", "updatedAt") VALUES
+        ('${SHOP_CLEARED}', 'feuillets', 'Feuillets', 'Akwa', 'DOUALA', 'Une librairie du port.', '8 h – 18 h', now());
       INSERT INTO "StoreChangeRequest" ("id", "storeId", "proposed", "reason", "status", "createdAt", "reviewedAt", "reviewedById", "reviewNote") VALUES
         ('${REQUEST_PENDING}', '${SHOP_PENDING}', '${JSON.stringify(EVERY_FIELD).replace(/'/g, "''")}', 'Nous avons déménagé', 'PENDING', now(), NULL, NULL, NULL),
         (gen_random_uuid(), '${SHOP_DECIDED}', '{"name": "Rose et fils"}', 'Nouveau nom de famille', 'REFUSED', now(), now(), '${ADMIN}', 'Ressemble à une autre boutique.'),
         (gen_random_uuid(), '${SHOP_DECIDED}', '{"hours": "Tous les jours"}', 'Ouvert le dimanche', 'CANCELLED', now(), NULL, NULL, NULL),
-        (gen_random_uuid(), '${SHOP_DECIDED}', '{"tagline": "Bouquiniste de marché."}', 'Une phrase plus claire', 'APPROVED', now(), now(), '${ADMIN}', NULL);
-      -- A pending request that only clears « À propos » and the hours of a shop that has them.
+        (gen_random_uuid(), '${SHOP_DECIDED}', '{"tagline": "Bouquiniste de marché."}', 'Une phrase plus claire', 'APPROVED', now(), now(), '${ADMIN}', NULL),
+        ('${REQUEST_CLEARED}', '${SHOP_CLEARED}', '{"about": null, "hours": null}', 'Nous fermons la page', 'PENDING', now(), NULL, NULL, NULL);
+      -- The pending shop has old texts, so the journal's « before » holds what the request replaced.
       UPDATE "Store" SET "about" = 'Ancien texte.', "hours" = '8 h – 17 h' WHERE "id" = '${SHOP_PENDING}';
     `);
   });
@@ -114,11 +122,11 @@ describe(`migration ${MIGRATION}`, () => {
     // Only refused, cancelled and approved requests: the shop is untouched.
     expect(await shop(SHOP_DECIDED)).toEqual(decidedBefore);
 
-    // One journal line, for the pending request only: the owner as actor, before/after, the seller's reason.
+    // One journal line per pending request: the owner as actor, before/after, the seller's reason.
     const lines = await db.query(
       `SELECT "actorId", "action", "subjectType", "subjectId", "reason", "before", "after" FROM "AuditEntry" ORDER BY "subjectId"`,
     );
-    expect(lines.rows).toEqual([
+    expect(lines.rows.filter((line) => line.subjectId !== SHOP_CLEARED)).toEqual([
       {
         actorId: OWNER_PENDING,
         action: 'SHOP_PROFILE_CHANGED',
@@ -137,6 +145,20 @@ describe(`migration ${MIGRATION}`, () => {
           activityType: 'SHOP_WITH_PREMISES',
         },
         after: { ...EVERY_FIELD, appliedBy: 'migration', requestId: REQUEST_PENDING },
+      },
+    ]);
+
+    // Cleared texts: both columns NULL; the shop has no owner, so the journal names the system as actor.
+    expect(await shop(SHOP_CLEARED)).toMatchObject({ slug: 'feuillets', name: 'Feuillets', about: null, hours: null });
+    expect(lines.rows.filter((line) => line.subjectId === SHOP_CLEARED)).toEqual([
+      {
+        actorId: SYSTEM_ACTOR,
+        action: 'SHOP_PROFILE_CHANGED',
+        subjectType: 'Store',
+        subjectId: SHOP_CLEARED,
+        reason: 'Nous fermons la page',
+        before: { about: 'Une librairie du port.', hours: '8 h – 18 h' },
+        after: { about: null, hours: null, appliedBy: 'migration', requestId: REQUEST_CLEARED },
       },
     ]);
 
