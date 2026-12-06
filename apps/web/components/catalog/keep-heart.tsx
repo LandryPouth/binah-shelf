@@ -68,10 +68,13 @@ export function KeepHeart({
   listingId,
   initialKept,
   userId,
+  label,
   className,
 }: {
   listingId: string;
   initialKept: boolean;
+  /** Its name when a page has several (story 04-09: « Garder l’exemplaire de Feuillets, Bon état, 3 800 F »); « Garder sur mon étagère » by default. */
+  label?: string;
   /** The session user, as the server read it for this page; `null` signed out. */
   userId: string | null;
   className?: string;
@@ -112,7 +115,7 @@ export function KeepHeart({
     <HeartButton
       filled={kept}
       pressed={kept}
-      label={t("keep")}
+      label={label ?? t("keep")}
       onClick={toggle}
       className={cn("relative", className)}
     />

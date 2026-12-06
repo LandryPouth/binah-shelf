@@ -159,7 +159,7 @@ describe('a seller lists a copy: /v1/seller/listings, /v1/seller/editions (story
       expect.objectContaining({ listingId: res.body.id, priceXaf: 2500, condition: 'GOOD', store: expect.objectContaining({ slug: me.store.slug }) }),
     ]);
     const page = await http().get(`/v1/books/${book.slug}`).expect(200);
-    expect(page.body.listing).toMatchObject({ id: res.body.id, store: { slug: me.store.slug } });
+    expect(page.body.offers).toMatchObject([{ listingId: res.body.id, store: { slug: me.store.slug } }]);
     // The seller's reference stays theirs (DTO allowlist): in no reader answer.
     for (const body of [found.body, page.body]) expect(JSON.stringify(body)).not.toMatch(/RAYON-B3|sellerRef/);
   });
@@ -174,7 +174,7 @@ describe('a seller lists a copy: /v1/seller/listings, /v1/seller/editions (story
 
     // Search, book page, home, shop counts, shelf: none shows it.
     expect((await http().get('/v1/search').query({ q: 'zephyrine brouillon' }).expect(200)).body.items).toEqual([]);
-    expect((await http().get('/v1/books/' + book.slug).expect(200)).body.listing).toBeNull();
+    expect((await http().get('/v1/books/' + book.slug).expect(200)).body.offers).toEqual([]);
     const home = await app.get(HomeService).home();
     expect(JSON.stringify(home)).not.toContain(res.body.id);
     const shop = await http().get(`/v1/stores/${me.store.slug}`).expect(200);
@@ -188,7 +188,7 @@ describe('a seller lists a copy: /v1/seller/listings, /v1/seller/editions (story
     // A withdrawn copy (story 04-06) is no more public, in stock or not.
     await prisma.listing.update({ where: { id: res.body.id }, data: { status: 'WITHDRAWN', publishedAt: new Date() } });
     expect((await http().get('/v1/search').query({ q: 'zephyrine brouillon' }).expect(200)).body.items).toEqual([]);
-    expect((await http().get('/v1/books/' + book.slug).expect(200)).body.listing).toBeNull();
+    expect((await http().get('/v1/books/' + book.slug).expect(200)).body.offers).toEqual([]);
     // Published again: public again, the same copy.
     await prisma.listing.update({ where: { id: res.body.id }, data: { status: 'PUBLISHED' } });
     expect((await http().get('/v1/search').query({ q: 'zephyrine brouillon' }).expect(200)).body.items).toHaveLength(1);
@@ -438,7 +438,7 @@ describe('a seller lists a copy: /v1/seller/listings, /v1/seller/editions (story
       expect(res.body).toMatchObject({ status: 'PUBLISHED', waitingReview: false, quantity: 1, book: { slug: book.slug, title } });
       expect(await listingsOf(me.store.id)).toEqual([expect.objectContaining({ editionId: book.editionId, bookId: book.id })]);
       expect((await http().get('/v1/search').query({ q: title }).expect(200)).body.items.map((i: { listingId: string }) => i.listingId)).toEqual([res.body.id]);
-      expect((await http().get(`/v1/books/${book.slug}`).expect(200)).body.listing.id).toBe(res.body.id);
+      expect((await http().get(`/v1/books/${book.slug}`).expect(200)).body.offers.map((o: { listingId: string }) => o.listingId)).toEqual([res.body.id]);
       const mine = (await http().get('/v1/seller/listings').set('Cookie', me.cookie).expect(200)).body.items;
       expect(mine).toEqual([expect.objectContaining({ id: res.body.id, state: 'ONLINE' })]);
       // Nothing new in the catalogue.
@@ -461,7 +461,7 @@ describe('a seller lists a copy: /v1/seller/listings, /v1/seller/editions (story
       expect(works[0]!.slug).toMatch(/^zephyrine-inedite-/);
       const page = (await http().get(`/v1/books/${works[0]!.slug}`).expect(200)).body;
       expect(page).toMatchObject({ title, publisher: null, publishedYear: null, pages: null, language: null, rayon: null, sameRayon: [] });
-      expect(page.listing.id).toBe(res.body.id);
+      expect(page.offers.map((o: { listingId: string }) => o.listingId)).toEqual([res.body.id]);
       expect((await http().get('/v1/search').query({ q: title }).expect(200)).body.items).toHaveLength(1);
       // Never shown: the creating shop.
       expect(JSON.stringify(page)).not.toMatch(/proposedBy/);

@@ -12,7 +12,7 @@ import {
 } from '@nestjs/swagger';
 import { ApiError, ApiErrorDto } from '../common/errors/api-error.js';
 import { CurrentUser, JwtAuthGuard, type SessionUser } from '../identity/public/index.js';
-import { KeptDto, NoFieldsDto, SHELF_MAX, ShelfDto } from './shelf.dto.js';
+import { NoFieldsDto, SHELF_MAX, ShelfDto } from './shelf.dto.js';
 import { ShelfService } from './shelf.service.js';
 
 /** A listing id that is not a UUID: the same answer as an unknown one. */
@@ -40,18 +40,6 @@ export class ShelfController {
   @ApiOkResponse({ type: ShelfDto })
   async list(@CurrentUser() user: SessionUser, @Query() _query: NoFieldsDto): Promise<ShelfDto> {
     return { items: await this.shelf.list(user.id) };
-  }
-
-  /** The first state of a copy's heart, for its page. */
-  @Get(':listingId')
-  @ApiOkResponse({ type: KeptDto })
-  @ApiNotFoundResponse({ type: ApiErrorDto, description: 'LISTING_NOT_FOUND: not a listing id' })
-  async kept(
-    @CurrentUser() user: SessionUser,
-    @Param('listingId', uuid, lowerCase) id: string,
-    @Query() _query: NoFieldsDto,
-  ): Promise<KeptDto> {
-    return { kept: await this.shelf.isKept(user.id, id) };
   }
 
   @Put(':listingId')

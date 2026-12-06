@@ -34,9 +34,9 @@ export const CLIENT_NAMESPACES = {
    */
   onboarding: ["onboarding", "phoneCode", "stores"],
   /**
-   * /admin: the guichet's queue, the application's, the change request's and the book reference's
-   * detail and their decisions, and the specialities', kinds' and conditions' names only, and the
-   * search filters' words for the rayons' names (stories 03-04, 03-07, 04-05; `pickMessages` keeps
+   * /admin: the guichet's queue, the application's and the book reference's detail and their
+   * decisions, and the specialities', kinds' and conditions' names only, and the search filters'
+   * words for the rayons' names (stories 03-04, 04-05; `pickMessages` keeps
    * two levels, so `search.filters` goes whole, public copy); « Corriger la fiche » draws the
    * seller's reference fields, with their labels, errors and the formats' names (review 04-05, P3-11).
    */

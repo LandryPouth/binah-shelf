@@ -3,6 +3,7 @@ import type { components, paths } from './schema.ts';
 
 export type { components, paths } from './schema.ts';
 export type BookPage = components['schemas']['BookPageDto'];
+export type BookOffer = components['schemas']['OfferDto'];
 export type BookCondition = components['schemas']['BookCondition'];
 /** A page of `GET /v1/search`: copies in stock, one item per listing. */
 export type SearchResults = components['schemas']['SearchResultsDto'];
@@ -40,15 +41,12 @@ export type PublicStoreListItem = components['schemas']['PublicStoreListItemDto'
 export type StoreSpeciality = components['schemas']['StoreSpeciality'];
 export type StockCondition = components['schemas']['StockCondition'];
 export type City = components['schemas']['City'];
-/** « Ma vitrine » (story 03-07): the seller's live shop and its latest change request (`/v1/seller/store`). */
+/** « Ma vitrine » (stories 03-07, 04-11): the seller's live shop (`GET`/`PATCH /v1/seller/store`). */
 export type SellerStore = components['schemas']['SellerStoreDto'];
-export type StoreProfile = components['schemas']['StoreProfileDto'];
-export type StoreChangeRequest = components['schemas']['StoreChangeRequestDto'];
-export type ProposedChanges = components['schemas']['ProposedChangesDto'];
-export type StoreChangeField = components['schemas']['StoreChangeField'];
-/** A change request on the guichet (`/v1/admin/store-change-requests`). */
-export type QueuedStoreChange = components['schemas']['QueuedStoreChangeDto'];
-export type StoreChangeDetail = components['schemas']['StoreChangeDetailDto'];
+/** What a reader reads of a shop, as the seller changes it. */
+export type StoreProfile = Omit<SellerStore, 'slug' | 'status'>;
+/** The new values a `PATCH /v1/seller/store` writes at once. */
+export type StoreChanges = components['schemas']['StoreChangesDto'];
 /** The one error shape of the API: `{ error: { code, message, details?, requestId } }`. */
 export type ApiErrorBody = components['schemas']['ApiErrorDto'];
 

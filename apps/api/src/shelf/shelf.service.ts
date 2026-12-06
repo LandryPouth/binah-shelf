@@ -40,15 +40,6 @@ export class ShelfService {
     return this.catalog.copies(rows.map((row) => row.listingId));
   }
 
-  /** Whether the reader keeps `listingId` (an unknown one is simply not kept). */
-  async isKept(userId: string, listingId: string): Promise<boolean> {
-    const row = await this.prisma.shelfItem.findUnique({
-      where: { userId_listingId: { userId, listingId } },
-      select: { userId: true },
-    });
-    return row !== null;
-  }
-
   /**
    * Keeps `listingId` on the reader's shelf. `created`: a new row; `kept`: it was already
    * there (idempotent, even on a full shelf). The count and the insert run under a lock on

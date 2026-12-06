@@ -43,8 +43,7 @@ const IN_STOCK = Prisma.sql`${PUBLISHED} AND l."quantity" > 0`;
 
 /**
  * Rule P3 for a copy already read, the TypeScript twin of `IN_STOCK`'s quantity test: in stock
- * while its quantity is above zero (« En ligne », else « Épuisé » in « Mes livres », 04-06; the
- * book page's copies). The two change together: epic 05 makes it « available = on hand −
+ * while its quantity is above zero (« En ligne », else « Épuisé » in « Mes livres », 04-06). The two change together: epic 05 makes it « available = on hand −
  * reserved » (inventory), here and in `IN_STOCK`, nowhere else.
  */
 export const hasStock = (copy: { quantity: number }): boolean => copy.quantity > 0;
@@ -234,46 +233,47 @@ export function copiesWithStock(copies: CteName): Prisma.Sql {
     JOIN "Store" s ON s."id" = l."storeId"`;
 }
 
-/** What `bookCopies` answers for each copy: `CopyDetails`, plus its edition, stock, price, dates and shop. */
-export type BookCopy = CopyDetails & {
+/** What `bookOffers` answers for each offer: `CopyDetails`, plus its edition, shop, stock, price, description and date. */
+export type BookOffer = CopyDetails & {
   editionId: string;
   storeId: string;
   city: string;
   priceXaf: number;
   quantity: number;
+  description: string | null;
   createdAt: Date;
-  updatedAt: Date;
 };
 
 /**
- * Every copy of the book `bookId` (the work: every edition, story 04-01), in stock or sold out,
- * with what a reader sees of it: the columns of `BookCopy`, `editionId` naming the copy's
- * edition. For the book page (story 06-03), which shows a sold-out copy too and decides from
- * these what it may say of other shops (rule P5, book-page.ts). Only approved shops' copies
- * (story 03-01), and only published ones (story 04-02: a draft or a withdrawn copy is on no page). The value is a bound parameter.
+ * The offers of the book `bookId` (the work: every edition, story 04-01), for its page (story
+ * 04-09, rule P5 rewritten): every public copy in stock (`IN_STOCK`: published, of an approved
+ * reference, quantity above zero) of an approved shop, cheapest first, then the oldest, then by
+ * id (two offers never tie). The columns of `BookOffer`, `description` the shop's own words on
+ * the copy. Not paged: a book has a handful of offers at pilot scale. The value is a bound parameter.
  */
-export function bookCopies(bookId: string): Prisma.Sql {
+export function bookOffers(bookId: string): Prisma.Sql {
   return Prisma.sql`
     SELECT l."id" AS "listingId", l."editionId", l."storeId", l."priceXaf", l."quantity", l."condition", l."photoUrl",
-           l."createdAt", l."updatedAt", ${STORE_COLUMNS}, s."city"::text AS "city"
+           l."description", l."createdAt", ${STORE_COLUMNS}, s."city"::text AS "city"
     FROM "Listing" l
     JOIN "Store" s ON s."id" = l."storeId" AND ${approvedShop()}
-    WHERE l."bookId" = ${bookId}::uuid AND ${PUBLISHED}`;
+    WHERE l."bookId" = ${bookId}::uuid AND ${IN_STOCK}
+    ORDER BY l."priceXaf", l."createdAt", l."id"`;
 }
 
-/** A copy's photo, as `copyPhotos` reads it. */
-export type CopyPhoto = { url: string };
+/** A copy's photo, as `offerPhotos` reads it. */
+export type OfferPhoto = { listingId: string; url: string };
 
 /**
- * The photos of the copy `listingId` in their order (story 04-03), the first its main one
- * (`Listing.photoUrl`). For the book page's « L'exemplaire », once `bookCopies` chose the copy
- * shown (so only a published copy of an approved shop). The value is a bound parameter.
+ * The photos of the copies `listingIds` (story 04-03), each copy's in their order, the first its
+ * main one (`Listing.photoUrl`). For the book page's offers, once `bookOffers` chose them (so
+ * only public copies). The values are bound parameters.
  */
-export function copyPhotos(listingId: string): Prisma.Sql {
+export function offerPhotos(listingIds: string[]): Prisma.Sql {
   return Prisma.sql`
-    SELECT p."url" FROM "ListingPhoto" p
-    WHERE p."listingId" = ${listingId}::uuid
-    ORDER BY p."position"`;
+    SELECT p."listingId", p."url" FROM "ListingPhoto" p
+    WHERE p."listingId" = ANY(${listingIds}::uuid[])
+    ORDER BY p."listingId", p."position"`;
 }
 
 /** What `priceRangeOfOthers` answers: how many distinct shops, and their lowest and highest price (null with none). */

@@ -14,7 +14,7 @@ dans le dossier technique.
 | P2 | La plateforme ne possède **aucun stock** et n'achète rien ; le vendeur est responsable de ses exemplaires, de leur état et de leur préparation. | décisions 4, 10 |
 | P3 | **Le livre et l'offre sont distincts** : une référence (titre, auteur, ISBN, éditeur, édition) partagée ; prix, état, stock, photos, délai et modes de remise appartiennent à l'annonce de la boutique. | §5.1, §7.1 |
 | P4 | Chaque vendeur publie **ses propres photos** ; pour l'occasion, elles montrent l'exemplaire vendu. | décision 2, §5.5 |
-| P5 | La **fiche livre ne montre que la boutique de l'annonce**. Autres boutiques seulement si c'est le dernier exemplaire (« Si celui-ci part, N autres boutiques l'ont ») ou s'il n'y en a plus (achat désactivé, « prévenez-moi », autres boutiques, puis « demander ce livre »). Pas de comparateur ; une carte de livre = un exemplaire d'une boutique. | décision 11, §7.1 |
+| P5 | La **fiche livre liste toutes les offres en stock du livre**, chacune avec sa boutique, ses photos, son état, sa description et son prix, de la moins chère à la plus chère ; une carte de livre = un livre. Même mise en page pour chaque livre ; un exemplaire épuisé ou retiré n'y figure pas. Remplace la règle « seulement la boutique de l'annonce » et l'interdiction du comparateur (story 06-03). | décidé par le propriétaire le 05/12/2026 (stories 04-09, 04-10) ; avant : décision 11, §7.1 |
 | P6 | Pas d'OCR ni de scan au MVP ; le modèle de données le permet plus tard. | décision 3 |
 
 ## Compte

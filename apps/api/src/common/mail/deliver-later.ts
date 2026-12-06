@@ -14,8 +14,8 @@ const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
  * answer: tried twice, `mailRetry.delayMs` apart, then logged once as `failure` with `context`
  * and the provider's code, never the address or the link. A template that throws is logged the
  * same way (`MAIL_UNEXPECTED`). Never throws nor rejects, so nothing is left unhandled; a failed
- * email never undoes the decision. The guichet's shop decisions (03-04), storefront changes
- * (03-07) and book references (04-05) all send through it.
+ * email never undoes the decision. The guichet's shop decisions (03-04) and book references
+ * (04-05) send through it.
  */
 export function deliverLater(mail: MailSender, logger: Logger, compose: () => MailMessage, failure: string, context: Record<string, unknown>): void {
   void (async () => {

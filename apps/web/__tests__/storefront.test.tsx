@@ -1,6 +1,6 @@
 import { setViewport } from "@binah/ui/test/viewport";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { createFormatter, createTranslator } from "next-intl";
+import { createFormatter, createTranslator, NextIntlClientProvider } from "next-intl";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import messages from "../messages/fr.json";
@@ -25,7 +25,8 @@ const client = { GET: async () => ({ data: answer.data, response: new Response(n
 vi.mock("@/lib/api", () => ({ visitorApi: async () => client, api: client }));
 
 const { default: SellerPage } = await import("@/app/(seller)/seller/page");
-const { changesOf, checkValues, valuesOf } = await import("@/lib/seller-store");
+const { changesOf, checkValues, publishStorefront, rebaseValues, valuesOf } = await import("@/lib/seller-store");
+const { StorefrontEditor } = await import("@/components/storefront/storefront-editor");
 
 const NOW = new Date("2026-11-27T09:00:00.000Z");
 
@@ -41,22 +42,17 @@ const STORE = {
   hours: null,
   specialities: ["LITTERATURE_AFRICAINE", "JEUNESSE"],
   activityType: "SHOP_WITH_PREMISES",
-  request: null,
 } as const;
 
-const PENDING = {
-  id: "r-1",
-  status: "PENDING",
-  proposed: { name: "Page 237 bis", hours: "Lun – sam · 9 h – 19 h · dimanche fermé" },
-  reason: "Nous avons déménagé",
-  createdAt: "2026-11-26T15:00:00.000Z",
-  reviewedAt: null,
-  reviewNote: null,
-};
+const HOURS = "Lun – sam · 9 h – 19 h · dimanche fermé";
 
 const page = async () => renderWithIntl(await SellerPage());
 
-function api(reply: (url: string, init?: RequestInit) => Response = () => Response.json({ ...PENDING }, { status: 201 })) {
+/** By default the API answers the shop with the sent changes written (`PATCH /v1/seller/store`). */
+function api(
+  reply: (url: string, init?: RequestInit) => Response = (_url, init) =>
+    Response.json({ ...STORE, ...(JSON.parse(init!.body as string) as { changes: object }).changes }),
+) {
   return vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => reply(input as string, init));
 }
 
@@ -81,7 +77,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("/seller « Ma vitrine » (story 03-07)", () => {
+describe("/seller « Ma vitrine » (stories 03-07, 04-11)", () => {
   it("shows the shop without data-less blocks", async () => {
     await page();
     expect(screen.getByText("Vendredi 27 novembre · bonjour Brice")).toBeInTheDocument();
@@ -94,47 +90,59 @@ describe("/seller « Ma vitrine » (story 03-07)", () => {
     expect(screen.getByText(STORE.tagline)).toBeInTheDocument();
     expect(screen.getByText(STORE.address)).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Infos pratiques" })).toBeInTheDocument();
-    // Nothing changed yet: nothing to send.
-    expect(screen.getByRole("button", { name: "Envoyer pour validation · 0" })).toBeDisabled();
+    // Nothing changed yet: nothing to publish.
+    expect(screen.getByRole("button", { name: "Publier les changements · 0" })).toBeDisabled();
+    // No review of changes any more (story 04-11).
+    expect(screen.queryByText(/validation|Pourquoi ce changement|Annuler la demande|en attente/i)).toBeNull();
     // The board's blocks with no data yet are left out.
     expect(screen.queryByText(/Vos coups de cœur|abonnés|Derniers avis|Livraison|Changer la bannière|colis|Mon argent/)).toBeNull();
     for (const name of ["Changer le nom", "Changer la phrase", "Changer le lieu et le type d’activité", "Changer « À propos »", "Changer l’adresse", "Changer les horaires"])
       expect(screen.getByRole("button", { name })).toBeInTheDocument();
   });
 
-  it("edits in place, counts them, and sends them with « Pourquoi ce changement ? »", async () => {
+  it("edits in place, counts them, and « Publier les changements · 2 » puts them online at once", async () => {
     const fetchSpy = api();
     await page();
     await editField("Changer le nom", "Nom de la boutique", "Page 237 bis");
     expect(screen.getByRole("heading", { level: 2, name: "Page 237 bis" })).toBeInTheDocument();
     // In place on a desktop: no dialog.
-    await editField("Changer les horaires", "Horaires", "  Lun – sam · 9 h – 19 h · dimanche fermé ");
+    await editField("Changer les horaires", "Horaires", `  ${HOURS} `);
     expect(screen.queryByRole("dialog")).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Envoyer pour validation · 2" }));
-    const dialog = within(await screen.findByRole("dialog", { name: "Pourquoi ce changement ?" }));
-    expect(dialog.getByText("Les 2 changements envoyés")).toBeInTheDocument();
-    fireEvent.click(dialog.getByRole("button", { name: "Envoyer pour validation" }));
-    expect(await dialog.findByRole("alert")).toHaveTextContent("Écrivez au moins 10 caractères");
-    expect(fetchSpy).not.toHaveBeenCalled();
-
-    fireEvent.change(dialog.getByLabelText("Pourquoi ce changement ?"), { target: { value: "Nous avons déménagé" } });
-    fireEvent.click(dialog.getByRole("button", { name: "Envoyer pour validation" }));
-    await waitFor(() => expect(router.refresh).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", { name: "Publier les changements · 2" }));
+    // No reason asked: written at once.
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
     const [url, init] = fetchSpy.mock.calls[0]!;
-    expect(url).toBe("/api/v1/seller/store/change-requests");
-    expect(JSON.parse(init!.body as string)).toEqual({
-      changes: { name: "Page 237 bis", hours: "Lun – sam · 9 h – 19 h · dimanche fermé" },
-      reason: "Nous avons déménagé",
-    });
-    expect(toast.success).toHaveBeenCalledWith("Demande envoyée : l’équipe la valide avant la mise en ligne.");
+    expect(url).toBe("/api/v1/seller/store");
+    expect(init!.method).toBe("PATCH");
+    expect(JSON.parse(init!.body as string)).toEqual({ changes: { name: "Page 237 bis", hours: HOURS } });
+    const [message, options] = toast.success.mock.calls[0]! as [string, { action: { label: string; onClick: () => void } }];
+    expect(message).toBe("Vitrine mise à jour");
+    expect(options.action.label).toBe("Voir ma page");
+    options.action.onClick();
+    expect(router.push).toHaveBeenCalledWith("/stores/page-237");
+    expect(router.refresh).toHaveBeenCalled();
+    // Live now: nothing left to publish, the edited values kept.
+    expect(screen.getByRole("button", { name: "Publier les changements · 0" })).toBeDisabled();
+    expect(screen.getByRole("heading", { level: 2, name: "Page 237 bis" })).toBeInTheDocument();
+  });
+
+  it("a refused publish says why and keeps the edits", async () => {
+    api(() => Response.json({ error: { code: "INVALID_SHOP_NAME" } }, { status: 400 }));
+    await page();
+    await editField("Changer le nom", "Nom de la boutique", "Page 237 bis");
+    fireEvent.click(screen.getByRole("button", { name: "Publier les changements · 1" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(messages.storefront.publish.errors.nameInvalid));
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Publier les changements · 1" })).toBeEnabled();
   });
 
   it("a field's rule is said under it, and nothing is applied", async () => {
     await page();
     await editField("Changer la phrase", "En une phrase", "");
     expect(await screen.findByRole("alert")).toHaveTextContent("Présentez la boutique en une phrase.");
-    expect(screen.getByRole("button", { name: "Envoyer pour validation · 0" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Publier les changements · 0" })).toBeDisabled();
   });
 
   it("on a phone the editor is a bottom drawer", async () => {
@@ -145,88 +153,108 @@ describe("/seller « Ma vitrine » (story 03-07)", () => {
     expect(drawer).toHaveAttribute("data-overlay-mode", "drawer");
     fireEvent.change(within(drawer).getByRole("textbox", { name: "Horaires" }), { target: { value: "Tous les jours" } });
     fireEvent.click(within(drawer).getByRole("button", { name: "Appliquer" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Envoyer pour validation · 1" })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Publier les changements · 1" })).toBeEnabled());
   });
 
-  it("leaving with unsent edits: an AlertOverlay asks to send or drop them, or stay", async () => {
+  it("leaving with unpublished edits: an AlertOverlay asks to publish or drop them, or stay", async () => {
     await page();
     await editField("Changer les horaires", "Horaires", "Tous les jours");
     fireEvent.click(screen.getByRole("link", { name: "Voir ma page" }));
-    const alert = await screen.findByRole("alertdialog", { name: "Un changement n’est pas envoyé" });
+    const alert = await screen.findByRole("alertdialog", { name: "Un changement n’est pas publié" });
     expect([...alert.querySelectorAll("[data-slot=overlay-footer] button")].map((b) => b.textContent)).toEqual([
       "Rester sur la vitrine",
       "Abandonner les changements",
-      "Envoyer pour validation",
+      "Publier les changements",
     ]);
     expect(router.push).not.toHaveBeenCalled();
     fireEvent.click(within(alert).getByRole("button", { name: "Abandonner les changements" }));
     expect(router.push).toHaveBeenCalledWith("/stores/page-237");
   });
 
-  it("text typed but not applied is guarded too, and « Envoyer » applies it first", async () => {
+  it("text typed but not applied is guarded too: « Publier » applies it, publishes, then leaves", async () => {
+    const fetchSpy = api();
     await page();
     fireEvent.click(screen.getByRole("button", { name: "Changer les horaires" }));
     fireEvent.change(await screen.findByRole("textbox", { name: "Horaires" }), { target: { value: "Tous les jours" } });
     fireEvent.click(screen.getByRole("link", { name: "Voir ma page" }));
-    const alert = await screen.findByRole("alertdialog", { name: "Un changement n’est pas envoyé" });
-    fireEvent.click(within(alert).getByRole("button", { name: "Envoyer pour validation" }));
-    const dialog = within(await screen.findByRole("dialog", { name: "Pourquoi ce changement ?" }));
-    expect(dialog.getByText("Le changement envoyé")).toBeInTheDocument();
-    expect(dialog.getByText("Tous les jours")).toBeInTheDocument();
-    expect(router.push).not.toHaveBeenCalled();
+    const alert = await screen.findByRole("alertdialog", { name: "Un changement n’est pas publié" });
+    fireEvent.click(within(alert).getByRole("button", { name: "Publier les changements" }));
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/stores/page-237"));
+    expect(JSON.parse(fetchSpy.mock.calls[0]![1]!.body as string)).toEqual({ changes: { hours: "Tous les jours" } });
+    expect(toast.success).toHaveBeenCalled();
   });
 
-  it("sent from the leave prompt but too late (a request already waits): the seller stays", async () => {
-    const fetchSpy = api(() => Response.json({ error: { code: "CHANGE_PENDING" } }, { status: 409 }));
+  it("published from the leave prompt but the shop is gone: the seller stays", async () => {
+    const fetchSpy = api(() => Response.json({ error: { code: "NO_STORE" } }, { status: 404 }));
     await page();
     await editField("Changer les horaires", "Horaires", "Tous les jours");
     fireEvent.click(screen.getByRole("link", { name: "Voir ma page" }));
-    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Envoyer pour validation" }));
-    const dialog = within(await screen.findByRole("dialog", { name: "Pourquoi ce changement ?" }));
-    fireEvent.change(dialog.getByLabelText("Pourquoi ce changement ?"), { target: { value: "Nous avons déménagé" } });
-    fireEvent.click(dialog.getByRole("button", { name: "Envoyer pour validation" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Publier les changements" }));
     await waitFor(() => expect(toast.info).toHaveBeenCalled());
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     expect(router.refresh).toHaveBeenCalled();
     expect(router.push).not.toHaveBeenCalled();
   });
 
-  it("« Vos derniers changements sont en ligne » until the seller starts new ones", async () => {
-    answer = { status: 200, data: { ...STORE, request: { ...PENDING, status: "APPROVED", reviewedAt: NOW.toISOString() } } };
+  it("edits made while a publish is in flight are kept (review 1, P2-1)", async () => {
+    let answer!: (response: Response) => void;
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(() => new Promise<Response>((resolve) => (answer = resolve)));
     await page();
-    expect(screen.getByText("Vos derniers changements sont en ligne.")).toBeInTheDocument();
+    await editField("Changer le nom", "Nom de la boutique", "Page 237 bis");
+    fireEvent.click(screen.getByRole("button", { name: "Publier les changements · 1" }));
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(1));
+    // While the publish waits, the seller changes the hours.
     await editField("Changer les horaires", "Horaires", "Tous les jours");
-    expect(screen.queryByText("Vos derniers changements sont en ligne.")).toBeNull();
+    answer(Response.json({ ...STORE, name: "Page 237 bis" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    expect(screen.getByRole("heading", { level: 2, name: "Page 237 bis" })).toBeInTheDocument();
+    expect(screen.getByText("Tous les jours")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Publier les changements · 1" })).toBeEnabled();
   });
 
-  it("a pending request: read-only, what was asked, and « Annuler la demande »", async () => {
-    answer = { status: 200, data: { ...STORE, request: PENDING } };
-    const fetchSpy = api(() => Response.json({ ...PENDING, status: "CANCELLED" }));
+  it("a 2xx answer that is not JSON fails cleanly: the button and the leave guard work again (review 1, P3-3)", async () => {
+    api(() => new Response("<html>proxy</html>", { status: 200, headers: { "content-type": "text/html" } }));
     await page();
-    expect(screen.getByText("Modification en attente de validation")).toBeInTheDocument();
-    expect(screen.getByText("Page 237 bis")).toBeInTheDocument();
-    expect(screen.getByText("Lun – sam · 9 h – 19 h · dimanche fermé")).toBeInTheDocument();
-    // The live shop is what clients see; nothing changes until the team answers.
-    expect(screen.getByRole("heading", { level: 2, name: "Page 237" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Envoyer pour validation/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Changer le nom" })).toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: "Annuler la demande" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Annuler la demande ?" });
-    fireEvent.click(within(confirm).getByRole("button", { name: "Annuler la demande" }));
-    await waitFor(() => expect(router.refresh).toHaveBeenCalled());
-    expect(fetchSpy).toHaveBeenCalledWith("/api/v1/seller/store/change-requests/current", expect.objectContaining({ method: "DELETE" }));
-    expect(toast.success).toHaveBeenCalledWith("Demande annulée.");
+    await editField("Changer les horaires", "Horaires", "Tous les jours");
+    fireEvent.click(screen.getByRole("button", { name: "Publier les changements · 1" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(messages.storefront.publish.errors.failed));
+    expect(screen.getByRole("button", { name: "Publier les changements · 1" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("link", { name: "Voir ma page" }));
+    expect(await screen.findByRole("alertdialog", { name: "Un changement n’est pas publié" })).toBeInTheDocument();
+    expect(router.push).not.toHaveBeenCalled();
   });
 
-  it("a refused request shows the team's reason, as text, until the next one", async () => {
-    const note = "Le nom <b>ressemble</b> à une autre boutique.";
-    answer = { status: 200, data: { ...STORE, request: { ...PENDING, status: "REFUSED", reviewNote: note, reviewedAt: NOW.toISOString() } } };
+  it("the toast's « Voir ma page » goes through the leave prompt when new edits are unpublished (review 1, P3-7)", async () => {
+    api();
     await page();
-    expect(screen.getByText("Modification refusée par l’équipe")).toBeInTheDocument();
-    expect(screen.getByText(`La raison : « ${note} »`)).toBeInTheDocument();
-    expect([...document.querySelectorAll("b")].some((b) => b.textContent === "ressemble")).toBe(false);
-    expect(screen.getByRole("button", { name: "Changer le nom" })).toBeInTheDocument();
+    await editField("Changer les horaires", "Horaires", "Tous les jours");
+    fireEvent.click(screen.getByRole("button", { name: "Publier les changements · 1" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    const [, options] = toast.success.mock.calls[0]! as [string, { action: { onClick: () => void } }];
+    await editField("Changer le nom", "Nom de la boutique", "Page 237 bis");
+    options.action.onClick();
+    expect(await screen.findByRole("alertdialog", { name: "Un changement n’est pas publié" })).toBeInTheDocument();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it("a new live shop from the page resyncs the storefront, keeping the seller's own edits; « rien n’a changé » reloads it (review 1, P3-4)", async () => {
+    const cityNames = { YAOUNDE: "Yaoundé", DOUALA: "Douala" };
+    const { rerender } = renderWithIntl(<StorefrontEditor store={STORE as never} greeting="Bonjour" cityNames={cityNames} />);
+    await editField("Changer le nom", "Nom de la boutique", "Page 237 bis");
+    // Another tab published new hours: the page sends the new live shop.
+    rerender(
+      <NextIntlClientProvider locale="fr" messages={messages}>
+        <StorefrontEditor store={{ ...STORE, hours: "Tous les jours" } as never} greeting="Bonjour" cityNames={cityNames} />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getByText("Tous les jours")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Page 237 bis" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Publier les changements · 1" })).toBeEnabled();
+
+    api(() => Response.json({ error: { code: "NO_CHANGE" } }, { status: 400 }));
+    fireEvent.click(screen.getByRole("button", { name: "Publier les changements · 1" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(router.refresh).toHaveBeenCalled();
   });
 
   it("seller without a shop: the full-height state leads to « Ouvrir ma boutique »", async () => {
@@ -251,6 +279,18 @@ describe("the storefront's changes", () => {
   it("hold only what differs, tidied; clearing what is empty is no change", () => {
     const values = { ...valuesOf(live), name: "  Page   237 ", about: "", specialities: ["JEUNESSE", "LITTERATURE_AFRICAINE"] as never, hours: " 9 h – 19 h " };
     expect(changesOf(live, values)).toEqual({ hours: "9 h – 19 h" });
+  });
+
+  it("rebase: a field changed since the base is kept, the others take the server's value", () => {
+    const base = valuesOf(live);
+    const current = { ...base, name: "Page 237 bis" };
+    const server = { ...live, hours: "Tous les jours", name: "Page 237" } as Parameters<typeof valuesOf>[0];
+    expect(rebaseValues(current, base, server)).toEqual({ ...base, name: "Page 237 bis", hours: "Tous les jours" });
+  });
+
+  it("a publish whose 2xx body is not JSON is « failed », never a throw", async () => {
+    const send = (async () => new Response("not json", { status: 200 })) as typeof fetch;
+    expect(await publishStorefront({ hours: "x" }, send)).toEqual({ ok: false, error: "failed" });
   });
 
   it("check « À propos » and « Horaires » by the shared rules", () => {

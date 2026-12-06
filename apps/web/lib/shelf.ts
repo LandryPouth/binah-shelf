@@ -19,15 +19,16 @@ export async function readShelf(client: ApiClient): Promise<ShelfRead> {
 }
 
 /**
- * Whether the signed-in reader keeps `listingId`, for the first state of its page's heart.
- * Any failure (signed out, API down) reads as not kept: the heart is never worth failing the page.
+ * The copies the signed-in reader keeps, for the first state of the book page's hearts (one per
+ * offer, story 04-09): one read of the shelf. Any failure (signed out, API down) reads as none
+ * kept: the hearts are never worth failing the page.
  */
-export async function readKept(client: ApiClient, listingId: string): Promise<boolean> {
+export async function readKeptIds(client: ApiClient): Promise<Set<string>> {
   try {
-    const { data } = await client.GET("/v1/shelf/{listingId}", { params: { path: { listingId } }, cache: "no-store" });
-    return data?.kept ?? false;
+    const shelf = await readShelf(client);
+    return new Set(shelf.signedOut ? [] : shelf.items.map((item) => item.listingId));
   } catch {
-    return false;
+    return new Set();
   }
 }
 

@@ -389,16 +389,16 @@
       "h": 844,
       "is_interactive": true,
       "page": "mobile",
-      "title": "Drawer « L’exemplaire »",
+      "title": "Drawer « L’exemplaire » d’une offre",
       "w": 390,
       "x": 470,
       "y": 2390
     },
     "Livre-mobile.dc.html": {
-      "h": 1400,
+      "h": 1500,
       "is_interactive": true,
       "page": "lecteur",
-      "title": "Fiche livre — mobile (lignes → drawers)",
+      "title": "Fiche livre — mobile (offres en lignes → drawers)",
       "w": 390,
       "x": 5660,
       "y": 0
@@ -414,10 +414,10 @@
     },
     "Livre.dc.html": {
       "expand": "fill",
-      "h": 2200,
+      "h": 2400,
       "is_interactive": true,
       "page": "lecteur",
-      "title": "Fiche livre — desktop",
+      "title": "Fiche livre — desktop (toutes les offres)",
       "w": 1440,
       "x": 4140,
       "y": 0

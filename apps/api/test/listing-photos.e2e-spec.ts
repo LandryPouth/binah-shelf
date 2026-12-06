@@ -407,7 +407,7 @@ describe('a copy’s photos: /v1/seller/photo-uploads (story 04-03)', () => {
     await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book, { publish: false })).expect(201);
     const neuf = await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book, { condition: 'NEW', publish: false })).expect(201);
     expect(neuf.body).toMatchObject({ status: 'DRAFT', photos: [] });
-    expect((await http().get(`/v1/books/${book.slug}`).expect(200)).body.listing).toBeNull();
+    expect((await http().get(`/v1/books/${book.slug}`).expect(200)).body.offers).toEqual([]);
   });
 
   it('the copy’s photos in order', async () => {
@@ -431,7 +431,7 @@ describe('a copy’s photos: /v1/seller/photo-uploads (story 04-03)', () => {
     ]);
     // The reader: the main image is the cover, « L'exemplaire » the three in that order; search too.
     const page = await http().get(`/v1/books/${book.slug}`).expect(200);
-    expect(page.body.listing).toMatchObject({ id: res.body.id, photoUrl: cover.url, photos: [cover.url, back.url, defect.url] });
+    expect(page.body.offers).toMatchObject([{ listingId: res.body.id, photos: [cover.url, back.url, defect.url] }]);
     const found = await http().get('/v1/search').query({ q: 'zephyrine photos ordre' }).expect(200);
     expect(found.body.items[0]).toMatchObject({ listingId: res.body.id, photoUrl: cover.url });
     // Each URL within the database's shape and 512 characters.
