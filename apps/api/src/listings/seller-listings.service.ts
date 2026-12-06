@@ -1,6 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { type EditionOfWork, readSearchQuery, referenceDecided, resolveBook, SellerEditionsService, type SellerEditionDto } from '../catalog/public/index.js';
 import { ApiError } from '../common/errors/api-error.js';
+import { crossedAnotherTransaction } from '../common/errors/crossed-transaction.js';
 import { ImageHost } from '../common/images/image-host.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { SessionUser } from '../identity/public/index.js';
@@ -13,20 +14,27 @@ import type { CreateListingDto, ListingCopyDto, SellerListingDto } from './selle
 /**
  * Whether `error` is a race lost to another shop's write at the same instant (story 04-07): a
  * new ISBN or a new work's slug taken meanwhile (P2002, unique index), or a work or edition an
- * edit's cleanup deleted meanwhile (P2003, the copy's foreign key).
+ * edit's cleanup deleted meanwhile (P2003, the copy's foreign key), or a deadlock with it (two
+ * shops adding to one work while an edit cleans it up, review 04-07 P2-1).
  */
-export const lostARace = (error: unknown) => error instanceof Prisma.PrismaClientKnownRequestError && (error.code === 'P2002' || error.code === 'P2003');
+export const lostARace = (error: unknown) =>
+  (error instanceof Prisma.PrismaClientKnownRequestError && (error.code === 'P2002' || error.code === 'P2003')) || crossedAnotherTransaction(error);
+
+/** How many times a creation runs when it keeps losing races (review 04-07 round 2, P3-B). */
+const RACE_ATTEMPTS = 3;
 
 /**
- * `work` run in a transaction, once more when it lost a race (`lostARace`). The second run reads
- * what the other one wrote: the ISBN then names its edition (rule 1), the deleted work is gone.
+ * `work` run in a transaction, again when it lost a race (`lostARace`), up to `RACE_ATTEMPTS`
+ * runs. Each run reads what the others wrote: the ISBN then names its edition (rule 1), the
+ * deleted work is gone. The last loss is the caller's to answer (409, never a 500).
  */
-export async function retriedOnce<T>(prisma: PrismaService, work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
-  try {
-    return await prisma.$transaction(work);
-  } catch (error) {
-    if (!lostARace(error)) throw error;
-    return prisma.$transaction(work);
+export async function retriedOnRace<T>(prisma: PrismaService, work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await prisma.$transaction(work);
+    } catch (error) {
+      if (!lostARace(error) || attempt === RACE_ATTEMPTS) throw error;
+    }
   }
 }
 
@@ -70,9 +78,10 @@ export class SellerListingsService {
    */
   async create(user: SessionUser, dto: CreateListingDto): Promise<SellerListingDto> {
     try {
-      return await retriedOnce(this.prisma, (tx) => this.createCopy(tx, user, dto));
+      return await retriedOnRace(this.prisma, (tx) => this.createCopy(tx, user, dto));
     } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') throw referenceDecided();
+      // A reference decided meanwhile (P2003), or races lost on every run: 409, the seller searches the book again.
+      if (lostARace(error)) throw referenceDecided();
       throw error;
     }
   }

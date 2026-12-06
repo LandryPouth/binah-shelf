@@ -21,7 +21,8 @@ in-progress
 
 ## Validation
 
-- [ ] Commands of `plan.md` green, via `heavy`
+- [x] Commands of `plan.md` green, via `heavy` (`ai-flow verify`)
+- [x] STRICT review: round 1 fail (1 P1, 5 P2, 6 P3) all fixed or declined with reason; round 2 pass (4 P3, fixed)
 - [x] Migration up, rollback down, up again on the worktree's test database
 - [~] `cdt` at 390 px and 1440 px with a seller test account: not run, the dev-server start was refused by a guard (see Result)
 
@@ -40,6 +41,8 @@ Validation run so far (targeted, direct):
 - Web Vitest: `listing-form` 16/16, `listing-photos` 17/17, `my-books` 18/18, `client-messages`, `admin-desk`, `book-page` (+ the null genre/language test).
 - `pnpm run lint` custom checks (project name, tokens, messages, api-check « up to date »), oxlint clean on the changed files, `pnpm run lint:deps` no violation.
 - Red→green (behaviour broken, test red, restored, green): fill-blanks overwriting → « fills blanks only » red; no 409 throw → « a known ISBN with another title » red; `removeIfOrphan` as a no-op → « editing the author… deletes the empty work » red; « Neuf » publishing without photo → « every published copy needs a photo » red; facet without `language IS NOT NULL` → search null-facet test red (`"null": 1`); book page and copy details at their base versions → web null genre test red (`MISSING_MESSAGE rayonNames.null`).
+
+Review fixes (round 1 then round 2, see `plan.md` `## Review findings`): an edit correcting the title or author of a copy with an ISBN works when the copy alone holds its shop-made edition (the ISBN moves with it); `workOf` locks the work `FOR UPDATE` and creations retry deadlocks (up to three runs, then 409); the edit view sends a tapped suggestion as the hint; language and genre are taken by a work the copy holds alone, and refused with 409 `BOOK_SHARED` (said under the field) on a shared one; deleting a draft cleans up its shop-made work and edition; a reference the shop may not see is never named in the 409 (said on the ISBN field) nor filled by another shop; OpenAPI descriptions rewritten and the client regenerated. Each guard proven red→green (mutations M5–M12): `my-books` e2e 24/24 with the new cases, web `my-books` 19/19, `listing-form` 16/16.
 
 Not done: the browser check at 390 / 1440 px (criterion 12). Starting the dev servers inside `heavy bash -c` was refused by the session's permission guard; per the brief I did not retry another way. The form follows the approved boards in code (one column of sections, glass suggestion panel, disclosure, ISBN notice with « C'est ce livre », Prix/Quantité/État/description/référence), but it is not checked in a browser.
 

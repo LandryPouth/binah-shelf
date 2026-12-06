@@ -139,7 +139,7 @@ export function BookFields({
       </p>
     ) : null;
   // A refused detail, or an ISBN of another book, opens the details.
-  const showMore = more || Boolean(errors.publisher || errors.year || errors.isbn || errors.pages || isbnOther);
+  const showMore = more || Boolean(errors.publisher || errors.year || errors.isbn || errors.language || errors.rayon || errors.pages || isbnOther);
   const languages: string[] = values.language && !(BOOK_LANGUAGES as readonly string[]).includes(values.language) ? [...BOOK_LANGUAGES, values.language] : [...BOOK_LANGUAGES];
 
   return (
@@ -288,6 +288,7 @@ export function BookFields({
                   <SelectItem value={NONE}>{t("languages.none")}</SelectItem>
                 </SelectContent>
               </Select>
+              {errorLine("language")}
             </div>
             <div>
               <Label id={`${id}-rayon-label`} htmlFor={`${id}-rayon`} className="mb-2 text-[13px] text-ink-2">
@@ -306,6 +307,7 @@ export function BookFields({
                   <SelectItem value={NONE}>{t("rayonNone")}</SelectItem>
                 </SelectContent>
               </Select>
+              {errorLine("rayon")}
             </div>
             <TextField
               id={`${id}-pages`}

@@ -365,6 +365,8 @@ describe("the rules the form checks before the API", () => {
     expect(await createListing(book, good, true, answer(400, { error: { code: "ISBN_INVALID" } }))).toEqual({ ok: false, fields: {}, book: { isbn: "isbnInvalid" } });
     expect(await createListing(book, good, true, answer(400, { error: { code: "PHOTO_REQUIRED" } }))).toEqual({ ok: false, fields: { photos: "photoMissing" }, book: {} });
     expect(await createListing(book, good, true, answer(409, { error: { code: "ISBN_OTHER_BOOK", details: { edition: VILLE } } }))).toEqual({ ok: false, fields: {}, book: {}, isbnOther: VILLE });
+    // A book the shop may not see: said on the ISBN, unnamed (review round 2, P3-A).
+    expect(await createListing(book, good, true, answer(409, { error: { code: "ISBN_OTHER_BOOK" } }))).toEqual({ ok: false, fields: {}, book: { isbn: "isbnTaken" } });
     expect(
       await createListing(book, good, true, answer(400, { error: { code: "VALIDATION_FAILED", details: [{ field: "priceXaf" }, { field: "book.author" }, { field: "book.pages" }] } })),
     ).toEqual({ ok: false, fields: { price: "priceInvalid" }, book: { author: "authorMissing", pages: "pagesInvalid" } });

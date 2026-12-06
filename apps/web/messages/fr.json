@@ -1737,7 +1737,9 @@
         "publisherLong": "200 caractères au plus.",
         "yearInvalid": "Une année entre 1450 et 2100.",
         "isbnInvalid": "Cet ISBN n'est pas valide : vérifiez ses chiffres.",
-        "pagesInvalid": "Un nombre de pages entre 1 et 10 000."
+        "pagesInvalid": "Un nombre de pages entre 1 et 10 000.",
+        "shared": "D'autres boutiques vendent ce livre : il garde celui de sa fiche.",
+        "isbnTaken": "Cet ISBN est celui d'un autre livre : corrigez-le ou effacez-le."
       }
     },
     "copy": {

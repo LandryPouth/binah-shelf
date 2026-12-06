@@ -124,21 +124,22 @@ async function call(path: string, init: RequestInit, send: typeof fetch): Promis
 
 /**
  * « Enregistrer »: the copy's fields as the form holds them, its photos in order. `book`: « Le
- * livre » when it changed (story 04-07), sent with the copy's edition as the hint; the API may move
+ * livre » when it changed (story 04-07), sent with the suggestion tapped as the hint (the copy's
+ * edition when none was tapped); the API may move
  * the copy to another work or edition. Empty texts are cleared (`null`). No quantity (epic 05).
  */
 export async function saveListing(
   copy: Pick<MyListing, "id" | "edition">,
-  book: BookValues | null,
+  book: { values: BookValues; fromEditionId: string | null } | null,
   values: CopyValues,
   photoUploadIds: string[],
   send: typeof fetch = fetch,
 ): Promise<EditOutcome> {
   const fields = checkCopy(values);
-  const bookErrors: BookErrors = book ? checkBook(book) : {};
+  const bookErrors: BookErrors = book ? checkBook(book.values) : {};
   if (Object.keys(fields).length || Object.keys(bookErrors).length) return { ok: false, fields, book: bookErrors };
   const body = {
-    ...(book && { book: bookBody(book), fromEditionId: copy.edition.id }),
+    ...(book && { book: bookBody(book.values), fromEditionId: book.fromEditionId ?? copy.edition.id }),
     condition: values.condition as BookCondition,
     priceXaf: readPrice(values.price),
     description: tidyListingText(values.description) || null,

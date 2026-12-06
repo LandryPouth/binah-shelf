@@ -195,14 +195,17 @@ describe("« Mes livres » (story 04-06)", () => {
     ]);
     // A price under the floor, or an author emptied, is said before sending.
     expect(await saveListing(copy, null, { ...valuesOf(copy), price: "99" }, [])).toEqual({ ok: false, fields: { price: "priceLow" }, book: {} });
-    expect(await saveListing(copy, { ...bookValuesOf(copy), author: " " }, valuesOf(copy), [])).toEqual({ ok: false, fields: {}, book: { author: "authorMissing" } });
+    expect(await saveListing(copy, { values: { ...bookValuesOf(copy), author: " " }, fromEditionId: null }, valuesOf(copy), [])).toEqual({ ok: false, fields: {}, book: { author: "authorMissing" } });
     expect(sent).toHaveLength(1);
     // The book corrected goes with the copy's edition as the hint (story 04-07).
-    await saveListing(copy, { ...bookValuesOf(copy), author: "Mongo Béti" }, valuesOf(copy), []);
+    await saveListing(copy, { values: { ...bookValuesOf(copy), author: "Mongo Béti" }, fromEditionId: null }, valuesOf(copy), []);
     expect(sent.at(-1)!.body).toMatchObject({
       book: { title: copy.book.title, author: "Mongo Béti", publisher: "Clé", publishedYear: 1971, language: "fr", rayon: "ROMANS", pages: 180 },
       fromEditionId: copy.edition.id,
     });
+    // A suggestion tapped is the hint, not the copy's edition (review P2-2).
+    await saveListing(copy, { values: bookValuesOf(copy), fromEditionId: "e-tapped" }, valuesOf(copy), []);
+    expect(sent.at(-1)!.body).toMatchObject({ fromEditionId: "e-tapped" });
   });
 
   it("« Retirer de la vente » asks first, then withdraws and goes back to the list", async () => {
@@ -318,6 +321,23 @@ describe("« Mes livres » (story 04-06)", () => {
     await user.click(screen.getByRole("button", { name: "Enregistrer" }));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/seller/books"));
     expect(sent.filter((s) => s.method === "PATCH").at(-1)!.body).toMatchObject({ book: { author: "Mongo Béti" }, fromEditionId: copy.edition.id });
+  });
+
+  it("a language another shop's book keeps is said under its field, nothing saved (review P2-3)", async () => {
+    const copy = listing("ONLINE");
+    api((_url, method) =>
+      method === "PATCH"
+        ? Response.json({ error: { code: "BOOK_SHARED", message: "", requestId: "r", details: [{ field: "book.language", rules: ["shared"] }] } }, { status: 409 })
+        : Response.json({ range: null }),
+    );
+    const user = userEvent.setup();
+    renderWithIntl(<ListingEditor listing={copy} shopName="Page 237" />);
+    const author = screen.getByLabelText("Auteur");
+    await user.clear(author);
+    await user.type(author, "Mongo Béti");
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+    expect(await screen.findByText("D'autres boutiques vendent ce livre : il garde celui de sa fiche.")).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
   });
 
   it("a withdrawn copy of a refused reference: its book corrected, « Remettre en ligne », or « Supprimer ce livre » and added again (P2-1, D1)", async () => {

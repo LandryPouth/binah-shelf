@@ -119,7 +119,16 @@ export function readRefusal(error: { code?: string; details?: unknown } | undefi
       return { fields: {}, book: { isbn: "isbnInvalid" } };
     case "ISBN_OTHER_BOOK": {
       const edition = (error.details as { edition?: SellerEdition } | undefined)?.edition;
-      return edition ? { fields: {}, book: {}, isbnOther: edition } : null;
+      // A book the shop may not see (a reference still pending): said on the ISBN, unnamed (review 04-07 round 2, P3-A).
+      return edition ? { fields: {}, book: {}, isbnOther: edition } : { fields: {}, book: { isbn: "isbnTaken" } };
+    }
+    // Another language or genre asked for a book other copies share (an edit, story 04-07): said under the field.
+    case "BOOK_SHARED": {
+      const named = namedFields(error.details);
+      const book: BookErrors = {};
+      if (named.has("book.language")) book.language = "shared";
+      if (named.has("book.rayon")) book.rayon = "shared";
+      return Object.keys(book).length ? { fields: {}, book } : null;
     }
     case "VALIDATION_FAILED": {
       const named = namedFields(error.details);

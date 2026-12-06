@@ -138,7 +138,7 @@ export class MyListingsService {
       const data: Prisma.ListingUncheckedUpdateInput = {};
       let left: { editionId: string; bookId: string } | null = null;
       if (dto.book !== undefined) {
-        const edition = await resolveBook(tx, storeId, dto.book, dto.fromEditionId);
+        const edition = await resolveBook(tx, storeId, dto.book, dto.fromEditionId, { listingId: id, editionId: current.editionId, bookId: current.bookId });
         if (edition.editionId !== current.editionId) {
           data.editionId = edition.editionId;
           data.bookId = edition.bookId;
@@ -199,16 +199,23 @@ export class MyListingsService {
 
   /**
    * « Supprimer » a draft never published, or a copy not public of a refused reference (D1,
-   * 05/12): gone, its photos destroyed; anything else 409 `LISTING_NOT_DELETABLE`. A refused
-   * reference stays refused: reading it after the copy's lock needs no lock of its own.
+   * 05/12): gone, its photos destroyed; anything else 409 `LISTING_NOT_DELETABLE`. The work and
+   * edition a shop made, left with no copy, are deleted with it (story 04-07, `removeIfOrphan`).
    */
   async remove(user: SessionUser, id: string): Promise<void> {
     const discarded = await this.prisma.$transaction(async (tx) => {
       const shop = await ownApprovedShop(tx, user.id);
+      // Its edition first, in the desk's order (04-05), so the cleanup below already holds it.
+      const seen = await tx.listing.findFirst({ where: { id, storeId: shop.id }, select: { editionId: true } });
+      if (!seen) throw listingNotFound();
+      await lockLeftEdition(tx, seen.editionId);
       const current = await this.lock(tx, shop.id, id);
+      if (current.editionId !== seen.editionId) throw referenceDecided();
       if (!deletable(current, { edition: current.edition.status, work: current.book.status })) throw notDeletable();
       const uploads = current.photos.map((photo) => photo.uploadId);
       await tx.listing.delete({ where: { id } });
+      // The work and edition a shop made, left with no copy, go with it (story 04-07).
+      await removeIfOrphan(tx, current.editionId, current.bookId);
       return this.discard(tx, uploads);
     });
     await this.destroy(discarded);

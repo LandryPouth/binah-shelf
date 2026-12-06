@@ -109,7 +109,7 @@ export function ListingEditor({ listing, shopName, photosAvailable = true }: { l
       return false;
     }
     // « Le livre » goes when it changed; a refused reference's copy always sends it, to leave the refused book.
-    const changedBook = listing.state === "REFUSED" || !sameBook(book.values, saved) ? book.values : null;
+    const changedBook = listing.state === "REFUSED" || !sameBook(book.values, saved) ? { values: book.values, fromEditionId: book.fromEditionId } : null;
     const outcome = await saveListing(listing, changedBook, values, photos.ids);
     if (!outcome.ok) refused(outcome);
     return outcome.ok;

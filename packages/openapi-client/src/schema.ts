@@ -4730,7 +4730,7 @@ export interface operations {
                     "application/json": components["schemas"]["SellerListingDto"];
                 };
             };
-            /** @description VALIDATION_FAILED, `details` naming each field: price 100–500 000 whole, quantity 1–99, defects required for ACCEPTABLE and ≤ 500 characters, reference ≤ 40, no hidden character, `photoUploadIds` at most 6 distinct uuids; an unknown field (`storeId`, `status`…). PHOTO_REQUIRED: a used copy (not NEW) published without a photo. PHOTO_NOT_AVAILABLE: a photo unknown, another shop’s, not ready, removed, older than 23 h or on a listing already */
+            /** @description VALIDATION_FAILED, `details` naming each field: `book.title` and `book.author` required, `book.*` within their bounds, price 100–500 000 whole, quantity 1–99, description ≤ 500 characters, reference ≤ 40, no hidden character, `photoUploadIds` at most 6 distinct uuids; an unknown field (`storeId`, `status`, `editionId`…). ISBN_INVALID: `book.isbn` is no ISBN-10 or ISBN-13. PHOTO_REQUIRED: published without a photo, whatever the condition (story 04-07). PHOTO_NOT_AVAILABLE: a photo unknown, another shop’s, not ready, removed, older than 23 h or on a listing already */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -4757,16 +4757,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description EDITION_NOT_FOUND (unknown, or a reference the caller's shop may not see) */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description REFERENCE_DECIDED: the shop's pending reference was refused or merged away by the desk meanwhile (story 04-05) */
+            /** @description ISBN_OTHER_BOOK: `book.isbn` is a book Binah knows under another title or author, `details.edition` naming it when the shop may see it; nothing written. REFERENCE_DECIDED: a reference the copy joined was decided by the desk meanwhile */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4875,7 +4866,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The draft, or the copy of a refused reference, is gone, its photos destroyed */
+            /** @description The draft, or the copy of a refused reference, is gone, its photos destroyed; the work and edition a shop made for it alone go with it */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -4909,7 +4900,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description LISTING_NOT_DELETABLE: published once (published, withdrawn, or back to draft) and its reference not refused: withdraw it instead */
+            /** @description LISTING_NOT_DELETABLE: published once (published, withdrawn, or back to draft) and its reference not refused: withdraw it instead. REFERENCE_DECIDED: its edition was decided by the desk meanwhile */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4944,7 +4935,7 @@ export interface operations {
                     "application/json": components["schemas"]["MyListingDto"];
                 };
             };
-            /** @description VALIDATION_FAILED: the rules of `POST` (`details` naming each field; `quantity`, `status` or any unknown field refused; defects required for ACCEPTABLE). PHOTO_REQUIRED: a published used copy left without a photo. PHOTO_NOT_AVAILABLE: a new photo unknown, another shop's, not ready or on a listing already */
+            /** @description VALIDATION_FAILED: the rules of `POST` (`details` naming each field; `quantity`, `status` or any unknown field refused). ISBN_INVALID: `book.isbn` is no ISBN. PHOTO_REQUIRED: a published copy left without a photo, whatever its condition; a copy published before story 04-07 without one is asked for one at its next save. PHOTO_NOT_AVAILABLE: a new photo unknown, another shop's, not ready or on a listing already */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -4971,7 +4962,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description LISTING_NOT_FOUND: unknown, or another shop's copy (its existence is not said); EDITION_NOT_FOUND: an edition the shop may not see */
+            /** @description LISTING_NOT_FOUND: unknown, or another shop's copy (its existence is not said) */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -4980,7 +4971,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description EDITION_LOCKED: a copy once published keeps its edition (but a withdrawn copy of a refused reference); REFERENCE_DECIDED: its edition or the new pending one was decided meanwhile */
+            /** @description ISBN_OTHER_BOOK: `book.isbn` is another book (`details.edition` when the shop may see it); an edition the shop made, holding this copy alone, gives its ISBN up instead and the copy moves. BOOK_SHARED: another `book.language` or `book.rayon` asked for a work other copies (or the catalogue) share, `details` naming the field; a work this copy holds alone takes them. REFERENCE_DECIDED: its edition was decided by the desk meanwhile */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -5069,7 +5060,7 @@ export interface operations {
                     "application/json": components["schemas"]["MyListingDto"];
                 };
             };
-            /** @description PHOTO_REQUIRED: a used copy without a photo */
+            /** @description PHOTO_REQUIRED: a copy without a photo, whatever its condition (story 04-07) */
             400: {
                 headers: {
                     [name: string]: unknown;

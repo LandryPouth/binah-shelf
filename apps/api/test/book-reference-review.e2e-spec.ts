@@ -666,8 +666,11 @@ describe('the guichet’s book references: /v1/admin/book-references (story 04-0
       const [decided, listed] = await Promise.all([decision, copy]);
       expect(decided.status).toBe(200);
       // Never a 500: told (409), or listed on a living edition, never the merged one.
-      if (listed.status === 201) expect((await prisma.listing.findUniqueOrThrow({ where: { id: listed.body.id } })).editionId).not.toBe(id);
-      else {
+      if (listed.status === 201) {
+        expect((await prisma.listing.findUniqueOrThrow({ where: { id: listed.body.id } })).editionId).not.toBe(id);
+        // The proposal's copy and this one: none lost, none doubled (review 04-07 P3-4).
+        expect(await prisma.listing.count({ where: { storeId: shop.store.id } })).toBe(2);
+      } else {
         expect([listed.status, listed.body.error.code]).toEqual([409, 'REFERENCE_DECIDED']);
         expect(await prisma.listing.count({ where: { storeId: shop.store.id } })).toBe(1);
       }

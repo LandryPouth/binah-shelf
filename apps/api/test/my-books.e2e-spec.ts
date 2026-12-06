@@ -680,13 +680,21 @@ describe('« Mes livres »: /v1/seller/listings (story 04-06)', () => {
       await prisma.book.deleteMany({ where: { id: { in: books.map((b) => b.id) } } });
     });
 
+    /** A valid ISBN-13 no book holds (979, nine random digits, its check digit). */
+    function freshIsbn(): string {
+      const first12 = `979${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`;
+      let sum = 0;
+      for (let i = 0; i < 12; i++) sum += Number(first12[i]) * (i % 2 === 0 ? 1 : 3);
+      return `${first12}${(10 - (sum % 10)) % 10}`;
+    }
+
     /** A book the shop typed itself through the form: a work and an edition it created. */
-    async function typedBook(me: { cookie: string; store: { id: string } }, title: string, author: string) {
+    async function typedBook(me: { cookie: string; store: { id: string } }, title: string, author: string, extra: Record<string, unknown> = {}, publish = true) {
       typedTitles.push(title);
       const res = await http()
         .post('/v1/seller/listings')
         .set('Cookie', me.cookie)
-        .send({ book: { title, author }, condition: 'GOOD', priceXaf: 2500, publish: true, photoUploadIds: [(await upload(me.store.id)).id] })
+        .send({ book: { title, author, ...extra }, condition: 'GOOD', priceXaf: 2500, publish, photoUploadIds: [(await upload(me.store.id)).id] })
         .expect(201);
       return prisma.listing.findUniqueOrThrow({ where: { id: res.body.id } });
     }
@@ -746,19 +754,120 @@ describe('« Mes livres »: /v1/seller/listings (story 04-06)', () => {
       await prisma.book.update({ where: { id: book.id }, data: { rayon: null } });
       const id = await listed(me, book);
       await http().patch(`/v1/seller/listings/${id}`).set('Cookie', intruder.cookie).send({ book: { title: 'Autre', author: 'Autre' } }).expect(404);
-      await http().patch(`/v1/seller/listings/${id}`).set('Cookie', me.cookie).send({ ...tapped(book), book: { title: book.title, author: book.author, language: 'en', rayon: 'JEUNESSE' } }).expect(200);
+      // A catalogue book keeps its language: another one asked is said (409 BOOK_SHARED), nothing written (review P2-3).
+      const shared = await http().patch(`/v1/seller/listings/${id}`).set('Cookie', me.cookie).send({ ...tapped(book), book: { title: book.title, author: book.author, language: 'en', rayon: 'JEUNESSE' } }).expect(409);
+      expect(shared.body.error).toMatchObject({ code: 'BOOK_SHARED', details: [{ field: 'book.language' }] });
+      expect(await prisma.book.findUniqueOrThrow({ where: { id: book.id } })).toMatchObject({ language: 'fr', rayon: null });
+      // Its blank rayon is filled.
+      await http().patch(`/v1/seller/listings/${id}`).set('Cookie', me.cookie).send({ ...tapped(book), book: { title: book.title, author: book.author, language: 'fr', rayon: 'JEUNESSE' } }).expect(200);
       expect(await prisma.book.findUniqueOrThrow({ where: { id: book.id } })).toMatchObject({ language: 'fr', rayon: 'JEUNESSE' });
       // The edit view reads them back.
       expect((await http().get(`/v1/seller/listings/${id}`).set('Cookie', me.cookie).expect(200)).body).toMatchObject({ book: { language: 'fr', rayon: 'JEUNESSE' }, edition: { pages: null } });
       // A known ISBN of another book: 409, the copy unchanged.
-      const first12 = `979${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`;
-      let sum = 0;
-      for (let i = 0; i < 12; i++) sum += Number(first12[i]) * (i % 2 === 0 ? 1 : 3);
-      const isbn = `${first12}${(10 - (sum % 10)) % 10}`;
+      const isbn = freshIsbn();
       const isbnBook = await work('blancs-isbn', { isbn });
       const conflict = await http().patch(`/v1/seller/listings/${id}`).set('Cookie', me.cookie).send({ book: { title: book.title, author: book.author, isbn } }).expect(409);
       expect(conflict.body.error).toMatchObject({ code: 'ISBN_OTHER_BOOK', details: { edition: { id: isbnBook.editionId, title: isbnBook.title } } });
       expect(await prisma.listing.findUniqueOrThrow({ where: { id } })).toMatchObject({ editionId: book.editionId });
+    });
+
+    it('correcting the author of a copy that has an ISBN moves it, the ISBN carried; an ISBN another copy shares stays 409 (review P1-1)', async () => {
+      const me = await seller('isbn-corrige');
+      const title = `Livre ${uniqueWord()}`;
+      const isbn = freshIsbn();
+      const copy = await typedBook(me, title, 'Mongo Btei', { isbn, publisher: 'Clé' });
+      const res = await http().patch(`/v1/seller/listings/${copy.id}`).set('Cookie', me.cookie).send({ book: { title, author: 'Mongo Beti', isbn, publisher: 'Clé' }, fromEditionId: copy.editionId }).expect(200);
+      expect(res.body).toMatchObject({ book: { title, author: 'Mongo Beti' }, edition: { isbn, publisher: 'Clé' } });
+      const after = await prisma.listing.findUniqueOrThrow({ where: { id: copy.id } });
+      expect(after.editionId).not.toBe(copy.editionId);
+      expect(await prisma.bookEdition.findUniqueOrThrow({ where: { id: after.editionId } })).toMatchObject({ isbn });
+      expect(await prisma.bookEdition.findUnique({ where: { id: copy.editionId } })).toBeNull();
+      expect(await prisma.book.findUnique({ where: { id: copy.bookId } })).toBeNull();
+
+      // Another shop's copy on that edition: the ISBN is that book's, 409 and nothing written.
+      const other = await seller('isbn-corrige-autre');
+      await http()
+        .post('/v1/seller/listings')
+        .set('Cookie', other.cookie)
+        .send({ book: { title, author: 'Mongo Beti', isbn }, condition: 'GOOD', priceXaf: 2500, publish: true, photoUploadIds: [(await upload(other.store.id)).id] })
+        .expect(201);
+      const conflict = await http().patch(`/v1/seller/listings/${copy.id}`).set('Cookie', me.cookie).send({ book: { title, author: 'Mongo Betti', isbn } }).expect(409);
+      expect(conflict.body.error.code).toBe('ISBN_OTHER_BOOK');
+      expect(await prisma.listing.findUniqueOrThrow({ where: { id: copy.id } })).toMatchObject({ editionId: after.editionId });
+    });
+
+    it('a work the copy holds alone takes the language and rayon typed; a shared one says so (review P2-3)', async () => {
+      const me = await seller('langue-seul');
+      const title = `Livre ${uniqueWord()}`;
+      const copy = await typedBook(me, title, 'Auteur Seul', { language: 'fr', rayon: 'ROMANS' });
+      await http().patch(`/v1/seller/listings/${copy.id}`).set('Cookie', me.cookie).send({ book: { title, author: 'Auteur Seul', language: 'en', rayon: 'JEUNESSE' }, fromEditionId: copy.editionId }).expect(200);
+      expect(await prisma.book.findUniqueOrThrow({ where: { id: copy.bookId } })).toMatchObject({ language: 'en', rayon: 'JEUNESSE' });
+
+      const other = await seller('langue-autre');
+      await typedBook(other, title, 'Auteur Seul');
+      const shared = await http().patch(`/v1/seller/listings/${copy.id}`).set('Cookie', me.cookie).send({ book: { title, author: 'Auteur Seul', language: 'fr', rayon: 'JEUNESSE' } }).expect(409);
+      expect(shared.body.error).toMatchObject({ code: 'BOOK_SHARED', details: [{ field: 'book.language', rules: ['shared'] }] });
+      expect(await prisma.book.findUniqueOrThrow({ where: { id: copy.bookId } })).toMatchObject({ language: 'en', rayon: 'JEUNESSE' });
+    });
+
+    it('deleting a draft deletes the work and edition the shop made for it alone (review P2-4)', async () => {
+      const me = await seller('brouillon-orphelin');
+      const title = `Livre ${uniqueWord()}`;
+      const draft = await typedBook(me, title, 'Auteur Brouillon', {}, false);
+      await http().delete(`/v1/seller/listings/${draft.id}`).set('Cookie', me.cookie).expect(204);
+      expect(await prisma.bookEdition.findUnique({ where: { id: draft.editionId } })).toBeNull();
+      expect(await prisma.book.findUnique({ where: { id: draft.bookId } })).toBeNull();
+
+      // A catalogue book, or one another copy holds, stays.
+      const catalogue = await work('brouillon-catalogue');
+      const id = await listed(me, catalogue, { publish: false });
+      await http().delete(`/v1/seller/listings/${id}`).set('Cookie', me.cookie).expect(204);
+      expect(await prisma.bookEdition.findUnique({ where: { id: catalogue.editionId } })).not.toBeNull();
+      const kept = await typedBook(me, `${title} bis`, 'Auteur Brouillon');
+      const second = await typedBook(me, `${title} bis`, 'Auteur Brouillon', {}, false);
+      await http().delete(`/v1/seller/listings/${second.id}`).set('Cookie', me.cookie).expect(204);
+      expect(await prisma.bookEdition.findUnique({ where: { id: kept.editionId } })).not.toBeNull();
+    });
+
+    it('shops adding new editions of one work at the same instant all succeed, never a 500 (review P2-1)', async () => {
+      const book = await work('editions-simultanees');
+      const shops = await Promise.all(['simul-a', 'simul-b', 'simul-c', 'simul-d'].map((label) => seller(label)));
+      for (let round = 0; round < 3; round++) {
+        const bodies = await Promise.all(
+          shops.map(async (shop, n) => ({
+            shop,
+            body: { book: { title: book.title, author: book.author, publisher: `Maison ${round}-${n}`, isbn: freshIsbn() }, condition: 'GOOD', priceXaf: 2500, publish: true, photoUploadIds: [(await upload(shop.store.id)).id] },
+          })),
+        );
+        const answers = await Promise.all(bodies.map(({ shop, body }) => http().post('/v1/seller/listings').set('Cookie', shop.cookie).send(body)));
+        expect(answers.map((answer) => answer.status)).toEqual([201, 201, 201, 201]);
+      }
+      expect(await prisma.listing.count({ where: { bookId: book.id } })).toBe(12);
+    });
+
+    it('a known ISBN of a book still waiting for the desk is 409 without naming it (review P3-1)', async () => {
+      const me = await seller('isbn-attente');
+      const owner = await seller('isbn-attente-autre');
+      const pending = await proposed(owner, 'isbn-attente');
+      const isbn = freshIsbn();
+      await prisma.bookEdition.update({ where: { id: pending.editionId }, data: { isbn } });
+      const res = await http()
+        .post('/v1/seller/listings')
+        .set('Cookie', me.cookie)
+        .send({ book: { title: 'Un autre titre', author: 'Un autre auteur', isbn }, condition: 'GOOD', priceXaf: 2500, publish: false, photoUploadIds: [] })
+        .expect(409);
+      expect(res.body.error.code).toBe('ISBN_OTHER_BOOK');
+      expect(res.body.error.details).toBeUndefined();
+      expect(JSON.stringify(res.body)).not.toContain(pending.title);
+
+      // Its own title and author join it as it is: its blanks are its shop's to fill (review round 2, P3-D).
+      await prisma.bookEdition.update({ where: { id: pending.editionId }, data: { publisher: null, pages: null } });
+      await http()
+        .post('/v1/seller/listings')
+        .set('Cookie', me.cookie)
+        .send({ book: { title: pending.title, author: pending.author, isbn, publisher: 'Clé', pages: 180 }, condition: 'GOOD', priceXaf: 2500, publish: false, photoUploadIds: [] })
+        .expect(201);
+      expect(await prisma.bookEdition.findUniqueOrThrow({ where: { id: pending.editionId } })).toMatchObject({ publisher: null, pages: null });
     });
 
     it('the price hint counts every edition of the work', async () => {

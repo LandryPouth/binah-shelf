@@ -43,7 +43,11 @@ export type BookError =
   | "publisherLong"
   | "yearInvalid"
   | "isbnInvalid"
-  | "pagesInvalid";
+  | "pagesInvalid"
+  /** 409 `BOOK_SHARED` (review 04-07 P2-3): other shops sell this book, its language and genre stay. */
+  | "shared"
+  /** 409 `ISBN_OTHER_BOOK` without the book: one the shop may not see. */
+  | "isbnTaken";
 export type BookErrors = Partial<Record<BookField, BookError>>;
 
 /** A suggestion tapped: every field it knows, filled (story 04-07). */

@@ -47,7 +47,7 @@ A bookshop owner who is not technical puts a book on sale in under a minute: the
 - Two shops create the same new book at the same moment → two works (two cards). This is accepted (*décidé par le propriétaire le 05/12*: a rare duplicate is two cards). There is no lock across shops.
 - A suggestion tapped, then the title edited → rule 3, not rule 2: the copy may join another work or create one.
 - An ISBN with a bad checksum → 400 on `isbn`, as in 04-04.
-- Title or author with only spaces or control characters → 400 (`ListingText`). Title ≤ 200, author ≤ 120 (04-04's bounds).
+- Title or author with only spaces or control characters → 400 (`ListingText`). Title ≤ 200, author ≤ 200 (the reference bounds, `REFERENCE_RULES`; see plan Decisions).
 - Slug of a new work: 04-04's slug writer (unique suffix), never a client value.
 - An edit that leaves an edition with copies of other shops → nothing is deleted.
 - An existing published « Neuf » copy without a photo stays online (the rule is not retroactive). Republishing it after a withdrawal needs a photo.
