@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithIntl } from "./intl";
@@ -80,7 +80,8 @@ describe("the « Confirmez votre adresse email » reminder", () => {
     );
     expect(screen.queryByRole("button", { name: "Renvoyer le lien" })).toBeNull();
     // The focused button is gone: focus moves to the close button of the same reminder.
-    expect(screen.getByRole("button", { name: "Masquer le rappel" })).toHaveFocus();
+    // The focus moves in an effect after the « sent » render: wait for it rather than race it.
+    await waitFor(() => expect(screen.getByRole("button", { name: "Masquer le rappel" })).toHaveFocus());
   });
 
   it("is the quiet pill of the shell (board Etats), like the offline one", () => {
