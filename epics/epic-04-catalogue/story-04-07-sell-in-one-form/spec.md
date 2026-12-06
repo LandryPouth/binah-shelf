@@ -40,7 +40,7 @@ A bookshop owner who is not technical puts a book on sale in under a minute: the
 - [x] Given no quantity, when published, then quantity is 1. Given 0 or 100, then 400.
 - [x] Given a reader, the seller of a pending shop, or no session, when they post a listing, then 403, 403, 401.
 - [x] Given the migration applied, when a book has no genre or language, then the search facets count it under no rayon or language and its page shows no tag. Given the rollback script, then every null becomes `ROMANS` / `fr` and the columns are NOT NULL again.
-- [~] Given the form at 390 px and 1440 px, when it is filled and published, then it follows the rewritten boards Vendeur-ajout and Vendeur-ajout-mobile. *(Not checked in a browser: the dev-server start was refused by a guard; see `tasks.md` Result.)*
+- [x] Given the form at 390 px and 1440 px, when it is filled and published, then it follows the rewritten boards Vendeur-ajout and Vendeur-ajout-mobile.
 
 ## Edge Cases
 
