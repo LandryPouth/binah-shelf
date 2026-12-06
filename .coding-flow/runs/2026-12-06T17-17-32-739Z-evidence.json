@@ -1,0 +1,78 @@
+{
+  "generatedAt": "2026-12-06T17:17:30.943Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-04-07-sell-in-one-form",
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "provenance": {
+    "capturedAt": "2026-12-06T17:17:30.943Z",
+    "git": {
+      "commit": "9bde602033c8e2fdee87637d454c1505ca82eb89",
+      "shortCommit": "9bde602",
+      "branch": "story-04-07-sell-in-one-form",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": false,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "c45edc9fda671d19c7629cd364c415b115a3648b"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-04-catalogue/story-04-07-sell-in-one-form",
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "1d5f974ab9f4ffd56deb58f5cd9e984b8c55d166",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "permission",
+      "admin",
+      "migration",
+      "database"
+    ],
+    "matchedPaths": [
+      "apps/api/prisma/migrations/20261206100700_optional_genre_language/migration.sql",
+      "apps/api/prisma/rollbacks/20261206100700_optional_genre_language.down.sql",
+      "apps/api/prisma/schema.prisma",
+      "apps/api/test/migrations/optional-genre-language.e2e-spec.ts"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/prisma/migrations/20261206100700_optional_genre_language/migration.sql, apps/api/prisma/rollbacks/20261206100700_optional_genre_language.down.sql, apps/api/prisma/schema.prisma, …."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "- Revert the story's merge.\n- Run `apps/api/prisma/rollbacks/20261206100700_optional_genre_language.down.sql` on the database: nulls become `ROMANS` / `fr`, defaults and NOT NULL come back, the `_prisma_migrations` row is deleted (proven on the test database by `test/migrations/optional-genre-language.e2e-spec.ts`).\n- Works and editions shops created meanwhile stay as ordinary `APPROVED` references with `proposedByStoreId`; no data cleanup is needed for the old code to read them.\n- No config or feature flag.",
+  "remainingRisks": []
+}
