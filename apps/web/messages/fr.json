@@ -1001,8 +1001,7 @@
     "brief": {
       "morning": "Ce matin : <link>{count, plural, =0 {aucune boutique} one {# boutique} other {# boutiques}}</link> {count, plural, =0 {n’attend sa vérification} one {attend sa vérification} other {attendent leur vérification}}{books, plural, =0 {} one { et <booksLink># fiche livre</booksLink> est à valider} other { et <booksLink># fiches livres</booksLink> sont à valider}}.",
       "today": "Aujourd’hui : <link>{count, plural, =0 {aucune boutique} one {# boutique} other {# boutiques}}</link> {count, plural, =0 {n’attend sa vérification} one {attend sa vérification} other {attendent leur vérification}}{books, plural, =0 {} one { et <booksLink># fiche livre</booksLink> est à valider} other { et <booksLink># fiches livres</booksLink> sont à valider}}.",
-      "callbacks": "{count, plural, one {# rappel demandé} other {# rappels demandés}} par des vendeurs que WhatsApp n’a pas joints.",
-      "changes": "{count, plural, one {# modification de vitrine attend} other {# modifications de vitrine attendent}} votre validation."
+      "callbacks": "{count, plural, one {# rappel demandé} other {# rappels demandés}} par des vendeurs que WhatsApp n’a pas joints."
     },
     "filters": {
       "label": "Filtrer le guichet",
@@ -1085,7 +1084,6 @@
       "submitted": "Envoyée le {date}",
       "draft": "Pas encore envoyée",
       "own": "Votre propre demande : un autre admin doit la traiter.",
-      "invalid": "Ces valeurs ne respectent plus les règles de la vitrine : refusez la demande en expliquant pourquoi.",
       "ownerDeleted": "Le compte qui a demandé cette boutique a été supprimé : seul un refus est possible.",
       "applicant": "Le demandeur",
       "email": "Email",
@@ -1148,7 +1146,6 @@
       "notPending": "Cette demande a déjà été traitée : la liste est à jour.",
       "ownerGone": "Le compte qui a demandé cette boutique n’existe plus.",
       "own": "Votre propre demande : un autre admin doit la traiter.",
-      "invalid": "Ces valeurs ne respectent plus les règles de la vitrine : refusez la demande en expliquant pourquoi.",
       "phoneInUse": "Une boutique validée a déjà ce numéro : demandez-en un autre au vendeur.",
       "closed": "Ce rappel est déjà traité.",
       "signedOut": "Votre session a expiré : reconnectez-vous.",
@@ -1161,58 +1158,6 @@
       "workHasEditions": "Ce livre en attente porte d’autres éditions : décidez-les d’abord, ou fusionnez cette édition avec une édition validée.",
       "nothingToCorrect": "Aucun champ n’a changé : validez la fiche telle quelle, ou corrigez un champ.",
       "crossed": "Une autre décision vient de toucher ce livre : la file est rechargée, recommencez si besoin."
-    },
-    "change": {
-      "kind": "Modification",
-      "title": "Modification · {name}",
-      "fields": "Change : {fields}",
-      "own": "Votre propre boutique : un autre admin doit traiter cette demande",
-      "verifyNamed": "Vérifier la modification de {name}",
-      "viewNamed": "Voir la modification de {name}",
-      "detail": {
-        "what": "Ce qui change",
-        "arrow": "devient",
-        "empty": "(vide)",
-        "already": "déjà en ligne",
-        "why": "Pourquoi ce changement",
-        "asked": "Demandée le {date} par {name}",
-        "askedNoName": "Demandée le {date}",
-        "own": "Votre propre boutique : un autre admin doit traiter cette demande.",
-        "history": "Demandes précédentes de la boutique",
-        "historyEmpty": "Aucune demande précédente.",
-        "statuses": {
-          "PENDING": "En attente",
-          "APPROVED": "Validée",
-          "REFUSED": "Refusée",
-          "CANCELLED": "Annulée par le vendeur"
-        },
-        "historyLine": "{status} · {date}",
-        "reason": "Raison du refus, envoyée au vendeur",
-        "reasonHint": "Obligatoire pour refuser : {min} à {max} caractères, envoyés au vendeur par email."
-      },
-      "fieldNames": {
-        "name": "Nom",
-        "tagline": "En une phrase",
-        "about": "À propos",
-        "city": "Ville",
-        "district": "Quartier",
-        "address": "Adresse",
-        "hours": "Horaires",
-        "specialities": "Ce qu’elle vend",
-        "activityType": "Type d’activité"
-      },
-      "confirmApprove": {
-        "title": "Valider la modification de {name} ?",
-        "description": "Les nouvelles valeurs seront en ligne tout de suite ; l’adresse de la page ne change pas. Le vendeur est prévenu par email.",
-        "cancel": "Annuler"
-      },
-      "confirmRefuse": {
-        "title": "Refuser la modification de {name} ?",
-        "description": "La boutique reste telle qu’elle est. Le vendeur reçoit la raison par email.",
-        "cancel": "Annuler"
-      },
-      "approved": "La modification de {name} est en ligne.",
-      "refused": "La modification de {name} est refusée ; le vendeur est prévenu."
     },
     "reference": {
       "kind": "Fiche livre",
@@ -1586,28 +1531,8 @@
     "bar": {
       "label": "Mode édition",
       "hint": "voici ce que voient vos clients. Touchez un élément pour le changer.",
-      "pendingHint": "une modification attend la réponse de l’équipe : la vitrine reste telle quelle d’ici là.",
       "asClient": "Voir comme un client",
-      "send": "Envoyer pour validation · {count}"
-    },
-    "status": {
-      "pending": "Modification en attente de validation",
-      "pendingSince": "Envoyée le {date}",
-      "cancel": "Annuler la demande",
-      "refused": "Modification refusée par l’équipe",
-      "refusedWhy": "La raison : « {reason} »",
-      "refusedNext": "Votre boutique reste en ligne telle qu’elle était. Vous pouvez envoyer une nouvelle demande.",
-      "approved": "Vos derniers changements sont en ligne.",
-      "asked": "Ce que vous avez demandé"
-    },
-    "cancel": {
-      "title": "Annuler la demande ?",
-      "description": "L’équipe ne la traitera pas. Vous pourrez en envoyer une autre.",
-      "confirm": "Annuler la demande",
-      "keep": "Garder la demande",
-      "done": "Demande annulée.",
-      "none": "Cette demande a déjà été traitée : la page est à jour.",
-      "failed": "L’annulation n’a pas abouti. Réessayez."
+      "publish": "Publier les changements · {count}"
     },
     "fields": {
       "name": "Nom de la boutique",
@@ -1635,7 +1560,7 @@
       "count": "{count} / {max} caractères",
       "aboutHint": "Présentez la boutique à vos clients : son histoire, ce qu’on y trouve.",
       "hoursHint": "Sur une ligne, par exemple « Lun – sam · 9 h – 19 h · dimanche fermé ».",
-      "changed": "Modifié, pas encore envoyé",
+      "changed": "Modifié, pas encore publié",
       "modify": "Modifier"
     },
     "about": "À propos",
@@ -1650,19 +1575,9 @@
       "hoursLong": "120 caractères au plus.",
       "hoursHidden": "Les horaires contiennent un caractère invisible : retapez-les."
     },
-    "send": {
-      "title": "Pourquoi ce changement ?",
-      "description": "L’équipe Binah Shelf valide chaque changement avant sa mise en ligne. D’ici là, vos clients voient la vitrine actuelle.",
-      "label": "Pourquoi ce changement ?",
-      "hint": "Obligatoire : {min} à {max} caractères.",
-      "count": "{count} / {max} caractères",
-      "short": "Écrivez au moins {min} caractères pour l’équipe.",
-      "changes": "{count, plural, one {Le changement envoyé} other {Les # changements envoyés}}",
-      "submit": "Envoyer pour validation",
-      "cancel": "Annuler",
-      "sent": "Demande envoyée : l’équipe la valide avant la mise en ligne.",
+    "publish": {
+      "done": "Vitrine mise à jour",
       "errors": {
-        "pending": "Une modification attend déjà sa validation : la page est à jour.",
         "noChange": "Rien n’a changé par rapport à la vitrine en ligne.",
         "invalid": "Un des changements n’est pas accepté : vérifiez-les.",
         "nameInvalid": "Le nom doit contenir au moins une lettre latine (a à z, accents compris) ou un chiffre.",
@@ -1672,9 +1587,9 @@
       }
     },
     "leave": {
-      "title": "{count, plural, one {Un changement n’est pas envoyé} other {# changements ne sont pas envoyés}}",
-      "description": "Envoyez-les pour validation, ou abandonnez-les avant de quitter la vitrine.",
-      "send": "Envoyer pour validation",
+      "title": "{count, plural, one {Un changement n’est pas publié} other {# changements ne sont pas publiés}}",
+      "description": "Publiez-les, ou abandonnez-les avant de quitter la vitrine.",
+      "publish": "Publier les changements",
       "drop": "Abandonner les changements",
       "close": "Rester sur la vitrine"
     },

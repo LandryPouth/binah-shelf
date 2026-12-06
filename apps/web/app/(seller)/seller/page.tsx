@@ -20,7 +20,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * « Ma vitrine » (story 03-07): the seller's approved shop from `@Roles('SELLER', 'ADMIN')` with the
+ * « Ma vitrine » (stories 03-07, 04-11): the seller's approved shop from `@Roles('SELLER', 'ADMIN')` with the
  * visitor's cookies (the layout's gate is UX only, RULES.md). No approved shop (none yet, or one
  * still under review: décision humaine du 02/12/2026) → « Vous n'avez pas encore de boutique »,
  * which leads to `/sell/onboarding`, where an application shows where it stands.
@@ -54,8 +54,6 @@ export default async function SellerStorefrontPage() {
   return (
     <ClientMessages segment="storefront">
       <StorefrontEditor
-        // A new request (sent, decided, cancelled) starts the storefront again from the live values.
-        key={`${store.request?.id ?? "none"}-${store.request?.status ?? ""}`}
         store={store}
         greeting={firstName ? t("greeting", { date, name: firstName }) : t("greetingNoName", { date })}
         cityNames={Object.fromEntries(SHOP_RULES.cities.map((city) => [city, cityName(city)]))}

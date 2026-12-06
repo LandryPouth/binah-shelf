@@ -9,7 +9,7 @@ Likely files:
 - web: `apps/web/components/storefront/{storefront-editor,block-editor,use-leave-guard}.tsx`, `apps/web/lib/{seller-store,admin-shops,shops}.ts`, `apps/web/components/admin/{desk,desk-row,change-request-detail}.tsx`, `messages/fr.json`;
 - tests: `apps/api/test/store-change-requests.e2e-spec.ts` → rewritten as `storefront.e2e-spec.ts`, `apps/web/__tests__/{storefront,admin-desk}.test.tsx`;
 - generated: `apps/api/openapi.json`, `packages/openapi-client/src/schema.ts`;
-- docs: `epics/epic-03-shops/index.md` (dated note), `docs/design/README.md`, boards `Admin-guichet*` (repo and online canvas).
+- docs: `epics/epic-03-shops/index.md` (dated note), `docs/design/README.md` (no board change: `Admin-guichet*` never drew the change rows).
 
 Search anchors: `StoreChangeRequest`, `CHANGE_PENDING`, `NOT_PENDING`, `OWN_REQUEST`, `SHOP_PROFILE_CHANGED`, `changedFields`, `Envoyer pour validation`, `Pourquoi ce changement`, `Modification en attente`.
 

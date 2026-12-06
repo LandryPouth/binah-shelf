@@ -32,26 +32,22 @@ const STOREFRONT_ERRORS: readonly string[] = ["aboutLong", "aboutHidden", "hours
 /**
  * An element of the storefront the seller may change (board Vendeur-vitrine: the dashed
  * outline `.edit`, and the glass pill `.pen` laid on it, top right). « Modifier » opens its
- * editor: in place on a desktop, in the shared Overlay (a bottom drawer) on a phone. Read-only
- * while a request waits.
+ * editor: in place on a desktop, in the shared Overlay (a bottom drawer) on a phone.
  */
 export function Editable({
   editLabel,
-  disabled,
   changed,
   onOpen,
   children,
   className,
 }: {
   editLabel: string;
-  disabled: boolean;
   changed: boolean;
   onOpen: () => void;
   children: ReactNode;
   className?: string;
 }) {
   const t = useTranslations("storefront.edit");
-  if (disabled) return <div className={className}>{children}</div>;
   return (
     <div
       data-editable

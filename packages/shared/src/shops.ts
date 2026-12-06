@@ -75,9 +75,9 @@ export function shopChecksFor(activityType: ShopActivityType | null): ShopCheck[
 }
 
 /**
- * A change to an approved shop (story 03-07): the fields a change request may hold, in the
- * storefront's order, and the bounds of the two texts the storefront adds. The other fields keep
- * `SHOP_RULES`; the reason follows `SHOP_REVIEW_RULES`. The slug never changes. The API enforces
+ * A change to an approved shop (stories 03-07, 04-11: online at once): the fields a storefront
+ * change may hold, in the storefront's order, and the bounds of the two texts the storefront adds.
+ * The other fields keep `SHOP_RULES`. The slug never changes. The API enforces
  * them (`apps/api/src/shops/store-change.rules.ts`; shop-rules.spec.ts checks they agree).
  */
 export const STORE_CHANGE_RULES = {
