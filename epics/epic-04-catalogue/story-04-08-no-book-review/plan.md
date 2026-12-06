@@ -32,6 +32,13 @@ Validation focus: the migration on a realistic before-state (pending, refused wi
 - **Pending → public, refused → ordinary or gone** (planner, asked to choose by the coordinator on 05/12/2026). A pending sheet was waiting only for the review that no longer exists, so its copies go online. A refused sheet with no copy is deleted, because it would only pollute the sellers' suggestions. One with copies is kept as an ordinary book, because those copies are the shop's drafts and the shop decides whether to publish them. The refusal reason is dropped with the column: the shop no longer needs it, and the audit log keeps it.
 - `proposedByStoreId` kept (04-07), the rest of the moderation columns dropped. A column nobody writes or reads only costs.
 - The audit lines of past decisions are not deleted. The journal is append-only.
+- **Implementation (06/12/2026):**
+  - The migration wraps itself in `BEGIN`/`COMMIT`: `prisma migrate deploy` sends the file without a transaction, and the temporary table of emptied works (`ON COMMIT DROP`) must live until the works are deleted. An ISBN twice refused goes back to the most recent refusal (`reviewedAt DESC`, then `id`), and only when no edition holds it.
+  - The 409 code `REFERENCE_DECIDED` stays, with a new message (« Ce livre vient de changer : cherchez-le à nouveau… »): it still answers the race where an edition is deleted (left empty by another shop's edit) between the seller's search and the save. Renaming it would churn the client for no user gain.
+  - The admin menu entry « Catalogue » is removed from the app: it led only to the book sheets. The board keeps its future nav (Catalogue, Litiges, Versements belong to epic 10).
+  - `admin → catalog`, `admin → listings` become forbidden (rule `admin-no-catalog-listings`), so the removed seam cannot come back unnoticed.
+  - `reference-fields.tsx`, `lib/edition-proposals.ts` and the `referenceFields` messages are deleted: only the desk's « Corriger la fiche » drew them since 04-07.
+  - The new route test (the desk's book-sheet routes answer 404, even for an admin) cannot be red at base: the routes existed. Its proof is the removal itself plus the browser check (404 in the API log).
 
 ## Test Plan
 

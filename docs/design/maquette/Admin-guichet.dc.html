@@ -37,16 +37,16 @@ a{color:#11151B}a:hover{color:#1A4F86}
 <section style="padding: 50px 0 30px">
   <div class="wrap">
     <div class="eyebrow">Vendredi 27 novembre · 11 h 05</div>
-    <p class="brief" style="margin-top: 16px">Ce matin : <a href="#q">2 boutiques</a> attendent leur vérification, <a href="#q">3 fiches livres</a> sont à valider, <a href="Admin-litige.dc.html">1 litige</a> doit être tranché avant 18 h et <a href="#q">1 versement</a> est bloqué.</p>
+    <p class="brief" style="margin-top: 16px">Ce matin : <a href="#q">2 boutiques</a> attendent leur vérification, <a href="Admin-litige.dc.html">1 litige</a> doit être tranché avant 18 h et <a href="#q">1 versement</a> est bloqué.</p>
     <p style="color: #5D6673; margin-top: 16px">Hier : 38 commandes remises · 0 incident de paiement · délai moyen de remise 26 h.</p>
   </div>
 </section>
 
 <section id="q" style="padding: 20px 0 100px">
   <div class="wrap">
-    <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px"><button type="button" class="chip on">Tout · 7</button><button type="button" class="chip">Boutiques · 2</button><button type="button" class="chip">Fiches livres · 3</button><button type="button" class="chip">Litiges · 1</button><button type="button" class="chip">Argent · 1</button></div>
+    <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px"><button type="button" class="chip on">Tout · 4</button><button type="button" class="chip">Boutiques · 2</button><button type="button" class="chip">Litiges · 1</button><button type="button" class="chip">Argent · 1</button></div>
     <div style="border-top: 2px solid #11151B">
-      <sc-for list="{{ items }}" as="i" hint-placeholder-count="7">
+      <sc-for list="{{ items }}" as="i" hint-placeholder-count="4">
         <div class="q">
           <span><span class="kind" style="color: {{ i.kc }}">{{ i.kind }}</span><span class="sla" style="display: block; margin-top: 6px; color: {{ i.slaColor }}">{{ i.sla }}</span></span>
           <span style="min-width: 0"><span class="serif" style="display: block; font-size: 24px; line-height: 1.1">{{ i.t }}</span><span style="display: block; font-size: 13.5px; color: #5D6673; margin-top: 4px">{{ i.d }}</span>
@@ -69,9 +69,6 @@ class Component extends DCLogic {
         { kind: 'Litige', kc: '#1A4F86', sla: 'avant 18 h', slaColor: '#1A4F86', t: 'Ville cruelle · « pire qu’annoncé »', d: 'Aïcha N. contre Feuillets · BNH-0911-0288 · 4 300 F bloqués', check: 'Photos des deux côtés reçues · boutique d’accord', a1: 'Trancher', a2: 'Appeler', href: 'Admin-litige.dc.html', hasThumbs: true, c1: '#2D4A3A', c2: '#5A6472', c3: '#7D8796' },
         { kind: 'Boutique', kc: '#6E56CF', sla: 'depuis 31 h', slaColor: '#1A4F86', t: 'Librairie Le Baobab · Mvog-Mbi', d: 'Librairie avec local · RCCM fourni · 140 livres en brouillon', check: 'Pièce d’identité ✓ · RCCM à vérifier · photo du local ✓', a1: 'Vérifier', a2: 'Demander un document', href: '#', hasThumbs: false },
         { kind: 'Boutique', kc: '#6E56CF', sla: 'depuis 6 h', slaColor: '#5D6673', t: 'Stand Mama Rose · Marché central', d: 'Bouquiniste de marché · 60 livres en brouillon', check: 'Pièce d’identité ✓ · photo du stand ✓ · numéro OM au même nom ✓', a1: 'Valider', a2: 'Refuser', href: '#', hasThumbs: false },
-        { kind: 'Fiche livre', kc: '#5D6673', sla: 'depuis 4 h', slaColor: '#5D6673', t: 'Sous l’orage — Seydou Badian', d: 'Créée par Kiosque Mokolo · ISBN manquant', check: 'Doublon possible avec une fiche existante (92 %)', a1: 'Fusionner', a2: 'Garder séparée', href: '#', hasThumbs: true, c1: '#E6B84A', c2: '#E6B84A', c3: '#EEF2F7' },
-        { kind: 'Fiche livre', kc: '#5D6673', sla: 'depuis 3 h', slaColor: '#5D6673', t: 'Mathématiques Tle C — Ciam 2024', d: 'Créée par La Petite Bibliothèque', check: 'Éditeur et année cohérents', a1: 'Valider', a2: 'Corriger', href: '#', hasThumbs: false },
-        { kind: 'Fiche livre', kc: '#5D6673', sla: 'depuis 1 h', slaColor: '#5D6673', t: 'Kirikou et la sorcière (album)', d: 'Créée par Page 237 · photo de couverture', check: 'Photo floue : demander une nouvelle photo', a1: 'Demander', a2: 'Valider quand même', href: '#', hasThumbs: true, c1: '#BCD0A4', c2: '#BCD0A4', c3: '#DDE2E9' },
         { kind: 'Versement', kc: '#2563A6', sla: 'bloqué depuis 2 j', slaColor: '#1A4F86', t: 'Rive du Wouri · 46 200 F', d: 'Numéro Mobile Money changé il y a 30 h', check: 'Délai de sécurité 48 h · rappel du gérant à faire', a1: 'Appeler le gérant', a2: 'Débloquer', href: '#', hasThumbs: false }
       ].map(function (x) { return Object.assign({ hasThumbs: false, c1: '', c2: '', c3: '' }, x); })
     };

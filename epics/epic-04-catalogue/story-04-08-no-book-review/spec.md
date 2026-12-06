@@ -23,15 +23,15 @@ The owner runs Binah alone and no longer reviews book sheets every day. The desk
 
 ## Acceptance Criteria
 
-- [ ] Given a pending edition with a published, in-stock copy before the migration, when it runs, then the copy is in `/search` and on its book page, and « Mes livres » shows it « En ligne ».
-- [ ] Given a refused edition with no copy, when the migration runs, then it is gone, and its work too when it had no other edition.
-- [ ] Given a refused edition with a draft copy and a `refusedIsbn` nobody holds, when the migration runs, then the edition is kept with that ISBN, and the copy is a plain « Brouillon » its shop can publish.
-- [ ] Given a refused edition whose `refusedIsbn` another edition now holds, when the migration runs, then it keeps no ISBN and the migration does not fail.
-- [ ] Given an admin on `/admin` at 390 px and 1440 px, when the desk opens, then shop applications, shop changes and callbacks are there and no « Fiches livres » chip, row or menu is. And given `GET /v1/admin/book-references`, then 404.
-- [ ] Given a seller's « Mes livres », when it lists copies, then no status, chip or action names a pending or refused sheet.
-- [ ] Given a work another shop created a minute ago, when this shop types its title in the selling form, then it is among the suggestions.
-- [ ] Given the shop-review e2e suite of 03-04, when run, then it is green and unchanged.
-- [ ] Given the migrated test database, when the rollback script runs and then `prisma migrate deploy`, then both succeed and every reference reads `APPROVED` in between.
+- [x] Given a pending edition with a published, in-stock copy before the migration, when it runs, then the copy is in `/search` and on its book page, and « Mes livres » shows it « En ligne ».
+- [x] Given a refused edition with no copy, when the migration runs, then it is gone, and its work too when it had no other edition.
+- [x] Given a refused edition with a draft copy and a `refusedIsbn` nobody holds, when the migration runs, then the edition is kept with that ISBN, and the copy is a plain « Brouillon » its shop can publish.
+- [x] Given a refused edition whose `refusedIsbn` another edition now holds, when the migration runs, then it keeps no ISBN and the migration does not fail.
+- [x] Given an admin on `/admin` at 390 px and 1440 px, when the desk opens, then shop applications, shop changes and callbacks are there and no « Fiches livres » chip, row or menu is. And given `GET /v1/admin/book-references`, then 404.
+- [x] Given a seller's « Mes livres », when it lists copies, then no status, chip or action names a pending or refused sheet.
+- [x] Given a work another shop created a minute ago, when this shop types its title in the selling form, then it is among the suggestions.
+- [x] Given the shop-review e2e suite of 03-04, when run, then it is green and unchanged.
+- [x] Given the migrated test database, when the rollback script runs and then `prisma migrate deploy`, then both succeed and every reference reads `APPROVED` in between.
 
 ## Edge Cases
 
