@@ -146,9 +146,10 @@ model Book {
   title        String
   author       String
   /// One of a fixed list (decision of 01/12/2026), one per book; admin-editable in epic 10.
-  rayon        Rayon           @default(ROMANS)
-  /// ISO 639-1, two lower-case letters (CHECK Book_language_iso).
-  language     String          @default("fr")
+  /// Optional (story 04-07): none until a shop or an admin gives it; never defaulted.
+  rayon        Rayon?
+  /// ISO 639-1, two lower-case letters (CHECK Book_language_iso), when known (story 04-07: optional).
+  language     String?
   /// Plain text, at most 1 200 characters (CHECK Book_summary_length).
   summary      String?
   /// The editions' publishers and ISBN digits, oldest edition first: kept by the trigger

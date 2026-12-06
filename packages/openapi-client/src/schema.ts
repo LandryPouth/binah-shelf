@@ -729,27 +729,11 @@ export interface paths {
         };
         get: operations["SellerEditionsController_find"];
         put?: never;
-        post: operations["SellerEditionsController_propose"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/seller/editions/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        patch: operations["SellerEditionsController_correct"];
+        patch?: never;
         trace?: never;
     };
     "/v1/seller/editions/{id}/price-range": {
@@ -1178,7 +1162,10 @@ export interface components {
         ApiErrorDto: {
             error: components["schemas"]["ApiErrorDetailDto"];
         };
-        /** @enum {string} */
+        /**
+         * @description null: not given (story 04-07): no tag, no « Du même rayon »
+         * @enum {string}
+         */
         Rayon: "ROMANS" | "SCOLAIRE" | "JEUNESSE" | "BUSINESS" | "BD_MANGAS" | "RELIGION" | "ESSAIS";
         /** @enum {string} */
         BookFormat: "BROCHE" | "POCHE" | "RELIE";
@@ -1313,12 +1300,13 @@ export interface components {
              * @example 9782708701231
              */
             isbn: string | null;
-            rayon: components["schemas"]["Rayon"];
+            /** @description null: not given (story 04-07): no tag, no « Du même rayon » */
+            rayon: components["schemas"]["Rayon"] | null;
             /**
-             * @description ISO 639-1
+             * @description ISO 639-1; null: not given (story 04-07), no row
              * @example fr
              */
-            language: string;
+            language: string | null;
             /** @example Emmanuelle Collas */
             publisher: string | null;
             /** @example 2020 */
@@ -1954,6 +1942,29 @@ export interface components {
         StoreChangeRequestListDto: {
             items: components["schemas"]["StoreChangeRequestDto"][];
         };
+        BookFieldsDto: {
+            /** @example Ville cruelle */
+            title: string;
+            /** @example Eza Boto */
+            author: string;
+            /** @example Présence Africaine */
+            publisher?: string | null;
+            /** @example 1954 */
+            publishedYear?: number | null;
+            /**
+             * @description ISBN-10 or ISBN-13 with a valid check digit (else 400 ISBN_INVALID); stored as 13 digits. A known one picks its book (409 ISBN_OTHER_BOOK when the title or author differs)
+             * @example 978-2-7087-0123-6
+             */
+            isbn?: string | null;
+            /**
+             * @description ISO 639-1, two lower-case letters
+             * @example fr
+             */
+            language?: string | null;
+            /** @description « Genre » */
+            rayon?: components["schemas"]["Rayon"] | null;
+            pages?: number | null;
+        };
         CreateListingDto: {
             condition: components["schemas"]["BookCondition"];
             /**
@@ -1962,12 +1973,12 @@ export interface components {
              */
             priceXaf: number;
             /**
-             * @description The opening quantity; changes wait for epic 05
+             * @description The opening quantity, 1 when left out (story 04-07); changes wait for epic 05
              * @example 1
              */
-            quantity: number;
+            quantity?: number;
             /**
-             * @description « Défauts à signaler », trimmed; required when the condition is ACCEPTABLE. Empty is none; null is refused
+             * @description « Votre description (facultatif) », trimmed, for every condition (story 04-07). Empty is none; null is refused
              * @example Coin inférieur corné, couverture légèrement pâlie
              */
             description?: string;
@@ -1976,15 +1987,17 @@ export interface components {
              * @example RAYON-B3
              */
             sellerRef?: string;
-            /** @description The copy's photos in order, the first the main one (story 04-03): ready uploads of the caller's shop (`POST /v1/seller/photo-uploads`), on no other listing. At least one to publish, unless the condition is NEW */
+            /** @description The copy's photos in order, the first the main one (story 04-03): ready uploads of the caller's shop (`POST /v1/seller/photo-uploads`), on no other listing. At least one to publish, whatever the condition (story 04-07) */
             photoUploadIds?: string[];
-            /** @description true: PUBLISHED now (public at once, or « En attente de vérification » on a reference not yet approved); false: DRAFT (« Garder en brouillon ») */
+            /** @description true: PUBLISHED now, public at once (« En attente de vérification » only on a reference proposed before story 04-07 and still pending); false: DRAFT (« Garder en brouillon ») */
             publish: boolean;
+            /** @description « Le livre »: title and author required, the rest optional */
+            book: components["schemas"]["BookFieldsDto"];
             /**
              * Format: uuid
-             * @description The edition this copy is (`GET /v1/seller/editions`): approved, or proposed by the caller's shop
+             * @description The suggestion tapped (`GET /v1/seller/editions`): a hint only; the copy joins it when `book` is as that edition has it, else the rules of `book` apply
              */
-            editionId: string;
+            fromEditionId?: string;
         };
         /** @enum {string} */
         ListingStatus: "DRAFT" | "PUBLISHED" | "WITHDRAWN";
@@ -2037,6 +2050,9 @@ export interface components {
             title: string;
             /** @example Eza Boto */
             author: string;
+            /** @example fr */
+            language: string | null;
+            rayon: components["schemas"]["Rayon"] | null;
         };
         /**
          * @description The reference's own status, or its work's when that one is not approved
@@ -2053,6 +2069,7 @@ export interface components {
             publishedYear: number | null;
             /** @description ISBN-13; null when it has none (a refused one gave it back) */
             isbn: string | null;
+            pages: number | null;
             /** @description The reference's own status, or its work's when that one is not approved */
             status: components["schemas"]["ReferenceStatus"];
         };
@@ -2101,18 +2118,20 @@ export interface components {
             items: components["schemas"]["MyListingDto"][];
         };
         UpdateListingDto: {
+            /** @description « Le livre », whole: found or created with the rules of `POST`; the emptied work or edition a shop made is deleted */
+            book?: components["schemas"]["BookFieldsDto"];
             /**
              * Format: uuid
-             * @description A draft only: another edition the shop may see (approved, or its own pending one)
+             * @description With `book`: the suggestion tapped, a hint only
              */
-            editionId?: string;
+            fromEditionId?: string;
             condition?: components["schemas"]["BookCondition"];
             /**
              * @description Whole francs CFA; live at once on a published copy
              * @example 3000
              */
             priceXaf?: number;
-            /** @description « Défauts à signaler », trimmed; null clears it (refused while the condition is ACCEPTABLE); blank is left unchanged */
+            /** @description « Votre description », trimmed; null clears it; blank is left unchanged */
             description?: string | null;
             /** @description « Votre référence », trimmed; null clears it */
             sellerRef?: string | null;
@@ -2127,12 +2146,12 @@ export interface components {
         SellerEditionDto: {
             /**
              * Format: uuid
-             * @description The edition (`editionId` of `POST /v1/seller/listings`)
+             * @description The edition (`fromEditionId` of `POST /v1/seller/listings` once tapped)
              */
             id: string;
             /**
              * Format: uuid
-             * @description Its work (`workId` of `POST /v1/seller/editions`, « Une autre édition de ce livre »)
+             * @description Its work
              */
             workId: string;
             /** @example Ville cruelle */
@@ -2149,84 +2168,21 @@ export interface components {
              * @example 9782708701236
              */
             isbn: string | null;
+            /**
+             * @description The work's language, ISO 639-1 (story 04-07: a tap fills it)
+             * @example fr
+             */
+            language: string | null;
+            /** @description The work's rayon, « Genre » */
+            rayon: components["schemas"]["Rayon"] | null;
+            /** @example 220 */
+            pages: number | null;
             /** @description PENDING_REVIEW: proposed by the caller's shop, waiting for Binah Shelf; its copies wait too */
             status: components["schemas"]["SellerEditionStatus"];
         };
         SellerEditionsDto: {
             /** @description At most 10, the most relevant first; in stock anywhere or not */
             items: components["schemas"]["SellerEditionDto"][];
-        };
-        ProposedWorkDto: {
-            /** @example Sous l’orage */
-            title: string;
-            /** @example Seydou Badian */
-            author: string;
-            /**
-             * @description ISO 639-1, two lower-case letters
-             * @example fr
-             */
-            language: string;
-            rayon: components["schemas"]["Rayon"];
-            summary?: string;
-        };
-        ProposedEditionDto: {
-            /**
-             * @description ISBN-10 or ISBN-13 with a valid check digit (else 400 ISBN_INVALID); stored as 13 digits
-             * @example 978-2-7087-0123-6
-             */
-            isbn?: string;
-            /** @example Présence Africaine */
-            publisher?: string;
-            /** @example 1963 */
-            publishedYear?: number;
-            format?: components["schemas"]["BookFormat"];
-            pages?: number;
-        };
-        ProposeEditionDto: {
-            /** @description A new book: its work. Not with `workId` */
-            work?: components["schemas"]["ProposedWorkDto"];
-            /**
-             * Format: uuid
-             * @description « Une autre édition de ce livre »: an approved work (`SellerEdition.workId`). Not with `work`
-             */
-            workId?: string;
-            /** @description The edition; every field optional */
-            edition?: components["schemas"]["ProposedEditionDto"];
-            /** @description « Ce n'est pas celui-ci »: the similar references were seen; create anyway */
-            notADuplicate?: boolean;
-            /** @description The seller's copy, with the rules of `POST /v1/seller/listings` */
-            copy: components["schemas"]["ListingCopyDto"];
-        };
-        /** @enum {string} */
-        EditionProposalOutcome: "PROPOSED" | "ISBN_UNDER_REVIEW";
-        ProposedListingDto: {
-            /** Format: uuid */
-            id: string;
-            status: components["schemas"]["ListingStatus"];
-            /** @description true for a published copy: « En attente de vérification » */
-            waitingReview: boolean;
-        };
-        EditionProposalDto: {
-            outcome: components["schemas"]["EditionProposalOutcome"];
-            /** @description The proposed reference (PENDING_REVIEW); null for ISBN_UNDER_REVIEW */
-            edition: components["schemas"]["SellerEditionDto"] | null;
-            listing: components["schemas"]["ProposedListingDto"];
-        };
-        EditionPatchDto: {
-            title?: string;
-            author?: string;
-            /** @example fr */
-            language?: string;
-            rayon?: components["schemas"]["Rayon"];
-            summary?: string | null;
-            /** @description ISBN-10 or ISBN-13 (400 ISBN_INVALID otherwise) */
-            isbn?: string | null;
-            publisher?: string | null;
-            publishedYear?: number | null;
-            format?: components["schemas"]["BookFormat"] | null;
-            pages?: number | null;
-            /** @description « Ce n'est pas celui-ci »: a new title or author is close to references the seller saw; save anyway */
-            notADuplicate?: boolean;
         };
         PriceRangeValueDto: {
             /** @example 2000 */
@@ -2235,7 +2191,7 @@ export interface components {
             maxXaf: number;
         };
         PriceRangeDto: {
-            /** @description The lowest and highest price of the edition in this condition in 3 or more other approved shops (published, in stock); null below 3 shops */
+            /** @description The lowest and highest price of the work (every edition, story 04-07) in this condition in 3 or more other approved shops (published, in stock); null below 3 shops */
             range: components["schemas"]["PriceRangeValueDto"] | null;
         };
         PhotoUploadsAvailabilityDto: {
@@ -2612,8 +2568,8 @@ export interface components {
             title: string;
             author: string;
             /** @example fr */
-            language: string;
-            rayon: components["schemas"]["Rayon"];
+            language: string | null;
+            rayon: components["schemas"]["Rayon"] | null;
             summary: string | null;
             status: components["schemas"]["ReferenceStatus"];
         };
@@ -5172,7 +5128,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Approved editions, and the caller's shop's own pending ones (`status`) */
+            /** @description At most 10 suggestions: approved editions, and the caller's shop's own pending ones (`status`), with every field a tap fills */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -5219,153 +5175,6 @@ export interface operations {
             };
         };
     };
-    SellerEditionsController_propose: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ProposeEditionDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EditionProposalDto"];
-                };
-            };
-            /** @description VALIDATION_FAILED (`details` naming each field; exactly one of `work` and `workId`); ISBN_INVALID: not an ISBN-10 or ISBN-13, or a wrong check digit */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description UNAUTHENTICATED */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description WORK_NOT_FOUND: `workId` is not an approved work */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description ISBN_EXISTS: `details.edition` holds this ISBN (pick it); SIMILAR_EXISTS: `details.suggestions`, up to 5 similar references (pick one, or send again with `notADuplicate: true`). Nothing is created */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description PROPOSAL_LIMIT: the shop proposed 20 references in the last 24 hours */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-        };
-    };
-    SellerEditionsController_correct: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EditionPatchDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SellerEditionDto"];
-                };
-            };
-            /** @description VALIDATION_FAILED; ISBN_INVALID */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description UNAUTHENTICATED */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved; NOT_YOUR_REFERENCE: proposed by another shop, or the catalogue's own */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description EDITION_NOT_FOUND */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description NOT_PENDING: already approved or refused (or the work of « une autre édition », approved); ISBN_EXISTS; ISBN_UNDER_REVIEW; SIMILAR_EXISTS: a new title or author is close to `details.suggestions` (send again with `notADuplicate: true`); REFERENCE_SHARED: another shop has a copy of it, so its ISBN, title, author and format no longer change */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-        };
-    };
     SellerEditionsController_priceRange: {
         parameters: {
             query: {
@@ -5379,7 +5188,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description « Autres « bon état » : 2 000 – 3 500 F » (story 04-06): other shops only, 3 at least */
+            /** @description « Autres « bon état » : 2 000 – 3 500 F » (story 04-06): the edition's work, every edition counted (story 04-07); other shops only, 3 at least */
             200: {
                 headers: {
                     [name: string]: unknown;

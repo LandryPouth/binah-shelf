@@ -33,12 +33,22 @@ Validation focus: book resolution is deterministic and runs inside the listing's
 - **A1, décidé par le propriétaire le 05/12/2026:** a copy joins an existing book only by a known ISBN, an untouched suggestion, or the same title and author ignoring accents, case and spaces; any other edit of the title or author makes a separate book (a separate card).
 - **A2, décidé par le propriétaire le 05/12/2026:** « Garder en brouillon » stays next to « Publier sur ma vitrine »; a draft needs no photo and is never public.
 - **A3, décidé par le propriétaire le 05/12/2026:** a shop can change the book fields of a published copy; the change may move the copy to another book; the copy keeps its id and its readers' shelves.
+- **Boards approuvés par le propriétaire le 05/12/2026** (Vendeur-ajout, Vendeur-ajout-mobile, Vendeur-ajout-isbn-mobile, tels que dessinés, commit dea4666). Confirmé avec eux : la vue d'édition est le même formulaire prérempli sous « Modifier le livre », sans board à part ; l'avis d'ISBN d'un autre livre n'a qu'un bouton, « C'est ce livre » ; la section 04 « Remise » garde ses interrupteurs comme cible de la maquette, l'app montre toujours « à venir » ; la section 02 suit l'ordre de la spec (Prix, Quantité, État, description, référence).
 - Resolution order ISBN → unchanged suggestion → same normalised title and author → new. Reason: deterministic, never merges different books, needs no human. A duplicate stays two cards, which the owner accepts.
 - Fill blanks only on shared rows. Reason: nobody reviews, so no shop may change what another shop's buyers read.
 - `rayon` and `language` become nullable, not defaulted. Reason: vault rule *ui-no-fake-data*: an unknown genre must not show « Romans ».
 - The price hint is computed per work, not per edition. Reason: free-typed editions would leave each edition with a single shop.
 - « Format » (broché, poche, relié) is not asked: it is not on the owner's list. Existing values stay and still show.
 - `proposedByStoreId` is kept and written for every work or edition a shop creates (provenance for epic 10). It is never shown and never a gate.
+- **Orphan cleanup** deletes an edition, then its work, only when a shop created it (`proposedByStoreId` set) and no copy is left; the catalogue's own rows (seeded, desk-approved, no creating shop) stay even when empty. Reading of « a work or edition left with no copy is deleted »: the catalogue's rows are suggestions for every shop, and deleting them on one shop's edit would lose them. The edition is locked `FOR UPDATE` before the copy (the desk's order), so a desk decision comes wholly before or after.
+- **Author bound stays 200** (`REFERENCE_RULES.authorMax`, what 04-04 really shipped and what the desk checks), not the spec's « ≤ 120 »: one rule for both sides.
+- **A known ISBN on another shop's reference still pending (04-04 data)** counts as known: a matching title joins it and waits with it; another title gets 409 `ISBN_OTHER_BOOK` with that book. Pending references stay until 04-08.
+- **`Book` has no creator column**: only the edition records `proposedByStoreId`; a work is deleted when its last edition goes and it has no copy, whoever made it, only after one of its shop-created editions emptied.
+- **Price-range route** stays keyed by an edition id (`GET /v1/seller/editions/{id}/price-range`) and answers for that edition's work. No new route; the web asks with the suggestion tapped or the copy's edition.
+- **The guichet's correction (04-05)** keeps `reference-fields.tsx` and the reference rules (`lib/edition-proposals.ts`, now only those), their messages moved from `editionProposal` to `referenceFields`; `similar-references.ts` stays for the desk's duplicate score. All go with 04-08.
+- **Desk race tests (04-05)** made their pending references through the removed `POST /v1/seller/editions`; they now type the book through the one form, then put its rows back in review. A copy typed with a pending reference's ISBN while the desk refuses or merges it may now land on a book of its own (201) instead of only 409: never on the refused or merged edition, never a 500.
+- **Title or author edited after a tap** drops the hint on the web side too (`fromEditionId` cleared), so the price hint never speaks for another book.
+- Language and genre use the design system's `Select` (no native `select`), with « Non précisée / Non précisé ».
 
 ## Test Plan
 
@@ -46,20 +56,22 @@ Validation focus: book resolution is deterministic and runs inside the listing's
 
 ## Acceptance Traceability
 
+Book resolution is proven against the database (`binah_normalise`, row locks, the ISBN race), so its rules are e2e tests, not a `book-resolution.spec.ts` with a mocked client.
+
 | # | Criterion | Proof |
 |---|---|---|
-| 1 | suggestions fill every field | `apps/web/__tests__/listing-form.test.tsx::a tapped suggestion fills the fields`; `cdt` |
-| 2 | unchanged suggestion → that edition, public at once | `apps/api/test/seller-listings.e2e-spec.ts::an unchanged suggestion publishes on its edition at once` |
-| 3 | new book from title and author | `apps/api/test/seller-listings.e2e-spec.ts::a new book is created and public at once` |
-| 4 | same normalised title and author joins | `apps/api/src/catalog/book-resolution.spec.ts::same title and author join the work`; e2e |
-| 5 | required fields and photo | `apps/api/test/seller-listings.e2e-spec.ts::required fields and one photo for every condition` |
-| 6 | known ISBN of another book | `apps/api/test/seller-listings.e2e-spec.ts::a known ISBN with another title is 409` |
-| 7 | blanks filled, never overwritten | `apps/api/src/catalog/book-resolution.spec.ts::fills blanks only`; e2e |
-| 8 | edit moves the copy, orphans deleted | `apps/api/test/my-books.e2e-spec.ts::editing the author moves the copy and deletes the empty work` |
-| 9 | quantity default and bounds | `apps/api/test/seller-listings.e2e-spec.ts::quantity defaults to 1` |
-| 10 | access | `apps/api/test/seller-listings.e2e-spec.ts::routes answer 401 and 403`; `roles-coverage.spec.ts` |
-| 11 | migration and nulls | `apps/api/test/search.e2e-spec.ts::a book without genre or language is in no facet value`; rollback run recorded in `## Result` |
-| 12 | boards at both widths | `cdt` at 390 and 1440 px, described in `## Result` |
+| 1 | suggestions fill every field | `apps/web/__tests__/listing-form.test.tsx::« Ville cr » shows ten suggestions at most; one tapped fills every field, each still editable`, `::the suggestions are a listbox: arrows, Enter, Escape`; `cdt` (not run, see `## Result`) |
+| 2 | unchanged suggestion → that edition, public at once | `apps/api/test/seller-listings.e2e-spec.ts::an unchanged suggestion publishes on its edition at once, public, « En ligne » in « Mes livres »` |
+| 3 | new book from title and author | `apps/api/test/seller-listings.e2e-spec.ts::a new book is created and public at once; its page shows no publisher, year, pages, language or genre`; `apps/web/__tests__/book-page.test.tsx::a book with no genre or language (story 04-07)` |
+| 4 | same normalised title and author joins | `apps/api/test/seller-listings.e2e-spec.ts::same title and author, typed with other accents, case and spaces, join the work: no second one` |
+| 5 | required fields and photo | `apps/api/test/seller-listings.e2e-spec.ts::required fields and one photo for every condition`; `apps/api/test/listing-photos.e2e-spec.ts::every published copy needs a photo, « Neuf » too (story 04-07)` |
+| 6 | known ISBN of another book | `apps/api/test/seller-listings.e2e-spec.ts::a known ISBN with another title is 409 ISBN_OTHER_BOOK…`; `apps/web/__tests__/listing-form.test.tsx::an ISBN of another book: said with that book, and « C'est ce livre » fills the fields` |
+| 7 | blanks filled, never overwritten | `apps/api/test/seller-listings.e2e-spec.ts::fills blanks only…`; `apps/api/test/my-books.e2e-spec.ts::an edit fills blanks only, and never another shop's copy (404)` |
+| 8 | edit moves the copy, orphans deleted | `apps/api/test/my-books.e2e-spec.ts::editing the author moves the copy and deletes the empty work; a reader's shelf still holds it`, `::an edit never deletes a book another copy or the catalogue still holds` |
+| 9 | quantity default and bounds | `apps/api/test/seller-listings.e2e-spec.ts::price, quantity, defects and reference rules`, `::an unchanged suggestion publishes…` (quantity 1) |
+| 10 | access | `apps/api/test/seller-listings.e2e-spec.ts::pending shop, reader and visitor are refused` |
+| 11 | migration and nulls | `apps/api/test/search.e2e-spec.ts::a book without genre or language (story 04-07)…`; `apps/api/test/migrations/optional-genre-language.e2e-spec.ts` (up, rollback, up) |
+| 12 | boards at both widths | `cdt` at 390 and 1440 px: not run (guard refusal), see `## Result` |
 
 ## Commands
 

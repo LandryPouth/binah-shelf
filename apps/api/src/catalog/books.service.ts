@@ -100,7 +100,7 @@ export class BooksService {
     });
     if (!book) return null;
     const { id: bookId, editions, ...work } = book;
-    const [copies, sameRayon] = await Promise.all([this.copies(bookId), this.sameRayon(book.slug, book.rayon)]);
+    const [copies, sameRayon] = await Promise.all([this.copies(bookId), book.rayon ? this.sameRayon(book.slug, book.rayon) : []]);
     const copy = chosenCopy(copies, listingId);
     if (!copy)
       return { ...work, ...reference(editions.length === 1 ? editions[0] : undefined), listing: null, lastCopy: false, sameRayon };

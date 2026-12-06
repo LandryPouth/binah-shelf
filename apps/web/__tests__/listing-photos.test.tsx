@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ListingForm } from "@/components/seller/listing-form";
 import { ListingPhotos } from "@/components/seller/listing-photos";
 import { checkPhotoFile, PHOTO_ACCEPT, sendToCloudinary, uploadPhoto } from "@/lib/photo-upload";
+import { EMPTY_BOOK } from "@/lib/book-fields";
 import { checkPhotos, createListing, EMPTY_COPY } from "@/lib/seller-listings";
 import { renderWithIntl } from "./intl";
 
@@ -19,7 +20,7 @@ const TICKET = {
   assetFolder: "binah-shelf/listings",
   signature: "a".repeat(40),
 };
-const VILLE = { id: "11111111-1111-4111-8111-111111111111", title: "Ville cruelle", author: "Eza Boto", publisher: null, format: null, publishedYear: null, isbn: null };
+const VILLE = { id: "11111111-1111-4111-8111-111111111111", workId: "44444444-4444-4444-8444-444444444444", title: "Ville cruelle", author: "Eza Boto", publisher: null, format: null, publishedYear: null, isbn: null, language: null, rayon: null, pages: null, status: "APPROVED" };
 
 /** Cloudinary, played by a fake XHR: what each upload posted, and how it answers. */
 const posted: Array<{ url: string; fields: Record<string, string> }> = [];
@@ -243,27 +244,27 @@ describe("« Photos de l'exemplaire » (story 04-03)", () => {
   it("says photos are unavailable when the API has no Cloudinary", () => {
     api();
     renderWithIntl(<ListingPhotos id="p" available={false} onChange={vi.fn()} attempt={0} />);
-    expect(screen.getByRole("status")).toHaveTextContent("Les photos sont indisponibles pour le moment. Un livre neuf peut être publié sans photo");
+    expect(screen.getByRole("status")).toHaveTextContent("Les photos sont indisponibles pour le moment : gardez ce livre en brouillon");
     expect(document.querySelector('input[type="file"]')).toBeNull();
   });
 });
 
 describe("the form with its photos", () => {
   async function fill(user: ReturnType<typeof userEvent.setup>, condition = "Bon état") {
-    await user.type(screen.getByLabelText("Titre, auteur ou ISBN"), "ville cruelle");
-    await user.click(await screen.findByRole("button", { name: /Ville cruelle/ }));
+    await user.type(screen.getByRole("combobox", { name: "Titre" }), "ville cruelle");
+    await user.click(await screen.findByRole("option", { name: /Ville cruelle/ }));
     await user.click(screen.getByRole("radio", { name: condition }));
     await user.type(screen.getByLabelText(/^Prix/), "2500");
   }
 
-  it("a used copy is published with its cover, the photos in order; the preview shows it", async () => {
+  it("a copy is published with its cover, the photos in order; the preview shows it", async () => {
     api();
     const user = userEvent.setup();
     renderWithIntl(<ListingForm shopName="Page 237" />);
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toContain("03Photos de l'exemplaire");
     await fill(user);
     await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
-    expect(await screen.findByText("Ajoutez au moins la photo de couverture : un livre d'occasion se vend sur ses photos.")).toBeInTheDocument();
+    expect(await screen.findByText("Ajoutez au moins une photo du livre pour le publier : les lecteurs achètent sur photo.")).toBeInTheDocument();
     expect(calls.some((c) => c.url === "/api/v1/seller/listings")).toBe(false);
 
     await user.upload(picker(), [jpeg("dos.jpg"), jpeg("couverture.jpg")]);
@@ -300,34 +301,37 @@ describe("the form with its photos", () => {
     expect(calls.at(-1)!.body).toMatchObject({ photoUploadIds: ["upload-1"], publish: true });
   });
 
-  it("a new copy publishes without photo, a used one may wait as a draft, even with photos unavailable", async () => {
+  it("no copy publishes without a photo, « Neuf » included (story 04-07); it may wait as a draft, even with photos unavailable", async () => {
     api();
     const user = userEvent.setup();
     renderWithIntl(<ListingForm shopName="Page 237" photosAvailable={false} />);
     expect(screen.getByText(/Les photos sont indisponibles pour le moment/)).toBeInTheDocument();
-    await fill(user);
+    await fill(user, "Neuf");
     await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
-    expect(await screen.findByText("Les photos sont indisponibles : publiez un livre neuf, ou gardez celui-ci en brouillon.")).toBeInTheDocument();
+    expect(await screen.findByText("Les photos sont indisponibles pour l'instant : gardez ce livre en brouillon, et publiez-le plus tard.")).toBeInTheDocument();
+    expect(calls.some((c) => c.url === "/api/v1/seller/listings")).toBe(false);
     await user.click(screen.getByRole("button", { name: "Garder en brouillon" }));
-    await waitFor(() => expect(calls.at(-1)!.body).toMatchObject({ condition: "GOOD", publish: false }));
+    await waitFor(() => expect(calls.at(-1)!.body).toMatchObject({ condition: "NEW", publish: false }));
     expect(calls.at(-1)!.body).not.toHaveProperty("photoUploadIds");
   });
 
-  it("waits for a photo on its way, refuses a failed one", () => {
+  it("waits for a photo on its way, refuses a failed one, wants one to publish", () => {
     const none = { ids: [], busy: false, failed: false };
-    expect(checkPhotos(false, "GOOD", { ids: ["a"], busy: true, failed: false }, true)).toBe("photosBusy");
-    expect(checkPhotos(true, "GOOD", { ids: ["a"], busy: false, failed: true }, true)).toBe("photosFailed");
-    expect(checkPhotos(false, "NEW", { ids: [], busy: false, failed: true }, true)).toBe("photosFailed");
-    expect(checkPhotos(true, "NEW", none, true)).toBeUndefined();
-    expect(checkPhotos(true, "LIKE_NEW", none, true)).toBe("photoMissing");
-    expect(checkPhotos(false, "ACCEPTABLE", none, true)).toBeUndefined();
+    expect(checkPhotos(false, { ids: ["a"], busy: true, failed: false }, true)).toBe("photosBusy");
+    expect(checkPhotos(true, { ids: ["a"], busy: false, failed: true }, true)).toBe("photosFailed");
+    expect(checkPhotos(false, { ids: [], busy: false, failed: true }, true)).toBe("photosFailed");
+    expect(checkPhotos(true, none, true)).toBe("photoMissing");
+    expect(checkPhotos(true, none, false)).toBe("photosUnavailable");
+    expect(checkPhotos(false, none, true)).toBeUndefined();
+    expect(checkPhotos(true, { ...none, ids: ["a"] }, true)).toBeUndefined();
   });
 
   it("maps the API's photo refusals", async () => {
     const good = { ...EMPTY_COPY, condition: "GOOD" as const, price: "2500" };
     const answer = (status: number, body: unknown) => (async () => Response.json(body, { status })) as typeof fetch;
-    expect(await createListing("e", good, true, answer(400, { error: { code: "PHOTO_REQUIRED" } }))).toEqual({ ok: false, fields: { photos: "photoMissing" } });
-    expect(await createListing("e", good, true, answer(400, { error: { code: "PHOTO_NOT_AVAILABLE" } }), ["u"])).toEqual({ ok: false, fields: { photos: "photoGone" } });
+    const book = { values: { ...EMPTY_BOOK, title: "Ville cruelle", author: "Eza Boto" }, fromEditionId: null };
+    expect(await createListing(book, good, true, answer(400, { error: { code: "PHOTO_REQUIRED" } }))).toEqual({ ok: false, fields: { photos: "photoMissing" }, book: {} });
+    expect(await createListing(book, good, true, answer(400, { error: { code: "PHOTO_NOT_AVAILABLE" } }), ["u"])).toEqual({ ok: false, fields: { photos: "photoGone" }, book: {} });
   });
 });
 

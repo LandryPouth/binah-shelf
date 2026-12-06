@@ -2,8 +2,8 @@ import { SIMILAR_MIN_SCORE, similarityScore } from './similar-references.js';
 
 /*
  * The trigram similarities below were measured with pg_trgm on the normalised texts
- * (`similarity(binah_normalise(a), binah_normalise(b))`, 04/12/2026); the e2e
- * (edition-proposals.e2e-spec.ts) measures « Ville cruele » against the database itself.
+ * (`similarity(binah_normalise(a), binah_normalise(b))`, 04/12/2026). The seller's similar-references
+ * check went with story 04-07; the guichet (04-05) still scores duplicates with it until 04-08.
  */
 const similar = (title: number, author: number) => similarityScore(title, author) >= SIMILAR_MIN_SCORE;
 

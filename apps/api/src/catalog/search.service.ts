@@ -319,9 +319,10 @@ function facetCtes(conditions: Array<[Family, Prisma.Sql]>, selectedStore: strin
         ),
         -- GROUPING(...) is a bit mask, 1 for each column NOT grouped (rayon 8, condition 4, language 2, storeId 1).
         facet_values AS (
-          SELECT 'rayon' AS "family", "rayon" AS "value", "forRayon" AS "count" FROM facet_rows WHERE "set" = 7
+          -- A book without rayon or language (story 04-07) is its own NULL group: counted under no value.
+          SELECT 'rayon' AS "family", "rayon" AS "value", "forRayon" AS "count" FROM facet_rows WHERE "set" = 7 AND "rayon" IS NOT NULL
           UNION ALL SELECT 'condition', "condition", "forCondition" FROM facet_rows WHERE "set" = 11
-          UNION ALL SELECT 'language', "language", "forLanguage" FROM facet_rows WHERE "set" = 13
+          UNION ALL SELECT 'language', "language", "forLanguage" FROM facet_rows WHERE "set" = 13 AND "language" IS NOT NULL
         ),
         by_store AS (SELECT "storeId", "forCity", "forStore" FROM facet_rows WHERE "set" = 14),
         -- Cities summed in SQL from every shop, so the shop list's cap never changes them (review 06-02, P2-2).

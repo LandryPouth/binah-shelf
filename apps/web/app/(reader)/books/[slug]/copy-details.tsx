@@ -34,7 +34,7 @@ function useDetails(book: BookPage): Detail[] {
     book.publishedYear !== null ? { key: "year", label: t("details.year"), value: String(book.publishedYear) } : null,
     book.format ? { key: "format", label: t("details.format"), value: t(`formats.${book.format}`) } : null,
     book.pages !== null ? { key: "pages", label: t("details.pages"), value: String(book.pages) } : null,
-    { key: "language", label: t("details.language"), value: languageName(book.language) },
+    book.language ? { key: "language", label: t("details.language"), value: languageName(book.language) } : null,
     book.isbn ? { key: "isbn", label: t("details.isbn"), value: book.isbn, mono: true } : null,
   ];
   return rows.filter((row): row is Detail => row !== null);

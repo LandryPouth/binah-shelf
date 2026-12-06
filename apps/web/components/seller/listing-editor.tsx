@@ -1,6 +1,6 @@
 "use client";
 
-import type { MyListing, SellerEdition } from "@binah/openapi-client";
+import type { MyListing } from "@binah/openapi-client";
 import { AlertOverlay } from "@binah/ui/components/alert-overlay";
 import { Button } from "@binah/ui/components/button";
 import { focusRing } from "@binah/ui/lib/focus";
@@ -10,34 +10,24 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { type FormEvent, useCallback, useId, useState } from "react";
 import { toast } from "sonner";
-import { actionsOf, deleteListing, type EditFailure, type EditOutcome, publishListing, saveListing, valuesOf, withdrawListing } from "@/lib/my-books";
+import { checkBook, sameBook } from "@/lib/book-fields";
+import { actionsOf, bookValuesOf, deleteListing, type EditFailure, type EditOutcome, publishListing, saveListing, valuesOf, withdrawListing } from "@/lib/my-books";
 import { routes } from "@/lib/navigation";
 import { type CopyErrors, type CopyValues, checkCopy, checkPhotos, readPrice } from "@/lib/seller-listings";
+import { BookFields } from "./book-fields";
 import { CopyFields } from "./copy-fields";
-import { EditionPicker, EditionRow, PendingBadge } from "./edition-picker";
 import { ListingPhotos, type PhotosState } from "./listing-photos";
 import { ListingPreview } from "./listing-preview";
-import { Section } from "./listing-form";
-
-/** The copy's edition as « Quel livre ? » shows it. */
-const editionOf = (listing: MyListing): SellerEdition => ({
-  id: listing.edition.id,
-  workId: "",
-  title: listing.book.title,
-  author: listing.book.author,
-  publisher: listing.edition.publisher,
-  format: listing.edition.format,
-  publishedYear: listing.edition.publishedYear,
-  isbn: listing.edition.isbn,
-  status: listing.edition.status === "APPROVED" ? "APPROVED" : "PENDING_REVIEW",
-});
+import { ClearBook, previewOf, Section, useBookState } from "./listing-form";
 
 type Busy = "save" | "publish" | "withdraw" | "remove";
 
 /**
- * The edit view of one copy (story 04-06): the form of « Ajouter un livre » (04-02) in edit mode.
- * Section 01 lets a draft pick another book (a refused reference's draft must); a copy once
- * published keeps its book. Section 02 is the copy, its quantity only read (epic 05 corrects
+ * The edit view of one copy (story 04-06), « Modifier le livre »: the one form of « Ajouter un
+ * livre » (story 04-07) filled with the copy. Section 01 « Le livre » for every status (A3,
+ * décidé par le propriétaire le 05/12/2026): a change goes with the save and may move the copy to
+ * another work or edition, keeping its id (a refused reference's copy is saved with its book, so
+ * it leaves the refused one). Section 02 is the copy, its quantity only read (epic 05 corrects
  * stock), with the other shops' price range under the price. Section 03 its photos. Then, by
  * state: « Enregistrer », « Publier sur ma vitrine » (a draft) or « Remettre en ligne » (a
  * withdrawn copy), « Retirer de la vente » (confirmed in an AlertOverlay), « Supprimer le
@@ -53,8 +43,8 @@ export function ListingEditor({ listing, shopName, photosAvailable = true }: { l
   const router = useRouter();
   const id = useId();
   const actions = actionsOf(listing);
-  // A refused reference is no longer a book to sell: the seller picks another.
-  const [edition, setEdition] = useState<SellerEdition | null>(listing.state === "REFUSED" ? null : editionOf(listing));
+  const [saved] = useState(() => bookValuesOf(listing));
+  const book = useBookState(saved, listing.edition.id);
   const [values, setValues] = useState<CopyValues>(() => valuesOf(listing));
   const [errors, setErrors] = useState<CopyErrors>({});
   const [formError, setFormError] = useState<EditFailure | null>(null);
@@ -73,7 +63,6 @@ export function ListingEditor({ listing, shopName, photosAvailable = true }: { l
     setErrors((current) => {
       const next = { ...current };
       for (const field of Object.keys(patch)) delete next[field as keyof CopyErrors];
-      if ("condition" in patch) delete next.description;
       return next;
     });
   };
@@ -85,19 +74,20 @@ export function ListingEditor({ listing, shopName, photosAvailable = true }: { l
       return;
     }
     setErrors(outcome.fields);
+    book.setErrors(outcome.book ?? {});
+    book.setIsbnOther(outcome.isbnOther ?? null);
     setFormError(outcome.form ?? null);
     setAttempt((n) => n + 1);
-    if (outcome.form === "editionGone" || outcome.form === "refused") setEdition(null);
     // « La page est à jour » : the copy's state and buttons are read again.
     if (outcome.form === "conflict") router.refresh();
   }
 
   /** Whether the form holds anything not saved yet: what « Retirer » saves first. */
   function dirty(): boolean {
-    const saved = valuesOf(listing);
-    const changed = (Object.keys(saved) as Array<keyof CopyValues>).some((field) => values[field] !== saved[field]);
+    const savedCopy = valuesOf(listing);
+    const changed = (Object.keys(savedCopy) as Array<keyof CopyValues>).some((field) => values[field] !== savedCopy[field]);
     const photoIds = listing.photos.map((photo) => photo.id);
-    return changed || photos.ids.length !== photoIds.length || photos.ids.some((photoId, index) => photoId !== photoIds[index]);
+    return changed || !sameBook(book.values, saved) || photos.ids.length !== photoIds.length || photos.ids.some((photoId, index) => photoId !== photoIds[index]);
   }
 
   function done(message: string) {
@@ -108,17 +98,19 @@ export function ListingEditor({ listing, shopName, photosAvailable = true }: { l
 
   /** The fields as typed, saved; `publish`: the photo rule of a publication is said first. */
   async function save(publish: boolean): Promise<boolean> {
-    // No book picked: a save keeps the copy's own; a publication needs one (a refused reference's draft must pick another).
-    const editionId = actions.changeEdition ? (edition?.id ?? (publish ? null : listing.edition.id)) : listing.edition.id;
     // A public copy keeps a photo; a draft or a withdrawn one may lose them (publishing asks again).
-    const photoError = checkPhotos(publish || actions.withdraw, values.condition, photos, photosAvailable);
-    const found: CopyErrors = { ...checkCopy(editionId, values), ...(photoError && { photos: photoError }) };
-    if (Object.keys(found).length) {
+    const photoError = checkPhotos(publish || actions.withdraw, photos, photosAvailable);
+    const found: CopyErrors = { ...checkCopy(values), ...(photoError && { photos: photoError }) };
+    const bookFound = checkBook(book.values);
+    if (Object.keys(found).length || Object.keys(bookFound).length) {
       setErrors(found);
+      book.setErrors(bookFound);
       setAttempt((n) => n + 1);
       return false;
     }
-    const outcome = await saveListing(listing, editionId, values, photos.ids);
+    // « Le livre » goes when it changed; a refused reference's copy always sends it, to leave the refused book.
+    const changedBook = listing.state === "REFUSED" || !sameBook(book.values, saved) ? book.values : null;
+    const outcome = await saveListing(listing, changedBook, values, photos.ids);
     if (!outcome.ok) refused(outcome);
     return outcome.ok;
   }
@@ -164,7 +156,7 @@ export function ListingEditor({ listing, shopName, photosAvailable = true }: { l
           </Link>{" "}
           · {t("editor.crumbHere")}
         </p>
-        <h1 className="mt-1.5 font-serif text-[40px] leading-[1.02] font-normal tracking-[-0.01em] text-ink desktop:text-[56px]">{title}</h1>
+        <h1 className="mt-1.5 font-serif text-[40px] leading-[1.02] font-normal tracking-[-0.01em] text-ink desktop:text-[56px]">{t("editor.title")}</h1>
         <p data-slot="editor-state" className={cn("mt-2 text-[14px]", listing.state === "REFUSED" ? "text-accent-strong" : "text-ink-2")}>
           {listing.state === "REFUSED" && listing.refusalReason
             ? t("refusedBecause", { reason: listing.refusalReason })
@@ -178,27 +170,18 @@ export function ListingEditor({ listing, shopName, photosAvailable = true }: { l
       </header>
       <div className="grid grid-cols-1 items-start gap-7 wide:grid-cols-[minmax(0,1.45fr)_minmax(0,0.95fr)] wide:gap-12">
         <form noValidate onSubmit={onSubmit} aria-describedby={formError ? `${id}-form-error` : undefined}>
-          <Section number="01" title={actions.changeEdition ? tForm("edition.title") : t("editor.book")}>
-            {actions.changeEdition ? (
-              <EditionPicker
-                id={`${id}-edition`}
-                selected={edition}
-                onSelect={(picked) => {
-                  setEdition(picked);
-                  setErrors(({ edition: _edition, ...rest }) => rest);
-                }}
-                error={errors.edition ? tForm(`errors.${errors.edition}`) : undefined}
-                attempt={attempt}
-                onNotApproved={() => setFormError("notApproved")}
-              />
-            ) : (
-              <div className="mt-4">
-                <div className="border-b border-line py-4">
-                  <EditionRow edition={editionOf(listing)} aside={listing.state === "WAITING_REVIEW" ? <PendingBadge /> : undefined} />
-                </div>
-                <p className="mt-3 text-[13px] text-muted">{t("editor.bookLocked")}</p>
-              </div>
-            )}
+          <Section number="01" title={tForm("book.title")} aside={<ClearBook onClear={book.clear} />}>
+            <BookFields
+              id={`${id}-book`}
+              values={book.values}
+              errors={book.errors}
+              attempt={attempt}
+              filled={book.filled}
+              isbnOther={book.isbnOther}
+              onChange={book.change}
+              onPick={book.pick}
+              onNotApproved={() => setFormError("notApproved")}
+            />
           </Section>
           <Section number="02" title={tForm("copy.title")}>
             <CopyFields
@@ -207,7 +190,7 @@ export function ListingEditor({ listing, shopName, photosAvailable = true }: { l
               errors={errors}
               attempt={attempt}
               onChange={change}
-              editionId={edition?.id ?? null}
+              editionId={book.fromEditionId}
               quantityLocked
             />
           </Section>
@@ -274,7 +257,7 @@ export function ListingEditor({ listing, shopName, photosAvailable = true }: { l
           </div>
         </form>
         <aside aria-label={tForm("preview.title")} className="wide:sticky wide:top-28">
-          <ListingPreview edition={edition ?? editionOf(listing)} condition={values.condition} priceXaf={readPrice(values.price)} shopName={shopName} photoUrl={photos.main} />
+          <ListingPreview edition={previewOf(book.values)} condition={values.condition} priceXaf={readPrice(values.price)} shopName={shopName} photoUrl={photos.main} />
         </aside>
       </div>
 

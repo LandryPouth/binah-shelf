@@ -12,7 +12,7 @@ export type PriceRange = { minXaf: number; maxXaf: number };
 
 /**
  * « Autres « bon état » : 2 000 – 3 500 F »: the lowest and highest price of the public copies in
- * stock of `editionId` in `condition`, in approved shops other than `storeId`; null below
+ * stock of the work of `editionId` (every edition, story 04-07) in `condition`, in approved shops other than `storeId`; null below
  * `PRICE_RANGE_MIN_SHOPS` shops (copies of one shop count once).
  */
 export async function othersPriceRange(

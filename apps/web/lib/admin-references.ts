@@ -1,7 +1,8 @@
 import type { ApiClient, MergeLevel, QueuedReference, ReferenceCorrection, ReferenceDetail, SellerEdition } from "@binah/openapi-client";
 import { REFERENCE_RULES, tidyListingText } from "@binah/shared";
 import { call, type DeskError, type DeskOutcome, outcome, refusal, tidyReason } from "./admin-shops";
-import { checkProposal, type ProposalErrors, type ProposalValues, readWhole } from "./edition-proposals";
+import { readWhole } from "./book-fields";
+import { checkProposal, type ProposalErrors, type ProposalValues } from "./edition-proposals";
 
 /**
  * The guichet's « Fiches livres » (story 04-05): the queue read by the page with the visitor's

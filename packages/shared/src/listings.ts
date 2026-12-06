@@ -10,17 +10,15 @@ export const LISTING_RULES = {
   /** Whole francs. */
   priceMin: 100,
   priceMax: 500_000,
-  /** The opening quantity, set only at creation (changes wait for epic 05). */
+  /** The opening quantity, set only at creation, 1 when left out (changes wait for epic 05). */
   quantityMin: 1,
   quantityMax: 99,
-  /** « Défauts à signaler », trimmed, counted in characters (code points, as the database counts). */
+  /** « Votre description (facultatif) », for every condition (story 04-07), trimmed, counted in characters (code points, as the database counts). */
   descriptionMax: 500,
   /** « Votre référence (facultatif) », trimmed; never shown to a reader. */
   sellerRefMax: 40,
   /** The five conditions, best first (the form's chips). */
   conditions: SEARCH_FILTERS.conditions,
-  /** The condition whose defects must be written. */
-  defectsRequiredFor: 'ACCEPTABLE',
 } as const;
 
 /** A control (NUL, escape) or format (zero-width, bidi override) character: refused in a copy's texts. */
@@ -31,7 +29,8 @@ export const tidyListingText = (value: string) => value.trim().replace(/\s+/g, '
 
 /**
  * A copy's photos (story 04-03, decided by the human on 02/12/2026): 1 to 6, ordered, the first is
- * the main one; at least one to publish a used copy (any condition but `NEW`). The API enforces
+ * the main one; at least one to publish, whatever the condition (story 04-07, decided by the owner
+ * on 05/12/2026). The API enforces
  * them (`apps/api/src/listings/listing-rules.ts`; Cloudinary's own report decides size and format).
  */
 export const PHOTO_RULES = {
@@ -45,6 +44,4 @@ export const PHOTO_RULES = {
    * name decides). No HEIF: the Cloudinary preset accepts jpg, jpeg, png, webp and heic only.
    */
   mimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/heic'],
-  /** The condition that publishes without a photo. */
-  optionalFor: 'NEW',
 } as const;

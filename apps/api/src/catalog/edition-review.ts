@@ -1,7 +1,7 @@
 import { HttpStatus } from '@nestjs/common';
 import { ApiError } from '../common/errors/api-error.js';
 import type { Prisma, ReferenceStatus } from '../generated/prisma/client.js';
-import { bookSlug, readIsbn } from './edition-proposals.js';
+import { bookSlug, readIsbn } from './book-resolution.js';
 import type { EditionPatchDto } from './edition-proposal.dto.js';
 import { SIMILAR_MIN_SCORE } from './similar-references.js';
 

@@ -1,7 +1,7 @@
 /**
  * What other API modules may use from `catalog` (boundaries of epic 04): the sellers' edition
- * search and an edition's work, for `listings` (story 04-02); a seller's proposal of a missing
- * book and its correction while it waits (story 04-04), run inside the caller's transaction; the
+ * search and an edition's work, for `listings` (story 04-02); the book a copy is, found or created
+ * from what the shop typed, and an emptied one removed (story 04-07), inside the caller's transaction; the
  * desk's reads and decisions on a proposed reference (story 04-05), for `admin`, and the photo
  * allow-list, for `listings` (the desk's thumbnails). « Mes livres » (story 04-06): whether a
  * copy's edition lets it be published again, the other shops' price range, the in-stock rule
@@ -16,15 +16,15 @@ export {
   type EditionOfWork,
   editionToPublish,
   type EditionToPublish,
-  lockReferences,
   referenceDecided,
   SELLER_EDITIONS_MAX,
   SellerEditionsService,
 } from '../seller-editions.service.js';
 export { SellerEditionDto, SellerEditionsDto } from '../seller-editions.dto.js';
 export { readSearchQuery } from '../search-query.js';
-export { type EditionProposal, patchPendingEdition, PROPOSALS_PER_DAY, proposeEdition, type ProposedEdition, type SharedWithOtherShops } from '../edition-proposals.js';
-export { EditionPatchDto, ProposedEditionDto, ProposedWorkDto, REFERENCE_RULES } from '../edition-proposal.dto.js';
+export { type BookFields, lockLeftEdition, removeIfOrphan, resolveBook } from '../book-resolution.js';
+export { BookFieldsDto } from '../book-fields.dto.js';
+export { EditionPatchDto, REFERENCE_RULES } from '../edition-proposal.dto.js';
 export {
   approveEdition,
   approvedEditionTarget,

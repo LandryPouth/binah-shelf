@@ -601,7 +601,7 @@ describe('GET /v1/search', () => {
     const find = async (query: Query) => (await request(app.getHttpServer()).get('/v1/search').query(query).expect(200)).body as Results;
     const refusal = async (query: Query) => (await request(app.getHttpServer()).get('/v1/search').query(query).expect(400)).body.error as { code: string; message: string };
     const counts = (list: Count[]) => Object.fromEntries(list.map((c) => [c.value, c.count]));
-    let yaounde: { slug: string };
+    let yaounde: { id: string; slug: string };
     let douala: { slug: string };
 
     beforeAll(async () => {
@@ -675,6 +675,27 @@ describe('GET /v1/search', () => {
       expect(single.total).toBe(1);
       expect(single.facets!.price).toEqual({ min: 4000, max: 4000 });
       expect((await find({ q: 'zephyrin filtre', condition: 'ACCEPTABLE', city: 'DOUALA' })).facets!.price).toEqual({ min: 1500, max: 1500 });
+    });
+
+    it('a book without genre or language (story 04-07) is counted under no rayon or language, and left out by those filters', async () => {
+      const bare = await createWork(prisma, { slug: `${PREFIX}zephyrin-nu`, title: 'Zéphyrin Filtré Nu', author: 'Auteur Facette', rayon: null, language: null });
+      await prisma.listing.create({ data: { bookId: bare.id, editionId: bare.editionId, storeId: yaounde.id, priceXaf: 2000, condition: 'GOOD', quantity: 1 } });
+      try {
+        const all = await find({ q: 'zephyrin filtre' });
+        expect(all.items.map((i) => i.book.slug)).toContain(`${PREFIX}zephyrin-nu`);
+        // 7 copies in stock, the bare one included; the rayons and languages add up to 6: it is in none.
+        expect(all.total).toBe(7);
+        expect(counts(all.facets!.rayons)).toEqual({ ROMANS: 4, SCOLAIRE: 2, JEUNESSE: 0, BUSINESS: 0, BD_MANGAS: 0, RELIGION: 0, ESSAIS: 0 });
+        expect(counts(all.facets!.languages)).toEqual({ fr: 4, en: 2 });
+        expect(all.facets!.languages.every((l) => typeof l.value === 'string')).toBe(true);
+        // Its condition still counts.
+        expect(counts(all.facets!.conditions)).toMatchObject({ GOOD: 2 });
+        expect((await find({ q: 'zephyrin filtre', rayon: 'ROMANS' })).items.map((i) => i.book.slug)).not.toContain(`${PREFIX}zephyrin-nu`);
+        expect((await find({ q: 'zephyrin filtre', language: 'fr' })).items.map((i) => i.book.slug)).not.toContain(`${PREFIX}zephyrin-nu`);
+      } finally {
+        await prisma.listing.deleteMany({ where: { bookId: bare.id } });
+        await prisma.book.delete({ where: { id: bare.id } });
+      }
     });
 
     it('a launch city past the first two (Kribi): its copies only, counted in the city facet', async () => {

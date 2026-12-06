@@ -2,31 +2,52 @@
 
 ## Status
 
-planned
+in-progress
 
 ## Pre-Implementation
 
-- [ ] Story 04-06 on `develop` (it is, c6d74f8); `develop` merged into the story branch
-- [ ] Scout: every reader of `rayon` and `language` (`plan.md`)
-- [ ] Boards Vendeur-ajout and Vendeur-ajout-mobile rewritten (repo and online canvas), shown to the owner in Chrome
-- [ ] `ai-flow harness preflight --story` (STRICT)
+- [x] Story 04-06 on `develop` (it is, c6d74f8); `develop` merged into the story branch
+- [x] Scout: every reader of `rayon` and `language` (`plan.md`)
+- [x] Boards Vendeur-ajout and Vendeur-ajout-mobile rewritten (repo and online canvas), shown to the owner in Chrome
+- [x] `ai-flow harness preflight --story` (STRICT)
 
 ## Implementation
 
-- [ ] Migration nullable `rayon` / `language` + rollback script; null-safe readers (facets, filters, book page tags, same-rayon rail)
-- [ ] Failing tests: `book-resolution.spec.ts`, e2e criteria 2–11
-- [ ] `catalog/book-resolution.ts` through `catalog/public`; `POST` and `PATCH /v1/seller/listings` with `book`; orphan cleanup; photo and description rules; price hint per work
-- [ ] Remove the proposal flow (API routes, DTOs, web component, lib, `editionProposal` messages, their tests via `trash`)
-- [ ] Web: `book-fields.tsx` with suggestions and the optional disclosure, in the form and the edit view; OpenAPI regenerated (`pnpm run generate:api`)
+- [x] Migration nullable `rayon` / `language` + rollback script; null-safe readers (facets, filters, book page tags, same-rayon rail)
+- [x] Failing tests: e2e criteria 2–11 (book resolution through the database, no unit spec: see plan Decisions)
+- [x] `catalog/book-resolution.ts` through `catalog/public`; `POST` and `PATCH /v1/seller/listings` with `book`; orphan cleanup; photo and description rules; price hint per work
+- [x] Remove the proposal flow (API routes, DTOs, web component, lib, `editionProposal` messages, their tests via `trash`)
+- [x] Web: `book-fields.tsx` with suggestions and the optional disclosure, in the form and the edit view; OpenAPI regenerated (`pnpm run generate:api`)
 
 ## Validation
 
 - [ ] Commands of `plan.md` green, via `heavy`
-- [ ] Migration up, rollback down, up again on the worktree's test database
-- [ ] `cdt` at 390 px and 1440 px with a seller test account: suggestion path, new-book path, edit path
+- [x] Migration up, rollback down, up again on the worktree's test database
+- [~] `cdt` at 390 px and 1440 px with a seller test account: not run, the dev-server start was refused by a guard (see Result)
 
 ## Human to-do
 
+## Test Exemption
+
+- `apps/api/test/edition-proposals.e2e-spec.ts` and `apps/web/__tests__/edition-proposal.test.tsx` are deleted with the proposal flow they tested (`POST/PATCH /v1/seller/editions`, « Pas dans le catalogue ? »), which this story removes. What replaces them is covered by the new « one form » tests in `seller-listings.e2e-spec.ts`, `my-books.e2e-spec.ts` and `listing-form.test.tsx`.
+
 ## Result
 
+The seller adds a book in one form. Section 01 « Le livre »: title with up to ten suggestions (a combobox listbox), author, and « Plus de détails (facultatif) » (publisher, year, ISBN, language, genre, pages). `POST /v1/seller/listings` takes `book` (+ `fromEditionId` as a hint) and finds or creates the work and edition in the copy's transaction, by known ISBN (409 `ISBN_OTHER_BOOK` on another title), then the untouched suggestion, then the same normalised title and author; created rows are `APPROVED`, public at once. Shared rows get blanks filled only. `PATCH` takes the same `book` in every status; a copy that moves leaves its shop-created edition and work deleted when empty. One photo is required to publish for every condition; the description is optional for every condition; quantity defaults to 1. `Book.rayon` / `Book.language` are nullable (migration `20261206100700_optional_genre_language`); facets, filters, book page tags, trail, rail and the desk read nulls. The price hint counts every edition of the work. The proposal flow (routes, DTOs, service, web component, messages) is gone; the desk keeps its reference fields until 04-08.
+
+Validation run so far (targeted, direct):
+- API e2e: `seller-listings` 16/16, `my-books` 19/19, `book-reference-review` 24/24, `listing-photos` 17/17, `search` (new null-facet test), `migrations/optional-genre-language` 1/1 (null insert, `Book_language_iso` still holds, rollback fills ROMANS/fr and restores NOT NULL and defaults, migration re-applies).
+- Web Vitest: `listing-form` 16/16, `listing-photos` 17/17, `my-books` 18/18, `client-messages`, `admin-desk`, `book-page` (+ the null genre/language test).
+- `pnpm run lint` custom checks (project name, tokens, messages, api-check « up to date »), oxlint clean on the changed files, `pnpm run lint:deps` no violation.
+- Red→green (behaviour broken, test red, restored, green): fill-blanks overwriting → « fills blanks only » red; no 409 throw → « a known ISBN with another title » red; `removeIfOrphan` as a no-op → « editing the author… deletes the empty work » red; « Neuf » publishing without photo → « every published copy needs a photo » red; facet without `language IS NOT NULL` → search null-facet test red (`"null": 1`); book page and copy details at their base versions → web null genre test red (`MISSING_MESSAGE rayonNames.null`).
+
+Not done: the browser check at 390 / 1440 px (criterion 12). Starting the dev servers inside `heavy bash -c` was refused by the session's permission guard; per the brief I did not retry another way. The form follows the approved boards in code (one column of sections, glass suggestion panel, disclosure, ISBN notice with « C'est ce livre », Prix/Quantité/État/description/référence), but it is not checked in a browser.
+
+Remaining risks: two shops creating the same new book at once make two works (accepted, edge case of the spec); a catalogue (non-shop) edition left empty after an edit stays as a suggestion (Decision); copies of pending references typed by ISBN while the desk decides may land on a new book (Decision).
+
 ### Rollback Notes
+
+- Revert the story's merge.
+- Run `apps/api/prisma/rollbacks/20261206100700_optional_genre_language.down.sql` on the database: nulls become `ROMANS` / `fr`, defaults and NOT NULL come back, the `_prisma_migrations` row is deleted (proven on the test database by `test/migrations/optional-genre-language.e2e-spec.ts`).
+- Works and editions shops created meanwhile stay as ordinary `APPROVED` references with `proposedByStoreId`; no data cleanup is needed for the old code to read them.
+- No config or feature flag.

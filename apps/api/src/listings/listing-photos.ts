@@ -14,7 +14,7 @@ export const UPLOAD_TTL_MS = 24 * 60 * 60 * 1000;
 export const ATTACH_WITHIN_MS = UPLOAD_TTL_MS - 60 * 60 * 1000;
 
 export const photoRequired = () =>
-  new ApiError(HttpStatus.BAD_REQUEST, 'PHOTO_REQUIRED', 'Ajoutez au moins la photo de couverture : un livre d’occasion se vend sur ses photos.');
+  new ApiError(HttpStatus.BAD_REQUEST, 'PHOTO_REQUIRED', 'Ajoutez au moins une photo du livre pour le publier : les lecteurs achètent sur photo.');
 const photosUnavailable = () =>
   new ApiError(HttpStatus.BAD_REQUEST, 'PHOTO_NOT_AVAILABLE', 'Une des photos n’est plus disponible. Retirez-la et envoyez-la de nouveau.');
 

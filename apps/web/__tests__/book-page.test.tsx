@@ -385,6 +385,17 @@ describe("/books/[slug]", () => {
     expect(screen.queryByRole("button", { name: /Résumé/ })).toBeNull();
   });
 
+  it("a book with no genre or language (story 04-07): no tag, no detail row, no rayon in the trail", async () => {
+    await renderPage({ ...seeded, rayon: null, language: null, publisher: null, pages: null, publishedYear: null, format: null, isbn: null, summary: null });
+    expect(screen.getByRole("heading", { level: 1, name: "Les Impatientes" })).toBeInTheDocument();
+    expect(screen.queryByText("Romans")).toBeNull();
+    expect(screen.queryByText("Français")).toBeNull();
+    const details = document.querySelector("[data-slot=book-details]") as HTMLElement | null;
+    if (details) expect(within(details).queryByText("Langue")).toBeNull();
+    expect(screen.queryByText("Langue")).toBeNull();
+    expect(document.body.textContent).not.toMatch(/rayonNames|null|undefined/);
+  });
+
   it("the same-rayon rail names each copy's shop, hidden when empty", async () => {
     const { unmount } = await renderPage(seeded);
     expect(screen.queryByRole("heading", { name: "Du même rayon" })).toBeNull();

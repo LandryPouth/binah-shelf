@@ -1,6 +1,7 @@
 import type { BookCondition, MyListing } from "@binah/openapi-client";
-import { PHOTO_RULES, tidyListingText } from "@binah/shared";
-import { type CopyErrors, type CopyValues, checkCopy, readPrice } from "./seller-listings";
+import { tidyListingText } from "@binah/shared";
+import { type BookErrors, type BookValues, bookBody, bookOf, checkBook } from "./book-fields";
+import { type BookRefusal, type CopyErrors, type CopyValues, checkCopy, readPrice, readRefusal } from "./seller-listings";
 import { fetchWithSession } from "./session-client";
 
 /**
@@ -22,7 +23,7 @@ const SHOWN_WHEN_ANY: readonly BookFilter[] = ["en-attente", "retires", "refusee
 
 const KEEPS: Record<BookFilter, (copy: Pick<MyListing, "state" | "condition">) => boolean> = {
   tout: () => true,
-  occasion: (copy) => copy.condition !== PHOTO_RULES.optionalFor,
+  occasion: (copy) => copy.condition !== "NEW",
   brouillons: (copy) => copy.state === "DRAFT",
   "en-attente": (copy) => copy.state === "WAITING_REVIEW",
   retires: (copy) => copy.state === "WITHDRAWN",
@@ -52,8 +53,6 @@ export function actionsOf(copy: Pick<MyListing, "state" | "status" | "deletable"
   const published = copy.state === "ONLINE" || copy.state === "SOLD_OUT" || copy.state === "WAITING_REVIEW";
   const withdrawn = copy.status === "WITHDRAWN";
   return {
-    /** A draft, or any copy of a refused reference (a withdrawn one too, review P2-1), picks its book again. */
-    changeEdition: copy.state === "DRAFT" || copy.state === "REFUSED",
     withdraw: published,
     /** « Publier sur ma vitrine » a draft, « Remettre en ligne » a withdrawn copy (once it has a book again, if refused). */
     publish: copy.state === "DRAFT" || copy.state === "WITHDRAWN" || copy.state === "REFUSED" ? (withdrawn ? ("republish" as const) : ("publish" as const)) : null,
@@ -61,6 +60,19 @@ export function actionsOf(copy: Pick<MyListing, "state" | "status" | "deletable"
     remove: copy.deletable ? (copy.state === "REFUSED" ? ("removeRefused" as const) : ("remove" as const)) : null,
   };
 }
+
+/** « Le livre » of a copy, as the edit view opens it (story 04-07). */
+export const bookValuesOf = (copy: MyListing): BookValues =>
+  bookOf({
+    title: copy.book.title,
+    author: copy.book.author,
+    publisher: copy.edition.publisher,
+    publishedYear: copy.edition.publishedYear,
+    isbn: copy.edition.isbn,
+    language: copy.book.language,
+    rayon: copy.book.rayon,
+    pages: copy.edition.pages,
+  });
 
 /** The form's values from a copy. */
 export const valuesOf = (copy: MyListing): CopyValues => ({
@@ -71,8 +83,10 @@ export const valuesOf = (copy: MyListing): CopyValues => ({
   sellerRef: copy.sellerRef ?? "",
 });
 
-export type EditFailure = "notApproved" | "gone" | "editionGone" | "editionLocked" | "refused" | "notDeletable" | "conflict" | "rateLimited" | "failed";
-export type EditOutcome = { ok: true; listing: MyListing | null } | { ok: false; signedOut?: true; fields: CopyErrors; form?: EditFailure };
+export type EditFailure = "notApproved" | "gone" | "refused" | "notDeletable" | "conflict" | "rateLimited" | "failed";
+export type EditOutcome =
+  | { ok: true; listing: MyListing | null }
+  | ({ ok: false; signedOut?: true; form?: EditFailure } & Partial<BookRefusal> & { fields: CopyErrors });
 
 /** A request to `/api/v1/seller/listings/…`, read into an outcome. */
 async function call(path: string, init: RequestInit, send: typeof fetch): Promise<EditOutcome> {
@@ -91,52 +105,40 @@ async function call(path: string, init: RequestInit, send: typeof fetch): Promis
   switch (error?.code) {
     case "LISTING_NOT_FOUND":
       return { ok: false, fields: {}, form: "gone" };
-    case "PHOTO_REQUIRED":
-      return { ok: false, fields: { photos: "photoMissing" } };
-    case "PHOTO_NOT_AVAILABLE":
-      return { ok: false, fields: { photos: "photoGone" } };
-    case "EDITION_NOT_FOUND":
-    case "REFERENCE_DECIDED":
-      return { ok: false, fields: { edition: "editionMissing" }, form: "editionGone" };
+    // The copy's book was refused by the desk (a reference proposed before story 04-07): correct « Le livre », then publish.
     case "REFERENCE_REFUSED":
-      return { ok: false, fields: { edition: "editionMissing" }, form: "refused" };
-    case "EDITION_LOCKED":
-      return { ok: false, fields: {}, form: "editionLocked" };
+      return { ok: false, fields: {}, form: "refused" };
     case "LISTING_NOT_DELETABLE":
       return { ok: false, fields: {}, form: "notDeletable" };
+    // The copy changed meanwhile, or the desk decided its pending reference while the edit ran (REFERENCE_DECIDED): the page is read again.
     case "NOT_PUBLISHED":
     case "ALREADY_PUBLISHED":
+    case "REFERENCE_DECIDED":
       return { ok: false, fields: {}, form: "conflict" };
-    case "VALIDATION_FAILED": {
-      const named = new Set(Array.isArray(error.details) ? error.details.map((d) => (d as { field?: unknown })?.field) : []);
-      const fields: CopyErrors = {};
-      if (named.has("priceXaf")) fields.price = "priceInvalid";
-      if (named.has("description")) fields.description = "defectsMissing";
-      if (named.has("sellerRef")) fields.sellerRef = "refLong";
-      if (named.has("condition")) fields.condition = "conditionMissing";
-      if (Object.keys(fields).length) return { ok: false, fields };
-      return { ok: false, fields: {}, form: "failed" };
+    default: {
+      const refusal = readRefusal(error);
+      return refusal ? { ok: false, ...refusal } : { ok: false, fields: {}, form: "failed" };
     }
-    default:
-      return { ok: false, fields: {}, form: "failed" };
   }
 }
 
 /**
- * « Enregistrer »: the copy's fields as the form holds them (`editionId` only when a draft picked
- * another), its photos in order. Empty texts are cleared (`null`). No quantity (epic 05).
+ * « Enregistrer »: the copy's fields as the form holds them, its photos in order. `book`: « Le
+ * livre » when it changed (story 04-07), sent with the copy's edition as the hint; the API may move
+ * the copy to another work or edition. Empty texts are cleared (`null`). No quantity (epic 05).
  */
 export async function saveListing(
   copy: Pick<MyListing, "id" | "edition">,
-  editionId: string | null,
+  book: BookValues | null,
   values: CopyValues,
   photoUploadIds: string[],
   send: typeof fetch = fetch,
 ): Promise<EditOutcome> {
-  const fields = checkCopy(editionId, values);
-  if (Object.keys(fields).length) return { ok: false, fields };
+  const fields = checkCopy(values);
+  const bookErrors: BookErrors = book ? checkBook(book) : {};
+  if (Object.keys(fields).length || Object.keys(bookErrors).length) return { ok: false, fields, book: bookErrors };
   const body = {
-    ...(editionId && editionId !== copy.edition.id && { editionId }),
+    ...(book && { book: bookBody(book), fromEditionId: copy.edition.id }),
     condition: values.condition as BookCondition,
     priceXaf: readPrice(values.price),
     description: tidyListingText(values.description) || null,
@@ -154,8 +156,8 @@ export const publishListing = (id: string, send: typeof fetch = fetch) => call(`
 export const deleteListing = (id: string, send: typeof fetch = fetch) => call(id, { method: "DELETE" }, send);
 
 /**
- * « Autres « bon état » : 2 000 – 3 500 F » (story 04-06): the other shops' range for an edition in
- * a condition; null when there is none to say (fewer than three shops) or the question failed.
+ * « Autres « bon état » : 2 000 – 3 500 F » (story 04-06): the other shops' range for the work of an
+ * edition (every edition counted, story 04-07) in a condition; null when there is none to say (fewer than three shops) or the question failed.
  */
 export async function getPriceRange(editionId: string, condition: BookCondition, signal?: AbortSignal, send: typeof fetch = fetch): Promise<{ minXaf: number; maxXaf: number } | null> {
   try {

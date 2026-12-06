@@ -28,12 +28,14 @@ function cookieHeader(res: request.Response): string {
   return all.map((c) => c.split(';')[0]).join('; ');
 }
 
-/** A good body: « Bon état », 2 500 F, quantity 1, published. */
-const copy = (editionId: string, extra: Record<string, unknown> = {}) => ({
-  editionId,
+/** What « Le livre » sends of a book: its title and author (story 04-07). */
+type Typed = { title: string; author: string };
+
+/** A good body for the book `book` (typed: title and author): « Bon état », 2 500 F, published; no quantity (1). */
+const copy = (book: Typed, extra: Record<string, unknown> = {}) => ({
+  book: { title: book.title, author: book.author },
   condition: 'GOOD',
   priceXaf: 2500,
-  quantity: 1,
   publish: true,
   ...extra,
 });
@@ -70,8 +72,9 @@ describe('a seller lists a copy: /v1/seller/listings, /v1/seller/editions (story
     const bookIds = books.map((b) => b.id);
     await prisma.listing.deleteMany({ where: { OR: [{ storeId: { in: storeIds } }, { bookId: { in: bookIds } }] } });
     await prisma.photoUpload.deleteMany({ where: { storeId: { in: storeIds } } });
-    await prisma.store.deleteMany({ where: { id: { in: storeIds } } });
+    // Books first: an edition a shop created names it (BookEdition_proposedByStoreId_fkey, story 04-07).
     await prisma.book.deleteMany({ where: { id: { in: bookIds } } });
+    await prisma.store.deleteMany({ where: { id: { in: storeIds } } });
     const users = await prisma.user.findMany({ where: { email: { startsWith: PREFIX, endsWith: '@example.com' } }, select: { id: true } });
     const userIds = users.map((u) => u.id);
     await prisma.session.deleteMany({ where: { userId: { in: userIds } } });
@@ -136,7 +139,7 @@ describe('a seller lists a copy: /v1/seller/listings, /v1/seller/editions (story
   it('a published copy is found by readers', async () => {
     const me = await seller('publie');
     const book = await work('publie', 'Zephyrine Publiee');
-    const res = await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(await withPhoto(me.store.id, copy(book.editionId, { sellerRef: 'RAYON-B3' }))).expect(201);
+    const res = await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(await withPhoto(me.store.id, copy(book, { sellerRef: 'RAYON-B3' }))).expect(201);
     expect(res.body).toMatchObject({
       status: 'PUBLISHED',
       condition: 'GOOD',
@@ -164,7 +167,7 @@ describe('a seller lists a copy: /v1/seller/listings, /v1/seller/editions (story
   it('a draft is in no reader answer', async () => {
     const me = await seller('brouillon');
     const book = await work('brouillon', 'Zephyrine Brouillon');
-    const res = await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book.editionId, { publish: false })).expect(201);
+    const res = await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book, { publish: false })).expect(201);
     expect(res.body).toMatchObject({ status: 'DRAFT', publishedAt: null });
     const [row] = await listingsOf(me.store.id);
     expect(row).toMatchObject({ status: 'DRAFT', publishedAt: null, quantity: 1 });
@@ -201,27 +204,27 @@ describe('a seller lists a copy: /v1/seller/listings, /v1/seller/editions (story
     await prisma.user.update({ where: { id: admin.id }, data: { emailVerifiedAt: new Date() } });
 
     for (const who of [pending, refused, noShop]) {
-      const res = await http().post('/v1/seller/listings').set('Cookie', who.cookie).send(copy(book.editionId)).expect(403);
+      const res = await http().post('/v1/seller/listings').set('Cookie', who.cookie).send(copy(book)).expect(403);
       expect(res.body.error.code).toBe('SHOP_NOT_APPROVED');
       const search = await http().get('/v1/seller/editions').query({ q: 'zephyrine' }).set('Cookie', who.cookie).expect(403);
       expect(search.body.error.code).toBe('SHOP_NOT_APPROVED');
       expect((await http().get('/v1/seller/listings/shop').set('Cookie', who.cookie).expect(403)).body.error.code).toBe('SHOP_NOT_APPROVED');
     }
     for (const who of [reader, admin]) {
-      const res = await http().post('/v1/seller/listings').set('Cookie', who.cookie).send(copy(book.editionId)).expect(403);
+      const res = await http().post('/v1/seller/listings').set('Cookie', who.cookie).send(copy(book)).expect(403);
       expect(res.body.error.code).toBe('FORBIDDEN');
       await http().get('/v1/seller/editions').query({ q: 'zephyrine' }).set('Cookie', who.cookie).expect(403);
     }
-    expect((await http().post('/v1/seller/listings').send(copy(book.editionId)).expect(401)).body.error.code).toBe('UNAUTHENTICATED');
+    expect((await http().post('/v1/seller/listings').send(copy(book)).expect(401)).body.error.code).toBe('UNAUTHENTICATED');
     await http().get('/v1/seller/editions').query({ q: 'zephyrine' }).expect(401);
     await http().get('/v1/seller/listings/shop').expect(401);
     expect(await prisma.listing.count({ where: { bookId: book.id } })).toBe(0);
 
     // A shop that loses its approval: its seller is refused from the next request.
     const me = await seller('revoquee');
-    await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(await withPhoto(me.store.id, copy(book.editionId))).expect(201);
+    await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(await withPhoto(me.store.id, copy(book))).expect(201);
     await prisma.store.update({ where: { id: me.store.id }, data: { status: 'REFUSED' } });
-    await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book.editionId)).expect(403);
+    await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book)).expect(403);
     expect(await prisma.listing.count({ where: { bookId: book.id } })).toBe(1);
   });
 
@@ -282,8 +285,6 @@ describe('a seller lists a copy: /v1/seller/listings, /v1/seller/editions (story
       ['quantity 0', { quantity: 0 }, 'quantity'],
       ['quantity 100', { quantity: 100 }, 'quantity'],
       ['quantity 1.5', { quantity: 1.5 }, 'quantity'],
-      ['ACCEPTABLE without defects', { condition: 'ACCEPTABLE' }, 'description'],
-      ['ACCEPTABLE with blank defects', { condition: 'ACCEPTABLE', description: '   ' }, 'description'],
       ['defects over 500', { description: 'é'.repeat(501) }, 'description'],
       ['defects over 500 by code points', { description: '📚'.repeat(501) }, 'description'],
       ['defects with a hidden character', { description: 'Coin​corné' }, 'description'],
@@ -292,20 +293,16 @@ describe('a seller lists a copy: /v1/seller/listings, /v1/seller/editions (story
       ['unknown condition', { condition: 'FAIR' }, 'condition'],
       ['publish missing', { publish: undefined }, 'publish'],
       ['publish as text', { publish: 'true' }, 'publish'],
-      ['edition not a UUID', { editionId: 'ville-cruelle' }, 'editionId'],
+      ['suggestion not a UUID', { fromEditionId: 'ville-cruelle' }, 'fromEditionId'],
+      ['an edition id instead of a book (story 04-07)', { editionId: book.editionId }, 'editionId'],
       ['description null', { description: null }, 'description'],
     ];
     for (const [label, change, field] of refusals) {
-      const res = await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book.editionId, change));
+      const res = await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book, change));
       expect(res.status, label).toBe(400);
       expect(res.body.error.code, label).toBe('VALIDATION_FAILED');
       expect(res.body.error.details.map((d: { field: string }) => d.field), label).toContain(field);
     }
-    expect(await listingsOf(me.store.id)).toEqual([]);
-
-    // An unknown edition: nothing written.
-    const unknown = await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(randomUUID())).expect(404);
-    expect(unknown.body.error.code).toBe('EDITION_NOT_FOUND');
     expect(await listingsOf(me.store.id)).toEqual([]);
 
     // The bounds themselves pass, texts tidied (an empty reference is none).
@@ -313,22 +310,25 @@ describe('a seller lists a copy: /v1/seller/listings, /v1/seller/editions (story
       { priceXaf: 100, quantity: 99 },
       { priceXaf: 500_000 },
       { condition: 'ACCEPTABLE', description: `  ${'📚'.repeat(498)}  x  ` },
+      // « Acceptable » with no description: optional for every condition (story 04-07).
       { sellerRef: 'R'.repeat(40), description: '' },
-      { sellerRef: '   ' },
+      { sellerRef: '   ', condition: 'ACCEPTABLE' },
     ];
     for (const change of accepted)
-      await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(await withPhoto(me.store.id, copy(book.editionId, change))).expect(201);
+      await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(await withPhoto(me.store.id, copy(book, change))).expect(201);
     const rows = await prisma.listing.findMany({ where: { storeId: me.store.id }, orderBy: { createdAt: 'asc' } });
     expect(rows.map((r) => [r.priceXaf, r.quantity, r.condition])).toEqual([
       [100, 99, 'GOOD'],
       [500_000, 1, 'GOOD'],
       [2500, 1, 'ACCEPTABLE'],
       [2500, 1, 'GOOD'],
-      [2500, 1, 'GOOD'],
+      [2500, 1, 'ACCEPTABLE'],
     ]);
     expect(rows[2]!.description).toBe(`${'📚'.repeat(498)} x`);
     expect(rows[3]).toMatchObject({ sellerRef: 'R'.repeat(40), description: null });
-    expect(rows[4]!.sellerRef).toBeNull();
+    expect(rows[4]).toMatchObject({ sellerRef: null, description: null });
+    // Every copy on the one work and edition the fixture made: typed title and author join it.
+    expect(new Set(rows.map((r) => r.editionId))).toEqual(new Set([book.editionId]));
 
     // The database holds the same rules, whatever writes.
     const base = { bookId: book.id, editionId: book.editionId, storeId: me.store.id, condition: 'GOOD' as const };
@@ -350,11 +350,11 @@ describe('a seller lists a copy: /v1/seller/listings, /v1/seller/editions (story
     const other = await seller('autre');
     const book = await work('mienne', 'Zephyrine Mienne');
     for (const extra of [{ storeId: other.store.id }, { status: 'PUBLISHED' }, { shopId: other.store.id }, { bookId: book.id }, { publishedAt: '2020-01-01T00:00:00Z' }]) {
-      const res = await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book.editionId, extra)).expect(400);
+      const res = await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book, extra)).expect(400);
       expect(res.body.error.code).toBe('VALIDATION_FAILED');
     }
     expect(await prisma.listing.count({ where: { bookId: book.id } })).toBe(0);
-    await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(await withPhoto(me.store.id, copy(book.editionId))).expect(201);
+    await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(await withPhoto(me.store.id, copy(book))).expect(201);
     expect(await listingsOf(me.store.id)).toHaveLength(1);
     expect(await listingsOf(other.store.id)).toHaveLength(0);
   });
@@ -371,9 +371,9 @@ describe('a seller lists a copy: /v1/seller/listings, /v1/seller/editions (story
     const res = await http().get('/v1/seller/editions').query({ q: title.toLowerCase() }).set('Cookie', me.cookie).expect(200);
     expect(res.body.items).toEqual(
       expect.arrayContaining([
-        // workId and status: story 04-04 (« Une autre édition de ce livre », a pending reference).
-        { id: book.editionId, workId: book.id, title, author: 'Auteur Témoin', publisher: 'Présence Africaine', format: 'POCHE', publishedYear: 1971, isbn, status: 'APPROVED' },
-        { id: second.id, workId: book.id, title, author: 'Auteur Témoin', publisher: 'Éditions Africaines', format: 'BROCHE', publishedYear: 1954, isbn: null, status: 'APPROVED' },
+        // workId and status: story 04-04; language, rayon and pages: what a tap fills (story 04-07).
+        { id: book.editionId, workId: book.id, title, author: 'Auteur Témoin', publisher: 'Présence Africaine', format: 'POCHE', publishedYear: 1971, isbn, language: 'fr', rayon: 'ROMANS', pages: null, status: 'APPROVED' },
+        { id: second.id, workId: book.id, title, author: 'Auteur Témoin', publisher: 'Éditions Africaines', format: 'BROCHE', publishedYear: 1954, isbn: null, language: 'fr', rayon: 'ROMANS', pages: null, status: 'APPROVED' },
       ]),
     );
     expect(res.body.items).toHaveLength(2);
@@ -384,7 +384,9 @@ describe('a seller lists a copy: /v1/seller/listings, /v1/seller/editions (story
     expect(byIsbn.body.items[0].id).toBe(book.editionId);
 
     // A copy of the second edition published: still both, nothing of a shop in the answer.
-    await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(await withPhoto(me.store.id, copy(second.id))).expect(201);
+    const tapped = { fromEditionId: second.id, book: { title, author: 'Auteur Témoin', publisher: 'Éditions Africaines', publishedYear: 1954 } };
+    await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(await withPhoto(me.store.id, copy(book, tapped))).expect(201);
+    expect((await listingsOf(me.store.id)).map((l) => l.editionId)).toEqual([second.id]);
     const after = await http().get('/v1/seller/editions').query({ q: title }).set('Cookie', me.cookie).expect(200);
     expect(after.body.items).toHaveLength(2);
     expect(JSON.stringify(after.body)).not.toMatch(/store|price|listing/i);
@@ -400,5 +402,216 @@ describe('a seller lists a copy: /v1/seller/listings, /v1/seller/editions (story
       expect(bad.body.error.code).toBe('INVALID_QUERY');
     }
     expect((await http().get('/v1/seller/editions').set('Cookie', me.cookie).expect(400)).body.error.code).toBe('INVALID_QUERY');
+  });
+
+  describe('one form: the book typed or tapped (story 04-07)', () => {
+    /** A valid ISBN-13 no test reuses: 979 + 9 random digits + its check digit. */
+    const freshIsbn = () => {
+      const first12 = `979${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`;
+      let sum = 0;
+      for (let i = 0; i < 12; i++) sum += Number(first12[i]) * (i % 2 === 0 ? 1 : 3);
+      return `${first12}${(10 - (sum % 10)) % 10}`;
+    };
+    const unique = () => randomUUID().slice(0, 6);
+    const worksTitled = (title: string) => prisma.book.findMany({ where: { title: { equals: title, mode: 'insensitive' } }, include: { editions: true } });
+    /** Works this file made under a title the test typed (no slug prefix: the API writes its own slug). */
+    const created: string[] = [];
+    afterAll(async () => {
+      const books = await prisma.book.findMany({ where: { title: { in: created } }, select: { id: true } });
+      await prisma.listing.deleteMany({ where: { bookId: { in: books.map((b) => b.id) } } });
+      await prisma.book.deleteMany({ where: { id: { in: books.map((b) => b.id) } } });
+    });
+
+    it('an unchanged suggestion publishes on its edition at once, public, « En ligne » in « Mes livres »', async () => {
+      const me = await seller('suggestion');
+      const title = `Ville Zéphyr ${unique()}`;
+      const isbn = freshIsbn();
+      const book = await work('suggestion', title, { publisher: 'Présence Africaine', publishedYear: 1954, isbn, pages: 220 });
+      await prisma.book.update({ where: { id: book.id }, data: { rayon: 'ESSAIS', language: 'fr' } });
+      const [suggestion] = (await http().get('/v1/seller/editions').query({ q: title.slice(0, 8) }).set('Cookie', me.cookie).expect(200)).body.items.filter(
+        (e: { id: string }) => e.id === book.editionId,
+      );
+      expect(suggestion).toMatchObject({ title, author: 'Auteur Témoin', publisher: 'Présence Africaine', publishedYear: 1954, isbn, language: 'fr', rayon: 'ESSAIS', pages: 220 });
+      const { title: t, author, publisher, publishedYear, language, rayon, pages } = suggestion;
+      const body = { book: { title: t, author, publisher, publishedYear, isbn: suggestion.isbn, language, rayon, pages }, fromEditionId: suggestion.id, condition: 'GOOD', priceXaf: 2500, publish: true };
+      const res = await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(await withPhoto(me.store.id, body)).expect(201);
+      expect(res.body).toMatchObject({ status: 'PUBLISHED', waitingReview: false, quantity: 1, book: { slug: book.slug, title } });
+      expect(await listingsOf(me.store.id)).toEqual([expect.objectContaining({ editionId: book.editionId, bookId: book.id })]);
+      expect((await http().get('/v1/search').query({ q: title }).expect(200)).body.items.map((i: { listingId: string }) => i.listingId)).toEqual([res.body.id]);
+      expect((await http().get(`/v1/books/${book.slug}`).expect(200)).body.listing.id).toBe(res.body.id);
+      const mine = (await http().get('/v1/seller/listings').set('Cookie', me.cookie).expect(200)).body.items;
+      expect(mine).toEqual([expect.objectContaining({ id: res.body.id, state: 'ONLINE' })]);
+      // Nothing new in the catalogue.
+      expect(await worksTitled(title)).toHaveLength(1);
+    });
+
+    it('a new book is created and public at once; its page shows no publisher, year, pages, language or genre', async () => {
+      const me = await seller('nouveau');
+      const title = `Zéphyrine Inédite ${unique()}`;
+      created.push(title);
+      const res = await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(await withPhoto(me.store.id, copy({ title, author: 'Plume Inconnue' }))).expect(201);
+      const works = await worksTitled(title);
+      expect(works).toHaveLength(1);
+      expect(works[0]).toMatchObject({ status: 'APPROVED', rayon: null, language: null, author: 'Plume Inconnue' });
+      expect(works[0]!.editions).toEqual([
+        expect.objectContaining({ status: 'APPROVED', isbn: null, publisher: null, publishedYear: null, pages: null, proposedByStoreId: me.store.id }),
+      ]);
+      // The slug is the API's own, from the title.
+      expect(res.body.book.slug).toBe(works[0]!.slug);
+      expect(works[0]!.slug).toMatch(/^zephyrine-inedite-/);
+      const page = (await http().get(`/v1/books/${works[0]!.slug}`).expect(200)).body;
+      expect(page).toMatchObject({ title, publisher: null, publishedYear: null, pages: null, language: null, rayon: null, sameRayon: [] });
+      expect(page.listing.id).toBe(res.body.id);
+      expect((await http().get('/v1/search').query({ q: title }).expect(200)).body.items).toHaveLength(1);
+      // Never shown: the creating shop.
+      expect(JSON.stringify(page)).not.toMatch(/proposedBy/);
+    });
+
+    it('same title and author, typed with other accents, case and spaces, join the work: no second one', async () => {
+      const me = await seller('rejoint');
+      const title = `Ville Cruelle ${unique()}`;
+      const book = await work('rejoint', title);
+      await prisma.book.update({ where: { id: book.id }, data: { author: 'Mongo Béti' } });
+      const typed = { title: `  ${title.toLowerCase().replace(' ', '  ').replace('e', 'é')} `, author: 'MONGO  beti' };
+      await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(await withPhoto(me.store.id, copy(typed))).expect(201);
+      expect(await worksTitled(title)).toHaveLength(1);
+      expect(await listingsOf(me.store.id)).toEqual([expect.objectContaining({ bookId: book.id, editionId: book.editionId })]);
+      // Another edition typed (a publisher the work has not): the same work, a new edition.
+      await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(await withPhoto(me.store.id, copy({ title, author: 'Mongo Beti' }, { book: { title, author: 'Mongo Beti', publisher: 'Clé' } }))).expect(201);
+      const [only] = await worksTitled(title);
+      expect(only!.editions.map((e) => e.publisher).sort()).toEqual(['Clé', null]);
+      // An edited author: another book.
+      created.push(title);
+      await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(await withPhoto(me.store.id, copy({ title, author: 'Mongo Beti Junior' }))).expect(201);
+      expect(await worksTitled(title)).toHaveLength(2);
+    });
+
+    it('required fields and one photo for every condition', async () => {
+      const me = await seller('requis');
+      const title = `Zéphyrine Requise ${unique()}`;
+      const good = copy({ title, author: 'Auteur Requis' });
+      const refusals: Array<[string, Record<string, unknown>, string]> = [
+        ['no book', { book: undefined }, 'book'],
+        ['no title', { book: { author: 'Auteur Requis' } }, 'book.title'],
+        ['blank title', { book: { title: '   ', author: 'Auteur Requis' } }, 'book.title'],
+        ['title with a control character', { book: { title: 'Ville\u0000cruelle', author: 'Auteur Requis' } }, 'book.title'],
+        ['title over 200', { book: { title: 'T'.repeat(201), author: 'Auteur Requis' } }, 'book.title'],
+        ['no author', { book: { title } }, 'book.author'],
+        ['author of zero-width characters', { book: { title, author: '​​' } }, 'book.author'],
+        ['no price', { priceXaf: undefined }, 'priceXaf'],
+        ['no condition', { condition: undefined }, 'condition'],
+        ['unknown genre', { book: { title, author: 'Auteur Requis', rayon: 'POESIE' } }, 'book.rayon'],
+        ['language not ISO 639-1', { book: { title, author: 'Auteur Requis', language: 'fra' } }, 'book.language'],
+        ['year 1449', { book: { title, author: 'Auteur Requis', publishedYear: 1449 } }, 'book.publishedYear'],
+        ['pages 0', { book: { title, author: 'Auteur Requis', pages: 0 } }, 'book.pages'],
+        ['a field the book has not', { book: { title, author: 'Auteur Requis', slug: 'a-moi' } }, 'book.slug'],
+      ];
+      for (const [label, change, field] of refusals) {
+        const res = await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(await withPhoto(me.store.id, { ...good, ...change }));
+        expect(res.status, label).toBe(400);
+        expect(res.body.error.code, label).toBe('VALIDATION_FAILED');
+        expect(res.body.error.details.map((d: { field: string }) => d.field), label).toContain(field);
+      }
+      const bad = await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(await withPhoto(me.store.id, copy({ title, author: 'A' }, { book: { title, author: 'A', isbn: '978-2-7087-0123-1' } }))).expect(400);
+      expect(bad.body.error).toMatchObject({ code: 'ISBN_INVALID', details: [{ field: 'book.isbn', rules: ['isbn'] }] });
+      for (const condition of ['NEW', 'LIKE_NEW', 'VERY_GOOD', 'GOOD', 'ACCEPTABLE']) {
+        const res = await http().post('/v1/seller/listings').set('Cookie', me.cookie).send({ ...good, condition }).expect(400);
+        expect(res.body.error.code, condition).toBe('PHOTO_REQUIRED');
+      }
+      // Nothing written: no copy, no book.
+      expect(await listingsOf(me.store.id)).toEqual([]);
+      expect(await worksTitled(title)).toEqual([]);
+      // A draft needs no photo (A2).
+      created.push(title);
+      await http().post('/v1/seller/listings').set('Cookie', me.cookie).send({ ...good, condition: 'NEW', publish: false }).expect(201);
+    });
+
+    it('a known ISBN with another title is 409 ISBN_OTHER_BOOK naming that book, nothing written; with its own title it joins', async () => {
+      const me = await seller('isbn');
+      const isbn = freshIsbn();
+      const title = `Le Pauvre Christ ${unique()}`;
+      const book = await work('isbn', title, { isbn, publisher: 'Présence Africaine', publishedYear: 1956 });
+      const typo = `Ville Cruelle ${unique()}`;
+      const res = await http()
+        .post('/v1/seller/listings')
+        .set('Cookie', me.cookie)
+        .send(await withPhoto(me.store.id, copy({ title: typo, author: 'Mongo Beti' }, { book: { title: typo, author: 'Mongo Beti', isbn: `${isbn.slice(0, 3)}-${isbn.slice(3)}` } })))
+        .expect(409);
+      expect(res.body.error).toMatchObject({
+        code: 'ISBN_OTHER_BOOK',
+        message: `Cet ISBN est celui de « ${title} » de Auteur Témoin.`,
+        details: { edition: { id: book.editionId, workId: book.id, title, author: 'Auteur Témoin', publisher: 'Présence Africaine', publishedYear: 1956, isbn, language: 'fr', rayon: 'ROMANS' } },
+      });
+      expect(await listingsOf(me.store.id)).toEqual([]);
+      expect(await worksTitled(typo)).toEqual([]);
+      // « C'est ce livre »: its own title and author (any case), the ISBN joins that edition, whatever the typed publisher.
+      await http()
+        .post('/v1/seller/listings')
+        .set('Cookie', me.cookie)
+        .send(await withPhoto(me.store.id, copy({ title, author: 'Auteur Témoin' }, { book: { title: title.toUpperCase(), author: 'auteur temoin', isbn, publisher: 'Autre' } })))
+        .expect(201);
+      expect(await listingsOf(me.store.id)).toEqual([expect.objectContaining({ editionId: book.editionId })]);
+      // The shared publisher is not replaced.
+      expect((await prisma.bookEdition.findUniqueOrThrow({ where: { id: book.editionId } })).publisher).toBe('Présence Africaine');
+    });
+
+    it('fills blanks only: a shared work keeps its language, gains a genre it had not', async () => {
+      const first = await seller('blancs-un');
+      const second = await seller('blancs-deux');
+      const title = `Zéphyrine Partagée ${unique()}`;
+      const book = await work('blancs', title, { publisher: 'Clé' });
+      await prisma.book.update({ where: { id: book.id }, data: { language: 'fr', rayon: null } });
+      await http().post('/v1/seller/listings').set('Cookie', first.cookie).send(await withPhoto(first.store.id, copy(book, { book: { title, author: 'Auteur Témoin', publisher: 'Clé' } }))).expect(201);
+      await http()
+        .post('/v1/seller/listings')
+        .set('Cookie', second.cookie)
+        .send(await withPhoto(second.store.id, copy(book, { book: { title, author: 'Auteur Témoin', publisher: 'Clé', language: 'en', rayon: 'ESSAIS', pages: 180, publishedYear: 1990 } })))
+        .expect(201);
+      expect(await prisma.book.findUniqueOrThrow({ where: { id: book.id } })).toMatchObject({ language: 'fr', rayon: 'ESSAIS' });
+      // A year and pages typed make another edition (they differ from the empty ones): the shared one is untouched.
+      expect(await prisma.bookEdition.findUniqueOrThrow({ where: { id: book.editionId } })).toMatchObject({ publisher: 'Clé', publishedYear: null, pages: null });
+      expect((await prisma.listing.findMany({ where: { bookId: book.id } })).map((l) => l.editionId).filter((id) => id === book.editionId)).toHaveLength(1);
+      // A third shop typing « fr » again changes nothing.
+      const third = await seller('blancs-trois');
+      await http().post('/v1/seller/listings').set('Cookie', third.cookie).send(await withPhoto(third.store.id, copy(book, { book: { title, author: 'Auteur Témoin', rayon: 'JEUNESSE' } }))).expect(201);
+      expect(await prisma.book.findUniqueOrThrow({ where: { id: book.id } })).toMatchObject({ language: 'fr', rayon: 'ESSAIS' });
+    });
+
+    it('a suggestion id is a hint: unknown, hidden or edited, the typed book decides', async () => {
+      const me = await seller('indice');
+      const other = await seller('indice-autre');
+      const title = `Zéphyrine Indice ${unique()}`;
+      const book = await work('indice', title, { publisher: 'Clé' });
+      // Another shop's pending reference (04-04): never the copy's, whatever the id says.
+      const hidden = await prisma.book.create({
+        data: { slug: `${PREFIX}cache-${unique()}`, title: `Cachée ${unique()}`, author: 'X', status: 'PENDING_REVIEW', editions: { create: { status: 'PENDING_REVIEW', proposedByStoreId: other.store.id, submittedAt: new Date() } } },
+        include: { editions: true },
+      });
+      for (const fromEditionId of [randomUUID(), hidden.editions[0]!.id]) {
+        await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(await withPhoto(me.store.id, copy(book, { fromEditionId, book: { title, author: 'Auteur Témoin', publisher: 'Clé' } }))).expect(201);
+      }
+      expect((await listingsOf(me.store.id)).map((l) => l.editionId)).toEqual([book.editionId, book.editionId]);
+      // The suggestion tapped, then its publisher edited: rule 3, a new edition of the same work.
+      await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(await withPhoto(me.store.id, copy(book, { fromEditionId: book.editionId, book: { title, author: 'Auteur Témoin', publisher: 'Clé Poche' } }))).expect(201);
+      const editions = await prisma.bookEdition.findMany({ where: { bookId: book.id } });
+      expect(editions.map((e) => e.publisher).sort()).toEqual(['Clé', 'Clé Poche']);
+      await prisma.listing.deleteMany({ where: { bookId: hidden.id } });
+      await prisma.book.delete({ where: { id: hidden.id } });
+    });
+
+    it('two shops creating one new ISBN at the same instant: one edition, both copies on it', async () => {
+      const a = await seller('course-a');
+      const b = await seller('course-b');
+      const title = `Zéphyrine Course ${unique()}`;
+      created.push(title);
+      const isbn = freshIsbn();
+      const send = async (who: { cookie: string; store: { id: string } }) =>
+        http().post('/v1/seller/listings').set('Cookie', who.cookie).send(await withPhoto(who.store.id, copy({ title, author: 'Auteur Course' }, { book: { title, author: 'Auteur Course', isbn } })));
+      const [ra, rb] = await Promise.all([send(a), send(b)]);
+      expect([ra.status, rb.status]).toEqual([201, 201]);
+      const editions = await prisma.bookEdition.findMany({ where: { isbn } });
+      expect(editions).toHaveLength(1);
+      expect(await prisma.listing.count({ where: { editionId: editions[0]!.id } })).toBe(2);
+    });
   });
 });

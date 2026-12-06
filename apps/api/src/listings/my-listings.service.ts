@@ -1,5 +1,5 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
-import { editionOfWork, type EditionOfWork, editionToPublish, lockReferences, othersPriceRange, referenceDecided, type PriceRange } from '../catalog/public/index.js';
+import { editionOfWork, editionToPublish, lockLeftEdition, othersPriceRange, referenceDecided, removeIfOrphan, resolveBook, type PriceRange } from '../catalog/public/index.js';
 import { ApiError } from '../common/errors/api-error.js';
 import { crossedAnotherTransaction } from '../common/errors/crossed-transaction.js';
 import { ImageHost } from '../common/images/image-host.js';
@@ -9,8 +9,8 @@ import type { SessionUser } from '../identity/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ownApprovedShop, ownShop } from '../shops/public/index.js';
 import { attachablePhotos, destroyDiscarded, photoRequired } from './listing-photos.js';
-import { DEFECTS_REQUIRED_FOR, PHOTO_OPTIONAL_FOR } from './listing-rules.js';
-import { deletable, referenceRefused, shownStatus } from './listing-status.js';
+import { deletable, shownStatus } from './listing-status.js';
+import { lostARace } from './seller-listings.service.js';
 import type { MyListingDto, UpdateListingDto } from './seller-listings.dto.js';
 
 type Tx = Prisma.TransactionClient;
@@ -20,15 +20,9 @@ const notDeletable = () =>
   new ApiError(HttpStatus.CONFLICT, 'LISTING_NOT_DELETABLE', 'Ce livre a déjà été en ligne : retirez-le de la vente plutôt que de le supprimer.');
 const refusedReference = () =>
   new ApiError(HttpStatus.CONFLICT, 'REFERENCE_REFUSED', 'La fiche de ce livre a été refusée : choisissez une autre édition avant de le publier.');
-const editionLocked = () =>
-  new ApiError(HttpStatus.CONFLICT, 'EDITION_LOCKED', 'Le livre d’un exemplaire déjà publié ne change plus : retirez-le et ajoutez le bon livre.');
 const notWithdrawable = () => new ApiError(HttpStatus.CONFLICT, 'NOT_PUBLISHED', 'Ce livre n’est pas en ligne.');
 const alreadyPublished = () => new ApiError(HttpStatus.CONFLICT, 'ALREADY_PUBLISHED', 'Ce livre est déjà en ligne.');
 const editionNotFound = () => new ApiError(HttpStatus.NOT_FOUND, 'EDITION_NOT_FOUND', 'Ce livre est introuvable dans le catalogue.');
-const defectsMissing = () =>
-  new ApiError(HttpStatus.BAD_REQUEST, 'VALIDATION_FAILED', 'Certaines informations envoyées sont invalides.', [
-    { field: 'description', rules: ['required'] },
-  ]);
 
 /** What a row of « Mes livres » reads. */
 const MY_LISTING = {
@@ -43,8 +37,8 @@ const MY_LISTING = {
   createdAt: true,
   storeId: true,
   editionId: true,
-  book: { select: { slug: true, title: true, author: true, status: true } },
-  edition: { select: { id: true, publisher: true, format: true, publishedYear: true, isbn: true, status: true, reviewNote: true } },
+  book: { select: { slug: true, title: true, author: true, language: true, rayon: true, status: true } },
+  edition: { select: { id: true, publisher: true, format: true, publishedYear: true, isbn: true, pages: true, status: true, reviewNote: true } },
   photos: { orderBy: { position: 'asc' }, select: { uploadId: true, url: true } },
 } satisfies Prisma.ListingSelect;
 
@@ -58,6 +52,7 @@ type LockedCopy = {
   description: string | null;
   publishedAt: Date | null;
   editionId: string;
+  bookId: string;
   edition: { status: MyListingRow['edition']['status'] };
   book: { status: MyListingRow['book']['status'] };
   photos: Array<{ uploadId: string; url: string }>;
@@ -79,13 +74,14 @@ function toMyListing(row: MyListingRow): MyListingDto {
     publishedAt: row.publishedAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
     deletable: deletable(row, reference),
-    book: { slug: row.book.slug, title: row.book.title, author: row.book.author },
+    book: { slug: row.book.slug, title: row.book.title, author: row.book.author, language: row.book.language, rayon: row.book.rayon },
     edition: {
       id: row.edition.id,
       publisher: row.edition.publisher,
       format: row.edition.format,
       publishedYear: row.edition.publishedYear,
       isbn: row.edition.isbn,
+      pages: row.edition.pages,
       status: row.edition.status === 'APPROVED' ? row.book.status : row.edition.status,
     },
     photos: row.photos.map((photo) => ({ id: photo.uploadId, url: photo.url })),
@@ -128,38 +124,31 @@ export class MyListingsService {
   }
 
   /**
-   * Changes the copy `id` (only the fields sent), with the rules of its creation: a used copy
-   * published keeps at least one photo (a withdrawn one may lose them all, `publish` then asks); an
-   * « Acceptable » copy keeps its defects. A published copy's change is public at once. Photos
-   * left out are removed: their uploads marked DISCARDED, then destroyed (best effort, the
-   * daily cleanup catches a failure). Only a draft changes edition, or a copy of a refused
-   * reference its seller had withdrawn (review P2-1: no reader ever saw it); the references it
-   * leaves and joins are locked before the copy, as the desk locks them (review P2-2).
+   * Changes the copy `id` (only the fields sent), with the rules of its creation: a published copy
+   * keeps at least one photo, whatever its condition (a withdrawn one may lose them all, `publish`
+   * then asks). A published copy's change is public at once. Photos left out are removed: their
+   * uploads marked DISCARDED, then destroyed (best effort, the daily cleanup catches a failure).
+   * `book` (story 04-07, any status, A3): the book found or created with the rules of a creation
+   * (`resolveBook`); the copy may move to another work or edition and keeps its id, so a reader's
+   * shelf keeps it. The work and edition it left are deleted in the same transaction when a shop
+   * made them and no copy is left on them (`removeIfOrphan`).
    */
   async update(user: SessionUser, id: string, dto: UpdateListingDto): Promise<MyListingDto> {
-    let target: EditionOfWork | null = null;
-    const references = async (tx: Tx, storeId: string, editionId: string) => {
-      if (dto.editionId === undefined || dto.editionId === editionId) return;
-      await lockReferences(tx, [editionId, dto.editionId]);
-      target = await editionOfWork(tx, dto.editionId, storeId);
-    };
     const { listing, discarded } = await this.write(user, id, async (tx, storeId, current) => {
       const data: Prisma.ListingUncheckedUpdateInput = {};
-      if (dto.editionId !== undefined && dto.editionId !== current.editionId) {
-        const refused = referenceRefused({ edition: current.edition.status, work: current.book.status });
-        if (current.status !== 'DRAFT' && !(current.status === 'WITHDRAWN' && refused)) throw editionLocked();
-        const edition: EditionOfWork | null = target;
-        if (!edition) throw editionNotFound();
-        data.editionId = edition.editionId;
-        data.bookId = edition.bookId;
+      let left: { editionId: string; bookId: string } | null = null;
+      if (dto.book !== undefined) {
+        const edition = await resolveBook(tx, storeId, dto.book, dto.fromEditionId);
+        if (edition.editionId !== current.editionId) {
+          data.editionId = edition.editionId;
+          data.bookId = edition.bookId;
+          left = { editionId: current.editionId, bookId: current.bookId };
+        }
       }
       if (dto.condition !== undefined) data.condition = dto.condition;
       if (dto.priceXaf !== undefined) data.priceXaf = dto.priceXaf;
       if (dto.description !== undefined) data.description = dto.description;
       if (dto.sellerRef !== undefined) data.sellerRef = dto.sellerRef;
-      const condition: BookCondition = dto.condition ?? current.condition;
-      const description = dto.description === undefined ? current.description : dto.description;
-      if (condition === DEFECTS_REQUIRED_FOR && !description) throw defectsMissing();
 
       let discarded: string[] = [];
       let photoCount = current.photos.length;
@@ -170,10 +159,11 @@ export class MyListingsService {
         data.photoUrl = result.mainUrl;
       }
       // A public copy keeps its photo; a draft or a withdrawn one may lose it (publishing again asks for one).
-      if (current.status === 'PUBLISHED' && condition !== PHOTO_OPTIONAL_FOR && photoCount === 0) throw photoRequired();
+      if (current.status === 'PUBLISHED' && photoCount === 0) throw photoRequired();
       if (Object.keys(data).length) await tx.listing.update({ where: { id }, data });
+      if (left) await removeIfOrphan(tx, left.editionId, left.bookId);
       return discarded;
-    }, dto.editionId === undefined ? undefined : references);
+    }, dto.book === undefined ? undefined : (tx, _storeId, editionId) => lockLeftEdition(tx, editionId));
     await this.destroy(discarded);
     return listing;
   }
@@ -190,14 +180,15 @@ export class MyListingsService {
 
   /**
    * « Publier » a draft or « Remettre en ligne » a withdrawn copy, under the rules of a
-   * publication: a used copy needs a photo (400 `PHOTO_REQUIRED`); a refused reference, 409
+   * publication: a photo, whatever the condition (400 `PHOTO_REQUIRED`, story 04-07; a copy
+   * published before without one stays online until withdrawn); a refused reference, 409
    * `REFERENCE_REFUSED` until the seller picks another edition; a reference still pending, the
    * copy waits « En attente de vérification ». `publishedAt` keeps its first publication.
    */
   async publish(user: SessionUser, id: string): Promise<MyListingDto> {
     const { listing } = await this.write(user, id, async (tx, _storeId, current) => {
       if (current.status === 'PUBLISHED') throw alreadyPublished();
-      if (current.condition !== PHOTO_OPTIONAL_FOR && current.photos.length === 0) throw photoRequired();
+      if (current.photos.length === 0) throw photoRequired();
       await tx.listing.update({ where: { id }, data: { status: 'PUBLISHED', publishedAt: current.publishedAt ?? new Date() } });
       return [];
     }, async (tx, _storeId, editionId) => {
@@ -247,6 +238,21 @@ export class MyListingsService {
     references?: (tx: Tx, storeId: string, editionId: string) => Promise<void>,
   ): Promise<{ listing: MyListingDto; discarded: string[] }> {
     try {
+      return await this.transaction(user, id, change, references);
+    } catch (error) {
+      // A new ISBN or slug taken, or a work deleted, by another shop at the same instant (story 04-07): once more, on what it wrote.
+      if (!lostARace(error)) throw error;
+      return this.transaction(user, id, change, references);
+    }
+  }
+
+  private async transaction(
+    user: SessionUser,
+    id: string,
+    change: (tx: Tx, storeId: string, current: LockedCopy) => Promise<string[]>,
+    references?: (tx: Tx, storeId: string, editionId: string) => Promise<void>,
+  ): Promise<{ listing: MyListingDto; discarded: string[] }> {
+    try {
       return await this.prisma.$transaction(async (tx) => {
         const shop = await ownApprovedShop(tx, user.id);
         let editionId: string | null = null;
@@ -281,6 +287,7 @@ export class MyListingsService {
         description: true,
         publishedAt: true,
         editionId: true,
+        bookId: true,
         edition: { select: { status: true } },
         book: { select: { status: true } },
         photos: { orderBy: { position: 'asc' }, select: { uploadId: true, url: true } },

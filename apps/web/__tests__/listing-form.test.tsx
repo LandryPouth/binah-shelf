@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import messages from "../messages/fr.json";
 import { ListingForm } from "@/components/seller/listing-form";
+import { bookBody, bookOf, checkBook, EMPTY_BOOK } from "@/lib/book-fields";
 import { checkCopy, createListing, EMPTY_COPY, payout, readPrice } from "@/lib/seller-listings";
 import { renderWithIntl } from "./intl";
 
@@ -18,24 +19,51 @@ vi.mock("next-intl/server", () => ({
 }));
 vi.mock("@/components/shell/client-messages", () => ({ ClientMessages: ({ children }: { children: ReactNode }) => children }));
 vi.mock("@/components/auth/session-refresh", () => ({ SessionRefresh: () => null }));
+// Section 03 is story 04-03's (listing-photos.test.tsx): here a ready photo is one tap.
+vi.mock("@/components/seller/listing-photos", () => ({
+  ListingPhotos: ({ onChange }: { onChange: (state: { ids: string[]; busy: boolean; failed: boolean; main: string | null }) => void }) => (
+    <button type="button" onClick={() => onChange({ ids: ["33333333-3333-4333-8333-333333333333"], busy: false, failed: false, main: null })}>
+      Photo prête
+    </button>
+  ),
+}));
 
 /** A whitespace-tolerant match: amounts use narrow no-break spaces (`2 250 F`). */
 const loose = (text: string) => new RegExp(text.replace(/ /g, "\\s"));
 
-const VILLE = { id: "11111111-1111-4111-8111-111111111111", title: "Ville cruelle", author: "Eza Boto", publisher: "Présence Africaine", format: "POCHE", publishedYear: 1971, isbn: null } as const;
+const VILLE = {
+  id: "11111111-1111-4111-8111-111111111111",
+  workId: "44444444-4444-4444-8444-444444444444",
+  title: "Ville cruelle",
+  author: "Eza Boto",
+  publisher: "Présence Africaine",
+  format: "POCHE",
+  publishedYear: 1954,
+  isbn: "9782708701236",
+  language: "fr",
+  rayon: "ROMANS",
+  pages: 220,
+  status: "APPROVED",
+} as const;
+const PHOTO = "33333333-3333-4333-8333-333333333333";
 const LISTING = { id: "22222222-2222-4222-8222-222222222222", status: "PUBLISHED", condition: "GOOD", priceXaf: 2500, quantity: 1, description: null, sellerRef: null, publishedAt: "2026-12-02T10:00:00.000Z", createdAt: "2026-12-02T10:00:00.000Z", book: { slug: "ville-cruelle", title: "Ville cruelle" } };
+/** Twelve books Binah knows: the list shows ten. */
+const KNOWN = [VILLE, ...Array.from({ length: 11 }, (_, i) => ({ ...VILLE, id: `11111111-1111-4111-8111-1111111111${String(i).padStart(2, "0")}`, publishedYear: 1960 + i }))];
 
 let sent: Array<{ url: string; body?: unknown }> = [];
-function api(listing: Record<string, unknown> = LISTING) {
+function api(listing: Record<string, unknown> | ((body: unknown) => Response) = LISTING) {
   sent = [];
   return vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const url = input as string;
-    sent.push({ url, body: init?.body ? JSON.parse(init.body as string) : undefined });
-    if (url.startsWith("/api/v1/seller/editions")) return Response.json({ items: [VILLE] });
-    if (url === "/api/v1/seller/listings") return Response.json(listing, { status: 201 });
+    const body = init?.body ? JSON.parse(init.body as string) : undefined;
+    sent.push({ url, body });
+    if (url.startsWith("/api/v1/seller/editions?")) return Response.json({ items: KNOWN });
+    if (url.startsWith("/api/v1/seller/editions/")) return Response.json({ range: null });
+    if (url === "/api/v1/seller/listings") return typeof listing === "function" ? listing(body) : Response.json(listing, { status: 201 });
     return new Response(null, { status: 404 });
   });
 }
+const lastListing = () => sent.filter((call) => call.url === "/api/v1/seller/listings").at(-1)?.body as Record<string, unknown> | undefined;
 
 beforeEach(() => {
   push.mockReset();
@@ -45,120 +73,232 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-async function fill(user: ReturnType<typeof userEvent.setup>, price = "2 500") {
-  await user.type(screen.getByLabelText("Titre, auteur ou ISBN"), "ville cruelle");
-  await user.click(await screen.findByRole("button", { name: /Ville cruelle/ }));
-  await user.click(screen.getByRole("radio", { name: "Bon état" }));
-  await user.type(screen.getByLabelText(/^Prix/), price);
+const title = () => screen.getByRole("combobox", { name: "Titre" });
+
+/** « Ville cr », then the first suggestion tapped. */
+async function tapVille(user: ReturnType<typeof userEvent.setup>) {
+  await user.type(title(), "Ville cr");
+  const list = await screen.findByRole("listbox", { name: "Livres que Binah connaît déjà" });
+  await user.click(within(list).getAllByRole("option")[0]!);
 }
 
-describe("« Ajouter un livre » (story 04-02)", () => {
-  it("preview at 10 % and Remise à venir", async () => {
+async function copy(user: ReturnType<typeof userEvent.setup>, condition = "Bon état", price = "2 500") {
+  await user.type(screen.getByLabelText(/^Prix/), price);
+  await user.click(screen.getByRole("radio", { name: condition }));
+  await user.click(screen.getByRole("button", { name: "Photo prête" }));
+}
+
+describe("« Ajouter un livre » in one form (story 04-07)", () => {
+  it("the sections, the preview at 10 % and Remise à venir", async () => {
     api();
     const user = userEvent.setup();
     renderWithIntl(<ListingForm shopName="Page 237" />);
     expect(screen.getByRole("heading", { level: 1, name: "Ajouter un livre" })).toBeInTheDocument();
-    // The crumb « Mes livres · nouveau livre », its first word leading back to the list (story 04-06).
     expect(screen.getByRole("link", { name: "Mes livres" })).toHaveAttribute("href", "/seller/books");
-    expect(screen.getByRole("link", { name: "Mes livres" }).parentElement).toHaveTextContent("Mes livres · nouveau livre");
-    // Before anything: a drawn preview, never an empty block.
     const preview = screen.getByRole("complementary", { name: "Ce que verront les lecteurs" });
     expect(preview).toHaveTextContent("Votre livre");
     expect(preview).toHaveTextContent("Prix à fixer");
-
-    await fill(user);
-    expect(sent[0]!.url).toBe("/api/v1/seller/editions?q=ville%20cruelle");
-    expect(screen.getByText("Sélectionné")).toBeInTheDocument();
-    expect(screen.getByText(/Présence Africaine · poche · 1971/)).toBeInTheDocument();
-    expect(preview).toHaveTextContent("Ville cruelle");
-    expect(preview).toHaveTextContent("Page 237");
-    expect(within(preview).getByText(loose("2 500 F"))).toBeInTheDocument();
-    expect(preview).toHaveTextContent(loose("Vous recevrez2 250 F"));
-    expect(preview).toHaveTextContent(loose("Commission · 10 %250 F"));
-    expect(preview).not.toHaveTextContent(/5 %|pilote/);
-
-    // Sections 01 to 04 (photos: story 04-03, listing-photos.test.tsx); no scan (Phase 2). « Pas dans le catalogue ? » is story 04-04's (edition-proposal.test.tsx).
+    // No « Quel livre ? », no « Pas dans le catalogue ? », no scan (Phase 2).
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
-      "01Quel livre ?",
+      "01Le livre",
       "02Votre exemplaire",
       "03Photos de l'exemplaire",
       "04Remiseà venir",
       "Ce que verront les lecteurs",
     ]);
-    expect(document.body).not.toHaveTextContent(/Scanner|code-barres/);
+    expect(document.body).not.toHaveTextContent(/Scanner|code-barres|Pas dans le catalogue|Quel livre/);
+
+    await tapVille(user);
+    await copy(user);
+    expect(preview).toHaveTextContent("Ville cruelle");
+    expect(preview).toHaveTextContent("Eza Boto");
+    expect(within(preview).getByText(loose("2 500 F"))).toBeInTheDocument();
+    expect(preview).toHaveTextContent(loose("Vous recevrez2 250 F"));
+    expect(preview).toHaveTextContent(loose("Commission · 10 %250 F"));
   });
 
-  it("publishes, then a toast leads to the copy's page and the form starts again", async () => {
+  it("« Ville cr » shows ten suggestions at most; one tapped fills every field, each still editable", async () => {
     api();
     const user = userEvent.setup();
     renderWithIntl(<ListingForm shopName="Page 237" />);
-    await fill(user);
-    // A new copy publishes without photo (story 04-03; a used one with its photos: listing-photos.test.tsx).
-    await user.click(screen.getByRole("radio", { name: "Neuf" }));
+    // One letter asks nothing.
+    await user.type(title(), "V");
+    expect(sent).toEqual([]);
+    await user.type(title(), "ille cr");
+    const list = await screen.findByRole("listbox", { name: "Livres que Binah connaît déjà" });
+    expect(sent[0]!.url).toBe("/api/v1/seller/editions?q=Ville%20cr");
+    const options = within(list).getAllByRole("option");
+    expect(options).toHaveLength(10);
+    expect(options[0]).toHaveTextContent("Ville cruelle");
+    expect(options[0]).toHaveTextContent("Eza Boto");
+    expect(options[0]).toHaveTextContent("Présence Africaine · 1954");
+    expect(title()).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText(/Binah connaît ce livre \? Touchez-le/)).toBeInTheDocument();
+    // The details are folded until a suggestion fills them.
+    expect(screen.getByRole("button", { name: /Plus de détails \(facultatif\)/ })).toHaveAttribute("aria-expanded", "false");
+
+    await user.click(options[0]!);
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    expect(title()).toHaveValue("Ville cruelle");
+    expect(screen.getByLabelText("Auteur")).toHaveValue("Eza Boto");
+    expect(screen.getByRole("button", { name: /Plus de détails/ })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByLabelText("Éditeur")).toHaveValue("Présence Africaine");
+    expect(screen.getByLabelText("Année")).toHaveValue("1954");
+    expect(screen.getByLabelText("ISBN")).toHaveValue("9782708701236");
+    expect(screen.getByLabelText("Nombre de pages")).toHaveValue("220");
+    expect(screen.getByRole("combobox", { name: "Langue" })).toHaveTextContent("Français");
+    expect(screen.getByRole("combobox", { name: "Genre" })).toHaveTextContent("Romans");
+    expect(screen.getByText("Rempli depuis le catalogue de Binah. Tout reste modifiable.")).toBeInTheDocument();
+    // Still editable.
+    await user.clear(screen.getByLabelText("Nombre de pages"));
+    await user.type(screen.getByLabelText("Nombre de pages"), "224");
+    expect(screen.getByLabelText("Nombre de pages")).toHaveValue("224");
+  });
+
+  it("the suggestions are a listbox: arrows, Enter, Escape", async () => {
+    api();
+    const user = userEvent.setup();
+    renderWithIntl(<ListingForm shopName="Page 237" />);
+    await user.type(title(), "Ville cr");
+    const list = await screen.findByRole("listbox");
+    await user.keyboard("{ArrowDown}{ArrowDown}");
+    const second = within(list).getAllByRole("option")[1]!;
+    expect(second).toHaveAttribute("aria-selected", "true");
+    expect(title()).toHaveAttribute("aria-activedescendant", second.id);
+    await user.keyboard("{Enter}");
+    expect(screen.getByLabelText("Année")).toHaveValue("1960");
+    await user.type(title(), "s");
+    await screen.findByRole("listbox");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  });
+
+  it("a suggestion tapped and left as it is: sent with its edition as the hint; the toast leads to the page and the form starts again", async () => {
+    api();
+    const user = userEvent.setup();
+    renderWithIntl(<ListingForm shopName="Page 237" />);
+    await tapVille(user);
+    await copy(user);
     await user.click(screen.getByRole("button", { name: "Un de plus" }));
     await user.type(screen.getByLabelText("Votre référence (facultatif)"), "  RAYON-B3 ");
     await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
     await waitFor(() => expect(toastSuccess).toHaveBeenCalled());
-    expect(sent.at(-1)).toEqual({
-      url: "/api/v1/seller/listings",
-      body: { editionId: VILLE.id, condition: "NEW", priceXaf: 2500, quantity: 2, sellerRef: "RAYON-B3", publish: true },
+    expect(lastListing()).toEqual({
+      book: { title: "Ville cruelle", author: "Eza Boto", publisher: "Présence Africaine", publishedYear: 1954, isbn: "9782708701236", language: "fr", rayon: "ROMANS", pages: 220 },
+      fromEditionId: VILLE.id,
+      condition: "GOOD",
+      priceXaf: 2500,
+      quantity: 2,
+      sellerRef: "RAYON-B3",
+      photoUploadIds: [PHOTO],
+      publish: true,
     });
     const [message, options] = toastSuccess.mock.calls[0] as [string, { action: { label: string; onClick: () => void } }];
     expect(message).toBe("« Ville cruelle » est en vente sur votre vitrine.");
-    expect(options.action.label).toBe("Voir sa page");
     options.action.onClick();
     expect(push).toHaveBeenCalledWith(`/books/ville-cruelle?listing=${LISTING.id}`);
-    expect(screen.getByLabelText("Titre, auteur ou ISBN")).toHaveValue("");
+    expect(title()).toHaveValue("");
   });
 
-  it("keeps a draft with « Garder en brouillon »", async () => {
-    api({ ...LISTING, status: "DRAFT", publishedAt: null });
+  it("a book Binah does not know: title and author only, no hint", async () => {
+    api();
     const user = userEvent.setup();
     renderWithIntl(<ListingForm shopName="Page 237" />);
-    await fill(user);
-    await user.click(screen.getByRole("button", { name: "Garder en brouillon" }));
-    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith("« Ville cruelle » est gardé en brouillon. Les lecteurs ne le voient pas."));
-    expect((sent.at(-1)!.body as { publish: boolean }).publish).toBe(false);
-  });
-
-  it("says the ACCEPTABLE rule before sending, and sends nothing until it is met", async () => {
-    const fetchMock = api();
-    const user = userEvent.setup();
-    renderWithIntl(<ListingForm shopName="Page 237" />);
-    await fill(user);
-    await user.click(screen.getByRole("radio", { name: "Acceptable" }));
-    // Said as soon as the condition is chosen, before any send.
-    expect(screen.getByLabelText("Défauts à signaler (obligatoire)")).toHaveAttribute("aria-required", "true");
-    expect(screen.getByText(/Pour un exemplaire « Acceptable », décrivez/)).toBeInTheDocument();
-    const calls = fetchMock.mock.calls.length;
+    await user.type(title(), "Les Impatientes");
+    await user.type(screen.getByLabelText("Auteur"), "Djaïli Amadou Amal");
+    await copy(user, "Neuf", "4000");
     await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
-    // Said at its field (the cover photo's rule, story 04-03, is said at the photos).
-    expect(await screen.findByText("Décrivez les défauts d'un exemplaire « Acceptable ».")).toHaveAttribute("role", "alert");
-    expect(fetchMock.mock.calls.length).toBe(calls);
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalled());
+    expect(lastListing()).toEqual({ book: { title: "Les Impatientes", author: "Djaïli Amadou Amal" }, condition: "NEW", priceXaf: 4000, quantity: 1, photoUploadIds: [PHOTO], publish: true });
   });
 
-  it("refuses a missing book, condition or price, and the price out of bounds", async () => {
+  it("a title edited after the tap is another book: the hint is dropped (rule 3)", async () => {
+    api();
+    const user = userEvent.setup();
+    renderWithIntl(<ListingForm shopName="Page 237" />);
+    await tapVille(user);
+    await user.type(title(), " (poche)");
+    await copy(user);
+    await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalled());
+    expect(lastListing()).not.toHaveProperty("fromEditionId");
+    expect((lastListing()!.book as { title: string }).title).toBe("Ville cruelle (poche)");
+  });
+
+  it("« Effacer » empties the section", async () => {
+    api();
+    const user = userEvent.setup();
+    renderWithIntl(<ListingForm shopName="Page 237" />);
+    await tapVille(user);
+    await user.click(screen.getByRole("button", { name: "Effacer" }));
+    expect(title()).toHaveValue("");
+    expect(screen.getByLabelText("Auteur")).toHaveValue("");
+    expect(screen.getByLabelText("ISBN")).toHaveValue("");
+    expect(screen.queryByRole("button", { name: "Effacer" })).not.toBeInTheDocument();
+  });
+
+  it("refuses a missing title, author, price or condition, and a publication with no photo, « Neuf » included; nothing is sent", async () => {
     const fetchMock = api();
+    const user = userEvent.setup();
     renderWithIntl(<ListingForm shopName="Page 237" />);
     fireEvent.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
     const alerts = await screen.findAllByRole("alert");
-    expect(alerts.map((a) => a.textContent)).toEqual(["Choisissez le livre dans le catalogue.", "Choisissez l'état de l'exemplaire.", "Indiquez le prix."]);
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(alerts.map((a) => a.textContent)).toEqual(["Indiquez le titre.", "Indiquez l'auteur.", "Indiquez le prix.", "Choisissez l'état de l'exemplaire."]);
+    expect(title()).toHaveAttribute("aria-invalid", "true");
+    await user.type(title(), "Les Impatientes");
+    await user.type(screen.getByLabelText("Auteur"), "Djaïli Amadou Amal");
+    await user.type(screen.getByLabelText(/^Prix/), "4000");
+    await user.click(screen.getByRole("radio", { name: "Neuf" }));
+    await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
+    expect(fetchMock.mock.calls.filter(([url]) => url === "/api/v1/seller/listings")).toHaveLength(0);
+    // The photo's rule is said at the photos (the section is mocked here: the form's own line).
+    await user.click(screen.getByRole("button", { name: "Garder en brouillon" }));
+    await waitFor(() => expect(lastListing()).toMatchObject({ publish: false }));
   });
 
-  it("keeps the search inside the API's bound, and says a refused question at the field, with no retry", async () => {
-    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
-      Response.json({ error: { code: "INVALID_QUERY" } }, { status: 400 }),
-    );
+  it("the description is optional for every condition, counted to 500", async () => {
+    api();
     const user = userEvent.setup();
     renderWithIntl(<ListingForm shopName="Page 237" />);
-    const field = screen.getByLabelText("Titre, auteur ou ISBN");
-    expect(field).toHaveAttribute("maxLength", "100");
-    await user.type(field, "ville cruelle");
-    expect(await screen.findByText("Tapez un titre, un auteur ou un ISBN, en 100 caractères au plus.")).toBeInTheDocument();
-    expect(field).toHaveAttribute("aria-invalid", "true");
-    expect(screen.queryByRole("button", { name: "Réessayer" })).not.toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole("radio", { name: "Acceptable" }));
+    const description = screen.getByLabelText("Votre description (facultatif)");
+    expect(description).not.toHaveAttribute("aria-required");
+    expect(screen.getByText(/Ce que le lecteur doit savoir de cet exemplaire\. 0 \/ 500/)).toBeInTheDocument();
+    await user.type(description, "Coin corné");
+    expect(screen.getByText(/10 \/ 500/)).toBeInTheDocument();
+    // Prix, Quantité, État, description, référence: the board's order.
+    const labels = ["Prix", "Quantité", "État", "Votre description (facultatif)", "Votre référence (facultatif)"].map((name) => screen.getByText(name, { selector: "label, legend" }));
+    for (let i = 1; i < labels.length; i++) expect(labels[i - 1]!.compareDocumentPosition(labels[i]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("an ISBN of another book: said with that book, and « C'est ce livre » fills the fields", async () => {
+    const other = { ...VILLE, id: "55555555-5555-4555-8555-555555555555", title: "Le Pauvre Christ de Bomba", author: "Mongo Beti", isbn: "9782000000013", publishedYear: 1956 };
+    let answered = false;
+    api(() => {
+      if (answered) return Response.json(LISTING, { status: 201 });
+      answered = true;
+      return Response.json({ error: { code: "ISBN_OTHER_BOOK", message: "x", details: { edition: other } } }, { status: 409 });
+    });
+    const user = userEvent.setup();
+    renderWithIntl(<ListingForm shopName="Page 237" />);
+    await user.type(title(), "Ville cruelle");
+    await user.type(screen.getByLabelText("Auteur"), "Eza Boto");
+    await user.click(screen.getByRole("button", { name: /Plus de détails/ }));
+    await user.type(screen.getByLabelText("ISBN"), "9782000000013");
+    await copy(user);
+    await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
+    const notice = await screen.findByText("Cet ISBN est celui de « Le Pauvre Christ de Bomba » de Mongo Beti.");
+    expect(notice.closest("[role=alert]")).toHaveTextContent("C'est bien ce livre ? Tout se remplit. Sinon, corrigez ou effacez l'ISBN.");
+    expect(screen.getByLabelText("ISBN")).toHaveAttribute("aria-invalid", "true");
+    expect(toastSuccess).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "C'est ce livre" }));
+    expect(title()).toHaveValue("Le Pauvre Christ de Bomba");
+    expect(screen.getByLabelText("Auteur")).toHaveValue("Mongo Beti");
+    expect(screen.queryByText(/Cet ISBN est celui de/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalled());
+    expect(lastListing()).toMatchObject({ fromEditionId: other.id, book: { title: "Le Pauvre Christ de Bomba", author: "Mongo Beti", isbn: "9782000000013" } });
   });
 
   it("the quantity stays within 1–99", async () => {
@@ -176,7 +316,7 @@ describe("« Ajouter un livre » (story 04-02)", () => {
 describe("the rules the form checks before the API", () => {
   it("reads prices as whole francs", () => {
     expect(readPrice("2 500")).toBe(2500);
-    expect(readPrice("2 500 F")).toBe(2500);
+    expect(readPrice("2 500 F")).toBe(2500);
     expect(readPrice("2500,5")).toBeNull();
     expect(readPrice("2 500.5")).toBeNull();
     expect(readPrice("")).toBeNull();
@@ -188,29 +328,46 @@ describe("the rules the form checks before the API", () => {
     expect(payout(null)).toBeNull();
   });
 
-  it("holds the API's bounds", () => {
+  it("holds the API's bounds for the copy: the description optional whatever the condition", () => {
     const good = { ...EMPTY_COPY, condition: "GOOD" as const, price: "2500" };
-    expect(checkCopy("e", good)).toEqual({});
-    expect(checkCopy("e", { ...good, price: "99" })).toEqual({ price: "priceLow" });
-    expect(checkCopy("e", { ...good, price: "500 001" })).toEqual({ price: "priceHigh" });
-    expect(checkCopy("e", { ...good, price: "100" })).toEqual({});
-    expect(checkCopy("e", { ...good, price: "500 000" })).toEqual({});
-    expect(checkCopy("e", { ...good, description: "📚".repeat(500) })).toEqual({});
-    expect(checkCopy("e", { ...good, description: "📚".repeat(501) })).toEqual({ description: "defectsLong" });
-    expect(checkCopy("e", { ...good, description: "a​b" })).toEqual({ description: "defectsHidden" });
-    expect(checkCopy("e", { ...good, sellerRef: "R".repeat(41) })).toEqual({ sellerRef: "refLong" });
-    expect(checkCopy("e", { ...good, condition: "ACCEPTABLE", description: "  " })).toEqual({ description: "defectsMissing" });
-    expect(checkCopy(null, good)).toEqual({ edition: "editionMissing" });
+    expect(checkCopy(good)).toEqual({});
+    expect(checkCopy({ ...good, price: "99" })).toEqual({ price: "priceLow" });
+    expect(checkCopy({ ...good, price: "500 001" })).toEqual({ price: "priceHigh" });
+    expect(checkCopy({ ...good, price: "100" })).toEqual({});
+    expect(checkCopy({ ...good, price: "500 000" })).toEqual({});
+    expect(checkCopy({ ...good, description: "📚".repeat(500) })).toEqual({});
+    expect(checkCopy({ ...good, description: "📚".repeat(501) })).toEqual({ description: "descriptionLong" });
+    expect(checkCopy({ ...good, description: "a​b" })).toEqual({ description: "descriptionHidden" });
+    expect(checkCopy({ ...good, sellerRef: "R".repeat(41) })).toEqual({ sellerRef: "refLong" });
+    expect(checkCopy({ ...good, condition: "ACCEPTABLE", description: "  " })).toEqual({});
+  });
+
+  it("holds the API's bounds for the book", () => {
+    const book = { ...EMPTY_BOOK, title: "Ville cruelle", author: "Eza Boto" };
+    expect(checkBook(book)).toEqual({});
+    expect(checkBook(EMPTY_BOOK)).toEqual({ title: "titleMissing", author: "authorMissing" });
+    expect(checkBook({ ...book, title: "📚".repeat(201) })).toEqual({ title: "titleLong" });
+    expect(checkBook({ ...book, author: "a​b" })).toEqual({ author: "textHidden" });
+    expect(checkBook({ ...book, isbn: "978-2-7087-0123-6" })).toEqual({});
+    expect(checkBook({ ...book, isbn: "9782708701237" })).toEqual({ isbn: "isbnInvalid" });
+    expect(checkBook({ ...book, year: "1449" })).toEqual({ year: "yearInvalid" });
+    expect(checkBook({ ...book, pages: "0" })).toEqual({ pages: "pagesInvalid" });
+    // Only what is filled goes; a suggestion's fields as it had them.
+    expect(bookBody({ ...book, publisher: "  " })).toEqual({ title: "Ville cruelle", author: "Eza Boto" });
+    expect(bookBody(bookOf(VILLE))).toEqual({ title: "Ville cruelle", author: "Eza Boto", publisher: "Présence Africaine", publishedYear: 1954, isbn: "9782708701236", language: "fr", rayon: "ROMANS", pages: 220 });
   });
 
   it("maps the API's refusals", async () => {
     const good = { ...EMPTY_COPY, condition: "GOOD" as const, price: "2500" };
+    const book = { values: { ...EMPTY_BOOK, title: "Ville cruelle", author: "Eza Boto" }, fromEditionId: null };
     const answer = (status: number, body: unknown) => (async () => Response.json(body, { status })) as typeof fetch;
-    expect(await createListing("e", good, true, answer(403, { error: { code: "SHOP_NOT_APPROVED" } }))).toEqual({ ok: false, fields: {}, form: "notApproved" });
-    expect(await createListing("e", good, true, answer(404, { error: { code: "EDITION_NOT_FOUND" } }))).toEqual({ ok: false, fields: { edition: "editionMissing" }, form: "editionGone" });
-    // The shop's pending reference refused or merged away by the desk meanwhile (story 04-05, review P2-3): choose the book again.
-    expect(await createListing("e", good, true, answer(409, { error: { code: "REFERENCE_DECIDED" } }))).toEqual({ ok: false, fields: { edition: "editionMissing" }, form: "editionGone" });
-    expect(await createListing("e", good, true, answer(400, { error: { code: "VALIDATION_FAILED", details: [{ field: "priceXaf" }] } }))).toEqual({ ok: false, fields: { price: "priceInvalid" } });
-    expect(await createListing("e", good, true, answer(500, {}))).toEqual({ ok: false, fields: {}, form: "failed" });
+    expect(await createListing(book, good, true, answer(403, { error: { code: "SHOP_NOT_APPROVED" } }))).toEqual({ ok: false, fields: {}, form: "notApproved" });
+    expect(await createListing(book, good, true, answer(400, { error: { code: "ISBN_INVALID" } }))).toEqual({ ok: false, fields: {}, book: { isbn: "isbnInvalid" } });
+    expect(await createListing(book, good, true, answer(400, { error: { code: "PHOTO_REQUIRED" } }))).toEqual({ ok: false, fields: { photos: "photoMissing" }, book: {} });
+    expect(await createListing(book, good, true, answer(409, { error: { code: "ISBN_OTHER_BOOK", details: { edition: VILLE } } }))).toEqual({ ok: false, fields: {}, book: {}, isbnOther: VILLE });
+    expect(
+      await createListing(book, good, true, answer(400, { error: { code: "VALIDATION_FAILED", details: [{ field: "priceXaf" }, { field: "book.author" }, { field: "book.pages" }] } })),
+    ).toEqual({ ok: false, fields: { price: "priceInvalid" }, book: { author: "authorMissing", pages: "pagesInvalid" } });
+    expect(await createListing(book, good, true, answer(500, {}))).toEqual({ ok: false, fields: {}, form: "failed" });
   });
 });
