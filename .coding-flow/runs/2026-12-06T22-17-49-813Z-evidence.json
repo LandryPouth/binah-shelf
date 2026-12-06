@@ -1,0 +1,77 @@
+{
+  "generatedAt": "2026-12-06T22:17:48.242Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-05-01-correct-a-stock",
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "provenance": {
+    "capturedAt": "2026-12-06T22:17:48.243Z",
+    "git": {
+      "commit": "47f1622af752cf4937ea16558715b3977dd35894",
+      "shortCommit": "47f1622",
+      "branch": "story-05-01-correct-a-stock",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "c3cddc714e63407b33947fb91d1670f77fd44bd8"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-05-stock/story-05-01-correct-a-stock",
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "de96fb93d16e51362eef0f8f202daa6692d0191f",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "admin",
+      "migration",
+      "database"
+    ],
+    "matchedPaths": [
+      "apps/api/prisma/migrations/20261206120000_stock_movements/migration.sql",
+      "apps/api/prisma/rollbacks/20261206120000_stock_movements.down.sql",
+      "apps/api/prisma/schema.prisma",
+      "apps/api/test/migrations/stock-movements.e2e-spec.ts"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/prisma/migrations/20261206120000_stock_movements/migration.sql, apps/api/prisma/rollbacks/20261206120000_stock_movements.down.sql, apps/api/prisma/schema.prisma, …."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "- Code: revert the merge (inventory module, listings `writeCopy`, web stepper/panel, redirect, shared rules, depcruise rules).\n- Data: `psql \"$DATABASE_URL\" -v ON_ERROR_STOP=1 -1 -f apps/api/prisma/rollbacks/20261206120000_stock_movements.down.sql`. Quantities stay; the movements, both enums and the 999 ceiling go (back to 99). It refuses while a copy holds more than 99: lower those first. It deletes its `_prisma_migrations` row so a later deploy re-applies it (re-running the backfill).\n- No config or flag. Generated files (`apps/api/openapi.json`, `packages/openapi-client/src/schema.ts`) come back with the revert or `pnpm run generate:api`.",
+  "remainingRisks": []
+}
