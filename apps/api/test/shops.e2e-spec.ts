@@ -342,7 +342,7 @@ describe('shops (story 03-01): apply, approve, publish', () => {
     for (const query of [{}, { listing: copy.id }]) {
       const page = await http().get(`/v1/books/${book.slug}`).query(query).expect(200);
       const neverListed = await http().get(`/v1/books/${never.slug}`).expect(200);
-      expect(page.body).toMatchObject({ slug: book.slug, listing: null, lastCopy: false });
+      expect(page.body).toMatchObject({ slug: book.slug, offers: [], shopsCount: 0, minPriceXaf: null });
       expect(Object.keys(page.body).sort()).toEqual(Object.keys(neverListed.body).sort());
       expect(JSON.stringify(page.body)).not.toContain(slug);
       expect(JSON.stringify(page.body)).not.toContain(copy.id);
@@ -415,7 +415,7 @@ describe('shops (story 03-01): apply, approve, publish', () => {
     const search = await http().get('/v1/search').query({ q: title }).expect(200);
     expect(search.body.items.map((i: { listingId: string }) => i.listingId)).toEqual([copy.id]);
     const bookPage = await http().get(`/v1/books/${book.slug}`).expect(200);
-    expect(bookPage.body.listing).toMatchObject({ id: copy.id, store: { slug, name: shop.name } });
+    expect(bookPage.body.offers).toMatchObject([{ listingId: copy.id, store: { slug, name: shop.name } }]);
 
     // The new seller reaches the seller space at the next request; the application says APPROVED.
     await http().get('/v1/seller/ping').set('Cookie', reader.cookie).expect(200);

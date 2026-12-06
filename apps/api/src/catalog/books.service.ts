@@ -2,11 +2,11 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
 import type { BookCondition, BookFormat, City, Rayon } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { chosenCopy, whatThePageMayShow } from './book-page.js';
+import { editionOfThePage, offerSummary } from './book-page.js';
 import { type BookPageDto, SAME_RAYON_MAX } from './book-page.dto.js';
 import type { EditionLabelDto } from './edition-label.dto.js';
 import { COPIES_WITH_BOOKS, type CopyRow, HOME_MAX_AGE_S, HOME_STATEMENT_TIMEOUT_MS, toItem } from './home.service.js';
-import { type BookCopy, type CopyPhoto, bookCopies, copyPhotos } from './in-stock-copies.js';
+import { type BookOffer, type OfferPhoto, bookOffers, offerPhotos } from './in-stock-copies.js';
 import type { SearchItemDto } from './search.dto.js';
 import { allowedPhotoUrl, stoppedByTimeout } from './search.service.js';
 
@@ -32,9 +32,8 @@ function reference(edition: Edition | undefined) {
 }
 
 /**
- * How the page labels a copy with its edition (story 04-01): only when the work has more than
- * one, `{ edition }` (publisher, format, year); otherwise nothing, so a one-edition book's page
- * is as before. Two editions whose publisher, format and year are the same would read alike:
+ * How the page labels an offer with its edition (story 04-01): `{ edition }` (publisher, format,
+ * year) among `editions`, the editions of the offers when they are several (story 04-09). Two editions whose publisher, format and year are the same would read alike:
  * each of them then carries its ISBN too (review 04-01 round 1).
  */
 function labeller(editions: Edition[]): (editionId: string) => { edition?: EditionLabelDto } {
@@ -67,18 +66,14 @@ export class BooksService {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
-   * The book page of `slug`, or null when the book is unknown or not approved (story 04-04): the copy `listingId` when it
-   * is one of the book's, else the default one (`chosenCopy`), and only what rule P5 lets the
-   * page say of other shops (`whatThePageMayShow`). The copies are read through the catalog's
-   * seam (`bookCopies`), approved shops only (story 03-01): a book whose copies are all in
-   * pending shops answers as one no shop ever listed. A book has a handful of copies (one per
-   * shop and condition at most).
-   *
-   * The book is the work (story 04-01): rule P5 counts its copies of every edition. The
-   * reference block is the shown copy's edition (with no copy: the work's only edition, or
-   * none when it has several), and each copy is labelled with its edition when there are several.
+   * The book page of `slug` (story 04-09, rule P5 rewritten), or null when the book is unknown or
+   * not approved (story 04-04): the work, and every offer in stock of the book read through the
+   * catalog's seam (`bookOffers`: public copies of approved shops, cheapest first), each with its
+   * photos. The book is the work (story 04-01): its offers are of every edition. The details are
+   * the edition of every offer (with none, the work's only edition); offers of several editions
+   * leave them empty and carry their own label (`editionOfThePage`).
    */
-  async findBookPage(slug: string, listingId: string | undefined): Promise<BookPageDto | null> {
+  async findBookPage(slug: string): Promise<BookPageDto | null> {
     // A work a seller proposed is no reader's until approved (story 04-04): a pending or refused one is unknown here.
     const book = await this.prisma.book.findFirst({
       where: { slug, status: 'APPROVED' },
@@ -100,77 +95,48 @@ export class BooksService {
     });
     if (!book) return null;
     const { id: bookId, editions, ...work } = book;
-    const [copies, sameRayon] = await Promise.all([this.copies(bookId), this.sameRayon(book.slug, book.rayon)]);
-    const copy = chosenCopy(copies, listingId);
-    if (!copy)
-      return { ...work, ...reference(editions.length === 1 ? editions[0] : undefined), listing: null, lastCopy: false, sameRayon };
-    const label = labeller(editions);
-    const { otherCopies, sameShopCopy, ...rule } = whatThePageMayShow(copy, copies);
-    const photos = await this.photos(copy.id, copy.photoUrl);
+    const [offers, sameRayon] = await Promise.all([this.offers(bookId), this.sameRayon(book.slug, book.rayon)]);
+    const photos = await this.photos(offers);
+    const { shown, labelled } = editionOfThePage(offers, editions.map((e) => e.id));
+    const among = new Set(offers.map((o) => o.editionId));
+    const label = labelled ? labeller(editions.filter((e) => among.has(e.id))) : () => ({});
     return {
       ...work,
-      ...reference(editions.find((e) => e.id === copy.editionId)),
-      listing: {
-        id: copy.id,
-        store: copy.store,
-        priceXaf: copy.priceXaf,
-        condition: copy.condition,
-        quantity: copy.quantity,
-        photoUrl: allowedPhotoUrl(copy.photoUrl),
-        photos,
-        ...label(copy.editionId),
-      },
-      ...rule,
-      ...(otherCopies
-        ? {
-            otherCopies: otherCopies.map((c) => ({
-              listingId: c.id,
-              store: c.store,
-              condition: c.condition,
-              priceXaf: c.priceXaf,
-              ...label(c.editionId),
-            })),
-          }
-        : {}),
-      ...(sameShopCopy
-        ? {
-            sameShopCopy: {
-              listingId: sameShopCopy.id,
-              condition: sameShopCopy.condition,
-              priceXaf: sameShopCopy.priceXaf,
-              ...label(sameShopCopy.editionId),
-            },
-          }
-        : {}),
+      ...reference(editions.find((e) => e.id === shown)),
+      offers: offers.map((o) => ({
+        listingId: o.listingId,
+        store: { slug: o.storeSlug, name: o.storeName, district: o.district, city: o.city as City },
+        priceXaf: o.priceXaf,
+        condition: o.condition as BookCondition,
+        quantity: o.quantity,
+        photos: photos.get(o.listingId) ?? [],
+        description: o.description,
+        ...label(o.editionId),
+      })),
+      ...offerSummary(offers),
       sameRayon,
     };
   }
 
-  /**
-   * « L'exemplaire »: the copy's photos in order (story 04-03), each one a reader may see
-   * (`allowedPhotoUrl`). A copy listed before photos had places (the seed) shows its one photo.
-   */
-  private async photos(listingId: string, photoUrl: string | null): Promise<string[]> {
-    const rows = await this.prisma.$queryRaw<CopyPhoto[]>(copyPhotos(listingId));
-    const urls = rows.length ? rows.map((row) => row.url) : photoUrl ? [photoUrl] : [];
-    return urls.map((url) => allowedPhotoUrl(url)).filter((url): url is string => url !== null);
+  /** Every offer of the book, in stock, ordered (`bookOffers`). */
+  private offers(bookId: string): Promise<BookOffer[]> {
+    return this.prisma.$queryRaw<BookOffer[]>(bookOffers(bookId));
   }
 
-  /** Every copy of the book, in stock or not, as the P5 rule and the page read it. */
-  private async copies(bookId: string) {
-    const rows = await this.prisma.$queryRaw<BookCopy[]>(bookCopies(bookId));
-    return rows.map((row) => ({
-      id: row.listingId,
-      editionId: row.editionId,
-      storeId: row.storeId,
-      priceXaf: row.priceXaf,
-      quantity: row.quantity,
-      condition: row.condition as BookCondition,
-      photoUrl: row.photoUrl,
-      createdAt: row.createdAt,
-      updatedAt: row.updatedAt,
-      store: { slug: row.storeSlug, name: row.storeName, district: row.district, city: row.city as City },
-    }));
+  /**
+   * Each offer's photos in order (story 04-03), in one read, each one a reader may see
+   * (`allowedPhotoUrl`). A copy listed before photos had places (the seed) shows its one photo.
+   */
+  private async photos(offers: BookOffer[]): Promise<Map<string, string[]>> {
+    const rows = offers.length ? await this.prisma.$queryRaw<OfferPhoto[]>(offerPhotos(offers.map((o) => o.listingId))) : [];
+    const byOffer = new Map<string, string[]>();
+    for (const row of rows) byOffer.set(row.listingId, [...(byOffer.get(row.listingId) ?? []), row.url]);
+    return new Map(
+      offers.map((o) => {
+        const urls = byOffer.get(o.listingId) ?? (o.photoUrl ? [o.photoUrl] : []);
+        return [o.listingId, urls.map((url) => allowedPhotoUrl(url)).filter((url): url is string => url !== null)];
+      }),
+    );
   }
 
   /**
@@ -198,7 +164,7 @@ export class BooksService {
 
   /**
    * Books of `rayon` in stock, one copy each (its cheapest, then the oldest), each naming its
-   * shop (rule P5); the newest of those copies first. One more than the rail shows, so leaving
+   * shop; the newest of those copies first. One more than the rail shows, so leaving
    * out the page's own book still fills it.
    */
   private async readRail(rayon: Rayon): Promise<SearchItemDto[]> {

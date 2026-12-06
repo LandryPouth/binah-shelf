@@ -24,6 +24,14 @@ Validation focus: only public, in-stock copies are listed (draft, withdrawn, 0, 
 - Only in-stock offers are listed; a sold-out or withdrawn copy is not. Reason: « customers just want to find the book »; a dead offer is noise.
 - `?listing=` is kept as an anchor, not a canonical address. Reason: shelves, the store page, home and old links point to copies.
 - No paging of offers. Reason: pilot scale (a few bookshops, `docs/project-context.md`). Assumption to revisit past 50 shops for one book.
+- **Boards approved by the owner on 05/12/2026** (Livre, Livre-mobile, Livre-exemplaire-mobile, commit f5de76a). Confirmed with them: the header photo is the cheapest offer's main photo, the generated cover when it has none (the same rule as 04-10's card); the marked row says « Celui que vous avez ouvert ».
+- Computer: two columns (the cover and the edition's details on the left, sticky; header, « Résumé » and « Où l'acheter » on the right) and no `GlassBar`: the offers are in view. Phone: « Résumé » and « Le livre » are rows opening a drawer (minimal first), the `GlassBar` leads to « Où l'acheter ».
+- No « Ajouter au panier »: epic 07 adds it per offer; nothing is drawn or coded for it here (the boards' `panier` prop is off by default).
+- The edition's details stay flat fields of the page (`isbn`, `publisher`, `publishedYear`, `format`, `pages`) rather than a new `editions` object: one shape fewer for the client, the same meaning. They are null when the offers are of several editions; then each offer carries its label. Offers are labelled only when *they* span several editions, not merely when the work has several: a work whose every offer is one edition shows that edition's details. The language is a header tag, no longer a details row.
+- The API no longer reads `?listing=`; the web marks the offer through `markedOffer` (`apps/web/lib/books.ts`), only when it is one of the offers. Nothing about a gone copy is shown, and the address is never rewritten (the old redirect to the canonical copy is removed).
+- An offer has no `photoUrl`: `photos[0]` is the main photo (a legacy `photoUrl` is folded in by the API when the copy has no `ListingPhoto`).
+- The hearts' first state: one `GET /shelf` for the page (`readKeptIds`) instead of one call per offer; signed out, nothing is read.
+- `rayon` and `language` stay non-null in the DTO until 04-07 lands (it makes them nullable and the reads null-safe).
 
 ## Test Plan
 

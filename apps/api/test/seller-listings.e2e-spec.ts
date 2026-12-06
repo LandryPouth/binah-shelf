@@ -156,7 +156,7 @@ describe('a seller lists a copy: /v1/seller/listings, /v1/seller/editions (story
       expect.objectContaining({ listingId: res.body.id, priceXaf: 2500, condition: 'GOOD', store: expect.objectContaining({ slug: me.store.slug }) }),
     ]);
     const page = await http().get(`/v1/books/${book.slug}`).expect(200);
-    expect(page.body.listing).toMatchObject({ id: res.body.id, store: { slug: me.store.slug } });
+    expect(page.body.offers).toMatchObject([{ listingId: res.body.id, store: { slug: me.store.slug } }]);
     // The seller's reference stays theirs (DTO allowlist): in no reader answer.
     for (const body of [found.body, page.body]) expect(JSON.stringify(body)).not.toMatch(/RAYON-B3|sellerRef/);
   });
@@ -171,7 +171,7 @@ describe('a seller lists a copy: /v1/seller/listings, /v1/seller/editions (story
 
     // Search, book page, home, shop counts, shelf: none shows it.
     expect((await http().get('/v1/search').query({ q: 'zephyrine brouillon' }).expect(200)).body.items).toEqual([]);
-    expect((await http().get('/v1/books/' + book.slug).expect(200)).body.listing).toBeNull();
+    expect((await http().get('/v1/books/' + book.slug).expect(200)).body.offers).toEqual([]);
     const home = await app.get(HomeService).home();
     expect(JSON.stringify(home)).not.toContain(res.body.id);
     const shop = await http().get(`/v1/stores/${me.store.slug}`).expect(200);
@@ -185,7 +185,7 @@ describe('a seller lists a copy: /v1/seller/listings, /v1/seller/editions (story
     // A withdrawn copy (story 04-06) is no more public, in stock or not.
     await prisma.listing.update({ where: { id: res.body.id }, data: { status: 'WITHDRAWN', publishedAt: new Date() } });
     expect((await http().get('/v1/search').query({ q: 'zephyrine brouillon' }).expect(200)).body.items).toEqual([]);
-    expect((await http().get('/v1/books/' + book.slug).expect(200)).body.listing).toBeNull();
+    expect((await http().get('/v1/books/' + book.slug).expect(200)).body.offers).toEqual([]);
     // Published again: public again, the same copy.
     await prisma.listing.update({ where: { id: res.body.id }, data: { status: 'PUBLISHED' } });
     expect((await http().get('/v1/search').query({ q: 'zephyrine brouillon' }).expect(200)).body.items).toHaveLength(1);

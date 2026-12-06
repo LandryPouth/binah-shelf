@@ -324,7 +324,7 @@ describe('« Mes livres »: /v1/seller/listings (story 04-06)', () => {
     const res = await http().post(`/v1/seller/listings/${id}/withdraw`).set('Cookie', me.cookie).expect(200);
     expect(res.body).toMatchObject({ status: 'WITHDRAWN', state: 'WITHDRAWN', deletable: false });
     expect(await search(book.word)).toEqual([]);
-    expect((await http().get(`/v1/books/${book.slug}`).expect(200)).body.listing).toBeNull();
+    expect((await http().get(`/v1/books/${book.slug}`).expect(200)).body.offers).toEqual([]);
     expect(JSON.stringify(await app.get(HomeService).home())).not.toContain(id);
     expect((await http().get(`/v1/stores/${me.store.slug}`).expect(200)).body).toMatchObject({ inStock: 0, usedInStock: 0 });
     // Withdrawn twice: 409.
@@ -338,7 +338,7 @@ describe('« Mes livres »: /v1/seller/listings (story 04-06)', () => {
     const back = await http().post(`/v1/seller/listings/${id}/publish`).set('Cookie', me.cookie).expect(200);
     expect(back.body).toMatchObject({ status: 'PUBLISHED', state: 'ONLINE' });
     expect(await search(book.word)).toMatchObject([{ listingId: id }]);
-    expect((await http().get(`/v1/books/${book.slug}`).expect(200)).body.listing).toMatchObject({ id });
+    expect((await http().get(`/v1/books/${book.slug}`).expect(200)).body.offers).toMatchObject([{ listingId: id }]);
     expect((await http().get(`/v1/stores/${me.store.slug}`).expect(200)).body).toMatchObject({ inStock: 1, usedInStock: 1 });
     expect((await http().get('/v1/shelf').set('Cookie', reader.cookie).expect(200)).body.items).toMatchObject([{ listingId: id, inStock: true, withdrawn: false }]);
     expect((await http().post(`/v1/seller/listings/${id}/publish`).set('Cookie', me.cookie).expect(409)).body.error.code).toBe('ALREADY_PUBLISHED');

@@ -13,6 +13,8 @@ export type BookSheet = {
   label: string;
   /** The row's value, one line. */
   value: string;
+  /** The row's right-aligned extra (« 240 p. »). */
+  extra?: string;
   /** The drawer's title and description. */
   title: string;
   description?: string;
@@ -24,17 +26,18 @@ export type BookSheet = {
 const ACTION = "h-12 px-5.5 text-[15px] no-underline";
 
 /**
- * The phone's rows (board Livre-mobile): « L’exemplaire », « La boutique », « Résumé », each
- * opening its detail in the one Overlay (a bottom drawer at this width). The desktop shows
- * the same content on the page, so these rows are hidden there.
+ * The phone's rows (board Livre-mobile): « Résumé », « Le livre », each opening its detail in the
+ * one Overlay (a bottom drawer at this width). The desktop shows the same content on the page,
+ * so these rows are hidden there. No sheet: no rows.
  */
 export function BookSheets({ sheets, closeLabel }: { sheets: BookSheet[]; closeLabel: string }) {
   const [open, setOpen] = useState<string | null>(null);
   const close = () => setOpen(null);
+  if (sheets.length === 0) return null;
   return (
     <div data-slot="book-rows" className="mt-1 desktop:hidden">
       {sheets.map((sheet) => (
-        <TapRow key={sheet.key} label={sheet.label} value={sheet.value} onClick={() => setOpen(sheet.key)} />
+        <TapRow key={sheet.key} label={sheet.label} value={sheet.value} extra={sheet.extra} onClick={() => setOpen(sheet.key)} />
       ))}
       {sheets.map((sheet) => (
         <Overlay

@@ -9,7 +9,6 @@
     "close": "Fermer"
   },
   "book": {
-    "noListing": "Aucune librairie ne propose ce livre pour l'instant.",
     "conditions": {
       "NEW": "Neuf",
       "LIKE_NEW": "Comme neuf",
@@ -18,24 +17,33 @@
       "ACCEPTABLE": "Acceptable"
     },
     "breadcrumb": "Où vous êtes",
-    "photosBy": "Photos publiées par {shop}. Pour un livre d'occasion, elles montrent l'exemplaire que vous recevrez.",
+    "books": "Livres",
     "photoAlt": "Photo de l'exemplaire, publiée par {shop}",
-    "soldBy": "Vendu par",
     "where": "{district}, {city}",
     "stock": "{count} en stock",
     "lastCopy": "Dernier exemplaire",
-    "soldOut": "Épuisé",
-    "lastCopyEyebrow": "Dernier exemplaire ici",
-    "otherShops": "Si celui-ci part, {count, plural, one {# autre boutique l'a} other {# autres boutiques l'ont}}",
-    "shopHasNone": "{shop} n'en a plus.",
-    "copySoldOut": "Cet exemplaire est épuisé.",
-    "stillHas": "{shop} en a un autre :",
-    "elsewhere": {
-      "eyebrow": "Ailleurs sur Binah Shelf",
-      "title": "D'autres boutiques l'ont"
+    "offers": {
+      "shops": "{count, plural, one {# boutique} other {# boutiques}}",
+      "from": "dès {price}",
+      "title": "Où l'acheter",
+      "order": "Du moins cher au plus cher",
+      "marked": "Celui que vous avez ouvert",
+      "photos": "{count, plural, one {# photo} other {# photos}}",
+      "noPhoto": "sans photo",
+      "seePhotos": "Voir les photos de {shop}",
+      "copy": "L’exemplaire",
+      "copyOf": "L’exemplaire de {shop}",
+      "readMore": "Lire la suite",
+      "readLess": "Réduire",
+      "meaning": "Ce que veut dire « {condition} » :",
+      "shopWords": "Le mot de la boutique",
+      "edition": "Édition",
+      "seeShop": "Voir la boutique",
+      "photosNote": "Chaque boutique publie ses propres photos : pour un livre d'occasion, elles montrent l'exemplaire que vous recevrez.",
+      "seeOffers": "Voir les offres",
+      "seeOffer": "Voir l’offre"
     },
     "noneLeft": {
-      "label": "Épuisé partout",
       "title": "Plus aucune boutique ne l'a pour l'instant.",
       "description": "Aucune boutique de Binah Shelf n'a d'exemplaire en rayon aujourd'hui.",
       "action": "Voir les livres de {author}"
@@ -54,6 +62,7 @@
       "year": "Année",
       "format": "Format",
       "pages": "Pages",
+      "pagesShort": "{count} p.",
       "language": "Langue",
       "isbn": "ISBN"
     },
@@ -62,14 +71,9 @@
       "POCHE": "Poche",
       "RELIE": "Relié"
     },
-    "paidOnBinah": "Payé sur Binah Shelf, versé à la boutique seulement quand vous donnez le code de remise.",
-    "bar": {
-      "at": "Chez {shop} · {condition}"
-    },
     "rows": {
-      "copy": "L’exemplaire",
-      "shop": "La boutique",
-      "summary": "Résumé"
+      "summary": "Résumé",
+      "book": "Le livre"
     },
     "sheets": {
       "close": "Fermer",

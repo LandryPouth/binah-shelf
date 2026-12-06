@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createApiClient, type BookPage } from "@binah/openapi-client";
-import { canonicalBookHref, getBookPage, teaser } from "@/lib/books";
+import { getBookPage, markedOffer, teaser } from "@/lib/books";
 
 function clientAnswering(status: number, body: unknown, seen: string[] = []) {
   const fetch = async (input: URL | RequestInfo) => {
@@ -26,51 +26,54 @@ const page: BookPage = {
   format: null,
   pages: null,
   summary: null,
-  listing: {
-    id: "8b0c7d7e-1c1f-4f63-9a43-1f0f3a4b5c6d",
-    store: { slug: "page-237", name: "Page 237", district: "Bastos", city: "YAOUNDE" },
-    priceXaf: 7500,
-    condition: "NEW",
-    quantity: 3,
-    photoUrl: null, photos: [],
-  },
-  lastCopy: false,
+  offers: [
+    {
+      listingId: "8b0c7d7e-1c1f-4f63-9a43-1f0f3a4b5c6d",
+      store: { slug: "page-237", name: "Page 237", district: "Bastos", city: "YAOUNDE" },
+      priceXaf: 7500,
+      condition: "NEW",
+      quantity: 3,
+      photos: [],
+      description: null,
+    },
+  ],
+  shopsCount: 1,
+  minPriceXaf: 7500,
   sameRayon: [],
 };
 
 describe("getBookPage", () => {
   it("returns the book page the API sends", async () => {
-    await expect(getBookPage("les-impatientes", undefined, clientAnswering(200, page))).resolves.toEqual(page);
+    await expect(getBookPage("les-impatientes", clientAnswering(200, page))).resolves.toEqual(page);
   });
 
-  it("asks for the copy named by the address, and for none without one", async () => {
+  it("never sends the address's ?listing=: the API lists every offer (story 04-09)", async () => {
     const seen: string[] = [];
-    await getBookPage("les-impatientes", page.listing!.id, clientAnswering(200, page, seen));
-    await getBookPage("les-impatientes", undefined, clientAnswering(200, page, seen));
-    expect(seen).toEqual([
-      `http://api.test/v1/books/les-impatientes?listing=${page.listing!.id}`,
-      "http://api.test/v1/books/les-impatientes",
-    ]);
+    await getBookPage("les-impatientes", clientAnswering(200, page, seen));
+    expect(seen).toEqual(["http://api.test/v1/books/les-impatientes"]);
   });
 
   it("returns null when the API answers 404", async () => {
-    await expect(getBookPage("nope", undefined, clientAnswering(404, { message: "Not Found" }))).resolves.toBeNull();
+    await expect(getBookPage("nope", clientAnswering(404, { message: "Not Found" }))).resolves.toBeNull();
   });
 
   it("throws on any other failure, naming the status", async () => {
-    await expect(getBookPage("x", undefined, clientAnswering(500, { message: "boom" }))).rejects.toThrow(/status 500/);
+    await expect(getBookPage("x", clientAnswering(500, { message: "boom" }))).rejects.toThrow(/status 500/);
   });
 });
 
-describe("canonicalBookHref", () => {
-  it("names the copy shown first, keeps the other parameters, drops the old listing", () => {
-    expect(canonicalBookHref("les-impatientes", "abc", { listing: ["x", "y"], utm_source: "wa", tag: ["a", "b"] })).toBe(
-      "/books/les-impatientes?listing=abc&utm_source=wa&tag=a&tag=b",
-    );
+describe("markedOffer", () => {
+  const offers = [{ listingId: "a" }, { listingId: "b" }];
+
+  it("the address's listing when it is one of the offers (the first of several)", () => {
+    expect(markedOffer("b", offers)).toBe("b");
+    expect(markedOffer(["a", "b"], offers)).toBe("a");
   });
 
-  it("no copy at all: no listing", () => {
-    expect(canonicalBookHref("les-impatientes", undefined, { listing: "x" })).toBe("/books/les-impatientes");
+  it("a sold-out, withdrawn or another book's copy, or none: nothing marked", () => {
+    expect(markedOffer("gone", offers)).toBeNull();
+    expect(markedOffer(undefined, offers)).toBeNull();
+    expect(markedOffer("a", [])).toBeNull();
   });
 });
 

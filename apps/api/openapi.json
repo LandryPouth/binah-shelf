@@ -36,16 +36,6 @@
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "name": "listing",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "description": "The copy to show. Unknown, of another book, or not a UUID: the default copy (in stock and cheapest, then the oldest; else the most recently sold out). The response's `listing.id` says which"
           }
         ],
         "responses": {
@@ -5061,13 +5051,13 @@
           "publishedYear"
         ]
       },
-      "ListingDto": {
+      "OfferDto": {
         "type": "object",
         "properties": {
-          "id": {
+          "listingId": {
             "type": "string",
             "format": "uuid",
-            "description": "The copy shown; the page's address names it (`?listing=`)"
+            "description": "The copy; `/books/{slug}?listing={listingId}` marks its row"
           },
           "store": {
             "$ref": "#/components/schemas/CopyStoreDto"
@@ -5087,22 +5077,23 @@
           "quantity": {
             "type": "number",
             "example": 3,
-            "description": "0: sold out at this shop"
-          },
-          "photoUrl": {
-            "type": "string",
-            "nullable": true,
-            "description": "The seller's photo of this copy, under the rules of `SearchItemDto.photoUrl`; null: the web draws a cover"
+            "minimum": 1,
+            "description": "In stock at this shop: 1 reads « Dernier exemplaire »"
           },
           "photos": {
-            "description": "« L'exemplaire » (story 04-03): the copy's photos in order, the first `photoUrl`, under the same rules; empty: the web draws a cover",
+            "description": "The copy's photos in order (story 04-03), the first its main one, each under the rules of `SearchItemDto.photoUrl`; empty: the web draws a cover",
             "type": "array",
             "items": {
               "type": "string"
             }
           },
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "description": "The shop's own words on the copy, plain text (line breaks kept); never HTML"
+          },
           "edition": {
-            "description": "Only when the work has more than one edition: this copy's edition, to label it",
+            "description": "Only when the offers are of more than one edition: this copy's edition, to label it",
             "allOf": [
               {
                 "$ref": "#/components/schemas/EditionLabelDto"
@@ -5111,87 +5102,13 @@
           }
         },
         "required": [
-          "id",
+          "listingId",
           "store",
           "priceXaf",
           "condition",
           "quantity",
-          "photoUrl",
-          "photos"
-        ]
-      },
-      "OtherCopyDto": {
-        "type": "object",
-        "properties": {
-          "listingId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "`/books/{slug}?listing={listingId}` opens this copy"
-          },
-          "store": {
-            "$ref": "#/components/schemas/CopyStoreDto"
-          },
-          "condition": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/BookCondition"
-              }
-            ]
-          },
-          "priceXaf": {
-            "type": "number",
-            "description": "Price in whole CFA francs (XAF)",
-            "example": 4500
-          },
-          "edition": {
-            "description": "Only when the work has more than one edition: this copy's edition, to label it",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/EditionLabelDto"
-              }
-            ]
-          }
-        },
-        "required": [
-          "listingId",
-          "store",
-          "condition",
-          "priceXaf"
-        ]
-      },
-      "SameShopCopyDto": {
-        "type": "object",
-        "properties": {
-          "listingId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "`/books/{slug}?listing={listingId}` opens this copy"
-          },
-          "condition": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/BookCondition"
-              }
-            ]
-          },
-          "priceXaf": {
-            "type": "number",
-            "description": "Price in whole CFA francs (XAF)",
-            "example": 7500
-          },
-          "edition": {
-            "description": "Only when the work has more than one edition: this copy's edition, to label it",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/EditionLabelDto"
-              }
-            ]
-          }
-        },
-        "required": [
-          "listingId",
-          "condition",
-          "priceXaf"
+          "photos",
+          "description"
         ]
       },
       "SearchBookDto": {
@@ -5306,7 +5223,7 @@
           "isbn": {
             "type": "string",
             "nullable": true,
-            "description": "The copy's edition's ISBN-13, 13 digits",
+            "description": "The edition's ISBN-13, 13 digits",
             "example": "9782708701231"
           },
           "rayon": {
@@ -5348,40 +5265,23 @@
             "type": "string",
             "nullable": true
           },
-          "listing": {
-            "nullable": true,
-            "description": "null: no approved shop has ever listed the book (copies of a shop not approved are never shown, story 03-01)",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ListingDto"
-              }
-            ]
-          },
-          "lastCopy": {
-            "type": "boolean",
-            "description": "The copy shown is the last copy of the book at its shop (the shop's copies add up to 1)"
-          },
-          "otherShopsCount": {
-            "type": "number",
-            "description": "Only when `lastCopy`: how many OTHER shops have the book in stock",
-            "example": 2
-          },
-          "otherCopies": {
-            "maxItems": 5,
-            "description": "Only when the shop has none left: other shops' copies in stock, cheapest first, at most 5",
+          "offers": {
+            "description": "Every public copy in stock of the book (published, quantity above 0, approved shop), every edition and shop, cheapest first then the oldest; not paged. Empty: no shop has it in stock",
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/OtherCopyDto"
+              "$ref": "#/components/schemas/OfferDto"
             }
           },
-          "sameShopCopy": {
-            "description": "Only when the copy shown is sold out and its shop has another copy of the book in stock: that one (its cheapest)",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/SameShopCopyDto"
-              }
-            ]
+          "shopsCount": {
+            "type": "number",
+            "example": 3,
+            "description": "How many shops have an offer"
+          },
+          "minPriceXaf": {
+            "type": "number",
+            "nullable": true,
+            "example": 2500,
+            "description": "The cheapest offer's price; null with none"
           },
           "sameRayon": {
             "maxItems": 8,
@@ -5404,8 +5304,9 @@
           "format",
           "pages",
           "summary",
-          "listing",
-          "lastCopy",
+          "offers",
+          "shopsCount",
+          "minPriceXaf",
           "sameRayon"
         ]
       },
