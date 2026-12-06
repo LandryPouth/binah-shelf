@@ -488,38 +488,34 @@ async function seedEditions(
 /**
  * The seed copy's stock history (story 05-01): an opening balance the first time it holds stock,
  * then, when a re-seed changes its quantity, a « Erreur de comptage » correction, so the history
- * always ends at the quantity (as `inventory` keeps it). No author: the seed is no seller.
+ * always ends at the quantity (as `inventory` keeps it). Where the history ends is the sum of its
+ * deltas (review P3-6: two movements written in one millisecond have no order by `createdAt`).
+ * No author: the seed is no seller.
  */
 async function seedStockHistory(
   prisma: PrismaClient,
   listing: { id: string; storeId: string; quantity: number },
   previous: number,
 ): Promise<void> {
-  const last = await prisma.stockMovement.findFirst({
-    where: { listingId: listing.id },
-    orderBy: { createdAt: 'desc' },
-  });
-  const was = last?.quantityAfter ?? (previous > 0 ? previous : 0);
-  if (!last && was === 0 && listing.quantity === 0) return;
-  if (!last)
+  const history = await prisma.stockMovement.aggregate({ where: { listingId: listing.id }, _sum: { delta: true }, _count: { _all: true } });
+  let was = history._count._all > 0 ? (history._sum.delta ?? 0) : 0;
+  if (history._count._all === 0) {
+    // Its first stock: what it held before this run (a copy seeded before epic 05), else what it holds now.
+    const opening = previous > 0 ? previous : listing.quantity;
+    if (opening === 0) return;
     await prisma.stockMovement.create({
-      data: {
-        listingId: listing.id,
-        storeId: listing.storeId,
-        type: 'OPENING_BALANCE',
-        delta: was > 0 ? was : listing.quantity,
-        quantityAfter: was > 0 ? was : listing.quantity,
-      },
+      data: { listingId: listing.id, storeId: listing.storeId, type: 'OPENING_BALANCE', delta: opening, quantityAfter: opening },
     });
-  const opened = last ? was : was > 0 ? was : listing.quantity;
-  if (listing.quantity !== opened)
+    was = opening;
+  }
+  if (listing.quantity !== was)
     await prisma.stockMovement.create({
       data: {
         listingId: listing.id,
         storeId: listing.storeId,
         type: 'MANUAL_ADJUSTMENT',
         reason: 'COUNT_ERROR',
-        delta: listing.quantity - opened,
+        delta: listing.quantity - was,
         quantityAfter: listing.quantity,
       },
     });

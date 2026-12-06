@@ -2,8 +2,10 @@ import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
+import { vi } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
+import type { Prisma } from '../src/generated/prisma/client.js';
 import type { ListingStatus, Role as UserRole, StoreStatus } from '../src/generated/prisma/enums.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createWork } from './fixtures/works.js';
@@ -33,7 +35,7 @@ describe('« Corriger un stock »: POST /v1/seller/listings/{id}/stock-movements
   const http = () => {
     const agent = request(app.getHttpServer());
     const at = <T extends request.Test>(test: T) => test.set('x-binah-client-ip', ip).set('x-binah-edge', PROOF);
-    return { get: (url: string) => at(agent.get(url)), post: (url: string) => at(agent.post(url)) };
+    return { get: (url: string) => at(agent.get(url)), post: (url: string) => at(agent.post(url)), delete: (url: string) => at(agent.delete(url)) };
   };
 
   beforeAll(async () => {
@@ -105,6 +107,43 @@ describe('« Corriger un stock »: POST /v1/seller/listings/{id}/stock-movements
   const move = (cookie: string, id: string, body: Record<string, unknown>) => http().post(`/v1/seller/listings/${id}/stock-movements`).set('Cookie', cookie).send(body);
   const quantityOf = async (id: string) => (await prisma.listing.findUniqueOrThrow({ where: { id } })).quantity;
   const movementsOf = (listingId: string) => prisma.stockMovement.findMany({ where: { listingId }, orderBy: { createdAt: 'asc' } });
+  /** Resolves once a session of the test database waits on a lock in an `UPDATE "Listing"`, or `done()` is true. */
+  async function waitingOnListingUpdate(done: () => boolean) {
+    await vi.waitFor(
+      async () => {
+        if (done()) return;
+        const [row] = await prisma.$queryRaw<{ n: number }[]>`
+          SELECT count(*)::int AS n FROM pg_stat_activity
+          WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE '%UPDATE "Listing"%' AND pid <> pg_backend_pid()`;
+        expect(row!.n).toBeGreaterThanOrEqual(1);
+      },
+      { timeout: 10_000, interval: 50 },
+    );
+  }
+
+  /** A transaction of the test that runs `hold` (taking its locks) and stays open until `release`. */
+  function holdOpen(hold: (tx: Prisma.TransactionClient) => Promise<unknown>) {
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => (release = resolve));
+    let held!: (tx: Prisma.TransactionClient) => void;
+    const ready = new Promise<Prisma.TransactionClient>((resolve) => (held = resolve));
+    const done = prisma.$transaction(
+      async (tx) => {
+        await hold(tx);
+        held(tx);
+        await released;
+      },
+      { timeout: 30_000 },
+    );
+    return { ready, release, done };
+  }
+
+  /** A request started now, and whether it answered yet. */
+  function started(test: request.Test) {
+    const call = { settled: false, response: Promise.resolve(test).finally(() => (call.settled = true)) };
+    return call;
+  }
+
   const searchCount = async (word: string) => ((await http().get('/v1/search').query({ q: word }).expect(200)).body.items as unknown[]).length;
 
   it('a sale in the shop takes the copy out of the search', async () => {
@@ -271,5 +310,64 @@ describe('« Corriger un stock »: POST /v1/seller/listings/{id}/stock-movements
     expect((await movementsOf(withdrawn.id)).map((m) => [m.type, m.reason, m.note])).toEqual([['DAMAGE', 'DAMAGED', 'Couverture déchirée']]);
     // Neither is public: a correction never publishes.
     expect(await searchCount(draft.word)).toBe(0);
+  });
+
+  it('a stock changed while the correction waits on the row is 409, nothing written (review P3-5)', async () => {
+    const me = await seller('attente');
+    const three = await copy(me.store.id, 3);
+    // Another write holds the copy's row (a second tap, a sale): the correction waits for it.
+    const other = holdOpen((tx) => tx.$queryRaw`SELECT "id" FROM "Listing" WHERE "id" = ${three.id}::uuid FOR UPDATE`);
+    const tx = await other.ready;
+    const call = started(move(me.cookie, three.id, { delta: -1, reason: 'SOLD_IN_SHOP', expectedQuantity: 3 }));
+    await waitingOnListingUpdate(() => call.settled);
+    expect(call.settled).toBe(false);
+    // It changes the stock and commits (a fixture: the API itself writes it only through inventory).
+    await tx.$executeRaw`UPDATE "Listing" SET "quantity" = 2 WHERE "id" = ${three.id}::uuid`;
+    other.release();
+    await other.done;
+
+    const res = await call.response;
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('STOCK_CHANGED');
+    expect(await quantityOf(three.id)).toBe(2);
+    expect(await movementsOf(three.id)).toEqual([]);
+  });
+
+  it('a corrected copy is never deleted: its history is kept (review P2-1)', async () => {
+    const me = await seller('historique');
+    const book = await copy(me.store.id, 3);
+    const listingRow = async (id: string) =>
+      ((await http().get('/v1/seller/listings').set('Cookie', me.cookie).expect(200)).body.items as Array<{ id: string; deletable: boolean }>).find((row) => row.id === id);
+
+    // Published, corrected −2, withdrawn, then the desk refuses its reference (04-05): deletable before epic 05.
+    await move(me.cookie, book.id, { delta: -2, reason: 'DAMAGED', expectedQuantity: 3 }).expect(201);
+    await http().post(`/v1/seller/listings/${book.id}/withdraw`).set('Cookie', me.cookie).expect(200);
+    const { bookId, editionId } = await prisma.listing.findUniqueOrThrow({ where: { id: book.id }, select: { bookId: true, editionId: true } });
+    await prisma.bookEdition.update({ where: { id: editionId }, data: { status: 'REFUSED', reviewNote: 'Fiche illisible, à refaire.', reviewedAt: new Date() } });
+    await prisma.book.update({ where: { id: bookId }, data: { status: 'REFUSED' } });
+
+    expect(await listingRow(book.id)).toMatchObject({ state: 'REFUSED', deletable: false });
+    const refused = await http().delete(`/v1/seller/listings/${book.id}`).set('Cookie', me.cookie).expect(409);
+    expect(refused.body.error).toMatchObject({
+      code: 'STOCK_HISTORY_KEPT',
+      message: 'Le stock de ce livre a déjà été corrigé : son historique est gardé, ce livre ne peut plus être supprimé.',
+    });
+    expect(await prisma.listing.count({ where: { id: book.id } })).toBe(1);
+    expect((await movementsOf(book.id)).map((m) => [m.type, m.delta, m.quantityAfter])).toEqual([['DAMAGE', -2, 1]]);
+
+    // Whatever made it deletable: a draft never published, once corrected, is kept too.
+    const corrected = await copy(me.store.id, 1, 'DRAFT');
+    await move(me.cookie, corrected.id, { delta: 1, reason: 'RESTOCK_RECEIVED', expectedQuantity: 1 }).expect(201);
+    expect(await listingRow(corrected.id)).toMatchObject({ deletable: false });
+    expect((await http().delete(`/v1/seller/listings/${corrected.id}`).set('Cookie', me.cookie).expect(409)).body.error.code).toBe('STOCK_HISTORY_KEPT');
+    expect(await movementsOf(corrected.id)).toHaveLength(1);
+
+    // A draft with its opening balance only still goes, its movement with it.
+    const draft = await copy(me.store.id, 2, 'DRAFT');
+    await prisma.stockMovement.create({ data: { listingId: draft.id, storeId: me.store.id, type: 'OPENING_BALANCE', delta: 2, quantityAfter: 2, actorId: me.id } });
+    expect(await listingRow(draft.id)).toMatchObject({ deletable: true });
+    await http().delete(`/v1/seller/listings/${draft.id}`).set('Cookie', me.cookie).expect(204);
+    expect(await prisma.listing.count({ where: { id: draft.id } })).toBe(0);
+    expect(await movementsOf(draft.id)).toEqual([]);
   });
 });

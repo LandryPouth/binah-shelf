@@ -10,7 +10,7 @@ import { ToggleGroup, ToggleGroupItem } from "@binah/ui/components/toggle-group"
 import { cn } from "@binah/ui/lib/utils";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { createContext, type ReactNode, useContext, useId, useMemo, useState, useSyncExternalStore } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { fieldClass } from "@/components/auth/fields";
 import { reasonsFor, saveCorrection, type StagedStock, type StockErrors, stepTarget } from "@/lib/seller-stock";
@@ -42,12 +42,21 @@ function useIsWide(): boolean {
   );
 }
 
+/**
+ * A quantity just saved, shown until the page reads the copy again: `base` is the quantity the page
+ * held when the seller staged the change; once the page holds another one (read again after the
+ * save, or changed elsewhere), the page's quantity is the truth and the entry is dropped.
+ */
+type Saved = { base: number; quantity: number };
+
 type Correction = {
   staged: StagedStock | null;
   /** The quantity to show for a copy: what was just saved, until the page reads it again. */
   shown: (listing: Pick<MyListing, "id" | "quantity">) => number;
+  /** Drops what was saved for `listing` once the page holds a quantity other than its base (review P3-2). */
+  settle: (listing: Pick<MyListing, "id" | "quantity">) => void;
   stage: (listing: Pick<MyListing, "id" | "quantity" | "book">, step: -1 | 1) => void;
-  /** One more tap on the staged copy, from the overlay (its row is under the backdrop). */
+  /** One more tap on the staged copy, from the panel or the overlay (its own − / +). */
   adjust: (step: -1 | 1) => void;
   cancel: () => void;
   reason: StockReason | null;
@@ -66,16 +75,28 @@ export function StockCorrectionProvider({ children }: { children: ReactNode }) {
   const t = useTranslations("stock");
   const router = useRouter();
   const [staged, setStaged] = useState<StagedStock | null>(null);
-  const [saved, setSaved] = useState<Record<string, number>>({});
+  const [saved, setSaved] = useState<Record<string, Saved>>({});
+  /** The page's quantity of the staged copy when it was staged: the base of what is saved. */
+  const [base, setBase] = useState<number | null>(null);
   const [reason, setReasonState] = useState<StockReason | null>(null);
   const [note, setNote] = useState("");
   const [errors, setErrors] = useState<StockErrors>({});
   const [busy, setBusy] = useState(false);
 
   const value = useMemo<Correction>(() => {
-    const shown = (listing: Pick<MyListing, "id" | "quantity">) => saved[listing.id] ?? listing.quantity;
+    const shown = (listing: Pick<MyListing, "id" | "quantity">) => {
+      const entry = saved[listing.id];
+      return entry && entry.base === listing.quantity ? entry.quantity : listing.quantity;
+    };
+    const forget = (listingId: string) =>
+      setSaved((current) => {
+        if (!(listingId in current)) return current;
+        const { [listingId]: _dropped, ...rest } = current;
+        return rest;
+      });
     const cancel = () => {
       setStaged(null);
+      setBase(null);
       setReasonState(null);
       setNote("");
       setErrors({});
@@ -92,11 +113,16 @@ export function StockCorrectionProvider({ children }: { children: ReactNode }) {
     return {
       staged,
       shown,
+      settle: (listing) => {
+        const entry = saved[listing.id];
+        if (entry && entry.base !== listing.quantity) forget(listing.id);
+      },
       cancel,
       stage: (listing, step) => {
         if (busy) return;
         const same = staged?.listingId === listing.id;
         const from = same ? staged.from : shown(listing);
+        if (!same) setBase(listing.quantity);
         restage({ listingId: listing.id, title: listing.book.title, from, to: stepTarget(same ? staged.to : from, step) }, same);
       },
       adjust: (step) => {
@@ -118,7 +144,8 @@ export function StockCorrectionProvider({ children }: { children: ReactNode }) {
         try {
           const outcome = await saveCorrection(staged, reason, note);
           if (outcome.ok) {
-            setSaved((current) => ({ ...current, [staged.listingId]: outcome.correction.quantity }));
+            const quantity = outcome.correction.quantity;
+            setSaved((current) => ({ ...current, [staged.listingId]: { base: base ?? staged.from, quantity } }));
             toast.success(t("saved", { title: staged.title, count: outcome.correction.quantity }));
             cancel();
             router.refresh();
@@ -135,10 +162,7 @@ export function StockCorrectionProvider({ children }: { children: ReactNode }) {
           toast.error(t(`errors.${outcome.form ?? "failed"}`));
           // The stock moved meanwhile, or the copy is gone: the row is read again, the staged change dropped.
           if (outcome.form === "changed" || outcome.form === "gone") {
-            setSaved((current) => {
-              const { [staged.listingId]: _dropped, ...rest } = current;
-              return rest;
-            });
+            forget(staged.listingId);
             cancel();
             router.refresh();
           }
@@ -147,7 +171,7 @@ export function StockCorrectionProvider({ children }: { children: ReactNode }) {
         }
       },
     };
-  }, [staged, saved, reason, note, errors, busy, router, t]);
+  }, [staged, base, saved, reason, note, errors, busy, router, t]);
 
   return <CorrectionContext.Provider value={value}>{children}</CorrectionContext.Provider>;
 }
@@ -194,6 +218,9 @@ export function StockStepper({ listing }: { listing: MyListing }) {
   const t = useTranslations("stock");
   const tBooks = useTranslations("myBooks");
   const correction = useContext(CorrectionContext);
+  const settle = correction?.settle;
+  // The page read the copy again: what was saved gives way to it (review P3-2).
+  useEffect(() => settle?.(listing), [settle, listing]);
   const quantity = correction ? correction.shown(listing) : listing.quantity;
   const staged = correction?.staged?.listingId === listing.id ? correction.staged : null;
   const value = staged ? staged.to : quantity;
@@ -234,34 +261,41 @@ const labelClass = "mb-2 block text-[13px] text-ink-2";
 const reasonChip =
   "h-11 rounded-full border-line bg-surface px-4 text-[14px] font-medium text-ink-2 data-[state=on]:border-ink data-[state=on]:bg-ink data-[state=on]:text-paper data-[state=on]:hover:bg-ink data-[state=on]:hover:text-paper";
 
-/** « « Petit Pays » : 1 → 0 », « Pourquoi ? (obligatoire) » with the reasons of that sign, « Note ». */
-function CorrectionFields({ correction, staged, adjustable = false }: { correction: Correction; staged: StagedStock; adjustable?: boolean }) {
+/**
+ * « « Petit Pays » : 1 → 0 » in a live region that stays mounted (review P3-3: a region mounted
+ * with its first words is not read out), before any tap `idle`; beside it the same − / + as the row
+ * (the row is under the overlay, or left behind once the focus moved to the side panel).
+ */
+function ChangeLine({ correction, staged, idle }: { correction: Correction; staged: StagedStock | null; idle?: string }) {
+  const t = useTranslations("stock");
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <p data-slot="stock-change" aria-live="polite" className={cn("text-[14px]", staged ? "text-ink-2" : "text-muted")}>
+        {staged
+          ? t.rich("change", { title: staged.title, from: staged.from, to: staged.to, b: (chunks) => <b className="font-semibold text-ink">{chunks}</b> })
+          : idle}
+      </p>
+      {staged ? (
+        <StepPill
+          className="shrink-0"
+          removeLabel={t("remove")}
+          addLabel={t("add")}
+          canRemove={staged.to > STOCK_RULES.quantityMin && !correction.busy}
+          canAdd={staged.to < STOCK_RULES.quantityMax && !correction.busy}
+          onStep={correction.adjust}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/** « Pourquoi ? (obligatoire) » with the reasons of the change's sign, and « Note ». */
+function CorrectionFields({ correction, staged }: { correction: Correction; staged: StagedStock }) {
   const t = useTranslations("stock");
   const id = useId();
   const reasons = reasonsFor(staged);
-  const change = (
-    <p data-slot="stock-change" aria-live="polite" className="text-[14px] text-ink-2">
-      {t.rich("change", { title: staged.title, from: staged.from, to: staged.to, b: (chunks) => <b className="font-semibold text-ink">{chunks}</b> })}
-    </p>
-  );
   return (
     <div data-slot="stock-correction-fields">
-      {adjustable ? (
-        // Over the page the row's stepper is out of reach: the same − / + beside the change.
-        <div className="flex items-center justify-between gap-3">
-          {change}
-          <StepPill
-            className="shrink-0"
-            removeLabel={t("remove")}
-            addLabel={t("add")}
-            canRemove={staged.to > STOCK_RULES.quantityMin && !correction.busy}
-            canAdd={staged.to < STOCK_RULES.quantityMax && !correction.busy}
-            onStep={correction.adjust}
-          />
-        </div>
-      ) : (
-        change
-      )}
       <Label id={`${id}-why`} className={cn(labelClass, "mt-3.5")}>
         {t("why")}
       </Label>
@@ -334,19 +368,27 @@ function SaveButton({ correction, staged }: { correction: Correction; staged: St
 
 /**
  * The board's right column (`.aside.side`, wide screens): the panel « Corriger un stock », sticky
- * under the bar. Before any tap it says how to start. « Derniers mouvements » (story 05-03) goes under it.
+ * under the bar. Before any tap it says how to start. The first tap on a row moves the focus to the
+ * panel's title (review P3-3), so a keyboard or screen reader goes on with the reasons; further
+ * taps are the panel's own − / +. « Derniers mouvements » (story 05-03) goes under it.
  */
 export function StockCorrectionAside() {
   const t = useTranslations("stock");
   const correction = useContext(CorrectionContext);
   const wide = useIsWide();
+  const staged = correction && wide ? correction.staged : null;
+  const title = useRef<HTMLHeadingElement>(null);
+  const stagedId = staged?.listingId ?? null;
+  useEffect(() => {
+    if (stagedId) title.current?.focus();
+  }, [stagedId]);
   if (!correction) return null;
-  const staged = wide ? correction.staged : null;
   return (
     <section aria-labelledby="stock-panel-title" data-slot="stock-correction-panel" className="sticky top-24 rounded-drawer bg-surface p-[26px] shadow-line">
-      <h2 id="stock-panel-title" className="mb-3.5 text-[12px] font-semibold tracking-[0.1em] text-muted uppercase">
+      <h2 ref={title} id="stock-panel-title" tabIndex={-1} className="mb-3.5 text-[12px] font-semibold tracking-[0.1em] text-muted uppercase outline-none">
         {t("panelTitle")}
       </h2>
+      <ChangeLine correction={correction} staged={staged} idle={t("pick")} />
       {staged ? (
         <>
           <CorrectionFields correction={correction} staged={staged} />
@@ -357,9 +399,7 @@ export function StockCorrectionAside() {
             {t("cancel")}
           </Button>
         </>
-      ) : (
-        <p className="text-[14px] text-muted">{t("pick")}</p>
-      )}
+      ) : null}
     </section>
   );
 }
@@ -381,7 +421,12 @@ export function StockCorrectionOverlay() {
       closeLabel={t("closeLabel")}
       footer={staged ? <SaveButton correction={correction} staged={staged} /> : null}
     >
-      {staged ? <CorrectionFields correction={correction} staged={staged} adjustable /> : null}
+      {staged ? (
+        <>
+          <ChangeLine correction={correction} staged={staged} />
+          <CorrectionFields correction={correction} staged={staged} />
+        </>
+      ) : null}
     </Overlay>
   );
 }

@@ -1,11 +1,13 @@
 import type { MyListing } from "@binah/openapi-client";
-import { screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MyBooks } from "@/components/seller/my-books";
 import { StockCorrectionProvider } from "@/components/seller/stock-correction";
 import { activeSellerTab, PERMANENT_REDIRECTS, routes } from "@/lib/navigation";
 import { checkCorrection, reasonsFor, saveCorrection, stepTarget } from "@/lib/seller-stock";
+import messages from "../messages/fr.json";
 import { renderWithIntl } from "./intl";
 
 const refresh = vi.fn();
@@ -168,6 +170,60 @@ describe("« Corriger un stock » on « Mes livres » (story 05-01)", () => {
     page([listing("Petit Pays", 1)]);
     await user.click(within(rowOf("Petit Pays")).getByRole("button", { name: /Retirer un exemplaire/ }));
     expect(await screen.findByRole("dialog", { name: "Corriger un stock" })).toHaveAttribute("data-overlay-mode", "dialog");
+  });
+
+  it("a saved quantity gives way to the page's own once the page reads the copy again (review P3-2)", async () => {
+    viewport(1440);
+    const user = userEvent.setup();
+    const munyal = listing("Munyal", 3);
+    api(() => Response.json({ listingId: munyal.id, quantity: 4, movement: { id: "m", type: "RESTOCK", reason: "RESTOCK_RECEIVED", delta: 1, quantityAfter: 4, note: null, createdAt: "2026-12-06T09:15:00.000Z" } }, { status: 201 }));
+    const pageOf = (quantity: number) => (
+      <NextIntlClientProvider locale="fr" messages={messages}>
+        <StockCorrectionProvider>
+          <MyBooks items={[{ ...munyal, quantity }]} filter="tout" />
+        </StockCorrectionProvider>
+      </NextIntlClientProvider>
+    );
+    const { rerender } = render(pageOf(3));
+    const value = () => rowOf("Munyal").querySelector("[data-slot=stock-value]");
+    await user.click(within(rowOf("Munyal")).getByRole("button", { name: "Ajouter un exemplaire à « Munyal »" }));
+    const panel = document.querySelector<HTMLElement>("[data-slot=stock-correction-panel]")!;
+    await user.click(within(panel).getByRole("radio", { name: "Réassort reçu" }));
+    await user.click(within(panel).getByRole("button", { name: "Enregistrer le mouvement" }));
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalled());
+    // Before the page is read again: the saved 4 over the page's 3.
+    expect(value()).toHaveTextContent("4");
+    // Read again: the page's 4.
+    rerender(pageOf(4));
+    expect(value()).toHaveTextContent("4");
+    // Changed elsewhere later (another device, a sale): the page's quantity, never the old save.
+    rerender(pageOf(2));
+    expect(value()).toHaveTextContent("2");
+    rerender(pageOf(3));
+    expect(value()).toHaveTextContent("3");
+  });
+
+  it("the first tap moves the focus to the side panel; the change is read out by a region already there (review P3-3)", async () => {
+    viewport(1440);
+    const user = userEvent.setup();
+    page([listing("Petit Pays", 2)]);
+    const panel = document.querySelector<HTMLElement>("[data-slot=stock-correction-panel]")!;
+    const live = panel.querySelector<HTMLElement>("[data-slot=stock-change]")!;
+    expect(live).toHaveAttribute("aria-live", "polite");
+    expect(live).toHaveTextContent("Touchez − ou + sur un livre pour corriger son stock.");
+
+    within(rowOf("Petit Pays")).getByRole("button", { name: "Retirer un exemplaire de « Petit Pays »" }).focus();
+    await user.keyboard("{Enter}");
+    // The same region, updated (not mounted with its words): a screen reader reads it.
+    expect(panel.querySelector("[data-slot=stock-change]")).toBe(live);
+    expect(live).toHaveTextContent("« Petit Pays » : 2 → 1");
+    expect(document.activeElement).toBe(within(panel).getByRole("heading", { name: "Corriger un stock" }));
+    // The keyboard goes on in the panel: its own − / +, then the reasons.
+    await user.tab();
+    expect(document.activeElement).toBe(within(panel).getByRole("button", { name: "Retirer un exemplaire" }));
+    await user.keyboard("{Enter}");
+    expect(live).toHaveTextContent("« Petit Pays » : 2 → 0");
+    expect(panel.querySelector("[data-slot=stock-change]")).toBe(live);
   });
 
   it("a copy at 0 cannot go lower", () => {

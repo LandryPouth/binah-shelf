@@ -83,7 +83,7 @@ export const valuesOf = (copy: MyListing): CopyValues => ({
   sellerRef: copy.sellerRef ?? "",
 });
 
-export type EditFailure = "notApproved" | "gone" | "refused" | "notDeletable" | "conflict" | "rateLimited" | "failed";
+export type EditFailure = "notApproved" | "gone" | "refused" | "notDeletable" | "stockHistory" | "conflict" | "rateLimited" | "failed";
 export type EditOutcome =
   | { ok: true; listing: MyListing | null }
   | ({ ok: false; signedOut?: true; form?: EditFailure } & Partial<BookRefusal> & { fields: CopyErrors });
@@ -110,6 +110,9 @@ async function call(path: string, init: RequestInit, send: typeof fetch): Promis
       return { ok: false, fields: {}, form: "refused" };
     case "LISTING_NOT_DELETABLE":
       return { ok: false, fields: {}, form: "notDeletable" };
+    // Its stock was corrected (story 05-01): its history is kept, the copy too.
+    case "STOCK_HISTORY_KEPT":
+      return { ok: false, fields: {}, form: "stockHistory" };
     // The copy changed meanwhile, or the desk decided its pending reference while the edit ran (REFERENCE_DECIDED): the page is read again.
     case "NOT_PUBLISHED":
     case "ALREADY_PUBLISHED":

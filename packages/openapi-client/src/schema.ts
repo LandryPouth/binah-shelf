@@ -1957,7 +1957,7 @@ export interface components {
             publishedAt: string | null;
             /** Format: date-time */
             createdAt: string;
-            /** @description « Supprimer » is offered: a draft never published, or a copy not public of a refused reference (readers never saw it) */
+            /** @description « Supprimer » is offered: a draft never published, or a copy not public of a refused reference (readers never saw it), whose stock was never corrected (story 05-01: its history is kept) */
             deletable: boolean;
             book: components["schemas"]["MyListingBookDto"];
             edition: components["schemas"]["MyListingEditionDto"];
@@ -4577,7 +4577,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description LISTING_NOT_DELETABLE: published once (published, withdrawn, or back to draft) and its reference not refused: withdraw it instead. REFERENCE_DECIDED: its edition was decided by the desk meanwhile */
+            /** @description LISTING_NOT_DELETABLE: published once (published, withdrawn, or back to draft) and its reference not refused: withdraw it instead. STOCK_HISTORY_KEPT: its stock was corrected (story 05-01), its history is kept. REFERENCE_DECIDED: its edition was decided by the desk meanwhile */
             409: {
                 headers: {
                     [name: string]: unknown;

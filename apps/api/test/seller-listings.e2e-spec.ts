@@ -187,6 +187,28 @@ describe('a seller lists a copy: /v1/seller/listings, /v1/seller/editions (story
     expect(await prisma.stockMovement.count({ where: { storeId: me.store.id } })).toBe(2);
   });
 
+  it('a creation failing after its stock opened leaves neither the copy nor its movement (review P3-4)', async () => {
+    // The opening balance is written in the creation's transaction: the photo row, written after it, fails here.
+    const me = await seller('rollback');
+    const book = await work('rollback', 'Zephyrine Rollback');
+    const body = await withPhoto(me.store.id, copy(book, { quantity: 4 }));
+    const [uploadId] = body.photoUploadIds as string[];
+    const constraint = `e2e_stock_fails_${uploadId!.replace(/-/g, '')}`;
+    // A constraint only this upload breaks (NOT VALID: the rows already there are not checked).
+    await prisma.$executeRawUnsafe(`ALTER TABLE "ListingPhoto" ADD CONSTRAINT "${constraint}" CHECK ("uploadId" <> '${uploadId}'::uuid) NOT VALID`);
+    try {
+      const res = await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(body);
+      expect(res.status).toBe(500);
+    } finally {
+      await prisma.$executeRawUnsafe(`ALTER TABLE "ListingPhoto" DROP CONSTRAINT "${constraint}"`);
+    }
+    expect(await prisma.listing.count({ where: { storeId: me.store.id } })).toBe(0);
+    expect(await prisma.stockMovement.count({ where: { storeId: me.store.id } })).toBe(0);
+    // The same creation, the constraint gone, opens its stock.
+    const created = await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(body).expect(201);
+    expect(await prisma.stockMovement.findMany({ where: { listingId: created.body.id }, select: { type: true, delta: true } })).toEqual([{ type: 'OPENING_BALANCE', delta: 4 }]);
+  });
+
   it('a draft is in no reader answer', async () => {
     const me = await seller('brouillon');
     const book = await work('brouillon', 'Zephyrine Brouillon');

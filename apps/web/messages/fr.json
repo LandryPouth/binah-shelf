@@ -1871,6 +1871,7 @@
         "gone": "Ce livre n'est plus dans votre boutique.",
         "refused": "La fiche de ce livre a été refusée : vérifiez le titre et l'auteur dans « Le livre », puis publiez-le.",
         "notDeletable": "Ce livre a déjà été en ligne : retirez-le de la vente plutôt que de le supprimer.",
+        "stockHistory": "Le stock de ce livre a déjà été corrigé : son historique est gardé, ce livre ne peut plus être supprimé.",
         "conflict": "Ce livre vient de changer : la page est à jour, réessayez.",
         "rateLimited": "Trop d'envois d'un coup : réessayez dans un instant.",
         "failed": "L'envoi n'a pas abouti. Vos informations sont gardées : réessayez."

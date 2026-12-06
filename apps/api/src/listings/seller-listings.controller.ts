@@ -126,7 +126,7 @@ export class SellerListingsController {
   @ApiNoContentResponse({ description: 'The draft, or the copy of a refused reference, is gone, its photos destroyed; the work and edition a shop made for it alone go with it' })
   @ApiForbiddenResponse({ type: ApiErrorDto, description: NOT_APPROVED })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: NOT_YOURS })
-  @ApiConflictResponse({ type: ApiErrorDto, description: 'LISTING_NOT_DELETABLE: published once (published, withdrawn, or back to draft) and its reference not refused: withdraw it instead. REFERENCE_DECIDED: its edition was decided by the desk meanwhile' })
+  @ApiConflictResponse({ type: ApiErrorDto, description: 'LISTING_NOT_DELETABLE: published once (published, withdrawn, or back to draft) and its reference not refused: withdraw it instead. STOCK_HISTORY_KEPT: its stock was corrected (story 05-01), its history is kept. REFERENCE_DECIDED: its edition was decided by the desk meanwhile' })
   remove(@CurrentUser() user: SessionUser, @Param('id', listingIdPipe) id: string): Promise<void> {
     return this.mine.remove(user, id);
   }

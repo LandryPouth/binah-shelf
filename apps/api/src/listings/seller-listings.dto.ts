@@ -248,7 +248,7 @@ export class MyListingDto {
   @ApiProperty({ type: String, nullable: true }) sellerRef: string | null;
   @ApiProperty({ type: String, format: 'date-time', nullable: true, description: 'Its first publication; null for a draft never published' }) publishedAt: string | null;
   @ApiProperty({ type: String, format: 'date-time' }) createdAt: string;
-  @ApiProperty({ description: '« Supprimer » is offered: a draft never published, or a copy not public of a refused reference (readers never saw it)' }) deletable: boolean;
+  @ApiProperty({ description: '« Supprimer » is offered: a draft never published, or a copy not public of a refused reference (readers never saw it), whose stock was never corrected (story 05-01: its history is kept)' }) deletable: boolean;
   @ApiProperty({ type: MyListingBookDto }) book: MyListingBookDto;
   @ApiProperty({ type: MyListingEditionDto }) edition: MyListingEditionDto;
   @ApiProperty({ type: [MyListingPhotoDto], description: 'In order, the first the main one' }) photos: MyListingPhotoDto[];

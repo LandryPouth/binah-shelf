@@ -6,6 +6,7 @@ import { ImageHost } from '../common/images/image-host.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { BookCondition } from '../generated/prisma/enums.js';
 import type { SessionUser } from '../identity/public/index.js';
+import { withStockHistory } from '../inventory/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ownApprovedShop, ownShop } from '../shops/public/index.js';
 import { attachablePhotos, destroyDiscarded, photoRequired } from './listing-photos.js';
@@ -18,6 +19,8 @@ type Tx = Prisma.TransactionClient;
 export const listingNotFound = () => new ApiError(HttpStatus.NOT_FOUND, 'LISTING_NOT_FOUND', 'Ce livre est introuvable dans votre boutique.');
 const notDeletable = () =>
   new ApiError(HttpStatus.CONFLICT, 'LISTING_NOT_DELETABLE', 'Ce livre a déjà été en ligne : retirez-le de la vente plutôt que de le supprimer.');
+const stockHistoryKept = () =>
+  new ApiError(HttpStatus.CONFLICT, 'STOCK_HISTORY_KEPT', 'Le stock de ce livre a déjà été corrigé : son historique est gardé, ce livre ne peut plus être supprimé.');
 const refusedReference = () =>
   new ApiError(HttpStatus.CONFLICT, 'REFERENCE_REFUSED', 'La fiche de ce livre a été refusée : choisissez une autre édition avant de le publier.');
 const notWithdrawable = () => new ApiError(HttpStatus.CONFLICT, 'NOT_PUBLISHED', 'Ce livre n’est pas en ligne.');
@@ -58,7 +61,8 @@ type LockedCopy = {
   photos: Array<{ uploadId: string; url: string }>;
 };
 
-function toMyListing(row: MyListingRow): MyListingDto {
+/** `stockHistory`: the copy's stock moved after it opened (story 05-01), so it is kept, never deleted. */
+function toMyListing(row: MyListingRow, stockHistory: boolean): MyListingDto {
   const reference = { edition: row.edition.status, work: row.book.status };
   const state = shownStatus(row, reference);
   return {
@@ -73,7 +77,7 @@ function toMyListing(row: MyListingRow): MyListingDto {
     sellerRef: row.sellerRef,
     publishedAt: row.publishedAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
-    deletable: deletable(row, reference),
+    deletable: deletable(row, reference) && !stockHistory,
     book: { slug: row.book.slug, title: row.book.title, author: row.book.author, language: row.book.language, rayon: row.book.rayon },
     edition: {
       id: row.edition.id,
@@ -111,7 +115,8 @@ export class MyListingsService {
     return this.prisma.$transaction(async (tx) => {
       const shop = await ownShop(tx, user.id);
       const rows = await tx.listing.findMany({ where: { storeId: shop.id }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], select: MY_LISTING });
-      return rows.map(toMyListing);
+      const kept = await withStockHistory(tx, rows.map((row) => row.id));
+      return rows.map((row) => toMyListing(row, kept.has(row.id)));
     });
   }
 
@@ -119,7 +124,7 @@ export class MyListingsService {
   one(user: SessionUser, id: string): Promise<MyListingDto> {
     return this.prisma.$transaction(async (tx) => {
       const shop = await ownShop(tx, user.id);
-      return toMyListing(await this.read(tx, shop.id, id));
+      return this.read(tx, shop.id, id);
     });
   }
 
@@ -199,7 +204,9 @@ export class MyListingsService {
 
   /**
    * « Supprimer » a draft never published, or a copy not public of a refused reference (D1,
-   * 05/12): gone, its photos destroyed; anything else 409 `LISTING_NOT_DELETABLE`. The work and
+   * 05/12): gone, its photos destroyed; anything else 409 `LISTING_NOT_DELETABLE`. A copy whose
+   * stock was corrected keeps its history (story 05-01): 409 `STOCK_HISTORY_KEPT`; its opening
+   * balance alone goes with it. The work and
    * edition a shop made, left with no copy, are deleted with it (story 04-07, `removeIfOrphan`).
    */
   async remove(user: SessionUser, id: string): Promise<void> {
@@ -212,6 +219,8 @@ export class MyListingsService {
       const current = await this.lock(tx, shop.id, id);
       if (current.editionId !== seen.editionId) throw referenceDecided();
       if (!deletable(current, { edition: current.edition.status, work: current.book.status })) throw notDeletable();
+      // Its stock history is kept forever (story 05-01): only a copy with no movement but its opening balance goes.
+      if ((await withStockHistory(tx, [id])).size > 0) throw stockHistoryKept();
       const uploads = current.photos.map((photo) => photo.uploadId);
       await tx.listing.delete({ where: { id } });
       // The work and edition a shop made, left with no copy, go with it (story 04-07).
@@ -272,7 +281,7 @@ export class MyListingsService {
         const current = await this.lock(tx, shop.id, id);
         if (editionId !== null && current.editionId !== editionId) throw referenceDecided();
         const discarded = await change(tx, shop.id, current);
-        return { listing: toMyListing(await this.read(tx, shop.id, id)), discarded };
+        return { listing: await this.read(tx, shop.id, id), discarded };
       });
     } catch (error) {
       if (crossedAnotherTransaction(error)) throw referenceDecided();
@@ -302,10 +311,11 @@ export class MyListingsService {
     });
   }
 
-  private async read(tx: Tx, storeId: string, id: string): Promise<MyListingRow> {
+  /** The copy `id` of the shop `storeId` as « Mes livres » shows it; else 404. */
+  private async read(tx: Tx, storeId: string, id: string): Promise<MyListingDto> {
     const row = await tx.listing.findFirst({ where: { id, storeId }, select: MY_LISTING });
     if (!row) throw listingNotFound();
-    return row;
+    return toMyListing(row, (await withStockHistory(tx, [id])).has(id));
   }
 
   /**

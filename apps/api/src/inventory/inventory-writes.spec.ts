@@ -8,14 +8,15 @@ import { fileURLToPath } from 'node:url';
  * of `Listing`; `StockMovement` (and later `StockReservation`) only from `inventory`.
  * dependency-cruiser cannot see a Prisma model, so this reads the source of `src/` (as
  * listing-writes.spec.ts does): each write of `Listing` through the client (`x.listing.create(…)`,
- * `update`, `upsert`, their `Many`) or in SQL (`INSERT INTO`, `UPDATE` "Listing"), its arguments or
+ * `update`, `upsert`, `delete`, their `Many`) or in SQL (`INSERT INTO`, `UPDATE`, `DELETE FROM`
+ * "Listing"), its arguments or
  * its statement up to the end of the template. The seed and the e2e tests live outside `src/`.
  */
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OWNER = `inventory${sep}`;
 const STOCK_COLUMNS = ['quantity', 'reservedQuantity', 'lowStockThreshold'] as const;
-const CLIENT_WRITE = /\.listing\s*\.\s*(?:create|createMany|createManyAndReturn|update|updateMany|updateManyAndReturn|upsert)\s*\(/g;
-const SQL_WRITE = /(?:INSERT\s+INTO|UPDATE)\s+"Listing"/g;
+const CLIENT_WRITE = /\.listing\s*\.\s*(?:create|createMany|createManyAndReturn|update|updateMany|updateManyAndReturn|upsert|delete|deleteMany)\s*\(/g;
+const SQL_WRITE = /(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+"Listing"/g;
 const STOCK_TABLE_WRITE = /\.(?:stockMovement|stockReservation)\s*\.\s*(?:create|createMany|createManyAndReturn|update|updateMany|updateManyAndReturn|upsert|delete|deleteMany)\s*\(|(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+"(?:StockMovement|StockReservation)"/;
 /**
  * A stock column named anywhere in a write: an object key (`quantity:`), a shorthand
@@ -55,10 +56,10 @@ export function listingWrites(text: string): string[] {
   return writes;
 }
 
-/** The columns an `UPDATE "Listing" SET …` sets. */
+/** The columns an `UPDATE "Listing" SET …` sets, quoted or not (`"quantity" = …`, `status = …`, `l."status" = …`). */
 function setColumns(statement: string): string[] {
-  const set = /\bSET\b([\s\S]*?)(?:\bWHERE\b|\bRETURNING\b|$)/i.exec(statement)?.[1] ?? '';
-  return [...set.matchAll(/"(\w+)"\s*=/g)].map((m) => m[1]!);
+  const set = /\bSET\b([\s\S]*?)(?:\bWHERE\b|\bRETURNING\b|\bFROM\b|$)/i.exec(statement)?.[1] ?? '';
+  return [...set.matchAll(/(?:^|,)\s*(?:\w+\.)?"?(\w+)"?\s*=/g)].map((m) => m[1]!);
 }
 
 type File = { path: string; text: string };
@@ -115,5 +116,13 @@ describe('stock writes (epic 05 boundary)', () => {
     expect(inside('tx.$queryRaw`UPDATE "Listing" SET "quantity" = "quantity" + ${d}, "updatedAt" = ${now} WHERE "id" = ${id}`')).toEqual([]);
     expect(inside('tx.$queryRaw`UPDATE "Listing" SET "quantity" = 0, "status" = \'WITHDRAWN\' WHERE "id" = ${id}`')).toHaveLength(1);
     expect(inside('tx.listing.create({ data })')).toHaveLength(1);
+    // Review P3-1: a delete, through the client or in SQL, and a column set without quotes.
+    expect(inside('tx.listing.delete({ where: { id } })')).toHaveLength(1);
+    expect(inside('tx.listing.deleteMany({ where: { storeId } })')).toHaveLength(1);
+    expect(inside('tx.$executeRaw`DELETE FROM "Listing" WHERE "id" = ${id}`')).toHaveLength(1);
+    expect(inside('tx.$queryRaw`UPDATE "Listing" SET "quantity" = 0, status = \'WITHDRAWN\' WHERE "id" = ${id}`')).toHaveLength(1);
+    expect(inside('tx.$queryRaw`UPDATE "Listing" SET quantity = quantity - 1, updatedAt = now() WHERE "id" = ${id}`')).toEqual([]);
+    expect(outside(`listings${sep}x.ts`, 'tx.$executeRaw`UPDATE "Listing" SET quantity = 0 WHERE "id" = ${id}`')).toEqual([`listings${sep}x.ts`]);
+    expect(outside(`admin${sep}x.ts`, 'tx.listing.deleteMany({ where: { quantity: 0 } })')).toEqual([`admin${sep}x.ts`]);
   });
 });
