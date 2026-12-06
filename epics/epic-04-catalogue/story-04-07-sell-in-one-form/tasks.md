@@ -2,7 +2,7 @@
 
 ## Status
 
-in-progress
+done
 
 ## Pre-Implementation
 
@@ -52,6 +52,8 @@ Review fixes (round 1 then round 2, see `plan.md` `## Review findings`): an edit
 Browser check (criterion 12), done by the orchestrator on 06/12 with the user starting the servers: at 1440 px, « ville cru » shows 2 suggestions; tapping « Ville cruelle » (Présence Africaine · 1971) fills author, publisher, year, language and genre and opens « Plus de détails »; 2 500 F, « Bon état » and one photo publish, and « Mes livres » shows it « En ligne ». At 390 px, a new title « Carnets du Wouri » (« Aucun livre connu : continuez à taper. »), sent empty, names author, price, condition and photo; filled, it publishes « Neuf » with the toast « Voir sa page », and its book page shows no publisher, year or genre row. The sections follow the boards Vendeur-ajout and Vendeur-ajout-mobile. The first 390 px publish answered 500 (P2011) only because the dev database lacked migration 20261206100700; after `prisma migrate deploy` it passed.
 
 Remaining risks: two shops creating the same new book at once make two works (accepted, edge case of the spec); a catalogue (non-shop) edition left empty after an edit stays as a suggestion (Decision); copies of pending references typed by ISBN while the desk decides may land on a new book (Decision).
+
+- **Merge of develop** (04-09 book page with every offer, 04-11), 06/12/2026: conflicts in the book page (API DTO, service, page, details), its tests and `DOGFOODING.md`. 04-07's null genre/language carried onto the new page (no tag, no rayon in the trail, no « Du même rayon »; test rewritten on the new fixture); `listing-photos`, `seller-listings`, `my-books` e2e now read `offers` instead of the removed `listing`. Client regenerated (no change). Targeted: book-page 29/29, three API e2e files 57/57; `heavy ai-flow verify` passed with warnings, 4 commands ok, `Coverage: evidence`; the weakened-test list is the one explained above.
 
 ### Rollback Notes
 
