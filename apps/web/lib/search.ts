@@ -150,8 +150,22 @@ export async function searchListings(
     cache: "no-store",
     signal,
   });
-  if (error !== undefined || !data) throw new Error(`GET /v1/search failed with status ${response.status}`);
+  if (error !== undefined || !data) {
+    if ((error as { error?: { code?: string } } | undefined)?.error?.code === "INVALID_CURSOR") throw new InvalidCursorError();
+    throw new Error(`GET /v1/search failed with status ${response.status}`);
+  }
   return data;
+}
+
+/**
+ * The API refused the `after` cursor (`INVALID_CURSOR`): one from an older list (a page kept from
+ * before a deploy, story 04-10). Asking again with it fails again; the list starts over at page 1.
+ */
+export class InvalidCursorError extends Error {
+  constructor() {
+    super("GET /v1/search refused the cursor (INVALID_CURSOR)");
+    this.name = "InvalidCursorError";
+  }
 }
 
 /**

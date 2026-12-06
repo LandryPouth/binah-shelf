@@ -420,4 +420,23 @@ describe("public shops (story 03-05): the list and a shop's page", () => {
     }
     expect(books.body.next).toBeNull();
   });
+
+  it("a book cursor sent to a shop's copies is refused (INVALID_CURSOR, review P3-5)", async () => {
+    // 25 books in one shop: the search's first page has a `next`, a cursor of books.
+    const many = await shop('Vingt Cinq', { specialities: [] });
+    for (let i = 0; i < 25; i++) {
+      const work = await createWork(prisma, { slug: `${PREFIX}many-${run}-${i}`, title: `${PREFIX}livre ${run} ${i}`, author: 'Plume Publique' });
+      await prisma.listing.create({ data: { bookId: work.id, editionId: work.editionId, storeId: many.id, priceXaf: 1000 + i * 10, condition: 'GOOD', quantity: 1 } });
+    }
+    for (const sort of ['relevance', 'price-asc', 'price-desc', 'newest']) {
+      const books = await http().get('/v1/search').query({ store: many.slug, sort }).expect(200);
+      expect(books.body.total).toBe(25);
+      expect(books.body.next).not.toBeNull();
+      // Same shop, same sort: only the list differs, and the copies' list takes no book cursor.
+      const refused = await http().get('/v1/search/copies').query({ store: many.slug, sort, after: books.body.next }).expect(400);
+      expect(refused.body.error.code, sort).toBe('INVALID_CURSOR');
+      // Its own list goes on with the same cursor.
+      expect((await http().get('/v1/search').query({ store: many.slug, sort, after: books.body.next }).expect(200)).body.items).toHaveLength(1);
+    }
+  });
 });

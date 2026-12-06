@@ -5,7 +5,7 @@ import { Button } from "@binah/ui/components/button";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BookCard } from "@/components/catalog/book-card";
-import { lastSearchPage, type SearchAddress, searchAddressHref, searchListings, searchPageHref } from "@/lib/search";
+import { InvalidCursorError, lastSearchPage, type SearchAddress, searchAddressHref, searchListings, searchPageHref } from "@/lib/search";
 
 /** The books of the list. */
 const COPY = ":scope > li[data-slot=search-book]";
@@ -13,16 +13,28 @@ const COPY = ":scope > li[data-slot=search-book]";
 /** The next page starts loading about a screen and a half before the reader reaches the grid's end. */
 const PRELOAD_MARGIN = "0px 0px 1400px 0px";
 
-/** Where the loaded pages and the position are kept, in the history entry of this address. */
-const SAVED = "binahSearch";
+/**
+ * Where the loaded pages and the position are kept, in the history entry of this address.
+ * `v2`: pages of books (story 04-10); a page saved before held copies, under the old key.
+ */
+const SAVED = "binahSearch:v2";
 
 type Saved = { key: string; pages: SearchResults[]; scrollY: number };
 
-/** The pages this history entry already loaded, when they are for this very list. */
+/** A saved page of books: every item has its slug and its price (review P2-1: no older shape). */
+function isBookPage(page: unknown): page is SearchResults {
+  const items = (page as { items?: unknown } | null)?.items;
+  return (
+    Array.isArray(items) &&
+    items.every((item: { slug?: unknown; minPriceXaf?: unknown } | null) => typeof item?.slug === "string" && typeof item.minPriceXaf === "number")
+  );
+}
+
+/** The pages this history entry already loaded, when they are for this very list and of books. */
 function readSaved(key: string): Saved | null {
   try {
     const saved = (window.history.state as Record<string, unknown> | null)?.[SAVED] as Saved | undefined;
-    return saved?.key === key && Array.isArray(saved.pages) && saved.pages.length > 0 ? saved : null;
+    return saved?.key === key && Array.isArray(saved.pages) && saved.pages.length > 0 && saved.pages.every(isBookPage) ? saved : null;
   } catch {
     return null;
   }
@@ -129,7 +141,22 @@ export function SearchListings({ initial, address }: { initial: SearchResults; a
         focusFrom.current = options?.focusNew ? (list.current?.querySelectorAll(COPY).length ?? 0) : null;
         setPages((loaded) => [...loaded, next]);
         setFailed(false);
-      } catch {
+      } catch (failure) {
+        if (failure instanceof InvalidCursorError) {
+          // A cursor from an older list (review P3-1): « Réessayer » would send it again and fail
+          // again. The list starts over from its first page, which the reader can then continue.
+          try {
+            const first = await searchListings(address.q, 1, createApiClient("/api"), { filters: address });
+            focusFrom.current = null;
+            // The stale pages leave the history entry too: « Retour » finds the fresh list.
+            writeSaved({ key, pages: [first], scrollY: 0 });
+            setPages([first]);
+            setFailed(false);
+            return;
+          } catch {
+            // Page 1 failed too: « Réessayer » below, which starts over from page 1 as well.
+          }
+        }
         setFailed(true);
         // « Réessayer » stayed in place: the keyboard is still on it.
         if (options?.focusNew) retryButton.current?.focus();
@@ -138,7 +165,7 @@ export function SearchListings({ initial, address }: { initial: SearchResults; a
         setLoadingNow(false);
       }
     },
-    [address, last.next],
+    [address, key, last.next],
   );
 
   useEffect(() => {

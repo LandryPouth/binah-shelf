@@ -1,5 +1,5 @@
 import { Prisma } from '../generated/prisma/client.js';
-import { inStockCopyDetails } from './in-stock-copies.js';
+import { copyDetails, cte, inStockCopyRows } from './in-stock-copies.js';
 
 /**
  * A book card as the home and the book page's rail read it (story 04-10, décidé par le
@@ -22,14 +22,15 @@ export type BookCardRow = {
  * The books in stock as cards, the newest copy first (then by book id: the order is total), at
  * most `limit`; `where` keeps books by their `Book` row (`b`), `TRUE` for all. Each book once:
  * its distinct shops, its lowest price, and the main photo of its cheapest copy (then the
- * oldest, then by id), so the picture and the « dès » price are the same copy's. Only the kept
- * books are read for the photo. Every value is a bound parameter.
+ * oldest, then by id), so the picture and the « dès » price are the same copy's. The grouping
+ * reads narrow copy rows (shop ids, no shop details: review P3-3); the photo is read for the
+ * kept books' cover copies only. Every value is a bound parameter.
  */
 export function bookCards(where: Prisma.Sql, limit: number): Prisma.Sql {
   return Prisma.sql`
-    WITH stock AS (${inStockCopyDetails()}),
+    WITH stock AS (${inStockCopyRows()}),
     per_book AS (
-      SELECT c."bookId", count(DISTINCT c."storeSlug")::int AS "shopsCount", min(c."priceXaf")::int AS "minPriceXaf", max(c."createdAt") AS "newestAt"
+      SELECT c."bookId", count(DISTINCT c."storeId")::int AS "shopsCount", min(c."priceXaf")::int AS "minPriceXaf", max(c."createdAt") AS "newestAt"
       FROM stock c
       JOIN "Book" b ON b."id" = c."bookId"
       WHERE ${where}
@@ -37,14 +38,15 @@ export function bookCards(where: Prisma.Sql, limit: number): Prisma.Sql {
     ),
     kept AS (SELECT * FROM per_book ORDER BY "newestAt" DESC, "bookId" DESC LIMIT ${limit}),
     cover AS (
-      SELECT DISTINCT ON (c."bookId") c."bookId", c."photoUrl"
+      SELECT DISTINCT ON (c."bookId") c."bookId", c."listingId"
       FROM stock c
       WHERE c."bookId" IN (SELECT "bookId" FROM kept)
       ORDER BY c."bookId", c."priceXaf", c."createdAt", c."listingId"
     )
-    SELECT k."bookId", b."slug", b."title", b."author", cv."photoUrl", k."shopsCount", k."minPriceXaf", k."newestAt"
+    SELECT k."bookId", b."slug", b."title", b."author", d."photoUrl", k."shopsCount", k."minPriceXaf", k."newestAt"
     FROM kept k
     JOIN "Book" b ON b."id" = k."bookId"
     LEFT JOIN cover cv ON cv."bookId" = k."bookId"
+    LEFT JOIN (${copyDetails(cte('cover'))}) d ON d."listingId" = cv."listingId"
     ORDER BY k."newestAt" DESC, k."bookId" DESC`;
 }

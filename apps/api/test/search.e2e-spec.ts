@@ -388,8 +388,14 @@ describe('GET /v1/search', () => {
 
   // Measured where the machine is quiet: CI (GitHub sets CI=true), which every merge
   // must pass. On a shared dev machine the p95 follows the load of other processes
-  // (40–60 ms calm, 104–115 ms at load 15–20), not the query. The bound stays 100 ms.
-  it.runIf(process.env.CI === 'true')('p95 under 100 ms on 20 000 books, for each kind of word', async ({ annotate }) => {
+  // (40–60 ms calm, 104–115 ms at load 15–20), not the query. Two budgets (décidé par le
+  // propriétaire le 06/12/2026, story 04-10): 100 ms for every search with words and for the
+  // live search; 150 ms for the broad searches with no words (a rayon alone, a city by price…),
+  // which group every copy of the catalogue per book. A follow-up story of epic 05 keeps a
+  // per-book stock summary to bring those back under 100 ms.
+  const WITH_WORDS_BUDGET_MS = 100;
+  const NO_WORDS_BUDGET_MS = 150;
+  it.runIf(process.env.CI === 'true')('p95 on 20 000 books: under 100 ms with words and for suggest, under 150 ms with no words', async ({ annotate }) => {
     // 50 shops in both cities, and books spread over every rayon, condition and two languages
     // (review 06-02, P2-3): the facets' groups are measured at a real size, not at one value each.
     const shops = await Promise.all(Array.from({ length: 50 }, (_, k) => store(`Perf ${k}`, 'Centre', k % 3 === 0 ? 'DOUALA' : 'YAOUNDE')));
@@ -479,7 +485,7 @@ describe('GET /v1/search', () => {
         .map((w, i) => (i % 2 === 0 ? `${w.slice(0, 2)}${w[3]}${w[2]}${w.slice(4)}` : w))
         .join(' ');
     });
-    const measured = {
+    const withWords = {
       // An exact word, the same with one typo (wrong, missing, swapped letter), title + author.
       fiveLettersOrMore: await p95([
         vocabulary[3]!,
@@ -496,6 +502,9 @@ describe('GET /v1/search', () => {
       // Filters and facets (story 06-02): the broad « de » narrowed, and a rayon alone (no words:
       // every book of the catalogue is a novel here, the broadest search there is).
       filteredBroad: await p95(['de', vocabulary[3]!], 'search', { filters: { conditions: ['GOOD'], priceMax: 3000, city: 'YAOUNDE' } }),
+    };
+    // No words: every book of a rayon or a city, the broadest searches there are (NO_WORDS_BUDGET_MS).
+    const noWords = {
       rayonAlone: await p95([null], 'search', { filters: { rayon: 'ROMANS' } }),
       // Filters without words, in the other orders (review 06-02, P2-3): a rayon by newest, a city by price down.
       rayonNewest: await p95([null], 'search', { filters: { rayon: 'ROMANS' }, sort: 'newest' }),
@@ -516,14 +525,17 @@ describe('GET /v1/search', () => {
       timings.sort((a, b) => a - b);
       return timings[Math.ceil(0.95 * timings.length) - 1]!;
     };
-    Object.assign(measured, {
+    Object.assign(withWords, {
       sellerEditionsTwoLetters: await editionsP95(['de', 'ma']),
       sellerEditionsWords: await editionsP95([vocabulary[3]!, `${vocabulary[7]!.slice(0, 2)}z${vocabulary[7]!.slice(3)}`, sixWords[0]!]),
     });
     // Reported with the test, so a run's numbers can be recorded (tasks.md Result).
-    await annotate(`search p95 on ${BOOKS} books (ms): ${JSON.stringify(Object.fromEntries(Object.entries(measured).map(([k, v]) => [k, Math.round(v)])))}`);
-    for (const [kind, value] of Object.entries(measured)) {
-      expect(value, `p95 (${kind}) over 20 runs on ${BOOKS} books: ${value.toFixed(1)} ms`).toBeLessThan(100);
+    const rounded = (measured: Record<string, number>) => JSON.stringify(Object.fromEntries(Object.entries(measured).map(([k, v]) => [k, Math.round(v)])));
+    await annotate(`search p95 on ${BOOKS} books (ms), with words: ${rounded(withWords)}; no words: ${rounded(noWords)}`);
+    for (const [budget, measured] of [[WITH_WORDS_BUDGET_MS, withWords], [NO_WORDS_BUDGET_MS, noWords]] as const) {
+      for (const [kind, value] of Object.entries(measured)) {
+        expect(value, `p95 (${kind}) over 20 runs on ${BOOKS} books: ${value.toFixed(1)} ms, budget ${budget} ms`).toBeLessThan(budget);
+      }
     }
   }, 180_000);
 
@@ -792,6 +804,32 @@ describe('GET /v1/search', () => {
       expect(counts(inKribi.facets!.cities)).toEqual({ DOUALA: 0, YAOUNDE: 0, KRIBI: 1, LIMBE: 0, BUEA: 0, BAFANG: 0, BAFOUSSAM: 1 });
       // A city with no copy of it: nothing, not an error.
       expect(await find({ q: 'ondine balneaire', city: 'LIMBE' })).toMatchObject({ total: 0, items: [] });
+    });
+
+    it('a book in two shops of one city counts once in that city, and once in each shop (review P2-2)', async () => {
+      const akwa = await store('Deux Akwa', 'Akwa', 'DOUALA');
+      const bonapriso = await store('Deux Bonapriso', 'Bonapriso', 'DOUALA');
+      const book = await createWork(prisma, { slug: `${PREFIX}ysolde`, title: 'Ysolde Littorale', author: 'Auteur Wouri' });
+      await prisma.listing.createMany({
+        data: [
+          // Two copies at Akwa (two conditions), one at Bonapriso: three copies, two shops, one city.
+          { bookId: book.id, editionId: book.editionId, storeId: akwa.id, priceXaf: 2000, condition: 'GOOD', quantity: 1 },
+          { bookId: book.id, editionId: book.editionId, storeId: akwa.id, priceXaf: 3000, condition: 'NEW', quantity: 2 },
+          { bookId: book.id, editionId: book.editionId, storeId: bonapriso.id, priceXaf: 2500, condition: 'GOOD', quantity: 1 },
+        ],
+      });
+
+      // At the service: the file's HTTP calls already sit near the route's 120 a minute.
+      const filtered: Array<Partial<SearchFilters>> = [{}, { city: 'DOUALA' }, { conditions: ['GOOD'] }];
+      for (const filters of filtered) {
+        const res = await app.get(SearchService).search(readSearchQuery('ysolde littorale')!, 1, { filters: { ...NO_FILTERS, ...filters } });
+        const label = JSON.stringify(filters);
+        expect(res, label).toMatchObject({ total: 1, shops: 2 });
+        expect(res.items.map((i) => [i.shopsCount, i.minPriceXaf]), label).toEqual([[2, 2000]]);
+        expect(counts(res.facets!.cities), label).toEqual({ DOUALA: 1, YAOUNDE: 0, KRIBI: 0, LIMBE: 0, BUEA: 0, BAFANG: 0, BAFOUSSAM: 0 });
+        expect(res.facets!.stores.map((s) => [s.name, s.count]), label).toEqual([['Deux Akwa', 1], ['Deux Bonapriso', 1]]);
+        expect(res.facets!.storesTotal, label).toBe(2);
+      }
     });
 
     it('an unknown shop leaves no result, not an error; nothing matches, the facets still answer', async () => {

@@ -13,7 +13,8 @@ vi.mock("@/lib/search", async (importOriginal) => ({
 }));
 
 const { SearchListings } = await import("@/components/catalog/search-listings");
-const { readSearchAddress } = await vi.importActual<typeof import("@/lib/search")>("@/lib/search");
+const { InvalidCursorError } = await import("@/lib/search");
+const { readSearchAddress, searchAddressHref } = await vi.importActual<typeof import("@/lib/search")>("@/lib/search");
 /** The search the grid continues: the words alone (story 06-02 adds the filters to it). */
 const address = readSearchAddress({ q: "oyono" });
 
@@ -239,6 +240,54 @@ describe("search results, continued on scroll", () => {
     await waitFor(() => expect(cards()).toHaveLength(60));
     expect(searchListings).toHaveBeenLastCalledWith("oyono", { after: "after-2" });
     Object.defineProperty(window, "scrollY", { configurable: true, value: 0 });
+  });
+
+  it("pages saved before one card per book (copies, review P2-1) are ignored: page 1, no crash", () => {
+    const scrollTo = vi.fn();
+    vi.stubGlobal("scrollTo", scrollTo);
+    const key = `${searchAddressHref(address)}|1`;
+    // The per-copy shape a page saved before the deploy holds: no slug, no minPriceXaf.
+    const copy = (n: number) => ({
+      listingId: `copie-${n}`,
+      book: { slug: "une-vie-de-boy", title: "Une vie de boy", author: "Ferdinand Oyono" },
+      store: { slug: "page-237", name: "Page 237", district: "Bastos" },
+      condition: "GOOD",
+      photoUrl: null,
+      priceXaf: 2500,
+    });
+    const oldPage = (number: number) => ({ ...page(number, 60), items: Array.from({ length: 24 }, (_, i) => copy((number - 1) * 24 + i)) });
+    const saved = { key, pages: [oldPage(1), oldPage(2)], scrollY: 3200 };
+    // Under the old key, and under the new one (written by a build in between): ignored both times.
+    for (const state of [{ binahSearch: saved }, { "binahSearch:v2": saved }]) {
+      window.history.replaceState(state, "");
+      const grid = renderGrid(page(1, 60));
+      expect(cards()).toHaveLength(24);
+      expect(cards()[0]).toHaveAttribute("href", "/books/livre-1");
+      expect(scrollTo).not.toHaveBeenCalled();
+      grid.unmount();
+    }
+  });
+
+  it("a cursor the API refuses (INVALID_CURSOR) reloads page 1 instead of « Réessayer » with it (review P3-1)", async () => {
+    searchListings.mockRejectedValueOnce(new InvalidCursorError()).mockResolvedValueOnce(page(1, 60));
+    renderGrid(page(1, 60));
+    expect(cards()).toHaveLength(24);
+    searchListings.mockClear();
+    await sentinelNearScreen();
+    await waitFor(() => expect(searchListings).toHaveBeenCalledTimes(2));
+    expect(searchListings.mock.calls).toEqual([
+      ["oyono", { after: "after-1" }],
+      ["oyono", 1],
+    ]);
+    // The list starts over from page 1: no error, no « Réessayer », and it continues from there.
+    await waitFor(() => expect(screen.queryByText("Chargement de la suite…")).not.toBeInTheDocument());
+    expect(screen.queryByRole("button", { name: "Réessayer" })).toBeNull();
+    expect(screen.queryByText("La suite des résultats n’a pas pu se charger.")).toBeNull();
+    expect(cards()).toHaveLength(24);
+    searchListings.mockResolvedValueOnce(page(2, 60));
+    await sentinelNearScreen();
+    await waitFor(() => expect(cards()).toHaveLength(48));
+    expect(searchListings).toHaveBeenLastCalledWith("oyono", { after: "after-1" });
   });
 
   it("another list in the same history entry starts fresh", async () => {

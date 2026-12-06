@@ -35,7 +35,9 @@ const LAYOUT = {
 export function BookCard({ book, layout = "responsive" }: { book: Book; layout?: keyof typeof LAYOUT }) {
   const l = LAYOUT[layout];
   const t = useTranslations("search.card");
-  const photo = book.photoUrl ? { src: book.photoUrl, alt: t("photoAlt") } : undefined;
+  // The photo says nothing the title does not (review P3-4): alt="" and the tag out of the name,
+  // so the link's accessible name starts with the book's title.
+  const photo = book.photoUrl ? { src: book.photoUrl, alt: "" } : undefined;
   const several = book.shopsCount > 1;
   const shops = t("shops", { count: book.shopsCount });
   const price = (
@@ -59,7 +61,7 @@ export function BookCard({ book, layout = "responsive" }: { book: Book; layout?:
           className="transition-transform duration-200 group-hover:-translate-y-0.5"
         />
         {photo ? (
-          <span data-slot="photo-tag" className={`absolute bottom-2 left-2 rounded-full px-2.5 py-0.5 text-xs text-paper glass-dark ${l.tileOnly}`}>
+          <span data-slot="photo-tag" aria-hidden="true" className={`absolute bottom-2 left-2 rounded-full px-2.5 py-0.5 text-xs text-paper glass-dark ${l.tileOnly}`}>
             {t("photoTag")}
           </span>
         ) : null}

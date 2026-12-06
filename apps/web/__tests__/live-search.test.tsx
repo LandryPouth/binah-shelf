@@ -385,6 +385,19 @@ describe("suggestListings", () => {
 describe("the live search's source", () => {
   beforeEach(() => setViewport(1440));
 
+  it("an answer of the per-copy shape (cached across the deploy, review P3-1) skips its rows, never crashes", async () => {
+    const copy = { listingId: "copie-1", book: { slug: "ville-cruelle", title: "Ville cruelle", author: "Mongo Beti" }, priceXaf: 2000, photoUrl: null };
+    suggestListings.mockImplementation(async (q) => ({ ...suggestion(q), items: [copy as unknown as (typeof items)[number], items[1]!] }));
+    const user = userEvent.setup();
+    render(withIntl(<ReaderTopNav />));
+    await user.type(screen.getByRole("combobox", { name: "Rechercher un livre, un auteur, un ISBN" }), "mongo");
+    const list = await screen.findByRole("listbox");
+    const books = within(within(list).getByRole("group", { name: "Livres" })).getAllByRole("option");
+    expect(books).toHaveLength(1);
+    expect(books[0]).toHaveTextContent("Le Pauvre Christ de Bomba");
+    expect(books[0]).toHaveAttribute("href", "/books/livre-1");
+  });
+
   it("offers no author row the search would refuse as a query, and the field takes no more than a query", async () => {
     suggestListings.mockImplementation(async (q) => ({ ...suggestion(q), authors: [{ name: "A".repeat(101), books: 1, shops: 1 }, { name: "Mongo Beti", books: 9, shops: 5 }] }));
     const user = userEvent.setup();

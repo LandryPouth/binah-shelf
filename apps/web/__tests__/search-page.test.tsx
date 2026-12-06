@@ -91,7 +91,10 @@ describe("/search", () => {
     await renderPage({ q: "Oyono" });
     const links = within(screen.getByRole("list", { name: "Livres trouvés" })).getAllByRole("link");
 
-    const photo = within(links[1]!).getByRole("img", { name: "Photo d’un exemplaire" });
+    // The photo says nothing the title does not (review P3-4): alt="" and the tag out of the
+    // name, so the link's accessible name starts with the book's title.
+    const photo = links[1]!.querySelector('[data-cover="photo"] img')!;
+    expect(photo).toHaveAttribute("alt", "");
     expect(photo).toHaveAttribute("referrerpolicy", "no-referrer");
     expect(photo).toHaveAttribute("src", "/seed/listings/open-book-apples.webp");
     expect(links[1]!.querySelector('[data-cover="photo"]')).not.toBeNull();
@@ -99,6 +102,10 @@ describe("/search", () => {
 
     const slot = (link: HTMLElement, name: string) => [...link.querySelectorAll(`[data-slot="${name}"]`)];
     expect(slot(links[1]!, "photo-tag").map((tag) => tag.textContent)).toEqual(["Photo de l’exemplaire"]);
+    expect(slot(links[1]!, "photo-tag")[0]).toHaveAttribute("aria-hidden", "true");
+    expect(links[1]).toHaveAccessibleName(/^Chemin d’Europe/);
+    expect(links[1]).not.toHaveAccessibleName(/Photo de l’exemplaire/);
+    expect(links[0]).toHaveAccessibleName(/^Une vie de boy/);
     expect(slot(links[0]!, "photo-tag")).toEqual([]);
     // Mobile row: no room on the 58 px picture, so a short « Photo » chip under the shops.
     expect(slot(links[1]!, "photo-chip").map((tag) => tag.textContent)).toEqual(["Photo"]);

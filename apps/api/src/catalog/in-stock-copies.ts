@@ -154,6 +154,19 @@ export function inStockCopyDetails(): Prisma.Sql {
 }
 
 /**
+ * Every copy in stock (rule P3) of an approved shop, narrow: `listingId`, `bookId`, `storeId`,
+ * `priceXaf`, `createdAt`, read from "Listing" alone (the shop only for its approval). For lists
+ * that group copies per book before reading what a reader sees of the few they keep
+ * (`copyDetails`): the home's arrivals and « Du même rayon » (review P3-3).
+ */
+export function inStockCopyRows(): Prisma.Sql {
+  return Prisma.sql`
+    SELECT l."id" AS "listingId", l."bookId", l."storeId", l."priceXaf", l."createdAt"
+    FROM "Listing" l
+    WHERE ${IN_STOCK} AND ${inApprovedShop(Prisma.sql`l."storeId"`)}`;
+}
+
+/**
  * The shops with at least one copy in stock, one row each: `storeId`, `slug`, `name`,
  * `district`, and `inStock`, the sum of their copies in stock (so always ≥ 1).
  */

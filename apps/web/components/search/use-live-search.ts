@@ -17,6 +17,14 @@ const browserApi = createApiClient("/api");
 /** One for the whole tab: after a 429 the bar, the hero and the drawer all stay quiet. */
 const askSuggest = quietAfterRateLimit((q: string, signal: AbortSignal) => suggestListings(q, signal, browserApi));
 
+type SuggestItem = SuggestResults["items"][number];
+
+/** A book row of the answer: its slug and its lowest price are there (story 04-10's shape). */
+const isBookRow = (item: SuggestItem): boolean => {
+  const { slug, minPriceXaf } = item as Partial<Record<keyof SuggestItem, unknown>>;
+  return typeof slug === "string" && typeof minPriceXaf === "number";
+};
+
 /**
  * The live search's source for the bar and the home's hero field (story 06-05): asks
  * `GET /v1/search/suggest` from SEARCH_RULES.suggestMin characters, turns the answer into
@@ -31,7 +39,9 @@ export function useLiveSearchSource(): LiveSearchSource {
       query: results.query,
       total: results.total,
       // One row per book (story 04-10): « 3 boutiques », « dès 2 000 F »; one shop, no « dès ».
-      books: results.items.map((item) => ({
+      // A row without the book card's slug and price (an answer of the per-copy shape, cached up
+      // to 30 s across the deploy: review P3-1) is skipped, never a crash on its missing price.
+      books: results.items.filter(isBookRow).map((item) => ({
         id: item.slug,
         href: bookHref(item.slug),
         title: item.title,
