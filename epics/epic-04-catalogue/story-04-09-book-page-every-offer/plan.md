@@ -31,6 +31,7 @@ Validation focus: only public, in-stock copies are listed (draft, withdrawn, 0, 
 - The API no longer reads `?listing=`; the web marks the offer through `markedOffer` (`apps/web/lib/books.ts`), only when it is one of the offers. Nothing about a gone copy is shown, and the address is never rewritten (the old redirect to the canonical copy is removed).
 - An offer has no `photoUrl`: `photos[0]` is the main photo (a legacy `photoUrl` is folded in by the API when the copy has no `ListingPhoto`).
 - The hearts' first state: one `GET /shelf` for the page (`readKeptIds`) instead of one call per offer; signed out, nothing is read.
+- Review round 1: `GET /v1/shelf/{listingId}` is removed (its only caller was the one-copy page's heart; no web, mobile or doc caller is left; `PUT`/`DELETE` on the same path stay). « Dernier exemplaire » keeps its per-shop meaning: quantity 1 and no other offer of that shop on the page. The description clamps to three lines at both widths and « Lire la suite » shows only when the text really overflows (measured, not guessed from its length).
 - `rayon` and `language` stay non-null in the DTO until 04-07 lands (it makes them nullable and the reads null-safe).
 
 ## Test Plan

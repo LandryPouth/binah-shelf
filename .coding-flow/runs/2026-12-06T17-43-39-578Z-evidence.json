@@ -1,0 +1,71 @@
+{
+  "generatedAt": "2026-12-06T17:43:38.023Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-04-09-book-page-every-offer",
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "provenance": {
+    "capturedAt": "2026-12-06T17:43:38.023Z",
+    "git": {
+      "commit": "7a09e2acaf257e03ad7165a5d58e555eb831799c",
+      "shortCommit": "7a09e2a",
+      "branch": "story-04-09-book-page-every-offer",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "f73760c192e90e5f685e48c566b5f3f3515ddb68"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-04-catalogue/story-04-09-book-page-every-offer",
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "1d5f974ab9f4ffd56deb58f5cd9e984b8c55d166",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "medium",
+    "source": "story",
+    "matchedTerms": [
+      "auth",
+      "migration"
+    ],
+    "matchedPaths": [],
+    "reason": "Security-sensitive terms appear in the story text. Wording alone does not prove the change reaches a trust boundary — the diff decides that."
+  },
+  "recommendedMode": "standard",
+  "filesChanged": [
+    "epics/epic-04-catalogue/story-04-09-book-page-every-offer/plan.md",
+    "epics/epic-04-catalogue/story-04-09-book-page-every-offer/tasks.md"
+  ],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "`git revert` of the story's commit: the API and page return to one copy per page (06-03), the old P5 text comes back. No migration, no data change, no config or flag.",
+  "remainingRisks": []
+}
