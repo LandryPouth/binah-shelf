@@ -26,13 +26,11 @@ type Busy = "save" | "publish" | "withdraw" | "remove";
  * The edit view of one copy (story 04-06), « Modifier le livre »: the one form of « Ajouter un
  * livre » (story 04-07) filled with the copy. Section 01 « Le livre » for every status (A3,
  * décidé par le propriétaire le 05/12/2026): a change goes with the save and may move the copy to
- * another work or edition, keeping its id (a refused reference's copy is saved with its book, so
- * it leaves the refused one). Section 02 is the copy, its quantity only read (epic 05 corrects
+ * another work or edition, keeping its id. Section 02 is the copy, its quantity only read (epic 05 corrects
  * stock), with the other shops' price range under the price. Section 03 its photos. Then, by
  * state: « Enregistrer », « Publier sur ma vitrine » (a draft) or « Remettre en ligne » (a
  * withdrawn copy), « Retirer de la vente » (confirmed in an AlertOverlay), « Supprimer le
- * brouillon » (a draft never published, confirmed), « Supprimer ce livre » (a refused
- * reference's copy, said how to propose it again: D1, 05/12). Each saves the fields first
+ * brouillon » (a draft never published, confirmed). Each saves the fields first
  * (« Retirer » only when they changed, review P3-5); done, back to « Mes livres ». A conflict (the
  * copy changed meanwhile) refreshes the page, so it shows the copy as it now is (review P3-4).
  * The rules are said before sending; the API decides.
@@ -108,8 +106,8 @@ export function ListingEditor({ listing, shopName, photosAvailable = true }: { l
       setAttempt((n) => n + 1);
       return false;
     }
-    // « Le livre » goes when it changed; a refused reference's copy always sends it, to leave the refused book.
-    const changedBook = listing.state === "REFUSED" || !sameBook(book.values, saved) ? { values: book.values, fromEditionId: book.fromEditionId } : null;
+    // « Le livre » goes when it changed.
+    const changedBook = !sameBook(book.values, saved) ? { values: book.values, fromEditionId: book.fromEditionId } : null;
     const outcome = await saveListing(listing, changedBook, values, photos.ids);
     if (!outcome.ok) refused(outcome);
     return outcome.ok;
@@ -126,7 +124,7 @@ export function ListingEditor({ listing, shopName, photosAvailable = true }: { l
         if (!(await save(true))) return;
         const outcome = await publishListing(listing.id);
         if (!outcome.ok) return refused(outcome);
-        done(outcome.listing?.state === "WAITING_REVIEW" ? t("editor.toasts.waiting", { title }) : t("editor.toasts.published", { title }));
+        done(t("editor.toasts.published", { title }));
       } else if (kind === "withdraw") {
         if (dirty() && !(await save(false))) return;
         const outcome = await withdrawListing(listing.id);
@@ -135,7 +133,7 @@ export function ListingEditor({ listing, shopName, photosAvailable = true }: { l
       } else {
         const outcome = await deleteListing(listing.id);
         if (!outcome.ok) return refused(outcome);
-        done(actions.remove === "removeRefused" ? t("editor.toasts.removedRefused", { title }) : t("editor.toasts.removed", { title }));
+        done(t("editor.toasts.removed", { title }));
       }
     } finally {
       setBusy(null);
@@ -157,16 +155,9 @@ export function ListingEditor({ listing, shopName, photosAvailable = true }: { l
           · {t("editor.crumbHere")}
         </p>
         <h1 className="mt-1.5 font-serif text-[40px] leading-[1.02] font-normal tracking-[-0.01em] text-ink desktop:text-[56px]">{t("editor.title")}</h1>
-        <p data-slot="editor-state" className={cn("mt-2 text-[14px]", listing.state === "REFUSED" ? "text-accent-strong" : "text-ink-2")}>
-          {listing.state === "REFUSED" && listing.refusalReason
-            ? t("refusedBecause", { reason: listing.refusalReason })
-            : t("editor.status", { state: t(`states.${listing.state}`) })}
+        <p data-slot="editor-state" className="mt-2 text-[14px] text-ink-2">
+          {t("editor.status", { state: t(`states.${listing.state}`) })}
         </p>
-        {actions.remove === "removeRefused" ? (
-          <p data-slot="editor-repropose" className="mt-1 text-[14px] text-ink-2">
-            {t("editor.repropose")}
-          </p>
-        ) : null}
       </header>
       <div className="grid grid-cols-1 items-start gap-7 wide:grid-cols-[minmax(0,1.45fr)_minmax(0,0.95fr)] wide:gap-12">
         <form noValidate onSubmit={onSubmit} aria-describedby={formError ? `${id}-form-error` : undefined}>
@@ -276,7 +267,7 @@ export function ListingEditor({ listing, shopName, photosAvailable = true }: { l
       <AlertOverlay
         open={confirm === "remove"}
         onOpenChange={(open) => !open && setConfirm(null)}
-        title={actions.remove === "removeRefused" ? t("editor.removeConfirm.titleRefused") : t("editor.removeConfirm.title")}
+        title={t("editor.removeConfirm.title")}
         description={t("editor.removeConfirm.description", { title })}
         cancelLabel={t("editor.removeConfirm.cancel")}
         confirmLabel={t("editor.removeConfirm.confirm")}

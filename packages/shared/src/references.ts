@@ -1,7 +1,7 @@
 /**
  * A book reference a seller proposes (story 04-04, decided by the human on 02/12/2026), one source
  * for the web form that stays inside these rules and the API that enforces them
- * (`apps/api/src/catalog/edition-proposal.dto.ts`, `isbn.ts`; the API's build does not compile
+ * (`apps/api/src/catalog/reference-text.ts`, `isbn.ts`; the API's build does not compile
  * this package, its reference-rules.spec.ts checks they agree). Title, author, language and rayon
  * required; the rest optional, within the database's bounds.
  */

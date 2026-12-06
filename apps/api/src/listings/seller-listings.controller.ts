@@ -50,7 +50,7 @@ export class SellerListingsController {
   @ApiConflictResponse({
     type: ApiErrorDto,
     description:
-      'ISBN_OTHER_BOOK: `book.isbn` is a book Binah knows under another title or author, `details.edition` naming it when the shop may see it; nothing written. REFERENCE_DECIDED: a reference the copy joined was decided by the desk meanwhile',
+      'ISBN_OTHER_BOOK: `book.isbn` is a book Binah knows under another title or author, `details.edition` naming it; nothing written. REFERENCE_DECIDED: races lost on every run (another shop wrote the same book at that instant): search it again',
   })
   create(@CurrentUser() user: SessionUser, @Body() dto: CreateListingDto): Promise<SellerListingDto> {
     return this.listings.create(user, dto);
@@ -91,7 +91,7 @@ export class SellerListingsController {
   @ApiConflictResponse({
     type: ApiErrorDto,
     description:
-      'ISBN_OTHER_BOOK: `book.isbn` is another book (`details.edition` when the shop may see it); an edition the shop made, holding this copy alone, gives its ISBN up instead and the copy moves. BOOK_SHARED: another `book.language` or `book.rayon` asked for a work other copies (or the catalogue) share, `details` naming the field; a work this copy holds alone takes them. REFERENCE_DECIDED: its edition was decided by the desk meanwhile',
+      'ISBN_OTHER_BOOK: `book.isbn` is another book (`details.edition` naming it); an edition the shop made, holding this copy alone, gives its ISBN up instead and the copy moves. BOOK_SHARED: another `book.language` or `book.rayon` asked for a work other copies (or the catalogue) share, `details` naming the field; a work this copy holds alone takes them. REFERENCE_DECIDED: the copy changed meanwhile (another edit of it)',
   })
   update(@CurrentUser() user: SessionUser, @Param('id', listingIdPipe) id: string, @Body() dto: UpdateListingDto): Promise<MyListingDto> {
     return this.mine.update(user, id, dto);
@@ -109,13 +109,13 @@ export class SellerListingsController {
 
   @Post(':id/publish')
   @HttpCode(HttpStatus.OK)
-  @ApiOkResponse({ type: MyListingDto, description: '« Publier » a draft, « Remettre en ligne » a withdrawn copy: PUBLISHED (WAITING_REVIEW while its reference is pending)' })
+  @ApiOkResponse({ type: MyListingDto, description: '« Publier » a draft, « Remettre en ligne » a withdrawn copy: PUBLISHED, public at once (no book sheet is reviewed, story 04-08)' })
   @ApiBadRequestResponse({ type: ApiErrorDto, description: 'PHOTO_REQUIRED: a copy without a photo, whatever its condition (story 04-07)' })
   @ApiForbiddenResponse({ type: ApiErrorDto, description: NOT_APPROVED })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: NOT_YOURS })
   @ApiConflictResponse({
     type: ApiErrorDto,
-    description: 'ALREADY_PUBLISHED; REFERENCE_REFUSED: its reference was refused (pick another edition first); REFERENCE_DECIDED: decided by the desk meanwhile',
+    description: 'ALREADY_PUBLISHED',
   })
   publish(@CurrentUser() user: SessionUser, @Param('id', listingIdPipe) id: string): Promise<MyListingDto> {
     return this.mine.publish(user, id);
@@ -123,10 +123,10 @@ export class SellerListingsController {
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiNoContentResponse({ description: 'The draft, or the copy of a refused reference, is gone, its photos destroyed; the work and edition a shop made for it alone go with it' })
+  @ApiNoContentResponse({ description: 'The draft is gone, its photos destroyed; the work and edition a shop made for it alone go with it' })
   @ApiForbiddenResponse({ type: ApiErrorDto, description: NOT_APPROVED })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: NOT_YOURS })
-  @ApiConflictResponse({ type: ApiErrorDto, description: 'LISTING_NOT_DELETABLE: published once (published, withdrawn, or back to draft) and its reference not refused: withdraw it instead. STOCK_HISTORY_KEPT: its stock was corrected (story 05-01), its history is kept. REFERENCE_DECIDED: its edition was decided by the desk meanwhile' })
+  @ApiConflictResponse({ type: ApiErrorDto, description: 'LISTING_NOT_DELETABLE: published once (published, withdrawn, or back to draft): withdraw it instead. STOCK_HISTORY_KEPT: its stock was corrected (story 05-01), its history is kept. REFERENCE_DECIDED: the copy changed meanwhile (an edit moved it)' })
   remove(@CurrentUser() user: SessionUser, @Param('id', listingIdPipe) id: string): Promise<void> {
     return this.mine.remove(user, id);
   }

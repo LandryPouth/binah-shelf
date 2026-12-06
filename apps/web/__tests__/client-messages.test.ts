@@ -53,15 +53,10 @@ describe("messages sent to the browser", () => {
     expect(storefront).not.toHaveProperty("adminDesk");
   });
 
-  it("/admin gets the guichet's copy and only the names it shows of the shops', books' and search's words (stories 03-04, 04-05)", () => {
+  it("/admin gets the guichet's copy and only the names it shows of the shops' words (story 03-04; no book sheet since 04-08)", () => {
     const admin = pickMessages(messages, CLIENT_NAMESPACES.admin);
-    expect(Object.keys(admin).sort()).toEqual(["adminDesk", "book", "referenceFields", "search", "stores"]);
+    expect(Object.keys(admin).sort()).toEqual(["adminDesk", "stores"]);
     expect(admin.stores).toEqual({ specialities: messages.stores.specialities, activityTypes: messages.stores.activityTypes });
-    // Story 04-05: a copy's condition and a work's rayon in the book reference's detail, nothing else.
-    expect(admin.book).toEqual({ conditions: messages.book.conditions, formats: messages.book.formats });
-    expect(admin.search).toEqual({ filters: messages.search.filters });
-    // « Corriger la fiche » draws the reference fields and their rules (review 04-05, P3-11; their own namespace since story 04-07): their labels and errors only.
-    expect(admin.referenceFields).toEqual({ fields: messages.referenceFields.fields, errors: messages.referenceFields.errors });
   });
 
   it("a group or a part missing from the messages is left out, not sent as undefined", () => {

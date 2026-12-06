@@ -15,7 +15,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { BookFieldsDto } from '../catalog/public/index.js';
-import { BookCondition, BookFormat, ListingStatus, Rayon, ReferenceStatus } from '../generated/prisma/enums.js';
+import { BookCondition, BookFormat, ListingStatus, Rayon } from '../generated/prisma/enums.js';
 import {
   DESCRIPTION_MAX,
   ListingText,
@@ -83,7 +83,7 @@ export class ListingCopyDto {
   @IsUUID('all', { each: true })
   photoUploadIds?: string[];
 
-  @ApiProperty({ description: 'true: PUBLISHED now, public at once (« En attente de vérification » only on a reference proposed before story 04-07 and still pending); false: DRAFT (« Garder en brouillon »)' })
+  @ApiProperty({ description: 'true: PUBLISHED now, public at once (no book sheet is reviewed, story 04-08); false: DRAFT (« Garder en brouillon »)' })
   @IsBoolean()
   publish: boolean;
 }
@@ -117,8 +117,6 @@ export class SellerListingBookDto {
 
 /** A copy as its seller sees it: their reference included (never in a reader's answer). */
 export class SellerListingDto {
-  @ApiProperty({ description: 'PUBLISHED on a reference Binah Shelf has not approved yet: « En attente de vérification », public by itself once approved (story 04-04)' })
-  waitingReview: boolean;
   @ApiProperty({ format: 'uuid' }) id: string;
   @ApiProperty({ enum: ListingStatus, enumName: 'ListingStatus' }) status: ListingStatus;
   @ApiProperty({ enum: BookCondition, enumName: 'BookCondition' }) condition: BookCondition;
@@ -219,9 +217,8 @@ export class MyListingEditionDto {
   @ApiProperty({ type: String, nullable: true, example: 'Présence Africaine' }) publisher: string | null;
   @ApiProperty({ enum: BookFormat, enumName: 'BookFormat', nullable: true }) format: BookFormat | null;
   @ApiProperty({ type: Number, nullable: true, example: 1971 }) publishedYear: number | null;
-  @ApiProperty({ type: String, nullable: true, description: 'ISBN-13; null when it has none (a refused one gave it back)' }) isbn: string | null;
+  @ApiProperty({ type: String, nullable: true, description: 'ISBN-13; null when it has none' }) isbn: string | null;
   @ApiProperty({ type: Number, nullable: true }) pages: number | null;
-  @ApiProperty({ enum: ReferenceStatus, enumName: 'ReferenceStatus', description: 'The reference\'s own status, or its work\'s when that one is not approved' }) status: ReferenceStatus;
 }
 
 export class MyListingPhotoDto {
@@ -237,10 +234,9 @@ export class MyListingDto {
     enum: SHOWN_STATUSES,
     enumName: 'MyListingState',
     description:
-      'DRAFT « Brouillon »; WAITING_REVIEW « En attente de vérification » (published, its reference not approved yet); ONLINE « En ligne »; SOLD_OUT « Épuisé » (published, quantity 0); WITHDRAWN « Retiré »; REFUSED « Fiche refusée » (its reference was refused: `refusalReason`)',
+      'DRAFT « Brouillon »; ONLINE « En ligne »; SOLD_OUT « Épuisé » (published, quantity 0); WITHDRAWN « Retiré »',
   })
   state: ShownStatus;
-  @ApiProperty({ type: String, nullable: true, description: 'REFUSED: the desk\'s reason, when it gave one' }) refusalReason: string | null;
   @ApiProperty({ enum: BookCondition, enumName: 'BookCondition' }) condition: BookCondition;
   @ApiProperty({ example: 2500 }) priceXaf: number;
   @ApiProperty({ example: 1, description: 'On hand; read only here, changed by a stock movement (story 05-01)' }) quantity: number;
@@ -248,7 +244,7 @@ export class MyListingDto {
   @ApiProperty({ type: String, nullable: true }) sellerRef: string | null;
   @ApiProperty({ type: String, format: 'date-time', nullable: true, description: 'Its first publication; null for a draft never published' }) publishedAt: string | null;
   @ApiProperty({ type: String, format: 'date-time' }) createdAt: string;
-  @ApiProperty({ description: '« Supprimer » is offered: a draft never published, or a copy not public of a refused reference (readers never saw it), whose stock was never corrected (story 05-01: its history is kept)' }) deletable: boolean;
+  @ApiProperty({ description: '« Supprimer » is offered: a draft never published (readers never saw it), whose stock was never corrected (story 05-01: its history is kept)' }) deletable: boolean;
   @ApiProperty({ type: MyListingBookDto }) book: MyListingBookDto;
   @ApiProperty({ type: MyListingEditionDto }) edition: MyListingEditionDto;
   @ApiProperty({ type: [MyListingPhotoDto], description: 'In order, the first the main one' }) photos: MyListingPhotoDto[];

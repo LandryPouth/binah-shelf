@@ -339,19 +339,13 @@ describe('« Corriger un stock »: POST /v1/seller/listings/{id}/stock-movements
     const listingRow = async (id: string) =>
       ((await http().get('/v1/seller/listings').set('Cookie', me.cookie).expect(200)).body.items as Array<{ id: string; deletable: boolean }>).find((row) => row.id === id);
 
-    // Published, corrected −2, withdrawn, then the desk refuses its reference (04-05): deletable before epic 05.
+    // Published, corrected −2, then withdrawn: never deletable since 04-08, its history kept.
     await move(me.cookie, book.id, { delta: -2, reason: 'DAMAGED', expectedQuantity: 3 }).expect(201);
     await http().post(`/v1/seller/listings/${book.id}/withdraw`).set('Cookie', me.cookie).expect(200);
-    const { bookId, editionId } = await prisma.listing.findUniqueOrThrow({ where: { id: book.id }, select: { bookId: true, editionId: true } });
-    await prisma.bookEdition.update({ where: { id: editionId }, data: { status: 'REFUSED', reviewNote: 'Fiche illisible, à refaire.', reviewedAt: new Date() } });
-    await prisma.book.update({ where: { id: bookId }, data: { status: 'REFUSED' } });
 
-    expect(await listingRow(book.id)).toMatchObject({ state: 'REFUSED', deletable: false });
+    expect(await listingRow(book.id)).toMatchObject({ deletable: false });
     const refused = await http().delete(`/v1/seller/listings/${book.id}`).set('Cookie', me.cookie).expect(409);
-    expect(refused.body.error).toMatchObject({
-      code: 'STOCK_HISTORY_KEPT',
-      message: 'Le stock de ce livre a déjà été corrigé : son historique est gardé, ce livre ne peut plus être supprimé.',
-    });
+    expect(refused.body.error.code).toBe('LISTING_NOT_DELETABLE');
     expect(await prisma.listing.count({ where: { id: book.id } })).toBe(1);
     expect((await movementsOf(book.id)).map((m) => [m.type, m.delta, m.quantityAfter])).toEqual([['DAMAGE', -2, 1]]);
 
@@ -359,7 +353,10 @@ describe('« Corriger un stock »: POST /v1/seller/listings/{id}/stock-movements
     const corrected = await copy(me.store.id, 1, 'DRAFT');
     await move(me.cookie, corrected.id, { delta: 1, reason: 'RESTOCK_RECEIVED', expectedQuantity: 1 }).expect(201);
     expect(await listingRow(corrected.id)).toMatchObject({ deletable: false });
-    expect((await http().delete(`/v1/seller/listings/${corrected.id}`).set('Cookie', me.cookie).expect(409)).body.error.code).toBe('STOCK_HISTORY_KEPT');
+    expect((await http().delete(`/v1/seller/listings/${corrected.id}`).set('Cookie', me.cookie).expect(409)).body.error).toMatchObject({
+      code: 'STOCK_HISTORY_KEPT',
+      message: 'Le stock de ce livre a déjà été corrigé : son historique est gardé, ce livre ne peut plus être supprimé.',
+    });
     expect(await movementsOf(corrected.id)).toHaveLength(1);
 
     // A draft with its opening balance only still goes, its movement with it.

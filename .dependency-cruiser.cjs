@@ -144,10 +144,17 @@ module.exports = {
     },
     {
       name: 'catalog-public-only',
-      comment: 'Epic 04 : listings et admin n\'utilisent que catalog/public (recherche d\'éditions, proposition, modération).',
+      comment: 'Epic 04 : listings n\'utilise que catalog/public (trouver ou créer le livre d\'un exemplaire).',
       severity: 'error',
-      from: { path: '^apps/api/src/(listings|admin)/' },
+      from: { path: '^apps/api/src/listings/' },
       to: { path: '^apps/api/src/catalog/', pathNot: '^apps/api/src/catalog/public/' },
+    },
+    {
+      name: 'admin-no-catalog-listings',
+      comment: 'Story 04-08 : plus de vérification des fiches livres ; le guichet ne lit ni le catalogue ni les exemplaires.',
+      severity: 'error',
+      from: { path: '^apps/api/src/admin/' },
+      to: { path: '^apps/api/src/(catalog|listings)/' },
     },
     {
       name: 'shops-public-only',

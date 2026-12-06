@@ -10,7 +10,7 @@ The owner runs Binah alone and no longer reviews book sheets every day. The desk
 
 - **Migration** `<timestamp>_no_reference_moderation`, one transaction, in this order:
   1. every `PENDING_REVIEW` work and edition becomes an ordinary reference. Its `PUBLISHED` copies are public at once (when in stock, in an approved shop);
-  2. a `REFUSED` edition with **no copy** is deleted. A `REFUSED` edition with copies (drafts or withdrawn after 04-05) is kept as an ordinary edition and gets its `refusedIsbn` back as `isbn` when no other edition holds that ISBN; otherwise it keeps none. Its copies keep their status, so a draft stays « Brouillon » until its shop publishes it;
+  2. a `REFUSED` edition with **no copy** is deleted. A `REFUSED` edition with copies (drafts or withdrawn after 04-05) is kept as an ordinary edition with no ISBN: its `refusedIsbn` is not given back (decided on 06/12/2026, review of 04-08: a refusal often meant a wrong ISBN, and no desk is left to free one held by mistake; the shop types it again in « Modifier le livre » under 04-07's checks). Its copies keep their status, so a draft stays « Brouillon » until its shop publishes it;
   3. a `REFUSED` work left with no edition is deleted. A work whose editions were all deleted in step 2 is deleted;
   4. drop `Book.status`, `BookEdition.status`, `submittedAt`, `reviewedAt`, `reviewedById`, `reviewNote`, `refusedIsbn`, `duplicateOfEditionId`, `duplicateScore`, their indexes (`Book_unapproved_idx`, `BookEdition_unapproved_idx`, `[status, submittedAt]`) and CHECKs (`BookEdition_reviewNote_length`, `BookEdition_refused_releases_isbn`, `BookEdition_refusedIsbn_refused`), the relations on `User` and `BookEdition`, and the enum `ReferenceStatus`. `proposedByStoreId` stays (04-07: provenance).
   The past decisions' `AuditEntry` lines (`REFERENCE_*`) stay: they are history.
@@ -23,15 +23,15 @@ The owner runs Binah alone and no longer reviews book sheets every day. The desk
 
 ## Acceptance Criteria
 
-- [ ] Given a pending edition with a published, in-stock copy before the migration, when it runs, then the copy is in `/search` and on its book page, and « Mes livres » shows it « En ligne ».
-- [ ] Given a refused edition with no copy, when the migration runs, then it is gone, and its work too when it had no other edition.
-- [ ] Given a refused edition with a draft copy and a `refusedIsbn` nobody holds, when the migration runs, then the edition is kept with that ISBN, and the copy is a plain « Brouillon » its shop can publish.
-- [ ] Given a refused edition whose `refusedIsbn` another edition now holds, when the migration runs, then it keeps no ISBN and the migration does not fail.
-- [ ] Given an admin on `/admin` at 390 px and 1440 px, when the desk opens, then shop applications, shop changes and callbacks are there and no « Fiches livres » chip, row or menu is. And given `GET /v1/admin/book-references`, then 404.
-- [ ] Given a seller's « Mes livres », when it lists copies, then no status, chip or action names a pending or refused sheet.
-- [ ] Given a work another shop created a minute ago, when this shop types its title in the selling form, then it is among the suggestions.
-- [ ] Given the shop-review e2e suite of 03-04, when run, then it is green and unchanged.
-- [ ] Given the migrated test database, when the rollback script runs and then `prisma migrate deploy`, then both succeed and every reference reads `APPROVED` in between.
+- [x] Given a pending edition with a published, in-stock copy before the migration, when it runs, then the copy is in `/search` and on its book page, and « Mes livres » shows it « En ligne ».
+- [x] Given a refused edition with no copy, when the migration runs, then it is gone, and its work too when it had no other edition.
+- [x] Given a refused edition with a draft copy and a `refusedIsbn`, when the migration runs, then the edition is kept with no ISBN (the refused one is not given back), and the copy is a plain « Brouillon » its shop can publish.
+- [x] Given a refused edition with a withdrawn copy, when the migration runs, then it is kept with no ISBN, the other editions' ISBNs are untouched, and the migration does not fail.
+- [x] Given an admin on `/admin` at 390 px and 1440 px, when the desk opens, then shop applications, shop changes and callbacks are there and no « Fiches livres » chip, row or menu is. And given `GET /v1/admin/book-references`, then 404.
+- [x] Given a seller's « Mes livres », when it lists copies, then no status, chip or action names a pending or refused sheet.
+- [x] Given a work another shop created a minute ago, when this shop types its title in the selling form, then it is among the suggestions.
+- [x] Given the shop-review e2e suite of 03-04, when run, then it is green and unchanged.
+- [x] Given the migrated test database, when the rollback script runs and then `prisma migrate deploy`, then both succeed and every reference reads `APPROVED` in between.
 
 ## Edge Cases
 

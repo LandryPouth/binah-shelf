@@ -944,118 +944,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/admin/book-references": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["BookReferencesController_list"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/admin/book-references/merge-targets": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["BookReferencesController_mergeTargets"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/admin/book-references/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["BookReferencesController_detail"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/admin/book-references/{id}/approve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["BookReferencesController_approve"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/admin/book-references/{id}/correct": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["BookReferencesController_correct"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/admin/book-references/{id}/merge": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["BookReferencesController_merge"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/admin/book-references/{id}/refuse": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["BookReferencesController_refuse"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1840,7 +1728,7 @@ export interface components {
             sellerRef?: string;
             /** @description The copy's photos in order, the first the main one (story 04-03): ready uploads of the caller's shop (`POST /v1/seller/photo-uploads`), on no other listing. At least one to publish, whatever the condition (story 04-07) */
             photoUploadIds?: string[];
-            /** @description true: PUBLISHED now, public at once (« En attente de vérification » only on a reference proposed before story 04-07 and still pending); false: DRAFT (« Garder en brouillon ») */
+            /** @description true: PUBLISHED now, public at once (no book sheet is reviewed, story 04-08); false: DRAFT (« Garder en brouillon ») */
             publish: boolean;
             /** @description « Le livre »: title and author required, the rest optional */
             book: components["schemas"]["BookFieldsDto"];
@@ -1859,8 +1747,6 @@ export interface components {
             title: string;
         };
         SellerListingDto: {
-            /** @description PUBLISHED on a reference Binah Shelf has not approved yet: « En attente de vérification », public by itself once approved (story 04-04) */
-            waitingReview: boolean;
             /** Format: uuid */
             id: string;
             status: components["schemas"]["ListingStatus"];
@@ -1890,10 +1776,10 @@ export interface components {
             name: string;
         };
         /**
-         * @description DRAFT « Brouillon »; WAITING_REVIEW « En attente de vérification » (published, its reference not approved yet); ONLINE « En ligne »; SOLD_OUT « Épuisé » (published, quantity 0); WITHDRAWN « Retiré »; REFUSED « Fiche refusée » (its reference was refused: `refusalReason`)
+         * @description DRAFT « Brouillon »; ONLINE « En ligne »; SOLD_OUT « Épuisé » (published, quantity 0); WITHDRAWN « Retiré »
          * @enum {string}
          */
-        MyListingState: "DRAFT" | "WAITING_REVIEW" | "ONLINE" | "SOLD_OUT" | "WITHDRAWN" | "REFUSED";
+        MyListingState: "DRAFT" | "ONLINE" | "SOLD_OUT" | "WITHDRAWN";
         MyListingBookDto: {
             /** @example ville-cruelle */
             slug: string;
@@ -1905,11 +1791,6 @@ export interface components {
             language: string | null;
             rayon: components["schemas"]["Rayon"] | null;
         };
-        /**
-         * @description The reference's own status, or its work's when that one is not approved
-         * @enum {string}
-         */
-        ReferenceStatus: "PENDING_REVIEW" | "APPROVED" | "REFUSED";
         MyListingEditionDto: {
             /** Format: uuid */
             id: string;
@@ -1918,11 +1799,9 @@ export interface components {
             format: components["schemas"]["BookFormat"] | null;
             /** @example 1971 */
             publishedYear: number | null;
-            /** @description ISBN-13; null when it has none (a refused one gave it back) */
+            /** @description ISBN-13; null when it has none */
             isbn: string | null;
             pages: number | null;
-            /** @description The reference's own status, or its work's when that one is not approved */
-            status: components["schemas"]["ReferenceStatus"];
         };
         MyListingPhotoDto: {
             /**
@@ -1936,10 +1815,8 @@ export interface components {
             /** Format: uuid */
             id: string;
             status: components["schemas"]["ListingStatus"];
-            /** @description DRAFT « Brouillon »; WAITING_REVIEW « En attente de vérification » (published, its reference not approved yet); ONLINE « En ligne »; SOLD_OUT « Épuisé » (published, quantity 0); WITHDRAWN « Retiré »; REFUSED « Fiche refusée » (its reference was refused: `refusalReason`) */
+            /** @description DRAFT « Brouillon »; ONLINE « En ligne »; SOLD_OUT « Épuisé » (published, quantity 0); WITHDRAWN « Retiré » */
             state: components["schemas"]["MyListingState"];
-            /** @description REFUSED: the desk's reason, when it gave one */
-            refusalReason: string | null;
             condition: components["schemas"]["BookCondition"];
             /** @example 2500 */
             priceXaf: number;
@@ -1957,7 +1834,7 @@ export interface components {
             publishedAt: string | null;
             /** Format: date-time */
             createdAt: string;
-            /** @description « Supprimer » is offered: a draft never published, or a copy not public of a refused reference (readers never saw it), whose stock was never corrected (story 05-01: its history is kept) */
+            /** @description « Supprimer » is offered: a draft never published (readers never saw it), whose stock was never corrected (story 05-01: its history is kept) */
             deletable: boolean;
             book: components["schemas"]["MyListingBookDto"];
             edition: components["schemas"]["MyListingEditionDto"];
@@ -1989,11 +1866,6 @@ export interface components {
             /** @description The new list of photos in order, the first the main one: the copy's own (`photos[].id`) and new ready uploads of the shop */
             photoUploadIds?: string[];
         };
-        /**
-         * @description PENDING_REVIEW: proposed by the caller's shop, waiting for Binah Shelf; its copies wait too
-         * @enum {string}
-         */
-        SellerEditionStatus: "APPROVED" | "PENDING_REVIEW";
         SellerEditionDto: {
             /**
              * Format: uuid
@@ -2028,8 +1900,6 @@ export interface components {
             rayon: components["schemas"]["Rayon"] | null;
             /** @example 220 */
             pages: number | null;
-            /** @description PENDING_REVIEW: proposed by the caller's shop, waiting for Binah Shelf; its copies wait too */
-            status: components["schemas"]["SellerEditionStatus"];
         };
         SellerEditionsDto: {
             /** @description At most 10, the most relevant first; in stock anywhere or not */
@@ -2337,170 +2207,6 @@ export interface components {
         };
         CallbackRequestListDto: {
             items: components["schemas"]["CallbackRequestDto"][];
-        };
-        ProposingShopDto: {
-            /** Format: uuid */
-            id: string;
-            /** @example Kiosque Mokolo */
-            name: string;
-        };
-        DuplicateReferenceDto: {
-            /** Format: uuid */
-            editionId: string;
-            /** Format: uuid */
-            workId: string;
-            /** @example 92 */
-            score: number;
-            title: string;
-            author: string;
-            isbn: string | null;
-            publisher: string | null;
-            publishedYear: number | null;
-            format: components["schemas"]["BookFormat"] | null;
-            /** @description APPROVED: a merge target; else another proposal */
-            status: components["schemas"]["ReferenceStatus"];
-        };
-        QueuedReferenceDto: {
-            /**
-             * Format: uuid
-             * @description The edition
-             */
-            id: string;
-            /** Format: uuid */
-            workId: string;
-            /** @example Sous l’orage */
-            title: string;
-            /** @example Seydou Badian */
-            author: string;
-            /** @description Null: « ISBN manquant » */
-            isbn: string | null;
-            /** @description The check line of a row with no likely duplicate */
-            publisher: string | null;
-            publishedYear: number | null;
-            /** Format: date-time */
-            submittedAt: string;
-            /** @description A new book; false: « une autre édition » of an approved work */
-            newWork: boolean;
-            shop: components["schemas"]["ProposingShopDto"];
-            duplicate: components["schemas"]["DuplicateReferenceDto"] | null;
-            /** @description Copies attached, any shop, any status */
-            copies: number;
-            /** @description Up to 3 main photos of the attached copies */
-            thumbnails: string[];
-            /** @description Proposed by the admin’s own shop: another admin decides it */
-            ownedByYou: boolean;
-        };
-        ReferenceQueueDto: {
-            items: components["schemas"]["QueuedReferenceDto"][];
-            /** @description How many references wait in all; more than `items` when the queue is capped */
-            total: number;
-        };
-        ReferenceWorkDto: {
-            title: string;
-            author: string;
-            /** @example fr */
-            language: string | null;
-            rayon: components["schemas"]["Rayon"] | null;
-            summary: string | null;
-            status: components["schemas"]["ReferenceStatus"];
-        };
-        ReferenceEditionDto: {
-            isbn: string | null;
-            /** @description The ISBN a refusal gave back; desk only */
-            refusedIsbn: string | null;
-            publisher: string | null;
-            publishedYear: number | null;
-            format: components["schemas"]["BookFormat"] | null;
-            pages: number | null;
-            status: components["schemas"]["ReferenceStatus"];
-            /** Format: date-time */
-            reviewedAt: string | null;
-            /** @description The refusal’s reason */
-            reviewNote: string | null;
-        };
-        DeskCopyDto: {
-            /** Format: uuid */
-            id: string;
-            condition: components["schemas"]["BookCondition"];
-            priceXaf: number;
-            status: components["schemas"]["ListingStatus"];
-            photoUrl: string | null;
-            /** @description Every photo of the copy, in order (story 04-03); the first is `photoUrl` */
-            photos: string[];
-            shopName: string;
-        };
-        /** @enum {string} */
-        ReferenceDecision: "APPROVED" | "CORRECTED" | "MERGED" | "REFUSED";
-        ReferenceHistoryDto: {
-            decision: components["schemas"]["ReferenceDecision"];
-            /** Format: date-time */
-            at: string;
-            /** @example Mireille */
-            by: string;
-            reason: string | null;
-        };
-        ReferenceDetailDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            workId: string;
-            /** Format: date-time */
-            submittedAt: string;
-            newWork: boolean;
-            work: components["schemas"]["ReferenceWorkDto"];
-            edition: components["schemas"]["ReferenceEditionDto"];
-            shop: components["schemas"]["ProposingShopDto"];
-            copies: components["schemas"]["DeskCopyDto"][];
-            duplicate: components["schemas"]["DuplicateReferenceDto"] | null;
-            history: components["schemas"]["ReferenceHistoryDto"][];
-            ownedByYou: boolean;
-        };
-        DecidedReferenceDto: {
-            /**
-             * Format: uuid
-             * @description The reference decided (a merged one no longer exists)
-             */
-            id: string;
-            decision: components["schemas"]["ReferenceDecision"];
-            /**
-             * Format: uuid
-             * @description The edition its copies are on now
-             */
-            editionId: string;
-            /**
-             * Format: uuid
-             * @description That edition’s work
-             */
-            workId: string;
-        };
-        CorrectReferenceDto: {
-            title?: string;
-            author?: string;
-            /** @example fr */
-            language?: string;
-            rayon?: components["schemas"]["Rayon"];
-            summary?: string | null;
-            /** @description ISBN-10 or ISBN-13 (400 ISBN_INVALID otherwise) */
-            isbn?: string | null;
-            publisher?: string | null;
-            publishedYear?: number | null;
-            format?: components["schemas"]["BookFormat"] | null;
-            pages?: number | null;
-        };
-        /**
-         * @description EDITION: `targetId` is an approved edition; WORK: an approved work
-         * @enum {string}
-         */
-        MergeLevel: "EDITION" | "WORK";
-        MergeReferenceDto: {
-            /** @description EDITION: `targetId` is an approved edition; WORK: an approved work */
-            level: components["schemas"]["MergeLevel"];
-            /** Format: uuid */
-            targetId: string;
-        };
-        RefuseReferenceDto: {
-            /** @example Fiche en double, photo illisible. */
-            reason: string;
         };
     };
     responses: never;
@@ -4434,7 +4140,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description ISBN_OTHER_BOOK: `book.isbn` is a book Binah knows under another title or author, `details.edition` naming it when the shop may see it; nothing written. REFERENCE_DECIDED: a reference the copy joined was decided by the desk meanwhile */
+            /** @description ISBN_OTHER_BOOK: `book.isbn` is a book Binah knows under another title or author, `details.edition` naming it; nothing written. REFERENCE_DECIDED: races lost on every run (another shop wrote the same book at that instant): search it again */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4543,7 +4249,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The draft, or the copy of a refused reference, is gone, its photos destroyed; the work and edition a shop made for it alone go with it */
+            /** @description The draft is gone, its photos destroyed; the work and edition a shop made for it alone go with it */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -4577,7 +4283,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description LISTING_NOT_DELETABLE: published once (published, withdrawn, or back to draft) and its reference not refused: withdraw it instead. STOCK_HISTORY_KEPT: its stock was corrected (story 05-01), its history is kept. REFERENCE_DECIDED: its edition was decided by the desk meanwhile */
+            /** @description LISTING_NOT_DELETABLE: published once (published, withdrawn, or back to draft): withdraw it instead. STOCK_HISTORY_KEPT: its stock was corrected (story 05-01), its history is kept. REFERENCE_DECIDED: the copy changed meanwhile (an edit moved it) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4648,7 +4354,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description ISBN_OTHER_BOOK: `book.isbn` is another book (`details.edition` when the shop may see it); an edition the shop made, holding this copy alone, gives its ISBN up instead and the copy moves. BOOK_SHARED: another `book.language` or `book.rayon` asked for a work other copies (or the catalogue) share, `details` naming the field; a work this copy holds alone takes them. REFERENCE_DECIDED: its edition was decided by the desk meanwhile */
+            /** @description ISBN_OTHER_BOOK: `book.isbn` is another book (`details.edition` naming it); an edition the shop made, holding this copy alone, gives its ISBN up instead and the copy moves. BOOK_SHARED: another `book.language` or `book.rayon` asked for a work other copies (or the catalogue) share, `details` naming the field; a work this copy holds alone takes them. REFERENCE_DECIDED: the copy changed meanwhile (another edit of it) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4728,7 +4434,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description « Publier » a draft, « Remettre en ligne » a withdrawn copy: PUBLISHED (WAITING_REVIEW while its reference is pending) */
+            /** @description « Publier » a draft, « Remettre en ligne » a withdrawn copy: PUBLISHED, public at once (no book sheet is reviewed, story 04-08) */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -4773,7 +4479,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description ALREADY_PUBLISHED; REFERENCE_REFUSED: its reference was refused (pick another edition first); REFERENCE_DECIDED: decided by the desk meanwhile */
+            /** @description ALREADY_PUBLISHED */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4796,7 +4502,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description At most 10 suggestions: approved editions, and the caller's shop's own pending ones (`status`), with every field a tap fills */
+            /** @description At most 10 suggestions: any shop's editions (story 04-08: no review), with every field a tap fills */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -5706,412 +5412,6 @@ export interface operations {
                 };
             };
             /** @description CALLBACK_CLOSED: already done, or replaced by a newer request */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-        };
-    };
-    BookReferencesController_list: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReferenceQueueDto"];
-                };
-            };
-            /** @description UNAUTHENTICATED */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description FORBIDDEN */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-        };
-    };
-    BookReferencesController_mergeTargets: {
-        parameters: {
-            query: {
-                /** @description A title, an author or an ISBN */
-                q: unknown;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Approved editions of approved works only, the most relevant first */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SellerEditionsDto"];
-                };
-            };
-            /** @description INVALID_QUERY */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description UNAUTHENTICATED */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description FORBIDDEN */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-        };
-    };
-    BookReferencesController_detail: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReferenceDetailDto"];
-                };
-            };
-            /** @description UNAUTHENTICATED */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description FORBIDDEN */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description REFERENCE_NOT_FOUND (unknown, or the catalogue’s own edition) */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-        };
-    };
-    BookReferencesController_approve: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description « Valider » / « Garder séparée »: approved with its work, its waiting copies public, journaled */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DecidedReferenceDto"];
-                };
-            };
-            /** @description UNAUTHENTICATED */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description OWN_REFERENCE: proposed by the admin’s own shop, another admin decides it */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description REFERENCE_NOT_FOUND */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description NOT_PENDING (already approved, refused or merged, or the catalogue’s own edition); DECISION_CROSSED (another decision touched the same works at the same instant) */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-        };
-    };
-    BookReferencesController_correct: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CorrectReferenceDto"];
-            };
-        };
-        responses: {
-            /** @description « Corriger puis valider »: the fields changed, then approved; before and after journaled */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DecidedReferenceDto"];
-                };
-            };
-            /** @description VALIDATION_FAILED; ISBN_INVALID; NOTHING_TO_CORRECT (no field changes) */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description UNAUTHENTICATED */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description OWN_REFERENCE: proposed by the admin’s own shop, another admin decides it */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description REFERENCE_NOT_FOUND */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description NOT_PENDING (already approved, refused or merged, or the catalogue’s own edition); DECISION_CROSSED (another decision touched the same works at the same instant); ISBN_EXISTS (`details.editionId` and `details.status`: an approved one, merge instead; a pending one, decide it first); WORK_APPROVED (the work of « une autre édition » is not corrected here) */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-        };
-    };
-    BookReferencesController_merge: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MergeReferenceDto"];
-            };
-        };
-        responses: {
-            /** @description « Fusionner »: the copies follow, the pending reference is folded in, journaled, the shop emailed */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DecidedReferenceDto"];
-                };
-            };
-            /** @description VALIDATION_FAILED */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description UNAUTHENTICATED */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description OWN_REFERENCE: proposed by the admin’s own shop, another admin decides it */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description REFERENCE_NOT_FOUND */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description NOT_PENDING (already approved, refused or merged, or the catalogue’s own edition); DECISION_CROSSED (another decision touched the same works at the same instant); MERGE_TARGET_NOT_APPROVED (unknown, gone or not approved); WORK_APPROVED (WORK level for « une autre édition »); WORK_HAS_EDITIONS (the pending work holds another edition) */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-        };
-    };
-    BookReferencesController_refuse: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RefuseReferenceDto"];
-            };
-        };
-        responses: {
-            /** @description Refused with its reason, its ISBN given back, its copies drafted, journaled, the shop emailed */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DecidedReferenceDto"];
-                };
-            };
-            /** @description VALIDATION_FAILED: no reason, or not 10 to 500 characters */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description UNAUTHENTICATED */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description OWN_REFERENCE: proposed by the admin’s own shop, another admin decides it */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description REFERENCE_NOT_FOUND */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description NOT_PENDING (already approved, refused or merged, or the catalogue’s own edition); DECISION_CROSSED (another decision touched the same works at the same instant) */
             409: {
                 headers: {
                     [name: string]: unknown;

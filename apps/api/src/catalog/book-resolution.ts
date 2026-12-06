@@ -4,7 +4,7 @@ import { freeSlug, slugify } from '../common/slug.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { Rayon } from '../generated/prisma/enums.js';
 import { isbn13Of } from './isbn.js';
-import { toEditionOfWork, type EditionOfWork, visibleEditionWhere } from './seller-editions.service.js';
+import { toEditionOfWork, type EditionOfWork } from './seller-editions.service.js';
 import type { SellerEditionDto } from './seller-editions.dto.js';
 
 /*
@@ -15,9 +15,8 @@ import type { SellerEditionDto } from './seller-editions.dto.js';
  *   1. a valid ISBN Binah knows: that edition; a title or author that differs from its work
  *      (after `binah_normalise`) is 409 `ISBN_OTHER_BOOK` naming that book, nothing written;
  *   2. the suggestion tapped (`fromEditionId`), left unchanged: that edition;
- *   3. the oldest approved work with the same normalised title and author, or a new one; inside
- *      it, an approved edition with the same normalised publisher, year and pages (empty equals
- *      empty), or a new one.
+ *   3. the oldest work with the same normalised title and author, or a new one; inside it, an
+ *      edition with the same normalised publisher, year and pages (empty equals empty), or a new one.
  * Joining shared rows, a shop only fills what is empty there (language, rayon; publisher, year,
  * pages, ISBN), never replaces a value: nobody reviews, so no shop changes what another shop's
  * buyers read. Every function runs inside the caller's transaction (`listings` writes the copy in
@@ -39,8 +38,8 @@ export type BookFields = {
   pages?: number | null;
 };
 
-/** The 13 digits of a typed ISBN, null when none was typed, or 400 `ISBN_INVALID` naming `field`. Also the desk's correction (story 04-05). */
-export function readIsbn(typed: string | null | undefined, field = 'edition.isbn'): string | null {
+/** The 13 digits of a typed ISBN, null when none was typed, or 400 `ISBN_INVALID` naming `field`. */
+function readIsbn(typed: string | null | undefined, field = 'book.isbn'): string | null {
   if (typed === undefined || typed === null) return null;
   const isbn = isbn13Of(typed);
   if (!isbn)
@@ -51,7 +50,7 @@ export function readIsbn(typed: string | null | undefined, field = 'edition.isbn
 }
 
 /** A free slug for a new work's title (`livre` when the title gives none), never a client value. Unique by the database too (Book_slug_key). */
-export async function bookSlug(tx: Tx, title: string, except?: string): Promise<string> {
+async function bookSlug(tx: Tx, title: string, except?: string): Promise<string> {
   const base = slugify(title) || 'livre';
   const taken = await tx.book.findMany({
     where: { OR: [{ slug: base }, { slug: { startsWith: `${base}-` } }], ...(except && { NOT: { id: except } }) },
@@ -64,7 +63,7 @@ export async function bookSlug(tx: Tx, title: string, except?: string): Promise<
 }
 
 /** An edition with its work, as a suggestion and a 409 show it (title, author and every field the form fills). */
-export const SUGGESTED_EDITION = {
+const SUGGESTED_EDITION = {
   id: true,
   bookId: true,
   isbn: true,
@@ -72,13 +71,12 @@ export const SUGGESTED_EDITION = {
   publishedYear: true,
   format: true,
   pages: true,
-  status: true,
-  book: { select: { slug: true, title: true, author: true, language: true, rayon: true, status: true } },
+  book: { select: { slug: true, title: true, author: true, language: true, rayon: true } },
 } satisfies Prisma.BookEditionSelect;
 
 type SuggestedRow = Prisma.BookEditionGetPayload<{ select: typeof SUGGESTED_EDITION }>;
 
-export function toSellerEdition(row: SuggestedRow): SellerEditionDto {
+function toSellerEdition(row: SuggestedRow): SellerEditionDto {
   return {
     id: row.id,
     workId: row.bookId,
@@ -91,7 +89,6 @@ export function toSellerEdition(row: SuggestedRow): SellerEditionDto {
     language: row.book.language,
     rayon: row.book.rayon,
     pages: row.pages,
-    status: row.status === 'APPROVED' && row.book.status === 'APPROVED' ? 'APPROVED' : 'PENDING_REVIEW',
   };
 }
 
@@ -128,24 +125,18 @@ async function fillBlanks(tx: Tx, bookId: string, editionId: string, book: BookF
 }
 
 /** The edition `id`, read with its work, locked `FOR KEY SHARE` first so an edit's orphan cleanup cannot delete it under the copy. */
-async function lockedEdition(tx: Tx, id: string, where: Prisma.BookEditionWhereInput): Promise<SuggestedRow | null> {
+async function lockedEdition(tx: Tx, id: string): Promise<SuggestedRow | null> {
   await tx.$queryRaw`SELECT 1 FROM "BookEdition" WHERE "id" = ${id}::uuid FOR KEY SHARE`;
-  return tx.bookEdition.findFirst({ where: { ...where, id }, select: SUGGESTED_EDITION });
-}
-
-/** 409 `ISBN_OTHER_BOOK`, naming the book only when the shop may see it (a reference still pending stays unnamed). */
-async function isbnOtherBookFor(tx: Tx, storeId: string, held: SuggestedRow): Promise<ApiError> {
-  if (await tx.bookEdition.findFirst({ where: { ...visibleEditionWhere(storeId), id: held.id }, select: { id: true } })) return isbnOtherBook(held);
-  return new ApiError(HttpStatus.CONFLICT, 'ISBN_OTHER_BOOK', 'Cet ISBN est celui d’un autre livre.');
+  return tx.bookEdition.findUnique({ where: { id }, select: SUGGESTED_EDITION });
 }
 
 /**
- * Rule 1: the edition holding `isbn` (a refused one holds none), or null. An edit (`leaving`) that
+ * Rule 1: the edition holding `isbn`, or null. An edit (`leaving`) that
  * corrects the title or author of the copy's own edition, made by a shop and holding no other
  * copy, is not another book: that edition gives its ISBN up (it is deleted once left,
  * `removeIfOrphan`) and the copy moves where rule 3 puts it, the ISBN carried.
  */
-async function byIsbn(tx: Tx, storeId: string, isbn: string, book: BookFields, leaving?: LeftCopy): Promise<SuggestedRow | null> {
+async function byIsbn(tx: Tx, isbn: string, book: BookFields, leaving?: LeftCopy): Promise<SuggestedRow | null> {
   const [row] = await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "BookEdition" WHERE "isbn" = ${isbn} FOR KEY SHARE`;
   if (!row) return null;
   const held = await tx.bookEdition.findUniqueOrThrow({ where: { id: row.id }, select: SUGGESTED_EDITION });
@@ -160,12 +151,7 @@ async function byIsbn(tx: Tx, storeId: string, isbn: string, book: BookFields, l
     await tx.bookEdition.update({ where: { id: held.id }, data: { isbn: null } });
     return null;
   }
-  throw await isbnOtherBookFor(tx, storeId, held);
-}
-
-/** Whether the shop `storeId` made the edition `editionId`. */
-async function ownEdition(tx: Tx, storeId: string, editionId: string): Promise<boolean> {
-  return (await tx.bookEdition.count({ where: { id: editionId, proposedByStoreId: storeId } })) === 1;
+  throw isbnOtherBook(held);
 }
 
 /** Whether the edition `editionId` was made by a shop and holds no copy but `listingId`. */
@@ -174,9 +160,9 @@ async function ownedAlone(tx: Tx, editionId: string, listingId: string): Promise
   return edition.proposedByStoreId !== null && (await tx.listing.count({ where: { editionId, NOT: { id: listingId } } })) === 0;
 }
 
-/** Rule 2: the suggestion `fromEditionId`, when the shop may see it and title, author, publisher, year, ISBN and pages are as it has them. */
-async function bySuggestion(tx: Tx, storeId: string, fromEditionId: string, book: BookFields, isbn: string | null): Promise<SuggestedRow | null> {
-  const edition = await lockedEdition(tx, fromEditionId, visibleEditionWhere(storeId));
+/** Rule 2: the suggestion `fromEditionId`, when it exists and title, author, publisher, year, ISBN and pages are as it has them. */
+async function bySuggestion(tx: Tx, fromEditionId: string, book: BookFields, isbn: string | null): Promise<SuggestedRow | null> {
+  const edition = await lockedEdition(tx, fromEditionId);
   if (!edition) return null;
   const unchanged =
     edition.book.title === book.title &&
@@ -189,8 +175,8 @@ async function bySuggestion(tx: Tx, storeId: string, fromEditionId: string, book
 }
 
 /**
- * Rule 3: the oldest approved work of this normalised title and author, or a new one (approved:
- * public with its first copy). The work found is locked `FOR UPDATE`: an edition added to it
+ * Rule 3: the oldest work of this normalised title and author, or a new one (public with its
+ * first copy). The work found is locked `FOR UPDATE`: an edition added to it
  * locks it so too (trigger `BookEdition_search_text`), and two shops adding editions to one work
  * at once must queue, not each hold a share the other's trigger waits on.
  */
@@ -198,7 +184,6 @@ async function workOf(tx: Tx, book: BookFields): Promise<{ id: string; created: 
   const [found] = await tx.$queryRaw<Array<{ id: string }>>`
     SELECT "id" FROM "Book"
     WHERE "searchTitle" = public.binah_normalise(${book.title}) AND "searchAuthor" = public.binah_normalise(${book.author})
-      AND "status" = 'APPROVED'::"ReferenceStatus"
     ORDER BY "createdAt", "id"
     LIMIT 1
     FOR UPDATE`;
@@ -210,7 +195,6 @@ async function workOf(tx: Tx, book: BookFields): Promise<{ id: string; created: 
       author: book.author,
       language: book.language ?? null,
       rayon: book.rayon ?? null,
-      status: 'APPROVED',
     },
     select: { id: true },
   });
@@ -218,9 +202,9 @@ async function workOf(tx: Tx, book: BookFields): Promise<{ id: string; created: 
 }
 
 /**
- * Rule 3 inside the work `bookId`: an approved edition with the same normalised publisher, the
- * same year and pages (an empty field equals an empty one), and no other ISBN; or a new one,
- * approved, recording the creating shop (`proposedByStoreId`, never shown).
+ * Rule 3 inside the work `bookId`: an edition with the same normalised publisher, the same year
+ * and pages (an empty field equals an empty one), and no other ISBN; or a new one, recording the
+ * creating shop (`proposedByStoreId`, never shown).
  */
 async function editionOf(tx: Tx, storeId: string, bookId: string, book: BookFields, isbn: string | null): Promise<string> {
   const publisher = book.publisher ?? null;
@@ -228,7 +212,7 @@ async function editionOf(tx: Tx, storeId: string, bookId: string, book: BookFiel
   const pages = book.pages ?? null;
   const [found] = await tx.$queryRaw<Array<{ id: string }>>`
     SELECT "id" FROM "BookEdition"
-    WHERE "bookId" = ${bookId}::uuid AND "status" = 'APPROVED'::"ReferenceStatus"
+    WHERE "bookId" = ${bookId}::uuid
       AND public.binah_normalise("publisher") IS NOT DISTINCT FROM public.binah_normalise(${publisher}::text)
       AND "publishedYear" IS NOT DISTINCT FROM ${year}::int
       AND "pages" IS NOT DISTINCT FROM ${pages}::int
@@ -238,7 +222,7 @@ async function editionOf(tx: Tx, storeId: string, bookId: string, book: BookFiel
     FOR KEY SHARE`;
   if (found) return found.id;
   const created = await tx.bookEdition.create({
-    data: { bookId, isbn, publisher, publishedYear: year, pages, status: 'APPROVED', proposedByStoreId: storeId },
+    data: { bookId, isbn, publisher, publishedYear: year, pages, proposedByStoreId: storeId },
     select: { id: true },
   });
   return created.id;
@@ -278,15 +262,15 @@ async function setOwnWork(tx: Tx, bookId: string, listingId: string, book: BookF
 /**
  * The edition (and its work) a copy of the shop `storeId` joins for `book`, created when Binah
  * does not know it, inside `tx` (the rules above). `fromEditionId` is only a hint: an unknown
- * one, or one the shop may not see, is ignored. Blanks of a joined work or edition are filled
+ * one is ignored. Blanks of a joined work or edition are filled
  * with the typed values; nothing set is replaced. A new ISBN created at the same instant by
  * another shop fails on the unique index (P2002): the caller runs its transaction again, which
  * then finds it (rule 1).
  */
 export async function resolveBook(tx: Tx, storeId: string, book: BookFields, fromEditionId?: string, leaving?: LeftCopy): Promise<EditionOfWork> {
-  const isbn = readIsbn(book.isbn, 'book.isbn');
+  const isbn = readIsbn(book.isbn);
   const known =
-    (isbn && (await byIsbn(tx, storeId, isbn, book, leaving))) || (fromEditionId && (await bySuggestion(tx, storeId, fromEditionId, book, isbn))) || null;
+    (isbn && (await byIsbn(tx, isbn, book, leaving))) || (fromEditionId && (await bySuggestion(tx, fromEditionId, book, isbn))) || null;
   let bookId: string;
   let editionId: string;
   if (known) {
@@ -298,21 +282,18 @@ export async function resolveBook(tx: Tx, storeId: string, book: BookFields, fro
     editionId = await editionOf(tx, storeId, bookId, book, isbn);
   }
   if (leaving && bookId === leaving.bookId) await setOwnWork(tx, bookId, leaving.listingId, book);
-  // Another shop's reference still pending (04-04 data) is joined as it is: its blanks are its shop's to fill (review 04-07 round 2, P3-D).
-  const othersPending = known?.status === 'PENDING_REVIEW' && !(await ownEdition(tx, storeId, editionId));
-  if (!othersPending) await fillBlanks(tx, bookId, editionId, book, isbn);
+  await fillBlanks(tx, bookId, editionId, book, isbn);
   const edition = await tx.bookEdition.findUniqueOrThrow({
     where: { id: editionId },
-    select: { id: true, bookId: true, status: true, book: { select: { slug: true, title: true, status: true } } },
+    select: { id: true, bookId: true, book: { select: { slug: true, title: true } } },
   });
   return toEditionOfWork(edition);
 }
 
 /**
  * Before a copy may leave the edition `editionId` (an edit of its book, story 04-07): that edition
- * locked `FOR UPDATE`, before the copy, in the order the desk takes them (04-05: the edition, then
- * its copies), so a desk decision on it comes wholly before or after the edit, and the edit's
- * cleanup (`removeIfOrphan`) already holds it.
+ * locked `FOR UPDATE`, before the copy (the edition, then its copies: the one order every write
+ * takes), so the edit's cleanup (`removeIfOrphan`) already holds it when it counts the copies left.
  */
 export async function lockLeftEdition(tx: Tx, editionId: string): Promise<void> {
   await tx.$queryRaw`SELECT 1 FROM "BookEdition" WHERE "id" = ${editionId}::uuid FOR UPDATE`;
@@ -329,7 +310,6 @@ export async function removeIfOrphan(tx: Tx, editionId: string, bookId: string):
   const [edition] = await tx.$queryRaw<Array<{ proposedByStoreId: string | null }>>`
     SELECT "proposedByStoreId" FROM "BookEdition" WHERE "id" = ${editionId}::uuid FOR UPDATE`;
   if (edition?.proposedByStoreId && (await tx.listing.count({ where: { editionId } })) === 0) {
-    await tx.bookEdition.updateMany({ where: { duplicateOfEditionId: editionId }, data: { duplicateOfEditionId: null } });
     await tx.bookEdition.delete({ where: { id: editionId } });
   }
   await tx.$queryRaw`SELECT 1 FROM "Book" WHERE "id" = ${bookId}::uuid FOR UPDATE`;

@@ -8,7 +8,6 @@ import { useTranslations } from "next-intl";
 import { EditionLabel } from "@/components/catalog/edition-label";
 import { conditionTone } from "@/components/catalog/listing-card";
 import { routes } from "@/lib/navigation";
-import { RefusedRowActions } from "./refused-row-actions";
 import { StockStepper } from "./stock-correction";
 
 /**
@@ -22,7 +21,7 @@ const STATE_COLUMN = "hidden desktop:block";
 const PRICE_COLUMN = "hidden min-[1101px]:block";
 
 /** States that ask the seller's attention: written in the accent colour (the board's blue notes). */
-const ATTENTION = new Set<MyListing["state"]>(["REFUSED", "WAITING_REVIEW", "SOLD_OUT"]);
+const ATTENTION = new Set<MyListing["state"]>(["SOLD_OUT"]);
 
 /**
  * The « Stock » cell: the − / + stepper of « Corriger un stock » (story 05-01, `StockStepper`);
@@ -47,15 +46,13 @@ function Spine({ listing }: { listing: MyListing }) {
 
 /**
  * One copy in « Mes livres » (story 04-06): its photo or spine, its title in serif and its note
- * line (where it stands, the desk's reason for a refused reference, its edition), its condition,
- * price and stock, each cell named for a screen reader (review P3-8). The title opens its edit
- * view. A refused reference's copy also says how to go on, with « Supprimer » (D1, 05/12).
+ * line (where it stands, its edition), its condition, price and stock, each cell named for a
+ * screen reader (review P3-8). The title opens its edit view.
  */
 export function BookRow({ listing }: { listing: MyListing }) {
   const t = useTranslations("myBooks");
   const tBook = useTranslations("book");
-  const state = t(`states.${listing.state}`);
-  const note = listing.state === "REFUSED" && listing.refusalReason ? t("refusedBecause", { reason: listing.refusalReason }) : state;
+  const note = t(`states.${listing.state}`);
   return (
     <li data-slot="book-row" data-state={listing.state} className={cn(ROW_GRID, "border-b border-line px-1 py-4")}>
       <Spine listing={listing} />
@@ -74,7 +71,6 @@ export function BookRow({ listing }: { listing: MyListing }) {
           <span className="min-[1101px]:hidden"> · {formatXaf(listing.priceXaf)}</span>
         </span>
         <EditionLabel edition={{ ...listing.edition, isbn: listing.edition.isbn ?? undefined }} className="block truncate text-[12.5px]" />
-        {listing.state === "REFUSED" ? <RefusedRowActions listing={listing} /> : null}
       </span>
       <span data-slot="condition-cell" className={STATE_COLUMN}>
         <span

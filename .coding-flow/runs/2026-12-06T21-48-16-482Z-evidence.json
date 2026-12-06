@@ -1,0 +1,77 @@
+{
+  "generatedAt": "2026-12-06T21:48:14.920Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-04-08-no-book-review",
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "provenance": {
+    "capturedAt": "2026-12-06T21:48:14.921Z",
+    "git": {
+      "commit": "17afb02d2741a7e989c522d9ba86d81a4f52a882",
+      "shortCommit": "17afb02",
+      "branch": "story-04-08-no-book-review",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "ba08a6963f7944e8e901c1e8f33928269e9317cd"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-04-catalogue/story-04-08-no-book-review",
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "de96fb93d16e51362eef0f8f202daa6692d0191f",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "admin",
+      "migration",
+      "database"
+    ],
+    "matchedPaths": [
+      "apps/api/prisma/migrations/20261206110000_no_reference_moderation/migration.sql",
+      "apps/api/prisma/rollbacks/20261206110000_no_reference_moderation.down.sql",
+      "apps/api/prisma/schema.prisma",
+      "apps/api/test/migrations/no-reference-moderation.e2e-spec.ts"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/prisma/migrations/20261206110000_no_reference_moderation/migration.sql, apps/api/prisma/rollbacks/20261206110000_no_reference_moderation.down.sql, apps/api/prisma/schema.prisma, …."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "- Revert the story's merge, then run `psql \"$DATABASE_URL\" -v ON_ERROR_STOP=1 -1 -f apps/api/prisma/rollbacks/20261206110000_no_reference_moderation.down.sql`: the enum, columns, indexes, CHECKs and foreign keys of 04-04/04-05 come back with every row `APPROVED`, the search text is again from approved editions (all of them), and the `_prisma_migrations` row is deleted. Proven by the migration test and on the test database.\n- Lossy: pending states, refusal reasons, reviewers, duplicate hints and the refused rows the migration deleted do not come back (the `AuditEntry` lines still name the decisions). Restore from the `pg_dump` taken before the migration if ever needed (Human to-do).\n- No config or feature flag.",
+  "remainingRisks": []
+}
