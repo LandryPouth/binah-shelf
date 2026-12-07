@@ -17,7 +17,7 @@ in-progress
 
 ## Validation
 
-- [ ] Commands of `plan.md` green, via `heavy`
+- [x] Commands of `plan.md` green, via `heavy`
 - [x] `cdt` at 390 px and 1440 px
 
 ## Human to-do
@@ -44,6 +44,8 @@ in-progress
 - Review fixes: gate through `ownShop` (never-approved shops only refused), `author` only on authored types, book query on `listingId`, the deleted « parti » account cleaned by id, stale or failed « Afficher plus » handled, 403 not retried, no hidden fetch on phones, dead edit-link branch dropped, `heldDelta` deferred to 05-02 in spec.md.
 - Red→green: author mapping broken (name for a deleted account) → e2e « deleted account » red; ownership filter removed → « other shops 404 » red; tie-break of the cursor removed → « twenty lines then the next page » red (3 lines instead of 5); revision bump removed → « a saved correction tops the list » red; « compte supprimé » removed → « reason, note, author… » red. Each restored green.
 - Browser (cdt, seed seller owning shop `feuillets`, own databases `binah_e0503` / `binah_e0503_test`): at 1440 a +3 « Réassort reçu » and a −1 « Abîmé : couverture déchirée » topped « Derniers mouvements » without reload, opening balances below, « Voir tout »; the row title opened the book's dialog with « Modifier ce livre ». At 390 the « Derniers mouvements » link above the table opened a drawer; a title opened the book's drawer (`data-overlay-mode="drawer"`). No console error.
+- Review fixes, browser recheck (cdt, same seed seller and databases; 22 extra dev movements on « Temps de chien » for paging, deleted afterwards): at 1440 « Derniers mouvements » showed 5 lines, the title opened the dialog with 20 lines, « Afficher plus » brought 24 and disappeared, « Modifier ce livre » in the footer. At 390, after a reload no `stock-movements` request was made until the « Derniers mouvements » link was tapped (one request then, drawer); the book's drawer paged 20 → 24. No console error.
+- Verify after the review fixes (`heavy ai-flow verify --story …`): passed, 4 commands (typecheck, test, lint, lint:deps).
 
 ### Rollback Notes
 
