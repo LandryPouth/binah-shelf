@@ -66,6 +66,8 @@ type Correction = {
   errors: StockErrors;
   busy: boolean;
   save: () => Promise<void>;
+  /** Counts the movements this page saw land (saved here, or found moved meanwhile): « Derniers mouvements » reads again on each (story 05-03). */
+  revision: number;
 };
 
 const CorrectionContext = createContext<Correction | null>(null);
@@ -82,6 +84,7 @@ export function StockCorrectionProvider({ children }: { children: ReactNode }) {
   const [note, setNote] = useState("");
   const [errors, setErrors] = useState<StockErrors>({});
   const [busy, setBusy] = useState(false);
+  const [revision, setRevision] = useState(0);
 
   const value = useMemo<Correction>(() => {
     const shown = (listing: Pick<MyListing, "id" | "quantity">) => {
@@ -138,6 +141,7 @@ export function StockCorrectionProvider({ children }: { children: ReactNode }) {
       setNote,
       errors,
       busy,
+      revision,
       save: async () => {
         if (!staged || busy) return;
         setBusy(true);
@@ -147,6 +151,7 @@ export function StockCorrectionProvider({ children }: { children: ReactNode }) {
             const quantity = outcome.correction.quantity;
             setSaved((current) => ({ ...current, [staged.listingId]: { base: base ?? staged.from, quantity } }));
             toast.success(t("saved", { title: staged.title, count: outcome.correction.quantity }));
+            setRevision((current) => current + 1);
             cancel();
             router.refresh();
             return;
@@ -162,6 +167,7 @@ export function StockCorrectionProvider({ children }: { children: ReactNode }) {
           toast.error(t(`errors.${outcome.form ?? "failed"}`));
           // The stock moved meanwhile, or the copy is gone: the row is read again, the staged change dropped.
           if (outcome.form === "changed" || outcome.form === "gone") {
+            setRevision((current) => current + 1);
             forget(staged.listingId);
             cancel();
             router.refresh();
@@ -171,9 +177,17 @@ export function StockCorrectionProvider({ children }: { children: ReactNode }) {
         }
       },
     };
-  }, [staged, base, saved, reason, note, errors, busy, router, t]);
+  }, [staged, base, saved, reason, note, errors, busy, revision, router, t]);
 
   return <CorrectionContext.Provider value={value}>{children}</CorrectionContext.Provider>;
+}
+
+/**
+ * The movements this page saw land, or null outside a `StockCorrectionProvider` (« Mes livres »
+ * without its stock tools): « Derniers mouvements » (story 05-03) reads again when it changes.
+ */
+export function useStockRevision(): number | null {
+  return useContext(CorrectionContext)?.revision ?? null;
 }
 
 /** The pill's two buttons (shadcn `Button`): 44 px targets (ui-rules), the board's `.qty` look. */
@@ -370,9 +384,9 @@ function SaveButton({ correction, staged }: { correction: Correction; staged: St
  * The board's right column (`.aside.side`, wide screens): the panel « Corriger un stock », sticky
  * under the bar. Before any tap it says how to start. The first tap on a row moves the focus to the
  * panel's title (review P3-3), so a keyboard or screen reader goes on with the reasons; further
- * taps are the panel's own − / +. « Derniers mouvements » (story 05-03) goes under it.
+ * taps are the panel's own − / +. « Derniers mouvements » (story 05-03) comes in as `children`, under it.
  */
-export function StockCorrectionAside() {
+export function StockCorrectionAside({ children }: { children?: ReactNode }) {
   const t = useTranslations("stock");
   const correction = useContext(CorrectionContext);
   const wide = useIsWide();
@@ -400,6 +414,7 @@ export function StockCorrectionAside() {
           </Button>
         </>
       ) : null}
+      {children}
     </section>
   );
 }

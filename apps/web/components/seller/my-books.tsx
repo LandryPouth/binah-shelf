@@ -9,6 +9,7 @@ import { type BookFilter, chipsOf, filterHref, keeps } from "@/lib/my-books";
 import { routes } from "@/lib/navigation";
 import { BookRow, BookRowsHead } from "./book-row";
 import { StockCorrectionAside, StockCorrectionOverlay } from "./stock-correction";
+import { LatestMovements, LatestMovementsLink } from "./stock-history";
 
 /** A chip of the board (`.chip`, `.chip.on`): a link here, the filter lives in the URL. */
 const chip = cn(
@@ -22,7 +23,8 @@ const chip = cn(
  * on 05/12): the head with « Ajouter un livre », the chips (the filter is `?filtre=`), the table of
  * the shop's copies, newest first, and the board's `lay2` right column (`data-slot="stock-panel"`):
  * « Corriger un stock » (story 05-01, inside the page's `StockCorrectionProvider`; over the page
- * below the wide layout), then « Derniers mouvements » (05-03); the eyebrow's totals and the shelf
+ * below the wide layout), then « Derniers mouvements » (05-03: in the panel, or a link above the
+ * table where the panel is hidden); the eyebrow's totals and the shelf
  * view above the table (05-05). « Scanner » is Phase 2.
  */
 export function MyBooks({ items, filter }: { items: MyListing[]; filter: BookFilter }) {
@@ -67,6 +69,7 @@ export function MyBooks({ items, filter }: { items: MyListing[]; filter: BookFil
               </Link>
             ))}
           </nav>
+          <LatestMovementsLink />
           <BookRowsHead />
           {shown.length ? (
             <ul aria-label={t("tableLabel")}>
@@ -85,7 +88,9 @@ export function MyBooks({ items, filter }: { items: MyListing[]; filter: BookFil
         </section>
         {/* The board's right column (`.aside.side`): « Corriger un stock » (05-01), then the movements (05-03). */}
         <aside data-slot="stock-panel" className="hidden self-stretch wide:block">
-          <StockCorrectionAside />
+          <StockCorrectionAside>
+            <LatestMovements />
+          </StockCorrectionAside>
         </aside>
       </div>
       <StockCorrectionOverlay />
