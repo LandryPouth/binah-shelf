@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Prisma, type PrismaClient } from '../generated/prisma/client.js';
 import type { StockReservationStatus } from '../generated/prisma/enums.js';
+import { onceMoreIfCrossed } from '../common/errors/crossed-transaction.js';
 import { charLength } from '../common/validation/char-length.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { inApprovedShop } from '../shops/public/index.js';
@@ -101,6 +102,18 @@ async function lockCopies(tx: Prisma.TransactionClient, listingIds: string[]): P
 }
 
 /**
+ * Takes up front, in their order, the locks the search's stock summary (story 05-06) will take
+ * when this transaction's statements change the copies `listingIds`' stock: their shops FOR SHARE,
+ * then their books' keys (`public.binah_lock_book_stock`, migration
+ * 20261207130000_book_stock_summary). `reserve` changes stock in two statements (the overdue holds
+ * expired, then the new holds), each refreshing its own books: without this, two carts, or a cart
+ * and a shop's approval, could take those locks in opposite orders (review P2-2). After `lockCopies`.
+ */
+async function lockSummary(tx: Prisma.TransactionClient, listingIds: string[]): Promise<void> {
+  await tx.$executeRaw(Prisma.sql`SELECT public.binah_lock_book_stock(${listingIds}::uuid[])`);
+}
+
+/**
  * Ends the overdue ACTIVE holds of the copies `listingIds` (`EXPIRED`), gives their count back and
  * writes one `RESERVATION_RELEASE` line each. The caller has locked the copies (`lockCopies`). The
  * status update is conditional: a hold another transaction ended is not ended twice.
@@ -157,10 +170,15 @@ export class StockHolds {
    * Holds every line, or none: one transaction, the copies locked in id order, each line needing a
    * public copy (published, in an approved shop) with `quantity − reservedQuantity` at least what it
    * asks. The same holder and key answer the set first made, never a second one: `ok` while all
-   * its holds are ACTIVE (overdue ones expired first), else `reason: 'ENDED'`.
+   * its holds are ACTIVE (overdue ones expired first), else `reason: 'ENDED'`. The summary's locks
+   * are taken up front (`lockSummary`); run once more if Postgres still broke a deadlock against it.
    */
   reserve(request: ReserveRequest, now: Date = new Date()): Promise<ReserveResult> {
-    const { holderRef, idempotencyKey, lines } = checkedRequest(request);
+    const checked = checkedRequest(request);
+    return onceMoreIfCrossed(() => this.reserveOnce(checked, now));
+  }
+
+  private reserveOnce({ holderRef, idempotencyKey, lines }: ReserveRequest, now: Date): Promise<ReserveResult> {
     const ids = lines.map((line) => line.listingId);
     return this.db.$transaction(async (tx) => {
       // Two calls with one key run one after the other, whatever their lines.
@@ -173,6 +191,7 @@ export class StockHolds {
         // expired first: `ok` only while every hold is still ACTIVE (review P2-2).
         const madeIds = [...new Set(made.map((hold) => hold.listingId))].sort();
         await lockCopies(tx, madeIds);
+        await lockSummary(tx, madeIds);
         await expireOverdueHolds(tx, madeIds, now);
         const reservations = await tx.stockReservation.findMany({ where: { holderRef, idempotencyKey }, select: HOLD_COLUMNS, orderBy: { listingId: 'asc' } });
         if (reservations.every((hold) => hold.status === 'ACTIVE')) return { ok: true as const, reservations, expiresAt: reservations[0]!.expiresAt };
@@ -180,6 +199,7 @@ export class StockHolds {
       }
 
       await lockCopies(tx, ids);
+      await lockSummary(tx, ids);
       await expireOverdueHolds(tx, ids, now);
       const copies = await tx.$queryRaw<{ id: string; available: number; public: boolean }[]>(Prisma.sql`
         SELECT l."id", l."quantity" - l."reservedQuantity" AS "available",
@@ -196,13 +216,20 @@ export class StockHolds {
       if (unavailable.length > 0) return { ok: false as const, unavailable };
 
       const expiresAt = holdExpiry(now, this.minutes);
+      // Every line in ONE statement (story 05-06): the search's stock summary is refreshed by a
+      // statement-level trigger that locks the statement's books in one ordered pass, so two carts
+      // taking the last copies of the same books in opposite orders never wait on each other in a
+      // cycle (one statement per line did: 40P01, book-stock-summary.e2e-spec.ts). The availability
+      // test again, in the update itself: a second guard under the copies' lock.
+      const held = await tx.$queryRaw<{ id: string; quantity: number; storeId: string }[]>(Prisma.sql`
+        UPDATE "Listing" l SET "reservedQuantity" = l."reservedQuantity" + w."quantity"
+        FROM unnest(${ids}::uuid[], ${lines.map((line) => line.quantity)}::int[]) AS w("id", "quantity")
+        WHERE l."id" = w."id" AND l."quantity" - l."reservedQuantity" >= w."quantity"
+        RETURNING l."id", l."quantity", l."storeId"`);
+      const heldCopies = new Map(held.map((copy) => [copy.id, copy]));
       const reservations: Hold[] = [];
       for (const line of lines) {
-        // The availability test again, in the update itself: a second guard under the lock.
-        const [copy] = await tx.$queryRaw<{ quantity: number; storeId: string }[]>(Prisma.sql`
-          UPDATE "Listing" SET "reservedQuantity" = "reservedQuantity" + ${line.quantity}
-          WHERE "id" = ${line.listingId}::uuid AND "quantity" - "reservedQuantity" >= ${line.quantity}
-          RETURNING "quantity", "storeId"`);
+        const copy = heldCopies.get(line.listingId);
         if (!copy) throw new Error(`Copy ${line.listingId} lost its stock under its lock`);
         const hold = await tx.stockReservation.create({
           data: { listingId: line.listingId, storeId: copy.storeId, quantity: line.quantity, holderRef, idempotencyKey, expiresAt, createdAt: now },
@@ -317,7 +344,7 @@ export class StockHolds {
         LIMIT ${SWEEP_BATCH}`);
       if (due.length === 0) break;
       const ids = due.map((row) => row.listingId);
-      ended += await this.db.$transaction(async (tx) => expireOverdueHolds(tx, await lockCopies(tx, ids), now));
+      ended += await onceMoreIfCrossed(() => this.db.$transaction(async (tx) => expireOverdueHolds(tx, await lockCopies(tx, ids), now)));
       if (due.length < SWEEP_BATCH) break;
     }
     return ended;

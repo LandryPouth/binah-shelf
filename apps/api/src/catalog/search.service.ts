@@ -2,6 +2,7 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { ApiError } from '../common/errors/api-error.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { conditionMask, enumBit, enumPosition, keptBooks, keptOffers, pageOffers, pageSummaries, shopsOfOffers, stockGroups } from './book-stock-summary.js';
 import { copyDetails, cte, inStockCopies, shopIdsWhere, topShops } from './in-stock-copies.js';
 import { CITIES, CONDITIONS, RAYONS, type SearchFilters, type SearchSort, STORE_FACET_LIMIT } from './search-filters.js';
 import {
@@ -220,6 +221,9 @@ const COPY_KEYS: SortKeys = { price: 'priceXaf', newest: 'createdAt', id: 'listi
  *   every filter), from which the shops of the whole search are counted (`by_store`);
  * - `books`: the kept books (story 04-10: a book with no copy kept is no row, never a card at
  *   zero). Their shops are counted for the page's books only (`pageCtes`).
+ * A book's own columns (`rank`, `score`, `rayon`, `language`: one value per book) are grouping keys,
+ * not aggregates: no per-copy aggregate state for them (story 05-06: 20 000 rows grouped per book
+ * held 8.9 MB of `min(text)` state, a third of the grouping's time).
  */
 function bookCtes(conditions: Array<[Family, Prisma.Sql]>, withFacets: boolean, sort: SearchSort): Prisma.Sql {
   const all = allBut(conditions);
@@ -230,16 +234,16 @@ function bookCtes(conditions: Array<[Family, Prisma.Sql]>, withFacets: boolean, 
   const perValue = (column: string, values: readonly string[], family: Family, name: string) =>
     Prisma.sql`, bit_or(CASE WHEN ${allBut(conditions, family)} THEN 1 << (array_position(${[...values]}::text[], ${Prisma.raw(`"${column}"`)}::text) - 1) ELSE 0 END) AS ${Prisma.raw(`"${name}"`)}`;
   const bookFacets = withFacets
-    ? Prisma.sql`, min("rayon"::text) AS "rayon", min("language") AS "language",
+    ? Prisma.sql`, "rayon"::text AS "rayon", "language",
                  bool_or(${allBut(conditions, 'rayon')}) AS "forRayon", bool_or(${allBut(conditions, 'language')}) AS "forLanguage",
                  min("priceXaf") FILTER (WHERE ${priced}) AS "priceMin", max("priceXaf") FILTER (WHERE ${priced}) AS "priceMax"
                  ${perValue('condition', CONDITIONS, 'condition', 'conditionBits')}${perValue('city', CITIES, 'city', 'cityBits')}`
     : Prisma.empty;
   const storeFacets = withFacets ? Prisma.sql`, bool_or(${allBut(conditions, 'store')}) AS "forStore", bool_or(${all}) AS "kept"` : Prisma.empty;
   return Prisma.sql`book_rows AS (
-          SELECT "bookId", min("rank") AS "rank", max("score") AS "score", bool_or(${all}) AS "kept",
+          SELECT "bookId", "rank", "score", bool_or(${all}) AS "kept",
                  min("priceXaf") FILTER (WHERE ${all}) AS "minPriceXaf", ${newestAt} AS "newestAt"${bookFacets}
-          FROM copies GROUP BY "bookId"
+          FROM copies GROUP BY "bookId", "rank", "score", "rayon", "language"
         ),
 ${withFacets ? Prisma.sql`book_store AS (
           SELECT "bookId", "storeId"${storeFacets}
@@ -424,17 +428,32 @@ function allBut(conditions: Array<[Family, Prisma.Sql]>, except?: Family): Prism
  * OTHER families' filters, so a value the other filters leave at 0 is still listed. Rayons,
  * conditions, cities and the price range in one pass (`book_counts`); a book in two shops of one
  * city counts once (its city bit). The price range: of the copies passing every filter but the price's.
+ *
+ * `book_rows` is first grouped on the columns the facets read (`facet_groups`: a few dozen groups,
+ * one aggregate per book), and every count is summed over those groups: the 19 filtered counts and
+ * the languages' grouping then read a few dozen rows, not every book each (20 000 books: 13 ms to 6).
+ *
+ * `summary` (story 05-06, `summaryPath`): its own `facet_groups` (same columns, bits at their enum
+ * position: `summaryBit`), `by_store` defined by the path, and its own `price` when given.
  */
-function facetCtes(selectedStore: string | null): Prisma.Sql {
-  // Each fixed value's count of books, from its bit (`bookCtes`) or its column: one pass over book_rows.
+function facetCtes(selectedStore: string | null, summary?: SummaryFacets): Prisma.Sql {
+  const bits = summary ? summaryBit : readerBit;
+  // Each fixed value's count of books, from its bit (`bookCtes`) or its column, summed over facet_groups.
   const counted = (values: readonly string[], key: (value: string, i: number) => Prisma.Sql, prefix: string) =>
-    values.map((value, i) => Prisma.sql`count(*) FILTER (WHERE ${key(value, i)})::int AS ${Prisma.raw(`"${prefix}${i}"`)}`);
-  const bit = (column: string) => (_: string, i: number) => Prisma.sql`${Prisma.raw(`"${column}"`)} & ${1 << i} <> 0`;
+    values.map((value, i) => Prisma.sql`COALESCE(sum("books") FILTER (WHERE ${key(value, i)}), 0)::int AS ${Prisma.raw(`"${prefix}${i}"`)}`);
+  const bit = (column: 'conditionBits' | 'cityBits') => (value: string, i: number) => Prisma.sql`${Prisma.raw(`"${column}"`)} & ${bits(column, value, i)} <> 0`;
   const unfold = (family: string, values: readonly string[], prefix: string) => Prisma.sql`
           SELECT ${family} AS "family", v."value", v."count"
           FROM book_counts t
           CROSS JOIN LATERAL (VALUES ${Prisma.join(values.map((value, i) => Prisma.sql`(${value}::text, ${Prisma.raw(`t."${prefix}${i}"`)})`), ', ')}) v("value", "count")`;
   return Prisma.sql`,
+        facet_groups AS (${
+          summary?.groups ??
+          Prisma.sql`
+          SELECT "rayon", "forRayon", "language", "forLanguage", "conditionBits", "cityBits",
+                 count(*) AS "books", min("priceMin") AS "priceMin", max("priceMax") AS "priceMax"
+          FROM book_rows GROUP BY "rayon", "forRayon", "language", "forLanguage", "conditionBits", "cityBits"`
+        }),
         book_counts AS (
           SELECT ${Prisma.join(
             [
@@ -444,20 +463,29 @@ function facetCtes(selectedStore: string | null): Prisma.Sql {
             ],
             ', ',
           )}, min("priceMin") AS "min", max("priceMax") AS "max"
-          FROM book_rows
+          FROM facet_groups
         ),
         facet_values AS (
           -- A book without rayon or language (story 04-07) is counted under no value.
           ${unfold('rayon', RAYONS, 'r')}
-          UNION ALL SELECT 'language', "language", count(*) FILTER (WHERE "forLanguage")::int FROM book_rows WHERE "language" IS NOT NULL GROUP BY "language"
+          UNION ALL SELECT 'language', "language", COALESCE(sum("books") FILTER (WHERE "forLanguage"), 0)::int FROM facet_groups WHERE "language" IS NOT NULL GROUP BY "language"
           UNION ALL ${unfold('condition', CONDITIONS, 'k')}
         ),
-        by_store AS (SELECT "storeId", count(*) FILTER (WHERE "forStore")::int AS "count", bool_or("kept") AS "kept" FROM book_store GROUP BY "storeId"),
+        ${summary ? Prisma.empty : Prisma.sql`by_store AS (SELECT "storeId", count(*) FILTER (WHERE "forStore")::int AS "count", bool_or("kept") AS "kept" FROM book_store GROUP BY "storeId"),`}
         -- Cities from every shop, so the shop list's cap never changes them (review 06-02, P2-2); a book in two shops of a city once.
         facet_cities AS (SELECT "value" AS "city", "count" FROM (${unfold('city', CITIES, 'c')}) c),
         facet_shops AS (${topShops(cte('by_store'), STORE_FACET_LIMIT, selectedStore)}),
-        facet_price AS (SELECT "min", "max" FROM book_counts)`;
+        facet_price AS (${summary?.price ?? Prisma.sql`SELECT "min", "max" FROM book_counts`})`;
 }
+
+/**
+ * The mask of a value's bit in `book_rows`' `conditionBits` or `cityBits`: its place in `CONDITIONS`
+ * or `CITIES` (`bookCtes`), or, on the stock summary (story 05-06), its place in its enum
+ * (`enumBit` of book-stock-summary.ts, evaluated once per statement, not per book).
+ */
+type BitOf = (column: 'conditionBits' | 'cityBits', value: string, i: number) => Prisma.Sql;
+const readerBit: BitOf = (_column, _value, i) => Prisma.sql`${1 << i}`;
+const summaryBit: BitOf = (column, value) => enumBit(column === 'cityBits' ? 'City' : 'BookCondition', value);
 
 /**
  * The distinct shops of the copies that pass every filter: with the facets, from `by_store`
@@ -467,6 +495,101 @@ function shopsCount(conditions: Array<[Family, Prisma.Sql]>, withFacets: boolean
   return withFacets
     ? Prisma.sql`(SELECT count(*) FILTER (WHERE "kept") FROM by_store)::int`
     : Prisma.sql`(SELECT count(*) FROM (SELECT "storeId" FROM copies WHERE ${allBut(conditions)} GROUP BY "storeId") d)::int`;
+}
+
+/** The parts of a search statement that differ between the per-copy path and the summary's. */
+type Path = { ctes: Prisma.Sql; page: Prisma.Sql; shops: Prisma.Sql; facets?: SummaryFacets };
+
+/**
+ * A summary path's facets (`facetCtes`): `groups`, the CTE `facet_groups` (`rayon` as text,
+ * `forRayon`, `language`, `forLanguage`, `conditionBits`, `cityBits`, `books`, `priceMin`,
+ * `priceMax`), and `price` (`min`, `max`) when not from those groups.
+ */
+type SummaryFacets = { groups: Prisma.Sql; price?: Prisma.Sql };
+
+/**
+ * The search with no words, no price range and no shop (story 05-06), read from the stock summary
+ * (`book-stock-summary.ts`) instead of every copy: the CTEs `books` and `by_store`, then `cover`,
+ * `cover_details`, `page_shops`, and the facets' `facet_groups`, so `facetCtes`, `pageItems`, the
+ * cursor and the counts are shared, and the answer is the same, field for field. Nothing is grouped
+ * per book or per (book, shop) over every row (20 000 books: 66–78 ms to 25–35):
+ * - the rayon and language filters are the book's own (both tables carry them): a book passes them
+ *   or not as a whole;
+ * - no city and no condition: a book's summary row is its answer (`books`), and its facets are its
+ *   bit sets;
+ * - a city or a condition: the kept books and their prices are the (book, shop, condition) rows that
+ *   pass, grouped per book (`kept_offers`, only those rows); each book's facets come from
+ *   `conditionsByCity` (the conditions it has in each city): its conditions in the city chosen, the
+ *   cities where it has a condition chosen;
+ * - the books per shop (`by_store`) count each (book, shop) once, on its lowest kept condition
+ *   (`shopsOfOffers`).
+ */
+function summaryPath(filters: SearchFilters, sort: SearchSort): Path {
+  const { rayon, conditions, language, city } = filters;
+  // On the enums themselves, not their text: one comparison per row instead of a cast each time.
+  const onRayon = rayon === null ? Prisma.sql`TRUE` : Prisma.sql`"rayon" = ${rayon}::"Rayon"`;
+  const onLanguage = language === null ? Prisma.sql`TRUE` : Prisma.sql`"language" = ${language}`;
+  const onBook = Prisma.sql`${onRayon} AND ${onLanguage}`;
+  const onCondition = conditions.length === 0 ? Prisma.sql`TRUE` : Prisma.sql`"condition" = ANY(${conditions}::"BookCondition"[])`;
+  const onCity = city === null ? Prisma.sql`TRUE` : Prisma.sql`"city" = ${city}::"City"`;
+  const keptOffer = Prisma.sql`${onBook} AND ${onCondition} AND ${onCity}`;
+  const newestAt = sort === 'newest' ? Prisma.sql`"newestAt"` : Prisma.sql`NULL::timestamp(3)`;
+  const byStore = Prisma.sql`by_store AS (${shopsOfOffers(keptOffer, conditions.length === 0 ? null : conditions, CONDITIONS)})`;
+  const shops = Prisma.sql`(SELECT count(*) FILTER (WHERE "kept") FROM by_store)::int`;
+  // A facet group's columns, from the grouped summary rows (`stockGroups`): each family counted
+  // with every other family's filter, `has` whether a book has a copy passing the condition and city filters.
+  const groups = (has: Prisma.Sql, conditionBits: Prisma.Sql, cityBits: Prisma.Sql, price: boolean) => Prisma.sql`
+          SELECT "rayon"::text AS "rayon", (${onLanguage} AND ${has}) AS "forRayon", "language", (${onRayon} AND ${has}) AS "forLanguage",
+                 CASE WHEN ${onBook} THEN ${conditionBits} ELSE 0 END AS "conditionBits", CASE WHEN ${onBook} THEN ${cityBits} ELSE 0 END AS "cityBits",
+                 "books", ${price ? Prisma.sql`"minPriceXaf"` : Prisma.sql`NULL::int`} AS "priceMin", ${price ? Prisma.sql`"maxPriceXaf"` : Prisma.sql`NULL::int`} AS "priceMax"
+          FROM (${stockGroups(price ? onBook : Prisma.sql`FALSE`)}) g`;
+  if (city === null && conditions.length === 0) {
+    return {
+      ctes: Prisma.sql`books AS (SELECT "bookId", 0 AS "rank", 0::float8 AS "score", "minPriceXaf", ${newestAt} AS "newestAt" FROM (${keptBooks(onBook)}) s),
+        ${byStore}`,
+      page: Prisma.sql`page_summaries AS MATERIALIZED (${pageSummaries()}),
+        cover AS (SELECT "bookId", "listingId" FROM page_summaries),
+        cover_details AS MATERIALIZED (${copyDetails(cte('cover'))}),
+        page_shops AS (SELECT "bookId", "shopsCount" FROM page_summaries)`,
+      shops,
+      facets: { groups: groups(Prisma.sql`TRUE`, Prisma.sql`"conditionBits"`, Prisma.sql`"cityBits"`, true) },
+    };
+  }
+  // The conditions a book has in the city chosen (or anywhere), and those of them chosen. A city
+  // appended to the enum after the book's last refresh is past the array's end: NULL, no condition.
+  const inCity = city === null ? Prisma.sql`"conditionBits"` : Prisma.sql`COALESCE("conditionsByCity"[${enumPosition('City', city)}], 0)`;
+  const mask = conditions.length === 0 ? null : conditionMask(conditions);
+  const has = mask === null ? Prisma.sql`${inCity} <> 0` : Prisma.sql`(${inCity} & ${mask}) <> 0`;
+  // The cities where the book has a condition chosen: one bit per city, from its element.
+  const cityBits =
+    mask === null
+      ? Prisma.sql`"cityBits"`
+      : Prisma.join(
+          CITIES.map(
+            (value) =>
+              Prisma.sql`CASE WHEN (COALESCE("conditionsByCity"[${enumPosition('City', value)}], 0) & ${mask}) <> 0 THEN ${enumBit('City', value)} ELSE 0 END`,
+          ),
+          ' | ',
+        );
+  return {
+    ctes: Prisma.sql`kept_offers AS (${keptOffers(keptOffer)}),
+        books AS (SELECT "bookId", 0 AS "rank", 0::float8 AS "score", "minPriceXaf", ${newestAt} AS "newestAt" FROM kept_offers),
+        ${byStore}`,
+    page: Prisma.sql`page_offers AS (${pageOffers(keptOffer)}),
+        cover AS (
+          SELECT DISTINCT ON (c."bookId") c."bookId", c."coverListingId" AS "listingId"
+          FROM page_offers c
+          ORDER BY c."bookId", c."minPriceXaf", c."coverCreatedAt", c."coverListingId"
+          LIMIT ${SEARCH_PAGE_SIZE + 1}
+        ),
+        cover_details AS MATERIALIZED (${copyDetails(cte('cover'))}),
+        page_shops AS (SELECT "bookId", count(DISTINCT "storeId")::int AS "shopsCount" FROM page_offers GROUP BY "bookId")`,
+    shops,
+    facets: {
+      groups: groups(has, inCity, Prisma.sql`(${cityBits})`, false),
+      price: Prisma.sql`SELECT min("minPriceXaf") AS "min", max("maxPriceXaf") AS "max" FROM kept_offers`,
+    },
+  };
 }
 
 const FACETS_JSON = Prisma.sql`json_build_object(
@@ -509,6 +632,11 @@ export class SearchService {
   statementTimeoutMs = SEARCH_STATEMENT_TIMEOUT_MS;
   /** The live search's own, shorter limit; overridable by a test. */
   suggestTimeoutMs = SUGGEST_STATEMENT_TIMEOUT_MS;
+  /**
+   * Whether a search with no words, no price and no shop reads the stock summary (story 05-06).
+   * Always, in the app; a test turns it off to compare with the per-copy path.
+   */
+  useStockSummary = true;
 
   constructor(private readonly prisma: PrismaService) {}
 
@@ -535,11 +663,24 @@ export class SearchService {
     const offset = typeof from === 'number' ? (from - 1) * SEARCH_PAGE_SIZE : 0;
     const after = typeof from === 'number' ? Prisma.sql`TRUE` : afterCursor(from);
     const withFacets = typeof from === 'number';
-    const { cte: copies, flags: conditions } = flagged(filterConditions(filters), withFacets);
-    const row = await this.inTimeLimit(query, (found) => this.prisma.$queryRaw<Row[]>(Prisma.sql`
-        ${found},
-        ${copies},
-        ${bookCtes(conditions, withFacets, sort)},
+    // No words, no price range, no shop: the stock summary has the books grouped already (story 05-06).
+    const fromSummary = this.useStockSummary && query === null && filters.priceMin === null && filters.priceMax === null && filters.store === null;
+    const path = (found: Prisma.Sql): Path & { start: Prisma.Sql } => {
+      if (fromSummary) return { start: Prisma.sql`WITH`, ...summaryPath(filters, sort) };
+      const { cte: copies, flags: conditions } = flagged(filterConditions(filters), withFacets);
+      return {
+        start: Prisma.sql`${found},`,
+        ctes: Prisma.sql`${copies},
+        ${bookCtes(conditions, withFacets, sort)}`,
+        page: pageCtes(allBut(conditions), SEARCH_PAGE_SIZE + 1),
+        shops: shopsCount(conditions, withFacets),
+      };
+    };
+    const row = await this.inTimeLimit(query, (found) => {
+      const { start, ctes, page: pageParts, shops, facets } = path(found);
+      return this.prisma.$queryRaw<Row[]>(Prisma.sql`
+        ${start}
+        ${ctes},
         counts AS (SELECT (SELECT count(*) FROM books)::int AS "total"),
         page AS (
           -- One more than a page: whether it exists says if there is a next page.
@@ -548,11 +689,12 @@ export class SearchService {
           ORDER BY ${pageOrder(sort)}
           LIMIT ${SEARCH_PAGE_SIZE + 1} OFFSET ${offset}
         ),
-        ${pageCtes(allBut(conditions), SEARCH_PAGE_SIZE + 1)}${withFacets ? facetCtes(filters.store) : Prisma.empty}
-        SELECT c."total", ${shopsCount(conditions, withFacets)} AS "shops", ${pageItems(sort)} AS "items",
+        ${pageParts}${withFacets ? facetCtes(filters.store, facets) : Prisma.empty}
+        SELECT c."total", ${shops} AS "shops", ${pageItems(sort)} AS "items",
                ${withFacets ? FACETS_JSON : Prisma.sql`NULL::json`} AS "facets"
         FROM counts c
-      `));
+      `);
+    });
     const items = row.items.slice(0, SEARCH_PAGE_SIZE);
     const last = items.at(-1);
     return {

@@ -5,7 +5,7 @@
 - Problem: once a copy is listed, the seller cannot change its quantity (`Listing.quantity` is set only at creation, `seller-listings.dto.ts` « changes wait for epic 05 »). Nothing records why stock moves, and nothing can hold the last copy for a checkout, so two buyers could both get it. *(repo-observed: `apps/api/prisma/schema.prisma` Listing, `apps/api/src/listings/`; user-stated: `docs/roadmap.md` row 05)*
 - Actors: the owner of an approved shop, often on a phone; the future checkout (epic 07), which calls `inventory/public`; readers, who only see availability.
 - Success signal: on « Mes livres » a seller sets « Petit Pays » 1 → 0 with « Vendu en boutique ». The movement shows with its author, reason and resulting 0, and the copy leaves the search. Twenty parallel holds on the last copy: one wins. 15 min later the copy is back. Works at 390 px and 1440 px. *(user-stated: roadmap row 05, rules S1–S4)*
-- Appetite: 5 stories.
+- Appetite: 6 stories (story 05-06 added on 07/12/2026 after the owner's decision of 06/12/2026 in story 04-10: a per-book stock summary brings the no-word searches back under 100 ms).
 - No-gos: no cart or checkout, and no sale triggered by a payment (epics 07/08: the API exists and is tested here). No reader back-in-stock alert (epic 11), no staff accounts, no admin stock correction (epic 10), no scanner (Phase 2), no WhatsApp or email alert. Must not change: epic 06 reader behaviour, beyond « available = on hand − held »; epic 04's creation rules, beyond the 999 ceiling.
 - Assumptions:
   - (feasibility, riskiest) a `Listing.reservedQuantity` counter kept in the same transaction as each hold never lets availability go negative under 20 parallel holds, and the seam's `quantity - reservedQuantity > 0` keeps the 06-02 search p95. Tested by story 05-02.
@@ -13,7 +13,7 @@
 
 ## Backbone
 
-Backbone: see my stock → correct it with a reason (movement) → hold it for a checkout (reserve / expire / sell) → read its history → be warned when low → see the shelf at a glance
+Backbone: see my stock → correct it with a reason (movement) → hold it for a checkout (reserve / expire / sell) → read its history → be warned when low → see the shelf at a glance → be found fast in the search without words
 
 ```text
 s1
@@ -21,13 +21,16 @@ s1
 │   └── s4
 │       └── s5
 └── s3
+
+s6
 ```
 
 - **Story 05-01 starts only after story 04-06 (« Mes livres » at `/seller/books`, in the Vendeur-stock layout) has landed on `develop`.** 04-06 itself waits for 04-05 (PR #52). Epic 05 adds its tools to that page. It does not build a second list.
 - s1 is the walking skeleton: the stepper and panel on 04-06's rows → `inventory` API → conditional update and movement in one transaction → the reader search.
 - s2 (holds) and s3 (history) run in parallel after s1. s2 owns `StockReservation`, `reservedQuantity`, the seam change in `catalog/in-stock-copies.ts` and the « Réservé » column. s3 owns the history routes and the history drawer and side panel (`apps/web/components/seller/stock-history*.tsx`). Shared files: `apps/api/src/inventory/inventory.module.ts` (one provider line each), `fr.json` (keys `stockHolds`, `stockHistory`), the generated OpenAPI files. s3 shows hold lines once s2 has landed: whichever lands second adds the labels it lacks.
+- s6 is its own root: it needs 05-02's `reservedQuantity` and 04-10's one card per book, both on `develop` when planned. It owns the summary tables, their triggers on `Listing` and `Store`, and the summary path of `catalog/search.service.ts`; it changes no other story's files, except possibly `inventory/stock-holds.service.ts` (`reserve` in one statement, only if its deadlock test asks).
 - s4 needs s2's `reservedQuantity` (the « Réservés » chip, « stock bas » on available stock). s5 needs s4's threshold (blue badge).
-- Migrations: s1, s2, s4. Never edit a landed migration folder. Each migration's timestamp comes after 04-05's `20261205100000_refused_isbn`, any 04-06 migration, and the migrations of 04-07 and 04-08 that have landed (planned 05/12/2026; they may run in parallel with this epic: pick the timestamp when the story starts, after every landed one).
+- Migrations: s1, s2, s4, s6. Never edit a landed migration folder. Each migration's timestamp comes after 04-05's `20261205100000_refused_isbn`, any 04-06 migration, and the migrations of 04-07 and 04-08 that have landed (planned 05/12/2026; they may run in parallel with this epic: pick the timestamp when the story starts, after every landed one).
 
 ## Boundaries
 
@@ -46,10 +49,11 @@ approved by: Landry Pouth (05/12/2026)
 3. [story-05-03-movement-history](story-05-03-movement-history/spec.md) — « Derniers mouvements » for the shop and each book's full history: time, change, reason, note, author (« compte supprimé ») and quantity after *(STANDARD)*
 4. [story-05-04-low-stock-alerts](story-05-04-low-stock-alerts/spec.md) — a threshold per book (default 1, 0 = no alert); the chips « Stock bas », « Épuisés », « Réservés » with counts; the row note; « N livres sont presque épuisés » on the storefront *(STANDARD)*
 5. [story-05-05-shelf-view-and-totals](story-05-05-shelf-view-and-totals/story.md) — the spines of the books with their quantity badge, and « N exemplaires · N titres · valeur N F » above « Mes livres » *(QUICK)*
+6. [story-05-06-search-stock-summary](story-05-06-search-stock-summary/spec.md) — a per-book stock summary kept by database triggers in the transaction of every stock, listing and shop write; the search without words reads it instead of grouping every copy, same answers, p95 back under 100 ms on 20 000 books (one budget again) *(STRICT)*
 
 ## Context Strategy
 
-- Default execution mode: `STRICT` for s1 and s2 (a new module, a migration on the table every reader path uses, concurrency on stock). s3 and s4 are `STANDARD`; s5 is `QUICK`.
+- Default execution mode: `STRICT` for s1 and s2 (a new module, a migration on the table every reader path uses, concurrency on stock). s3 and s4 are `STANDARD`; s5 is `QUICK`; s6 is `STRICT` (a migration with triggers on `Listing` and `Store`, the tables every reader path and stock write touch).
 - Scout pre-step: story 05-02 only (every reader of `quantity`: `rg -n "quantity" apps/api/src apps/web --glob '!**/generated/**'`).
 - Patterns in the repo:
   - the catalogue seam and its public-copy rule: `IN_STOCK` in `apps/api/src/catalog/in-stock-copies.ts`, `ShopStockReader` (`catalog/shop-stock.service.ts`), `catalog/book-page.ts` (« Dernier exemplaire », counts; reshaped by story 04-09 on 05/12/2026 into one row per in-stock offer, read it as it is when 05-02 starts). `in-stock-copies.ts` also loses its reference-status condition in story 04-08: whichever lands second merges `develop` first;
@@ -90,6 +94,10 @@ Asked by the coordinator in one round of 8; each answer is the recommended optio
 
 - The owner's decision of 05/12/2026 (epic 04 index, « Decisions (05/12/2026) ») changes nothing in this epic's scope. It only touches the lines updated on that date: 05-02 (the public-copy rule has no reference status after 04-08; the book page lists every offer after 04-09), 05-03 (no admin correction of a book, a shop edits its copy's book in 04-07), and the migration timestamps and seam notes above. No story here refers to the desk for book sheets or to refused sheets beyond those lines.
 
+## Decisions / notes — story 05-06 (07/12/2026)
+
+- The summary tables (`BookStockSummary`, `BookOfferSummary`) are a `catalog` read model written only by the database triggers of 05-06's migration, never by TypeScript (guard `catalog/summary-writes.spec.ts`). No module writes anything new and no dependency is added, so `## Boundaries` is unchanged. Design and rejected options: `story-05-06-search-stock-summary/plan.md` `## Decisions`.
+
 ## Readiness
 
-ready — the 8 questions were answered by the human on 05/12/2026 and the boundaries approved. Outside dependencies, not questions: 04-05 (PR #52) then 04-06 merged on `develop` before 05-01 starts. Story 05-01 is the first to run.
+ready — the 8 questions were answered by the human on 05/12/2026 and the boundaries approved. Outside dependencies, not questions: 04-05 (PR #52) then 04-06 merged on `develop` before 05-01 starts. Story 05-01 is the first to run. Story 05-06 (added 07/12/2026): ready, no open question; 05-02 and 04-10 have landed.

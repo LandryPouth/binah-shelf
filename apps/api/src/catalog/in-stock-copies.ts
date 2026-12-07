@@ -35,6 +35,11 @@ const AVAILABLE = Prisma.sql`(l."quantity" - l."reservedQuantity")`;
  * A public copy in stock (decided by the human on 02/12/2026): published, and rule P3, its
  * available stock above zero (story 05-02: a copy fully held reads « Épuisé », as one at 0). Every
  * fragment below also keeps only approved shops. Read from `l` (Listing).
+ *
+ * Its SQL twin (story 05-06): `public.binah_refresh_book_stock` (migration
+ * 20261207130000_book_stock_summary) keeps the search's stock summary with this same rule and
+ * `approvedShop()`, for the no-word searches (`book-stock-summary.ts`). A change here changes that
+ * function in a new migration; the equivalence test of search.e2e-spec.ts fails otherwise.
  */
 const IN_STOCK = Prisma.sql`${PUBLISHED} AND ${AVAILABLE} > 0`;
 

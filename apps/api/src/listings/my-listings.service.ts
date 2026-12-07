@@ -1,7 +1,7 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { editionOfWork, lockLeftEdition, othersPriceRange, referenceDecided, removeIfOrphan, resolveBook, type PriceRange } from '../catalog/public/index.js';
 import { ApiError } from '../common/errors/api-error.js';
-import { crossedAnotherTransaction } from '../common/errors/crossed-transaction.js';
+import { onceMoreIfCrossed } from '../common/errors/crossed-transaction.js';
 import { ImageHost } from '../common/images/image-host.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { BookCondition } from '../generated/prisma/enums.js';
@@ -238,7 +238,8 @@ export class MyListingsService {
    * `references`: run on the copy's edition, read unlocked, before the copy is locked, to lock
    * its edition first (an edit of its book, story 04-07: the edition, then its copies, the one
    * order every write takes); the copy moved meanwhile (another edit of it) is 409
-   * `REFERENCE_DECIDED`, and so is a deadlock or serialization failure, never a 500.
+   * `REFERENCE_DECIDED`. A deadlock or serialization failure runs the write once more (it sees
+   * what the other wrote); crossing again, 409 `REFERENCE_DECIDED`, never a 500.
    */
   private async write(
     user: SessionUser,
@@ -261,8 +262,10 @@ export class MyListingsService {
     change: (tx: Tx, storeId: string, current: LockedCopy) => Promise<string[]>,
     references?: (tx: Tx, storeId: string, editionId: string) => Promise<void>,
   ): Promise<{ listing: MyListingDto; discarded: string[] }> {
-    try {
-      return await this.prisma.$transaction(async (tx) => {
+    // A write that crossed another (an edit of the same copy, or, story 05-06, a stock write
+    // locking the same books) runs once more and sees it; crossing again, REFERENCE_DECIDED.
+    return onceMoreIfCrossed(() =>
+      this.prisma.$transaction(async (tx) => {
         const shop = await ownApprovedShop(tx, user.id);
         let editionId: string | null = null;
         if (references) {
@@ -275,11 +278,9 @@ export class MyListingsService {
         if (editionId !== null && current.editionId !== editionId) throw referenceDecided();
         const discarded = await change(tx, shop.id, current);
         return { listing: await this.read(tx, shop.id, id), discarded };
-      });
-    } catch (error) {
-      if (crossedAnotherTransaction(error)) throw referenceDecided();
-      throw error;
-    }
+      }),
+      referenceDecided,
+    );
   }
 
   /** The copy `id` of the shop `storeId`, locked `FOR UPDATE`, with its photos; else 404. */

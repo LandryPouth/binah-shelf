@@ -58,6 +58,7 @@ the proof-derived state comes from `ai-flow status`.
 - 05-03 · L'historique des mouvements · done
 - 05-04 · Stock bas et épuisés : seuils, filtres, alertes · done
 - 05-05 · L'étagère vue de profil et le résumé · planned
+- 05-06 · Résumé de stock par livre pour la recherche sans mots · planned
 
 ### Epic 06 — Découverte (`epics/epic-06-discovery/`)
 
