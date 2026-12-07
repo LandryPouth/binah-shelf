@@ -284,7 +284,7 @@ function SameRayon({ book, rayonHref }: { book: BookPageData; rayonHref: string 
   return (
     <section aria-labelledby="meme-rayon" className="pt-16 desktop:pt-24">
       <SectionHead id="meme-rayon" eyebrow={tFilters(`rayonNames.${book.rayon}`)} title={t("title")} more={{ href: rayonHref, label: t("more") }} />
-      <Rail aria-label={t("rail")} className="-mx-[18px] scroll-px-[18px] px-[18px] desktop:mx-0 desktop:scroll-px-0 desktop:px-0">
+      <Rail aria-label={t("rail")} className="-mx-[18px] desktop:mx-0" viewportClassName="scroll-px-[18px] px-[18px] desktop:scroll-px-0 desktop:px-0">
         {book.sameRayon.map((item) => (
           <RailItem key={item.slug} className="w-[150px] desktop:w-[196px]">
             <BookCard book={item} layout="tile" />

@@ -3,7 +3,7 @@
 import type { BookOffer } from "@binah/openapi-client";
 import { formatXaf } from "@binah/shared";
 import { BookCover } from "@binah/ui/components/book-cover";
-import { buttonVariants } from "@binah/ui/components/button";
+import { Button, buttonVariants } from "@binah/ui/components/button";
 import { Overlay } from "@binah/ui/components/overlay";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
@@ -92,7 +92,8 @@ export function OfferRow({ offer, title, author, where, shopHref, edition, heart
         marked && "-mx-[18px] border-l-[3px] border-l-accent bg-accent-soft pr-[18px] pl-[15px] desktop:mx-0 desktop:pr-3 desktop:pl-4",
       )}
     >
-      <button
+      <Button
+        variant="bare"
         type="button"
         onClick={() => setOpen({ photo: 0 })}
         aria-label={main ? t("offers.seePhotos", { shop, ...priced }) : t("offers.copyOf", { shop, ...priced })}
@@ -101,7 +102,7 @@ export function OfferRow({ offer, title, author, where, shopHref, edition, heart
         <span className="flex aspect-[3/4] items-center justify-center overflow-hidden rounded-tile bg-mist">
           <BookCover title={title} author={author} photo={main ? { src: main, alt } : undefined} className={main ? "w-full" : "w-[70%]"} />
         </span>
-      </button>
+      </Button>
 
       <div className="min-w-0">
         {marked ? (
@@ -119,13 +120,14 @@ export function OfferRow({ offer, title, author, where, shopHref, edition, heart
         {edition ? <span className="block">{edition}</span> : null}
         <p className="mt-2 flex flex-wrap items-center gap-2.5">
           <ConditionTag condition={offer.condition} />
-          <button
+          <Button
+            variant="bare"
             type="button"
             onClick={() => setMeaning(true)}
             className={cn("hidden cursor-pointer text-[13px] font-medium text-accent-strong underline decoration-accent-strong/35 underline-offset-3 hover:decoration-current desktop:inline", focusRing)}
           >
             {t("conditionMeaning", { condition })}
-          </button>
+          </Button>
         </p>
         {offer.description ? (
           <>
@@ -142,22 +144,24 @@ export function OfferRow({ offer, title, author, where, shopHref, edition, heart
             {clamped || expanded ? (
               <>
                 {/* The phone opens the copy's drawer, where the whole text is; the computer opens it in place. */}
-                <button
+                <Button
+                  variant="bare"
                   type="button"
                   onClick={() => setOpen({ photo: 0 })}
                   className={cn("mt-0.5 inline-flex min-h-11 cursor-pointer items-center text-[13px] font-medium text-accent-strong desktop:hidden", focusRing)}
                 >
                   {t("offers.readMore")}
                   <span className="sr-only"> {t("offers.copyOf", { shop, ...priced })}</span>
-                </button>
-                <button
+                </Button>
+                <Button
+                  variant="bare"
                   type="button"
                   aria-expanded={expanded}
                   onClick={() => setExpanded(!expanded)}
                   className={cn("mt-1 hidden cursor-pointer text-[13px] font-medium text-accent-strong underline decoration-accent-strong/35 underline-offset-3 desktop:inline", focusRing)}
                 >
                   {expanded ? t("offers.readLess") : t("offers.readMore")}
-                </button>
+                </Button>
               </>
             ) : null}
           </>
@@ -165,7 +169,8 @@ export function OfferRow({ offer, title, author, where, shopHref, edition, heart
         {offer.photos.length > 1 ? (
           <div className="mt-3 hidden items-center gap-1.5 desktop:flex">
             {offer.photos.map((photo, index) => (
-              <button
+              <Button
+                variant="bare"
                 key={`${index}-${photo}`}
                 type="button"
                 onClick={() => setOpen({ photo: index })}
@@ -175,12 +180,13 @@ export function OfferRow({ offer, title, author, where, shopHref, edition, heart
                 {/* Cloudinary already delivers it optimised (f_auto,q_auto), as BookCover's photo. */}
                 {/* oxlint-disable-next-line nextjs/no-img-element */}
                 <img src={photo} alt="" loading="lazy" referrerPolicy="no-referrer" className="aspect-[3/4] w-full bg-mist object-cover" />
-              </button>
+              </Button>
             ))}
             <span className="ml-1 text-[12.5px] text-muted">{t("offers.photos", { count: offer.photos.length })}</span>
           </div>
         ) : null}
-        <button
+        <Button
+          variant="bare"
           type="button"
           onClick={() => setOpen({ photo: 0 })}
           className={cn("-mb-3 inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-[13.5px] font-medium text-accent-strong desktop:hidden", focusRing)}
@@ -188,7 +194,7 @@ export function OfferRow({ offer, title, author, where, shopHref, edition, heart
           {t("offers.copy")}
           <span className="sr-only"> {t("offers.copyOf", { shop, ...priced })}</span>
           <span className="font-normal text-muted">· {offer.photos.length ? t("offers.photos", { count: offer.photos.length }) : t("offers.noPhoto")}</span>
-        </button>
+        </Button>
       </div>
 
       <div className="flex flex-col items-end gap-0.5 text-right desktop:gap-1.5">
@@ -258,9 +264,9 @@ export function OfferRow({ offer, title, author, where, shopHref, edition, heart
         title={t("conditionMeaning", { condition })}
         closeLabel={t("sheets.close")}
         footer={
-          <button type="button" onClick={() => setMeaning(false)} className={buttonVariants({ variant: "ink", className: ACTION })}>
+          <Button type="button" variant="ink" onClick={() => setMeaning(false)} className={ACTION}>
             {t("sheets.understood")}
-          </button>
+          </Button>
         }
       >
         <p className="text-[15px] text-ink-2">{t(`conditionText.${offer.condition}`)}</p>

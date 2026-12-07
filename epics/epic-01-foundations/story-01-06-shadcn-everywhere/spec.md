@@ -30,12 +30,12 @@ l'app doivent être de shadcn, pas natifs » — Trello card gdbXX959.
 
 ## Acceptance Criteria
 
-- [ ] Given `apps/web` and `packages/ui/src` outside the shadcn primitives, when `node scripts/check-native-elements.mjs` runs, then it reports 0 native elements (110 on `c9114b1`).
-- [ ] Given a file with a deliberate native `<button>` in `apps/web`, when `pnpm run lint` runs, then it fails naming the file, line and the shadcn replacement; once removed, lint is green.
-- [ ] Given the check's test, when `node --test scripts/check-native-elements.test.mjs` runs, then it proves each rule (native control, `title=`, picker, dialog box, overflow scroll) fails and the primitives, structural elements and a locally declared `confirm()` pass.
-- [ ] Given the phone code step, when the reader types or pastes a 6-digit code, then the same code is submitted, with `InputOTP` and the same accessible name.
-- [ ] Given the existing web and ui test suites, when `pnpm run test` runs, then every test passes unchanged in what it asserts (role and name queries still find their element).
-- [ ] Given the home, a book page, the search filters and the seller book form at 1440 px and 390 px, when they render, then they match the mockup and tokens as before (checked in Chrome), with no horizontal scrollbar added.
+- [x] Given `apps/web` and `packages/ui/src` outside the shadcn primitives, when `node scripts/check-native-elements.mjs` runs, then it reports 0 native elements (110 on `c9114b1`).
+- [x] Given a file with a deliberate native `<button>` in `apps/web`, when `pnpm run lint` runs, then it fails naming the file, line and the shadcn replacement; once removed, lint is green.
+- [x] Given the check's test, when `node --test scripts/check-native-elements.test.mjs` runs, then it proves each rule (native control, `title=`, picker, dialog box, overflow scroll) fails and the primitives, structural elements and a locally declared `confirm()` pass.
+- [x] Given the phone code step, when the reader types or pastes a 6-digit code, then the same code is submitted, with `InputOTP` and the same accessible name.
+- [x] Given the existing web and ui test suites, when `pnpm run test` runs, then every test passes unchanged in what it asserts (role and name queries still find their element).
+- [x] Given the home, a book page, the search filters and the seller book form at 1440 px and 390 px, when they render, then they match the mockup and tokens as before (checked in Chrome), with no horizontal scrollbar added.
 
 ## Edge Cases
 

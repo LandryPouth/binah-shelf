@@ -2,7 +2,7 @@ import { XIcon } from "lucide-react";
 import type { ReactNode, Ref } from "react";
 import { cn } from "../lib/utils.ts";
 import type { LinkComponent } from "../lib/link.ts";
-import { buttonVariants } from "./button.tsx";
+import { Button, buttonVariants } from "./button.tsx";
 import { OfflineIcon } from "./nav-icons.tsx";
 
 /**
@@ -18,11 +18,9 @@ export type StateAction = { label: string; variant?: "ink" | "accent" | "line" }
 
 /** The state actions are the shared buttons (01-03), at the boards' 48 / 46 px height. */
 const ACTION_VARIANT = { ink: "ink", accent: "default", line: "outline" } as const;
+const ACTION_CLASS = "h-12 gap-2 px-[22px] text-[14.5px] no-underline desktop:h-[46px]";
 const actionClass = (variant: StateAction["variant"] = "line") =>
-  buttonVariants({
-    variant: ACTION_VARIANT[variant],
-    className: "h-12 gap-2 px-[22px] text-[14.5px] no-underline desktop:h-[46px]",
-  });
+  buttonVariants({ variant: ACTION_VARIANT[variant], className: ACTION_CLASS });
 
 function Actions({ actions, linkAs: A = "a" }: { actions?: StateAction[]; linkAs?: LinkComponent }) {
   if (!actions?.length) return null;
@@ -34,9 +32,9 @@ function Actions({ actions, linkAs: A = "a" }: { actions?: StateAction[]; linkAs
             {action.label}
           </A>
         ) : (
-          <button key={action.label} type="button" onClick={action.onClick} className={actionClass(action.variant)}>
+          <Button key={action.label} type="button" variant={ACTION_VARIANT[action.variant ?? "line"]} onClick={action.onClick} className={ACTION_CLASS}>
             {action.label}
-          </button>
+          </Button>
         ),
       )}
     </div>
@@ -199,9 +197,9 @@ export function ErrorState({ label, title, description, retry, reference, level,
   return (
     <Frame level={level} label={label} title={title} description={description} role="alert" className={className}>
       <div className="mt-[22px] flex flex-wrap items-center gap-2.5">
-        <button type="button" onClick={retry.onClick} className={actionClass("ink")}>
+        <Button type="button" variant="ink" onClick={retry.onClick} className={ACTION_CLASS}>
           {retry.label}
-        </button>
+        </Button>
         {reference ? <span className="font-mono text-xs text-muted">{reference}</span> : null}
       </div>
     </Frame>
@@ -239,7 +237,8 @@ export function NoticePill({ label, icon, message, action, dismiss, className }:
       {icon}
       <span className="min-w-0 flex-1 text-sm">{message}</span>
       {action ? (
-        <button
+        <Button
+          variant="bare"
           type="button"
           onClick={action.onClick}
           disabled={action.busy}
@@ -247,10 +246,11 @@ export function NoticePill({ label, icon, message, action, dismiss, className }:
           className="inline-flex h-11 shrink-0 cursor-pointer items-center rounded-full bg-paper px-4 text-[13.5px] font-medium text-ink focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:opacity-70 desktop:h-[38px]"
         >
           {action.label}
-        </button>
+        </Button>
       ) : null}
       {dismiss ? (
-        <button
+        <Button
+          variant="bare"
           ref={dismiss.ref}
           type="button"
           onClick={dismiss.onClick}
@@ -258,7 +258,7 @@ export function NoticePill({ label, icon, message, action, dismiss, className }:
           className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-surface/80 hover:text-surface focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none desktop:size-[38px]"
         >
           <XIcon aria-hidden className="size-4" />
-        </button>
+        </Button>
       ) : null}
     </div>
   );

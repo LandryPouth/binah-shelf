@@ -2,6 +2,8 @@
 
 import { SHOP_RULES, STORE_CHANGE_RULES, type ShopActivityType, type ShopSpeciality, type StoreChangeField } from "@binah/shared";
 import { Button } from "@binah/ui/components/button";
+import { FieldSet, FieldLegend } from "@binah/ui/components/field";
+import { Label } from "@binah/ui/components/label";
 import { Overlay } from "@binah/ui/components/overlay";
 import { Textarea } from "@binah/ui/components/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@binah/ui/components/toggle-group";
@@ -139,10 +141,10 @@ export function BlockEditor({
       </Overlay>
     );
   return (
-    <fieldset aria-label={heading} className="glass-panel mt-3 flex max-w-[620px] min-w-0 flex-col gap-5 rounded-tile p-5 text-left">
+    <FieldSet aria-label={heading} className="glass-panel mt-3 flex max-w-[620px] min-w-0 flex-col gap-5 rounded-tile p-5 text-left">
       {fields}
       <div className="flex flex-wrap justify-end gap-2.5">{actions}</div>
-    </fieldset>
+    </FieldSet>
   );
 }
 
@@ -215,9 +217,9 @@ function Fields({
     case "about":
       return (
         <div>
-          <label htmlFor={`${id}-about`} className="text-[13px] text-ink-2">
+          <Label htmlFor={`${id}-about`} className="block text-[13px] leading-normal font-normal text-ink-2">
             {t("fields.about")}
-          </label>
+          </Label>
           <Textarea
             id={`${id}-about`}
             value={draft.about}
@@ -237,10 +239,10 @@ function Fields({
       );
     case "specialities":
       return (
-        <fieldset>
-          <legend id={`${id}-specialities`} className="mb-2 text-[13px] text-ink-2">
+        <FieldSet className="block">
+          <FieldLegend variant="label" id={`${id}-specialities`} className="mb-2 font-normal text-ink-2 data-[variant=label]:text-[13px]">
             {t("fields.specialities")}
-          </legend>
+          </FieldLegend>
           <ToggleGroup
             type="multiple"
             value={draft.specialities}
@@ -256,15 +258,15 @@ function Fields({
             ))}
           </ToggleGroup>
           {error("specialities")}
-        </fieldset>
+        </FieldSet>
       );
     case "place":
       return (
         <>
-          <fieldset>
-            <legend id={`${id}-city`} className="mb-2 text-[13px] text-ink-2">
+          <FieldSet className="block">
+            <FieldLegend variant="label" id={`${id}-city`} className="mb-2 font-normal text-ink-2 data-[variant=label]:text-[13px]">
               {t("fields.city")}
-            </legend>
+            </FieldLegend>
             <ToggleGroup
               type="single"
               value={draft.city}
@@ -280,12 +282,12 @@ function Fields({
               ))}
             </ToggleGroup>
             {error("city")}
-          </fieldset>
+          </FieldSet>
           {text("district", SHOP_RULES.districtMax)}
-          <fieldset>
-            <legend id={`${id}-activity`} className="mb-2 text-[13px] text-ink-2">
+          <FieldSet className="block">
+            <FieldLegend variant="label" id={`${id}-activity`} className="mb-2 font-normal text-ink-2 data-[variant=label]:text-[13px]">
               {t("fields.activityType")}
-            </legend>
+            </FieldLegend>
             <ToggleGroup
               type="single"
               value={draft.activityType ?? ""}
@@ -301,7 +303,7 @@ function Fields({
               ))}
             </ToggleGroup>
             {error("activityType")}
-          </fieldset>
+          </FieldSet>
         </>
       );
   }

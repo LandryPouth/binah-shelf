@@ -2,6 +2,8 @@
 
 import type { BookCondition } from "@binah/openapi-client";
 import { LISTING_RULES, charLength, tidyListingText } from "@binah/shared";
+import { Button } from "@binah/ui/components/button";
+import { FieldSet, FieldLegend } from "@binah/ui/components/field";
 import { Label } from "@binah/ui/components/label";
 import { Textarea } from "@binah/ui/components/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@binah/ui/components/toggle-group";
@@ -88,17 +90,18 @@ export function CopyFields({
         </TextField>
         {quantityLocked ? (
           <div className="min-w-0">
-            <p className="mb-2 text-[13px] text-ink-2">{tEditor("quantity")}</p>
+            <p className="mb-2 font-normal text-ink-2 data-[variant=label]:text-[13px]">{tEditor("quantity")}</p>
             <p data-slot="quantity" className="flex h-12 items-center font-mono text-[15px] text-ink">
               {values.quantity}
             </p>
             <p className="mt-1.5 text-[12.5px] text-muted">{tEditor("quantityLater")}</p>
           </div>
         ) : (
-          <fieldset className="min-w-0">
-            <legend className="mb-2 text-[13px] text-ink-2">{t("quantity")}</legend>
+          <FieldSet className="block min-w-0">
+            <FieldLegend variant="label" className="mb-2 font-normal text-ink-2 data-[variant=label]:text-[13px]">{t("quantity")}</FieldLegend>
             <span className="inline-flex h-12 items-center rounded-full ring-1 ring-line-strong ring-inset">
-              <button
+              <Button
+                variant="bare"
                 type="button"
                 className={stepClass}
                 aria-label={t("less")}
@@ -106,11 +109,12 @@ export function CopyFields({
                 onClick={() => onChange({ quantity: clampQuantity(values.quantity - 1) })}
               >
                 −
-              </button>
+              </Button>
               <output aria-live="polite" className="min-w-8 text-center font-mono text-[15px] text-ink">
                 {values.quantity}
               </output>
-              <button
+              <Button
+                variant="bare"
                 type="button"
                 className={stepClass}
                 aria-label={t("more")}
@@ -118,16 +122,16 @@ export function CopyFields({
                 onClick={() => onChange({ quantity: clampQuantity(values.quantity + 1) })}
               >
                 +
-              </button>
+              </Button>
             </span>
-          </fieldset>
+          </FieldSet>
         )}
       </div>
 
-      <fieldset aria-describedby={errors.condition ? errorId("condition") : undefined} className="min-w-0">
-        <legend id={`${id}-condition-legend`} className="mb-2 text-[13px] text-ink-2">
+      <FieldSet aria-describedby={errors.condition ? errorId("condition") : undefined} className="block min-w-0">
+        <FieldLegend variant="label" id={`${id}-condition-legend`} className="mb-2 font-normal text-ink-2 data-[variant=label]:text-[13px]">
           {t("condition")}
-        </legend>
+        </FieldLegend>
         <ToggleGroup
           type="single"
           value={values.condition ?? ""}
@@ -145,10 +149,10 @@ export function CopyFields({
           ))}
         </ToggleGroup>
         {errorLine("condition")}
-      </fieldset>
+      </FieldSet>
 
       <div>
-        <Label htmlFor={`${id}-description`} className="mb-2 text-[13px] text-ink-2">
+        <Label htmlFor={`${id}-description`} className="mb-2 font-normal text-ink-2 data-[variant=label]:text-[13px]">
           {t("description")}
         </Label>
         <Textarea

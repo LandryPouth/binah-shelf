@@ -173,7 +173,8 @@ export function BookFields({
           className="absolute inset-x-0 top-[calc(100%+6px)] z-20 flex flex-col gap-0.5 rounded-dialog p-1.5 glass-panel"
         >
           {(listOpen ? items! : []).map((edition, index) => (
-            <button
+            <Button
+              variant="bare"
               type="button"
               key={edition.id}
               id={optionId(index)}
@@ -194,7 +195,7 @@ export function BookFields({
                 <span className="block truncate text-[12.5px] text-muted">{edition.author}</span>
                 {editionLine(edition) ? <span className="block truncate text-[12.5px] text-muted">{editionLine(edition)}</span> : null}
               </span>
-            </button>
+            </Button>
           ))}
         </div>
       </div>
@@ -219,7 +220,8 @@ export function BookFields({
       </div>
 
       <div className="mt-4.5 border-t border-line">
-        <button
+        <Button
+          variant="bare"
           type="button"
           aria-expanded={showMore}
           aria-controls={`${id}-details`}
@@ -228,7 +230,7 @@ export function BookFields({
         >
           {t("more")}
           <span className="text-[12.5px] font-normal text-muted">{t("moreHint")}</span>
-        </button>
+        </Button>
         <div id={`${id}-details`} hidden={!showMore}>
           <div className="mt-1.5 grid grid-cols-1 gap-x-3.5 gap-y-4 wide:grid-cols-3">
             <TextField

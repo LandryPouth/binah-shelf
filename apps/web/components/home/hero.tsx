@@ -1,3 +1,4 @@
+import { ScrollArea } from "@binah/ui/components/scroll-area";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import { useTranslations } from "next-intl";
@@ -55,24 +56,23 @@ export function Hero({ shelf }: { shelf: ReactNode }) {
           </search>
           {/* On a phone the chips are one row that scrolls sideways, so the shelf's books fit above
               the dock on the first screen (human's request of 30/11/2026); wrapped on desktop. */}
-          <nav
-            aria-label={t("chipsLabel")}
-            className="-mx-[18px] mt-2 flex gap-2 overflow-x-auto px-[18px] py-1 [scrollbar-width:none] desktop:mx-0 desktop:mt-3 desktop:flex-wrap desktop:overflow-visible desktop:px-0 desktop:py-1 [&::-webkit-scrollbar]:hidden"
-          >
-            {CHIPS.map((chip) => (
-              <SearchLink
-                key={chip}
-                query={t(`chips.${chip}.query`)}
-                className={cn(
-                  "inline-flex min-h-11 shrink-0 items-center rounded-full bg-surface px-3.5 text-[13.5px] text-ink-2 no-underline shadow-line hover:text-ink desktop:min-h-9",
-                  chip === "english" && "hidden desktop:inline-flex",
-                  focusRing,
-                )}
-              >
-                {t(`chips.${chip}.label`)}
-              </SearchLink>
-            ))}
-          </nav>
+          <ScrollArea orientation="horizontal" className="-mx-[18px] mt-2 desktop:mx-0 desktop:mt-3" viewportClassName="px-[18px] py-1 desktop:px-0">
+            <nav aria-label={t("chipsLabel")} className="flex gap-2 desktop:flex-wrap">
+              {CHIPS.map((chip) => (
+                <SearchLink
+                  key={chip}
+                  query={t(`chips.${chip}.query`)}
+                  className={cn(
+                    "inline-flex min-h-11 shrink-0 items-center rounded-full bg-surface px-3.5 text-[13.5px] text-ink-2 no-underline shadow-line hover:text-ink desktop:min-h-9",
+                    chip === "english" && "hidden desktop:inline-flex",
+                    focusRing,
+                  )}
+                >
+                  {t(`chips.${chip}.label`)}
+                </SearchLink>
+              ))}
+            </nav>
+          </ScrollArea>
         </div>
       </div>
       {shelf}

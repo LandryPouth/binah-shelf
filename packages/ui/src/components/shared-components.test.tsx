@@ -27,7 +27,8 @@ describe("Rail", () => {
       </Rail>,
     );
     const rail = screen.getByRole("list", { name: "Nouveautés" });
-    expect(rail.className).toContain("overflow-x-auto");
+    // A sideways ScrollArea (story 01-06): its viewport scrolls on x.
+    expect(rail.closest<HTMLElement>("[data-slot=scroll-area-viewport]")?.style.overflowX).toBe("scroll");
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
   });
 });

@@ -410,9 +410,9 @@ export function OnboardingFlow({
                   <h2 id={`${id}-summary`} className="font-serif text-[28px] leading-none font-normal text-ink">
                     {t("verification.summary")}
                   </h2>
-                  <button type="button" onClick={() => go(2)} className="min-h-11 cursor-pointer text-[14px] font-medium text-accent-strong underline-offset-2 hover:underline">
+                  <Button variant="bare" type="button" onClick={() => go(2)} className="min-h-11 cursor-pointer text-[14px] font-medium text-accent-strong underline-offset-2 hover:underline">
                     {t("verification.edit")}
-                  </button>
+                  </Button>
                 </div>
                 <dl className="mt-2 text-[14.5px]">
                   {[

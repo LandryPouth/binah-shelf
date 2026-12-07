@@ -3,6 +3,8 @@
 import { createApiClient, type CopyResults, type SearchItem } from "@binah/openapi-client";
 import { searchQueryText } from "@binah/shared";
 import { Button } from "@binah/ui/components/button";
+import { InputGroupInput } from "@binah/ui/components/input-group";
+import { Label } from "@binah/ui/components/label";
 import { EmptyState } from "@binah/ui/components/states";
 import { cn } from "@binah/ui/lib/utils";
 import { Search } from "lucide-react";
@@ -135,17 +137,17 @@ export function StoreShelf({ slug, name, initial }: { slug: string; name: string
             className="glass flex h-[46px] items-center gap-2.5 rounded-full bg-surface px-4"
           >
             <Search aria-hidden="true" size={17} strokeWidth={1.8} className="shrink-0 text-ink" />
-            <label htmlFor="store-search" className="sr-only">
+            <Label htmlFor="store-search" className="sr-only">
               {t("searchLabel")}
-            </label>
-            <input
+            </Label>
+            <InputGroupInput
               id="store-search"
               type="search"
               value={typed}
               maxLength={100}
               onChange={(event) => setTyped(event.target.value)}
               placeholder={t("searchPlaceholder", { name })}
-              className="min-w-0 flex-1 appearance-none bg-transparent text-[14.5px] text-ink outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none"
+              className="h-auto min-w-0 appearance-none p-0 text-[14.5px] text-ink placeholder:text-muted md:text-[14.5px] [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none"
             />
           </form>
         </search>

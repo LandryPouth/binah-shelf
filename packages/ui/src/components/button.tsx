@@ -19,6 +19,9 @@ const buttonVariants = cva(
         destructive:
           "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
         link: "text-primary underline-offset-4 hover:underline",
+        // A bespoke control of the mockup (chip, text link, photo trigger, row): the Button's
+        // element and slot, drawn only by its className (story 01-06).
+        bare: "",
       },
       size: {
         default:
@@ -57,8 +60,8 @@ function Button({
     <Comp
       data-slot="button"
       data-variant={variant}
-      data-size={size}
-      className={cn(buttonVariants({ variant, size, className }))}
+      data-size={variant === "bare" ? undefined : size}
+      className={variant === "bare" ? className : cn(buttonVariants({ variant, size, className }))}
       {...props}
     />
   )

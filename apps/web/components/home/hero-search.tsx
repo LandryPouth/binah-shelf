@@ -1,6 +1,8 @@
 "use client";
 
-import { buttonVariants } from "@binah/ui/components/button";
+import { Button, buttonVariants } from "@binah/ui/components/button";
+import { InputGroupInput } from "@binah/ui/components/input-group";
+import { Label } from "@binah/ui/components/label";
 import { LiveSearch } from "@binah/ui/components/live-search";
 import { SearchIcon } from "@binah/ui/components/nav-icons";
 import { focusRing } from "@binah/ui/lib/focus";
@@ -26,7 +28,8 @@ export type HeroSearchLabels = { label: string; placeholder: string; submit: str
 export function HeroSearch({ labels }: { labels: HeroSearchLabels }) {
   const live = useLiveSearchSource();
   const pill = "flex h-16 items-center gap-3 rounded-full py-2 pr-2 pl-[22px] glass";
-  const submit = buttonVariants({ className: "h-12 rounded-full px-5 text-[14.5px]" });
+  const submitClass = "h-12 rounded-full px-5 text-[14.5px]";
+  const submit = buttonVariants({ className: submitClass });
   return (
     <>
       <LiveSearch source={live} align="end">
@@ -39,21 +42,21 @@ export function HeroSearch({ labels }: { labels: HeroSearchLabels }) {
             className={cn(pill, "hidden focus-within:ring-2 focus-within:ring-accent desktop:flex")}
           >
             <SearchIcon size={20} className="shrink-0 text-ink" />
-            <label htmlFor="hero-q" className="sr-only">
+            <Label htmlFor="hero-q" className="sr-only">
               {labels.label}
-            </label>
-            <input
+            </Label>
+            <InputGroupInput
               {...field.input}
               id="hero-q"
               name="q"
               type="search"
               required
               placeholder={labels.placeholder}
-              className="min-w-0 flex-1 border-0 bg-transparent text-[15.5px] text-ink outline-none placeholder:text-muted"
+              className="h-auto min-w-0 p-0 text-[15.5px] text-ink placeholder:text-muted md:text-[15.5px]"
             />
-            <button type="submit" className={submit}>
+            <Button type="submit" className={submitClass}>
               {labels.submit}
-            </button>
+            </Button>
           </form>
         )}
       </LiveSearch>
