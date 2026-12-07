@@ -31,7 +31,7 @@ export function checkCorrection(staged: StagedStock, reason: StockReason | null,
 export type StockFailure = "changed" | "gone" | "notApproved" | "rateLimited" | "failed";
 export type StockOutcome =
   | { ok: true; correction: StockCorrection }
-  | { ok: false; signedOut?: true; errors?: StockErrors; form?: StockFailure };
+  | { ok: false; signedOut?: true; errors?: StockErrors; form?: StockFailure; reserved?: number };
 
 /** « Enregistrer le mouvement »: `POST /api/v1/seller/listings/{id}/stock-movements`, through the site's own origin. */
 export async function saveCorrection(staged: StagedStock, reason: StockReason | null, note: string, send: typeof fetch = fetch): Promise<StockOutcome> {
@@ -53,8 +53,14 @@ export async function saveCorrection(staged: StagedStock, reason: StockReason | 
   if (res.status === 401) return { ok: false, signedOut: true };
   if (res.status === 429) return { ok: false, form: "rateLimited" };
   if (res.status === 403) return { ok: false, form: "notApproved" };
-  const code = ((await res.json().catch(() => ({}))) as { error?: { code?: string } }).error?.code;
+  const error = ((await res.json().catch(() => ({}))) as { error?: { code?: string; details?: { reservedQuantity?: unknown } } }).error;
+  const code = error?.code;
   if (code === "STOCK_CHANGED") return { ok: false, form: "changed" };
+  // Story 05-02: a checkout holds copies the change would take away (« n exemplaire(s) réservé(s) »).
+  if (code === "STOCK_RESERVED") {
+    const held = error?.details?.reservedQuantity;
+    return typeof held === "number" ? { ok: false, reserved: held } : { ok: false, form: "changed" };
+  }
   if (code === "LISTING_NOT_FOUND") return { ok: false, form: "gone" };
   return { ok: false, form: "failed" };
 }

@@ -25,17 +25,25 @@ import { approvedShop, inApprovedShop } from '../shops/public/index.js';
 const PUBLISHED = Prisma.sql`l."status" = 'PUBLISHED'::"ListingStatus"`;
 
 /**
- * A public copy in stock (decided by the human on 02/12/2026): published, and rule P3, its quantity above zero. Every fragment below also keeps only
- * approved shops. Read from `l` (Listing).
+ * A copy's available stock (story 05-02, decided by the human on 05/12/2026): on hand minus the
+ * copies a checkout holds (`reservedQuantity`, written by `inventory`, never negative nor above
+ * on hand). Every count a reader sees reads this, never `quantity` alone. Read from `l` (Listing).
  */
-const IN_STOCK = Prisma.sql`${PUBLISHED} AND l."quantity" > 0`;
+const AVAILABLE = Prisma.sql`(l."quantity" - l."reservedQuantity")`;
 
 /**
- * Rule P3 for a copy already read, the TypeScript twin of `IN_STOCK`'s quantity test: in stock
- * while its quantity is above zero (« En ligne », else « Épuisé » in « Mes livres », 04-06). The two change together: epic 05 makes it « available = on hand −
- * reserved » (inventory), here and in `IN_STOCK`, nowhere else.
+ * A public copy in stock (decided by the human on 02/12/2026): published, and rule P3, its
+ * available stock above zero (story 05-02: a copy fully held reads « Épuisé », as one at 0). Every
+ * fragment below also keeps only approved shops. Read from `l` (Listing).
  */
-export const hasStock = (copy: { quantity: number }): boolean => copy.quantity > 0;
+const IN_STOCK = Prisma.sql`${PUBLISHED} AND ${AVAILABLE} > 0`;
+
+/**
+ * Rule P3 for a copy already read, the TypeScript twin of `IN_STOCK`'s stock test: in stock while
+ * its available stock (on hand − held, story 05-02) is above zero (« En ligne », else « Épuisé » in
+ * « Mes livres », 04-06). The two change together, here and nowhere else.
+ */
+export const hasStock = (copy: { quantity: number; reservedQuantity: number }): boolean => copy.quantity - copy.reservedQuantity > 0;
 
 /** What a reader sees of a copy's shop, read from `s` (Store), under the names of `CopyDetails`. */
 const STORE_COLUMNS = Prisma.sql`s."slug" AS "storeSlug", s."name" AS "storeName", s."district"`;
@@ -49,7 +57,7 @@ export function cte(name: string): CteName {
 }
 
 /**
- * The copies in stock (rule P3: quantity above zero) of the books in the CTE `books`, which
+ * The copies in stock (rule P3: available stock above zero) of the books in the CTE `books`, which
  * has an `id` column. Columns: `listingId`, `priceXaf`, `bookId`, `editionId` (story 04-01), `storeId`, `condition`,
  * `createdAt` (its publication: read as whole milliseconds only for the page, never for every
  * copy, which cost the broadest searches their p95; review 06-02, P2-3), plus the
@@ -168,11 +176,11 @@ export function inStockCopyRows(): Prisma.Sql {
 
 /**
  * The shops with at least one copy in stock, one row each: `storeId`, `slug`, `name`,
- * `district`, and `inStock`, the sum of their copies in stock (so always ≥ 1).
+ * `district`, and `inStock`, the sum of their copies available (so always ≥ 1).
  */
 export function shopsInStock(): Prisma.Sql {
   return Prisma.sql`
-    SELECT s."id" AS "storeId", s."slug", s."name", s."district", SUM(l."quantity")::int AS "inStock"
+    SELECT s."id" AS "storeId", s."slug", s."name", s."district", SUM(${AVAILABLE})::int AS "inStock"
     FROM "Store" s
     JOIN "Listing" l ON l."storeId" = s."id" AND ${IN_STOCK}
     WHERE ${approvedShop()}
@@ -181,14 +189,14 @@ export function shopsInStock(): Prisma.Sql {
 
 /**
  * The copies in stock of each of the shops `storeIds` (story 03-05), one row per shop with
- * any: `storeId`, `inStock` (the sum of their quantities) and `usedInStock` (those not new).
+ * any: `storeId`, `inStock` (the sum of their available stock) and `usedInStock` (those not new).
  * Only approved shops (story 03-01). Read by the shop's id (`Listing_storeId_idx`), never by
  * a scan of every copy when only a few shops are asked. The ids are one bound parameter.
  */
 export function stockPerShop(storeIds: string[]): Prisma.Sql {
   return Prisma.sql`
-    SELECT l."storeId", SUM(l."quantity")::int AS "inStock",
-           COALESCE(SUM(l."quantity") FILTER (WHERE l."condition" <> 'NEW'::"BookCondition"), 0)::int AS "usedInStock"
+    SELECT l."storeId", SUM(${AVAILABLE})::int AS "inStock",
+           COALESCE(SUM(${AVAILABLE}) FILTER (WHERE l."condition" <> 'NEW'::"BookCondition"), 0)::int AS "usedInStock"
     FROM "Listing" l
     WHERE l."storeId" = ANY(${storeIds}::uuid[]) AND ${IN_STOCK} AND ${inApprovedShop(Prisma.sql`l."storeId"`)}
     GROUP BY l."storeId"`;
@@ -239,6 +247,7 @@ export type BookOffer = CopyDetails & {
   storeId: string;
   city: string;
   priceXaf: number;
+  /** Available: on hand − held (story 05-02), under the name the book page reads. */
   quantity: number;
   description: string | null;
   createdAt: Date;
@@ -246,14 +255,14 @@ export type BookOffer = CopyDetails & {
 
 /**
  * The offers of the book `bookId` (the work: every edition, story 04-01), for its page (story
- * 04-09, rule P5 rewritten): every public copy in stock (`IN_STOCK`: published, quantity above
- * zero) of an approved shop, cheapest first, then the oldest, then by
+ * 04-09, rule P5 rewritten): every public copy in stock (`IN_STOCK`: published, available stock
+ * above zero) of an approved shop, cheapest first, then the oldest, then by
  * id (two offers never tie). The columns of `BookOffer`, `description` the shop's own words on
  * the copy. Not paged: a book has a handful of offers at pilot scale. The value is a bound parameter.
  */
 export function bookOffers(bookId: string): Prisma.Sql {
   return Prisma.sql`
-    SELECT l."id" AS "listingId", l."editionId", l."storeId", l."priceXaf", l."quantity", l."condition", l."photoUrl",
+    SELECT l."id" AS "listingId", l."editionId", l."storeId", l."priceXaf", ${AVAILABLE}::int AS "quantity", l."condition", l."photoUrl",
            l."description", l."createdAt", ${STORE_COLUMNS}, s."city"::text AS "city"
     FROM "Listing" l
     JOIN "Store" s ON s."id" = l."storeId" AND ${approvedShop()}

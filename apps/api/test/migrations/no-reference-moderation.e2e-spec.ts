@@ -18,6 +18,10 @@ const before = readdirSync(`${PRISMA_DIR}migrations`, { withFileTypes: true })
   .filter((entry) => entry.isDirectory() && entry.name < MIGRATION)
   .map((entry) => entry.name)
   .sort();
+const after = readdirSync(`${PRISMA_DIR}migrations`, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory() && entry.name > MIGRATION)
+  .map((entry) => entry.name)
+  .sort();
 
 const PRISMA_MIGRATIONS_TABLE = `CREATE TABLE IF NOT EXISTS "_prisma_migrations" (
   "id" VARCHAR(36) PRIMARY KEY, "checksum" VARCHAR(64) NOT NULL, "finished_at" TIMESTAMPTZ,
@@ -132,6 +136,9 @@ describe(`migration ${MIGRATION}`, () => {
         (gen_random_uuid(), '${ADMIN}', 'REFERENCE_REFUSED', 'BookEdition', '${E_REFUSED_DRAFT}', 'Titre mal saisi.');
     `);
     await db.query(migrationSql(MIGRATION));
+    // The readers' fragments run below are today's (catalog/in-stock-copies.ts): they read today's
+    // columns (story 05-02's `Listing.reservedQuantity`), so the migrations after this one apply too.
+    for (const name of after) await db.query(migrationSql(name));
   });
 
   afterAll(async () => {

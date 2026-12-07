@@ -3379,7 +3379,7 @@
             }
           },
           "409": {
-            "description": "STOCK_CHANGED « Le stock de ce livre vient de changer. »: the stock no longer holds `expectedQuantity` (a double tap, a stale screen); nothing is written",
+            "description": "STOCK_CHANGED « Le stock de ce livre vient de changer. »: the stock no longer holds `expectedQuantity` (a double tap, a stale screen). STOCK_RESERVED « n exemplaire(s) réservé(s) par un paiement en cours. »: the stock would go below the copies held for a checkout (story 05-02), `details.reservedQuantity` says how many. Nothing is written",
             "content": {
               "application/json": {
                 "schema": {
@@ -6387,7 +6387,7 @@
           "SOLD_OUT",
           "WITHDRAWN"
         ],
-        "description": "DRAFT « Brouillon »; ONLINE « En ligne »; SOLD_OUT « Épuisé » (published, quantity 0); WITHDRAWN « Retiré »"
+        "description": "DRAFT « Brouillon »; ONLINE « En ligne »; SOLD_OUT « Épuisé » (published, nothing available: on hand 0, or every copy held for a checkout, story 05-02); WITHDRAWN « Retiré »"
       },
       "MyListingBookDto": {
         "type": "object",
@@ -6502,7 +6502,7 @@
             ]
           },
           "state": {
-            "description": "DRAFT « Brouillon »; ONLINE « En ligne »; SOLD_OUT « Épuisé » (published, quantity 0); WITHDRAWN « Retiré »",
+            "description": "DRAFT « Brouillon »; ONLINE « En ligne »; SOLD_OUT « Épuisé » (published, nothing available: on hand 0, or every copy held for a checkout, story 05-02); WITHDRAWN « Retiré »",
             "allOf": [
               {
                 "$ref": "#/components/schemas/MyListingState"
@@ -6524,6 +6524,12 @@
             "type": "number",
             "example": 1,
             "description": "On hand; read only here, changed by a stock movement (story 05-01)"
+          },
+          "reservedQuantity": {
+            "type": "number",
+            "example": 0,
+            "minimum": 0,
+            "description": "Held for a checkout (story 05-02), « Réservé » « n · paiement en cours »; at most `quantity`. A correction may not go below it (409 STOCK_RESERVED)"
           },
           "description": {
             "type": "string",
@@ -6568,6 +6574,7 @@
           "condition",
           "priceXaf",
           "quantity",
+          "reservedQuantity",
           "description",
           "sellerRef",
           "publishedAt",

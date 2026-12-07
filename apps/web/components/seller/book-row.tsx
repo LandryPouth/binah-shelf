@@ -12,13 +12,15 @@ import { StockStepper } from "./stock-correction";
 
 /**
  * The columns of `.srow` (board Vendeur-stock): spine or photo, the book, « État », « Prix »,
- * « Stock ». Under 1100 px the price goes; at 700 px and below the condition too. Epic 05 adds
- * « Réservé » (05-02) as a last column.
+ * « Stock », « Réservé » (story 05-02). Under 1100 px the price and « Réservé » go; at 700 px and
+ * below the condition too.
  */
 export const ROW_GRID =
-  "grid grid-cols-[24px_minmax(0,1fr)_auto] items-center gap-3 desktop:grid-cols-[30px_minmax(0,1fr)_110px_120px] desktop:gap-5 min-[1101px]:grid-cols-[44px_minmax(0,1fr)_120px_110px_150px]";
+  "grid grid-cols-[24px_minmax(0,1fr)_auto] items-center gap-3 desktop:grid-cols-[30px_minmax(0,1fr)_110px_120px] desktop:gap-5 min-[1101px]:grid-cols-[44px_minmax(0,1fr)_120px_110px_150px_120px]";
 const STATE_COLUMN = "hidden desktop:block";
 const PRICE_COLUMN = "hidden min-[1101px]:block";
+/** « Réservé » shares the price's breakpoint (the board's `.c-res`). */
+const RESERVED_COLUMN = PRICE_COLUMN;
 
 /** States that ask the seller's attention: written in the accent colour (the board's blue notes). */
 const ATTENTION = new Set<MyListing["state"]>(["SOLD_OUT"]);
@@ -29,6 +31,21 @@ const ATTENTION = new Set<MyListing["state"]>(["SOLD_OUT"]);
  */
 export function StockCell({ listing }: { listing: MyListing }) {
   return <StockStepper listing={listing} />;
+}
+
+/**
+ * « Réservé » (story 05-02): the copies a checkout holds, « n · paiement en cours », else « — ».
+ * The API answers the count (`reservedQuantity`); no countdown is shown.
+ */
+export function ReservedCell({ listing }: { listing: Pick<MyListing, "reservedQuantity"> }) {
+  const t = useTranslations("stockHolds");
+  const count = listing.reservedQuantity;
+  return (
+    <span data-slot="reserved-cell" className={cn(RESERVED_COLUMN, "text-[13px] text-muted")}>
+      <span aria-hidden="true">{count > 0 ? t("held", { count }) : t("none")}</span>
+      <span className="sr-only">{count > 0 ? t("heldNamed", { count }) : t("noneNamed")}</span>
+    </span>
+  );
 }
 
 /** The board's `.sp`: the copy's main photo, else its spine in its generated cover's colour. */
@@ -86,6 +103,7 @@ export function BookRow({ listing }: { listing: MyListing }) {
         <span className="sr-only">{t("priceNamed", { price: formatXaf(listing.priceXaf) })}</span>
       </span>
       <StockCell listing={listing} />
+      <ReservedCell listing={listing} />
     </li>
   );
 }
@@ -93,6 +111,7 @@ export function BookRow({ listing }: { listing: MyListing }) {
 /** The table's head (`.srow.hd`). */
 export function BookRowsHead() {
   const t = useTranslations("myBooks.columns");
+  const tHolds = useTranslations("stockHolds");
   return (
     <div aria-hidden="true" className={cn(ROW_GRID, "border-b-2 border-ink px-1 pb-4 font-mono text-[11.5px] font-medium tracking-[0.05em] text-muted uppercase")}>
       <span />
@@ -100,6 +119,7 @@ export function BookRowsHead() {
       <span className={STATE_COLUMN}>{t("condition")}</span>
       <span className={PRICE_COLUMN}>{t("price")}</span>
       <span className="justify-self-end desktop:justify-self-start">{t("stock")}</span>
+      <span className={RESERVED_COLUMN}>{tHolds("column")}</span>
     </div>
   );
 }

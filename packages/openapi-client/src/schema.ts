@@ -1833,7 +1833,7 @@ export interface components {
             name: string;
         };
         /**
-         * @description DRAFT « Brouillon »; ONLINE « En ligne »; SOLD_OUT « Épuisé » (published, quantity 0); WITHDRAWN « Retiré »
+         * @description DRAFT « Brouillon »; ONLINE « En ligne »; SOLD_OUT « Épuisé » (published, nothing available: on hand 0, or every copy held for a checkout, story 05-02); WITHDRAWN « Retiré »
          * @enum {string}
          */
         MyListingState: "DRAFT" | "ONLINE" | "SOLD_OUT" | "WITHDRAWN";
@@ -1872,7 +1872,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             status: components["schemas"]["ListingStatus"];
-            /** @description DRAFT « Brouillon »; ONLINE « En ligne »; SOLD_OUT « Épuisé » (published, quantity 0); WITHDRAWN « Retiré » */
+            /** @description DRAFT « Brouillon »; ONLINE « En ligne »; SOLD_OUT « Épuisé » (published, nothing available: on hand 0, or every copy held for a checkout, story 05-02); WITHDRAWN « Retiré » */
             state: components["schemas"]["MyListingState"];
             condition: components["schemas"]["BookCondition"];
             /** @example 2500 */
@@ -1882,6 +1882,11 @@ export interface components {
              * @example 1
              */
             quantity: number;
+            /**
+             * @description Held for a checkout (story 05-02), « Réservé » « n · paiement en cours »; at most `quantity`. A correction may not go below it (409 STOCK_RESERVED)
+             * @example 0
+             */
+            reservedQuantity: number;
             description: string | null;
             sellerRef: string | null;
             /**
@@ -5013,7 +5018,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description STOCK_CHANGED « Le stock de ce livre vient de changer. »: the stock no longer holds `expectedQuantity` (a double tap, a stale screen); nothing is written */
+            /** @description STOCK_CHANGED « Le stock de ce livre vient de changer. »: the stock no longer holds `expectedQuantity` (a double tap, a stale screen). STOCK_RESERVED « n exemplaire(s) réservé(s) par un paiement en cours. »: the stock would go below the copies held for a checkout (story 05-02), `details.reservedQuantity` says how many. Nothing is written */
             409: {
                 headers: {
                     [name: string]: unknown;

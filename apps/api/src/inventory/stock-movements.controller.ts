@@ -29,7 +29,9 @@ export class StockMovementsController {
   })
   @ApiForbiddenResponse({ type: ApiErrorDto, description: 'FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved' })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: 'LISTING_NOT_FOUND: unknown, or another shop\'s copy (its existence is not said)' })
-  @ApiConflictResponse({ type: ApiErrorDto, description: 'STOCK_CHANGED « Le stock de ce livre vient de changer. »: the stock no longer holds `expectedQuantity` (a double tap, a stale screen); nothing is written' })
+  @ApiConflictResponse({ type: ApiErrorDto, description:
+      'STOCK_CHANGED « Le stock de ce livre vient de changer. »: the stock no longer holds `expectedQuantity` (a double tap, a stale screen). STOCK_RESERVED « n exemplaire(s) réservé(s) par un paiement en cours. »: the stock would go below the copies held for a checkout (story 05-02), `details.reservedQuantity` says how many. Nothing is written',
+  })
   correct(@CurrentUser() user: SessionUser, @Param('id', listingIdPipe) id: string, @Body() dto: CreateStockMovementDto): Promise<StockCorrectionDto> {
     return this.stock.correct(user, id, dto);
   }

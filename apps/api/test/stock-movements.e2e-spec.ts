@@ -107,14 +107,17 @@ describe('« Corriger un stock »: POST /v1/seller/listings/{id}/stock-movements
   const move = (cookie: string, id: string, body: Record<string, unknown>) => http().post(`/v1/seller/listings/${id}/stock-movements`).set('Cookie', cookie).send(body);
   const quantityOf = async (id: string) => (await prisma.listing.findUniqueOrThrow({ where: { id } })).quantity;
   const movementsOf = (listingId: string) => prisma.stockMovement.findMany({ where: { listingId }, orderBy: { createdAt: 'asc' } });
-  /** Resolves once a session of the test database waits on a lock in an `UPDATE "Listing"`, or `done()` is true. */
+  /**
+   * Resolves once a session of the test database waits on a lock of a "Listing" row, in an `UPDATE "Listing"` or,
+   * from story 05-02, the correction's `SELECT … FOR UPDATE` of the copy (taken before its holds), or `done()` is true.
+   */
   async function waitingOnListingUpdate(done: () => boolean) {
     await vi.waitFor(
       async () => {
         if (done()) return;
         const [row] = await prisma.$queryRaw<{ n: number }[]>`
           SELECT count(*)::int AS n FROM pg_stat_activity
-          WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE '%UPDATE "Listing"%' AND pid <> pg_backend_pid()`;
+          WHERE datname = current_database() AND wait_event_type = 'Lock' AND (query LIKE '%UPDATE "Listing"%' OR query LIKE '%FROM "Listing"%FOR UPDATE%') AND pid <> pg_backend_pid()`;
         expect(row!.n).toBeGreaterThanOrEqual(1);
       },
       { timeout: 10_000, interval: 50 },

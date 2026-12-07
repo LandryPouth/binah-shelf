@@ -234,12 +234,14 @@ export class MyListingDto {
     enum: SHOWN_STATUSES,
     enumName: 'MyListingState',
     description:
-      'DRAFT « Brouillon »; ONLINE « En ligne »; SOLD_OUT « Épuisé » (published, quantity 0); WITHDRAWN « Retiré »',
+      'DRAFT « Brouillon »; ONLINE « En ligne »; SOLD_OUT « Épuisé » (published, nothing available: on hand 0, or every copy held for a checkout, story 05-02); WITHDRAWN « Retiré »',
   })
   state: ShownStatus;
   @ApiProperty({ enum: BookCondition, enumName: 'BookCondition' }) condition: BookCondition;
   @ApiProperty({ example: 2500 }) priceXaf: number;
   @ApiProperty({ example: 1, description: 'On hand; read only here, changed by a stock movement (story 05-01)' }) quantity: number;
+  @ApiProperty({ example: 0, minimum: 0, description: 'Held for a checkout (story 05-02), « Réservé » « n · paiement en cours »; at most `quantity`. A correction may not go below it (409 STOCK_RESERVED)' })
+  reservedQuantity: number;
   @ApiProperty({ type: String, nullable: true }) description: string | null;
   @ApiProperty({ type: String, nullable: true }) sellerRef: string | null;
   @ApiProperty({ type: String, format: 'date-time', nullable: true, description: 'Its first publication; null for a draft never published' }) publishedAt: string | null;

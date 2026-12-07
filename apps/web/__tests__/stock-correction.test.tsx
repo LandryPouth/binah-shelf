@@ -26,6 +26,7 @@ function listing(title: string, quantity: number, extra: Partial<MyListing> = {}
     condition: "NEW",
     priceXaf: 5500,
     quantity,
+    reservedQuantity: 0,
     description: null,
     sellerRef: null,
     publishedAt: "2026-12-02T10:00:00.000Z",
@@ -138,6 +139,28 @@ describe("« Corriger un stock » on « Mes livres » (story 05-01)", () => {
     await waitFor(() => expect(toastError).toHaveBeenCalledWith("Le stock de ce livre vient de changer."));
     expect(refresh).toHaveBeenCalled();
     expect(rowOf("Petit Pays").querySelector("[data-slot=stock-value]")).toHaveTextContent("1");
+    expect(panel).toHaveTextContent("Touchez − ou + sur un livre");
+  });
+
+  it("a correction below the copies a checkout holds says how many, and reads the row again (story 05-02)", async () => {
+    viewport(1440);
+    const user = userEvent.setup();
+    api(() =>
+      Response.json(
+        { error: { code: "STOCK_RESERVED", message: "1 exemplaire réservé par un paiement en cours.", details: { reservedQuantity: 1 }, requestId: "r" } },
+        { status: 409 },
+      ),
+    );
+    page([listing("Petit Pays", 2, { reservedQuantity: 1 })]);
+    await user.click(within(rowOf("Petit Pays")).getByRole("button", { name: /Retirer un exemplaire/ }));
+    await user.click(within(rowOf("Petit Pays")).getByRole("button", { name: /Retirer un exemplaire/ }));
+    const panel = document.querySelector<HTMLElement>("[data-slot=stock-correction-panel]")!;
+    await user.click(within(panel).getByRole("radio", { name: "Vendu en boutique" }));
+    await user.click(within(panel).getByRole("button", { name: "Enregistrer le mouvement" }));
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith("1 exemplaire réservé par un paiement en cours."));
+    expect(sent).toEqual([{ url: expect.stringContaining("/stock-movements"), body: { delta: -2, reason: "SOLD_IN_SHOP", expectedQuantity: 2 } }]);
+    expect(refresh).toHaveBeenCalled();
+    expect(rowOf("Petit Pays").querySelector("[data-slot=stock-value]")).toHaveTextContent("2");
     expect(panel).toHaveTextContent("Touchez − ou + sur un livre");
   });
 

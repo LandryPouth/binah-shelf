@@ -73,6 +73,7 @@ const CorrectionContext = createContext<Correction | null>(null);
 /** The state of « Corriger un stock » for the rows of « Mes livres » and their panel. */
 export function StockCorrectionProvider({ children }: { children: ReactNode }) {
   const t = useTranslations("stock");
+  const tHolds = useTranslations("stockHolds");
   const router = useRouter();
   const [staged, setStaged] = useState<StagedStock | null>(null);
   const [saved, setSaved] = useState<Record<string, Saved>>({});
@@ -159,9 +160,11 @@ export function StockCorrectionProvider({ children }: { children: ReactNode }) {
             router.refresh();
             return;
           }
-          toast.error(t(`errors.${outcome.form ?? "failed"}`));
-          // The stock moved meanwhile, or the copy is gone: the row is read again, the staged change dropped.
-          if (outcome.form === "changed" || outcome.form === "gone") {
+          if (outcome.reserved !== undefined) toast.error(tHolds("errors.reserved", { count: outcome.reserved }));
+          else toast.error(t(`errors.${outcome.form ?? "failed"}`));
+          // The stock moved meanwhile, a checkout holds the copies, or the copy is gone: the row is
+          // read again (its « Réservé » too), the staged change dropped.
+          if (outcome.reserved !== undefined || outcome.form === "changed" || outcome.form === "gone") {
             forget(staged.listingId);
             cancel();
             router.refresh();
@@ -171,7 +174,7 @@ export function StockCorrectionProvider({ children }: { children: ReactNode }) {
         }
       },
     };
-  }, [staged, base, saved, reason, note, errors, busy, router, t]);
+  }, [staged, base, saved, reason, note, errors, busy, router, t, tHolds]);
 
   return <CorrectionContext.Provider value={value}>{children}</CorrectionContext.Provider>;
 }

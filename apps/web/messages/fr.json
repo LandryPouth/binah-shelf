@@ -1718,5 +1718,15 @@
       "rateLimited": "Trop d’essais. Réessayez dans une minute.",
       "failed": "Le mouvement n’a pas pu être enregistré. Réessayez."
     }
+  },
+  "stockHolds": {
+    "column": "Réservé",
+    "held": "{count} · paiement en cours",
+    "none": "—",
+    "heldNamed": "Réservé : {count, plural, one {# exemplaire} other {# exemplaires}}, paiement en cours",
+    "noneNamed": "Réservé : aucun",
+    "errors": {
+      "reserved": "{count, plural, one {# exemplaire réservé} other {# exemplaires réservés}} par un paiement en cours."
+    }
   }
 }
