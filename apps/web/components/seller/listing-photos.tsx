@@ -1,6 +1,8 @@
 "use client";
 
 import { PHOTO_RULES } from "@binah/shared";
+import { Button } from "@binah/ui/components/button";
+import { Input } from "@binah/ui/components/input";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import { useTranslations } from "next-intl";
@@ -156,7 +158,7 @@ export function ListingPhotos({
       <p className="max-w-[620px] text-[14.5px] text-ink-2">{t("intro")}</p>
       {available ? (
         <>
-          <input
+          <Input
             ref={input}
             id={`${id}-input`}
             type="file"
@@ -176,7 +178,8 @@ export function ListingPhotos({
                 <span aria-hidden="true" className="pointer-events-none absolute inset-[14%_18%] rounded-check border-2 border-dashed border-paper" />
                 <div className="absolute inset-x-2 top-2 flex justify-between gap-1">
                   <span className="flex gap-1">
-                    <button
+                    <Button
+                      variant="bare"
                       type="button"
                       data-control="earlier"
                       className={roundButton}
@@ -185,8 +188,9 @@ export function ListingPhotos({
                       aria-label={t("earlier", { n: index + 1 })}
                     >
                       ←
-                    </button>
-                    <button
+                    </Button>
+                    <Button
+                      variant="bare"
                       type="button"
                       className={roundButton}
                       data-control="later"
@@ -195,11 +199,11 @@ export function ListingPhotos({
                       aria-label={t("later", { n: index + 1 })}
                     >
                       →
-                    </button>
+                    </Button>
                   </span>
-                  <button type="button" className={roundButton} onClick={() => remove(item)} aria-label={t("remove", { n: index + 1 })}>
+                  <Button variant="bare" type="button" className={roundButton} onClick={() => remove(item)} aria-label={t("remove", { n: index + 1 })}>
                     ×
-                  </button>
+                  </Button>
                 </div>
                 <div className="absolute inset-x-2 bottom-2 rounded-field px-2.5 py-1.5 text-center text-[12px] font-semibold text-ink glass-panel" aria-live="polite">
                   {item.status === "ready" ? (
@@ -216,9 +220,9 @@ export function ListingPhotos({
                     <span role="alert" className="block text-danger">
                       {t(`errors.${item.error ?? "failed"}`)}
                       {!FINAL.includes(item.error ?? "failed") ? (
-                        <button type="button" onClick={() => void send(item)} className={cn("ml-1 text-accent-strong underline", focusRing)}>
+                        <Button variant="bare" type="button" onClick={() => void send(item)} className={cn("ml-1 text-accent-strong underline", focusRing)}>
                           {t("retry")}
-                        </button>
+                        </Button>
                       ) : null}
                     </span>
                   )}
@@ -229,7 +233,8 @@ export function ListingPhotos({
               const index = items.length + n;
               return (
                 <li key={`empty-${index}`} className="aspect-[3/4]">
-                  <button
+                  <Button
+                    variant="bare"
                     type="button"
                     onClick={() => input.current?.click()}
                     className={cn(
@@ -243,7 +248,7 @@ export function ListingPhotos({
                     </span>
                     <span className="sr-only">{t("add", { slot: slotName(index) })}</span>
                     <span aria-hidden="true">{slotName(index)}</span>
-                  </button>
+                  </Button>
                 </li>
               );
             })}

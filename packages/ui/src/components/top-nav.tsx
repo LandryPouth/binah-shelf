@@ -8,6 +8,8 @@ import { focusRing } from "../lib/focus.ts";
 import { cn } from "../lib/utils.ts";
 import type { LinkComponent } from "../lib/link.ts";
 import { BarFrame } from "./bar-frame.tsx";
+import { Button } from "./button.tsx";
+import { InputGroupInput } from "./input-group.tsx";
 import { LiveSearch, type LiveSearchField, type LiveSearchSource } from "./live-search.tsx";
 import { Logo } from "./logo.tsx";
 import { SearchDrawer } from "./search-drawer.tsx";
@@ -178,7 +180,7 @@ export function TopNav({
         searchHidden && "pointer-events-none -translate-y-1.5 scale-98 opacity-0",
       )}
     >
-      <input
+      <InputGroupInput
         {...live?.input}
         ref={(node) => {
           field.current = node;
@@ -205,9 +207,10 @@ export function TopNav({
           event.currentTarget.blur();
         }}
         // Chrome's own clear button is replaced by ours, below.
-        className="h-full min-w-0 flex-1 appearance-none border-0 bg-transparent text-[15px] text-ink outline-none placeholder:font-serif placeholder:text-[19px] placeholder:text-muted placeholder:italic [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none"
+        className="h-full min-w-0 appearance-none p-0 text-[15px] text-ink placeholder:font-serif placeholder:text-[19px] placeholder:text-muted placeholder:italic md:text-[15px] [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none"
       />
-      <button
+      <Button
+        variant="bare"
         type="button"
         aria-label={search.clearLabel}
         hidden={!typed}
@@ -226,8 +229,9 @@ export function TopNav({
         )}
       >
         <XIcon size={16} strokeWidth={1.8} aria-hidden="true" />
-      </button>
-      <button
+      </Button>
+      <Button
+        variant="bare"
         type="submit"
         aria-label={search.submitLabel}
         aria-keyshortcuts="/"
@@ -259,7 +263,7 @@ export function TopNav({
         >
           <SearchIcon size={18} />
         </span>
-      </button>
+      </Button>
     </form>
   );
 

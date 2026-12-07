@@ -4,9 +4,12 @@ import { XIcon } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { focusRing } from "../lib/focus.ts";
 import { cn } from "../lib/utils.ts";
+import { Button } from "./button.tsx";
+import { InputGroupInput } from "./input-group.tsx";
 import { LiveSearch, type LiveSearchSource } from "./live-search.tsx";
 import { SearchIcon } from "./nav-icons.tsx";
 import { OverlayDrawer } from "./overlay.tsx";
+import { ScrollArea } from "./scroll-area.tsx";
 
 export type SearchDrawerLabels = {
   /** The drawer's name, read by screen readers (« Rechercher »). */
@@ -112,14 +115,18 @@ function SearchDrawerField({
       // Before the first answer the drawer is not an empty box: it says what to type.
       idle={
         labels.hint || idle ? (
-          <div data-slot="search-drawer-idle" className="mt-4 min-h-0 flex-1 overflow-y-auto overscroll-contain px-[18px] pb-6">
+          <ScrollArea
+            data-slot="search-drawer-idle"
+            className="mt-4 flex min-h-0 flex-1 flex-col"
+            viewportClassName="h-auto min-h-0 flex-1 px-[18px] pb-6 [&>div]:block!"
+          >
             {labels.hint ? (
               <p data-slot="search-drawer-hint" className="text-sm text-muted">
                 {labels.hint}
               </p>
             ) : null}
             {idle ? <div className="mt-5">{idle}</div> : null}
-          </div>
+          </ScrollArea>
         ) : null
       }
     >
@@ -130,7 +137,7 @@ function SearchDrawerField({
           onSubmit={field.onSubmit}
           className="mx-[18px] flex h-12 shrink-0 items-center gap-2 rounded-full pr-1.5 pl-5 glass-soft focus-within:ring-1 focus-within:ring-accent/50 focus-within:outline-4 focus-within:outline-offset-1 focus-within:outline-accent-soft"
         >
-          <input
+          <InputGroupInput
             {...field.input}
             ref={(node) => {
               inputRef.current = node;
@@ -145,9 +152,10 @@ function SearchDrawerField({
               field.input.onInput(event);
               setTyped(event.currentTarget.value !== "");
             }}
-            className="h-full min-w-0 flex-1 appearance-none border-0 bg-transparent text-base text-ink outline-none placeholder:font-serif placeholder:text-lg placeholder:text-muted placeholder:italic [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none"
+            className="h-full min-w-0 appearance-none p-0 text-base text-ink placeholder:font-serif placeholder:text-lg placeholder:text-muted placeholder:italic md:text-base [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none"
           />
-          <button
+          <Button
+            variant="bare"
             type="button"
             aria-label={labels.clearLabel}
             hidden={!typed}
@@ -162,14 +170,15 @@ function SearchDrawerField({
             className={cn("grid size-9 shrink-0 place-items-center rounded-full text-muted hover:bg-mist hover:text-ink", focusRing)}
           >
             <XIcon size={16} strokeWidth={1.8} aria-hidden="true" />
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="bare"
             type="submit"
             aria-label={labels.submitLabel}
             className={cn("grid size-10 shrink-0 place-items-center rounded-full bg-accent text-surface hover:bg-accent-strong", focusRing)}
           >
             <SearchIcon size={18} />
-          </button>
+          </Button>
         </form>
       )}
     </LiveSearch>

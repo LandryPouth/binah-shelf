@@ -50,7 +50,9 @@ const SHOP = [
   listing("Une vie de boy", 1, "OFF_SALE"),
   listing("Contes et légendes du Cameroun", 2, "LOW", { reservedQuantity: 2 }),
 ];
-const SUMMARY = { low: 2, soldOut: 1, reserved: 1 };
+/** The eyebrow's totals (story 05-05, stock-shelf.test.tsx) are not this file's subject. */
+const TOTALS = { copies: 6, titles: 4, valueXaf: 33_000 };
+const SUMMARY = { low: 2, soldOut: 1, reserved: 1, ...TOTALS };
 
 function viewport(width: number) {
   window.matchMedia = (query: string) => {
@@ -198,19 +200,19 @@ describe("« Alerte stock bas à » in « Corriger un stock » (story 05-04)", (
 
 describe("« Aujourd'hui » on the storefront (story 05-04)", () => {
   it("the today line and its plural", () => {
-    const { unmount } = renderWithIntl(<StockTodayLine summary={{ low: 2, soldOut: 0, reserved: 0 }} />);
+    const { unmount } = renderWithIntl(<StockTodayLine summary={{ low: 2, soldOut: 0, reserved: 0, ...TOTALS }} />);
     const line = document.querySelector("[data-slot=stock-today]")!;
     expect(line).toHaveTextContent("Aujourd'hui, 2 livres sont presque épuisés.");
     // Named with its context, its visible words included (review P3-5).
     expect(within(line as HTMLElement).getByRole("link", { name: "Voir 2 livres presque épuisés" })).toHaveAttribute("href", "/seller/books?filtre=stock-bas");
     unmount();
 
-    const one = renderWithIntl(<StockTodayLine summary={{ low: 1, soldOut: 3, reserved: 1 }} />);
+    const one = renderWithIntl(<StockTodayLine summary={{ low: 1, soldOut: 3, reserved: 1, ...TOTALS }} />);
     expect(document.querySelector("[data-slot=stock-today]")).toHaveTextContent("Aujourd'hui, 1 livre est presque épuisé.");
     one.unmount();
 
     // None low: no line at all.
-    const none = renderWithIntl(<StockTodayLine summary={{ low: 0, soldOut: 2, reserved: 1 }} />);
+    const none = renderWithIntl(<StockTodayLine summary={{ low: 0, soldOut: 2, reserved: 1, ...TOTALS }} />);
     expect(document.querySelector("[data-slot=stock-today]")).toBeNull();
     none.unmount();
 

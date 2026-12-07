@@ -16,7 +16,9 @@ import { SectionHead } from "./section-head";
 export const ARRIVALS_ROW = 6;
 
 const TILE = "w-[150px] desktop:w-[196px]";
-const RAIL = "-mx-[18px] scroll-px-[18px] px-[18px] desktop:mx-0 desktop:scroll-px-0 desktop:px-0";
+const RAIL_FRAME = "-mx-[18px] desktop:mx-0";
+const RAIL_SCROLL = "scroll-px-[18px] px-[18px] desktop:scroll-px-0 desktop:px-0";
+const RAIL = cn(RAIL_FRAME, RAIL_SCROLL);
 
 /**
  * « Arrivés cette semaine » (board Main): a rail of the books with the newest copies in stock,
@@ -44,7 +46,7 @@ export function Arrivals({ arrivals }: { arrivals: HomeData["arrivals"] | null }
       ) : (
         <>
           <ArrivalsHead eyebrow={arrivals.thisWeek ? t("week") : t("latest")} />
-          <Rail aria-label={t("rail")} className={RAIL}>
+          <Rail aria-label={t("rail")} className={RAIL_FRAME} viewportClassName={RAIL_SCROLL}>
             {arrivals.items.map((item) => (
               <RailItem key={item.slug} className={TILE}>
                 <BookCard book={item} layout="tile" />

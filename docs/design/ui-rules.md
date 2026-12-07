@@ -63,6 +63,19 @@ sa propre hauteur pour ça.
 shadcn/ui est la base (Dialog, Drawer via vaul, AlertDialog, Switch, Slider,
 ToggleGroup) ; on l'habille avec les tokens, on ne la réécrit pas.
 
+**Jamais d'élément natif** (décision du propriétaire, 06/12/2026) : un bouton est un
+`Button`, un champ un `Input`/`InputGroupInput`/`InputOTP`, un libellé un `Label`, un
+groupe un `FieldSet`/`FieldLegend`, un tableau un `Table`, une zone qui défile une
+`ScrollArea`, une bulle d'aide un `Tooltip` (jamais `title=`), une confirmation un
+`AlertOverlay` (jamais `alert/confirm/prompt`). Un contrôle dessiné sur mesure (puce, lien
+texte, déclencheur de photo, rangée) est un `Button variant="bare"` : l'élément et le slot
+de shadcn, l'allure portée par sa `className`, avec l'anneau de focus et l'état désactivé de
+shadcn quand la `className` ne dessine pas les siens. `bare` seulement quand aucune autre
+variante ne dessine ce contrôle. Une case, un choix, un curseur, un nombre : `Checkbox`,
+`RadioGroup`, `Slider`, `Input inputMode="numeric"`, jamais `type="checkbox|radio|range|number"`. `pnpm run lint` refuse tout le reste
+(`scripts/check-native-elements.mjs`) ; seules les primitives shadcn de `packages/ui`
+enveloppent les éléments natifs.
+
 ## Accessibilité
 
 - Chaque Overlay piège le focus, se ferme avec Échap et au clic sur le fond, rend le

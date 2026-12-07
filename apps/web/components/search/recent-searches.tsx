@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@binah/ui/components/button";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import { useTranslations } from "next-intl";
@@ -26,7 +27,8 @@ export function RecentSearches({ onPick }: { onPick?: () => void }) {
         <h2 id={heading} className="text-[11.5px] font-semibold tracking-[0.12em] text-muted uppercase">
           {t("recent")}
         </h2>
-        <button
+        <Button
+          variant="bare"
           type="button"
           aria-label={t("clearRecentLabel")}
           onClick={() => {
@@ -35,7 +37,7 @@ export function RecentSearches({ onPick }: { onPick?: () => void }) {
           className={cn("min-h-11 rounded-full px-1 text-[13px] text-muted hover:text-ink desktop:min-h-0", focusRing)}
         >
           {t("clearRecent")}
-        </button>
+        </Button>
       </div>
       <ul>
         {recent.map((query) => (

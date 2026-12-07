@@ -1,5 +1,6 @@
 import type { ComponentType, ReactNode } from "react";
 import { cn } from "../lib/utils.ts";
+import { Button } from "./button.tsx";
 
 type LinkProps = { href: string; className?: string; children?: ReactNode };
 
@@ -52,8 +53,8 @@ export function TapRow(props: TapRowProps) {
     );
   }
   return (
-    <button type="button" onClick={props.onClick} className={cn(ROW, "cursor-pointer bg-transparent", className)}>
+    <Button variant="bare" type="button" onClick={props.onClick} className={cn(ROW, "cursor-pointer bg-transparent", className)}>
       {content}
-    </button>
+    </Button>
   );
 }

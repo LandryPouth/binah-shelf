@@ -6,6 +6,7 @@ import { useIsDesktop } from "../hooks/use-is-desktop.ts";
 import { cn } from "../lib/utils.ts";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "./dialog.tsx";
 import { Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerTitle } from "./drawer.tsx";
+import { ScrollArea } from "./scroll-area.tsx";
 
 export type OverlayProps = {
   open: boolean;
@@ -34,10 +35,12 @@ export type OverlayProps = {
 /** The title of every overlay: the serif of the boards, large, with room to breathe. */
 const titleClass = "font-serif text-[34px] leading-[1.02] font-normal tracking-[-0.01em] text-balance text-ink desktop:text-[38px]";
 /**
- * The body scrolls, so it clips: `-mx-2 px-2 py-1` leaves the focus rings of its fields
- * room to show whole, without moving the content off the title's edge.
+ * The body scrolls (a ScrollArea), so it clips: `-mx-2 px-2 py-1` leaves the focus rings of its
+ * fields room to show whole, without moving the content off the title's edge. The viewport's
+ * content is a block, so a long line wraps instead of widening it.
  */
-const bodyClass = "min-h-0 -mx-2 overflow-x-hidden overflow-y-auto overscroll-contain px-2 py-1";
+const bodyClass = "-mx-2 flex min-h-0 flex-col";
+const bodyViewportClass = "h-auto min-h-0 flex-1 px-2 py-1 [&>div]:block!";
 const descriptionClass = "mt-2.5 text-[14.5px] text-muted";
 /**
  * No close button is drawn (Escape, the backdrop and, on mobile, the handle close). One
@@ -94,12 +97,13 @@ export function Overlay({
             <DialogTitle className={titleClass}>{title}</DialogTitle>
             {description ? <DialogDescription className={descriptionClass}>{description}</DialogDescription> : null}
           </div>
-          <div
+          <ScrollArea
             data-slot="overlay-body"
             className={cn("mt-7", bodyClass, placement === "side" && "flex-1")}
+            viewportClassName={bodyViewportClass}
           >
             {children}
-          </div>
+          </ScrollArea>
           {footer ? (
             <div data-slot="overlay-footer" className="mt-7 flex justify-end gap-2.5">
               {footer}
@@ -126,9 +130,9 @@ export function Overlay({
       )}
     >
       {description ? <DrawerDescription className={descriptionClass}>{description}</DrawerDescription> : null}
-      <div data-slot="overlay-body" className={cn("mt-6", bodyClass)}>
+      <ScrollArea data-slot="overlay-body" className={cn("mt-6", bodyClass)} viewportClassName={bodyViewportClass}>
         {children}
-      </div>
+      </ScrollArea>
       {footer ? (
         <div data-slot="overlay-footer" className="mt-6 flex flex-col-reverse gap-2.5 *:w-full">
           {footer}

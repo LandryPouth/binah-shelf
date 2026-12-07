@@ -14,6 +14,7 @@ the proof-derived state comes from `ai-flow status`.
 - 01-03 · L'overlay unique et les composants partagés · done
 - 01-04 · Navigation, pied de page, routes et états · done
 - 01-05 · Conventions de l'API · done
+- 01-06 · Des composants shadcn partout, jamais natifs · in-progress
 
 ### Epic 02 — Comptes (`epics/epic-02-accounts/`)
 
@@ -67,5 +68,15 @@ the proof-derived state comes from `ai-flow status`.
 - 06-04 · L'accueil public · done
 - 06-05 · La recherche en direct · done
 - 06-06 · Mon étagère · done
+
+### Epic 07 — Panier & commande (`epics/epic-07-cart-and-order/`)
+
+- 07-01 · Ajouter au panier, passer une commande · planned
+- 07-02 · Un panier, une boutique · planned
+- 07-03 · Où la boutique livre, quand on vient chercher · planned
+- 07-04 · Choisir comment recevoir, commander · planned
+- 07-05 · Mes commandes · planned
+- 07-06 · Vos colis · planned
+- 07-07 · Préparer un colis · planned
 
 <!-- coding-flow:index:end -->

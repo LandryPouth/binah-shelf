@@ -18,6 +18,10 @@ const badgeVariants = cva(
         ghost:
           "hover:bg-mist hover:text-muted-foreground dark:hover:bg-mist/50",
         link: "text-primary underline-offset-4 hover:underline",
+        // Binah: a badge floating over a picture (the shelf's quantities, story 05-05), in the
+        // `glass` utility of tokens.css. Its own variant, not `default` + `glass`: the utility is
+        // ordered before `bg-primary`, so the default variant's background would win (review P1-1).
+        glass: "glass text-ink",
       },
     },
     defaultVariants: {

@@ -2217,6 +2217,21 @@ export interface components {
              * @example 3
              */
             reserved: number;
+            /**
+             * @description « exemplaires »: copies on hand over the published listings (sum of `quantity`), copies held for a checkout included
+             * @example 412
+             */
+            copies: number;
+            /**
+             * @description « titres »: published listings
+             * @example 186
+             */
+            titles: number;
+            /**
+             * @description « valeur »: sum of `priceXaf × quantity` over the published listings, copies held for a checkout included, whole XAF
+             * @example 1984000
+             */
+            valueXaf: number;
         };
         StockThresholdDto: {
             /**
