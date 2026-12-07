@@ -1722,6 +1722,7 @@
   "stockHolds": {
     "column": "Réservé",
     "held": "{count} · paiement en cours",
+    "heldShort": "{count, plural, one {# réservé} other {# réservés}}, paiement en cours",
     "none": "—",
     "heldNamed": "Réservé : {count, plural, one {# exemplaire} other {# exemplaires}}, paiement en cours",
     "noneNamed": "Réservé : aucun",

@@ -134,7 +134,7 @@ describe("« Mes livres » (story 04-06)", () => {
     expect(within(row!.querySelector("[data-slot=stock-cell]") as HTMLElement).getByText("1 exemplaire en stock")).toHaveClass("sr-only");
   });
 
-  it("the reserved column: « n · paiement en cours », else « — », hidden under 1100 px like the price (story 05-02)", () => {
+  it("the reserved column: « n · paiement en cours », else « — », hidden under 1100 px like the price, where the note says it (story 05-02)", () => {
     const held = listing("SOLD_OUT", { quantity: 1, reservedQuantity: 1 });
     renderWithIntl(<MyBooks items={[held, ALL[1]!]} filter="tout" />);
     const [heldRow, freeRow] = within(screen.getByRole("list", { name: "Mes livres" })).getAllByRole("listitem");
@@ -145,6 +145,10 @@ describe("« Mes livres » (story 04-06)", () => {
     const free = freeRow!.querySelector<HTMLElement>("[data-slot=reserved-cell]")!;
     expect(free.querySelector("[aria-hidden=true]")).toHaveTextContent("—");
     expect(within(free).getByText("Réservé : aucun")).toHaveClass("sr-only");
+    // Under 1100 px, where the column is hidden, the held count joins the row's note (as the price does).
+    expect(heldRow!.querySelector("[data-slot=reserved-note]")).toHaveTextContent("· 1 réservé, paiement en cours");
+    expect(heldRow!.querySelector("[data-slot=reserved-note]")).toHaveClass("min-[1101px]:hidden");
+    expect(freeRow!.querySelector("[data-slot=reserved-note]")).toBeNull();
     // The head names the column, at the same breakpoint.
     expect(screen.getByText("Réservé", { selector: "span" })).toHaveClass("hidden", "min-[1101px]:block");
   });

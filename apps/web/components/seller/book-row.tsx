@@ -69,6 +69,7 @@ function Spine({ listing }: { listing: MyListing }) {
 export function BookRow({ listing }: { listing: MyListing }) {
   const t = useTranslations("myBooks");
   const tBook = useTranslations("book");
+  const tHolds = useTranslations("stockHolds");
   const note = t(`states.${listing.state}`);
   return (
     <li data-slot="book-row" data-state={listing.state} className={cn(ROW_GRID, "border-b border-line px-1 py-4")}>
@@ -83,9 +84,15 @@ export function BookRow({ listing }: { listing: MyListing }) {
         </Link>
         <span data-slot="book-note" className={cn("block text-[12.5px]", ATTENTION.has(listing.state) ? "text-accent-strong" : "text-muted")}>
           {note}
-          {/* Columns the width hides join the note: the condition on a phone, the price under 1100 px. */}
+          {/* Columns the width hides join the note: the condition on a phone, the price and « Réservé » under 1100 px. */}
           <span className="desktop:hidden"> · {tBook(`conditions.${listing.condition}`)}</span>
           <span className="min-[1101px]:hidden"> · {formatXaf(listing.priceXaf)}</span>
+          {listing.reservedQuantity > 0 && (
+            <span data-slot="reserved-note" className="min-[1101px]:hidden">
+              {" · "}
+              {tHolds("heldShort", { count: listing.reservedQuantity })}
+            </span>
+          )}
         </span>
         <EditionLabel edition={{ ...listing.edition, isbn: listing.edition.isbn ?? undefined }} className="block truncate text-[12.5px]" />
       </span>
