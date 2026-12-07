@@ -389,6 +389,54 @@ describe('the per-book stock summary follows every write (story 05-06)', () => {
     expect(await versions([elsewhere.id])).toEqual(quiet);
   });
 
+  it('a book\'s rayon and language follow the book: a shop filling the blanks of a book in stock (04-07), a direct correction; a title changes nothing', async () => {
+    const first = await shop('blanks-first');
+    const second = await shop('blanks-second', 'APPROVED', 'DOUALA');
+    const book = await createWork(prisma, {
+      slug: `${PREFIX}blanks-${randomUUID().slice(0, 8)}`,
+      title: `Livre sans genre ${randomUUID().slice(0, 6)}`,
+      author: 'Auteur Témoin',
+      rayon: null,
+      language: null,
+    });
+    await copy(book, first.store.id, { condition: 'NEW' });
+    let state = await right([book.id]);
+    expect(state.books).toMatchObject([{ rayon: null, language: null }]);
+
+    // Another shop lists it with a rayon and a language: the work's blanks are filled in the
+    // listing's transaction, and the summary follows there (its trigger on "Book").
+    const photo = await upload(second.store.id);
+    const seen = watch([book.id]);
+    await http()
+      .post('/v1/seller/listings')
+      .set('Cookie', second.cookie)
+      .send({
+        book: { title: book.title, author: book.author, rayon: 'ESSAIS', language: 'en' },
+        fromEditionId: book.editionId,
+        condition: 'GOOD',
+        priceXaf: 2000,
+        quantity: 1,
+        publish: true,
+        photoUploadIds: [photo.id],
+      })
+      .expect(201);
+    expect(seen.length).toBeGreaterThan(0);
+    inside = null;
+    state = await right([book.id]);
+    expect(state.books).toMatchObject([{ rayon: 'ESSAIS', language: 'en', offers: ['DOUALA:GOOD', 'YAOUNDE:NEW'] }]);
+    expect(state.offers).toEqual([expect.objectContaining({ rayon: 'ESSAIS', language: 'en' }), expect.objectContaining({ rayon: 'ESSAIS', language: 'en' })]);
+
+    // A correction written directly (no route changes a set rayon): followed too.
+    await prisma.book.update({ where: { id: book.id }, data: { rayon: 'RELIGION', language: null } });
+    state = await right([book.id]);
+    expect(state.books).toMatchObject([{ rayon: 'RELIGION', language: null }]);
+
+    // A title is no column of the summary: nothing refreshed.
+    const quiet = await versions([book.id]);
+    await prisma.book.update({ where: { id: book.id }, data: { title: `${book.title} (corrigé)` } });
+    expect(await versions([book.id])).toEqual(quiet);
+  });
+
   it('the enums the bits stand for are append-only: a bit is its value\'s position, minus 1', async () => {
     // A value added BEFORE another would shift every stored bit: that migration must rebuild the
     // summary (migration 20261207130000_book_stock_summary, header of binah_refresh_book_stock).

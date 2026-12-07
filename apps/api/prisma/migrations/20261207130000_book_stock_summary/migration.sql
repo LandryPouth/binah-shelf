@@ -1,7 +1,7 @@
 -- Story 05-06: the search's per-book stock summary, kept by the database.
 --
 -- Two read-model tables (models BookStockSummary and BookOfferSummary of schema.prisma), written
--- ONLY by the functions below, which the triggers on "Listing" and "Store" call in the transaction
+-- ONLY by the functions below, which the triggers on "Listing", "Store" and "Book" call in the transaction
 -- of every write that changes what they hold. No TypeScript writes them (catalog/summary-writes.spec.ts).
 -- They hold, per book (and per book, shop and condition), the public copies in stock: published,
 -- available stock (quantity − reservedQuantity) above 0, in an APPROVED shop. That is the rule of
@@ -9,17 +9,28 @@
 -- a change of the rule there changes `binah_refresh_book_stock` in a new migration (the
 -- equivalence test of search.e2e-spec.ts and book-stock-summary.e2e-spec.ts fail otherwise).
 --
+-- Each row also carries its book's "rayon" and "language" (copied from "Book", kept by the trigger
+-- "Book_stock_summary"): a no-word search filters and counts them without joining "Book" (20 000
+-- books: the two joins were 25 ms of a 66 ms search). And two bit sets so a city or condition
+-- filter's facets need no grouping per book or per (book, shop) (catalog/search.service.ts
+-- `summaryPath`): per book, "conditionsByCity", the conditions present in each city (element i:
+-- the city of enum position i); per (book, shop, condition) row, "shopConditionBits", the
+-- conditions the book has in that shop.
+--
 -- Rollback: prisma/rollbacks/20261207130000_book_stock_summary.down.sql (lossless: derived data).
 
 -- CreateTable
 CREATE TABLE "BookStockSummary" (
     "bookId" UUID NOT NULL,
+    "rayon" "Rayon",
+    "language" TEXT,
     "shopsCount" INTEGER NOT NULL,
     "minPriceXaf" INTEGER NOT NULL,
     "maxPriceXaf" INTEGER NOT NULL,
     "newestAt" TIMESTAMP(3) NOT NULL,
     "conditionBits" INTEGER NOT NULL,
     "cityBits" INTEGER NOT NULL,
+    "conditionsByCity" INTEGER[] NOT NULL,
     "coverListingId" UUID NOT NULL,
     "coverCreatedAt" TIMESTAMP(3) NOT NULL,
 
@@ -32,6 +43,9 @@ CREATE TABLE "BookOfferSummary" (
     "storeId" UUID NOT NULL,
     "condition" "BookCondition" NOT NULL,
     "city" "City" NOT NULL,
+    "rayon" "Rayon",
+    "language" TEXT,
+    "shopConditionBits" INTEGER NOT NULL,
     "minPriceXaf" INTEGER NOT NULL,
     "maxPriceXaf" INTEGER NOT NULL,
     "newestAt" TIMESTAMP(3) NOT NULL,
@@ -84,6 +98,12 @@ $$;
 -- a key only wait for each other. The keys are taken in their order, so two statements never lock
 -- in opposite orders.
 --
+-- The book's "rayon" and "language" are read from "Book" as they are now: a change of them refreshes
+-- the book ("Book_stock_summary").
+--
+-- "conditionsByCity" has one element per value of "City" when written; a city appended later reads
+-- NULL there (no copy of it yet) until the book's next refresh, as 0 would.
+--
 -- The cover copy is the cheapest, then the oldest, then by id: story 04-10's `cover`
 -- (catalog/search.service.ts `pageCtes`). Bits: a value's position in its enum, minus 1. The enums
 -- "BookCondition" and "City" are therefore append-only: `ALTER TYPE … ADD VALUE` without BEFORE or
@@ -105,28 +125,35 @@ BEGIN
 
   DELETE FROM public."BookOfferSummary" WHERE "bookId" = ANY (book_ids);
   INSERT INTO public."BookOfferSummary"
-    ("bookId", "storeId", "condition", "city", "minPriceXaf", "maxPriceXaf", "newestAt", "coverListingId", "coverCreatedAt")
-  SELECT l."bookId", l."storeId", l."condition", s."city", min(l."priceXaf"), max(l."priceXaf"), max(l."createdAt"),
+    ("bookId", "storeId", "condition", "city", "rayon", "language", "shopConditionBits", "minPriceXaf", "maxPriceXaf", "newestAt", "coverListingId", "coverCreatedAt")
+  SELECT l."bookId", l."storeId", l."condition", s."city", b."rayon", b."language",
+         bit_or(1 << (array_position(enum_range(NULL::public."BookCondition"), l."condition") - 1)) OVER (PARTITION BY l."bookId", l."storeId"),
+         min(l."priceXaf"), max(l."priceXaf"), max(l."createdAt"),
          (array_agg(l."id" ORDER BY l."priceXaf", l."createdAt", l."id"))[1],
          (array_agg(l."createdAt" ORDER BY l."priceXaf", l."createdAt", l."id"))[1]
   FROM public."Listing" l
   JOIN public."Store" s ON s."id" = l."storeId" AND s."status" = 'APPROVED'::public."StoreStatus"
+  JOIN public."Book" b ON b."id" = l."bookId"
   WHERE l."bookId" = ANY (book_ids)
     AND l."status" = 'PUBLISHED'::public."ListingStatus"
     AND l."quantity" - l."reservedQuantity" > 0
-  GROUP BY l."bookId", l."storeId", l."condition", s."city";
+  GROUP BY l."bookId", l."storeId", l."condition", s."city", b."rayon", b."language";
 
   DELETE FROM public."BookStockSummary" WHERE "bookId" = ANY (book_ids);
   INSERT INTO public."BookStockSummary"
-    ("bookId", "shopsCount", "minPriceXaf", "maxPriceXaf", "newestAt", "conditionBits", "cityBits", "coverListingId", "coverCreatedAt")
-  SELECT o."bookId", count(DISTINCT o."storeId")::int, min(o."minPriceXaf"), max(o."maxPriceXaf"), max(o."newestAt"),
+    ("bookId", "rayon", "language", "shopsCount", "minPriceXaf", "maxPriceXaf", "newestAt", "conditionBits", "cityBits", "conditionsByCity", "coverListingId", "coverCreatedAt")
+  SELECT o."bookId", o."rayon", o."language", count(DISTINCT o."storeId")::int, min(o."minPriceXaf"), max(o."maxPriceXaf"), max(o."newestAt"),
          bit_or(1 << (array_position(enum_range(NULL::public."BookCondition"), o."condition") - 1)),
          bit_or(1 << (array_position(enum_range(NULL::public."City"), o."city") - 1)),
+         ARRAY(SELECT COALESCE(bit_or(1 << (array_position(enum_range(NULL::public."BookCondition"), c."condition") - 1)), 0)
+               FROM unnest(enum_range(NULL::public."City")) WITH ORDINALITY e("city", "i")
+               LEFT JOIN public."BookOfferSummary" c ON c."bookId" = o."bookId" AND c."city" = e."city"
+               GROUP BY e."i" ORDER BY e."i"),
          (array_agg(o."coverListingId" ORDER BY o."minPriceXaf", o."coverCreatedAt", o."coverListingId"))[1],
          (array_agg(o."coverCreatedAt" ORDER BY o."minPriceXaf", o."coverCreatedAt", o."coverListingId"))[1]
   FROM public."BookOfferSummary" o
   WHERE o."bookId" = ANY (book_ids)
-  GROUP BY o."bookId";
+  GROUP BY o."bookId", o."rayon", o."language";
 END;
 $$;
 
@@ -205,6 +232,35 @@ BEGIN
 END;
 $$;
 
+-- After each statement on "Book": the books in the summary whose "rayon" or "language" changed (a
+-- shop filling a blank one, story 04-07; a correction). A title, an author, the search text:
+-- nothing. The shops of their copies in stock are locked FOR SHARE first, in id order, as a copy's
+-- write does: the lock order stays the copies' rows (none here), their shops, then the books' keys,
+-- even when the same transaction then writes a copy (a listing that fills its book's blank rayon).
+CREATE FUNCTION public.binah_book_stock_changed()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  books uuid[];
+BEGIN
+  SELECT array_agg(n."id") INTO books
+  FROM old_rows o
+  JOIN new_rows n ON n."id" = o."id"
+  WHERE (o."rayon", o."language") IS DISTINCT FROM (n."rayon", n."language")
+    AND EXISTS (SELECT 1 FROM public."BookStockSummary" s WHERE s."bookId" = n."id");
+  IF books IS NULL THEN
+    RETURN NULL;
+  END IF;
+  PERFORM 1 FROM public."Store" s
+  WHERE s."id" IN (SELECT o."storeId" FROM public."BookOfferSummary" o WHERE o."bookId" = ANY (books))
+  ORDER BY s."id" FOR SHARE;
+  PERFORM public.binah_refresh_book_stock(books);
+  RETURN NULL;
+END;
+$$;
+
 -- For a transaction that will change the stock of the copies `listing_ids` over several statements
 -- (inventory's `reserve`: overdue holds expired, then the new holds): takes, up front and in the
 -- order every refresh takes them, the locks those statements' refreshes will take, the copies'
@@ -239,6 +295,9 @@ CREATE TRIGGER "Listing_stock_summary_delete" AFTER DELETE ON "Listing"
 CREATE TRIGGER "Store_stock_summary" AFTER UPDATE ON "Store"
   REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows
   FOR EACH STATEMENT EXECUTE FUNCTION public.binah_store_stock_changed();
+CREATE TRIGGER "Book_stock_summary" AFTER UPDATE ON "Book"
+  REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows
+  FOR EACH STATEMENT EXECUTE FUNCTION public.binah_book_stock_changed();
 
 -- Backfill: every book with a public copy in stock, through the same function, so the summary is
 -- right from the first deploy.

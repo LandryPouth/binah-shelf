@@ -602,43 +602,53 @@ model StockReservation {
 /// Story 05-06: the search's per-book stock summary, one row per book with at least one public copy
 /// in stock (published, available stock above 0, approved shop: the rule of `catalog/in-stock-copies.ts`).
 /// Written ONLY by the database: the triggers of migration 20261207130000_book_stock_summary on
-/// "Listing" and "Store" refresh it in the transaction of every write that changes what it holds
+/// "Listing", "Store" and "Book" refresh it in the transaction of every write that changes what it holds
 /// (`binah_refresh_book_stock`). No TypeScript writes it (catalog/summary-writes.spec.ts); the
 /// search's no-word path reads it (catalog/book-stock-summary.ts).
 model BookStockSummary {
-  bookId         String   @id @db.Uuid
-  book           Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  bookId           String   @id @db.Uuid
+  book             Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  /// The book's own `rayon` and `language`, copied so a no-word search never joins `Book` (kept by the trigger `Book_stock_summary`).
+  rayon            Rayon?
+  language         String?
   /// Distinct shops with a public copy in stock.
-  shopsCount     Int
-  minPriceXaf    Int
-  maxPriceXaf    Int
+  shopsCount       Int
+  minPriceXaf      Int
+  maxPriceXaf      Int
   /// The newest public copy's publication (`Listing.createdAt`).
-  newestAt       DateTime
+  newestAt         DateTime
   /// One bit per condition present: bit = the value's position in the enum `BookCondition`, minus 1.
-  conditionBits  Int
+  conditionBits    Int
   /// One bit per city present: bit = the value's position in the enum `City`, minus 1.
-  cityBits       Int
+  cityBits         Int
+  /// Per city (element i: the `City` of enum position i), the bit set of its conditions present (bits as `conditionBits`).
+  conditionsByCity Int[]
   /// The cover copy: the cheapest, then the oldest, then by id (story 04-10's `cover`). No foreign key: derived.
-  coverListingId String   @db.Uuid
-  coverCreatedAt DateTime
+  coverListingId   String   @db.Uuid
+  coverCreatedAt   DateTime
 }
 
 /// Story 05-06: the same summary per (book, shop, condition), with the shop's city, so a city or
 /// condition filter and the shop facet are answered without reading the copies. Written ONLY by the
 /// database (see `BookStockSummary`).
 model BookOfferSummary {
-  bookId         String        @db.Uuid
-  book           Book          @relation(fields: [bookId], references: [id], onDelete: Cascade)
-  storeId        String        @db.Uuid
-  store          Store         @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  condition      BookCondition
-  city           City
-  minPriceXaf    Int
-  maxPriceXaf    Int
-  newestAt       DateTime
+  bookId            String        @db.Uuid
+  book              Book          @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  storeId           String        @db.Uuid
+  store             Store         @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  condition         BookCondition
+  city              City
+  /// The book's `rayon` and `language`, as in `BookStockSummary`.
+  rayon             Rayon?
+  language          String?
+  /// The conditions the book has in this shop (every row of the pair holds it; bits as `BookStockSummary.conditionBits`).
+  shopConditionBits Int
+  minPriceXaf       Int
+  maxPriceXaf       Int
+  newestAt          DateTime
   /// That group's cheapest copy, then the oldest, then by id. No foreign key: derived.
-  coverListingId String        @db.Uuid
-  coverCreatedAt DateTime
+  coverListingId    String        @db.Uuid
+  coverCreatedAt    DateTime
 
   @@id([bookId, storeId, condition])
   @@index([storeId])

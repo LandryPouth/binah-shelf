@@ -705,6 +705,12 @@ describe('GET /v1/search', () => {
         if (i % 6 === 1) await prisma.listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId: shops[0]!.id, priceXaf: 100, condition: 'GOOD', quantity: 1, status: 'WITHDRAWN' } });
         if (i % 6 === 2) await prisma.listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId: shops[1]!.id, priceXaf: 100, condition: 'NEW', quantity: 2, reservedQuantity: 2 } });
         if (i % 6 === 3) await prisma.listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId: shops[2]!.id, priceXaf: 100, condition: 'GOOD', quantity: 0 } });
+        // Two conditions of one book in one shop (the books per shop count the pair once, on its
+        // lowest kept condition: `shopsOfOffers`), cheaper or dearer than its other copies.
+        if (i % 6 >= 4)
+          await prisma.listing.create({
+            data: { bookId: book.id, editionId: book.editionId, storeId: shops[i % shops.length]!.id, priceXaf: i % 6 === 4 ? 700 : 5000, condition: CONDITIONS[(i + 3) % CONDITIONS.length]!, quantity: 1 },
+          });
       }
       // Review P3-5. A shop that moves city once its copies are in (the summary's offers follow
       // its trigger), and a cover tie: one book in three shops at the same price and the same
@@ -740,6 +746,8 @@ describe('GET /v1/search', () => {
       { city: 'LIMBE' },
       { city: 'KRIBI', rayon: 'ROMANS' },
       { conditions: ['GOOD'], rayon: 'ROMANS' },
+      { conditions: ['NEW', 'GOOD', 'ACCEPTABLE'], city: 'YAOUNDE', language: 'fr' },
+      { conditions: ['LIKE_NEW', 'VERY_GOOD', 'GOOD', 'ACCEPTABLE'], language: 'en' },
     ];
 
     it.each(SORTS)('every filter, by page and by cursor, sorted by %s', async (sort) => {
