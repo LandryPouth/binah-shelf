@@ -83,7 +83,7 @@ describe('« Stock bas », « Épuisés », « Réservés » (story 05-04)', () 
    * A copy of a new work in `storeId` with its stock as given (a fixture, outside `src/`: the API
    * itself writes stock only through `inventory`).
    */
-  async function copy(storeId: string, quantity: number, options: { status?: ListingStatus; reservedQuantity?: number; lowStockThreshold?: number } = {}) {
+  async function copy(storeId: string, quantity: number, options: { status?: ListingStatus; reservedQuantity?: number; lowStockThreshold?: number; priceXaf?: number } = {}) {
     const status = options.status ?? 'PUBLISHED';
     const book = await createWork(prisma, { slug: `${PREFIX}${randomUUID().slice(0, 8)}`, title: 'Petit Pays', author: 'Gaël Faye' });
     const listing = await prisma.listing.create({
@@ -92,7 +92,7 @@ describe('« Stock bas », « Épuisés », « Réservés » (story 05-04)', () 
         editionId: book.editionId,
         storeId,
         condition: 'NEW',
-        priceXaf: 5500,
+        priceXaf: options.priceXaf ?? 5500,
         quantity,
         reservedQuantity: options.reservedQuantity ?? 0,
         ...(options.lowStockThreshold !== undefined && { lowStockThreshold: options.lowStockThreshold }),
@@ -119,7 +119,8 @@ describe('« Stock bas », « Épuisés », « Réservés » (story 05-04)', () 
 
     const res = await summary(me.cookie).expect(200);
     // The copy at 1 and the copy with nothing available; the copy at 0; the copy held.
-    expect(res.body).toEqual({ low: 2, soldOut: 1, reserved: 1 });
+    // The totals (story 05-05): the four published copies, 1 + 3 + 0 + 2 at 5 500 F; not the draft.
+    expect(res.body).toEqual({ low: 2, soldOut: 1, reserved: 1, copies: 6, titles: 4, valueXaf: 33_000 });
 
     // « Mes livres » sends each row's state: the same definitions as the counts.
     const list = await http().get('/v1/seller/listings').set('Cookie', me.cookie).expect(200);
@@ -134,7 +135,26 @@ describe('« Stock bas », « Épuisés », « Réservés » (story 05-04)', () 
 
     // A shop with no copy: all zero.
     const empty = await seller('counts-empty');
-    expect((await summary(empty.cookie).expect(200)).body).toEqual({ low: 0, soldOut: 0, reserved: 0 });
+    expect((await summary(empty.cookie).expect(200)).body).toEqual({ low: 0, soldOut: 0, reserved: 0, copies: 0, titles: 0, valueXaf: 0 });
+  });
+
+  it('the eyebrow’s totals count the published copies only (story 05-05)', async () => {
+    const me = await seller('totals');
+    await copy(me.store.id, 3, { priceXaf: 7500 });
+    await copy(me.store.id, 1, { priceXaf: 5500 });
+    await copy(me.store.id, 2, { status: 'DRAFT', priceXaf: 9000 });
+    await copy(me.store.id, 4, { status: 'WITHDRAWN', priceXaf: 9000 });
+    // Another shop's copies are its own.
+    const other = await seller('totals-other');
+    await copy(other.store.id, 5, { priceXaf: 7500 });
+
+    const res = await summary(me.cookie).expect(200);
+    expect(res.body).toMatchObject({ copies: 4, titles: 2, valueXaf: 28_000 });
+
+    // The value stays exact past a 32-bit integer: 999 copies at 500 000 F, nine times over.
+    const big = await seller('totals-big');
+    for (let i = 0; i < 9; i += 1) await copy(big.store.id, 999, { priceXaf: 500_000 });
+    expect((await summary(big.cookie).expect(200)).body).toMatchObject({ copies: 8991, titles: 9, valueXaf: 4_495_500_000 });
   });
 
   it('the summary’s SQL and stockState agree over a table of cases', async () => {
