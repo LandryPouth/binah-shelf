@@ -70,6 +70,19 @@ Review round 1 (independent reviewer), all fixed in the review-fix commit:
   controls no other variant draws. Tests: `shared-components.test.tsx`.
 - **P3-11** `epics/INDEX.md`: back to develop's file plus the 01-06 line only.
 
+Review fixes in `097a6ab`; develop (with story 05-04) merged in `31daa61` without conflict, the
+05-04 files pass the native check. Verify after the merge (`timeout 2400 heavy ai-flow verify
+--story …`; the first run failed on a stale Prisma client, green after `prisma generate`):
+
+```text
+Harness verify passed, with warnings (spec born in this diff): 4 command(s).
+- [ok] pnpm run typecheck
+- [ok] pnpm run test
+- [ok] pnpm run lint
+- [ok] pnpm run lint:deps
+Evidence: .coding-flow/runs/2026-12-07T04-58-21-158Z-verify.json
+```
+
 ## Result
 
 What changed (commit `87c7a24`):
