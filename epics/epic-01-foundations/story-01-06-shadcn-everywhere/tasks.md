@@ -143,3 +143,5 @@ scratch ones `binah_e0106_*_migration_test` if left).
 ### Rollback Notes
 
 Revert the branch; no data.
+
+- CI fix: `InputOTP` could report the sixth digit twice before the parent re-rendered, so `CodeBoxes` sent one code twice (CI flake of phone-code « Entrée checks six digits again… », 1/12 locally). A ref now keeps the last code handed to `onComplete`; `__tests__/code-boxes.test.tsx` is red without it.

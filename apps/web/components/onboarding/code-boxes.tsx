@@ -32,10 +32,18 @@ export function CodeBoxes({ id, label, value, onChange, onComplete, invalid, dis
   // The digits of a paste in progress (set in the capture phase, before InputOTP's own paste
   // handler inserts them at the caret and calls `change`).
   const pasted = useRef<string | null>(null);
+  // The six digits last handed to `onComplete` by typing or pasting. InputOTP can report the same
+  // sixth digit twice before the parent re-renders with the new `value`; without this the code
+  // would be checked twice (CI flake of « Entrée checks six digits again… », story 01-06).
+  const completed = useRef<string | null>(null);
 
   function apply(digits: string) {
     onChange(digits);
-    if (digits.length === LENGTH && digits !== value) onComplete(digits);
+    if (digits.length < LENGTH) completed.current = null;
+    else if (digits !== value && digits !== completed.current) {
+      completed.current = digits;
+      onComplete(digits);
+    }
   }
 
   function change(raw: string) {
