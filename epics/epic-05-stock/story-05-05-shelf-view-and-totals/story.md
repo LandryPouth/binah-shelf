@@ -2,7 +2,7 @@
 
 ## Status
 
-in-progress
+done
 
 **Must land first:** story 05-04 (thresholds, summary route). Mode: `QUICK`: a read-only view over data the earlier stories already serve, no migration, no new permission.
 
