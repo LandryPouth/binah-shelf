@@ -298,11 +298,11 @@
   },
   "search": {
     "title": "Résultats pour <q>« {query} »</q>",
-    "count": "<strong>{books, plural, one {# livre} other {# livres}}</strong> · {total, plural, one {# exemplaire} other {# exemplaires}} dans {shops, plural, one {# boutique} other {# boutiques}}",
-    "countMobile": "{total, plural, one {# exemplaire} other {# exemplaires}} · {shops, plural, one {# boutique} other {# boutiques}}",
+    "count": "<strong>{total, plural, one {# livre} other {# livres}}</strong> dans {shops, plural, one {# boutique} other {# boutiques}}",
+    "countMobile": "{total, plural, one {# livre} other {# livres}} · {shops, plural, one {# boutique} other {# boutiques}}",
     "inStockOnly": "Seuls les livres en stock sont affichés",
     "back": "← Chercher",
-    "results": "Exemplaires trouvés",
+    "results": "Livres trouvés",
     "pages": "Pages de résultats",
     "previous": "Page précédente",
     "next": "Page suivante",
@@ -310,8 +310,8 @@
     "more": {
       "failed": "La suite des résultats n’a pas pu se charger.",
       "retry": "Réessayer",
-      "end": "Vous avez vu {count, plural, one {le seul exemplaire} other {les # exemplaires}}",
-      "loaded": "{count, plural, =0 {Aucun nouvel exemplaire} one {# exemplaire de plus} other {# exemplaires de plus}}, {shown, plural, one {# affiché} other {# affichés}}",
+      "end": "Vous avez vu {count, plural, one {le seul livre} other {les # livres}}",
+      "loaded": "{count, plural, =0 {Aucun nouveau livre} one {# livre de plus} other {# livres de plus}}, {shown, plural, one {# affiché} other {# affichés}}",
       "loading": "Chargement de la suite…",
       "showMore": "Voir la suite"
     },
@@ -320,12 +320,14 @@
       "photoAlt": "Photo d’un exemplaire",
       "photoChip": "Photo",
       "soldOut": "Plus en stock",
-      "unavailable": "Plus disponible"
+      "unavailable": "Plus disponible",
+      "shops": "{count, plural, one {# boutique} other {# boutiques}}",
+      "from": "dès"
     },
     "pastLast": {
       "label": "Fin des résultats",
       "title": "Il n’y a que {pages, plural, one {# page} other {# pages}} pour « {query} ».",
-      "description": "Les exemplaires en stock pour cette recherche sont sur les pages précédentes.",
+      "description": "Les livres en stock pour cette recherche sont sur les pages précédentes.",
       "action": "Revenir à la page 1"
     },
     "empty": {
@@ -341,7 +343,7 @@
     "filters": {
       "rayons": "Rayons",
       "all": "Tout",
-      "rayonCount": "{count, plural, =0 {aucun exemplaire} one {# exemplaire} other {# exemplaires}}",
+      "rayonCount": "{count, plural, =0 {aucun livre} one {# livre} other {# livres}}",
       "rayonNames": {
         "ROMANS": "Romans",
         "SCOLAIRE": "Scolaire",
@@ -366,9 +368,9 @@
       "clear": "Effacer",
       "clearFamily": "Effacer le filtre {family}",
       "close": "Fermer",
-      "show": "Voir {count, plural, =0 {aucun exemplaire} one {# exemplaire} other {# exemplaires}}",
-      "counting": "Calcul du nombre d’exemplaires…",
-      "countFailed": "Voir les exemplaires",
+      "show": "Voir {count, plural, =0 {aucun livre} one {# livre} other {# livres}}",
+      "counting": "Calcul du nombre de livres…",
+      "countFailed": "Voir les livres",
       "condition": "État",
       "acceptableHint": "· défauts décrits",
       "price": "Prix",
@@ -407,7 +409,7 @@
       "showLess": "Voir moins",
       "empty": {
         "label": "Aucun résultat",
-        "title": "Aucun exemplaire ne correspond à ces filtres.",
+        "title": "Aucun livre ne correspond à ces filtres.",
         "description": "Retirez un filtre ou élargissez le prix : le nombre à côté de chaque choix dit ce qu’il laisse.",
         "action": "Effacer les filtres"
       },
@@ -417,7 +419,7 @@
       "more": "+{count}",
       "storesLimited": "Les {shown} boutiques les mieux fournies, sur {total}",
       "currencyShort": "F",
-      "countStatus": "{count, plural, =0 {Aucun exemplaire} one {# exemplaire} other {# exemplaires}} avec ces filtres"
+      "countStatus": "{count, plural, =0 {Aucun livre} one {# livre} other {# livres}} avec ces filtres"
     }
   },
   "home": {
@@ -643,15 +645,15 @@
     "hint": "Un titre, un auteur, une matière… ou une simple envie.",
     "books": "Livres",
     "authors": "{count, plural, one {Auteur} other {Auteurs}}",
-    "byline": "{author} · chez {shop}",
-    "price": "{price} FCFA",
+    "byline": "{author} · {shops, plural, one {# boutique} other {# boutiques}}",
+    "price": "{price} F",
     "authorMeta": "{books, plural, one {# livre} other {# livres}} · {shops, plural, one {# libraire} other {# libraires}}",
-    "seeAll": "{total, plural, one {Voir le résultat pour « {query} »} other {Voir les # résultats pour « {query} »}}",
-    "seeAllShort": "{total, plural, one {Voir le résultat} other {Voir les # résultats}}",
+    "seeAll": "{total, plural, one {Voir le livre pour « {query} »} other {Voir les # livres pour « {query} »}}",
+    "seeAllShort": "{total, plural, one {Voir le livre} other {Voir les # livres}}",
     "enterHint": "Entrée ↵",
     "empty": "Aucun livre pour « {query} »",
     "clear": "Effacer la recherche",
-    "announce": "{total, plural, =0 {Aucun livre} one {# résultat} other {# résultats}} pour « {query} »",
+    "announce": "{total, plural, =0 {Aucun livre} one {# livre} other {# livres}} pour « {query} »",
     "idle": {
       "suggestions": "Suggestions",
       "chips": {
@@ -696,7 +698,8 @@
       "clearRecent": "Effacer",
       "clearRecentLabel": "Effacer les recherches récentes",
       "bar": "Titre, auteur, ISBN…"
-    }
+    },
+    "from": "dès"
   },
   "shelf": {
     "eyebrow": "{name} · {count, plural, =0 {aucun livre gardé} one {# livre gardé} other {# livres gardés}}",
@@ -1456,12 +1459,7 @@
       "POCHE": "poche",
       "RELIE": "relié"
     },
-    "isbn": "ISBN {isbn}",
-    "otherEditions": {
-      "title": "Autres éditions de ce livre",
-      "description": "Le même livre chez un autre éditeur, dans un autre format ou une autre année.",
-      "noneOfThisEdition": "Aucun exemplaire de cette édition n'est en stock pour l'instant."
-    }
+    "isbn": "ISBN {isbn}"
   },
   "listingForm": {
     "title": "Ajouter un livre",

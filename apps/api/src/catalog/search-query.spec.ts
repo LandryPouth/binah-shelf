@@ -152,7 +152,7 @@ describe('search cursor', () => {
     score: 0.4545454680919647,
     priceXaf: 3500,
     createdMs: 1_764_547_200_123,
-    listingId: '0b9f3c1e-2d4a-4c6b-8e1f-9a7d5c3b1e2f',
+    id: '0b9f3c1e-2d4a-4c6b-8e1f-9a7d5c3b1e2f',
     scope: 'AbCd_-12',
   };
 
@@ -160,9 +160,15 @@ describe('search cursor', () => {
     expect(decodeCursor(encodeCursor(cursor))).toEqual(cursor);
   });
 
+  it("a shop's copies page with their own cursors: neither list takes the other's (story 04-10)", () => {
+    expect(decodeCursor(encodeCursor(cursor, 'copy'), 'copy')).toEqual(cursor);
+    expect(decodeCursor(encodeCursor(cursor, 'copy'))).toBeNull();
+    expect(decodeCursor(encodeCursor(cursor), 'copy')).toBeNull();
+  });
+
   it('refuses anything that is not one of ours', () => {
     const forge = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
-    const id = cursor.listingId;
+    const id = cursor.id;
     const ms = cursor.createdMs;
     for (const raw of [
       '',
@@ -187,6 +193,10 @@ describe('search cursor', () => {
       forge([2, 3, 0.5, 3500, id, 'relevance', ms, 'short']),
       forge([2, 3, 0.5, 3500, id, 'relevance', ms, 'AbCd!-12']),
       forge([2, 3, 0.5, 3500, id, 'relevance', ms, 12345678]),
+      // 06-02's last cursor, one per copy (story 04-10: the list is one item per book now): it
+      // would continue after a listing id read as a book id, so it is refused, not misread.
+      forge([2, 3, 0.5, 3500, id, 'relevance', ms, 'AbCd_-12']),
+      forge(['x', 2, 3, 0.5, 3500, id, 'relevance', ms, 'AbCd_-12']),
     ]) {
       expect(decodeCursor(raw), raw).toBeNull();
     }

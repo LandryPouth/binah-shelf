@@ -1,10 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { BookCondition, BookFormat, Rayon } from '../generated/prisma/enums.js';
 import { EditionLabelDto } from './edition-label.dto.js';
-import { SearchItemDto } from './search.dto.js';
+import { BookCardDto } from './search.dto.js';
 import { CopyStoreDto } from './store-summary.dto.js';
 
-/** The rail « Du même rayon »: at most this many copies. */
+/** The rail « Du même rayon »: at most this many books. */
 export const SAME_RAYON_MAX = 8;
 
 /** One shop's copy in stock of the book, as a row of « Où l'acheter » (story 04-09). */
@@ -54,9 +54,9 @@ export class BookPageDto {
   @ApiProperty({ example: 3, description: 'How many shops have an offer' }) shopsCount: number;
   @ApiProperty({ type: Number, nullable: true, example: 2500, description: "The cheapest offer's price; null with none" }) minPriceXaf: number | null;
   @ApiProperty({
-    type: [SearchItemDto],
+    type: [BookCardDto],
     maxItems: SAME_RAYON_MAX,
-    description: `Copies in stock of other books of the same rayon, one per book (its cheapest), each naming its shop; at most ${SAME_RAYON_MAX}`,
+    description: `Other books of the same rayon in stock, as cards (story 04-10: each book once, counted over all its copies in stock), the newest copy first; at most ${SAME_RAYON_MAX}`,
   })
-  sameRayon: SearchItemDto[];
+  sameRayon: BookCardDto[];
 }

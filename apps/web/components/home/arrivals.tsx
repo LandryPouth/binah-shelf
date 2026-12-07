@@ -6,21 +6,22 @@ import { cn } from "@binah/ui/lib/utils";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
-import { ListingCard } from "@/components/catalog/listing-card";
+import { BookCard } from "@/components/catalog/book-card";
 import { routes } from "@/lib/navigation";
 import { HomeError } from "./home-error";
 import { placeholder } from "./placeholder";
 import { SectionHead } from "./section-head";
 
-/** Copies that fill the rail's row on desktop; fewer, and the row ends with the bookshops' tile. */
+/** Books that fill the rail's row on desktop; fewer, and the row ends with the bookshops' tile. */
 export const ARRIVALS_ROW = 6;
 
 const TILE = "w-[150px] desktop:w-[196px]";
 const RAIL = "-mx-[18px] scroll-px-[18px] px-[18px] desktop:mx-0 desktop:scroll-px-0 desktop:px-0";
 
 /**
- * « Arrivés cette semaine » (board Main): a rail of the newest copies in stock, one per
- * book, each the listing card of the search naming its shop. Fewer than 4 this week: the
+ * « Arrivés cette semaine » (board Main): a rail of the books with the newest copies in stock,
+ * each once as the search's book card (« 2 boutiques · dès 7 500 F », story 04-10), dated by its
+ * newest copy. Fewer than 4 this week: the
  * API sends the latest ones and the title becomes « Derniers arrivés ». Fewer than a row
  * (6): the row ends with a tile inviting bookshops, stretched to the row's end, so the rail
  * never stops half way. No copy at all: the invitation to bookshops. The API down: the
@@ -45,8 +46,8 @@ export function Arrivals({ arrivals }: { arrivals: HomeData["arrivals"] | null }
           <ArrivalsHead eyebrow={arrivals.thisWeek ? t("week") : t("latest")} />
           <Rail aria-label={t("rail")} className={RAIL}>
             {arrivals.items.map((item) => (
-              <RailItem key={item.listingId} className={TILE}>
-                <ListingCard item={item} layout="tile" />
+              <RailItem key={item.slug} className={TILE}>
+                <BookCard book={item} layout="tile" />
               </RailItem>
             ))}
             {arrivals.items.length < ARRIVALS_ROW ? (
@@ -61,7 +62,7 @@ export function Arrivals({ arrivals }: { arrivals: HomeData["arrivals"] | null }
   );
 }
 
-/** While the home's data loads: the section's title, and a row of copies drawn as placeholders. */
+/** While the home's data loads: the section's title, and a row of books drawn as placeholders. */
 export function ArrivalsLoading() {
   const t = useTranslations("home");
   return (

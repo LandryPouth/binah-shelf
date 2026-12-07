@@ -48,12 +48,9 @@ body{margin:0;background:#F7F8FA}
 .row2 .t{font-family:var(--serif);font-size:22px;line-height:1.05}
 .row2 .s{font-size:13px;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row2 .w{font-size:13px;color:var(--ink-2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-/* Recherche par ISBN (04-01, décidé le 02/12) : l'édition cherchée d'abord, puis les autres éditions de l'œuvre. */
-.row2 .e{font-size:13px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.oth{padding:24px 0 8px}
-.oth .none{font-size:15px;color:var(--ink-2);margin-bottom:24px}
-.oth h2{font-family:var(--serif);font-weight:400;font-size:28px;line-height:1.1}
-.oth p.d{font-size:14px;color:var(--muted);margin-top:6px}
+/* Une carte par livre (04-10, décidé le 05/12/2026) : « 3 boutiques » sous l'auteur, « dès 2 500 F » à droite. */
+.row2 .price{text-align:right}
+.row2 .from{display:block;margin:0 0 1px}
 .pill{display:inline-flex;align-items:center;height:24px;padding:0 9px;border-radius:99px;font:500 12px var(--sans);background:var(--paper-2);color:var(--ink-2)}
 .pill.new{background:var(--ok-soft);color:var(--ok)}
 /* Le dock : la pilule « Filtres » en verre, au-dessus de la barre d'onglets ; la bulle ↑ à part, en descendant. */
@@ -122,42 +119,32 @@ body{margin:0;background:#F7F8FA}
     </header>
     <nav class="tabs" aria-label="Rayons">
       <a href="#" aria-current="page">Tout</a>
-      <a href="#" aria-label="Romans, {{ nRomans }} exemplaires">Romans<sup>{{ nRomans }}</sup></a>
+      <a href="#" aria-label="Romans, {{ nRomans }} livres">Romans<sup>{{ nRomans }}</sup></a>
       <sc-if value="{{ textQ }}" hint-placeholder-val="{{ true }}">
-      <a href="#" aria-label="Scolaire, 2 exemplaires">Scolaire<sup>2</sup></a>
-      <a href="#" aria-label="Essais &amp; documents, 1 exemplaire">Essais<sup>1</sup></a>
+      <a href="#" aria-label="Scolaire, 1 livre">Scolaire<sup>1</sup></a>
+      <a href="#" aria-label="Essais &amp; documents, 1 livre">Essais<sup>1</sup></a>
       </sc-if>
       <sc-if value="{{ isbnQ }}" hint-placeholder-val="{{ false }}">
-      <span>Scolaire<span class="sr">, aucun exemplaire</span></span>
-      <span>Essais<span class="sr">, aucun exemplaire</span></span>
+      <span>Scolaire<span class="sr">, aucun livre</span></span>
+      <span>Essais<span class="sr">, aucun livre</span></span>
       </sc-if>
-      <span>Jeunesse<span class="sr">, aucun exemplaire</span></span>
-      <span>Business<span class="sr">, aucun exemplaire</span></span>
-      <span>BD &amp; mangas<span class="sr">, aucun exemplaire</span></span>
-      <span>Religion<span class="sr">, aucun exemplaire</span></span>
+      <span>Jeunesse<span class="sr">, aucun livre</span></span>
+      <span>Business<span class="sr">, aucun livre</span></span>
+      <span>BD &amp; mangas<span class="sr">, aucun livre</span></span>
+      <span>Religion<span class="sr">, aucun livre</span></span>
     </nav>
     <div style="padding: 4px 18px 0">
       <sc-for list="{{ results }}" as="b" hint-placeholder-count="6">
-        <sc-if value="{{ b.head }}" hint-placeholder-val="{{ false }}">
-          <div class="oth">
-            <sc-if value="{{ b.none }}" hint-placeholder-val="{{ false }}"><p class="none">Aucun exemplaire de cette édition n'est en stock pour l'instant.</p></sc-if>
-            <h2>Autres éditions de ce livre</h2>
-            <p class="d">Le même livre chez un autre éditeur, dans un autre format ou une autre année.</p>
-          </div>
-        </sc-if>
-        <sc-if value="{{ b.card }}" hint-placeholder-val="{{ true }}">
         <a class="row2" href="Livre-mobile.dc.html">
           <div class="cv"><sc-if value="{{ b.photo }}" hint-placeholder-val="{{ false }}"><div class="ph" style="background: {{ b.bg }}"></div></sc-if><sc-if value="{{ b.cover }}" hint-placeholder-val="{{ true }}"><div class="cov {{ b.motif }}" style="background: {{ b.color }}; color: {{ b.fg }}; --motif: {{ b.mc }}"><div class="t" style="font-size: 15cqi">{{ b.title }}</div></div></sc-if></div>
           <div style="min-width: 0">
             <div class="t">{{ b.title }}</div>
             <div class="s">{{ b.author }}</div>
-            <div class="w">{{ b.shop }} · {{ b.district }}</div>
-            <sc-if value="{{ b.edition }}" hint-placeholder-val="{{ false }}"><div class="e">{{ b.edition }}</div></sc-if>
-            <div style="display: flex; gap: 6px; margin-top: 8px"><span class="pill {{ b.cc }}">{{ b.cond }}</span><sc-if value="{{ b.photo }}" hint-placeholder-val="{{ false }}"><span class="pill">Photo</span></sc-if></div>
+            <div class="w">{{ b.shops }}</div>
+            <sc-if value="{{ b.photo }}" hint-placeholder-val="{{ false }}"><div style="display: flex; gap: 6px; margin-top: 8px"><span class="pill">Photo</span></div></sc-if>
           </div>
-          <span class="price">{{ b.price }} F</span>
+          <span class="price"><sc-if value="{{ b.from }}" hint-placeholder-val="{{ true }}"><span class="from">dès</span></sc-if>{{ b.price }} F</span>
         </a>
-        </sc-if>
       </sc-for>
       <a class="tap" href="Demande.dc.html" style="margin-top: 8px"><span><span class="tk">Pas le bon livre ?</span><span class="tv">Le demander aux libraires</span></span><span></span></a>
     </div>
@@ -245,26 +232,21 @@ class Component extends DCLogic {
     var WOOD = 'repeating-linear-gradient(94deg, rgb(0 0 0 / .07) 0 2px, transparent 2px 13px), linear-gradient(165deg, #8796AD, #56637A 55%, #3B4656)';
     var DARK = 'radial-gradient(110% 80% at 30% 15%, #4B5563, #1F2630 58%, #0D1117)';
     var TILE = 'linear-gradient(90deg, rgb(0 0 0 / .06) 1px, transparent 1px) 0 0 / 14px 14px, linear-gradient(rgb(0 0 0 / .06) 1px, transparent 1px) 0 0 / 14px 14px, #E7E1D7';
-    var N = function (b, shop, district, price) { return Object.assign(b, { cover: true, photo: false, shop: shop, district: district, cond: 'Neuf', cc: 'new', price: price, card: true, head: false, edition: '' }); };
-    var U = function (b, bg, shop, district, cond, price) { return Object.assign(b, { cover: false, photo: true, bg: bg, shop: shop, district: district, cond: cond, cc: '', price: price, card: true, head: false, edition: '' }); };
-    // Recherche par ISBN : l'édition cherchée d'abord, puis les autres éditions de l'œuvre, chacune avec une ligne de plus.
+    // Une carte par livre (04-10) : « N boutiques » et « dès X F » sur les exemplaires qui répondent aux mots et aux filtres ;
+    // la photo est celle de l'exemplaire le moins cher. « 1 boutique », « X F » sans « dès ».
+    var shops = function (n) { return n + (n > 1 ? ' boutiques' : ' boutique'); };
+    var N = function (b, price, n) { return Object.assign(b, { cover: true, photo: false, price: price, shops: shops(n), from: n > 1 }); };
+    var U = function (b, bg, price, n) { return Object.assign(b, { cover: false, photo: true, bg: bg, price: price, shops: shops(n), from: n > 1 }); };
+    // L'ISBN d'une édition : l'œuvre une fois, ses exemplaires de toutes les éditions (sans l'édition cherchée : 2 boutiques).
     var cas = this.props.cas ?? 'texte', ISBN = cas !== 'texte', OWN = cas === 'isbn';
-    var E = function (b, edition) { return Object.assign(b, { edition: edition }); };
-    var BOY_OWN = [
-      U(C('Une vie de boy', 'Ferdinand Oyono'), DARK, 'Kiosque Mokolo', 'Mokolo', 'Bon état', '3 000'),
-      N(C('Une vie de boy', 'Ferdinand Oyono', '#F09BBE', '#11151B', 'm-sun', '#123A66'), 'Page 237', 'Bastos', '4 500')
-    ];
-    var BOY_OTHER = [
-      E(U(C('Une vie de boy', 'Ferdinand Oyono'), WOOD, 'Les Bouquins d’Essos', 'Essos', 'Très bon état', '2 800'), 'Julliard · broché · 1956'),
-      E(N(C('Une vie de boy', 'Ferdinand Oyono', '#A9CBEE', '#11151B', 'm-sun', '#F7F8FA'), 'La Petite Bibliothèque', 'Biyem-Assi', '3 500'), 'Pocket · poche · 2006')
-    ];
-    var R = ISBN ? (OWN ? BOY_OWN : []).concat([{ head: true, card: false, none: !OWN }], BOY_OTHER) : [
-      N(C('Oyono, une lecture', 'Collectif', '#BCD0A4', '#11151B', 'm-frame', 'rgb(255 255 255 / .5)'), 'Page 237', 'Bastos', '7 000'),
-      U(C('Trois prétendants… un mari', 'Guillaume Oyônô Mbia'), TILE, 'La Petite Bibliothèque', 'Biyem-Assi', 'Bon état', '2 500'),
-      U(C('Chemin d’Europe', 'Ferdinand Oyono'), WOOD, 'Les Bouquins d’Essos', 'Essos', 'Bon état', '2 800'),
-      U(C('Une vie de boy', 'Ferdinand Oyono'), DARK, 'Kiosque Mokolo', 'Mokolo', 'Bon état', '3 000'),
-      N(C('Une vie de boy — édition scolaire', 'Ferdinand Oyono', '#A9CBEE', '#11151B', 'm-sun', '#F7F8FA'), 'La Petite Bibliothèque', 'Biyem-Assi', '3 500'),
-      N(C('Le Pandémonium', 'Ferdinand Oyono', '#123A66', '#EAF1FA', 'm-sun', '#A9CBEE'), 'Le Comptoir d’Akwa', 'Akwa', '6 000')
+    var R = ISBN ? [U(C('Une vie de boy', 'Ferdinand Oyono'), WOOD, '2 800', OWN ? 4 : 2)] : [
+      N(C('Oyono, une lecture', 'Collectif', '#BCD0A4', '#11151B', 'm-frame', 'rgb(255 255 255 / .5)'), '7 000', 1),
+      U(C('Trois prétendants… un mari', 'Guillaume Oyônô Mbia'), TILE, '2 500', 1),
+      U(C('Chemin d’Europe', 'Ferdinand Oyono'), WOOD, '2 800', 1),
+      U(C('Une vie de boy', 'Ferdinand Oyono'), DARK, '3 000', 2),
+      N(C('Une vie de boy — édition scolaire', 'Ferdinand Oyono', '#A9CBEE', '#11151B', 'm-sun', '#F7F8FA'), '3 500', 1),
+      U(C('Le Vieux Nègre et la médaille', 'Ferdinand Oyono'), 'linear-gradient(170deg, #F4F6F8, #DCE1E7)', '3 500', 2),
+      N(C('Le Pandémonium', 'Ferdinand Oyono', '#123A66', '#EAF1FA', 'm-sun', '#A9CBEE'), '6 000', 1)
     ];
     var T = [
       Object.assign(C('Les Bouts de bois de Dieu', 'Ousmane Sembène', '#D8572F', '#F2F7FD', 'm-stripes', 'rgb(255 255 255 / .2)'), { n: '01' }),
@@ -272,29 +254,29 @@ class Component extends DCLogic {
       Object.assign(C('Les Impatientes', 'Djaïli Amadou Amal', '#123A66', '#EAF1FA', 'm-sun', '#E0A33A'), { n: '03' }),
       Object.assign(C('L’Aventure ambiguë', 'Cheikh Hamidou Kane', '#E3E8EE', '#11151B', 'm-arch', '#2D4A3A'), { n: '04' })
     ];
-    var CONDS = [['NEW', 'Neuf', 6], ['LIKE_NEW', 'Comme neuf', 2], ['VERY_GOOD', 'Très bon état', 0], ['GOOD', 'Bon état', 4], ['ACCEPTABLE', 'Acceptable', 1]];
+    var CONDS = [['NEW', 'Neuf', 5], ['LIKE_NEW', 'Comme neuf', 2], ['VERY_GOOD', 'Très bon état', 0], ['GOOD', 'Bon état', 3], ['ACCEPTABLE', 'Acceptable', 1]];
     var FAM = [
-      { key: 'language', t: 'Langue', opts: [['fr', 'Français', 11], ['en', 'Anglais', 1]] },
+      { key: 'language', t: 'Langue', opts: [['fr', 'Français', 6], ['en', 'Anglais', 1]] },
       // Les 7 villes de lancement, dans cet ordre : 5, puis « Voir plus (2) ».
-      { key: 'city', t: 'Ville', opts: [['DOUALA', 'Douala', 3], ['YAOUNDE', 'Yaoundé', 9], ['KRIBI', 'Kribi', 0], ['LIMBE', 'Limbe', 0], ['BUEA', 'Buea', 0], ['BAFANG', 'Bafang', 0], ['BAFOUSSAM', 'Bafoussam', 0]] },
+      { key: 'city', t: 'Ville', opts: [['DOUALA', 'Douala', 2], ['YAOUNDE', 'Yaoundé', 6], ['KRIBI', 'Kribi', 0], ['LIMBE', 'Limbe', 0], ['BUEA', 'Buea', 0], ['BAFANG', 'Bafang', 0], ['BAFOUSSAM', 'Bafoussam', 0]] },
       { key: 'store', t: 'Boutique', opts: [['page-237', 'Page 237', 3], ['essos', 'Les Bouquins d’Essos', 2], ['mokolo', 'Kiosque Mokolo', 2], ['petite-bib', 'La Petite Bibliothèque', 2], ['feuillets', 'Feuillets', 1], ['akwa', 'Le Comptoir d’Akwa', 1], ['wouri', 'Rive du Wouri', 1]] },
       { key: 'sort', t: 'Trier', sort: true, opts: [['relevance', 'pertinence'], ['price-asc', 'prix croissant'], ['price-desc', 'prix décroissant'], ['newest', 'nouveautés']] }
     ];
     if (ISBN) {
-      var CN = OWN ? { NEW: 2, VERY_GOOD: 1, GOOD: 1 } : { NEW: 1, VERY_GOOD: 1 };
-      var FN = OWN ? { fr: 4, YAOUNDE: 4, 'page-237': 1, essos: 1, mokolo: 1, 'petite-bib': 1 } : { fr: 2, YAOUNDE: 2, essos: 1, 'petite-bib': 1 };
+      var CN = OWN ? { NEW: 1, VERY_GOOD: 1, GOOD: 1 } : { NEW: 1, VERY_GOOD: 1 };
+      var FN = OWN ? { fr: 1, YAOUNDE: 1, 'page-237': 1, essos: 1, mokolo: 1, 'petite-bib': 1 } : { fr: 1, YAOUNDE: 1, essos: 1, 'petite-bib': 1 };
       CONDS = CONDS.map(function (c) { return [c[0], c[1], CN[c[0]] || 0]; });
       FAM.forEach(function (g) { if (!g.sort) { g.opts = g.opts.map(function (o) { return [o[0], o[1], FN[o[0]] || 0]; }); } });
     }
     var labels = CONDS.filter(function (c) { return st.conds[c[0]]; }).map(function (c) { return c[1]; });
     FAM.forEach(function (g) { if (!g.sort && st[g.key]) labels.push(g.opts.filter(function (o) { return o[0] === st[g.key]; })[0][1]); });
     var nf = labels.length;
-    var total = Math.max(0, 20 - 4 * nf);
+    var total = Math.max(0, 7 - 2 * nf);
     var down = !!(this.props.down ?? false) || st.down;
     return {
       idle: !st.q, hasQ: !!st.q, q: st.q,
-      textQ: !ISBN, isbnQ: ISBN, nRomans: ISBN ? (OWN ? 4 : 2) : 9,
-      countLine: ISBN ? (OWN ? '4 exemplaires · 4 boutiques' : '2 exemplaires · 2 boutiques') : '12 exemplaires · 7 boutiques',
+      textQ: !ISBN, isbnQ: ISBN, nRomans: ISBN ? 1 : 5,
+      countLine: ISBN ? (OWN ? '1 livre · 4 boutiques' : '1 livre · 2 boutiques') : '7 livres · 7 boutiques',
       s1: ['Programme de 3e', 'Littérature camerounaise', 'Moins de 3 000 F', 'Prix Goncourt'].map(chip),
       s2: ['Occasion très bon état', 'BD & mangas', 'Près de Bastos', 'Livres en anglais', 'Romans courts'].map(chip),
       s3: ['Développement personnel', 'Mongo Beti', 'Manuels Tle C', 'Poésie'].map(chip),
@@ -310,7 +292,7 @@ class Component extends DCLogic {
       openF: function () { self.setState({ f: true }); },
       closeF: function () { self.setState({ f: false }); },
       resetF: function () { self.setState({ conds: {}, language: null, city: null, store: null }); },
-      showLabel: total === 0 ? 'Voir aucun exemplaire' : 'Voir ' + total + (total > 1 ? ' exemplaires' : ' exemplaire'),
+      showLabel: total === 0 ? 'Voir aucun livre' : 'Voir ' + total + (total > 1 ? ' livres' : ' livre'),
       conds: CONDS.map(function (c) {
         var on = !!st.conds[c[0]];
         return { t: c[1], n: c[2] || '', hint: c[0] === 'ACCEPTABLE', on: on ? 'on' : '', pressed: on ? 'true' : 'false', off: !on && c[2] === 0 ? true : undefined,

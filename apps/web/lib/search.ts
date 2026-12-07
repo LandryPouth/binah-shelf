@@ -1,4 +1,4 @@
-import type { ApiClient, SearchResults, SuggestResults } from "@binah/openapi-client";
+import type { ApiClient, CopyResults, SearchResults, SuggestResults } from "@binah/openapi-client";
 import {
   type BookConditionKey,
   type City,
@@ -150,7 +150,48 @@ export async function searchListings(
     cache: "no-store",
     signal,
   });
-  if (error !== undefined || !data) throw new Error(`GET /v1/search failed with status ${response.status}`);
+  if (error !== undefined || !data) {
+    if ((error as { error?: { code?: string } } | undefined)?.error?.code === "INVALID_CURSOR") throw new InvalidCursorError();
+    throw new Error(`GET /v1/search failed with status ${response.status}`);
+  }
+  return data;
+}
+
+/**
+ * The API refused the `after` cursor (`INVALID_CURSOR`): one from an older list (a page kept from
+ * before a deploy, story 04-10). Asking again with it fails again; the list starts over at page 1.
+ */
+export class InvalidCursorError extends Error {
+  constructor() {
+    super("GET /v1/search refused the cursor (INVALID_CURSOR)");
+    this.name = "InvalidCursorError";
+  }
+}
+
+/**
+ * A shop's copies (`GET /v1/search/copies`, story 04-10): its page keeps one card per copy while
+ * the search shows one card per book. Same words, filters (the shop's `store` required), pages
+ * and cursors as `searchListings`.
+ */
+export async function shopCopies(
+  q: string | null,
+  from: number | { after: string },
+  client: ApiClient,
+  options: { filters: SearchFilterValues; signal?: AbortSignal },
+): Promise<CopyResults> {
+  const { filters, signal } = options;
+  const { data, error, response } = await client.GET("/v1/search/copies", {
+    params: {
+      query: {
+        ...(q === null ? {} : { q }),
+        ...filterQuery(filters),
+        ...(typeof from === "number" ? { page: from } : { after: from.after }),
+      },
+    },
+    cache: "no-store",
+    signal,
+  });
+  if (error !== undefined || !data) throw new Error(`GET /v1/search/copies failed with status ${response.status}`);
   return data;
 }
 
@@ -200,6 +241,11 @@ export function quietAfterRateLimit<A extends unknown[], R>(ask: (...args: A) =>
       throw error;
     }
   };
+}
+
+/** The book page with every shop's offer (story 04-10: a book card opens it, with no `listing`). */
+export function bookHref(bookSlug: string): string {
+  return `/books/${encodeURIComponent(bookSlug)}`;
 }
 
 /** The book page opened on this copy (story 06-03 reads `listing`). */

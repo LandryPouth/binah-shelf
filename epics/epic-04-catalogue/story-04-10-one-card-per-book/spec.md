@@ -14,7 +14,7 @@ A customer searching « Ville cruelle » sees the book once — « 3 boutiques �
   - `total` counts books. `shops` stays. The facets count **books** per value, each with the other families' filters applied, as in 06-02. The price range stays over copies;
   - sorts: relevance (rank, closeness, then `minPriceXaf`), price up or down by `minPriceXaf`, newest by the newest matching copy's publication. The cursor (`after`) and page numbers work per book, and the order is total (work id last);
   - an ISBN search returns the work's one card. Its counts cover every edition's copies, and the « Autres éditions de ce livre » split of 04-01 goes from the results (the book page labels each offer's edition);
-  - the 06-02 p95 budget (100 ms on 20 000 books, CI) holds for search and suggest.
+  - the 06-02 p95 budget (100 ms on 20 000 books, CI) holds for search and suggest; the broad searches with no words have 150 ms (décidé par le propriétaire le 06/12/2026, tasks.md Decisions).
 - `GET /v1/search/suggest`: its items are books, the same shape. Authors unchanged.
 - Home (`GET /v1/home`): the arrivals and the example item become book cards of the same shape (each book once, its newest copy dating it). The book page's « Du même rayon » rail (04-09) uses the same card (A4, décidé par le propriétaire le 05/12/2026).
 - Web: one card component for a book (`BookCard`): cover or photo, title, author, « 3 boutiques · dès 2 500 F » or « 1 boutique · 2 500 F ». It links to `/books/{slug}` with no `listing`. It is used by the results, the live search dropdown and drawer, the home rails and « Du même rayon ». The header line « <N> livres » counts books.
@@ -22,15 +22,15 @@ A customer searching « Ville cruelle » sees the book once — « 3 boutiques �
 
 ## Acceptance Criteria
 
-- [ ] Given « Ville cruelle » in stock at three shops (2 500, 3 000 and 4 000 F) and another book matching the words, when `GET /v1/search?q=ville cruelle` is called, then « Ville cruelle » is one item with `shopsCount` 3 and `minPriceXaf` 2500, and `total` counts books.
-- [ ] Given the filter `condition=NEW`, and only the 4 000 F copy new, when searched, then the item reads `shopsCount` 1, `minPriceXaf` 4000, and the condition facet counts books.
-- [ ] Given 45 matching books over 120 copies, when the pages are read by number and by cursor, in every sort, then each book appears exactly once and the order is stable.
-- [ ] Given an ISBN search for one edition of a work with two editions in stock, when searched, then the work is one item whose counts include both editions' copies.
-- [ ] Given the live search for « ville », when the dropdown opens, then each book shows once with its « N boutiques · dès X F ».
-- [ ] Given the home page, when it renders, then each book in the arrivals shows once, as a book card.
-- [ ] Given a result card at 390 px and 1440 px, when tapped, then `/books/{slug}` opens with no `listing` in the address and lists every offer (04-09).
-- [ ] Given the store page and the shelf, when they render, then they still show one card per copy, each opening its own offer.
-- [ ] Given CI, when the 06-02 p95 test runs on 20 000 books, then search and suggest stay under their budgets.
+- [x] Given « Ville cruelle » in stock at three shops (2 500, 3 000 and 4 000 F) and another book matching the words, when `GET /v1/search?q=ville cruelle` is called, then « Ville cruelle » is one item with `shopsCount` 3 and `minPriceXaf` 2500, and `total` counts books.
+- [x] Given the filter `condition=NEW`, and only the 4 000 F copy new, when searched, then the item reads `shopsCount` 1, `minPriceXaf` 4000, and the condition facet counts books.
+- [x] Given 45 matching books over 120 copies, when the pages are read by number and by cursor, in every sort, then each book appears exactly once and the order is stable.
+- [x] Given an ISBN search for one edition of a work with two editions in stock, when searched, then the work is one item whose counts include both editions' copies.
+- [x] Given the live search for « ville », when the dropdown opens, then each book shows once with its « N boutiques · dès X F ».
+- [x] Given the home page, when it renders, then each book in the arrivals shows once, as a book card.
+- [x] Given a result card at 390 px and 1440 px, when tapped, then `/books/{slug}` opens with no `listing` in the address and lists every offer (04-09).
+- [x] Given the store page and the shelf, when they render, then they still show one card per copy, each opening its own offer.
+- [x] Given CI, when the 06-02 p95 test runs on 20 000 books, then search and suggest stay under their budgets.
 
 ## Edge Cases
 

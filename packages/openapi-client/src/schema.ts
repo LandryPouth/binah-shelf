@@ -48,6 +48,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/search/copies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SearchController_copies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/search/suggest": {
         parameters: {
             query?: never;
@@ -1027,43 +1043,28 @@ export interface components {
             /** @description Only when the offers are of more than one edition: this copy's edition, to label it */
             edition?: components["schemas"]["EditionLabelDto"];
         };
-        SearchBookDto: {
-            /** @example une-vie-de-boy */
+        BookCardDto: {
+            /** @example ville-cruelle */
             slug: string;
-            /** @example Une vie de boy */
+            /** @example Ville cruelle */
             title: string;
-            /** @example Ferdinand Oyono */
+            /** @example Eza Boto */
             author: string;
-        };
-        StoreSummaryDto: {
-            /** @example page-237 */
-            slug: string;
-            /** @example Page 237 */
-            name: string;
-            /** @example Bastos */
-            district: string;
-        };
-        SearchItemDto: {
             /**
-             * Format: uuid
-             * @description The listing: `/books/{slug}?listing={listingId}` opens this copy
-             */
-            listingId: string;
-            book: components["schemas"]["SearchBookDto"];
-            store: components["schemas"]["StoreSummaryDto"];
-            condition: components["schemas"]["BookCondition"];
-            /**
-             * @description The seller's photo of this copy: an uploaded image of the platform's Cloudinary cloud (https://res.cloudinary.com/<cloud>/image/upload/…), or a dev-seed file (/seed/listings/<name>.webp, development only), nothing else; null: the web draws a cover
+             * @description The main photo of the cheapest copy counted (then the oldest), under the rules of `SearchItemDto.photoUrl`; null: that copy has no photo the reader may see, the web draws a cover
              * @example /seed/listings/open-book-apples.webp
              */
             photoUrl: string | null;
             /**
-             * @description Price in whole CFA francs (XAF)
-             * @example 3000
+             * @description Distinct shops with a copy counted
+             * @example 3
              */
-            priceXaf: number;
-            /** @description Only in an ISBN search: this copy is of another edition of the work than the ISBN's (listed after the ISBN's own copies, « Autres éditions de ce livre »); its edition, to label it */
-            edition?: components["schemas"]["EditionLabelDto"];
+            shopsCount: number;
+            /**
+             * @description The lowest price of the copies counted, whole CFA francs (XAF)
+             * @example 2500
+             */
+            minPriceXaf: number;
         };
         BookPageDto: {
             /** @example les-impatientes */
@@ -1104,8 +1105,8 @@ export interface components {
              * @example 2500
              */
             minPriceXaf: number | null;
-            /** @description Copies in stock of other books of the same rayon, one per book (its cheapest), each naming its shop; at most 8 */
-            sameRayon: components["schemas"]["SearchItemDto"][];
+            /** @description Other books of the same rayon in stock, as cards (story 04-10: each book once, counted over all its copies in stock), the newest copy first; at most 8 */
+            sameRayon: components["schemas"]["BookCardDto"][];
         };
         /** @enum {string} */
         SearchSort: "relevance" | "price-asc" | "price-desc" | "newest";
@@ -1120,7 +1121,10 @@ export interface components {
             slug: string;
             /** @example Page 237 */
             name: string;
-            /** @example 3 */
+            /**
+             * @description Books
+             * @example 3
+             */
             count: number;
         };
         SearchPriceRangeDto: {
@@ -1134,7 +1138,7 @@ export interface components {
             conditions: components["schemas"]["SearchFacetCountDto"][];
             languages: components["schemas"]["SearchFacetCountDto"][];
             cities: components["schemas"]["SearchFacetCountDto"][];
-            /** @description At most 30 shops, the most copies first, plus the chosen one (`store`) even when it is not among them */
+            /** @description At most 30 shops, the most books first, plus the chosen one (`store`) even when it is not among them */
             stores: components["schemas"]["SearchFacetStoreDto"][];
             /**
              * @description How many shops have a copy the words match, listed or not: more than `stores` lists when it is capped
@@ -1158,25 +1162,80 @@ export interface components {
             /** @example 24 */
             pageSize: number;
             /**
-             * @description Copies in stock that match
-             * @example 38
+             * @description Books with a copy in stock that matches the words and every filter
+             * @example 20
              */
             total: number;
             /**
-             * @description Distinct books among them
-             * @example 20
-             */
-            books: number;
-            /**
-             * @description Distinct shops among them
+             * @description Distinct shops among those copies
              * @example 9
              */
             shops: number;
             /** @description Pass as `after` for the page that follows; null on the last page */
             next: string | null;
-            items: components["schemas"]["SearchItemDto"][];
+            /** @description One per book, in the sort order (every order ends on the book id) */
+            items: components["schemas"]["BookCardDto"][];
             /** @description For an address (a page number); null on a continued page (`after`) */
             facets: components["schemas"]["SearchFacetsDto"] | null;
+        };
+        SearchBookDto: {
+            /** @example une-vie-de-boy */
+            slug: string;
+            /** @example Une vie de boy */
+            title: string;
+            /** @example Ferdinand Oyono */
+            author: string;
+        };
+        StoreSummaryDto: {
+            /** @example page-237 */
+            slug: string;
+            /** @example Page 237 */
+            name: string;
+            /** @example Bastos */
+            district: string;
+        };
+        SearchItemDto: {
+            /**
+             * Format: uuid
+             * @description The listing: `/books/{slug}?listing={listingId}` opens this copy
+             */
+            listingId: string;
+            book: components["schemas"]["SearchBookDto"];
+            store: components["schemas"]["StoreSummaryDto"];
+            condition: components["schemas"]["BookCondition"];
+            /**
+             * @description The seller's photo of this copy: an uploaded image of the platform's Cloudinary cloud (https://res.cloudinary.com/<cloud>/image/upload/…), or a dev-seed file (/seed/listings/<name>.webp, development only), nothing else; null: the web draws a cover
+             * @example /seed/listings/open-book-apples.webp
+             */
+            photoUrl: string | null;
+            /**
+             * @description Price in whole CFA francs (XAF)
+             * @example 3000
+             */
+            priceXaf: number;
+        };
+        CopyResultsDto: {
+            /**
+             * @description The query as searched: trimmed, spaces collapsed; null for the shop alone
+             * @example Oyono
+             */
+            query: string | null;
+            /**
+             * @description This page's number: the one asked for, or the one after the cursor's
+             * @example 1
+             */
+            page: number;
+            /** @example 24 */
+            pageSize: number;
+            /**
+             * @description Copies in stock that match the words and every filter
+             * @example 14
+             */
+            total: number;
+            /** @description Pass as `after` for the page that follows; null on the last page */
+            next: string | null;
+            /** @description One per copy, in the sort order (every order ends on the listing id) */
+            items: components["schemas"]["SearchItemDto"][];
         };
         SuggestAuthorDto: {
             /**
@@ -1202,12 +1261,12 @@ export interface components {
              */
             query: string;
             /**
-             * @description Copies in stock that match: the full search's `total`
-             * @example 37
+             * @description Books in stock that match: the full search's `total`
+             * @example 9
              */
             total: number;
-            /** @description The first 4 copies of the full search, in its order */
-            items: components["schemas"]["SearchItemDto"][];
+            /** @description The first 4 books of the full search, in its order */
+            items: components["schemas"]["BookCardDto"][];
             /** @description Up to 2, most books first */
             authors: components["schemas"]["SuggestAuthorDto"][];
         };
@@ -1220,10 +1279,10 @@ export interface components {
             author: string;
         };
         HomeArrivalsDto: {
-            /** @description True: every item was published in the last 7 days (Africa/Douala calendar days, today included) and there are at least 4. False: the most recent copies, whatever their week */
+            /** @description True: every item's newest copy was published in the last 7 days (Africa/Douala calendar days, today included) and there are at least 4. False: the most recent books, whatever their week */
             thisWeek: boolean;
-            /** @description Copies in stock, one per book (its newest copy), newest first, at most 12 */
-            items: components["schemas"]["SearchItemDto"][];
+            /** @description Books in stock as cards (story 04-10: each book once, counted over all its copies in stock), dated by their newest copy, newest first, at most 12 */
+            items: components["schemas"]["BookCardDto"][];
         };
         HomeStoreDto: {
             /** @example page-237 */
@@ -1242,7 +1301,7 @@ export interface components {
             /** @description Up to 6 books in stock, the day’s mix (Africa/Douala calendar day): at most 2 per shop while other shops can fill the shelf, titles in stock at several shops first, then those with a photo, the rest in a turn that changes each day */
             shelf: components["schemas"]["HomeBookDto"][];
             arrivals: components["schemas"]["HomeArrivalsDto"];
-            /** @description A used copy in stock (one with a photo first), the example of « Le principe »; null when there is none */
+            /** @description A used copy in stock (one with a photo first), the example of « Le principe »: one copy, naming its shop (décidé par le propriétaire le 06/12/2026), opened at `/books/{slug}?listing={listingId}`; null when there is none */
             example: components["schemas"]["SearchItemDto"] | null;
             /** @description Up to 6 shops with copies in stock, in a turn that changes each Africa/Douala calendar day (not always the biggest) */
             stores: components["schemas"]["HomeStoreDto"][];
@@ -1366,8 +1425,6 @@ export interface components {
              * @example 3000
              */
             priceXaf: number;
-            /** @description Only in an ISBN search: this copy is of another edition of the work than the ISBN's (listed after the ISBN's own copies, « Autres éditions de ce livre »); its edition, to label it */
-            edition?: components["schemas"]["EditionLabelDto"];
             /** @description The copy's shop; null: the shop is not approved (pending, refused…), never named, and the copy is not in stock */
             store: components["schemas"]["StoreSummaryDto"] | null;
             /** @description At least one copy left at this shop (rule P3), in an approved shop; false: sold out, or its shop is not approved; the copy still opens its page */
@@ -2294,7 +2351,7 @@ export interface operations {
                 store?: string;
                 sort?: components["schemas"]["SearchSort"];
                 page?: number;
-                /** @description The `next` of the previous page: continue right after its last copy (the continued list). Not with `page`. */
+                /** @description The `next` of the previous page: continue right after its last book (the continued list). Not with `page`. */
                 after?: string;
             };
             header?: never;
@@ -2312,6 +2369,63 @@ export interface operations {
                 };
             };
             /** @description `INVALID_QUERY` (out of bounds, or absent with no filter), `INVALID_FILTER` (an unknown or malformed filter or sort, a minimum price above the maximum), `INVALID_CURSOR` (an `after` that is not a `next`, with `page`, or made for another sort), or `VALIDATION_FAILED` for an unknown field or a bad page */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description `SEARCH_TOO_SLOW`: the database stopped the search at its time limit */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SearchController_copies: {
+        parameters: {
+            query?: {
+                /** @description Title, author, publisher or ISBN; trimmed, 1 to 100 characters. Optional only when a filter is set. */
+                q?: string;
+                /** @description One rayon */
+                rayon?: components["schemas"]["Rayon"];
+                /** @description Any of these conditions; repeat the field (`condition=NEW&condition=GOOD`) */
+                condition?: ("NEW" | "LIKE_NEW" | "VERY_GOOD" | "GOOD" | "ACCEPTABLE")[];
+                /** @description Whole CFA francs; at most `priceMax` */
+                priceMin?: number;
+                /** @description Whole CFA francs */
+                priceMax?: number;
+                /** @description ISO 639-1 */
+                language?: string;
+                city?: components["schemas"]["City"];
+                /** @description A shop's slug; an unknown one leaves no result */
+                store?: string;
+                sort?: components["schemas"]["SearchSort"];
+                page?: number;
+                /** @description The `next` of the previous page: continue right after its last book (the continued list). Not with `page`. */
+                after?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopyResultsDto"];
+                };
+            };
+            /** @description `INVALID_FILTER` (no `store`, an unknown or malformed filter or sort), `INVALID_QUERY` (out of bounds), `INVALID_CURSOR` (an `after` that is not a `next` of this list, with `page`, or made for another sort or search), or `VALIDATION_FAILED` for an unknown field or a bad page */
             400: {
                 headers: {
                     [name: string]: unknown;

@@ -1,4 +1,4 @@
-import type { PublicStore, PublicStoreList, SearchItem, SearchResults } from "@binah/openapi-client";
+import type { CopyResults, PublicStore, PublicStoreList, SearchItem } from "@binah/openapi-client";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { createTranslator } from "next-intl";
 import type { ReactNode } from "react";
@@ -30,14 +30,14 @@ const client = {
 };
 vi.mock("@/lib/api", () => ({ visitorApi: async () => client, api: client }));
 
-/** The shop's shelf reads the search (`/v1/search?store=`): its calls, and what it answers. */
+/** The shop's shelf reads its copies (`/v1/search/copies?store=`, story 04-10): its calls, and what it answers. */
 type From = number | { after: string };
 type SearchCall = { q: string | null; from: From; store: string | null };
 const searches: SearchCall[] = [];
-let searchAnswer: (call: SearchCall) => Promise<SearchResults>;
+let searchAnswer: (call: SearchCall) => Promise<CopyResults>;
 vi.mock("@/lib/search", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/search")>()),
-  searchListings: (q: string | null, from: From, _client: unknown, options: { filters: { store: string | null } }) => {
+  shopCopies: (q: string | null, from: From, _client: unknown, options: { filters: { store: string | null } }) => {
     const call = { q, from, store: options.filters.store };
     searches.push(call);
     return searchAnswer(call);
@@ -56,16 +56,13 @@ const item = (n: number, title = `Livre ${n}`): SearchItem => ({
   priceXaf: 1000 + n,
 });
 /** Page `number` of a shelf of `total` copies, 24 a page as the search answers. */
-const page = (number: number, total: number, first = 1): SearchResults => ({
+const page = (number: number, total: number, first = 1): CopyResults => ({
   query: null,
   page: number,
   pageSize: 24,
   total,
-  books: total,
-  shops: 1,
   next: number * 24 < total ? `after-${number}` : null,
   items: Array.from({ length: Math.max(0, Math.min(24, total - (number - 1) * 24)) }, (_, i) => item(first + (number - 1) * 24 + i)),
-  facets: null,
 });
 
 const LIST: PublicStoreList = {
@@ -185,8 +182,8 @@ describe("/stores", () => {
 describe("/stores/[slug]", () => {
   /** A search answer the test releases when it wants. */
   function deferred() {
-    let release!: (value: SearchResults) => void;
-    const promise = new Promise<SearchResults>((resolve) => (release = resolve));
+    let release!: (value: CopyResults) => void;
+    const promise = new Promise<CopyResults>((resolve) => (release = resolve));
     return { promise, release };
   }
   const shelfList = () => screen.getByRole("list", { name: "Les livres de Page 237" });

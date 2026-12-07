@@ -17,13 +17,14 @@ const NO_FILTERS: SearchFilters = { rayon: null, conditions: [], priceMin: null,
 /** Everything this file creates starts with this prefix and is deleted by it. */
 const PREFIX = 'e2e-search-';
 
+/** One book (story 04-10: one card per book), counted over the copies the search kept. */
 type Item = {
-  listingId: string;
-  book: { slug: string; title: string; author: string };
-  store: { slug: string; name: string; district: string };
-  condition: string;
+  slug: string;
+  title: string;
+  author: string;
   photoUrl: string | null;
-  priceXaf: number;
+  shopsCount: number;
+  minPriceXaf: number;
 };
 type Count = { value: string; count: number };
 type Facets = {
@@ -40,7 +41,6 @@ type Results = {
   page: number;
   pageSize: number;
   total: number;
-  books: number;
   shops: number;
   next: string | null;
   items: Item[];
@@ -85,16 +85,16 @@ describe('GET /v1/search', () => {
 
   it('accents and case are ignored', async () => {
     const lower = await search('negre');
-    expect(lower.items.map((i) => i.book.title)).toContain('Le Vieux Nègre et la médaille');
+    expect(lower.items.map((i) => i.title)).toContain('Le Vieux Nègre et la médaille');
 
     const upper = await search('AMAL');
-    expect(upper.items.map((i) => i.book.author)).toContain('Djaïli Amadou Amal');
+    expect(upper.items.map((i) => i.author)).toContain('Djaïli Amadou Amal');
 
-    // Every item is a copy in stock: the seed has sold-out copies of these authors too.
-    const ids = [...lower.items, ...upper.items].map((i) => i.listingId);
-    const listings = await prisma.listing.findMany({ where: { id: { in: ids } }, select: { quantity: true } });
-    expect(listings).toHaveLength(new Set(ids).size);
-    expect(listings.every((l) => l.quantity > 0)).toBe(true);
+    // Every item is a book with a copy in stock: the seed has sold-out copies of these authors too.
+    const slugs = [...lower.items, ...upper.items].map((i) => i.slug);
+    const inStock = await prisma.book.findMany({ where: { slug: { in: slugs }, listings: { some: { quantity: { gt: 0 } } } }, select: { slug: true } });
+    expect(inStock).toHaveLength(new Set(slugs).size);
+    expect([...lower.items, ...upper.items].every((i) => i.shopsCount > 0)).toBe(true);
   });
 
   it('a sold-out copy is not returned', async () => {
@@ -103,56 +103,59 @@ describe('GET /v1/search', () => {
     await prisma.listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId: shop.id, priceXaf: 4000, condition: 'GOOD', quantity: 0 } });
 
     const res = await search('Le Grenier Vide Des Collines');
-    expect(res.items.map((i) => i.book.slug)).not.toContain(book.slug);
+    expect(res.items.map((i) => i.slug)).not.toContain(book.slug);
     expect(res.total).toBe(0);
   });
 
-  it('two shops give two items', async () => {
+  it('one item per book with its shops and lowest price (story 04-10)', async () => {
     const a = await store('Rayon Nord', 'Essos');
     const b = await store('Rayon Sud', 'Akwa');
     const book = await createWork(prisma, { slug: `${PREFIX}two-shops`, title: 'La Pirogue Des Deux Rives', author: 'Auteur Témoin' });
     await prisma.listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId: a.id, priceXaf: 5000, condition: 'NEW', quantity: 2 } });
     await prisma.listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId: b.id, priceXaf: 3500, condition: 'GOOD', quantity: 1 } });
-    // Same shop, another condition: a third copy, its own item (one item per listing).
+    // Same shop, another condition: a third copy, still the same book and shop.
     await prisma.listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId: a.id, priceXaf: 2500, condition: 'ACCEPTABLE', quantity: 1 } });
+    // Another book the words match, one copy: its own card.
+    const other = await createWork(prisma, { slug: `${PREFIX}two-shops-other`, title: 'La Pirogue Des Deux Rives Tome Deux', author: 'Auteur Témoin' });
+    await prisma.listing.create({ data: { bookId: other.id, editionId: other.editionId, storeId: b.id, priceXaf: 4200, condition: 'GOOD', quantity: 1 } });
 
     const res = await search('La Pirogue Des Deux Rives');
-    const mine = res.items.filter((i) => i.book.slug === book.slug);
-    expect(mine).toHaveLength(3);
-    expect(mine.map((i) => [i.store.name, i.priceXaf, i.condition])).toEqual([
-      ['Rayon Nord', 2500, 'ACCEPTABLE'],
-      ['Rayon Sud', 3500, 'GOOD'],
-      ['Rayon Nord', 5000, 'NEW'],
+    const mine = res.items.filter((i) => i.slug === book.slug);
+    expect(mine).toEqual([
+      { slug: book.slug, title: 'La Pirogue Des Deux Rives', author: 'Auteur Témoin', photoUrl: null, shopsCount: 2, minPriceXaf: 2500 },
     ]);
-    expect(res.total).toBe(3);
-    expect(res.books).toBe(1);
+    expect(res.items.map((i) => i.slug)).toEqual([book.slug, other.slug]);
+    expect(res.items[1]).toMatchObject({ shopsCount: 1, minPriceXaf: 4200 });
+    // `total` counts books; `shops` the distinct shops of the copies.
+    expect(res.total).toBe(2);
     expect(res.shops).toBe(2);
-    expect(mine[0]?.store).toEqual({ slug: a.slug, name: 'Rayon Nord', district: 'Essos' });
+    expect(res).not.toHaveProperty('books');
+    expect(res.items[0]).not.toHaveProperty('listingId');
   });
 
   it('one typo and ISBN with or without hyphens', async () => {
     const typo = await search('oyonno');
-    const authors = new Set(typo.items.map((i) => i.book.author));
+    const authors = new Set(typo.items.map((i) => i.author));
     expect(authors).toContain('Ferdinand Oyono');
-    expect(typo.items.map((i) => i.book.title)).toEqual(expect.arrayContaining(['Une vie de boy', 'Le Vieux Nègre et la médaille']));
+    expect(typo.items.map((i) => i.title)).toEqual(expect.arrayContaining(['Une vie de boy', 'Le Vieux Nègre et la médaille']));
 
     const hyphens = await search('978-2-490155-00-0');
     const digits = await search('9782490155000');
     const spaces = await search('978 2 490155 00 0');
     expect(hyphens.items.length).toBeGreaterThan(0);
-    expect(new Set(hyphens.items.map((i) => i.book.slug))).toEqual(new Set(['le-vieux-negre-et-la-medaille']));
-    expect(digits.items.map((i) => i.listingId)).toEqual(hyphens.items.map((i) => i.listingId));
-    expect(spaces.items.map((i) => i.listingId)).toEqual(hyphens.items.map((i) => i.listingId));
+    expect(new Set(hyphens.items.map((i) => i.slug))).toEqual(new Set(['le-vieux-negre-et-la-medaille']));
+    expect(digits.items).toEqual(hyphens.items);
+    expect(spaces.items).toEqual(hyphens.items);
   });
 
   it('one edit in a word of 5+ letters is tolerated: wrong, extra, missing or swapped letter', async () => {
-    const authors = async (q: string) => new Set((await search(q)).items.map((i) => i.book.author));
+    const authors = async (q: string) => new Set((await search(q)).items.map((i) => i.author));
     // A wrong letter, the commonest typo on a phone keyboard.
     expect(await authors('oyxno')).toContain('Ferdinand Oyono');
     expect(await authors('beyela')).toContain('Calixthe Beyala');
     // A letter too many, a letter missing, two neighbours swapped.
     expect(await authors('beyalla')).toContain('Calixthe Beyala');
-    const titles = new Set((await search('medalle')).items.map((i) => i.book.title));
+    const titles = new Set((await search('medalle')).items.map((i) => i.title));
     expect(titles).toContain('Le Vieux Nègre et la médaille');
     expect(await authors('oyoon')).toContain('Ferdinand Oyono');
     // Two edits is too far: nothing comes back.
@@ -163,19 +166,19 @@ describe('GET /v1/search', () => {
   it('a one-letter typo is not tolerated in a short word', async () => {
     // « boi » is 3 letters: no fuzzy match, so « boy » is not found by it.
     const res = await search('boi');
-    expect(res.items.map((i) => i.book.title)).not.toContain('Une vie de boy');
+    expect(res.items.map((i) => i.title)).not.toContain('Une vie de boy');
   });
 
   it('a 1-2 character query matches word starts only', async () => {
     const res = await search('ma');
-    const texts = res.items.map((i) => `${i.book.title} ${i.book.author}`.toLowerCase());
+    const texts = res.items.map((i) => `${i.title} ${i.author}`.toLowerCase());
     expect(res.items.length).toBeGreaterThan(0);
     // « ma » starts a word of each item (Mariama, Mamadou, Madeleine…), never only inside one (« Amal »).
     for (const text of texts) {
       expect(text.normalize('NFD').replace(/\p{Diacritic}/gu, '')).toMatch(/(^|[\s'’-])ma/);
     }
     // After an apostrophe or a hyphen a word starts too: « at » finds « l’Atlantique ».
-    expect((await search('at')).items.map((i) => i.book.title)).toContain('Le Ventre de l’Atlantique');
+    expect((await search('at')).items.map((i) => i.title)).toContain('Le Ventre de l’Atlantique');
   });
 
   it('empty, blank or 101-character query is refused', async () => {
@@ -212,7 +215,7 @@ describe('GET /v1/search', () => {
     const book = await createWork(prisma, { slug: `${PREFIX}literal`, title: 'Cent_pour%cent l’Hôtel', author: 'O\'Brien \\ Test' });
     await prisma.listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId: shop.id, priceXaf: 1000, condition: 'NEW', quantity: 1 } });
 
-    const found = async (q: string) => (await search(q)).items.map((i) => i.book.slug);
+    const found = async (q: string) => (await search(q)).items.map((i) => i.slug);
     expect(await found('cent_pour%cent')).toContain(book.slug);
     // Short words (no fuzzy match) show `%` and `_` are not wildcards: « r%c » and « nt_p » are in
     // the title, « r_c » and « c%t » are not (as wildcards they would match « r%c » and « cent »).
@@ -221,8 +224,8 @@ describe('GET /v1/search', () => {
     expect(await found('r_c')).not.toContain(book.slug);
     expect(await found('c%t')).not.toContain(book.slug);
     // Quotes and backslashes reach the database as values, not SQL.
-    expect((await search("o'brien")).items.map((i) => i.book.slug)).toContain(book.slug);
-    expect((await search("l'hotel")).items.map((i) => i.book.slug)).toContain(book.slug);
+    expect((await search("o'brien")).items.map((i) => i.slug)).toContain(book.slug);
+    expect((await search("l'hotel")).items.map((i) => i.slug)).toContain(book.slug);
     await search("'; DROP TABLE \"Book\"; --");
     await search('\\');
     // Full-width ％ and ＿ become % and _ once accents go: they must stay literal, not match everything.
@@ -247,25 +250,25 @@ describe('GET /v1/search', () => {
     });
 
     // Read at the service: this file's requests stay under the API's rate limit.
-    const slugs = async (q: string) =>
-      (await app.get(SearchService).search(readSearchQuery(q)!, 1)).items.filter((i) => i.book.slug === work.slug).map((i) => i.listingId);
+    const cards = async (q: string) =>
+      (await app.get(SearchService).search(readSearchQuery(q)!, 1)).items.filter((i) => i.slug === work.slug);
     for (const q of ['presence africaine', 'PRÉSENCE Africaine', '9782708701231', '978-2-7087-0123-1', 'edition cle', '9782266000006']) {
-      expect((await slugs(q)).length, q).toBeGreaterThan(0);
+      expect((await cards(q)).length, q).toBe(1);
     }
-    // The work is searched, not one edition: either edition's words find every copy of the work.
-    expect(await slugs('presence africaine')).toContain(second.id);
+    // The work is searched, not one edition: either edition's words count every copy of the work.
+    expect(second.priceXaf).toBe(1800);
+    expect(await cards('presence africaine')).toEqual([expect.objectContaining({ shopsCount: 2, minPriceXaf: 1800 })]);
   });
 
-  describe('an ISBN search with several editions (story 04-01, décidé par l\'humain le 02/12)', () => {
-    type EditionItem = Item & { edition?: { publisher: string | null; format: string | null; publishedYear: number | null } };
+  describe('an ISBN search with several editions (story 04-01; story 04-10: the work once)', () => {
     // Read at the service (as the performance test does): this file's requests stay under the API's rate limit.
     const get = async ({ q, sort = 'relevance', after }: { q: string; sort?: string; after?: string }) =>
       (await app.get(SearchService).search(readSearchQuery(q)!, after === undefined ? 1 : decodeCursor(after)!, {
         filters: NO_FILTERS,
         sort: sort as SearchSort,
-      })) as Omit<Results, 'items'> & { items: EditionItem[]; next: string | null };
+      })) as Results;
 
-    it("the ISBN's own copies first, then the work's other editions, each labelled; every order, every page", async () => {
+    it('an ISBN search shows the work once', async () => {
       const a = await store('Isbn Groupe A');
       const b = await store('Isbn Groupe B');
       const work = await createWork(
@@ -276,90 +279,123 @@ describe('GET /v1/search', () => {
       const other = await prisma.bookEdition.create({
         data: { bookId: work.id, publisher: 'Éditions Africaines', format: 'BROCHE', publishedYear: 1954, isbn: '9782708708886' },
       });
-      // 20 copies of the ISBN's edition, dearer; 10 of the other, cheaper: price order alone would mix them.
+      // 20 copies of the ISBN's edition at one shop, dearer; 10 of the other edition at another, cheaper.
       await prisma.listing.createMany({
         data: [
           ...Array.from({ length: 20 }, (_, i) => ({ bookId: work.id, editionId: work.editionId, storeId: a.id, priceXaf: 5000 + i, condition: 'GOOD' as const, quantity: 1 })),
           ...Array.from({ length: 10 }, (_, i) => ({ bookId: work.id, editionId: other.id, storeId: b.id, priceXaf: 1000 + i, condition: 'GOOD' as const, quantity: 1 })),
         ],
       });
-      const label = { publisher: 'Éditions Africaines', format: 'BROCHE', publishedYear: 1954 };
+      const card = { slug: work.slug, title: 'Kribi Des Isbn', author: 'Auteur Groupes', photoUrl: null, shopsCount: 2, minPriceXaf: 1000 };
 
-      for (const sort of ['relevance', 'price-asc', 'price-desc', 'newest']) {
-        const first = await get({ q: '978-2-7087-0999-9', sort });
-        expect(first.total, sort).toBe(30);
-        expect(first.items, sort).toHaveLength(24);
-        const second = await get({ q: '978-2-7087-0999-9', sort, after: first.next! });
-        const all = [...first.items, ...second.items];
-        expect(new Set(all.map((i) => i.listingId)).size, sort).toBe(30);
-        // 20 of the ISBN's edition with no label, then the 10 others, each with its edition.
-        expect(all.map((i) => (i.edition ? 'other' : 'isbn')), sort).toEqual([...Array(20).fill('isbn'), ...Array(10).fill('other')]);
-        for (const item of all.slice(20)) expect(item.edition, sort).toEqual(label);
-      }
-      // Within each group, the reader's order holds: cheapest first.
-      const cheap = await get({ q: '9782708709999', sort: 'price-asc' });
-      expect(cheap.items.slice(0, 20).map((i) => i.priceXaf)).toEqual(Array.from({ length: 20 }, (_, i) => 5000 + i));
-      expect(cheap.items.slice(20).map((i) => i.priceXaf)).toEqual([1000, 1001, 1002, 1003]);
-
-      // The other edition's ISBN: its copies are now the first group.
-      const reverse = await get({ q: '9782708708886' });
-      expect(reverse.items.slice(0, 10).every((i) => !i.edition)).toBe(true);
-      expect(reverse.items[10]?.edition).toEqual({ publisher: 'Présence Africaine', format: 'POCHE', publishedYear: 1971 });
-
-      // A title search is unchanged: no group, no label.
-      const byTitle = await get({ q: 'kribi des isbn', sort: 'price-asc' });
-      expect(byTitle.items.every((i) => !i.edition)).toBe(true);
-      expect(byTitle.items[0]?.priceXaf).toBe(1000);
-      // The live search ranks the same way.
-      const live = (await app.get(SearchService).suggest(readSearchQuery('9782708709999')!)) as { items: EditionItem[] };
-      expect(live.items.every((i) => !i.edition)).toBe(true);
-    });
-
-    it('a one-edition ISBN: no other edition, no label', async () => {
-      const shop = await store('Isbn Seul');
-      const work = await createWork(prisma, { slug: `${PREFIX}isbn-single`, title: 'Seule Édition Isbn', author: 'Auteur Seul' }, { isbn: '9782708707773' });
-      await prisma.listing.create({ data: { bookId: work.id, editionId: work.editionId, storeId: shop.id, priceXaf: 2000, condition: 'GOOD', quantity: 1 } });
-      // Through HTTP once: the response carries no `edition` at all.
-      const res = (await request(app.getHttpServer()).get('/v1/search').query({ q: '978-2-7087-0777-3' }).expect(200)).body as { items: EditionItem[] };
-      expect(res.items).toHaveLength(1);
-      expect(res.items[0]).not.toHaveProperty('edition');
+      // Either edition's ISBN, every order: one item, counting both editions' copies, no « other editions » split.
+      for (const q of ['978-2-7087-0999-9', '9782708708886'])
+        for (const sort of ['relevance', 'price-asc', 'price-desc', 'newest']) {
+          const res = await get({ q, sort });
+          expect(res.items, `${q} ${sort}`).toEqual([card]);
+          expect(res).toMatchObject({ total: 1, shops: 2, next: null });
+        }
+      // The title finds the same card; the live search too.
+      expect((await get({ q: 'kribi des isbn' })).items).toEqual([card]);
+      const live = await app.get(SearchService).suggest(readSearchQuery('9782708709999')!);
+      expect(live).toMatchObject({ total: 1, items: [card], authors: [] });
     });
   });
 
-  it('ranks the exact title first, ties by price then id, and pages by 24', async () => {
+  it('ranks the exact title first, ties by lowest price then id, and pages by 24 books', async () => {
     const exact = await search('Une vie de boy');
-    expect(exact.items[0]?.book.title).toBe('Une vie de boy');
-    const exactTitle = exact.items.filter((i) => i.book.title === 'Une vie de boy');
-    const prices = exactTitle.map((i) => i.priceXaf);
-    expect(prices).toEqual([...prices].sort((a, b) => a - b));
-    // The exact title's copies come before any other title.
-    const firstOther = exact.items.findIndex((i) => i.book.title !== 'Une vie de boy');
-    if (firstOther !== -1) expect(firstOther).toBe(exactTitle.length);
+    expect(exact.items[0]?.title).toBe('Une vie de boy');
+    // One card per book: the exact title once, before any other title.
+    expect(exact.items.filter((i) => i.title === 'Une vie de boy')).toHaveLength(1);
 
     const shop = await store('Pagination');
-    const book = await createWork(prisma, { slug: `${PREFIX}paged`, title: 'Zébulon Paginé', author: 'Auteur Pages' });
+    const other = await store('Pagination Bis');
+    // 30 books of one title pattern, each with 1 to 3 copies (90 copies in all at two shops).
+    const books = await Promise.all(
+      Array.from({ length: 30 }, (_, k) => createWork(prisma, { slug: `${PREFIX}paged-${k}`, title: `Zébulon Paginé ${k}`, author: 'Auteur Pages' })),
+    );
     await prisma.listing.createMany({
-      data: Array.from({ length: 30 }, (_, i) => ({ bookId: book.id, editionId: book.editionId, storeId: shop.id, priceXaf: 1000 + (i % 3) * 100, condition: 'GOOD' as const, quantity: 1 })),
+      data: books.flatMap((book, k) =>
+        Array.from({ length: 1 + (k % 3) }, (_, c) => ({
+          bookId: book.id, editionId: book.editionId, storeId: c === 1 ? other.id : shop.id,
+          priceXaf: 1000 + (k % 3) * 100 + c * 500, condition: 'GOOD' as const, quantity: 1,
+        })),
+      ),
     });
     const first = await search('zebulon pagine');
     const second = await search('zebulon pagine', 2);
     const beyond = await search('zebulon pagine', 3);
-    expect(first).toMatchObject({ page: 1, pageSize: 24, total: 30, books: 1, shops: 1 });
+    expect(first).toMatchObject({ page: 1, pageSize: 24, total: 30, shops: 2 });
     expect(first.items).toHaveLength(24);
     expect(second.items).toHaveLength(6);
     expect(beyond).toMatchObject({ page: 3, total: 30, items: [] });
     const all = [...first.items, ...second.items];
-    expect(new Set(all.map((i) => i.listingId)).size).toBe(30);
-    // Stable order: price, then listing id.
-    const keys = all.map((i) => `${i.priceXaf}|${i.listingId}`);
-    expect(keys).toEqual([...keys].sort());
-    expect((await search('zebulon pagine')).items.map((i) => i.listingId)).toEqual(first.items.map((i) => i.listingId));
+    expect(new Set(all.map((i) => i.slug)).size).toBe(30);
+    // Each card counts its book's copies: 1, 2 or 3 copies at 1 or 2 shops, its cheapest price.
+    for (const item of all) {
+      const k = Number(item.title.split(' ').at(-1));
+      expect(item, item.title).toMatchObject({ shopsCount: k % 3 === 0 ? 1 : 2, minPriceXaf: 1000 + (k % 3) * 100 });
+    }
+    // Same rank and closeness: the lowest price, then the book (stable).
+    const prices = all.map((i) => i.minPriceXaf);
+    expect(prices).toEqual([...prices].sort((a, b) => a - b));
+    expect((await search('zebulon pagine')).items).toEqual(first.items);
+  });
+
+  it('every book once across pages and cursors in every sort', async () => {
+    const shops = await Promise.all([store('Curseur Un'), store('Curseur Deux'), store('Curseur Trois')]);
+    // 45 matching books over 120 copies: prices that tie across books, publications that tie too.
+    const books = await Promise.all(
+      Array.from({ length: 45 }, (_, k) => createWork(prisma, { slug: `${PREFIX}walk-${k}`, title: `Quetzal Curseur ${k}`, author: 'Auteur Curseur' })),
+    );
+    const at = (k: number) => new Date(Date.UTC(2026, 10, 1) + (k % 7) * 60_000);
+    await prisma.listing.createMany({
+      data: books.flatMap((book, k) =>
+        Array.from({ length: k < 30 ? 3 : 2 }, (_, c) => ({
+          bookId: book.id, editionId: book.editionId, storeId: shops[(k + c) % 3]!.id,
+          priceXaf: 2000 + (k % 5) * 250 + c * 100, condition: 'GOOD' as const, quantity: 1, createdAt: at(k + c),
+        })),
+      ),
+    });
+    expect(await prisma.listing.count({ where: { bookId: { in: books.map((b) => b.id) } } })).toBe(120);
+    const service = app.get(SearchService);
+    const q = readSearchQuery('quetzal curseur')!;
+    for (const sort of ['relevance', 'price-asc', 'price-desc', 'newest'] as const) {
+      // By page number.
+      const byNumber: Item[] = [];
+      for (const page of [1, 2, 3]) byNumber.push(...((await service.search(q, page, { sort })) as Results).items);
+      // By cursor.
+      const byCursor: Item[] = [];
+      let res = (await service.search(q, 1, { sort })) as Results;
+      byCursor.push(...res.items);
+      while (res.next) {
+        res = (await service.search(q, decodeCursor(res.next)!, { sort })) as Results;
+        byCursor.push(...res.items);
+      }
+      expect(res.total, sort).toBe(45);
+      expect(byNumber.map((i) => i.slug), sort).toHaveLength(45);
+      expect(new Set(byNumber.map((i) => i.slug)).size, sort).toBe(45);
+      // The same order both ways, and stable from one call to the next.
+      expect(byCursor.map((i) => i.slug), sort).toEqual(byNumber.map((i) => i.slug));
+      const again = ((await service.search(q, 1, { sort })) as Results).items;
+      expect(again.map((i) => i.slug), sort).toEqual(byNumber.slice(0, 24).map((i) => i.slug));
+      // In the sort's own key.
+      const prices = byNumber.map((i) => i.minPriceXaf);
+      if (sort === 'price-asc' || sort === 'relevance') expect(prices, sort).toEqual([...prices].sort((a, b) => a - b));
+      if (sort === 'price-desc') expect(prices, sort).toEqual([...prices].sort((a, b) => b - a));
+    }
   });
 
   // Measured where the machine is quiet: CI (GitHub sets CI=true), which every merge
   // must pass. On a shared dev machine the p95 follows the load of other processes
-  // (40–60 ms calm, 104–115 ms at load 15–20), not the query. The bound stays 100 ms.
-  it.runIf(process.env.CI === 'true')('p95 under 100 ms on 20 000 books, for each kind of word', async ({ annotate }) => {
+  // (40–60 ms calm, 104–115 ms at load 15–20), not the query. Two budgets (décidé par le
+  // propriétaire le 06/12/2026, story 04-10): 100 ms for every search with words and for the
+  // live search; 150 ms for the broad searches with no words (a rayon alone, a city by price…),
+  // which group every copy of the catalogue per book. A follow-up story of epic 05 keeps a
+  // per-book stock summary to bring those back under 100 ms.
+  const WITH_WORDS_BUDGET_MS = 100;
+  const NO_WORDS_BUDGET_MS = 150;
+  it.runIf(process.env.CI === 'true')('p95 on 20 000 books: under 100 ms with words and for suggest, under 150 ms with no words', async ({ annotate }) => {
     // 50 shops in both cities, and books spread over every rayon, condition and two languages
     // (review 06-02, P2-3): the facets' groups are measured at a real size, not at one value each.
     const shops = await Promise.all(Array.from({ length: 50 }, (_, k) => store(`Perf ${k}`, 'Centre', k % 3 === 0 ? 'DOUALA' : 'YAOUNDE')));
@@ -449,7 +485,7 @@ describe('GET /v1/search', () => {
         .map((w, i) => (i % 2 === 0 ? `${w.slice(0, 2)}${w[3]}${w[2]}${w.slice(4)}` : w))
         .join(' ');
     });
-    const measured = {
+    const withWords = {
       // An exact word, the same with one typo (wrong, missing, swapped letter), title + author.
       fiveLettersOrMore: await p95([
         vocabulary[3]!,
@@ -466,6 +502,9 @@ describe('GET /v1/search', () => {
       // Filters and facets (story 06-02): the broad « de » narrowed, and a rayon alone (no words:
       // every book of the catalogue is a novel here, the broadest search there is).
       filteredBroad: await p95(['de', vocabulary[3]!], 'search', { filters: { conditions: ['GOOD'], priceMax: 3000, city: 'YAOUNDE' } }),
+    };
+    // No words: every book of a rayon or a city, the broadest searches there are (NO_WORDS_BUDGET_MS).
+    const noWords = {
       rayonAlone: await p95([null], 'search', { filters: { rayon: 'ROMANS' } }),
       // Filters without words, in the other orders (review 06-02, P2-3): a rayon by newest, a city by price down.
       rayonNewest: await p95([null], 'search', { filters: { rayon: 'ROMANS' }, sort: 'newest' }),
@@ -486,14 +525,17 @@ describe('GET /v1/search', () => {
       timings.sort((a, b) => a - b);
       return timings[Math.ceil(0.95 * timings.length) - 1]!;
     };
-    Object.assign(measured, {
+    Object.assign(withWords, {
       sellerEditionsTwoLetters: await editionsP95(['de', 'ma']),
       sellerEditionsWords: await editionsP95([vocabulary[3]!, `${vocabulary[7]!.slice(0, 2)}z${vocabulary[7]!.slice(3)}`, sixWords[0]!]),
     });
     // Reported with the test, so a run's numbers can be recorded (tasks.md Result).
-    await annotate(`search p95 on ${BOOKS} books (ms): ${JSON.stringify(Object.fromEntries(Object.entries(measured).map(([k, v]) => [k, Math.round(v)])))}`);
-    for (const [kind, value] of Object.entries(measured)) {
-      expect(value, `p95 (${kind}) over 20 runs on ${BOOKS} books: ${value.toFixed(1)} ms`).toBeLessThan(100);
+    const rounded = (measured: Record<string, number>) => JSON.stringify(Object.fromEntries(Object.entries(measured).map(([k, v]) => [k, Math.round(v)])));
+    await annotate(`search p95 on ${BOOKS} books (ms), with words: ${rounded(withWords)}; no words: ${rounded(noWords)}`);
+    for (const [budget, measured] of [[WITH_WORDS_BUDGET_MS, withWords], [NO_WORDS_BUDGET_MS, noWords]] as const) {
+      for (const [kind, value] of Object.entries(measured)) {
+        expect(value, `p95 (${kind}) over 20 runs on ${BOOKS} books: ${value.toFixed(1)} ms, budget ${budget} ms`).toBeLessThan(budget);
+      }
     }
   }, 180_000);
 
@@ -515,8 +557,13 @@ describe('GET /v1/search', () => {
 
   it('a copy photo can only come from the image host or the seed files', async () => {
     const shop = await store('Photo Garde');
-    const b = await createWork(prisma, { slug: `${PREFIX}photo-garde`, title: 'Photo Garde Unique', author: 'Auteur Photo' });
-    const copy = (photoUrl: string) => prisma.listing.create({ data: { bookId: b.id, editionId: b.editionId, storeId: shop.id, priceXaf: 1000, condition: 'GOOD', quantity: 1, photoUrl } });
+    // One book per photo (story 04-10: a card per book shows one photo).
+    let n = 0;
+    const copy = async (photoUrl: string) => {
+      const b = await createWork(prisma, { slug: `${PREFIX}photo-garde-${++n}`, title: `Photo Garde Unique ${n}`, author: 'Auteur Photo' });
+      await prisma.listing.create({ data: { bookId: b.id, editionId: b.editionId, storeId: shop.id, priceXaf: 1000, condition: 'GOOD', quantity: 1, photoUrl } });
+      return b;
+    };
     for (const refused of [
       'https://tracker.example/p.gif',
       '//evil.example/x.jpg',
@@ -536,30 +583,51 @@ describe('GET /v1/search', () => {
     const ours = await copy('https://res.cloudinary.com/binah-test/image/upload/v1/binah-shelf/a.jpg');
     const other = await copy('https://res.cloudinary.com/someone-else/image/upload/v1/a.jpg');
     const seed = await copy('/seed/listings/open-book-apples.webp');
-    const shown = new Map((await search('Photo Garde Unique')).items.map((i) => [i.listingId, i.photoUrl]));
-    expect(shown.get(ours.id)).toBe('https://res.cloudinary.com/binah-test/image/upload/v1/binah-shelf/a.jpg');
-    expect(shown.get(other.id)).toBeNull();
+    const shown = new Map((await search('Photo Garde Unique')).items.map((i) => [i.slug, i.photoUrl]));
+    expect(shown.get(ours.slug)).toBe('https://res.cloudinary.com/binah-test/image/upload/v1/binah-shelf/a.jpg');
+    expect(shown.get(other.slug)).toBeNull();
     // Tests run as NODE_ENV=test: the seed's files are shown (in production they are dropped).
-    expect(shown.get(seed.id)).toBe('/seed/listings/open-book-apples.webp');
+    expect(shown.get(seed.slug)).toBe('/seed/listings/open-book-apples.webp');
   });
 
-  it('the continued list starts right after the last copy shown: a copy sold out meanwhile leaves no gap', async () => {
+  it("a card's photo is its cheapest copy's, then the oldest's, even without a photo", async () => {
+    const shop = await store('Photo Moins Chère');
+    const work = async (slug: string, title: string) => createWork(prisma, { slug: `${PREFIX}${slug}`, title, author: 'Auteur Couverture' });
+    const listing = (book: { id: string; editionId: string }, priceXaf: number, photoUrl: string | null, createdAt: Date) =>
+      prisma.listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId: shop.id, priceXaf, condition: 'GOOD', quantity: 1, photoUrl, createdAt } });
+    const day = (d: number) => new Date(Date.UTC(2026, 10, d));
+    // The cheapest copy has no photo, a dearer one has: the card shows none (the price and the picture stay one copy's).
+    const bare = await work('cover-bare', 'Couverture Vanille Nue');
+    await listing(bare, 1500, null, day(2));
+    await listing(bare, 3000, '/seed/listings/open-book-apples.webp', day(1));
+    // Two copies at the cheapest price: the oldest's photo.
+    const tie = await work('cover-tie', 'Couverture Vanille Egale');
+    await listing(tie, 2000, '/seed/listings/open-book-apples.webp', day(3));
+    await listing(tie, 2000, '/seed/listings/books-stack.webp', day(1));
+    const shown = new Map((await search('couverture vanille')).items.map((i) => [i.slug, i]));
+    expect(shown.get(bare.slug)).toMatchObject({ photoUrl: null, minPriceXaf: 1500 });
+    expect(shown.get(tie.slug)).toMatchObject({ photoUrl: '/seed/listings/books-stack.webp', minPriceXaf: 2000, shopsCount: 1 });
+  });
+
+  it('the continued list starts right after the last book shown: a book sold out meanwhile leaves no gap', async () => {
     const shop = await store('Suite Sans Trou');
-    const book = await createWork(prisma, { slug: `${PREFIX}keyset`, title: 'Xylophone Continué', author: 'Auteur Suite' });
+    const books = await Promise.all(
+      Array.from({ length: 30 }, (_, i) => createWork(prisma, { slug: `${PREFIX}keyset-${i}`, title: `Xylophone Continué ${i}`, author: 'Auteur Suite' })),
+    );
     await prisma.listing.createMany({
-      data: Array.from({ length: 30 }, (_, i) => ({ bookId: book.id, editionId: book.editionId, storeId: shop.id, priceXaf: 1000 + i * 10, condition: 'GOOD' as const, quantity: 1 })),
+      data: books.map((book, i) => ({ bookId: book.id, editionId: book.editionId, storeId: shop.id, priceXaf: 1000 + i * 10, condition: 'GOOD' as const, quantity: 1 })),
     });
     const first = await search('xylophone continue');
     expect(first).toMatchObject({ page: 1, total: 30 });
     expect(first.items).toHaveLength(24);
     expect(first.next).toEqual(expect.any(String));
-    // Two copies of the first page sell out while the reader scrolls.
-    await prisma.listing.updateMany({ where: { id: { in: [first.items[0]!.listingId, first.items[5]!.listingId] } }, data: { quantity: 0 } });
+    // Two books of the first page sell out while the reader scrolls.
+    const gone = [first.items[0]!.slug, first.items[5]!.slug];
+    await prisma.listing.updateMany({ where: { book: { slug: { in: gone } } }, data: { quantity: 0 } });
     const second = await search('xylophone continue', { after: first.next! });
     expect(second).toMatchObject({ page: 2, total: 28, next: null });
-    // The six copies after the 24th, none skipped (an offset would have skipped two).
-    const all = await prisma.listing.findMany({ where: { bookId: book.id }, orderBy: [{ priceXaf: 'asc' }, { id: 'asc' }], select: { id: true } });
-    expect(second.items.map((i) => i.listingId)).toEqual(all.slice(24).map((l) => l.id));
+    // The six books after the 24th, none skipped (an offset would have skipped two).
+    expect(second.items.map((i) => i.slug)).toEqual(books.slice(24).map((b) => b.slug));
     expect((await search('xylophone continue', 2)).items).toHaveLength(4);
     // A page that is exactly the last one says so: no next to ask for.
     expect((await search('xylophone continue', 2)).next).toBeNull();
@@ -627,12 +695,10 @@ describe('GET /v1/search', () => {
 
     it('conditions and price filter, facets keep the other filters', async () => {
       const res = await find({ q: 'zephyrin filtre', condition: ['VERY_GOOD', 'GOOD'], priceMax: 3000 });
-      expect(res.items.map((i) => [i.condition, i.priceXaf])).toEqual([
-        ['VERY_GOOD', 2500],
-        ['GOOD', 3000],
-      ]);
-      expect(res).toMatchObject({ query: 'zephyrin filtre', total: 2, books: 1, shops: 2 });
-      // Each family counted with the OTHER filters applied: every condition at 3 000 F or less,
+      // One book: its very good copy at 2 500 F (Yaoundé) and its good one at 3 000 F (Douala).
+      expect(res.items.map((i) => [i.slug, i.shopsCount, i.minPriceXaf])).toEqual([[`${PREFIX}zephyrin-un`, 2, 2500]]);
+      expect(res).toMatchObject({ query: 'zephyrin filtre', total: 1, shops: 2 });
+      // Each family counted in books with the OTHER filters applied: every condition at 3 000 F or less,
       // shown even at 0 (the reader sees why), in the brief's order.
       expect(res.facets!.conditions).toEqual([
         { value: 'NEW', count: 0 },
@@ -643,11 +709,11 @@ describe('GET /v1/search', () => {
       ]);
       // The price range of the copies the other filters leave, so the slider can widen again.
       expect(res.facets!.price).toEqual({ min: 2500, max: 3500 });
-      expect(counts(res.facets!.rayons)).toEqual({ ROMANS: 2, SCOLAIRE: 0, JEUNESSE: 0, BUSINESS: 0, BD_MANGAS: 0, RELIGION: 0, ESSAIS: 0 });
+      expect(counts(res.facets!.rayons)).toEqual({ ROMANS: 1, SCOLAIRE: 0, JEUNESSE: 0, BUSINESS: 0, BD_MANGAS: 0, RELIGION: 0, ESSAIS: 0 });
       // Every launch city, in their order, a city without a copy at 0.
       expect(res.facets!.cities.map((c) => c.value)).toEqual(['DOUALA', 'YAOUNDE', 'KRIBI', 'LIMBE', 'BUEA', 'BAFANG', 'BAFOUSSAM']);
       expect(counts(res.facets!.cities)).toEqual({ YAOUNDE: 1, DOUALA: 1, KRIBI: 0, LIMBE: 0, BUEA: 0, BAFANG: 0, BAFOUSSAM: 0 });
-      expect(counts(res.facets!.languages)).toEqual({ fr: 2, en: 0 });
+      expect(counts(res.facets!.languages)).toEqual({ fr: 1, en: 0 });
       expect(res.facets!.stores).toEqual([
         { slug: douala.slug, name: 'Filtre Douala', count: 1 },
         { slug: yaounde.slug, name: 'Filtre Yaoundé', count: 1 },
@@ -655,19 +721,23 @@ describe('GET /v1/search', () => {
 
       // Each other family narrows on its own; a family's own filter never narrows its own counts.
       const inDouala = await find({ q: 'zephyrin filtre', city: 'DOUALA' });
-      expect(inDouala.items.map((i) => i.store.slug)).toEqual([douala.slug, douala.slug, douala.slug]);
-      expect(counts(inDouala.facets!.cities)).toEqual({ YAOUNDE: 3, DOUALA: 3, KRIBI: 0, LIMBE: 0, BUEA: 0, BAFANG: 0, BAFOUSSAM: 0 });
+      // Each card counts only the Douala copies: the novel's 1 500 F one, the school book's 3 500 F one.
+      expect(inDouala.items.map((i) => [i.slug, i.shopsCount, i.minPriceXaf])).toEqual([
+        [`${PREFIX}zephyrin-un`, 1, 1500],
+        [`${PREFIX}zephyrin-deux`, 1, 3500],
+      ]);
+      expect(counts(inDouala.facets!.cities)).toEqual({ YAOUNDE: 2, DOUALA: 2, KRIBI: 0, LIMBE: 0, BUEA: 0, BAFANG: 0, BAFOUSSAM: 0 });
       const english = await find({ q: 'zephyrin filtre', language: 'en' });
-      expect(english.items.map((i) => i.book.slug)).toEqual([`${PREFIX}zephyrin-deux`, `${PREFIX}zephyrin-deux`]);
+      expect(english.items.map((i) => [i.slug, i.shopsCount, i.minPriceXaf])).toEqual([[`${PREFIX}zephyrin-deux`, 2, 2800]]);
       // The language family is counted without the language filter (review 06-02, P2-1).
-      expect(counts(english.facets!.languages)).toEqual({ fr: 4, en: 2 });
+      expect(counts(english.facets!.languages)).toEqual({ fr: 1, en: 1 });
       const oneShop = await find({ q: 'zephyrin filtre', store: yaounde.slug, rayon: 'ROMANS' });
-      expect(oneShop.items.map((i) => i.priceXaf)).toEqual([2500, 4000]);
+      expect(oneShop.items.map((i) => [i.shopsCount, i.minPriceXaf])).toEqual([[1, 2500]]);
       // The rayons under the shop, without the rayon filter: that shop's school book still counts.
-      expect(counts(oneShop.facets!.rayons)).toMatchObject({ ROMANS: 2, SCOLAIRE: 1 });
+      expect(counts(oneShop.facets!.rayons)).toMatchObject({ ROMANS: 1, SCOLAIRE: 1 });
       // The cities under a shop: what that shop has, in its city.
-      expect(counts(oneShop.facets!.cities)).toEqual({ YAOUNDE: 2, DOUALA: 0, KRIBI: 0, LIMBE: 0, BUEA: 0, BAFANG: 0, BAFOUSSAM: 0 });
-      expect(counts((await find({ q: 'zephyrin filtre', store: douala.slug })).facets!.cities)).toEqual({ YAOUNDE: 0, DOUALA: 3, KRIBI: 0, LIMBE: 0, BUEA: 0, BAFANG: 0, BAFOUSSAM: 0 });
+      expect(counts(oneShop.facets!.cities)).toEqual({ YAOUNDE: 1, DOUALA: 0, KRIBI: 0, LIMBE: 0, BUEA: 0, BAFANG: 0, BAFOUSSAM: 0 });
+      expect(counts((await find({ q: 'zephyrin filtre', store: douala.slug })).facets!.cities)).toEqual({ YAOUNDE: 0, DOUALA: 2, KRIBI: 0, LIMBE: 0, BUEA: 0, BAFANG: 0, BAFOUSSAM: 0 });
       // A single result: its price is the whole range.
       const single = await find({ q: 'zephyrin filtre', condition: 'NEW' });
       expect(single.total).toBe(1);
@@ -675,21 +745,40 @@ describe('GET /v1/search', () => {
       expect((await find({ q: 'zephyrin filtre', condition: 'ACCEPTABLE', city: 'DOUALA' })).facets!.price).toEqual({ min: 1500, max: 1500 });
     });
 
+    it('filters narrow the offers a card counts (story 04-10)', async () => {
+      // « Zéphyrin Filtré Un » is at two shops, 1 500 to 4 000 F; only its 4 000 F copy is new.
+      const all = await find({ q: 'zephyrin filtre' });
+      expect(all.items.find((i) => i.slug === `${PREFIX}zephyrin-un`)).toMatchObject({ shopsCount: 2, minPriceXaf: 1500 });
+      const fresh = await find({ q: 'zephyrin filtre', condition: 'NEW' });
+      expect(fresh.items).toEqual([
+        { slug: `${PREFIX}zephyrin-un`, title: 'Zéphyrin Filtré Un', author: 'Auteur Facette', photoUrl: null, shopsCount: 1, minPriceXaf: 4000 },
+      ]);
+      expect(fresh).toMatchObject({ total: 1, shops: 1 });
+      // The condition facet counts books: the novel has a copy in four conditions, the school book in two;
+      // two copies in one condition (very good: one of each book) count two books, not two copies of one.
+      expect(counts(fresh.facets!.conditions)).toEqual({ NEW: 1, LIKE_NEW: 1, VERY_GOOD: 2, GOOD: 1, ACCEPTABLE: 1 });
+      expect(counts(fresh.facets!.rayons)).toMatchObject({ ROMANS: 1, SCOLAIRE: 0 });
+      // A book whose only kept copy a filter removes has no card at all (no card at zero).
+      expect((await find({ q: 'zephyrin filtre', condition: 'NEW', city: 'DOUALA' }))).toMatchObject({ total: 0, items: [] });
+      // The price range stays over copies: every copy every other filter keeps.
+      expect(all.facets!.price).toEqual({ min: 1500, max: 4000 });
+    });
+
     it('a book without genre or language (story 04-07) is counted under no rayon or language, and left out by those filters', async () => {
       const bare = await createWork(prisma, { slug: `${PREFIX}zephyrin-nu`, title: 'Zéphyrin Filtré Nu', author: 'Auteur Facette', rayon: null, language: null });
       await prisma.listing.create({ data: { bookId: bare.id, editionId: bare.editionId, storeId: yaounde.id, priceXaf: 2000, condition: 'GOOD', quantity: 1 } });
       try {
         const all = await find({ q: 'zephyrin filtre' });
-        expect(all.items.map((i) => i.book.slug)).toContain(`${PREFIX}zephyrin-nu`);
-        // 7 copies in stock, the bare one included; the rayons and languages add up to 6: it is in none.
-        expect(all.total).toBe(7);
-        expect(counts(all.facets!.rayons)).toEqual({ ROMANS: 4, SCOLAIRE: 2, JEUNESSE: 0, BUSINESS: 0, BD_MANGAS: 0, RELIGION: 0, ESSAIS: 0 });
-        expect(counts(all.facets!.languages)).toEqual({ fr: 4, en: 2 });
+        expect(all.items.map((i) => i.slug)).toContain(`${PREFIX}zephyrin-nu`);
+        // 3 books in stock, the bare one included; the rayons and languages add up to 2: it is in none.
+        expect(all.total).toBe(3);
+        expect(counts(all.facets!.rayons)).toEqual({ ROMANS: 1, SCOLAIRE: 1, JEUNESSE: 0, BUSINESS: 0, BD_MANGAS: 0, RELIGION: 0, ESSAIS: 0 });
+        expect(counts(all.facets!.languages)).toEqual({ fr: 1, en: 1 });
         expect(all.facets!.languages.every((l) => typeof l.value === 'string')).toBe(true);
         // Its condition still counts.
         expect(counts(all.facets!.conditions)).toMatchObject({ GOOD: 2 });
-        expect((await find({ q: 'zephyrin filtre', rayon: 'ROMANS' })).items.map((i) => i.book.slug)).not.toContain(`${PREFIX}zephyrin-nu`);
-        expect((await find({ q: 'zephyrin filtre', language: 'fr' })).items.map((i) => i.book.slug)).not.toContain(`${PREFIX}zephyrin-nu`);
+        expect((await find({ q: 'zephyrin filtre', rayon: 'ROMANS' })).items.map((i) => i.slug)).not.toContain(`${PREFIX}zephyrin-nu`);
+        expect((await find({ q: 'zephyrin filtre', language: 'fr' })).items.map((i) => i.slug)).not.toContain(`${PREFIX}zephyrin-nu`);
       } finally {
         await prisma.listing.deleteMany({ where: { bookId: bare.id } });
         await prisma.book.delete({ where: { id: bare.id } });
@@ -709,11 +798,38 @@ describe('GET /v1/search', () => {
       });
 
       const inKribi = await find({ q: 'ondine balneaire', city: 'KRIBI' });
-      expect(inKribi.total).toBe(2);
-      expect(inKribi.items.map((i) => i.store.slug)).toEqual([kribi.slug, kribi.slug]);
-      expect(counts(inKribi.facets!.cities)).toEqual({ DOUALA: 0, YAOUNDE: 0, KRIBI: 2, LIMBE: 0, BUEA: 0, BAFANG: 0, BAFOUSSAM: 1 });
+      // The book once, counted over its two Kribi copies (one shop), not the Bafoussam one.
+      expect(inKribi.total).toBe(1);
+      expect(inKribi.items.map((i) => [i.shopsCount, i.minPriceXaf])).toEqual([[1, 2000]]);
+      expect(counts(inKribi.facets!.cities)).toEqual({ DOUALA: 0, YAOUNDE: 0, KRIBI: 1, LIMBE: 0, BUEA: 0, BAFANG: 0, BAFOUSSAM: 1 });
       // A city with no copy of it: nothing, not an error.
       expect(await find({ q: 'ondine balneaire', city: 'LIMBE' })).toMatchObject({ total: 0, items: [] });
+    });
+
+    it('a book in two shops of one city counts once in that city, and once in each shop (review P2-2)', async () => {
+      const akwa = await store('Deux Akwa', 'Akwa', 'DOUALA');
+      const bonapriso = await store('Deux Bonapriso', 'Bonapriso', 'DOUALA');
+      const book = await createWork(prisma, { slug: `${PREFIX}ysolde`, title: 'Ysolde Littorale', author: 'Auteur Wouri' });
+      await prisma.listing.createMany({
+        data: [
+          // Two copies at Akwa (two conditions), one at Bonapriso: three copies, two shops, one city.
+          { bookId: book.id, editionId: book.editionId, storeId: akwa.id, priceXaf: 2000, condition: 'GOOD', quantity: 1 },
+          { bookId: book.id, editionId: book.editionId, storeId: akwa.id, priceXaf: 3000, condition: 'NEW', quantity: 2 },
+          { bookId: book.id, editionId: book.editionId, storeId: bonapriso.id, priceXaf: 2500, condition: 'GOOD', quantity: 1 },
+        ],
+      });
+
+      // At the service: the file's HTTP calls already sit near the route's 120 a minute.
+      const filtered: Array<Partial<SearchFilters>> = [{}, { city: 'DOUALA' }, { conditions: ['GOOD'] }];
+      for (const filters of filtered) {
+        const res = await app.get(SearchService).search(readSearchQuery('ysolde littorale')!, 1, { filters: { ...NO_FILTERS, ...filters } });
+        const label = JSON.stringify(filters);
+        expect(res, label).toMatchObject({ total: 1, shops: 2 });
+        expect(res.items.map((i) => [i.shopsCount, i.minPriceXaf]), label).toEqual([[2, 2000]]);
+        expect(counts(res.facets!.cities), label).toEqual({ DOUALA: 1, YAOUNDE: 0, KRIBI: 0, LIMBE: 0, BUEA: 0, BAFANG: 0, BAFOUSSAM: 0 });
+        expect(res.facets!.stores.map((s) => [s.name, s.count]), label).toEqual([['Deux Akwa', 1], ['Deux Bonapriso', 1]]);
+        expect(res.facets!.storesTotal, label).toBe(2);
+      }
     });
 
     it('an unknown shop leaves no result, not an error; nothing matches, the facets still answer', async () => {
@@ -721,26 +837,25 @@ describe('GET /v1/search', () => {
       expect(res).toMatchObject({ total: 0, items: [], next: null });
       expect(counts(res.facets!.conditions)).toMatchObject({ NEW: 0, VERY_GOOD: 0 });
       // The shop family is counted without the shop filter: both shops, with what they have.
-      expect(res.facets!.stores.map((s) => s.count)).toEqual([3, 3]);
+      expect(res.facets!.stores.map((s) => s.count)).toEqual([2, 2]);
     });
 
     it('rayon alone, nothing at all refused', async () => {
       const res = await find({ rayon: 'SCOLAIRE' });
       expect(res.query).toBeNull();
       expect(res.total).toBeGreaterThan(0);
-      const listings = await prisma.listing.findMany({
-        where: { id: { in: res.items.map((i) => i.listingId) } },
-        select: { quantity: true, book: { select: { rayon: true } } },
+      const books = await prisma.book.findMany({
+        where: { slug: { in: res.items.map((i) => i.slug) }, rayon: 'SCOLAIRE', listings: { some: { quantity: { gt: 0 } } } },
+        select: { slug: true },
       });
-      expect(listings).toHaveLength(res.items.length);
-      expect(listings.every((l) => l.book.rayon === 'SCOLAIRE' && l.quantity > 0)).toBe(true);
+      expect(books).toHaveLength(res.items.length);
       // The first page may hold only perf books (they share the rayon): find the seed's book with a
       // second filter, still without words. Its sold-out copy stays out.
       const inShop = await find({ rayon: 'SCOLAIRE', store: yaounde.slug });
       expect(inShop.query).toBeNull();
-      expect(inShop.items.map((i) => [i.book.slug, i.priceXaf])).toEqual([[`${PREFIX}zephyrin-deux`, 2800]]);
-      // Every copy in stock of every school book, the seed's included.
-      const inStock = await prisma.listing.count({ where: { quantity: { gt: 0 }, book: { rayon: 'SCOLAIRE' } } });
+      expect(inShop.items.map((i) => [i.slug, i.minPriceXaf])).toEqual([[`${PREFIX}zephyrin-deux`, 2800]]);
+      // Every school book with a copy in stock, the seed's included.
+      const inStock = await prisma.book.count({ where: { rayon: 'SCOLAIRE', listings: { some: { quantity: { gt: 0 } } } } });
       expect(res.total).toBe(inStock);
 
       for (const query of [{}, { sort: 'price-asc' }, { q: '   ' }]) {
@@ -749,32 +864,38 @@ describe('GET /v1/search', () => {
       }
     });
 
-    it('the shop facet: the 30 shops with the most copies, the chosen one too, and how many there are (review 06-02, P2-2)', async () => {
+    it('the shop facet: the 30 shops with the most books, the chosen one too, and how many there are (review 06-02, P2-2)', async () => {
       const book = await createWork(prisma, { slug: `${PREFIX}ombelline`, title: 'Ombelline Cappée', author: 'Auteur Cap' });
-      // 32 shops, alternating cities; the first five have two copies, the others one.
+      const second = await createWork(prisma, { slug: `${PREFIX}ombelline-bis`, title: 'Ombelline Cappée Bis', author: 'Auteur Cap' });
+      // 32 shops, alternating cities; every shop has the first book (twice in the first two shops),
+      // and the first five the second book too.
       const shops = [];
       for (let k = 0; k < 32; k++) shops.push(await store(`Cap ${String(k).padStart(2, '0')}`, 'Centre', k % 2 === 0 ? 'YAOUNDE' : 'DOUALA'));
+      const copy = (b: { id: string; editionId: string }, storeId: string) => ({ bookId: b.id, editionId: b.editionId, storeId, priceXaf: 2000, condition: 'GOOD' as const, quantity: 1 });
       await prisma.listing.createMany({
-        data: shops.flatMap((shop, k) =>
-          Array.from({ length: k < 5 ? 2 : 1 }, () => ({ bookId: book.id, editionId: book.editionId, storeId: shop.id, priceXaf: 2000, condition: 'GOOD' as const, quantity: 1 })),
-        ),
+        data: shops.flatMap((shop, k) => [
+          ...Array.from({ length: k < 2 ? 2 : 1 }, () => copy(book, shop.id)),
+          ...(k < 5 ? [copy(second, shop.id)] : []),
+        ]),
       });
 
       const res = await find({ q: 'ombelline' });
-      expect(res.total).toBe(37);
+      expect(res.total).toBe(2);
       expect(res.facets!.storesTotal).toBe(32);
-      // The most copies first, then by name; the last two (« Cap 30 », « Cap 31 ») are left out.
+      // The most books first (two copies of one book count one), then by name; the last two (« Cap 30 », « Cap 31 ») are left out.
       expect(res.facets!.stores).toHaveLength(30);
       expect(res.facets!.stores.slice(0, 5).map((s) => [s.name, s.count])).toEqual(
         ['00', '01', '02', '03', '04'].map((n) => [`Cap ${n}`, 2]),
       );
       expect(res.facets!.stores.map((s) => s.name)).not.toContain('Cap 30');
-      // The cities count every copy, the shops left out of the list included.
-      expect(counts(res.facets!.cities)).toEqual({ YAOUNDE: 19, DOUALA: 18, KRIBI: 0, LIMBE: 0, BUEA: 0, BAFANG: 0, BAFOUSSAM: 0 });
+      // The cities count books, from every shop, those left out of the list included: a book in
+      // sixteen Yaoundé shops counts once there.
+      expect(counts(res.facets!.cities)).toEqual({ YAOUNDE: 2, DOUALA: 2, KRIBI: 0, LIMBE: 0, BUEA: 0, BAFANG: 0, BAFOUSSAM: 0 });
 
       // A chosen shop is always listed, even past the 30.
       const chosen = await find({ q: 'ombelline', store: `${PREFIX}cap-31` });
       expect(chosen.facets!.stores).toHaveLength(31);
+      expect(chosen.facets!.stores.slice(0, 2).map((s) => [s.name, s.count])).toEqual([['Cap 00', 2], ['Cap 01', 2]]);
       expect(chosen.facets!.stores.find((s) => s.slug === `${PREFIX}cap-31`)).toEqual({ slug: `${PREFIX}cap-31`, name: 'Cap 31', count: 1 });
       expect(counts(chosen.facets!.cities)).toEqual({ YAOUNDE: 0, DOUALA: 1, KRIBI: 0, LIMBE: 0, BUEA: 0, BAFANG: 0, BAFOUSSAM: 0 });
       // A shop with no copy here, chosen: listed at 0, never counted in the total.
@@ -795,11 +916,11 @@ describe('GET /v1/search', () => {
 
     it('price bounds at the edges (review 06-02, P3-2)', async () => {
       // Both bounds inclusive: a minimum equal to the maximum keeps that price.
-      expect((await find({ q: 'zephyrin filtre', priceMin: 2500, priceMax: 2500 })).items.map((i) => i.priceXaf)).toEqual([2500]);
-      // A minimum alone, a maximum alone, and the highest maximum there is.
-      expect((await find({ q: 'zephyrin filtre', priceMin: 3000, sort: 'price-asc' })).items.map((i) => i.priceXaf)).toEqual([3000, 3500, 4000]);
-      expect((await find({ q: 'zephyrin filtre', priceMax: 1500 })).items.map((i) => i.priceXaf)).toEqual([1500]);
-      expect((await find({ q: 'zephyrin filtre', priceMax: 100_000_000 })).total).toBe(6);
+      expect((await find({ q: 'zephyrin filtre', priceMin: 2500, priceMax: 2500 })).items.map((i) => i.minPriceXaf)).toEqual([2500]);
+      // A minimum alone (each book « dès » its cheapest copy in range), a maximum alone, and the highest maximum there is.
+      expect((await find({ q: 'zephyrin filtre', priceMin: 3000, sort: 'price-asc' })).items.map((i) => i.minPriceXaf)).toEqual([3000, 3500]);
+      expect((await find({ q: 'zephyrin filtre', priceMax: 1500 })).items.map((i) => i.minPriceXaf)).toEqual([1500]);
+      expect((await find({ q: 'zephyrin filtre', priceMax: 100_000_000 })).total).toBe(2);
       expect((await refusal({ q: 'zephyrin filtre', priceMax: 100_000_001 })).code).toBe('INVALID_FILTER');
       // A price given twice: refused, and the message says why (P3-9).
       const twice = await refusal({ q: 'zephyrin filtre', priceMin: ['1000', '2000'] });
@@ -827,20 +948,26 @@ describe('GET /v1/search', () => {
       expect((await refusal({ q: 'oyono', 'store[slug]': 'page-237' })).code).toBe('VALIDATION_FAILED');
     });
 
-    it('price-asc across pages', async () => {
+    it('every sort across pages, by lowest price and by newest copy', async () => {
       const shop = await store('Tri Prix');
-      const book = await createWork(prisma, { slug: `${PREFIX}tri`, title: 'Quenouille Triée', author: 'Auteur Tri' });
-      // 30 copies, prices out of order and some equal (the listing id breaks those ties).
+      const other = await store('Tri Prix Bis');
+      // 30 books, one or two copies each, prices out of order and some equal (the book id breaks those ties).
+      const books = await Promise.all(
+        Array.from({ length: 30 }, (_, i) => createWork(prisma, { slug: `${PREFIX}tri-${i}`, title: `Quenouille Triée ${i}`, author: 'Auteur Tri' })),
+      );
       await prisma.listing.createMany({
-        data: Array.from({ length: 30 }, (_, i) => ({
-          bookId: book.id, editionId: book.editionId,
-          storeId: shop.id,
-          priceXaf: 1000 + ((i * 7) % 13) * 250,
-          condition: 'GOOD' as const,
-          quantity: 1,
-          // Ten publication times, three copies each: ties across the page boundary (review 06-02, P3-3).
-          createdAt: new Date(Date.UTC(2026, 10, 1, 0, Math.floor(((i * 11) % 30) / 3))),
-        })),
+        data: books.flatMap((book, i) => [
+          {
+            bookId: book.id, editionId: book.editionId, storeId: shop.id,
+            priceXaf: 1000 + ((i * 7) % 13) * 250, condition: 'GOOD' as const, quantity: 1,
+            // Ten publication times, three books each: ties across the page boundary (review 06-02, P3-3).
+            createdAt: new Date(Date.UTC(2026, 10, 1, 0, Math.floor(((i * 11) % 30) / 3))),
+          },
+          // Every third book has a dearer, older copy elsewhere: it never sets the price nor the date.
+          ...(i % 3 === 0
+            ? [{ bookId: book.id, editionId: book.editionId, storeId: other.id, priceXaf: 9000, condition: 'NEW' as const, quantity: 1, createdAt: new Date(Date.UTC(2026, 9, 1)) }]
+            : []),
+        ]),
       });
       const all = async (sort: string) => {
         const first = await find({ q: 'quenouille', sort });
@@ -851,28 +978,31 @@ describe('GET /v1/search', () => {
         // Facets are the address's: a continued page does not count them again.
         expect(second.facets).toBeNull();
         const items = [...first.items, ...second.items];
-        expect(new Set(items.map((i) => i.listingId)).size).toBe(30);
+        expect(new Set(items.map((i) => i.slug)).size).toBe(30);
         return items;
       };
-      const ascending = (await all('price-asc')).map((i) => i.priceXaf);
+      const ascending = (await all('price-asc')).map((i) => i.minPriceXaf);
       expect(ascending).toEqual([...ascending].sort((x, y) => x - y));
-      const descending = (await all('price-desc')).map((i) => i.priceXaf);
+      const descending = (await all('price-desc')).map((i) => i.minPriceXaf);
       expect(descending).toEqual([...descending].sort((x, y) => y - x));
+      expect(Math.max(...descending)).toBeLessThan(9000);
       const newest = await all('newest');
-      const created = await prisma.listing.findMany({ where: { bookId: book.id }, select: { id: true, createdAt: true } });
-      const at = new Map(created.map((l) => [l.id, l.createdAt.getTime()]));
-      const times = newest.map((i) => at.get(i.listingId)!);
-      expect(times).toEqual([...times].sort((x, y) => y - x));
-      // Within a publication time, the listing id ascending: the order the cursor continues.
-      const keys = newest.map((i) => [at.get(i.listingId)!, i.listingId] as const);
+      const ids = new Map(books.map((b) => [b.slug, b.id]));
+      const created = await prisma.listing.groupBy({ by: ['bookId'], where: { bookId: { in: books.map((b) => b.id) } }, _max: { createdAt: true } });
+      const at = new Map(created.map((l) => [l.bookId, l._max.createdAt!.getTime()]));
+      // Newest copy first; within a publication time, the book id ascending: the order the cursor continues.
+      const keys = newest.map((i) => [at.get(ids.get(i.slug)!)!, ids.get(i.slug)!] as const);
       expect(keys).toEqual([...keys].sort((x, y) => y[0] - x[0] || (x[1] < y[1] ? -1 : 1)));
 
-      // A continued page keeps the filters (review 06-02, P3-2): 27 copies from 1 250 F, in two pages.
+      // A continued page keeps the filters (review 06-02, P3-2): 28 books from 1 250 F, in two pages:
+      // 27 whose cheap copy is in range, and book 0, whose 1 000 F copy is not but its 9 000 F one is
+      // (its card then reads « dès 9 000 F »: the price follows the filters).
       const fromPrice = await find({ q: 'quenouille', sort: 'price-asc', priceMin: 1250 });
-      expect(fromPrice).toMatchObject({ total: 27 });
+      expect(fromPrice).toMatchObject({ total: 28 });
       const rest = await find({ q: 'quenouille', sort: 'price-asc', priceMin: 1250, after: fromPrice.next! });
-      expect(rest.items).toHaveLength(3);
-      const filteredPrices = [...fromPrice.items, ...rest.items].map((i) => i.priceXaf);
+      expect(rest.items).toHaveLength(4);
+      expect(rest.items.at(-1)).toMatchObject({ slug: `${PREFIX}tri-0`, minPriceXaf: 9000 });
+      const filteredPrices = [...fromPrice.items, ...rest.items].map((i) => i.minPriceXaf);
       expect(filteredPrices.every((p) => p >= 1250)).toBe(true);
       expect(filteredPrices).toEqual([...filteredPrices].sort((x, y) => x - y));
 
@@ -881,7 +1011,7 @@ describe('GET /v1/search', () => {
       expect((await refusal({ q: 'quenouille', sort: 'price-asc', after: fromPrice.next! })).code).toBe('INVALID_CURSOR');
       expect((await refusal({ q: 'quenouille triee', sort: 'price-asc', priceMin: 1250, after: fromPrice.next! })).code).toBe('INVALID_CURSOR');
       // The same search in other case or accents is the same search.
-      expect((await find({ q: 'QUENOUILLE', sort: 'price-asc', priceMin: 1250, after: fromPrice.next! })).items).toHaveLength(3);
+      expect((await find({ q: 'QUENOUILLE', sort: 'price-asc', priceMin: 1250, after: fromPrice.next! })).items).toHaveLength(4);
 
       // A cursor continues the order it was made for, never another one.
       const first = await find({ q: 'quenouille', sort: 'price-asc' });
@@ -896,7 +1026,7 @@ describe('GET /v1/search', () => {
     const suggest = async (q: string) =>
       (await request(app.getHttpServer()).get('/v1/search/suggest').query({ q }).expect(200)).body as Suggest;
 
-    it('suggest returns 4 copies, 2 authors, total; one character refused', async () => {
+    it('suggest returns 4 books, 2 authors, total; one character refused', async () => {
       // Two authors whose names hold « Zorvak », and a third book whose title does: three shops.
       const shops = [await store('Suggest Un'), await store('Suggest Deux'), await store('Suggest Trois')];
       const titles = ['Premier Fleuve', 'Second Fleuve', 'Troisième Fleuve', 'Quatrième Fleuve'];
@@ -917,9 +1047,12 @@ describe('GET /v1/search', () => {
       const live = await suggest('  ZORVAK ');
       expect(live.query).toBe('ZORVAK');
       expect(live.total).toBe(full.total);
-      expect(full.total).toBe(8);
-      // The full search's first four copies, in its order, as its items.
+      // Six books (one of them at three shops), counted as books, as the full search counts them.
+      expect(full.total).toBe(6);
+      // The full search's first four books, in its order, as its items: each book once.
       expect(live.items).toEqual(full.items.slice(0, 4));
+      expect(new Set(live.items.map((i) => i.slug)).size).toBe(live.items.length);
+      expect(full.items.find((i) => i.title === 'Premier Fleuve')).toMatchObject({ shopsCount: 3, minPriceXaf: 1000 });
       expect(live.authors).toEqual([
         { name: 'Amina Zorvakian', books: 4, shops: 3 },
         { name: 'Pierre Zorvak', books: 1, shops: 1 },
@@ -933,7 +1066,7 @@ describe('GET /v1/search', () => {
       expect(two.authors.length).toBeLessThanOrEqual(2);
       expect(two.total).toBe((await search('zo')).total);
 
-      // A word of the title only: copies, no author row.
+      // A word of the title only: books, no author row.
       const title = await suggest('fleuve');
       expect(title.items.length).toBe(4);
       expect(title.authors).toEqual([]);
@@ -981,7 +1114,7 @@ describe('GET /v1/search', () => {
       const book = await createWork(prisma, { slug: `${PREFIX}suggest-isbn`, title: 'Le Livre Chiffré', author: 'Awa Ndiaye' }, { isbn: '9780000009771' });
       await prisma.listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId: shop.id, priceXaf: 1500, condition: 'GOOD', quantity: 1 } });
       const digits = await suggest('97800');
-      expect(digits.items.map((i) => i.book.title)).toContain('Le Livre Chiffré');
+      expect(digits.items.map((i) => i.title)).toContain('Le Livre Chiffré');
       expect(digits.authors).toEqual([]);
       // Words of the name with digits of the ISBN: not this author either.
       expect((await suggest('ndiaye 000977')).authors).toEqual([]);
@@ -989,7 +1122,7 @@ describe('GET /v1/search', () => {
       expect((await suggest('ndiaye')).authors).toEqual([{ name: 'Awa Ndiaye', books: 1, shops: 1 }]);
     });
 
-    it('an ISBN suggests its copies and no author; LIKE characters are literal', async () => {
+    it('an ISBN suggests its book and no author; LIKE characters are literal', async () => {
       const isbn = await suggest('978-2-266-01232-0');
       expect(isbn.authors).toEqual([]);
       const like = await suggest('%_');

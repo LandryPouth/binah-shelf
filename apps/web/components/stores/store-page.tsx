@@ -1,4 +1,4 @@
-import type { PublicStore, SearchResults } from "@binah/openapi-client";
+import type { CopyResults, PublicStore } from "@binah/openapi-client";
 import { EmptyState } from "@binah/ui/components/states";
 import { Check } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -23,7 +23,7 @@ export function monthYear(since: string): string {
  * `shelf`: the search's first page of the shop's copies; `"empty"` when it has none in stock
  * (« Pas encore de livres en rayon. », board Etats); null when the search could not be read.
  */
-export function StorePage({ store, cityName, shelf }: { store: PublicStore; cityName: string; shelf: SearchResults | "empty" | null }) {
+export function StorePage({ store, cityName, shelf }: { store: PublicStore; cityName: string; shelf: CopyResults | "empty" | null }) {
   const t = useTranslations("stores");
   const storefront = useTranslations("storefront");
   // « À propos » (story 03-07) once the shop wrote one; its sentence until then.
