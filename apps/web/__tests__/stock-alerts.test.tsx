@@ -152,6 +152,8 @@ describe("« Alerte stock bas à » in « Corriger un stock » (story 05-04)", (
     await user.click(save);
     expect(field).toHaveAttribute("aria-invalid", "true");
     expect(panel).toHaveTextContent("Un nombre entier de 0 à 99.");
+    // Read out where it replaces the help (review P3-2).
+    expect(document.getElementById(field.getAttribute("aria-describedby")!)).toHaveAttribute("aria-live", "polite");
     expect(sent).toEqual([]);
 
     await user.clear(field);
@@ -159,7 +161,8 @@ describe("« Alerte stock bas à » in « Corriger un stock » (story 05-04)", (
     await user.click(save);
     await waitFor(() => expect(refresh).toHaveBeenCalled());
     expect(sent).toEqual([{ url: `/api/v1/seller/listings/${munyal.id}/stock-threshold`, method: "PUT", body: { threshold: 3 } }]);
-    expect(toastSuccess).toHaveBeenCalledWith("« Munyal » : alerte à 3 en stock.");
+    // The staged 3 → 4 is still unsaved: the toast says so (review P3-1).
+    expect(toastSuccess).toHaveBeenCalledWith("« Munyal » : alerte à 3 en stock. Le changement de stock n'est pas enregistré.");
     // The staged stock change is still there, unsaved: the threshold moved no stock.
     expect(panel).toHaveTextContent("« Munyal » : 3 → 4");
     expect(within(panel).getByRole("button", { name: "Enregistrer le mouvement" })).toBeDisabled();
@@ -198,7 +201,8 @@ describe("« Aujourd'hui » on the storefront (story 05-04)", () => {
     const { unmount } = renderWithIntl(<StockTodayLine summary={{ low: 2, soldOut: 0, reserved: 0 }} />);
     const line = document.querySelector("[data-slot=stock-today]")!;
     expect(line).toHaveTextContent("Aujourd'hui, 2 livres sont presque épuisés.");
-    expect(within(line as HTMLElement).getByRole("link", { name: "2 livres" })).toHaveAttribute("href", "/seller/books?filtre=stock-bas");
+    // Named with its context, its visible words included (review P3-5).
+    expect(within(line as HTMLElement).getByRole("link", { name: "Voir 2 livres presque épuisés" })).toHaveAttribute("href", "/seller/books?filtre=stock-bas");
     unmount();
 
     const one = renderWithIntl(<StockTodayLine summary={{ low: 1, soldOut: 3, reserved: 1 }} />);

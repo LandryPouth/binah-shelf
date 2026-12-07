@@ -389,8 +389,10 @@ function ThresholdField({ correction, staged }: { correction: Correction; staged
   const [text, setText] = useState(String(current));
   const [invalid, setInvalid] = useState(false);
   const [busy, setBusy] = useState(false);
+  /** Blocked while the movement itself is being saved: that save may close the panel. */
+  const locked = busy || correction.busy;
   const save = async () => {
-    if (busy) return;
+    if (locked) return;
     setBusy(true);
     try {
       const outcome = await saveThreshold(staged.listingId, text);
@@ -398,7 +400,9 @@ function ThresholdField({ correction, staged }: { correction: Correction; staged
         setInvalid(false);
         correction.setThreshold(outcome.result.lowStockThreshold);
         setText(String(outcome.result.lowStockThreshold));
-        toast.success(t("thresholdSaved", { title: staged.title, count: outcome.result.lowStockThreshold }));
+        // A stock change still staged is not saved by this: said in the same toast (review P3-1).
+        const pending = staged.to !== staged.from ? ` ${t("stockStillStaged")}` : "";
+        toast.success(`${t("thresholdSaved", { title: staged.title, count: outcome.result.lowStockThreshold })}${pending}`);
         router.refresh();
         return;
       }
@@ -429,6 +433,7 @@ function ThresholdField({ correction, staged }: { correction: Correction; staged
           inputMode="numeric"
           autoComplete="off"
           maxLength={2}
+          disabled={correction.busy}
           value={text}
           onChange={(event) => {
             setText(event.target.value);
@@ -447,7 +452,7 @@ function ThresholdField({ correction, staged }: { correction: Correction; staged
         <Button
           type="button"
           variant="outline"
-          disabled={busy || unchanged}
+          disabled={locked || unchanged}
           aria-busy={busy || undefined}
           onClick={() => void save()}
           className="h-12 flex-1 rounded-full px-4 text-[14px]"
@@ -455,7 +460,8 @@ function ThresholdField({ correction, staged }: { correction: Correction; staged
           {busy ? t("thresholdSaving") : t("thresholdSave")}
         </Button>
       </div>
-      <p id={`${id}-threshold-help`} className={cn("mt-1.5 text-[12.5px]", invalid ? "text-danger" : "text-muted")}>
+      {/* Polite live region: the refusal is read out when it replaces the help (review P3-2). */}
+      <p id={`${id}-threshold-help`} aria-live="polite" className={cn("mt-1.5 text-[12.5px]", invalid ? "text-danger" : "text-muted")}>
         {invalid ? t("errors.invalid") : t("thresholdHelp")}
       </p>
     </div>

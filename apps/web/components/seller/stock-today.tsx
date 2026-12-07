@@ -36,7 +36,8 @@ export function StockTodayLine({ summary }: { summary: StockSummary | null }) {
       {t.rich("today", {
         count: summary.low,
         link: (chunks) => (
-          <Link href={lowBooks} className={linkClass}>
+          // Named with its context for a list of links, its visible words included (review P3-5).
+          <Link href={lowBooks} aria-label={t("todayLink", { count: summary.low })} className={linkClass}>
             {chunks}
           </Link>
         ),
