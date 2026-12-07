@@ -17,7 +17,7 @@ in-progress
 
 ## Validation
 
-- [ ] Commands of `plan.md` green, via `heavy`
+- [x] Commands of `plan.md` green, via `heavy`
 - [x] `cdt` at 390 px and 1440 px
 
 ## Decisions
@@ -58,6 +58,7 @@ Round 1 — pass (P3 only):
 - Red→green: the SQL « low » condition loosened to `lowStockThreshold >= 0` → « the summary’s SQL and stockState agree » red; restored green.
 - Browser (`cdt`, API 8504 / web 3504 inside one `heavy bash`, dev database `binah_e0504`, a dev seller « Brice Mballa » with shop « Page 237 » and six copies written by SQL, « Contes et légendes du Cameroun » held 2/2 with `stock:hold`): `/seller` at 1440 showed « Aujourd'hui, 2 livres sont presque épuisés. », its link landed on `/seller/books?filtre=stock-bas` with chips « Tout · 6 / Stock bas · 2 / Épuisés · 1 / Réservés · 1 / Occasion · 2 / Brouillons · 1 », two rows noted « Stock bas » in rgb(26, 79, 134). « + » on Munyal (3) opened the panel, « Alerte stock bas à » 1 → 3, « Enregistrer l'alerte » → toast « … : alerte à 3 en stock. », Munyal's note became « Stock bas », the chip « Stock bas · 3 », the staged 3 → 4 still unsaved (no movement). At 390: the filtered list showed three rows (« Stock bas · Neuf · 5 500 F · 2 réservés, paiement en cours » on the held one), the drawer « Corriger un stock » holds the field, `/seller` read « 3 livres ». Console: only the known hydration notice from the Grammarly extension's `<body>` attributes (as 03-04, 04-03, 04-05). Servers stopped, tab closed.
 
+- Verify after the review fixes (`timeout 2400 heavy ai-flow verify --story …`, HEAD 3aa2d9d): passed, 4 commands (typecheck, test, lint, lint:deps); `Coverage: evidence` (7 test files strengthened, no coverage report); scan: no finding.
 - Review round 1 (fresh independent reviewer, STRICT depth on the whole diff): verdict pass, no P1/P2, seven P3; fixes below, verified by the targeted web tests (`stock-alerts`, `stock-correction`: 19 passed). The browser was not re-run for these copy/a11y-only changes.
 
 ### Rollback Notes
