@@ -5,7 +5,7 @@
 - Problem: there is no code yet; every later epic needs a running monorepo, a real data path, and the mockup's tokens, logo, overlays and navigation, or each agent will invent its own. *(user-stated: "qu'aucun agent ne s'égare")*
 - Actors: a developer agent running `/flow-run`; a reader opening a book page in a browser.
 - Success signal: `pnpm dev` serves `/books/les-impatientes` with data read from Postgres through the API, styled only with Binah Shelf tokens, inside the mockup's navigation, at 390 px and 1440 px.
-- Appetite: 5 stories.
+- Appetite: 5 stories; 01-06 added on 07/12/2026 for the owner's « shadcn partout » decision (06/12/2026), after the epic closed.
 - No-gos: no auth, no seller tools, no search, no payment, no deployment (epic 12). Must not change: the business rules in `docs/product/business-rules.md`.
 - Assumptions: (feasibility) BeThl's tooling copies over with renames only — tested by story 01-01; (usability) one Overlay component can serve both the mobile Drawer and the desktop Dialog of the mockup — tested by story 01-03; (feasibility) the token drift check can forbid raw colours in `apps/web` without blocking shadcn internals — tested by story 01-02.
 
@@ -19,6 +19,8 @@ s1
 │   ├── s3
 │   └── s4
 └── s5
+
+s6
 ```
 
 ## Boundaries
@@ -38,6 +40,7 @@ approved by: Landry Pouth
 3. [story-01-03-overlay-and-shared-components](story-01-03-overlay-and-shared-components/spec.md) — the Drawer/Dialog overlay and the shared rows, covers and tiles of the mockup *(STANDARD)*
 4. [story-01-04-app-shell-and-states](story-01-04-app-shell-and-states/spec.md) — reader and seller navigation, footer, routes and empty/error/404 states *(STANDARD)*
 5. [story-01-05-api-conventions](story-01-05-api-conventions/spec.md) — `/v1` errors, validation, OpenAPI drift check and structured logs *(STANDARD)*
+6. [story-01-06-shadcn-everywhere](story-01-06-shadcn-everywhere/spec.md) — every control is a shadcn component, and a check refuses a native one *(STANDARD)*
 
 ## Context Strategy
 

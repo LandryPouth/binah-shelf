@@ -1,6 +1,9 @@
 "use client";
 
 import { BookCover } from "@binah/ui/components/book-cover";
+import { Button } from "@binah/ui/components/button";
+import { FieldSet } from "@binah/ui/components/field";
+import { ScrollArea } from "@binah/ui/components/scroll-area";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import { useTranslations } from "next-intl";
@@ -47,9 +50,10 @@ export function CopyStand({
         ) : null}
       </div>
       {photos.length > 1 ? (
-        <fieldset aria-label={t("label")} className="m-0 mt-3.5 hidden min-w-0 gap-2.5 border-0 p-0 desktop:flex">
+        <FieldSet aria-label={t("label")} className="m-0 mt-3.5 hidden min-w-0 flex-row gap-2.5 border-0 p-0 desktop:flex">
           {photos.map((photo, index) => (
-            <button
+            <Button
+              variant="bare"
               key={photo}
               type="button"
               aria-pressed={index === shown}
@@ -60,9 +64,9 @@ export function CopyStand({
               {/* Cloudinary already delivers it optimised (f_auto,q_auto), as BookCover's photo. */}
               {/* oxlint-disable-next-line nextjs/no-img-element */}
               <img src={photo} alt="" loading="lazy" referrerPolicy="no-referrer" className="aspect-[3/4] w-full bg-mist object-cover" />
-            </button>
+            </Button>
           ))}
-        </fieldset>
+        </FieldSet>
       ) : null}
     </>
   );
@@ -73,20 +77,22 @@ export function CopyPhotoList({ photos, alt }: { photos: string[]; alt: string }
   const t = useTranslations("book.copyPhotos");
   if (photos.length === 0) return null;
   return (
-    <ol aria-label={t("label")} className="mb-4 flex gap-2.5 overflow-x-auto">
-      {photos.map((photo, index) => (
-        <li key={photo} className="w-[96px] shrink-0">
-          {/* Cloudinary already delivers it optimised (f_auto,q_auto), as BookCover's photo. */}
-          {/* oxlint-disable-next-line nextjs/no-img-element */}
-          <img
-            src={photo}
-            alt={`${alt} (${t("count", { n: index + 1, total: photos.length })})`}
-            loading="lazy"
-            referrerPolicy="no-referrer"
-            className="aspect-[3/4] w-full rounded-tile bg-mist object-cover"
-          />
-        </li>
-      ))}
-    </ol>
+    <ScrollArea orientation="horizontal" className="mb-4">
+      <ol aria-label={t("label")} className="flex gap-2.5">
+        {photos.map((photo, index) => (
+          <li key={photo} className="w-[96px] shrink-0">
+            {/* Cloudinary already delivers it optimised (f_auto,q_auto), as BookCover's photo. */}
+            {/* oxlint-disable-next-line nextjs/no-img-element */}
+            <img
+              src={photo}
+              alt={`${alt} (${t("count", { n: index + 1, total: photos.length })})`}
+              loading="lazy"
+              referrerPolicy="no-referrer"
+              className="aspect-[3/4] w-full rounded-tile bg-mist object-cover"
+            />
+          </li>
+        ))}
+      </ol>
+    </ScrollArea>
   );
 }

@@ -125,6 +125,8 @@ describe("Overlay", () => {
     setViewport(390);
     render(<Harness />);
     const { dialog } = await openOverlay();
-    expect(dialog.querySelector('[data-slot="overlay-body"]')?.className).toContain("overflow-y-auto");
+    // A ScrollArea (story 01-06): its viewport scrolls on y.
+    const body = dialog.querySelector('[data-slot="overlay-body"]');
+    expect(body?.querySelector<HTMLElement>("[data-slot=scroll-area-viewport]")?.style.overflowY).toBe("scroll");
   });
 });

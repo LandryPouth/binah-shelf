@@ -18,7 +18,9 @@ import type { LinkComponent } from "../lib/link.ts";
 import { cn } from "../lib/utils.ts";
 import { BookCover } from "./book-cover.tsx";
 import { Popover as PopoverPrimitive } from "radix-ui";
+import { Button } from "./button.tsx";
 import { Popover, PopoverAnchor } from "./popover.tsx";
+import { ScrollArea } from "./scroll-area.tsx";
 
 /**
  * The live search of story 06-05 (boards Recherche-live, Recherche-live-mobile): results
@@ -344,9 +346,9 @@ export function LiveSearch({ source, align = "center", inline = false, defaultTe
       <>
         {children(field)}
         {open ? (
-          <div data-slot="live-search-results" className="mt-3 min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          <ScrollArea data-slot="live-search-results" className="mt-3 flex min-h-0 flex-1 flex-col" viewportClassName="h-auto min-h-0 flex-1 [&>div]:block!">
             {results}
-          </div>
+          </ScrollArea>
         ) : (
           idle
         )}
@@ -429,100 +431,112 @@ function Results({
     return (
       <div className={cn("flex flex-col gap-3", wide ? "px-7 py-6" : "px-[18px] py-4")}>
         <p className="text-[15px] text-ink-2">{labels.empty(answer.query)}</p>
-        <button
+        <Button
+          variant="bare"
           type="button"
           onClick={onClear}
           className={cn("self-start rounded-full text-sm font-medium text-accent underline-offset-4 hover:underline", focusRing)}
         >
           {labels.clear}
-        </button>
+        </Button>
       </div>
     );
 
+  const list = (
+    <div
+      role="listbox"
+      id={listId}
+      aria-label={labels.list(answer.query)}
+      aria-busy={stale || undefined}
+      data-stale={stale ? "" : undefined}
+      className={cn(
+        "transition-opacity duration-150 motion-reduce:transition-none",
+        wide ? "grid gap-6 px-4 pt-4 pb-2" : "px-2 pb-1",
+        authors.length > 0 && "grid-cols-[minmax(0,1fr)_248px]",
+        stale && "opacity-55",
+      )}
+    >
+      <div role="group" aria-labelledby={headingBooks}>
+        <span id={headingBooks} className="block px-3 pt-1 pb-2 text-[11.5px] font-semibold tracking-[0.12em] text-muted uppercase">
+          {labels.books}
+        </span>
+        {answer.books.map((book, index) => (
+          <A
+            key={book.id}
+            id={optionId(index)}
+            role="option"
+            aria-selected={active === index}
+            tabIndex={-1}
+            href={book.href}
+            onClick={() => onPick({ id: book.id, href: book.href, kind: "book" })}
+            onMouseMove={() => setActive(index)}
+            className={rowClass(active === index)}
+          >
+            <span aria-hidden="true" className="w-[34px] shrink-0">
+              <BookCover title={book.title} photo={book.photo ? { src: book.photo, alt: "" } : undefined} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <b className="block truncate font-serif text-[17px] leading-tight font-normal">{book.title}</b>
+              <span className="block truncate text-[13px] text-muted">{book.byline}</span>
+            </span>
+            <span className="shrink-0 text-right text-[13px] whitespace-nowrap text-ink-2">
+              {book.from ? (
+                <>
+                  <span className="text-xs text-muted">{book.from}</span>{" "}
+                </>
+              ) : null}
+              {book.price}
+            </span>
+          </A>
+        ))}
+      </div>
+      {authors.length > 0 ? (
+        <div role="group" aria-labelledby={headingAuthors}>
+          <span id={headingAuthors} className="block px-3 pt-1 pb-2 text-[11.5px] font-semibold tracking-[0.12em] text-muted uppercase">
+            {labels.authors(authors.length)}
+          </span>
+          {authors.map((author, index) => {
+            const at = answer.books.length + index;
+            return (
+              <A
+                key={author.id}
+                id={optionId(at)}
+                role="option"
+                aria-selected={active === at}
+                tabIndex={-1}
+                href={author.href}
+                onClick={() => onPick({ id: author.id, href: author.href, kind: "author", search: author.name })}
+                onMouseMove={() => setActive(at)}
+                className={rowClass(active === at)}
+              >
+                <span
+                  aria-hidden="true"
+                  className="inline-flex size-[34px] shrink-0 items-center justify-center rounded-full bg-mist text-xs font-semibold text-ink"
+                >
+                  {author.initials}
+                </span>
+                <span className="min-w-0">
+                  <b className="block truncate text-sm font-semibold">{author.name}</b>
+                  <span className="block truncate text-[12.5px] text-muted">{author.meta}</span>
+                </span>
+              </A>
+            );
+          })}
+        </div>
+      ) : null}
+    </div>
+  );
+
   return (
     <>
-      <div
-        role="listbox"
-        id={listId}
-        aria-label={labels.list(answer.query)}
-        aria-busy={stale || undefined}
-        data-stale={stale ? "" : undefined}
-        className={cn(
-          "transition-opacity duration-150 motion-reduce:transition-none",
-          wide ? "grid min-h-0 gap-6 overflow-y-auto px-4 pt-4 pb-2" : "px-2 pb-1",
-          authors.length > 0 && "grid-cols-[minmax(0,1fr)_248px]",
-          stale && "opacity-55",
-        )}
-      >
-        <div role="group" aria-labelledby={headingBooks}>
-          <span id={headingBooks} className="block px-3 pt-1 pb-2 text-[11.5px] font-semibold tracking-[0.12em] text-muted uppercase">
-            {labels.books}
-          </span>
-          {answer.books.map((book, index) => (
-            <A
-              key={book.id}
-              id={optionId(index)}
-              role="option"
-              aria-selected={active === index}
-              tabIndex={-1}
-              href={book.href}
-              onClick={() => onPick({ id: book.id, href: book.href, kind: "book" })}
-              onMouseMove={() => setActive(index)}
-              className={rowClass(active === index)}
-            >
-              <span aria-hidden="true" className="w-[34px] shrink-0">
-                <BookCover title={book.title} photo={book.photo ? { src: book.photo, alt: "" } : undefined} />
-              </span>
-              <span className="min-w-0 flex-1">
-                <b className="block truncate font-serif text-[17px] leading-tight font-normal">{book.title}</b>
-                <span className="block truncate text-[13px] text-muted">{book.byline}</span>
-              </span>
-              <span className="shrink-0 text-right text-[13px] whitespace-nowrap text-ink-2">
-                {book.from ? (
-                  <>
-                    <span className="text-xs text-muted">{book.from}</span>{" "}
-                  </>
-                ) : null}
-                {book.price}
-              </span>
-            </A>
-          ))}
-        </div>
-        {authors.length > 0 ? (
-          <div role="group" aria-labelledby={headingAuthors}>
-            <span id={headingAuthors} className="block px-3 pt-1 pb-2 text-[11.5px] font-semibold tracking-[0.12em] text-muted uppercase">
-              {labels.authors(authors.length)}
-            </span>
-            {authors.map((author, index) => {
-              const at = answer.books.length + index;
-              return (
-                <A
-                  key={author.id}
-                  id={optionId(at)}
-                  role="option"
-                  aria-selected={active === at}
-                  tabIndex={-1}
-                  href={author.href}
-                  onClick={() => onPick({ id: author.id, href: author.href, kind: "author", search: author.name })}
-                  onMouseMove={() => setActive(at)}
-                  className={rowClass(active === at)}
-                >
-                  <span
-                    aria-hidden="true"
-                    className="inline-flex size-[34px] shrink-0 items-center justify-center rounded-full bg-mist text-xs font-semibold text-ink"
-                  >
-                    {author.initials}
-                  </span>
-                  <span className="min-w-0">
-                    <b className="block truncate text-sm font-semibold">{author.name}</b>
-                    <span className="block truncate text-[12.5px] text-muted">{author.meta}</span>
-                  </span>
-                </A>
-              );
-            })}
-          </div>
-        ) : null}
-      </div>
+      {wide ? (
+        // The dropdown scrolls its list in a ScrollArea; the drawer's list is in the drawer's own.
+        <ScrollArea className="flex min-h-0 flex-col" viewportClassName="h-auto min-h-0 flex-1 [&>div]:block!">
+          {list}
+        </ScrollArea>
+      ) : (
+        list
+      )}
       {wide ? (
         <A
           href={allHref}

@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@binah/ui/components/button";
 import { Input } from "@binah/ui/components/input";
 import { Label } from "@binah/ui/components/label";
 import { cn } from "@binah/ui/lib/utils";
@@ -90,7 +91,8 @@ export function PasswordField({
           className={cn(fieldClass, "pr-24")}
           {...input}
         />
-        <button
+        <Button
+          variant="bare"
           type="button"
           onClick={() => setShown((value) => !value)}
           aria-label={shown ? t("hideLabel") : t("showLabel")}
@@ -98,7 +100,7 @@ export function PasswordField({
           className="absolute top-1/2 right-1 min-h-10 -translate-y-1/2 cursor-pointer rounded-button px-3 text-[12.5px] font-medium text-accent-strong focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
         >
           {shown ? t("hide") : t("show")}
-        </button>
+        </Button>
       </div>
       {children}
     </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { SHOP_RULES, type ShopActivityType, type ShopSpeciality } from "@binah/shared";
+import { FieldSet, FieldLegend } from "@binah/ui/components/field";
 import { ToggleGroup, ToggleGroupItem } from "@binah/ui/components/toggle-group";
 import { cn } from "@binah/ui/lib/utils";
 import { useTranslations } from "next-intl";
@@ -71,10 +72,10 @@ export function ShopStep({
           {t("fields.taglineCount", { count: values.tagline.length, max: SHOP_RULES.taglineMax })}
         </span>,
       )}
-        <fieldset aria-describedby={errors.city ? errorId("city") : undefined} className="min-w-0">
-          <legend id={`${id}-city-legend`} className="mb-2 text-[13px] text-ink-2">
+        <FieldSet aria-describedby={errors.city ? errorId("city") : undefined} className="block min-w-0">
+          <FieldLegend variant="label" id={`${id}-city-legend`} className="mb-2 font-normal text-ink-2 data-[variant=label]:text-[13px]">
             {t("fields.city")}
-          </legend>
+          </FieldLegend>
           <ToggleGroup
             type="single"
             value={values.city}
@@ -92,13 +93,13 @@ export function ShopStep({
             ))}
           </ToggleGroup>
           {fieldError("city")}
-        </fieldset>
+        </FieldSet>
         {text("district", SHOP_RULES.districtMax)}
       {text("address", SHOP_RULES.addressMax)}
-      <fieldset aria-describedby={errors.specialities ? errorId("specialities") : undefined}>
-        <legend id={`${id}-specialities-legend`} className="mb-2 text-[13px] text-ink-2">
+      <FieldSet aria-describedby={errors.specialities ? errorId("specialities") : undefined} className="block">
+        <FieldLegend variant="label" id={`${id}-specialities-legend`} className="mb-2 font-normal text-ink-2 data-[variant=label]:text-[13px]">
           {t("fields.specialities")}
-        </legend>
+        </FieldLegend>
         <ToggleGroup
           type="multiple"
           value={values.specialities}
@@ -116,11 +117,11 @@ export function ShopStep({
           ))}
         </ToggleGroup>
         {fieldError("specialities")}
-      </fieldset>
-      <fieldset aria-describedby={errors.activityType ? errorId("activityType") : undefined}>
-        <legend id={`${id}-activity-legend`} className="mb-2 text-[13px] text-ink-2">
+      </FieldSet>
+      <FieldSet aria-describedby={errors.activityType ? errorId("activityType") : undefined} className="block">
+        <FieldLegend variant="label" id={`${id}-activity-legend`} className="mb-2 font-normal text-ink-2 data-[variant=label]:text-[13px]">
           {t("fields.activityType")}
-        </legend>
+        </FieldLegend>
         <ToggleGroup
           type="single"
           value={values.activityType ?? ""}
@@ -151,7 +152,7 @@ export function ShopStep({
           ))}
         </ToggleGroup>
         {fieldError("activityType")}
-      </fieldset>
+      </FieldSet>
     </div>
   );
 }

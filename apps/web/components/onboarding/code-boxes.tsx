@@ -1,8 +1,10 @@
 "use client";
 
 import { PHONE_CODE_RULES } from "@binah/shared";
+import { InputOTP, InputOTPGroup, InputOTPSlot } from "@binah/ui/components/input-otp";
+import { Label } from "@binah/ui/components/label";
 import { cn } from "@binah/ui/lib/utils";
-import { type KeyboardEvent, type Ref, useState } from "react";
+import { useRef, type ClipboardEvent, type KeyboardEvent, type Ref } from "react";
 
 const LENGTH = PHONE_CODE_RULES.codeLength;
 
@@ -21,19 +23,52 @@ type CodeBoxesProps = {
 };
 
 /**
- * The six boxes of the Code-whatsapp boards: one real input (numeric keyboard, the phone's
- * one-time-code autofill, paste) laid over six drawn boxes, so the code is one field for a
- * screen reader. After a wrong code the boxes empty at the next digit typed.
+ * The six boxes of the Code-whatsapp boards: shadcn's `InputOTP`, one real input (numeric
+ * keyboard, the phone's one-time-code autofill, paste) laid over six drawn slots, so the code is
+ * one field for a screen reader. After a wrong code the boxes empty at the next digit typed; a
+ * whole code pasted (or autofilled) replaces what they hold.
  */
 export function CodeBoxes({ id, label, value, onChange, onComplete, invalid, disabled, describedBy, ref }: CodeBoxesProps) {
-  const [focused, setFocused] = useState(false);
+  // The digits of a paste in progress (set in the capture phase, before InputOTP's own paste
+  // handler inserts them at the caret and calls `change`).
+  const pasted = useRef<string | null>(null);
+  // The six digits last handed to `onComplete` by typing or pasting. InputOTP can report the same
+  // sixth digit twice before the parent re-renders with the new `value`; without this the code
+  // would be checked twice (CI flake of « Entrée checks six digits again… », story 01-06).
+  const completed = useRef<string | null>(null);
+
+  function apply(digits: string) {
+    onChange(digits);
+    if (digits.length < LENGTH) completed.current = null;
+    else if (digits !== value && digits !== completed.current) {
+      completed.current = digits;
+      onComplete(digits);
+    }
+  }
 
   function change(raw: string) {
-    // A wrong code: the next digit typed starts a new one (a paste replaces it whole).
-    const typed = invalid && raw.startsWith(value) && raw.length > value.length ? raw.slice(value.length) : raw;
-    const digits = typed.replace(/[^0-9]/g, "").slice(0, LENGTH);
-    onChange(digits);
-    if (digits.length === LENGTH && digits !== value) onComplete(digits);
+    const paste = pasted.current;
+    pasted.current = null;
+    // A whole code pasted (six digits or more) replaces what the boxes hold, whatever the caret:
+    // InputOTP would insert it at the caret and keep one digit after a refused code (review P2-3).
+    if (paste !== null && paste.length >= LENGTH) return apply(paste.slice(0, LENGTH));
+    const fresh = invalid && raw.startsWith(value) ? raw.slice(value.length) : null;
+    // After a refused code, a change bringing six new digits or more (autofill) is a new code…
+    if (fresh !== null && fresh.replace(/[^0-9]/g, "").length >= LENGTH) return apply(fresh.replace(/[^0-9]/g, "").slice(0, LENGTH));
+    // …and the next digit typed starts a new one.
+    const typed = fresh !== null && fresh.length > 0 ? fresh : raw;
+    apply(typed.replace(/[^0-9]/g, "").slice(0, LENGTH));
+  }
+
+  function onPasteCapture(event: ClipboardEvent<HTMLInputElement>) {
+    pasted.current = (event.clipboardData?.getData("text/plain") ?? "").replace(/[^0-9]/g, "");
+  }
+
+  function onPaste() {
+    // InputOTP called `change` with nothing new (same value): the paste is applied here.
+    const paste = pasted.current;
+    pasted.current = null;
+    if (paste !== null && paste.length >= LENGTH) apply(paste.slice(0, LENGTH));
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
@@ -44,52 +79,55 @@ export function CodeBoxes({ id, label, value, onChange, onComplete, invalid, dis
     }
   }
 
-  const box = (index: number) => {
-    const current = focused && !disabled && index === Math.min(value.length, LENGTH - 1) && value.length < LENGTH;
-    return (
-      <span
-        key={index}
-        className={cn(
-          "grid h-14 w-11 place-items-center rounded-field bg-surface font-mono text-[24px] text-ink shadow-line desktop:h-[60px] desktop:w-12",
-          current && "ring-2 ring-accent ring-inset",
-          invalid && "text-danger ring-2 ring-danger ring-inset",
-        )}
-      >
-        {value[index] ?? ""}
-      </span>
-    );
-  };
+  // A slot is lit while it is the next to fill (InputOTP's active slot); none once six are typed.
+  const slot = (index: number) => (
+    <InputOTPSlot
+      key={index}
+      index={index}
+      className={cn(
+        "h-14 w-11 rounded-field border-0 bg-surface font-mono text-[24px] text-ink shadow-line transition-none first:rounded-field first:border-0 last:rounded-field desktop:h-[60px] desktop:w-12 [&>div]:hidden",
+        "data-[active=true]:z-auto data-[active=true]:border-0 data-[active=true]:ring-2 data-[active=true]:ring-accent data-[active=true]:ring-inset",
+        invalid && "text-danger ring-2 ring-danger ring-inset data-[active=true]:ring-danger",
+      )}
+    />
+  );
 
   return (
-    <div className="relative w-fit">
-      <label htmlFor={id} className="sr-only">
+    <div className="w-fit">
+      <Label htmlFor={id} className="sr-only">
         {label}
-      </label>
-      <input
+      </Label>
+      <InputOTP
         ref={ref}
         id={id}
         name="code"
-        type="text"
-        inputMode="numeric"
         autoComplete="one-time-code"
         pattern="[0-9]*"
-        // One more after a wrong code, so the next digit can start the new one.
-        maxLength={invalid ? LENGTH + 1 : LENGTH}
+        // One more than the code: a paste with a space (« 471 905 ») arrives whole, and after a
+        // wrong code the next digit can start the new one. `change` keeps six digits at most.
+        maxLength={LENGTH + 1}
+        pasteTransformer={(text) => text.replace(/[^0-9]/g, "")}
+        // No room pushed for a password manager badge: the boxes keep their place (as the old field).
+        pushPasswordManagerStrategy="none"
         value={value}
+        onChange={change}
         disabled={disabled}
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy}
-        onChange={(event) => change(event.target.value)}
         onKeyDown={onKeyDown}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        className="absolute inset-0 z-10 h-full w-full cursor-text bg-transparent text-transparent caret-transparent opacity-0 outline-none"
-      />
-      <div aria-hidden="true" className={cn("flex items-center gap-2", disabled && "opacity-45")}>
-        {[0, 1, 2].map(box)}
-        <span className="w-2" />
-        {[3, 4, 5].map(box)}
-      </div>
+        onPasteCapture={onPasteCapture}
+        onPaste={onPaste}
+        containerClassName="gap-2 has-disabled:opacity-45"
+        className="cursor-text disabled:cursor-default"
+      >
+        <InputOTPGroup aria-hidden="true" className="gap-2 rounded-none">
+          {[0, 1, 2].map(slot)}
+        </InputOTPGroup>
+        <span aria-hidden="true" className="w-2" />
+        <InputOTPGroup aria-hidden="true" className="gap-2 rounded-none">
+          {[3, 4, 5].map(slot)}
+        </InputOTPGroup>
+      </InputOTP>
     </div>
   );
 }

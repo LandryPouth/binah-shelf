@@ -1,6 +1,6 @@
 "use client";
 
-import { buttonVariants } from "@binah/ui/components/button";
+import { Button, buttonVariants } from "@binah/ui/components/button";
 import { Overlay } from "@binah/ui/components/overlay";
 import { TapRow } from "@binah/ui/components/tap-row";
 import Link from "next/link";
@@ -54,9 +54,9 @@ export function BookSheets({ sheets, closeLabel }: { sheets: BookSheet[]; closeL
                   {sheet.action.label}
                 </Link>
               ) : (
-                <button type="button" onClick={close} className={buttonVariants({ variant: "ink", className: ACTION })}>
+                <Button type="button" variant="ink" onClick={close} className={ACTION}>
                   {sheet.action.label}
-                </button>
+                </Button>
               )
             ) : undefined
           }

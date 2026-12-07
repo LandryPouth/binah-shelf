@@ -1,9 +1,11 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { BentoGrid, Tile, TileLabel } from "./bento.tsx";
+import { Button } from "./button.tsx";
 import { GlassBar } from "./glass-bar.tsx";
 import { MatchPill } from "./match-pill.tsx";
 import { Rail, RailItem } from "./rail.tsx";
+import { Table, TableBody, TableCell, TableRow } from "./table.tsx";
 
 describe("MatchPill", () => {
   it("shows the percentage with a narrow no-break space", () => {
@@ -27,7 +29,8 @@ describe("Rail", () => {
       </Rail>,
     );
     const rail = screen.getByRole("list", { name: "Nouveautés" });
-    expect(rail.className).toContain("overflow-x-auto");
+    // A sideways ScrollArea (story 01-06): its viewport scrolls on x.
+    expect(rail.closest<HTMLElement>("[data-slot=scroll-area-viewport]")?.style.overflowX).toBe("scroll");
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
   });
 });
@@ -67,5 +70,47 @@ describe("GlassBar", () => {
     expect(bar.className).toContain("fixed");
     expect(bar.className).toContain("bottom-0");
     expect(bar.className).toContain("safe-area-inset-bottom");
+  });
+});
+
+describe("Table (story 01-06 review P3-7)", () => {
+  it("scrolls sideways in a ScrollArea, never a native overflow", () => {
+    const { container } = render(
+      <Table aria-label="Stock">
+        <TableBody>
+          <TableRow>
+            <TableCell>1</TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>,
+    );
+    const wrapper = container.querySelector("[data-slot=table-container]")!;
+    expect(wrapper).toBeInTheDocument();
+    expect(wrapper.className).not.toMatch(/overflow-(x-)?(auto|scroll)/);
+    expect(wrapper.querySelector("[data-slot=scroll-area-viewport]")).toContainElement(screen.getByRole("table", { name: "Stock" }));
+  });
+});
+
+describe("Button bare (story 01-06 review P3-10)", () => {
+  it("gets shadcn's focus ring and disabled state when its className draws neither", () => {
+    render(
+      <Button variant="bare" className="text-accent" disabled>
+        Lien
+      </Button>,
+    );
+    const button = screen.getByRole("button", { name: "Lien" });
+    expect(button).toHaveClass("text-accent", "focus-visible:ring-3", "focus-visible:ring-ring/50", "disabled:opacity-50");
+  });
+
+  it("keeps the focus and disabled look its className draws", () => {
+    render(
+      <Button variant="bare" className="outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:text-line-strong">
+        Rangée
+      </Button>,
+    );
+    const button = screen.getByRole("button", { name: "Rangée" });
+    expect(button).toHaveClass("focus-visible:ring-2", "focus-visible:ring-accent", "disabled:text-line-strong");
+    expect(button).not.toHaveClass("focus-visible:ring-3");
+    expect(button).not.toHaveClass("disabled:opacity-50");
   });
 });
