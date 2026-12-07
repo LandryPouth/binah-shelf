@@ -48,9 +48,10 @@ export const CLIENT_NAMESPACES = {
   listingForm: ["listingForm", "book", "catalogEditions", "listingPhotos", "search.filters.rayonNames", "myBooks"],
   /**
    * /seller/books (story 04-06): a refused reference's row, its « Supprimer », confirmation and toasts (D1, review round 1);
-   * the stock's − / + and « Corriger un stock » with its reasons, errors and toasts (story 05-01), and its history (« Derniers mouvements », story 05-03).
+   * the stock's − / + and « Corriger un stock » with its reasons, errors and toasts (story 05-01), and its history (« Derniers mouvements », story 05-03);
+   * the row note « Stock bas » and « Alerte stock bas à » with its toasts (story 05-04).
    */
-  myBooks: ["myBooks", "stock", "stockHistory", "stockHolds"],
+  myBooks: ["myBooks", "stock", "stockHistory", "stockHolds", "stockAlerts"],
   /** /seller/*: the seller bar replaces the reader's; the « confirmez » reminder stays. */
   seller: ["app", "shell", "sellerNav", "states", "accountEmails"],
   /**

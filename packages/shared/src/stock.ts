@@ -31,3 +31,28 @@ export function stockReasonsFor(delta: number): StockReasonKey[] {
   const sign = delta > 0 ? 1 : -1;
   return (Object.keys(STOCK_REASONS) as StockReasonKey[]).filter((key) => (STOCK_REASONS[key].signs as ReadonlyArray<number>).includes(sign));
 }
+
+/**
+ * « Alerte stock bas à » (story 05-04, decided by the human on 05/12/2026): a threshold per copy,
+ * 1 by default, 0–99, 0 = never an alert. The API holds the same bounds
+ * (`apps/api/src/inventory/stock-state.ts`, its spec checks they agree; CHECK
+ * Listing_lowStockThreshold_range in the database).
+ */
+export const STOCK_ALERT_RULES = {
+  thresholdMin: 0,
+  thresholdMax: 99,
+  thresholdDefault: 1,
+} as const;
+
+/**
+ * Where a copy's stock stands, as the API answers it per row of « Mes livres » (`stockState`) and
+ * counts it in its summary: the browser filters on it, never recomputes it.
+ * - `LOW` « Stock bas »: published, threshold above 0, on hand above 0 and available
+ *   (on hand − held) at or below the threshold;
+ * - `SOLD_OUT` « Épuisé »: published, nothing on hand;
+ * - `IN_STOCK`: published, neither;
+ * - `OFF_SALE`: a draft or a withdrawn copy, never low nor sold out (not for sale).
+ * « Réservé » is apart: held copies (`reservedQuantity > 0`), whatever the status.
+ */
+export const STOCK_STATES = ["LOW", "SOLD_OUT", "IN_STOCK", "OFF_SALE"] as const;
+export type StockState = (typeof STOCK_STATES)[number];

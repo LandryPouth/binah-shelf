@@ -1,0 +1,80 @@
+{
+  "generatedAt": "2026-12-07T03:57:02.133Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-05-04-low-stock-alerts",
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "provenance": {
+    "capturedAt": "2026-12-07T03:57:02.133Z",
+    "git": {
+      "commit": "3aa2d9d481b8e08432a86e5311f80a991f8e0a36",
+      "shortCommit": "3aa2d9d",
+      "branch": "story-05-04-low-stock-alerts",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "20abf3e64d4ec9d80ee126399427f4f386771687"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-05-stock/story-05-04-low-stock-alerts",
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "c9114b1bfff5e2ac8ca6f8b825ec6219bd2e6486",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "payment",
+      "token",
+      "migration",
+      "database"
+    ],
+    "matchedPaths": [
+      "apps/api/prisma/migrations/20261207120000_low_stock_threshold/migration.sql",
+      "apps/api/prisma/rollbacks/20261207120000_low_stock_threshold.down.sql",
+      "apps/api/prisma/schema.prisma",
+      "apps/api/test/migrations/low-stock-threshold.e2e-spec.ts"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/prisma/migrations/20261207120000_low_stock_threshold/migration.sql, apps/api/prisma/rollbacks/20261207120000_low_stock_threshold.down.sql, apps/api/prisma/schema.prisma, …."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [
+    "epics/epic-05-stock/story-05-04-low-stock-alerts/tasks.md"
+  ],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "- Revert the story's commits, then on a database that ran the migration: `psql \"$DATABASE_URL\" -v ON_ERROR_STOP=1 -1 -f apps/api/prisma/rollbacks/20261207120000_low_stock_threshold.down.sql` (drops the CHECK and the column, forgets the migration; thresholds are lost, stock, holds and movements untouched), then `pnpm run generate:api`.\n- Files: the API, shared and web files listed above; `inventory.module.ts` (one controller, one provider); `fr.json` (`stockAlerts`, three `myBooks.filters` keys).",
+  "remainingRisks": []
+}

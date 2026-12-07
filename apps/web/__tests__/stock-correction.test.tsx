@@ -27,6 +27,9 @@ function listing(title: string, quantity: number, extra: Partial<MyListing> = {}
     priceXaf: 5500,
     quantity,
     reservedQuantity: 0,
+    // No alert (threshold 0): the stock tools alone; « Stock bas » is stock-alerts.test.tsx.
+    lowStockThreshold: 0,
+    stockState: quantity === 0 ? "SOLD_OUT" : "IN_STOCK",
     description: null,
     sellerRef: null,
     publishedAt: "2026-12-02T10:00:00.000Z",

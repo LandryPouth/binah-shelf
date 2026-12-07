@@ -289,6 +289,10 @@ model Listing {
   /// (CHECK Listing_reserved_within_stock). Available = `quantity − reservedQuantity`, read by the
   /// catalogue seam (`IN_STOCK`). Written by `inventory` only, in the transaction of each hold.
   reservedQuantity  Int                @default(0)
+  /// « Alerte stock bas à » (story 05-04): « Stock bas » once available stock (`quantity − reservedQuantity`)
+  /// is at or below it, 0 = never; 0–99 (CHECK Listing_lowStockThreshold_range). Written by `inventory` only;
+  /// a change of it moves no stock and writes no movement.
+  lowStockThreshold Int                @default(1)
   /// The seller's photo of this copy (path or URL); none: a cover is generated.
   photoUrl          String?
   /// Story 04-02: only a PUBLISHED copy, in stock, in an approved shop is public (in-stock-copies.ts).

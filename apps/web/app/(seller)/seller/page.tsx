@@ -2,8 +2,10 @@ import { SHOP_RULES } from "@binah/shared";
 import { EmptyState } from "@binah/ui/components/states";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { SessionRefresh } from "@/components/auth/session-refresh";
+import { StockToday, StockTodayLoading } from "@/components/seller/stock-today";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { StorefrontEditor } from "@/components/storefront/storefront-editor";
 import { visitorApi } from "@/lib/api";
@@ -57,6 +59,12 @@ export default async function SellerStorefrontPage() {
         store={store}
         greeting={firstName ? t("greeting", { date, name: firstName }) : t("greetingNoName", { date })}
         cityNames={Object.fromEntries(SHOP_RULES.cities.map((city) => [city, cityName(city)]))}
+        today={
+          // « Aujourd'hui, N livres sont presque épuisés. » (story 05-04): streamed, the page does not wait for it.
+          <Suspense fallback={<StockTodayLoading />}>
+            <StockToday />
+          </Suspense>
+        }
       />
     </ClientMessages>
   );
