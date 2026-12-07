@@ -19,8 +19,11 @@ const buttonVariants = cva(
         destructive:
           "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
         link: "text-primary underline-offset-4 hover:underline",
-        // A bespoke control of the mockup (chip, text link, photo trigger, row): the Button's
-        // element and slot, drawn only by its className (story 01-06).
+        // `bare` (accepted by the owner, 07/12/2026): a control drawn by the mockup that no other
+        // variant draws — a chip, a text link, a photo trigger, a filter row, a stepper. Allowed
+        // only there; anything a variant above draws uses that variant. The Button's element and
+        // slot, drawn by its className, with shadcn's keyboard ring and disabled state unless the
+        // className draws its own (`bareButtonClass`, story 01-06 review P3-10).
         bare: "",
       },
       size: {
@@ -44,6 +47,19 @@ const buttonVariants = cva(
   }
 )
 
+/** shadcn's base focus ring and disabled state, for a `bare` Button that does not draw its own. */
+const BARE_FOCUS = "outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+const BARE_DISABLED = "disabled:pointer-events-none disabled:opacity-50"
+
+function bareButtonClass(className?: string) {
+  const own = className ?? ""
+  return cn(
+    /(^|\s|:)focus(-visible)?:/.test(own) ? null : BARE_FOCUS,
+    /(^|\s|:)disabled:/.test(own) ? null : BARE_DISABLED,
+    className
+  )
+}
+
 function Button({
   className,
   variant = "default",
@@ -61,7 +77,7 @@ function Button({
       data-slot="button"
       data-variant={variant}
       data-size={variant === "bare" ? undefined : size}
-      className={variant === "bare" ? className : cn(buttonVariants({ variant, size, className }))}
+      className={variant === "bare" ? bareButtonClass(className) : cn(buttonVariants({ variant, size, className }))}
       {...props}
     />
   )

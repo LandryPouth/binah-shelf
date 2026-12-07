@@ -99,7 +99,146 @@ test('the scope: apps/web and packages/ui/src, tests and the shadcn primitives e
   assert.equal(inScope('apps/web/__tests__/a.test.tsx'), false);
   assert.equal(inScope('packages/ui/src/components/top-nav.test.tsx'), false);
   assert.equal(inScope('apps/api/src/main.ts'), false);
-  assert.equal(inScope('apps/web/lib/a.ts'), false);
+  // Plain TypeScript and JavaScript too (review P2-5): a dialog box or a class string lives there as well.
+  assert.equal(inScope('apps/web/lib/a.ts'), true);
+  assert.equal(inScope('apps/web/postcss.config.mjs'), true);
+  assert.equal(inScope('apps/web/lib/a.test.ts'), false);
+  assert.equal(inScope('apps/web/next-env.d.ts'), false);
   for (const primitive of PRIMITIVES) assert.equal(inScope(primitive), false);
   assert.ok(PRIMITIVES.has('packages/ui/src/components/button.tsx'));
+});
+
+test('flags the input types shadcn draws itself, and a type the check cannot read (review P2-4)', () => {
+  const files = {
+    'apps/web/app/types.tsx': [
+      '<input type="checkbox" />;',
+      '<Input type="radio" />;',
+      '<Input type="range" />;',
+      '<Input type={"number"} />;',
+      '<Input type={kind} />;',
+      '<Input type={open ? "text" : "date"} />;',
+      '<Input type={shown ? "text" : "password"} />;',
+      '<Input {...{ type: "checkbox" }} />;',
+    ].join('\n'),
+  };
+  const found = findNative(Object.keys(files), (f) => files[f]);
+  assert.deepEqual(
+    found.map((d) => `${d.line} ${d.rule}`),
+    ['1 <input>', '1 type="checkbox"', '2 type="radio"', '3 type="range"', '4 type="number"', '5 type={…}', '6 type="date"', '8 type="checkbox"'],
+  );
+  const hint = (rule) => found.find((d) => d.rule === rule).hint;
+  assert.match(hint('type="checkbox"'), /Checkbox/);
+  assert.match(hint('type="radio"'), /RadioGroup/);
+  assert.match(hint('type="range"'), /Slider/);
+  assert.match(hint('type="number"'), /inputMode/);
+});
+
+test('scans .ts and .js files: dialog boxes and overflow class strings (review P2-5)', () => {
+  const files = {
+    'apps/web/lib/a.ts': ['const n = <number>x;', 'export const strip = "flex overflow-x-auto";', 'confirm("Sûr ?");'].join('\n'),
+    'apps/web/lib/b.js': ['alert("x");', 'export const area = "overflow-y-scroll";'].join('\n'),
+  };
+  assert.deepEqual(scan(files), [
+    'apps/web/lib/a.ts:2 overflow scroll',
+    'apps/web/lib/a.ts:3 confirm()',
+    'apps/web/lib/b.js:1 alert()',
+    'apps/web/lib/b.js:2 overflow scroll',
+  ]);
+});
+
+test('createElement of a native control, and its title, are flagged (review P3-6)', () => {
+  const files = {
+    'apps/web/app/c.tsx': [
+      'import React, { createElement } from "react";',
+      'React.createElement("button", { type: "button" });',
+      'createElement("input", { type: "range" });',
+      'createElement("span", { title: "Aide" });',
+      'createElement("div", { className: "p-2" });',
+    ].join('\n'),
+  };
+  assert.deepEqual(scan(files), [
+    'apps/web/app/c.tsx:2 <button>',
+    'apps/web/app/c.tsx:3 <input>',
+    'apps/web/app/c.tsx:3 type="range"',
+    'apps/web/app/c.tsx:4 title on <span>',
+  ]);
+});
+
+test('a title through a spread, on Link or Image, on a primitive imported under another name; never on an iframe (review P3-6)', () => {
+  const files = {
+    'apps/web/app/t.tsx': [
+      'import Link from "next/link";',
+      'import NextImage from "next/image";',
+      'import { Button as Action } from "@binah/ui/components/button";',
+      '<span {...{ title: "Aide" }}>?</span>;',
+      '<Link href="/" title="Accueil">x</Link>;',
+      '<NextImage src="/a.png" alt="" title="Photo" />;',
+      '<Action title="Aide">?</Action>;',
+      '<iframe src="/map" title="Carte" />;',
+      '<EmptyState title="Rien" />;',
+    ].join('\n'),
+  };
+  assert.deepEqual(scan(files), [
+    'apps/web/app/t.tsx:4 title on <span>',
+    'apps/web/app/t.tsx:5 title on <Link>',
+    'apps/web/app/t.tsx:6 title on <NextImage>',
+    'apps/web/app/t.tsx:7 title on <Action>',
+  ]);
+});
+
+test('overflow scroll however it is written: style, important, arbitrary, template, join (review P3-6)', () => {
+  const files = {
+    'apps/web/app/o.tsx': [
+      '<div style={{ overflowY: "auto" }} />;',
+      '<div style={{ overflow: "scroll" }} />;',
+      '<div className="!overflow-auto" />;',
+      '<div className="[overflow:auto]" />;',
+      '<div className={`h-40 overflow-${axis}-auto`} />;',
+      '<div className={`overflow-${open ? "y-auto" : "hidden"}`} />;',
+      'const c = "flex overflow-" + "x-scroll";',
+      '<div className={`overflow-${mode}`} />;',
+      '<div className="overflow-auto!" />;',
+      '<div style={{ overflow: "hidden" }} className={`overflow-${open ? "visible" : "hidden"}`} />;',
+    ].join('\n'),
+  };
+  assert.deepEqual(scan(files), [
+    'apps/web/app/o.tsx:1 overflow scroll',
+    'apps/web/app/o.tsx:2 overflow scroll',
+    'apps/web/app/o.tsx:3 overflow scroll',
+    'apps/web/app/o.tsx:4 overflow scroll',
+    'apps/web/app/o.tsx:5 overflow scroll',
+    'apps/web/app/o.tsx:6 overflow scroll',
+    'apps/web/app/o.tsx:7 overflow scroll',
+    'apps/web/app/o.tsx:8 overflow scroll',
+    'apps/web/app/o.tsx:9 overflow scroll',
+  ]);
+});
+
+test('dialog boxes on globalThis, window or self; a local name only exempts the calls it is bound for (review P3-6)', () => {
+  const files = {
+    'apps/web/app/d.tsx': [
+      'globalThis.alert("x");',
+      'window["confirm"]("x");',
+      'self.prompt("x");',
+      'function ask() {',
+      '  const confirm = () => true;',
+      '  return confirm();',
+      '}',
+      'function other() {',
+      '  return confirm("Sûr ?");',
+      '}',
+      'function withParam(alert) {',
+      '  alert("x");',
+      '}',
+      'function shadow(window) {',
+      '  window.alert("x");',
+      '}',
+    ].join('\n'),
+  };
+  assert.deepEqual(scan(files), [
+    'apps/web/app/d.tsx:1 alert()',
+    'apps/web/app/d.tsx:2 confirm()',
+    'apps/web/app/d.tsx:3 prompt()',
+    'apps/web/app/d.tsx:9 confirm()',
+  ]);
 });

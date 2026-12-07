@@ -646,10 +646,14 @@ function Choices({
       ) : (
         <FamilyHead id={legendId} label={label} size={size} onClear={selected.length ? onClear : undefined} />
       )}
-      <TooltipProvider>
+      {/* The hints wait a beat before showing (review P3-9): a pointer crossing the list stays quiet. */}
+      <TooltipProvider delayDuration={700}>
         <div className="clear-both flex flex-col" {...(radios ? { role: "radiogroup", "aria-labelledby": legendId, onKeyDown: moveFocus } : {})}>
-          {shown.map(({ value, label: name, count, hint }) => {
+          {shown.map(({ value, label: name, count, hint }, index) => {
             const on = selected.includes(value);
+            // In the column the hint is the row's accessible description, kept in the DOM (sr-only),
+            // the tooltip only shows it (review P2-2: a tooltip is no description while closed).
+            const hintId = hint && !drawer ? `${legendId}-hint-${index}` : undefined;
             const disabled = count === 0 && !on;
             const row = (
               <Button
@@ -660,6 +664,7 @@ function Choices({
                 aria-checked={on}
                 disabled={disabled}
                 data-value={value}
+                aria-describedby={hintId}
                 tabIndex={radios ? (value === stop ? 0 : -1) : undefined}
                 onFocus={radios ? () => setFocused(value) : undefined}
                 onClick={() => toggle(value)}
@@ -690,6 +695,9 @@ function Choices({
                 <TooltipTrigger asChild>
                   <span data-slot="filter-hint" className="block">
                     {row}
+                    <span id={hintId} className="sr-only">
+                      {hint}
+                    </span>
                   </span>
                 </TooltipTrigger>
                 <TooltipContent side="right">{`${typeof name === "string" ? name : ""} ${hint}`}</TooltipContent>

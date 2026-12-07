@@ -4,6 +4,7 @@ import { createTranslator } from "next-intl";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import messages from "../messages/fr.json";
+import { CopyFields } from "@/components/seller/copy-fields";
 import { ListingForm } from "@/components/seller/listing-form";
 import { bookBody, bookOf, checkBook, EMPTY_BOOK } from "@/lib/book-fields";
 import { checkCopy, createListing, EMPTY_COPY, payout, readPrice } from "@/lib/seller-listings";
@@ -371,5 +372,20 @@ describe("the rules the form checks before the API", () => {
       await createListing(book, good, true, answer(400, { error: { code: "VALIDATION_FAILED", details: [{ field: "priceXaf" }, { field: "book.author" }, { field: "book.pages" }] } })),
     ).toEqual({ ok: false, fields: { price: "priceInvalid" }, book: { author: "authorMissing", pages: "pagesInvalid" } });
     expect(await createListing(book, good, true, answer(500, {}))).toEqual({ ok: false, fields: {}, form: "failed" });
+  });
+});
+
+describe("the copy fields keep their 13px titles (story 01-06 review P2-1)", () => {
+  it("the description label and the read-only quantity title stay 13px, the label medium", () => {
+    api();
+    const props = { id: "c", values: EMPTY_COPY, errors: {}, attempt: 0, onChange: vi.fn() };
+    const { unmount } = renderWithIntl(<CopyFields {...props} quantityLocked />);
+    const description = screen.getByText("Votre description (facultatif)", { selector: "label" });
+    expect(description).toHaveClass("text-[13px]");
+    expect(description.className).not.toMatch(/font-normal|data-\[variant=label\]/);
+    const quantity = screen.getByText("Quantité en stock", { selector: "p" });
+    expect(quantity).toHaveClass("text-[13px]");
+    expect(quantity.className).not.toMatch(/data-\[variant=label\]/);
+    unmount();
   });
 });

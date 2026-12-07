@@ -169,6 +169,11 @@ describe("/ (public home)", () => {
     ]);
     for (const chip of chips) expect(chip.getAttribute("href")).toMatch(/^\/search\?q=.+/);
     expect(chips[0]).toHaveAttribute("href", "/search?q=Programme+de+3e");
+    // The chips' viewport leaves room for the focus ring (2 + 2 px) on every side, on a phone and
+    // on desktop, and gives it back by a negative margin: nothing is clipped (review P3-8).
+    const area = screen.getByRole("navigation", { name: "Suggestions de recherche" }).closest("[data-slot=scroll-area]")!;
+    expect(area).toHaveClass("-mx-[18px]", "desktop:-mx-1");
+    expect(area.querySelector("[data-slot=scroll-area-viewport]")).toHaveClass("px-[18px]", "py-1", "desktop:px-1");
   });
 
   it("arrivals this week or latest", async () => {

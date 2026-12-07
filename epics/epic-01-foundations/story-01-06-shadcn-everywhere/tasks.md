@@ -2,7 +2,7 @@
 
 ## Status
 
-in progress
+in-progress
 
 ## Pre-Implementation
 
@@ -23,6 +23,52 @@ in progress
 - [x] Lint red with a deliberate native element, green once removed
 - [x] Commands of `plan.md` green
 - [x] Chrome at 1440 and 390 px on changed screens
+
+## Review findings
+
+Review round 1 (independent reviewer), all fixed in the review-fix commit:
+
+- **P2-1** `copy-fields.tsx`: a find/replace gave `data-[variant=label]:text-[13px]` to a `<p>` and a
+  `Label` that carry no `data-variant`: the read-only quantity title lost its 13 px, the description
+  label went 14 px normal. Restored as on `c9114b1` (`mb-2 text-[13px] text-ink-2`, the Label's
+  medium weight back). Grep of the whole diff: every other occurrence is on a `FieldLegend
+  variant="label"`. Test: `listing-form.test.tsx` « the copy fields keep their 13px titles ».
+- **P2-2** `search-filters.tsx`: the filter row's hint was no longer its accessible description.
+  Each hinted row now has a permanent `sr-only` hint wired by `aria-describedby`; the Tooltip stays
+  for the eye. Test: `search-filters.test.tsx` asserts `toHaveAccessibleDescription("· défauts
+  décrits")` on the checkbox, closed tooltip, then the tooltip text.
+- **P2-3** `code-boxes.tsx`: after a refused code (caret after the 6th digit) a pasted new code kept
+  one digit; a full code pasted over a half-typed one was mixed in. The paste's digits are read in
+  the capture phase: six or more replace the boxes whole and are checked; a change bringing six new
+  digits after a refused code (autofill) too. Comment fixed. Tests (red before): two
+  `phone-code.test.tsx` cases with a real `paste` event (clipboard data).
+- **P2-4** `check-native-elements.mjs`: `type="checkbox|radio|range|number"` on `input`/`Input`
+  flagged (hint `Checkbox`, `RadioGroup`, `Slider`, `Input inputMode="numeric"`), and a `type={…}`
+  the check cannot read (literals and choices between literals pass, e.g. the password field's
+  `shown ? "text" : "password"`). The app had none. Test added.
+- **P2-5** same script: `.ts`, `.js`, `.mjs`, `.cjs` scanned too (no JSX for `.ts`; `.d.ts`
+  skipped). The app had none. Test added.
+- **P3-6** same script, bypasses closed: `createElement("button")` (React's or the document's) and
+  its props' `title`; `title` through a spread object, on `Link`/`Image` and on any component
+  imported from a shadcn primitive module (any name); `<iframe title>` exempt; inline style
+  `overflow*: auto|scroll`; `!overflow-auto`, `overflow-auto!`, `[overflow:auto]`; templates and `+`
+  joins read whole (literal pieces and ternaries resolved), `overflow-${…}` flagged when unreadable;
+  `globalThis.`/`window.`/`self.` dialog boxes (dot or bracket); a local `confirm` only exempts the
+  calls in its scope (scope-aware binding resolution, params and shadowed `window` included).
+  `title` stays allowed on custom components that take it as a prop (`EmptyState`, `Overlay`,
+  `BookCover`…: a heading, not a tooltip). One test per rule.
+- **P3-7** `table.tsx`: the wrapper is a horizontal `ScrollArea` (`data-slot="table-container"`
+  kept), no native `overflow-x-auto`. Test: `shared-components.test.tsx`.
+- **P3-8** `hero.tsx`: the chips' viewport keeps 4 px round them on desktop too (`desktop:px-1`,
+  given back by `desktop:-mx-1`): focus ring (2 + 2 offset) and shadow no longer clipped; the phone
+  strip unchanged. Test: `home.test.tsx` checks the room.
+- **P3-9** filter hints: `TooltipProvider delayDuration={700}`. Test: tooltip absent right after
+  the pointer, shown after the delay.
+- **P3-10** `Button variant="bare"`: shadcn's focus ring (`focus-visible:ring-3 ring-ring/50`) and
+  disabled state (`pointer-events-none opacity-50`) unless its className draws its own (then
+  unchanged); a comment on the variant (and `ui-rules.md`) says `bare` is only for custom-drawn
+  controls no other variant draws. Tests: `shared-components.test.tsx`.
+- **P3-11** `epics/INDEX.md`: back to develop's file plus the 01-06 line only.
 
 ## Result
 

@@ -90,7 +90,7 @@ export function CopyFields({
         </TextField>
         {quantityLocked ? (
           <div className="min-w-0">
-            <p className="mb-2 font-normal text-ink-2 data-[variant=label]:text-[13px]">{tEditor("quantity")}</p>
+            <p className="mb-2 text-[13px] text-ink-2">{tEditor("quantity")}</p>
             <p data-slot="quantity" className="flex h-12 items-center font-mono text-[15px] text-ink">
               {values.quantity}
             </p>
@@ -152,7 +152,7 @@ export function CopyFields({
       </FieldSet>
 
       <div>
-        <Label htmlFor={`${id}-description`} className="mb-2 font-normal text-ink-2 data-[variant=label]:text-[13px]">
+        <Label htmlFor={`${id}-description`} className="mb-2 text-[13px] text-ink-2">
           {t("description")}
         </Label>
         <Textarea

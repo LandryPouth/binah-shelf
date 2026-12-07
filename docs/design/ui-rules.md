@@ -69,7 +69,10 @@ groupe un `FieldSet`/`FieldLegend`, un tableau un `Table`, une zone qui défile 
 `ScrollArea`, une bulle d'aide un `Tooltip` (jamais `title=`), une confirmation un
 `AlertOverlay` (jamais `alert/confirm/prompt`). Un contrôle dessiné sur mesure (puce, lien
 texte, déclencheur de photo, rangée) est un `Button variant="bare"` : l'élément et le slot
-de shadcn, l'allure portée par sa `className`. `pnpm run lint` refuse tout le reste
+de shadcn, l'allure portée par sa `className`, avec l'anneau de focus et l'état désactivé de
+shadcn quand la `className` ne dessine pas les siens. `bare` seulement quand aucune autre
+variante ne dessine ce contrôle. Une case, un choix, un curseur, un nombre : `Checkbox`,
+`RadioGroup`, `Slider`, `Input inputMode="numeric"`, jamais `type="checkbox|radio|range|number"`. `pnpm run lint` refuse tout le reste
 (`scripts/check-native-elements.mjs`) ; seules les primitives shadcn de `packages/ui`
 enveloppent les éléments natifs.
 

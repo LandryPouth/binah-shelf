@@ -4,7 +4,7 @@ import { PHONE_CODE_RULES } from "@binah/shared";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@binah/ui/components/input-otp";
 import { Label } from "@binah/ui/components/label";
 import { cn } from "@binah/ui/lib/utils";
-import type { KeyboardEvent, Ref } from "react";
+import { useRef, type ClipboardEvent, type KeyboardEvent, type Ref } from "react";
 
 const LENGTH = PHONE_CODE_RULES.codeLength;
 
@@ -25,15 +25,42 @@ type CodeBoxesProps = {
 /**
  * The six boxes of the Code-whatsapp boards: shadcn's `InputOTP`, one real input (numeric
  * keyboard, the phone's one-time-code autofill, paste) laid over six drawn slots, so the code is
- * one field for a screen reader. After a wrong code the boxes empty at the next digit typed.
+ * one field for a screen reader. After a wrong code the boxes empty at the next digit typed; a
+ * whole code pasted (or autofilled) replaces what they hold.
  */
 export function CodeBoxes({ id, label, value, onChange, onComplete, invalid, disabled, describedBy, ref }: CodeBoxesProps) {
-  function change(raw: string) {
-    // A wrong code: the next digit typed starts a new one (a paste replaces it whole).
-    const typed = invalid && raw.startsWith(value) && raw.length > value.length ? raw.slice(value.length) : raw;
-    const digits = typed.replace(/[^0-9]/g, "").slice(0, LENGTH);
+  // The digits of a paste in progress (set in the capture phase, before InputOTP's own paste
+  // handler inserts them at the caret and calls `change`).
+  const pasted = useRef<string | null>(null);
+
+  function apply(digits: string) {
     onChange(digits);
     if (digits.length === LENGTH && digits !== value) onComplete(digits);
+  }
+
+  function change(raw: string) {
+    const paste = pasted.current;
+    pasted.current = null;
+    // A whole code pasted (six digits or more) replaces what the boxes hold, whatever the caret:
+    // InputOTP would insert it at the caret and keep one digit after a refused code (review P2-3).
+    if (paste !== null && paste.length >= LENGTH) return apply(paste.slice(0, LENGTH));
+    const fresh = invalid && raw.startsWith(value) ? raw.slice(value.length) : null;
+    // After a refused code, a change bringing six new digits or more (autofill) is a new code…
+    if (fresh !== null && fresh.replace(/[^0-9]/g, "").length >= LENGTH) return apply(fresh.replace(/[^0-9]/g, "").slice(0, LENGTH));
+    // …and the next digit typed starts a new one.
+    const typed = fresh !== null && fresh.length > 0 ? fresh : raw;
+    apply(typed.replace(/[^0-9]/g, "").slice(0, LENGTH));
+  }
+
+  function onPasteCapture(event: ClipboardEvent<HTMLInputElement>) {
+    pasted.current = (event.clipboardData?.getData("text/plain") ?? "").replace(/[^0-9]/g, "");
+  }
+
+  function onPaste() {
+    // InputOTP called `change` with nothing new (same value): the paste is applied here.
+    const paste = pasted.current;
+    pasted.current = null;
+    if (paste !== null && paste.length >= LENGTH) apply(paste.slice(0, LENGTH));
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
@@ -80,6 +107,8 @@ export function CodeBoxes({ id, label, value, onChange, onComplete, invalid, dis
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy}
         onKeyDown={onKeyDown}
+        onPasteCapture={onPasteCapture}
+        onPaste={onPaste}
         containerClassName="gap-2 has-disabled:opacity-45"
         className="cursor-text disabled:cursor-default"
       >

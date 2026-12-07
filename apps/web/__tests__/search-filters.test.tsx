@@ -164,7 +164,11 @@ describe("/search with filters", () => {
     const acceptable = within(column).getByRole("checkbox", { name: /Acceptable/ });
     expect(acceptable).toBeDisabled();
     fireEvent.pointerMove(acceptable.closest("[data-slot=filter-hint]")!, { pointerType: "mouse" });
-    expect(await screen.findByRole("tooltip")).toHaveTextContent("Acceptable · défauts décrits");
+    // The hint is also the row's accessible description, there while the tooltip is closed (review P2-2).
+    expect(acceptable).toHaveAccessibleDescription("· défauts décrits");
+    // The tooltip waits a beat (700 ms, review P3-9) before it shows.
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    expect(await screen.findByRole("tooltip", {}, { timeout: 2000 })).toHaveTextContent("Acceptable · défauts décrits");
     expect(acceptable).not.toHaveTextContent("0");
     expect(acceptable.className).toMatch(/disabled:text-line-strong/);
     expect(neuf.className).toMatch(/text-accent-strong/);
