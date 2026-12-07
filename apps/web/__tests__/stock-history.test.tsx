@@ -242,6 +242,103 @@ describe("« Derniers mouvements » (story 05-03)", () => {
     await waitFor(() => expect(linesOf(drawer)).toHaveLength(1));
   });
 
+  it("at 390 px nothing is read before the link is tapped (the side panel is hidden)", async () => {
+    viewport(390);
+    const user = userEvent.setup();
+    const petit = listing("Petit Pays", 1);
+    api(() => Response.json(pageOf([line(petit.id, {})])));
+    page([petit]);
+    // Let any effect run: the hidden « Derniers mouvements » of the side panel must not fetch.
+    await waitFor(() => expect(screen.getByRole("button", { name: "Derniers mouvements" })).toBeInTheDocument());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(calls).toEqual([]);
+    await user.click(screen.getByRole("button", { name: "Derniers mouvements" }));
+    const drawer = await screen.findByRole("dialog", { name: "Derniers mouvements" });
+    await waitFor(() => expect(linesOf(drawer)).toHaveLength(1));
+    expect(calls.map(({ url }) => url)).toEqual(["/api/v1/seller/stock-movements"]);
+  });
+
+  it("an « Afficher plus » that comes back after another book opened is dropped", async () => {
+    viewport(1440);
+    const user = userEvent.setup();
+    const a = listing("Munyal", 3);
+    const b = listing("Petit Pays", 2);
+    const aFirst = Array.from({ length: 20 }, (_, i) => line(a.id, { delta: 1, quantityAfter: 20 - i }));
+    const aOlder = [line(a.id, { type: "OPENING_BALANCE", reason: null, delta: 1, quantityAfter: 1, author: null, note: "ligne de Munyal" })];
+    const bFirst = Array.from({ length: 20 }, (_, i) => line(b.id, { delta: 1, quantityAfter: 40 - i }));
+    let release: () => void = () => {};
+    // A's next page is held until the test lets it go: it comes back late.
+    const late = new Promise<Response>((resolve) => {
+      release = () => resolve(Response.json(pageOf(aOlder)));
+    });
+    api((url) => {
+      if (url.startsWith(`/api/v1/seller/listings/${a.id}/stock-movements?cursor=`)) return late as unknown as Response;
+      if (url.startsWith(`/api/v1/seller/listings/${a.id}/`)) return Response.json(pageOf(aFirst, "c-a"));
+      if (url.startsWith(`/api/v1/seller/listings/${b.id}/`)) return Response.json(pageOf(bFirst, url.includes("cursor=") ? null : "c-b"));
+      return Response.json(pageOf([]));
+    });
+    page([a, b]);
+
+    await user.click(within(rowOf("Munyal")).getByRole("button", { name: "Historique du stock de « Munyal »" }));
+    let dialog = await screen.findByRole("dialog", { name: "Munyal" });
+    await waitFor(() => expect(linesOf(dialog)).toHaveLength(20));
+    await user.click(within(dialog).getByRole("button", { name: "Afficher plus" }));
+    await user.click(within(dialog).getByRole("button", { name: "Fermer" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    await user.click(within(rowOf("Petit Pays")).getByRole("button", { name: "Historique du stock de « Petit Pays »" }));
+    dialog = await screen.findByRole("dialog", { name: "Petit Pays" });
+    await waitFor(() => expect(linesOf(dialog)).toHaveLength(20));
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    // A's older line never lands in B's history, and B keeps its own cursor.
+    expect(linesOf(dialog)).toHaveLength(20);
+    expect(dialog).not.toHaveTextContent("Solde d’ouverture");
+    await user.click(within(dialog).getByRole("button", { name: "Afficher plus" }));
+    await waitFor(() => expect(calls.map(({ url }) => url)).toContain(`/api/v1/seller/listings/${b.id}/stock-movements?cursor=c-b`));
+  });
+
+  it("a failed « Afficher plus » says so and retries", async () => {
+    viewport(1440);
+    const user = userEvent.setup();
+    const petit = listing("Petit Pays", 3);
+    const first = Array.from({ length: 20 }, (_, i) => line(petit.id, { delta: 1, quantityAfter: 20 - i }));
+    const older = [line(petit.id, { type: "OPENING_BALANCE", reason: null, delta: 1, quantityAfter: 1, author: null })];
+    let fail = true;
+    api((url) => {
+      if (url.includes("cursor=")) return fail ? new Response(null, { status: 500 }) : Response.json(pageOf(older));
+      if (url.startsWith(`/api/v1/seller/listings/${petit.id}/`)) return Response.json(pageOf(first, "c-suivant"));
+      return Response.json(pageOf([]));
+    });
+    page([petit]);
+    await user.click(within(rowOf("Petit Pays")).getByRole("button", { name: "Historique du stock de « Petit Pays »" }));
+    const dialog = await screen.findByRole("dialog", { name: "Petit Pays" });
+    await waitFor(() => expect(linesOf(dialog)).toHaveLength(20));
+    await user.click(within(dialog).getByRole("button", { name: "Afficher plus" }));
+    expect(await within(dialog).findByText(/Les mouvements n’ont pas pu être chargés/)).toBeInTheDocument();
+    expect(linesOf(dialog)).toHaveLength(20);
+    fail = false;
+    await user.click(within(dialog).getByRole("button", { name: "Réessayer" }));
+    await waitFor(() => expect(linesOf(dialog)).toHaveLength(21));
+    expect(within(dialog).queryByText(/Les mouvements n’ont pas pu être chargés/)).not.toBeInTheDocument();
+  });
+
+  it("a shop whose history is refused (403) says so once, no « Réessayer »; the title still opens the book", async () => {
+    viewport(1440);
+    const user = userEvent.setup();
+    const petit = listing("Petit Pays", 1);
+    api(() => Response.json({ error: { code: "SHOP_NOT_APPROVED" } }, { status: 403 }));
+    page([petit]);
+    const latest = document.querySelector<HTMLElement>("[data-slot=latest-movements]")!;
+    expect(await within(latest).findByText("L’historique du stock n’est pas disponible pour votre boutique.")).toBeInTheDocument();
+    expect(within(latest).queryByRole("button", { name: "Réessayer" })).not.toBeInTheDocument();
+    await user.click(within(rowOf("Petit Pays")).getByRole("button", { name: "Historique du stock de « Petit Pays »" }));
+    const dialog = await screen.findByRole("dialog", { name: "Petit Pays" });
+    expect(await within(dialog).findByText("L’historique du stock n’est pas disponible pour votre boutique.")).toBeInTheDocument();
+    expect(within(dialog).queryByRole("button", { name: "Réessayer" })).not.toBeInTheDocument();
+    expect(within(dialog).getByRole("link", { name: "Modifier ce livre" })).toHaveAttribute("href", `/seller/books/${petit.id}`);
+  });
+
   it("a list that cannot be read says so and retries", async () => {
     viewport(1440);
     const user = userEvent.setup();

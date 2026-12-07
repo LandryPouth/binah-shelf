@@ -39,6 +39,7 @@ A bookseller who finds a quantity they did not expect sees what happened, when a
 ## Deferred Criteria
 
 - Criterion 4, hold lines only: « réservé · Paiement en cours · libéré après 15 min » and « libéré » are worded by story 05-02, which lands after this one (coordinator, 07/12/2026: whichever lands second adds the labels it lacks). Here the corrections' lines (« −1 Abîmé : couverture déchirée », « +4 Réassort reçu · <author> ») and their quantity after are proven, and a hold line (delta 0) already shows no number and leaves the quantity after unchanged (`stock-history.test.tsx::reason, note, author and hold lines`). 05-02 adds `stockHistory.types.RESERVATION|RESERVATION_RELEASE|SALE` (`change`, `cause`) to fr.json, no code change.
+- `heldDelta` per line (Requirements): not in `StockHistoryLineDto` here, since the column arrives with story 05-02's migration. 05-02 owns adding `heldDelta` to the line (API DTO, OpenAPI, the web line if it shows it) together with the hold labels above.
 
 ## Edge Cases
 

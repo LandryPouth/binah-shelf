@@ -1631,7 +1631,6 @@
     "stockNamed": "{count, plural, =0 {aucun exemplaire} one {# exemplaire} other {# exemplaires}} en stock",
     "conditionNamed": "État : {condition}",
     "priceNamed": "Prix : {price}",
-    "edit": "Modifier « {title} »",
     "removeNamed": "Supprimer « {title} »",
     "empty": {
       "label": "Aucun livre",
@@ -1731,6 +1730,7 @@
     "empty": "Aucun mouvement pour l’instant.",
     "failed": "Les mouvements n’ont pas pu être chargés.",
     "retry": "Réessayer",
+    "refused": "L’historique du stock n’est pas disponible pour votre boutique.",
     "yesterday": "hier",
     "closeLabel": "Fermer",
     "open": "Historique du stock de « {title} »",

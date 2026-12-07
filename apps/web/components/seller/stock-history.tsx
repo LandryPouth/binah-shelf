@@ -4,7 +4,6 @@ import type { MyListing, StockHistoryLine } from "@binah/openapi-client";
 import { Button } from "@binah/ui/components/button";
 import { Overlay } from "@binah/ui/components/overlay";
 import { Skeleton } from "@binah/ui/components/skeleton";
-import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -12,7 +11,7 @@ import { useTranslations } from "next-intl";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { routes } from "@/lib/navigation";
 import { appendPage, fetchHistory, LATEST_LINES, signed, whenOf } from "@/lib/stock-history";
-import { useStockRevision } from "./stock-correction";
+import { useIsWide, useStockRevision } from "./stock-correction";
 
 /**
  * The stock history on « Mes livres » (story 05-03; boards Vendeur-stock and Vendeur-stock-mobile,
@@ -35,7 +34,7 @@ const HistoryContext = createContext<History | null>(null);
 
 /**
  * The history of the page's copies, inside its `StockCorrectionProvider` (a saved correction reads
- * the lists again). Outside it, « Mes livres » has no stock tools: no history, titles open the edit view.
+ * the lists again). The page always renders « Mes livres » inside it.
  */
 export function StockHistoryProvider({ listings, children }: { listings: MyListing[]; children: ReactNode }) {
   const [opened, setOpened] = useState<Opened>(null);
@@ -54,12 +53,25 @@ export function useStockHistory(): History | null {
   return useContext(HistoryContext);
 }
 
-type Lines = { status: "loading" | "ready" | "failed"; items: StockHistoryLine[]; next: string | null; loadingMore: boolean };
-const LOADING: Lines = { status: "loading", items: [], next: null, loadingMore: false };
+/**
+ * `refused`: the API says the shop has no history to read (403, a shop never approved): no retry.
+ * `moreFailed`: the last « Afficher plus » failed, its lines kept; `restart` when its cursor is no
+ * longer valid (400), so « Réessayer » reads the list again from the start.
+ */
+type Lines = {
+  status: "loading" | "ready" | "failed" | "refused";
+  items: StockHistoryLine[];
+  next: string | null;
+  loadingMore: boolean;
+  moreFailed: "retry" | "restart" | null;
+};
+const LOADING: Lines = { status: "loading", items: [], next: null, loadingMore: false, moreFailed: null };
 
 /**
  * The lines of the shop (`listingId` null) or of one copy, from the first page; read again each time
- * the page saves a correction. `more` loads the next page; `retry` the first one again.
+ * the page saves a correction. `more` loads the next page; `retry` the first one again. Every read of
+ * the first page (another list, the overlay closed, a correction, a retry) starts a new generation:
+ * a next page asked for in an older one is dropped when it comes back (review P2-2).
  */
 function useHistoryLines(listingId: string | null, enabled: boolean) {
   const router = useRouter();
@@ -80,32 +92,41 @@ function useHistoryLines(listingId: string | null, enabled: boolean) {
     setLines(LOADING);
   }
 
+  const generation = useRef(0);
+
   useEffect(() => {
+    generation.current += 1;
     if (!enabled) return;
     let live = true;
     void fetchHistory(listingId, null).then((outcome) => {
       if (!live) return;
-      if (outcome.ok) setLines({ status: "ready", items: outcome.page.items, next: outcome.page.next, loadingMore: false });
+      if (outcome.ok) setLines({ status: "ready", items: outcome.page.items, next: outcome.page.next, loadingMore: false, moreFailed: null });
       else if (outcome.signedOut) routerRef.current.refresh();
-      else setLines({ ...LOADING, status: "failed" });
+      else setLines({ ...LOADING, status: outcome.refused ? "refused" : "failed" });
     });
     return () => {
       live = false;
     };
   }, [listingId, enabled, revision, attempt]);
 
-  const more = useCallback(async () => {
-    if (!lines.next || lines.loadingMore) return;
-    setLines((current) => ({ ...current, loadingMore: true }));
-    const outcome = await fetchHistory(listingId, lines.next);
-    if (outcome.ok) setLines((current) => ({ status: "ready", items: appendPage(current.items, outcome.page.items), next: outcome.page.next, loadingMore: false }));
-    else {
-      setLines((current) => ({ ...current, loadingMore: false }));
-      if (outcome.signedOut) routerRef.current.refresh();
-    }
-  }, [lines.next, lines.loadingMore, listingId]);
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
-  return { lines, more, retry: () => setAttempt((n) => n + 1) };
+  const more = useCallback(async () => {
+    if (lines.moreFailed === "restart") return retry();
+    if (!lines.next || lines.loadingMore) return;
+    const asked = generation.current;
+    setLines((current) => ({ ...current, loadingMore: true, moreFailed: null }));
+    const outcome = await fetchHistory(listingId, lines.next);
+    // Another list, the overlay closed or the list read again meanwhile: this page is not theirs.
+    if (asked !== generation.current) return;
+    if (outcome.ok) setLines((current) => ({ ...current, items: appendPage(current.items, outcome.page.items), next: outcome.page.next, loadingMore: false }));
+    else if (outcome.signedOut) {
+      setLines((current) => ({ ...current, loadingMore: false }));
+      routerRef.current.refresh();
+    } else setLines((current) => ({ ...current, loadingMore: false, moreFailed: outcome.badCursor ? "restart" : "retry" }));
+  }, [lines.next, lines.loadingMore, lines.moreFailed, listingId, retry]);
+
+  return { lines, more, retry };
 }
 
 const sectionTitle = "text-[12px] font-semibold tracking-[0.1em] text-muted uppercase";
@@ -143,6 +164,19 @@ function MovementLine({ line, title }: { line: StockHistoryLine; title?: string 
   );
 }
 
+/** « Les mouvements n’ont pas pu être chargés. Réessayer »: a first page or a next one that failed. */
+function Failed({ onRetry }: { onRetry: () => void }) {
+  const t = useTranslations("stockHistory");
+  return (
+    <p className="py-3 text-[13.5px] text-ink-2">
+      {t("failed")}{" "}
+      <Button type="button" variant="link" onClick={onRetry} className="h-11 px-1 text-[13.5px] text-accent">
+        {t("retry")}
+      </Button>
+    </p>
+  );
+}
+
 /** The lines, their loading and failed states; `title` names each line's book (the shop's list). */
 function MovementList({ lines, retry, named, limit }: { lines: Lines; retry: () => void; named: boolean; limit?: number }) {
   const t = useTranslations("stockHistory");
@@ -156,15 +190,9 @@ function MovementList({ lines, retry, named, limit }: { lines: Lines; retry: () 
         ))}
       </div>
     );
-  if (lines.status === "failed")
-    return (
-      <p className="py-3 text-[13.5px] text-ink-2">
-        {t("failed")}{" "}
-        <Button type="button" variant="link" onClick={retry} className="h-11 px-1 text-[13.5px] text-accent">
-          {t("retry")}
-        </Button>
-      </p>
-    );
+  if (lines.status === "failed") return <Failed onRetry={retry} />;
+  // Nothing to read for this shop (403): said once, no « Réessayer » that would fail again.
+  if (lines.status === "refused") return <p className="py-3 text-[13.5px] text-ink-2">{t("refused")}</p>;
   if (lines.items.length === 0) return <p className="py-3 text-[13.5px] text-muted">{t("empty")}</p>;
   const shown = limit ? lines.items.slice(0, limit) : lines.items;
   return (
@@ -176,11 +204,15 @@ function MovementList({ lines, retry, named, limit }: { lines: Lines; retry: () 
   );
 }
 
-/** « Derniers mouvements » under « Corriger un stock » (wide screens): its 5 latest lines and « Voir tout ». */
+/**
+ * « Derniers mouvements » under « Corriger un stock » (wide screens): its 5 latest lines and « Voir tout ».
+ * Read only where the side panel shows: on a phone the panel is hidden and the link above the list reads them.
+ */
 export function LatestMovements() {
   const t = useTranslations("stockHistory");
   const history = useStockHistory();
-  const { lines, retry } = useHistoryLines(null, history !== null);
+  const wide = useIsWide();
+  const { lines, retry } = useHistoryLines(null, history !== null && wide);
   if (!history) return null;
   return (
     <section aria-labelledby="latest-movements-title" data-slot="latest-movements" className="mt-8">
@@ -215,18 +247,16 @@ export function LatestMovementsLink() {
   );
 }
 
-/** The row's title: opens its history where the page has one, its edit view otherwise (« Mes livres » of 04-06). */
+/**
+ * The row's title: opens the book's history (story 05-03), whose footer « Modifier ce livre » leads
+ * to the edit view. The page always has the history; outside it (a unit test of the bare list) the
+ * title is plain text, never a way the page does not offer.
+ */
 export function BookTitle({ listing, className }: { listing: MyListing; className: string }) {
   const t = useTranslations("stockHistory");
-  const tBooks = useTranslations("myBooks");
   const history = useStockHistory();
   const title = listing.book.title;
-  if (!history)
-    return (
-      <Link href={`${routes.sellerBooks}/${listing.id}`} aria-label={tBooks("edit", { title })} className={cn(className, focusRing)}>
-        {title}
-      </Link>
-    );
+  if (!history) return <span className={className}>{title}</span>;
   return (
     <Button
       type="button"
@@ -267,7 +297,8 @@ function HistoryOverlay({ opened, onClose, titleOf }: { opened: Opened; onClose:
       {opened ? (
         <div data-slot="stock-history">
           <MovementList key={listingId ?? "shop"} lines={lines} retry={retry} named={opened.kind === "shop"} />
-          {lines.status === "ready" && lines.next ? (
+          {lines.status === "ready" && lines.moreFailed ? <Failed onRetry={() => void more()} /> : null}
+          {lines.status === "ready" && lines.next && !lines.moreFailed ? (
             <Button
               type="button"
               variant="outline"

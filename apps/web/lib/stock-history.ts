@@ -12,7 +12,11 @@ export const TIME_ZONE = "Africa/Douala";
 /** Lines « Derniers mouvements » shows in the side panel; « Voir tout » opens the rest. */
 export const LATEST_LINES = 5;
 
-export type HistoryOutcome = { ok: true; page: StockHistoryPage } | { ok: false; signedOut?: true };
+/**
+ * A page, or why not: `signedOut` (401), `refused` (403: a shop never approved, nothing to retry),
+ * `badCursor` (400: the next page's cursor is no longer valid, read the list again from the start).
+ */
+export type HistoryOutcome = { ok: true; page: StockHistoryPage } | { ok: false; signedOut?: true; refused?: true; badCursor?: true };
 
 /** One page: the shop's (`listingId` null) or one copy's, after `cursor`; through the site's own origin. */
 export async function fetchHistory(listingId: string | null, cursor: string | null, send: typeof fetch = fetch): Promise<HistoryOutcome> {
@@ -21,7 +25,9 @@ export async function fetchHistory(listingId: string | null, cursor: string | nu
   try {
     const res = await fetchWithSession(url, { credentials: "same-origin" }, send);
     if (res.ok) return { ok: true, page: (await res.json()) as StockHistoryPage };
-    return res.status === 401 ? { ok: false, signedOut: true } : { ok: false };
+    if (res.status === 401) return { ok: false, signedOut: true };
+    if (res.status === 403) return { ok: false, refused: true };
+    return res.status === 400 && cursor ? { ok: false, badCursor: true } : { ok: false };
   } catch {
     return { ok: false };
   }

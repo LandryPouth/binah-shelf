@@ -34,7 +34,7 @@ function subscribeWide(onChange: () => void) {
 }
 
 /** `true` when the side column shows (server and first render: no, the page is mobile first). */
-function useIsWide(): boolean {
+export function useIsWide(): boolean {
   return useSyncExternalStore(
     subscribeWide,
     () => window.matchMedia(WIDE_QUERY).matches,
