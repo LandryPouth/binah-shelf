@@ -74,7 +74,7 @@ describe(`migration ${MIGRATION}`, () => {
     (
       await db.query(
         `SELECT (SELECT count(*)::int FROM pg_class WHERE relname IN ('BookStockSummary', 'BookOfferSummary')) AS "tables",
-                (SELECT count(*)::int FROM pg_proc WHERE proname IN ('binah_refresh_book_stock', 'binah_listing_stock_changed', 'binah_store_stock_changed')) AS "functions",
+                (SELECT count(*)::int FROM pg_proc WHERE proname IN ('binah_refresh_book_stock', 'binah_listing_stock_changed', 'binah_store_stock_changed', 'binah_lock_book_keys', 'binah_lock_book_stock')) AS "functions",
                 (SELECT count(*)::int FROM pg_trigger WHERE NOT tgisinternal AND tgname LIKE '%stock_summary%') AS "triggers"`,
       )
     ).rows[0] as { tables: number; functions: number; triggers: number };
@@ -126,7 +126,7 @@ describe(`migration ${MIGRATION}`, () => {
     expect(applied.books.map((b) => (b as { bookId: string }).bookId)).toEqual([BOOKS[0], BOOKS[1], BOOKS[4]]);
     expect(applied.books[0]).toMatchObject({ shopsCount: 2, minPriceXaf: 1500, maxPriceXaf: 3000, conditions: ['GOOD', 'NEW'], cities: ['DOUALA', 'YAOUNDE'] });
     expect(applied.books[2]).toMatchObject({ coverListingId: id(4, 10) });
-    expect(await owned()).toEqual({ tables: 2, functions: 3, triggers: 4 });
+    expect(await owned()).toEqual({ tables: 2, functions: 5, triggers: 4 });
 
     // The triggers follow a write at once.
     await db.query(`UPDATE "Store" SET "status" = 'APPROVED', "reviewedAt" = now() WHERE "id" = $1`, [SHOP_PENDING]);

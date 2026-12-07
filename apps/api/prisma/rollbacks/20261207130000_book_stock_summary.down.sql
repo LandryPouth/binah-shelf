@@ -5,15 +5,17 @@
 -- a later `prisma migrate deploy` applies it again (and backfills it again).
 -- Lossless: the summary is derived from "Listing" and "Store", which are untouched.
 
-DROP TRIGGER "Listing_stock_summary_insert" ON "Listing";
-DROP TRIGGER "Listing_stock_summary_update" ON "Listing";
-DROP TRIGGER "Listing_stock_summary_delete" ON "Listing";
-DROP TRIGGER "Store_stock_summary" ON "Store";
-DROP FUNCTION public.binah_listing_stock_changed();
-DROP FUNCTION public.binah_store_stock_changed();
-DROP FUNCTION public.binah_refresh_book_stock(uuid[]);
-DROP TABLE "BookOfferSummary";
-DROP TABLE "BookStockSummary";
+DROP TRIGGER IF EXISTS "Listing_stock_summary_insert" ON "Listing";
+DROP TRIGGER IF EXISTS "Listing_stock_summary_update" ON "Listing";
+DROP TRIGGER IF EXISTS "Listing_stock_summary_delete" ON "Listing";
+DROP TRIGGER IF EXISTS "Store_stock_summary" ON "Store";
+DROP FUNCTION IF EXISTS public.binah_listing_stock_changed();
+DROP FUNCTION IF EXISTS public.binah_store_stock_changed();
+DROP FUNCTION IF EXISTS public.binah_lock_book_stock(uuid[]);
+DROP FUNCTION IF EXISTS public.binah_refresh_book_stock(uuid[]);
+DROP FUNCTION IF EXISTS public.binah_lock_book_keys(uuid[]);
+DROP TABLE IF EXISTS "BookOfferSummary";
+DROP TABLE IF EXISTS "BookStockSummary";
 
 -- Last: forget the migration, in the same transaction as the reverse above.
 DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261207130000_book_stock_summary';

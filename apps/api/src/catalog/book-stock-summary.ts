@@ -13,6 +13,11 @@ import { Prisma } from '../generated/prisma/client.js';
  * book-stock-summary.e2e-spec.ts fail when they drift. No source writes them
  * (summary-writes.spec.ts).
  *
+ * Bits (`conditionBits`, `cityBits`, `enumBit`): a value's position in its enum, minus 1. The
+ * enums "BookCondition" and "City" are append-only: a value added BEFORE another shifts every
+ * stored bit, and that migration must rebuild the summary (book-stock-summary.e2e-spec.ts pins
+ * the order).
+ *
  * The search reads them only for a search with no words, no price range and no shop
  * (`SearchService.search`): what a no-word search groups per book is already grouped here.
  */

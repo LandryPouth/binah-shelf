@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { PrismaPg } from '@prisma/adapter-pg';
+import pg from 'pg';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
@@ -167,6 +168,19 @@ describe('the per-book stock summary follows every write (story 05-06)', () => {
     return state;
   }
   const inSummary = async (bookId: string) => (await stored([bookId])).books.length === 1;
+  /**
+   * The physical version (xmin, ctid) of every summary row of `bookIds`: a refresh deletes and
+   * inserts them all again, so equal versions prove no refresh ran (review P3-2), not only equal values.
+   */
+  const versions = async (bookIds: string[]) => {
+    const rows = await prisma.$queryRawUnsafe<unknown[]>(
+      `SELECT 'offer' AS "table", xmin::text AS "xmin", ctid::text AS "ctid" FROM "BookOfferSummary" WHERE "bookId" = ANY($1::uuid[])
+       UNION ALL SELECT 'book', xmin::text, ctid::text FROM "BookStockSummary" WHERE "bookId" = ANY($1::uuid[]) ORDER BY 1, 2, 3`,
+      bookIds,
+    );
+    expect(rows.length, 'rows to compare').toBeGreaterThan(0);
+    return rows;
+  };
 
   /** From now on, every write's transaction checks the summary of `bookIds` before its commit; answers what it saw. */
   function watch(bookIds: string[]): SummaryState[] {
@@ -237,9 +251,10 @@ describe('the per-book stock summary follows every write (story 05-06)', () => {
 
     // A hold that leaves stock available changes nothing the summary holds.
     await correct(seller, last.id, 2, 0, 'RESTOCK_RECEIVED');
-    const before = await right([book.id]);
+    await right([book.id]);
+    const before = await versions([book.id]);
     await holds.reserve(ask([[last.id, 1]]), new Date());
-    expect(await stored([book.id])).toEqual(before);
+    expect(await versions([book.id])).toEqual(before);
 
     // A rolled-back write leaves the summary as it was: the correction to 0 is seen inside, then undone.
     const kept = await right([lone.id]);
@@ -270,7 +285,7 @@ describe('the per-book stock summary follows every write (story 05-06)', () => {
       },
     });
 
-  it('listing and shop writes keep the summary: create, edit, withdraw, publish, move, delete; approve, refuse, send back, move city', async () => {
+  it('listing and shop writes keep the summary: create, edit, withdraw, publish, move, delete; a shop approved, pending ones refused or sent back, an approved one changing status or city', async () => {
     const seller = await shop('listings');
     const book = await work('listings');
     const sibling = await copy(book, seller.store.id, { condition: 'NEW', priceXaf: 4000 });
@@ -328,8 +343,10 @@ describe('the per-book stock summary follows every write (story 05-06)', () => {
     state = await right([book.id, elsewhere.id]);
     expect(state.books.map((b) => (b as { bookId: string }).bookId)).toEqual([elsewhere.id]);
 
-    // Shops (03-01, 03-04): a pending shop's copies are in no row; approved, they are; refused or
-    // sent back, they are not. From APPROVED back to another status only a direct write does it today.
+    // Shops (03-01, 03-04): a pending shop's copies are in no row; approved, they are. The desk
+    // refuses or sends back only a PENDING shop, whose copies were never in: they stay out. No route
+    // takes an APPROVED shop to another status today (account deletion keeps it, 03-04), so that
+    // transition, which the trigger must follow, is written directly below.
     const admin = await account('admin', 'ADMIN');
     const desk = (shopId: string, decision: string, body: object) =>
       http().post(`/v1/admin/shop-applications/${shopId}/${decision}`).set('Cookie', admin.cookie).send(body).expect(200);
@@ -365,10 +382,26 @@ describe('the per-book stock summary follows every write (story 05-06)', () => {
     expect(state.offers).toEqual([expect.objectContaining({ bookId: elsewhere.id, city: 'KRIBI' })]);
 
     // Writes that change nothing it holds (a threshold, a description) leave it untouched.
-    const quiet = await right([elsewhere.id]);
+    await right([elsewhere.id]);
+    const quiet = await versions([elsewhere.id]);
     await http().put(`/v1/seller/listings/${id}/stock-threshold`).set('Cookie', seller.cookie).send({ threshold: 3 }).expect(200);
     await prisma.listing.update({ where: { id }, data: { description: 'Coin corné' } });
-    expect(await stored([elsewhere.id])).toEqual(quiet);
+    expect(await versions([elsewhere.id])).toEqual(quiet);
+  });
+
+  it('the enums the bits stand for are append-only: a bit is its value\'s position, minus 1', async () => {
+    // A value added BEFORE another would shift every stored bit: that migration must rebuild the
+    // summary (migration 20261207130000_book_stock_summary, header of binah_refresh_book_stock).
+    const [order] = await prisma.$queryRaw<Array<{ conditions: string[]; cities: string[] }>>`
+      SELECT enum_range(NULL::"BookCondition")::text[] AS "conditions", enum_range(NULL::"City")::text[] AS "cities"`;
+    expect(order!.conditions.slice(0, 5)).toEqual(['NEW', 'LIKE_NEW', 'VERY_GOOD', 'GOOD', 'ACCEPTABLE']);
+    expect(order!.cities.slice(0, 7)).toEqual(['YAOUNDE', 'DOUALA', 'KRIBI', 'LIMBE', 'BUEA', 'BAFANG', 'BAFOUSSAM']);
+    const seller = await shop('bits', 'APPROVED', 'DOUALA');
+    const book = await work('bits');
+    await copy(book, seller.store.id, { condition: 'GOOD' });
+    const [bits] = await prisma.$queryRaw<Array<{ conditionBits: number; cityBits: number }>>`
+      SELECT "conditionBits", "cityBits" FROM "BookStockSummary" WHERE "bookId" = ${book.id}::uuid`;
+    expect(bits).toEqual({ conditionBits: 1 << 3, cityBits: 1 << 1 });
   });
 
   describe('concurrency', () => {
@@ -418,16 +451,91 @@ describe('the per-book stock summary follows every write (story 05-06)', () => {
       }
     });
 
-    it('two shops of one book corrected at once: no lost update', async () => {
+    /*
+     * Two transactions on their own connections, interleaved step by step (review P3-3, P2-1): the
+     * second's statement must WAIT for the first (`blocked`), then, once the first commits, compute
+     * from what it wrote. Without the lock under test the second does not wait, and the summary is
+     * wrong (or the second fails on the summary's key).
+     */
+    const sessions: pg.Client[] = [];
+    afterAll(async () => {
+      await Promise.all(sessions.map((session) => session.end()));
+    });
+    async function begin(): Promise<pg.Client> {
+      const session = new pg.Client({ connectionString: process.env.DATABASE_URL });
+      await session.connect();
+      sessions.push(session);
+      await session.query('BEGIN');
+      return session;
+    }
+    /** Whether `statement` is still running after 300 ms: it waits on a lock. */
+    const blocked = (statement: Promise<unknown>) =>
+      Promise.race([statement.then(() => false, () => false), new Promise<boolean>((resolve) => setTimeout(() => resolve(true), 300))]);
+    const restock = (session: pg.Client, listingId: string, quantity: number) =>
+      session.query(`UPDATE "Listing" SET "quantity" = $2 WHERE "id" = $1`, [listingId, quantity]);
+    const setStatus = (session: pg.Client, storeId: string, status: StoreStatus) =>
+      session.query(`UPDATE "Store" SET "status" = $2::"StoreStatus" WHERE "id" = $1`, [storeId, status]);
+    /** A shop with no owner (its status needs no review fields) and a copy of a new book at 0 in it. */
+    async function soldOutIn(label: string, status: StoreStatus) {
+      const store = await prisma.store.create({ data: { slug: `${PREFIX}${label}-${randomUUID().slice(0, 8)}`, name: `Boutique ${label}`, district: 'Bastos', status } });
+      const book = await work(label);
+      return { store, book, listing: await copy(book, store.id, { quantity: 0 }) };
+    }
+
+    it('two shops of one book restocked at once: the second refresh waits for the first, no lost update', async () => {
       const [s1, s2] = await Promise.all([shop('two-a'), shop('two-b')]);
-      for (let round = 0; round < 20; round++) {
-        const book = await work(`two-${round}`);
-        const [c1, c2] = await Promise.all([copy(book, s1.store.id), copy(book, s2.store.id)]);
-        await Promise.all([correct(s1, c1.id, -1, 1, 'LOST'), correct(s2, c2.id, -1, 1, 'LOST')]);
-        expect((await right([book.id])).books, `round ${round}, both out`).toEqual([]);
-        await Promise.all([correct(s1, c1.id, 1, 0, 'RESTOCK_RECEIVED'), correct(s2, c2.id, 1, 0, 'RESTOCK_RECEIVED')]);
-        expect((await right([book.id])).books, `round ${round}, both back`).toMatchObject([{ shopsCount: 2 }]);
-      }
+      const book = await work('two');
+      const [c1, c2] = await Promise.all([copy(book, s1.store.id, { quantity: 0 }), copy(book, s2.store.id, { quantity: 0 })]);
+      const first = await begin();
+      const second = await begin();
+      await restock(first, c1.id, 1);
+      const waiting = restock(second, c2.id, 1);
+      expect(await blocked(waiting), 'the second waits for the book').toBe(true);
+      await first.query('COMMIT');
+      await waiting;
+      await second.query('COMMIT');
+      expect((await right([book.id])).books).toMatchObject([{ shopsCount: 2 }]);
+    });
+
+    it('a shop approved while a copy of it is restocked: the book is in, whichever writes first (review P2-1)', async () => {
+      // The copy first: the approval waits for it, then its trigger sees the copy.
+      const a = await soldOutIn('approve-after', 'PENDING');
+      const copyWrite = await begin();
+      const approval = await begin();
+      await restock(copyWrite, a.listing.id, 1);
+      const approving = setStatus(approval, a.store.id, 'APPROVED');
+      expect(await blocked(approving), 'the approval waits for the copy write').toBe(true);
+      await copyWrite.query('COMMIT');
+      await approving;
+      await approval.query('COMMIT');
+      expect(await inSummary(a.book.id)).toBe(true);
+      await right([a.book.id]);
+
+      // The approval first: the copy's refresh waits for it, then reads the shop approved.
+      const b = await soldOutIn('approve-before', 'PENDING');
+      const approval2 = await begin();
+      const copyWrite2 = await begin();
+      await setStatus(approval2, b.store.id, 'APPROVED');
+      const restocking = restock(copyWrite2, b.listing.id, 1);
+      expect(await blocked(restocking), 'the copy write waits for the approval').toBe(true);
+      await approval2.query('COMMIT');
+      await restocking;
+      await copyWrite2.query('COMMIT');
+      expect(await inSummary(b.book.id)).toBe(true);
+      await right([b.book.id]);
+
+      // An approved shop leaving while a copy of it is restocked: the book is not kept in.
+      const c = await soldOutIn('leave-after', 'APPROVED');
+      const copyWrite3 = await begin();
+      const leaving = await begin();
+      await restock(copyWrite3, c.listing.id, 1);
+      const refusing = setStatus(leaving, c.store.id, 'REFUSED');
+      expect(await blocked(refusing), 'the status change waits for the copy write').toBe(true);
+      await copyWrite3.query('COMMIT');
+      await refusing;
+      await leaving.query('COMMIT');
+      expect(await inSummary(c.book.id)).toBe(false);
+      await right([c.book.id]);
     });
   });
 });

@@ -54,22 +54,9 @@ ALTER TABLE "BookOfferSummary" ADD CONSTRAINT "BookOfferSummary_bookId_fkey" FOR
 ALTER TABLE "BookOfferSummary" ADD CONSTRAINT "BookOfferSummary_storeId_fkey" FOREIGN KEY ("storeId") REFERENCES "Store"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 
--- Recomputes the summary of the books `book_ids` from their copies and shops, after locking them.
---
--- The lock (advisory, class 506; 502 and 606 are the holds' and the shelf's) serialises two
--- transactions refreshing one book, so neither recomputes from a snapshot that missed the other's
--- write (lost update): READ COMMITTED, each statement of this volatile function sees what committed
--- while it waited. The key is the book's hash folded onto 1024 values, so one statement over many
--- books (the p95 fixture's 20 000 copies, a shop's approval) takes at most 1024 locks, within
--- Postgres' shared lock table (max_locks_per_transaction × max_connections); two books that share
--- a key only wait for each other. The keys are taken in their order, so two statements never lock
--- in opposite orders.
---
--- The cover copy is the cheapest, then the oldest, then by id: story 04-10's `cover`
--- (catalog/search.service.ts `pageCtes`). Bits: a value's position in its enum, minus 1.
--- Names are schema-qualified and the search_path fixed (as binah_book_search_text): a restricted
--- search_path (pg_restore, maintenance) changes nothing.
-CREATE FUNCTION public.binah_refresh_book_stock(book_ids uuid[])
+-- Takes the summary's lock of each book of `book_ids`, in key order (see below). Re-entrant: a
+-- transaction that already holds a key takes it again at no cost.
+CREATE FUNCTION public.binah_lock_book_keys(book_ids uuid[])
 RETURNS void
 LANGUAGE plpgsql
 SET search_path = pg_catalog, public
@@ -83,6 +70,38 @@ BEGIN
   FOR lock_key IN SELECT DISTINCT pg_catalog.hashtext(b::text) & 1023 FROM unnest(book_ids) b ORDER BY 1 LOOP
     PERFORM pg_catalog.pg_advisory_xact_lock(506, lock_key);
   END LOOP;
+END;
+$$;
+
+-- Recomputes the summary of the books `book_ids` from their copies and shops, after locking them.
+--
+-- The lock (advisory, class 506; 502 and 606 are the holds' and the shelf's) serialises two
+-- transactions refreshing one book, so neither recomputes from a snapshot that missed the other's
+-- write (lost update): READ COMMITTED, each statement of this volatile function sees what committed
+-- while it waited. The key is the book's hash folded onto 1024 values, so one statement over many
+-- books (the p95 fixture's 20 000 copies, a shop's approval) takes at most 1024 locks, within
+-- Postgres' shared lock table (max_locks_per_transaction × max_connections); two books that share
+-- a key only wait for each other. The keys are taken in their order, so two statements never lock
+-- in opposite orders.
+--
+-- The cover copy is the cheapest, then the oldest, then by id: story 04-10's `cover`
+-- (catalog/search.service.ts `pageCtes`). Bits: a value's position in its enum, minus 1. The enums
+-- "BookCondition" and "City" are therefore append-only: `ALTER TYPE … ADD VALUE` without BEFORE or
+-- AFTER keeps every stored bit; a value placed before another shifts the positions, and that
+-- migration must rebuild the summary (`binah_refresh_book_stock` over every book). Checked by
+-- book-stock-summary.e2e-spec.ts (« the enums the bits stand for are append-only »).
+-- Names are schema-qualified and the search_path fixed (as binah_book_search_text): a restricted
+-- search_path (pg_restore, maintenance) changes nothing.
+CREATE FUNCTION public.binah_refresh_book_stock(book_ids uuid[])
+RETURNS void
+LANGUAGE plpgsql
+SET search_path = pg_catalog, public
+AS $$
+BEGIN
+  IF book_ids IS NULL OR cardinality(book_ids) = 0 THEN
+    RETURN;
+  END IF;
+  PERFORM public.binah_lock_book_keys(book_ids);
 
   DELETE FROM public."BookOfferSummary" WHERE "bookId" = ANY (book_ids);
   INSERT INTO public."BookOfferSummary"
@@ -116,6 +135,14 @@ $$;
 -- changed what the summary holds (price, condition, publication, book, shop). A copy moved to
 -- another book refreshes both. A threshold, a description, a photo, a hold that leaves stock
 -- available: nothing (no lock, no work). The shop's approval is "Store"'s trigger.
+--
+-- Before refreshing, the shops of those copies are locked FOR SHARE, in id order (review P2-1): a
+-- shop's approval or city change (an UPDATE, FOR NO KEY UPDATE on its row) and a copy write in that
+-- shop then run one after the other. Without it, the shop's trigger chose its books from a snapshot
+-- missing the copy's uncommitted write while the copy's refresh read the shop's old status, and
+-- the book was left out (or a shop no longer approved kept a copy in the summary) until the next
+-- write. Whichever waits re-reads: each statement of these functions takes a fresh snapshot.
+-- Lock order everywhere: the copies' rows, then their shops, then the books' keys.
 CREATE FUNCTION public.binah_listing_stock_changed()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -123,17 +150,18 @@ SET search_path = pg_catalog, public
 AS $$
 DECLARE
   books uuid[];
+  shops uuid[];
 BEGIN
   IF TG_OP = 'INSERT' THEN
-    SELECT array_agg(DISTINCT n."bookId") INTO books FROM new_rows n
+    SELECT array_agg(DISTINCT n."bookId"), array_agg(DISTINCT n."storeId") INTO books, shops FROM new_rows n
     WHERE n."status" = 'PUBLISHED'::public."ListingStatus" AND n."quantity" - n."reservedQuantity" > 0;
   ELSIF TG_OP = 'DELETE' THEN
-    SELECT array_agg(DISTINCT o."bookId") INTO books FROM old_rows o
+    SELECT array_agg(DISTINCT o."bookId"), array_agg(DISTINCT o."storeId") INTO books, shops FROM old_rows o
     WHERE o."status" = 'PUBLISHED'::public."ListingStatus" AND o."quantity" - o."reservedQuantity" > 0;
   ELSE
-    SELECT array_agg(DISTINCT x."bookId") INTO books
+    SELECT array_agg(DISTINCT x."bookId"), array_agg(DISTINCT x."storeId") INTO books, shops
     FROM (
-      SELECT o."bookId" AS "left", n."bookId" AS "joined"
+      SELECT o."bookId" AS "left", n."bookId" AS "joined", o."storeId" AS "leftShop", n."storeId" AS "joinedShop"
       FROM old_rows o
       JOIN new_rows n ON n."id" = o."id"
       CROSS JOIN LATERAL (SELECT
@@ -144,8 +172,12 @@ BEGIN
              AND (o."priceXaf", o."condition", o."createdAt", o."bookId", o."storeId")
                  IS DISTINCT FROM (n."priceXaf", n."condition", n."createdAt", n."bookId", n."storeId"))
     ) c
-    CROSS JOIN LATERAL (VALUES (c."left"), (c."joined")) x("bookId");
+    CROSS JOIN LATERAL (VALUES (c."left", c."leftShop"), (c."joined", c."joinedShop")) x("bookId", "storeId");
   END IF;
+  IF books IS NULL THEN
+    RETURN NULL;
+  END IF;
+  PERFORM 1 FROM public."Store" s WHERE s."id" = ANY (shops) ORDER BY s."id" FOR SHARE;
   PERFORM public.binah_refresh_book_stock(books);
   RETURN NULL;
 END;
@@ -170,6 +202,28 @@ BEGIN
      OR (n."status" = 'APPROVED'::public."StoreStatus" AND o."city" <> n."city");
   PERFORM public.binah_refresh_book_stock(books);
   RETURN NULL;
+END;
+$$;
+
+-- For a transaction that will change the stock of the copies `listing_ids` over several statements
+-- (inventory's `reserve`: overdue holds expired, then the new holds): takes, up front and in the
+-- order every refresh takes them, the locks those statements' refreshes will take, the copies'
+-- shops FOR SHARE then their books' keys (review P2-2). Its later statements then only take
+-- again what it holds, so two such transactions, or one and a shop's approval, never wait on each
+-- other in a cycle. The caller has locked the copies' rows (the first step of the lock order).
+CREATE FUNCTION public.binah_lock_book_stock(listing_ids uuid[])
+RETURNS void
+LANGUAGE plpgsql
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  books uuid[];
+BEGIN
+  PERFORM 1 FROM public."Store" s
+  WHERE s."id" IN (SELECT l."storeId" FROM public."Listing" l WHERE l."id" = ANY (listing_ids))
+  ORDER BY s."id" FOR SHARE;
+  SELECT array_agg(DISTINCT l."bookId") INTO books FROM public."Listing" l WHERE l."id" = ANY (listing_ids);
+  PERFORM public.binah_lock_book_keys(books);
 END;
 $$;
 

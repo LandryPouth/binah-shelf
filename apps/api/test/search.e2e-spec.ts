@@ -703,6 +703,19 @@ describe('GET /v1/search', () => {
         if (i % 6 === 2) await prisma.listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId: shops[1]!.id, priceXaf: 100, condition: 'NEW', quantity: 2, reservedQuantity: 2 } });
         if (i % 6 === 3) await prisma.listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId: shops[2]!.id, priceXaf: 100, condition: 'GOOD', quantity: 0 } });
       }
+      // Review P3-5. A shop that moves city once its copies are in (the summary's offers follow
+      // its trigger), and a cover tie: one book in three shops at the same price and the same
+      // publication instant, the copy's id deciding (page_offers' last tie-break).
+      const moved = await store('Same Moved', 'Centre', 'KRIBI');
+      const tied = new Date(Date.UTC(2026, 10, 2, 12));
+      for (let j = 0; j < 3; j++) {
+        const book = await createWork(prisma, { slug: `${PREFIX}same-moved-${j}`, title: `Pareil déménagé ${j}`, author: 'Auteur Pareil', rayon: 'ROMANS', language: 'fr' });
+        for (const storeId of j === 0 ? [moved.id, shops[0]!.id, shops[2]!.id] : [moved.id])
+          await prisma.listing.create({
+            data: { bookId: book.id, editionId: book.editionId, storeId, priceXaf: 2000, condition: 'GOOD', quantity: 1, createdAt: tied },
+          });
+      }
+      await prisma.store.update({ where: { id: moved.id }, data: { city: 'LIMBE' } });
       await prisma.$executeRaw`ANALYZE "Listing"`;
     });
 
@@ -721,6 +734,9 @@ describe('GET /v1/search', () => {
       { rayon: 'SCOLAIRE', city: 'YAOUNDE' },
       { rayon: 'ROMANS', language: 'fr', conditions: ['LIKE_NEW'] },
       { city: 'BUEA' },
+      { city: 'LIMBE' },
+      { city: 'KRIBI', rayon: 'ROMANS' },
+      { conditions: ['GOOD'], rayon: 'ROMANS' },
     ];
 
     it.each(SORTS)('every filter, by page and by cursor, sorted by %s', async (sort) => {

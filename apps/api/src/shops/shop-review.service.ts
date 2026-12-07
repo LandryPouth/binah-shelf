@@ -1,5 +1,6 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { type AuditLine, AuditService, SYSTEM_ACTOR_ID } from '../audit/public/index.js';
+import { onceMoreIfCrossed } from '../common/errors/crossed-transaction.js';
 import { ApiError } from '../common/errors/api-error.js';
 import { deliverLater } from '../common/mail/deliver-later.js';
 import { MailSender } from '../common/mail/mail-sender.js';
@@ -219,7 +220,8 @@ export class ShopReviewService {
   async approve(id: string, admin: SessionUser, note: string | null = null): Promise<ReviewedShopDto> {
     let decided: { shop: ReviewedShopDto; email: string | null };
     try {
-      decided = await this.approveOnce(id, admin, note || null);
+      // Once more if it crossed a copy's write (story 05-06: both lock the shop, then the books).
+      decided = await onceMoreIfCrossed(() => this.approveOnce(id, admin, note || null));
     } catch (error) {
       if (isPhoneClash(error)) throw phoneInUse();
       throw error;
@@ -300,7 +302,8 @@ export class ShopReviewService {
 
   /** Refusal and change request: one conditional update and its journal line, then the email. */
   private async decide(id: string, admin: SessionUser, decision: Decision, { ownerMayBeGone = false } = {}): Promise<ReviewedShopDto> {
-    const { shop, email } = await this.prisma.$transaction(async (tx) => {
+    // Once more if it crossed a copy's write (story 05-06: both lock the shop, then the books).
+    const { shop, email } = await onceMoreIfCrossed(() => this.prisma.$transaction(async (tx) => {
       const found = await this.pendingOf(tx, id, admin);
       if (found.ownerDeleted && !ownerMayBeGone) throw ownerGone();
       const { count } = await tx.store.updateMany({
@@ -319,7 +322,7 @@ export class ShopReviewService {
       });
       const row = await tx.store.findUniqueOrThrow({ where: { id }, select: REVIEWED_COLUMNS });
       return { shop: toDto(row), email: found.ownerDeleted ? null : found.email };
-    });
+    }));
     this.tell(email, shop, decision);
     return shop;
   }
