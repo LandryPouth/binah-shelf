@@ -10,9 +10,9 @@ export const LISTING_RULES = {
   /** Whole francs. */
   priceMin: 100,
   priceMax: 500_000,
-  /** The opening quantity, set only at creation, 1 when left out (changes wait for epic 05). */
+  /** The opening quantity, set at creation, 1 when left out; later changes are stock movements (epic 05, `STOCK_RULES`). Ceiling 999 (story 05-01). */
   quantityMin: 1,
-  quantityMax: 99,
+  quantityMax: 999,
   /** « Votre description (facultatif) », for every condition (story 04-07), trimmed, counted in characters (code points, as the database counts). */
   descriptionMax: 500,
   /** « Votre référence (facultatif) », trimmed; never shown to a reader. */

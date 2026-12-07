@@ -217,11 +217,6 @@
       "title": "L’aide arrive bientôt.",
       "description": "Ici : les réponses sur les commandes, la remise par code et les litiges."
     },
-    "sellerStock": {
-      "label": "À venir",
-      "title": "Votre étagère de libraire",
-      "description": "Ici : vos livres, leur stock et ses mouvements."
-    },
     "sellerOrders": {
       "label": "À venir",
       "title": "Vos colis",
@@ -1651,7 +1646,7 @@
       "title": "Modifier le livre",
       "status": "Statut : {state}",
       "quantity": "Quantité en stock",
-      "quantityLater": "Le stock se corrige bientôt depuis « Mes livres ».",
+      "quantityLater": "Le stock se corrige depuis « Mes livres », avec − et +.",
       "save": "Enregistrer",
       "saving": "Enregistrement…",
       "publish": "Publier sur ma vitrine",
@@ -1680,6 +1675,7 @@
         "notApproved": "Votre boutique n'est pas validée pour l'instant : vous ne pouvez pas modifier vos livres.",
         "gone": "Ce livre n'est plus dans votre boutique.",
         "notDeletable": "Ce livre a déjà été en ligne : retirez-le de la vente plutôt que de le supprimer.",
+        "stockHistory": "Le stock de ce livre a déjà été corrigé : son historique est gardé, ce livre ne peut plus être supprimé.",
         "conflict": "Ce livre vient de changer : la page est à jour, réessayez.",
         "rateLimited": "Trop d'envois d'un coup : réessayez dans un instant.",
         "failed": "L'envoi n'a pas abouti. Vos informations sont gardées : réessayez."
@@ -1690,6 +1686,39 @@
         "description": "Il a peut-être été supprimé.",
         "action": "Revenir à mes livres"
       }
+    }
+  },
+  "stock": {
+    "panelTitle": "Corriger un stock",
+    "pick": "Touchez − ou + sur un livre pour corriger son stock.",
+    "change": "« {title} » : <b>{from}</b> → <b>{to}</b>",
+    "why": "Pourquoi ? (obligatoire)",
+    "noChange": "Touchez − ou + pour choisir le nouveau stock.",
+    "note": "Note",
+    "save": "Enregistrer le mouvement",
+    "saving": "Enregistrement…",
+    "cancel": "Annuler",
+    "closeLabel": "Fermer",
+    "remove": "Retirer un exemplaire",
+    "add": "Ajouter un exemplaire",
+    "removeNamed": "Retirer un exemplaire de « {title} »",
+    "addNamed": "Ajouter un exemplaire à « {title} »",
+    "reasons": {
+      "SOLD_IN_SHOP": "Vendu en boutique",
+      "DAMAGED": "Abîmé, retiré de la vente",
+      "LOST": "Perdu",
+      "COUNT_ERROR": "Erreur de comptage",
+      "RESTOCK_RECEIVED": "Réassort reçu"
+    },
+    "saved": "« {title} » : {count, plural, =0 {plus aucun exemplaire} one {# exemplaire} other {# exemplaires}} en stock.",
+    "errors": {
+      "reason": "Choisissez un motif.",
+      "note": "200 caractères au plus, sans caractère invisible.",
+      "changed": "Le stock de ce livre vient de changer.",
+      "gone": "Ce livre est introuvable dans votre boutique.",
+      "notApproved": "Votre boutique doit être validée par Binah Shelf pour corriger un stock.",
+      "rateLimited": "Trop d’essais. Réessayez dans une minute.",
+      "failed": "Le mouvement n’a pas pu être enregistré. Réessayez."
     }
   }
 }

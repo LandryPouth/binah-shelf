@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
 import { apiUrl } from "./lib/api-url.ts";
+import { PERMANENT_REDIRECTS } from "./lib/navigation.ts";
 import { pageExtensions } from "./lib/page-extensions.ts";
 
 const withNextIntl = createNextIntlPlugin();
@@ -19,6 +20,10 @@ const nextConfig: NextConfig = {
   experimental: { caseSensitiveRoutes: true },
   // The browser calls the API on the site's own origin, so its session cookies are
   // first-party (httpOnly, SameSite=Lax) and the page never holds a token.
+  // Paths that moved for good (308), before any page or proxy runs.
+  async redirects() {
+    return PERMANENT_REDIRECTS.map((rule) => ({ ...rule }));
+  },
   async rewrites() {
     return [{ source: "/api/v1/:path*", destination: `${apiUrl()}/v1/:path*` }];
   },

@@ -103,20 +103,37 @@ module.exports = {
     },
     {
       name: 'catalog-no-shelf-no-identity',
-      comment: 'Epics 06 et 04 : le catalogue ne dépend ni de shelf, ni de identity, ni de listings.',
+      comment: 'Epics 06, 04 et 05 : le catalogue ne dépend ni de shelf, ni de identity, ni de listings, ni de inventory (il lit les colonnes de Listing, rien de plus).',
       severity: 'error',
       from: { path: '^apps/api/src/catalog/' },
-      to: { path: '^apps/api/src/(shelf|identity|listings)/' },
+      to: { path: '^apps/api/src/(shelf|identity|listings|inventory)/' },
     },
     {
       name: 'listings-boundaries',
-      comment: 'Epic 04 (approuvé le 02/12) : listings n\'utilise que identity/public, shops/public (la boutique validée de l\'appelant), catalog/public (trouver une édition), audit/public, prisma, common et le client Prisma généré ; jamais les internes du catalogue, des boutiques ou de identity.',
+      comment: 'Epic 04 (approuvé le 02/12) : listings n\'utilise que identity/public, shops/public (la boutique validée de l\'appelant), catalog/public (trouver une édition), audit/public, inventory/public (le stock d\'ouverture, epic 05), prisma, common et le client Prisma généré ; jamais les internes du catalogue, des boutiques ou de identity.',
       severity: 'error',
       from: { path: '^apps/api/src/listings/' },
       to: {
         path: '^apps/api/src/',
-        pathNot: '^apps/api/src/(listings/|identity/public/|shops/public/|catalog/public/|audit/public/|prisma/|common/|generated/)',
+        pathNot: '^apps/api/src/(listings/|identity/public/|shops/public/|catalog/public/|audit/public/|inventory/public/|prisma/|common/|generated/)',
       },
+    },
+    {
+      name: 'inventory-boundaries',
+      comment: 'Epic 05 (approuvé le 05/12) : inventory n\'utilise que identity/public, shops/public (la boutique validée de l\'appelant), prisma, common et, du client Prisma généré, client et enums ; jamais les internes du catalogue, des annonces, des boutiques ou de identity.',
+      severity: 'error',
+      from: { path: '^apps/api/src/inventory/' },
+      to: {
+        path: '^apps/api/src/',
+        pathNot: '^apps/api/src/(inventory/|identity/public/|shops/public/|prisma/|common/|generated/prisma/(client|enums)\\.ts$)',
+      },
+    },
+    {
+      name: 'inventory-public-only',
+      comment: 'Epic 05 : les autres modules (listings, plus tard checkout et orders) n\'utilisent que inventory/public.',
+      severity: 'error',
+      from: { path: '^apps/api/(src|test)/', pathNot: '^apps/api/src/(inventory/|app\\.module)' },
+      to: { path: '^apps/api/src/inventory/', pathNot: '^apps/api/src/inventory/public/' },
     },
     {
       name: 'listings-public-only',

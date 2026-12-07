@@ -54,6 +54,8 @@ model Store {
   photoUploads     PhotoUpload[]
   /// The references this shop proposed (story 04-04).
   proposedEditions BookEdition[]      @relation("EditionProposer")
+  /// Its stock movements (epic 05), written by `inventory` only.
+  stockMovements   StockMovement[]
 
   /// One approved shop per number (story 03-02): the last word at approval, and the PHONE_IN_USE lookup.
   @@unique([phone], map: "Store_phone_approved_key", where: raw("\"status\" = 'APPROVED'"))
@@ -278,6 +280,8 @@ model Listing {
   store       Store          @relation(fields: [storeId], references: [id])
   priceXaf    Int
   condition   BookCondition
+  /// On hand, 0–999 (CHECKs Listing_quantity_non_negative, Listing_quantity_max). Written by `inventory` only (epic 05),
+  /// each change with its `StockMovement` in the same transaction.
   quantity    Int            @default(0)
   /// The seller's photo of this copy (path or URL); none: a cover is generated.
   photoUrl    String?
@@ -296,6 +300,8 @@ model Listing {
   keptBy      ShelfItem[]
   /// Its photos in order (story 04-03); the first is `photoUrl`. Deleted with it.
   photos      ListingPhoto[]
+  /// Why its quantity moved (story 05-01), written by `inventory` only; deleted with it (a never-published draft).
+  stockMovements StockMovement[]
 
   @@index([bookId])
   @@index([editionId])
@@ -332,6 +338,8 @@ model User {
   phoneVerifications   PhoneVerification[]
   /// Owned by the `shelf` module (story 06-06): identity never reads it.
   shelfItems           ShelfItem[]
+  /// The stock movements this account made (story 05-01), owned by `inventory`: kept when the account is anonymised.
+  stockMovements       StockMovement[]
 }
 
 /// Les services de connexion proposés (story 02-05).
@@ -480,4 +488,53 @@ model WhatsAppEvent {
   @@unique([wamid, status, metaTimestamp])
   /// The daily cleanup.
   @@index([receivedAt])
+}
+
+/// What moved a copy's stock (epic 05): brief §6.2's types plus RESTOCK. Story 05-01 writes the first five.
+enum StockMovementType {
+  OPENING_BALANCE
+  RESTOCK
+  MANUAL_ADJUSTMENT
+  DAMAGE
+  LOSS
+  RESERVATION
+  RESERVATION_RELEASE
+  SALE
+  RETURN
+  CANCELLATION
+  ADMIN_CORRECTION
+}
+
+/// The seller's reason for a correction (story 05-01, decided by the human on 05/12/2026); its sign and type in `inventory/stock-rules.ts`.
+enum StockReason {
+  RESTOCK_RECEIVED
+  COUNT_ERROR
+  SOLD_IN_SHOP
+  DAMAGED
+  LOST
+}
+
+/// One change of a copy's on-hand quantity, kept forever (story 05-01). Written by `inventory` only, in the
+/// transaction that changes `Listing.quantity`. CHECKs: StockMovement_delta_not_zero, StockMovement_quantity_after
+/// (0–999), StockMovement_note_length (1–200 characters), StockMovement_reason_type (a reason only with its type).
+model StockMovement {
+  id            String            @id @default(uuid()) @db.Uuid
+  listingId     String            @db.Uuid
+  listing       Listing           @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  storeId       String            @db.Uuid
+  store         Store             @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  type          StockMovementType
+  reason        StockReason?
+  /// The change of the on-hand quantity (never 0).
+  delta         Int
+  quantityAfter Int
+  /// « Note », the seller's own words, trimmed.
+  note          String?
+  /// Who made it; null for the opening balances the migration backfilled. Users are anonymised, never deleted.
+  actorId       String?           @db.Uuid
+  actor         User?             @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  createdAt     DateTime          @default(now())
+
+  @@index([storeId, createdAt])
+  @@index([listingId, createdAt])
 }

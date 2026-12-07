@@ -72,7 +72,7 @@ describe("« Mes livres » (story 04-06)", () => {
     expect(rows[1]).toHaveTextContent(/2\s500\sF/);
     expect(rows[1]!.querySelector("[data-slot=stock-cell]")).toHaveTextContent("1");
     expect(rows[2]!.querySelector("[data-slot=stock-cell]")).toHaveTextContent("0");
-    // Epic 05's places: no stepper, no « Réservé » yet; the right column waits empty.
+    // Without the page's stock provider (the stepper and « Corriger un stock » are story 05-01's, stock-correction.test.tsx): a plain number, no panel; no « Réservé » yet.
     expect(screen.queryByRole("button", { name: /exemplaire/ })).not.toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(/Réservé|Corriger un stock|Scanner/);
     expect(document.querySelector("[data-slot=stock-panel]")).toBeEmptyDOMElement();
@@ -286,6 +286,23 @@ describe("« Mes livres » (story 04-06)", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
+});
+
+describe("a copy whose stock was corrected (story 05-01, review P2-1)", () => {
+  it("is not deleted: the API's refusal is said in French and the page is read again", async () => {
+    const copy = listing("DRAFT");
+    api((_url, method) =>
+      method === "DELETE" ? Response.json({ error: { code: "STOCK_HISTORY_KEPT", message: "", requestId: "r" } }, { status: 409 }) : Response.json({ range: null }),
+    );
+    const user = userEvent.setup();
+    renderWithIntl(<ListingEditor listing={copy} shopName="Page 237" />);
+    await user.click(screen.getByRole("button", { name: "Supprimer le brouillon" }));
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Supprimer" }));
+    expect(await screen.findByText("Le stock de ce livre a déjà été corrigé : son historique est gardé, ce livre ne peut plus être supprimé.")).toBeInTheDocument();
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(push).not.toHaveBeenCalled();
+    expect(toastSuccess).not.toHaveBeenCalled();
+  });
 });
 
 describe("the price hint (story 04-06)", () => {

@@ -2241,7 +2241,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED, `details` naming each field: `book.title` and `book.author` required, `book.*` within their bounds, price 100–500 000 whole, quantity 1–99, description ≤ 500 characters, reference ≤ 40, no hidden character, `photoUploadIds` at most 6 distinct uuids; an unknown field (`storeId`, `status`, `editionId`…). ISBN_INVALID: `book.isbn` is no ISBN-10 or ISBN-13. PHOTO_REQUIRED: published without a photo, whatever the condition (story 04-07). PHOTO_NOT_AVAILABLE: a photo unknown, another shop’s, not ready, removed, older than 23 h or on a listing already",
+            "description": "VALIDATION_FAILED, `details` naming each field: `book.title` and `book.author` required, `book.*` within their bounds, price 100–500 000 whole, quantity 1–999, description ≤ 500 characters, reference ≤ 40, no hidden character, `photoUploadIds` at most 6 distinct uuids; an unknown field (`storeId`, `status`, `editionId`…). ISBN_INVALID: `book.isbn` is no ISBN-10 or ISBN-13. PHOTO_REQUIRED: published without a photo, whatever the condition (story 04-07). PHOTO_NOT_AVAILABLE: a photo unknown, another shop’s, not ready, removed, older than 23 h or on a listing already",
             "content": {
               "application/json": {
                 "schema": {
@@ -2560,7 +2560,7 @@
             }
           },
           "409": {
-            "description": "LISTING_NOT_DELETABLE: published once (published, withdrawn, or back to draft): withdraw it instead. REFERENCE_DECIDED: the copy changed meanwhile (an edit moved it)",
+            "description": "LISTING_NOT_DELETABLE: published once (published, withdrawn, or back to draft): withdraw it instead. STOCK_HISTORY_KEPT: its stock was corrected (story 05-01), its history is kept. REFERENCE_DECIDED: the copy changed meanwhile (an edit moved it)",
             "content": {
               "application/json": {
                 "schema": {
@@ -3123,6 +3123,96 @@
           },
           "503": {
             "description": "IMAGES_NOT_CONFIGURED: photos are not configured on this API",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/v1/seller/listings/{id}/stock-movements": {
+      "post": {
+        "operationId": "StockMovementsController_correct",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateStockMovementDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The stock moved: its new quantity and the movement (author, reason, note, quantity after)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockCorrectionDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED, `details` naming each field: `delta` a whole number, not 0, keeping `expectedQuantity + delta` within 0–999; `reason` one of StockReason fitting the sign of `delta`; `note` 1–200 characters, no hidden character; `expectedQuantity` 0–999; an unknown field. Nothing is written",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "LISTING_NOT_FOUND: unknown, or another shop's copy (its existence is not said)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "STOCK_CHANGED « Le stock de ce livre vient de changer. »: the stock no longer holds `expectedQuantity` (a double tap, a stale screen); nothing is written",
             "content": {
               "application/json": {
                 "schema": {
@@ -5886,9 +5976,9 @@
           "quantity": {
             "type": "number",
             "minimum": 1,
-            "maximum": 99,
+            "maximum": 999,
             "example": 1,
-            "description": "The opening quantity, 1 when left out (story 04-07); changes wait for epic 05"
+            "description": "The opening quantity, 1 when left out (story 04-07), 1–999 (story 05-01): written as its opening stock movement; later changes are stock movements (POST /v1/seller/listings/{id}/stock-movements)"
           },
           "description": {
             "type": "string",
@@ -6199,7 +6289,7 @@
           "quantity": {
             "type": "number",
             "example": 1,
-            "description": "Read only here (epic 05 changes it)"
+            "description": "On hand; read only here, changed by a stock movement (story 05-01)"
           },
           "description": {
             "type": "string",
@@ -6221,7 +6311,7 @@
           },
           "deletable": {
             "type": "boolean",
-            "description": "« Supprimer » is offered: a draft never published (readers never saw it)"
+            "description": "« Supprimer » is offered: a draft never published (readers never saw it), whose stock was never corrected (story 05-01: its history is kept)"
           },
           "book": {
             "$ref": "#/components/schemas/MyListingBookDto"
@@ -6583,6 +6673,145 @@
           "url",
           "width",
           "height"
+        ]
+      },
+      "StockReason": {
+        "type": "string",
+        "enum": [
+          "RESTOCK_RECEIVED",
+          "COUNT_ERROR",
+          "SOLD_IN_SHOP",
+          "DAMAGED",
+          "LOST"
+        ],
+        "description": "Why. « + »: RESTOCK_RECEIVED « Réassort reçu », COUNT_ERROR « Erreur de comptage ». « − »: SOLD_IN_SHOP « Vendu en boutique », DAMAGED « Abîmé, retiré de la vente », LOST « Perdu », COUNT_ERROR. A reason of the other sign is refused"
+      },
+      "CreateStockMovementDto": {
+        "type": "object",
+        "properties": {
+          "delta": {
+            "type": "number",
+            "example": -1,
+            "minimum": -999,
+            "maximum": 999,
+            "description": "The change of the on-hand quantity: a whole number, not 0; the result stays within 0–999"
+          },
+          "reason": {
+            "description": "Why. « + »: RESTOCK_RECEIVED « Réassort reçu », COUNT_ERROR « Erreur de comptage ». « − »: SOLD_IN_SHOP « Vendu en boutique », DAMAGED « Abîmé, retiré de la vente », LOST « Perdu », COUNT_ERROR. A reason of the other sign is refused",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StockReason"
+              }
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 200,
+            "example": "Vendu au comptoir",
+            "description": "« Note », trimmed, 1–200 characters; empty is none; null is refused"
+          },
+          "expectedQuantity": {
+            "type": "number",
+            "example": 1,
+            "minimum": 0,
+            "maximum": 999,
+            "description": "The quantity the seller saw: the change lands only if the stock still holds it (409 STOCK_CHANGED otherwise), so a double tap or a stale screen never moves it twice"
+          }
+        },
+        "required": [
+          "delta",
+          "reason",
+          "expectedQuantity"
+        ]
+      },
+      "StockMovementType": {
+        "type": "string",
+        "enum": [
+          "OPENING_BALANCE",
+          "RESTOCK",
+          "MANUAL_ADJUSTMENT",
+          "DAMAGE",
+          "LOSS",
+          "RESERVATION",
+          "RESERVATION_RELEASE",
+          "SALE",
+          "RETURN",
+          "CANCELLATION",
+          "ADMIN_CORRECTION"
+        ]
+      },
+      "StockMovementDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StockMovementType"
+              }
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "RESTOCK_RECEIVED",
+              "COUNT_ERROR",
+              "SOLD_IN_SHOP",
+              "DAMAGED",
+              "LOST"
+            ],
+            "nullable": true
+          },
+          "delta": {
+            "type": "number",
+            "example": -1
+          },
+          "quantityAfter": {
+            "type": "number",
+            "example": 0
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "example": "Vendu au comptoir"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "reason",
+          "delta",
+          "quantityAfter",
+          "note",
+          "createdAt"
+        ]
+      },
+      "StockCorrectionDto": {
+        "type": "object",
+        "properties": {
+          "listingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "number",
+            "example": 0
+          },
+          "movement": {
+            "$ref": "#/components/schemas/StockMovementDto"
+          }
+        },
+        "required": [
+          "listingId",
+          "quantity",
+          "movement"
         ]
       },
       "ApplicantDto": {

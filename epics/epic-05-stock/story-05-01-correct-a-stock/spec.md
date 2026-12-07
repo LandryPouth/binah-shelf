@@ -33,15 +33,15 @@ A bookseller who sold a copy at the counter, or received a delivery, sets the ri
 
 ## Acceptance Criteria
 
-- [ ] Given a published copy at quantity 1, when its owner posts −1 « Vendu en boutique » with `expectedQuantity` 1, then its quantity is 0, one `MANUAL_ADJUSTMENT` movement holds delta −1, reason, note, author and quantity after 0, and a reader's `/v1/search` no longer returns the copy.
-- [ ] Given a copy at 2, when its owner posts +4 « Réassort reçu », then the quantity is 6 and the movement's type is `RESTOCK`; given « Réassort reçu » with −1, or « Perdu » with +1, then 400 and nothing changes.
-- [ ] Given a copy at 1, when its owner posts −2, or +999 on a copy at 1, or a note of 201 characters, then 400 and nothing changes.
-- [ ] Given two identical posts −1 with `expectedQuantity` 3 sent at once, when both finish, then the quantity is 2, one movement exists, and the other answers 409 `STOCK_CHANGED`.
-- [ ] Given another shop's listing id, when the seller posts a movement, then 404 and nothing changes; given a reader, a seller of a pending shop, or an admin, then 403; signed out, 401.
-- [ ] Given a draft and a withdrawn copy, when their owner corrects them, then the movement is written and they stay draft and withdrawn.
-- [ ] Given the migration on a database with seeded listings, when it runs, then each listing with stock has one `OPENING_BALANCE` equal to its quantity, and a new listing created at 120 copies has quantity 120 and its opening movement in the same transaction.
-- [ ] Given « Mes livres » at 390 px and 1440 px, when the seller taps − on « Petit Pays » at 1, then « Corriger un stock » shows « 1 → 0 » with only the « − » reasons (side panel on desktop, drawer on mobile), and « Enregistrer le mouvement » without a reason is not possible.
-- [ ] Given `/seller/stock`, when opened, then the browser lands on `/seller/books`.
+- [x] Given a published copy at quantity 1, when its owner posts −1 « Vendu en boutique » with `expectedQuantity` 1, then its quantity is 0, one `MANUAL_ADJUSTMENT` movement holds delta −1, reason, note, author and quantity after 0, and a reader's `/v1/search` no longer returns the copy.
+- [x] Given a copy at 2, when its owner posts +4 « Réassort reçu », then the quantity is 6 and the movement's type is `RESTOCK`; given « Réassort reçu » with −1, or « Perdu » with +1, then 400 and nothing changes.
+- [x] Given a copy at 1, when its owner posts −2, or +999 on a copy at 1, or a note of 201 characters, then 400 and nothing changes.
+- [x] Given two identical posts −1 with `expectedQuantity` 3 sent at once, when both finish, then the quantity is 2, one movement exists, and the other answers 409 `STOCK_CHANGED`.
+- [x] Given another shop's listing id, when the seller posts a movement, then 404 and nothing changes; given a reader, a seller of a pending shop, or an admin, then 403; signed out, 401.
+- [x] Given a draft and a withdrawn copy, when their owner corrects them, then the movement is written and they stay draft and withdrawn.
+- [x] Given the migration on a database with seeded listings, when it runs, then each listing with stock has one `OPENING_BALANCE` equal to its quantity, and a new listing created at 120 copies has quantity 120 and its opening movement in the same transaction.
+- [x] Given « Mes livres » at 390 px and 1440 px, when the seller taps − on « Petit Pays » at 1, then « Corriger un stock » shows « 1 → 0 » with only the « − » reasons (side panel on desktop, drawer on mobile), and « Enregistrer le mouvement » without a reason is not possible.
+- [x] Given `/seller/stock`, when opened, then the browser lands on `/seller/books`.
 
 ## Edge Cases
 

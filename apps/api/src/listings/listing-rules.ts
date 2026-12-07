@@ -9,7 +9,8 @@ import { charLength } from '../common/validation/char-length.js';
 export const PRICE_MIN_XAF = 100;
 export const PRICE_MAX_XAF = 500_000;
 export const QUANTITY_MIN = 1;
-export const QUANTITY_MAX = 99;
+/** The opening quantity's ceiling: 999 from story 05-01 (CHECK Listing_quantity_max, migration 20261206120000_stock_movements). */
+export const QUANTITY_MAX = 999;
 export const DESCRIPTION_MAX = 500;
 export const SELLER_REF_MAX = 40;
 

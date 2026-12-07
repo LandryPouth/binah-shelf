@@ -57,7 +57,7 @@ export function payout(priceXaf: number | null): { priceXaf: number; commissionX
   return { priceXaf, commissionXaf: commission, receivedXaf: priceXaf - commission, ratePercent: COMMISSION_RATE_PERCENT };
 }
 
-/** The quantity kept within 1–99 (the − / + buttons). */
+/** The quantity kept within 1–999 (the − / + buttons). */
 export const clampQuantity = (quantity: number) => Math.min(LISTING_RULES.quantityMax, Math.max(LISTING_RULES.quantityMin, Math.round(quantity)));
 
 function checkText(value: string, max: number, required: boolean, errors: { missing?: CopyError; long: CopyError; hidden: CopyError }): CopyError | undefined {

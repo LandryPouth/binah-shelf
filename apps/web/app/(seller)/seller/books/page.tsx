@@ -4,6 +4,7 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { SessionRefresh } from "@/components/auth/session-refresh";
 import { MyBooks } from "@/components/seller/my-books";
+import { StockCorrectionProvider } from "@/components/seller/stock-correction";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { visitorApi } from "@/lib/api";
 import { readFilter } from "@/lib/my-books";
@@ -45,7 +46,10 @@ export default async function MyBooksPage({ searchParams }: { searchParams: Prom
   const { filtre } = await searchParams;
   return (
     <ClientMessages segment="myBooks">
-      <MyBooks items={mine.items} filter={readFilter(filtre)} />
+      {/* « Corriger un stock » (story 05-01): the rows' − / + and the panel share one staged change. */}
+      <StockCorrectionProvider>
+        <MyBooks items={mine.items} filter={readFilter(filtre)} />
+      </StockCorrectionProvider>
     </ClientMessages>
   );
 }

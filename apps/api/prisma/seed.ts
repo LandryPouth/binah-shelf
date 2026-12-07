@@ -485,6 +485,42 @@ async function seedEditions(
   return ids;
 }
 
+/**
+ * The seed copy's stock history (story 05-01): an opening balance the first time it holds stock,
+ * then, when a re-seed changes its quantity, a « Erreur de comptage » correction, so the history
+ * always ends at the quantity (as `inventory` keeps it). Where the history ends is the sum of its
+ * deltas (review P3-6: two movements written in one millisecond have no order by `createdAt`).
+ * No author: the seed is no seller.
+ */
+async function seedStockHistory(
+  prisma: PrismaClient,
+  listing: { id: string; storeId: string; quantity: number },
+  previous: number,
+): Promise<void> {
+  const history = await prisma.stockMovement.aggregate({ where: { listingId: listing.id }, _sum: { delta: true }, _count: { _all: true } });
+  let was = history._count._all > 0 ? (history._sum.delta ?? 0) : 0;
+  if (history._count._all === 0) {
+    // Its first stock: what it held before this run (a copy seeded before epic 05), else what it holds now.
+    const opening = previous > 0 ? previous : listing.quantity;
+    if (opening === 0) return;
+    await prisma.stockMovement.create({
+      data: { listingId: listing.id, storeId: listing.storeId, type: 'OPENING_BALANCE', delta: opening, quantityAfter: opening },
+    });
+    was = opening;
+  }
+  if (listing.quantity !== was)
+    await prisma.stockMovement.create({
+      data: {
+        listingId: listing.id,
+        storeId: listing.storeId,
+        type: 'MANUAL_ADJUSTMENT',
+        reason: 'COUNT_ERROR',
+        delta: listing.quantity - was,
+        quantityAfter: listing.quantity,
+      },
+    });
+}
+
 async function main(): Promise<void> {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) throw new Error('DATABASE_URL is missing');
@@ -539,23 +575,23 @@ async function main(): Promise<void> {
         const existing = await prisma.listing.findFirst({
           where: { bookId: book.id, storeId, condition },
         });
-        if (existing)
-          await prisma.listing.update({
-            where: { id: existing.id },
-            data: { editionId, priceXaf, quantity, photoUrl },
-          });
-        else
-          await prisma.listing.create({
-            data: {
-              bookId: book.id,
-              editionId,
-              storeId,
-              priceXaf,
-              condition,
-              quantity,
-              photoUrl,
-            },
-          });
+        const listing = existing
+          ? await prisma.listing.update({
+              where: { id: existing.id },
+              data: { editionId, priceXaf, quantity, photoUrl },
+            })
+          : await prisma.listing.create({
+              data: {
+                bookId: book.id,
+                editionId,
+                storeId,
+                priceXaf,
+                condition,
+                quantity,
+                photoUrl,
+              },
+            });
+        await seedStockHistory(prisma, listing, existing?.quantity ?? 0);
       }
     }
   } finally {

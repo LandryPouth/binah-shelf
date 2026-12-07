@@ -76,8 +76,8 @@ export function ListingEditor({ listing, shopName, photosAvailable = true }: { l
     book.setIsbnOther(outcome.isbnOther ?? null);
     setFormError(outcome.form ?? null);
     setAttempt((n) => n + 1);
-    // « La page est à jour » : the copy's state and buttons are read again.
-    if (outcome.form === "conflict") router.refresh();
+    // « La page est à jour » : the copy's state and buttons are read again (a copy whose stock was corrected loses « Supprimer », story 05-01).
+    if (outcome.form === "conflict" || outcome.form === "stockHistory") router.refresh();
   }
 
   /** Whether the form holds anything not saved yet: what « Retirer » saves first. */

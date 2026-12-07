@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl";
 import { EditionLabel } from "@/components/catalog/edition-label";
 import { conditionTone } from "@/components/catalog/listing-card";
 import { routes } from "@/lib/navigation";
+import { StockStepper } from "./stock-correction";
 
 /**
  * The columns of `.srow` (board Vendeur-stock): spine or photo, the book, « État », « Prix »,
@@ -23,17 +24,11 @@ const PRICE_COLUMN = "hidden min-[1101px]:block";
 const ATTENTION = new Set<MyListing["state"]>(["SOLD_OUT"]);
 
 /**
- * The « Stock » cell: today the quantity as a plain number (story 04-06). Epic 05 (story 05-01)
- * puts its − / + stepper here; nothing else of the row changes.
+ * The « Stock » cell: the − / + stepper of « Corriger un stock » (story 05-01, `StockStepper`);
+ * nothing else of the row changes.
  */
 export function StockCell({ listing }: { listing: MyListing }) {
-  const t = useTranslations("myBooks");
-  return (
-    <span data-slot="stock-cell" className="justify-self-end font-mono text-[15px] text-ink tabular-nums desktop:justify-self-start">
-      <span aria-hidden="true">{listing.quantity}</span>
-      <span className="sr-only">{t("stockNamed", { count: listing.quantity })}</span>
-    </span>
-  );
+  return <StockStepper listing={listing} />;
 }
 
 /** The board's `.sp`: the copy's main photo, else its spine in its generated cover's colour. */
