@@ -29,12 +29,17 @@ A bookseller who finds a quantity they did not expect sees what happened, when a
 
 ## Acceptance Criteria
 
-- [ ] Given a shop with 25 movements across 3 books, when its owner reads `/v1/seller/stock-movements`, then 20 lines come newest first with a cursor, and the next page holds the 5 others.
-- [ ] Given one book's id, when its owner reads its movements, then only that book's lines come; given another shop's book id, then 404; given a reader or a pending shop's seller, then 403; signed out, 401.
-- [ ] Given a movement whose author then deleted their account, when the history is read, then its author reads « compte supprimé » and no name or email of that account appears in the answer.
-- [ ] Given a −1 « Abîmé » with the note « couverture déchirée », a +4 « Réassort reçu » and a hold of 1 then its release, when « Derniers mouvements » shows, then the lines read « −1 Abîmé : couverture déchirée », « +4 Réassort reçu · <author> », « réservé · Paiement en cours · libéré après 15 min » and « libéré », each with the quantity after, and the hold lines do not change it.
-- [ ] Given « Mes livres » at 1440 px, when the seller saves a correction, then it appears at the top of « Derniers mouvements » without a reload; at 390 px, the « Derniers mouvements » link opens the list in a drawer.
-- [ ] Given a book's row, when its title is tapped, then its full history opens (dialog on desktop, drawer on mobile) and « Afficher plus » loads older lines.
+- [x] Given a shop with 25 movements across 3 books, when its owner reads `/v1/seller/stock-movements`, then 20 lines come newest first with a cursor, and the next page holds the 5 others.
+- [x] Given one book's id, when its owner reads its movements, then only that book's lines come; given another shop's book id, then 404; given a reader or a pending shop's seller, then 403; signed out, 401.
+- [x] Given a movement whose author then deleted their account, when the history is read, then its author reads « compte supprimé » and no name or email of that account appears in the answer.
+- [~] Given a −1 « Abîmé » with the note « couverture déchirée », a +4 « Réassort reçu » and a hold of 1 then its release, when « Derniers mouvements » shows, then the lines read « −1 Abîmé : couverture déchirée », « +4 Réassort reçu · <author> », « réservé · Paiement en cours · libéré après 15 min » and « libéré », each with the quantity after, and the hold lines do not change it.
+- [x] Given « Mes livres » at 1440 px, when the seller saves a correction, then it appears at the top of « Derniers mouvements » without a reload; at 390 px, the « Derniers mouvements » link opens the list in a drawer.
+- [x] Given a book's row, when its title is tapped, then its full history opens (dialog on desktop, drawer on mobile) and « Afficher plus » loads older lines.
+
+## Deferred Criteria
+
+- Criterion 4, hold lines only: « réservé · Paiement en cours · libéré après 15 min » and « libéré » are worded by story 05-02, which lands after this one (coordinator, 07/12/2026: whichever lands second adds the labels it lacks). Here the corrections' lines (« −1 Abîmé : couverture déchirée », « +4 Réassort reçu · <author> ») and their quantity after are proven, and a hold line (delta 0) already shows no number and leaves the quantity after unchanged (`stock-history.test.tsx::reason, note, author and hold lines`). 05-02 adds `stockHistory.types.RESERVATION|RESERVATION_RELEASE|SALE` (`change`, `cause`) to fr.json, no code change.
+- `heldDelta` per line (Requirements): not in `StockHistoryLineDto` here, since the column arrives with story 05-02's migration. 05-02 owns adding `heldDelta` to the line (API DTO, OpenAPI, the web line if it shows it) together with the hold labels above.
 
 ## Edge Cases
 

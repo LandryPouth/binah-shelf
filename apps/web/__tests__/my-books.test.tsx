@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ListingEditor } from "@/components/seller/listing-editor";
 import { MyBooks } from "@/components/seller/my-books";
 import { PriceHint } from "@/components/seller/price-hint";
+import { StockHistoryProvider } from "@/components/seller/stock-history";
 import { actionsOf, bookValuesOf, chipsOf, readFilter, saveListing, valuesOf } from "@/lib/my-books";
 import { renderWithIntl } from "./intl";
 
@@ -57,17 +58,22 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe("« Mes livres » (story 04-06)", () => {
-  it("every status; none names a pending or refused book sheet (story 04-08)", () => {
-    renderWithIntl(<MyBooks items={ALL} filter="tout" />);
+  it("every status; none names a pending or refused book sheet (story 04-08)", async () => {
+    api(() => Response.json({ items: [], next: null }));
+    // As the page renders it: inside its stock history (story 05-03).
+    renderWithIntl(
+      <StockHistoryProvider listings={ALL}>
+        <MyBooks items={ALL} filter="tout" />
+      </StockHistoryProvider>,
+    );
     expect(screen.getByRole("heading", { level: 1, name: "Mes livres" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Ajouter un livre" })).toHaveAttribute("href", "/seller/books/new");
     const rows = within(screen.getByRole("list", { name: "Mes livres" })).getAllByRole("listitem");
     const notes = rows.map((row) => row.querySelector("[data-slot=book-note]")!.firstChild!.textContent);
     expect(notes).toEqual(["Brouillon", "En ligne", "Épuisé", "Retiré"]);
     expect(document.body).not.toHaveTextContent(/vérification|refusée|En attente/);
-    // The row: its title opens its edit view, its condition, price and stock (a plain number).
-    const online = within(rows[1]!);
-    expect(online.getByRole("link", { name: "Modifier « Livre ONLINE »" })).toHaveAttribute("href", `/seller/books/${ALL[1]!.id}`);
+    // The row: its condition, price and stock (a plain number). Its title opens the book's stock
+    // history (story 05-03), whose footer « Modifier ce livre » leads to the edit view.
     expect(rows[1]).toHaveTextContent("Bon état");
     expect(rows[1]).toHaveTextContent(/2\s500\sF/);
     expect(rows[1]!.querySelector("[data-slot=stock-cell]")).toHaveTextContent("1");
@@ -76,6 +82,9 @@ describe("« Mes livres » (story 04-06)", () => {
     expect(screen.queryByRole("button", { name: /exemplaire/ })).not.toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(/Réservé|Corriger un stock|Scanner/);
     expect(document.querySelector("[data-slot=stock-panel]")).toBeEmptyDOMElement();
+    await userEvent.setup().click(within(rows[1]!).getByRole("button", { name: "Historique du stock de « Livre ONLINE »" }));
+    const history = await screen.findByRole("dialog", { name: "Livre ONLINE" });
+    expect(within(history).getByRole("link", { name: "Modifier ce livre" })).toHaveAttribute("href", `/seller/books/${ALL[1]!.id}`);
   });
 
   it("the chips count and filter, from the URL", () => {
