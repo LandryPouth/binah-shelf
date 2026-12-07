@@ -77,3 +77,7 @@ export type PriceRange = components['schemas']['PriceRangeDto'];
 export type StockReason = components['schemas']['StockReason'];
 export type CreateStockMovement = components['schemas']['CreateStockMovementDto'];
 export type StockCorrection = components['schemas']['StockCorrectionDto'];
+/** Story 05-03: the stock history (`GET /v1/seller/stock-movements`, `GET /v1/seller/listings/{id}/stock-movements`). */
+export type StockMovementType = components['schemas']['StockMovementType'];
+export type StockHistoryLine = components['schemas']['StockHistoryLineDto'];
+export type StockHistoryPage = components['schemas']['StockHistoryPageDto'];

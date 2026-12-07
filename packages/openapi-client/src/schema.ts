@@ -791,9 +791,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["StockHistoryController_listing"];
         put?: never;
         post: operations["StockMovementsController_correct"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/stock-movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["StockHistoryController_shop"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2034,6 +2050,45 @@ export interface components {
             /** @example 0 */
             quantity: number;
             movement: components["schemas"]["StockMovementDto"];
+        };
+        StockAuthorDto: {
+            /** @description The account was deleted: no name is given */
+            deleted: boolean;
+            /**
+             * @description The account's name; absent for a deleted account
+             * @example Awa Ndzié
+             */
+            name?: string;
+        };
+        StockHistoryLineDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: uuid */
+            listingId: string;
+            type: components["schemas"]["StockMovementType"];
+            /** @enum {string|null} */
+            reason: "RESTOCK_RECEIVED" | "COUNT_ERROR" | "SOLD_IN_SHOP" | "DAMAGED" | "LOST" | null;
+            /** @example couverture déchirée */
+            note: string | null;
+            /**
+             * @description The change of the on-hand quantity; 0 for a line that moves only what is held
+             * @example -1
+             */
+            delta: number;
+            /**
+             * @description The on-hand quantity after it
+             * @example 0
+             */
+            quantityAfter: number;
+            /** @description null: no account made it (the opening balances backfilled, a hold) */
+            author: components["schemas"]["StockAuthorDto"] | null;
+        };
+        StockHistoryPageDto: {
+            items: components["schemas"]["StockHistoryLineDto"][];
+            /** @description Pass it as `cursor` for the older lines; null when there are none */
+            next: string | null;
         };
         ApplicantDto: {
             /** @example Aïcha Bello */
@@ -4839,6 +4894,67 @@ export interface operations {
             };
         };
     };
+    StockHistoryController_listing: {
+        parameters: {
+            query?: {
+                /** @description The `next` of the previous page: the lines right after its last one */
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One copy's movements, newest first, 20 a page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockHistoryPageDto"];
+                };
+            };
+            /** @description INVALID_CURSOR: `cursor` is not a `next` of this history; VALIDATION_FAILED: an unknown field */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description LISTING_NOT_FOUND: unknown, or another shop's copy (its existence is not said) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
     StockMovementsController_correct: {
         parameters: {
             query?: never;
@@ -4901,6 +5017,56 @@ export interface operations {
             };
             /** @description STOCK_CHANGED « Le stock de ce livre vient de changer. »: the stock no longer holds `expectedQuantity` (a double tap, a stale screen); nothing is written */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    StockHistoryController_shop: {
+        parameters: {
+            query?: {
+                /** @description The `next` of the previous page: the lines right after its last one */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The shop's movements, newest first, 20 a page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockHistoryPageDto"];
+                };
+            };
+            /** @description INVALID_CURSOR: `cursor` is not a `next` of this history; VALIDATION_FAILED: an unknown field */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

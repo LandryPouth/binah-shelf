@@ -3225,6 +3225,146 @@
         "tags": [
           "seller"
         ]
+      },
+      "get": {
+        "operationId": "StockHistoryController_listing",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The `next` of the previous page: the lines right after its last one",
+            "schema": {
+              "maxLength": 120,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One copy's movements, newest first, 20 a page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockHistoryPageDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_CURSOR: `cursor` is not a `next` of this history; VALIDATION_FAILED: an unknown field",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "LISTING_NOT_FOUND: unknown, or another shop's copy (its existence is not said)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/v1/seller/stock-movements": {
+      "get": {
+        "operationId": "StockHistoryController_shop",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The `next` of the previous page: the lines right after its last one",
+            "schema": {
+              "maxLength": 120,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The shop's movements, newest first, 20 a page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockHistoryPageDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_CURSOR: `cursor` is not a `next` of this history; VALIDATION_FAILED: an unknown field",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
       }
     },
     "/v1/admin/ping": {
@@ -6812,6 +6952,114 @@
           "listingId",
           "quantity",
           "movement"
+        ]
+      },
+      "StockAuthorDto": {
+        "type": "object",
+        "properties": {
+          "deleted": {
+            "type": "boolean",
+            "description": "The account was deleted: no name is given"
+          },
+          "name": {
+            "type": "string",
+            "example": "Awa Ndzié",
+            "description": "The account's name; absent for a deleted account"
+          }
+        },
+        "required": [
+          "deleted"
+        ]
+      },
+      "StockHistoryLineDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "listingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StockMovementType"
+              }
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "RESTOCK_RECEIVED",
+              "COUNT_ERROR",
+              "SOLD_IN_SHOP",
+              "DAMAGED",
+              "LOST"
+            ],
+            "nullable": true
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "example": "couverture déchirée"
+          },
+          "delta": {
+            "type": "number",
+            "example": -1,
+            "description": "The change of the on-hand quantity; 0 for a line that moves only what is held"
+          },
+          "quantityAfter": {
+            "type": "number",
+            "example": 0,
+            "description": "The on-hand quantity after it"
+          },
+          "author": {
+            "nullable": true,
+            "description": "null: no account made it (the opening balances backfilled, a hold)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StockAuthorDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "createdAt",
+          "listingId",
+          "type",
+          "reason",
+          "note",
+          "delta",
+          "quantityAfter",
+          "author"
+        ]
+      },
+      "StockHistoryPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StockHistoryLineDto"
+            }
+          },
+          "next": {
+            "type": "string",
+            "nullable": true,
+            "description": "Pass it as `cursor` for the older lines; null when there are none"
+          }
+        },
+        "required": [
+          "items",
+          "next"
         ]
       },
       "ApplicantDto": {
