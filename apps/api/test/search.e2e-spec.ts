@@ -448,6 +448,9 @@ describe('GET /v1/search', () => {
     });
     await prisma.$executeRaw`ANALYZE "Book"`;
     await prisma.$executeRaw`ANALYZE "Listing"`;
+    // The stock summary the triggers filled (story 05-06): statistics, as for the tables above.
+    await prisma.$executeRaw`ANALYZE "BookStockSummary"`;
+    await prisma.$executeRaw`ANALYZE "BookOfferSummary"`;
 
     // Timed at the search service (both its SQL round trips), not through HTTP: Nest and
     // supertest add load-dependent overhead that says nothing about the search itself.
