@@ -10,7 +10,7 @@ const listingIdPipe = new ParseUUIDPipe({
   exceptionFactory: () => new ApiError(HttpStatus.NOT_FOUND, 'LISTING_NOT_FOUND', 'Ce livre est introuvable dans votre boutique.'),
 });
 
-const forbidden = 'FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved';
+const forbidden = 'FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or one never approved (not approved and no copy listed)';
 const badCursor = 'INVALID_CURSOR: `cursor` is not a `next` of this history; VALIDATION_FAILED: an unknown field';
 
 /**

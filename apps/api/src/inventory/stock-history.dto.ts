@@ -31,7 +31,7 @@ export class StockHistoryLineDto {
   @ApiProperty({ nullable: true, type: String, example: 'couverture déchirée' }) note: string | null;
   @ApiProperty({ example: -1, description: 'The change of the on-hand quantity; 0 for a line that moves only what is held' }) delta: number;
   @ApiProperty({ example: 0, description: 'The on-hand quantity after it' }) quantityAfter: number;
-  @ApiProperty({ type: StockAuthorDto, nullable: true, description: 'null: no account made it (the opening balances backfilled, a hold)' })
+  @ApiProperty({ type: StockAuthorDto, nullable: true, description: 'Set only on a seller\'s correction or an opening balance; null otherwise (the backfilled opening balances, a hold, a sale: never a buyer\'s name)' })
   author: StockAuthorDto | null;
 }
 

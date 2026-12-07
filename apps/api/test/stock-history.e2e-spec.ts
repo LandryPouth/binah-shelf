@@ -58,6 +58,9 @@ describe('« Derniers mouvements »: GET /v1/seller/stock-movements and /v1/sell
     ip = nextIp();
   });
 
+  /** Accounts whose email and name no longer carry the prefix (deleted, anonymised): deleted by id. */
+  const extraUserIds: string[] = [];
+
   afterAll(async () => {
     const stores = await prisma.store.findMany({ where: { slug: { startsWith: PREFIX } }, select: { id: true } });
     const storeIds = stores.map((s) => s.id);
@@ -72,7 +75,7 @@ describe('« Derniers mouvements »: GET /v1/seller/stock-movements and /v1/sell
       where: { OR: [{ email: { startsWith: PREFIX, endsWith: '@example.com' } }, { name: { startsWith: PREFIX } }] },
       select: { id: true },
     });
-    const userIds = users.map((u) => u.id);
+    const userIds = [...users.map((u) => u.id), ...extraUserIds];
     await prisma.auditEntry.deleteMany({ where: { actorId: { in: userIds } } });
     await prisma.session.deleteMany({ where: { userId: { in: userIds } } });
     await prisma.user.deleteMany({ where: { id: { in: userIds } } });
@@ -97,7 +100,7 @@ describe('« Derniers mouvements »: GET /v1/seller/stock-movements and /v1/sell
         district: 'Bastos',
         ownerId: who.id,
         status,
-        ...(status === 'APPROVED' && { reviewedAt: new Date(), reviewedById: who.id }),
+        ...(status !== 'PENDING' && status !== 'DRAFT' && { reviewedAt: new Date(), reviewedById: who.id }),
         ...(status === 'PENDING' && { submittedAt: new Date() }),
       },
     });
@@ -230,6 +233,7 @@ describe('« Derniers mouvements »: GET /v1/seller/stock-movements and /v1/sell
     const book = await copy(me.store.id, 3);
     // An author that is not the owner (no staff yet: a fixture), who then deletes their account.
     const gone = await account('parti');
+    extraUserIds.push(gone.id);
     const now = Date.now();
     await insert(me.store.id, [
       { listingId: book, at: new Date(now - 5_000), type: 'OPENING_BALANCE', reason: null, delta: 2, quantityAfter: 2, actorId: null },
@@ -238,11 +242,18 @@ describe('« Derniers mouvements »: GET /v1/seller/stock-movements and /v1/sell
       { listingId: book, at: new Date(now - 3_000), type: 'RESERVATION', reason: null, delta: 0, quantityAfter: 3, actorId: null },
       { listingId: book, at: new Date(now - 2_000), type: 'RESERVATION_RELEASE', reason: null, delta: 0, quantityAfter: 3, actorId: null },
     ]);
+    // A hold or a sale names no one, even with an actor set: only a seller's correction and an opening balance are authored.
+    await insert(me.store.id, [
+      { listingId: book, at: new Date(now - 1_000), type: 'RESERVATION', reason: null, delta: 0, quantityAfter: 3, actorId: me.id },
+      { listingId: book, at: new Date(now - 500), type: 'SALE', reason: null, delta: -1, quantityAfter: 2, actorId: me.id },
+    ]);
     await http().delete('/v1/me').set('Cookie', gone.cookie).send({ confirmation: 'SUPPRIMER', current: PASS }).expect(204);
 
     for (const res of [await shopHistory(me.cookie).expect(200), await bookHistory(me.cookie, book).expect(200)]) {
       const { items } = res.body as Page;
       expect(items.map((line) => [line.type, line.delta, line.quantityAfter, line.author])).toEqual([
+        ['SALE', -1, 2, null],
+        ['RESERVATION', 0, 3, null],
         ['RESERVATION_RELEASE', 0, 3, null],
         ['RESERVATION', 0, 3, null],
         ['RESTOCK', 1, 3, { deleted: true }],
@@ -252,6 +263,31 @@ describe('« Derniers mouvements »: GET /v1/seller/stock-movements and /v1/sell
       expect(text).not.toContain(gone.name);
       expect(text).not.toContain(gone.email);
       expect(text).not.toContain(gone.id);
+      expect(text).not.toContain(me.name);
+    }
+  });
+
+  it('a shop whose approval was withdrawn still reads its history; one never approved (no copy) is refused', async () => {
+    // Approved once (it listed a copy and corrected it), then a change asked: « Mes livres » still lists it.
+    const me = await seller('retrait', 'CHANGES_REQUESTED');
+    const book = await copy(me.store.id, 2);
+    const now = Date.now();
+    await insert(me.store.id, [
+      { listingId: book, at: new Date(now - 2_000), type: 'OPENING_BALANCE', reason: null, delta: 1, quantityAfter: 1, actorId: null },
+      { listingId: book, at: new Date(now - 1_000), actorId: me.id, quantityAfter: 2 },
+    ]);
+    for (const res of [await shopHistory(me.cookie).expect(200), await bookHistory(me.cookie, book).expect(200)]) {
+      const { items } = res.body as Page;
+      expect(items.map((line) => [line.type, line.quantityAfter, line.author])).toEqual([
+        ['RESTOCK', 2, { deleted: false, name: me.name }],
+        ['OPENING_BALANCE', 1, null],
+      ]);
+    }
+    // Asked for changes, refused, or still a draft before ever being approved: nothing listed, 403 on both routes.
+    for (const status of ['CHANGES_REQUESTED', 'REFUSED', 'DRAFT'] as const) {
+      const never = await seller(`jamais-${status.toLowerCase()}`, status);
+      expect((await shopHistory(never.cookie).expect(403)).body.error.code).toBe('SHOP_NOT_APPROVED');
+      expect((await bookHistory(never.cookie, book).expect(403)).body.error.code).toBe('SHOP_NOT_APPROVED');
     }
   });
 });

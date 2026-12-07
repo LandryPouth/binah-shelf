@@ -3280,7 +3280,7 @@
             }
           },
           "403": {
-            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved",
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or one never approved (not approved and no copy listed)",
             "content": {
               "application/json": {
                 "schema": {
@@ -3352,7 +3352,7 @@
             }
           },
           "403": {
-            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved",
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or one never approved (not approved and no copy listed)",
             "content": {
               "application/json": {
                 "schema": {
@@ -7021,7 +7021,7 @@
           },
           "author": {
             "nullable": true,
-            "description": "null: no account made it (the opening balances backfilled, a hold)",
+            "description": "Set only on a seller's correction or an opening balance; null otherwise (the backfilled opening balances, a hold, a sale: never a buyer's name)",
             "type": "object",
             "allOf": [
               {

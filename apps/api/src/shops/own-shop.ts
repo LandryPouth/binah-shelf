@@ -5,6 +5,9 @@ import { Prisma } from '../generated/prisma/client.js';
 /** What another module may know of the caller's own approved shop. */
 export type OwnApprovedShop = { id: string; slug: string; name: string };
 
+/** The caller's own shop, whatever its status: `approved` says whether it is approved now. */
+export type OwnShop = OwnApprovedShop & { approved: boolean };
+
 /** 403 `SHOP_NOT_APPROVED`: no shop, or one not approved (pending, refused, a change asked). */
 export const shopNotApproved = () =>
   new ApiError(HttpStatus.FORBIDDEN, 'SHOP_NOT_APPROVED', 'Votre boutique doit être validée par Binah Shelf pour mettre des livres en vente.');
@@ -30,8 +33,10 @@ export async function ownApprovedShop(db: Pick<Prisma.TransactionClient, '$query
  * approval was taken away (a change asked) still sees what it listed. Every write still goes
  * through `ownApprovedShop`. Not locked: a read gates nothing.
  */
-export async function ownShop(db: Pick<Prisma.TransactionClient, '$queryRaw'>, ownerId: string): Promise<OwnApprovedShop> {
-  const [shop] = await db.$queryRaw<OwnApprovedShop[]>(Prisma.sql`SELECT s."id", s."slug", s."name" FROM "Store" s WHERE s."ownerId" = ${ownerId}::uuid`);
+export async function ownShop(db: Pick<Prisma.TransactionClient, '$queryRaw'>, ownerId: string): Promise<OwnShop> {
+  const [shop] = await db.$queryRaw<OwnShop[]>(
+    Prisma.sql`SELECT s."id", s."slug", s."name", s."status" = 'APPROVED' AS "approved" FROM "Store" s WHERE s."ownerId" = ${ownerId}::uuid`,
+  );
   if (!shop) throw shopNotApproved();
   return shop;
 }

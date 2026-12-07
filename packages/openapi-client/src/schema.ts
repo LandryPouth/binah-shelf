@@ -2082,7 +2082,7 @@ export interface components {
              * @example 0
              */
             quantityAfter: number;
-            /** @description null: no account made it (the opening balances backfilled, a hold) */
+            /** @description Set only on a seller's correction or an opening balance; null otherwise (the backfilled opening balances, a hold, a sale: never a buyer's name) */
             author: components["schemas"]["StockAuthorDto"] | null;
         };
         StockHistoryPageDto: {
@@ -4935,7 +4935,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved */
+            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or one never approved (not approved and no copy listed) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5065,7 +5065,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved */
+            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or one never approved (not approved and no copy listed) */
             403: {
                 headers: {
                     [name: string]: unknown;
