@@ -14,6 +14,7 @@ the proof-derived state comes from `ai-flow status`.
 - 01-03 · L'overlay unique et les composants partagés · done
 - 01-04 · Navigation, pied de page, routes et états · done
 - 01-05 · Conventions de l'API · done
+- 01-06 · Des composants shadcn partout, jamais natifs · in-progress
 
 ### Epic 02 — Comptes (`epics/epic-02-accounts/`)
 
@@ -44,17 +45,17 @@ the proof-derived state comes from `ai-flow status`.
 - 04-04 · Créer la fiche d'un livre absent · done
 - 04-05 · Le guichet : les fiches livres · done
 - 04-06 · Mes livres · done
-- 04-07 · Vendre un livre en un seul formulaire · planned
-- 04-08 · Plus de vérification des fiches livres · planned
-- 04-09 · La fiche livre montre chaque boutique qui l'a · planned
-- 04-10 · Une carte par livre dans la recherche · planned
-- 04-11 · Les changements de vitrine en ligne aussitôt · planned
+- 04-07 · Vendre un livre en un seul formulaire · done
+- 04-08 · Plus de vérification des fiches livres · done
+- 04-09 · La fiche livre montre chaque boutique qui l'a · done
+- 04-10 · Une carte par livre dans la recherche · done
+- 04-11 · Les changements de vitrine en ligne aussitôt · done
 
 ### Epic 05 — Stock (`epics/epic-05-stock/`)
 
-- 05-01 · Corriger un stock, avec un motif · planned
-- 05-02 · Réserver 15 minutes, jamais en négatif · planned
-- 05-03 · L'historique des mouvements · planned
+- 05-01 · Corriger un stock, avec un motif · done
+- 05-02 · Réserver 15 minutes, jamais en négatif · done
+- 05-03 · L'historique des mouvements · done
 - 05-04 · Stock bas et épuisés : seuils, filtres, alertes · planned
 - 05-05 · L'étagère vue de profil et le résumé · planned
 
