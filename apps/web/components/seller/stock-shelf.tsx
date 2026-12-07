@@ -1,0 +1,89 @@
+import type { MyListing, StockSummary } from "@binah/openapi-client";
+import { formatXaf } from "@binah/shared";
+import { Badge } from "@binah/ui/components/badge";
+import { coverStyle } from "@binah/ui/components/book-cover";
+import { ScrollArea } from "@binah/ui/components/scroll-area";
+import { focusRing } from "@binah/ui/lib/focus";
+import { cn } from "@binah/ui/lib/utils";
+import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { eyebrowClass } from "@/components/home/section-head";
+
+/** The id of a copy's row in « Mes livres »: the target of its spine (story 05-05). */
+export const bookRowId = (listingId: string) => `livre-${listingId}`;
+
+/**
+ * The spine's height, as the board draws it (`150 + (i × 31) % 60` px on a 230 px shelf): a share of
+ * the shelf's room above the plank, so the 170 px phone shelf keeps the same rhythm. `index` is the
+ * book's place in the whole list, so a book keeps its height whatever the filter.
+ */
+const spineHeight = (index: number) => `${Math.round(((150 + ((index * 31) % 60)) / 210) * 100)}%`;
+
+/**
+ * The eyebrow of « Mes livres » (board Vendeur-stock): « 412 exemplaires · 186 titres · valeur
+ * 1 984 000 F », the published copies counted by the API (`GET /v1/seller/stock/summary`). Nothing
+ * when the summary did not come: no total is computed here.
+ */
+export function StockTotals({ summary }: { summary: StockSummary | null }) {
+  const t = useTranslations("stockShelf");
+  if (!summary) return null;
+  return (
+    <p data-slot="stock-totals" className={cn(eyebrowClass, "mb-3")}>
+      {t("totals", { copies: summary.copies, titles: summary.titles, value: formatXaf(summary.valueXaf) })}
+    </p>
+  );
+}
+
+/**
+ * « Vos livres vus de profil » (story 05-05, board Vendeur-stock `.shelfview`): one spine per book
+ * of the current filter, in list order, in its generated cover's colour (`coverStyle`), its
+ * quantity on a glass badge — in the accent when « Stock bas », the spine dashed and dimmed when
+ * « Épuisé », both read from the API's `stockState`. A spine links to its row. The shelf scrolls
+ * sideways in its own `ScrollArea`; the page never does.
+ */
+export function StockShelf({ items, shown }: { items: MyListing[]; shown: MyListing[] }) {
+  const t = useTranslations("stockShelf");
+  if (shown.length === 0) return null;
+  const place = new Map(items.map((item, index) => [item.id, index]));
+  return (
+    <ScrollArea orientation="horizontal" className="mb-8 w-full">
+      <ul
+        data-slot="stock-shelf"
+        aria-label={t("label")}
+        className="flex h-[170px] w-max min-w-full items-end gap-1.25 border-b-12 border-ink px-3 pt-8 desktop:h-[230px]"
+      >
+        {shown.map((listing) => {
+          const low = listing.stockState === "LOW";
+          const out = listing.stockState === "SOLD_OUT";
+          return (
+            <li key={listing.id} className="flex h-full items-end">
+              <Link
+                href={`#${bookRowId(listing.id)}`}
+                data-slot="shelf-spine"
+                data-stock-state={listing.stockState}
+                aria-label={t("spine", { title: listing.book.title, count: listing.quantity })}
+                style={{ height: spineHeight(place.get(listing.id) ?? 0) }}
+                className={cn(
+                  "relative flex w-7.5 flex-none justify-center rounded-t-check no-underline ring-[1.5px] ring-ink/50 ring-inset desktop:w-10.5",
+                  out ? "border-[1.5px] border-dashed border-muted bg-transparent opacity-35" : coverStyle(listing.book.title).surface,
+                  focusRing,
+                )}
+              >
+                <Badge
+                  aria-hidden="true"
+                  data-slot="shelf-badge"
+                  className={cn(
+                    "absolute -top-7.5 h-6 min-w-6 rounded-full px-1.5 font-mono text-[11.5px] font-medium",
+                    low ? "bg-accent text-surface" : "glass text-ink",
+                  )}
+                >
+                  {listing.quantity}
+                </Badge>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </ScrollArea>
+  );
+}

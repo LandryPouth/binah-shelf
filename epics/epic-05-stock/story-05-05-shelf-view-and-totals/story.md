@@ -2,7 +2,7 @@
 
 ## Status
 
-planned
+in-progress
 
 **Must land first:** story 05-04 (thresholds, summary route). Mode: `QUICK`: a read-only view over data the earlier stories already serve, no migration, no new permission.
 
@@ -19,11 +19,11 @@ planned
 
 ## Acceptance Criteria
 
-- [ ] Given published copies at 3 × 7 500 F and 1 × 5 500 F, and a draft at 2, when the owner reads the summary, then `copies` is 4, `titles` is 2 and `valueXaf` is 28 000.
-- [ ] Given « Mes livres » at 1440 px, when it loads, then the eyebrow reads « 4 exemplaires · 2 titres · valeur 28 000 F » and no « Scanner » button shows.
-- [ ] Given a book in « Stock bas » and one « Épuisé », when the shelf view shows, then the first spine's badge is blue, the second is dashed and dimmed, and each spine's label reads « {titre}, {n} en stock ».
-- [ ] Given the « Stock bas » chip, when tapped, then the shelf shows only those spines; given a spine, when tapped, then the page scrolls to its row.
-- [ ] Given 40 books at 390 px, when the shelf shows, then it scrolls sideways and the page itself never scrolls horizontally.
+- [x] Given published copies at 3 × 7 500 F and 1 × 5 500 F, and a draft at 2, when the owner reads the summary, then `copies` is 4, `titles` is 2 and `valueXaf` is 28 000.
+- [x] Given « Mes livres » at 1440 px, when it loads, then the eyebrow reads « 4 exemplaires · 2 titres · valeur 28 000 F » and no « Scanner » button shows.
+- [x] Given a book in « Stock bas » and one « Épuisé », when the shelf view shows, then the first spine's badge is blue, the second is dashed and dimmed, and each spine's label reads « {titre}, {n} en stock ».
+- [x] Given the « Stock bas » chip, when tapped, then the shelf shows only those spines; given a spine, when tapped, then the page scrolls to its row.
+- [x] Given 40 books at 390 px, when the shelf shows, then it scrolls sideways and the page itself never scrolls horizontally.
 
 ## Commands
 
@@ -34,4 +34,18 @@ pnpm run lint:deps
 pnpm run test
 ```
 
+## Decisions
+
+- **Totals over published copies only, in the API.** `copies`, `titles` and `valueXaf` join the 05-04 summary in the same one-pass query (`FILTER (WHERE status = 'PUBLISHED')`); the value is summed in `bigint` and returned as a JS number (exact far past 2³¹: 999 copies × 500 000 F × many titles). The page computes no total: without the summary (its request failed) the eyebrow is not shown, the shelf still is.
+- **One shared eyebrow string.** `stockShelf.totals` uses ICU plurals for « exemplaire(s) » / « titre(s) » and receives the value already formatted by `formatXaf` (packages/shared), so « 28 000 F » keeps its narrow no-break spaces.
+- **The shelf follows the filter, heights follow the book.** One spine per row shown (same `keeps` as the table), in list order; the board's height rule `150 + (i × 31) % 60` is applied with `i` = the book's place in the whole list (a book keeps its height when a chip filters), as a share of the room above the plank so the 170 px phone shelf keeps the rhythm.
+- **Tokens for the board's hex.** Low badge `#2563A6`/white → `bg-accent text-surface`; plank `#11151B` → `border-ink`; dashed `#8A93A0` → `border-muted`; spine edge → `ring-ink/50`; the quantity badge is the shadcn `Badge` with the `glass` utility.
+- **Spine → row is a fragment link.** Each row gets `id="livre-<listingId>"` and `scroll-mt-24` (clear of the sticky bar); the spine is a `next/link` to `#livre-<id>`, no client script.
+- **Shadcn only.** The sideways scroll is the `ScrollArea` of packages/ui with `orientation="horizontal"` (no `overflow-auto`), the badge is `Badge`; checked with story 01-06's `findNativeIn` (no finding in the three changed components).
+
 ## Result
+
+- API: `GET /v1/seller/stock/summary` answers `copies`, `titles`, `valueXaf` (apps/api/src/inventory/stock-alerts.{dto,service}.ts); OpenAPI and `@binah/openapi-client` regenerated.
+- Web: `StockTotals` (eyebrow) and `StockShelf` (apps/web/components/seller/stock-shelf.tsx) in « Mes livres »; rows carry their anchor id (book-row.tsx); copy under `stockShelf` in fr.json.
+- Tests: `apps/api/test/stock-alerts.e2e-spec.ts` (criterion 1, the published-only rule, other shops, a value past 2³¹; the 05-04 counts test now also checks the totals); `apps/web/__tests__/stock-shelf.test.tsx` (criteria 2–5: eyebrow text and plurals, no « Scanner », spine labels/colours/badges, « Stock bas » filter, spine href → row id, the horizontal `ScrollArea` with `w-max` list and `flex-none` spines, the 170/230 px heights and 30/42 px widths).
+- Criteria 2 and 5 are proven in jsdom (classes, structure, the ScrollArea viewport's `overflow-x: scroll` / `overflow-y: hidden`); the in-browser check at 1440 / 390 px could not run in this session (starting the dev servers was refused by the agent's permission layer) and is left for the review.

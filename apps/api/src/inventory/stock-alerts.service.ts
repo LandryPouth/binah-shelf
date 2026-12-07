@@ -13,6 +13,9 @@ import { STOCK_STATE_SQL, stockState } from './stock-state.js';
  * the caller's approved shop read `FOR SHARE` (`ownApprovedShop`); the summary reads the shop it
  * owns, as « Mes livres » lists it (`ownShop`).
  */
+/** The eyebrow's totals count what is on the shelf for readers: published copies only (story 05-05). */
+const PUBLISHED = Prisma.sql`l."status" = 'PUBLISHED'`;
+
 @Injectable()
 export class StockAlertsService {
   constructor(private readonly prisma: PrismaService) {}
@@ -30,14 +33,22 @@ export class StockAlertsService {
     });
   }
 
-  /** One pass over the shop's copies, each count with the conditions of `stockState` (`STOCK_STATE_SQL`). */
+  /**
+   * One pass over the shop's copies, each count with the conditions of `stockState`
+   * (`STOCK_STATE_SQL`), and the published copies' totals (story 05-05). The value is summed in
+   * bigint then read back: 999 copies at the highest price stay far inside a JS integer.
+   */
   async summary(user: SessionUser): Promise<StockSummaryDto> {
     const shop = await ownShop(this.prisma, user.id);
     const [row] = await this.prisma.$queryRaw<StockSummaryDto[]>(Prisma.sql`
       SELECT count(*) FILTER (WHERE ${STOCK_STATE_SQL.low})::int AS "low",
              count(*) FILTER (WHERE ${STOCK_STATE_SQL.soldOut})::int AS "soldOut",
-             count(*) FILTER (WHERE ${STOCK_STATE_SQL.reserved})::int AS "reserved"
+             count(*) FILTER (WHERE ${STOCK_STATE_SQL.reserved})::int AS "reserved",
+             coalesce(sum(l."quantity") FILTER (WHERE ${PUBLISHED}), 0)::int AS "copies",
+             count(*) FILTER (WHERE ${PUBLISHED})::int AS "titles",
+             coalesce(sum(l."priceXaf"::bigint * l."quantity") FILTER (WHERE ${PUBLISHED}), 0)::float8 AS "valueXaf"
       FROM "Listing" l WHERE l."storeId" = ${shop.id}::uuid`);
-    return { low: row!.low, soldOut: row!.soldOut, reserved: row!.reserved };
+    const { low, soldOut, reserved, copies, titles, valueXaf } = row!;
+    return { low, soldOut, reserved, copies, titles, valueXaf };
   }
 }

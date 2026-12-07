@@ -1796,5 +1796,10 @@
     "todayLoading": "Chargement du point sur votre stock…",
     "todayFailed": "Le point sur votre stock n'a pas pu être chargé.",
     "todayRetry": "Voir mes livres"
+  },
+  "stockShelf": {
+    "totals": "{copies, plural, one {# exemplaire} other {# exemplaires}} · {titles, plural, one {# titre} other {# titres}} · valeur {value}",
+    "label": "Vos livres vus de profil, avec la quantité",
+    "spine": "{title}, {count} en stock"
   }
 }

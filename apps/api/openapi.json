@@ -7477,12 +7477,33 @@
             "example": 3,
             "minimum": 0,
             "description": "« Réservés »: copies with some held for a checkout, whatever their status"
+          },
+          "copies": {
+            "type": "number",
+            "example": 412,
+            "minimum": 0,
+            "description": "« exemplaires »: copies on hand over the published listings (sum of `quantity`)"
+          },
+          "titles": {
+            "type": "number",
+            "example": 186,
+            "minimum": 0,
+            "description": "« titres »: published listings"
+          },
+          "valueXaf": {
+            "type": "number",
+            "example": 1984000,
+            "minimum": 0,
+            "description": "« valeur »: sum of `priceXaf × quantity` over the published listings, whole XAF"
           }
         },
         "required": [
           "low",
           "soldOut",
-          "reserved"
+          "reserved",
+          "copies",
+          "titles",
+          "valueXaf"
         ]
       },
       "StockThresholdDto": {

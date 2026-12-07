@@ -7,6 +7,7 @@ import { EditionLabel } from "@/components/catalog/edition-label";
 import { conditionTone } from "@/components/catalog/listing-card";
 import { StockStepper } from "./stock-correction";
 import { BookTitle } from "./stock-history";
+import { bookRowId } from "./stock-shelf";
 
 /**
  * The columns of `.srow` (board Vendeur-stock): spine or photo, the book, « État », « Prix »,
@@ -73,7 +74,14 @@ export function BookRow({ listing }: { listing: MyListing }) {
   // « Stock bas » (story 05-04) in place of « En ligne »: the API's state of the row, never recomputed here.
   const note = listing.stockState === "LOW" ? tAlerts("low") : t(`states.${listing.state}`);
   return (
-    <li data-slot="book-row" data-state={listing.state} data-stock-state={listing.stockState} className={cn(ROW_GRID, "border-b border-line px-1 py-4")}>
+    // Its id is the target of its spine on the shelf (story 05-05); the margin keeps it clear of the sticky bar.
+    <li
+      id={bookRowId(listing.id)}
+      data-slot="book-row"
+      data-state={listing.state}
+      data-stock-state={listing.stockState}
+      className={cn(ROW_GRID, "scroll-mt-24 border-b border-line px-1 py-4")}
+    >
       <Spine listing={listing} />
       <span className="min-w-0">
         <BookTitle listing={listing} className="block truncate rounded-sm font-serif text-xl leading-[1.1] text-ink no-underline hover:text-accent-strong" />

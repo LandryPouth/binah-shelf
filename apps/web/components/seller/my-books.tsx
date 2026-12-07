@@ -10,6 +10,7 @@ import { routes } from "@/lib/navigation";
 import { BookRow, BookRowsHead } from "./book-row";
 import { StockCorrectionAside, StockCorrectionOverlay } from "./stock-correction";
 import { LatestMovements, LatestMovementsLink } from "./stock-history";
+import { StockShelf, StockTotals } from "./stock-shelf";
 
 /** A chip of the board (`.chip`, `.chip.on`): a link here, the filter lives in the URL. */
 const chip = cn(
@@ -25,15 +26,18 @@ const chip = cn(
  * `summary`, story 05-04), and the board's `lay2` right column (`data-slot="stock-panel"`):
  * « Corriger un stock » (story 05-01, inside the page's `StockCorrectionProvider`; over the page
  * below the wide layout), then « Derniers mouvements » (05-03: in the panel, or a link above the
- * table where the panel is hidden); the eyebrow's totals and the shelf
- * view above the table (05-05). « Scanner » is Phase 2.
+ * table where the panel is hidden); the eyebrow's totals over the title and the shelf view under
+ * the head (05-05: one spine per copy of the filter, each a link to its row). « Scanner » is Phase 2.
  */
 export function MyBooks({ items, filter, summary = null }: { items: MyListing[]; filter: BookFilter; summary?: StockSummary | null }) {
   const t = useTranslations("myBooks");
   const shown = items.filter((item) => keeps(filter, item));
   const head = (
     <header className="flex flex-wrap items-end justify-between gap-5 pt-2 pb-7 desktop:pt-6">
-      <h1 className={cn("text-ink", sectionTitleClass)}>{t("title")}</h1>
+      <div>
+        <StockTotals summary={summary} />
+        <h1 className={cn("text-ink", sectionTitleClass)}>{t("title")}</h1>
+      </div>
       <Link
         href={routes.sellerBookNew}
         className={cn("inline-flex h-12 items-center rounded-full bg-accent px-6 text-[15px] font-medium text-paper no-underline hover:bg-accent-strong", focusRing)}
@@ -61,6 +65,7 @@ export function MyBooks({ items, filter, summary = null }: { items: MyListing[];
   return (
     <div data-slot="my-books">
       {head}
+      <StockShelf items={items} shown={shown} />
       <div className="grid grid-cols-1 items-start gap-7 pb-16 wide:grid-cols-[minmax(0,1.45fr)_minmax(0,0.95fr)] wide:gap-12">
         <section aria-label={t("tableLabel")} className="min-w-0">
           <nav aria-label={t("filtersLabel")} className="mb-4.5 flex flex-wrap gap-2">
