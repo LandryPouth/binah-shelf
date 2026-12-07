@@ -14,6 +14,7 @@ the proof-derived state comes from `ai-flow status`.
 - 01-03 · L'overlay unique et les composants partagés · done
 - 01-04 · Navigation, pied de page, routes et états · done
 - 01-05 · Conventions de l'API · done
+- 01-06 · Des composants shadcn partout, jamais natifs · in-progress
 
 ### Epic 02 — Comptes (`epics/epic-02-accounts/`)
 

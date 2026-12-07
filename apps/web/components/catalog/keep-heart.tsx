@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@binah/ui/components/button";
 import { HeartIcon } from "@binah/ui/components/nav-icons";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
@@ -34,7 +35,8 @@ export function HeartButton({
   ref?: Ref<HTMLButtonElement>;
 }) {
   return (
-    <button
+    <Button
+      variant="bare"
       ref={ref}
       type="button"
       aria-pressed={pressed}
@@ -49,7 +51,7 @@ export function HeartButton({
       )}
     >
       <HeartIcon filled={filled} size={16} />
-    </button>
+    </Button>
   );
 }
 

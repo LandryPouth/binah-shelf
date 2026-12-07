@@ -3,10 +3,14 @@
 import type { SearchFacetCount, SearchFacets } from "@binah/openapi-client";
 import { type BookConditionKey, SEARCH_FILTERS, type SearchSort, xafDigits } from "@binah/shared";
 import { Button } from "@binah/ui/components/button";
+import { FieldSet, FieldLegend } from "@binah/ui/components/field";
 import { OverlayDrawer } from "@binah/ui/components/overlay";
 import { Popover, PopoverContent, PopoverTrigger } from "@binah/ui/components/popover";
 import { ScrollArea } from "@binah/ui/components/scroll-area";
+import { Input } from "@binah/ui/components/input";
+import { Label } from "@binah/ui/components/label";
 import { Slider } from "@binah/ui/components/slider";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@binah/ui/components/tooltip";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import { useRouter } from "next/navigation";
@@ -179,9 +183,9 @@ export function FilterRailHead({ address, facets }: Props) {
           {active.length ? <sup className="relative ml-0.5 align-baseline font-mono text-[11px] text-accent-strong [bottom:0.7em]">{active.length}</sup> : null}
         </h2>
         {active.length ? (
-          <button type="button" onClick={() => go(clearFilters(address))} className={cn(linkClass, "text-[13px]")}>
+          <Button variant="bare" type="button" onClick={() => go(clearFilters(address))} className={cn(linkClass, "text-[13px]")}>
             {t("clearAll")}
-          </button>
+          </Button>
         ) : null}
       </div>
       <div className="relative min-w-0">
@@ -198,13 +202,14 @@ export function FilterRailHead({ address, facets }: Props) {
           {hidden > 0 ? (
             <Popover open={open} onOpenChange={setOpen}>
               <PopoverTrigger asChild>
-                <button
+                <Button
+                  variant="bare"
                   type="button"
                   aria-label={t("moreActive", { count: hidden })}
                   className={cn("h-[26px] shrink-0 text-[13px] font-semibold text-accent-strong hover:underline hover:underline-offset-4", focusRing)}
                 >
                   {t("more", { count: hidden })}
-                </button>
+                </Button>
               </PopoverTrigger>
               <PopoverContent align="start" sideOffset={8} className="w-[260px] gap-0 bg-transparent p-0 shadow-none ring-0">
                 <div data-slot="active-filters-panel" className="rounded-dialog px-3.5 pt-2.5 pb-3 glass-panel">
@@ -216,7 +221,8 @@ export function FilterRailHead({ address, facets }: Props) {
                     ))}
                   </ul>
                   <div className="mt-1.5 border-t border-line pt-2.5">
-                    <button
+                    <Button
+                      variant="bare"
                       type="button"
                       onClick={() => {
                         setOpen(false);
@@ -225,7 +231,7 @@ export function FilterRailHead({ address, facets }: Props) {
                       className={cn(linkClass, "text-[13px]")}
                     >
                       {t("clearAll")}
-                    </button>
+                    </Button>
                   </div>
                 </div>
               </PopoverContent>
@@ -253,7 +259,8 @@ export function FilterRailHead({ address, facets }: Props) {
 function ActiveFilterWord({ filter, onRemove, wide = false }: { filter: ActiveFilter; onRemove: () => void; wide?: boolean }) {
   const t = useTranslations("search.filters");
   return (
-    <button
+    <Button
+      variant="bare"
       type="button"
       aria-label={t("remove", { label: filter.label })}
       onClick={onRemove}
@@ -265,7 +272,7 @@ function ActiveFilterWord({ filter, onRemove, wide = false }: { filter: ActiveFi
     >
       {filter.label}
       <Cross />
-    </button>
+    </Button>
   );
 }
 
@@ -347,13 +354,14 @@ export function SortMenu({ address }: { address: SearchAddress }) {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button
+        <Button
+          variant="bare"
           type="button"
           className={cn("inline-flex h-8 shrink-0 items-center gap-1.5 pl-2.5 text-[13px] font-medium whitespace-nowrap text-ink-2 hover:text-ink", focusRing)}
         >
           {t("sortLabel", { sort: t(`sorts.${address.sort}`) })}
           <Chevron />
-        </button>
+        </Button>
       </PopoverTrigger>
       {/* The popover's own fill outranks the glass utility, so its box stays bare and the glass is the panel inside. */}
       <PopoverContent align="end" sideOffset={8} className="w-[220px] gap-0 bg-transparent p-0 shadow-none ring-0">
@@ -432,9 +440,9 @@ export function SearchFilterDrawer({ address, total, facets }: Props & { total: 
         slot="search-filter-drawer"
         className="flex max-h-[88svh] flex-col rounded-t-drawer bg-surface pt-3 shadow-dialog"
       >
-        <button type="button" onClick={() => setStaged(clearFilters(staged))} className={cn(linkClass, "absolute top-[38px] right-5 text-[13px]")}>
+        <Button variant="bare" type="button" onClick={() => setStaged(clearFilters(staged))} className={cn(linkClass, "absolute top-[38px] right-5 text-[13px]")}>
           {t("clearAll")}
-        </button>
+        </Button>
         {/* The body takes what the drawer leaves between its head and its footer, and clips there. */}
         <ScrollArea className="flex min-h-0 flex-1 flex-col overflow-hidden" viewportClassName="h-auto min-h-0 flex-1">
           <div className="px-5 pt-1 pb-2">
@@ -523,9 +531,9 @@ function PriceRange({
     apply([Number.isFinite(a) ? a! : range.min, Number.isFinite(b) ? b! : range.max]);
   };
   const field = (index: 0 | 1, label: string) => (
-    <label className="flex h-8 min-w-0 flex-1 items-baseline border-b border-line-strong pt-2 font-mono text-[13px] text-ink focus-within:border-accent">
+    <Label className="flex h-8 min-w-0 flex-1 items-baseline gap-0 border-b border-line-strong pt-2 font-mono text-[13px] leading-normal font-normal text-ink select-auto focus-within:border-accent">
       <span className="sr-only">{label}</span>
-      <input
+      <Input
         inputMode="numeric"
         value={fields[index]}
         onChange={(event) => setFields(index === 0 ? [event.target.value, fields[1]!] : [fields[0]!, event.target.value])}
@@ -533,16 +541,16 @@ function PriceRange({
         onKeyDown={(event) => {
           if (event.key === "Enter") fromFields();
         }}
-        className="min-w-[2ch] bg-transparent tabular-nums outline-none field-sizing-content"
+        className="h-auto w-auto min-w-[2ch] rounded-none border-0 bg-transparent p-0 text-[13px] tabular-nums field-sizing-content focus-visible:ring-0 md:text-[13px] dark:bg-transparent"
       />
       {/* « F » right after the number, as the prototype writes a price. */}
       <span aria-hidden="true" className="ml-1 font-sans text-muted">
         {t("currencyShort")}
       </span>
-    </label>
+    </Label>
   );
   return (
-    <fieldset className={size === "drawer" ? "pb-[22px]" : "pb-[26px]"}>
+    <FieldSet className={cn("block", size === "drawer" ? "pb-[22px]" : "pb-[26px]")}>
       <FamilyHead label={t("price")} size={size} onClear={onClear && (address.priceMin !== null || address.priceMax !== null) ? onClear : undefined} />
       <Slider
         className="clear-both mt-0 ml-6 w-[calc(100%-24px)] pt-4"
@@ -564,7 +572,7 @@ function PriceRange({
         </span>
         {field(1, t("priceMax"))}
       </div>
-    </fieldset>
+    </FieldSet>
   );
 }
 
@@ -630,60 +638,83 @@ function Choices({
     items[next]?.focus();
   };
   return (
-    <fieldset className={hideLegend ? undefined : drawer ? "pb-[22px]" : "pb-[26px]"}>
+    <FieldSet className={cn("block", hideLegend ? undefined : drawer ? "pb-[22px]" : "pb-[26px]")}>
       {hideLegend ? (
-        <legend id={legendId} className="sr-only">
+        <FieldLegend id={legendId} className="sr-only">
           {label}
-        </legend>
+        </FieldLegend>
       ) : (
         <FamilyHead id={legendId} label={label} size={size} onClear={selected.length ? onClear : undefined} />
       )}
-      <div className="clear-both flex flex-col" {...(radios ? { role: "radiogroup", "aria-labelledby": legendId, onKeyDown: moveFocus } : {})}>
-        {shown.map(({ value, label: name, count, hint }) => {
-          const on = selected.includes(value);
-          const disabled = count === 0 && !on;
-          return (
-            <button
-              key={value}
-              type="button"
-              role={multiple ? "checkbox" : "radio"}
-              aria-checked={on}
-              disabled={disabled}
-              data-value={value}
-              tabIndex={radios ? (value === stop ? 0 : -1) : undefined}
-              onFocus={radios ? () => setFocused(value) : undefined}
-              // In the column the hint is a title; the drawer has room to say it.
-              title={hint && !drawer ? `${typeof name === "string" ? name : ""} ${hint}` : undefined}
-              onClick={() => toggle(value)}
-              className={cn(
-                "group grid w-full grid-cols-[14px_minmax(0,1fr)_auto] items-center gap-x-2.5 text-left",
-                drawer ? "h-[46px] text-[15px]" : "h-9 text-[13.5px]",
-                on ? "font-medium text-accent-strong" : "text-ink-2 hover:text-ink disabled:cursor-default disabled:text-line-strong",
-                focusRing,
-              )}
-            >
-              <span
-                aria-hidden="true"
-                className={cn("grid place-items-center", on ? "text-accent-strong opacity-100" : "text-ink opacity-0 group-enabled:group-hover:opacity-35")}
+      {/* The hints wait a beat before showing (review P3-9): a pointer crossing the list stays quiet. */}
+      <TooltipProvider delayDuration={700}>
+        <div className="clear-both flex flex-col" {...(radios ? { role: "radiogroup", "aria-labelledby": legendId, onKeyDown: moveFocus } : {})}>
+          {shown.map(({ value, label: name, count, hint }, index) => {
+            const on = selected.includes(value);
+            // In the column the hint is the row's accessible description, kept in the DOM (sr-only),
+            // the tooltip only shows it (review P2-2: a tooltip is no description while closed).
+            const hintId = hint && !drawer ? `${legendId}-hint-${index}` : undefined;
+            const disabled = count === 0 && !on;
+            const row = (
+              <Button
+                variant="bare"
+                key={value}
+                type="button"
+                role={multiple ? "checkbox" : "radio"}
+                aria-checked={on}
+                disabled={disabled}
+                data-value={value}
+                aria-describedby={hintId}
+                tabIndex={radios ? (value === stop ? 0 : -1) : undefined}
+                onFocus={radios ? () => setFocused(value) : undefined}
+                onClick={() => toggle(value)}
+                className={cn(
+                  "group grid w-full grid-cols-[14px_minmax(0,1fr)_auto] items-center gap-x-2.5 text-left",
+                  drawer ? "h-[46px] text-[15px]" : "h-9 text-[13.5px]",
+                  on ? "font-medium text-accent-strong" : "text-ink-2 hover:text-ink disabled:cursor-default disabled:text-line-strong",
+                  focusRing,
+                )}
               >
-                <Check />
-              </span>
-              <span className="truncate">
-                {name}
-                {hint && drawer ? <span className="ml-1 text-xs font-normal text-muted">{hint}</span> : null}
-              </span>
-              {count ? <span className={cn("font-mono text-xs tabular-nums", on ? "text-accent-strong" : "text-muted")}>{count}</span> : <span />}
-            </button>
-          );
-        })}
-      </div>
+                <span
+                  aria-hidden="true"
+                  className={cn("grid place-items-center", on ? "text-accent-strong opacity-100" : "text-ink opacity-0 group-enabled:group-hover:opacity-35")}
+                >
+                  <Check />
+                </span>
+                <span className="truncate">
+                  {name}
+                  {hint && drawer ? <span className="ml-1 text-xs font-normal text-muted">{hint}</span> : null}
+                </span>
+                {count ? <span className={cn("font-mono text-xs tabular-nums", on ? "text-accent-strong" : "text-muted")}>{count}</span> : <span />}
+              </Button>
+            );
+            // In the column the hint is a tooltip (it was the row's title); the drawer has room to say it.
+            // The trigger is a wrapper: a disabled row (a 0) gets no pointer event, and still shows its hint.
+            return hint && !drawer ? (
+              <Tooltip key={value}>
+                <TooltipTrigger asChild>
+                  <span data-slot="filter-hint" className="block">
+                    {row}
+                    <span id={hintId} className="sr-only">
+                      {hint}
+                    </span>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent side="right">{`${typeof name === "string" ? name : ""} ${hint}`}</TooltipContent>
+              </Tooltip>
+            ) : (
+              row
+            );
+          })}
+        </div>
+      </TooltipProvider>
       {long ? (
-        <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)} className={cn(linkClass, "mt-0.5 ml-6 text-[12.5px]")}>
+        <Button variant="bare" type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)} className={cn(linkClass, "mt-0.5 ml-6 text-[12.5px]")}>
           {expanded ? t("showLess") : t("showMore", { count: options.length - SHORT_LIST })}
-        </button>
+        </Button>
       ) : null}
       {note ? <p className="mt-2 ml-6 text-xs text-muted">{note}</p> : null}
-    </fieldset>
+    </FieldSet>
   );
 }
 
@@ -695,11 +726,11 @@ function FamilyHead({ id, label, onClear, size }: { id?: string; label: string; 
   const t = useTranslations("search.filters");
   return (
     <>
-      <legend id={id} className={cn("float-left mb-1 font-serif leading-[1.1] text-ink", size === "drawer" ? "text-[23px]" : "text-[21px]")}>{label}</legend>
+      <FieldLegend id={id} className={cn("float-left mb-1 font-serif leading-[1.1] font-normal text-ink", size === "drawer" ? "text-[23px] data-[variant=legend]:text-[23px]" : "text-[21px] data-[variant=legend]:text-[21px]")}>{label}</FieldLegend>
       {onClear ? (
-        <button type="button" aria-label={t("clearFamily", { family: label })} onClick={onClear} className={cn(linkClass, "float-right mt-1 text-xs")}>
+        <Button variant="bare" type="button" aria-label={t("clearFamily", { family: label })} onClick={onClear} className={cn(linkClass, "float-right mt-1 text-xs")}>
           {t("clear")}
-        </button>
+        </Button>
       ) : null}
     </>
   );

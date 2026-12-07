@@ -133,6 +133,33 @@ describe("the WhatsApp code step (boards Code-whatsapp*)", () => {
     expect(calls.filter((c) => c.path.endsWith("/check")).map((c) => c.body)).toEqual([{ code: "471903" }, { code: "512345" }]);
   });
 
+  it("after a refused code, a pasted new code replaces it whole and is checked (review P2-3)", async () => {
+    replies["/api/v1/phone-verifications"] = [sent()];
+    replies["/api/v1/phone-verifications/check"] = [refused(422, "CODE_INVALID", { attemptsLeft: 2 }), refused(422, "CODE_INVALID", { attemptsLeft: 1 })];
+    renderStep();
+    await askCode();
+    fireEvent.change(await screen.findByLabelText("Code à 6 chiffres"), { target: { value: "471903" } });
+    expect(await screen.findByRole("alert")).toHaveTextContent("Ce code ne correspond pas. Encore 2 essais.");
+    // The caret sits after the sixth digit; a real paste (clipboard data) of « 512 345 ».
+    const field = codeField() as HTMLInputElement;
+    field.setSelectionRange(6, 6);
+    fireEvent.paste(field, { clipboardData: { getData: () => "512 345" } });
+    expect(await screen.findByText("Ce code ne correspond pas. Encore 1 essai.")).toBeInTheDocument();
+    expect(calls.filter((c) => c.path.endsWith("/check")).map((c) => c.body)).toEqual([{ code: "471903" }, { code: "512345" }]);
+  });
+
+  it("a full code pasted over a half-typed one replaces it (review P2-3)", async () => {
+    replies["/api/v1/phone-verifications"] = [sent()];
+    replies["/api/v1/phone-verifications/check"] = [refused(422, "CODE_INVALID", { attemptsLeft: 2 })];
+    renderStep();
+    await askCode();
+    fireEvent.change(await screen.findByLabelText("Code à 6 chiffres"), { target: { value: "47" } });
+    const field = codeField() as HTMLInputElement;
+    field.setSelectionRange(2, 2);
+    fireEvent.paste(field, { clipboardData: { getData: () => "512345" } });
+    await waitFor(() => expect(calls.filter((c) => c.path.endsWith("/check")).map((c) => c.body)).toEqual([{ code: "512345" }]));
+  });
+
   it("Entrée checks six digits again when the last check did not answer", async () => {
     replies["/api/v1/phone-verifications"] = [sent()];
     replies["/api/v1/phone-verifications/check"] = [{ status: 500 }, { status: 200, body: { phoneMasked: MASKED, verifiedAt: new Date().toISOString() } }];

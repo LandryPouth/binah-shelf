@@ -260,9 +260,9 @@ export function PhoneCodeStep({
           })}
         </p>
         <div>
-          <button type="button" className={chip} onClick={changeNumber}>
+          <Button variant="bare" type="button" className={chip} onClick={changeNumber}>
             {t("changeNumber")}
-          </button>
+          </Button>
         </div>
       </section>
     );
@@ -434,9 +434,9 @@ export function PhoneCodeStep({
         {t.rich("code.sentTo", {
           number: () => <b className="font-mono font-medium whitespace-nowrap">{view.phoneMasked}</b>,
         })}{" "}
-        <button type="button" className="text-accent underline-offset-4 hover:underline" onClick={changeNumber}>
+        <Button variant="bare" type="button" className="text-accent underline-offset-4 hover:underline" onClick={changeNumber}>
           {t("code.wrongNumber")}
-        </button>
+        </Button>
       </p>
       <div className="mt-1 flex items-start gap-3 rounded-tile bg-ok-soft px-4 py-3.5 text-[14px] text-ink-2">
         <span className="mt-0.5 text-ok">
@@ -483,13 +483,13 @@ export function PhoneCodeStep({
       )}
       <p className="mt-3 text-[14px] text-muted">{t("code.notReceived")}</p>
       <div className="flex flex-wrap gap-2.5">
-        <button type="button" className={chip} disabled={busy || resendIn > 0} aria-disabled={resendIn > 0 || undefined} onClick={send}>
+        <Button variant="bare" type="button" className={chip} disabled={busy || resendIn > 0} aria-disabled={resendIn > 0 || undefined} onClick={send}>
           {t("code.resend")}
           {resendIn > 0 && <span className="font-mono"> · {clock(resendIn)}</span>}
-        </button>
-        <button type="button" className={chip} onClick={changeNumber}>
+        </Button>
+        <Button variant="bare" type="button" className={chip} onClick={changeNumber}>
           {t("changeNumber")}
-        </button>
+        </Button>
       </div>
       {limitNote && (
         <p aria-live="polite" className="text-[13.5px] text-muted">

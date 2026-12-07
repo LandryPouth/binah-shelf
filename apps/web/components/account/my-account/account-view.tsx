@@ -245,9 +245,9 @@ function DesktopSections({
       <div>
         <Group id="profile" title={t("profile.title")}>
           <Row title={t("profile.name")} detail={profile.name} action={(describedBy) => (
-            <button type="button" className={ghostLink} aria-describedby={describedBy} onClick={open("name")}>
+            <Button variant="bare" type="button" className={ghostLink} aria-describedby={describedBy} onClick={open("name")}>
               {t("profile.edit")}
-            </button>
+            </Button>
           )} />
           <EmailRow profile={profile} />
           {profile.providers.length ? (
@@ -266,9 +266,9 @@ function DesktopSections({
             <DeviceList devices={devices} className="mt-1" />
           </div>
           <Row title={t("delete.label")} detail={t("delete.hint")} action={(describedBy) => (
-            <button type="button" className={cn(ghostLink, "text-accent-strong")} aria-describedby={describedBy} onClick={open("delete")}>
+            <Button variant="bare" type="button" className={cn(ghostLink, "text-accent-strong")} aria-describedby={describedBy} onClick={open("delete")}>
               {t("delete.action")}
-            </button>
+            </Button>
           )} />
           <div className="mt-6.5 flex flex-wrap gap-3">
             <Button type="button" variant="outline" className="h-11.5 px-5.5" onClick={open("signOut")}>
@@ -316,13 +316,14 @@ function MobileSections({
           <TapRow value={t("security.title")} hint={t("security.hint")} onClick={open("security")} />
         </div>
       </MobileGroup>
-      <button
+      <Button
+        variant="bare"
         type="button"
         onClick={open("signOut")}
         className="mt-7 block h-13 w-full cursor-pointer rounded-button bg-surface text-[15px] font-medium text-danger ring-1 ring-line ring-inset focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
       >
         {t("signOut.button")}
-      </button>
+      </Button>
       <SellLink label={sellLabel} className="mt-3 h-13 w-full" />
     </div>
   );
@@ -442,9 +443,9 @@ function EmailRow({ profile, compact }: { profile: AccountProfile; compact?: boo
           {!profile.emailVerified && state !== "sent" ? (
             <>
               {" · "}
-              <button type="button" className={ghostLink} aria-disabled={state === "pending" || undefined} onClick={resend}>
+              <Button variant="bare" type="button" className={ghostLink} aria-disabled={state === "pending" || undefined} onClick={resend}>
                 {t("resend")}
-              </button>
+              </Button>
             </>
           ) : null}
         </>
@@ -477,9 +478,9 @@ function PasswordRow({
       title={t("label")}
       detail={profile.hasPassword ? t("set") : t("none", { providers: anyProvider })}
       action={(describedBy) => (
-        <button type="button" className={ghostLink} aria-describedby={describedBy} onClick={onOpen}>
+        <Button variant="bare" type="button" className={ghostLink} aria-describedby={describedBy} onClick={onOpen}>
           {profile.hasPassword ? t("change") : t("choose")}
-        </button>
+        </Button>
       )}
     />
   );
@@ -537,7 +538,8 @@ function DeviceList({ devices, className }: { devices: AccountDevice[] | null; c
               {device.current ? (
                 <Status ok>{t("devices.thisDevice")}</Status>
               ) : knowsThisOne ? (
-                <button
+                <Button
+                  variant="bare"
                   type="button"
                   className={ghostLink}
                   aria-label={t("devices.signOutLabel", { device: name })}
@@ -545,7 +547,7 @@ function DeviceList({ devices, className }: { devices: AccountDevice[] | null; c
                   onClick={() => run(device.id, () => signOutDevice(device.id), t("devices.signedOut"))}
                 >
                   {t("devices.signOut")}
-                </button>
+                </Button>
               ) : null}
             </li>
           );
@@ -554,14 +556,15 @@ function DeviceList({ devices, className }: { devices: AccountDevice[] | null; c
       {!knowsThisOne ? (
         <p className="mt-1 text-[13px] text-muted">{t("devices.noCurrent")}</p>
       ) : others.length > 1 ? (
-        <button
+        <Button
+          variant="bare"
           type="button"
           className={cn(ghostLink, "mt-2")}
           aria-disabled={pending !== null || undefined}
           onClick={() => run("others", signOutOthers, t("devices.othersSignedOut"))}
         >
           {t("devices.signOutOthers")}
-        </button>
+        </Button>
       ) : others.length === 0 ? (
         <p className="mt-1 text-[13px] text-muted">{t("devices.onlyThis")}</p>
       ) : null}

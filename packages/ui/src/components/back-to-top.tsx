@@ -3,6 +3,7 @@
 import { useHtmlFlag } from "../hooks/use-bars.ts";
 import { focusRing } from "../lib/focus.ts";
 import { cn } from "../lib/utils.ts";
+import { Button } from "./button.tsx";
 
 // The rule of « far down » lives with the one scroll state (`useBars`); re-exported for its users.
 export { HIDE_BELOW, nextAway, SHOW_FROM } from "../hooks/use-bars.ts";
@@ -57,7 +58,8 @@ export function BackToTop({ label }: { label: string }) {
         "max-desktop:[body:has([data-slot=search-dock])_&]:hidden",
       )}
     >
-      <button
+      <Button
+        variant="bare"
         type="button"
         onClick={scrollBackToTop}
         inert={!away || undefined}
@@ -83,7 +85,7 @@ export function BackToTop({ label }: { label: string }) {
           <path d="M12 19V5M6 11l6-6 6 6" />
         </svg>
         {label}
-      </button>
+      </Button>
     </div>
   );
 }

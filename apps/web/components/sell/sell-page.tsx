@@ -1,5 +1,6 @@
 import { COMMISSION_RATE_PERCENT, commissionXaf, formatXaf } from "@binah/shared";
 import { buttonVariants } from "@binah/ui/components/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@binah/ui/components/table";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import Link from "next/link";
@@ -16,6 +17,9 @@ const WALL_HEIGHTS = ["h-[62%]", "h-[84%]", "h-[71%]", "h-[95%]", "h-[58%]", "h-
 
 const STEPS = ["publish", "accept", "hand", "cash"] as const;
 const ROWS = ["payment", "stock", "delivery", "disputes", "clients"] as const;
+// The split table's cells: the board's padding, wrapping text (shadcn's Table sets its own).
+const headClass = "h-auto p-0 py-4 pr-3 font-medium whitespace-normal text-muted";
+const cellClass = "h-auto p-0 py-4 pr-3 align-top whitespace-normal";
 
 /** The board's one big action (`.btn-accent.btn-lg`). */
 const openClass = buttonVariants({ className: "h-14 rounded-full px-7 text-base no-underline" });
@@ -107,32 +111,33 @@ export function SellPage() {
           <br />
           {t("split.titleEnd")}
         </h2>
-        <table className="mt-9 w-full border-collapse text-[15px]">
-          <thead>
-            <tr className="border-b-2 border-ink text-left font-mono text-xs font-medium tracking-[0.04em] text-muted uppercase">
-              <th scope="col" className="py-4 pr-3 font-medium">
+        {/* shadcn's Table, kept to the board: no row hover, every row ruled, cells top-aligned and wrapping. */}
+        <Table className="mt-9 border-collapse text-[15px]">
+          <TableHeader className="[&_tr]:border-b-2">
+            <TableRow className="border-ink text-left font-mono text-xs font-medium tracking-[0.04em] text-muted uppercase hover:bg-transparent">
+              <TableHead scope="col" className={headClass}>
                 {t("split.subject")}
-              </th>
-              <th scope="col" className="py-4 pr-3 font-medium">
+              </TableHead>
+              <TableHead scope="col" className={headClass}>
                 {t("split.us")}
-              </th>
-              <th scope="col" className="hidden py-4 pr-3 font-medium desktop:table-cell">
+              </TableHead>
+              <TableHead scope="col" className={cn("hidden desktop:table-cell", headClass)}>
                 {t("split.you")}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody className="[&_tr:last-child]:border-b">
             {ROWS.map((row) => (
-              <tr key={row} className="border-b border-line align-top">
-                <th scope="row" className="py-4 pr-3 text-left font-semibold text-ink">
+              <TableRow key={row} className="border-line align-top hover:bg-transparent">
+                <TableHead scope="row" className={cn(cellClass, "font-semibold text-ink")}>
                   {t(`split.rows.${row}.subject`)}
-                </th>
-                <td className="py-4 pr-3 text-ink-2">{t(`split.rows.${row}.us`)}</td>
-                <td className="hidden py-4 pr-3 text-ink-2 desktop:table-cell">{t(`split.rows.${row}.you`)}</td>
-              </tr>
+                </TableHead>
+                <TableCell className={cn(cellClass, "text-ink-2")}>{t(`split.rows.${row}.us`)}</TableCell>
+                <TableCell className={cn("hidden desktop:table-cell", cellClass, "text-ink-2")}>{t(`split.rows.${row}.you`)}</TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </section>
 
       <section
