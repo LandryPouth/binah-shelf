@@ -23,7 +23,7 @@ in-progress
 
 ## Validation
 
-- [ ] Commands of `plan.md` green, via `heavy`
+- [x] Commands of `plan.md` green, via `heavy`
 - [x] p95: two consecutive green `CI=true` runs of `search.e2e-spec.ts` with both `heavy` slots free; after numbers, `EXPLAIN`s and the A/B (60 interleaved runs, same answers) recorded in Result
 - [ ] The PR's CI green, the p95 step included (criterion 1 is proven there)
 - [x] No `cdt` check needed: no screen changes (state it in Result)
@@ -53,6 +53,7 @@ Settled by the implementation (07/12/2026):
 - A/B in one process (60 interleaved runs, per-copy path vs summary, median / p95 ms, same answers compared each run: true for all): `rayonAlone` 69.3/82.2 → 54.3/60.2, `rayonNewest` 68.8/77.7 → 54.6/66.7, `cityPriceDesc` 71.1/79.3 → 64.9/72.2, `usedInCity` 73.0/79.9 → 64.9/73.2.
 - p95 test, `CI=true`, `search.e2e-spec.ts` 44/44 twice in a row (first run both heavy slots free, load 2.5; second with the other slot busy, load 2.9): no words `rayonAlone` 64 / 69, `rayonNewest` 67 / 66, `cityPriceDesc` 76 / 76, `usedInCity` 81 / 85; with words 15–40, suggest 14–32, seller editions 14–55 (budget 100). On a fresh database (CI's first file, no statistics: `binah_e0506_fresh2_test`), `CI=true`: 44/44, no `SEARCH_TOO_SLOW`.
 - Criterion 1 is left unticked: the p95 test runs only with `CI=true`, so `ai-flow verify` skips it; the PR's CI run is the proof (plan, Measurement 3). The local runs above are a hint.
+- Verify (`timeout 2400 heavy ai-flow verify --story …`, HEAD 6d9faa3): passed, 4 commands (typecheck, test 338 s, lint, lint:deps); `Coverage: evidence`; scan: no finding. `harness check` and `harness evidence` run after it.
 - No `cdt` check: no screen changes.
 
 ### Rollback Notes

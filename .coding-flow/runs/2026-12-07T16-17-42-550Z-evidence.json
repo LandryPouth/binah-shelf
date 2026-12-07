@@ -1,0 +1,74 @@
+{
+  "generatedAt": "2026-12-07T16:17:39.887Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-05-06-search-stock-summary",
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "provenance": {
+    "capturedAt": "2026-12-07T16:17:39.887Z",
+    "git": {
+      "commit": "6d9faa32017486daf3c9556f07669774d23f09d0",
+      "shortCommit": "6d9faa3",
+      "branch": "story-05-06-search-stock-summary",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "4cbf0fe2b9e6e2c0c9b6d625c738365467834235"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-05-stock/story-05-06-search-stock-summary",
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "9832ab226e45bfa2d79b306fea0919b93c0e9dc6",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "migration",
+      "database"
+    ],
+    "matchedPaths": [
+      "apps/api/prisma/migrations/20261207130000_book_stock_summary/migration.sql",
+      "apps/api/prisma/rollbacks/20261207130000_book_stock_summary.down.sql",
+      "apps/api/prisma/schema.prisma",
+      "apps/api/test/migrations/book-stock-summary.e2e-spec.ts"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/prisma/migrations/20261207130000_book_stock_summary/migration.sql, apps/api/prisma/rollbacks/20261207130000_book_stock_summary.down.sql, apps/api/prisma/schema.prisma, …."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [
+    "epics/epic-05-stock/story-05-06-search-stock-summary/spec.md",
+    "epics/epic-05-stock/story-05-06-search-stock-summary/tasks.md"
+  ],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      }
+    ]
+  },
+  "rollbackNotes": "- Revert the story's commits (the search goes back to grouping every copy, the p95 test to two budgets, `reserve` to one statement per line), then, on a database that ran the migration: `psql \"$DATABASE_URL\" -v ON_ERROR_STOP=1 -1 -f apps/api/prisma/rollbacks/20261207130000_book_stock_summary.down.sql` (drops the four triggers, the three functions and both tables, deletes the migration's `_prisma_migrations` row). Lossless: the summary is derived from \"Listing\" and \"Store\", which are untouched. Order matters: the code revert first, so no search reads the tables once they are gone.\n- Re-applying later: `prisma migrate deploy` runs the migration again and backfills it from the copies as they are (tested in `test/migrations/book-stock-summary.e2e-spec.ts`).\n- Files: `apps/api/prisma/schema.prisma` (two models, back-relations on `Book` and `Store`), the migration and rollback above, `apps/api/src/catalog/{book-stock-summary.ts,search.service.ts,in-stock-copies.ts,summary-writes.spec.ts}`, `apps/api/src/inventory/stock-holds.service.ts`, the tests listed in Result.",
+  "remainingRisks": []
+}

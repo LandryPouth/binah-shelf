@@ -18,12 +18,12 @@ A reader who browses without typing (« Romans », a city sorted by price, « Oc
 ## Acceptance Criteria
 
 - [ ] Given 20 000 books in CI, when the 06-02 p95 test runs, then every no-word search it measures (a rayon alone, a rayon by newest, a city by price down, and the new « occasion in a city » case) has its p95 under 100 ms, and the searches with words and the live search stay under 100 ms.
-- [ ] Given a correction, a hold that takes a book's last available copy, its release or expiry, or a sale, when stock changes, then the book's summary equals its recomputation from `Listing` inside that same transaction (read before commit), and a rolled-back write leaves it as it was.
-- [ ] The 150 ms budget is removed from the test: one budget of 100 ms (`NO_WORDS_BUDGET_MS` gone).
-- [ ] Given a copy created, published, withdrawn, deleted, repriced, re-conditioned or moved to another book, or its shop approved, refused, sent back or moved to another city, when the write commits, then the summaries of every book concerned equal their recomputation.
-- [ ] Given the same catalogue, when a no-word search filtered by any of rayon, language, city and condition runs in each of the four sorts, by page number and by cursor, then the summary path answers exactly what the per-copy path answers (items, total, shops, next, facets).
-- [ ] Given a database with copies in every state, when the migration runs, then the summary equals the recomputation; when the rollback file runs, then the summary and what keeps it are gone and the migration applies again.
-- [ ] Given 20 parallel holds on a last copy, then one wins and the summary is right after; given two carts holding the last copies of different listings of the same two books in opposite order, in parallel, then no hold fails with a 500 or a deadlock and both books' summaries are right.
+- [x] Given a correction, a hold that takes a book's last available copy, its release or expiry, or a sale, when stock changes, then the book's summary equals its recomputation from `Listing` inside that same transaction (read before commit), and a rolled-back write leaves it as it was.
+- [x] The 150 ms budget is removed from the test: one budget of 100 ms (`NO_WORDS_BUDGET_MS` gone).
+- [x] Given a copy created, published, withdrawn, deleted, repriced, re-conditioned or moved to another book, or its shop approved, refused, sent back or moved to another city, when the write commits, then the summaries of every book concerned equal their recomputation.
+- [x] Given the same catalogue, when a no-word search filtered by any of rayon, language, city and condition runs in each of the four sorts, by page number and by cursor, then the summary path answers exactly what the per-copy path answers (items, total, shops, next, facets).
+- [x] Given a database with copies in every state, when the migration runs, then the summary equals the recomputation; when the rollback file runs, then the summary and what keeps it are gone and the migration applies again.
+- [x] Given 20 parallel holds on a last copy, then one wins and the summary is right after; given two carts holding the last copies of different listings of the same two books in opposite order, in parallel, then no hold fails with a 500 or a deadlock and both books' summaries are right.
 
 ## Edge Cases
 
