@@ -1,4 +1,4 @@
-import type { BookCondition, MyListing } from "@binah/openapi-client";
+import type { BookCondition, MyListing, StockSummary } from "@binah/openapi-client";
 import { tidyListingText } from "@binah/shared";
 import { type BookErrors, type BookValues, bookBody, bookOf, checkBook } from "./book-fields";
 import { type BookRefusal, type CopyErrors, type CopyValues, checkCopy, readPrice, readRefusal } from "./seller-listings";
@@ -12,21 +12,33 @@ import { fetchWithSession } from "./session-client";
  */
 
 /**
- * The chips, in the board's order: « Tout », « Occasion », « Brouillons », then this story's own,
- * shown only when they hold a copy. Epic 05 (story 05-04) puts « Stock bas », « Épuisés »,
- * « Réservés » after « Tout ». The key is the URL's `?filtre=`.
+ * The chips, in the board's order: « Tout », « Stock bas », « Épuisés », « Réservés » (story 05-04),
+ * « Occasion », « Brouillons », then « Retirés », shown only when it holds a copy. The key is the
+ * URL's `?filtre=`.
  */
-export const BOOK_FILTERS = ["tout", "occasion", "brouillons", "retires"] as const;
+export const BOOK_FILTERS = ["tout", "stock-bas", "epuises", "reserves", "occasion", "brouillons", "retires"] as const;
 export type BookFilter = (typeof BOOK_FILTERS)[number];
 /** Chips shown only when their count is above zero. No book sheet is reviewed (story 04-08): no « En attente », no « Fiches refusées ». */
 const SHOWN_WHEN_ANY: readonly BookFilter[] = ["retires"];
 
-const KEEPS: Record<BookFilter, (copy: Pick<MyListing, "state" | "condition">) => boolean> = {
+type Filtered = Pick<MyListing, "state" | "condition" | "stockState" | "reservedQuantity">;
+
+/**
+ * Which copies each chip keeps. « Stock bas » and « Épuisés » read the state the API sends per row
+ * (`stockState`, story 05-04), never recomputed here; « Réservés » its held count.
+ */
+const KEEPS: Record<BookFilter, (copy: Filtered) => boolean> = {
   tout: () => true,
+  "stock-bas": (copy) => copy.stockState === "LOW",
+  epuises: (copy) => copy.stockState === "SOLD_OUT",
+  reserves: (copy) => copy.reservedQuantity > 0,
   occasion: (copy) => copy.condition !== "NEW",
   brouillons: (copy) => copy.state === "DRAFT",
   retires: (copy) => copy.state === "WITHDRAWN",
 };
+
+/** The chips whose count is the shop's summary (`GET /v1/seller/stock/summary`) when the page has it. */
+const SUMMARY_COUNTS: Partial<Record<BookFilter, keyof StockSummary>> = { "stock-bas": "low", epuises: "soldOut", reserves: "reserved" };
 
 /** The URL's `?filtre=`, « Tout » when missing or unknown. */
 export function readFilter(value: string | string[] | undefined): BookFilter {
@@ -34,13 +46,18 @@ export function readFilter(value: string | string[] | undefined): BookFilter {
   return (BOOK_FILTERS as readonly string[]).includes(one ?? "") ? (one as BookFilter) : "tout";
 }
 
-export const keeps = (filter: BookFilter, copy: Pick<MyListing, "state" | "condition">) => KEEPS[filter](copy);
+export const keeps = (filter: BookFilter, copy: Filtered) => KEEPS[filter](copy);
 
-/** The chips to show with their counts: the board's three always, the others when they hold a copy (or are the one chosen). */
-export function chipsOf(items: Array<Pick<MyListing, "state" | "condition">>, chosen: BookFilter): Array<{ filter: BookFilter; count: number }> {
-  return BOOK_FILTERS.map((filter) => ({ filter, count: items.filter(KEEPS[filter]).length })).filter(
-    ({ filter, count }) => !SHOWN_WHEN_ANY.includes(filter) || count > 0 || filter === chosen,
-  );
+/**
+ * The chips to show with their counts: all but « Retirés » always, it when it holds a copy (or is
+ * the one chosen). « Stock bas », « Épuisés », « Réservés » count from the shop's `summary`; without
+ * it (its request failed), from the rows' own states, which the API sends with the same definitions.
+ */
+export function chipsOf(items: Filtered[], chosen: BookFilter, summary: StockSummary | null = null): Array<{ filter: BookFilter; count: number }> {
+  return BOOK_FILTERS.map((filter) => {
+    const fromSummary = SUMMARY_COUNTS[filter];
+    return { filter, count: summary && fromSummary ? summary[fromSummary] : items.filter(KEEPS[filter]).length };
+  }).filter(({ filter, count }) => !SHOWN_WHEN_ANY.includes(filter) || count > 0 || filter === chosen);
 }
 
 /** The href of a chip: « Tout » is the page itself. */

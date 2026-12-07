@@ -3534,6 +3534,127 @@
         ]
       }
     },
+    "/v1/seller/stock/summary": {
+      "get": {
+        "operationId": "StockAlertsController_summary",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The caller's shop: how many copies are low, sold out, held",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockSummaryDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/v1/seller/listings/{id}/stock-threshold": {
+      "put": {
+        "operationId": "StockAlertsController_setThreshold",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StockThresholdDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved: the copy's threshold and where its stock now stands. No stock movement is written",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockThresholdResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: `threshold` not a whole number within 0–99, or an unknown field. Nothing is written",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "LISTING_NOT_FOUND: unknown, or another shop's copy (its existence is not said)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
     "/v1/admin/ping": {
       "get": {
         "operationId": "AdminPingController_ping",
@@ -6529,6 +6650,16 @@
         ],
         "description": "DRAFT « Brouillon »; ONLINE « En ligne »; SOLD_OUT « Épuisé » (published, nothing available: on hand 0, or every copy held for a checkout, story 05-02); WITHDRAWN « Retiré »"
       },
+      "StockState": {
+        "type": "string",
+        "enum": [
+          "LOW",
+          "SOLD_OUT",
+          "IN_STOCK",
+          "OFF_SALE"
+        ],
+        "description": "Where its stock stands (story 05-04), the definition the summary counts: LOW « Stock bas » (published, threshold above 0, some on hand, available at or below the threshold); SOLD_OUT « Épuisé » (published, none on hand); IN_STOCK; OFF_SALE (a draft or a withdrawn copy)"
+      },
       "MyListingBookDto": {
         "type": "object",
         "properties": {
@@ -6671,6 +6802,21 @@
             "minimum": 0,
             "description": "Held for a checkout (story 05-02), « Réservé » « n · paiement en cours »; at most `quantity`. A correction may not go below it (409 STOCK_RESERVED)"
           },
+          "lowStockThreshold": {
+            "type": "number",
+            "example": 1,
+            "minimum": 0,
+            "maximum": 99,
+            "description": "« Alerte stock bas à » (story 05-04): 0 = never; changed by PUT /v1/seller/listings/{id}/stock-threshold"
+          },
+          "stockState": {
+            "description": "Where its stock stands (story 05-04), the definition the summary counts: LOW « Stock bas » (published, threshold above 0, some on hand, available at or below the threshold); SOLD_OUT « Épuisé » (published, none on hand); IN_STOCK; OFF_SALE (a draft or a withdrawn copy)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StockState"
+              }
+            ]
+          },
           "description": {
             "type": "string",
             "nullable": true
@@ -6715,6 +6861,8 @@
           "priceXaf",
           "quantity",
           "reservedQuantity",
+          "lowStockThreshold",
+          "stockState",
           "description",
           "sellerRef",
           "publishedAt",
@@ -7307,6 +7455,77 @@
         "required": [
           "items",
           "next"
+        ]
+      },
+      "StockSummaryDto": {
+        "type": "object",
+        "properties": {
+          "low": {
+            "type": "number",
+            "example": 2,
+            "minimum": 0,
+            "description": "« Stock bas »: published copies with a threshold above 0, some on hand, and available stock (on hand − held) at or below the threshold"
+          },
+          "soldOut": {
+            "type": "number",
+            "example": 1,
+            "minimum": 0,
+            "description": "« Épuisés »: published copies with nothing on hand"
+          },
+          "reserved": {
+            "type": "number",
+            "example": 3,
+            "minimum": 0,
+            "description": "« Réservés »: copies with some held for a checkout, whatever their status"
+          }
+        },
+        "required": [
+          "low",
+          "soldOut",
+          "reserved"
+        ]
+      },
+      "StockThresholdDto": {
+        "type": "object",
+        "properties": {
+          "threshold": {
+            "type": "number",
+            "example": 3,
+            "minimum": 0,
+            "maximum": 99,
+            "description": "« Stock bas » once available stock is at or below it; 0 = never an alert. A whole number, 0–99"
+          }
+        },
+        "required": [
+          "threshold"
+        ]
+      },
+      "StockThresholdResultDto": {
+        "type": "object",
+        "properties": {
+          "listingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lowStockThreshold": {
+            "type": "number",
+            "example": 3,
+            "minimum": 0,
+            "maximum": 99
+          },
+          "stockState": {
+            "description": "LOW « Stock bas »; SOLD_OUT « Épuisé »; IN_STOCK; OFF_SALE (a draft or a withdrawn copy)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StockState"
+              }
+            ]
+          }
+        },
+        "required": [
+          "listingId",
+          "lowStockThreshold",
+          "stockState"
         ]
       },
       "ApplicantDto": {

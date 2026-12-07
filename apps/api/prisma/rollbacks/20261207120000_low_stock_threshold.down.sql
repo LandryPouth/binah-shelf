@@ -1,0 +1,13 @@
+-- Reverse of migrations/20261207120000_low_stock_threshold (story 05-04). Not run by Prisma.
+-- Runbook, on a database where the merge of 05-04 is reverted:
+--   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f prisma/rollbacks/20261207120000_low_stock_threshold.down.sql
+-- One transaction (`-1`): the last statement deletes the migration's `_prisma_migrations` row, so
+-- a later `prisma migrate deploy` applies it again.
+-- Lossy for the thresholds only: each copy's « Alerte stock bas à » goes (back to 1 if the
+-- migration applies again). Stock, holds and movements are untouched.
+
+ALTER TABLE "Listing" DROP CONSTRAINT "Listing_lowStockThreshold_range";
+ALTER TABLE "Listing" DROP COLUMN "lowStockThreshold";
+
+-- Last: forget the migration, in the same transaction as the reverse above.
+DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261207120000_low_stock_threshold';

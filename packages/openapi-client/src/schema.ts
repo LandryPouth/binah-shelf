@@ -832,6 +832,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/seller/stock/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["StockAlertsController_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/listings/{id}/stock-threshold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["StockAlertsController_setThreshold"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/ping": {
         parameters: {
             query?: never;
@@ -1853,6 +1885,11 @@ export interface components {
          * @enum {string}
          */
         MyListingState: "DRAFT" | "ONLINE" | "SOLD_OUT" | "WITHDRAWN";
+        /**
+         * @description Where its stock stands (story 05-04), the definition the summary counts: LOW « Stock bas » (published, threshold above 0, some on hand, available at or below the threshold); SOLD_OUT « Épuisé » (published, none on hand); IN_STOCK; OFF_SALE (a draft or a withdrawn copy)
+         * @enum {string}
+         */
+        StockState: "LOW" | "SOLD_OUT" | "IN_STOCK" | "OFF_SALE";
         MyListingBookDto: {
             /** @example ville-cruelle */
             slug: string;
@@ -1903,6 +1940,13 @@ export interface components {
              * @example 0
              */
             reservedQuantity: number;
+            /**
+             * @description « Alerte stock bas à » (story 05-04): 0 = never; changed by PUT /v1/seller/listings/{id}/stock-threshold
+             * @example 1
+             */
+            lowStockThreshold: number;
+            /** @description Where its stock stands (story 05-04), the definition the summary counts: LOW « Stock bas » (published, threshold above 0, some on hand, available at or below the threshold); SOLD_OUT « Épuisé » (published, none on hand); IN_STOCK; OFF_SALE (a draft or a withdrawn copy) */
+            stockState: components["schemas"]["StockState"];
             description: string | null;
             sellerRef: string | null;
             /**
@@ -2156,6 +2200,38 @@ export interface components {
             items: components["schemas"]["StockHistoryLineDto"][];
             /** @description Pass it as `cursor` for the older lines; null when there are none */
             next: string | null;
+        };
+        StockSummaryDto: {
+            /**
+             * @description « Stock bas »: published copies with a threshold above 0, some on hand, and available stock (on hand − held) at or below the threshold
+             * @example 2
+             */
+            low: number;
+            /**
+             * @description « Épuisés »: published copies with nothing on hand
+             * @example 1
+             */
+            soldOut: number;
+            /**
+             * @description « Réservés »: copies with some held for a checkout, whatever their status
+             * @example 3
+             */
+            reserved: number;
+        };
+        StockThresholdDto: {
+            /**
+             * @description « Stock bas » once available stock is at or below it; 0 = never an alert. A whole number, 0–99
+             * @example 3
+             */
+            threshold: number;
+        };
+        StockThresholdResultDto: {
+            /** Format: uuid */
+            listingId: string;
+            /** @example 3 */
+            lowStockThreshold: number;
+            /** @description LOW « Stock bas »; SOLD_OUT « Épuisé »; IN_STOCK; OFF_SALE (a draft or a withdrawn copy) */
+            stockState: components["schemas"]["StockState"];
         };
         ApplicantDto: {
             /** @example Aïcha Bello */
@@ -5191,6 +5267,106 @@ export interface operations {
             };
             /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or one never approved (not approved and no copy listed) */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    StockAlertsController_summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's shop: how many copies are low, sold out, held */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockSummaryDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    StockAlertsController_setThreshold: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockThresholdDto"];
+            };
+        };
+        responses: {
+            /** @description Saved: the copy's threshold and where its stock now stands. No stock movement is written */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockThresholdResultDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: `threshold` not a whole number within 0–99, or an unknown field. Nothing is written */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description LISTING_NOT_FOUND: unknown, or another shop's copy (its existence is not said) */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

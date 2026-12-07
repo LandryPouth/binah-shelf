@@ -26,6 +26,9 @@ function listing(state: MyListing["state"], extra: Partial<MyListing> = {}): MyL
     priceXaf: 2500,
     quantity: state === "SOLD_OUT" ? 0 : 1,
     reservedQuantity: 0,
+    // No alert (threshold 0), as the API would then answer: « Stock bas » is stock-alerts.test.tsx.
+    lowStockThreshold: 0,
+    stockState: state === "SOLD_OUT" ? "SOLD_OUT" : state === "ONLINE" ? "IN_STOCK" : "OFF_SALE",
     description: null,
     sellerRef: null,
     publishedAt: state === "DRAFT" ? null : "2026-12-02T10:00:00.000Z",
@@ -93,6 +96,10 @@ describe("« Mes livres » (story 04-06)", () => {
     const items = [...ALL, used];
     expect(chipsOf(items, "tout").map(({ filter, count }) => [filter, count])).toEqual([
       ["tout", 5],
+      // Story 05-04's stock chips, after « Tout » (stock-alerts.test.tsx).
+      ["stock-bas", 0],
+      ["epuises", 1],
+      ["reserves", 0],
       ["occasion", 4],
       ["brouillons", 1],
       ["retires", 1],
@@ -100,8 +107,8 @@ describe("« Mes livres » (story 04-06)", () => {
     // « En attente » and « Fiches refusées » are gone (story 04-08): their old URLs read « Tout ».
     expect(readFilter("en-attente")).toBe("tout");
     expect(readFilter("refusees")).toBe("tout");
-    // A chip of this story shows only when it holds a copy; the board's three always.
-    expect(chipsOf([used], "tout").map(({ filter }) => filter)).toEqual(["tout", "occasion", "brouillons"]);
+    // A chip of this story shows only when it holds a copy; the board's six always.
+    expect(chipsOf([used], "tout").map(({ filter }) => filter)).toEqual(["tout", "stock-bas", "epuises", "reserves", "occasion", "brouillons"]);
     expect(readFilter("retires")).toBe("retires");
     expect(readFilter(["brouillons", "x"])).toBe("brouillons");
     expect(readFilter("inconnu")).toBe("tout");
@@ -109,14 +116,17 @@ describe("« Mes livres » (story 04-06)", () => {
 
     renderWithIntl(<MyBooks items={items} filter="retires" />);
     const chips = within(screen.getByRole("navigation", { name: "Filtrer mes livres" })).getAllByRole("link");
-    expect(chips.map((chip) => chip.textContent)).toEqual(["Tout · 5", "Occasion · 4", "Brouillons · 1", "Retirés · 1"]);
+    expect(chips.map((chip) => chip.textContent)).toEqual(["Tout · 5", "Stock bas · 0", "Épuisés · 1", "Réservés · 0", "Occasion · 4", "Brouillons · 1", "Retirés · 1"]);
     expect(chips.map((chip) => chip.getAttribute("href"))).toEqual([
       "/seller/books",
+      "/seller/books?filtre=stock-bas",
+      "/seller/books?filtre=epuises",
+      "/seller/books?filtre=reserves",
       "/seller/books?filtre=occasion",
       "/seller/books?filtre=brouillons",
       "/seller/books?filtre=retires",
     ]);
-    expect(chips[3]).toHaveAttribute("aria-current", "page");
+    expect(chips[6]).toHaveAttribute("aria-current", "page");
     expect(within(screen.getByRole("list", { name: "Mes livres" })).getAllByRole("listitem")).toHaveLength(1);
   });
 

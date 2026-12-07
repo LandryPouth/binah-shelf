@@ -1,14 +1,10 @@
-import { Body, Controller, HttpStatus, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import { Body, Controller, Param, Post } from '@nestjs/common';
 import { ApiBadRequestResponse, ApiConflictResponse, ApiCreatedResponse, ApiForbiddenResponse, ApiNotFoundResponse, ApiTags } from '@nestjs/swagger';
-import { ApiError, ApiErrorDto } from '../common/errors/api-error.js';
+import { ApiErrorDto } from '../common/errors/api-error.js';
 import { CurrentUser, Roles, type SessionUser } from '../identity/public/index.js';
+import { listingIdPipe } from './listing-id.pipe.js';
 import { CreateStockMovementDto, StockCorrectionDto } from './stock-movements.dto.js';
 import { StockMovementsService } from './stock-movements.service.js';
-
-/** An id that is not a UUID names no copy. */
-const listingIdPipe = new ParseUUIDPipe({
-  exceptionFactory: () => new ApiError(HttpStatus.NOT_FOUND, 'LISTING_NOT_FOUND', 'Ce livre est introuvable dans votre boutique.'),
-});
 
 /**
  * « Corriger un stock » on « Mes livres » (story 05-01): the owner of an approved shop only; no

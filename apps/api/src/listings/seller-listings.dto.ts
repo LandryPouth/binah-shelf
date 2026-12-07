@@ -16,6 +16,7 @@ import {
 } from 'class-validator';
 import { BookFieldsDto } from '../catalog/public/index.js';
 import { BookCondition, BookFormat, ListingStatus, Rayon } from '../generated/prisma/enums.js';
+import { STOCK_STATES, type StockState } from '../inventory/public/index.js';
 import {
   DESCRIPTION_MAX,
   ListingText,
@@ -242,6 +243,15 @@ export class MyListingDto {
   @ApiProperty({ example: 1, description: 'On hand; read only here, changed by a stock movement (story 05-01)' }) quantity: number;
   @ApiProperty({ example: 0, minimum: 0, description: 'Held for a checkout (story 05-02), « Réservé » « n · paiement en cours »; at most `quantity`. A correction may not go below it (409 STOCK_RESERVED)' })
   reservedQuantity: number;
+  @ApiProperty({ example: 1, minimum: 0, maximum: 99, description: '« Alerte stock bas à » (story 05-04): 0 = never; changed by PUT /v1/seller/listings/{id}/stock-threshold' })
+  lowStockThreshold: number;
+  @ApiProperty({
+    enum: STOCK_STATES,
+    enumName: 'StockState',
+    description:
+      'Where its stock stands (story 05-04), the definition the summary counts: LOW « Stock bas » (published, threshold above 0, some on hand, available at or below the threshold); SOLD_OUT « Épuisé » (published, none on hand); IN_STOCK; OFF_SALE (a draft or a withdrawn copy)',
+  })
+  stockState: StockState;
   @ApiProperty({ type: String, nullable: true }) description: string | null;
   @ApiProperty({ type: String, nullable: true }) sellerRef: string | null;
   @ApiProperty({ type: String, format: 'date-time', nullable: true, description: 'Its first publication; null for a draft never published' }) publishedAt: string | null;

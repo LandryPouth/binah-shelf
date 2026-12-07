@@ -1,5 +1,5 @@
-import type { StockCorrection, StockReason } from "@binah/openapi-client";
-import { charLength, LISTING_TEXT_FORBIDDEN, STOCK_RULES, stockReasonsFor, tidyListingText } from "@binah/shared";
+import type { StockCorrection, StockReason, StockThresholdResult } from "@binah/openapi-client";
+import { charLength, LISTING_TEXT_FORBIDDEN, STOCK_ALERT_RULES, STOCK_RULES, stockReasonsFor, tidyListingText } from "@binah/shared";
 import { fetchWithSession } from "./session-client";
 
 /**
@@ -62,5 +62,43 @@ export async function saveCorrection(staged: StagedStock, reason: StockReason | 
     return typeof held === "number" ? { ok: false, reserved: held } : { ok: false, form: "changed" };
   }
   if (code === "LISTING_NOT_FOUND") return { ok: false, form: "gone" };
+  return { ok: false, form: "failed" };
+}
+
+/** « Alerte stock bas à » as typed: a whole number within 0–99 (`STOCK_ALERT_RULES`), else `null`. */
+export function readThreshold(text: string): number | null {
+  const value = text.trim();
+  if (!/^\d{1,2}$/.test(value)) return null;
+  const threshold = Number(value);
+  return threshold >= STOCK_ALERT_RULES.thresholdMin && threshold <= STOCK_ALERT_RULES.thresholdMax ? threshold : null;
+}
+
+export type ThresholdOutcome =
+  | { ok: true; result: StockThresholdResult }
+  | { ok: false; signedOut?: true; form: "invalid" | "gone" | "notApproved" | "rateLimited" | "failed" };
+
+/**
+ * « Alerte stock bas à » (story 05-04), saved on its own: `PUT /api/v1/seller/listings/{id}/stock-threshold`.
+ * A setting, not a movement: the stock does not move. The API answers where the copy now stands.
+ */
+export async function saveThreshold(listingId: string, text: string, send: typeof fetch = fetch): Promise<ThresholdOutcome> {
+  const threshold = readThreshold(text);
+  if (threshold === null) return { ok: false, form: "invalid" };
+  let res: Response;
+  try {
+    res = await fetchWithSession(
+      `/api/v1/seller/listings/${encodeURIComponent(listingId)}/stock-threshold`,
+      { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ threshold }) },
+      send,
+    );
+  } catch {
+    return { ok: false, form: "failed" };
+  }
+  if (res.ok) return { ok: true, result: (await res.json()) as StockThresholdResult };
+  if (res.status === 401) return { ok: false, signedOut: true, form: "failed" };
+  if (res.status === 400) return { ok: false, form: "invalid" };
+  if (res.status === 403) return { ok: false, form: "notApproved" };
+  if (res.status === 404) return { ok: false, form: "gone" };
+  if (res.status === 429) return { ok: false, form: "rateLimited" };
   return { ok: false, form: "failed" };
 }

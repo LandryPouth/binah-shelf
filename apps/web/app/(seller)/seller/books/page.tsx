@@ -11,6 +11,7 @@ import { visitorApi } from "@/lib/api";
 import { readFilter } from "@/lib/my-books";
 import { routes } from "@/lib/navigation";
 import { getListingShop, getMyListings } from "@/lib/seller-listings-server";
+import { getStockSummary } from "@/lib/seller-stock-server";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("myBooks");
@@ -25,7 +26,8 @@ export async function generateMetadata(): Promise<Metadata> {
  */
 export default async function MyBooksPage({ searchParams }: { searchParams: Promise<{ filtre?: string | string[] }> }) {
   const api = await visitorApi();
-  const mine = await getMyListings(api);
+  // The chips' stock counts (story 05-04) come with the list; without them the rows' own states count.
+  const [mine, summary] = await Promise.all([getMyListings(api), getStockSummary(api)]);
   if (mine.kind === "signedOut") return <SessionRefresh next={routes.sellerBooks} />;
   // An admin, or a reader: the layout shows « réservé » or the seller space without a shop.
   if (mine.kind === "forbidden") return null;
@@ -50,7 +52,7 @@ export default async function MyBooksPage({ searchParams }: { searchParams: Prom
       {/* « Corriger un stock » (story 05-01): the rows' − / + and the panel share one staged change; its history (05-03) reads again after each. */}
       <StockCorrectionProvider>
         <StockHistoryProvider listings={mine.items}>
-          <MyBooks items={mine.items} filter={readFilter(filtre)} />
+          <MyBooks items={mine.items} filter={readFilter(filtre)} summary={summary} />
         </StockHistoryProvider>
       </StockCorrectionProvider>
     </ClientMessages>
