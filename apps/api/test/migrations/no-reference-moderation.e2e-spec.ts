@@ -18,6 +18,10 @@ const before = readdirSync(`${PRISMA_DIR}migrations`, { withFileTypes: true })
   .filter((entry) => entry.isDirectory() && entry.name < MIGRATION)
   .map((entry) => entry.name)
   .sort();
+const after = readdirSync(`${PRISMA_DIR}migrations`, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory() && entry.name > MIGRATION)
+  .map((entry) => entry.name)
+  .sort();
 
 const PRISMA_MIGRATIONS_TABLE = `CREATE TABLE IF NOT EXISTS "_prisma_migrations" (
   "id" VARCHAR(36) PRIMARY KEY, "checksum" VARCHAR(64) NOT NULL, "finished_at" TIMESTAMPTZ,
@@ -132,6 +136,9 @@ describe(`migration ${MIGRATION}`, () => {
         (gen_random_uuid(), '${ADMIN}', 'REFERENCE_REFUSED', 'BookEdition', '${E_REFUSED_DRAFT}', 'Titre mal saisi.');
     `);
     await db.query(migrationSql(MIGRATION));
+    // The readers' fragments run below are today's (catalog/in-stock-copies.ts): they read today's
+    // columns (story 05-02's `Listing.reservedQuantity`), so the migrations after this one apply too.
+    for (const name of after) await db.query(migrationSql(name));
   });
 
   afterAll(async () => {
@@ -241,9 +248,15 @@ describe(`migration ${MIGRATION}`, () => {
         (gen_random_uuid()::text, 'stub', now(), $1, 1), (gen_random_uuid()::text, 'stub', now(), $2, 1)`,
       [MIGRATION, before[before.length - 1]],
     );
+    // The later migrations were applied in `beforeAll` (the readers' fragments read their columns):
+    // a real rollback reverts the newest first, so their rollbacks run before this one's, newest
+    // first, as an operator would. This one's rollback then runs on the schema it was written for.
     await db.query('BEGIN');
+    for (const name of [...after].reverse()) await db.query(readFileSync(`${PRISMA_DIR}rollbacks/${name}.down.sql`, 'utf8'));
     await db.query(readFileSync(`${PRISMA_DIR}rollbacks/${MIGRATION}.down.sql`, 'utf8'));
     await db.query('COMMIT');
+    expect(await columns('Listing')).not.toContain('reservedQuantity');
+    expect((await db.query(`SELECT to_regclass('"StockMovement"') AS t`)).rows[0].t).toBeNull();
     expect((await db.query(`SELECT "migration_name" FROM "_prisma_migrations"`)).rows).toEqual([{ migration_name: before[before.length - 1] }]);
     expect((await db.query(`SELECT DISTINCT "status"::text FROM "Book"`)).rows).toEqual([{ status: 'APPROVED' }]);
     expect((await db.query(`SELECT DISTINCT "status"::text FROM "BookEdition"`)).rows).toEqual([{ status: 'APPROVED' }]);

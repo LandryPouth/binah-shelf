@@ -32,6 +32,7 @@ type Line = {
   reason: string | null;
   note: string | null;
   delta: number;
+  heldDelta: number;
   quantityAfter: number;
   author: { deleted: boolean; name?: string } | null;
 };
@@ -171,6 +172,7 @@ describe('« Derniers mouvements »: GET /v1/seller/stock-movements and /v1/sell
       reason: 'RESTOCK_RECEIVED',
       note: null,
       delta: 1,
+      heldDelta: 0,
       quantityAfter: expect.any(Number),
       author: { deleted: false, name: me.name },
     });
@@ -235,29 +237,36 @@ describe('« Derniers mouvements »: GET /v1/seller/stock-movements and /v1/sell
     const gone = await account('parti');
     extraUserIds.push(gone.id);
     const now = Date.now();
+    // Two holds (story 05-02; a fixture, as `StockHolds` would write them): their lines point at them.
+    const hold = (status: 'EXPIRED' | 'CONVERTED', created: number) =>
+      prisma.stockReservation.create({
+        data: { listingId: book, storeId: me.store.id, quantity: 1, status, holderRef: `checkout-${randomUUID()}`, idempotencyKey: randomUUID(), createdAt: new Date(created), expiresAt: new Date(created + 900_000), endedAt: new Date(now) },
+      });
+    const expired = await hold('EXPIRED', now - 3_000);
+    const sold = await hold('CONVERTED', now - 1_000);
     await insert(me.store.id, [
       { listingId: book, at: new Date(now - 5_000), type: 'OPENING_BALANCE', reason: null, delta: 2, quantityAfter: 2, actorId: null },
       { listingId: book, at: new Date(now - 4_000), type: 'RESTOCK', reason: 'RESTOCK_RECEIVED', delta: 1, quantityAfter: 3, actorId: gone.id },
-      // Holds (05-02) move what is held, not the on-hand quantity: `delta` 0.
-      { listingId: book, at: new Date(now - 3_000), type: 'RESERVATION', reason: null, delta: 0, quantityAfter: 3, actorId: null },
-      { listingId: book, at: new Date(now - 2_000), type: 'RESERVATION_RELEASE', reason: null, delta: 0, quantityAfter: 3, actorId: null },
+      // Holds (05-02) move what is held (`heldDelta`), not the on-hand quantity: `delta` 0.
+      { listingId: book, at: new Date(now - 3_000), type: 'RESERVATION', reason: null, delta: 0, heldDelta: 1, quantityAfter: 3, actorId: null, reservationId: expired.id },
+      { listingId: book, at: new Date(now - 2_000), type: 'RESERVATION_RELEASE', reason: null, delta: 0, heldDelta: -1, quantityAfter: 3, actorId: null, reservationId: expired.id },
     ]);
     // A hold or a sale names no one, even with an actor set: only a seller's correction and an opening balance are authored.
     await insert(me.store.id, [
-      { listingId: book, at: new Date(now - 1_000), type: 'RESERVATION', reason: null, delta: 0, quantityAfter: 3, actorId: me.id },
-      { listingId: book, at: new Date(now - 500), type: 'SALE', reason: null, delta: -1, quantityAfter: 2, actorId: me.id },
+      { listingId: book, at: new Date(now - 1_000), type: 'RESERVATION', reason: null, delta: 0, heldDelta: 1, quantityAfter: 3, actorId: me.id, reservationId: sold.id },
+      { listingId: book, at: new Date(now - 500), type: 'SALE', reason: null, delta: -1, heldDelta: -1, quantityAfter: 2, actorId: me.id, reservationId: sold.id },
     ]);
     await http().delete('/v1/me').set('Cookie', gone.cookie).send({ confirmation: 'SUPPRIMER', current: PASS }).expect(204);
 
     for (const res of [await shopHistory(me.cookie).expect(200), await bookHistory(me.cookie, book).expect(200)]) {
       const { items } = res.body as Page;
-      expect(items.map((line) => [line.type, line.delta, line.quantityAfter, line.author])).toEqual([
-        ['SALE', -1, 2, null],
-        ['RESERVATION', 0, 3, null],
-        ['RESERVATION_RELEASE', 0, 3, null],
-        ['RESERVATION', 0, 3, null],
-        ['RESTOCK', 1, 3, { deleted: true }],
-        ['OPENING_BALANCE', 2, 2, null],
+      expect(items.map((line) => [line.type, line.delta, line.heldDelta, line.quantityAfter, line.author])).toEqual([
+        ['SALE', -1, -1, 2, null],
+        ['RESERVATION', 0, 1, 3, null],
+        ['RESERVATION_RELEASE', 0, -1, 3, null],
+        ['RESERVATION', 0, 1, 3, null],
+        ['RESTOCK', 1, 0, 3, { deleted: true }],
+        ['OPENING_BALANCE', 2, 0, 2, null],
       ]);
       const text = JSON.stringify(res.body);
       expect(text).not.toContain(gone.name);

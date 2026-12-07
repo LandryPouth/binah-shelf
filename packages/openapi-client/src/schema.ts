@@ -1048,7 +1048,7 @@ export interface components {
             priceXaf: number;
             condition: components["schemas"]["BookCondition"];
             /**
-             * @description In stock at this shop: 1 reads « Dernier exemplaire »
+             * @description Available at this shop: on hand minus the copies a checkout holds (story 05-02); 1 reads « Dernier exemplaire »
              * @example 3
              */
             quantity: number;
@@ -1109,7 +1109,7 @@ export interface components {
             /** @example 240 */
             pages: number | null;
             summary: string | null;
-            /** @description Every public copy in stock of the book (published, quantity above 0, approved shop), every edition and shop, cheapest first then the oldest; not paged. Empty: no shop has it in stock */
+            /** @description Every public copy in stock of the book (published, available stock above 0, i.e. on hand minus the copies a checkout holds, approved shop), every edition and shop, cheapest first then the oldest; not paged. Empty: no shop has it in stock */
             offers: components["schemas"]["OfferDto"][];
             /**
              * @description How many shops have an offer
@@ -1849,7 +1849,7 @@ export interface components {
             name: string;
         };
         /**
-         * @description DRAFT « Brouillon »; ONLINE « En ligne »; SOLD_OUT « Épuisé » (published, quantity 0); WITHDRAWN « Retiré »
+         * @description DRAFT « Brouillon »; ONLINE « En ligne »; SOLD_OUT « Épuisé » (published, nothing available: on hand 0, or every copy held for a checkout, story 05-02); WITHDRAWN « Retiré »
          * @enum {string}
          */
         MyListingState: "DRAFT" | "ONLINE" | "SOLD_OUT" | "WITHDRAWN";
@@ -1888,7 +1888,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             status: components["schemas"]["ListingStatus"];
-            /** @description DRAFT « Brouillon »; ONLINE « En ligne »; SOLD_OUT « Épuisé » (published, quantity 0); WITHDRAWN « Retiré » */
+            /** @description DRAFT « Brouillon »; ONLINE « En ligne »; SOLD_OUT « Épuisé » (published, nothing available: on hand 0, or every copy held for a checkout, story 05-02); WITHDRAWN « Retiré » */
             state: components["schemas"]["MyListingState"];
             condition: components["schemas"]["BookCondition"];
             /** @example 2500 */
@@ -1898,6 +1898,11 @@ export interface components {
              * @example 1
              */
             quantity: number;
+            /**
+             * @description Held for a checkout (story 05-02), « Réservé » « n · paiement en cours »; at most `quantity`. A correction may not go below it (409 STOCK_RESERVED)
+             * @example 0
+             */
+            reservedQuantity: number;
             description: string | null;
             sellerRef: string | null;
             /**
@@ -2134,6 +2139,11 @@ export interface components {
              * @example -1
              */
             delta: number;
+            /**
+             * @description The change of the held quantity (story 05-02): +n a hold (RESERVATION), −n its release or expiry (RESERVATION_RELEASE) and a sale (SALE); 0 for every other line
+             * @example 0
+             */
+            heldDelta: number;
             /**
              * @description The on-hand quantity after it
              * @example 0
@@ -5129,7 +5139,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description STOCK_CHANGED « Le stock de ce livre vient de changer. »: the stock no longer holds `expectedQuantity` (a double tap, a stale screen); nothing is written */
+            /** @description STOCK_CHANGED « Le stock de ce livre vient de changer. »: the stock no longer holds `expectedQuantity` (a double tap, a stale screen). STOCK_RESERVED « n exemplaire(s) réservé(s) par un paiement en cours. »: the stock would go below the copies held for a checkout (story 05-02), `details.reservedQuantity` says how many. Nothing is written */
             409: {
                 headers: {
                     [name: string]: unknown;

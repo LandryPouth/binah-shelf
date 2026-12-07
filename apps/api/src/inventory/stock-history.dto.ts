@@ -30,6 +30,11 @@ export class StockHistoryLineDto {
   @ApiProperty({ enum: StockReason, enumName: 'StockReason', nullable: true, type: String }) reason: StockReason | null;
   @ApiProperty({ nullable: true, type: String, example: 'couverture déchirée' }) note: string | null;
   @ApiProperty({ example: -1, description: 'The change of the on-hand quantity; 0 for a line that moves only what is held' }) delta: number;
+  @ApiProperty({
+    example: 0,
+    description: 'The change of the held quantity (story 05-02): +n a hold (RESERVATION), −n its release or expiry (RESERVATION_RELEASE) and a sale (SALE); 0 for every other line',
+  })
+  heldDelta: number;
   @ApiProperty({ example: 0, description: 'The on-hand quantity after it' }) quantityAfter: number;
   @ApiProperty({ type: StockAuthorDto, nullable: true, description: 'Set only on a seller\'s correction or an opening balance; null otherwise (the backfilled opening balances, a hold, a sale: never a buyer\'s name)' })
   author: StockAuthorDto | null;

@@ -279,6 +279,22 @@ describe('/v1/shelf (story 06-06): a reader keeps copies aside, their own only',
     expect(back.body.items).toMatchObject([{ listingId: inStock, inStock: true, withdrawn: false }]);
   });
 
+  it('a kept copy fully held for a checkout reads not in stock, and back once given back (copiesWithStock, story 05-02)', async () => {
+    const reader = await signedIn('held');
+    await http().put(`/v1/shelf/${inStock}`).set('Cookie', reader.cookie).expect(201);
+    // Both copies held (a fixture writes the counter as StockHolds would; inventory is its only writer in src/).
+    await prisma.listing.update({ where: { id: inStock }, data: { reservedQuantity: 2 } });
+    try {
+      const listed = await http().get('/v1/shelf').set('Cookie', reader.cookie).expect(200);
+      expect(listed.body.items).toMatchObject([{ listingId: inStock, inStock: false, withdrawn: false, store: { slug: SLUG } }]);
+      // One of two held: one left, in stock.
+      await prisma.listing.update({ where: { id: inStock }, data: { reservedQuantity: 1 } });
+      expect((await http().get('/v1/shelf').set('Cookie', reader.cookie).expect(200)).body.items).toMatchObject([{ listingId: inStock, inStock: true }]);
+    } finally {
+      await prisma.listing.update({ where: { id: inStock }, data: { reservedQuantity: 0 } });
+    }
+  });
+
   it('deleting the account of a shop owner who kept copies: 204, anonymised, shelf emptied, the shop kept (owner FK RESTRICT)', async () => {
     const owner = await signedIn('owner');
     deletedIds.push(owner.id);

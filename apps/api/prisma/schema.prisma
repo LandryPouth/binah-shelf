@@ -38,24 +38,26 @@ model Store {
 
   /// The profile of board Vendeur-inscription step 2, filled by stories 03-02 and 03-03.
   /// At most 120 characters (CHECK Store_tagline_length).
-  tagline          String?
+  tagline           String?
   /// Address and landmark, as the seller writes them.
-  address          String?
-  specialities     StoreSpeciality[]  @default([])
-  activityType     StoreActivityType?
+  address           String?
+  specialities      StoreSpeciality[]  @default([])
+  activityType      StoreActivityType?
   /// E.164 (CHECK Store_phone_e164): the shop's contact number, verified by WhatsApp in 03-02. Never public.
-  phone            String?
+  phone             String?
   /// « À propos » (story 03-07): plain text, at most 1 000 characters (CHECK Store_about_length).
   /// Written by the seller from « Ma vitrine », live at once (story 04-11).
-  about            String?
+  about             String?
   /// « Horaires » (story 03-07): one line, at most 120 characters (CHECK Store_hours_line).
-  hours            String?
+  hours             String?
   /// Its sellers' photo uploads (story 04-03).
-  photoUploads     PhotoUpload[]
+  photoUploads      PhotoUpload[]
   /// The references this shop proposed (story 04-04).
-  proposedEditions BookEdition[]      @relation("EditionProposer")
+  proposedEditions  BookEdition[]      @relation("EditionProposer")
   /// Its stock movements (epic 05), written by `inventory` only.
-  stockMovements   StockMovement[]
+  stockMovements    StockMovement[]
+  /// Its copies held for a checkout (story 05-02).
+  stockReservations StockReservation[]
 
   /// One approved shop per number (story 03-02): the last word at approval, and the PHONE_IN_USE lookup.
   @@unique([phone], map: "Store_phone_approved_key", where: raw("\"status\" = 'APPROVED'"))
@@ -270,38 +272,44 @@ enum BookCondition {
 
 /// L'annonce d'une boutique pour un livre : son prix, son état, son stock.
 model Listing {
-  id          String         @id @default(uuid()) @db.Uuid
-  bookId      String         @db.Uuid
+  id                String             @id @default(uuid()) @db.Uuid
+  bookId            String             @db.Uuid
   /// The edition this copy is; always an edition of `bookId` (composite key Listing_editionId_bookId_fkey).
-  editionId   String         @db.Uuid
-  storeId     String         @db.Uuid
-  book        Book           @relation(fields: [bookId], references: [id])
-  edition     BookEdition    @relation(fields: [editionId, bookId], references: [id, bookId], onDelete: Restrict, map: "Listing_editionId_bookId_fkey")
-  store       Store          @relation(fields: [storeId], references: [id])
-  priceXaf    Int
-  condition   BookCondition
+  editionId         String             @db.Uuid
+  storeId           String             @db.Uuid
+  book              Book               @relation(fields: [bookId], references: [id])
+  edition           BookEdition        @relation(fields: [editionId, bookId], references: [id, bookId], onDelete: Restrict, map: "Listing_editionId_bookId_fkey")
+  store             Store              @relation(fields: [storeId], references: [id])
+  priceXaf          Int
+  condition         BookCondition
   /// On hand, 0–999 (CHECKs Listing_quantity_non_negative, Listing_quantity_max). Written by `inventory` only (epic 05),
   /// each change with its `StockMovement` in the same transaction.
-  quantity    Int            @default(0)
+  quantity          Int                @default(0)
+  /// Held for a checkout (story 05-02): the sum of its ACTIVE `StockReservation`s, 0 ≤ held ≤ on hand
+  /// (CHECK Listing_reserved_within_stock). Available = `quantity − reservedQuantity`, read by the
+  /// catalogue seam (`IN_STOCK`). Written by `inventory` only, in the transaction of each hold.
+  reservedQuantity  Int                @default(0)
   /// The seller's photo of this copy (path or URL); none: a cover is generated.
-  photoUrl    String?
+  photoUrl          String?
   /// Story 04-02: only a PUBLISHED copy, in stock, in an approved shop is public (in-stock-copies.ts).
   /// The default serves copies written without it (the seed, tests); the listings module always sets it.
-  status      ListingStatus  @default(PUBLISHED)
+  status            ListingStatus      @default(PUBLISHED)
   /// When it was published (CHECK Listing_published_dated); null for a draft never published.
-  publishedAt DateTime?      @default(now())
+  publishedAt       DateTime?          @default(now())
   /// « Défauts à signaler »: 1–500 characters (CHECK Listing_description_length); required by the API for ACCEPTABLE.
-  description String?
+  description       String?
   /// « Votre référence »: the seller's own, 1–40 characters (CHECK Listing_sellerRef_length). Never shown to a reader.
-  sellerRef   String?
-  createdAt   DateTime       @default(now())
-  updatedAt   DateTime       @updatedAt
+  sellerRef         String?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
   /// The readers keeping this copy (story 06-06); deleted with it.
-  keptBy      ShelfItem[]
+  keptBy            ShelfItem[]
   /// Its photos in order (story 04-03); the first is `photoUrl`. Deleted with it.
-  photos      ListingPhoto[]
+  photos            ListingPhoto[]
   /// Why its quantity moved (story 05-01), written by `inventory` only; deleted with it (a never-published draft).
-  stockMovements StockMovement[]
+  stockMovements    StockMovement[]
+  /// Its holds (story 05-02); deleted with it (only a never-published draft is deleted, never held).
+  stockReservations StockReservation[]
 
   @@index([bookId])
   @@index([editionId])
@@ -533,8 +541,51 @@ model StockMovement {
   /// Who made it; null for the opening balances the migration backfilled. Users are anonymised, never deleted.
   actorId       String?           @db.Uuid
   actor         User?             @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  /// The change of the held count (story 05-02): +n RESERVATION, −n RESERVATION_RELEASE and SALE, else 0
+  /// (CHECK StockMovement_held_shape).
+  heldDelta     Int               @default(0)
+  /// The hold a RESERVATION, RESERVATION_RELEASE or SALE line is about (story 05-02).
+  reservationId String?           @db.Uuid
+  reservation   StockReservation? @relation(fields: [reservationId], references: [id], onDelete: NoAction)
   createdAt     DateTime          @default(now())
 
   @@index([storeId, createdAt])
   @@index([listingId, createdAt])
+  @@index([reservationId])
+}
+
+/// Where a hold stands (story 05-02): ACTIVE until released, expired (15 min) or sold.
+enum StockReservationStatus {
+  ACTIVE
+  RELEASED
+  EXPIRED
+  CONVERTED
+}
+
+/// Copies of one listing held for a checkout for `STOCK_HOLD_MINUTES` (story 05-02), written by `inventory` only
+/// (`inventory/public` `StockHolds`). `holderRef` is the caller's opaque reference (a checkout id), never personal data.
+/// One call of `reserve` writes one row per line, all with its `holderRef` and `idempotencyKey`.
+/// CHECKs: StockReservation_quantity (1–999), StockReservation_refs (1–100 characters), StockReservation_ended.
+model StockReservation {
+  id             String                 @id @default(uuid()) @db.Uuid
+  listingId      String                 @db.Uuid
+  listing        Listing                @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  storeId        String                 @db.Uuid
+  store          Store                  @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  quantity       Int
+  status         StockReservationStatus @default(ACTIVE)
+  holderRef      String
+  idempotencyKey String
+  expiresAt      DateTime
+  createdAt      DateTime               @default(now())
+  /// When it stopped holding (released, expired or sold); null while ACTIVE.
+  endedAt        DateTime?
+  movements      StockMovement[]
+
+  /// The same call (holder and key) holds each copy once: a repeat reads the set back.
+  @@unique([holderRef, idempotencyKey, listingId])
+  /// The sweep's scan of the overdue holds.
+  @@index([expiresAt], map: "StockReservation_active_expiresAt_idx", where: raw("\"status\" = 'ACTIVE'"))
+  /// A copy's own active holds, expired when it is touched.
+  @@index([listingId], map: "StockReservation_active_listingId_idx", where: raw("\"status\" = 'ACTIVE'"))
 }

@@ -75,7 +75,7 @@ export class StockHistoryService {
         : where,
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: HISTORY_PAGE_SIZE + 1,
-      select: { id: true, createdAt: true, listingId: true, type: true, reason: true, note: true, delta: true, quantityAfter: true, actorId: true },
+      select: { id: true, createdAt: true, listingId: true, type: true, reason: true, note: true, delta: true, heldDelta: true, quantityAfter: true, actorId: true },
     });
     const lines = rows.slice(0, HISTORY_PAGE_SIZE);
     const actorOf = (row: (typeof lines)[number]) => (row.actorId && AUTHORED.has(row.type) ? row.actorId : null);

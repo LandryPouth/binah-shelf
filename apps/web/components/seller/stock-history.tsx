@@ -136,8 +136,9 @@ function MovementLine({ line, title }: { line: StockHistoryLine; title?: string 
   const t = useTranslations("stockHistory");
   const when = whenOf(line.createdAt);
   const typeKey = `types.${line.type}` as const;
-  // A type with its own word (a hold: « réservé », story 05-02) shows it instead of a signed number.
-  const change = t.has(`${typeKey}.change`) ? t(`types.${line.type}.change`) : signed(line.delta);
+  // A type with its own word (a hold « réservé », its end « libéré », story 05-02) shows it, counted
+  // from what it held (`heldDelta`), instead of a signed number; a sale keeps its signed number (board).
+  const change = t.has(`${typeKey}.change`) ? t(`types.${line.type}.change`, { count: Math.abs(line.heldDelta) }) : signed(line.delta);
   const reason = line.reason ? t(`reasons.${line.reason}`) : t.has(`${typeKey}.cause`) ? t(`types.${line.type}.cause`) : t("other");
   const cause = line.reason && line.note ? `${reason} : ${line.note}` : reason;
   const author = line.author ? (line.author.deleted ? t("deletedAuthor") : line.author.name) : null;

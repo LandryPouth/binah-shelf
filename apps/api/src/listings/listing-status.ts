@@ -1,4 +1,3 @@
-import { hasStock } from '../catalog/public/index.js';
 import type { ListingStatus } from '../generated/prisma/enums.js';
 
 /**
@@ -9,11 +8,17 @@ import type { ListingStatus } from '../generated/prisma/enums.js';
 export const SHOWN_STATUSES = ['DRAFT', 'ONLINE', 'SOLD_OUT', 'WITHDRAWN'] as const;
 export type ShownStatus = (typeof SHOWN_STATUSES)[number];
 
-/** The copy's shown status from its own status and quantity: withdrawn, draft, then a published copy sold out (epic 05) or online. */
+/**
+ * The copy's shown status from its own status and stock: withdrawn, draft, then a published copy
+ * sold out or online. Sold out reads the stock ON HAND, not the available stock readers see
+ * (`hasStock`, story 05-02, board `Vendeur-stock`): a copy fully held for a checkout is still on
+ * the seller's shelf, « En ligne » with « 1 · paiement en cours » in « Réservé », never « Épuisé »
+ * (it may yet come back, the payment may not). Readers find it sold out until the hold ends.
+ */
 export function shownStatus(copy: { status: ListingStatus; quantity: number }): ShownStatus {
   if (copy.status === 'WITHDRAWN') return 'WITHDRAWN';
   if (copy.status === 'DRAFT') return 'DRAFT';
-  return hasStock(copy) ? 'ONLINE' : 'SOLD_OUT';
+  return copy.quantity > 0 ? 'ONLINE' : 'SOLD_OUT';
 }
 
 /**

@@ -25,6 +25,7 @@ function listing(state: MyListing["state"], extra: Partial<MyListing> = {}): MyL
     condition: "GOOD",
     priceXaf: 2500,
     quantity: state === "SOLD_OUT" ? 0 : 1,
+    reservedQuantity: 0,
     description: null,
     sellerRef: null,
     publishedAt: state === "DRAFT" ? null : "2026-12-02T10:00:00.000Z",
@@ -78,9 +79,9 @@ describe("« Mes livres » (story 04-06)", () => {
     expect(rows[1]).toHaveTextContent(/2\s500\sF/);
     expect(rows[1]!.querySelector("[data-slot=stock-cell]")).toHaveTextContent("1");
     expect(rows[2]!.querySelector("[data-slot=stock-cell]")).toHaveTextContent("0");
-    // Without the page's stock provider (the stepper and « Corriger un stock » are story 05-01's, stock-correction.test.tsx): a plain number, no panel; no « Réservé » yet.
+    // Without the page's stock provider (the stepper and « Corriger un stock » are story 05-01's, stock-correction.test.tsx): a plain number, no panel. « Réservé » is story 05-02's column (« the reserved column » below).
     expect(screen.queryByRole("button", { name: /exemplaire/ })).not.toBeInTheDocument();
-    expect(document.body).not.toHaveTextContent(/Réservé|Corriger un stock|Scanner/);
+    expect(document.body).not.toHaveTextContent(/Corriger un stock|Scanner/);
     expect(document.querySelector("[data-slot=stock-panel]")).toBeEmptyDOMElement();
     await userEvent.setup().click(within(rows[1]!).getByRole("button", { name: "Historique du stock de « Livre ONLINE »" }));
     const history = await screen.findByRole("dialog", { name: "Livre ONLINE" });
@@ -140,6 +141,25 @@ describe("« Mes livres » (story 04-06)", () => {
     expect(within(price as HTMLElement).getByText(/^Prix : 2\s500\sF$/)).toHaveClass("sr-only");
     expect(price.querySelector("[aria-hidden=true]")).toHaveTextContent(/2\s500\sF/);
     expect(within(row!.querySelector("[data-slot=stock-cell]") as HTMLElement).getByText("1 exemplaire en stock")).toHaveClass("sr-only");
+  });
+
+  it("the reserved column: « n · paiement en cours », else « — », hidden under 1100 px like the price, where the note says it (story 05-02)", () => {
+    const held = listing("ONLINE", { quantity: 1, reservedQuantity: 1 });
+    renderWithIntl(<MyBooks items={[held, ALL[1]!]} filter="tout" />);
+    const [heldRow, freeRow] = within(screen.getByRole("list", { name: "Mes livres" })).getAllByRole("listitem");
+    const cell = heldRow!.querySelector<HTMLElement>("[data-slot=reserved-cell]")!;
+    expect(cell.querySelector("[aria-hidden=true]")).toHaveTextContent("1 · paiement en cours");
+    expect(within(cell).getByText("Réservé : 1 exemplaire, paiement en cours")).toHaveClass("sr-only");
+    expect(cell).toHaveClass("hidden", "min-[1101px]:block");
+    const free = freeRow!.querySelector<HTMLElement>("[data-slot=reserved-cell]")!;
+    expect(free.querySelector("[aria-hidden=true]")).toHaveTextContent("—");
+    expect(within(free).getByText("Réservé : aucun")).toHaveClass("sr-only");
+    // Under 1100 px, where the column is hidden, the held count joins the row's note (as the price does).
+    expect(heldRow!.querySelector("[data-slot=reserved-note]")).toHaveTextContent("· 1 réservé, paiement en cours");
+    expect(heldRow!.querySelector("[data-slot=reserved-note]")).toHaveClass("min-[1101px]:hidden");
+    expect(freeRow!.querySelector("[data-slot=reserved-note]")).toBeNull();
+    // The head names the column, at the same breakpoint.
+    expect(screen.getByText("Réservé", { selector: "span" })).toHaveClass("hidden", "min-[1101px]:block");
   });
 
   it("what each state may do", () => {

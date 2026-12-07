@@ -22,6 +22,7 @@ function listing(title: string, quantity: number): MyListing {
     condition: "NEW",
     priceXaf: 5500,
     quantity,
+    reservedQuantity: 0,
     description: null,
     sellerRef: null,
     publishedAt: "2026-12-02T10:00:00.000Z",
@@ -44,6 +45,7 @@ function line(listingId: string, extra: Partial<StockHistoryLine>): StockHistory
     reason: "RESTOCK_RECEIVED",
     note: null,
     delta: 1,
+    heldDelta: 0,
     quantityAfter: 1,
     author: { deleted: false, name: "Awa" },
     ...extra,
@@ -117,8 +119,8 @@ describe("« Derniers mouvements » (story 05-03)", () => {
     const lines = [
       line(ventre.id, { type: "DAMAGE", reason: "DAMAGED", note: "couverture déchirée", delta: -1, quantityAfter: 0 }),
       line(munyal.id, { delta: 4, quantityAfter: 5, author: { deleted: false, name: "Brice" } }),
-      // Holds are story 05-02's: until it words them, a line that moves only what is held shows no number, the on-hand quantity unchanged.
-      line(petit.id, { type: "RESERVATION", reason: null, delta: 0, quantityAfter: 1, author: null }),
+      // Holds (story 05-02): a line that moves only what is held says so in words, the on-hand quantity unchanged.
+      line(petit.id, { type: "RESERVATION", reason: null, delta: 0, heldDelta: 1, quantityAfter: 1, author: null }),
       line(petit.id, { type: "MANUAL_ADJUSTMENT", reason: "SOLD_IN_SHOP", delta: -1, quantityAfter: 1, author: { deleted: true } }),
       line(petit.id, { type: "OPENING_BALANCE", reason: null, delta: 2, quantityAfter: 2, author: null }),
       line(petit.id, { createdAt: "2026-01-03T10:00:00.000Z" }),
@@ -137,8 +139,8 @@ describe("« Derniers mouvements » (story 05-03)", () => {
     expect(restock).toHaveTextContent("Munyal +4");
     expect(restock).toHaveTextContent("Réassort reçu · Brice");
     expect(restock!.querySelector("[data-slot=movement-after]")).toHaveTextContent("5");
-    expect(hold!.querySelector("[data-slot=movement-change]")!.textContent).toBe("Petit Pays");
-    expect(hold!.querySelector("[data-slot=movement-cause]")).toHaveTextContent(/^Mouvement de stock$/);
+    expect(hold!.querySelector("[data-slot=movement-change]")!.textContent).toBe("Petit Pays réservé");
+    expect(hold!.querySelector("[data-slot=movement-cause]")).toHaveTextContent(/^Paiement en cours · libéré après 15 min$/);
     expect(hold!.querySelector("[data-slot=movement-after]")).toHaveTextContent("1");
     // A deleted author reads « compte supprimé ».
     expect(sold!.querySelector("[data-slot=movement-cause]")).toHaveTextContent(/^Vendu en boutique · compte supprimé$/);
@@ -151,6 +153,32 @@ describe("« Derniers mouvements » (story 05-03)", () => {
     await waitFor(() => expect(linesOf(dialog)).toHaveLength(6));
     expect(dialog.querySelectorAll("time")[5]).toHaveTextContent("3 janv.");
     expect(calls.every(({ url }) => url === "/api/v1/seller/stock-movements")).toBe(true);
+  });
+
+  it("hold lines in words (story 05-02): « réservé » counted from the held change, « libéré », and a sale with its number", async () => {
+    viewport(1440);
+    const petit = listing("Petit Pays", 1);
+    const lines = [
+      line(petit.id, { type: "SALE", reason: null, delta: -1, heldDelta: -1, quantityAfter: 1, author: null }),
+      line(petit.id, { type: "RESERVATION_RELEASE", reason: null, delta: 0, heldDelta: -2, quantityAfter: 2, author: null }),
+      line(petit.id, { type: "RESERVATION_RELEASE", reason: null, delta: 0, heldDelta: -1, quantityAfter: 2, author: null }),
+      line(petit.id, { type: "RESERVATION", reason: null, delta: 0, heldDelta: 2, quantityAfter: 2, author: null }),
+    ];
+    api(() => Response.json(pageOf(lines)));
+    page([petit]);
+    const latest = document.querySelector<HTMLElement>("[data-slot=latest-movements]")!;
+    await waitFor(() => expect(linesOf(latest)).toHaveLength(4));
+    const rows = [...latest.querySelectorAll<HTMLElement>("[data-slot=movement]")].map((row) => [
+      row.querySelector("[data-slot=movement-change]")!.textContent,
+      row.querySelector("[data-slot=movement-cause]")!.textContent,
+      row.querySelector("[data-slot=movement-after] [aria-hidden]")!.textContent,
+    ]);
+    expect(rows).toEqual([
+      ["Petit Pays −1", "Vendu en ligne", "1"],
+      ["Petit Pays 2 libérés", "Paiement non abouti, remis en vente", "2"],
+      ["Petit Pays libéré", "Paiement non abouti, remis en vente", "2"],
+      ["Petit Pays 2 réservés", "Paiement en cours · libéré après 15 min", "2"],
+    ]);
   });
 
   it("a saved correction tops the list", async () => {

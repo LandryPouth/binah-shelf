@@ -28,16 +28,16 @@ When two readers want the last copy at once, only one gets it, and a payment tha
 
 ## Acceptance Criteria
 
-- [ ] Given a published copy with 1 available, when 20 `reserve` calls for it run at once on separate connections, then exactly one succeeds, the 19 others answer `unavailable`, and `reservedQuantity` is 1.
-- [ ] Given a cart of two lines where the second has no stock left, when `reserve` runs, then nothing is held on either line.
-- [ ] Given a hold made at 10:00, when `reserve` runs again at 10:16 for the same copy, then the old hold is `EXPIRED` with a release movement and the new one succeeds; given no call, when the sweep runs at 10:16, then the copy is available again.
-- [ ] Given an active hold, when `convertToSale` is called twice, then the quantity and the held count each drop once and one `SALE` movement exists; given an expired hold, when converted, then it answers `EXPIRED` and nothing changes.
-- [ ] Given the same `holderRef` and idempotency key sent twice, when `reserve` runs, then one set of reservations exists.
-- [ ] Given a copy at 1 fully held, when a reader searches or opens its book page, then it reads « Épuisé » and cannot be bought; when the hold is released, then it is back in the search.
-- [ ] Given a copy at 2 with 1 held, when its owner posts −2 « Vendu en boutique », then 409 `STOCK_RESERVED` and nothing changes; −1 succeeds.
-- [ ] Given a copy with 1 held, when its owner opens « Mes livres » at 390 px and 1440 px, then the « Réservé » column (hidden under 1100 px, as on the board) reads « 1 · paiement en cours ».
-- [ ] Given the search suite of 06-02, when it runs after the seam change, then its p95 budget still holds.
-- [ ] Given `NODE_ENV=production`, when `stock:hold` runs, then it refuses and holds nothing.
+- [x] Given a published copy with 1 available, when 20 `reserve` calls for it run at once on separate connections, then exactly one succeeds, the 19 others answer `unavailable`, and `reservedQuantity` is 1.
+- [x] Given a cart of two lines where the second has no stock left, when `reserve` runs, then nothing is held on either line.
+- [x] Given a hold made at 10:00, when `reserve` runs again at 10:16 for the same copy, then the old hold is `EXPIRED` with a release movement and the new one succeeds; given no call, when the sweep runs at 10:16, then the copy is available again.
+- [x] Given an active hold, when `convertToSale` is called twice, then the quantity and the held count each drop once and one `SALE` movement exists; given an expired hold, when converted, then it answers `EXPIRED` and nothing changes.
+- [x] Given the same `holderRef` and idempotency key sent twice, when `reserve` runs, then one set of reservations exists.
+- [x] Given a copy at 1 fully held, when a reader searches or opens its book page, then it reads « Épuisé » and cannot be bought; when the hold is released, then it is back in the search.
+- [x] Given a copy at 2 with 1 held, when its owner posts −2 « Vendu en boutique », then 409 `STOCK_RESERVED` and nothing changes; −1 succeeds.
+- [x] Given a copy with 1 held, when its owner opens « Mes livres » at 390 px and 1440 px, then the « Réservé » column (hidden under 1100 px, as on the board) reads « 1 · paiement en cours ».
+- [x] Given the search suite of 06-02, when it runs after the seam change, then its p95 budget still holds.
+- [x] Given `NODE_ENV=production`, when `stock:hold` runs, then it refuses and holds nothing.
 
 ## Edge Cases
 
