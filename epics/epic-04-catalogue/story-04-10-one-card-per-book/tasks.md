@@ -60,6 +60,13 @@ done
 - **p95 (criterion 9, ticked):** `CI=true` runs of `search.e2e-spec.ts`, as CI runs it. Two consecutive runs with both heavy slots free (load 1.8–2.0): **green**, 40/40; no words `rayonAlone` 71 / 82 ms, `rayonNewest` 73 / 74, `cityPriceDesc` 73 / 74 (budget 150); with words 12–40 ms, suggest 13–32 (budget 100). Earlier runs with the other heavy slot busy (another project's suite, load 2.2–3.4) failed on load, not on the query: no words up to 215 ms, `oneOrTwoLetters` 120. Before this round, same machine: `rayonAlone` 108, `rayonNewest` 120, `cityPriceDesc` 97.
 - Validation: web `search-listings`, `search-page`, `live-search`, `home`, `book-page` (106 tests) green; API e2e `search`, `stores`, `home`, `books` (78 + p95 skipped) green; `pnpm run typecheck` 8/8.
 
+### CI fix (PR #61, 07/12/2026)
+
+- **Symptom:** CI failed twice on `search.e2e-spec.ts` « ranks the exact title first… » (`search('zebulon pagine')`, line 325) and « every book once across pages and cursors… » (first `service.search`, line 366): 503 `SEARCH_TOO_SLOW` after ~2.3 s, i.e. the service's own `SEARCH_STATEMENT_TIMEOUT_MS` (2 000 ms), not a test override. Not the p95 seed (that test runs after them and `ANALYZE`s), not another file (`fileParallelism: false`).
+- **Cause:** on CI the database is new and `search.e2e-spec.ts` is the first file: "Book", "Listing", "Store" were never analysed (`reltuples = -1`, no `pg_statistic`). With every CTE estimated at one row, the planner nested the cover photo's `copyDetails(cover)` subquery under `page × cover` and read it again for each pair: 625 loops, 171 875 index scans of "Listing", 375 000 buffers. Reproduced locally on a fresh database (`TEST_DATABASE_URL=…/binah_e0410ci*_test`, `CI=true`): the walk test failed the same way; `EXPLAIN ANALYZE` captured in that state put 122 of 124 ms in that join, and the first search took 2 315 ms. A warm database never shows it, hence green runs locally.
+- **Fix:** the cover's details are a `MATERIALIZED` CTE (`cover_details`, read once, 25 rows whatever the plan), in `pageCtes` (search and suggest) and in `bookCards` (home, « Du même rayon »); the shop page's copies likewise (`page_details`). No budget, timeout or assertion changed.
+- **After, fresh database:** first search 27 ms (was 2 315), execution 4.5 ms (was 124), the two tests 258 and 411 ms (CI: 2 370 and 2 296, failed); `search.e2e-spec.ts` 40/40 with `CI=true`. Warm database: p95 no words 75–81 ms, with words 13–40 ms; `search`, `stores`, `home`, `books` 79/79.
+
 ### Rollback Notes
 
 Revert the story's commits. Search, live search, home and the rail go back to one card per copy; `GET /v1/search/copies` disappears with the web that uses it (same revert). No migration, no data change.

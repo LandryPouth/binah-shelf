@@ -42,11 +42,13 @@ export function bookCards(where: Prisma.Sql, limit: number): Prisma.Sql {
       FROM stock c
       WHERE c."bookId" IN (SELECT "bookId" FROM kept)
       ORDER BY c."bookId", c."priceXaf", c."createdAt", c."listingId"
-    )
+    ),
+    -- Read once: joined inline, a plan without statistics (a fresh database) reads it per book.
+    cover_details AS MATERIALIZED (${copyDetails(cte('cover'))})
     SELECT k."bookId", b."slug", b."title", b."author", d."photoUrl", k."shopsCount", k."minPriceXaf", k."newestAt"
     FROM kept k
     JOIN "Book" b ON b."id" = k."bookId"
     LEFT JOIN cover cv ON cv."bookId" = k."bookId"
-    LEFT JOIN (${copyDetails(cte('cover'))}) d ON d."listingId" = cv."listingId"
+    LEFT JOIN cover_details d ON d."listingId" = cv."listingId"
     ORDER BY k."newestAt" DESC, k."bookId" DESC`;
 }

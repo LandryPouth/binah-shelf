@@ -266,14 +266,20 @@ function pageItems(sort: SearchSort): Prisma.Sql {
             JOIN "Book" b ON b."id" = p."bookId"
             JOIN page_shops ps ON ps."bookId" = p."bookId"
             LEFT JOIN cover cv ON cv."bookId" = p."bookId"
-            LEFT JOIN (${copyDetails(cte('cover'))}) d ON d."listingId" = cv."listingId"
+            LEFT JOIN cover_details d ON d."listingId" = cv."listingId"
           ), '[]'::json)`;
 }
 
 /**
  * The CTEs over the page's books (`page`, at most `size` books): `page_copies`, their copies that
  * pass `kept`; `cover`, each book's cheapest of those (then the oldest, then by id), whose photo
- * the card shows; `page_shops`, each book's distinct shops among them. Read for the page only.
+ * the card shows; `cover_details`, what a reader sees of those cover copies (their photo), read
+ * once; `page_shops`, each book's distinct shops among them. Read for the page only.
+ *
+ * `cover_details` is MATERIALIZED: joined inline, the planner nests it under the page and the
+ * covers when the tables have no statistics yet (a fresh database, CI's first test file), and
+ * reads it again for every pair (25 × 25 × its own join: 2 s, `SEARCH_TOO_SLOW`). Once, it is
+ * 25 rows whatever the plan.
  */
 function pageCtes(kept: Prisma.Sql, size: number): Prisma.Sql {
   return Prisma.sql`page_copies AS (
@@ -287,6 +293,7 @@ function pageCtes(kept: Prisma.Sql, size: number): Prisma.Sql {
           ORDER BY c."bookId", c."priceXaf", c."createdAt", c."listingId"
           LIMIT ${size}
         ),
+        cover_details AS MATERIALIZED (${copyDetails(cte('cover'))}),
         page_shops AS (SELECT "bookId", count(DISTINCT "storeId")::int AS "shopsCount" FROM page_copies GROUP BY "bookId")`;
 }
 
@@ -596,7 +603,9 @@ export class SearchService {
           WHERE ${after}
           ORDER BY ${pageOrder(sort, '', COPY_KEYS)}
           LIMIT ${SEARCH_PAGE_SIZE + 1} OFFSET ${offset}
-        )
+        ),
+        -- Read once (as cover_details): joined inline, a plan without statistics reads it again per copy.
+        page_details AS MATERIALIZED (${copyDetails(cte('page'))})
         SELECT (SELECT count(*) FROM copies)::int AS "total", COALESCE((
             SELECT json_agg(json_build_object(
                 'rank', p."rank", 'score', p."score", 'listingId', p."listingId", 'priceXaf', p."priceXaf",
@@ -606,7 +615,7 @@ export class SearchService {
               ORDER BY ${pageOrder(sort, 'p.', COPY_KEYS)})
             FROM page p
             JOIN "Book" b ON b."id" = p."bookId"
-            JOIN (${copyDetails(cte('page'))}) d ON d."listingId" = p."listingId"
+            JOIN page_details d ON d."listingId" = p."listingId"
           ), '[]'::json) AS "items"
       `));
     const items = row.items.slice(0, SEARCH_PAGE_SIZE);
