@@ -37,11 +37,20 @@ export type ReserveRequest = { holderRef: string; idempotencyKey: string; lines:
 export type Hold = { id: string; listingId: string; quantity: number; status: StockReservationStatus; expiresAt: Date };
 
 /**
- * `ok`: every line is held until `expiresAt` (a repeat of the same holder and key answers the set
- * first made, whatever its holds' status now). Otherwise the copies that could not be held, and
- * nothing is held on any line.
+ * What `reserve` answers:
+ * - `ok: true`: every line is held until `expiresAt`. A repeat of the same holder and key answers
+ *   the set first made, and `ok: true` only while every hold of it is still ACTIVE (the repeat first
+ *   expires those past their time);
+ * - `ok: false, unavailable`: the copies that could not be held; nothing is held on any line, and the
+ *   same key may try again;
+ * - `ok: false, reason: 'ENDED'`: a repeat of a key whose set is over, at least one hold no longer
+ *   ACTIVE (expired, released or sold: see each hold's `status`). Nothing is held anew: the caller
+ *   asks again with a new key if it still wants the copies (review round 1, P2-2).
  */
-export type ReserveResult = { ok: true; reservations: Hold[]; expiresAt: Date } | { ok: false; unavailable: string[] };
+export type ReserveResult =
+  | { ok: true; reservations: Hold[]; expiresAt: Date }
+  | { ok: false; unavailable: string[] }
+  | { ok: false; reason: 'ENDED'; reservations: Hold[] };
 
 /** `release`: the copies are given back (or already were: released or expired); a sold hold cannot be. */
 export type ReleaseResult = { ok: true; status: 'RELEASED' | 'EXPIRED' } | { ok: false; reason: 'NOT_FOUND' | 'CONVERTED' };
@@ -55,9 +64,18 @@ export type SaleResult =
 export const HOLD_LINES_MAX = 50;
 const REF_MAX = 100;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-/** Overdue copies expired per transaction of the sweep; the next round takes the rest. */
-const SWEEP_BATCH = 500;
-const SWEEP_ROUNDS = 20;
+/**
+ * Overdue copies expired per transaction of the sweep (short transactions: each locks its copies,
+ * which a reader's checkout or a seller's correction may wait on); the next round takes the rest.
+ */
+const SWEEP_BATCH = 100;
+const SWEEP_ROUNDS = 100;
+
+/**
+ * The first key of the holds' advisory locks (two-key form, as the shelf's `SHELF_LOCK_CLASS`): their
+ * own space, never another lock's. The second key is the hash of the holder and its key.
+ */
+export const HOLD_LOCK_CLASS = 502;
 
 const isRef = (value: unknown): value is string => typeof value === 'string' && charLength(value) >= 1 && charLength(value) <= REF_MAX;
 
@@ -89,20 +107,23 @@ async function lockCopies(tx: Prisma.TransactionClient, listingIds: string[]): P
  */
 export async function expireOverdueHolds(tx: Prisma.TransactionClient, listingIds: string[], now: Date): Promise<number> {
   if (listingIds.length === 0) return 0;
-  const ended = await tx.$queryRaw<{ id: string; listingId: string; storeId: string; quantity: number }[]>(Prisma.sql`
-    UPDATE "StockReservation" SET "status" = 'EXPIRED'::"StockReservationStatus", "endedAt" = ${now}
-    WHERE "listingId" = ANY(${listingIds}::uuid[]) AND "status" = 'ACTIVE'::"StockReservationStatus" AND "expiresAt" <= ${now}
-    RETURNING "id", "listingId", "storeId", "quantity"`);
+  // One statement ends the holds and gives each copy its count back (set-based, review P3-6).
+  const ended = await tx.$queryRaw<{ id: string; listingId: string; storeId: string; quantity: number; expiresAt: Date; onHand: number }[]>(Prisma.sql`
+    WITH ended AS (
+      UPDATE "StockReservation" SET "status" = 'EXPIRED'::"StockReservationStatus", "endedAt" = ${now}
+      WHERE "listingId" = ANY(${listingIds}::uuid[]) AND "status" = 'ACTIVE'::"StockReservationStatus" AND "expiresAt" <= ${now}
+      RETURNING "id", "listingId", "storeId", "quantity", "expiresAt"
+    ), given AS (
+      UPDATE "Listing" l SET "reservedQuantity" = l."reservedQuantity" - e."held"
+      FROM (SELECT "listingId", sum("quantity")::int AS "held" FROM ended GROUP BY "listingId") e
+      WHERE l."id" = e."listingId"
+      RETURNING l."id", l."quantity"
+    )
+    SELECT ended."id", ended."listingId", ended."storeId", ended."quantity", ended."expiresAt", given."quantity" AS "onHand"
+    FROM ended JOIN given ON given."id" = ended."listingId"`);
   if (ended.length === 0) return 0;
-  const perCopy = new Map<string, number>();
-  for (const hold of ended) perCopy.set(hold.listingId, (perCopy.get(hold.listingId) ?? 0) + hold.quantity);
-  const onHand = new Map<string, number>();
-  for (const [listingId, held] of perCopy) {
-    const [row] = await tx.$queryRaw<{ quantity: number }[]>(Prisma.sql`
-      UPDATE "Listing" SET "reservedQuantity" = "reservedQuantity" - ${held}
-      WHERE "id" = ${listingId}::uuid RETURNING "quantity"`);
-    onHand.set(listingId, row!.quantity);
-  }
+  // Each release line is dated when the hold truly ended, its `expiresAt` (review P3-2): it sorts
+  // before whatever the call that noticed it writes at `now`, in any history ordered by time.
   await tx.stockMovement.createMany({
     data: ended.map((hold) => ({
       listingId: hold.listingId,
@@ -110,9 +131,9 @@ export async function expireOverdueHolds(tx: Prisma.TransactionClient, listingId
       type: 'RESERVATION_RELEASE' as const,
       delta: 0,
       heldDelta: -hold.quantity,
-      quantityAfter: onHand.get(hold.listingId)!,
+      quantityAfter: hold.onHand,
       reservationId: hold.id,
-      createdAt: now,
+      createdAt: hold.expiresAt,
     })),
   });
   return ended.length;
@@ -135,19 +156,30 @@ export class StockHolds {
   /**
    * Holds every line, or none: one transaction, the copies locked in id order, each line needing a
    * public copy (published, in an approved shop) with `quantity − reservedQuantity` at least what it
-   * asks. The same holder and key answer the set first made, never a second one.
+   * asks. The same holder and key answer the set first made, never a second one: `ok` while all
+   * its holds are ACTIVE (overdue ones expired first), else `reason: 'ENDED'`.
    */
   reserve(request: ReserveRequest, now: Date = new Date()): Promise<ReserveResult> {
     const { holderRef, idempotencyKey, lines } = checkedRequest(request);
     const ids = lines.map((line) => line.listingId);
     return this.db.$transaction(async (tx) => {
       // Two calls with one key run one after the other, whatever their lines.
-      // (Two keys that share both hashes only wait for each other: harmless.)
-      await tx.$executeRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${holderRef}::text), hashtext(${idempotencyKey}::text))`);
-      await lockCopies(tx, ids);
-      const made = await tx.stockReservation.findMany({ where: { holderRef, idempotencyKey }, select: HOLD_COLUMNS, orderBy: { listingId: 'asc' } });
-      if (made.length > 0) return { ok: true as const, reservations: made, expiresAt: made[0]!.expiresAt };
+      // (Two keys whose hashes collide only wait for each other: harmless.)
+      await tx.$executeRaw(Prisma.sql`SELECT pg_advisory_xact_lock(${HOLD_LOCK_CLASS}::int, hashtext(${holderRef}::text || ':' || ${idempotencyKey}::text))`);
+      // A repeat: read under the key's lock, so one waiting behind the first call sees its set.
+      const made = await tx.stockReservation.findMany({ where: { holderRef, idempotencyKey }, select: { listingId: true } });
+      if (made.length > 0) {
+        // The set first made, its copies locked (their own lines, in id order) and its overdue holds
+        // expired first: `ok` only while every hold is still ACTIVE (review P2-2).
+        const madeIds = [...new Set(made.map((hold) => hold.listingId))].sort();
+        await lockCopies(tx, madeIds);
+        await expireOverdueHolds(tx, madeIds, now);
+        const reservations = await tx.stockReservation.findMany({ where: { holderRef, idempotencyKey }, select: HOLD_COLUMNS, orderBy: { listingId: 'asc' } });
+        if (reservations.every((hold) => hold.status === 'ACTIVE')) return { ok: true as const, reservations, expiresAt: reservations[0]!.expiresAt };
+        return { ok: false as const, reason: 'ENDED' as const, reservations };
+      }
 
+      await lockCopies(tx, ids);
       await expireOverdueHolds(tx, ids, now);
       const copies = await tx.$queryRaw<{ id: string; available: number; public: boolean }[]>(Prisma.sql`
         SELECT l."id", l."quantity" - l."reservedQuantity" AS "available",
@@ -194,13 +226,18 @@ export class StockHolds {
     });
   }
 
-  /** Ends an ACTIVE hold (`RELEASED`) and gives its copies back. Idempotent; a sold hold stays sold. */
+  /**
+   * Ends an ACTIVE hold (`RELEASED`) and gives its copies back. Idempotent; a sold hold stays sold;
+   * a hold past its time is expired first and answers `EXPIRED`.
+   */
   release(reservationId: string, now: Date = new Date()): Promise<ReleaseResult> {
     if (typeof reservationId !== 'string' || !UUID.test(reservationId)) return Promise.resolve({ ok: false, reason: 'NOT_FOUND' });
     return this.db.$transaction(async (tx) => {
       const found = await tx.stockReservation.findUnique({ where: { id: reservationId }, select: { listingId: true } });
       if (!found) return { ok: false as const, reason: 'NOT_FOUND' as const };
       await lockCopies(tx, [found.listingId]);
+      // Past its time, the hold is EXPIRED, not released (review P3-1): the answer says so.
+      await expireOverdueHolds(tx, [found.listingId], now);
       const [ended] = await tx.$queryRaw<{ storeId: string; quantity: number }[]>(Prisma.sql`
         UPDATE "StockReservation" SET "status" = 'RELEASED'::"StockReservationStatus", "endedAt" = ${now}
         WHERE "id" = ${reservationId}::uuid AND "status" = 'ACTIVE'::"StockReservationStatus"

@@ -4216,7 +4216,7 @@
             "type": "number",
             "example": 3,
             "minimum": 1,
-            "description": "In stock at this shop: 1 reads « Dernier exemplaire »"
+            "description": "Available at this shop: on hand minus the copies a checkout holds (story 05-02); 1 reads « Dernier exemplaire »"
           },
           "photos": {
             "description": "The copy's photos in order (story 04-03), the first its main one, each under the rules of `SearchItemDto.photoUrl`; empty: the web draws a cover",
@@ -4355,7 +4355,7 @@
             "nullable": true
           },
           "offers": {
-            "description": "Every public copy in stock of the book (published, quantity above 0, approved shop), every edition and shop, cheapest first then the oldest; not paged. Empty: no shop has it in stock",
+            "description": "Every public copy in stock of the book (published, available stock above 0, i.e. on hand minus the copies a checkout holds, approved shop), every edition and shop, cheapest first then the oldest; not paged. Empty: no shop has it in stock",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/OfferDto"

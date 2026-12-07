@@ -13,7 +13,7 @@ export class OfferDto {
   @ApiProperty({ type: CopyStoreDto }) store: CopyStoreDto;
   @ApiProperty({ description: 'Price in whole CFA francs (XAF)', example: 7500 }) priceXaf: number;
   @ApiProperty({ enum: BookCondition, enumName: 'BookCondition' }) condition: BookCondition;
-  @ApiProperty({ example: 3, minimum: 1, description: 'In stock at this shop: 1 reads « Dernier exemplaire »' }) quantity: number;
+  @ApiProperty({ example: 3, minimum: 1, description: 'Available at this shop: on hand minus the copies a checkout holds (story 05-02); 1 reads « Dernier exemplaire »' }) quantity: number;
   @ApiProperty({
     type: [String],
     description: "The copy's photos in order (story 04-03), the first its main one, each under the rules of `SearchItemDto.photoUrl`; empty: the web draws a cover",
@@ -48,7 +48,7 @@ export class BookPageDto {
   @ApiProperty({ type: String, nullable: true }) summary: string | null;
   @ApiProperty({
     type: [OfferDto],
-    description: 'Every public copy in stock of the book (published, quantity above 0, approved shop), every edition and shop, cheapest first then the oldest; not paged. Empty: no shop has it in stock',
+    description: 'Every public copy in stock of the book (published, available stock above 0, i.e. on hand minus the copies a checkout holds, approved shop), every edition and shop, cheapest first then the oldest; not paged. Empty: no shop has it in stock',
   })
   offers: OfferDto[];
   @ApiProperty({ example: 3, description: 'How many shops have an offer' }) shopsCount: number;

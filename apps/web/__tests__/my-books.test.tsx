@@ -135,7 +135,7 @@ describe("« Mes livres » (story 04-06)", () => {
   });
 
   it("the reserved column: « n · paiement en cours », else « — », hidden under 1100 px like the price, where the note says it (story 05-02)", () => {
-    const held = listing("SOLD_OUT", { quantity: 1, reservedQuantity: 1 });
+    const held = listing("ONLINE", { quantity: 1, reservedQuantity: 1 });
     renderWithIntl(<MyBooks items={[held, ALL[1]!]} filter="tout" />);
     const [heldRow, freeRow] = within(screen.getByRole("list", { name: "Mes livres" })).getAllByRole("listitem");
     const cell = heldRow!.querySelector<HTMLElement>("[data-slot=reserved-cell]")!;

@@ -32,6 +32,9 @@ Validation focus: the 20-way race, all-or-nothing, idempotent convert and reserv
 - A counter on `Listing` rather than summing holds on read: the seam stays one column comparison (search budget), and §14.3 allows a counter « avec une stratégie de cohérence documentée ». The strategy is the one above: touch-time expiry plus a one-minute sweep.
 - `convertToSale` after expiry changes nothing and says so. It does not re-reserve: epic 08 owns the late-payment exception (brief §6.3).
 - `holderRef` is opaque and carries no user id, so no account-deletion hook is needed.
+- The seller follows the board (review round 1, P2-1; `Vendeur-stock`: Petit Pays, stock 1, « 1 · paiement en cours », « Stock bas », not « Épuisé »): the seller's shown state in « Mes livres » (`shownStatus`, the future « Épuisés » chip of 05-04) reads stock ON HAND; readers (search, book page, shop counts, home, shelf) read AVAILABLE stock (`IN_STOCK`, `hasStock`). This replaces the first reading « fully held = « Épuisé » for the seller too ».
+- Décidé par l'humain le 07/12/2026 (review round 1, P2-4): at 390 px, where the board's mobile view has no hold text and the « Réservé » column is hidden (under 1100 px), the row note says « 1 réservé, paiement en cours », as implemented.
+- A repeat of `reserve` with a key whose holds are no longer all ACTIVE answers `{ ok: false, reason: 'ENDED', reservations }` (P2-2), never `ok: true`; overdue holds of the set are expired first.
 
 ## Test Plan
 
@@ -63,6 +66,31 @@ pnpm run lint
 pnpm run lint:deps
 pnpm run test
 ```
+
+## Residual risks
+
+- Clock skew between API instances: every write takes `now` from its own instance's clock (`expiresAt`, expiry, line dates). Two instances whose clocks differ by a few seconds may expire a hold a few seconds early or late, and their lines may interleave out of true order by that much. Acceptable at 15-minute holds; keep instances on NTP. The database clock is not used for these.
+- Pool contention for epic 07: a burst of `reserve` calls on one hot copy queues on its row lock; with a small Prisma pool, calls waiting for a connection or past the transaction timeout surface as thrown errors, not as `unavailable`. Epic 07's checkout must map those errors to a retryable « try again » and size the pool / transaction timeout for its expected burst.
+
+## Review findings
+
+### Round 1 (independent subagent review: P0 0, P1 0, P2 4, P3 10) — all fixed
+
+- P2-1 seller state for a fully held copy: `shownStatus` reads on hand (`listings/listing-status.ts`), readers keep `IN_STOCK` / `hasStock` on available. Tests: `listing-status.spec.ts::the seller reads stock on hand…`, `::readers read available stock…`, `stock-holds.e2e-spec.ts::a fully held copy reads sold out…` (`state: 'ONLINE'`), web fixture in `my-books.test.tsx`.
+- P2-2 replay of an ended key: the repeat locks its set's copies, expires overdue holds, answers `ok: true` only when all are ACTIVE, else `reason: 'ENDED'`; documented in `inventory/public`. Test: `stock-holds.e2e-spec.ts::a repeat of a key whose holds are over answers ENDED, never ok` (replay at `at(16)`, released, sold).
+- P2-3 correction lazy expiry: `stock-holds.e2e-spec.ts::a seller's correction expires the copy's overdue hold first…` (a hold made 20 minutes ago, over 5 minutes ago, never swept; the seller's `POST …/stock-movements` −1 answers 201: hold EXPIRED, one RESERVATION_RELEASE dated at its expiry before the correction line, by `createdAt`; through HTTP, as `lint:deps` keeps tests off `inventory`'s internals). The correction line is now dated by the `now` it is given.
+- P2-4 390 px row note: kept; owner decision recorded above.
+- P3-1 release past expiry: `expireOverdueHolds` after the lock in `release`. Test: `::a release past its time reports EXPIRED, with one release line`.
+- P3-2 same-timestamp lines: expiry release lines dated at the hold's `expiresAt`; the e2e's sort-by-`heldDelta` removed, history read by `(createdAt, id)` and its dates asserted.
+- P3-3 advisory lock: `pg_advisory_xact_lock(HOLD_LOCK_CLASS, hashtext(holderRef || ':' || key))`, class 502. Test: `stock-holds.spec.ts::has its own class…` (no two `*_LOCK_CLASS` share a number).
+- P3-4 migration CHECKs `NOT VALID` then `VALIDATE CONSTRAINT`; P3-5 `reservationId` FK `ON DELETE NO ACTION`. Test: `test/migrations/stock-holds.e2e-spec.ts` (every CHECK validated; a hold with lines is not deleted alone; deleting the copy cascades to both).
+- P3-6 set-based expiry (one statement for holds and counters), sweep batch 100. Test: `::the sweep ends many holds of many copies at once…`.
+- P3-7 residual risks above.
+- P3-8 `no-reference-moderation.e2e-spec.ts`: the later migrations' rollbacks run first, newest first, then the tested one.
+- P3-9 OpenAPI descriptions of `OfferDto.quantity` and `offers` (available stock); client regenerated (`generate:api`).
+- P3-10 `home.e2e-spec.ts::a copy fully held for a checkout is not the example…`, `shelf.e2e-spec.ts::a kept copy fully held for a checkout reads not in stock…`.
+
+Red → green: each fix broken in turn, its test(s) red, restored, green (P2-1, P2-2, P2-3, P3-1, P3-2, P3-3, P3-4, P3-5, P3-10).
 
 ## Rollback
 

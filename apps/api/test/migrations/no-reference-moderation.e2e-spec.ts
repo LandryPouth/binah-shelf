@@ -248,9 +248,15 @@ describe(`migration ${MIGRATION}`, () => {
         (gen_random_uuid()::text, 'stub', now(), $1, 1), (gen_random_uuid()::text, 'stub', now(), $2, 1)`,
       [MIGRATION, before[before.length - 1]],
     );
+    // The later migrations were applied in `beforeAll` (the readers' fragments read their columns):
+    // a real rollback reverts the newest first, so their rollbacks run before this one's, newest
+    // first, as an operator would. This one's rollback then runs on the schema it was written for.
     await db.query('BEGIN');
+    for (const name of [...after].reverse()) await db.query(readFileSync(`${PRISMA_DIR}rollbacks/${name}.down.sql`, 'utf8'));
     await db.query(readFileSync(`${PRISMA_DIR}rollbacks/${MIGRATION}.down.sql`, 'utf8'));
     await db.query('COMMIT');
+    expect(await columns('Listing')).not.toContain('reservedQuantity');
+    expect((await db.query(`SELECT to_regclass('"StockMovement"') AS t`)).rows[0].t).toBeNull();
     expect((await db.query(`SELECT "migration_name" FROM "_prisma_migrations"`)).rows).toEqual([{ migration_name: before[before.length - 1] }]);
     expect((await db.query(`SELECT DISTINCT "status"::text FROM "Book"`)).rows).toEqual([{ status: 'APPROVED' }]);
     expect((await db.query(`SELECT DISTINCT "status"::text FROM "BookEdition"`)).rows).toEqual([{ status: 'APPROVED' }]);

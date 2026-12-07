@@ -48,6 +48,8 @@ export async function main(
     return (log(`${error.message}\n${USAGE}`), 2);
   }
   if (!result.ok) {
+    // A new key each run: never a repeat, so never `ENDED`.
+    if (!('unavailable' in result)) throw new Error('A fresh key answered as a repeat');
     log(`Not held: ${result.unavailable.join(', ')} has not ${quantity} cop${quantity > 1 ? 'ies' : 'y'} available (published, approved shop).`);
     return 1;
   }

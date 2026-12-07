@@ -113,8 +113,9 @@ describe('holds for a checkout: inventory/public StockHolds (story 05-02)', () =
     lines: lines.map(([listingId, quantity]) => ({ listingId, quantity })),
   });
   const stockOf = (id: string) => prisma.listing.findUniqueOrThrow({ where: { id }, select: { quantity: true, reservedQuantity: true } });
-  const linesOf = async (listingId: string) =>
-    (await prisma.stockMovement.findMany({ where: { listingId }, orderBy: [{ createdAt: 'asc' }, { heldDelta: 'asc' }] })).map((m) => [m.type, m.delta, m.heldDelta, m.quantityAfter]);
+  /** A copy's history in time order, as story 05-03 reads it (createdAt, then id). An expiry's release line is dated at the hold's `expiresAt`, so it never ties with the call that noticed it. */
+  const movementsOf = (listingId: string) => prisma.stockMovement.findMany({ where: { listingId }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
+  const linesOf = async (listingId: string) => (await movementsOf(listingId)).map((m) => [m.type, m.delta, m.heldDelta, m.quantityAfter]);
   /** The counter equals the sum of the copy's ACTIVE holds (plan « Counter consistency »), after every scenario. */
   async function counterHolds(...listingIds: string[]) {
     for (const id of listingIds) {
@@ -242,6 +243,8 @@ describe('holds for a checkout: inventory/public StockHolds (story 05-02)', () =
       ['RESERVATION_RELEASE', 0, -1, 1],
       ['RESERVATION', 0, 1, 1],
     ]);
+    // In time order without a tie: the release is dated when the hold ended (10:15), the new hold when made (10:16).
+    expect((await movementsOf(last.id)).map((m) => m.createdAt)).toEqual([t0, at(15), at(16)]);
     await counterHolds(last.id);
 
     // No call at all: the sweep gives the copy back.
@@ -338,9 +341,10 @@ describe('holds for a checkout: inventory/public StockHolds (story 05-02)', () =
     const store = await http().get(`/v1/stores/${shop.store.slug}`).expect(200);
     expect(store.body).toMatchObject({ inStock: 1 });
 
-    // The seller's « Mes livres »: « Réservé » and « Épuisé » for the copy fully held.
+    // The seller's « Mes livres » reads on hand (board `Vendeur-stock`, review P2-1): the copy fully
+    // held is still « En ligne » for its seller, « Réservé » saying why readers no longer see it.
     const mine = (await http().get('/v1/seller/listings').set('Cookie', shop.cookie).expect(200)).body.items as Array<{ id: string; reservedQuantity: number; quantity: number; state: string }>;
-    expect(mine.find((l) => l.id === last.id)).toMatchObject({ quantity: 1, reservedQuantity: 1, state: 'SOLD_OUT' });
+    expect(mine.find((l) => l.id === last.id)).toMatchObject({ quantity: 1, reservedQuantity: 1, state: 'ONLINE' });
     expect(mine.find((l) => l.id === two.id)).toMatchObject({ quantity: 2, reservedQuantity: 1, state: 'ONLINE' });
 
     for (const hold of held.ok ? held.reservations : []) expect(await holds.release(hold.id)).toEqual({ ok: true, status: 'RELEASED' });
@@ -374,5 +378,114 @@ describe('holds for a checkout: inventory/public StockHolds (story 05-02)', () =
     // The database refuses it too: never fewer on hand than held.
     await expect(prisma.listing.update({ where: { id: more.id }, data: { quantity: 1 } })).rejects.toThrow(/Listing_reserved_within_stock|check constraint/);
     await counterHolds(two.id, more.id);
+  });
+  it('a repeat of a key whose holds are over answers ENDED, never ok', async () => {
+    const shop = await seller('replay');
+    const one = await copy(shop.store.id, 1);
+    const cart = ask([[one.id, 1]]);
+    const first = await holds.reserve(cart, t0);
+    expect(first).toMatchObject({ ok: true, expiresAt: at(15) });
+    const id = first.ok ? first.reservations[0]!.id : '';
+    // 10:14: still held, the same answer.
+    expect(await holds.reserve(cart, at(14))).toEqual(first);
+    // 10:16, never swept: the repeat expires the hold first, then says the set is over.
+    expect(await holds.reserve(cart, at(16))).toEqual({
+      ok: false,
+      reason: 'ENDED',
+      reservations: [{ id, listingId: one.id, quantity: 1, status: 'EXPIRED', expiresAt: at(15) }],
+    });
+    expect(await stockOf(one.id)).toEqual({ quantity: 1, reservedQuantity: 0 });
+    expect(await linesOf(one.id)).toEqual([
+      ['RESERVATION', 0, 1, 1],
+      ['RESERVATION_RELEASE', 0, -1, 1],
+    ]);
+    // Asked again: still ENDED, nothing written, and the copy is free for a new key.
+    expect(await holds.reserve(cart, at(17))).toMatchObject({ ok: false, reason: 'ENDED' });
+    expect(await prisma.stockReservation.count({ where: { holderRef: cart.holderRef } })).toBe(1);
+    expect((await holds.reserve({ ...cart, idempotencyKey: randomUUID() }, at(17))).ok).toBe(true);
+
+    // Released, or sold: a repeat is ENDED too, with the hold's status.
+    const two = await copy(shop.store.id, 2);
+    const released = ask([[two.id, 1]]);
+    const r = await holds.reserve(released, t0);
+    await holds.release(r.ok ? r.reservations[0]!.id : '', at(1));
+    expect(await holds.reserve(released, at(2))).toMatchObject({ ok: false, reason: 'ENDED', reservations: [{ status: 'RELEASED' }] });
+    const sold = ask([[two.id, 1]]);
+    const s = await holds.reserve(sold, t0);
+    await holds.convertToSale(s.ok ? s.reservations[0]!.id : '', at(1));
+    expect(await holds.reserve(sold, at(2))).toMatchObject({ ok: false, reason: 'ENDED', reservations: [{ status: 'CONVERTED' }] });
+    expect(await stockOf(two.id)).toEqual({ quantity: 1, reservedQuantity: 0 });
+    await counterHolds(one.id, two.id);
+  });
+
+  it('a release past its time reports EXPIRED, with one release line', async () => {
+    const shop = await seller('late-release');
+    const one = await copy(shop.store.id, 1);
+    const held = await holds.reserve(ask([[one.id, 1]]), t0);
+    const id = held.ok ? held.reservations[0]!.id : '';
+    expect(await holds.release(id, at(16))).toEqual({ ok: true, status: 'EXPIRED' });
+    expect(await prisma.stockReservation.findUniqueOrThrow({ where: { id } })).toMatchObject({ status: 'EXPIRED', endedAt: at(16) });
+    expect(await holds.release(id, at(17))).toEqual({ ok: true, status: 'EXPIRED' });
+    expect(await stockOf(one.id)).toEqual({ quantity: 1, reservedQuantity: 0 });
+    expect(await linesOf(one.id)).toEqual([
+      ['RESERVATION', 0, 1, 1],
+      ['RESERVATION_RELEASE', 0, -1, 1],
+    ]);
+    await counterHolds(one.id);
+  });
+
+  it("a seller's correction expires the copy's overdue hold first, in its own transaction", async () => {
+    const shop = await seller('lazy-correction');
+    const one = await copy(shop.store.id, 1);
+    // Held 20 minutes ago, over 5 minutes ago, never swept (the real sweep only runs each minute).
+    const held = await holds.reserve(ask([[one.id, 1]]), at(-20));
+    const id = held.ok ? held.reservations[0]!.id : '';
+    // The seller sells the copy at the counter now: the hold no longer stands in the way.
+    const done = await http()
+      .post(`/v1/seller/listings/${one.id}/stock-movements`)
+      .set('Cookie', shop.cookie)
+      .send({ delta: -1, reason: 'SOLD_IN_SHOP', expectedQuantity: 1 })
+      .expect(201);
+    expect(done.body).toMatchObject({ listingId: one.id, quantity: 0 });
+    const ended = await prisma.stockReservation.findUniqueOrThrow({ where: { id } });
+    expect(ended.status).toBe('EXPIRED');
+    expect(await stockOf(one.id)).toEqual({ quantity: 0, reservedQuantity: 0 });
+    const lines = await movementsOf(one.id);
+    expect(lines.map((m) => [m.type, m.delta, m.heldDelta, m.quantityAfter])).toEqual([
+      ['RESERVATION', 0, 1, 1],
+      ['RESERVATION_RELEASE', 0, -1, 1],
+      [lines[2]!.type, -1, 0, 0],
+    ]);
+    expect(lines[2]!.reservationId).toBeNull();
+    // In time order: held, over at its expiry, then the correction (dated when it ran).
+    expect(lines.slice(0, 2).map((m) => m.createdAt)).toEqual([at(-20), at(-5)]);
+    expect(lines[2]!.createdAt.getTime()).toBeGreaterThanOrEqual(t0.getTime());
+    expect(ended.endedAt!.getTime()).toBe(lines[2]!.createdAt.getTime());
+    await counterHolds(one.id);
+  });
+
+  it('the sweep ends many holds of many copies at once, each copy given back its own count', async () => {
+    const shop = await seller('many');
+    const a = await copy(shop.store.id, 5);
+    const b = await copy(shop.store.id, 2);
+    const ids: string[] = [];
+    for (const [lines, made] of [
+      [[[a.id, 1]], t0],
+      [[[a.id, 2], [b.id, 1]], t0],
+      [[[a.id, 1]], at(10)],
+    ] as Array<[Array<[string, number]>, Date]>) {
+      const held = await holds.reserve(ask(lines), made);
+      for (const hold of held.ok ? held.reservations : []) ids.push(hold.id);
+    }
+    expect(await stockOf(a.id)).toEqual({ quantity: 5, reservedQuantity: 4 });
+    // 10:16: the three holds made at 10:00 are over, the one made at 10:10 is not.
+    expect(await holds.expireOverdue(at(16))).toBeGreaterThanOrEqual(3);
+    expect(await stockOf(a.id)).toEqual({ quantity: 5, reservedQuantity: 1 });
+    expect(await stockOf(b.id)).toEqual({ quantity: 2, reservedQuantity: 0 });
+    const statuses = await prisma.stockReservation.findMany({ where: { id: { in: ids } }, select: { listingId: true, quantity: true, status: true }, orderBy: [{ listingId: 'asc' }, { createdAt: 'asc' }, { quantity: 'asc' }] });
+    expect(statuses.filter((hold) => hold.status === 'ACTIVE')).toEqual([{ listingId: a.id, quantity: 1, status: 'ACTIVE' }]);
+    expect((await linesOf(a.id)).filter(([type]) => type === 'RESERVATION_RELEASE').map(([, , held]) => held).sort()).toEqual([-1, -2]);
+    expect((await linesOf(b.id)).filter(([type]) => type === 'RESERVATION_RELEASE')).toEqual([['RESERVATION_RELEASE', 0, -1, 2]]);
+    await counterHolds(a.id, b.id);
   });
 });

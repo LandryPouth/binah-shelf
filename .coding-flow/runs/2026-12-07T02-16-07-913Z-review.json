@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-07T02:16:07.913Z",
+  "story": "epics/epic-05-stock/story-05-02-reserve-15-minutes",
+  "ok": false,
+  "verdict": "fail",
+  "round": 1,
+  "dimensions": {
+    "architecture": "deep",
+    "tests": "deep",
+    "security": "deep",
+    "quality": "quick",
+    "e2e": "quick"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 4,
+    "p3": 10
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-07T02:16:06.446Z",
+    "git": {
+      "commit": "8299af994b9bdcf0667e51a017bcdf9e4246d50b",
+      "shortCommit": "8299af9",
+      "branch": "story-05-02-reserve-15-minutes",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "209f8bd88ce8445c05e9acb6db958081f727ca3e"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

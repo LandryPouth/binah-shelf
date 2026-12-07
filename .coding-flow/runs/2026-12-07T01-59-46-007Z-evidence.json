@@ -1,0 +1,79 @@
+{
+  "generatedAt": "2026-12-07T01:59:44.631Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-05-02-reserve-15-minutes",
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "provenance": {
+    "capturedAt": "2026-12-07T01:59:44.631Z",
+    "git": {
+      "commit": "8299af994b9bdcf0667e51a017bcdf9e4246d50b",
+      "shortCommit": "8299af9",
+      "branch": "story-05-02-reserve-15-minutes",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "9a3ad684c0fbe2eece04cee7466cec5880aa8da1"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-05-stock/story-05-02-reserve-15-minutes",
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "83144bbb48151b8a8ce7a43719651bea0223341f",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "admin",
+      "payment",
+      "migration",
+      "database"
+    ],
+    "matchedPaths": [
+      "apps/api/prisma/migrations/20261207100000_stock_holds/migration.sql",
+      "apps/api/prisma/rollbacks/20261207100000_stock_holds.down.sql",
+      "apps/api/prisma/schema.prisma",
+      "apps/api/test/migrations/no-reference-moderation.e2e-spec.ts",
+      "apps/api/test/migrations/stock-holds.e2e-spec.ts"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/prisma/migrations/20261207100000_stock_holds/migration.sql, apps/api/prisma/rollbacks/20261207100000_stock_holds.down.sql, apps/api/prisma/schema.prisma, …."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "- Code: revert the merge (inventory holds, sweep, script, correction guard, seam, « Réservé », messages, generated OpenAPI files).\n- Data: release every ACTIVE hold first (`stock:hold -- --release <id>`, none outside development before epic 07), then `psql \"$DATABASE_URL\" -v ON_ERROR_STOP=1 -1 -f apps/api/prisma/rollbacks/20261207100000_stock_holds.down.sql`. It refuses while a hold is ACTIVE; it deletes every hold and the hold/sale lines of the history (lossy), keeps on-hand quantities (a sale already lowered them), drops the columns, and deletes its `_prisma_migrations` row so a later deploy re-applies it. The seam then reads `quantity > 0` again (code revert).\n- Config: `STOCK_HOLD_MINUTES` (optional) can stay or go.",
+  "remainingRisks": []
+}

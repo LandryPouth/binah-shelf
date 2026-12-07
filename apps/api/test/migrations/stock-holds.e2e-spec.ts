@@ -136,5 +136,23 @@ describe(`migration ${MIGRATION}`, () => {
     // And the migration applies again.
     await db.query(migrationSql(MIGRATION));
     expect((await db.query(`SELECT "reservedQuantity" FROM "Listing"`)).rows).toEqual([{ reservedQuantity: 0 }]);
+    // Every CHECK it adds NOT VALID is validated by the migration itself (review P3-4).
+    const checks = await db.query(
+      `SELECT conname, convalidated FROM pg_constraint WHERE contype = 'c' AND conrelid IN ('"Listing"'::regclass, '"StockReservation"'::regclass, '"StockMovement"'::regclass)
+         AND (conname LIKE 'StockReservation\\_%' OR conname IN ('Listing_reserved_within_stock', 'StockMovement_held_shape')) ORDER BY conname`,
+    );
+    expect(checks.rows).toEqual(
+      ['Listing_reserved_within_stock', 'StockMovement_held_shape', 'StockReservation_ended', 'StockReservation_expires_after_creation', 'StockReservation_quantity', 'StockReservation_refs'].map(
+        (conname) => ({ conname, convalidated: true }),
+      ),
+    );
+
+    // A hold with history lines is never deleted alone (NO ACTION, review P3-5); deleting its copy
+    // still removes the hold and every line, each by its cascade from "Listing".
+    await hold();
+    await line('RESERVATION', 0, 1);
+    await expect(db.query(`DELETE FROM "StockReservation" WHERE "id" = '${HOLD}'`)).rejects.toThrow(/StockMovement_reservationId_fkey/);
+    await db.query(`DELETE FROM "Listing" WHERE "id" = '${LISTING}'`);
+    expect((await db.query(`SELECT (SELECT count(*) FROM "StockReservation")::int AS holds, (SELECT count(*) FROM "StockMovement")::int AS lines`)).rows).toEqual([{ holds: 0, lines: 0 }]);
   });
 });

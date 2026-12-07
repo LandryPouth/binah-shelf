@@ -546,7 +546,7 @@ model StockMovement {
   heldDelta     Int               @default(0)
   /// The hold a RESERVATION, RESERVATION_RELEASE or SALE line is about (story 05-02).
   reservationId String?           @db.Uuid
-  reservation   StockReservation? @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  reservation   StockReservation? @relation(fields: [reservationId], references: [id], onDelete: NoAction)
   createdAt     DateTime          @default(now())
 
   @@index([storeId, createdAt])

@@ -3,6 +3,12 @@
  * stock, written in `listings`' creation transaction, and whether a copy's stock history forbids
  * deleting it (story 05-01); the holds of a checkout (story 05-02, for epic 07: `StockHolds`,
  * no HTTP route). Everything else is internal.
+ *
+ * `StockHolds.reserve` answers `ok: true` (held), `ok: false` with `unavailable` (nothing held, the
+ * key may try again), or, for a repeat of a key whose holds are no longer all ACTIVE (expired,
+ * released or sold), `ok: false, reason: 'ENDED'` with those holds: nothing is held anew, a new key
+ * is a new attempt. `release` past a hold's time answers `EXPIRED` (see `ReserveResult`,
+ * `ReleaseResult`, `SaleResult`).
  */
 export { openingBalance } from '../opening-balance.js';
 export { withStockHistory } from '../stock-history.js';

@@ -1032,7 +1032,7 @@ export interface components {
             priceXaf: number;
             condition: components["schemas"]["BookCondition"];
             /**
-             * @description In stock at this shop: 1 reads « Dernier exemplaire »
+             * @description Available at this shop: on hand minus the copies a checkout holds (story 05-02); 1 reads « Dernier exemplaire »
              * @example 3
              */
             quantity: number;
@@ -1093,7 +1093,7 @@ export interface components {
             /** @example 240 */
             pages: number | null;
             summary: string | null;
-            /** @description Every public copy in stock of the book (published, quantity above 0, approved shop), every edition and shop, cheapest first then the oldest; not paged. Empty: no shop has it in stock */
+            /** @description Every public copy in stock of the book (published, available stock above 0, i.e. on hand minus the copies a checkout holds, approved shop), every edition and shop, cheapest first then the oldest; not paged. Empty: no shop has it in stock */
             offers: components["schemas"]["OfferDto"][];
             /**
              * @description How many shops have an offer

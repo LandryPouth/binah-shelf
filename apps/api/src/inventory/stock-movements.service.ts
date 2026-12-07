@@ -68,6 +68,8 @@ export class StockMovementsService {
           quantityAfter: row.quantity,
           note: dto.note ?? null,
           actorId: user.id,
+          // Dated by the same clock as the expiry it may follow (`now`), so the history keeps their order.
+          createdAt: now,
         },
       });
       return {

@@ -102,6 +102,24 @@ describe('GET /v1/home', () => {
     expect(example).toMatchObject({ listingId: shown.id, photoUrl: '/seed/listings/temoin.webp' });
   });
 
+  it('a copy fully held for a checkout is not the example: in stock reads what is available (inStockCopyDetails, story 05-02)', async () => {
+    const shop = await prisma.store.create({ data: { slug: `${PREFIX}held`, name: 'Rayon Réservé', district: 'Akwa' } });
+    const book = await createWork(prisma, { slug: `${PREFIX}held`, title: 'Livre Réservé Témoin', author: 'Auteur Témoin' });
+    const soon = Date.now() + 60_000;
+    const free = await prisma.listing.create({
+      data: { bookId: book.id, editionId: book.editionId, storeId: shop.id, priceXaf: 3000, condition: 'GOOD', quantity: 1, photoUrl: '/seed/listings/temoin.webp', createdAt: new Date(soon - 1000) },
+    });
+    // Newer, with a photo the reader may see, but its one copy held by a checkout: not available.
+    // (A fixture writes the counter as StockHolds would; inventory is the only writer in src/.)
+    const held = await prisma.listing.create({
+      data: { bookId: book.id, editionId: book.editionId, storeId: shop.id, priceXaf: 2500, condition: 'ACCEPTABLE', quantity: 1, reservedQuantity: 1, photoUrl: '/seed/listings/temoin.webp', createdAt: new Date(soon) },
+    });
+    expect((await home.home()).example).toMatchObject({ listingId: free.id });
+    // Given back: it is the newest used copy with a photo again.
+    await prisma.listing.update({ where: { id: held.id }, data: { reservedQuantity: 0 } });
+    expect((await home.home()).example).toMatchObject({ listingId: held.id });
+  });
+
   it('stopped at its time limit: 503 HOME_TOO_SLOW, never a hung connection', async () => {
     // A read that is certain to outlast the limit, sent in the service's own time-limited
     // transaction (it replaces the first of its four reads): a 1 ms limit on the real reads

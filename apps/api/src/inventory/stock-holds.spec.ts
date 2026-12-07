@@ -1,4 +1,6 @@
-import { checkedRequest } from './stock-holds.service.js';
+import { readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { checkedRequest, HOLD_LOCK_CLASS } from './stock-holds.service.js';
 import { holdExpiry, stockHoldMinutes } from './stock-holds.config.js';
 
 const A = '00000000-0000-4000-8000-00000000000a';
@@ -42,5 +44,17 @@ describe('a hold request (story 05-02)', () => {
       request(Array.from({ length: 51 }, (_, i) => ({ listingId: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`, quantity: 1 }))),
     ];
     for (const [i, r] of bad.entries()) expect(() => checkedRequest(r), String(i)).toThrow(RangeError);
+  });
+});
+
+describe("the holds' advisory lock (review P3-3)", () => {
+  it('has its own class (two-key form): no other `*_LOCK_CLASS` of the API shares its number', () => {
+    const src = fileURLToPath(new URL('../', import.meta.url));
+    const classes = (readdirSync(src, { recursive: true, encoding: 'utf8' }) as string[])
+      .filter((file) => file.endsWith('.ts') && !file.includes('generated') && !file.endsWith('.spec.ts'))
+      .flatMap((file) => [...readFileSync(`${src}${file}`, 'utf8').matchAll(/const (\w+_LOCK_CLASS) = (\d+);/g)].map((m) => [m[1], Number(m[2])] as const));
+    expect(classes).toContainEqual(['HOLD_LOCK_CLASS', HOLD_LOCK_CLASS]);
+    expect(classes.length).toBeGreaterThanOrEqual(2);
+    expect(new Set(classes.map(([, n]) => n)).size).toBe(classes.length);
   });
 });

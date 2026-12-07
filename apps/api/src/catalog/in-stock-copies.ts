@@ -39,9 +39,10 @@ const AVAILABLE = Prisma.sql`(l."quantity" - l."reservedQuantity")`;
 const IN_STOCK = Prisma.sql`${PUBLISHED} AND ${AVAILABLE} > 0`;
 
 /**
- * Rule P3 for a copy already read, the TypeScript twin of `IN_STOCK`'s stock test: in stock while
- * its available stock (on hand − held, story 05-02) is above zero (« En ligne », else « Épuisé » in
- * « Mes livres », 04-06). The two change together, here and nowhere else.
+ * Rule P3 for a copy already read, the TypeScript twin of `IN_STOCK`'s stock test: in stock for a
+ * READER while its available stock (on hand − held, story 05-02) is above zero. The two change
+ * together, here and nowhere else. The seller's own state (« En ligne » / « Épuisé » in « Mes
+ * livres ») reads stock on hand instead (`listings/listing-status.ts`, board `Vendeur-stock`).
  */
 export const hasStock = (copy: { quantity: number; reservedQuantity: number }): boolean => copy.quantity - copy.reservedQuantity > 0;
 
