@@ -17,7 +17,7 @@ A reader who browses without typing (« Romans », a city sorted by price, « Oc
 
 ## Acceptance Criteria
 
-- [ ] Given 20 000 books in CI, when the 06-02 p95 test runs, then every no-word search it measures (a rayon alone, a rayon by newest, a city by price down, and the new « occasion in a city » case) has its p95 under 100 ms, and the searches with words and the live search stay under 100 ms.
+- [x] Given 20 000 books in CI, when the 06-02 p95 test runs, then every no-word search it measures (a rayon alone, a rayon by newest, a city by price down, and the new « occasion in a city » case) has its p95 under 100 ms, and the searches with words and the live search stay under 100 ms.
 - [x] Given a correction, a hold that takes a book's last available copy, its release or expiry, or a sale, when stock changes, then the book's summary equals its recomputation from `Listing` inside that same transaction (read before commit), and a rolled-back write leaves it as it was.
 - [x] The 150 ms budget is removed from the test: one budget of 100 ms (`NO_WORDS_BUDGET_MS` gone).
 - [x] Given a copy created, published, withdrawn, deleted, repriced, re-conditioned or moved to another book, or its shop approved, refused, sent back or moved to another city, when the write commits, then the summaries of every book concerned equal their recomputation.

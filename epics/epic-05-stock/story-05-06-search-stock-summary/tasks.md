@@ -2,7 +2,7 @@
 
 ## Status
 
-in-progress
+done
 
 ## Pre-Implementation
 
@@ -25,7 +25,7 @@ in-progress
 
 - [x] Commands of `plan.md` green, via `heavy`
 - [x] p95: two consecutive green `CI=true` runs of `search.e2e-spec.ts` with both `heavy` slots free; after numbers, `EXPLAIN`s and the A/B (60 interleaved runs, same answers) recorded in Result
-- [ ] The PR's CI green, the p95 step included (criterion 1 is proven there)
+- [x] The PR's CI green, the p95 step included (criterion 1 is proven there)
 - [x] No `cdt` check needed: no screen changes (state it in Result)
 
 ## Decisions
@@ -75,6 +75,8 @@ CI p95 failure, fixed (07/12/2026). The PR's CI failed the p95 test on the no-wo
 - Fix (migration 20261207130000 edited, unmerged, rollback in step; no answer changes): both summary tables carry the book's `rayon` and `language` (new trigger `Book_stock_summary` → `binah_book_stock_changed`, which locks the copies' shops then refreshes, keeping the lock order), `BookStockSummary."conditionsByCity"` (per city, its conditions' bits) and `BookOfferSummary."shopConditionBits"` (the (book, shop) pair's conditions). `summaryPath` (`search.service.ts`, fragments in `book-stock-summary.ts`) reads no `Book` row; with a city or a condition it groups only the kept offer rows (`kept_offers`) and takes every facet from `conditionsByCity`; the shops facet counts each (book, shop) once on its lowest kept condition (`shopsOfOffers`), with no per-pair grouping; facets are summed over `facet_groups` (books grouped on the facet columns, a few hundred groups; the word path too); filters compare enums; `bookCtes` groups on the book's own columns instead of aggregating them (word path).
 - Local p95 (ms, `CI=true`, fresh database, quiet machine, twice): before 62 / 63 / 74 / 78 → after 25–24 / 24 / 32–34 / 30 (`rayonAlone` / `rayonNewest` / `cityPriceDesc` / `usedInCity`); EXPLAIN execution 17 / 18 / 25 / 21 ms. With words unchanged (15–42, suggest 15–35, seller editions 15–18).
 - Tests: `book-stock-summary.e2e-spec.ts` + a case for a book's rayon/language filled by a listing (04-07) or corrected (red without the Book trigger); the fixture compares the new columns (`rayon`, `language`, `offers` from `conditionsByCity`, `shopConditions`); the migration test checks the Book trigger and counts six functions, five triggers; the search equivalence fixture adds books with two conditions in one shop and two filter sets (red when a pair counts once per row). No drift (`prisma migrate diff` from the migrated database: empty). Criterion 1 and the CI task stay open until the PR's CI is green.
+
+CI home timeout, fixed (07/12/2026). After the p95 fix, the PR's CI passed the p95 (29 / 27 / 42 / 40 ms) but `home.e2e-spec.ts` « 20 000 copies in 50 shops » ran 33 s against its 20 s timeout (develop: 14 s). Cause: the trigger's refresh of a 20 000-copy insert — `= ANY(book_ids)` over 5 000 ids (a nested scan per row) and `enum_range()` evaluated per row. Fix (migration edited, unmerged): the batch is joined from `unnest(book_ids)`, the enum arrays read once per call into plpgsql variables. Locally, refresh of 5 000 books 2.35 s → 0.75 s. CI run 47902926156 (e8be37a): green, the home test 10.2 s, no-word p95 31 / 25 / 30 / 29 ms (budget 100): criterion 1 proven.
 
 ### Rollback Notes
 
