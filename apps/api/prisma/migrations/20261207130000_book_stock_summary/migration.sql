@@ -117,43 +117,64 @@ RETURNS void
 LANGUAGE plpgsql
 SET search_path = pg_catalog, public
 AS $$
+DECLARE
+  -- Read once per call: `enum_range` evaluated per row cost most of a large batch's refresh.
+  conditions public."BookCondition"[] := enum_range(NULL::public."BookCondition");
+  cities public."City"[] := enum_range(NULL::public."City");
 BEGIN
   IF book_ids IS NULL OR cardinality(book_ids) = 0 THEN
     RETURN;
   END IF;
   PERFORM public.binah_lock_book_keys(book_ids);
 
-  DELETE FROM public."BookOfferSummary" WHERE "bookId" = ANY (book_ids);
+  -- The books are joined from `unnest`, never filtered with `= ANY (book_ids)`: over a large batch
+  -- (the 20 000 copies of a fixture, a shop's approval) that filter compares each row with the
+  -- whole array, and cost seconds (home.e2e-spec.ts' 20 000 copies timed out in CI).
+  DELETE FROM public."BookOfferSummary" o USING unnest(book_ids) k("id") WHERE o."bookId" = k."id";
   INSERT INTO public."BookOfferSummary"
     ("bookId", "storeId", "condition", "city", "rayon", "language", "shopConditionBits", "minPriceXaf", "maxPriceXaf", "newestAt", "coverListingId", "coverCreatedAt")
   SELECT l."bookId", l."storeId", l."condition", s."city", b."rayon", b."language",
-         bit_or(1 << (array_position(enum_range(NULL::public."BookCondition"), l."condition") - 1)) OVER (PARTITION BY l."bookId", l."storeId"),
+         bit_or(1 << (array_position(conditions, l."condition") - 1)) OVER (PARTITION BY l."bookId", l."storeId"),
          min(l."priceXaf"), max(l."priceXaf"), max(l."createdAt"),
          (array_agg(l."id" ORDER BY l."priceXaf", l."createdAt", l."id"))[1],
          (array_agg(l."createdAt" ORDER BY l."priceXaf", l."createdAt", l."id"))[1]
-  FROM public."Listing" l
+  FROM (SELECT DISTINCT k."id" FROM unnest(book_ids) k("id")) k
+  JOIN public."Listing" l ON l."bookId" = k."id"
   JOIN public."Store" s ON s."id" = l."storeId" AND s."status" = 'APPROVED'::public."StoreStatus"
   JOIN public."Book" b ON b."id" = l."bookId"
-  WHERE l."bookId" = ANY (book_ids)
-    AND l."status" = 'PUBLISHED'::public."ListingStatus"
+  WHERE l."status" = 'PUBLISHED'::public."ListingStatus"
     AND l."quantity" - l."reservedQuantity" > 0
   GROUP BY l."bookId", l."storeId", l."condition", s."city", b."rayon", b."language";
 
-  DELETE FROM public."BookStockSummary" WHERE "bookId" = ANY (book_ids);
+  -- "conditionsByCity" is built in one pass over the batch (the conditions of each book in each
+  -- city, then one array per book in the order of "City"), not by a subquery per book.
+  DELETE FROM public."BookStockSummary" t USING unnest(book_ids) k("id") WHERE t."bookId" = k."id";
   INSERT INTO public."BookStockSummary"
     ("bookId", "rayon", "language", "shopsCount", "minPriceXaf", "maxPriceXaf", "newestAt", "conditionBits", "cityBits", "conditionsByCity", "coverListingId", "coverCreatedAt")
+  WITH offers AS (
+    SELECT o.*
+    FROM (SELECT DISTINCT k."id" FROM unnest(book_ids) k("id")) k
+    JOIN public."BookOfferSummary" o ON o."bookId" = k."id"
+  ), by_city AS (
+    SELECT o."bookId", o."city", bit_or(1 << (array_position(conditions, o."condition") - 1)) AS "bits"
+    FROM offers o
+    GROUP BY o."bookId", o."city"
+  ), per_book AS (
+    SELECT b."bookId", array_agg(COALESCE(c."bits", 0) ORDER BY e."i") AS "conditionsByCity"
+    FROM (SELECT DISTINCT o."bookId" FROM by_city o) b
+    CROSS JOIN unnest(cities) WITH ORDINALITY e("city", "i")
+    LEFT JOIN by_city c ON c."bookId" = b."bookId" AND c."city" = e."city"
+    GROUP BY b."bookId"
+  )
   SELECT o."bookId", o."rayon", o."language", count(DISTINCT o."storeId")::int, min(o."minPriceXaf"), max(o."maxPriceXaf"), max(o."newestAt"),
-         bit_or(1 << (array_position(enum_range(NULL::public."BookCondition"), o."condition") - 1)),
-         bit_or(1 << (array_position(enum_range(NULL::public."City"), o."city") - 1)),
-         ARRAY(SELECT COALESCE(bit_or(1 << (array_position(enum_range(NULL::public."BookCondition"), c."condition") - 1)), 0)
-               FROM unnest(enum_range(NULL::public."City")) WITH ORDINALITY e("city", "i")
-               LEFT JOIN public."BookOfferSummary" c ON c."bookId" = o."bookId" AND c."city" = e."city"
-               GROUP BY e."i" ORDER BY e."i"),
+         bit_or(1 << (array_position(conditions, o."condition") - 1)),
+         bit_or(1 << (array_position(cities, o."city") - 1)),
+         p."conditionsByCity",
          (array_agg(o."coverListingId" ORDER BY o."minPriceXaf", o."coverCreatedAt", o."coverListingId"))[1],
          (array_agg(o."coverCreatedAt" ORDER BY o."minPriceXaf", o."coverCreatedAt", o."coverListingId"))[1]
-  FROM public."BookOfferSummary" o
-  WHERE o."bookId" = ANY (book_ids)
-  GROUP BY o."bookId", o."rayon", o."language";
+  FROM offers o
+  JOIN per_book p ON p."bookId" = o."bookId"
+  GROUP BY o."bookId", o."rayon", o."language", p."conditionsByCity";
 END;
 $$;
 
