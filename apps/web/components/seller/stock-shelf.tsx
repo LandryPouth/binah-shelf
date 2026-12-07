@@ -35,14 +35,35 @@ export function StockTotals({ summary }: { summary: StockSummary | null }) {
 }
 
 /**
+ * A spine's name for a screen reader: the book's title, and when another spine of the shelf bears
+ * the same title, its condition — then its edition too, when the condition is shared (review P3-6).
+ */
+function useSpineName(shown: MyListing[]) {
+  const tBook = useTranslations("book");
+  const t = useTranslations("stockShelf");
+  return (listing: MyListing) => {
+    const same = shown.filter((other) => other.book.title === listing.book.title);
+    if (same.length < 2) return listing.book.title;
+    const condition = tBook(`conditions.${listing.condition}`);
+    const edition = [listing.edition.publisher, listing.edition.publishedYear].filter(Boolean).join(" ");
+    const sameCondition = same.filter((other) => other.condition === listing.condition).length > 1;
+    return t("spineDetail", { title: listing.book.title, detail: sameCondition && edition ? `${condition}, ${edition}` : condition });
+  };
+}
+
+/**
  * « Vos livres vus de profil » (story 05-05, board Vendeur-stock `.shelfview`): one spine per book
  * of the current filter, in list order, in its generated cover's colour (`coverStyle`), its
  * quantity on a glass badge — in the accent when « Stock bas », the spine dashed and dimmed when
  * « Épuisé », both read from the API's `stockState`. A spine links to its row. The shelf scrolls
  * sideways in its own `ScrollArea`; the page never does.
+ *
+ * The spine's look (colour, edge, the dimming of « Épuisé ») lives on an inner layer, so the badge
+ * and the keyboard focus ring of the link stay at full strength (review P2-3).
  */
 export function StockShelf({ items, shown }: { items: MyListing[]; shown: MyListing[] }) {
   const t = useTranslations("stockShelf");
+  const spineName = useSpineName(shown);
   if (shown.length === 0) return null;
   const place = new Map(items.map((item, index) => [item.id, index]));
   return (
@@ -61,20 +82,25 @@ export function StockShelf({ items, shown }: { items: MyListing[]; shown: MyList
                 href={`#${bookRowId(listing.id)}`}
                 data-slot="shelf-spine"
                 data-stock-state={listing.stockState}
-                aria-label={t("spine", { title: listing.book.title, count: listing.quantity })}
+                aria-label={t("spine", { title: spineName(listing), count: listing.quantity })}
                 style={{ height: spineHeight(place.get(listing.id) ?? 0) }}
-                className={cn(
-                  "relative flex w-7.5 flex-none justify-center rounded-t-check no-underline ring-[1.5px] ring-ink/50 ring-inset desktop:w-10.5",
-                  out ? "border-[1.5px] border-dashed border-muted bg-transparent opacity-35" : coverStyle(listing.book.title).surface,
-                  focusRing,
-                )}
+                className={cn("group/spine relative flex w-7.5 flex-none justify-center rounded-t-check no-underline desktop:w-10.5", focusRing)}
               >
+                <span
+                  aria-hidden="true"
+                  data-slot="shelf-spine-body"
+                  className={cn(
+                    "absolute inset-0 rounded-t-check ring-[1.5px] ring-ink/50 ring-inset transition-shadow group-hover/spine:ring-2 group-hover/spine:ring-ink",
+                    out ? "border-[1.5px] border-dashed border-muted bg-transparent opacity-35" : coverStyle(listing.book.title).surface,
+                  )}
+                />
                 <Badge
                   aria-hidden="true"
                   data-slot="shelf-badge"
+                  variant={low ? "default" : "glass"}
                   className={cn(
                     "absolute -top-7.5 h-6 min-w-6 rounded-full px-1.5 font-mono text-[11.5px] font-medium",
-                    low ? "bg-accent text-surface" : "glass text-ink",
+                    low && "bg-accent text-surface",
                   )}
                 >
                   {listing.quantity}

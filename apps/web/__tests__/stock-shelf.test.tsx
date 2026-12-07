@@ -81,15 +81,21 @@ describe("« Mes livres »: the totals and the shelf view (story 05-05)", () => 
       "Une vie de boy, 2 en stock",
     ]);
     const badge = (spine: HTMLElement) => spine.querySelector("[data-slot=shelf-badge]")!;
+    // The spine's look is its inner layer's; the link itself is never dimmed nor coloured (review P2-3).
+    const body = (spine: HTMLElement) => spine.querySelector("[data-slot=shelf-spine-body]")!;
     // « Stock bas »: the accent badge (the board's `.low`), on the book's own colour.
     expect(badge(low!)).toHaveClass("bg-accent", "text-surface");
     expect(badge(low!)).toHaveTextContent("1");
-    expect(low).toHaveClass(coverStyle("Petit Pays").surface);
+    expect(body(low!)).toHaveClass(coverStyle("Petit Pays").surface);
     // « Épuisé »: no colour, a dashed edge, dimmed (the board's `.zero`); its badge stays glass.
-    expect(out).toHaveClass("border-dashed", "opacity-35", "bg-transparent");
-    expect(out).not.toHaveClass(coverStyle("Le Ventre de l'Atlantique").surface);
+    expect(body(out!)).toHaveClass("border-dashed", "opacity-35", "bg-transparent");
+    expect(body(out!)).not.toHaveClass(coverStyle("Le Ventre de l'Atlantique").surface);
     expect(badge(out!)).toHaveClass("glass");
     expect(badge(out!)).toHaveTextContent("0");
+    // The dimming stays on the layer: the badge's number and the link's focus ring keep full strength.
+    expect(out).not.toHaveClass("opacity-35");
+    expect(badge(out!).closest("[class*=opacity-]")).toBeNull();
+    expect(out).toHaveClass("focus-visible:ring-2", "focus-visible:ring-accent");
     // In stock, and a draft: the glass badge, the cover's colour, never dashed.
     for (const [spine, title] of [
       [inStock!, "Munyal"],
@@ -97,9 +103,18 @@ describe("« Mes livres »: the totals and the shelf view (story 05-05)", () => 
     ] as const) {
       expect(badge(spine)).toHaveClass("glass");
       expect(badge(spine)).not.toHaveClass("bg-accent");
-      expect(spine).toHaveClass(coverStyle(title).surface);
-      expect(spine).not.toHaveClass("border-dashed");
+      expect(body(spine)).toHaveClass(coverStyle(title).surface);
+      expect(body(spine)).not.toHaveClass("border-dashed");
     }
+    // Every badge but « Stock bas » is glass alone: no default variant's `bg-primary` under it, which
+    // Tailwind orders after `glass` and would paint them all in the accent (review P1-1).
+    for (const spine of [out!, inStock!, draft!]) {
+      expect(badge(spine)).toHaveAttribute("data-variant", "glass");
+      expect(badge(spine).className).not.toMatch(/(^|\s)bg-primary(\s|$)/);
+      expect(badge(spine)).not.toHaveClass("bg-primary");
+    }
+    // A light hover: the spine's edge grows stronger, in the ink token.
+    for (const spine of spines()) expect(body(spine)).toHaveClass("group-hover/spine:ring-2", "group-hover/spine:ring-ink");
     // The heights vary, as on the board.
     expect(new Set(spines().map((spine) => spine.style.height)).size).toBeGreaterThan(1);
   });
@@ -108,13 +123,17 @@ describe("« Mes livres »: the totals and the shelf view (story 05-05)", () => 
     const { unmount } = renderWithIntl(<MyBooks items={SHOP} filter="tout" summary={SUMMARY} />);
     const chip = within(screen.getByRole("navigation", { name: "Filtrer mes livres" })).getByRole("link", { name: "Stock bas · 1" });
     expect(chip).toHaveAttribute("href", "/seller/books?filtre=stock-bas");
-    // A spine's href is its row's id: the browser scrolls to it, clear of the sticky bar.
-    for (const spine of spines()) {
-      const target = document.getElementById(spine.getAttribute("href")!.replace(/^#/, ""));
+    // A spine's href is only its row's anchor: no path nor query, so the page keeps its `?filtre=`
+    // and the browser scrolls to the row, clear of the sticky bar, and moves the focus to it.
+    for (const [index, spine] of spines().entries()) {
+      const book = SHOP[index]!;
+      expect(spine).toHaveAttribute("href", `#livre-${book.id}`);
+      const target = document.getElementById(`livre-${book.id}`);
       expect(target).not.toBeNull();
       expect(target).toHaveAttribute("data-slot", "book-row");
       expect(target).toHaveClass("scroll-mt-24");
-      expect(target).toHaveTextContent(spine.getAttribute("aria-label")!.split(",")[0]!);
+      expect(target).toHaveAttribute("tabindex", "-1");
+      expect(target).toHaveTextContent(book.book.title);
     }
     const heightOfPetitPays = spines()[0]!.style.height;
     unmount();
@@ -122,8 +141,30 @@ describe("« Mes livres »: the totals and the shelf view (story 05-05)", () => 
     // The chip tapped: the page at `?filtre=stock-bas`.
     renderWithIntl(<MyBooks items={SHOP} filter="stock-bas" summary={SUMMARY} />);
     expect(spines().map((spine) => spine.getAttribute("aria-label"))).toEqual(["Petit Pays, 1 en stock"]);
+    // Under the filter too, the href is the bare anchor: following it keeps `?filtre=stock-bas`.
+    expect(spines()[0]).toHaveAttribute("href", `#livre-${SHOP[0]!.id}`);
     // A book keeps its height whatever the filter.
     expect(spines()[0]!.style.height).toBe(heightOfPetitPays);
+  });
+
+  it("two copies of one title: each spine's name tells them apart, in the same shape", () => {
+    const neuf = listing("L'Aventure ambiguë", 2, "IN_STOCK");
+    const bon = { ...listing("L'Aventure ambiguë", 1, "LOW"), condition: "GOOD" as const };
+    const bonAutre = {
+      ...listing("L'Aventure ambiguë", 3, "IN_STOCK"),
+      condition: "GOOD" as const,
+      edition: { ...neuf.edition, id: "22222222-2222-4222-8222-000000000001", publisher: "Julliard", publishedYear: 1961 },
+    };
+    renderWithIntl(<MyBooks items={[neuf, bon, bonAutre, ...SHOP]} filter="tout" summary={SUMMARY} />);
+    const labels = spines().map((spine) => spine.getAttribute("aria-label"));
+    expect(labels.slice(0, 3)).toEqual([
+      "L'Aventure ambiguë (Neuf), 2 en stock",
+      "L'Aventure ambiguë (Bon état, Grasset 2016), 1 en stock",
+      "L'Aventure ambiguë (Bon état, Julliard 1961), 3 en stock",
+    ]);
+    expect(new Set(labels).size).toBe(labels.length);
+    // A title alone on the shelf keeps its plain name.
+    expect(labels[3]).toBe("Petit Pays, 1 en stock");
   });
 
   it("40 books: the shelf scrolls sideways in its own area, the page does not", () => {

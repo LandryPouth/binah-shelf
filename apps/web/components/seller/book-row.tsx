@@ -1,6 +1,7 @@
 import type { MyListing } from "@binah/openapi-client";
 import { formatXaf } from "@binah/shared";
 import { coverStyle } from "@binah/ui/components/book-cover";
+import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import { useTranslations } from "next-intl";
 import { EditionLabel } from "@/components/catalog/edition-label";
@@ -75,12 +76,14 @@ export function BookRow({ listing }: { listing: MyListing }) {
   const note = listing.stockState === "LOW" ? tAlerts("low") : t(`states.${listing.state}`);
   return (
     // Its id is the target of its spine on the shelf (story 05-05); the margin keeps it clear of the sticky bar.
+    // `tabIndex={-1}`: the spine's link moves the keyboard focus here, not only the scroll (review P2-4).
     <li
       id={bookRowId(listing.id)}
+      tabIndex={-1}
       data-slot="book-row"
       data-state={listing.state}
       data-stock-state={listing.stockState}
-      className={cn(ROW_GRID, "scroll-mt-24 border-b border-line px-1 py-4")}
+      className={cn(ROW_GRID, "scroll-mt-24 border-b border-line px-1 py-4", focusRing)}
     >
       <Spine listing={listing} />
       <span className="min-w-0">

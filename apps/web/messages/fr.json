@@ -1800,6 +1800,7 @@
   "stockShelf": {
     "totals": "{copies, plural, one {# exemplaire} other {# exemplaires}} · {titles, plural, one {# titre} other {# titres}} · valeur {value}",
     "label": "Vos livres vus de profil, avec la quantité",
-    "spine": "{title}, {count} en stock"
+    "spine": "{title}, {count} en stock",
+    "spineDetail": "{title} ({detail})"
   }
 }

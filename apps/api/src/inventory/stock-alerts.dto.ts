@@ -30,10 +30,10 @@ export class StockSummaryDto {
   soldOut: number;
   @ApiProperty({ example: 3, minimum: 0, description: '« Réservés »: copies with some held for a checkout, whatever their status' })
   reserved: number;
-  @ApiProperty({ example: 412, minimum: 0, description: '« exemplaires »: copies on hand over the published listings (sum of `quantity`)' })
+  @ApiProperty({ type: 'integer', example: 412, minimum: 0, description: '« exemplaires »: copies on hand over the published listings (sum of `quantity`), copies held for a checkout included' })
   copies: number;
-  @ApiProperty({ example: 186, minimum: 0, description: '« titres »: published listings' })
+  @ApiProperty({ type: 'integer', example: 186, minimum: 0, description: '« titres »: published listings' })
   titles: number;
-  @ApiProperty({ example: 1984000, minimum: 0, description: '« valeur »: sum of `priceXaf × quantity` over the published listings, whole XAF' })
+  @ApiProperty({ type: 'integer', example: 1984000, minimum: 0, description: '« valeur »: sum of `priceXaf × quantity` over the published listings, copies held for a checkout included, whole XAF' })
   valueXaf: number;
 }

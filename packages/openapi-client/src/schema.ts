@@ -2218,7 +2218,7 @@ export interface components {
              */
             reserved: number;
             /**
-             * @description « exemplaires »: copies on hand over the published listings (sum of `quantity`)
+             * @description « exemplaires »: copies on hand over the published listings (sum of `quantity`), copies held for a checkout included
              * @example 412
              */
             copies: number;
@@ -2228,7 +2228,7 @@ export interface components {
              */
             titles: number;
             /**
-             * @description « valeur »: sum of `priceXaf × quantity` over the published listings, whole XAF
+             * @description « valeur »: sum of `priceXaf × quantity` over the published listings, copies held for a checkout included, whole XAF
              * @example 1984000
              */
             valueXaf: number;
