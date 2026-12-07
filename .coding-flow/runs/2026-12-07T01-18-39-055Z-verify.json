@@ -1,0 +1,240 @@
+{
+  "generatedAt": "2026-12-07T01:18:39.055Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-05-03-movement-history",
+  "provenance": {
+    "capturedAt": "2026-12-07T01:18:37.535Z",
+    "git": {
+      "commit": "89478d642125737b4e3dd8e61e4350dc2163c10b",
+      "shortCommit": "89478d6",
+      "branch": "story-05-03-movement-history",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": false,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "e0cf1d48af918159b8e530c5c3471f31a894c318"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-05-stock/story-05-03-movement-history",
+  "commandSource": "config",
+  "commandsFound": 4,
+  "commandsFingerprint": "2c53e2a5dd98a1d3310fd007b79fe22d46e3a277",
+  "coverageFloor": {
+    "high": "evidence",
+    "medium": "evidence",
+    "low": "not-required"
+  },
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "untrackedDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4",
+  "storyDigest": "2daf3a69e03d92432df3ee58c3f35365091c83aa",
+  "environment": {
+    "node": "v22.15.1",
+    "platform": "linux",
+    "arch": "x64",
+    "lockfile": {
+      "name": "pnpm-lock.yaml",
+      "sha256": "204613e75a4ca9c43cb301d2ce1c2b0f9f383663a9f0ddd1be90dd5ebbb81749"
+    }
+  },
+  "unattended": true,
+  "commandsOk": true,
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "af01a5765737bca8f17f9d2c5072fd9c0768f431",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "coverage": {
+    "required": true,
+    "ok": true,
+    "mode": "test-file",
+    "reason": "2 test file(s) strengthened alongside 18 behavior file(s)",
+    "riskSource": "story",
+    "changedFiles": [
+      "apps/api/openapi.json",
+      "apps/api/src/identity/public/account-authors.ts",
+      "apps/api/src/identity/public/index.ts",
+      "apps/api/src/inventory/inventory.module.ts",
+      "apps/api/src/inventory/stock-history-cursor.ts",
+      "apps/api/src/inventory/stock-history.controller.ts",
+      "apps/api/src/inventory/stock-history.dto.ts",
+      "apps/api/src/inventory/stock-history.service.ts",
+      "apps/api/test/stock-history.e2e-spec.ts",
+      "apps/web/__tests__/client-messages.test.ts",
+      "apps/web/__tests__/stock-history.test.tsx",
+      "apps/web/app/(seller)/seller/books/page.tsx",
+      "apps/web/components/seller/book-row.tsx",
+      "apps/web/components/seller/my-books.tsx",
+      "apps/web/components/seller/stock-correction.tsx",
+      "apps/web/components/seller/stock-history.tsx",
+      "apps/web/lib/client-messages.ts",
+      "apps/web/lib/stock-history.ts",
+      "apps/web/messages/fr.json",
+      "epics/epic-05-stock/story-05-03-movement-history/spec.md",
+      "epics/epic-05-stock/story-05-03-movement-history/tasks.md",
+      "packages/openapi-client/src/index.ts",
+      "packages/openapi-client/src/schema.ts"
+    ],
+    "testFiles": [
+      "apps/api/test/stock-history.e2e-spec.ts",
+      "apps/web/__tests__/client-messages.test.ts",
+      "apps/web/__tests__/stock-history.test.tsx"
+    ],
+    "neutralTests": [
+      "apps/web/__tests__/client-messages.test.ts"
+    ],
+    "tier": "evidence"
+  },
+  "acceptanceCriteria": {
+    "total": 6,
+    "unchecked": [],
+    "deferred": [
+      "Given a −1 « Abîmé » with the note « couverture déchirée », a +4 « Réassort reçu » and a hold of 1 then its release, when « Derniers mouvements » shows, then the lines read « −1 Abîmé : couverture déchirée », « +4 Réassort reçu · <author> », « réservé · Paiement en cours · libéré après 15 min » and « libéré », each with the quantity after, and the hold lines do not change it."
+    ]
+  },
+  "contraryPolicy": {
+    "strict": false,
+    "failOnContrarySignals": false,
+    "riskTerms": [
+      "auth",
+      "authorization",
+      "permission",
+      "role",
+      "admin",
+      "payment",
+      "stripe",
+      "secret",
+      "token",
+      "password",
+      "upload",
+      "migration",
+      "database",
+      "sensitive",
+      "private data",
+      "external api",
+      "webhook"
+    ],
+    "riskPaths": [
+      "**/auth/**",
+      "**/*auth.*",
+      "**/*authoriz*",
+      "**/*permission*",
+      "**/*session*",
+      "**/*rbac*",
+      "**/*acl.*",
+      "**/policies/**",
+      "**/*policy.*",
+      "**/middleware.*",
+      "**/migrations/**",
+      "**/migrate/**",
+      "**/*.sql",
+      "**/schema.prisma",
+      "**/*.schema.*",
+      "**/payments/**",
+      "**/*payment*",
+      "**/billing/**",
+      "**/*stripe*",
+      "**/*checkout*",
+      "**/*credential*",
+      "**/*secret*",
+      "**/webhooks/**",
+      "**/*webhook*"
+    ],
+    "policyGlobs": [
+      "**/.eslintrc*",
+      "**/eslint.config.*",
+      "**/.prettierrc*",
+      "**/tsconfig*.json",
+      "**/jest.config.*",
+      "**/vitest.config.*",
+      "**/.c8rc*",
+      "**/.nycrc*",
+      "**/.dependency-cruiser.*",
+      "**/.importlinter*",
+      "**/importlinter*",
+      "**/pyproject.toml",
+      "**/setup.cfg",
+      ".coding-flow/harness.json",
+      ".coding-flow/config.json"
+    ]
+  },
+  "contrary": {
+    "enforced": false,
+    "ok": true,
+    "failures": [],
+    "warnings": {
+      "deletedTests": [],
+      "openCriteria": [],
+      "assertionsRemoved": [],
+      "criteriaChanged": [],
+      "specInDiff": false,
+      "policyChanged": [],
+      "scanFindings": []
+    }
+  },
+  "scan": {
+    "base": "af01a5765737bca8f17f9d2c5072fd9c0768f431",
+    "findings": [],
+    "suppressed": [],
+    "skipped": []
+  },
+  "ok": true,
+  "results": [
+    {
+      "command": "pnpm run typecheck",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 2110,
+      "cache": "partial",
+      "cached": 7,
+      "total": 8,
+      "stdoutTail": "\n> binah-shelf@ typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-05-03-movement-history\n> turbo typecheck\n\n\n   • turbo 2.11.13\n   • Packages in scope: @binah/api, @binah/openapi-client, @binah/openapi-typegen, @binah/shared, @binah/typescript-config, @binah/ui, @binah/web\n   • Running typecheck in 7 packages\n   • Remote caching disabled, using shared worktree cache\n\n@binah/openapi-client:build: cache hit, replaying logs a38a2af03a05fbe9\n@binah/openapi-client:build: \n@binah/openapi-client:build: > @binah/openapi-client@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-05-03-movement-history/packages/openapi-client\n@binah/openapi-client:build: > tsc --noEmit\n@binah/openapi-client:build: \n@binah/ui:build: cache hit, replaying logs a6dc0a75d5f341a6\n@binah/shared:build: cache hit, replaying logs 0f6da0e3ec01a800\n@binah/ui:build: \n@binah/ui:build: > @binah/ui@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-07-my-storefront/packages/ui\n@binah/ui:build: > tsc --noEmit\n@binah/ui:build: \n@binah/shared:build: \n@binah/shared:build: > @binah/shared@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-05-01-correct-a-stock/packages/shared\n@binah/shared:build: > tsc --noEmit\n@binah/shared:build: \n@binah/shared:typecheck: cache hit, replaying logs 7a277d5d9b2e75e7\n@binah/openapi-client:typecheck: cache hit, replaying logs 1596cd39093fe43f\n@binah/shared:typecheck: \n@binah/shared:typecheck: > @binah/shared@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-05-01-correct-a-stock/packages/shared\n@binah/shared:typecheck: > tsc --noEmit\n@binah/shared:typecheck: \n@binah/openapi-client:typecheck: \n@binah/openapi-client:typecheck: > @binah/openapi-client@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-05-03-movement-history/packages/openapi-client\n@binah/openapi-client:typecheck: > tsc --noEmit\n@binah/openapi-client:typecheck: \n@binah/web:typecheck: cache miss, executing 1b796708edcda797\n@binah/ui:typecheck: cache hit, replaying logs b5f69c886d1a7a1b\n@binah/api:typecheck: cache hit, replaying logs 21b78f52a04b7652\n@binah/ui:typecheck: \n@binah/ui:typecheck: > @binah/ui@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-03-07-my-storefront/packages/ui\n@binah/ui:typecheck: > tsc --noEmit\n@binah/ui:typecheck: \n@binah/api:typecheck: \n@binah/api:typecheck: > @binah/api@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-05-03-movement-history/apps/api\n@binah/api:typecheck: > tsc --noEmit\n@binah/api:typecheck: \n@binah/web:typecheck: \n@binah/web:typecheck: > @binah/web@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-05-03-movement-history/apps/web\n@binah/web:typecheck: > tsc --noEmit\n@binah/web:typecheck: \n\n Tasks:    8 successful, 8 total\nCached:    7 cached, 8 total\n  Time:    1.859s \n\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run test",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 355761,
+      "cache": "partial",
+      "cached": 7,
+      "total": 8,
+      "stdoutTail": " Radix sizing variables through\nok 66 - lets radius tokens, token-derived radii and Radix sizing variables through\n  ---\n  duration_ms: 0.214641\n  type: 'test'\n  ...\n# Subtest: closes the remaining token escapes (review 01-03, round 2)\nok 67 - closes the remaining token escapes (review 01-03, round 2)\n  ---\n  duration_ms: 0.256654\n  type: 'test'\n  ...\n# Subtest: keeps token-derived arbitrary values and Radix variables in brackets\nok 68 - keeps token-derived arbitrary values and Radix variables in brackets\n  ---\n  duration_ms: 0.170796\n  type: 'test'\n  ...\n# Subtest: accepts a local DATABASE_URL without DIRECT_URL\nok 69 - accepts a local DATABASE_URL without DIRECT_URL\n  ---\n  duration_ms: 2.15966\n  type: 'test'\n  ...\n# Subtest: refuses a missing DATABASE_URL\nok 70 - refuses a missing DATABASE_URL\n  ---\n  duration_ms: 0.752766\n  type: 'test'\n  ...\n# Subtest: refuses a remote DATABASE_URL\nok 71 - refuses a remote DATABASE_URL\n  ---\n  duration_ms: 0.441549\n  type: 'test'\n  ...\n# Subtest: refuses a remote DIRECT_URL when it is set\nok 72 - refuses a remote DIRECT_URL when it is set\n  ---\n  duration_ms: 0.478817\n  type: 'test'\n  ...\n# Subtest: reads the API env file when the variables are not exported\nok 73 - reads the API env file when the variables are not exported\n  ---\n  duration_ms: 0.578437\n  type: 'test'\n  ...\n# Subtest: the command exits 1 and runs nothing on a remote target\nok 74 - the command exits 1 and runs nothing on a remote target\n  ---\n  duration_ms: 53.462217\n  type: 'test'\n  ...\n# Subtest: accepts the IPv6 loopback, written in brackets in a URL\nok 75 - accepts the IPv6 loopback, written in brackets in a URL\n  ---\n  duration_ms: 0.229851\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports @prisma/client, naming the rule\nok 76 - lint:deps fails when apps/web imports @prisma/client, naming the rule\n  ---\n  duration_ms: 515.227999\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports the API generated Prisma client, naming the rule\nok 77 - lint:deps fails when apps/web imports the API generated Prisma client, naming the rule\n  ---\n  duration_ms: 522.560671\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports a SQL driver (postgres), naming the rule\nok 78 - lint:deps fails when apps/web imports a SQL driver (postgres), naming the rule\n  ---\n  duration_ms: 422.820717\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports a package that opens a connection (pg), naming the rule\nok 79 - lint:deps fails when apps/web imports a package that opens a connection (pg), naming the rule\n  ---\n  duration_ms: 449.730952\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when the seller space imports the admin space, naming the rule\nok 80 - lint:deps fails when the seller space imports the admin space, naming the rule\n  ---\n  duration_ms: 460.965415\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when the admin space imports the seller space, naming the rule\nok 81 - lint:deps fails when the admin space imports the seller space, naming the rule\n  ---\n  duration_ms: 446.75273\n  type: 'test'\n  ...\n# Subtest: lint:deps passes on the real tree\nok 82 - lint:deps passes on the real tree\n  ---\n  duration_ms: 1949.689263\n  type: 'test'\n  ...\n# Subtest: the API test task receives the database URLs from the environment\nok 83 - the API test task receives the database URLs from the environment\n  ---\n  duration_ms: 126.712153\n  type: 'test'\n  ...\n# Subtest: the OpenAPI export receives DATABASE_URL from the environment\nok 84 - the OpenAPI export receives DATABASE_URL from the environment\n  ---\n  duration_ms: 91.893765\n  type: 'test'\n  ...\n# Subtest: the API tests are never served from the turbo cache (database state is not in the hash)\nok 85 - the API tests are never served from the turbo cache (database state is not in the hash)\n  ---\n  duration_ms: 82.825924\n  type: 'test'\n  ...\n1..85\n# tests 85\n# suites 0\n# pass 85\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 6177.442446\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 3469,
+      "cache": "full",
+      "cached": 8,
+      "total": 8,
+      "stdoutTail": " @binah/api@0.0.1 lint /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-05-03-movement-history/apps/api\n@binah/api:lint: > oxlint --type-aware src/ test/\n@binah/api:lint: \n@binah/api:lint: \n@binah/api:lint:   ! unicorn(no-useless-spread): `Promise.allSettled` accepts an iterable, so it's unnecessary to convert the iterable to an array.\n@binah/api:lint:      ,-[src/identity/account-emails.service.ts:203:57]\n@binah/api:lint:  202 |   async idle(): Promise<void> {\n@binah/api:lint:  203 |     while (this.pending.size) await Promise.allSettled([...this.pending]);\n@binah/api:lint:      :                                                         ^^^\n@binah/api:lint:  204 |   }\n@binah/api:lint:      `----\n@binah/api:lint:   help: Consider removing the spread operator.\n@binah/api:lint: \n@binah/api:lint:   ! unicorn(prefer-string-starts-ends-with): Prefer String#endsWith over a regex with a dollar sign.\n@binah/api:lint:     ,-[src/listings/listing-writes.spec.ts:24:12]\n@binah/api:lint:  23 |     if (entry.isDirectory()) return entry.name === 'generated' ? [] : sources(path);\n@binah/api:lint:  24 |     return /\\.ts$/.test(entry.name) && !/\\.spec\\.ts$/.test(entry.name) ? [path] : [];\n@binah/api:lint:     :            ^^^^^^^^^^^^\n@binah/api:lint:  25 |   });\n@binah/api:lint:     `----\n@binah/api:lint:   help: Replace `/\\.ts$/.test(entry.name)` with `entry.name.endsWith('.ts')`.\n@binah/api:lint: \n@binah/api:lint:   ! unicorn(prefer-string-starts-ends-with): Prefer String#endsWith over a regex with a dollar sign.\n@binah/api:lint:     ,-[src/listings/listing-writes.spec.ts:24:41]\n@binah/api:lint:  23 |     if (entry.isDirectory()) return entry.name === 'generated' ? [] : sources(path);\n@binah/api:lint:  24 |     return /\\.ts$/.test(entry.name) && !/\\.spec\\.ts$/.test(entry.name) ? [path] : [];\n@binah/api:lint:     :                                         ^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  25 |   });\n@binah/api:lint:     `----\n@binah/api:lint:   help: Replace `/\\.spec\\.ts$/.test(entry.name)` with `entry.name.endsWith('.spec.ts')`.\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/seller-listings.e2e-spec.ts:548:14]\n@binah/api:lint:  547 |       const [only] = await worksTitled(title);\n@binah/api:lint:  548 |       expect(only!.editions.map((e) => e.publisher).sort()).toEqual(['Clé', null]);\n@binah/api:lint:      :              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  549 |       // An edited author: another book.\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/seller-listings.e2e-spec.ts:663:14]\n@binah/api:lint:  662 |       const editions = await prisma.bookEdition.findMany({ where: { bookId: book.id } });\n@binah/api:lint:  663 |       expect(editions.map((e) => e.publisher).sort()).toEqual(['Clé', 'Clé Poche']);\n@binah/api:lint:      :              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  664 |       await prisma.listing.deleteMany({ where: { bookId: hidden.id } });\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/identity/password-reset.e2e-spec.ts:348:12]\n@binah/api:lint:  347 |     const statuses = (await Promise.all([reset(token, 'premier8'), reset(token, 'second88')])).map((r) => r.status);\n@binah/api:lint:  348 |     expect(statuses.sort()).toEqual([204, 400]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^\n@binah/api:lint:  349 |   });\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint: Found 6 warnings and 0 errors.\n@binah/api:lint: Finished in 1.5s on 279 files with 111 rules using 8 threads.\n\n Tasks:    8 successful, 8 total\nCached:    8 cached, 8 total\n  Time:    29ms >>> FULL TURBO\n\napi:check: no breaking change, openapi.json and client types up to date\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint:deps",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 2697,
+      "cache": "unknown",
+      "stdoutTail": "\n> binah-shelf@ lint:deps /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-05-03-movement-history\n> depcruise apps packages --config .dependency-cruiser.cjs\n\n\n✔ no dependency violations found (821 modules, 2954 dependencies cruised)\n\n",
+      "stderrTail": ""
+    }
+  ]
+}

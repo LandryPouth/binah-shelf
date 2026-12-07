@@ -1,14 +1,12 @@
 import type { MyListing } from "@binah/openapi-client";
 import { formatXaf } from "@binah/shared";
 import { coverStyle } from "@binah/ui/components/book-cover";
-import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
-import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { EditionLabel } from "@/components/catalog/edition-label";
 import { conditionTone } from "@/components/catalog/listing-card";
-import { routes } from "@/lib/navigation";
 import { StockStepper } from "./stock-correction";
+import { BookTitle } from "./stock-history";
 
 /**
  * The columns of `.srow` (board Vendeur-stock): spine or photo, the book, « État », « Prix »,
@@ -64,7 +62,8 @@ function Spine({ listing }: { listing: MyListing }) {
 /**
  * One copy in « Mes livres » (story 04-06): its photo or spine, its title in serif and its note
  * line (where it stands, its edition), its condition, price and stock, each cell named for a
- * screen reader (review P3-8). The title opens its edit view.
+ * screen reader (review P3-8). The title opens the book's stock history on the page (story 05-03),
+ * whose overlay leads to its edit view; without the page's stock tools, the edit view itself.
  */
 export function BookRow({ listing }: { listing: MyListing }) {
   const t = useTranslations("myBooks");
@@ -75,13 +74,7 @@ export function BookRow({ listing }: { listing: MyListing }) {
     <li data-slot="book-row" data-state={listing.state} className={cn(ROW_GRID, "border-b border-line px-1 py-4")}>
       <Spine listing={listing} />
       <span className="min-w-0">
-        <Link
-          href={`${routes.sellerBooks}/${listing.id}`}
-          aria-label={t("edit", { title: listing.book.title })}
-          className={cn("block truncate rounded-sm font-serif text-xl leading-[1.1] text-ink no-underline hover:text-accent-strong", focusRing)}
-        >
-          {listing.book.title}
-        </Link>
+        <BookTitle listing={listing} className="block truncate rounded-sm font-serif text-xl leading-[1.1] text-ink no-underline hover:text-accent-strong" />
         <span data-slot="book-note" className={cn("block text-[12.5px]", ATTENTION.has(listing.state) ? "text-accent-strong" : "text-muted")}>
           {note}
           {/* Columns the width hides join the note: the condition on a phone, the price and « Réservé » under 1100 px. */}

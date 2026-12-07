@@ -90,6 +90,8 @@ pnpm run test
 - P3-9 OpenAPI descriptions of `OfferDto.quantity` and `offers` (available stock); client regenerated (`generate:api`).
 - P3-10 `home.e2e-spec.ts::a copy fully held for a checkout is not the example…`, `shelf.e2e-spec.ts::a kept copy fully held for a checkout reads not in stock…`.
 
+After the round, 05-03 merged from develop: `heldDelta` on the history lines and the hold lines' words (see `tasks.md` Decisions).
+
 Red → green: each fix broken in turn, its test(s) red, restored, green (P2-1, P2-2, P2-3, P3-1, P3-2, P3-3, P3-4, P3-5, P3-10).
 
 ## Rollback

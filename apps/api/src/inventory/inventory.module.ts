@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { StockHistoryController } from './stock-history.controller.js';
+import { StockHistoryService } from './stock-history.service.js';
 import { StockHoldSweep } from './stock-hold-sweep.service.js';
 import { StockHolds } from './stock-holds.service.js';
 import { StockMovementsController } from './stock-movements.controller.js';
@@ -9,11 +11,12 @@ import { StockMovementsService } from './stock-movements.service.js';
  * 05-04, `reservedQuantity` and `lowStockThreshold`) and the owner of `StockMovement`. It reads the
  * caller's approved shop from `shops/public`; `listings` opens a new copy's stock through
  * `inventory/public` (`openingBalance`), in its creation's transaction. Holds for a checkout
- * (story 05-02): `StockHolds`, exported for epic 07 through `inventory/public`, and their sweep.
+ * (story 05-02): `StockHolds`, exported for epic 07 through `inventory/public`, and their sweep. Story 05-03 reads
+ * the history (`StockHistoryController`).
  */
 @Module({
-  controllers: [StockMovementsController],
-  providers: [StockMovementsService, StockHolds, StockHoldSweep],
+  controllers: [StockMovementsController, StockHistoryController],
+  providers: [StockMovementsService, StockHistoryService, StockHolds, StockHoldSweep],
   exports: [StockHolds],
 })
 export class InventoryModule {}

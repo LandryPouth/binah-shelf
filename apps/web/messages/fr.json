@@ -1629,7 +1629,6 @@
     "stockNamed": "{count, plural, =0 {aucun exemplaire} one {# exemplaire} other {# exemplaires}} en stock",
     "conditionNamed": "État : {condition}",
     "priceNamed": "Prix : {price}",
-    "edit": "Modifier « {title} »",
     "removeNamed": "Supprimer « {title} »",
     "empty": {
       "label": "Aucun livre",
@@ -1729,5 +1728,49 @@
     "errors": {
       "reserved": "{count, plural, one {# exemplaire réservé} other {# exemplaires réservés}} par un paiement en cours."
     }
+  },
+  "stockHistory": {
+    "title": "Derniers mouvements",
+    "listLabel": "Mouvements de stock",
+    "seeAll": "Voir tout",
+    "more": "Afficher plus",
+    "loadingMore": "Chargement…",
+    "loading": "Chargement des mouvements…",
+    "empty": "Aucun mouvement pour l’instant.",
+    "failed": "Les mouvements n’ont pas pu être chargés.",
+    "retry": "Réessayer",
+    "refused": "L’historique du stock n’est pas disponible pour votre boutique.",
+    "yesterday": "hier",
+    "closeLabel": "Fermer",
+    "open": "Historique du stock de « {title} »",
+    "bookDescription": "Tous les mouvements de stock de ce livre, du plus récent au plus ancien.",
+    "edit": "Modifier ce livre",
+    "unknownBook": "Livre",
+    "deletedAuthor": "compte supprimé",
+    "quantityAfter": "{count, plural, =0 {plus aucun en stock après} one {# en stock après} other {# en stock après}}",
+    "reasons": {
+      "SOLD_IN_SHOP": "Vendu en boutique",
+      "DAMAGED": "Abîmé",
+      "LOST": "Perdu",
+      "COUNT_ERROR": "Erreur de comptage",
+      "RESTOCK_RECEIVED": "Réassort reçu"
+    },
+    "types": {
+      "OPENING_BALANCE": {
+        "cause": "Solde d’ouverture"
+      },
+      "RESERVATION": {
+        "change": "{count, plural, one {réservé} other {# réservés}}",
+        "cause": "Paiement en cours · libéré après 15 min"
+      },
+      "RESERVATION_RELEASE": {
+        "change": "{count, plural, one {libéré} other {# libérés}}",
+        "cause": "Paiement non abouti, remis en vente"
+      },
+      "SALE": {
+        "cause": "Vendu en ligne"
+      }
+    },
+    "other": "Mouvement de stock"
   }
 }

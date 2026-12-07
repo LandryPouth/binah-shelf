@@ -43,6 +43,8 @@ in-progress
 - Migration test `apps/api/test/migrations/stock-holds.e2e-spec.ts`: CHECKs, rollback refused with an ACTIVE hold, then reversed and re-applied (scratch database `<test db>_holds_migration_test`, the 05-01 pattern). Every CHECK is added `NOT VALID` then validated (review P3-4); `StockMovement.reservationId` is `ON DELETE NO ACTION` (P3-5): a hold with lines is never deleted alone, deleting its copy still cascades to both.
 - Expiry is set-based (one statement ends the holds and lowers each copy's counter, P3-6); the sweep takes 100 copies per transaction (up to 100 rounds a minute).
 
+- Story 05-03 (history) merged in from develop (ff23eb7): its lines carry `heldDelta` (DTO, service, OpenAPI); « Mes livres »' history words the hold lines from `stockHistory.types` — `RESERVATION` « réservé » / « 2 réservés » (count from `heldDelta`), cause « Paiement en cours · libéré après 15 min » (board `Vendeur-stock`); `RESERVATION_RELEASE` « libéré » / « 2 libérés », cause « Paiement non abouti, remis en vente »; `SALE` keeps its signed number (the board's « −1 » on an order line) with cause « Vendu en ligne » until epic 07 gives an order number. 05-03's hold-line fixtures now write the hold they point at (the `StockMovement_held_shape` CHECK) and its web test expects the words. Tests: `stock-history.e2e-spec.ts::a deleted account reads as deleted…` (`heldDelta` per line), `stock-history.test.tsx::hold lines in words (story 05-02)…`.
+
 ## Human to-do
 
 ## Result

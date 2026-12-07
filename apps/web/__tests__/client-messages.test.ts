@@ -18,8 +18,8 @@ describe("messages sent to the browser", () => {
     expect(account).not.toHaveProperty("adminNav");
   });
 
-  it("« Mes livres » gets its own copy only (story 04-06, a refused row's « Supprimer »; story 05-01, « Corriger un stock »; story 05-02, « Réservé » and the refusal below the held copies)", () => {
-    expect(Object.keys(pickMessages(messages, CLIENT_NAMESPACES.myBooks))).toEqual(["myBooks", "stock", "stockHolds"]);
+  it("« Mes livres » gets its own copy only (story 04-06, a refused row's « Supprimer »; story 05-01, « Corriger un stock »; story 05-02, « Réservé » and the refusal below the held copies; story 05-03, « Derniers mouvements »)", () => {
+    expect(Object.keys(pickMessages(messages, CLIENT_NAMESPACES.myBooks))).toEqual(["myBooks", "stock", "stockHistory", "stockHolds"]);
   });
 
   it("seller pages get the seller bar instead of the reader's", () => {
