@@ -45,18 +45,18 @@ the proof-derived state comes from `ai-flow status`.
 - 04-04 · Créer la fiche d'un livre absent · done
 - 04-05 · Le guichet : les fiches livres · done
 - 04-06 · Mes livres · done
-- 04-07 · Vendre un livre en un seul formulaire · planned
-- 04-08 · Plus de vérification des fiches livres · planned
-- 04-09 · La fiche livre montre chaque boutique qui l'a · planned
-- 04-10 · Une carte par livre dans la recherche · planned
-- 04-11 · Les changements de vitrine en ligne aussitôt · planned
+- 04-07 · Vendre un livre en un seul formulaire · done
+- 04-08 · Plus de vérification des fiches livres · done
+- 04-09 · La fiche livre montre chaque boutique qui l'a · done
+- 04-10 · Une carte par livre dans la recherche · done
+- 04-11 · Les changements de vitrine en ligne aussitôt · done
 
 ### Epic 05 — Stock (`epics/epic-05-stock/`)
 
-- 05-01 · Corriger un stock, avec un motif · planned
-- 05-02 · Réserver 15 minutes, jamais en négatif · planned
-- 05-03 · L'historique des mouvements · planned
-- 05-04 · Stock bas et épuisés : seuils, filtres, alertes · planned
+- 05-01 · Corriger un stock, avec un motif · done
+- 05-02 · Réserver 15 minutes, jamais en négatif · done
+- 05-03 · L'historique des mouvements · done
+- 05-04 · Stock bas et épuisés : seuils, filtres, alertes · done
 - 05-05 · L'étagère vue de profil et le résumé · planned
 
 ### Epic 06 — Découverte (`epics/epic-06-discovery/`)
@@ -67,5 +67,15 @@ the proof-derived state comes from `ai-flow status`.
 - 06-04 · L'accueil public · done
 - 06-05 · La recherche en direct · done
 - 06-06 · Mon étagère · done
+
+### Epic 07 — Panier & commande (`epics/epic-07-cart-and-order/`)
+
+- 07-01 · Ajouter au panier, passer une commande · planned
+- 07-02 · Un panier, une boutique · planned
+- 07-03 · Où la boutique livre, quand on vient chercher · planned
+- 07-04 · Choisir comment recevoir, commander · planned
+- 07-05 · Mes commandes · planned
+- 07-06 · Vos colis · planned
+- 07-07 · Préparer un colis · planned
 
 <!-- coding-flow:index:end -->

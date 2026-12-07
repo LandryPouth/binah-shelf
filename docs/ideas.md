@@ -7,3 +7,4 @@ Idées venues pendant les epics, pas encore planifiées. Chacune dit d'où elle 
 - **Contrôle des clés i18n** : suivre aussi un traducteur déstructuré ou passé en paramètre (limite connue de 01-04).
 - **Messages next-intl filtrés par segment** pour ne pas envoyer les textes vendeur/admin aux visiteurs (01-04, P2-10).
 - **Coque du drawer factorisée** si un troisième overlay la répète (01-03, P2-5).
+- **Vérifier son numéro WhatsApp d'acheteur** (epic 07, décision du propriétaire du 07/12/2026) : le numéro donné au checkout est enregistré sans code ; plus tard, l'acheteur peut le vérifier avec le code WhatsApp de l'epic 03 (module `phone-verification`, `PhoneCodeSender`). Les données le prévoient déjà (`DeliveryAddress.phoneVerifiedAt`, `Order.recipientPhoneVerified`, vides dans l'epic 07).
