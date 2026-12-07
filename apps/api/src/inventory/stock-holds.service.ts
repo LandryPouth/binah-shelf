@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Prisma, type PrismaClient } from '../generated/prisma/client.js';
 import type { StockReservationStatus } from '../generated/prisma/enums.js';
+import { crossedAnotherTransaction } from '../common/errors/crossed-transaction.js';
 import { charLength } from '../common/validation/char-length.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { inApprovedShop } from '../shops/public/index.js';
@@ -142,6 +143,24 @@ export async function expireOverdueHolds(tx: Prisma.TransactionClient, listingId
 const HOLD_COLUMNS = { id: true, listingId: true, quantity: true, status: true, expiresAt: true } as const;
 
 /**
+ * `work` (one whole transaction), run once more when Postgres broke a deadlock against it (40P01,
+ * or a serialization failure): the transaction rolled back whole, and the other went through.
+ * Story 05-06: the search's stock summary is refreshed per statement by a trigger that locks the
+ * statement's books (class 506, in key order). A hold whose copy's overdue hold expires first
+ * refreshes that copy's book in one statement, then every line's books in the next: two such carts
+ * over the same two books in opposite orders can still cross (book-stock-summary.e2e-spec.ts, the
+ * rounds with an overdue hold), and so can the sweep with such a hold. Once more, never a loop.
+ */
+async function onceMoreIfCrossed<T>(work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    if (!crossedAnotherTransaction(error)) throw error;
+    return work();
+  }
+}
+
+/**
  * `inventory/public`'s holds (story 05-02). Every method takes `now` (the tests move it); the
  * database keeps `expiresAt` in UTC. Built on any database client, so a test can give each caller
  * its own connection.
@@ -157,10 +176,15 @@ export class StockHolds {
    * Holds every line, or none: one transaction, the copies locked in id order, each line needing a
    * public copy (published, in an approved shop) with `quantity − reservedQuantity` at least what it
    * asks. The same holder and key answer the set first made, never a second one: `ok` while all
-   * its holds are ACTIVE (overdue ones expired first), else `reason: 'ENDED'`.
+   * its holds are ACTIVE (overdue ones expired first), else `reason: 'ENDED'`. Run once more when
+   * Postgres broke a deadlock against it (`onceMoreIfCrossed`).
    */
   reserve(request: ReserveRequest, now: Date = new Date()): Promise<ReserveResult> {
-    const { holderRef, idempotencyKey, lines } = checkedRequest(request);
+    const checked = checkedRequest(request);
+    return onceMoreIfCrossed(() => this.reserveOnce(checked, now));
+  }
+
+  private reserveOnce({ holderRef, idempotencyKey, lines }: ReserveRequest, now: Date): Promise<ReserveResult> {
     const ids = lines.map((line) => line.listingId);
     return this.db.$transaction(async (tx) => {
       // Two calls with one key run one after the other, whatever their lines.
@@ -196,13 +220,20 @@ export class StockHolds {
       if (unavailable.length > 0) return { ok: false as const, unavailable };
 
       const expiresAt = holdExpiry(now, this.minutes);
+      // Every line in ONE statement (story 05-06): the search's stock summary is refreshed by a
+      // statement-level trigger that locks the statement's books in one ordered pass, so two carts
+      // taking the last copies of the same books in opposite orders never wait on each other in a
+      // cycle (one statement per line did: 40P01, book-stock-summary.e2e-spec.ts). The availability
+      // test again, in the update itself: a second guard under the copies' lock.
+      const held = await tx.$queryRaw<{ id: string; quantity: number; storeId: string }[]>(Prisma.sql`
+        UPDATE "Listing" l SET "reservedQuantity" = l."reservedQuantity" + w."quantity"
+        FROM unnest(${ids}::uuid[], ${lines.map((line) => line.quantity)}::int[]) AS w("id", "quantity")
+        WHERE l."id" = w."id" AND l."quantity" - l."reservedQuantity" >= w."quantity"
+        RETURNING l."id", l."quantity", l."storeId"`);
+      const heldCopies = new Map(held.map((copy) => [copy.id, copy]));
       const reservations: Hold[] = [];
       for (const line of lines) {
-        // The availability test again, in the update itself: a second guard under the lock.
-        const [copy] = await tx.$queryRaw<{ quantity: number; storeId: string }[]>(Prisma.sql`
-          UPDATE "Listing" SET "reservedQuantity" = "reservedQuantity" + ${line.quantity}
-          WHERE "id" = ${line.listingId}::uuid AND "quantity" - "reservedQuantity" >= ${line.quantity}
-          RETURNING "quantity", "storeId"`);
+        const copy = heldCopies.get(line.listingId);
         if (!copy) throw new Error(`Copy ${line.listingId} lost its stock under its lock`);
         const hold = await tx.stockReservation.create({
           data: { listingId: line.listingId, storeId: copy.storeId, quantity: line.quantity, holderRef, idempotencyKey, expiresAt, createdAt: now },
@@ -317,7 +348,7 @@ export class StockHolds {
         LIMIT ${SWEEP_BATCH}`);
       if (due.length === 0) break;
       const ids = due.map((row) => row.listingId);
-      ended += await this.db.$transaction(async (tx) => expireOverdueHolds(tx, await lockCopies(tx, ids), now));
+      ended += await onceMoreIfCrossed(() => this.db.$transaction(async (tx) => expireOverdueHolds(tx, await lockCopies(tx, ids), now)));
       if (due.length < SWEEP_BATCH) break;
     }
     return ended;

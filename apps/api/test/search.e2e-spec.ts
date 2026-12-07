@@ -388,14 +388,12 @@ describe('GET /v1/search', () => {
 
   // Measured where the machine is quiet: CI (GitHub sets CI=true), which every merge
   // must pass. On a shared dev machine the p95 follows the load of other processes
-  // (40–60 ms calm, 104–115 ms at load 15–20), not the query. Two budgets (décidé par le
-  // propriétaire le 06/12/2026, story 04-10): 100 ms for every search with words and for the
-  // live search; 150 ms for the broad searches with no words (a rayon alone, a city by price…),
-  // which group every copy of the catalogue per book. A follow-up story of epic 05 keeps a
-  // per-book stock summary to bring those back under 100 ms.
-  const WITH_WORDS_BUDGET_MS = 100;
-  const NO_WORDS_BUDGET_MS = 150;
-  it.runIf(process.env.CI === 'true')('p95 on 20 000 books: under 100 ms with words and for suggest, under 150 ms with no words', async ({ annotate }) => {
+  // (40–60 ms calm, 104–115 ms at load 15–20), not the query. One budget, 100 ms, for every
+  // search with words or without and for the live search: the no-word searches read the per-book
+  // stock summary (story 05-06), no longer every copy grouped per book, so the 150 ms the owner
+  // allowed them on 06/12/2026 (story 04-10) is gone.
+  const BUDGET_MS = 100;
+  it.runIf(process.env.CI === 'true')('p95 on 20 000 books: every search under 100 ms, with words, without and for suggest', async ({ annotate }) => {
     // 50 shops in both cities, and books spread over every rayon, condition and two languages
     // (review 06-02, P2-3): the facets' groups are measured at a real size, not at one value each.
     const shops = await Promise.all(Array.from({ length: 50 }, (_, k) => store(`Perf ${k}`, 'Centre', k % 3 === 0 ? 'DOUALA' : 'YAOUNDE')));
@@ -503,12 +501,14 @@ describe('GET /v1/search', () => {
       // every book of the catalogue is a novel here, the broadest search there is).
       filteredBroad: await p95(['de', vocabulary[3]!], 'search', { filters: { conditions: ['GOOD'], priceMax: 3000, city: 'YAOUNDE' } }),
     };
-    // No words: every book of a rayon or a city, the broadest searches there are (NO_WORDS_BUDGET_MS).
+    // No words: every book of a rayon or a city, the broadest searches there are, read from the stock summary (story 05-06).
     const noWords = {
       rayonAlone: await p95([null], 'search', { filters: { rayon: 'ROMANS' } }),
       // Filters without words, in the other orders (review 06-02, P2-3): a rayon by newest, a city by price down.
       rayonNewest: await p95([null], 'search', { filters: { rayon: 'ROMANS' }, sort: 'newest' }),
       cityPriceDesc: await p95([null], 'search', { filters: { city: 'YAOUNDE' }, sort: 'price-desc' }),
+      // « Occasion » in a city (story 05-06): a condition and a city, the summary's per-offer rows.
+      usedInCity: await p95([null], 'search', { filters: { conditions: ['LIKE_NEW', 'VERY_GOOD', 'GOOD', 'ACCEPTABLE'], city: 'DOUALA' }, sort: 'price-asc' }),
     };
     // The seller's « Quel livre ? » (story 04-02, review 1): every edition, in stock or not,
     // from two letters (the form's minimum) up, best first, at most 10.
@@ -532,10 +532,8 @@ describe('GET /v1/search', () => {
     // Reported with the test, so a run's numbers can be recorded (tasks.md Result).
     const rounded = (measured: Record<string, number>) => JSON.stringify(Object.fromEntries(Object.entries(measured).map(([k, v]) => [k, Math.round(v)])));
     await annotate(`search p95 on ${BOOKS} books (ms), with words: ${rounded(withWords)}; no words: ${rounded(noWords)}`);
-    for (const [budget, measured] of [[WITH_WORDS_BUDGET_MS, withWords], [NO_WORDS_BUDGET_MS, noWords]] as const) {
-      for (const [kind, value] of Object.entries(measured)) {
-        expect(value, `p95 (${kind}) over 20 runs on ${BOOKS} books: ${value.toFixed(1)} ms, budget ${budget} ms`).toBeLessThan(budget);
-      }
+    for (const [kind, value] of Object.entries({ ...withWords, ...noWords })) {
+      expect(value, `p95 (${kind}) over 20 runs on ${BOOKS} books: ${value.toFixed(1)} ms, budget ${BUDGET_MS} ms`).toBeLessThan(BUDGET_MS);
     }
   }, 180_000);
 
@@ -660,6 +658,94 @@ describe('GET /v1/search', () => {
       service.statementTimeoutMs = limit;
     }
     await search('oyono');
+  });
+
+  describe('no-word searches answer the same from the summary (story 05-06)', () => {
+    // A catalogue where every tie happens: several copies per book across shops, cities and
+    // conditions, prices and publications that tie, a shop not approved, a withdrawn copy, a copy
+    // fully held, one at 0, books without rayon or language. 60 books: three pages.
+    beforeAll(async () => {
+      const shops = [
+        await store('Same Douala A', 'Akwa', 'DOUALA'),
+        await store('Same Douala B', 'Bonapriso', 'DOUALA'),
+        await store('Same Yaoundé', 'Bastos', 'YAOUNDE'),
+        await store('Same Kribi', 'Centre', 'KRIBI'),
+      ];
+      const pending = await prisma.store.create({ data: { slug: `${PREFIX}same-pending`, name: 'Same Pending', district: 'Bastos', city: 'DOUALA', status: 'PENDING' } });
+      const RAYONS = ['ROMANS', 'SCOLAIRE', 'JEUNESSE', null] as const;
+      const CONDITIONS = ['NEW', 'LIKE_NEW', 'VERY_GOOD', 'GOOD', 'ACCEPTABLE'] as const;
+      for (let i = 0; i < 60; i++) {
+        const book = await createWork(prisma, {
+          slug: `${PREFIX}same-${String(i).padStart(2, '0')}`,
+          title: `Pareil ${i}`,
+          author: 'Auteur Pareil',
+          rayon: RAYONS[i % RAYONS.length]!,
+          language: i % 5 === 0 ? null : i % 3 === 0 ? 'en' : 'fr',
+        });
+        const copies = 1 + (i % 4);
+        for (let k = 0; k < copies; k++) {
+          await prisma.listing.create({
+            data: {
+              bookId: book.id,
+              editionId: book.editionId,
+              storeId: shops[(i + k) % shops.length]!.id,
+              // Prices tie across books (every 7th) and within a book (k = 0 and 2).
+              priceXaf: 1000 + (i % 7) * 500 + (k === 1 ? 300 : 0),
+              condition: CONDITIONS[(i + k * 2) % CONDITIONS.length]!,
+              quantity: 1 + (k % 2),
+              // Publications tie too (every 4th book, and within a book).
+              createdAt: new Date(Date.UTC(2026, 10, 1 + (i % 4))),
+            },
+          });
+        }
+        if (i % 6 === 0) await prisma.listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId: pending.id, priceXaf: 100, condition: 'NEW', quantity: 1 } });
+        if (i % 6 === 1) await prisma.listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId: shops[0]!.id, priceXaf: 100, condition: 'GOOD', quantity: 1, status: 'WITHDRAWN' } });
+        if (i % 6 === 2) await prisma.listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId: shops[1]!.id, priceXaf: 100, condition: 'NEW', quantity: 2, reservedQuantity: 2 } });
+        if (i % 6 === 3) await prisma.listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId: shops[2]!.id, priceXaf: 100, condition: 'GOOD', quantity: 0 } });
+      }
+      await prisma.$executeRaw`ANALYZE "Listing"`;
+    });
+
+    afterAll(() => {
+      app.get(SearchService).useStockSummary = true;
+    });
+
+    const SORTS: SearchSort[] = ['relevance', 'price-asc', 'price-desc', 'newest'];
+    const FILTERS: Array<Partial<SearchFilters>> = [
+      {},
+      { rayon: 'ROMANS' },
+      { language: 'en' },
+      { city: 'DOUALA' },
+      { conditions: ['GOOD', 'ACCEPTABLE'] },
+      { city: 'DOUALA', conditions: ['NEW', 'VERY_GOOD'] },
+      { rayon: 'SCOLAIRE', city: 'YAOUNDE' },
+      { rayon: 'ROMANS', language: 'fr', conditions: ['LIKE_NEW'] },
+      { city: 'BUEA' },
+    ];
+
+    it.each(SORTS)('every filter, by page and by cursor, sorted by %s', async (sort) => {
+      const service = app.get(SearchService);
+      const both = async (from: number | ReturnType<typeof decodeCursor>, filters: Partial<SearchFilters>) => {
+        const options = { filters: { ...NO_FILTERS, ...filters }, sort };
+        service.useStockSummary = false;
+        const copies = await service.search(null, from!, options);
+        service.useStockSummary = true;
+        const summary = await service.search(null, from!, options);
+        expect(summary, `${JSON.stringify(filters)} ${sort} ${JSON.stringify(from)}`).toEqual(copies);
+        return summary;
+      };
+      // The first pages by number and the last one, and the cursor walk up to its end or five pages
+      // (with CI=true the p95 test's 20 000 books are still there: a full walk would be 800 pages).
+      for (const filters of FILTERS) {
+        const first = await both(1, filters);
+        const last = Math.max(1, Math.ceil(first.total / first.pageSize));
+        await both(2, filters);
+        await both(last, filters);
+        let next = first.next;
+        for (let page = 2; next !== null && page <= 6; page++) next = (await both(decodeCursor(next), filters)).next;
+        if (last <= 6) expect(next, JSON.stringify(filters)).toBeNull();
+      }
+    });
   });
 
   describe('filters, facets and sort (story 06-02)', () => {

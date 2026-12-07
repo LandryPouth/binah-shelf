@@ -12,15 +12,17 @@ datasource db {
 
 /// Une librairie qui possède ses exemplaires (la plateforme ne détient aucun stock).
 model Store {
-  id        String    @id @default(uuid()) @db.Uuid
-  slug      String    @unique
-  name      String
-  district  String
+  id             String             @id @default(uuid()) @db.Uuid
+  slug           String             @unique
+  name           String
+  district       String
   /// The shop's city (story 06-02): the search's « Ville » filter. Yaoundé for every shop before it.
-  city      City      @default(YAOUNDE)
-  listings  Listing[]
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+  city           City               @default(YAOUNDE)
+  listings       Listing[]
+  /// Its rows of the search's stock summary (story 05-06), kept by the database's triggers.
+  offerSummaries BookOfferSummary[]
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
 
   /// The account that applied for it (story 03-01): one shop per account. None for the seed shops.
   ownerId      String?     @unique @db.Uuid
@@ -113,31 +115,34 @@ model AuditEntry {
 /// portent l'ISBN, l'éditeur, l'année, le format et les pages. Chaque boutique vend une édition
 /// via sa propre annonce.
 model Book {
-  id           String        @id @default(uuid()) @db.Uuid
-  slug         String        @unique
-  title        String
-  author       String
+  id             String             @id @default(uuid()) @db.Uuid
+  slug           String             @unique
+  title          String
+  author         String
   /// One of a fixed list (decision of 01/12/2026), one per book; admin-editable in epic 10.
   /// Optional (story 04-07): none until a shop or an admin gives it; never defaulted.
-  rayon        Rayon?
+  rayon          Rayon?
   /// ISO 639-1, two lower-case letters (CHECK Book_language_iso), when known (story 04-07: optional).
-  language     String?
+  language       String?
   /// Plain text, at most 1 200 characters (CHECK Book_summary_length).
-  summary      String?
+  summary        String?
   /// The editions' publishers and ISBN digits, oldest edition first: kept by the trigger
   /// BookEdition_search_text (migration 20261202130000_book_editions). Never written by the app.
-  editionsText String?       @ignore
+  editionsText   String?            @ignore
   /// Title, author and `editionsText`, normalised: a column Postgres generates and stores
   /// (migrations 20261129120000_book_search, 20261202130000_book_editions). Never written by the app; search reads it.
-  searchText   String?       @default(dbgenerated("binah_book_search_text(title, author, \"editionsText\")")) @ignore
+  searchText     String?            @default(dbgenerated("binah_book_search_text(title, author, \"editionsText\")")) @ignore
   /// The title alone, normalised the same way (generated, stored); ranks title matches.
-  searchTitle  String?       @default(dbgenerated("binah_normalise(title)")) @ignore
+  searchTitle    String?            @default(dbgenerated("binah_normalise(title)")) @ignore
   /// The author alone, normalised the same way (generated, stored); ranks author matches, names the live search's authors.
-  searchAuthor String?       @default(dbgenerated("binah_normalise(author)")) @ignore
-  editions     BookEdition[]
-  listings     Listing[]
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  searchAuthor   String?            @default(dbgenerated("binah_normalise(author)")) @ignore
+  editions       BookEdition[]
+  listings       Listing[]
+  /// Its stock summary (story 05-06), kept by the database's triggers; none while no public copy is in stock.
+  stockSummary   BookStockSummary?
+  offerSummaries BookOfferSummary[]
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
 
   @@index([searchText(ops: raw("gin_trgm_ops"))], type: Gin, map: "Book_searchText_idx")
 }
@@ -592,4 +597,49 @@ model StockReservation {
   @@index([expiresAt], map: "StockReservation_active_expiresAt_idx", where: raw("\"status\" = 'ACTIVE'"))
   /// A copy's own active holds, expired when it is touched.
   @@index([listingId], map: "StockReservation_active_listingId_idx", where: raw("\"status\" = 'ACTIVE'"))
+}
+
+/// Story 05-06: the search's per-book stock summary, one row per book with at least one public copy
+/// in stock (published, available stock above 0, approved shop: the rule of `catalog/in-stock-copies.ts`).
+/// Written ONLY by the database: the triggers of migration 20261207130000_book_stock_summary on
+/// "Listing" and "Store" refresh it in the transaction of every write that changes what it holds
+/// (`binah_refresh_book_stock`). No TypeScript writes it (catalog/summary-writes.spec.ts); the
+/// search's no-word path reads it (catalog/book-stock-summary.ts).
+model BookStockSummary {
+  bookId         String   @id @db.Uuid
+  book           Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  /// Distinct shops with a public copy in stock.
+  shopsCount     Int
+  minPriceXaf    Int
+  maxPriceXaf    Int
+  /// The newest public copy's publication (`Listing.createdAt`).
+  newestAt       DateTime
+  /// One bit per condition present: bit = the value's position in the enum `BookCondition`, minus 1.
+  conditionBits  Int
+  /// One bit per city present: bit = the value's position in the enum `City`, minus 1.
+  cityBits       Int
+  /// The cover copy: the cheapest, then the oldest, then by id (story 04-10's `cover`). No foreign key: derived.
+  coverListingId String   @db.Uuid
+  coverCreatedAt DateTime
+}
+
+/// Story 05-06: the same summary per (book, shop, condition), with the shop's city, so a city or
+/// condition filter and the shop facet are answered without reading the copies. Written ONLY by the
+/// database (see `BookStockSummary`).
+model BookOfferSummary {
+  bookId         String        @db.Uuid
+  book           Book          @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  storeId        String        @db.Uuid
+  store          Store         @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  condition      BookCondition
+  city           City
+  minPriceXaf    Int
+  maxPriceXaf    Int
+  newestAt       DateTime
+  /// That group's cheapest copy, then the oldest, then by id. No foreign key: derived.
+  coverListingId String        @db.Uuid
+  coverCreatedAt DateTime
+
+  @@id([bookId, storeId, condition])
+  @@index([storeId])
 }
