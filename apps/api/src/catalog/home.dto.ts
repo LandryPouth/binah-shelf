@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { SearchItemDto } from './search.dto.js';
+import { BookCardDto, SearchItemDto } from './search.dto.js';
 
 /** A book of the hero shelf: its page (`/books/{slug}`) opens its default copy. */
 export class HomeBookDto {
@@ -8,18 +8,18 @@ export class HomeBookDto {
   @ApiProperty({ example: 'Djaïli Amadou Amal' }) author: string;
 }
 
-/** « Arrivés cette semaine », or « Derniers arrivés » when the week has fewer than 4 copies. */
+/** « Arrivés cette semaine », or « Derniers arrivés » when the week has fewer than 4 books. */
 export class HomeArrivalsDto {
   @ApiProperty({
     description:
-      'True: every item was published in the last 7 days (Africa/Douala calendar days, today included) and there are at least 4. False: the most recent copies, whatever their week',
+      "True: every item's newest copy was published in the last 7 days (Africa/Douala calendar days, today included) and there are at least 4. False: the most recent books, whatever their week",
   })
   thisWeek: boolean;
   @ApiProperty({
-    type: [SearchItemDto],
-    description: 'Copies in stock, one per book (its newest copy), newest first, at most 12',
+    type: [BookCardDto],
+    description: 'Books in stock as cards (story 04-10: each book once, counted over all its copies in stock), dated by their newest copy, newest first, at most 12',
   })
-  items: SearchItemDto[];
+  items: BookCardDto[];
 }
 
 /** A shop with at least one copy in stock. */
@@ -43,7 +43,8 @@ export class HomeDto {
   @ApiProperty({
     type: SearchItemDto,
     nullable: true,
-    description: 'A used copy in stock (one with a photo first), the example of « Le principe »; null when there is none',
+    description:
+      'A used copy in stock (one with a photo first), the example of « Le principe »: one copy, naming its shop (décidé par le propriétaire le 06/12/2026), opened at `/books/{slug}?listing={listingId}`; null when there is none',
   })
   example: SearchItemDto | null;
   @ApiProperty({

@@ -19,20 +19,21 @@
   <div class="overlay" style="position: absolute; bottom: 290px; top: 76px"><div class="dialog" role="dialog" aria-label="Résultats pour « mongo »" style="max-height: none; height: 100%; display: flex; flex-direction: column; padding: 10px 0 0">
     <div class="handle" aria-hidden="true"></div>
     <div style="flex: 1; min-height: 0; overflow: auto; padding: 0 18px"><span class="sr-h">Livres</span><sc-for list="{{ books }}" as="b" hint-placeholder-count="4">
-          <a class="sr-row" href="Livre.dc.html"><span class="sr-cov" style="background: {{ b.cov }}"></span><span class="sr-t"><b>{{ b.t }}</b><span>{{ b.a }} · chez {{ b.shop }}</span></span><span class="sr-p"><b class="num">{{ b.price }}</b> FCFA<span>{{ b.state }}</span></span></a>
+          <a class="sr-row" href="Livre.dc.html"><span class="sr-cov" style="background: {{ b.cov }}"></span><span class="sr-t"><b>{{ b.t }}</b><span>{{ b.a }} · {{ b.shops }}</span></span><span class="sr-p"><sc-if value="{{ b.from }}" hint-placeholder-val="{{ true }}"><i class="from" style="font-style: normal">dès</i></sc-if><b class="num">{{ b.price }}</b> F</span></a>
         </sc-for></div>
-    <div style="padding: 10px 18px 14px"><a class="btn btn-ink" href="Recherche.dc.html" style="width: 100%">Voir les 37 résultats</a></div>
+    <div style="padding: 10px 18px 14px"><a class="btn btn-ink" href="Recherche.dc.html" style="width: 100%">Voir les 9 livres</a></div>
   </div></div>
   <div class="kbd-sim" aria-hidden="true"><span>Clavier du téléphone</span></div>
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
 class Component extends DCLogic {
+  // Une ligne par livre (04-10) : « 3 boutiques » sous le titre, « dès 2 000 F » à droite ; « 1 boutique », « 6 500 F » sans « dès ».
   renderVals() { return { books: [
-      { t: 'Ville cruelle', a: 'Mongo Beti', shop: 'Les Bouquins d’Essos', price: '2 000', state: 'Occasion', cov: '#D8572F' },
-      { t: 'Le Pauvre Christ de Bomba', a: 'Mongo Beti', shop: 'Page 237', price: '6 500', state: 'Neuf', cov: '#1F2C4F' },
-      { t: 'Mission terminée', a: 'Mongo Beti', shop: 'Kiosque Mokolo', price: '3 000', state: 'Occasion', cov: '#BCD0A4' },
-      { t: 'Perpétue et l’habitude du malheur', a: 'Mongo Beti', shop: 'Feuillets', price: '4 200', state: 'Très bon état', cov: '#A9CBEE' }
+      { t: 'Ville cruelle', a: 'Mongo Beti', shops: '3 boutiques', from: true, price: '2 000', cov: '#D8572F' },
+      { t: 'Le Pauvre Christ de Bomba', a: 'Mongo Beti', shops: '1 boutique', from: false, price: '6 500', cov: '#1F2C4F' },
+      { t: 'Mission terminée', a: 'Mongo Beti', shops: '2 boutiques', from: true, price: '3 000', cov: '#BCD0A4' },
+      { t: 'Perpétue et l’habitude du malheur', a: 'Mongo Beti', shops: '2 boutiques', from: true, price: '4 200', cov: '#A9CBEE' }
     ] }; }
 }
 </script>

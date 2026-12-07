@@ -413,7 +413,8 @@ describe('shops (story 03-01): apply, approve, publish', () => {
       usedInStock: 1,
     });
     const search = await http().get('/v1/search').query({ q: title }).expect(200);
-    expect(search.body.items.map((i: { listingId: string }) => i.listingId)).toEqual([copy.id]);
+    // One card for its book (story 04-10); the book page lists the copy.
+    expect(search.body.items.map((i: { slug: string }) => i.slug)).toEqual([book.slug]);
     const bookPage = await http().get(`/v1/books/${book.slug}`).expect(200);
     expect(bookPage.body.offers).toMatchObject([{ listingId: copy.id, store: { slug, name: shop.name } }]);
 

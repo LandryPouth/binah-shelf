@@ -54,13 +54,14 @@ const facets: SearchFacets = {
   price: { min: 1000, max: 6500 },
 };
 
-const item = (n: number, condition: "NEW" | "GOOD" = "NEW") => ({
-  listingId: `00000000-0000-4000-8000-0000000000${String(n).padStart(2, "0")}`,
-  book: { slug: `livre-${n}`, title: `Livre ${n}`, author: "Ferdinand Oyono" },
-  store: { slug: "page-237", name: "Page 237", district: "Bastos" },
-  condition,
+/** One book in stock (story 04-10: the results are one card per book). */
+const item = (n: number) => ({
+  slug: `livre-${n}`,
+  title: `Livre ${n}`,
+  author: "Ferdinand Oyono",
   photoUrl: null,
-  priceXaf: 3000,
+  shopsCount: 1,
+  minPriceXaf: 3000,
 });
 
 const results = (over: Partial<SearchResults> = {}): SearchResults => ({
@@ -68,7 +69,6 @@ const results = (over: Partial<SearchResults> = {}): SearchResults => ({
   page: 1,
   pageSize: 24,
   total: 14,
-  books: 5,
   shops: 3,
   next: null,
   items: [item(1), item(2)],
@@ -170,7 +170,7 @@ describe("/search with filters", () => {
     // The rayons, « Tout » first and current.
     const rayons = screen.getByRole("navigation", { name: "Rayons" });
     expect(within(rayons).getByRole("link", { name: "Tout" })).toHaveAttribute("aria-current", "page");
-    expect(within(rayons).getByRole("link", { name: /^Scolaire, 8 exemplaires/ })).toHaveAttribute(
+    expect(within(rayons).getByRole("link", { name: /^Scolaire, 8 livres/ })).toHaveAttribute(
       "href",
       "/search?q=oyono&rayon=SCOLAIRE&condition=NEW",
     );
@@ -178,8 +178,8 @@ describe("/search with filters", () => {
     // a role-less span is dropped by screen readers; review 06-02 round 2).
     expect(within(rayons).queryByRole("link", { name: /Jeunesse/ })).toBeNull();
     const empty = within(rayons).getByText("Jeunesse");
-    expect(empty).toHaveTextContent("Jeunesse, aucun exemplaire");
-    expect(empty.querySelector(".sr-only")).toHaveTextContent(", aucun exemplaire");
+    expect(empty).toHaveTextContent("Jeunesse, aucun livre");
+    expect(empty.querySelector(".sr-only")).toHaveTextContent(", aucun livre");
     expect(empty).not.toHaveAttribute("aria-label");
     expect(empty).not.toHaveAttribute("aria-disabled");
     // « Tout », the rayons with copies, then the empty ones, last.
@@ -188,10 +188,10 @@ describe("/search with filters", () => {
       "Romans30",
       "Scolaire8",
       "Essais1",
-      "Jeunesse, aucun exemplaire",
-      "Business, aucun exemplaire",
-      "BD & mangas, aucun exemplaire",
-      "Religion, aucun exemplaire",
+      "Jeunesse, aucun livre",
+      "Business, aucun livre",
+      "BD & mangas, aucun livre",
+      "Religion, aucun livre",
     ]);
     // Ticking another condition applies it at once: a new address, the results scrolled nowhere.
     await userEvent.click(within(column).getByRole("checkbox", { name: /Bon état/ }));
@@ -340,21 +340,21 @@ describe("/search with filters", () => {
     await userEvent.click(open);
     const drawer = await screen.findByRole("dialog", { name: "Filtres" });
     expect(drawer).toHaveAttribute("data-overlay-mode", "drawer");
-    expect(within(drawer).getByRole("button", { name: "Voir 38 exemplaires" })).toBeInTheDocument();
+    expect(within(drawer).getByRole("button", { name: "Voir 38 livres" })).toBeInTheDocument();
 
     searchListings.mockResolvedValue(results({ total: 20 }));
     await userEvent.click(within(drawer).getByRole("checkbox", { name: /^Neuf/ }));
     await userEvent.click(within(drawer).getByRole("checkbox", { name: /^Comme neuf/ }));
     // The count of the staged filters, asked once the ticking pauses, before anything is applied.
-    await waitFor(() => expect(within(drawer).getByRole("button", { name: "Voir 20 exemplaires" })).toBeInTheDocument());
+    await waitFor(() => expect(within(drawer).getByRole("button", { name: "Voir 20 livres" })).toBeInTheDocument());
     // Read once settled, from a status region: the button itself is no live region, so no
     // « Calcul… » is read at each tick (review 06-02 round 2).
-    expect(within(drawer).getByRole("status")).toHaveTextContent("20 exemplaires avec ces filtres");
+    expect(within(drawer).getByRole("status")).toHaveTextContent("20 livres avec ces filtres");
     expect(drawer.querySelector("[aria-live]:not([role=status])")).toBeNull();
     expect(searchListings).toHaveBeenLastCalledWith("oyono", 1, expect.objectContaining({ conditions: ["NEW", "LIKE_NEW"], priceMax: 6000 }));
     expect(push).not.toHaveBeenCalled();
 
-    await userEvent.click(within(drawer).getByRole("button", { name: "Voir 20 exemplaires" }));
+    await userEvent.click(within(drawer).getByRole("button", { name: "Voir 20 livres" }));
     expect(push).toHaveBeenCalledWith("/search?q=oyono&condition=NEW&condition=LIKE_NEW&priceMax=6000");
   });
 
@@ -369,7 +369,7 @@ describe("/search with filters", () => {
     // No words and no filter staged: no request (it would be INVALID_QUERY), no failure shown.
     await new Promise((resolve) => setTimeout(resolve, 400));
     expect(searchListings).not.toHaveBeenCalled();
-    expect(within(drawer).getByRole("button", { name: "Voir les exemplaires" })).toBeInTheDocument();
+    expect(within(drawer).getByRole("button", { name: "Voir les livres" })).toBeInTheDocument();
   });
 
   it("the dock's « Filtres » pill: the query and two filters named, « +N » for the rest, the count at its right end", async () => {
@@ -479,10 +479,10 @@ describe("/search with filters", () => {
   });
 
   it("clear the filters from the empty state", async () => {
-    searchListings.mockResolvedValue(results({ total: 0, books: 0, shops: 0, items: [] }));
+    searchListings.mockResolvedValue(results({ total: 0, shops: 0, items: [] }));
     await renderPage({ q: "oyono", condition: "ACCEPTABLE", city: "DOUALA" });
 
-    expect(screen.getByRole("heading", { name: "Aucun exemplaire ne correspond à ces filtres." })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Aucun livre ne correspond à ces filtres." })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Effacer les filtres" })).toHaveAttribute("href", "/search?q=oyono");
     // As tall as a page, even empty; the filters stay, to loosen one instead.
     const empty = document.querySelector("[data-slot=search-filtered-empty]")!;
@@ -545,7 +545,7 @@ describe("/search with filters", () => {
       searchListings.mockResolvedValue(results());
       await renderPage({ q: "oyono" });
       const head = document.querySelector<HTMLElement>("[data-slot=search-phone-head]")!;
-      expect(head).toHaveTextContent("14 exemplaires · 3 boutiques");
+      expect(head).toHaveTextContent("14 livres · 3 boutiques");
       expect(head.className).not.toMatch(/sticky/);
       const band = document.querySelector<HTMLElement>("[data-slot=search-band]")!;
       expect(band.compareDocumentPosition(head) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();

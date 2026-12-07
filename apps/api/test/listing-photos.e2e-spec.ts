@@ -433,7 +433,8 @@ describe('a copy’s photos: /v1/seller/photo-uploads (story 04-03)', () => {
     const page = await http().get(`/v1/books/${book.slug}`).expect(200);
     expect(page.body.offers).toMatchObject([{ listingId: res.body.id, photos: [cover.url, back.url, defect.url] }]);
     const found = await http().get('/v1/search').query({ q: 'zephyrine photos ordre' }).expect(200);
-    expect(found.body.items[0]).toMatchObject({ listingId: res.body.id, photoUrl: cover.url });
+    // One card for the book (story 04-10), its photo the cheapest copy's cover: this one's.
+    expect(found.body.items[0]).toMatchObject({ slug: book.slug, photoUrl: cover.url });
     // Each URL within the database's shape and 512 characters.
     for (const url of res.body.photos as string[]) expect(url.length).toBeLessThanOrEqual(512);
     // An attached photo cannot be removed from the form's route.

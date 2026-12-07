@@ -88,7 +88,7 @@ function NoResults({ query }: { query: string }) {
  */
 function Results({ results, address }: { results: SearchResults; address: SearchAddress }) {
   const t = useTranslations("search");
-  const { total, books, shops } = results;
+  const { total, shops } = results;
   const query = address.q;
   const title = query
     ? t.rich("title", { query, q: (chunks) => <em className="text-ink italic">{chunks}</em> })
@@ -128,7 +128,7 @@ function Results({ results, address }: { results: SearchResults; address: Search
               <div className="hidden min-w-0 items-baseline gap-5 desktop:flex">
                 <h1 className="min-w-0 truncate font-serif text-4xl leading-[1.05] tracking-[-0.012em] text-ink">{title}</h1>
                 <p className="ml-auto text-[13px] whitespace-nowrap text-muted">
-                  {t.rich("count", { books, total, shops, strong: (chunks) => <strong className="font-medium text-ink">{chunks}</strong> })}
+                  {t.rich("count", { total, shops, strong: (chunks) => <strong className="font-medium text-ink">{chunks}</strong> })}
                 </p>
                 <SortMenu address={address} />
               </div>

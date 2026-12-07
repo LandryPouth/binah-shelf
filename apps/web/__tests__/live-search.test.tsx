@@ -31,17 +31,17 @@ const { SearchIdle } = await import("@/app/(reader)/search/idle");
 const { addRecentSearch, readRecentSearches, RECENT_SEARCHES_KEY } = await import("@/lib/recent-searches");
 const { suggestListings: realSuggest, quietAfterRateLimit, SuggestError } = await vi.importActual<typeof import("@/lib/search")>("@/lib/search");
 
-const STORES = ["Les Bouquins d’Essos", "Page 237", "Kiosque Mokolo", "Feuillets"];
+/** Four books, as board Recherche-live (story 04-10: one row per book). */
 const TITLES = ["Ville cruelle", "Le Pauvre Christ de Bomba", "Mission terminée", "Perpétue et l’habitude du malheur"];
 const items = TITLES.map((title, index) => ({
-  listingId: `00000000-0000-4000-8000-00000000000${index}`,
-  book: { slug: `livre-${index}`, title, author: "Mongo Beti" },
-  store: { slug: `boutique-${index}`, name: STORES[index]!, district: "Bastos" },
-  condition: (["GOOD", "NEW", "GOOD", "LIKE_NEW"] as const)[index]!,
+  slug: `livre-${index}`,
+  title,
+  author: "Mongo Beti",
   photoUrl: null,
-  priceXaf: [2000, 6500, 3000, 4200][index]!,
+  shopsCount: [3, 1, 2, 2][index]!,
+  minPriceXaf: [2000, 6500, 3000, 4200][index]!,
 }));
-const suggestion = (query: string): SuggestResults => ({ query, total: 37, items, authors: [{ name: "Mongo Beti", books: 9, shops: 5 }] });
+const suggestion = (query: string): SuggestResults => ({ query, total: 9, items, authors: [{ name: "Mongo Beti", books: 9, shops: 5 }] });
 
 function withIntl(ui: React.ReactNode) {
   return <NextIntlClientProvider locale="fr" messages={messages}>{ui}</NextIntlClientProvider>;
@@ -61,7 +61,7 @@ afterEach(() => vi.useRealTimers());
 describe("the live search in the bar at 1440 px", () => {
   beforeEach(() => setViewport(1440));
 
-  it("dropdown rows and count match the full search", async () => {
+  it("dropdown rows and count match the full search: one row per book", async () => {
     location.pathname = "/books/une-vie-de-boy";
     const user = userEvent.setup();
     render(withIntl(<ReaderTopNav />));
@@ -75,28 +75,30 @@ describe("the live search in the bar at 1440 px", () => {
     const books = within(within(list).getByRole("group", { name: "Livres" })).getAllByRole("option");
     expect(books).toHaveLength(4);
     expect(books[0]).toHaveTextContent("Ville cruelle");
-    expect(books[0]).toHaveTextContent("Mongo Beti · chez Les Bouquins d’Essos");
-    expect(books[0]).toHaveTextContent(/2\s000 FCFA/);
-    expect(books[0]).toHaveTextContent("Bon état");
-    expect(books[1]).toHaveTextContent("Neuf");
-    expect(books[0]).toHaveAttribute("href", "/books/livre-0?listing=00000000-0000-4000-8000-000000000000");
+    // Board Recherche-live: « 3 boutiques » under the title, « dès 2 000 F » on the right; one shop, no « dès ».
+    expect(books[0]).toHaveTextContent("Mongo Beti · 3 boutiques");
+    expect(books[0]).toHaveTextContent(/dès 2\s000 F/);
+    expect(books[1]).toHaveTextContent("Mongo Beti · 1 boutique");
+    expect(books[1]).not.toHaveTextContent("dès");
+    expect(books[1]).toHaveTextContent(/6\s500 F/);
+    expect(books[0]).toHaveAttribute("href", "/books/livre-0");
     const author = within(within(list).getByRole("group", { name: "Auteur" })).getByRole("option");
     expect(author).toHaveTextContent("MBMongo Beti9 livres · 5 libraires");
     expect(author).toHaveAttribute("href", "/search?q=Mongo+Beti");
     expect(screen.queryByText("Recherches proches")).toBeNull();
 
-    const all = screen.getByRole("link", { name: /Voir les 37 résultats pour « mongo »/ });
+    const all = screen.getByRole("link", { name: /Voir les 9 livres pour « mongo »/ });
     expect(all).toHaveAttribute("href", "/search?q=mongo");
     expect(all).toHaveTextContent("Entrée ↵");
-    expect(screen.getByRole("status")).toHaveTextContent("37 résultats pour « mongo »");
+    expect(screen.getByRole("status")).toHaveTextContent("9 livres pour « mongo »");
 
     // N is the results page's count: the API answers both from the same matches (search e2e).
-    searchListings.mockResolvedValue({ query: "mongo", page: 1, pageSize: 24, total: 37, books: 12, shops: 5, next: "x", items, facets: null });
+    searchListings.mockResolvedValue({ query: "mongo", page: 1, pageSize: 24, total: 9, shops: 5, next: null, items, facets: null });
     render(withIntl(await SearchPage({ searchParams: Promise.resolve({ q: "mongo" }) })));
-    expect(screen.getByText("37 exemplaires · 5 boutiques")).toBeInTheDocument();
+    expect(screen.getByText("9 livres · 5 boutiques")).toBeInTheDocument();
   });
 
-  it("↓ ↓ Enter opens the second copy; Escape closes and keeps the text; Enter with no row opens the results", async () => {
+  it("↓ ↓ Enter opens the second book; Escape closes and keeps the text; Enter with no row opens the results", async () => {
     const user = userEvent.setup();
     location.pathname = "/stores";
     render(withIntl(<ReaderTopNav />));
@@ -104,7 +106,7 @@ describe("the live search in the bar at 1440 px", () => {
     await user.type(field, "mongo");
     await screen.findByRole("listbox");
     await user.keyboard("{ArrowDown}{ArrowDown}{Enter}");
-    expect(push).toHaveBeenCalledWith("/books/livre-1?listing=00000000-0000-4000-8000-000000000001");
+    expect(push).toHaveBeenCalledWith("/books/livre-1");
 
     await user.type(field, "{Backspace}o");
     await screen.findByRole("listbox");
@@ -136,7 +138,7 @@ describe("the hero's search at 1440 px", () => {
     await user.type(field, "mongo");
     const list = await screen.findByRole("listbox", { name: "Résultats pour « mongo »" });
     expect(within(list).getAllByRole("option")).toHaveLength(5);
-    expect(screen.getByRole("link", { name: /Voir les 37 résultats pour « mongo »/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Voir les 9 livres pour « mongo »/ })).toBeInTheDocument();
     expect(field).toHaveAttribute("aria-controls", list.id);
     expect(form).toHaveAttribute("action", "/search");
   });
@@ -157,7 +159,7 @@ describe("the live search at 390 px", () => {
     await user.type(field, "mongo");
     const list = await within(drawer).findByRole("listbox", { name: "Résultats pour « mongo »" });
     expect(within(list).getAllByRole("option")).toHaveLength(4);
-    expect(within(drawer).getByRole("link", { name: "Voir les 37 résultats" })).toHaveAttribute("href", "/search?q=mongo");
+    expect(within(drawer).getByRole("link", { name: "Voir les 9 livres" })).toHaveAttribute("href", "/search?q=mongo");
     expect(field.closest("form")).toHaveAttribute("action", "/search");
     await user.keyboard("{Escape}");
     await waitFor(() => expect(icon).toHaveFocus());
@@ -337,7 +339,7 @@ describe("suggestListings", () => {
     const fetch = vi.fn(async (_request: Request) => new Response(JSON.stringify(suggestion("mongo")), { headers: { "content-type": "application/json" } }));
     const controller = new AbortController();
     const answer = await realSuggest("mongo", controller.signal, createApiClient("http://api.test", { fetch: fetch as unknown as typeof globalThis.fetch }));
-    expect(answer.total).toBe(37);
+    expect(answer.total).toBe(9);
     const request = fetch.mock.calls[0]![0];
     expect(request.url).toBe("http://api.test/v1/search/suggest?q=mongo");
     expect(request.signal.aborted).toBe(false);
@@ -382,6 +384,19 @@ describe("suggestListings", () => {
 
 describe("the live search's source", () => {
   beforeEach(() => setViewport(1440));
+
+  it("an answer of the per-copy shape (cached across the deploy, review P3-1) skips its rows, never crashes", async () => {
+    const copy = { listingId: "copie-1", book: { slug: "ville-cruelle", title: "Ville cruelle", author: "Mongo Beti" }, priceXaf: 2000, photoUrl: null };
+    suggestListings.mockImplementation(async (q) => ({ ...suggestion(q), items: [copy as unknown as (typeof items)[number], items[1]!] }));
+    const user = userEvent.setup();
+    render(withIntl(<ReaderTopNav />));
+    await user.type(screen.getByRole("combobox", { name: "Rechercher un livre, un auteur, un ISBN" }), "mongo");
+    const list = await screen.findByRole("listbox");
+    const books = within(within(list).getByRole("group", { name: "Livres" })).getAllByRole("option");
+    expect(books).toHaveLength(1);
+    expect(books[0]).toHaveTextContent("Le Pauvre Christ de Bomba");
+    expect(books[0]).toHaveAttribute("href", "/books/livre-1");
+  });
 
   it("offers no author row the search would refuse as a query, and the field takes no more than a query", async () => {
     suggestListings.mockImplementation(async (q) => ({ ...suggestion(q), authors: [{ name: "A".repeat(101), books: 1, shops: 1 }, { name: "Mongo Beti", books: 9, shops: 5 }] }));

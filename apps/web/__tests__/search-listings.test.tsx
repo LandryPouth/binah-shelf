@@ -1,4 +1,4 @@
-import type { SearchItem, SearchResults } from "@binah/openapi-client";
+import type { BookCard, SearchResults } from "@binah/openapi-client";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { renderToString } from "react-dom/server";
@@ -13,7 +13,8 @@ vi.mock("@/lib/search", async (importOriginal) => ({
 }));
 
 const { SearchListings } = await import("@/components/catalog/search-listings");
-const { readSearchAddress } = await vi.importActual<typeof import("@/lib/search")>("@/lib/search");
+const { InvalidCursorError } = await import("@/lib/search");
+const { readSearchAddress, searchAddressHref } = await vi.importActual<typeof import("@/lib/search")>("@/lib/search");
 /** The search the grid continues: the words alone (story 06-02 adds the filters to it). */
 const address = readSearchAddress({ q: "oyono" });
 
@@ -33,20 +34,20 @@ const sentinelNearScreen = () =>
     observed?.callback([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver);
   });
 
-const item = (n: number): SearchItem => ({
-  listingId: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
-  book: { slug: `livre-${n}`, title: `Livre ${n}`, author: "Auteur" },
-  store: { slug: "page-237", name: "Page 237", district: "Bastos" },
-  condition: "GOOD",
+/** One book in stock (story 04-10: one card per book). */
+const item = (n: number): BookCard => ({
+  slug: `livre-${n}`,
+  title: `Livre ${n}`,
+  author: "Auteur",
   photoUrl: null,
-  priceXaf: 1000 + n,
+  shopsCount: 1,
+  minPriceXaf: 1000 + n,
 });
 const page = (number: number, total: number, size = 24): SearchResults => ({
   query: "oyono",
   page: number,
   pageSize: size,
   total,
-  books: total,
   shops: 1,
   next: number * size < total ? `after-${number}` : null,
   items: Array.from({ length: Math.min(size, total - (number - 1) * size) }, (_, i) => item((number - 1) * size + i + 1)),
@@ -60,7 +61,7 @@ function renderGrid(initial: SearchResults, search = address) {
     </NextIntlClientProvider>,
   );
 }
-const cards = () => within(screen.getByRole("list", { name: "Exemplaires trouvés" })).getAllByRole("link");
+const cards = () => within(screen.getByRole("list", { name: "Livres trouvés" })).getAllByRole("link");
 const footerHeld = () => document.querySelector("[data-footer-held]") !== null;
 
 describe("search results, continued on scroll", () => {
@@ -90,7 +91,7 @@ describe("search results, continued on scroll", () => {
     expect(searchListings).toHaveBeenLastCalledWith("oyono", { after: "after-2" });
     // Exhausted after more than one page: the footer comes back, with the end line above it.
     expect(footerHeld()).toBe(false);
-    expect(screen.getByText("Vous avez vu les 50 exemplaires")).toBeInTheDocument();
+    expect(screen.getByText("Vous avez vu les 50 livres")).toBeInTheDocument();
     // Nothing left: no observer, no further request.
     expect(observed).toBeNull();
     expect(searchListings).toHaveBeenCalledTimes(2);
@@ -110,7 +111,7 @@ describe("search results, continued on scroll", () => {
     fireEvent.click(screen.getByRole("button", { name: "Réessayer" }));
     await waitFor(() => expect(cards()).toHaveLength(30));
     expect(searchListings).toHaveBeenCalledTimes(2);
-    expect(screen.getByText("Vous avez vu les 30 exemplaires")).toBeInTheDocument();
+    expect(screen.getByText("Vous avez vu les 30 livres")).toBeInTheDocument();
   });
 
   it("a list that fits one page has no end line and never holds the footer", () => {
@@ -137,9 +138,9 @@ describe("search results, continued on scroll", () => {
     expect(live).toHaveAttribute("aria-live", "polite");
     expect(live.textContent).toBe("");
     await sentinelNearScreen();
-    await waitFor(() => expect(live.textContent).toBe("24 exemplaires de plus, 48 affichés"));
+    await waitFor(() => expect(live.textContent).toBe("24 livres de plus, 48 affichés"));
     await sentinelNearScreen();
-    await waitFor(() => expect(live.textContent).toBe("2 exemplaires de plus, 50 affichés. Vous avez vu les 50 exemplaires"));
+    await waitFor(() => expect(live.textContent).toBe("2 livres de plus, 50 affichés. Vous avez vu les 50 livres"));
   });
 
   it("three full pages in a row: each one is announced with its own words, so none is skipped", async () => {
@@ -153,12 +154,12 @@ describe("search results, continued on scroll", () => {
       await sentinelNearScreen();
       await waitFor(() => expect(cards()).toHaveLength(shown));
     }
-    await waitFor(() => expect(heard.at(-1)).toBe("8 exemplaires de plus, 80 affichés. Vous avez vu les 80 exemplaires"));
+    await waitFor(() => expect(heard.at(-1)).toBe("8 livres de plus, 80 affichés. Vous avez vu les 80 livres"));
     observer.disconnect();
     expect([...new Set(heard)]).toEqual([
-      "24 exemplaires de plus, 48 affichés",
-      "24 exemplaires de plus, 72 affichés",
-      "8 exemplaires de plus, 80 affichés. Vous avez vu les 80 exemplaires",
+      "24 livres de plus, 48 affichés",
+      "24 livres de plus, 72 affichés",
+      "8 livres de plus, 80 affichés. Vous avez vu les 80 livres",
     ]);
   });
 
@@ -170,7 +171,7 @@ describe("search results, continued on scroll", () => {
     renderGrid(page(1, 30));
     await sentinelNearScreen();
     const live = document.querySelector('[data-slot="search-announcement"]')!;
-    await waitFor(() => expect(live.textContent).toBe("4 exemplaires de plus, 28 affichés. Vous avez vu les 28 exemplaires"));
+    await waitFor(() => expect(live.textContent).toBe("4 livres de plus, 28 affichés. Vous avez vu les 28 livres"));
   });
 
   it("asks for a page once, however often the sentinel fires while it loads", async () => {
@@ -186,7 +187,7 @@ describe("search results, continued on scroll", () => {
     expect(searchListings).toHaveBeenCalledTimes(1);
     // While it loads, the reader sees it, under the grid.
     expect(screen.getByText("Chargement de la suite…")).toBeVisible();
-    expect(screen.getByRole("list", { name: "Exemplaires trouvés" })).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByRole("list", { name: "Livres trouvés" })).toHaveAttribute("aria-busy", "true");
     await act(async () => resolve(page(2, 30)));
     await waitFor(() => expect(cards()).toHaveLength(30));
     expect(screen.queryByText("Chargement de la suite…")).not.toBeInTheDocument();
@@ -239,6 +240,54 @@ describe("search results, continued on scroll", () => {
     await waitFor(() => expect(cards()).toHaveLength(60));
     expect(searchListings).toHaveBeenLastCalledWith("oyono", { after: "after-2" });
     Object.defineProperty(window, "scrollY", { configurable: true, value: 0 });
+  });
+
+  it("pages saved before one card per book (copies, review P2-1) are ignored: page 1, no crash", () => {
+    const scrollTo = vi.fn();
+    vi.stubGlobal("scrollTo", scrollTo);
+    const key = `${searchAddressHref(address)}|1`;
+    // The per-copy shape a page saved before the deploy holds: no slug, no minPriceXaf.
+    const copy = (n: number) => ({
+      listingId: `copie-${n}`,
+      book: { slug: "une-vie-de-boy", title: "Une vie de boy", author: "Ferdinand Oyono" },
+      store: { slug: "page-237", name: "Page 237", district: "Bastos" },
+      condition: "GOOD",
+      photoUrl: null,
+      priceXaf: 2500,
+    });
+    const oldPage = (number: number) => ({ ...page(number, 60), items: Array.from({ length: 24 }, (_, i) => copy((number - 1) * 24 + i)) });
+    const saved = { key, pages: [oldPage(1), oldPage(2)], scrollY: 3200 };
+    // Under the old key, and under the new one (written by a build in between): ignored both times.
+    for (const state of [{ binahSearch: saved }, { "binahSearch:v2": saved }]) {
+      window.history.replaceState(state, "");
+      const grid = renderGrid(page(1, 60));
+      expect(cards()).toHaveLength(24);
+      expect(cards()[0]).toHaveAttribute("href", "/books/livre-1");
+      expect(scrollTo).not.toHaveBeenCalled();
+      grid.unmount();
+    }
+  });
+
+  it("a cursor the API refuses (INVALID_CURSOR) reloads page 1 instead of « Réessayer » with it (review P3-1)", async () => {
+    searchListings.mockRejectedValueOnce(new InvalidCursorError()).mockResolvedValueOnce(page(1, 60));
+    renderGrid(page(1, 60));
+    expect(cards()).toHaveLength(24);
+    searchListings.mockClear();
+    await sentinelNearScreen();
+    await waitFor(() => expect(searchListings).toHaveBeenCalledTimes(2));
+    expect(searchListings.mock.calls).toEqual([
+      ["oyono", { after: "after-1" }],
+      ["oyono", 1],
+    ]);
+    // The list starts over from page 1: no error, no « Réessayer », and it continues from there.
+    await waitFor(() => expect(screen.queryByText("Chargement de la suite…")).not.toBeInTheDocument());
+    expect(screen.queryByRole("button", { name: "Réessayer" })).toBeNull();
+    expect(screen.queryByText("La suite des résultats n’a pas pu se charger.")).toBeNull();
+    expect(cards()).toHaveLength(24);
+    searchListings.mockResolvedValueOnce(page(2, 60));
+    await sentinelNearScreen();
+    await waitFor(() => expect(cards()).toHaveLength(48));
+    expect(searchListings).toHaveBeenLastCalledWith("oyono", { after: "after-1" });
   });
 
   it("another list in the same history entry starts fresh", async () => {
@@ -328,7 +377,7 @@ describe("search results, continued on scroll", () => {
   });
 });
 
-describe("an ISBN search with other editions (story 04-01, décidé par l'humain le 02/12)", () => {
+describe("one card per book (story 04-10, décidé par le propriétaire le 05/12/2026)", () => {
   beforeEach(() => {
     vi.stubGlobal("IntersectionObserver", FakeObserver);
     searchListings.mockReset();
@@ -336,44 +385,34 @@ describe("an ISBN search with other editions (story 04-01, décidé par l'humain
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  const isbnAddress = readSearchAddress({ q: "9782708701231" });
-  const other = (n: number): SearchItem => ({ ...item(n), edition: { publisher: "Éditions Africaines", format: "BROCHE", publishedYear: 1954 } });
-  const results = (items: SearchItem[], next: string | null = null, number = 1): SearchResults => ({
-    ...page(number, items.length, 24),
-    query: "9782708701231",
-    items,
-    next,
-  });
-  const list = () => screen.getByRole("list", { name: "Exemplaires trouvés" });
-  const order = () =>
-    [...list().children].map((li) => (li.getAttribute("data-slot") === "other-editions" ? "heading" : li.querySelector("[data-slot=edition-label]") ? "other" : "isbn"));
+  const results = (items: BookCard[]): SearchResults => ({ ...page(1, items.length, 24), items });
 
-  it("the ISBN's copies, then « Autres éditions de ce livre », then the other editions' copies, each labelled", () => {
-    renderGrid(results([item(1), item(2), other(3)]), isbnAddress);
-    expect(order()).toEqual(["isbn", "isbn", "heading", "other"]);
-    expect(within(list()).getByRole("heading", { level: 2, name: "Autres éditions de ce livre" })).toBeInTheDocument();
-    expect(within(list()).getByText("Éditions Africaines · broché · 1954")).toBeInTheDocument();
-    expect(document.querySelector("[data-slot=none-of-this-edition]")).toBeNull();
-    // The heading is not a copy: the copies are the links.
-    expect(cards()).toHaveLength(3);
+  it("a card links to the book without listing", () => {
+    renderGrid(results([{ ...item(1), shopsCount: 3, minPriceXaf: 2500 }]));
+    const [card] = cards();
+    expect(card).toHaveAttribute("href", "/books/livre-1");
+    expect(card!.getAttribute("href")).not.toContain("listing");
   });
 
-  it("the heading comes where the other editions start, even on a later page", async () => {
-    searchListings.mockResolvedValueOnce(results([item(3), other(4), other(5)], null, 2));
-    renderGrid(results([item(1), item(2)], "after-1"), isbnAddress);
-    expect(order()).toEqual(["isbn", "isbn"]);
+  it("several shops read « 3 boutiques · dès 2 500 F », one shop « 1 boutique · 2 500 F », without « dès »", () => {
+    renderGrid(results([{ ...item(1), shopsCount: 3, minPriceXaf: 2500 }, { ...item(2), shopsCount: 1, minPriceXaf: 2500 }]));
+    const [several, one] = cards();
+    const offers = (card: HTMLElement) => card.querySelector("[data-slot=book-offers]")!.textContent!.replace(/\s+/g, " ");
+    expect(offers(several!)).toBe("3 boutiques · dès 2 500 F");
+    expect(offers(one!)).toBe("1 boutique · 2 500 F");
+  });
+
+  it("a book shown on two pages while stock moves is one card", async () => {
+    const second = { ...page(2, 26), items: [item(24), item(25)] };
+    searchListings.mockResolvedValueOnce(second);
+    renderGrid({ ...page(1, 26), next: "after-1" });
     await sentinelNearScreen();
-    await waitFor(() => expect(order()).toEqual(["isbn", "isbn", "isbn", "heading", "other", "other"]));
+    await waitFor(() => expect(cards()).toHaveLength(25));
   });
 
-  it("no copy of the ISBN's edition: says so, then the other editions", () => {
-    renderGrid(results([other(1), other(2)]), isbnAddress);
-    expect(order()).toEqual(["heading", "other", "other"]);
-    expect(screen.getByText("Aucun exemplaire de cette édition n'est en stock pour l'instant.")).toBeInTheDocument();
-  });
-
-  it("a one-edition ISBN, or a title search: no heading, no label", () => {
-    renderGrid(results([item(1), item(2)]), isbnAddress);
+  it("an ISBN search shows its one book: no « Autres éditions » heading, no edition label", () => {
+    renderGrid({ ...results([{ ...item(1), shopsCount: 4 }]), query: "9782708701231" }, readSearchAddress({ q: "9782708701231" }));
+    expect(cards()).toHaveLength(1);
     expect(document.querySelector("[data-slot=other-editions]")).toBeNull();
     expect(document.querySelector("[data-slot=edition-label]")).toBeNull();
   });

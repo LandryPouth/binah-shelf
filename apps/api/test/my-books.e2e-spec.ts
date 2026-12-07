@@ -139,7 +139,12 @@ describe('« Mes livres »: /v1/seller/listings (story 04-06)', () => {
     return res.body.id as string;
   }
 
-  const search = async (word: string) => (await http().get('/v1/search').query({ q: word }).expect(200)).body.items as Array<{ listingId: string; priceXaf: number }>;
+  /** The copies a reader finds for `word`: the search's books (story 04-10: one card per book), then each book page's offers. */
+  const search = async (word: string) => {
+    const books = (await http().get('/v1/search').query({ q: word }).expect(200)).body.items as Array<{ slug: string }>;
+    const offers = await Promise.all(books.map(async ({ slug }) => (await http().get(`/v1/books/${slug}`).expect(200)).body.offers as Array<{ listingId: string; priceXaf: number }>));
+    return offers.flat();
+  };
 
   /** A new book another shop created (story 04-07: its provenance); public at once, no review (story 04-08). */
   const created = (me: { store: { id: string } }, label: string) => work(label, { proposedByStoreId: me.store.id });

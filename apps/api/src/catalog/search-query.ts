@@ -10,7 +10,7 @@ export const SEARCH_PAGE_SIZE = 24;
 export const QUERY_MAX_LENGTH = 100;
 /** The live search (story 06-05) answers from this many characters: one letter matches too much to help. */
 export const SUGGEST_MIN_LENGTH = 2;
-/** Copies the live search shows, the first of the full search's first page. */
+/** Books the live search shows, the first of the full search's first page. */
 export const SUGGEST_SIZE = 4;
 /** Author rows the live search shows at most. */
 export const SUGGEST_AUTHORS = 2;
@@ -143,35 +143,46 @@ const CURSOR_SORTS: readonly CursorSort[] = ['relevance', 'price-asc', 'price-de
 
 /**
  * Where a page of results ends, so the next one starts right after it (keyset, review
- * round 3): a copy that sells out between two pages leaves no gap and one that appears
- * leaves no duplicate, which an offset could not promise. The sort key of the page's last
- * copy in every order (rank, score, price, publication in milliseconds, listing id), the
- * order it was read in (a cursor never continues another order), plus the page's number
- * (shown, never used to skip), and the search it belongs to (`scope`, `searchScope`). Opaque
- * to the client.
+ * round 3): a book whose last copy sells out between two pages leaves no gap and one that
+ * appears leaves no duplicate, which an offset could not promise. One item per book (story
+ * 04-10): the sort key of the page's last book in every order (rank, score, its lowest price,
+ * its newest copy's publication in milliseconds, the book id), the order it was read in (a
+ * cursor never continues another order), plus the page's number (shown, never used to skip),
+ * and the search it belongs to (`scope`, `searchScope`). Opaque to the client. A shop's copies
+ * (`GET /v1/search/copies`, one item per copy) page the same way on the copy's own keys, its
+ * listing id last. Each list tags its cursors (`CursorKind`), so one list's cursor is refused by
+ * the other instead of misread, and so is a cursor of the per-copy search of 06-02.
  */
 export type SearchCursor = {
   page: number;
   sort: CursorSort;
   rank: number;
   score: number;
+  /** The book's lowest price among the copies the search kept (a copy: its price). */
   priceXaf: number;
+  /** The publication of the book's newest copy the search kept (a copy: its own). */
   createdMs: number;
-  listingId: string;
+  /** The book's id (a copy: its listing id). */
+  id: string;
   scope: string;
 };
+
+/** Which list a cursor pages: the books of the search, or a shop's copies (story 04-10). */
+export type CursorKind = 'book' | 'copy';
+/** The cursor's first field, per list. */
+const CURSOR_TAG: Record<CursorKind, string> = { book: 'b', copy: 'c' };
 
 /** A cursor is short; anything longer is not one of ours. */
 export const CURSOR_MAX_LENGTH = 240;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-export function encodeCursor(cursor: SearchCursor): string {
-  const { page, sort, rank, score, priceXaf, createdMs, listingId, scope } = cursor;
-  return Buffer.from(JSON.stringify([page, rank, score, priceXaf, listingId, sort, createdMs, scope])).toString('base64url');
+export function encodeCursor(cursor: SearchCursor, kind: CursorKind = 'book'): string {
+  const { page, sort, rank, score, priceXaf, createdMs, id, scope } = cursor;
+  return Buffer.from(JSON.stringify([CURSOR_TAG[kind], page, rank, score, priceXaf, id, sort, createdMs, scope])).toString('base64url');
 }
 
 /** The cursor a client sent back, checked field by field (it is hostile input); null when it is not one. */
-export function decodeCursor(raw: string): SearchCursor | null {
+export function decodeCursor(raw: string, kind: CursorKind = 'book'): SearchCursor | null {
   if (raw.length > CURSOR_MAX_LENGTH || !/^[A-Za-z0-9_-]+$/.test(raw)) return null;
   let value: unknown;
   try {
@@ -179,14 +190,14 @@ export function decodeCursor(raw: string): SearchCursor | null {
   } catch {
     return null;
   }
-  if (!Array.isArray(value) || value.length !== 8) return null;
-  const [page, rank, score, priceXaf, listingId, sort, createdMs, scope] = value as unknown[];
+  if (!Array.isArray(value) || value.length !== 9 || value[0] !== CURSOR_TAG[kind]) return null;
+  const [, page, rank, score, priceXaf, id, sort, createdMs, scope] = value as unknown[];
   const isInt = (n: unknown, min: number, max: number): n is number => Number.isInteger(n) && (n as number) >= min && (n as number) <= max;
   if (!isInt(page, 1, 1_000_000) || !isInt(rank, 0, 3) || !isInt(priceXaf, 0, 2_147_483_647)) return null;
   if (!isInt(createdMs, 0, Number.MAX_SAFE_INTEGER)) return null;
   if (typeof score !== 'number' || !Number.isFinite(score) || score < 0 || score > 1) return null;
-  if (typeof listingId !== 'string' || !UUID.test(listingId)) return null;
+  if (typeof id !== 'string' || !UUID.test(id)) return null;
   if (typeof sort !== 'string' || !(CURSOR_SORTS as readonly string[]).includes(sort)) return null;
   if (typeof scope !== 'string' || !SCOPE.test(scope)) return null;
-  return { page, sort: sort as CursorSort, rank, score, priceXaf, createdMs, listingId, scope };
+  return { page, sort: sort as CursorSort, rank, score, priceXaf, createdMs, id, scope };
 }

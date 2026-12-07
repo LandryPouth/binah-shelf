@@ -1,6 +1,6 @@
 "use client";
 
-import { createApiClient, type SearchItem, type SearchResults } from "@binah/openapi-client";
+import { createApiClient, type CopyResults, type SearchItem } from "@binah/openapi-client";
 import { searchQueryText } from "@binah/shared";
 import { Button } from "@binah/ui/components/button";
 import { EmptyState } from "@binah/ui/components/states";
@@ -9,7 +9,7 @@ import { Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { ListingCard } from "@/components/catalog/listing-card";
-import { NO_SEARCH_FILTERS, searchListings } from "@/lib/search";
+import { NO_SEARCH_FILTERS, shopCopies } from "@/lib/search";
 
 /** How many copies « Afficher 20 livres de plus » adds (board Boutique); the search's pages hold 24. */
 export const SHELF_STEP = 20;
@@ -19,20 +19,20 @@ const TYPING_PAUSE_MS = 300;
 
 type Loaded = { q: string | null; items: SearchItem[]; next: string | null; total: number };
 
-const fromResults = (q: string | null, results: SearchResults): Loaded => ({ q, items: results.items, next: results.next, total: results.total });
+const fromResults = (q: string | null, results: CopyResults): Loaded => ({ q, items: results.items, next: results.next, total: results.total });
 
 /** The copies, each once: a copy can be on two pages when stock moves between them. */
 const unique = (items: SearchItem[]) => [...new Map(items.map((item) => [item.listingId, item])).values()];
 
 /**
  * « Le rayon » of a shop's page (story 03-05, board Boutique): its copies in stock, read from
- * the search with the shop's filter (`/v1/search?store=`, story 06-02), never from an endpoint
- * of its own. The first page comes rendered by the server; 20 copies show, and « Afficher 20
+ * the search's list of a shop's copies (`/v1/search/copies?store=`, story 04-10: one card per
+ * copy here, while the search shows one card per book). The first page comes rendered by the server; 20 copies show, and « Afficher 20
  * livres de plus » shows the next ones, reading the search's following page (its `next`
  * cursor) when the loaded ones run out. « Chercher dans la boutique » runs the same search with
  * the reader's words, a pause after they stop typing (or at once on Entrée).
  */
-export function StoreShelf({ slug, name, initial }: { slug: string; name: string; initial: SearchResults | null }) {
+export function StoreShelf({ slug, name, initial }: { slug: string; name: string; initial: CopyResults | null }) {
   const t = useTranslations("stores.page");
   const [typed, setTyped] = useState("");
   // `initial` null: the server could not read the shelf; « Réessayer » asks again from here.
@@ -61,7 +61,7 @@ export function StoreShelf({ slug, name, initial }: { slug: string; name: string
     }
     setBusy(true);
     try {
-      const results = await searchListings(q, 1, client(), { filters });
+      const results = await shopCopies(q, 1, client(), { filters });
       if (ask !== asked.current) return;
       setLoaded(fromResults(q, results));
       setShown(SHELF_STEP);
@@ -90,7 +90,7 @@ export function StoreShelf({ slug, name, initial }: { slug: string; name: string
     setBusy(true);
     try {
       while (unique(items).length < target && next !== null) {
-        const page = await searchListings(loaded.q, { after: next }, client(), { filters });
+        const page = await shopCopies(loaded.q, { after: next }, client(), { filters });
         if (ask !== asked.current) return;
         items = [...items, ...page.items];
         next = page.items.length > 0 ? page.next : null;

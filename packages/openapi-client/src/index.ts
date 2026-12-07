@@ -5,8 +5,13 @@ export type { components, paths } from './schema.ts';
 export type BookPage = components['schemas']['BookPageDto'];
 export type BookOffer = components['schemas']['OfferDto'];
 export type BookCondition = components['schemas']['BookCondition'];
-/** A page of `GET /v1/search`: copies in stock, one item per listing. */
+/** A page of `GET /v1/search`: books in stock, one card per book (story 04-10). */
 export type SearchResults = components['schemas']['SearchResultsDto'];
+/** One book in stock: its shops and lowest price (search, live search, arrivals, « Du même rayon »). */
+export type BookCard = components['schemas']['BookCardDto'];
+/** A page of `GET /v1/search/copies`: a shop's copies in stock, one item per copy (story 04-10). */
+export type CopyResults = components['schemas']['CopyResultsDto'];
+/** One copy in stock, naming its shop (the home's example, a shop's shelf). */
 export type SearchItem = components['schemas']['SearchItemDto'];
 export type EditionLabel = components['schemas']['EditionLabelDto'];
 export type SearchFacets = components['schemas']['SearchFacetsDto'];

@@ -5,7 +5,6 @@ import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { EditionLabel } from "@/components/catalog/edition-label";
 import { listingHref } from "@/lib/search";
 
 /** `ok` is reserved to the positive status « Neuf » (tokens.md); other conditions stay neutral. */
@@ -23,12 +22,13 @@ const LAYOUT = {
   tile: { link: "grid-cols-1 items-start gap-3", title: "text-lg", rowOnly: "hidden", tileOnly: "inline-block", tileFlex: "flex" },
 } as const;
 
-/** A search result, or a kept copy whose shop may be withheld (`store: null`). */
+/** A copy of a shop's shelf, or a kept copy whose shop may be withheld (`store: null`). */
 type CardItem = Omit<SearchItem, "store"> & { store: SearchItem["store"] | null };
 
 /**
  * One copy in stock, naming its own shop and where it is (rule P5; « shop · district », story
- * 06-02). Desktop: a tile of the `Recherche` grid (cover, title, author, the place, then the
+ * 06-02). A shop's page and « Mon étagère » only: the search, the home and « Du même rayon »
+ * show one card per book (`BookCard`, story 04-10). Desktop: a tile of the `Recherche` grid (cover, title, author, the place, then the
  * price). Mobile: a row of `Recherche-resultats-mobile` (cover | title, author, the place,
  * condition | price). One element, two layouts.
  *
@@ -39,7 +39,7 @@ type CardItem = Omit<SearchItem, "store"> & { store: SearchItem["store"] | null 
  * On the mobile row the 58 px picture has no room for the photo label: a short « Photo »
  * chip sits beside the condition instead.
  *
- * `tile`: the desktop tile at every width, for a rail (the home's arrivals), where a row
+ * `tile`: the desktop tile at every width, for a rail, where a row
  * has no room.
  *
  * `soldOut` (a kept copy on « Mon étagère », story 06-06): the picture greyed and dimmed as on
@@ -104,8 +104,6 @@ export function ListingCard({
             {item.store.name} · {item.store.district}
           </p>
         ) : null}
-        {/* An ISBN search's copy of another edition of the work (story 04-01): which edition. */}
-        <EditionLabel edition={item.edition} className={`mt-0.5 block ${layout === "tile" ? "truncate" : "desktop:truncate"}`} />
         <p className={`mt-1.5 flex gap-1.5 ${l.rowOnly}`}>
           {soldOut ? (
             <span data-slot="sold-out-chip" className="rounded-full bg-ink px-2.5 py-0.5 text-xs text-paper">

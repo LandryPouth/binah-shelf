@@ -5,10 +5,11 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { editionOfThePage, offerSummary } from './book-page.js';
 import { type BookPageDto, SAME_RAYON_MAX } from './book-page.dto.js';
 import type { EditionLabelDto } from './edition-label.dto.js';
-import { COPIES_WITH_BOOKS, type CopyRow, HOME_MAX_AGE_S, HOME_STATEMENT_TIMEOUT_MS, toItem } from './home.service.js';
+import { type BookCardRow, bookCards } from './book-cards.js';
+import { HOME_MAX_AGE_S, HOME_STATEMENT_TIMEOUT_MS } from './home.service.js';
 import { type BookOffer, type OfferPhoto, bookOffers, offerPhotos } from './in-stock-copies.js';
-import type { SearchItemDto } from './search.dto.js';
-import { allowedPhotoUrl, stoppedByTimeout } from './search.service.js';
+import type { BookCardDto } from './search.dto.js';
+import { allowedPhotoUrl, stoppedByTimeout, toCard } from './search.service.js';
 
 /** An edition of the work, as the page reads it. */
 type Edition = {
@@ -60,7 +61,7 @@ export class BooksService {
   /** How long a rayon's rail is reused in this process (the home's 60 s); overridable by a test. */
   railMaxAgeMs = HOME_MAX_AGE_S * 1000;
 
-  private rails = new Map<Rayon, { until: number; value: Promise<SearchItemDto[]> }>();
+  private rails = new Map<Rayon, { until: number; value: Promise<BookCardDto[]> }>();
   private readonly logger = new Logger(BooksService.name);
 
   constructor(private readonly prisma: PrismaService) {}
@@ -143,11 +144,11 @@ export class BooksService {
    * a read that fails or stops at that limit leaves it out (logged), the page itself still
    * answers, and the rayon is not asked again for 10 s.
    */
-  private async sameRayon(slug: string, rayon: Rayon): Promise<SearchItemDto[]> {
+  private async sameRayon(slug: string, rayon: Rayon): Promise<BookCardDto[]> {
     const now = Date.now();
     let memo = this.rails.get(rayon);
     if (!memo || now >= memo.until) {
-      const fresh: { until: number; value: Promise<SearchItemDto[]> } = { until: now + this.railMaxAgeMs, value: Promise.resolve([]) };
+      const fresh: { until: number; value: Promise<BookCardDto[]> } = { until: now + this.railMaxAgeMs, value: Promise.resolve([]) };
       fresh.value = this.readRail(rayon).catch((error: unknown) => {
         this.logger.warn(`Rail « ${rayon} » left out: ${stoppedByTimeout(error) ? 'stopped at its time limit' : String(error)}`);
         fresh.until = Date.now() + RAIL_RETRY_MS;
@@ -156,33 +157,24 @@ export class BooksService {
       memo = fresh;
       this.rails.set(rayon, fresh);
     }
-    return (await memo.value).filter((item) => item.book.slug !== slug).slice(0, SAME_RAYON_MAX);
+    return (await memo.value).filter((item) => item.slug !== slug).slice(0, SAME_RAYON_MAX);
   }
 
   /**
-   * Books of `rayon` in stock, one copy each (its cheapest, then the oldest), each naming its
-   * shop; the newest of those copies first. One more than the rail shows, so leaving
+   * Books of `rayon` in stock as cards (story 04-10, A4: the same card as the search), each
+   * counted over all its copies in stock; the newest copy first. One more than the rail shows, so leaving
    * out the page's own book still fills it.
    */
-  private async readRail(rayon: Rayon): Promise<SearchItemDto[]> {
+  private async readRail(rayon: Rayon): Promise<BookCardDto[]> {
     // The limit and the read in one transaction (`SET LOCAL` lasts until its end), sent as a batch.
     const [, rows] = await this.prisma.$transaction([
       this.prisma.$executeRaw`SELECT set_config('statement_timeout', ${String(this.statementTimeoutMs)}, true)`,
       this.railQuery(rayon),
     ]);
-    return rows.map(toItem);
+    return rows.map(toCard);
   }
 
   private railQuery(rayon: Rayon) {
-    return this.prisma.$queryRaw<CopyRow[]>(Prisma.sql`
-      SELECT * FROM (
-        SELECT DISTINCT ON (copies."bookId") copies.*
-        FROM (${COPIES_WITH_BOOKS}) copies
-        JOIN "Book" rb ON rb."id" = copies."bookId"
-        WHERE rb."rayon" = ${rayon}::"Rayon"
-        ORDER BY copies."bookId", copies."priceXaf", copies."createdAt", copies."listingId"
-      ) cheapest
-      ORDER BY "createdAt" DESC, "listingId" DESC
-      LIMIT ${SAME_RAYON_MAX + 1}`);
+    return this.prisma.$queryRaw<BookCardRow[]>(bookCards(Prisma.sql`b."rayon" = ${rayon}::"Rayon"`, SAME_RAYON_MAX + 1));
   }
 }

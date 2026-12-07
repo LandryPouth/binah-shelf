@@ -41,7 +41,7 @@ Validation focus: each book once across pages and cursors in every sort; counts 
 | 6 | home | `apps/api/test/home.e2e-spec.ts::arrivals are books`; `apps/web/__tests__/home.test.tsx` |
 | 7 | card opens the book | `apps/web/__tests__/search-listings.test.tsx::a card links to the book without listing`; `cdt` |
 | 8 | store page and shelf unchanged | `apps/api/test/stores.e2e-spec.ts`, `apps/api/test/shelf.e2e-spec.ts` (green) |
-| 9 | p95 | `apps/api/test/search.e2e-spec.ts::p95 under 100 ms on 20 000 books` (CI) |
+| 9 | p95 | `apps/api/test/search.e2e-spec.ts::p95 on 20 000 books: under 100 ms with words and for suggest, under 150 ms with no words` (CI) |
 
 ## Commands
 

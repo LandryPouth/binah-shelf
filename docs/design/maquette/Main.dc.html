@@ -188,16 +188,12 @@ a{color:#11151B}a:hover{color:#1A4F86}
             </div>
             <sc-if value="{{ b.used }}" hint-placeholder-val="{{ false }}">
               <span class="tag glass-dark"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4Z"></path><circle cx="12" cy="13" r="3.5"></circle></svg>Photo de l'exemplaire</span>
-              <span class="count glass-dark">1/{{ b.photos }}</span>
-            </sc-if>
-            <sc-if value="{{ b.isNew }}" hint-placeholder-val="{{ true }}">
-              <span class="tag glass" style="color: #2C6A3E">Neuf</span>
             </sc-if>
           </div>
           <div class="bookmeta">
             <div class="bt">{{ b.title }}</div>
             <div class="ba">{{ b.author }}</div>
-            <div class="bp"><span class="price">{{ b.price }} F</span><span style="font-size: 12px; color: #5D6673">{{ b.shop }}</span></div>
+            <div class="bp bo"><span class="bn">{{ b.shops }}</span><span class="sep" aria-hidden="true">·</span><span class="price"><sc-if value="{{ b.from }}" hint-placeholder-val="{{ true }}"><span class="from">dès</span></sc-if>{{ b.price }} F</span></div>
           </div>
         </a>
       </sc-for>
@@ -439,13 +435,14 @@ class Component extends DCLogic {
     var WOOD = 'repeating-linear-gradient(94deg, rgb(0 0 0 / .07) 0 2px, transparent 2px 13px), linear-gradient(165deg, #8796AD, #56637A 55%, #3B4656)';
     var DARK = 'radial-gradient(110% 80% at 30% 15%, #4B5563, #1F2630 58%, #0D1117)';
     var WAX = 'repeating-radial-gradient(circle at 20% 30%, #E2A23B 0 7px, #23407A 7px 13px, #C2482B 13px 19px, #F3E7D2 19px 24px)';
+    // Arrivés cette semaine : une carte par livre (04-10), daté par son exemplaire le plus récent ; « N boutiques · dès X F ».
     var week = [
-      { title: 'Les Impatientes', author: 'Djaïli Amadou Amal', kind: 'p-cover', color: '#123A66', fg: '#EAF1FA', motif: 'm-sun', mc: '#E0A33A', bg: 'transparent', amb: '#123A66', price: '7 500', shop: 'Page 237', used: false, isNew: true, photos: 1 },
-      { title: 'Ville cruelle', author: 'Eza Boto', kind: 'p-land', color: '#E6EBF1', fg: '#11151B', motif: 'm-frame', mc: '#2563A6', bg: WOOD, amb: WOOD, price: '2 500', shop: 'Les Bouquins d\'Essos', used: true, isNew: false, photos: 4 },
-      { title: 'Une vie de boy', author: 'Ferdinand Oyono', kind: 'p-dark', color: '#E6B84A', fg: '#11151B', motif: 'm-arch', mc: '#11151B', bg: DARK, amb: DARK, price: '3 000', shop: 'Kiosque Mokolo', used: true, isNew: false, photos: 3 },
-      { title: "La Saison de l'ombre", author: 'Léonora Miano', kind: 'p-cover', color: '#1F2C4F', fg: '#ECEFF3', motif: 'm-arch', mc: '#3B4C7E', bg: 'transparent', amb: '#1F2C4F', price: '9 000', shop: 'Le Comptoir d\'Akwa', used: false, isNew: true, photos: 1 },
-      { title: 'Petit Pays', author: 'Gaël Faye', kind: 'p-square', color: '#EEF2F7', fg: '#11151B', motif: 'm-band', mc: '#2E6B4F', bg: WAX, amb: WAX, price: '4 000', shop: 'Feuillets', used: true, isNew: false, photos: 2 },
-      { title: 'Americanah', author: 'Chimamanda N. Adichie', kind: 'p-cover', color: '#D8572F', fg: '#F2F7FD', motif: 'm-stripes', mc: 'rgb(255 255 255 / .2)', bg: 'transparent', amb: '#D8572F', price: '8 500', shop: 'Le Comptoir d\'Akwa', used: false, isNew: true, photos: 1 }
+      { title: 'Les Impatientes', author: 'Djaïli Amadou Amal', kind: 'p-cover', color: '#123A66', fg: '#EAF1FA', motif: 'm-sun', mc: '#E0A33A', bg: 'transparent', amb: '#123A66', price: '7 500', shops: '2 boutiques', from: true, used: false },
+      { title: 'Ville cruelle', author: 'Eza Boto', kind: 'p-land', color: '#E6EBF1', fg: '#11151B', motif: 'm-frame', mc: '#2563A6', bg: WOOD, amb: WOOD, price: '2 500', shops: '3 boutiques', from: true, used: true },
+      { title: 'Une vie de boy', author: 'Ferdinand Oyono', kind: 'p-dark', color: '#E6B84A', fg: '#11151B', motif: 'm-arch', mc: '#11151B', bg: DARK, amb: DARK, price: '3 000', shops: '2 boutiques', from: true, used: true },
+      { title: "La Saison de l'ombre", author: 'Léonora Miano', kind: 'p-cover', color: '#1F2C4F', fg: '#ECEFF3', motif: 'm-arch', mc: '#3B4C7E', bg: 'transparent', amb: '#1F2C4F', price: '9 000', shops: '1 boutique', from: false, used: false },
+      { title: 'Petit Pays', author: 'Gaël Faye', kind: 'p-square', color: '#EEF2F7', fg: '#11151B', motif: 'm-band', mc: '#2E6B4F', bg: WAX, amb: WAX, price: '4 000', shops: '1 boutique', from: false, used: true },
+      { title: 'Americanah', author: 'Chimamanda N. Adichie', kind: 'p-cover', color: '#D8572F', fg: '#F2F7FD', motif: 'm-stripes', mc: 'rgb(255 255 255 / .2)', bg: 'transparent', amb: '#D8572F', price: '8 500', shops: '2 boutiques', from: true, used: false }
     ];
     var offers = [
       { shop: 'Page 237', where: 'Bastos, Yaoundé', ini: 'P', av: '#A9CBEE', cond: 'Neuf', condCls: 'new', delay: 'prêt demain', price: '7 500' },

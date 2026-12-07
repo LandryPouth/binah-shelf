@@ -49,11 +49,12 @@ export type LiveSearchBook = {
   href: string;
   title: string;
   author: string;
-  /** « Mongo Beti · chez Page 237 ». */
+  /** « Mongo Beti · 3 boutiques ». */
   byline: string;
-  /** « 2 000 FCFA ». */
+  /** « 2 000 F », the book's lowest price. */
   price: string;
-  condition: string;
+  /** « dès », before the price when several shops have the book (story 04-10). */
+  from?: string;
   /** The seller's photo of the copy; without one, the generated cover. */
   photo?: string | null;
 };
@@ -476,9 +477,13 @@ function Results({
                 <b className="block truncate font-serif text-[17px] leading-tight font-normal">{book.title}</b>
                 <span className="block truncate text-[13px] text-muted">{book.byline}</span>
               </span>
-              <span className="shrink-0 text-right text-[13px] text-ink-2">
-                <span className="block whitespace-nowrap">{book.price}</span>
-                <span className="block text-xs text-muted">{book.condition}</span>
+              <span className="shrink-0 text-right text-[13px] whitespace-nowrap text-ink-2">
+                {book.from ? (
+                  <>
+                    <span className="text-xs text-muted">{book.from}</span>{" "}
+                  </>
+                ) : null}
+                {book.price}
               </span>
             </A>
           ))}
