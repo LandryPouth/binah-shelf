@@ -6,7 +6,7 @@ import { Button } from "@binah/ui/components/button";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { eyebrowClass } from "@/components/home/section-head";
 import { StoreCover } from "@/components/stores/storefront";
@@ -24,11 +24,23 @@ const rowValue = "mt-0.5 block text-[13.5px] break-words text-muted";
  * « Ma vitrine » (story 03-07, boards Vendeur-vitrine and Vendeur-vitrine-mobile): the shop as
  * its clients see it, each element changeable. « Publier les changements · N » writes them at once
  * (story 04-11, décidé par le propriétaire le 05/12/2026: nobody reviews a storefront change) and
- * the toast « Vitrine mise à jour » offers « Voir ma page ». Left out for lack of data: the daily summary
- * (epics 05, 07, 11), the banner and « Vos coups de cœur » (epic 04), the figures, the reviews,
+ * the toast « Vitrine mise à jour » offers « Voir ma page ». The daily summary « Aujourd'hui, … » shows
+ * its stock part (`today`, story 05-04); left out for lack of data: its parcels and readers' requests
+ * (epics 07, 11), the banner and « Vos coups de cœur » (epic 04), the figures, the reviews,
  * the delivery line (epic 07).
  */
-export function StorefrontEditor({ store, greeting, cityNames }: { store: SellerStore; greeting: string; cityNames: Record<string, string> }) {
+export function StorefrontEditor({
+  store,
+  greeting,
+  cityNames,
+  today,
+}: {
+  store: SellerStore;
+  greeting: string;
+  cityNames: Record<string, string>;
+  /** « Aujourd'hui, … » under the title (story 05-04: the stock part), rendered by the page. */
+  today?: ReactNode;
+}) {
   const t = useTranslations("storefront");
   const stores = useTranslations("stores");
   const router = useRouter();
@@ -140,6 +152,7 @@ export function StorefrontEditor({ store, greeting, cityNames }: { store: Seller
             {t("viewPage")}
           </Link>
         </h1>
+        {today}
       </section>
 
       <div className="glass sticky top-3 z-30 flex flex-wrap items-center justify-between gap-3 rounded-sheet px-4 py-3 desktop:top-[84px] desktop:rounded-full desktop:py-2 desktop:pr-2 desktop:pl-5">

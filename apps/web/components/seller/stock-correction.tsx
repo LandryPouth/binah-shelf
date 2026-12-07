@@ -1,8 +1,9 @@
 "use client";
 
 import type { MyListing, StockReason } from "@binah/openapi-client";
-import { STOCK_RULES } from "@binah/shared";
+import { STOCK_ALERT_RULES, STOCK_RULES } from "@binah/shared";
 import { Button } from "@binah/ui/components/button";
+import { Input } from "@binah/ui/components/input";
 import { Label } from "@binah/ui/components/label";
 import { Overlay } from "@binah/ui/components/overlay";
 import { Textarea } from "@binah/ui/components/textarea";
@@ -13,7 +14,7 @@ import { useTranslations } from "next-intl";
 import { createContext, type ReactNode, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { fieldClass } from "@/components/auth/fields";
-import { reasonsFor, saveCorrection, type StagedStock, type StockErrors, stepTarget } from "@/lib/seller-stock";
+import { reasonsFor, saveCorrection, saveThreshold, type StagedStock, type StockErrors, stepTarget } from "@/lib/seller-stock";
 
 /**
  * « Corriger un stock » (story 05-01; boards Vendeur-stock and Vendeur-stock-mobile, decided by the
@@ -55,7 +56,10 @@ type Correction = {
   shown: (listing: Pick<MyListing, "id" | "quantity">) => number;
   /** Drops what was saved for `listing` once the page holds a quantity other than its base (review P3-2). */
   settle: (listing: Pick<MyListing, "id" | "quantity">) => void;
-  stage: (listing: Pick<MyListing, "id" | "quantity" | "book">, step: -1 | 1) => void;
+  stage: (listing: Pick<MyListing, "id" | "quantity" | "book" | "lowStockThreshold">, step: -1 | 1) => void;
+  /** The staged copy's « Alerte stock bas à » (story 05-04): the page's when staged, then what was saved. */
+  threshold: number | null;
+  setThreshold: (threshold: number) => void;
   /** One more tap on the staged copy, from the panel or the overlay (its own − / +). */
   adjust: (step: -1 | 1) => void;
   cancel: () => void;
@@ -86,6 +90,7 @@ export function StockCorrectionProvider({ children }: { children: ReactNode }) {
   const [errors, setErrors] = useState<StockErrors>({});
   const [busy, setBusy] = useState(false);
   const [revision, setRevision] = useState(0);
+  const [threshold, setThreshold] = useState<number | null>(null);
 
   const value = useMemo<Correction>(() => {
     const shown = (listing: Pick<MyListing, "id" | "quantity">) => {
@@ -101,6 +106,7 @@ export function StockCorrectionProvider({ children }: { children: ReactNode }) {
     const cancel = () => {
       setStaged(null);
       setBase(null);
+      setThreshold(null);
       setReasonState(null);
       setNote("");
       setErrors({});
@@ -126,13 +132,18 @@ export function StockCorrectionProvider({ children }: { children: ReactNode }) {
         if (busy) return;
         const same = staged?.listingId === listing.id;
         const from = same ? staged.from : shown(listing);
-        if (!same) setBase(listing.quantity);
+        if (!same) {
+          setBase(listing.quantity);
+          setThreshold(listing.lowStockThreshold);
+        }
         restage({ listingId: listing.id, title: listing.book.title, from, to: stepTarget(same ? staged.to : from, step) }, same);
       },
       adjust: (step) => {
         if (busy || !staged) return;
         restage({ ...staged, to: stepTarget(staged.to, step) }, true);
       },
+      threshold,
+      setThreshold,
       reason,
       setReason: (next) => {
         setReasonState(next);
@@ -180,7 +191,7 @@ export function StockCorrectionProvider({ children }: { children: ReactNode }) {
         }
       },
     };
-  }, [staged, base, saved, reason, note, errors, busy, revision, router, t, tHolds]);
+  }, [staged, base, saved, threshold, reason, note, errors, busy, revision, router, t, tHolds]);
 
   return <CorrectionContext.Provider value={value}>{children}</CorrectionContext.Provider>;
 }
@@ -365,6 +376,98 @@ function CorrectionFields({ correction, staged }: { correction: Correction; stag
   );
 }
 
+/**
+ * « Alerte stock bas à » (story 05-04; no board: a field under the reason, the board's `.field`):
+ * 0–99, « 0 : jamais d'alerte ». Saved on its own (`PUT …/stock-threshold`): a setting, not a
+ * movement; the page then reads the copy again, so its note and the chips follow at once.
+ */
+function ThresholdField({ correction, staged }: { correction: Correction; staged: StagedStock }) {
+  const t = useTranslations("stockAlerts");
+  const router = useRouter();
+  const id = useId();
+  const current = correction.threshold ?? STOCK_ALERT_RULES.thresholdDefault;
+  const [text, setText] = useState(String(current));
+  const [invalid, setInvalid] = useState(false);
+  const [busy, setBusy] = useState(false);
+  /** Blocked while the movement itself is being saved: that save may close the panel. */
+  const locked = busy || correction.busy;
+  const save = async () => {
+    if (locked) return;
+    setBusy(true);
+    try {
+      const outcome = await saveThreshold(staged.listingId, text);
+      if (outcome.ok) {
+        setInvalid(false);
+        correction.setThreshold(outcome.result.lowStockThreshold);
+        setText(String(outcome.result.lowStockThreshold));
+        // A stock change still staged is not saved by this: said in the same toast (review P3-1).
+        const pending = staged.to !== staged.from ? ` ${t("stockStillStaged")}` : "";
+        toast.success(`${t("thresholdSaved", { title: staged.title, count: outcome.result.lowStockThreshold })}${pending}`);
+        router.refresh();
+        return;
+      }
+      if (outcome.form === "invalid") {
+        setInvalid(true);
+        return;
+      }
+      if (outcome.signedOut) {
+        router.refresh();
+        return;
+      }
+      toast.error(t(`errors.${outcome.form}`));
+      if (outcome.form === "gone") router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  };
+  const unchanged = text.trim() === String(current);
+  return (
+    <div data-slot="stock-threshold" className="mt-4 border-t border-line pt-4">
+      <Label htmlFor={`${id}-threshold`} className={labelClass}>
+        {t("threshold")}
+      </Label>
+      <div className="flex items-center gap-2">
+        <Input
+          id={`${id}-threshold`}
+          type="text"
+          inputMode="numeric"
+          autoComplete="off"
+          maxLength={2}
+          disabled={correction.busy}
+          value={text}
+          onChange={(event) => {
+            setText(event.target.value);
+            setInvalid(false);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              void save();
+            }
+          }}
+          aria-invalid={invalid || undefined}
+          aria-describedby={`${id}-threshold-help`}
+          className={cn(fieldClass, "w-20 text-center font-mono tabular-nums")}
+        />
+        <Button
+          type="button"
+          variant="outline"
+          disabled={locked || unchanged}
+          aria-busy={busy || undefined}
+          onClick={() => void save()}
+          className="h-12 flex-1 rounded-full px-4 text-[14px]"
+        >
+          {busy ? t("thresholdSaving") : t("thresholdSave")}
+        </Button>
+      </div>
+      {/* Polite live region: the refusal is read out when it replaces the help (review P3-2). */}
+      <p id={`${id}-threshold-help`} aria-live="polite" className={cn("mt-1.5 text-[12.5px]", invalid ? "text-danger" : "text-muted")}>
+        {invalid ? t("errors.invalid") : t("thresholdHelp")}
+      </p>
+    </div>
+  );
+}
+
 /** « Enregistrer le mouvement »: only with a reason and a change. */
 function SaveButton({ correction, staged }: { correction: Correction; staged: StagedStock }) {
   const t = useTranslations("stock");
@@ -412,6 +515,7 @@ export function StockCorrectionAside({ children }: { children?: ReactNode }) {
           <div className="mt-4">
             <SaveButton correction={correction} staged={staged} />
           </div>
+          <ThresholdField key={staged.listingId} correction={correction} staged={staged} />
           <Button type="button" variant="ghost" onClick={correction.cancel} className="mt-2 h-11 w-full rounded-full text-[14px] font-normal text-muted hover:text-ink">
             {t("cancel")}
           </Button>
@@ -443,6 +547,7 @@ export function StockCorrectionOverlay() {
         <>
           <ChangeLine correction={correction} staged={staged} />
           <CorrectionFields correction={correction} staged={staged} />
+          <ThresholdField key={staged.listingId} correction={correction} staged={staged} />
         </>
       ) : null}
     </Overlay>

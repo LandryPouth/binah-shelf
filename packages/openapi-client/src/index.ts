@@ -86,3 +86,7 @@ export type StockCorrection = components['schemas']['StockCorrectionDto'];
 export type StockMovementType = components['schemas']['StockMovementType'];
 export type StockHistoryLine = components['schemas']['StockHistoryLineDto'];
 export type StockHistoryPage = components['schemas']['StockHistoryPageDto'];
+/** Story 05-04: « Stock bas », « Épuisés », « Réservés » (`GET /v1/seller/stock/summary`) and « Alerte stock bas à » (`PUT /v1/seller/listings/{id}/stock-threshold`). */
+export type StockState = components['schemas']['StockState'];
+export type StockSummary = components['schemas']['StockSummaryDto'];
+export type StockThresholdResult = components['schemas']['StockThresholdResultDto'];

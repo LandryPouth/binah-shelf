@@ -23,6 +23,8 @@ function listing(title: string, quantity: number): MyListing {
     priceXaf: 5500,
     quantity,
     reservedQuantity: 0,
+    lowStockThreshold: 0,
+    stockState: quantity === 0 ? "SOLD_OUT" : "IN_STOCK",
     description: null,
     sellerRef: null,
     publishedAt: "2026-12-02T10:00:00.000Z",

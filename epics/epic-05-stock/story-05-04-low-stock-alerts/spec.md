@@ -25,12 +25,12 @@ A bookseller sees, without counting, which books are about to run out, which are
 
 ## Acceptance Criteria
 
-- [ ] Given published copies at 1, 3 and 0 with threshold 1, a draft at 1 and a copy at 2 with 2 held, when the owner reads the summary, then `low` is 2 (the copy at 1 and the copy with 0 available), `soldOut` is 1, and `reserved` is 1.
-- [ ] Given a copy at 3 with threshold 0, when it drops to 1, then it is not « Stock bas »; given threshold 5 on a copy at 4, then it is.
-- [ ] Given a threshold of −1, 100 or 2.5, when put, then 400; given another shop's listing, then 404; given a reader, 403; signed out, 401.
-- [ ] Given « Mes livres » at 390 px and 1440 px, when « Stock bas » is tapped, then only those books show, the chip counts match the summary, and each row's note reads « Stock bas » or « Épuisé ».
-- [ ] Given two books in « Stock bas », when the owner opens `/seller`, then « Aujourd'hui, 2 livres sont presque épuisés. » shows and its link lands on « Mes livres » filtered on « Stock bas »; given none, then the line is absent.
-- [ ] Given « Corriger un stock » open on a book, when the owner sets « Alerte stock bas à » 3, then the book's state follows at once and no movement is written.
+- [x] Given published copies at 1, 3 and 0 with threshold 1, a draft at 1 and a copy at 2 with 2 held, when the owner reads the summary, then `low` is 2 (the copy at 1 and the copy with 0 available), `soldOut` is 1, and `reserved` is 1.
+- [x] Given a copy at 3 with threshold 0, when it drops to 1, then it is not « Stock bas »; given threshold 5 on a copy at 4, then it is.
+- [x] Given a threshold of −1, 100 or 2.5, when put, then 400; given another shop's listing, then 404; given a reader, 403; signed out, 401.
+- [x] Given « Mes livres » at 390 px and 1440 px, when « Stock bas » is tapped, then only those books show, the chip counts match the summary, and each row's note reads « Stock bas » or « Épuisé ».
+- [x] Given two books in « Stock bas », when the owner opens `/seller`, then « Aujourd'hui, 2 livres sont presque épuisés. » shows and its link lands on « Mes livres » filtered on « Stock bas »; given none, then the line is absent.
+- [x] Given « Corriger un stock » open on a book, when the owner sets « Alerte stock bas à » 3, then the book's state follows at once and no movement is written.
 
 ## Edge Cases
 

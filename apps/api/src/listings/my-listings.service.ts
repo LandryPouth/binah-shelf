@@ -6,7 +6,7 @@ import { ImageHost } from '../common/images/image-host.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { BookCondition } from '../generated/prisma/enums.js';
 import type { SessionUser } from '../identity/public/index.js';
-import { withStockHistory } from '../inventory/public/index.js';
+import { stockState, withStockHistory } from '../inventory/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ownApprovedShop, ownShop } from '../shops/public/index.js';
 import { attachablePhotos, destroyDiscarded, photoRequired } from './listing-photos.js';
@@ -33,6 +33,7 @@ const MY_LISTING = {
   priceXaf: true,
   quantity: true,
   reservedQuantity: true,
+  lowStockThreshold: true,
   description: true,
   sellerRef: true,
   publishedAt: true,
@@ -68,6 +69,8 @@ function toMyListing(row: MyListingRow, stockHistory: boolean): MyListingDto {
     priceXaf: row.priceXaf,
     quantity: row.quantity,
     reservedQuantity: row.reservedQuantity,
+    lowStockThreshold: row.lowStockThreshold,
+    stockState: stockState(row),
     description: row.description,
     sellerRef: row.sellerRef,
     publishedAt: row.publishedAt?.toISOString() ?? null,

@@ -34,4 +34,4 @@ export { PHONE_CODE_RULES, formatCameroonPhone, normalizeCameroonPhone } from '.
 export { LISTING_RULES, LISTING_TEXT_FORBIDDEN, PHOTO_RULES, tidyListingText } from './listings.ts';
 export { charLength } from './text.ts';
 export { REFERENCE_RULES, isbn13Of } from './references.ts';
-export { STOCK_REASONS, STOCK_RULES, stockReasonsFor, type StockReasonKey } from './stock.ts';
+export { STOCK_ALERT_RULES, STOCK_REASONS, STOCK_RULES, STOCK_STATES, stockReasonsFor, type StockReasonKey, type StockState } from './stock.ts';

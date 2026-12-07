@@ -20,8 +20,8 @@ const PRICE_COLUMN = "hidden min-[1101px]:block";
 /** « Réservé » shares the price's breakpoint (the board's `.c-res`). */
 const RESERVED_COLUMN = PRICE_COLUMN;
 
-/** States that ask the seller's attention: written in the accent colour (the board's blue notes). */
-const ATTENTION = new Set<MyListing["state"]>(["SOLD_OUT"]);
+/** Stock states that ask the seller's attention (story 05-04): « Stock bas », « Épuisé », written in the accent colour (the board's blue notes). */
+const ATTENTION = new Set<MyListing["stockState"]>(["LOW", "SOLD_OUT"]);
 
 /**
  * The « Stock » cell: the − / + stepper of « Corriger un stock » (story 05-01, `StockStepper`);
@@ -69,13 +69,15 @@ export function BookRow({ listing }: { listing: MyListing }) {
   const t = useTranslations("myBooks");
   const tBook = useTranslations("book");
   const tHolds = useTranslations("stockHolds");
-  const note = t(`states.${listing.state}`);
+  const tAlerts = useTranslations("stockAlerts");
+  // « Stock bas » (story 05-04) in place of « En ligne »: the API's state of the row, never recomputed here.
+  const note = listing.stockState === "LOW" ? tAlerts("low") : t(`states.${listing.state}`);
   return (
-    <li data-slot="book-row" data-state={listing.state} className={cn(ROW_GRID, "border-b border-line px-1 py-4")}>
+    <li data-slot="book-row" data-state={listing.state} data-stock-state={listing.stockState} className={cn(ROW_GRID, "border-b border-line px-1 py-4")}>
       <Spine listing={listing} />
       <span className="min-w-0">
         <BookTitle listing={listing} className="block truncate rounded-sm font-serif text-xl leading-[1.1] text-ink no-underline hover:text-accent-strong" />
-        <span data-slot="book-note" className={cn("block text-[12.5px]", ATTENTION.has(listing.state) ? "text-accent-strong" : "text-muted")}>
+        <span data-slot="book-note" className={cn("block text-[12.5px]", ATTENTION.has(listing.stockState) ? "text-accent-strong" : "text-muted")}>
           {note}
           {/* Columns the width hides join the note: the condition on a phone, the price and « Réservé » under 1100 px. */}
           <span className="desktop:hidden"> · {tBook(`conditions.${listing.condition}`)}</span>

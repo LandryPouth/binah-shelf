@@ -1,14 +1,10 @@
-import { Controller, Get, HttpStatus, Param, ParseUUIDPipe, Query } from '@nestjs/common';
+import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ApiBadRequestResponse, ApiForbiddenResponse, ApiNotFoundResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
-import { ApiError, ApiErrorDto } from '../common/errors/api-error.js';
+import { ApiErrorDto } from '../common/errors/api-error.js';
 import { CurrentUser, Roles, type SessionUser } from '../identity/public/index.js';
+import { listingIdPipe } from './listing-id.pipe.js';
 import { StockHistoryPageDto, StockHistoryQueryDto } from './stock-history.dto.js';
 import { StockHistoryService } from './stock-history.service.js';
-
-/** An id that is not a UUID names no copy. */
-const listingIdPipe = new ParseUUIDPipe({
-  exceptionFactory: () => new ApiError(HttpStatus.NOT_FOUND, 'LISTING_NOT_FOUND', 'Ce livre est introuvable dans votre boutique.'),
-});
 
 const forbidden = 'FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or one never approved (not approved and no copy listed)';
 const badCursor = 'INVALID_CURSOR: `cursor` is not a `next` of this history; VALIDATION_FAILED: an unknown field';
