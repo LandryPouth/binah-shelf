@@ -31,7 +31,7 @@ When a copy misleads buyers (another copy's photos, « comme neuf » for a damag
 - Seller « Mes livres »: the row reads « Retiré par Binah Shelf », and tapping it shows the reason and « Nous contacter ». Its actions are hidden.
 - `AUDIT_KINDS` gains `LISTING_REMOVED` and `LISTING_RESTORED` under `moderation`.
 
-Assumption (unconfirmed): a withdrawn copy can be neither republished nor edited by its seller, only restored by the owner (the epic's owner decision 6, recommended answer). Not ready to run until the owner confirms.
+Owner decision (Landry Pouth, 11/12/2026, Claude Code, questions epic 10): decision 6 confirmed: a withdrawn copy can be neither republished nor edited by its seller; only the owner restores it.
 
 ## Acceptance Criteria
 

@@ -22,7 +22,7 @@ Rule A1 says the commission rate is « réglable dans l'admin ». Until now it i
   - below, the history as rows.
 - `AUDIT_KINDS` gains `COMMISSION_RATE_CHANGED` under `settings`.
 
-Assumption (unconfirmed): one rate for all shops, 0–30 % in steps of 0.5 %, effective at once for the next paid orders (the epic's owner decision 8, recommended answer). Not ready to run until the owner confirms.
+Owner decision (Landry Pouth, 11/12/2026, Claude Code, questions epic 10): decision 8 confirmed: one rate for every shop, 0–30 % in steps of 0.5 %, reason required, history kept, applies to orders paid after the change.
 
 ## Acceptance Criteria
 

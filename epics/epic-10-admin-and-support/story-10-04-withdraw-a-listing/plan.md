@@ -35,6 +35,8 @@ Validation focus:
 
 ## Decisions
 
+- Owner decision (Landry Pouth, 11/12/2026, Claude Code, questions epic 10): decision 6 confirmed: a withdrawn copy can be neither republished nor edited by its seller; only the owner restores it.
+
 - **`REMOVED` is a status, not a flag**: every reader of `ListingStatus` already branches on it, and the seller's « Mes livres » vocabulary gains one word.
 - **Stock is never touched by moderation**: holds and orders in flight finish as they are. A removed copy simply stops being offered.
 

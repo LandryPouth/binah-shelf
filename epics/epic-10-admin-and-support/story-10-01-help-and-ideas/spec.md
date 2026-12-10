@@ -38,7 +38,7 @@ A reader or a seller who is stuck opens « Aide » and finds the answer, or reac
 - `AccountDeletionHooks`: on deletion, `Idea.authorId` is set to null and the text stays.
 - dependency-cruiser rules `support-boundaries` and `support-public-only`, and a spec that only `support` writes `Idea`.
 
-Assumption (unconfirmed): who can send an idea, whether the owner replies, who edits the FAQ, and the support contacts follow the recommended answers to the epic's owner decisions 1–4 (signed-in only, 5 a day; no reply; static FAQ; WhatsApp and call from env, no « Être rappelé »). Not ready to run until the owner confirms.
+Owner decision (Landry Pouth, 11/12/2026, Claude Code, questions epic 10): decisions 1–4 confirmed: signed-in accounts only, at most 5 ideas a day; no reply, the owner marks an idea « Lue »; the FAQ is static in `fr.json` and `en.json`, with a « Libraires » section; `/help` offers WhatsApp and a call, hours read from env, no « Être rappelé ».
 
 ## Acceptance Criteria
 

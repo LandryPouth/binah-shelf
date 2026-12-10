@@ -35,7 +35,7 @@ The owner cannot look at every copy. A reader who sees photos of another copy, a
 - `AccountDeletionHooks`: the reporter is detached, the report stays.
 - `AUDIT_KINDS` gains `REPORT_DISMISSED` under `moderation`. A spec checks that only `moderation` writes `ListingReport`.
 
-Assumption (unconfirmed): readers can report a copy, with these 4 reasons, once per copy (the epic's owner decision 5, recommended answer). Not ready to run until the owner confirms.
+Owner decision (Landry Pouth, 11/12/2026, Claude Code, questions epic 10): decision 5 confirmed: readers report a copy with the 4 reasons, once per reader per copy, one « Signalement » row per copy on the guichet.
 
 ## Acceptance Criteria
 

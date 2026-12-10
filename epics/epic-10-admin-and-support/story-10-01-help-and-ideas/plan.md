@@ -33,6 +33,8 @@ Validation focus:
 
 ## Decisions
 
+- Owner decision (Landry Pouth, 11/12/2026, Claude Code, questions epic 10): decisions 1–4 confirmed: signed-in accounts only, at most 5 ideas a day; no reply, the owner marks an idea « Lue »; the FAQ is static in `fr.json` and `en.json`, with a « Libraires » section; `/help` offers WhatsApp and a call, hours read from env, no « Être rappelé ».
+
 - **Ideas live in a new `support` module**, not in `admin`: the write route is public (any signed-in account), and `admin` stays the place of `@Roles('ADMIN')` routes over other domains. The admin read is in `support` too, as it reads only its own table.
 - **The FAQ is static**: no table, no admin screen. A change is a code change (pending the owner's decision 3).
 - **Ideas are not « À traiter »**: nothing makes the owner answer them, so they never inflate the queue he works through (solo owner).

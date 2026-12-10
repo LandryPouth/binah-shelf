@@ -33,6 +33,8 @@ Validation focus:
 
 ## Decisions
 
+- Owner decision (Landry Pouth, 11/12/2026, Claude Code, questions epic 10): decision 7 confirmed: a shop with paid orders in progress can be suspended (reason required); its orders wait for epic 09's support.
+
 - **Suspension writes stay in `shops`**: `Store` is written only by `shops` (epic 03 rule); `moderation` calls `shops/public`.
 - **The reason lives in the journal only**: one place for « why », read by the seller's state through `shops/public` (`lastSuspension(storeId)`), never a free-text column on `Store`.
 - **No new visibility filter**: the suspension is proven through the existing predicates, which is the epic's riskiest assumption.

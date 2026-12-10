@@ -32,6 +32,8 @@ Validation focus:
 
 ## Decisions
 
+- Owner decision (Landry Pouth, 11/12/2026, Claude Code, questions epic 10): decision 8 confirmed: one rate for every shop, 0–30 % in steps of 0.5 %, reason required, history kept, applies to orders paid after the change.
+
 - **The rate history lives in `orders`**, which copies the rate (rule A2). `admin` only calls `orders/public`: the rate is never written from two places.
 - **Append-only rows, no settings table**: the history is the setting, and the journal line repeats it for D1.
 

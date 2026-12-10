@@ -92,7 +92,7 @@ Two new API modules (proposed, to approve):
   - a spec that only `moderation` writes `ListingReport` and only `support` writes `Idea`, on the pattern of `inventory-writes.spec.ts`.
 - Account deletion: `support` registers an `AccountDeletionHooks` hook that detaches the author from their ideas (the text stays). `moderation` registers one that detaches the reporter from their reports.
 
-approved by:
+approved by: Landry Pouth, 11/12/2026 (Claude Code, questions epic 10)
 
 ## Stories
 
@@ -131,7 +131,7 @@ approved by:
   - the FAQ follows the rules, never the board: « Orange Money ne passe pas » waits for epic 08, and « Combien coûte la livraison » follows epic 07's zones.
   - The mockup's names (Mireille · support, Aïcha, Feuillets) become the development seed, never content written in a component.
 - Test database: the shared `binah_test` (`apps/api/test/test-database-url.ts`). Full suites of parallel stories run under `flock ~/.cache/binah-test-db.lock heavy …`.
-- Shared generated files: `apps/api/openapi.json`, `packages/openapi-client/src/schema.ts`. On a conflict, take either side, then `pnpm run generate:api`. In `fr.json`, each story adds its own top-level keys (`help`, `ideas`, `journal`, `moderation`, `reports`, `commissionRate`). `adminDesk` is shared by s1, s2, s3, s5 and s6: each adds keys under its own sub-object.
+- Shared generated files: `apps/api/openapi.json`, `packages/openapi-client/src/schema.ts`. On a conflict, take either side, then `pnpm run generate:api`. In `fr.json` (and `en.json` when it exists: the app is bilingual, every new text in both), each story adds its own top-level keys (`help`, `ideas`, `journal`, `moderation`, `reports`, `commissionRate`). `adminDesk` is shared by s1, s2, s3, s5 and s6: each adds keys under its own sub-object.
 - `apps/web/components/admin/admin-nav-links.tsx` is touched by s1 (generic tabs), then s2, s3, s4 and s6, each adding one tab. The second to land merges `develop` first.
 - Heavy operations (suites, verify, build, push, dev servers, commits whose hook runs the tests) go through `heavy`.
 
@@ -159,9 +159,9 @@ approved by:
   - s1 to s4 do not wait for epic 07.
 - Epic 09 adds « Litiges » to the bar and the admin dispute. It reads the journal of s2 as is.
 
-## Owner decisions (to confirm)
+## Decisions
 
-Researched in the repo and the dossier; each opens with the recommendation.
+All eight recommendations were accepted by the owner, Landry Pouth, on 11/12/2026 (Claude Code, questions epic 10). Each line below keeps the recommendation that is now the decision; the alternatives were refused. FAQ text exists in `fr.json` and `en.json` (the app is bilingual).
 
 1. Who can send an idea? Reco: signed-in readers and sellers only, at most 5 a day per account (no captcha, no spam). Alt: anyone, with a per-IP limit; or a `mailto:` link only, with no table.
 2. Does the owner answer an idea in the app? Reco: no. He marks it « Lue », and the author sees nothing more (a thank-you message on sending). Alt: a one-line reply shown on the author's « Mon compte ».
@@ -174,9 +174,6 @@ Researched in the repo and the dossier; each opens with the recommendation.
 
 ## Readiness
 
-not ready — blocking items:
+ready — owner decisions 1–8 confirmed and Boundaries approved on 11/12/2026.
 
-- the `## Boundaries` (`support`, `moderation`, `admin` → `audit/public` and `orders/public`) are not yet approved by the owner (no `approved by:` name);
-- owner decisions 1–8 above are to confirm (stories 10-01, 10-03, 10-04, 10-05, 10-06 each carry their `Assumption (unconfirmed):` line).
-
-Once answered, story 10-01 is the first to run. s1–s4 can run while epic 07 is still running.
+Order: the owner wants epic 11 to run before epic 10. Story 10-01 starts once epic 11 is under way or done; s1–s4 do not wait for epic 07, 10-05 waits for 07-02 and 07-03, 10-06 waits for 07-06.

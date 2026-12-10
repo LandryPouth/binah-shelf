@@ -34,7 +34,7 @@ When a shop sells pirated copies or never hands over its parcels, the owner susp
 - dependency-cruiser rules `moderation-boundaries` and `moderation-public-only`.
 - `AUDIT_KINDS` gains `SHOP_SUSPENDED` and `SHOP_REINSTATED` under `moderation`.
 
-Assumption (unconfirmed): a shop with paid orders in progress can be suspended (the epic's owner decision 7, recommended answer), and its orders wait for epic 09's support. Not ready to run until the owner confirms.
+Owner decision (Landry Pouth, 11/12/2026, Claude Code, questions epic 10): decision 7 confirmed: a shop with paid orders in progress can be suspended (reason required); its orders wait for epic 09's support.
 
 ## Acceptance Criteria
 

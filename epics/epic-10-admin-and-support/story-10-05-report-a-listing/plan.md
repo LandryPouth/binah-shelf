@@ -31,6 +31,8 @@ Validation focus:
 
 ## Decisions
 
+- Owner decision (Landry Pouth, 11/12/2026, Claude Code, questions epic 10): decision 5 confirmed: readers report a copy with the 4 reasons, once per reader per copy, one « Signalement » row per copy on the guichet.
+
 - **Reports live in `moderation`**, next to the removal they end in. The public write route is the module's only non-admin route.
 - **One row per copy on the guichet, not per report**: three readers on one bad copy are one decision for the owner (solo owner).
 - **No automatic withdrawal**: a competitor could otherwise take down a shop's copy with a few accounts.
