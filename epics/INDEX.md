@@ -14,7 +14,7 @@ the proof-derived state comes from `ai-flow status`.
 - 01-03 · L'overlay unique et les composants partagés · done
 - 01-04 · Navigation, pied de page, routes et états · done
 - 01-05 · Conventions de l'API · done
-- 01-06 · Des composants shadcn partout, jamais natifs · in-progress
+- 01-06 · Des composants shadcn partout, jamais natifs · done
 
 ### Epic 02 — Comptes (`epics/epic-02-accounts/`)
 
@@ -57,8 +57,8 @@ the proof-derived state comes from `ai-flow status`.
 - 05-02 · Réserver 15 minutes, jamais en négatif · done
 - 05-03 · L'historique des mouvements · done
 - 05-04 · Stock bas et épuisés : seuils, filtres, alertes · done
-- 05-05 · L'étagère vue de profil et le résumé · planned
-- 05-06 · Résumé de stock par livre pour la recherche sans mots · planned
+- 05-05 · L'étagère vue de profil et le résumé · done
+- 05-06 · Résumé de stock par livre pour la recherche sans mots · done
 
 ### Epic 06 — Découverte (`epics/epic-06-discovery/`)
 
@@ -78,5 +78,15 @@ the proof-derived state comes from `ai-flow status`.
 - 07-05 · Mes commandes · planned
 - 07-06 · Vos colis · planned
 - 07-07 · Préparer un colis · planned
+
+### Epic 11 — Accueil connecté & demandes (`epics/epic-11-connected-home-and-requests/`)
+
+- 11-01 · Demander un livre, une boutique répond, le lecteur est prévenu · planned
+- 11-02 · Un webhook Meta partagé : statuts, « STOP », boîte simulée · planned
+- 11-03 · « Ce qu'on vous envoie » · planned
+- 11-04 · « On cherche… » : la page des demandes du lecteur · planned
+- 11-05 · « Demandes des lecteurs » côté boutique · planned
+- 11-06 · Alertes de l'étagère : prix en baisse, retour en stock · planned
+- 11-07 · L'accueil connecté · planned
 
 <!-- coding-flow:index:end -->

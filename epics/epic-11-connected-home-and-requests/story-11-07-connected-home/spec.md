@@ -1,0 +1,65 @@
+# Story 11-07 — L'accueil connecté
+
+## User Value
+
+A signed-in reader opens Binah Shelf and finds what concerns them:
+- the order on its way;
+- the request that came true;
+- the shelf price that dropped;
+- the shops of their city;
+- a short selection « Pour vous, cette semaine », chosen by simple rules from their tastes, their shelf and their orders, with « Pourquoi ? » to see and change those tastes.
+
+Signed-out visitors keep the public home.
+
+**Must land first:** stories 11-04 and 11-06, and the whole of epic 07 (`orders/public`: statuses and the delivery snapshot). This story is its own root.
+
+## Requirements
+
+- Data (migration): `ReaderTaste(userId, taste, createdAt)`, unique. The tastes (owner decision 4, recommended answer):
+  - the 7 rayons (`Rayon`);
+  - `ENGLISH` (« En anglais »);
+  - `USED` (« Livres d'occasion »).
+- New module `home` (index `## Boundaries`), API `GET /v1/me/home` (session guard, `cache-control: private, no-store`), answering:
+  - `greeting`: first name, today's date in Douala time, the reader's city: their last delivery address (07-04), else their last request's city, else none. Owner decision 6;
+  - `picks`: « Pour vous, cette semaine », 4 in-stock books. Each matches at least one taste or a rayon of the shelf or of past orders. Never a book already on the shelf or bought. Ordered by the number of signals matched, then recent arrivals; stable for the week (`weekStart` of `home-week.ts`) so the list does not jump on each visit. Each pick carries a `match` percentage only if the board's « 96 % » can be computed honestly (signals matched ÷ signals); otherwise no number;
+  - `tiles`:
+    - « En route »: the latest order `PAID`, `ACCEPTED` or `READY_FOR_HANDOVER`, with title, shop, the mode's delay label, « Suivre → » to the order page; hidden if none;
+    - « Demande exaucée »: the latest found request (11-04), « 2 boutiques ont Le Monde s'effondre · dès 5 500 F »;
+    - « Mon étagère »: « Americanah baisse à 7 500 F · 12 envies · 1 baisse » from `shelf/public`, or the count alone;
+    - « Dans votre ville »: « 3 libraires à Yaoundé · Page 237 est ouverte », from `shops/public` and the shops' hours (03-07); hidden with no city.
+
+    A tile with nothing to say is left out: never an empty tile.
+  - `similar`: « Parce que vous avez aimé <livre> »: 5 in-stock books sharing the rayon or the author of the reader's latest bought or shelved book;
+  - `tastes`: the chosen ones and the sentence « Ce qu'on retient » built from them, e.g. « Vous lisez surtout des romans, souvent d'occasion. »;
+  - `shops`: « Vos libraires », the shops of past orders and shelf copies, each with the count of its arrivals this week and « Vitrine ». No clips, no events (Phase 2).
+- `PUT /v1/me/tastes { tastes[] }`: the reader's own; « Mettre à jour » refreshes the picks at once (outside the weekly stability).
+- Web `/`:
+  - signed in → the connected home (boards Accueil-connecte, Accueil-connecte-mobile); signed out → today's public home, unchanged;
+  - eyebrow « Vendredi 27 novembre · Bastos, Yaoundé », « Bonjour, Aïcha. », the tagline, « Mon étagère · 12 », « Chercher un livre »;
+  - « Pour vous, cette semaine » and « Pourquoi ? », the bento tiles (the only cards allowed by RULES.md), « Parce que vous avez aimé … · Tout voir → », « Ce qu'on retient » with the chips and « Affiner mes goûts », « Vos libraires »;
+  - the dialog « Vos goûts » (board Accueil-connecte-gouts-mobile: a drawer on a phone) with toggle chips, the sentence (owner decision 5: « Calculé à partir de vos goûts, de votre étagère et de vos commandes. Rien n'est partagé avec les boutiques. »), « Plus tard », « Mettre à jour »;
+  - « Le fil » is not built;
+  - a new reader with no signal sees the tiles that apply and « Dites-nous ce que vous aimez » opening the dialog, instead of picks.
+
+## Acceptance Criteria
+
+- [ ] Given Aïcha with tastes ROMANS and USED, 12 shelf copies, and an `ACCEPTED` order from Page 237 « Demain », when she opens `/`, then she sees « Bonjour, Aïcha. », 4 picks none of which is on her shelf or bought, the « En route » tile « Ville cruelle · Page 237 · Demain », and « Mon étagère · 12 »; given a signed-out visitor, then the public home, from `GET /v1/home`.
+- [ ] Given the same reader the next day, when `/` reloads, then the picks are the same; given she changes her tastes and taps « Mettre à jour », then the picks change at once.
+- [ ] Given no order in progress, no found request and no city, when `/` renders, then those tiles are absent, never empty.
+- [ ] Given reader B, when calling `GET /v1/me/home` or `PUT /v1/me/tastes`, then only B's data is read or written; given no session, then 401; and the answer is never cached publicly.
+- [ ] Given `pnpm run lint:deps`, when `home` imports another module's internals, or a module imports `home`, then it fails.
+- [ ] Given `/` signed in at 390 px and 1440 px, when rendered with the seed, then it matches boards Accueil-connecte and Accueil-connecte-mobile without « Le fil », and « Vos goûts » matches Accueil-connecte-gouts-mobile.
+
+## Edge Cases
+
+- A pick that sells out during the week is replaced on the next read (the stable week chooses among in-stock books only).
+- The home's statements are bounded like the public home's (`HOME_STATEMENT_TIMEOUT_MS`). If one block fails, it is left out and logged, so the page still renders (the public home's pattern).
+- A deleted account's tastes go with the `home` hook.
+
+## UX
+
+Boards Accueil-connecte, Accueil-connecte-mobile, Accueil-connecte-gouts-mobile, Etats. shadcn `Card` (bento only), `Overlay`, toggle chips.
+
+## Out of Scope
+
+« Le fil », follows, clips, events (Phase 2); AI recommendations; tracking which books a reader opens (owner decision 5); the « arrive demain / remis » lanes and the code (epic 09).

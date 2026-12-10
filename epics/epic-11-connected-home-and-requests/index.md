@@ -1,0 +1,225 @@
+# Epic 11 — Accueil connecté & demandes
+
+## Intent
+
+- Problem: a reader who cannot find a book on Binah Shelf leaves with nothing. No shop learns what readers want, and nothing tells the reader when the book turns up. A signed-in reader gets the same public home as a stranger. Their shelf never warns them when a price drops or a copy is back. *(repo-observed: `apps/web/app/(reader)/page.tsx` « until epic 11 builds the connected home, signed in too »; `apps/web/messages/fr.json` `account.soon.notifications` « À venir, avec les alertes »; no `/requests` nor `/seller/requests` route)*
+- Actors:
+  - a signed-in reader, on a phone, who wants a book;
+  - the owner of an approved shop, who answers what readers ask for;
+  - WhatsApp Business (Meta Cloud API), simulated until the owner has the account;
+  - the Binah Shelf owner, alone, who moderates after the fact.
+- Success signal:
+  1. Aïcha asks for « Le Monde s'effondre » on `/requests` (Yaoundé, any condition, ≤ 6 000 F).
+  2. Page 237 sees it on `/seller/requests` and answers « Je l'ai · 5 500 F · En rayon ».
+  3. Aïcha gets the message in the simulated WhatsApp outbox, and the request reads « Trouvé chez Page 237 » under « Mes demandes ».
+  4. Once Page 237 publishes the copy, her connected home shows « Demande exaucée », along with « Pour vous, cette semaine » drawn from her tastes and her shelf's price drop.
+  5. Replying « STOP » in the simulated outbox turns her WhatsApp messages off.
+  6. Works at 390 px and 1440 px.
+  *(user-stated: `docs/roadmap.md` row 11; boards Accueil-connecte, Demande, Vendeur-demandes, Compte)*
+- Appetite: 7 stories.
+- No-gos:
+  - not built:
+    - « Le fil », clips, « suivre un libraire », events (Phase 2);
+    - AI recommendations (rules only, Hors MVP);
+    - SMS;
+    - a map or distances;
+    - an in-app notification centre (no board).
+  - not done here:
+    - the real WhatsApp account and Meta's message templates (human to-do);
+    - order notifications « Suivi de commande sur WhatsApp » (the preference is stored here; epic 09 sends them).
+- Must not change:
+  - epic 03's phone code flow (`/v1/phone-verifications`, its WhatsApp code template, its delivery statuses);
+  - the public home for signed-out visitors (`GET /v1/home`, cached 60 s);
+  - rule P5 on the book page;
+  - epic 06's shelf.
+- Assumptions:
+  - (feasibility, riskiest) Every WhatsApp message goes through one port, `WhatsAppMessageSender`. Two adapters sit behind it: simulated (dev and test, written to the `Notification` outbox and the terminal) and Meta Cloud (configured by environment). Swapping them changes no caller. Tested by story 11-01 with the simulated adapter, and by 11-02 for statuses and inbound messages through the shared webhook.
+  - (value) Shops answer requests when they see them grouped by « moi aussi » count. Tested by 11-05 in the browser; to be measured in the pilot.
+  - (usability) A reader on a phone files a request in under a minute with title and city only. Tested by 11-04 at 390 px.
+
+## Backbone
+
+Backbone: a reader asks for a book → a shop answers « Je l'ai » → the reader is told on WhatsApp → the reader controls what is sent → the request comes true → the reader's home gathers it all
+
+```text
+s1
+├── s2
+│   └── s3
+│       └── s6
+├── s4
+└── s5
+
+s7
+```
+
+- **s1 is the walking skeleton**, crossing every layer the epic touches:
+  - a bare request form on `/requests` → `POST /v1/requests` → `BookRequest` row;
+  - the shops of that city list it on `/seller/requests` → « Je l'ai » with a price → `RequestAnswer`;
+  - `notifications/public` `notify()` → `Notification` outbox row → `WhatsAppMessageSender` (simulated) → the reader's verified number;
+  - « Mes demandes » shows the answer.
+- **The shared Meta webhook is s2, not s1** (owner decision 8 to confirm). The human decision of 02/12 asks for it before any story *reads* inbound messages, and s2 is the first story that does (« STOP »). The walking skeleton only sends.
+- **s2 → s3 → s6, one chain.** All three touch `apps/api/src/notifications`:
+  - s2 adds delivery statuses and the opt-out;
+  - s3 adds the per-kind preferences;
+  - s6 sends two new kinds that check them.
+- **s4 and s5 run in parallel after s1**, each owning its side of `apps/api/src/requests`:
+  - s4: the reader side, `reader-requests.*`, `/requests`;
+  - s5: the shop side, `seller-requests.*`, `/seller/requests`.
+
+  Both migrate the request tables; each picks its migration timestamp when it starts. They share `fr.json` (top-level keys `requests` / `sellerRequests`) and the generated OpenAPI files: the second to land merges `develop` first.
+- **s7 is its own root.** It starts only once 11-04, 11-06 and the whole of epic 07 have landed on `develop`. The « En route » tile reads epic 07's order statuses (`PAID`, `ACCEPTED`, `READY_FOR_HANDOVER`) and the delivery delay label written by 07-04, through `orders/public`. It adds no status: « arrive demain / remis » belong to epic 09.
+- **Migrations:**
+  - s1: `BookRequest`, `RequestAnswer`, `Notification`;
+  - s2: delivery statuses, `WhatsAppOptOut`, inbound rows;
+  - s3: `NotificationPreference`;
+  - s4: request details, `RequestSupport`, cover photo;
+  - s5: answer details;
+  - s6: shelf baseline columns;
+  - s7: `ReaderTaste`.
+
+  Pick each timestamp when the story starts, after every landed one. Never edit a landed migration folder.
+
+## Boundaries
+
+Three new API modules, plus one loosened rule. This is to be approved by the owner (decision 8 bears on the order, not on the modules).
+
+- **allowed**:
+  - `apps/api/src/requests` (new: reader requests, « moi aussi », shop answers, « found ») → `identity/public`, `catalog/public` (book suggestions, linking a request to a `Book`, whether a book has an in-stock offer), `shops/public` (`ownApprovedShop`, a shop's city and name), `listings/public` (whether a shop ever listed a book: the green dot, story 11-05), `notifications/public`, `prisma`, `common`, the generated client's `client` and `enums`, `packages/shared`.
+  - `apps/api/src/notifications` (new: the `Notification` outbox, preferences, opt-out, WhatsApp delivery) → `identity/public` (guard, `AccountDeletionHooks`), `phone-verification/public` (the reader's verified number), `meta-webhook/public` (to register its handlers, story 11-02), `common` (including `common/phone-messages`), `prisma`, the generated client's `client` and `enums`, `packages/shared`.
+  - `apps/api/src/meta-webhook` (new, story 11-02: `/webhooks/whatsapp` moved out of `phone-verification`) → `common`, `prisma`, the generated client only. It knows no domain: domains register handlers through `meta-webhook/public`. Handlers are keyed by the message ids each domain sent (statuses) and by kind (inbound text).
+  - `apps/api/src/home` (new, story 11-07: the connected home and the reader's tastes) → `identity/public`, `catalog/public`, `shelf` (through a `shelf/public` created by 11-06), `requests/public`, `orders/public`, `shops/public`, `prisma`, `common`, the generated client's `client` and `enums`.
+  - `apps/api/src/shelf` (story 11-06) may also use `notifications/public` and `catalog/public`.
+  - `phone-verification` → `meta-webhook/public`: it registers its delivery-status handler.
+  - `admin` → `requests/public` (hide a request, story 11-04, audited through `audit/public`); `listings/public` gains « has this shop ever listed this book » for `requests` (11-05).
+- **writes**:
+  - `BookRequest`, `RequestSupport`, `RequestAnswer`: only from `requests`;
+  - `Notification`, `NotificationPreference`, `WhatsAppOptOut`: only from `notifications`;
+  - `WhatsAppEvent` (the replay guard): only from `meta-webhook`;
+  - `ReaderTaste`: only from `home`;
+  - the shelf baseline columns: only from `shelf`.
+- **loosened, `phone-messages-via-verification-only`**: `common/phone-messages` is now also imported by `notifications`, for the new `WhatsAppMessageSender` port next to `PhoneCodeSender`. `phone-messages-no-domain` is unchanged.
+- **forbidden**:
+  - `notifications` → any domain (`requests`, `shelf`, `catalog`, `orders`, `shops`, `home`): domains call it, never the reverse;
+  - `meta-webhook` → any domain;
+  - `requests` → `orders`, `cart`, `inventory`;
+  - `catalog`, `listings`, `shops`, `identity`, `orders`, `cart`, `inventory` → `requests`, `notifications` internals or `home`;
+  - any module → the internals of `requests`, `notifications`, `meta-webhook`, `home` (only their `public`);
+  - `apps/web` deciding who is notified, or computing a match, a taste or a price drop.
+- **enforced by dependency-cruiser**:
+  - rules `requests-boundaries`, `requests-public-only`, `notifications-boundaries`, `notifications-public-only` (story 11-01);
+  - `meta-webhook-boundaries`, `meta-webhook-public-only` (11-02);
+  - `home-boundaries`, `home-public-only` (11-07);
+  - a spec per module that no other module writes its tables (pattern of `inventory-writes.spec.ts`).
+- **account deletion**:
+  - `requests` registers an `AccountDeletionHooks` hook: the reader's open requests are closed and their supports removed, and answers stay with the anonymised shop record;
+  - `notifications` deletes the reader's outbox rows and preferences;
+  - `home` deletes their tastes.
+
+## Stories
+
+1. [story-11-01-ask-answer-notify](story-11-01-ask-answer-notify/spec.md) — walking skeleton: a reader asks for a book (title, city), the city's shops see it and answer « Je l'ai » with a price, the reader is told through the simulated WhatsApp sender and sees the answer under « Mes demandes » *(STRICT)*
+2. [story-11-02-shared-meta-webhook](story-11-02-shared-meta-webhook/spec.md) — `/webhooks/whatsapp` moves to a shared `meta-webhook` module; notifications get Meta's delivery statuses; an inbound « STOP » turns a number's WhatsApp messages off; a dev page shows the simulated outbox and plays replies *(STRICT)*
+3. [story-11-03-what-we-send-you](story-11-03-what-we-send-you/spec.md) — « Ce qu'on vous envoie » in « Mon compte »: the reader verifies their WhatsApp number with epic 03's code and turns each kind of message on or off; every send checks it *(STANDARD)*
+4. [story-11-04-reader-requests](story-11-04-reader-requests/spec.md) — the full « On cherche… » of board Demande: author, edition, accepted condition, budget, cover photo, book suggestions, « moi aussi », the tabs, 60-day life, found when a shop publishes the book *(STANDARD)*
+5. [story-11-05-seller-requests](story-11-05-seller-requests/spec.md) — the full « Demandes des lecteurs » of board Vendeur-demandes: tabs, the green dot, the answer's condition and availability, « Mes réponses », publish the copy from an answer *(STANDARD)*
+6. [story-11-06-shelf-alerts](story-11-06-shelf-alerts/spec.md) — a shelf copy's price drop (once a week at most) and its return to stock reach the reader on WhatsApp *(STANDARD)*
+7. [story-11-07-connected-home](story-11-07-connected-home/spec.md) — the signed-in `/` of boards Accueil-connecte: greeting, « Pour vous, cette semaine » by rules, the tiles (En route, Demande exaucée, Mon étagère, Dans votre ville), « Parce que vous avez aimé », « Vos libraires », and the « Vos goûts » dialog *(STANDARD)*
+
+## Context Strategy
+
+- **Default execution mode:** `STANDARD`. s1 and s2 are `STRICT`:
+  - s1 adds two modules, a migration, shop-scoped writes and personal data (a reader's number) leaving through a third party;
+  - s2 moves a public, signed webhook, which is an existing external trust boundary.
+- **Scout pre-step:** s1 and s2 only.
+  - s1: `common/phone-messages`, `phone-verification/public`, the shelf module as the model of a per-reader module, `ownApprovedShop`.
+  - s2: the whole of `phone-verification/whatsapp-webhook/*` and its e2e.
+- **Patterns in the repo:**
+  - the WhatsApp adapter and its dev twin:
+    - `common/phone-messages/{phone-code-sender,dev-phone-code-sender,whatsapp-cloud-code-sender,phone-messages.module}.ts`: the Meta variables, half configuration refused, dev sender refused in production;
+    - the dev script `phone-verification/scripts/whatsapp-event.ts`, which posts signed statuses.
+  - the webhook: `phone-verification/whatsapp-webhook/*` (signature, handshake, failure limiter, replay guard `WhatsAppEvent`, delivery rules), and `apps/api/test/phone-verification/*` for its e2e.
+  - a per-reader module behind the session: `apps/api/src/shelf/*`, `apps/api/test/shelf.e2e-spec.ts`.
+  - the shop gate: `ownApprovedShop` of `shops/public`; `@Roles` routes and `requireRole` pages (RULES.md, Security).
+  - photos: `listings/photo-uploads.*` (Cloudinary, signed upload, cleanup) for the request's cover photo. The rule `images-via-listings-only` is kept: the request photo goes through `listings/public` if exported, otherwise the story records the decision.
+  - jobs: `@Cron` sweeps (`inventory/stock-hold-sweep.service.ts`).
+  - shared rules web/API held equal by a spec: `packages/shared/src/listings.ts`.
+  - UI: `Overlay`, `AlertOverlay`, `TapRow`, `GlassBar`, `EmptyState`, `Tabs`, toggle chips of `packages/ui` (shadcn only, ui-rules.md); money by `formatXaf`; numbers masked by the rule of `phone-mask.ts`.
+- **Boards** (`docs/design/maquette/`):
+  - Accueil-connecte, Accueil-connecte-mobile, Accueil-connecte-gouts-mobile;
+  - Demande, Demande-mobile;
+  - Vendeur-demandes, Vendeur-demandes-mobile;
+  - Compte, Compte-notifs-mobile (« Ce qu'on vous envoie »);
+  - Code-whatsapp* (the code step reused by 11-03);
+  - Etats.
+
+  The mobile boards import the desktop component at 390 px.
+- **Board content left out:**
+  - « Le fil » and its likes (Phase 2);
+  - the « Vos libraires » row's clips and events (Phase 2): the row shows the shop and its week's arrivals only;
+  - « Nouveautés de mes libraires » and « Rencontres et dédicaces » in Compte (Phase 2, shown off and disabled as on the board);
+  - the distance « à moins de 2 km » (decision 6).
+- **Mockup data** (Aïcha, Page 237, the titles, the counts) becomes the development seed, never content written in a component.
+- **Test database:** the shared `binah_test`. Full suites and `ai-flow verify` run under `flock ~/.cache/binah-test-db.lock heavy …`. Dev database `binah`.
+- **Shared generated files:** `apps/api/openapi.json`, `packages/openapi-client/src/schema.ts`. On a conflict, take either side, then `pnpm run generate:api`. In `fr.json`, each story adds its own top-level keys (`requests`, `sellerRequests`, `notifications`, `shelfAlerts`, `connectedHome`).
+- **Private routes:** `/requests` stays public to read (the list is anonymous), and asking requires sign-in through the modal. `/seller/requests` is under `/seller`, already private. The dev outbox page lives in `(dev)` and is refused in production.
+- **Heavy operations** (suites, verify, build, push, dev servers, commits whose hook runs the tests) go through `heavy`.
+
+## Human prerequisites
+
+- **WhatsApp Business account (Meta).** The account itself is already the prerequisite of epic 03. This epic adds message templates approved by Meta for every kind it sends: answer to a request, request found, price drop, back in stock. Everything is coded and tested against the simulated sender. Production sends nothing until the variables and templates exist (decision 3). Each story that sends carries the `## Human to-do` line.
+
+## Dependencies on other epics
+
+- **Epic 03:** `phone-verification` (codes, verified numbers, the webhook moved by s2) and `common/phone-messages` are on `develop`.
+- **Epic 04 / 06:** the book suggestions, `resolveBook`, `hasStock`, the shelf, and the public home are on `develop`.
+- **Epic 07:**
+  - s7 needs `orders/public` (statuses and the delivery snapshot), so the whole epic must have landed first;
+  - s1 to s6 need nothing from it;
+  - 07-04's `DeliveryAddress.city` is read by s7 for « Dans votre ville » when present.
+- **Epic 09** sends « Suivi de commande sur WhatsApp » through `notifications/public`, honouring the preference that s3 stores.
+- **Epic 10** may add the request moderation queue. This epic lets the owner hide a request from `/admin` (decision 7).
+
+## Owner decisions (to confirm)
+
+Each question opens with the recommended answer. None is answered by the repo or the dossier.
+
+1. **What does « Je l'ai » do?**
+   - Reco: the answer is an offer to the requesters (price, condition, availability « En rayon / Sur commande 7 j / 15 j »), shown with the shop's name and a link to its storefront. When the shop has the copy, it is invited to publish it through the usual add-book form, prefilled with the book (photo required, rule P4). The request reads « Trouvé » once the copy is on sale.
+   - Alt: the answer creates the listing at once, without a photo (breaks P4).
+   - Alt: the answer is only a notification, with no price.
+2. **Where do WhatsApp messages to readers go?**
+   - Reco: only to a number the reader verified with epic 03's 6-digit code, and only for the kinds they left on. Every send leaves an outbox row, whether sent or skipped with its reason.
+   - Alt: use the delivery address's phone of 07-04 without a code.
+3. **Production without the WhatsApp account.**
+   - Reco: the API starts, and every notification is recorded as skipped (« WhatsApp non configuré »), with a warning in the log. The simulated sender stays refused in production, and epic 03's codes keep their own rule.
+   - Alt: refuse to start, as epic 03's code sender does.
+4. **The taste chips of « Vos goûts ».**
+   - Reco: the data we have: the 7 rayons, « En anglais », « Livres d'occasion ».
+   - Alt: the board's 10 chips (« Romans courts », « Policiers », « Programme de 3e »…), which need new tags that shops fill in.
+5. **What feeds the suggestions?**
+   - Reco: the chosen tastes, the shelf and the orders. No recording of opened books, and the board's sentence becomes « … à partir de vos goûts, de votre étagère et de vos commandes ».
+   - Alt: also record each book a reader opens (a `ProductView` table, more personal data).
+6. **« Près de vous ».**
+   - Reco: « Dans votre ville »: the approved shops of the reader's city (their last delivery address, else their last request's city), with no distance.
+   - Alt: drop the tile.
+   - Alt: distances, which need shop coordinates (Phase 2 map).
+7. **Requests: moderation and limits.**
+   - Reco: published at once, at most 10 open per reader, open 60 days. The owner can hide one afterwards from `/admin` (audited), and a shop can report one.
+   - Alt: no hiding before epic 10.
+8. **When does the shared Meta webhook come?**
+   - Reco: story 11-02, the first story that reads inbound messages, right after the walking skeleton.
+   - Alt: story 11-01, as worded on 02/12, before the skeleton.
+
+Defaults taken without a question (recorded in the stories' `## Decisions`):
+- a shop sees the requests of its own city;
+- everyone who said « moi aussi » is told when a request comes true;
+- a price-drop message goes out at most once a week per reader;
+- back-in-stock goes out at once.
+
+## Readiness
+
+not ready — blocking:
+- the owner's answers to decisions 1–8 above;
+- the approval of `## Boundaries` (three new modules `requests`, `notifications`, `meta-webhook`, plus `home`, and the loosened `phone-messages-via-verification-only`), with the approver's name.
+
+Once both are given, story 11-01 is the first to run. It needs nothing from epic 07, so it can run in parallel with it.

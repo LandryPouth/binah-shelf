@@ -1,0 +1,69 @@
+# Plan — Story 11-01
+
+## Implementation Context
+
+Likely files:
+- `apps/api/prisma/schema.prisma` + a migration (`BookRequest`, `RequestAnswer`, `Notification`, enums) and its rollback file;
+- `apps/api/src/common/phone-messages/{whatsapp-message-sender,dev-whatsapp-message-sender,whatsapp-cloud-message-sender}.ts`, `phone-messages.module.ts` (a second factory), `meta-constants.ts` (template variables);
+- `apps/api/src/notifications/{notifications.module,notifications.service,notification-sweep.service}.ts`, `notifications/public/index.ts`;
+- `apps/api/src/requests/{requests.module,reader-requests.controller,reader-requests.service,seller-requests.controller,seller-requests.service,requests.dto,request-rules}.ts`, `requests/public/index.ts`;
+- `packages/shared/src/requests.ts` (title bounds, price bounds) with its equality spec;
+- `apps/api/test/requests.e2e-spec.ts`, `apps/api/test/notifications.e2e-spec.ts`, `apps/api/src/requests/request-writes.spec.ts`, `apps/api/src/notifications/notification-writes.spec.ts`;
+- `.dependency-cruiser.cjs`;
+- `apps/web/app/(reader)/requests/page.tsx`, `apps/web/app/(seller)/seller/requests/page.tsx`, `apps/web/components/requests/*`, `apps/web/lib/requests.ts`, `apps/web/messages/fr.json` (`requests`, `sellerRequests`), seller navigation item « Demandes »;
+- the dev seed;
+- regenerated OpenAPI files.
+
+Search anchors: `createPhoneCodeSender`, `DevPhoneCodeSender`, `WHATSAPP_VARIABLES`, `VerifiedPhones`, `ownApprovedShop`, `AccountDeletionHooks`, `shelf.e2e-spec.ts`, `stock-hold-sweep.service.ts`.
+
+Execution mode: `STRICT` (two new modules, a migration, shop-scoped writes, a reader's number sent to a third party). Scout pre-step: `yes`.
+
+Avoid: `phone-verification/whatsapp-webhook/*` (story 11-02); `apps/web/components/account/*` (11-03); the home (11-07).
+
+Validation focus: the shop sees only its city and never the reader; one answer per shop; the notification never blocks or rolls back the answer; sender selection by environment.
+
+## Technical Notes
+
+- **The outbox row is written in the answer's transaction**, and sent after commit. The `QUEUED` sweep covers a crash. The update `QUEUED → SENT | SKIPPED | FAILED` is conditional, so a send happens once.
+- **No phone number and no message text in `Notification`**: they are rebuilt from `refType` / `refId` at send time. The outbox stays free of copies of personal data.
+- **The verified number** is the one epic 03 already keeps (`PhoneVerification.verifiedAt`), read through `phone-verification/public`. 11-03 adds consent per kind on top.
+
+## Decisions
+
+- **The webhook stays where it is in this story.** Nothing here reads inbound messages or statuses (owner decision 8, recommended answer). If the owner picks the alternative, this story waits for 11-02.
+- **One WhatsApp port for every kind of message**, next to `PhoneCodeSender`, rather than a second Meta client: the same variables, one place that knows Meta.
+
+## Test Plan
+
+- TDD:
+  - e2e for city scoping, anonymity, roles, one answer per shop, notification `SENT` / `SKIPPED` / `FAILED`, the account-deletion hooks;
+  - unit tests for the sender factory (all, none, partial, production).
+- Spec: only `requests` writes the request tables, and only `notifications` writes `Notification`.
+- Web Vitest: the form, « Mes demandes » states, the answer row.
+- Browser: `cdt` at 390 and 1440 px with existing test accounts, the dev terminal line read in the API log.
+
+## Acceptance Traceability
+
+| # | Criterion | Proof |
+|---|---|---|
+| 1 | reader posts a request | `apps/api/test/requests.e2e-spec.ts::reader posts and reads own request` |
+| 2 | city scoping, anonymity, roles | `apps/api/test/requests.e2e-spec.ts::shops see their city only, never the reader` |
+| 3 | one answer per shop | `apps/api/test/requests.e2e-spec.ts::answer once; other city 404` |
+| 4 | notification sent or skipped | `apps/api/test/notifications.e2e-spec.ts::answer notifies verified number; skipped without` |
+| 5 | sender failure | `apps/api/test/notifications.e2e-spec.ts::sender failure keeps the answer` |
+| 6 | sender selection | `apps/api/src/common/phone-messages/phone-messages.module.spec.ts::message sender by environment` |
+| 7 | boundaries | `pnpm run lint:deps` (rules of index `## Boundaries`) |
+| 8 | screens | `apps/web/__tests__/requests.test.tsx::publish and see the answer`; `cdt` at 390 and 1440 px |
+
+## Commands
+
+```bash
+pnpm run typecheck
+pnpm run lint
+pnpm run lint:deps
+pnpm run test
+```
+
+## Rollback
+
+Revert the merge, then run the rollback file in one transaction (`psql -1`). It drops `Notification`, `RequestAnswer`, `BookRequest` and their enums, and deletes the migration's `_prisma_migrations` row. Requests and answers are lost; nothing else references them.
