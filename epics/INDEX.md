@@ -14,7 +14,7 @@ the proof-derived state comes from `ai-flow status`.
 - 01-03 · L'overlay unique et les composants partagés · done
 - 01-04 · Navigation, pied de page, routes et états · done
 - 01-05 · Conventions de l'API · done
-- 01-06 · Des composants shadcn partout, jamais natifs · in-progress
+- 01-06 · Des composants shadcn partout, jamais natifs · done
 
 ### Epic 02 — Comptes (`epics/epic-02-accounts/`)
 
@@ -57,8 +57,8 @@ the proof-derived state comes from `ai-flow status`.
 - 05-02 · Réserver 15 minutes, jamais en négatif · done
 - 05-03 · L'historique des mouvements · done
 - 05-04 · Stock bas et épuisés : seuils, filtres, alertes · done
-- 05-05 · L'étagère vue de profil et le résumé · planned
-- 05-06 · Résumé de stock par livre pour la recherche sans mots · planned
+- 05-05 · L'étagère vue de profil et le résumé · done
+- 05-06 · Résumé de stock par livre pour la recherche sans mots · done
 
 ### Epic 06 — Découverte (`epics/epic-06-discovery/`)
 
@@ -78,5 +78,14 @@ the proof-derived state comes from `ai-flow status`.
 - 07-05 · Mes commandes · planned
 - 07-06 · Vos colis · planned
 - 07-07 · Préparer un colis · planned
+
+### Epic 10 — Admin & support (`epics/epic-10-admin-and-support/`)
+
+- 10-01 · Aide et boîte à idées · planned
+- 10-02 · Le journal · planned
+- 10-03 · Suspendre une boutique · planned
+- 10-04 · Retirer un exemplaire · planned
+- 10-05 · Signaler un exemplaire · planned
+- 10-06 · Le taux de commission · planned
 
 <!-- coding-flow:index:end -->

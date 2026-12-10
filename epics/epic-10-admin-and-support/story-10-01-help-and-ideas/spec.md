@@ -1,0 +1,67 @@
+# Story 10-01 — Aide et boîte à idées
+
+## User Value
+
+A reader or a seller who is stuck opens « Aide » and finds the answer, or reaches the team on WhatsApp. Someone with an idea writes it in two lines. The owner reads it on the guichet under « Idées ». The help pages the app already links to stop being placeholders, and the epic is alive end to end: page → API → database → admin desk.
+
+**Must land first:** nothing of this epic. Nothing of epic 07.
+
+## Requirements
+
+- `/help` (boards Aide, Aide-mobile) replaces the placeholder. Public, no session needed. It shows:
+  - the hero « On vous répond, sans détour. »;
+  - the topics « Commander », « Payer », « Recevoir », « Un souci ? », each an anchor to its FAQ group;
+  - the FAQ « Les questions qu'on nous pose le plus », as a shadcn `Accordion`;
+  - « Toujours bloqué ? » with « Écrire sur WhatsApp » (a `wa.me` link) and « Appeler » with the hours;
+  - « Libraires » (anchor `#libraires`): the seller questions about commission (10 %, books only, rule A1), stock and the guichet's review;
+  - « Une idée ? ».
+- FAQ content: static next-intl messages (`help.faq.*`), written from `docs/product/business-rules.md`, never from the board's figures. Answers that need a later epic (payment, 4-digit code, dispute) say « bientôt » or are left out until that epic.
+- Contacts come from `SUPPORT_WHATSAPP`, `SUPPORT_PHONE` and `SUPPORT_HOURS` (web env, server-read). When they are missing, the block reads « Contact bientôt disponible » with no broken link.
+- New module `apps/api/src/support`, plus a migration for `Idea`:
+  - `id`, `authorId?` (nulled on account deletion), `role` at sending (`READER` / `SELLER`);
+  - `text`: 10–1 000 characters, CHECK;
+  - `page?`: the path it was sent from, ≤ 200;
+  - `readAt?`, `createdAt`.
+- Routes:
+  - `POST /v1/ideas` (signed-in) → 201. At most 5 a day per account, else 429 `IDEA_LIMIT`. Text trimmed and validated server-side; rule `IDEA_RULES` shared in `packages/shared`.
+  - `GET /v1/admin/ideas?state=unread|all` (`@Roles('ADMIN')`) → newest first, with the author's first name and initial and their role; never their email or phone.
+  - `POST /v1/admin/ideas/{id}/read` → idempotent. 404 `IDEA_NOT_FOUND`.
+- « Une idée ? » on `/help`:
+  - a textarea (shadcn `Textarea`) with the count of characters left, and « Envoyer »;
+  - signed out, « Envoyer » opens the sign-in modal with `next=/help#idee`;
+  - sent, the toast reads « Merci, l'équipe la lira. ».
+- Guichet:
+  - the admin nav becomes a list of tabs (`À traiter`, `Boutiques`, `Idées`), the current one from the path or `?kind=`;
+  - `/admin/ideas` lists the ideas as rows (text, « Aïcha N. · lectrice · il y a 2 h », page) with « Marquer lue »;
+  - unread ones first, with their count on the tab;
+  - ideas never count in the « À traiter » sentence.
+- `AccountDeletionHooks`: on deletion, `Idea.authorId` is set to null and the text stays.
+- dependency-cruiser rules `support-boundaries` and `support-public-only`, and a spec that only `support` writes `Idea`.
+
+Assumption (unconfirmed): who can send an idea, whether the owner replies, who edits the FAQ, and the support contacts follow the recommended answers to the epic's owner decisions 1–4 (signed-in only, 5 a day; no reply; static FAQ; WhatsApp and call from env, no « Être rappelé »). Not ready to run until the owner confirms.
+
+## Acceptance Criteria
+
+- [ ] Given a visitor signed out on a phone, when they open `/help` and tap « À quoi sert le code à 4 chiffres ? », then its answer opens in place, and « Écrire sur WhatsApp » links to `https://wa.me/<SUPPORT_WHATSAPP>`.
+- [ ] Given `SUPPORT_WHATSAPP` unset, when `/help` renders, then the contact block reads « Contact bientôt disponible » and has no WhatsApp or call link.
+- [ ] Given a signed-in reader, when they send « Pouvoir réserver un livre pour samedi » from `/help`, then one `Idea` row exists with their id, role `READER` and page `/help`, and the toast reads « Merci, l'équipe la lira. ».
+- [ ] Given a text of 9 or 1 001 characters, or a 6th idea the same day, when it is posted, then the API answers 400 `VALIDATION` or 429 `IDEA_LIMIT` and no row is written.
+- [ ] Given a signed-out visitor, when they post to `/v1/ideas`, then 401. When they tap « Envoyer », then the sign-in modal opens with `next` back to `/help#idee`.
+- [ ] Given a reader or a seller, when they call `GET /v1/admin/ideas` or mark one read, then 403 and nothing changes.
+- [ ] Given 2 unread ideas and 1 read, when the owner opens « Idées », then he sees the 2 unread first with the tab count 2. When he marks one read twice, then the count reads 1. The « À traiter » sentence does not mention ideas.
+- [ ] Given an author who deletes their account, when the hook runs, then their ideas remain with no author, and the guichet shows « Compte supprimé ».
+- [ ] Given `/help` and `/admin/ideas` at 390 px and 1440 px, when rendered, then they match boards Aide, Aide-mobile and the guichet's row layout, with shadcn components only.
+
+## Edge Cases
+
+- A link or HTML in an idea is shown as plain text, never as rendered HTML or a clickable link.
+- An idea sent twice by a double tap: the button is disabled while sending. Two identical texts within a minute from the same account make one row (answer 201 both times).
+- A seller sends from `/seller/*`: in this story only `/help` has the form, and `page` keeps the origin for later.
+
+## UX
+
+Boards: Aide, Aide-mobile, Admin-guichet (row layout, bar). Accordion, Textarea, Button and Toast from `packages/ui`. No card. The hero's background blobs use tokens only.
+
+## Out of Scope
+
+A reply to an idea, a support ticket, a chat; « Être rappelé »; editing the FAQ from the admin; the help's search field (the board's « Chercher » becomes the topic anchors only).
