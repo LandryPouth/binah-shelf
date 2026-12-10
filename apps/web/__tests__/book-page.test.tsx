@@ -157,8 +157,9 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
     expect(within(third!).getAllByText("Neuf")[0]).toHaveClass("bg-ok-soft", "text-ok");
     // Rows, not cards (ui-rules), in a list.
     expect(screen.getAllByRole("list").some((list) => list.getAttribute("data-slot") === "offers")).toBe(true);
-    // No purchase before the cart exists (epic 07).
-    expect(screen.queryByRole("button", { name: /panier/i })).toBeNull();
+    // Story 07-01: each offer row has its own « Ajouter au panier », named by its shop, condition and price.
+    expect(screen.getAllByRole("button", { name: /panier/i })).toHaveLength(3);
+    expect(within(first!).getByRole("button", { name: /^Ajouter au panier l’exemplaire de Feuillets, Bon état, 3.800.F$/ })).toHaveTextContent("Ajouter au panier");
     expect(screen.queryByText(/Si celui-ci part|D'autres boutiques l'ont|Cet exemplaire est épuisé|Vendu par/)).toBeNull();
   });
 

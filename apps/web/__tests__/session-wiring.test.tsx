@@ -41,6 +41,7 @@ describe("private sections: each layout puts its pages behind the session gate",
     ["cart", routes.cart],
     ["account", routes.account],
     ["shelf", routes.shelf],
+    ["orders", routes.orders],
   ] as const)("/%s renders its pages inside PrivateSection for that section", async (name, section) => {
     const { default: Layout } = await import(`@/app/(reader)/${name}/layout`);
     const tree = Layout({ children: <p>page</p> }) as ReactElement<{ section: string; children: ReactNode }>;

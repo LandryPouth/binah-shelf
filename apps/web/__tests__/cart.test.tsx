@@ -1,0 +1,181 @@
+import type { Cart, Order } from "@binah/openapi-client";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
+import type { ReactElement } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import messages from "../messages/fr.json";
+
+const push = vi.fn();
+const refresh = vi.fn();
+const pathname = "/books/les-impatientes";
+const search = new URLSearchParams("listing=00000000-0000-4000-8000-000000000001");
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push, replace: vi.fn(), refresh }),
+  usePathname: () => pathname,
+  useSearchParams: () => search,
+}));
+const toast = { error: vi.fn(), info: vi.fn(), success: vi.fn() };
+vi.mock("sonner", () => ({ toast }));
+
+const { AddToCart } = await import("@/components/cart/add-to-cart");
+const { CartView } = await import("@/components/cart/cart-view");
+const { OrderView } = await import("@/components/cart/order-view");
+const { doualaTime } = await import("@/lib/orders");
+const { CLIENT_NAMESPACES, pickMessages } = await import("@/lib/client-messages");
+
+/** As the browser gets it: only the segment's message groups, so a missing one shows. */
+function renderSegment(segment: keyof typeof CLIENT_NAMESPACES, ui: ReactElement) {
+  const onError = vi.fn();
+  const result = render(
+    <NextIntlClientProvider locale="fr" messages={pickMessages(messages, CLIENT_NAMESPACES[segment])} onError={onError}>
+      {ui}
+    </NextIntlClientProvider>,
+  );
+  return { ...result, onError };
+}
+
+const fetchMock = vi.fn<typeof fetch>();
+const LISTING = "00000000-0000-4000-8000-000000000001";
+const LABEL = "Ajouter au panier l’exemplaire de Page 237, Très bon état, 6 500 F";
+const urlOf = (input: Parameters<typeof fetch>[0]) => (typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
+const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+
+const cart: Cart = {
+  store: { slug: "page-237", name: "Page 237", district: "Bastos" },
+  items: [
+    {
+      copy: {
+        listingId: LISTING,
+        book: { slug: "les-impatientes", title: "Les Impatientes", author: "Djaïli Amadou Amal" },
+        store: { slug: "page-237", name: "Page 237", district: "Bastos" },
+        condition: "VERY_GOOD",
+        photoUrl: null,
+        priceXaf: 6500,
+        inStock: true,
+        withdrawn: false,
+      },
+      quantity: 2,
+      available: 2,
+    },
+  ],
+  booksXaf: 13000,
+};
+
+const order: Order = {
+  ref: "BNH-0712-0001",
+  status: "PENDING_PAYMENT",
+  mode: "CUSTOMER_PICKUP",
+  store: { slug: "page-237", name: "Page 237", district: "Bastos", address: "Rue Joseph Mballa Eloumden, face à la pharmacie" },
+  items: [
+    {
+      listingId: LISTING,
+      quantity: 2,
+      unitPriceXaf: 6500,
+      title: "Les Impatientes",
+      author: "Djaïli Amadou Amal",
+      editionLabel: null,
+      isbn: null,
+      condition: "VERY_GOOD",
+      photoUrl: null,
+    },
+  ],
+  booksXaf: 13000,
+  deliveryFeeXaf: 0,
+  totalXaf: 13000,
+  // 13 h 32 UTC is 14 h 32 in Douala.
+  holdExpiresAt: "2026-12-07T13:32:00.000Z",
+  createdAt: "2026-12-07T13:17:00.000Z",
+};
+
+beforeEach(() => {
+  fetchMock.mockReset();
+  vi.stubGlobal("fetch", fetchMock);
+  toast.error.mockReset();
+  toast.success.mockReset();
+  push.mockReset();
+  refresh.mockReset();
+});
+
+describe("« Ajouter au panier » on a copy (story 07-01)", () => {
+  it("signed-out add opens sign-in with next back to the same copy, and adds nothing", () => {
+    const { onError } = renderSegment("addToCart", <AddToCart listingId={LISTING} userId={null} label={LABEL} />);
+    fireEvent.click(screen.getByRole("button", { name: LABEL }));
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(push).toHaveBeenCalledTimes(1);
+    const target = new URL(push.mock.calls[0]![0] as string, "https://binah.test");
+    expect(target.pathname).toBe("/books/les-impatientes");
+    expect(target.searchParams.get("modal")).toBe("login");
+    expect(target.searchParams.get("next")).toBe(`/books/les-impatientes?listing=${LISTING}`);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("signed in: puts one copy, then « Livre ajouté à votre panier. » with « Voir » → /cart", async () => {
+    fetchMock.mockResolvedValue(json(200, cart));
+    renderSegment("addToCart", <AddToCart listingId={LISTING} userId="reader-a" label={LABEL} />);
+    fireEvent.click(screen.getByRole("button", { name: LABEL }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1));
+    const [input, init] = fetchMock.mock.calls[0]!;
+    expect(urlOf(input)).toBe(`/api/v1/cart/items/${LISTING}`);
+    expect(init).toMatchObject({ method: "PUT", body: JSON.stringify({ quantity: 1 }) });
+    const [text, options] = toast.success.mock.calls[0]! as [string, { action: { label: string; onClick: () => void } }];
+    expect(text).toBe("Livre ajouté à votre panier.");
+    expect(options.action.label).toBe("Voir");
+    options.action.onClick();
+    expect(push).toHaveBeenCalledWith("/cart");
+  });
+
+  it("a 409 shows the API's own French message", async () => {
+    const message = "Votre panier contient déjà les livres d'une autre boutique. Une commande se passe auprès d'une seule boutique.";
+    fetchMock.mockResolvedValue(json(409, { error: { code: "CART_OTHER_SHOP", message, requestId: "r" } }));
+    renderSegment("addToCart", <AddToCart listingId={LISTING} userId="reader-a" label={LABEL} />);
+    fireEvent.click(screen.getByRole("button", { name: LABEL }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(message));
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+});
+
+describe("/cart then the order page (story 07-01)", () => {
+  it("shows the API's lines and total, and « Passer la commande » opens the order with one key, the same on a retry", async () => {
+    fetchMock.mockResolvedValueOnce(new Response("", { status: 503 })).mockResolvedValueOnce(json(201, order));
+    const { onError } = renderSegment("cart", <CartView cart={cart} />);
+    expect(screen.getByRole("heading", { level: 1, name: "Votre panier" })).toBeInTheDocument();
+    const line = within(screen.getByRole("list", { name: "Les livres de votre panier" })).getByRole("listitem");
+    expect(line).toHaveTextContent("Les Impatientes");
+    expect(line).toHaveTextContent("2 exemplaires");
+    expect(line).toHaveTextContent("13 000 F");
+    const summary = screen.getByRole("complementary");
+    expect(summary).toHaveTextContent("2 livres");
+    expect(summary).toHaveTextContent("Retrait à la boutique");
+
+    const button = screen.getByRole("button", { name: "Passer la commande" });
+    fireEvent.click(button);
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
+    await act(async () => fireEvent.click(button));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/orders/BNH-0712-0001"));
+    const keys = fetchMock.mock.calls.map(([, init]) => JSON.parse(String(init?.body)).idempotencyKey as string);
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(keys[1]).toBe(keys[0]);
+    expect(urlOf(fetchMock.mock.calls[0]![0])).toBe("/api/v1/orders");
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("an empty cart is board Etats' « Votre panier attend son premier livre. »", () => {
+    renderSegment("cart", <CartView cart={{ store: null, items: [], booksXaf: 0 }} />);
+    expect(screen.getByRole("heading", { level: 1, name: "Votre panier attend son premier livre." })).toBeInTheDocument();
+  });
+
+  it("the order page: « en attente de paiement », the books, the total, the hold's end in Douala time, the pickup address", () => {
+    renderSegment("cart", <OrderView order={order} />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Commande BNH-0712-0001 · en attente de paiement");
+    expect(screen.getByText("Vos livres sont réservés jusqu’à 14 h 32.")).toBeInTheDocument();
+    expect(within(screen.getByRole("list", { name: "Les livres de la commande" })).getByRole("listitem")).toHaveTextContent("Les Impatientes");
+    expect(screen.getByRole("complementary")).toHaveTextContent("13 000 F");
+    expect(screen.getByText("Retrait à la boutique · Rue Joseph Mballa Eloumden, face à la pharmacie")).toBeInTheDocument();
+  });
+
+  it("reads a time as Douala does: « 9 h 05 », whatever the computer's zone", () => {
+    expect(doualaTime("2026-12-07T08:05:00.000Z")).toBe("9 h 05");
+    expect(doualaTime("2026-12-07T23:30:00.000Z")).toBe("0 h 30");
+  });
+});

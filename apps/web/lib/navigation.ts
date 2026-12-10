@@ -15,6 +15,8 @@ export const routes = {
   stores: "/stores",
   shelf: "/shelf",
   cart: "/cart",
+  /** A reader's order (story 07-01): `/orders/BNH-…`; « Mes commandes » is story 07-05. */
+  orders: "/orders",
   account: "/account",
   login: "/login",
   signup: "/signup",
