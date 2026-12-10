@@ -178,79 +178,93 @@ export class StockHolds {
     return onceMoreIfCrossed(() => this.reserveOnce(checked, now));
   }
 
-  private reserveOnce({ holderRef, idempotencyKey, lines }: ReserveRequest, now: Date): Promise<ReserveResult> {
+  /**
+   * `reserve` inside the caller's transaction `tx` (story 07-01: an order and its holds are written
+   * together, so neither exists without the other). Same answers, same lock order (the key's
+   * advisory lock, the copies in id order, their holds); the caller's rollback takes the holds
+   * back with the rest. The caller runs its whole transaction once more if Postgres broke a
+   * deadlock (`onceMoreIfCrossed`), as `reserve` does.
+   */
+  reserveIn(tx: Prisma.TransactionClient, request: ReserveRequest, now: Date = new Date()): Promise<ReserveResult> {
+    return this.holdIn(tx, checkedRequest(request), now);
+  }
+
+  private reserveOnce(checked: ReserveRequest, now: Date): Promise<ReserveResult> {
+    return this.db.$transaction((tx) => this.holdIn(tx, checked, now));
+  }
+
+  /** The body of `reserve` and `reserveIn`, on a request already checked (`checkedRequest`). */
+  private async holdIn(tx: Prisma.TransactionClient, { holderRef, idempotencyKey, lines }: ReserveRequest, now: Date): Promise<ReserveResult> {
     const ids = lines.map((line) => line.listingId);
-    return this.db.$transaction(async (tx) => {
-      // Two calls with one key run one after the other, whatever their lines.
-      // (Two keys whose hashes collide only wait for each other: harmless.)
-      await tx.$executeRaw(Prisma.sql`SELECT pg_advisory_xact_lock(${HOLD_LOCK_CLASS}::int, hashtext(${holderRef}::text || ':' || ${idempotencyKey}::text))`);
-      // A repeat: read under the key's lock, so one waiting behind the first call sees its set.
-      const made = await tx.stockReservation.findMany({ where: { holderRef, idempotencyKey }, select: { listingId: true } });
-      if (made.length > 0) {
-        // The set first made, its copies locked (their own lines, in id order) and its overdue holds
-        // expired first: `ok` only while every hold is still ACTIVE (review P2-2).
-        const madeIds = [...new Set(made.map((hold) => hold.listingId))].sort();
-        await lockCopies(tx, madeIds);
-        await lockSummary(tx, madeIds);
-        await expireOverdueHolds(tx, madeIds, now);
-        const reservations = await tx.stockReservation.findMany({ where: { holderRef, idempotencyKey }, select: HOLD_COLUMNS, orderBy: { listingId: 'asc' } });
-        if (reservations.every((hold) => hold.status === 'ACTIVE')) return { ok: true as const, reservations, expiresAt: reservations[0]!.expiresAt };
-        return { ok: false as const, reason: 'ENDED' as const, reservations };
-      }
+    // Two calls with one key run one after the other, whatever their lines.
+    // (Two keys whose hashes collide only wait for each other: harmless.)
+    await tx.$executeRaw(Prisma.sql`SELECT pg_advisory_xact_lock(${HOLD_LOCK_CLASS}::int, hashtext(${holderRef}::text || ':' || ${idempotencyKey}::text))`);
+    // A repeat: read under the key's lock, so one waiting behind the first call sees its set.
+    const made = await tx.stockReservation.findMany({ where: { holderRef, idempotencyKey }, select: { listingId: true } });
+    if (made.length > 0) {
+      // The set first made, its copies locked (their own lines, in id order) and its overdue holds
+      // expired first: `ok` only while every hold is still ACTIVE (review P2-2).
+      const madeIds = [...new Set(made.map((hold) => hold.listingId))].sort();
+      await lockCopies(tx, madeIds);
+      await lockSummary(tx, madeIds);
+      await expireOverdueHolds(tx, madeIds, now);
+      const reservations = await tx.stockReservation.findMany({ where: { holderRef, idempotencyKey }, select: HOLD_COLUMNS, orderBy: { listingId: 'asc' } });
+      if (reservations.every((hold) => hold.status === 'ACTIVE')) return { ok: true as const, reservations, expiresAt: reservations[0]!.expiresAt };
+      return { ok: false as const, reason: 'ENDED' as const, reservations };
+    }
 
-      await lockCopies(tx, ids);
-      await lockSummary(tx, ids);
-      await expireOverdueHolds(tx, ids, now);
-      const copies = await tx.$queryRaw<{ id: string; available: number; public: boolean }[]>(Prisma.sql`
-        SELECT l."id", l."quantity" - l."reservedQuantity" AS "available",
-               (l."status" = 'PUBLISHED'::"ListingStatus" AND ${inApprovedShop(Prisma.sql`l."storeId"`)}) AS "public"
-        FROM "Listing" l WHERE l."id" = ANY(${ids}::uuid[])`);
-      const byId = new Map(copies.map((copy) => [copy.id, copy]));
-      const unavailable = lines
-        .filter((line) => {
-          const copy = byId.get(line.listingId);
-          return !copy || !copy.public || copy.available < line.quantity;
-        })
-        .map((line) => line.listingId);
-      // Nothing held; the overdue holds expired above stay expired (they were over anyway).
-      if (unavailable.length > 0) return { ok: false as const, unavailable };
+    await lockCopies(tx, ids);
+    await lockSummary(tx, ids);
+    await expireOverdueHolds(tx, ids, now);
+    const copies = await tx.$queryRaw<{ id: string; available: number; public: boolean }[]>(Prisma.sql`
+      SELECT l."id", l."quantity" - l."reservedQuantity" AS "available",
+             (l."status" = 'PUBLISHED'::"ListingStatus" AND ${inApprovedShop(Prisma.sql`l."storeId"`)}) AS "public"
+      FROM "Listing" l WHERE l."id" = ANY(${ids}::uuid[])`);
+    const byId = new Map(copies.map((copy) => [copy.id, copy]));
+    const unavailable = lines
+      .filter((line) => {
+        const copy = byId.get(line.listingId);
+        return !copy || !copy.public || copy.available < line.quantity;
+      })
+      .map((line) => line.listingId);
+    // Nothing held; the overdue holds expired above stay expired (they were over anyway).
+    if (unavailable.length > 0) return { ok: false as const, unavailable };
 
-      const expiresAt = holdExpiry(now, this.minutes);
-      // Every line in ONE statement (story 05-06): the search's stock summary is refreshed by a
-      // statement-level trigger that locks the statement's books in one ordered pass, so two carts
-      // taking the last copies of the same books in opposite orders never wait on each other in a
-      // cycle (one statement per line did: 40P01, book-stock-summary.e2e-spec.ts). The availability
-      // test again, in the update itself: a second guard under the copies' lock.
-      const held = await tx.$queryRaw<{ id: string; quantity: number; storeId: string }[]>(Prisma.sql`
-        UPDATE "Listing" l SET "reservedQuantity" = l."reservedQuantity" + w."quantity"
-        FROM unnest(${ids}::uuid[], ${lines.map((line) => line.quantity)}::int[]) AS w("id", "quantity")
-        WHERE l."id" = w."id" AND l."quantity" - l."reservedQuantity" >= w."quantity"
-        RETURNING l."id", l."quantity", l."storeId"`);
-      const heldCopies = new Map(held.map((copy) => [copy.id, copy]));
-      const reservations: Hold[] = [];
-      for (const line of lines) {
-        const copy = heldCopies.get(line.listingId);
-        if (!copy) throw new Error(`Copy ${line.listingId} lost its stock under its lock`);
-        const hold = await tx.stockReservation.create({
-          data: { listingId: line.listingId, storeId: copy.storeId, quantity: line.quantity, holderRef, idempotencyKey, expiresAt, createdAt: now },
-          select: HOLD_COLUMNS,
-        });
-        await tx.stockMovement.create({
-          data: {
-            listingId: line.listingId,
-            storeId: copy.storeId,
-            type: 'RESERVATION',
-            delta: 0,
-            heldDelta: line.quantity,
-            quantityAfter: copy.quantity,
-            reservationId: hold.id,
-            createdAt: now,
-          },
-        });
-        reservations.push(hold);
-      }
-      return { ok: true as const, reservations, expiresAt };
-    });
+    const expiresAt = holdExpiry(now, this.minutes);
+    // Every line in ONE statement (story 05-06): the search's stock summary is refreshed by a
+    // statement-level trigger that locks the statement's books in one ordered pass, so two carts
+    // taking the last copies of the same books in opposite orders never wait on each other in a
+    // cycle (one statement per line did: 40P01, book-stock-summary.e2e-spec.ts). The availability
+    // test again, in the update itself: a second guard under the copies' lock.
+    const held = await tx.$queryRaw<{ id: string; quantity: number; storeId: string }[]>(Prisma.sql`
+      UPDATE "Listing" l SET "reservedQuantity" = l."reservedQuantity" + w."quantity"
+      FROM unnest(${ids}::uuid[], ${lines.map((line) => line.quantity)}::int[]) AS w("id", "quantity")
+      WHERE l."id" = w."id" AND l."quantity" - l."reservedQuantity" >= w."quantity"
+      RETURNING l."id", l."quantity", l."storeId"`);
+    const heldCopies = new Map(held.map((copy) => [copy.id, copy]));
+    const reservations: Hold[] = [];
+    for (const line of lines) {
+      const copy = heldCopies.get(line.listingId);
+      if (!copy) throw new Error(`Copy ${line.listingId} lost its stock under its lock`);
+      const hold = await tx.stockReservation.create({
+        data: { listingId: line.listingId, storeId: copy.storeId, quantity: line.quantity, holderRef, idempotencyKey, expiresAt, createdAt: now },
+        select: HOLD_COLUMNS,
+      });
+      await tx.stockMovement.create({
+        data: {
+          listingId: line.listingId,
+          storeId: copy.storeId,
+          type: 'RESERVATION',
+          delta: 0,
+          heldDelta: line.quantity,
+          quantityAfter: copy.quantity,
+          reservationId: hold.id,
+          createdAt: now,
+        },
+      });
+      reservations.push(hold);
+    }
+    return { ok: true as const, reservations, expiresAt };
   }
 
   /**

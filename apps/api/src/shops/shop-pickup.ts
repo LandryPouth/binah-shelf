@@ -1,0 +1,14 @@
+import type { Prisma } from '../generated/prisma/client.js';
+
+/** Where a buyer collects an order at its shop (story 07-01): the shop's address as its seller writes it. */
+export type ShopPickup = { slug: string; address: string | null };
+
+/**
+ * The pickup point of the shop `storeId` (story 07-01, « Retrait à la boutique · <address> »),
+ * read live: the shop may move, the buyer goes to where it is now. Null for an unknown shop.
+ * Only for an order's own buyer or seller (`orders` checks who asks); the address of a shop is
+ * public on its page anyway (story 03-02).
+ */
+export async function shopPickup(db: Prisma.TransactionClient, storeId: string): Promise<ShopPickup | null> {
+  return db.store.findUnique({ where: { id: storeId }, select: { slug: true, address: true } });
+}
