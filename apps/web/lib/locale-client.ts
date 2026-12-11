@@ -1,4 +1,4 @@
-import { isLocale, type Locale, LOCALE_COOKIE } from "./locale";
+import { isLocale, type Locale, LOCALE_COOKIE, localeOfPath, withLocale } from "./locale";
 import { fetchWithSession } from "./session-client";
 
 /**
@@ -10,9 +10,12 @@ import { fetchWithSession } from "./session-client";
 const SYNCED_KEY = "binah:locale-synced";
 /**
  * A language chosen whose `PATCH` has not gone through yet, with the account it was chosen for
- * (`{ userId, locale }`): sent again at that account's next page load, never for another one.
+ * and when (`{ userId, locale, at }`): sent again at that account's next page load, never for
+ * another one, and dropped after `PENDING_MAX_AGE_MS` so an old failure never overwrites a newer
+ * choice made on another device (review 12-01 round 2).
  */
 const PENDING_KEY = "binah:locale-pending";
+const PENDING_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 /**
  * One year, as next-intl's own cookie (`i18n/routing.ts`); nothing personal in it. `Secure`
@@ -47,15 +50,21 @@ function write(key: string, value: string | null): void {
   }
 }
 
-function readPending(): { userId: string | null; locale: Locale } | null {
+function readPending(): { userId: string; locale: Locale } | null {
+  let value: unknown;
   try {
-    const value: unknown = JSON.parse(read(PENDING_KEY) ?? "null");
-    if (typeof value !== "object" || value === null) return null;
-    const { userId, locale } = value as { userId?: unknown; locale?: unknown };
-    return isLocale(locale) ? { userId: typeof userId === "string" ? userId : null, locale } : null;
+    value = JSON.parse(read(PENDING_KEY) ?? "null");
   } catch {
     return null;
   }
+  if (typeof value !== "object" || value === null) return null;
+  const { userId, locale, at } = value as { userId?: unknown; locale?: unknown; at?: unknown };
+  if (typeof userId !== "string" || !isLocale(locale)) return null;
+  if (typeof at !== "number" || Date.now() - at > PENDING_MAX_AGE_MS) {
+    write(PENDING_KEY, null);
+    return null;
+  }
+  return { userId, locale };
 }
 
 export const localeMemory = {
@@ -74,9 +83,14 @@ export const localeMemory = {
     const pending = readPending();
     return pending && pending.userId === userId ? pending.locale : null;
   },
-  /** Records a choice for the account this browser is lined up with (`null` drops it). */
-  setPending: (locale: Locale | null) =>
-    write(PENDING_KEY, locale === null ? null : JSON.stringify({ userId: read(SYNCED_KEY), locale })),
+  /**
+   * Records a choice for the account this browser is lined up with (`null` drops it). With no
+   * account known yet there is no one to send it for: nothing is kept.
+   */
+  setPending: (locale: Locale | null) => {
+    const userId = read(SYNCED_KEY);
+    write(PENDING_KEY, locale === null || userId === null ? null : JSON.stringify({ userId, locale, at: Date.now() }));
+  },
   /** Drops the pending choice once it is saved, unless a newer one was made meanwhile. */
   settle: (locale: Locale) => {
     if (readPending()?.locale === locale) write(PENDING_KEY, null);
@@ -148,4 +162,23 @@ export function planLocaleSync({
   if (accountLocale === null) return { save: pageLocale, cookie: fresh ? pageLocale : undefined, markSynced: fresh };
   if (!fresh) return { markSynced: false };
   return { cookie: accountLocale, goTo: accountLocale !== pageLocale ? accountLocale : undefined, markSynced: true };
+}
+
+/**
+ * The same page in `locale`, its `next` too (`/fr/search?modal=login&next=%2Ffr%2Fcart` →
+ * `/en/search?modal=login&next=%2Fen%2Fcart`): the sign-in modal sends the reader on to `next`
+ * afterwards, which would otherwise take them back to the old language (review 12-01 round 2).
+ * Only a `next` that already carries a language prefix is rewritten.
+ */
+export function pageInLocale(href: string, locale: Locale): string {
+  const target = withLocale(href, locale);
+  const queryAt = target.indexOf("?");
+  if (queryAt === -1) return target;
+  const hashAt = target.indexOf("#", queryAt);
+  const query = target.slice(queryAt + 1, hashAt === -1 ? undefined : hashAt);
+  const params = new URLSearchParams(query);
+  const next = params.get("next");
+  if (!next || !localeOfPath(next)) return target;
+  params.set("next", withLocale(next, locale));
+  return `${target.slice(0, queryAt)}?${params.toString()}${hashAt === -1 ? "" : target.slice(hashAt)}`;
 }

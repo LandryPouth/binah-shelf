@@ -2,8 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { type Locale, withLocale } from "@/lib/locale";
-import { localeMemory, planLocaleSync, saveLocale, setLocaleCookie } from "@/lib/locale-client";
+import { type Locale } from "@/lib/locale";
+import { localeMemory, pageInLocale, planLocaleSync, saveLocale, setLocaleCookie } from "@/lib/locale-client";
 
 /**
  * Lines the page's language up with the signed-in account's, once per page load (story 12-01):
@@ -20,7 +20,7 @@ export function LocaleSync({ userId, accountLocale, pageLocale }: { userId: stri
     if (plan.cookie) setLocaleCookie(plan.cookie);
     if (plan.markSynced) localeMemory.markSynced(userId);
     if (plan.save) void saveLocale(plan.save);
-    if (plan.goTo) router.replace(withLocale(window.location.pathname + window.location.search, plan.goTo));
+    if (plan.goTo) router.replace(pageInLocale(window.location.pathname + window.location.search, plan.goTo));
   }, [userId, accountLocale, pageLocale, router]);
   return null;
 }

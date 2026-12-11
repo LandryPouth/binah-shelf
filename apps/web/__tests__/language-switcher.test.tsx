@@ -113,6 +113,15 @@ describe("the account's language on sign-in (story 12-01)", () => {
     expect(replace).not.toHaveBeenCalled();
   });
 
+  it("the sign-in modal's `next` follows the account too: /fr/search?modal=login&next=/fr/cart → next=/en/cart (review 12-01 round 2)", async () => {
+    window.history.replaceState(null, "", "/fr/search?modal=login&next=%2Ffr%2Fcart");
+    await act(async () => {
+      renderIn("fr", <LocaleSync userId="u1" accountLocale="en" pageLocale="fr" />);
+    });
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(replace).toHaveBeenCalledWith("/en/search?modal=login&next=%2Fen%2Fcart");
+  });
+
   it("an account without a language gets the page's: signing in on /en saves en", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 200 }));
     window.history.replaceState(null, "", "/en");
@@ -153,6 +162,27 @@ describe("the account's language on sign-in (story 12-01)", () => {
     // And a sign-out forgets A's pending choice altogether.
     localeMemory.forget();
     expect(localeMemory.pending("A")).toBeNull();
+  });
+
+  it("a failed choice older than a day is dropped, so it never overwrites a newer one made elsewhere (review 12-01 round 2)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      localeMemory.markSynced("A");
+      await saveLocale("en", vi.fn<typeof fetch>().mockRejectedValue(new Error("offline")));
+      expect(localeMemory.pending("A")).toBe("en");
+      vi.setSystemTime(Date.now() + 23 * 60 * 60 * 1000);
+      expect(localeMemory.pending("A")).toBe("en");
+      vi.setSystemTime(Date.now() + 2 * 60 * 60 * 1000);
+      expect(localeMemory.pending("A")).toBeNull();
+      expect(window.localStorage.getItem("binah:locale-pending")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a choice made before this browser knows any account is not kept with no owner (review 12-01 round 2)", async () => {
+    await saveLocale("en", vi.fn<typeof fetch>().mockRejectedValue(new Error("offline")));
+    expect(window.localStorage.getItem("binah:locale-pending")).toBeNull();
   });
 
   it("without localStorage, a later page of the same visit leaves the URL alone (review 12-01)", async () => {

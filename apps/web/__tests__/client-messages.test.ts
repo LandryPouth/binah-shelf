@@ -23,9 +23,14 @@ describe("English messages (story 12-01)", () => {
 
   it("an /en page lays French only under the pending namespaces, never a raw key", () => {
     const en = messagesFor("en", messages, english) as typeof messages;
-    // /search is still pending: its words are French, not missing.
+    // /search is still pending: its words are French, not missing…
     expect(PENDING_EN_NAMESPACES).toContain("search");
-    expect(en.search).toEqual(messages.search);
+    const { card: frenchCard, ...frenchSearch } = messages.search;
+    const { card: englishCard, ...pendingSearch } = en.search;
+    expect(pendingSearch).toEqual(frenchSearch);
+    // …except the book cards the English home shows (review 12-01 round 2): English, every key.
+    expect(Object.keys(englishCard).sort()).toEqual(Object.keys(frenchCard).sort());
+    expect(englishCard.from).toBe("from");
     // A translated namespace stays English.
     expect(en.nav.tabs.home).toBe("Home");
     expect(en.home.hero.submit).toBe("Search");

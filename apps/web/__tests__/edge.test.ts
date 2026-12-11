@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 import nextConfig from "../next.config";
@@ -65,5 +67,11 @@ describe("naming the visitor to the API", () => {
   it("only the folders /api/ and /webhooks/ are skipped, not every path that starts with those words", () => {
     for (const url of ["/apiary", "/webhooksx"]) expect(unstable_doesMiddlewareMatch({ config, nextConfig, url })).toBe(true);
     for (const url of ["/api/health", "/webhooks/whatsapp"]) expect(unstable_doesMiddlewareMatch({ config, nextConfig, url })).toBe(false);
+  });
+
+  it("no public file lives under /fr/ or /en/: the proxy would take it for a page (review 12-01 round 2)", () => {
+    // The matcher sends every path under /fr/ and /en/ through the proxy, dots included.
+    expect(unstable_doesMiddlewareMatch({ config, nextConfig, url: "/fr/logo.png" })).toBe(true);
+    for (const folder of ["fr", "en"]) expect(existsSync(path.join(process.cwd(), "public", folder))).toBe(false);
   });
 });

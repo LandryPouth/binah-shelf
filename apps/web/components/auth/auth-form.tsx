@@ -55,7 +55,7 @@ export function AuthForm({
       }),
     );
     setPending(true);
-    const outcome = await submitAuth(kind, values, fetch, isLocale(locale) ? locale : undefined);
+    const outcome = await submitAuth(kind, values, { locale: isLocale(locale) ? locale : undefined });
     if (outcome.ok) {
       onSuccess();
       return;

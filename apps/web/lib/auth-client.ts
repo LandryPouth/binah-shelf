@@ -53,8 +53,7 @@ type ApiErrorBody = { error?: { code?: string; details?: { field: string; rules:
 export async function submitAuth(
   mode: AuthMode,
   values: Values,
-  send: typeof fetch = fetch,
-  locale?: Locale,
+  { locale, send = fetch }: { locale?: Locale; send?: typeof fetch } = {},
 ): Promise<AuthOutcome> {
   const checked = checkForm(mode, values);
   if (!checked.ok) return checked;

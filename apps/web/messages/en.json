@@ -544,5 +544,16 @@
     "label": "Language",
     "fr": "Français",
     "en": "English"
+  },
+  "search": {
+    "card": {
+      "photoTag": "Photo of the copy",
+      "photoAlt": "Photo of a copy",
+      "photoChip": "Photo",
+      "soldOut": "Out of stock",
+      "unavailable": "No longer available",
+      "shops": "{count, plural, one {# shop} other {# shops}}",
+      "from": "from"
+    }
   }
 }
