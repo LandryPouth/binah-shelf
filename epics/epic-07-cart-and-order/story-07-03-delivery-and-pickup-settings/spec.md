@@ -35,7 +35,7 @@ The owner of an approved shop says, once, how buyers get their books: the distri
 - [x] Given hours Mon–Fri 9 h–19 h, Sat 9 h–15 h, Sun closed, when `deliveryOptions` is read on a Friday at 17 h 30, then pickup offers « Aujourd'hui · 17 h 30 – 19 h », « Samedi · 9 h – 12 h », « Samedi · 12 h – 15 h ».
 - [x] Given a pause from 24 to 26 December, when a reader opens a book page on the 25th, then the shop's offer reads « Commandes en pause jusqu'au 26 déc. » with no « Ajouter au panier ». When `PUT /v1/cart/items` is called for it, then 409 `SHOP_PAUSED`.
 - [x] Given a shop with one zone at 1 000 F, when a reader opens one of its copies at 390 px, then « Recevoir » reads « Livraison dès 1 000 F · Retrait gratuit » and opens the drawer with both modes. Given a shop with no zone, then it reads « Retrait à la boutique ».
-- [ ] Given `/seller/settings` at 390 px and 1440 px, when rendered, then the « Livraison » and « Retrait & horaires » tabs match boards Vendeur-reglages and Vendeur-reglages-mobile without the other tabs. *(Tests green; the `cdt` check at 390/1440 px is run by the orchestrator, who ticks this criterion.)*
+- [x] Given `/seller/settings` at 390 px and 1440 px, when rendered, then the « Livraison » and « Retrait & horaires » tabs match boards Vendeur-reglages and Vendeur-reglages-mobile without the other tabs. *(Browser check 11/12 at 390 and 1440 px, headless Chromium, outside verify; see plan.md traceability.)*
 
 ## Edge Cases
 

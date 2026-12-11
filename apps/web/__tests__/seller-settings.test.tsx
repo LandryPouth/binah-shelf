@@ -96,6 +96,18 @@ describe("/seller/settings « Réglages » (story 07-03, board Vendeur-reglages)
     ]);
   });
 
+  it("desktop: the sections sit in a side column beside the content (board's 220 px column), not above it", () => {
+    show();
+    // The Tabs base classes `data-horizontal:flex-col` (root) and `group-data-horizontal/tabs:h-8` (list)
+    // carry an attribute selector: a bare `desktop:flex-row` / `desktop:flex-col` loses to them, so the
+    // desktop layout must be written under the same attribute (browser check 1440 px, review 07-03 close).
+    const list = screen.getByRole("tablist", { name: "Sections" });
+    const root = list.closest("[data-slot=tabs]")!;
+    expect(root.className).toContain("desktop:data-horizontal:flex-row");
+    expect(list.className).toContain("desktop:group-data-horizontal/tabs:h-fit");
+    expect(list.className).toContain("desktop:group-data-horizontal/tabs:flex-col");
+  });
+
   it("no zone: an honest line, pickup only", () => {
     show({ ...DELIVERY, zones: [] });
     expect(screen.getByText(/Aucune zone pour l’instant/)).toBeInTheDocument();

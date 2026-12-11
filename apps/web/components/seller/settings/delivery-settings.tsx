@@ -74,8 +74,15 @@ export function DeliverySettings({ delivery: initial, eyebrow, cityNames }: Deli
         </h1>
       </section>
 
-      <Tabs defaultValue="delivery" orientation="horizontal" className="gap-6 desktop:flex-row desktop:gap-12">
-        <TabsList aria-label={t("sections")} variant="line" className="w-full justify-start desktop:w-48 desktop:shrink-0 desktop:flex-col desktop:items-stretch">
+      {/* Desktop: the sections in a side column (board's 220 px), the content beside. Written under the
+          Tabs' own attribute selectors (`data-horizontal:flex-col`, `group-data-horizontal/tabs:h-8`),
+          which a bare `desktop:` class does not beat. */}
+      <Tabs defaultValue="delivery" orientation="horizontal" className="gap-6 desktop:gap-12 desktop:data-horizontal:flex-row">
+        <TabsList
+          aria-label={t("sections")}
+          variant="line"
+          className="w-full justify-start desktop:w-55 desktop:shrink-0 desktop:items-stretch desktop:group-data-horizontal/tabs:h-fit desktop:group-data-horizontal/tabs:flex-col"
+        >
           <TabsTrigger value="delivery" className="desktop:justify-start">
             {t("tabs.delivery")}
           </TabsTrigger>
