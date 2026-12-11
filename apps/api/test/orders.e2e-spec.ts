@@ -96,7 +96,7 @@ describe('/v1/orders (story 07-01): an order from the cart, its snapshot and its
     expect(row.holdExpiresAt.getTime() - before).toBeGreaterThanOrEqual(15 * MINUTE - 5_000);
     expect(row.holdExpiresAt.getTime() - before).toBeLessThanOrEqual(15 * MINUTE + 60_000);
     expect(new Date(res.body.holdExpiresAt).getTime()).toBe(row.holdExpiresAt.getTime());
-    expect((await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200)).body).toEqual({ store: null, items: [], booksXaf: 0 });
+    expect((await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200)).body).toEqual({ store: null, items: [], booksXaf: 0, count: 0, suggestions: [] });
   });
 
   it('the order keeps its snapshot when the copy\'s price, title or shop name change', async () => {

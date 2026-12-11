@@ -14,6 +14,8 @@ vi.mock("@/components/shell/client-messages", () => ({
 vi.mock("@/components/auth/session-refresh", () => ({ SessionRefresh: () => null }));
 const getSessionUser = vi.fn<() => Promise<unknown>>();
 vi.mock("@/lib/session", () => ({ getSessionUser: () => getSessionUser(), requireRole: vi.fn() }));
+// The reader layout also reads the bag's count (story 07-02): no request scope here.
+vi.mock("@/lib/cart-count-server", () => ({ readCartCount: async () => 0 }));
 
 const { ReaderShell } = await import("@/components/shell/reader-shell");
 const { SellerShell } = await import("@/components/shell/seller-shell");

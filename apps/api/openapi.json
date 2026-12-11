@@ -1529,6 +1529,79 @@
         "tags": [
           "cart"
         ]
+      },
+      "delete": {
+        "operationId": "CartController_clear",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "The cart is empty"
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: an unknown field was sent (the reader comes from the session)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "cart"
+        ]
+      }
+    },
+    "/v1/cart/count": {
+      "get": {
+        "operationId": "CartController_count",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CartCountDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: an unknown field was sent (the reader comes from the session)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "cart"
+        ]
       }
     },
     "/v1/cart/items/{listingId}": {
@@ -1541,6 +1614,19 @@
             "in": "path",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "replace",
+            "required": false,
+            "in": "query",
+            "description": "true: empty a cart of another shop first, in the same transaction",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
             }
           }
         ],
@@ -1596,7 +1682,48 @@
             }
           },
           "409": {
-            "description": "CART_OTHER_SHOP: the cart holds another shop's copies; COPY_UNAVAILABLE: not for sale, or fewer available than asked; SHOP_PAUSED: the shop paused its orders today (story 07-03)",
+            "description": "CART_OTHER_SHOP: the cart holds another shop's copies, `details.store` ({ slug, name } of the cart's shop, or null); COPY_UNAVAILABLE: not for sale, or none available; QUANTITY_UNAVAILABLE: fewer available than asked, `details.available`; SHOP_PAUSED: the shop paused its orders today (story 07-03)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "cart"
+        ]
+      },
+      "delete": {
+        "operationId": "CartController_remove",
+        "parameters": [
+          {
+            "name": "listingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The line is gone (or was never there)"
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: an unknown field was sent (the reader comes from the session)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
             "content": {
               "application/json": {
                 "schema": {
@@ -6183,6 +6310,15 @@
         "type": "object",
         "properties": {}
       },
+      "CartLineState": {
+        "type": "string",
+        "enum": [
+          "OK",
+          "LOW",
+          "SOLD_OUT",
+          "WITHDRAWN"
+        ]
+      },
       "CartLineDto": {
         "type": "object",
         "properties": {
@@ -6197,13 +6333,21 @@
           "available": {
             "type": "number",
             "minimum": 0,
-            "description": "On hand − held now (story 05-02): the order holds them only when it is created"
+            "description": "On hand − held now (story 05-02): the order holds them only when it is created; 0 when withdrawn"
+          },
+          "state": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CartLineState"
+              }
+            ]
           }
         },
         "required": [
           "copy",
           "quantity",
-          "available"
+          "available",
+          "state"
         ]
       },
       "CartDto": {
@@ -6211,11 +6355,11 @@
         "properties": {
           "store": {
             "nullable": true,
-            "description": "The shop of every line; null: the cart is empty, or its shop is no longer approved",
+            "description": "The shop of every line, with its city; null: the cart is empty, or its shop is no longer approved",
             "type": "object",
             "allOf": [
               {
-                "$ref": "#/components/schemas/StoreSummaryDto"
+                "$ref": "#/components/schemas/CopyStoreDto"
               }
             ]
           },
@@ -6230,12 +6374,41 @@
             "type": "number",
             "description": "Σ current price × quantity of the lines still available (available > 0), whole CFA francs (XAF), computed by the API",
             "example": 13000
+          },
+          "count": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Copies in the cart (Σ quantity): the navigation's bag count",
+            "example": 2
+          },
+          "suggestions": {
+            "description": "« Aussi chez »: at most 4 other copies in stock of the cart's shop, none already in the cart, cheapest first then the newest; empty with no approved shop",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ListingCopyDto"
+            }
           }
         },
         "required": [
           "store",
           "items",
-          "booksXaf"
+          "booksXaf",
+          "count",
+          "suggestions"
+        ]
+      },
+      "CartCountDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Copies in the cart (Σ quantity)",
+            "example": 2
+          }
+        },
+        "required": [
+          "count"
         ]
       },
       "PutCartItemDto": {

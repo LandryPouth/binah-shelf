@@ -53,15 +53,19 @@ describe('/v1/cart (story 07-01): a reader\'s one-shop cart, their own only', ()
 
     const res = await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200);
     expect(res.body).toEqual({
-      store: { slug: page237.slug, name: 'Page 237', district: 'Bastos' },
+      store: { slug: page237.slug, name: 'Page 237', district: 'Bastos', city: 'YAOUNDE' },
       items: [
         {
           copy: expect.objectContaining({ listingId: twoLeft, priceXaf: 6500, condition: 'VERY_GOOD', inStock: true, book: expect.objectContaining({ title: 'Les Impatientes' }) }),
           quantity: 1,
           available: 2,
+          state: 'OK',
         },
       ],
       booksXaf: 6500,
+      // Story 07-02: the bag's count, and no other copy in stock at Page 237 to suggest.
+      count: 1,
+      suggestions: [],
     });
     expect(await prisma.cartItem.count({ where: { cart: { userId: reader.id } } })).toBe(1);
 
@@ -73,7 +77,7 @@ describe('/v1/cart (story 07-01): a reader\'s one-shop cart, their own only', ()
 
   it('an empty cart reads as empty, no shop', async () => {
     const reader = await world.reader('empty');
-    expect((await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200)).body).toEqual({ store: null, items: [], booksXaf: 0 });
+    expect((await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200)).body).toEqual({ store: null, items: [], booksXaf: 0, count: 0, suggestions: [] });
   });
 
   it("reader B never sees A's cart; no session is 401; a userId in the query or body is refused", async () => {
@@ -93,7 +97,7 @@ describe('/v1/cart (story 07-01): a reader\'s one-shop cart, their own only', ()
     expect(await prisma.cartItem.count({ where: { cart: { userId: a.id } } })).toBe(1);
   });
 
-  it('another shop is 409 CART_OTHER_SHOP and the cart is unchanged; a sold-out copy or too many is 409 COPY_UNAVAILABLE', async () => {
+  it('another shop is 409 CART_OTHER_SHOP and the cart is unchanged; a sold-out copy is 409 COPY_UNAVAILABLE, too many QUANTITY_UNAVAILABLE (story 07-02)', async () => {
     const reader = await world.reader('shop');
     await http().put(`/v1/cart/items/${twoLeft}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(200);
     const before = (await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200)).body;
@@ -103,7 +107,7 @@ describe('/v1/cart (story 07-01): a reader\'s one-shop cart, their own only', ()
     expect((await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200)).body).toEqual(before);
 
     expect((await http().put(`/v1/cart/items/${none}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(409)).body.error.code).toBe('COPY_UNAVAILABLE');
-    expect((await http().put(`/v1/cart/items/${twoLeft}`).set('Cookie', reader.cookie).send({ quantity: 3 }).expect(409)).body.error.code).toBe('COPY_UNAVAILABLE');
+    expect((await http().put(`/v1/cart/items/${twoLeft}`).set('Cookie', reader.cookie).send({ quantity: 3 }).expect(409)).body.error.code).toBe('QUANTITY_UNAVAILABLE');
     expect((await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200)).body).toEqual(before);
   });
 
@@ -124,7 +128,7 @@ describe('/v1/cart (story 07-01): a reader\'s one-shop cart, their own only', ()
     const res = await http().put(`/v1/cart/items/${copy}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(409);
     expect(res.body.error.code).toBe('SHOP_PAUSED');
     expect(res.body.error.message).toMatch(/pause/);
-    expect((await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200)).body).toEqual({ store: null, items: [], booksXaf: 0 });
+    expect((await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200)).body).toEqual({ store: null, items: [], booksXaf: 0, count: 0, suggestions: [] });
 
     // Check order (review 07-03 round 2): the pause comes before the stock, so more than the stock is SHOP_PAUSED…
     expect((await http().put(`/v1/cart/items/${copy}`).set('Cookie', reader.cookie).send({ quantity: 5 }).expect(409)).body.error.code).toBe('SHOP_PAUSED');
@@ -134,7 +138,7 @@ describe('/v1/cart (story 07-01): a reader\'s one-shop cart, their own only', ()
       expect((await http().put(`/v1/cart/items/${copy}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(409)).body.error.code).toBe('COPY_UNAVAILABLE');
     }
     await prisma.store.update({ where: { id: shop.id }, data: { status: 'APPROVED' } });
-    expect((await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200)).body).toEqual({ store: null, items: [], booksXaf: 0 });
+    expect((await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200)).body).toEqual({ store: null, items: [], booksXaf: 0, count: 0, suggestions: [] });
 
     // The pause's last day is still paused; the day after, and a pause to come, are not.
     await pause(-2, 0);
