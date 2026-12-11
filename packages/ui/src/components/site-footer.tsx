@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import type { LinkComponent } from "../lib/link.ts";
 import { focusRing } from "../lib/focus.ts";
 import { cn } from "../lib/utils.ts";
@@ -30,6 +30,8 @@ export type SiteFooterProps = {
   navLabel: string;
   /** The bottom line, e.g. "© 2026 Binah Shelf · Fait au Cameroun". */
   colophon: string;
+  /** Beside the bottom line: the app's language switcher (story 12-01). */
+  colophonEnd?: ReactNode;
   linkAs?: LinkComponent;
 };
 
@@ -95,7 +97,7 @@ function Spine({ book, index }: { book: Book; index: number }) {
   );
 }
 
-export function SiteFooter({ name, slogan, subline, columns, navLabel, colophon, linkAs: A = "a" }: SiteFooterProps) {
+export function SiteFooter({ name, slogan, subline, columns, navLabel, colophon, colophonEnd, linkAs: A = "a" }: SiteFooterProps) {
   // At least the largest screen (`lvh`): on a phone the browser's toolbar hides at the page's
   // end and the screen grows; with `svh` a strip of the page would show above the footer.
   return (
@@ -191,6 +193,7 @@ export function SiteFooter({ name, slogan, subline, columns, navLabel, colophon,
         className="mx-auto flex w-full max-w-[1320px] flex-wrap items-center justify-between gap-x-6 gap-y-1 px-[18px] pt-3 pb-[calc(84px+env(safe-area-inset-bottom))] text-[13px] text-muted desktop:px-10 desktop:pt-5"
       >
         <p>{colophon}</p>
+        {colophonEnd}
       </div>
     </ColophonFrame>
   );

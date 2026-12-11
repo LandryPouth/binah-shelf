@@ -13,7 +13,7 @@ import { Slider } from "@binah/ui/components/slider";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@binah/ui/components/tooltip";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { type KeyboardEvent, type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
 import { SearchDock } from "@/components/search/search-dock";

@@ -5,7 +5,7 @@ import { coverStyle } from "@binah/ui/components/book-cover";
 import { ScrollArea } from "@binah/ui/components/scroll-area";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { eyebrowClass } from "@/components/home/section-head";
 

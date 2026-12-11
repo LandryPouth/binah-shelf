@@ -2,7 +2,7 @@
 
 import { formatCameroonPhone, normalizeCameroonPhone, PHONE_CODE_RULES } from "@binah/shared";
 import { Button } from "@binah/ui/components/button";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";

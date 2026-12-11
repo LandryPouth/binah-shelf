@@ -20,7 +20,7 @@ const push = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, refresh: vi.fn() }) }));
 
 const { readSearchAddress, searchAddressHref, activeFilterCount, withoutFilters } = await vi.importActual<typeof import("@/lib/search")>("@/lib/search");
-const { default: SearchPage } = await import("@/app/(reader)/search/page");
+const { default: SearchPage } = await import("@/app/[locale]/(reader)/search/page");
 
 const facets: SearchFacets = {
   rayons: [

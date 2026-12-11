@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { visitorApi } from "./api";
 import { PATH_HEADER } from "./edge";
+import { localeOfPath, withLocale, withoutLocale } from "./locale";
 import { loginHref, safeNext } from "./safe-next";
 
 /** Set by the API (httpOnly); only its presence is read here, never its value. */
@@ -68,11 +69,16 @@ export async function requireSession(section: string): Promise<PrivateAccess> {
   return { user: null, next };
 }
 
-/** The page asked for, when it is under `section`; otherwise the section itself. */
+/**
+ * The page asked for, when it is under `section`; otherwise the section itself. Its language
+ * prefix is kept and does not count for the section (story 12-01): `/en/account` is under `/account`.
+ */
 function pagePath(raw: string | null, section: string): string {
   const path = safeNext(raw);
-  const pathname = path.split(/[?#]/)[0]!;
-  return pathname === section || pathname.startsWith(`${section}/`) ? path : section;
+  const locale = localeOfPath(path);
+  const pathname = withoutLocale(path).split(/[?#]/)[0]!;
+  if (pathname === section || pathname.startsWith(`${section}/`)) return path;
+  return locale ? withLocale(section, locale) : section;
 }
 
 export type Role = SessionUser["role"];

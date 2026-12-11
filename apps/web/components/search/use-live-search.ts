@@ -3,8 +3,7 @@
 import { createApiClient, type SuggestResults } from "@binah/openapi-client";
 import { SEARCH_RULES, searchQueryText, suggestQueryText, xafDigits } from "@binah/shared";
 import type { LiveSearchAnswer, LiveSearchSource } from "@binah/ui/components/live-search";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { useMemo } from "react";
 import { initialsOf } from "@/lib/initials";
