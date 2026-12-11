@@ -82,6 +82,13 @@ describe("locale routing (story 12-01)", () => {
       expect(unstable_doesMiddlewareMatch({ config, nextConfig, url }), url).toBe(false);
   });
 
+  it("the language redirect is never kept by a shared cache: it depends on the visitor (review 12-01 round 3)", () => {
+    const response = open("/cart", { cookie: "en" });
+    expect(redirectedTo(response)).toBe("/en/cart");
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(response.headers.get("vary")).toBe("Cookie, Accept-Language");
+  });
+
   it("the API rewrite is never redirected by language", () => {
     const response = open("/api/v1/auth/me", { cookie: "en" });
     expect(redirectedTo(response)).toBeNull();

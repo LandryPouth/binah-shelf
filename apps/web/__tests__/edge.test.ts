@@ -64,6 +64,14 @@ describe("naming the visitor to the API", () => {
     expect(proxy(request).headers.get("x-middleware-request-x-binah-path")).toBe("/fr/seller/books/a.b");
   });
 
+  it("a page with a broken %-encoding still never forwards a forged address (review 12-01 round 3)", () => {
+    // next-intl answers such a path with a bare `next()`, which would forward the browser's own headers.
+    const request = new NextRequest("http://localhost/fr/account/%E0%A4%A", { headers: { "x-binah-path": "//evil.example" } });
+    const response = proxy(request);
+    expect(response.headers.get("x-middleware-request-x-binah-path")).toBe("/fr/account/%E0%A4%A");
+    expect(response.headers.get("x-middleware-override-headers")).toContain("x-binah-path");
+  });
+
   it("only the folders /api/ and /webhooks/ are skipped, not every path that starts with those words", () => {
     for (const url of ["/apiary", "/webhooksx"]) expect(unstable_doesMiddlewareMatch({ config, nextConfig, url })).toBe(true);
     for (const url of ["/api/health", "/webhooks/whatsapp"]) expect(unstable_doesMiddlewareMatch({ config, nextConfig, url })).toBe(false);

@@ -4,8 +4,8 @@ import { ToggleGroup, ToggleGroupItem } from "@binah/ui/components/toggle-group"
 import { cn } from "@binah/ui/lib/utils";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
-import { isLocale, LOCALES, type Locale, withLocale } from "@/lib/locale";
-import { saveLocale, setLocaleCookie } from "@/lib/locale-client";
+import { isLocale, LOCALES, type Locale } from "@/lib/locale";
+import { pageInLocale, saveLocale, setLocaleCookie } from "@/lib/locale-client";
 
 /**
  * « Langue » (story 12-01): a two-option radio group, « Français » / « English ». Choosing one
@@ -23,7 +23,8 @@ export function LanguageSwitcher({ signedIn = false, className }: { signedIn?: b
     if (!isLocale(value) || value === current) return;
     const locale: Locale = value;
     setLocaleCookie(locale);
-    router.replace(withLocale(window.location.pathname + window.location.search, locale));
+    // The same page in that language, a prefixed `next` of the sign-in modal moved too (review 12-01).
+    router.replace(pageInLocale(window.location.pathname + window.location.search, locale));
     if (signedIn) void saveLocale(locale);
   }
 

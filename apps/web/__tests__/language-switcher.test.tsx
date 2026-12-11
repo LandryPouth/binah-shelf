@@ -73,6 +73,13 @@ describe("language switcher (story 12-01)", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
+  it("switching with the sign-in modal open moves its `next` too: /fr/?modal=login&next=/fr/cart → next=/en/cart (review 12-01 round 3)", async () => {
+    window.history.replaceState(null, "", "/fr?modal=login&next=%2Ffr%2Fcart");
+    renderIn("fr", <LanguageSwitcher />);
+    await userEvent.click(screen.getByRole("radio", { name: "English" }));
+    expect(replace).toHaveBeenCalledWith("/en?modal=login&next=%2Fen%2Fcart");
+  });
+
   it("a failed PATCH is logged and sent again at the next page load", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 500 }));

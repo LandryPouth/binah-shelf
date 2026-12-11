@@ -31,11 +31,25 @@ export function proxy(request: NextRequest) {
     const target = request.nextUrl.clone();
     target.pathname = withLocale(pathname, locale);
     target.search = search;
-    return NextResponse.redirect(target);
+    const redirect = NextResponse.redirect(target);
+    // The target depends on this visitor's cookie, token and languages: no shared cache keeps it.
+    redirect.headers.set("Cache-Control", "private, no-store");
+    redirect.headers.set("Vary", "Cookie, Accept-Language");
+    return redirect;
   }
   const headers = new Headers(request.headers);
   headers.set(PATH_HEADER, pathname + search);
-  return intl(new NextRequest(request.url, { headers, method: request.method }));
+  const response = intl(new NextRequest(request.url, { headers, method: request.method }));
+  // next-intl answers a path it cannot decode with a bare `next()`, which would forward the
+  // browser's own headers, a forged `x-binah-path` included: forward the proxy's instead.
+  if (!response.headers.has("x-middleware-override-headers") && response.headers.has("x-middleware-next")) {
+    const forwarded = NextResponse.next({ request: { headers } });
+    response.headers.forEach((value, key) => {
+      if (!forwarded.headers.has(key)) forwarded.headers.set(key, value);
+    });
+    return forwarded;
+  }
+  return response;
 }
 
 /**
