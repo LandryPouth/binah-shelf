@@ -7,6 +7,7 @@ import { cn } from "@binah/ui/lib/utils";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { TextField } from "@/components/auth/fields";
+import { ContactWarning, useContactWarning } from "@/components/seller/contact-warning";
 import type { ApplicationField, FieldErrors, ShopProfile } from "@/lib/shops-client";
 
 type CityOption = { value: string; label: string };
@@ -39,8 +40,12 @@ export function ShopStep({
   const t = useTranslations("onboarding");
   const tStores = useTranslations("stores");
   const errorId = (name: ApplicationField) => `${id}-${name}-error`;
+  // Story 14-02: the tagline becomes the storefront's: a phone, link, email or HTML is said while typing.
+  const taglineContact = useContactWarning(values.tagline);
   const fieldError = (name: ApplicationField) =>
-    errors[name] ? (
+    name === "tagline" && !errors[name] ? (
+      <ContactWarning id={errorId(name)} reason={taglineContact} />
+    ) : errors[name] ? (
       <p key={attempt} id={errorId(name)} role="alert" className="mt-1.5 text-[13px] text-danger">
         {t(`errors.${errors[name]}`)}
       </p>
@@ -53,7 +58,7 @@ export function ShopStep({
       value={values[name]}
       onChange={(event) => onChange({ [name]: event.target.value })}
       maxLength={max}
-      invalid={Boolean(errors[name])}
+      invalid={Boolean(errors[name] || (name === "tagline" && taglineContact))}
       describedBy={errorId(name)}
       autoComplete={name === "name" ? "organization" : name === "address" ? "street-address" : "off"}
     >

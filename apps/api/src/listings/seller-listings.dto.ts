@@ -14,6 +14,7 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
+import { PlainText } from '../common/text-guard/plain-text.decorator.js';
 import { BookFieldsDto } from '../catalog/public/index.js';
 import { BookCondition, BookFormat, ListingStatus, Rayon } from '../generated/prisma/enums.js';
 import { STOCK_STATES, type StockState } from '../inventory/public/index.js';
@@ -62,6 +63,7 @@ export class ListingCopyDto {
   @Transform(tidyText)
   @ValidateIf((_: ListingCopyDto, value: unknown) => value !== undefined)
   @ListingText(DESCRIPTION_MAX)
+  @PlainText()
   description?: string;
 
   @ApiProperty({ required: false, maxLength: SELLER_REF_MAX, example: 'RAYON-B3', description: '« Votre référence », trimmed; never shown to a reader. Empty is none' })
@@ -181,6 +183,7 @@ export class UpdateListingDto {
   @Transform(tidyText)
   @ValidateIf((_: UpdateListingDto, value: unknown) => value !== undefined && value !== null)
   @ListingText(DESCRIPTION_MAX)
+  @PlainText()
   description?: string | null;
 
   @ApiProperty({ required: false, type: String, nullable: true, maxLength: SELLER_REF_MAX, description: '« Votre référence », trimmed; null clears it' })

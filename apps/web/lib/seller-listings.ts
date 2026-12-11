@@ -1,6 +1,7 @@
 import type { BookCondition, SellerEdition, SellerListing } from "@binah/openapi-client";
 import { COMMISSION_RATE_PERCENT, commissionXaf, LISTING_RULES, LISTING_TEXT_FORBIDDEN, charLength, tidyListingText } from "@binah/shared";
 import { type BookErrors, type BookValues, bookBody, checkBook, refusedBookFields } from "./book-fields";
+import type { ContactReason } from "./plain-text-guard";
 import { fetchWithSession } from "./session-client";
 
 /**
@@ -35,6 +36,8 @@ export type CopyError =
   | "priceHigh"
   | "refLong"
   | "refHidden"
+  /** Story 14-02: the API refused a contact detail in the description (keys of `contactGuard`, not `listingForm.errors`). */
+  | ContactError
   /** Story 04-03: the photos (section 03). */
   | "photoMissing"
   | "photoGone"
@@ -42,6 +45,27 @@ export type CopyError =
   | "photosFailed"
   | "photosUnavailable";
 export type CopyErrors = Partial<Record<CopyField, CopyError>>;
+
+/** A contact detail the API refused (story 14-02), said with `contactGuard.<reason>`. */
+export type ContactError = `contact:${ContactReason}`;
+
+/** The API's rule names for a contact detail (`TEXT_CONTAINS_PHONE`…) and the reason each says. */
+const CONTACT_RULES: Record<string, ContactReason> = {
+  TEXT_CONTAINS_HTML: "html",
+  TEXT_CONTAINS_EMAIL: "email",
+  TEXT_CONTAINS_LINK: "link",
+  TEXT_CONTAINS_PHONE: "phone",
+};
+
+/** The contact detail a 400 names on `field` (`details: [{ field, rules }]`), if any. */
+export function refusedContact(details: unknown, field: string): ContactError | undefined {
+  if (!Array.isArray(details)) return undefined;
+  for (const detail of details as { field?: unknown; rules?: unknown }[]) {
+    if (detail?.field !== field || !Array.isArray(detail.rules)) continue;
+    for (const rule of detail.rules) if (typeof rule === "string" && CONTACT_RULES[rule]) return `contact:${CONTACT_RULES[rule]}`;
+  }
+  return undefined;
+}
 
 /** The price typed, read as whole francs: spaces (« 2 500 ») and a trailing « F » allowed; null when it is not a whole number. */
 export function readPrice(typed: string): number | null {
@@ -132,7 +156,10 @@ export function readRefusal(error: { code?: string; details?: unknown } | undefi
     }
     case "VALIDATION_FAILED": {
       const named = namedFields(error.details);
-      const refusal = { fields: refusedCopyFields(named), book: refusedBookFields(named) };
+      const fields = refusedCopyFields(named);
+      const contact = refusedContact(error.details, "description");
+      if (contact) fields.description = contact;
+      const refusal = { fields, book: refusedBookFields(named) };
       return Object.keys(refusal.fields).length || Object.keys(refusal.book).length ? refusal : null;
     }
     default:

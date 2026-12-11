@@ -1,0 +1,31 @@
+import { TEXT_GUARD_CASES } from "@binah/shared";
+import { describe, expect, it } from "vitest";
+import { contactProblem } from "@/lib/plain-text-guard";
+import { refusedContact } from "@/lib/seller-listings";
+
+describe("the web's contact-details guard (story 14-02)", () => {
+  describe("shared cases: the same verdict as the API (TEXT_GUARD_CASES of @binah/shared)", () => {
+    for (const [input, expected] of TEXT_GUARD_CASES) {
+      // The length is the field's own rule on the web: « tooLong » is not this guard's.
+      if (expected === "tooLong") continue;
+      it(`${JSON.stringify(input)} → ${expected}`, () => {
+        expect(contactProblem(input, { multiline: true })).toBe(expected === "ok" ? null : expected);
+      });
+    }
+  });
+
+  it("a line break is flattened on a one-line field, so a number split over two lines is still seen", () => {
+    expect(contactProblem("appelez le 6 99\n12 34 56")).toBe("phone");
+  });
+
+  it("the API's rule names on a field read back as the reason, other fields ignored", () => {
+    const details = [
+      { field: "priceXaf", rules: ["min"] },
+      { field: "description", rules: ["TEXT_CONTAINS_LINK"] },
+    ];
+    expect(refusedContact(details, "description")).toBe("contact:link");
+    expect(refusedContact(details, "sellerRef")).toBeUndefined();
+    expect(refusedContact([{ field: "description", rules: ["listingText"] }], "description")).toBeUndefined();
+    expect(refusedContact(undefined, "description")).toBeUndefined();
+  });
+});

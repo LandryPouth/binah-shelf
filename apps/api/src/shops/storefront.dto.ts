@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsEnum, IsObject, IsString, Matches, ValidateIf, ValidateNested } from 'class-validator';
+import { PlainText } from '../common/text-guard/plain-text.decorator.js';
 import { CharLength } from '../common/validation/char-length.js';
 import { City, StoreActivityType, StoreSpeciality, StoreStatus } from '../generated/prisma/enums.js';
 import { SHOP_ADDRESS_MAX, SHOP_DISTRICT_MAX, SHOP_NAME_MAX, SHOP_TAGLINE_MAX } from './shop-application.dto.js';
@@ -40,6 +41,7 @@ export class StoreChangesDto {
   @IsString()
   @CharLength(1, SHOP_TAGLINE_MAX)
   @Matches(PLAIN_TEXT)
+  @PlainText()
   tagline?: string;
 
   @ApiProperty({ required: false, type: String, nullable: true, maxLength: STORE_ABOUT_MAX, description: '« À propos »: plain text, paragraphs kept. Empty or null clears it.' })
@@ -48,6 +50,7 @@ export class StoreChangesDto {
   @IsString()
   @CharLength(0, STORE_ABOUT_MAX)
   @Matches(ABOUT_TEXT)
+  @PlainText({ multiline: true })
   about?: string | null;
 
   @ApiProperty({ required: false, enum: City, enumName: 'City' })
@@ -77,6 +80,7 @@ export class StoreChangesDto {
   @IsString()
   @CharLength(0, STORE_HOURS_MAX)
   @Matches(PLAIN_TEXT)
+  @PlainText()
   hours?: string | null;
 
   @ApiProperty({ required: false, enum: StoreSpeciality, enumName: 'StoreSpeciality', isArray: true, description: 'At least one; duplicates collapsed.' })

@@ -14,6 +14,7 @@ import {
   StoreSpeciality,
   StoreStatus,
 } from '../generated/prisma/enums.js';
+import { PlainText } from '../common/text-guard/plain-text.decorator.js';
 import { CharLength } from '../common/validation/char-length.js';
 
 /** Same bounds as `SHOP_RULES` of packages/shared (shop-rules.spec.ts checks they agree). */
@@ -66,6 +67,7 @@ class ShopProfileExtrasDto {
   @Transform(tidyOrClear)
   @IsString()
   @CharLength(0, SHOP_TAGLINE_MAX)
+  @PlainText()
   tagline?: string;
 
   @ApiProperty({
