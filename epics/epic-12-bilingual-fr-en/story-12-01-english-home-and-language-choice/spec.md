@@ -1,0 +1,47 @@
+# Story 12-01 — English home and the language choice that sticks
+
+## User Value
+
+An English-speaking reader opens `/en` and reads the home and the whole shell (top bar, tab bar, footer, live search, sign-in modal, states) in English. They choose « English » once; it applies at once, is saved on their account, and comes back on another device at sign-in. The page declares its language to screen readers and search engines. French readers notice nothing: every French URL is unchanged.
+
+Walking skeleton of epic 12: `/en` → `proxy.ts` (next-intl routing) → `app/[locale]/` layout (`<html lang>`) → switcher → `PATCH /v1/me` → `User.locale` → the home rendered in English from `en.json`.
+
+## Requirements
+
+- R1 — Routing (next-intl 4, read with ctx7 first): `apps/web/i18n/routing.ts` with `locales: ["fr", "en"]`, `defaultLocale: "fr"`, `localePrefix: "as-needed"`; every route group moves under `apps/web/app/[locale]/` (`git mv`, contents untouched except imports); `app/api/*` stays outside; `i18n/request.ts` loads `messages/<locale>.json`; `generateStaticParams` / `setRequestLocale` where pages are static today.
+- R2 — `proxy.ts` composes next-intl's middleware with the existing `/api/v1` header forwarding and `x-binah-path` guard header; the matcher covers every page (not only private ones); `lib/navigation.ts` links and `lib/session.ts`'s `next` redirects keep the visitor's locale (`/en/account` → `/en/login?next=/en/account`).
+- R3 — Locale resolution: the URL wins for the page shown; without a prefix: `NEXT_LOCALE` cookie > `Accept-Language` > `fr`. The account's language reaches the cookie: at sign-in (password, Google, Facebook, emailed link) and on each session load when `User.locale` differs from the cookie, the web sets the cookie and redirects once to the same page in the account's language. A signed-in user without `locale` gets the current page's language saved.
+- R4 — API (`identity`): migration `User.locale` (`Locale` enum `fr` | `en`, nullable); `PATCH /v1/me` accepts `{ locale }` (alone or with `name`), validated by the enum; `GET /v1/me` and the session user return it; sign-up stores the locale of the page that signed up (`Accept-Language` sent by the web from the URL locale).
+- R5 — One switcher, `components/shell/language-switcher.tsx`, built from `packages/ui` (shadcn `ToggleGroup` or `RadioGroup`): a radio group named « Langue » / « Language », options « Français » / « English » (never « FR » / a flag), `aria-checked`. It sits in the account menu (board Compte « Langue » if drawn) and in the footer. Choosing a language changes the page at once (`router.replace` to the same path in the other locale), sets the cookie, and sends the `PATCH` without waiting; a failed `PATCH` is logged and retried at the next session load.
+- R6 — `<html lang>` comes from the `[locale]` segment (`app/[locale]/layout.tsx`), `openGraph.locale` `fr_FR` / `en_GB`; the root `app/layout.tsx` no longer reads a fixed locale.
+- R7 — Messages: `apps/web/messages/en.json` holds, fully translated, the root client namespaces (`app`, `shell`, `nav`, `liveSearch`, `book`, `states`, `auth`, `accountEmails`), `footer`, `home`, `pages`, `overlay` and the new `language`. `i18n/request.ts` deep-merges `fr.json` under `en.json` **only for the namespaces listed in `PENDING_EN_NAMESPACES`** (exported next to `CLIENT_NAMESPACES`, emptied by 12-03); a key missing outside that list is an error. `pickMessages` keeps sending only the zone's namespaces, per locale.
+- R8 — The home's data (`GET /v1/home`) is unchanged; its fixed words come from `home`.
+
+## Acceptance Criteria
+
+- [ ] Given a visitor without cookie and `Accept-Language: en`, When they open `/`, Then they are redirected to `/en` and the home, top bar, footer and tab bar show no French string (the home's book titles and shop names excepted).
+- [ ] Given `/books/<slug>` and `/en/books/<slug>`, When the HTML is read, Then `<html lang="fr">` and `<html lang="en">` respectively; Given any French URL of `develop` (home, search, book, store, account, seller, admin), When it is opened, Then it renders as before (no prefix, same guard, same redirect).
+- [ ] Given a signed-in reader on `/` whose account has `locale = fr`, When they choose « English » in the switcher, Then the page becomes `/en` at once and `GET /v1/me` returns `locale: "en"`.
+- [ ] Given that reader signing in on another browser without cookie, When the sign-in succeeds on `/search`, Then they land on `/en/search`.
+- [ ] Given an account without `locale` signing in on `/en`, When the sign-in succeeds, Then `User.locale` is `en`.
+- [ ] Given `PATCH /v1/me` with `{ locale: "de" }`, When it is sent, Then 400 `VALIDATION_FAILED`; Given it signed out, Then 401.
+- [ ] Given `/en/account` signed out, When it is opened, Then the visitor goes to `/en/login?next=/en/account`.
+- [ ] Given a screen reader on the switcher, When it is reached, Then it reads « Language, radio group » and « English, checked, 2 of 2 ».
+- [ ] Given `/en/search` (namespace `search` still in `PENDING_EN_NAMESPACES`), When it renders, Then it shows French text with no raw key; Given a key missing from `en.json` in a namespace not listed, When the tests run, Then a test names it.
+- [ ] Given the home at 390 px and 1440 px in English, When compared with board Main / Accueil-mobile, Then the layout holds (no overflow from longer English words).
+
+## Edge Cases
+
+- A shared French link opened by an English account: the URL has no prefix, so the cookie (English) redirects to `/en/…`; a link with `/en` is never forced to French.
+- Shared device: the language cookie carries nothing personal; sign-out keeps it.
+- The emailed-link pages (`/confirm-email`, `/reset-password`) keep their token query through the redirect.
+- `/api/v1/*` and `/webhooks/*` are never redirected by the locale middleware.
+- Bots without `Accept-Language` get French.
+
+## UX Notes
+
+Boards Main, Accueil-mobile, Compte (Langue row), Nav, Tabbar. No new layout: the switcher is a two-option segmented control from `packages/ui`.
+
+## Out of Scope
+
+- The other screens in English (12-03), server errors and emails (12-02), formats (12-03), content translation (12-04).
