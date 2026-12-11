@@ -20,9 +20,11 @@ Asked by the owner on 11/12/2026, from a screenshot of the sign-in dialog: a gre
 
 ## Acceptance Traceability
 
-- Criterion 1: packages/ui/src/components/overlay.test.tsx::the body's ScrollArea spans the panel edge to edge, its gutter inside the viewport (story 01-07, %i px, %s) ; apps/web/__tests__/auth-modal.test.tsx::its form scrolls in a ScrollArea whose bar sits on the dialog's edge, not in its margin (story 01-07, %i px) ; thumb position checked by hand in Chrome (see Result)
-- Criterion 2: scripts/check-native-elements.test.mjs::a stylesheet fails on overflow auto or scroll, not on hidden, clip or a comment (story 01-07) ; `pnpm run lint` runs the scan on the whole source
-- Criterion 3: scripts/check-native-elements.test.mjs::a native scroll fails in the shadcn primitives too, but not in ScrollArea itself (story 01-07) ; packages/ui/src/components/overlay.test.tsx::the body's ScrollArea spans the panel edge to edge, its gutter inside the viewport (story 01-07, %i px, %s)
+| # | Criterion | Proof |
+|---|---|---|
+| 1 | bar on the overlay's edge | `packages/ui/src/components/overlay.test.tsx::the body's ScrollArea spans the panel edge to edge`; `apps/web/__tests__/auth-modal.test.tsx::its form scrolls in a ScrollArea whose bar sits on the dialog's edge`; `cdt` (thumb position, see Result) |
+| 2 | no native scroll in the source | `scripts/check-native-elements.test.mjs::a stylesheet fails on overflow auto or scroll, not on hidden, clip or a comment` |
+| 3 | guard tests | `scripts/check-native-elements.test.mjs::a native scroll fails in the shadcn primitives too, but not in ScrollArea itself`; `packages/ui/src/components/overlay.test.tsx::the body's ScrollArea spans the panel edge to edge` |
 
 ## Commands
 
