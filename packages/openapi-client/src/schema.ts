@@ -1561,7 +1561,7 @@ export interface components {
             /** @description Oldest line first */
             items: components["schemas"]["CartLineDto"][];
             /**
-             * @description Σ current price × quantity, whole CFA francs (XAF), computed by the API
+             * @description Σ current price × quantity of the lines still available (available > 0), whole CFA francs (XAF), computed by the API
              * @example 13000
              */
             booksXaf: number;

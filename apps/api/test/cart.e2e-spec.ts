@@ -115,6 +115,47 @@ describe('/v1/cart (story 07-01): a reader\'s one-shop cart, their own only', ()
     await http().put(`/v1/cart/items/${twoLeft}`).set('Cookie', reader.cookie).send({}).expect(400);
   });
 
+  it('a draft copy is 404 LISTING_NOT_FOUND and nothing is written', async () => {
+    const reader = await world.reader('draft404');
+    const draft = (await world.copy(page237.id, 2, 2500, 'Brouillon')).id;
+    await prisma.listing.update({ where: { id: draft }, data: { status: 'DRAFT' } });
+    expect((await http().put(`/v1/cart/items/${draft}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(404)).body.error.code).toBe('LISTING_NOT_FOUND');
+    expect(await prisma.cartItem.count({ where: { cart: { userId: reader.id } } })).toBe(0);
+  });
+
+  it('a line no longer available stays listed but adds nothing to booksXaf', async () => {
+    const reader = await world.reader('total');
+    const gone = (await world.copy(page237.id, 1, 9000, 'Retiré')).id;
+    await http().put(`/v1/cart/items/${twoLeft}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(200);
+    await http().put(`/v1/cart/items/${gone}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(200);
+    expect((await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200)).body.booksXaf).toBe(15500);
+    await prisma.listing.update({ where: { id: gone }, data: { status: 'WITHDRAWN' } });
+    const res = await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200);
+    expect(res.body.items.map((i: { copy: { listingId: string }; available: number }) => [i.copy.listingId, i.available])).toEqual([
+      [twoLeft, 2],
+      [gone, 0],
+    ]);
+    expect(res.body.booksXaf).toBe(6500);
+  });
+
+  it('a cart with no line still available gives way to a copy of another shop; one available line keeps 409 CART_OTHER_SHOP', async () => {
+    const reader = await world.reader('stuck');
+    const a = (await world.copy(page237.id, 1, 3500, 'Épuisé A')).id;
+    const b = (await world.copy(page237.id, 1, 3600, 'Épuisé B')).id;
+    await http().put(`/v1/cart/items/${a}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(200);
+    await http().put(`/v1/cart/items/${b}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(200);
+    // One of the two still available: the cart stays the other shop's.
+    await prisma.listing.update({ where: { id: a }, data: { status: 'WITHDRAWN' } });
+    expect((await http().put(`/v1/cart/items/${other}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(409)).body.error.code).toBe('CART_OTHER_SHOP');
+    // Neither any more: the dead lines go and the new copy starts the cart.
+    await prisma.listing.update({ where: { id: b }, data: { status: 'WITHDRAWN' } });
+    await http().put(`/v1/cart/items/${other}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(200);
+    const res = await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200);
+    expect(res.body.store).toEqual(expect.objectContaining({ name: 'Feuillets' }));
+    expect(res.body.items.map((i: { copy: { listingId: string } }) => i.copy.listingId)).toEqual([other]);
+    expect(res.body.booksXaf).toBe(4000);
+  });
+
   it('a copy of a shop no longer approved is not named, and cannot be added', async () => {
     const reader = await world.reader('pending');
     const hidden = await world.shop('Librairie Cachée');

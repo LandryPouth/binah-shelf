@@ -109,6 +109,25 @@ describe("« Ajouter au panier » on a copy (story 07-01)", () => {
     expect(onError).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["no offer marked", null],
+    ["another offer marked", "00000000-0000-4000-8000-000000000999"],
+  ])("signed-out add with %s: next still points at the copy tapped", (_case, marked) => {
+    const before = search.toString();
+    if (marked === null) search.delete("listing");
+    else search.set("listing", marked);
+    try {
+      renderSegment("addToCart", <AddToCart listingId={LISTING} userId={null} label={LABEL} />);
+      fireEvent.click(screen.getByRole("button", { name: LABEL }));
+      const target = new URL(push.mock.calls[0]![0] as string, "https://binah.test");
+      expect(target.searchParams.get("modal")).toBe("login");
+      expect(target.searchParams.get("next")).toBe(`/books/les-impatientes?listing=${LISTING}`);
+    } finally {
+      for (const key of [...search.keys()]) search.delete(key);
+      for (const [key, value] of new URLSearchParams(before)) search.set(key, value);
+    }
+  });
+
   it("signed in: puts one copy, then « Livre ajouté à votre panier. » with « Voir » → /cart", async () => {
     fetchMock.mockResolvedValue(json(200, cart));
     renderSegment("addToCart", <AddToCart listingId={LISTING} userId="reader-a" label={LABEL} />);

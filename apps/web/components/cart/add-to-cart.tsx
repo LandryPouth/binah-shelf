@@ -8,11 +8,12 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { putCartItem } from "@/lib/cart";
 import { routes } from "@/lib/navigation";
-import { useOverlays } from "@/lib/overlays";
+import { useOverlays, withParams } from "@/lib/overlays";
 
 /**
  * « Ajouter au panier » on one offer of the book page (story 07-01, boards Livre and Livre-mobile).
- * Signed out, it opens the sign-in modal with `next` back to the page on screen, and adds nothing
+ * Signed out, it opens the sign-in modal with `next` back to this very copy (`?listing=<id>`,
+ * whatever offer the address marked before), and adds nothing
  * until tapped again (as the heart, story 06-06). Signed in, it puts one copy in the cart:
  * « Livre ajouté à votre panier. » with « Voir » → `/cart` (board Toasts); a refusal (another
  * shop's cart, a copy no longer available) shows the API's own French words.
@@ -20,12 +21,15 @@ import { useOverlays } from "@/lib/overlays";
 export function AddToCart({ listingId, userId, label, className }: { listingId: string; userId: string | null; label: string; className?: string }) {
   const t = useTranslations("cart");
   const router = useRouter();
-  const { openModal, hrefWithoutModal } = useOverlays();
+  const { openModal, pathname, params } = useOverlays();
   const [busy, setBusy] = useState(false);
+  /** Back to the copy tapped, not the one the address happened to mark, without the modal's parameters. */
+  const backToThisCopy = () =>
+    withParams(pathname, params.toString(), { modal: null, next: null, social: null, social_provider: null, listing: listingId });
 
   async function add() {
     if (userId === null) {
-      openModal("login", { next: hrefWithoutModal() });
+      openModal("login", { next: backToThisCopy() });
       return;
     }
     setBusy(true);
@@ -34,7 +38,7 @@ export function AddToCart({ listingId, userId, label, className }: { listingId: 
     if (outcome.ok) {
       toast.success(t("added"), { action: { label: t("see"), onClick: () => router.push(routes.cart) } });
       router.refresh();
-    } else if (outcome.error === "signedOut") openModal("login", { next: hrefWithoutModal() });
+    } else if (outcome.error === "signedOut") openModal("login", { next: backToThisCopy() });
     else toast.error(outcome.error === "refused" ? outcome.message : t("errors.failed"));
   }
 

@@ -55,7 +55,9 @@ export class CartService {
     return {
       store: items.find((item) => item.copy.store !== null)?.copy.store ?? null,
       items,
-      booksXaf: items.reduce((sum, item) => sum + item.copy.priceXaf * item.quantity, 0),
+      // Only what can still be ordered: a line no longer available (sold out, withdrawn, shop no
+      // longer approved) stays listed, marked, but adds nothing to the total.
+      booksXaf: items.reduce((sum, item) => (item.available > 0 ? sum + item.copy.priceXaf * item.quantity : sum), 0),
     };
   }
 
@@ -63,7 +65,8 @@ export class CartService {
    * Sets the line of `listingId` to `quantity` copies, adding it if needed. Unknown copy (or a
    * draft): `LISTING_NOT_FOUND`; not public (withdrawn, shop not approved) or fewer available than
    * asked: `COPY_UNAVAILABLE`; another shop than the cart's lines: `CART_OTHER_SHOP` (the drawer
-   * is story 07-02). Under the account's then the cart's lock, so a put never crosses an order
+   * is story 07-02), unless none of those lines is still available: then they go and this copy
+   * starts the cart, so a cart nobody can order never blocks the reader. Under the account's then the cart's lock, so a put never crosses an order
    * being created from this cart.
    */
   async put(userId: string, listingId: string, quantity: number): Promise<void> {
@@ -77,7 +80,12 @@ export class CartService {
         if (cart && cart._count.items > 0 && cart.storeId !== fact.storeId) {
           // The same copy again is never « another shop »; any other line of another shop is.
           const onlyThis = cart._count.items === 1 && (await tx.cartItem.count({ where: { cartId: cart.id, listingId } })) === 1;
-          if (!onlyThis) throw otherShop();
+          if (!onlyThis) {
+            const held = await tx.cartItem.findMany({ where: { cartId: cart.id }, select: { listingId: true } });
+            const facts = await this.catalog.facts(held.map((line) => line.listingId));
+            if (facts.some((line) => line.public && line.available > 0)) throw otherShop();
+            await tx.cartItem.deleteMany({ where: { cartId: cart.id } });
+          }
         }
         const cartId = cart
           ? (await tx.cart.update({ where: { id: cart.id }, data: { storeId: fact.storeId }, select: { id: true } })).id
