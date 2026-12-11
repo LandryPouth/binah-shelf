@@ -79,6 +79,15 @@ the proof-derived state comes from `ai-flow status`.
 - 07-06 · Vos colis · planned
 - 07-07 · Préparer un colis · planned
 
+### Epic 10 — Admin & support (`epics/epic-10-admin-and-support/`)
+
+- 10-01 · Aide et boîte à idées · planned
+- 10-02 · Le journal · planned
+- 10-03 · Suspendre une boutique · planned
+- 10-04 · Retirer un exemplaire · planned
+- 10-05 · Signaler un exemplaire · planned
+- 10-06 · Le taux de commission · planned
+
 ### Epic 11 — Accueil connecté & demandes (`epics/epic-11-connected-home-and-requests/`)
 
 - 11-01 · Demander un livre, une boutique répond, le lecteur est prévenu · planned
@@ -88,5 +97,15 @@ the proof-derived state comes from `ai-flow status`.
 - 11-05 · « Demandes des lecteurs » côté boutique · planned
 - 11-06 · Alertes de l'étagère : prix en baisse, retour en stock · planned
 - 11-07 · L'accueil connecté · planned
+
+### Epic 12 — Bilingue fr/en (`epics/epic-12-bilingual-fr-en/`)
+
+- 12-01 · English home and the language choice that sticks · planned
+- 12-02 · Server errors and emails in the reader's language · planned
+- 12-03 · Every screen in English, with local formats · planned
+- 12-04 · A copy's description, translated on the book page · planned
+- 12-05 · Translation guardrails and the owner's switch · planned
+- 12-06 · Shop texts and book summaries, translated · planned
+- 12-07 · The CI goes red on missing or hard-coded text · planned
 
 <!-- coding-flow:index:end -->
