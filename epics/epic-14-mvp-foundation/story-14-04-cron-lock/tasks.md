@@ -13,7 +13,7 @@
 
 ## Validation
 
-- [ ] Commands of `plan.md` green, via `flock … heavy`
+- [x] Commands of `plan.md` green, via `flock … heavy`
 
 ## Human to-do
 
