@@ -43,6 +43,11 @@ Validation focus: only the owner of an approved shop writes; zones validated ser
 - **A pause hides itself once past**: `GET /v1/seller/delivery` and the book page show a pause only until its last day (inclusive, Douala calendar); a pause to come shows on the settings page, not on the book page. Dates are `date` columns, read in Africa/Douala (UTC+1, no DST).
 - **Dates and hours are chosen in shadcn Selects**, never the browser's date or time picker (rule ui-no-native-components): the pause from the next 60 days, hours by half-hour.
 - **Book page reads the handover through the catalog seam** (`catalog/in-stock-copies.ts` re-exports `offerHandovers` from `shops/public`): dependency-cruiser's `catalog-shops-seam-only` stays green.
+- **Settings writes lock the shop `FOR NO KEY UPDATE`** (review 07-03 P2): `ownApprovedShop(tx, id, { lock: 'update' })` in the three PUTs, so two saves of one shop (double click, two tabs) run one after the other — no deadlock from `FOR SHARE` then `UPDATE "Store"`, no `(storeId, position)` clash from two `deleteMany`/`createMany`. `NO KEY UPDATE` still lets the zone and hour inserts take their `FOR KEY SHARE` on the shop. Copies, photos and stock keep `FOR SHARE`: their writes of one shop may run side by side.
+- **The 403 on the delivery settings speaks of delivery** (review 07-03 P3): « … pour régler sa livraison et son retrait », same code `SHOP_NOT_APPROVED`.
+- **A pause still lets a reader lower a line** (review 07-03 P3): `PUT /v1/cart/items` during a pause is 200 only for a quantity below the line's, checked under the cart's lock; a new line, the same quantity or a raise stay 409 `SHOP_PAUSED`.
+- **The pause at order time is 07-04's** (review 07-03 P3): the cart reads the pause before its transaction, and `POST /v1/orders` does not read it yet; 07-04 criterion 7 checks it inside the order's transaction. 07-03 does not ship to production without 07-04.
+- **Migration order on the dev DB** (review 07-03 P3): 07-03's migration was applied to `binah` before 07-01's (early start); the two touch different tables, and CI and production apply them in name order. No code change.
 
 ## Security Questions (for the STRICT review)
 
@@ -63,10 +68,10 @@ Validation focus: only the owner of an approved shop writes; zones validated ser
 | 1 | zones saved in order | `apps/api/test/delivery-settings.e2e-spec.ts::owner saves zones, read back in order`; `apps/web/__tests__/seller-settings.test.tsx::adds a zone: the whole ordered list is sent; the list shown is the API's` |
 | 2 | others refused | `apps/api/test/delivery-settings.e2e-spec.ts::other owner, reader, unapproved shop 403; no session 401` |
 | 3 | validation | `apps/api/test/delivery-settings.e2e-spec.ts::fee, districts and zone count bounds`; `apps/api/test/migrations/delivery-settings.e2e-spec.ts::zones, hours, note and pause are held by their CHECKs; the rollback reverses them and leaves the shop` |
-| 4 | pickup slots | `apps/api/src/shops/delivery-rules.spec.ts::next three open half-days: a Friday at 17 h 30 in Douala` |
+| 4 | pickup slots | `apps/api/test/delivery-settings.e2e-spec.ts::deliveryOptions: an approved shop’s modes, pickup slots and pause at a fixed now; null for a shop not approved`; `apps/api/src/shops/delivery-rules.spec.ts::next three open half-days: a Friday at 17 h 30 in Douala` |
 | 5 | pause | `apps/api/test/delivery-settings.e2e-spec.ts::book page: « Recevoir » from the shop’s zones; pickup only without; a pause today`; `apps/web/__tests__/book-page.test.tsx::a shop's orders paused today: « Commandes en pause jusqu’au … » in place of « Recevoir »`; `apps/web/__tests__/book-page.test.tsx::a shop's orders paused today: no « Ajouter au panier » on its offer, the other shops keep theirs`; `apps/api/test/cart.e2e-spec.ts::a shop whose orders are paused today is 409 SHOP_PAUSED and the cart is unchanged; before or after the pause, the copy is added (story 07-03)` |
 | 6 | book page « Recevoir » | `apps/web/__tests__/book-page.test.tsx::« Recevoir » (story 07-03): the shop's cheapest delivery and free pickup; its drawer lists every mode` |
-| 7 | boards | `apps/web/__tests__/seller-settings.test.tsx::the header, the zones in order with who delivers, the delay and the fee`; `apps/web/__tests__/seller-settings.test.tsx::« Retrait & horaires »: the address and note, the week with « Fermé », the pause row`; `cdt` at 390 and 1440 px: NOT RUN (refused by the session's permission classifier; tasks.md `## Human to-do`) |
+| 7 | boards | `apps/web/__tests__/seller-settings.test.tsx::the header, the zones in order with who delivers, the delay and the fee`; `apps/web/__tests__/seller-settings.test.tsx::« Retrait & horaires »: the address and note, the week with « Fermé », the pause row`; `cdt` at 390 and 1440 px: run by the orchestrator (outside verify) |
 
 ## Commands
 
@@ -85,11 +90,11 @@ Revert the merge, then the rollback file in one transaction (`psql -1`): it drop
 
 ### Round 1 — PASS with P2 (security angle)
 
-- [ ] P2 apps/api/src/shops/delivery-settings.service.ts:58-100 — two concurrent saves by the same seller end in a 500 (FOR SHARE then store.update → deadlock 40P01; putZones deleteMany/createMany → unique (storeId, position) clash) — fix: lock the shop FOR UPDATE (or FOR NO KEY UPDATE) in the three writes (variant of ownApprovedShop), e2e with two parallel PUTs per endpoint returning 200/200
-- [ ] P2 apps/api/src/shops/delivery-options.ts:73-84 — criterion 4 ticked but `deliveryOptions` is never called by a test (APPROVED filter, pause, pickup address) — fix: integration/e2e test reading deliveryOptions (approved vs pending shop, paused, slots, pickup address), and point the traceability line at it
-- [ ] P2 spec.md Requirements — still asks for `label ≤ 60` on DeliveryZone and `handover.paused` — fix: amend the spec to match the plan decisions (no label, `pausedUntil`)
-- [ ] P3 Human to-do line of criterion 7 points at a scratchpad script — fix: the orchestrator runs the browser check and ticks the criterion; remove the line, or describe the steps in plain words
-- [ ] P3 403 SHOP_NOT_APPROVED message says « pour mettre des livres en vente » on delivery settings — fix: a message that fits delivery settings (or a neutral one), test updated
-- [ ] P3 a line already in the cart cannot be lowered or removed during a pause (PUT → 409) — fix: allow a PUT that lowers the quantity during a pause (no new reservation), keep 409 for a raise or a new line; test
-- [ ] P3 pause not read inside the cart transaction; POST /v1/orders does not check the pause — fix: none here, recorded in Decisions as 07-04 criterion 7 (07-03 does not ship to prod without 07-04)
-- [ ] P3 dev DB migration order (07-03 applied before 07-01) — fix: none in code; note in Decisions (CI/prod order is correct)
+- [x] P2 apps/api/src/shops/delivery-settings.service.ts:58-100 — two concurrent saves by the same seller end in a 500 (FOR SHARE then store.update → deadlock 40P01; putZones deleteMany/createMany → unique (storeId, position) clash) — fix: lock the shop FOR UPDATE (or FOR NO KEY UPDATE) in the three writes (variant of ownApprovedShop), e2e with two parallel PUTs per endpoint returning 200/200
+- [x] P2 apps/api/src/shops/delivery-options.ts:73-84 — criterion 4 ticked but `deliveryOptions` is never called by a test (APPROVED filter, pause, pickup address) — fix: integration/e2e test reading deliveryOptions (approved vs pending shop, paused, slots, pickup address), and point the traceability line at it
+- [x] P2 spec.md Requirements — still asks for `label ≤ 60` on DeliveryZone and `handover.paused` — fix: amend the spec to match the plan decisions (no label, `pausedUntil`)
+- [x] P3 Human to-do line of criterion 7 points at a scratchpad script — fix: the orchestrator runs the browser check and ticks the criterion; remove the line, or describe the steps in plain words
+- [x] P3 403 SHOP_NOT_APPROVED message says « pour mettre des livres en vente » on delivery settings — fix: a message that fits delivery settings (or a neutral one), test updated
+- [x] P3 a line already in the cart cannot be lowered or removed during a pause (PUT → 409) — fix: allow a PUT that lowers the quantity during a pause (no new reservation), keep 409 for a raise or a new line; test
+- [x] P3 pause not read inside the cart transaction; POST /v1/orders does not check the pause — fix: none here, recorded in Decisions as 07-04 criterion 7 (07-03 does not ship to prod without 07-04)
+- [x] P3 dev DB migration order (07-03 applied before 07-01) — fix: none in code; note in Decisions (CI/prod order is correct)

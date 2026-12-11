@@ -18,15 +18,11 @@
 ## Validation
 
 - [x] Commands of `plan.md` green, via `heavy` — `ai-flow verify` 11/12 02:25, after the 07-01 merge and `SHOP_PAUSED` (typecheck, test, lint, lint:deps ok; Coverage: evidence; 6/7 criteria ticked)
-- [ ] `cdt` at 390 px and 1440 px, as seller then reader, with existing test accounts — not run (2nd attempt 11/12 refused too): the dev DB has no seller test account (only `test.reader@binah.local`, `test.reader.0701@binah.local`); making one needs a role change to SELLER and a shop's owner set in the dev DB, which the session's permission classifier refused, with the dev servers' start. See `## Human to-do`
-
-## Human to-do
-
-- [ ] Criterion 7 (and criterion 5 seen in a browser): allow a seller test account on the dev DB `binah` (e.g. `test.seller.0703@binah.local`, role `SELLER`, owner of a seed shop such as L’Escale) and the dev servers on ports other than 3000/4190 (API 8073, web 3073), then `cdt` at 390 and 1440 px: `/seller/settings` « Livraison » and « Retrait & horaires » against boards Vendeur-reglages and Vendeur-reglages-mobile; a book of that shop, « Recevoir » and its drawer; with a pause today, « Commandes en pause jusqu’au … » and no « Ajouter au panier ». A ready script that does it inside one `heavy` slot and stops the servers: `/tmp/claude-1000/s/493892321093/scratchpad/0703/check.sh` (scratch, may be cleared; screenshots land next to it).
+- [ ] `cdt` at 390 px and 1440 px, as seller then reader, with existing test accounts — not run (2nd attempt 11/12 refused too): the dev DB has no seller test account (only `test.reader@binah.local`, `test.reader.0701@binah.local`); making one needs a role change to SELLER and a shop's owner set in the dev DB, which the session's permission classifier refused, with the dev servers' start. Run by the orchestrator instead (see `## Result`).
 
 ## Result
 
-Early start (07-01 not landed), then 07-01's branch merged in (4ca9255): API, migration, `/seller/settings`, the book page's « Recevoir », and the pause in the cart (409 `SHOP_PAUSED`, no « Ajouter au panier » on a paused offer) are built. Criterion 7's browser check is still to do (`## Human to-do`).
+Early start (07-01 not landed), then 07-01's branch merged in (4ca9255): API, migration, `/seller/settings`, the book page's « Recevoir », and the pause in the cart (409 `SHOP_PAUSED`, no « Ajouter au panier » on a paused offer) are built. Criterion 7's browser check is run by the orchestrator.
 
 - API: `shops` owns `DeliveryZone`, `PickupHours` and the `Store` pickup note and pause (`delivery-settings.service.ts`, `delivery-rules.ts`, `delivery-options.ts`); `GET`/`PUT /v1/seller/delivery{,/zones,/pickup,/pause}` (`seller/delivery.controller.ts`, `@Roles('SELLER','ADMIN')`, `ownApprovedShop` in each write's transaction); `shops/public` exports `deliveryOptions` (zones, pickup with its next 3 half-day slots, paused) and `offerHandovers`, read by the book page through the catalog seam.
 - Web: `/seller/settings` (tabs « Livraison », « Retrait & horaires »; zone, pickup and pause editors in the one Overlay; shadcn Selects for dates and hours); the book page's « Recevoir » line and drawer, and « Commandes en pause jusqu’au … ».
@@ -34,7 +30,7 @@ Early start (07-01 not landed), then 07-01's branch merged in (4ca9255): API, mi
 - Tests: `apps/api/test/cart.e2e-spec.ts` (+1, 9 green), `apps/web/__tests__/book-page.test.tsx` (+1, 32 green), `apps/api/src/shops/delivery-rules.spec.ts` (5), `packages/shared/src/delivery.test.ts` (2), `apps/api/test/delivery-settings.e2e-spec.ts` (5, green), `apps/api/test/migrations/delivery-settings.e2e-spec.ts` (1, green: CHECKs, rollback, re-apply), `apps/web/__tests__/seller-settings.test.tsx` (11), `apps/web/__tests__/book-page.test.tsx` (+2, 31 green).
 - Verify: `ai-flow verify` passed 11/12 02:25 (4 commands; Coverage rung: evidence, no coverage report; evidence `.coding-flow/runs/2026-12-11T02-25-30-581Z-verify.json`). `test/books.e2e-spec.ts` now expects the offer's `handover` (pickup only, open).
 - Checks: `pnpm lint` (oxlint, check-tokens, check-messages, check-native-elements, api-check) and `pnpm lint:deps` green; web and API `tsc --noEmit` clean.
-- Browser (`cdt`): not run — refused twice by the session's permission classifier (dev servers, and the seller test account it needs on `binah`); in `## Human to-do`.
+- Browser (`cdt`): not run — refused twice by the session's permission classifier (dev servers, and the seller test account it needs on `binah`); run by the orchestrator.
 
 ### Rollback Notes
 

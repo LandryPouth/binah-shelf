@@ -9,14 +9,14 @@ The owner of an approved shop says, once, how buyers get their books: the distri
 ## Requirements
 
 - Migration (owned by `shops`):
-  - `DeliveryZone` (`id`, `storeId` cascade, `label` ≤ 60, `districts` text[] 1–30 entries of ≤ 40 characters, or `restOfCity` true; `city` (enum `City`); `carrier` (`SELLER` | `PARTNER`, mapping to `SELLER_DELIVERY` / `SELLER_PARTNER_DELIVERY`); `carrierName` ≤ 60 (« Serge », « Yango Delivery », « agence de voyage »); `delay` enum (`SAME_DAY`, `NEXT_DAY`, `WITHIN_48H`, `THREE_TO_FOUR_DAYS`); `feeXaf` 0–50 000 integer; `position`), at most 12 zones per shop;
+  - `DeliveryZone` (`id`, `storeId` cascade, no stored label — a zone's title is its districts or « Reste de <ville> » (plan.md Decisions), `districts` text[] 1–30 entries of ≤ 40 characters, or `restOfCity` true; `city` (enum `City`); `carrier` (`SELLER` | `PARTNER`, mapping to `SELLER_DELIVERY` / `SELLER_PARTNER_DELIVERY`); `carrierName` ≤ 60 (« Serge », « Yango Delivery », « agence de voyage »); `delay` enum (`SAME_DAY`, `NEXT_DAY`, `WITHIN_48H`, `THREE_TO_FOUR_DAYS`); `feeXaf` 0–50 000 integer; `position`), at most 12 zones per shop;
   - `PickupHours` (`storeId`, `weekday` 1–7, `opensAt`, `closesAt` as minutes in Africa/Douala, or closed), one row per open day;
   - `Store.pickupNote` ≤ 120 (« en face de la pharmacie, à l'étage »), `Store.ordersPausedFrom?`, `Store.ordersPausedUntil?`, `Store.ordersPausedNote?` ≤ 120.
 - Seller API (`@Roles` seller, `ownApprovedShop` read `FOR SHARE` in each write's transaction):
   - `GET /v1/seller/delivery` → zones, pickup address (`Store.address`, 03-02), note, weekly hours, pause;
   - `PUT /v1/seller/delivery/zones` (the whole ordered list, validated, replaced in one transaction), `PUT /v1/seller/delivery/pickup`, `PUT /v1/seller/delivery/pause` (from ≤ until, until ≤ 60 days ahead; `null` lifts it).
 - `shops/public` exports `deliveryOptions(storeId, now)` for `orders` and the book page: the modes a reader can pick (each zone with its carrier, delay label, fee and districts; pickup with address, note and the next open half-days), and `paused`.
-- Public API: the book page's offer (`BookOffer`) gains `handover`: the shop's cheapest delivery fee (or none), whether pickup is offered, and `paused`.
+- Public API: the book page's offer (`BookOffer`) gains `handover`: the shop's cheapest delivery fee (or none), whether pickup is offered, the zones (without the deliverer's name), the pickup address and note, and `pausedUntil` (the last day of the pause covering today, or null).
 - `/seller/settings` (boards Vendeur-reglages, Vendeur-reglages-mobile), replacing the placeholder: header « Page 237 · Brice Mballa, propriétaire », title « Réglages ». The tabs this story serves:
   - « Livraison »: « Où vous livrez », « Le client voit le tarif de son quartier avant de payer. Les frais vous sont reversés en entier. », one row per zone (districts, « votre livreur · Serge » or « coursier partenaire · Yango Delivery », delay, fee), each opening an `Overlay` to edit or delete, « + Ajouter une zone »;
   - « Retrait & horaires »: « Retrait en boutique », the address and note with « modifier », the week LUN–DIM with hours or « Fermé », « Fermeture exceptionnelle » with its dates and note, « Modifier ».
@@ -35,7 +35,7 @@ The owner of an approved shop says, once, how buyers get their books: the distri
 - [x] Given hours Mon–Fri 9 h–19 h, Sat 9 h–15 h, Sun closed, when `deliveryOptions` is read on a Friday at 17 h 30, then pickup offers « Aujourd'hui · 17 h 30 – 19 h », « Samedi · 9 h – 12 h », « Samedi · 12 h – 15 h ».
 - [x] Given a pause from 24 to 26 December, when a reader opens a book page on the 25th, then the shop's offer reads « Commandes en pause jusqu'au 26 déc. » with no « Ajouter au panier ». When `PUT /v1/cart/items` is called for it, then 409 `SHOP_PAUSED`.
 - [x] Given a shop with one zone at 1 000 F, when a reader opens one of its copies at 390 px, then « Recevoir » reads « Livraison dès 1 000 F · Retrait gratuit » and opens the drawer with both modes. Given a shop with no zone, then it reads « Retrait à la boutique ».
-- [ ] Given `/seller/settings` at 390 px and 1440 px, when rendered, then the « Livraison » and « Retrait & horaires » tabs match boards Vendeur-reglages and Vendeur-reglages-mobile without the other tabs. *(Tests green; `cdt` at 390/1440 px not run — refused by the session's permission classifier, twice; tasks.md `## Human to-do`.)*
+- [ ] Given `/seller/settings` at 390 px and 1440 px, when rendered, then the « Livraison » and « Retrait & horaires » tabs match boards Vendeur-reglages and Vendeur-reglages-mobile without the other tabs. *(Tests green; the `cdt` check at 390/1440 px is run by the orchestrator, who ticks this criterion.)*
 
 ## Edge Cases
 

@@ -66,7 +66,7 @@ export class CartService {
    * Sets the line of `listingId` to `quantity` copies, adding it if needed. Unknown copy (or a
    * draft): `LISTING_NOT_FOUND`; not public (withdrawn, shop not approved) or fewer available than
    * asked: `COPY_UNAVAILABLE`; a shop whose orders are paused today: `SHOP_PAUSED` (story 07-03,
-   * a line already in the cart included); another shop than the cart's lines: `CART_OTHER_SHOP` (the drawer
+   * a line already in the cart included, unless it is lowered: that reserves nothing more); another shop than the cart's lines: `CART_OTHER_SHOP` (the drawer
    * is story 07-02). Under the account's then the cart's lock, so a put never crosses an order
    * being created from this cart.
    */
@@ -74,12 +74,18 @@ export class CartService {
     const fact = await this.factOf(listingId);
     // Not public first: a shop not approved is never named, so neither is its pause.
     if (!fact.public) throw copyUnavailable();
-    if ((await this.catalog.pausedUntil(fact.storeId)) !== null) throw shopPaused();
-    if (fact.available < quantity) throw copyUnavailable();
+    const paused = (await this.catalog.pausedUntil(fact.storeId)) !== null;
+    // During a pause, only lowering a line already in the cart (checked under the cart's lock).
+    if (!paused && fact.available < quantity) throw copyUnavailable();
     try {
       await this.prisma.$transaction(async (tx) => {
         if (!(await lockActiveAccount(tx, userId))) throw accountGone();
         await lockCart(tx, userId);
+        if (paused) {
+          // Lowering reserves nothing more (review 07-03 P3); the same quantity, a raise or a new line is refused.
+          const line = await tx.cartItem.findFirst({ where: { cart: { userId }, listingId }, select: { quantity: true } });
+          if (!line || quantity >= line.quantity) throw shopPaused();
+        }
         const cart = await tx.cart.findUnique({ where: { userId }, select: { id: true, storeId: true, _count: { select: { items: true } } } });
         if (cart && cart._count.items > 0 && cart.storeId !== fact.storeId) {
           // The same copy again is never « another shop »; any other line of another shop is.

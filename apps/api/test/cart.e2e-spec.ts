@@ -134,10 +134,14 @@ describe('/v1/cart (story 07-01): a reader\'s one-shop cart, their own only', ()
     await pause(1, 3);
     await http().put(`/v1/cart/items/${copy}`).set('Cookie', reader.cookie).send({ quantity: 2 }).expect(200);
 
-    // A line already in the cart cannot be changed while the shop is paused.
+    // A line already in the cart cannot be raised while the shop is paused.
     await pause(0, 0);
     expect((await http().put(`/v1/cart/items/${copy}`).set('Cookie', reader.cookie).send({ quantity: 3 }).expect(409)).body.error.code).toBe('SHOP_PAUSED');
     expect((await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200)).body.items[0].quantity).toBe(2);
+    // Lowering it stays possible (review 07-03 P3): it reserves nothing more. The same quantity is still refused.
+    await http().put(`/v1/cart/items/${copy}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(200);
+    expect((await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200)).body.items[0].quantity).toBe(1);
+    expect((await http().put(`/v1/cart/items/${copy}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(409)).body.error.code).toBe('SHOP_PAUSED');
   });
 
   it('an unknown copy is 404; a quantity out of 1–99 or missing is 400', async () => {

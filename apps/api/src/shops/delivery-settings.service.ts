@@ -8,6 +8,14 @@ import { dateOf, inDouala, pauseProblem, twiceNamed } from './delivery-rules.js'
 import type { DeliveryZoneDto, OrdersPauseDto, PickupDayDto, SellerDeliveryDto } from './delivery-settings.dto.js';
 import { ownApprovedShop } from './own-shop.js';
 
+/** 403 `SHOP_NOT_APPROVED` on the delivery settings: their own words, not « mettre des livres en vente » (review 07-03 P3). */
+const deliveryNotApproved = () =>
+  new ApiError(HttpStatus.FORBIDDEN, 'SHOP_NOT_APPROVED', 'Votre boutique doit être validée par Binah Shelf pour régler sa livraison et son retrait.');
+/** The shop for a read: `FOR SHARE`. */
+const forRead = { refusal: deliveryNotApproved } as const;
+/** The shop for a write: `FOR NO KEY UPDATE`, so two saves of one shop run one after the other (review 07-03 P2). */
+const forWrite = { lock: 'update', refusal: deliveryNotApproved } as const;
+
 const invalid = (message: string, field: string) => new ApiError(HttpStatus.BAD_REQUEST, 'VALIDATION_FAILED', message, [{ field, rules: ['deliveryRule'] }]);
 const districtTwice = (name: string) =>
   new ApiError(HttpStatus.BAD_REQUEST, 'DISTRICT_TWICE', `« ${name} » est déjà dans une autre zone : un quartier ne peut avoir qu’un tarif.`, [
@@ -41,22 +49,24 @@ function checkHours(hours: PickupDayDto[]): void {
 
 /**
  * Where a shop delivers and when it is collected (story 07-03): always the shop owned by the
- * session's user and approved, never an id from the request. Each write reads the shop `FOR SHARE`
- * (`ownApprovedShop`) in its own transaction, so a decision that takes the approval away waits for
- * it. Zones are replaced as a whole ordered list.
+ * session's user and approved, never an id from the request. Each write locks the shop
+ * `FOR NO KEY UPDATE` (`ownApprovedShop`) in its own transaction: a decision that takes the
+ * approval away waits for it, and two saves of the same shop (double click, two tabs) run one
+ * after the other, never a deadlock nor two lists of zones mixed (review 07-03 P2). Zones are
+ * replaced as a whole ordered list.
  */
 @Injectable()
 export class DeliverySettingsService {
   constructor(private readonly prisma: PrismaService) {}
 
   async mine(user: SessionUser, now = new Date()): Promise<SellerDeliveryDto> {
-    return this.prisma.$transaction(async (tx) => this.read(tx, (await ownApprovedShop(tx, user.id)).id, now));
+    return this.prisma.$transaction(async (tx) => this.read(tx, (await ownApprovedShop(tx, user.id, forRead)).id, now));
   }
 
   async putZones(user: SessionUser, zones: DeliveryZoneDto[], now = new Date()): Promise<SellerDeliveryDto> {
     checkZones(zones);
     return this.prisma.$transaction(async (tx) => {
-      const shop = await ownApprovedShop(tx, user.id);
+      const shop = await ownApprovedShop(tx, user.id, forWrite);
       await tx.deliveryZone.deleteMany({ where: { storeId: shop.id } });
       await tx.deliveryZone.createMany({
         data: zones.map((zone, position) => ({
@@ -78,7 +88,7 @@ export class DeliverySettingsService {
   async putPickup(user: SessionUser, note: string | null, hours: PickupDayDto[], now = new Date()): Promise<SellerDeliveryDto> {
     checkHours(hours);
     return this.prisma.$transaction(async (tx) => {
-      const shop = await ownApprovedShop(tx, user.id);
+      const shop = await ownApprovedShop(tx, user.id, forWrite);
       await tx.store.update({ where: { id: shop.id }, data: { pickupNote: note } });
       await tx.pickupHours.deleteMany({ where: { storeId: shop.id } });
       await tx.pickupHours.createMany({ data: hours.map((h) => ({ storeId: shop.id, weekday: h.weekday, opensAt: h.opensAt, closesAt: h.closesAt })) });
@@ -92,7 +102,7 @@ export class DeliverySettingsService {
       if (problem) throw invalid(problem, 'pause.until');
     }
     return this.prisma.$transaction(async (tx) => {
-      const shop = await ownApprovedShop(tx, user.id);
+      const shop = await ownApprovedShop(tx, user.id, forWrite);
       await tx.store.update({
         where: { id: shop.id },
         data: {

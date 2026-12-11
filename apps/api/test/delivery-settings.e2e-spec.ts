@@ -6,6 +6,7 @@ import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import type { UserRole } from '../src/identity/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { deliveryOptions } from '../src/shops/public/index.js';
 import { createWork } from './fixtures/works.js';
 import { cookieHeader } from './identity/account-email-helpers.js';
 
@@ -181,7 +182,11 @@ describe('delivery and pickup settings (story 07-03)', () => {
       [a.who, a.shop],
     ] as const) {
       const was = await stored(shop.id);
-      expect((await settings(who.cookie).expect(403)).body.error.code).toBe('SHOP_NOT_APPROVED');
+      const refusal = (await settings(who.cookie).expect(403)).body.error;
+      expect(refusal.code).toBe('SHOP_NOT_APPROVED');
+      // The message speaks of delivery settings, not of selling books (review 07-03 P3).
+      expect(refusal.message).toMatch(/livraison/);
+      expect(refusal.message).not.toMatch(/mettre des livres en vente/);
       for (const [what, body] of writes) expect((await put(who.cookie, what, body).expect(403)).body.error.code).toBe('SHOP_NOT_APPROVED');
       expect(await stored(shop.id)).toEqual(was);
     }
@@ -258,5 +263,66 @@ describe('delivery and pickup settings (story 07-03)', () => {
     expect((await offerOf(slug)).handover.pausedUntil).toBeNull();
     await put(who.cookie, 'pause', { pause: { from: doualaDate(-1), until: doualaDate(1), note: null } }).expect(200);
     expect((await offerOf(slug)).handover.pausedUntil).toBe(doualaDate(1));
+  });
+
+  it('two saves at once by the same owner: every one 200, never a 500, the shop left whole (review 07-03 P2)', async () => {
+    const { who, shop } = await seller('twice');
+    const pause = { from: doualaDate(1), until: doualaDate(2), note: null };
+    for (let round = 0; round < 3; round++) {
+      // Two of each write at once (double click, two tabs), then all three kinds together.
+      for (const pair of [
+        [put(who.cookie, 'zones', { zones: [NEAR, REST] }), put(who.cookie, 'zones', { zones: [REST] })],
+        [put(who.cookie, 'pickup', { note: 'a', hours: WEEK }), put(who.cookie, 'pickup', { note: 'b', hours: WEEK.slice(0, 2) })],
+        [put(who.cookie, 'pause', { pause }), put(who.cookie, 'pause', { pause: null })],
+        [put(who.cookie, 'zones', { zones: [NEAR] }), put(who.cookie, 'pickup', { note: 'c', hours: WEEK }), put(who.cookie, 'pause', { pause })],
+      ])
+        expect((await Promise.all(pair)).map((res) => res.status)).toEqual(pair.map(() => 200));
+    }
+    // The last save is whole: never the rows of two saves mixed.
+    expect((await stored(shop.id)).zones).toEqual([{ districts: NEAR.districts, feeXaf: 1000 }]);
+    expect(await prisma.pickupHours.count({ where: { storeId: shop.id } })).toBe(WEEK.length);
+  });
+
+  it('deliveryOptions: an approved shop’s modes, pickup slots and pause at a fixed now; null for a shop not approved', async () => {
+    const { who, shop } = await seller('options');
+    await put(who.cookie, 'zones', { zones: [NEAR, REST] }).expect(200);
+    await put(who.cookie, 'pickup', { note: 'à l’étage', hours: WEEK }).expect(200);
+    const friday = new Date('2026-12-11T16:30:00Z'); // 17 h 30 in Douala
+
+    const options = await deliveryOptions(prisma, shop.id, friday);
+    expect(options).toEqual({
+      zones: [
+        { position: 0, districts: NEAR.districts, restOfCity: false, city: 'YAOUNDE', carrier: 'SELLER', delay: 'NEXT_DAY', feeXaf: 1000 },
+        { position: 1, districts: [], restOfCity: true, city: 'YAOUNDE', carrier: 'PARTNER', delay: 'WITHIN_48H', feeXaf: 2000 },
+      ],
+      pickup: {
+        address: PROFILE.address,
+        district: 'Bastos',
+        city: 'YAOUNDE',
+        note: 'à l’étage',
+        slots: [
+          { date: '2026-12-11', weekday: 5, today: true, from: 1050, to: 1140 },
+          { date: '2026-12-12', weekday: 6, today: false, from: 540, to: 720 },
+          { date: '2026-12-12', weekday: 6, today: false, from: 720, to: 900 },
+        ],
+      },
+      paused: null,
+    });
+    // Never the deliverer's name.
+    expect(JSON.stringify(options)).not.toMatch(/Serge|Yango/);
+
+    // A pause covering that Friday (its last day included); one to come is none yet.
+    const day = (d: string) => new Date(`${d}T00:00:00Z`);
+    await prisma.store.update({ where: { id: shop.id }, data: { ordersPausedFrom: day('2026-12-10'), ordersPausedUntil: day('2026-12-11'), ordersPausedNote: 'Inventaire' } });
+    expect((await deliveryOptions(prisma, shop.id, friday))?.paused).toEqual({ from: '2026-12-10', until: '2026-12-11', note: 'Inventaire' });
+    await prisma.store.update({ where: { id: shop.id }, data: { ordersPausedFrom: day('2026-12-12'), ordersPausedUntil: day('2026-12-14') } });
+    expect((await deliveryOptions(prisma, shop.id, friday))?.paused).toBeNull();
+
+    // A shop under review, or one whose approval was taken away: no modes at all.
+    const pendingOwner = await account('options-pending', 'SELLER');
+    const pending = await applied(pendingOwner, 'options-pending');
+    expect(await deliveryOptions(prisma, pending.id, friday)).toBeNull();
+    await prisma.store.update({ where: { id: shop.id }, data: { status: 'CHANGES_REQUESTED' } });
+    expect(await deliveryOptions(prisma, shop.id, friday)).toBeNull();
   });
 });
