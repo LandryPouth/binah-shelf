@@ -1,0 +1,255 @@
+{
+  "generatedAt": "2026-12-11T09:31:15.496Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-02-one-shop-cart",
+  "provenance": {
+    "capturedAt": "2026-12-11T09:31:12.426Z",
+    "git": {
+      "commit": "3219202232708b89a09842466d242a3de9ab3372",
+      "shortCommit": "3219202",
+      "branch": "story-07-02-one-shop-cart",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "f076c372357234b040d3fe46c4e17bf691b9b1d6"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-07-cart-and-order/story-07-02-one-shop-cart",
+  "commandSource": "config",
+  "commandsFound": 4,
+  "commandsFingerprint": "2c53e2a5dd98a1d3310fd007b79fe22d46e3a277",
+  "coverageFloor": {
+    "high": "evidence",
+    "medium": "evidence",
+    "low": "not-required"
+  },
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "untrackedDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4",
+  "storyDigest": "a7cdeb758070b44f122cd989185fd69f1c2a1810",
+  "environment": {
+    "node": "v22.15.1",
+    "platform": "linux",
+    "arch": "x64",
+    "lockfile": {
+      "name": "pnpm-lock.yaml",
+      "sha256": "0f0b31e3aae3f503e247a445e03ea65d466b1737e088b3603e352b85b7b025a7"
+    }
+  },
+  "unattended": true,
+  "commandsOk": true,
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "f400d9094c5ba77abbe78626c7bff9a0ab9f7e3d",
+    "source": "default",
+    "scope": "story"
+  },
+  "coverage": {
+    "required": true,
+    "ok": true,
+    "mode": "test-file",
+    "reason": "7 test file(s) strengthened alongside 25 behavior file(s)",
+    "riskSource": "diff",
+    "changedFiles": [
+      "apps/api/openapi.json",
+      "apps/api/src/cart/cart.controller.ts",
+      "apps/api/src/cart/cart.dto.ts",
+      "apps/api/src/cart/cart.service.ts",
+      "apps/api/src/catalog/catalog-copies.service.ts",
+      "apps/api/src/catalog/in-stock-copies.ts",
+      "apps/api/src/catalog/public/index.ts",
+      "apps/api/test/cart-one-shop.e2e-spec.ts",
+      "apps/api/test/cart.e2e-spec.ts",
+      "apps/api/test/orders.e2e-spec.ts",
+      "apps/web/__tests__/book-page.test.tsx",
+      "apps/web/__tests__/cart-one-shop.test.tsx",
+      "apps/web/__tests__/cart.test.tsx",
+      "apps/web/__tests__/confirm-banner.test.tsx",
+      "apps/web/app/(onboarding)/layout.tsx",
+      "apps/web/app/(reader)/books/[slug]/page.tsx",
+      "apps/web/app/(reader)/cart/page.tsx",
+      "apps/web/app/(reader)/layout.tsx",
+      "apps/web/components/auth/role-section.tsx",
+      "apps/web/components/cart/add-to-cart.tsx",
+      "apps/web/components/cart/cart-conflict.tsx",
+      "apps/web/components/cart/cart-line.tsx",
+      "apps/web/components/cart/cart-view.tsx",
+      "apps/web/components/shell/reader-navigation.tsx",
+      "apps/web/components/shell/reader-shell.tsx",
+      "apps/web/lib/cart-count-server.ts",
+      "apps/web/lib/cart-count.ts",
+      "apps/web/lib/cart-sync.ts",
+      "apps/web/lib/cart.ts",
+      "apps/web/lib/client-messages.ts",
+      "apps/web/messages/fr.json",
+      "epics/epic-07-cart-and-order/story-07-02-one-shop-cart/plan.md",
+      "epics/epic-07-cart-and-order/story-07-02-one-shop-cart/spec.md",
+      "epics/epic-07-cart-and-order/story-07-02-one-shop-cart/tasks.md",
+      "packages/openapi-client/src/schema.ts"
+    ],
+    "testFiles": [
+      "apps/api/test/cart-one-shop.e2e-spec.ts",
+      "apps/api/test/cart.e2e-spec.ts",
+      "apps/api/test/orders.e2e-spec.ts",
+      "apps/web/__tests__/book-page.test.tsx",
+      "apps/web/__tests__/cart-one-shop.test.tsx",
+      "apps/web/__tests__/cart.test.tsx",
+      "apps/web/__tests__/confirm-banner.test.tsx"
+    ],
+    "tier": "evidence"
+  },
+  "acceptanceCriteria": {
+    "total": 8,
+    "unchecked": [
+      "Given `/cart` with 2 lines, at 390 px and 1440 px, when rendered, then it matches boards Panier and Panier-mobile (summary column on a computer, glass bar on a phone)."
+    ],
+    "deferred": []
+  },
+  "contraryPolicy": {
+    "strict": false,
+    "failOnContrarySignals": false,
+    "riskTerms": [
+      "auth",
+      "authorization",
+      "permission",
+      "role",
+      "admin",
+      "payment",
+      "stripe",
+      "secret",
+      "token",
+      "password",
+      "upload",
+      "migration",
+      "database",
+      "sensitive",
+      "private data",
+      "external api",
+      "webhook"
+    ],
+    "riskPaths": [
+      "**/auth/**",
+      "**/*auth.*",
+      "**/*authoriz*",
+      "**/*permission*",
+      "**/*session*",
+      "**/*rbac*",
+      "**/*acl.*",
+      "**/policies/**",
+      "**/*policy.*",
+      "**/middleware.*",
+      "**/migrations/**",
+      "**/migrate/**",
+      "**/*.sql",
+      "**/schema.prisma",
+      "**/*.schema.*",
+      "**/payments/**",
+      "**/*payment*",
+      "**/billing/**",
+      "**/*stripe*",
+      "**/*checkout*",
+      "**/*credential*",
+      "**/*secret*",
+      "**/webhooks/**",
+      "**/*webhook*"
+    ],
+    "policyGlobs": [
+      "**/.eslintrc*",
+      "**/eslint.config.*",
+      "**/.prettierrc*",
+      "**/tsconfig*.json",
+      "**/jest.config.*",
+      "**/vitest.config.*",
+      "**/.c8rc*",
+      "**/.nycrc*",
+      "**/.dependency-cruiser.*",
+      "**/.importlinter*",
+      "**/importlinter*",
+      "**/pyproject.toml",
+      "**/setup.cfg",
+      ".coding-flow/harness.json",
+      ".coding-flow/config.json"
+    ]
+  },
+  "contrary": {
+    "enforced": false,
+    "ok": true,
+    "failures": [],
+    "warnings": {
+      "deletedTests": [],
+      "openCriteria": [
+        "Given `/cart` with 2 lines, at 390 px and 1440 px, when rendered, then it matches boards Panier and Panier-mobile (summary column on a computer, glass bar on a phone)."
+      ],
+      "assertionsRemoved": [],
+      "criteriaChanged": [],
+      "specInDiff": false,
+      "policyChanged": [],
+      "scanFindings": []
+    }
+  },
+  "scan": {
+    "base": "f400d9094c5ba77abbe78626c7bff9a0ab9f7e3d",
+    "findings": [],
+    "suppressed": [],
+    "skipped": []
+  },
+  "ok": true,
+  "results": [
+    {
+      "command": "pnpm run typecheck",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 1873,
+      "cache": "partial",
+      "cached": 6,
+      "total": 8,
+      "stdoutTail": "\n> binah-shelf@ typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-02-one-shop-cart\n> turbo typecheck\n\n\n   • turbo 2.11.13\n   • Packages in scope: @binah/api, @binah/openapi-client, @binah/openapi-typegen, @binah/shared, @binah/typescript-config, @binah/ui, @binah/web\n   • Running typecheck in 7 packages\n   • Remote caching disabled, using shared worktree cache\n\n@binah/shared:typecheck: cache hit, replaying logs 52994d44fada8cc1\n@binah/shared:build: cache hit, replaying logs 4d39a20007bc3f5b\n@binah/shared:build: \n@binah/shared:build: > @binah/shared@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-01-add-to-cart-and-order/packages/shared\n@binah/shared:build: > tsc --noEmit\n@binah/shared:build: \n@binah/openapi-client:build: cache hit, replaying logs 8688a0de43a462a7\n@binah/openapi-client:build: \n@binah/openapi-client:build: > @binah/openapi-client@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-02-one-shop-cart/packages/openapi-client\n@binah/openapi-client:build: > tsc --noEmit\n@binah/openapi-client:build: \n@binah/shared:typecheck: \n@binah/shared:typecheck: > @binah/shared@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-01-add-to-cart-and-order/packages/shared\n@binah/shared:typecheck: > tsc --noEmit\n@binah/shared:typecheck: \n@binah/api:typecheck: cache miss, executing 01a91aaf6c5991ec\n@binah/openapi-client:typecheck: cache hit, replaying logs 03977db1be75f42b\n@binah/openapi-client:typecheck: \n@binah/openapi-client:typecheck: > @binah/openapi-client@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-02-one-shop-cart/packages/openapi-client\n@binah/openapi-client:typecheck: > tsc --noEmit\n@binah/openapi-client:typecheck: \n@binah/ui:typecheck: cache hit, replaying logs ba7c7f367f650d82\n@binah/ui:typecheck: \n@binah/ui:typecheck: > @binah/ui@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-01-07-scroll-area-at-the-edge/packages/ui\n@binah/ui:typecheck: > tsc --noEmit\n@binah/ui:typecheck: \n@binah/ui:build: cache hit, replaying logs 75d30b44e55651d3\n@binah/ui:build: \n@binah/ui:build: > @binah/ui@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-01-07-scroll-area-at-the-edge/packages/ui\n@binah/ui:build: > tsc --noEmit\n@binah/ui:build: \n@binah/web:typecheck: cache miss, executing 7b3869e2fc86805f\n@binah/api:typecheck: \n@binah/api:typecheck: > @binah/api@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-02-one-shop-cart/apps/api\n@binah/api:typecheck: > tsc --noEmit\n@binah/api:typecheck: \n@binah/web:typecheck: \n@binah/web:typecheck: > @binah/web@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-02-one-shop-cart/apps/web\n@binah/web:typecheck: > tsc --noEmit\n@binah/web:typecheck: \n\n Tasks:    8 successful, 8 total\nCached:    6 cached, 8 total\n  Time:    1.625s \n\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run test",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 338860,
+      "cache": "partial",
+      "cached": 7,
+      "total": 8,
+      "stdoutTail": "ix sizing variables through\nok 81 - lets radius tokens, token-derived radii and Radix sizing variables through\n  ---\n  duration_ms: 0.221033\n  type: 'test'\n  ...\n# Subtest: closes the remaining token escapes (review 01-03, round 2)\nok 82 - closes the remaining token escapes (review 01-03, round 2)\n  ---\n  duration_ms: 0.33487\n  type: 'test'\n  ...\n# Subtest: keeps token-derived arbitrary values and Radix variables in brackets\nok 83 - keeps token-derived arbitrary values and Radix variables in brackets\n  ---\n  duration_ms: 0.191963\n  type: 'test'\n  ...\n# Subtest: accepts a local DATABASE_URL without DIRECT_URL\nok 84 - accepts a local DATABASE_URL without DIRECT_URL\n  ---\n  duration_ms: 2.309958\n  type: 'test'\n  ...\n# Subtest: refuses a missing DATABASE_URL\nok 85 - refuses a missing DATABASE_URL\n  ---\n  duration_ms: 0.581127\n  type: 'test'\n  ...\n# Subtest: refuses a remote DATABASE_URL\nok 86 - refuses a remote DATABASE_URL\n  ---\n  duration_ms: 0.48789\n  type: 'test'\n  ...\n# Subtest: refuses a remote DIRECT_URL when it is set\nok 87 - refuses a remote DIRECT_URL when it is set\n  ---\n  duration_ms: 0.437701\n  type: 'test'\n  ...\n# Subtest: reads the API env file when the variables are not exported\nok 88 - reads the API env file when the variables are not exported\n  ---\n  duration_ms: 0.689303\n  type: 'test'\n  ...\n# Subtest: the command exits 1 and runs nothing on a remote target\nok 89 - the command exits 1 and runs nothing on a remote target\n  ---\n  duration_ms: 64.012209\n  type: 'test'\n  ...\n# Subtest: accepts the IPv6 loopback, written in brackets in a URL\nok 90 - accepts the IPv6 loopback, written in brackets in a URL\n  ---\n  duration_ms: 0.459025\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports @prisma/client, naming the rule\nok 91 - lint:deps fails when apps/web imports @prisma/client, naming the rule\n  ---\n  duration_ms: 510.159701\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports the API generated Prisma client, naming the rule\nok 92 - lint:deps fails when apps/web imports the API generated Prisma client, naming the rule\n  ---\n  duration_ms: 400.212394\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports a SQL driver (postgres), naming the rule\nok 93 - lint:deps fails when apps/web imports a SQL driver (postgres), naming the rule\n  ---\n  duration_ms: 385.405894\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports a package that opens a connection (pg), naming the rule\nok 94 - lint:deps fails when apps/web imports a package that opens a connection (pg), naming the rule\n  ---\n  duration_ms: 399.535775\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when the seller space imports the admin space, naming the rule\nok 95 - lint:deps fails when the seller space imports the admin space, naming the rule\n  ---\n  duration_ms: 391.194644\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when the admin space imports the seller space, naming the rule\nok 96 - lint:deps fails when the admin space imports the seller space, naming the rule\n  ---\n  duration_ms: 410.763969\n  type: 'test'\n  ...\n# Subtest: lint:deps passes on the real tree\nok 97 - lint:deps passes on the real tree\n  ---\n  duration_ms: 1818.494835\n  type: 'test'\n  ...\n# Subtest: the API test task receives the database URLs from the environment\nok 98 - the API test task receives the database URLs from the environment\n  ---\n  duration_ms: 106.043688\n  type: 'test'\n  ...\n# Subtest: the OpenAPI export receives DATABASE_URL from the environment\nok 99 - the OpenAPI export receives DATABASE_URL from the environment\n  ---\n  duration_ms: 94.110064\n  type: 'test'\n  ...\n# Subtest: the API tests are never served from the turbo cache (database state is not in the hash)\nok 100 - the API tests are never served from the turbo cache (database state is not in the hash)\n  ---\n  duration_ms: 86.235486\n  type: 'test'\n  ...\n1..100\n# tests 100\n# suites 0\n# pass 100\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 5823.233131\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 3075,
+      "cache": "full",
+      "cached": 8,
+      "total": 8,
+      "stdoutTail": "'second88')])).map((r) => r.status);\n@binah/api:lint:  348 |     expect(statuses.sort()).toEqual([204, 400]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^\n@binah/api:lint:  349 |   });\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint: Found 9 warnings and 0 errors.\n@binah/api:lint: Finished in 1.2s on 322 files with 111 rules using 8 threads.\n@binah/web:lint: cache hit, replaying logs c2ec25bcd4813b07\n@binah/web:lint: \n@binah/web:lint: > @binah/web@0.0.1 lint /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-02-one-shop-cart/apps/web\n@binah/web:lint: > oxlint --type-aware .\n@binah/web:lint: \n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-base-to-string): 'init?.body' may use Object's default stringification format ('[object Object]') when stringified.\n@binah/web:lint:      ,-[__tests__/cart.test.tsx:181:75]\n@binah/web:lint:  180 |     await waitFor(() => expect(push).toHaveBeenCalledWith(\"/orders/BNH-0712-0001\"));\n@binah/web:lint:  181 |     const keys = fetchMock.mock.calls.map(([, init]) => JSON.parse(String(init?.body)).idempotencyKey as string);\n@binah/web:lint:      :                                                                           ^^^^^^^^^^\n@binah/web:lint:  182 |     expect(keys).toHaveLength(2);\n@binah/web:lint:      `----\n@binah/web:lint:   help: Consider picking a property (e.g. `user.name`), using a formatter (or `JSON.stringify`), or implementing a custom `toString()`/`toLocaleString()` on the type.\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-base-to-string): 'init?.body' may use Object's default stringification format ('[object Object]') when stringified.\n@binah/web:lint:      ,-[__tests__/cart.test.tsx:203:75]\n@binah/web:lint:  202 |     await waitFor(() => expect(push).toHaveBeenCalledWith(\"/orders/BNH-0712-0001\"));\n@binah/web:lint:  203 |     const keys = fetchMock.mock.calls.map(([, init]) => JSON.parse(String(init?.body)).idempotencyKey as string);\n@binah/web:lint:      :                                                                           ^^^^^^^^^^\n@binah/web:lint:  204 |     expect(keys).toHaveLength(2);\n@binah/web:lint:      `----\n@binah/web:lint:   help: Consider picking a property (e.g. `user.name`), using a formatter (or `JSON.stringify`), or implementing a custom `toString()`/`toLocaleString()` on the type.\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-base-to-string): 'fetchMock.mock.calls[0]![1]?.body' may use Object's default stringification format ('[object Object]') when stringified.\n@binah/web:lint:      ,-[__tests__/cart-one-shop.test.tsx:112:30]\n@binah/web:lint:  111 |     expect(fetchMock).toHaveBeenCalledTimes(1);\n@binah/web:lint:  112 |     expect(JSON.parse(String(fetchMock.mock.calls[0]![1]?.body))).toEqual({ quantity: 2 });\n@binah/web:lint:      :                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  113 | \n@binah/web:lint:      `----\n@binah/web:lint:   help: Consider picking a property (e.g. `user.name`), using a formatter (or `JSON.stringify`), or implementing a custom `toString()`/`toLocaleString()` on the type.\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-misused-spread): Using the spread operator on class instances will lose their class prototype.\n@binah/web:lint:      ,-[__tests__/home.test.tsx:509:50]\n@binah/web:lint:  508 |       const original = window.matchMedia;\n@binah/web:lint:  509 |       window.matchMedia = ((query: string) => ({ ...original(query), matches: query.includes(\"reduce\") })) as typeof window.matchMedia;\n@binah/web:lint:      :                                                  ^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  510 |       try {\n@binah/web:lint:      `----\n@binah/web:lint: \n@binah/web:lint: Found 4 warnings and 0 errors.\n@binah/web:lint: Finished in 1.1s on 243 files with 171 rules using 8 threads.\n\n Tasks:    8 successful, 8 total\nCached:    8 cached, 8 total\n  Time:    32ms >>> FULL TURBO\n\napi:check: no breaking change, openapi.json and client types up to date\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint:deps",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 1795,
+      "cache": "unknown",
+      "stdoutTail": "\n> binah-shelf@ lint:deps /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-02-one-shop-cart\n> depcruise apps packages --config .dependency-cruiser.cjs\n\n\n✔ no dependency violations found (910 modules, 3400 dependencies cruised)\n\n",
+      "stderrTail": ""
+    }
+  ]
+}
