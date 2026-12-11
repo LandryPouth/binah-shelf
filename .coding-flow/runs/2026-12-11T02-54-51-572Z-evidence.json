@@ -1,0 +1,80 @@
+{
+  "generatedAt": "2026-12-11T02:54:47.677Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-01-add-to-cart-and-order",
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "provenance": {
+    "capturedAt": "2026-12-11T02:54:47.678Z",
+    "git": {
+      "commit": "294c5f2784e2536889a8088c15959b649bc0228f",
+      "shortCommit": "294c5f2",
+      "branch": "story-07-01-add-to-cart-and-order",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "22bafafa16d1402a892dec5a058324b539293665"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-07-cart-and-order/story-07-01-add-to-cart-and-order",
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "3d1501358fd3039631849e16ff386fd5d6f0096a",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "payment",
+      "password",
+      "migration",
+      "database",
+      "private data"
+    ],
+    "matchedPaths": [
+      "apps/api/prisma/migrations/20261210225234_cart_and_orders/migration.sql",
+      "apps/api/prisma/rollbacks/20261210225234_cart_and_orders.down.sql",
+      "apps/api/prisma/schema.prisma",
+      "apps/web/__tests__/session-wiring.test.tsx",
+      "apps/web/__tests__/session.test.ts"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/prisma/migrations/20261210225234_cart_and_orders/migration.sql, apps/api/prisma/rollbacks/20261210225234_cart_and_orders.down.sql, apps/api/prisma/schema.prisma, …."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "- Revert the story's commits, then run `apps/api/prisma/rollbacks/20261210225234_cart_and_orders.down.sql` (it refuses while an order still has ACTIVE holds: release or expire them first). No other table changes; `StockHolds.reserve` keeps its behaviour.",
+  "remainingRisks": []
+}
