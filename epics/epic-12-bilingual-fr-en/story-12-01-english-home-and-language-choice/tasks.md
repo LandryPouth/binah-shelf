@@ -45,5 +45,3 @@
 
 - Revert the merge; on the database run `prisma/rollbacks/20261211120000_user_locale.down.sql` (runbook in its header). This is lossy: saved language choices go, and readers fall back to the cookie or the browser language.
 - Unprefixed URLs keep working after a revert. Prefixed `/fr/…` and `/en/…` links shared in the meantime would 404 until they are redirected.
-
-### Rollback Notes

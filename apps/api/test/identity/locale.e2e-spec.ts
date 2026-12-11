@@ -82,6 +82,38 @@ describe('/v1/me locale: the reader’s language (story 12-01)', () => {
     expect((await prisma.user.findUniqueOrThrow({ where: { email: email('signup-en') } })).locale).toBe('en');
   });
 
+  it('sign-up as the web sends it: the page’s locale in the body wins over the browser’s Accept-Language (review 12-01 P1)', async () => {
+    // A French (or German) phone signing up on /en: the browser's header is French, the page English.
+    for (const [label, browser] of [['web-en-fr', 'fr-FR,fr;q=0.9'], ['web-en-de', 'de-DE,en;q=0.9']] as const) {
+      const res = await http()
+        .post('/v1/auth/register')
+        .set('accept-language', browser)
+        .send({ name: 'Aïcha Ngono', email: email(label), password: PASS, locale: 'en' })
+        .expect(201);
+      expect(res.body.locale).toBe('en');
+      expect(accessClaims(res).locale).toBe('en');
+      expect((await prisma.user.findUniqueOrThrow({ where: { email: email(label) } })).locale).toBe('en');
+    }
+    // And the other way round: an English browser on /fr is recorded in French.
+    const fr = await http()
+      .post('/v1/auth/register')
+      .set('accept-language', 'en-GB')
+      .send({ name: 'Aïcha Ngono', email: email('web-fr-en'), password: PASS, locale: 'fr' })
+      .expect(201);
+    expect(fr.body.locale).toBe('fr');
+  });
+
+  it('a sign-up locale that is not fr or en is refused: 400, no account', async () => {
+    for (const locale of ['de', null, 3]) {
+      const res = await http()
+        .post('/v1/auth/register')
+        .send({ name: 'Aïcha Ngono', email: email('bad-locale'), password: PASS, locale })
+        .expect(400);
+      expect(res.body.error.code).toBe('VALIDATION_FAILED');
+    }
+    expect(await prisma.user.findUnique({ where: { email: email('bad-locale') } })).toBeNull();
+  });
+
   it('patch locale: alone or with a name, saved, returned by GET /v1/me and the session user', async () => {
     const res = await register('patch', 'fr');
     const cookie = cookiesOf(res);
@@ -104,6 +136,9 @@ describe('/v1/me locale: the reader’s language (story 12-01)', () => {
     expect(de.body.error.code).toBe('VALIDATION_FAILED');
     const empty = await http().patch('/v1/me').set('cookie', cookie).send({}).expect(400);
     expect(empty.body.error.code).toBe('VALIDATION_FAILED');
+    // null is not a language (review 12-01): refused, the account keeps its own.
+    const none = await http().patch('/v1/me').set('cookie', cookie).send({ locale: null }).expect(400);
+    expect(none.body.error.code).toBe('VALIDATION_FAILED');
     await http().patch('/v1/me').send({ locale: 'en' }).expect(401);
     expect((await prisma.user.findUniqueOrThrow({ where: { email: email('refused') } })).locale).toBe('fr');
   });

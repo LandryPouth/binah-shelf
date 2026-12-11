@@ -10,7 +10,8 @@ export const routing = defineRouting({
   locales: ["fr", "en"],
   defaultLocale: "fr",
   localePrefix: "always",
-  localeCookie: { name: "NEXT_LOCALE", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" },
+  // `Secure` in production (served over https); nothing personal in it.
+  localeCookie: { name: "NEXT_LOCALE", maxAge: 60 * 60 * 24 * 365, sameSite: "lax", secure: process.env.NODE_ENV === "production" },
   // An alternate-links header on every page is SEO (hreflang), out of scope (Plus tard).
   alternateLinks: false,
 });

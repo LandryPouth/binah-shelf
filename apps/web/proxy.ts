@@ -39,7 +39,11 @@ export function proxy(request: NextRequest) {
 }
 
 /**
- * The API rewrite, and every page: not Next's own files (`_next`), not a file with an
- * extension (icons, images), not `/api` routes of this server other than the rewrite.
+ * The API rewrite, and every page: not Next's own files (`_next/`, `_vercel/`), not the folders
+ * `/api/` and `/webhooks/` of this server, not a file of `public/` (a path with a dot outside
+ * `/fr/` and `/en/`). A page whose address holds a dot (`/fr/seller/books/a.b`) still goes through,
+ * so its `x-binah-path` is always the proxy's, never one the browser sent (review 12-01).
  */
-export const config = { matcher: ["/api/v1/:path*", "/((?!api|_next|_vercel|webhooks|.*\\..*).*)"] };
+export const config = {
+  matcher: ["/api/v1/:path*", "/((?!api/|_next/|_vercel/|webhooks/)(?!(?!fr/|en/)[^?]*\\.).*)"],
+};

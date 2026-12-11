@@ -5411,6 +5411,13 @@
           "stores"
         ]
       },
+      "Locale": {
+        "type": "string",
+        "enum": [
+          "fr",
+          "en"
+        ]
+      },
       "RegisterDto": {
         "type": "object",
         "properties": {
@@ -5428,6 +5435,13 @@
             "example": "Aïcha Bello",
             "minLength": 1,
             "maxLength": 80
+          },
+          "locale": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Locale"
+              }
+            ]
           }
         },
         "required": [
@@ -5442,13 +5456,6 @@
           "READER",
           "SELLER",
           "ADMIN"
-        ]
-      },
-      "Locale": {
-        "type": "string",
-        "enum": [
-          "fr",
-          "en"
         ]
       },
       "SessionUserDto": {

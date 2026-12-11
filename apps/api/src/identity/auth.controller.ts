@@ -69,8 +69,9 @@ export class AuthController {
     @Headers('accept-language') acceptLanguage: string | undefined,
     @Res({ passthrough: true }) res: unknown,
   ): Promise<SessionUserDto> {
-    // The web sends the page's locale: the account is recorded in the language it signed up in (story 12-01).
-    const signedIn = await this.auth.register(dto, userAgent, localeOfAcceptLanguage(acceptLanguage));
+    // The web sends the page's locale in the body: the account is recorded in the language it signed
+    // up in (story 12-01, R4), not the browser's. A client that sends none falls back to `Accept-Language`.
+    const signedIn = await this.auth.register(dto, userAgent, dto.locale ?? localeOfAcceptLanguage(acceptLanguage));
     // After the answer, and never failing the sign-up: the banner offers to resend it.
     this.emails.sendConfirmation(signedIn.user);
     return this.answer(res, signedIn);

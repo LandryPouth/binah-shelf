@@ -1,4 +1,4 @@
-import { type Locale, LOCALE_COOKIE } from "./locale";
+import { isLocale, type Locale, LOCALE_COOKIE } from "./locale";
 import { fetchWithSession } from "./session-client";
 
 /**
@@ -8,19 +8,32 @@ import { fetchWithSession } from "./session-client";
 
 /** The account this browser last lined its language up with, after a sign-in. */
 const SYNCED_KEY = "binah:locale-synced";
-/** A language chosen whose `PATCH` has not gone through yet: sent again at the next page load. */
+/**
+ * A language chosen whose `PATCH` has not gone through yet, with the account it was chosen for
+ * (`{ userId, locale }`): sent again at that account's next page load, never for another one.
+ */
 const PENDING_KEY = "binah:locale-pending";
 
-/** One year, as next-intl's own cookie (`i18n/routing.ts`); nothing personal in it. */
+/**
+ * One year, as next-intl's own cookie (`i18n/routing.ts`); nothing personal in it. `Secure`
+ * whenever the page is served over https.
+ */
 export function setLocaleCookie(locale: Locale): void {
-  document.cookie = `${LOCALE_COOKIE}=${locale}; path=/; max-age=${60 * 60 * 24 * 365}; samesite=lax`;
+  const secure = window.location.protocol === "https:" ? "; secure" : "";
+  document.cookie = `${LOCALE_COOKIE}=${locale}; path=/; max-age=${60 * 60 * 24 * 365}; samesite=lax${secure}`;
 }
+
+/**
+ * Without localStorage (private mode, storage refused), the memory lives for this visit only:
+ * later pages of the visit still leave the URL alone, and the retry lasts until a full reload.
+ */
+const visitMemory = new Map<string, string>();
 
 function read(key: string): string | null {
   try {
     return window.localStorage.getItem(key);
   } catch {
-    return null;
+    return visitMemory.get(key) ?? null;
   }
 }
 
@@ -29,22 +42,51 @@ function write(key: string, value: string | null): void {
     if (value === null) window.localStorage.removeItem(key);
     else window.localStorage.setItem(key, value);
   } catch {
-    // Private mode without storage: the language still applies, only the retry is lost.
+    if (value === null) visitMemory.delete(key);
+    else visitMemory.set(key, value);
+  }
+}
+
+function readPending(): { userId: string | null; locale: Locale } | null {
+  try {
+    const value: unknown = JSON.parse(read(PENDING_KEY) ?? "null");
+    if (typeof value !== "object" || value === null) return null;
+    const { userId, locale } = value as { userId?: unknown; locale?: unknown };
+    return isLocale(locale) ? { userId: typeof userId === "string" ? userId : null, locale } : null;
+  } catch {
+    return null;
   }
 }
 
 export const localeMemory = {
   syncedUser: () => read(SYNCED_KEY),
   markSynced: (userId: string) => write(SYNCED_KEY, userId),
-  /** At sign-out: the next sign-in on this browser lines the language up with its account again. */
-  forget: () => write(SYNCED_KEY, null),
-  pending: () => read(PENDING_KEY),
-  setPending: (locale: Locale | null) => write(PENDING_KEY, locale),
+  /**
+   * At sign-out and account deletion: the next sign-in on this browser lines the language up with
+   * its account again, and a choice still pending is dropped with the account that made it.
+   */
+  forget: () => {
+    write(SYNCED_KEY, null);
+    write(PENDING_KEY, null);
+  },
+  /** The choice still pending for this account, if any: never another account's. */
+  pending: (userId: string): Locale | null => {
+    const pending = readPending();
+    return pending && pending.userId === userId ? pending.locale : null;
+  },
+  /** Records a choice for the account this browser is lined up with (`null` drops it). */
+  setPending: (locale: Locale | null) =>
+    write(PENDING_KEY, locale === null ? null : JSON.stringify({ userId: read(SYNCED_KEY), locale })),
+  /** Drops the pending choice once it is saved, unless a newer one was made meanwhile. */
+  settle: (locale: Locale) => {
+    if (readPending()?.locale === locale) write(PENDING_KEY, null);
+  },
 };
 
 /**
  * Saves the account's language (`PATCH /v1/me`). `true` once saved; a failure is logged and
- * left pending, so the next page load sends it again. A newer choice made meanwhile stays pending.
+ * left pending for this account, so its next page load sends it again. A newer choice made
+ * meanwhile stays pending.
  */
 export async function saveLocale(locale: Locale, send: typeof fetch = fetch): Promise<boolean> {
   localeMemory.setPending(locale);
@@ -60,7 +102,7 @@ export async function saveLocale(locale: Locale, send: typeof fetch = fetch): Pr
       send,
     );
     if (!res.ok) throw new Error(`PATCH /v1/me answered ${res.status}`);
-    if (localeMemory.pending() === locale) localeMemory.setPending(null);
+    localeMemory.settle(locale);
     return true;
   } catch (error) {
     console.warn("The language could not be saved on the account; it will be sent again.", error);

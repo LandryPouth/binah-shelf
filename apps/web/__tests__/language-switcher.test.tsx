@@ -6,7 +6,7 @@ import english from "../messages/en.json";
 import french from "../messages/fr.json";
 import { LanguageSwitcher } from "@/components/shell/language-switcher";
 import { LocaleSync } from "@/components/shell/locale-sync";
-import { planLocaleSync } from "@/lib/locale-client";
+import { localeMemory, planLocaleSync, saveLocale } from "@/lib/locale-client";
 
 const replace = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace, refresh: vi.fn(), push: vi.fn() }) }));
@@ -24,6 +24,7 @@ function clearCookie() {
 }
 
 beforeEach(() => {
+  vi.restoreAllMocks();
   replace.mockReset();
   window.localStorage.clear();
   clearCookie();
@@ -50,6 +51,8 @@ describe("language switcher (story 12-01)", () => {
 
   it("choosing English replaces the route and patches me, without waiting", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(() => new Promise(() => {}));
+    // Every signed-in page lines this browser up with its account first (LocaleSync).
+    localeMemory.markSynced("u1");
     renderIn("fr", <LanguageSwitcher signedIn />);
     await userEvent.click(screen.getByRole("radio", { name: "English" }));
     expect(replace).toHaveBeenCalledWith("/en/search?q=amal");
@@ -58,8 +61,8 @@ describe("language switcher (story 12-01)", () => {
       "/api/v1/me",
       expect.objectContaining({ method: "PATCH", body: JSON.stringify({ locale: "en" }) }),
     );
-    // The PATCH is still in flight: the page did not wait for it.
-    expect(window.localStorage.getItem("binah:locale-pending")).toBe("en");
+    // The PATCH is still in flight: the page did not wait for it; the choice is kept for u1.
+    expect(localeMemory.pending("u1")).toBe("en");
   });
 
   it("signed out: the page and the cookie change, nothing is sent", async () => {
@@ -73,10 +76,11 @@ describe("language switcher (story 12-01)", () => {
   it("a failed PATCH is logged and sent again at the next page load", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 500 }));
+    localeMemory.markSynced("u1");
     renderIn("fr", <LanguageSwitcher signedIn />);
     await userEvent.click(screen.getByRole("radio", { name: "English" }));
     await vi.waitFor(() => expect(warn).toHaveBeenCalled());
-    expect(window.localStorage.getItem("binah:locale-pending")).toBe("en");
+    expect(localeMemory.pending("u1")).toBe("en");
 
     // Next page load, now in English, the account still French: sent again, then forgotten.
     fetchSpy.mockResolvedValue(new Response("{}", { status: 200 }));
@@ -127,5 +131,46 @@ describe("the account's language on sign-in (story 12-01)", () => {
     expect(planLocaleSync({ ...base, accountLocale: "en", syncedUserId: "u" })).toEqual({ markSynced: false });
     expect(planLocaleSync({ ...base, accountLocale: null, syncedUserId: "u" })).toEqual({ save: "fr", cookie: undefined, markSynced: false });
     expect(planLocaleSync({ ...base, accountLocale: "fr", syncedUserId: "u", pendingLocale: "en" })).toEqual({ save: "en", markSynced: false });
+    // Just signed up on /en: the account carries the page's language, so the page stays (review 12-01 P1).
+    expect(planLocaleSync({ ...base, pageLocale: "en", accountLocale: "en", syncedUserId: null })).toEqual({ cookie: "en", goTo: undefined, markSynced: true });
+  });
+
+  it("a choice left pending by one account never reaches the next one on this browser (review 12-01 P2)", async () => {
+    // A is lined up, switches to Français, the PATCH fails: the choice stays pending for A.
+    localeMemory.markSynced("A");
+    const failing = vi.fn<typeof fetch>().mockRejectedValue(new Error("offline"));
+    await saveLocale("fr", failing);
+    expect(localeMemory.pending("A")).toBe("fr");
+    // B signs in on the same browser (A signed out): nothing of A's is sent for B.
+    expect(localeMemory.pending("B")).toBeNull();
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 200 }));
+    window.history.replaceState(null, "", "/en");
+    await act(async () => {
+      renderIn("en", <LocaleSync userId="B" accountLocale="en" pageLocale="en" />);
+    });
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
+    // And a sign-out forgets A's pending choice altogether.
+    localeMemory.forget();
+    expect(localeMemory.pending("A")).toBeNull();
+  });
+
+  it("without localStorage, a later page of the same visit leaves the URL alone (review 12-01)", async () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("denied");
+    });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("denied");
+    });
+    window.history.replaceState(null, "", "/fr/search");
+    await act(async () => {
+      renderIn("fr", <LocaleSync userId="u9" accountLocale="en" pageLocale="fr" />);
+    });
+    expect(replace).toHaveBeenCalledTimes(1);
+    replace.mockReset();
+    await act(async () => {
+      renderIn("fr", <LocaleSync userId="u9" accountLocale="en" pageLocale="fr" />);
+    });
+    expect(replace).not.toHaveBeenCalled();
   });
 });

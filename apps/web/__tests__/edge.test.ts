@@ -51,4 +51,19 @@ describe("naming the visitor to the API", () => {
     const forwarded = proxy(request).headers.get("x-middleware-request-x-binah-path");
     expect(forwarded).toBe("/fr/cart?coupon=1");
   });
+
+  it("a page whose address holds a dot still goes through the proxy: its forged address is replaced (review 12-01)", () => {
+    for (const url of ["/fr/seller/books/a.b", "/en/books/vol.2", "/fr/admin/x.y"])
+      expect(unstable_doesMiddlewareMatch({ config, nextConfig, url })).toBe(true);
+    // Files of `public/` stay outside, in any folder.
+    for (const url of ["/brand/binah-shelf-icon-48.png", "/providers/google.svg", "/seed/listings/a.jpg"])
+      expect(unstable_doesMiddlewareMatch({ config, nextConfig, url })).toBe(false);
+    const request = new NextRequest("http://localhost/fr/seller/books/a.b", { headers: { "x-binah-path": "//evil.example" } });
+    expect(proxy(request).headers.get("x-middleware-request-x-binah-path")).toBe("/fr/seller/books/a.b");
+  });
+
+  it("only the folders /api/ and /webhooks/ are skipped, not every path that starts with those words", () => {
+    for (const url of ["/apiary", "/webhooksx"]) expect(unstable_doesMiddlewareMatch({ config, nextConfig, url })).toBe(true);
+    for (const url of ["/api/health", "/webhooks/whatsapp"]) expect(unstable_doesMiddlewareMatch({ config, nextConfig, url })).toBe(false);
+  });
 });

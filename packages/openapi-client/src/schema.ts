@@ -1418,17 +1418,18 @@ export interface components {
             /** @description Up to 6 shops with copies in stock, in a turn that changes each Africa/Douala calendar day (not always the biggest) */
             stores: components["schemas"]["HomeStoreDto"][];
         };
+        /** @enum {string} */
+        Locale: "fr" | "en";
         RegisterDto: {
             /** @example aicha@example.com */
             email: string;
             password: string;
             /** @example Aïcha Bello */
             name: string;
+            locale?: components["schemas"]["Locale"];
         };
         /** @enum {string} */
         UserRole: "READER" | "SELLER" | "ADMIN";
-        /** @enum {string} */
-        Locale: "fr" | "en";
         SessionUserDto: {
             /** Format: uuid */
             id: string;

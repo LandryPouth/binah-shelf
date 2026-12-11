@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { isLocale, type Locale, withLocale } from "@/lib/locale";
+import { type Locale, withLocale } from "@/lib/locale";
 import { localeMemory, planLocaleSync, saveLocale, setLocaleCookie } from "@/lib/locale-client";
 
 /**
@@ -13,9 +13,9 @@ import { localeMemory, planLocaleSync, saveLocale, setLocaleCookie } from "@/lib
 export function LocaleSync({ userId, accountLocale, pageLocale }: { userId: string; accountLocale: Locale | null; pageLocale: Locale }) {
   const router = useRouter();
   useEffect(() => {
-    const pending = localeMemory.pending();
-    const pendingLocale = isLocale(pending) ? pending : null;
-    if (pendingLocale && pendingLocale === accountLocale) localeMemory.setPending(null);
+    // Only this account's own pending choice: another account's is never sent for this one.
+    const pendingLocale = localeMemory.pending(userId);
+    if (pendingLocale && pendingLocale === accountLocale) localeMemory.settle(pendingLocale);
     const plan = planLocaleSync({ userId, accountLocale, pageLocale, syncedUserId: localeMemory.syncedUser(), pendingLocale });
     if (plan.cookie) setLocaleCookie(plan.cookie);
     if (plan.markSynced) localeMemory.markSynced(userId);

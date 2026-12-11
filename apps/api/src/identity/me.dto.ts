@@ -36,7 +36,8 @@ export class UpdateProfileDto {
   name?: string;
 
   @ApiPropertyOptional({ enum: LOCALES, enumName: 'Locale' })
-  @IsOptional()
+  // Absent is fine; `null` is not a language (review 12-01): only `fr` or `en`.
+  @ValidateIf((dto: UpdateProfileDto) => dto.locale !== undefined)
   @IsIn(LOCALES)
   locale?: UserLocale;
 }

@@ -6,8 +6,9 @@ export type UserLocale = (typeof LOCALES)[number];
 export const LOCALE_CLAIM = 'locale';
 
 /**
- * The language a sign-up is recorded in: the web sends the page's locale as `Accept-Language`.
- * The first tag decides (`en-GB` → `en`); anything else, or nothing, is French.
+ * The language of a sign-up that names none (an API client other than the web, which sends the
+ * page's `locale` in the body): the first tag of `Accept-Language` decides (`en-GB` → `en`);
+ * anything else, or nothing, is French.
  */
 export function localeOfAcceptLanguage(header: string | undefined): UserLocale {
   const first = header?.split(',')[0]?.split(';')[0]?.trim().toLowerCase() ?? '';

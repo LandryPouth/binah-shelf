@@ -3,10 +3,11 @@
 import { Button } from "@binah/ui/components/button";
 import { cn } from "@binah/ui/lib/utils";
 import { Link } from "@/i18n/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { type FormEvent, useId, useState } from "react";
 import { routes } from "@/lib/navigation";
 import { type AuthErrorKey, type AuthField, type AuthMode, submitAuth } from "@/lib/auth-client";
+import { isLocale } from "@/lib/locale";
 import { PROVIDER_LABELS, type SocialNotice, type SocialProvider } from "@/lib/social";
 import { PasswordField, TextField } from "./fields";
 import { SocialButtons } from "./social-buttons";
@@ -35,6 +36,7 @@ export function AuthForm({
   notice?: SocialNotice | null;
 }) {
   const t = useTranslations("auth");
+  const locale = useLocale();
   const id = useId();
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<AuthErrorKey>();
@@ -53,7 +55,7 @@ export function AuthForm({
       }),
     );
     setPending(true);
-    const outcome = await submitAuth(kind, values);
+    const outcome = await submitAuth(kind, values, fetch, isLocale(locale) ? locale : undefined);
     if (outcome.ok) {
       onSuccess();
       return;
