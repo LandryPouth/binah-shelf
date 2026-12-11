@@ -1,0 +1,74 @@
+{
+  "generatedAt": "2026-12-11T19:22:08.285Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-04-cron-lock",
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "provenance": {
+    "capturedAt": "2026-12-11T19:22:08.285Z",
+    "git": {
+      "commit": "de14c4e2b1620893f6d960751d4d9e390eef0abd",
+      "shortCommit": "de14c4e",
+      "branch": "story-14-04-cron-lock",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "7e090bc5d8c60b66457928820afd2886b46f1ef0"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-14-mvp-foundation/story-14-04-cron-lock",
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "3fdab7e7b15eea2ef6a911c178777f56da3b1f10",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "migration",
+      "database",
+      "webhook"
+    ],
+    "matchedPaths": [
+      "apps/api/src/identity/session-cleanup.service.ts"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/src/identity/session-cleanup.service.ts."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "",
+  "remainingRisks": []
+}
