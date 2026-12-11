@@ -90,3 +90,10 @@ export type StockHistoryPage = components['schemas']['StockHistoryPageDto'];
 export type StockState = components['schemas']['StockState'];
 export type StockSummary = components['schemas']['StockSummaryDto'];
 export type StockThresholdResult = components['schemas']['StockThresholdResultDto'];
+/** Story 07-03: how the seller's shop hands its books over (`/v1/seller/delivery`), and the book page's line. */
+export type SellerDelivery = components['schemas']['SellerDeliveryDto'];
+export type DeliveryZone = components['schemas']['DeliveryZoneDto'];
+export type PickupDay = components['schemas']['PickupDayDto'];
+export type OrdersPause = components['schemas']['OrdersPauseDto'];
+export type OfferHandover = components['schemas']['OfferHandoverDto'];
+export type HandoverZone = components['schemas']['HandoverZoneDto'];

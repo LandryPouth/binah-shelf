@@ -155,6 +155,8 @@ describe('GET /v1/books/:slug', () => {
         quantity: 1,
         photos: [],
         description: 'Coin corné.\nToutes les pages.',
+        // A shop with no delivery zone (story 07-03): pickup only, orders open.
+        handover: { deliveryFromXaf: null, pickup: true, zones: [], pickupAddress: null, pickupNote: null, pausedUntil: null },
       });
       expect(res.body.offers[3]).toMatchObject({ condition: 'NEW', quantity: 2, description: 'Sous film.' });
       expect(res.body).toMatchObject({ shopsCount: 3, minPriceXaf: 3800 });

@@ -61,6 +61,17 @@ model Store {
   /// Its copies held for a checkout (story 05-02).
   stockReservations StockReservation[]
 
+  /// How the shop hands its books over (story 07-03), written by `shops` only: its delivery zones,
+  /// its weekly pickup hours (pickup is always at `address`), a note for pickup (≤ 120, CHECK
+  /// Store_pickupNote_length) and a pause of orders (dates in Africa/Douala, both ends included;
+  /// CHECK Store_ordersPaused_range, note ≤ 120).
+  deliveryZones     DeliveryZone[]
+  pickupHours       PickupHours[]
+  pickupNote        String?
+  ordersPausedFrom  DateTime?          @db.Date
+  ordersPausedUntil DateTime?          @db.Date
+  ordersPausedNote  String?
+
   /// One approved shop per number (story 03-02): the last word at approval, and the PHONE_IN_USE lookup.
   @@unique([phone], map: "Store_phone_approved_key", where: raw("\"status\" = 'APPROVED'"))
   @@index([status, submittedAt])
@@ -652,4 +663,52 @@ model BookOfferSummary {
 
   @@id([bookId, storeId, condition])
   @@index([storeId])
+}
+
+/// Who delivers a zone (story 07-03): the shop's own deliverer, or a named partner.
+enum DeliveryCarrier {
+  SELLER
+  PARTNER
+}
+
+/// The delay a zone promises (story 07-03, board Vendeur-reglages).
+enum DeliveryDelay {
+  SAME_DAY
+  NEXT_DAY
+  WITHIN_48H
+  THREE_TO_FOUR_DAYS
+}
+
+/// One delivery zone of a shop (story 07-03), written by `shops` only, saved as a whole ordered
+/// list. Either 1–30 districts (the seller's words), or the rest of `city` (CHECK
+/// DeliveryZone_districts_or_rest); fee 0–50 000 F (CHECK DeliveryZone_fee_range). At most 12
+/// per shop and a district in one zone only: checked by the service in the write's transaction.
+model DeliveryZone {
+  id          String          @id @default(uuid()) @db.Uuid
+  storeId     String          @db.Uuid
+  store       Store           @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  position    Int
+  districts   String[]        @default([])
+  restOfCity  Boolean         @default(false)
+  city        City
+  carrier     DeliveryCarrier
+  carrierName String
+  delay       DeliveryDelay
+  feeXaf      Int
+  createdAt   DateTime        @default(now())
+
+  @@unique([storeId, position])
+}
+
+/// A day the shop is open for pickup (story 07-03): minutes from midnight in Africa/Douala,
+/// opening before closing, never past midnight (CHECK PickupHours_range). No row: closed.
+model PickupHours {
+  storeId  String @db.Uuid
+  store    Store  @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  /// 1 = Monday … 7 = Sunday.
+  weekday  Int
+  opensAt  Int
+  closesAt Int
+
+  @@id([storeId, weekday])
 }
