@@ -42,3 +42,11 @@ pnpm run test
 - Tests: `scripts/check-native-elements.test.mjs` (+2: primitives, stylesheets), `overlay.test.tsx` (+3: centre, side, drawer: body root and panel carry no horizontal padding, the content sits in `[data-slot=scroll-area-viewport]`, the gutter on viewport, head and footer), `auth-modal.test.tsx` (+2: the sign-in form in the viewport at 1440 and 390 px).
 - Checked in Chrome on 11/12/2026, signed out (isolated context), `/?modal=login`: at 1440×600 the dialog (460→980 px) scrolls, its thumb at 974→980 px, flush on the edge; at 390×600 (mobile) the drawer (0→390) scrolls, its thumb at 384→390. No element with a native scrollbar on the page in either case. Gutters unchanged (40 px / 24 px).
 - Not in scope: the document's own scrollbar (the page itself), which the owner's screenshot did not concern.
+
+## Review findings
+
+### Round 1 — PASS (tests / spec) — 0 P1
+
+- [ ] P2 `scripts/check-native-elements.mjs:47` (`CSS_SCROLL`) and `:359` (inline style) — the guard misses `@apply overflow-y-auto`, two-value `overflow: hidden auto` (CSS and inline), uppercase `AUTO`, a declaration split over two lines, `overflow-block`/`overflow-inline` — fix: pass every `@apply` line through `SCROLL_CLASS`, case-insensitive CSS regex accepting two values and the logical properties, same for the inline two-word value; a test per case in `check-native-elements.test.mjs`.
+- [ ] P3 `packages/ui/src/components/select.tsx:71` — a long Select still scrolling (wheel and up/down buttons, `popper` mode) is unproven — fix: a test that the content clips and the Radix viewport/scroll buttons are rendered for a long list, plus a `cdt` check at 600 px height noted in Result.
+- [ ] P3 `overlay.test.tsx` / `auth-modal.test.tsx` — the horizontal-padding regex `^-?(px|pl|pr|mx|ml|mr)-` ignores `p-*` and variants (`sm:px-6`) — fix: widen to `(^|:)-?(p|px|pl|pr|mx|ml|mr)-` and keep the expectation consistent (tailwind-merge output).
