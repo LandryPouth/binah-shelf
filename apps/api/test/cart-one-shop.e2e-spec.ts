@@ -221,4 +221,19 @@ describe('/v1/cart (story 07-02): quantities, removal, replace, states, suggesti
     // Never both copies of the two shops together.
     expect(cart.items.map((item) => item.copy.listingId)).not.toEqual(expect.arrayContaining([threeLeft, other]));
   });
+
+  it('two tabs: a quantity in one, a removal in the other — the last write wins (review 3)', async () => {
+    const reader = await world.reader('two-tabs');
+    await http().put(`/v1/cart/items/${threeLeft}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(200);
+    // Tab A raises to 2, then tab B removes: the line is gone.
+    await http().put(`/v1/cart/items/${threeLeft}`).set('Cookie', reader.cookie).send({ quantity: 2 }).expect(200);
+    await http().delete(`/v1/cart/items/${threeLeft}`).set('Cookie', reader.cookie).expect(204);
+    expect((await readCart(reader.cookie)).items).toEqual([]);
+    // Tab B removes, then tab A (still showing the line) sends 3: the line is back at 3.
+    await http().delete(`/v1/cart/items/${threeLeft}`).set('Cookie', reader.cookie).expect(204);
+    await http().put(`/v1/cart/items/${threeLeft}`).set('Cookie', reader.cookie).send({ quantity: 3 }).expect(200);
+    const cart = await readCart(reader.cookie);
+    expect(cart.items.map((item) => [item.copy.listingId, item.quantity])).toEqual([[threeLeft, 3]]);
+    expect(cart.count).toBe(3);
+  });
 });

@@ -25,10 +25,11 @@ const stepButton = "size-11 rounded-full text-lg font-medium text-ink hover:bg-m
  * line, the stepper « − n + » (+ stops at what the shop has available; − on a line asking more
  * than available brings it straight to what is available, as the API never saves more), « Retirer »
  * and the price.
- * A line sold out or withdrawn is dimmed with « Plus en stock » and keeps only « Retirer ». The
- * quantity goes to the API one request at a time (`useLineQuantity`); every figure shown after
- * an answer is the API's. « Retirer » waits while a quantity is on its way, so a late PUT never
- * puts back a line just removed (review 2).
+ * A line sold out is dimmed with « Plus en stock », a withdrawn one with « Plus disponible »; both
+ * keep only « Retirer ». The quantity goes to the API one request at a time (`useLineQuantity`);
+ * every figure shown after an answer is the API's. « Retirer » waits while a quantity is on its
+ * way, and − / + wait while a removal is, so a late PUT never puts back a line just removed
+ * (reviews 2 and 3).
  */
 export function CartLine({
   item,
@@ -107,7 +108,7 @@ export function CartLine({
                 type="button"
                 variant="ghost"
                 aria-label={t("less", { title })}
-                disabled={quantity <= 1}
+                disabled={removing || quantity <= 1}
                 onClick={() => setQuantity(Math.min(quantity - 1, item.available))}
                 className={stepButton}
               >
@@ -123,7 +124,7 @@ export function CartLine({
                 type="button"
                 variant="ghost"
                 aria-label={t("more", { title })}
-                disabled={quantity >= Math.min(item.available, LINE_MAX)}
+                disabled={removing || quantity >= Math.min(item.available, LINE_MAX)}
                 onClick={() => setQuantity(quantity + 1)}
                 className={stepButton}
               >

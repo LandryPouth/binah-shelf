@@ -163,6 +163,42 @@ describe("/cart (story 07-02): no order while a change is on its way (review 2)"
     await act(async () => removal.settle(new Response(null, { status: 204 })));
     await waitFor(() => expectAllEnabled(orderButtons()));
   });
+
+  it("a removal on its way: the line's − and + wait too, so no late PUT brings it back (review 3)", async () => {
+    const removal = deferred();
+    fetchMock.mockReturnValueOnce(removal.promise).mockResolvedValueOnce(json(200, cartOf([line(1, "Les Impatientes", 1, 3, "OK")])));
+    const items = [line(1, "Les Impatientes", 1, 3, "OK"), line(2, "Petit Pays", 2, 3, "OK", 5500)];
+    renderSegment("cart", <CartView cart={cartOf(items)} shop={SHOP} />);
+    const more = screen.getByRole("button", { name: "Un exemplaire de plus de « Petit Pays »" });
+    const less = screen.getByRole("button", { name: "Un exemplaire de moins de « Petit Pays »" });
+    expect(more).toBeEnabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Retirer « Petit Pays » du panier" }));
+    expect(more).toBeDisabled();
+    expect(less).toBeDisabled();
+    fireEvent.click(more);
+    // Only the DELETE went out: no PUT for « Petit Pays ».
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0]![1]).toMatchObject({ method: "DELETE" });
+
+    await act(async () => removal.settle(new Response(null, { status: 204 })));
+    await waitFor(() => expectAllEnabled(orderButtons()));
+  });
+
+  it("a suggestion on its way: both order buttons wait for its answer (review 3)", async () => {
+    const put = deferred();
+    fetchMock.mockReturnValueOnce(put.promise);
+    const suggestion = line(5, "Munyal", 1, 1, "OK", 6000).copy;
+    renderSegment("cart", <CartView cart={cartOf([line(1, "Les Impatientes", 1, 3, "OK")], { suggestions: [suggestion] })} shop={SHOP} />);
+    for (const button of orderButtons()) expect(button).toBeEnabled();
+
+    fireEvent.click(screen.getByRole("button", { name: /^Ajouter « Munyal » au panier/ }));
+    for (const button of orderButtons()) expect(button).toBeDisabled();
+
+    await act(async () => put.settle(json(200, cartOf([line(1, "Les Impatientes", 1, 3, "OK"), line(5, "Munyal", 1, 1, "OK", 6000)]))));
+    await waitFor(() => expectAllEnabled(orderButtons()));
+    expect(screen.getByRole("complementary")).toHaveTextContent("2 livres");
+  });
 });
 
 function expectAllEnabled(buttons: HTMLElement[]) {
@@ -190,6 +226,19 @@ describe("/cart (story 07-02): lines that cannot be ordered", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Passer la commande" })).toBeEnabled());
     expect(urlOf(fetchMock.mock.calls[0]![0])).toBe(`/api/v1/cart/items/${id(2)}`);
     expect(fetchMock.mock.calls[0]![1]).toMatchObject({ method: "DELETE" });
+  });
+
+  it("a withdrawn line (shop no longer approved, copy taken back): dimmed, « Plus disponible », only « Retirer » (review 3)", () => {
+    const items = [line(1, "Les Impatientes", 1, 3, "OK"), line(2, "Petit Pays", 1, 0, "WITHDRAWN", 5500)];
+    renderSegment("cart", <CartView cart={cartOf(items)} shop={SHOP} />);
+    const rows = within(screen.getByRole("list", { name: "Les livres de votre panier" })).getAllByRole("listitem");
+    expect(rows[1]).toHaveAttribute("data-state", "WITHDRAWN");
+    expect(rows[1]).toHaveTextContent("Plus disponible");
+    expect(rows[1]!.querySelector(".opacity-50")).not.toBeNull();
+    expect(within(rows[1]!).queryByRole("button", { name: /Un exemplaire de (plus|moins)/ })).toBeNull();
+    expect(within(rows[1]!).getByRole("button", { name: "Retirer « Petit Pays » du panier" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Passer la commande" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Commander" })).toBeDisabled();
   });
 
   it("a line asking more than available says « Plus que 1 en stock » and blocks the order until lowered", () => {
