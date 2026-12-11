@@ -12,18 +12,35 @@ export type OwnShop = OwnApprovedShop & { approved: boolean };
 export const shopNotApproved = () =>
   new ApiError(HttpStatus.FORBIDDEN, 'SHOP_NOT_APPROVED', 'Votre boutique doit être validée par Binah Shelf pour mettre des livres en vente.');
 
+/** How `ownApprovedShop` holds the row, and the 403 it answers with. */
+export type OwnApprovedShopOptions = {
+  /**
+   * `share` (default): writes of the shop's own rows (copies, photos, stock) may run side by side.
+   * `update` (`FOR NO KEY UPDATE`): the writes of one shop's own settings (story 07-03) run one
+   * after the other, so two saves at once never deadlock nor mix their rows (review 07-03 P2).
+   */
+  lock?: 'share' | 'update';
+  /** The 403 to answer when the shop is missing or not approved; the default speaks of selling books. */
+  refusal?: () => ApiError;
+};
+
 /**
  * The approved shop the account `ownerId` owns (one shop per account), or 403
  * `SHOP_NOT_APPROVED` (story 04-02: approved shops only, decided by the human on 02/12/2026).
- * Inside a transaction, the row is read `FOR SHARE`: a decision that takes the approval away
- * waits for the write it gates, and the write never lands after it.
+ * Inside a transaction, the row is locked (`FOR SHARE`, or `FOR NO KEY UPDATE` with
+ * `lock: 'update'`): a decision that takes the approval away waits for the write it gates, and
+ * the write never lands after it.
  */
-export async function ownApprovedShop(db: Pick<Prisma.TransactionClient, '$queryRaw'>, ownerId: string): Promise<OwnApprovedShop> {
+export async function ownApprovedShop(
+  db: Pick<Prisma.TransactionClient, '$queryRaw'>,
+  ownerId: string,
+  { lock = 'share', refusal = shopNotApproved }: OwnApprovedShopOptions = {},
+): Promise<OwnApprovedShop> {
   const [shop] = await db.$queryRaw<Array<OwnApprovedShop & { status: string }>>(Prisma.sql`
     SELECT s."id", s."slug", s."name", s."status"::text AS "status"
     FROM "Store" s WHERE s."ownerId" = ${ownerId}::uuid
-    FOR SHARE`);
-  if (!shop || shop.status !== 'APPROVED') throw shopNotApproved();
+    ${lock === 'update' ? Prisma.sql`FOR NO KEY UPDATE` : Prisma.sql`FOR SHARE`}`);
+  if (!shop || shop.status !== 'APPROVED') throw refusal();
   return { id: shop.id, slug: shop.slug, name: shop.name };
 }
 

@@ -1,5 +1,5 @@
 import { Prisma } from '../generated/prisma/client.js';
-import { approvedShop, inApprovedShop } from '../shops/public/index.js';
+import { approvedShop, inApprovedShop, offerHandovers, type OfferHandover, ordersPausedUntil } from '../shops/public/index.js';
 
 /*
  * The one place the catalog (the search, the public home and the book page) reads copies and
@@ -309,6 +309,13 @@ export function priceRangeOfOthers(editionId: string, condition: string, storeId
       AND ${IN_STOCK} AND ${inApprovedShop(Prisma.sql`l."storeId"`)}`;
 }
 
+/**
+ * How each shop of the book page hands its copies over (story 07-03): « Livraison dès 1 000 F ·
+ * Retrait gratuit », its drawer, and a pause of orders. Read from `shops`, through this seam;
+ * so is the pause the reader's cart refuses a copy on (`SHOP_PAUSED`).
+ */
+export { offerHandovers, type OfferHandover, ordersPausedUntil };
+
 /** What `copyFacts` answers for each copy: what a cart and an order read of it (story 07-01). */
 export type CopyFacts = {
   listingId: string;
@@ -329,6 +336,8 @@ export type CopyFacts = {
   storeSlug: string;
   storeName: string;
   storeDistrict: string;
+  /** The shop's city (« Bastos, Yaoundé » on `/cart`, story 07-02), as text. */
+  storeCity: string;
 };
 
 /**
@@ -343,10 +352,27 @@ export function copyFacts(copies: CteName): Prisma.Sql {
            (${PUBLISHED} AND ${approvedShop()}) AS "public",
            l."condition"::text AS "condition", l."photoUrl", b."title", b."author",
            e."publisher", e."format"::text AS "format", e."publishedYear", e."isbn",
-           s."slug" AS "storeSlug", s."name" AS "storeName", s."district" AS "storeDistrict"
+           s."slug" AS "storeSlug", s."name" AS "storeName", s."district" AS "storeDistrict",
+           s."city"::text AS "storeCity"
     FROM ${copies} c
     JOIN "Listing" l ON l."id" = c."listingId" AND l."status" <> 'DRAFT'::"ListingStatus"
     JOIN "Store" s ON s."id" = l."storeId"
     JOIN "Book" b ON b."id" = l."bookId"
     JOIN "BookEdition" e ON e."id" = l."editionId"`;
+}
+
+/**
+ * The ids of at most `limit` copies in stock (`IN_STOCK`) of the shop `storeId`, if it is
+ * approved, other than `exclude`: the cart's « Aussi chez » (story 07-02), cheapest first, then
+ * the newest, then by id (two never tie). Read by the shop's id (`Listing_storeId_idx`). Every
+ * value is a bound parameter.
+ */
+export function shopInStockIds(storeId: string, exclude: readonly string[], limit: number): Prisma.Sql {
+  return Prisma.sql`
+    SELECT l."id" AS "listingId"
+    FROM "Listing" l
+    WHERE l."storeId" = ${storeId}::uuid AND ${IN_STOCK} AND ${inApprovedShop(Prisma.sql`l."storeId"`)}
+      AND NOT (l."id" = ANY(${[...exclude]}::uuid[]))
+    ORDER BY l."priceXaf", l."createdAt" DESC, l."id"
+    LIMIT ${limit}`;
 }

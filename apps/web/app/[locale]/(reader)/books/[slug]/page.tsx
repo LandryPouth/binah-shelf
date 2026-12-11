@@ -1,5 +1,5 @@
 import type { BookPage as BookPageData } from "@binah/openapi-client";
-import { formatXaf } from "@binah/shared";
+import { formatXaf, SHOP_RULES } from "@binah/shared";
 import { BookCover } from "@binah/ui/components/book-cover";
 import { buttonVariants } from "@binah/ui/components/button";
 import { GlassBar } from "@binah/ui/components/glass-bar";
@@ -22,6 +22,7 @@ import { NO_SEARCH_FILTERS, searchAddressHref, searchHref } from "@/lib/search";
 import { getSessionUser } from "@/lib/session";
 import { storeHref } from "@/lib/stores";
 import { readKeptIds } from "@/lib/shelf";
+import { readCartListingIds } from "@/lib/cart";
 import { BookSheets } from "./book-sheets";
 import { BookDetailsList, hasDetails, useDetailsTeaser, useLanguageName } from "./copy-details";
 import { OfferRow } from "./offer-row";
@@ -48,11 +49,13 @@ export default async function BookPage({ params, searchParams }: Props) {
   // The hearts' first state comes from the server (story 06-06): no flash on the first paint.
   const user = book.offers.length ? await getSessionUser() : null;
   const kept = user ? await readKeptIds(await visitorApi()) : new Set<string>();
-  return <BookView book={book} marked={markedOffer(query.listing, book.offers)} hearts={{ userId: user?.id ?? null, kept }} />;
+  // The copies already in the cart: « Ajouter au panier » then keeps their quantity (story 07-02).
+  const inCart = user ? await readCartListingIds(await visitorApi()) : new Set<string>();
+  return <BookView book={book} marked={markedOffer(query.listing, book.offers)} hearts={{ userId: user?.id ?? null, kept, inCart }} />;
 }
 
 /** What the offers' hearts start from: the reader signed in (`null` signed out), and the copies they keep. */
-type Hearts = { userId: string | null; kept: Set<string> };
+type Hearts = { userId: string | null; kept: Set<string>; inCart: Set<string> };
 
 function BookView({ book, marked, hearts }: { book: BookPageData; marked: string | null; hearts: Hearts }) {
   const t = useTranslations("book");
@@ -142,7 +145,7 @@ function BookView({ book, marked, hearts }: { book: BookPageData; marked: string
           <Offers book={book} marked={marked} hearts={hearts} />
         </div>
       </div>
-      {cheapest ? <OffersBar book={book} /> : null}
+      {cheapest ? <OffersBar book={book} hearts={hearts} /> : null}
       <SameRayon book={book} rayonHref={rayonHref} />
     </article>
   );
@@ -167,6 +170,7 @@ function OffersCount({ book, className }: { book: BookPageData; className?: stri
 function Offers({ book, marked, hearts }: { book: BookPageData; marked: string | null; hearts: Hearts }) {
   const t = useTranslations("book");
   const tFilters = useTranslations("search.filters");
+  const cityNames = Object.fromEntries(SHOP_RULES.cities.map((city) => [city, tFilters(`cities.${city}`)]));
   // « Dernier exemplaire » keeps its per-shop meaning: the shop's one copy of this book on the page.
   const perShop = new Map<string, number>();
   for (const offer of book.offers) perShop.set(offer.store.slug, (perShop.get(offer.store.slug) ?? 0) + 1);
@@ -189,6 +193,7 @@ function Offers({ book, marked, hearts }: { book: BookPageData; marked: string |
                 author={book.author}
                 shopHref={storeHref(offer.store.slug)}
                 where={t("where", { district: offer.store.district, city: tFilters(`cities.${offer.store.city}`) })}
+                cityNames={cityNames}
                 edition={offer.edition ? <EditionLabel edition={offer.edition} /> : null}
                 heart={
                   <ClientMessages segment="keepHeart">
@@ -205,6 +210,9 @@ function Offers({ book, marked, hearts }: { book: BookPageData; marked: string |
                     <AddToCart
                       listingId={offer.listingId}
                       userId={hearts.userId}
+                      kept={hearts.kept.has(offer.listingId)}
+                      inCart={hearts.inCart.has(offer.listingId)}
+                      copy={{ title: book.title, seller: { name: offer.store.name, city: tFilters(`cities.${offer.store.city}`) } }}
                       label={t("offers.addToCart", { shop: offer.store.name, condition: t(`conditions.${offer.condition}`), price: formatXaf(offer.priceXaf) })}
                     />
                   </ClientMessages>
@@ -231,12 +239,16 @@ function Offers({ book, marked, hearts }: { book: BookPageData; marked: string |
 
 /**
  * The phone's bar (`GlassBar`, board Livre-mobile): « 4 boutiques · dès 3 800 F » and a link down
- * to « Où l'acheter », where each offer has its « Ajouter au panier » (story 07-01; the bar's own is story 07-02). Floating above
+ * to « Où l'acheter », where each offer has its « Ajouter au panier » (story 07-01). With one
+ * offer, the bar's own « Ajouter au panier » replaces « Voir l'offre » (story 07-02). Floating above
  * the tab bar, leaving with it when the footer comes; the computer has none, its offers in view.
  */
-function OffersBar({ book }: { book: BookPageData }) {
+function OffersBar({ book, hearts }: { book: BookPageData; hearts: Hearts }) {
   const t = useTranslations("book.offers");
+  const tBook = useTranslations("book");
+  const tFilters = useTranslations("search.filters");
   const price = formatXaf(book.minPriceXaf!);
+  const only = book.offers.length === 1 ? book.offers[0]! : null;
   return (
     <GlassBar
       className={cn(
@@ -249,9 +261,23 @@ function OffersBar({ book }: { book: BookPageData }) {
         <span className="text-xs text-muted">{t("shops", { count: book.shopsCount })}</span>
         <span className="font-mono text-lg text-ink">{book.offers.length > 1 ? t("from", { price }) : price}</span>
       </span>
-      <a href={`#${OFFERS_ID}`} className={buttonVariants({ variant: "ink", className: "h-11 px-5 text-[14.5px] no-underline" })}>
-        {book.offers.length > 1 ? t("seeOffers") : t("seeOffer")}
-      </a>
+      {only ? (
+        <ClientMessages segment="addToCart">
+          <AddToCart
+            listingId={only.listingId}
+            userId={hearts.userId}
+            kept={hearts.kept.has(only.listingId)}
+            inCart={hearts.inCart.has(only.listingId)}
+            copy={{ title: book.title, seller: { name: only.store.name, city: tFilters(`cities.${only.store.city}`) } }}
+            label={tBook("offers.addToCart", { shop: only.store.name, condition: tBook(`conditions.${only.condition}`), price: formatXaf(only.priceXaf) })}
+            className="h-11 px-5 text-[14.5px]"
+          />
+        </ClientMessages>
+      ) : (
+        <a href={`#${OFFERS_ID}`} className={buttonVariants({ variant: "ink", className: "h-11 px-5 text-[14.5px] no-underline" })}>
+          {t("seeOffers")}
+        </a>
+      )}
     </GlassBar>
   );
 }

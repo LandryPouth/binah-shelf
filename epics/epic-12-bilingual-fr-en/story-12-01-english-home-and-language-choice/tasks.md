@@ -24,7 +24,7 @@
 
 ## Human to-do
 
-- [ ] (before: next-story) Branches 07-02 and 07-03 (open while 12-01 started): merge develop after 12-01 lands, put their new pages under `app/[locale]/`, prefix new test hrefs with `/fr`, and list their new message namespaces in `PENDING_EN_NAMESPACES` until they have English text
+- [x] (before: next-story) Branches 07-02 and 07-03 (open while 12-01 started): merge develop after 12-01 lands, put their new pages under `app/[locale]/`, prefix new test hrefs with `/fr`, and list their new message namespaces in `PENDING_EN_NAMESPACES` until they have English text — done by the run (merge of develop b383c5c, 2026-12-11): pages already under `app/[locale]/` by git's rename detection, `receive.tsx` placed there, `next/link` → localized `Link` in `cart-line.tsx` and `seller/settings/page.tsx`, `book.receive` translated, `sellerSettings` added to `PENDING_EN_NAMESPACES`, stale `pages.sellerSettings` removed from `en.json`, `cart-one-shop.test.tsx` imports the prefixed layout
 - [ ] (before: deploy) `prisma migrate deploy` adds `User.locale` (nullable, no backfill)
 
 ## Result

@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
 import type { BookCondition } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { copiesWithStock, type CopyFacts, copyFacts, type CopyWithStock, cte } from './in-stock-copies.js';
+import { copiesWithStock, type CopyFacts, copyFacts, type CopyWithStock, cte, ordersPausedUntil, shopInStockIds } from './in-stock-copies.js';
 import type { ListingCopyDto } from './catalog-copies.dto.js';
 import { allowedPhotoUrl } from './search.service.js';
 
@@ -74,6 +74,24 @@ export class CatalogCopiesService {
       const { publisher, format, publishedYear, condition, photoUrl, ...rest } = row;
       return [{ ...rest, condition: condition as BookCondition, photoUrl: allowedPhotoUrl(photoUrl), editionLabel: editionLabel({ publisher, format, publishedYear }) }];
     });
+  }
+
+  /**
+   * « Aussi chez Page 237 » (story 07-02): at most `limit` copies in stock of the approved shop
+   * `storeId`, none of `exclude` (the cart's lines), cheapest first then the newest, as a list
+   * shows them. A shop not approved has none. Two statements: the ids, then `copies`.
+   */
+  async shopSuggestions(storeId: string, exclude: readonly string[], limit: number): Promise<ListingCopyDto[]> {
+    const rows = await this.prisma.$queryRaw<{ listingId: string }[]>(shopInStockIds(storeId, exclude.map((id) => id.toLowerCase()), limit));
+    return this.copies(rows.map((row) => row.listingId));
+  }
+
+  /**
+   * The last day of the pause of orders covering `now` at the shop `storeId`, or null (story
+   * 07-03): read from `shops` through this seam, for the reader's cart.
+   */
+  pausedUntil(storeId: string, now: Date = new Date()): Promise<string | null> {
+    return ordersPausedUntil(this.prisma, storeId, now);
   }
 
   /**

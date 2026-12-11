@@ -12,6 +12,7 @@ import { useTranslations } from "next-intl";
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { ConditionTag } from "./copy-details";
 import { CopyPhotoList, CopyStand } from "./copy-photos";
+import { Receive } from "./receive";
 
 const ACTION = "h-12 px-5.5 text-[15px] no-underline";
 
@@ -34,6 +35,8 @@ export type OfferRowProps = {
   marked: boolean;
   /** Quantity 1 and no other offer of this shop on the page: « Dernier exemplaire ». */
   lastCopy: boolean;
+  /** City names, for a delivery zone « Reste de Yaoundé » (story 07-03). */
+  cityNames: Record<string, string>;
 };
 
 /** Whether `element`'s clamped text runs past its lines, measured again when its width changes. */
@@ -60,7 +63,7 @@ function useOverflows(element: RefObject<HTMLElement | null>, active: boolean): 
  * edition — a drawer on a phone, a window on a computer, where the row already shows the same
  * content and « Ce que veut dire » opens the condition's explanation alone.
  */
-export function OfferRow({ offer, title, author, where, shopHref, edition, heart, addToCart, marked, lastCopy }: OfferRowProps) {
+export function OfferRow({ offer, title, author, where, shopHref, edition, heart, addToCart, marked, lastCopy, cityNames }: OfferRowProps) {
   const t = useTranslations("book");
   const [open, setOpen] = useState<null | { photo: number }>(null);
   const [meaning, setMeaning] = useState(false);
@@ -187,6 +190,7 @@ export function OfferRow({ offer, title, author, where, shopHref, edition, heart
             <span className="ml-1 text-[12.5px] text-muted">{t("offers.photos", { count: offer.photos.length })}</span>
           </div>
         ) : null}
+        <Receive handover={offer.handover} shop={shop} cityNames={cityNames} />
         <Button
           variant="bare"
           type="button"
@@ -207,7 +211,8 @@ export function OfferRow({ offer, title, author, where, shopHref, edition, heart
         <span className={cn("text-xs whitespace-nowrap desktop:text-[13px]", last ? "font-semibold text-accent-strong" : "text-muted")}>
           {last ? t("lastCopy") : t("stock", { count: offer.quantity })}
         </span>
-        <span className="mt-1.5 desktop:mt-1">{addToCart}</span>
+        {/* Orders paused today (story 07-03): « Commandes en pause jusqu’au … » says why, nothing to add. */}
+        {offer.handover.pausedUntil ? null : <span className="mt-1.5 desktop:mt-1">{addToCart}</span>}
       </div>
 
       <Overlay

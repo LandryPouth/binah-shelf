@@ -1,11 +1,33 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { BookCondition, BookFormat, Rayon } from '../generated/prisma/enums.js';
+import { BookCondition, BookFormat, City, DeliveryCarrier, DeliveryDelay, Rayon } from '../generated/prisma/enums.js';
 import { EditionLabelDto } from './edition-label.dto.js';
 import { BookCardDto } from './search.dto.js';
 import { CopyStoreDto } from './store-summary.dto.js';
 
 /** The rail « Du même rayon »: at most this many books. */
 export const SAME_RAYON_MAX = 8;
+
+/** One delivery zone of the copy's shop, as a reader may know it (story 07-03): never the deliverer's name. */
+export class HandoverZoneDto {
+  @ApiProperty({ description: 'Its place in the shop’s list' }) position: number;
+  @ApiProperty({ type: [String], example: ['Bastos', 'Nlongkak'], description: 'Empty when the zone is the rest of its city' }) districts: string[];
+  @ApiProperty() restOfCity: boolean;
+  @ApiProperty({ enum: City, enumName: 'City' }) city: City;
+  @ApiProperty({ enum: DeliveryCarrier, enumName: 'DeliveryCarrier' }) carrier: DeliveryCarrier;
+  @ApiProperty({ enum: DeliveryDelay, enumName: 'DeliveryDelay' }) delay: DeliveryDelay;
+  @ApiProperty({ example: 1000, description: 'Whole CFA francs' }) feeXaf: number;
+}
+
+/** How the copy's shop hands it over (story 07-03): « Livraison dès 1 000 F · Retrait gratuit ». */
+export class OfferHandoverDto {
+  @ApiProperty({ type: Number, nullable: true, example: 1000, description: 'The shop’s cheapest delivery fee; null: no zone, pickup only' }) deliveryFromXaf: number | null;
+  @ApiProperty({ description: 'Pickup in the shop: always offered' }) pickup: boolean;
+  @ApiProperty({ type: [HandoverZoneDto], description: 'The shop’s zones, in its order' }) zones: HandoverZoneDto[];
+  @ApiProperty({ type: String, nullable: true, description: 'Where to collect (the shop’s public address)' }) pickupAddress: string | null;
+  @ApiProperty({ type: String, nullable: true, example: 'en face de la pharmacie, à l’étage' }) pickupNote: string | null;
+  @ApiProperty({ type: String, nullable: true, format: 'date', example: '2026-12-26', description: 'Orders paused today, up to and including this date; null: open' })
+  pausedUntil: string | null;
+}
 
 /** One shop's copy in stock of the book, as a row of « Où l'acheter » (story 04-09). */
 export class OfferDto {
@@ -21,6 +43,7 @@ export class OfferDto {
   photos: string[];
   @ApiProperty({ type: String, nullable: true, description: "The shop's own words on the copy, plain text (line breaks kept); never HTML" })
   description: string | null;
+  @ApiProperty({ type: OfferHandoverDto }) handover: OfferHandoverDto;
   @ApiPropertyOptional({
     type: EditionLabelDto,
     description: "Only when the offers are of more than one edition: this copy's edition, to label it",

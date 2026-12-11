@@ -1,11 +1,12 @@
 import { Module } from '@nestjs/common';
-import { StorefrontModule } from '../shops/public/index.js';
+import { DeliverySettingsModule, StorefrontModule } from '../shops/public/index.js';
+import { SellerDeliveryController } from './delivery.controller.js';
 import { SellerPingController } from './ping.controller.js';
 import { SellerStoreController } from './store.controller.js';
 
-/** The seller space (epics 03–05). Every controller here carries `@Roles(...)`. */
+/** The seller space (epics 03–05, 07). Every controller here carries `@Roles(...)`. */
 @Module({
-  imports: [StorefrontModule],
-  controllers: [SellerPingController, SellerStoreController],
+  imports: [StorefrontModule, DeliverySettingsModule],
+  controllers: [SellerPingController, SellerStoreController, SellerDeliveryController],
 })
 export class SellerModule {}

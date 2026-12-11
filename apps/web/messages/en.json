@@ -90,6 +90,29 @@
       "label": "Photos of the copy",
       "count": "{n}/{total}",
       "show": "See photo {n} of {total}"
+    },
+    "receive": {
+      "label": "Get it",
+      "deliveryAndPickup": "Delivery from {fee} · Free pickup",
+      "pickupOnly": "Pickup at the shop",
+      "paused": "Orders paused until {date}",
+      "title": "Get the book",
+      "description": "How {shop} hands over books. You choose at checkout.",
+      "pickupTitle": "Pickup at the shop",
+      "free": "Free",
+      "zoneTitle": "Delivery to {place}",
+      "restOf": "Rest of {city}",
+      "carriers": {
+        "SELLER": "by the shop's own deliverer",
+        "PARTNER": "partner courier"
+      },
+      "open": "See how to get it from {shop}",
+      "delays": {
+        "SAME_DAY": "Today",
+        "NEXT_DAY": "Tomorrow",
+        "WITHIN_48H": "Within 48 h",
+        "THREE_TO_FOUR_DAYS": "3 to 4 days"
+      }
     }
   },
   "nav": {
@@ -191,11 +214,6 @@
       "label": "Coming soon",
       "title": "Your money",
       "description": "Here: your sales, the commission and your payouts."
-    },
-    "sellerSettings": {
-      "label": "Coming soon",
-      "title": "Your settings",
-      "description": "Here: your handover options, your fees and your payout number."
     }
   },
   "overlay": {

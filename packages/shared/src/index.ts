@@ -35,4 +35,19 @@ export { LISTING_RULES, LISTING_TEXT_FORBIDDEN, PHOTO_RULES, tidyListingText } f
 export { charLength } from './text.ts';
 export { REFERENCE_RULES, isbn13Of } from './references.ts';
 export { STOCK_ALERT_RULES, STOCK_REASONS, STOCK_RULES, STOCK_STATES, stockReasonsFor, type StockReasonKey, type StockState } from './stock.ts';
+export {
+  DELIVERY_CARRIERS,
+  DELIVERY_DELAYS,
+  DELIVERY_RULES,
+  MIDDAY,
+  WEEKDAYS,
+  districtKey,
+  formatHour,
+  formatHours,
+  pickupSlotLabel,
+  tidyDistrict,
+  type DeliveryCarrier,
+  type DeliveryDelay,
+  type PickupSlot,
+} from './delivery.ts';
 export { ORDER_REF_PATTERN, ORDER_STATUS_LABELS, ORDER_STATUSES, type OrderStatusName } from './orders.ts';

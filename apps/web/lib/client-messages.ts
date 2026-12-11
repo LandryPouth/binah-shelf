@@ -29,7 +29,7 @@ export const CLIENT_NAMESPACES = {
   /** The heart of a copy's page (story 06-06): its labels and error toasts only. */
   keepHeart: ["shelf"],
   /** « Ajouter au panier » on a copy's page (story 07-01): its label, toasts and errors only. */
-  addToCart: ["cart"],
+  addToCart: ["cart", "shelf"],
   /** /cart and /orders/<ref> (story 07-01): the lines, the summary, « Passer la commande » and its errors. */
   cart: ["cart", "book", "orders"],
   /**
@@ -63,6 +63,8 @@ export const CLIENT_NAMESPACES = {
    * shops' public words it previews (place, specialities, kinds) and the application's field errors (03-03).
    */
   storefront: ["storefront", "stores", "onboarding.errors"],
+  /** /seller/settings (story 07-03): the zones, the pickup hours and the pause, with the delays' names the book page shows too. */
+  sellerSettings: ["sellerSettings", "book.receive"],
 } as const;
 
 /**
@@ -93,6 +95,7 @@ export const PENDING_EN_NAMESPACES = [
   "stockShelf",
   "cart",
   "orders",
+  "sellerSettings",
 ] as const;
 
 type Messages = { [key: string]: string | Messages };
