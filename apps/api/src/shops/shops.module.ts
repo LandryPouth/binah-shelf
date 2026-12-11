@@ -6,6 +6,8 @@ import { PublicStoresController } from './public-stores.controller.js';
 import { PublicStoresService } from './public-stores.service.js';
 import { ShopApplicationController } from './shop-application.controller.js';
 import { ShopApplicationService } from './shop-application.service.js';
+import { SitemapStoresController } from './sitemap-stores.controller.js';
+import { SitemapStoresService } from './sitemap-stores.service.js';
 
 /**
  * Shops (epic 03): a reader's application and the public shop pages. The admin's review is
@@ -13,8 +15,8 @@ import { ShopApplicationService } from './shop-application.service.js';
  */
 @Module({
   imports: [PhoneVerificationModule, AuditModule, AccountDeletionHooksModule],
-  controllers: [ShopApplicationController, PublicStoresController],
-  providers: [ShopApplicationService, PublicStoresService],
+  controllers: [ShopApplicationController, PublicStoresController, SitemapStoresController],
+  providers: [ShopApplicationService, PublicStoresService, SitemapStoresService],
 })
 export class ShopsModule implements OnModuleInit {
   constructor(

@@ -8,17 +8,23 @@ import { EmptyState } from "@binah/ui/components/states";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import { Link } from "@/i18n/navigation";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { getTranslations } from "next-intl/server";
+import { cache } from "react";
 import { EditionLabel } from "@/components/catalog/edition-label";
 import { AddToCart } from "@/components/cart/add-to-cart";
 import { KeepHeart } from "@/components/catalog/keep-heart";
 import { BookCard } from "@/components/catalog/book-card";
 import { SectionHead } from "@/components/home/section-head";
+import { JsonLd } from "@/components/seo/json-ld";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { visitorApi } from "@/lib/api";
 import { getBookPage, markedOffer, teaser } from "@/lib/books";
-import { NO_SEARCH_FILTERS, searchAddressHref, searchHref } from "@/lib/search";
+import { DEFAULT_LOCALE, isLocale, type Locale } from "@/lib/locale";
+import { bookJsonLd, localeAlternates, localeUrl, plainDescription } from "@/lib/seo";
+import { bookHref, NO_SEARCH_FILTERS, searchAddressHref, searchHref } from "@/lib/search";
 import { getSessionUser } from "@/lib/session";
 import { storeHref } from "@/lib/stores";
 import { readKeptIds } from "@/lib/shelf";
@@ -28,9 +34,37 @@ import { BookDetailsList, hasDetails, useDetailsTeaser, useLanguageName } from "
 import { OfferRow } from "./offer-row";
 
 type Props = {
-  params: Promise<{ slug: string }>;
+  params: Promise<{ slug: string; locale?: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
+
+/** Once per request: the metadata and the page both ask. */
+const bookOf = cache((slug: string) => getBookPage(slug));
+
+const localeOf = (locale: string | undefined): Locale => (isLocale(locale) ? locale : DEFAULT_LOCALE);
+
+/**
+ * What a search engine and a link preview read (story 14-06): the title and author, the
+ * summary or a sentence of the offers the page shows, the page in each language, and the
+ * cheapest offer's photo (the page's own header picture). Nothing of a reader.
+ */
+export async function generateMetadata({ params }: Pick<Props, "params">): Promise<Metadata> {
+  const { slug, locale: segment } = await params;
+  const locale = localeOf(segment);
+  const book = await bookOf(slug);
+  if (!book) return {};
+  const t = await getTranslations({ locale, namespace: "seo" });
+  const description = plainDescription(
+    book.summary?.trim() || t("bookDescription", { title: book.title, author: book.author, count: book.shopsCount, price: book.minPriceXaf === null ? "" : formatXaf(book.minPriceXaf) }),
+  );
+  const image = book.offers[0]?.photos[0];
+  return {
+    title: t("bookTitle", { title: book.title, author: book.author }),
+    description,
+    alternates: localeAlternates(bookHref(book.slug), locale),
+    openGraph: { type: "book", title: book.title, description, url: localeUrl(bookHref(book.slug), locale), ...(image ? { images: [{ url: image, alt: book.title }] } : {}) },
+  };
+}
 
 /** Where « Où l'acheter » starts: the phone's bar and the `?listing=` anchor scroll to it. */
 const OFFERS_ID = "ou-l-acheter";
@@ -42,16 +76,22 @@ const OFFERS_ID = "ou-l-acheter";
  * is otherwise ignored; the address is never rewritten.
  */
 export default async function BookPage({ params, searchParams }: Props) {
-  const { slug } = await params;
+  const { slug, locale } = await params;
   const query = await searchParams;
-  const book = await getBookPage(slug);
+  const book = await bookOf(slug);
   if (!book) notFound();
   // The hearts' first state comes from the server (story 06-06): no flash on the first paint.
   const user = book.offers.length ? await getSessionUser() : null;
   const kept = user ? await readKeptIds(await visitorApi()) : new Set<string>();
   // The copies already in the cart: « Ajouter au panier » then keeps their quantity (story 07-02).
   const inCart = user ? await readCartListingIds(await visitorApi()) : new Set<string>();
-  return <BookView book={book} marked={markedOffer(query.listing, book.offers)} hearts={{ userId: user?.id ?? null, kept, inCart }} />;
+  return (
+    <>
+      {/* Structured data from the offers the page shows (story 14-06, rule P5). */}
+      <JsonLd data={bookJsonLd(book, localeUrl(bookHref(book.slug), localeOf(locale)))} />
+      <BookView book={book} marked={markedOffer(query.listing, book.offers)} hearts={{ userId: user?.id ?? null, kept, inCart }} />
+    </>
+  );
 }
 
 /** What the offers' hearts start from: the reader signed in (`null` signed out), and the copies they keep. */

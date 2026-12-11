@@ -96,6 +96,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sitemap/books": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SitemapBooksController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/register": {
         parameters: {
             query?: never;
@@ -728,6 +744,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["PublicStoresController_findOne"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sitemap/stores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SitemapStoresController_list"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1544,6 +1576,17 @@ export interface components {
             example: components["schemas"]["SearchItemDto"] | null;
             /** @description Up to 6 shops with copies in stock, in a turn that changes each Africa/Douala calendar day (not always the biggest) */
             stores: components["schemas"]["HomeStoreDto"][];
+        };
+        SitemapEntryDto: {
+            /** @example les-impatientes */
+            slug: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        SitemapPageDto: {
+            items: components["schemas"]["SitemapEntryDto"][];
+            /** @description Pass it as `cursor` for the next page; null: no more */
+            nextCursor: string | null;
         };
         /** @enum {string} */
         Locale: "fr" | "en";
@@ -3044,6 +3087,37 @@ export interface operations {
             };
             /** @description `HOME_TOO_SLOW`: the database stopped the home at its time limit */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SitemapBooksController_list: {
+        parameters: {
+            query?: {
+                /** @description The previous page's `nextCursor` */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SitemapPageDto"];
+                };
+            };
+            /** @description `VALIDATION_FAILED`: a cursor that is not a slug, or an unknown field */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5164,6 +5238,37 @@ export interface operations {
             };
             /** @description STORE_NOT_FOUND: unknown, or not approved */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SitemapStoresController_list: {
+        parameters: {
+            query?: {
+                /** @description The previous page's `nextCursor` */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SitemapPageDto"];
+                };
+            };
+            /** @description `VALIDATION_FAILED`: a cursor that is not a slug, or an unknown field */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

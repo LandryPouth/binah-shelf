@@ -2014,5 +2014,9 @@
     "label": "Langue",
     "fr": "Français",
     "en": "English"
+  },
+  "seo": {
+    "bookTitle": "{title}, {author}",
+    "bookDescription": "« {title} » de {author}{count, plural, =0 {, plus en stock pour l'instant} one {, chez une boutique à {price}} other {, chez # boutiques dès {price}}}. Livres neufs et d'occasion au Cameroun sur Binah Shelf."
   }
 }
