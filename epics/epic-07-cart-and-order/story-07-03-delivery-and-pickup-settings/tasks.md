@@ -4,7 +4,7 @@
 
 ## Pre-Implementation
 
-- [~] Story 07-01 landed on `develop`; otherwise stop — early start by orchestration decision (11/12/2026): everything not needing the cart is done; `apps/api/src/cart` and « Ajouter au panier » untouched; criterion 5's cart half (409 `SHOP_PAUSED`, no add button on a paused offer) after 07-01 lands and `develop` is merged (plan.md `## Decisions`). 11/12: 07-01's branch `story-07-01-add-to-cart-and-order` (@17a24df, still in review) merged here (4ca9255) by orchestration decision, to finish criterion 5; to merge again if 07-01 gets review commits
+- [x] Story 07-01 landed on `develop` — early start by orchestration decision (11/12/2026), 07-01's branch merged in (4ca9255) to finish criterion 5, then `develop` merged after 07-01 landed (05d5a1e, 294c5f2 included)
 - [x] Read this story's `spec.md` and `plan.md`, boards Vendeur-reglages, Vendeur-reglages-mobile, Livre, Livre-mobile
 - [x] `ai-flow harness preflight --story` (STRICT)
 
@@ -19,6 +19,10 @@
 
 - [x] Commands of `plan.md` green, via `heavy` — `ai-flow verify` 11/12 02:25, after the 07-01 merge and `SHOP_PAUSED` (typecheck, test, lint, lint:deps ok; Coverage: evidence; 6/7 criteria ticked)
 - [ ] `cdt` at 390 px and 1440 px, as seller then reader, with existing test accounts — not run (2nd attempt 11/12 refused too): the dev DB has no seller test account (only `test.reader@binah.local`, `test.reader.0701@binah.local`); making one needs a role change to SELLER and a shop's owner set in the dev DB, which the session's permission classifier refused, with the dev servers' start. Run by the orchestrator instead (see `## Result`).
+
+## Human to-do
+
+- [ ] (before: deploy) Ne pas déployer develop en production entre la fusion de 07-03 et celle de 07-04 : la commande (`POST /v1/orders`) ne lit pas encore la pause des commandes, 07-04 critère 7 l'ajoute.
 
 ## Result
 

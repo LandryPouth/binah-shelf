@@ -126,6 +126,16 @@ describe('/v1/cart (story 07-01): a reader\'s one-shop cart, their own only', ()
     expect(res.body.error.message).toMatch(/pause/);
     expect((await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200)).body).toEqual({ store: null, items: [], booksXaf: 0 });
 
+    // Check order (review 07-03 round 2): the pause comes before the stock, so more than the stock is SHOP_PAUSED…
+    expect((await http().put(`/v1/cart/items/${copy}`).set('Cookie', reader.cookie).send({ quantity: 5 }).expect(409)).body.error.code).toBe('SHOP_PAUSED');
+    // …and « not public » comes before the pause: a paused shop not approved is never named.
+    for (const status of ['PENDING', 'CHANGES_REQUESTED'] as const) {
+      await prisma.store.update({ where: { id: shop.id }, data: { status } });
+      expect((await http().put(`/v1/cart/items/${copy}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(409)).body.error.code).toBe('COPY_UNAVAILABLE');
+    }
+    await prisma.store.update({ where: { id: shop.id }, data: { status: 'APPROVED' } });
+    expect((await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200)).body).toEqual({ store: null, items: [], booksXaf: 0 });
+
     // The pause's last day is still paused; the day after, and a pause to come, are not.
     await pause(-2, 0);
     expect((await http().put(`/v1/cart/items/${copy}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(409)).body.error.code).toBe('SHOP_PAUSED');

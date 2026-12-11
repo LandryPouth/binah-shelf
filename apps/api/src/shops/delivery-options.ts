@@ -56,6 +56,9 @@ function pauseOf(shop: { ordersPausedFrom: Date | null; ordersPausedUntil: Date 
 /**
  * The last day (« 2026-12-26 ») of the pause covering `now` at the shop `storeId`, or null: what
  * the cart refuses a copy on (`SHOP_PAUSED`, story 07-03). A pause past or to come is null.
+ * Precondition: the caller has already checked the copy is public (its shop approved). This reads
+ * the pause of any shop, so calling it first would name the pause of a shop not approved
+ * (guarded by `test/cart.e2e-spec.ts`, review 07-03 round 2).
  */
 export async function ordersPausedUntil(db: Db, storeId: string, now: Date): Promise<string | null> {
   const shop = await db.store.findUnique({
