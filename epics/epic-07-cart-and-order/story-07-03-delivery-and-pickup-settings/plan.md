@@ -80,3 +80,16 @@ pnpm run test
 ## Rollback
 
 Revert the merge, then the rollback file in one transaction (`psql -1`): it drops `DeliveryZone`, `PickupHours`, the `Store` pause and note columns and their enums, and deletes the migration's `_prisma_migrations` row. Shops' delivery settings are lost. Orders keep their snapshot (07-04).
+
+## Review findings
+
+### Round 1 — PASS with P2 (security angle)
+
+- [ ] P2 apps/api/src/shops/delivery-settings.service.ts:58-100 — two concurrent saves by the same seller end in a 500 (FOR SHARE then store.update → deadlock 40P01; putZones deleteMany/createMany → unique (storeId, position) clash) — fix: lock the shop FOR UPDATE (or FOR NO KEY UPDATE) in the three writes (variant of ownApprovedShop), e2e with two parallel PUTs per endpoint returning 200/200
+- [ ] P2 apps/api/src/shops/delivery-options.ts:73-84 — criterion 4 ticked but `deliveryOptions` is never called by a test (APPROVED filter, pause, pickup address) — fix: integration/e2e test reading deliveryOptions (approved vs pending shop, paused, slots, pickup address), and point the traceability line at it
+- [ ] P2 spec.md Requirements — still asks for `label ≤ 60` on DeliveryZone and `handover.paused` — fix: amend the spec to match the plan decisions (no label, `pausedUntil`)
+- [ ] P3 Human to-do line of criterion 7 points at a scratchpad script — fix: the orchestrator runs the browser check and ticks the criterion; remove the line, or describe the steps in plain words
+- [ ] P3 403 SHOP_NOT_APPROVED message says « pour mettre des livres en vente » on delivery settings — fix: a message that fits delivery settings (or a neutral one), test updated
+- [ ] P3 a line already in the cart cannot be lowered or removed during a pause (PUT → 409) — fix: allow a PUT that lowers the quantity during a pause (no new reservation), keep 409 for a raise or a new line; test
+- [ ] P3 pause not read inside the cart transaction; POST /v1/orders does not check the pause — fix: none here, recorded in Decisions as 07-04 criterion 7 (07-03 does not ship to prod without 07-04)
+- [ ] P3 dev DB migration order (07-03 applied before 07-01) — fix: none in code; note in Decisions (CI/prod order is correct)
