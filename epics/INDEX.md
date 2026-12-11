@@ -15,6 +15,7 @@ the proof-derived state comes from `ai-flow status`.
 - 01-04 · Navigation, pied de page, routes et états · done
 - 01-05 · Conventions de l'API · done
 - 01-06 · Des composants shadcn partout, jamais natifs · done
+- 01-07 · La barre de défilement au bord, jamais dans la marge · done
 
 ### Epic 02 — Comptes (`epics/epic-02-accounts/`)
 
@@ -71,9 +72,9 @@ the proof-derived state comes from `ai-flow status`.
 
 ### Epic 07 — Panier & commande (`epics/epic-07-cart-and-order/`)
 
-- 07-01 · Ajouter au panier, passer une commande · planned
+- 07-01 · Ajouter au panier, passer une commande · done
 - 07-02 · Un panier, une boutique · planned
-- 07-03 · Où la boutique livre, quand on vient chercher · planned
+- 07-03 · Où la boutique livre, quand on vient chercher · done
 - 07-04 · Choisir comment recevoir, commander · planned
 - 07-05 · Mes commandes · planned
 - 07-06 · Vos colis · planned
@@ -107,5 +108,15 @@ the proof-derived state comes from `ai-flow status`.
 - 12-05 · Translation guardrails and the owner's switch · planned
 - 12-06 · Shop texts and book summaries, translated · planned
 - 12-07 · The CI goes red on missing or hard-coded text · planned
+
+### Epic 14 — Socle MVP (`epics/epic-14-mvp-foundation/`)
+
+- 14-01 · Les pannes remontent, sans données personnelles · planned
+- 14-02 · Pas de numéro ni de lien dans les textes des libraires · planned
+- 14-03 · Un compte ne bloque pas le stock en boucle · planned
+- 14-04 · Chaque tâche planifiée tourne une seule fois · planned
+- 14-05 · Le libraire reçoit un email à chaque commande payée · planned
+- 14-06 · Les livres et les boutiques se trouvent sur Google · planned
+- 14-07 · Les parcours clés testés dans un vrai navigateur, chaque nuit · planned
 
 <!-- coding-flow:index:end -->
