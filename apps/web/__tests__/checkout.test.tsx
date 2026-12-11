@@ -34,6 +34,7 @@ function renderSegment(segment: keyof typeof CLIENT_NAMESPACES, ui: ReactElement
 const fetchMock = vi.fn<typeof fetch>();
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const bodyOf = (call: number) => JSON.parse(fetchMock.mock.calls[call]![1]?.body as string) as Record<string, unknown>;
+const urlOf = (input: Parameters<typeof fetch>[0]) => (typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
 
 const BASTOS = "00000000-0000-4000-8000-0000000000b1";
 const REST = "00000000-0000-4000-8000-0000000000b2";
@@ -222,6 +223,23 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
     await act(async () => fireEvent.click(payButton("14 500 F")));
     await waitFor(() => expect(push).toHaveBeenCalled());
     expect(bodyOf(1)).toMatchObject({ feeXaf: 1500 });
+    expect(bodyOf(1).idempotencyKey).toBe(bodyOf(0).idempotencyKey);
+  });
+
+  it("a lost answer (503): an error toast, and « Payer » again sends the same key, so the API answers with the one order (moved from the cart, story 07-01)", async () => {
+    fetchMock.mockResolvedValueOnce(new Response("", { status: 503 })).mockResolvedValueOnce(json(201, order));
+    renderSegment("checkout", <CheckoutView checkout={checkout} />);
+    fireEvent.click(screen.getAllByRole("radio", { name: /Retrait à la boutique/ })[0]!);
+    type("Nom", "Aïcha N.");
+    type("Téléphone", "690123456");
+    await act(async () => fireEvent.click(payButton("13 000 F")));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
+    expect(push).not.toHaveBeenCalled();
+    await act(async () => fireEvent.click(payButton("13 000 F")));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/orders/BNH-1212-0001"));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(urlOf(fetchMock.mock.calls[0]![0])).toBe("/api/v1/orders");
+    expect(bodyOf(0).idempotencyKey).toMatch(/^[0-9a-f-]{36}$/);
     expect(bodyOf(1).idempotencyKey).toBe(bodyOf(0).idempotencyKey);
   });
 

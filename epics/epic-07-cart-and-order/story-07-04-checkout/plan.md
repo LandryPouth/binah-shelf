@@ -27,6 +27,7 @@ Validation focus: fee and total computed server-side from current options; stale
 
 ## Decisions
 
+- **The order's idempotency key moved from `/cart` to `/checkout`**: « Passer la commande » is now a link, so 07-01's two cart tests on the key were replaced, not dropped: `checkout.test.tsx` checks a lost answer (503) is retried with the same key, and a 409 `HANDOVER_CHANGED` retry too. 07-01's « cart changed in place → new key » has no equivalent: the key now lives for one visit of `/checkout`, and the cart cannot change on that page; a cart changed in another tab after a lost answer still gets the first order back (the API's `repeat`).
 - **Addresses belong to `orders`**, not identity: they exist for orders (§14.4/14.5), and identity stays the auth module. A reader's saved addresses are deleted by an `AccountDeletionHooks` hook; orders keep their snapshot.
 - **The phone is copied on the order** (`recipientPhone`) as well as on the address: the order's record must not change when an address is edited or deleted.
 - **No payment UI before epic 08**: the button keeps the board's words « Payer N F » because epic 08 plugs the payment drawer behind it. Until then it creates the order and shows « paiement à venir ». *(décidé par le propriétaire le 07/12/2026)*

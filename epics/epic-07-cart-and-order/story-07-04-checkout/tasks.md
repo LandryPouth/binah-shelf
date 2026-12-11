@@ -17,13 +17,20 @@
 ## Validation
 
 - [ ] Commands of `plan.md` green, via `heavy`
-- [ ] `cdt` at 390 px and 1440 px, delivery then pickup, with an existing test account
+- [x] Browser at 390 px and 1440 px, delivery then pickup, with an existing test account (Playwright headless: `cdt` is down)
 
 ## Human to-do
 
 - [ ] (before: deploy) Deploy 07-04 together with (or right after) 07-03: it is 07-04 that makes `POST /v1/orders` refuse a paused shop (`SHOP_PAUSED`); the 07-03 line « pas de prod entre 07-03 et 07-04 » closes once both are deployed.
 
 ## Result
+
+### Browser check (criterion 8)
+
+Playwright headless (the `cdt` daemon does not answer), `test.reader@binah.local`, a copy of L’Escale (zones Bastos/Nlongkak/Etoa-Meki 1 000 F own deliverer, « Reste de Yaoundé » 2 000 F partner, pickup hours), API and web started and stopped inside one `heavy` run (web on webpack: turbopack failed twice to fetch Google Fonts here).
+- 1440 px, delivery: steps « Panier ✓ · Remise & paiement · Confirmation », « 01 Comment recevoir vos livres ? » with the three modes and their fees (1 000 F, 2 000 F, Gratuit), « 02 Où vous livrer ? » (name, phone, district chips, address, landmark), summary column Livres 6 000 F + Livraison 1 000 F = 7 000 F, « Payer 7 000 F ». No « Payer avec », no horizontal scroll, no native control.
+- 1440 px, pickup: step 02 becomes « Quand passez-vous ? » with the shop's address and the next half-days; fee « Gratuit », total 6 000 F. « Payer » led to `/orders/BNH-1112-0005`: « Commande créée · paiement à venir », Retrait à la boutique · Gratuit, the slot and the shop's address.
+- 390 px: `TapRow`s « Recevoir » and « Adresse », the « Recevoir » sheet (`Overlay`) with the three modes and « Valider »; after choosing « Retrait à la boutique » the rows read « Retrait à la boutique · Gratuit » and « Quand · Aujourd’hui 11 déc. · 17 h 15 – 19 h », total 6 000 F in the glass bar.
 
 ### Rollback Notes
 
