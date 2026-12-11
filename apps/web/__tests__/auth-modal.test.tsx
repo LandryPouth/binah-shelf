@@ -59,6 +59,21 @@ describe("AuthModal", () => {
     expect(drawers.at(-1)).toHaveAttribute("data-overlay-mode", "drawer");
   });
 
+  it.each([1440, 390])("its form scrolls in a ScrollArea whose bar sits on the dialog's edge, not in its margin (story 01-07, %i px)", async (width) => {
+    setViewport(width);
+    openAt("modal=login");
+    const dialog = await screen.findByRole("dialog", { name: "Bon retour parmi les livres." });
+    const viewport = dialog.querySelector<HTMLElement>("[data-slot=scroll-area-viewport]")!;
+    expect(viewport).toContainElement(within(dialog).getByLabelText("Email"));
+    // No horizontal padding between the scroll root and the dialog's edge: the gutter is inside the viewport.
+    const root = viewport.closest<HTMLElement>("[data-slot=overlay-body]")!;
+    expect(root.parentElement).toBe(dialog);
+    const horizontal = /^-?(px|pl|pr|mx|ml|mr)-/;
+    expect(root.className.split(/\s+/).filter((c) => horizontal.test(c))).toEqual([]);
+    expect(dialog.className.split(/\s+/).filter((c) => horizontal.test(c))).toEqual(["px-0"]);
+    expect(viewport).toHaveClass(width === 1440 ? "px-10" : "px-6");
+  });
+
   it("« Ouvrir une boutique » of the sign-up leads to the steps of story 03-03 (board Connexion)", async () => {
     openAt("modal=signup");
     const dialog = await screen.findByRole("dialog", { name: "Première fois sur l’étagère ?" });

@@ -1,0 +1,36 @@
+# Story 01-07 — La barre de défilement au bord, jamais dans la marge
+
+Asked by the owner on 11/12/2026, from a screenshot of the sign-in dialog: a grey scrollbar shows inside the dialog, inset in its padding. Rule: no native scrollbar anywhere in the app; every scroll container is a `ScrollArea` (`packages/ui/src/components/scroll-area.tsx`, shadcn/Radix), and its bar sits flush on the component's outer edge, not inside its padding: the padding belongs to the content inside the viewport, not to the scroll root.
+
+## Status: in-progress
+
+## Context
+
+- `packages/ui/src/components/overlay.tsx`: the one Dialog (desktop) / Drawer (mobile) of the app. Its body is already a `ScrollArea`, but the dialog carries `px-10` (`px-6` in the drawer) and the body only bleeds 8 px into it (`-mx-2 px-2`), so the thumb is drawn 32 px (16 px) inside the edge: the bar the owner saw.
+- `packages/ui/src/components/select.tsx`: the one native `overflow-y-auto` left, on the Select's content.
+- Other `ScrollArea`s (search drawer, filter drawer, rails, chips, table) already put their padding inside the viewport.
+- Execution mode: `QUICK`.
+- Avoid: a second scroll component, a CSS hack on `::-webkit-scrollbar`, changing the overlay's look (same gutters, same title, same footer).
+
+## Acceptance Criteria
+
+- [x] Given the sign-in dialog (`?modal=login`) and every `Overlay` (centred dialog, side panel, bottom drawer) whose content is taller than the screen, when it opens at a short viewport (390×600, 1440×600), then its body scrolls through `ScrollArea`, the thumb is flush with the overlay's right edge (no padding between the bar and the edge), no native scrollbar shows, and the title, body and footer keep their gutters.
+- [x] Given `apps/web` and `packages/ui`, when the source is scanned, then no `overflow-auto`, `overflow-y-auto`, `overflow-x-auto`, `overflow-scroll`, `overflow-y-scroll` or `overflow-x-scroll` class (nor an inline `overflow: auto|scroll`) sits on a visible scroll container outside `ScrollArea` itself. Exceptions, listed in the guard: none left (the Select's content clips, its Radix viewport scrolls with the native bar hidden and the scroll-up/down buttons).
+- [x] Given the guard tests, when someone adds a native overflow scroll class to `apps/web` or `packages/ui`, then a source-scan test fails naming the file; and a render test proves the overlay's content sits inside `[data-slot=scroll-area-viewport]`, the scroll root carries no horizontal padding and the overlay's panel carries none either (padding on the header, the viewport and the footer).
+
+## Commands
+
+```bash
+pnpm run typecheck
+pnpm run lint
+pnpm run test
+```
+
+## Result
+
+- `packages/ui/src/components/overlay.tsx`: the panel (Dialog `px-10`, Drawer `px-6`) loses its horizontal padding (`px-0`); the gutter moves to the head, the body's ScrollArea viewport and the footer. The body's ScrollArea now spans the panel edge to edge, so the thumb is drawn on the panel's right edge. Every `Overlay` benefits (sign-in/sign-up, book sheets, offers, account, seller, admin, storefront, onboarding, the `/design` gallery).
+- `packages/ui/src/components/select.tsx`: the Select's content clips (`overflow-hidden`) instead of `overflow-y-auto`; its Radix viewport scrolls with the native bar hidden and the scroll-up/down buttons.
+- `scripts/check-native-elements.mjs` (`pnpm run lint`): the native scroll rule now also runs on the shadcn primitives (all but `scroll-area.tsx`, the one native scroll, its bar hidden by Radix) and on the stylesheets of `apps/web` and `packages/ui` (`overflow(-x|-y): auto|scroll`). It would have caught the old Select. No exception is left.
+- Tests: `scripts/check-native-elements.test.mjs` (+2: primitives, stylesheets), `overlay.test.tsx` (+3: centre, side, drawer: body root and panel carry no horizontal padding, the content sits in `[data-slot=scroll-area-viewport]`, the gutter on viewport, head and footer), `auth-modal.test.tsx` (+2: the sign-in form in the viewport at 1440 and 390 px).
+- Checked in Chrome on 11/12/2026, signed out (isolated context), `/?modal=login`: at 1440×600 the dialog (460→980 px) scrolls, its thumb at 974→980 px, flush on the edge; at 390×600 (mobile) the drawer (0→390) scrolls, its thumb at 384→390. No element with a native scrollbar on the page in either case. Gutters unchanged (40 px / 24 px).
+- Not in scope: the document's own scrollbar (the page itself), which the owner's screenshot did not concern.

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { findNative, inScope, PRIMITIVES } from './check-native-elements.mjs';
+import { findNative, inScope, inScrollScope, PRIMITIVES, SCROLL_AREA } from './check-native-elements.mjs';
 
 const scan = (files) => findNative(Object.keys(files), (f) => files[f]).map((d) => `${d.file}:${d.line} ${d.rule}`);
 
@@ -241,4 +241,39 @@ test('dialog boxes on globalThis, window or self; a local name only exempts the 
     'apps/web/app/d.tsx:3 prompt()',
     'apps/web/app/d.tsx:9 confirm()',
   ]);
+});
+
+test('a native scroll fails in the shadcn primitives too, but not in ScrollArea itself (story 01-07)', () => {
+  const files = {
+    'packages/ui/src/components/select.tsx': ['<SelectPrimitive.Content', '  className="max-h-40 overflow-x-hidden overflow-y-auto" />;', '<button>ok</button>;'].join('\n'),
+    'packages/ui/src/components/dialog.tsx': '<div className="max-h-[90vh] overflow-auto" />;',
+    'packages/ui/src/components/drawer.tsx': '<div style={{ overflowY: "scroll" }} />;',
+    [SCROLL_AREA]: '<div className="overflow-y-auto" />;',
+  };
+  // The primitive's own <button> is allowed: only the scroll rule applies there.
+  assert.deepEqual(scan(files), [
+    'packages/ui/src/components/select.tsx:2 overflow scroll',
+    'packages/ui/src/components/dialog.tsx:1 overflow scroll',
+    'packages/ui/src/components/drawer.tsx:1 overflow scroll',
+  ]);
+  assert.equal(inScrollScope(SCROLL_AREA), false);
+  for (const primitive of PRIMITIVES) if (primitive !== SCROLL_AREA) assert.equal(inScrollScope(primitive), true);
+  assert.equal(inScrollScope('packages/ui/src/components/select.test.tsx'), false);
+});
+
+test('a stylesheet fails on overflow auto or scroll, not on hidden, clip or a comment (story 01-07)', () => {
+  const files = {
+    'packages/ui/src/styles/globals.css': [
+      '.a { overflow: hidden; }',
+      '.b { overflow-y: auto; }',
+      '/* overflow: scroll is banned */',
+      '.c {',
+      '  overflow-x:scroll;',
+      '  overflow: clip;',
+      '}',
+    ].join('\n'),
+    'apps/web/app/x.css': '.d{color:red;overflow:auto}',
+    'apps/api/src/x.css': '.e { overflow: auto; }',
+  };
+  assert.deepEqual(scan(files), ['packages/ui/src/styles/globals.css:2 overflow scroll', 'packages/ui/src/styles/globals.css:5 overflow scroll', 'apps/web/app/x.css:1 overflow scroll']);
 });
