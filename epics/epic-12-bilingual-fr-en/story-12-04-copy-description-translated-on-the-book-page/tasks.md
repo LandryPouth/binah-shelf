@@ -4,7 +4,7 @@
 
 ## Pre-Implementation
 
-- [ ] Story 12-01 landed on `develop`, `## Boundaries` approved with a name, owner decision 4 recorded; otherwise stop
+- [ ] Story 12-01 landed on `develop`, `## Boundaries` approved with a name, owner decision of 2026-12-11 recorded (on read, once per text and language); otherwise stop
 - [ ] ctx7: `deepl-node` current major, NestJS `ConfigurableModuleBuilder`
 - [ ] Scout: book page offer row, `catalog/book-page.ts`, `listings` writes, `common/phone-messages` adapter selection
 
@@ -24,7 +24,8 @@
 
 ## Human to-do
 
-- [ ] (before: deploy) Create a DeepL API key for Binah Shelf (Free, suffix `:fx`, for development and the pilot) and set `DEEPL_API_KEY` in `apps/api/.env` and on the API's host; until then content reads in its original (« Non configuré »)
+- [x] (before: deploy) Create a DeepL API Free key for Binah Shelf and set `DEEPL_API_KEY` in the local `apps/api/.env` — done by the owner (2026-12-11); never written in a file of the repo. Development and the pilot use it once 12-05 has shipped; tests keep the fake
+- [ ] (before: deploy) Set `DEEPL_API_KEY` on the API's host
 - [ ] (before: later) Before any private content is translated: a DeepL API Pro key with a signed DPA, DeepL named as processor in the privacy policy, and « seule la version du libraire fait foi » in the terms
 
 ## Result

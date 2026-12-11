@@ -25,6 +25,7 @@ Validation focus: no French on `/en` screens; formats pinned to `Africa/Douala`;
 ## Decisions
 
 - **English money « 7,500 FCFA »**, French unchanged « 7 500 F » (owner can change it in the human review).
+- **hreflang on prefixed URLs only** — owner, 2026-12-11 (`localePrefix: "always"`): `x-default` points to `/fr`.
 - **Douala time everywhere**: the app has one country; the module takes no time-zone argument until a second country exists.
 
 ## Test Plan

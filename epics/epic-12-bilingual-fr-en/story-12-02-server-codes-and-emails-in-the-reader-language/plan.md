@@ -24,6 +24,7 @@ Validation focus: no web path displays `error.message`; both mail catalogues equ
 ## Decisions
 
 - **The API keeps its French `message`**: logs, Swagger and API clients read it; the web renders the code. Removing it would break the shape `{ code, message }` every e2e asserts.
+- **Links carry the locale prefix** — owner, 2026-12-11 (`/fr/…` and `/en/…` everywhere): `webLink(path, locale)` is the only builder of a link sent to a user.
 - **Email catalogue in the API, not shared with the web**: the web catalogue is client-shaped (zones); emails have their own keys and are rendered where they are sent.
 
 ## Test Plan
@@ -40,6 +41,7 @@ Validation focus: no web path displays `error.message`; both mail catalogues equ
 | 2 | validation with limits | `apps/web/__tests__/listing-form.test.tsx::server charLength in English`; `apps/api/src/common/errors/validation.spec.ts::limits` |
 | 3 | unknown code | `apps/web/__tests__/api-errors.test.ts::unknown code shows generic with request id` |
 | 4 | shop decision email in English | `apps/api/src/shops/shop-decision-mail.spec.ts::en owner gets English mail` |
+| 4b | every email link prefixed | `apps/api/src/common/mail/templates.spec.ts::webLink always carries the locale prefix` |
 | 5 | reset email from /en | `apps/api/src/identity/account-emails.service.spec.ts::no locale uses request language` |
 | 6 | mail catalogue parity | `apps/api/src/common/mail/messages.spec.ts::fr and en have the same keys and arguments` |
 

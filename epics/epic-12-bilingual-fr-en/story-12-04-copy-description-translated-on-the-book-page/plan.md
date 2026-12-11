@@ -26,7 +26,8 @@ Validation focus: the original is never overwritten (seller endpoints untouched)
 
 ## Decisions
 
-- **On read, server-side, with the memory** — pending owner decision 4; on write is Plus tard.
+- **On read, server-side, with the memory; each text sent once per target language** — owner, 2026-12-11; on write is Plus tard.
+- **Tests never call DeepL**: every test uses `FakeTranslationProvider`, even when `DEEPL_API_KEY` is set in the local `.env` (the test setup forces `TRANSLATION_PROVIDER=fake`).
 - **Simulated until configured**, like the WhatsApp adapter: no key = `not-configured`, the fake is a test and development tool only.
 - **Label without the switch for now**: 12-05 adds the owner's switch and its `disabled` status.
 

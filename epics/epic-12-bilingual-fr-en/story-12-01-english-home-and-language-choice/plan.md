@@ -17,7 +17,7 @@ Execution mode: `STRICT` (migration on `User`; every route moved; the guards' re
 
 Avoid: editing the content of moved files beyond imports and locale-aware links (keeps git's rename detection for open branches); translating namespaces beyond R7 (12-03); the API error copy (12-02).
 
-Validation focus: every existing French URL unchanged (a table-driven test of `routes`); guards and `next` keep the locale; `User.locale` only from `identity`; no locale redirect on `/api` or `/webhooks`.
+Validation focus: every route of `routes` served under `/fr` and `/en`, and every old unprefixed path redirected with its query (a table-driven test of `routes`); the proxy's order cookie > account > `Accept-Language` > `fr`; guards and `next` keep the locale; `User.locale` only from `identity`; no locale redirect on `/api` or `/webhooks`.
 
 ## Technical Notes
 
@@ -27,22 +27,25 @@ Validation focus: every existing French URL unchanged (a table-driven test of `r
 
 ## Decisions
 
-- **French unprefixed, English under `/en`** (`as-needed`) — pending owner decision 1; with « always », R1 adds permanent redirects from every unprefixed path.
+- **Both languages prefixed** (`localePrefix: "always"`, `/fr/…` and `/en/…`) — owner, 2026-12-11: nothing is in production, so no URL needs to be kept. Unprefixed paths are redirected by `proxy.ts` in the order cookie > account > `Accept-Language` > `fr`.
+- **The account step in the proxy reads a `locale` claim of the access token**, not the database: the proxy runs at the edge; a stale claim (15 minutes at most) only picks a language, and the switch updates the cookie, which comes first.
+- **Landing window** — owner, 2026-12-11: after 07-01 and 07-03 merge, before 11-01 starts.
 - **Fallback registry instead of a full `en.json` now**: `PENDING_EN_NAMESPACES` keeps s1 small; 12-03 empties it and 12-07 forbids it from growing.
 - **Locale on `User`, an enum, nullable**: null = never chosen, so the first sign-in records the page's language.
 
 ## Test Plan
 
 - API e2e: `PATCH /v1/me` locale (valid, invalid, signed out), `GET /v1/me` returns it, sign-up stores the request's locale.
-- Web Vitest: switcher (roles, names, `router.replace`, `PATCH` fire-and-forget), routing table (French paths unchanged, `/en` paths), `next` keeps locale, messages fallback limited to the registry.
-- Browser: `cdt` at 390 and 1440 px on `/`, `/en`, switch while signed in, sign-in on a fresh profile.
+- Web Vitest: switcher (roles, names, `router.replace`, `PATCH` fire-and-forget), routing table (every route under `/fr` and `/en`, unprefixed paths redirected with query, resolution order), `next` keeps locale, messages fallback limited to the registry.
+- Browser: `cdt` at 390 and 1440 px on `/`, `/fr`, `/en`, an old unprefixed path, switch while signed in, sign-in on a fresh profile.
 
 ## Acceptance Traceability
 
 | # | Criterion | Proof |
 |---|---|---|
 | 1 | `Accept-Language: en` → `/en`, home in English | `apps/web/__tests__/locale-routing.test.ts::accept-language en redirects to /en`; `cdt` |
-| 2 | `<html lang>`, French URLs unchanged | `apps/web/__tests__/locale-routing.test.ts::every route of routes keeps its French path` |
+| 2 | `<html lang>`, unprefixed paths → `/fr` | `apps/web/__tests__/locale-routing.test.ts::every unprefixed route redirects under /fr with its query` |
+| 2b | resolution order | `apps/web/__tests__/locale-routing.test.ts::cookie beats account beats accept-language beats fr` |
 | 3 | switch saves `User.locale` | `apps/web/__tests__/language-switcher.test.tsx::choosing English replaces the route and patches me`; `apps/api/test/me.e2e-spec.ts::patch locale` |
 | 4 | other browser lands in English | `apps/web/__tests__/session.test.ts::account locale sets the cookie and redirects once` |
 | 5 | first sign-in records locale | `apps/api/test/me.e2e-spec.ts::sign-in without locale stores the page locale` |

@@ -25,7 +25,7 @@ Validation focus: nothing personal in a provider request or a log; one call per 
 
 ## Decisions
 
-- **Switch off by default** — pending owner decision 3.
+- **Switch off by default in production code** — owner, 2026-12-11: the migration seeds `enabled = false`; the owner turns it on in `/admin`. Development and the pilot use the owner's DeepL Free key once this story ships; tests keep `FakeTranslationProvider`.
 - **The author is the shop** for listings and store texts: the budget protects against one shop pasting large texts, not against readers (readers cannot choose the text or the target beyond `fr` | `en`).
 - **No generic settings table**: the switch is the translation module's own row; epic 10's settings (commission rate) stay separate.
 
