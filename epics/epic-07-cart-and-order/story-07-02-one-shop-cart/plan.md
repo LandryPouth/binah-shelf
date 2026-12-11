@@ -74,3 +74,14 @@ pnpm run test
 ## Rollback
 
 Revert the merge. No migration, no data change.
+
+## Review findings
+
+### Round 1 — FAIL (adversarial, spec/tests)
+
+- [ ] P1 apps/web/components/cart/cart-line.tsx + apps/api/src/cart/cart.service.ts:132 — a `LOW` line 3/1 cannot be lowered: − sends 2, the API answers 409 QUANTITY_UNAVAILABLE, the line snaps back to 3; only « Retirer » gets out — fix: for a `LOW` line − sends `Math.min(quantity - 1, available)` (one tap back to what is available), and the API accepts a lowering even above what is available; web test: line 3/1 LOW, one − sends `PUT {quantity:1}` and the order button comes back; API e2e: lowering 3→2 with 1 available is accepted or answered as decided, recorded in Decisions
+- [ ] P2 apps/web/components/auth/role-section.tsx:50 — `SpaceForbidden` renders `<ReaderShell>` without `cartCount`: a reader with 2 copies sees 0 on a seller page (criterion 6 « any page ») — fix: read `readCartCount()` server-side and pass it, like the `(reader)` and `(onboarding)` layouts; same in `app/not-found.tsx` when a user is signed in; test
+- [ ] P3 blocked text — « Retirez d'abord les livres qui ne sont plus en stock. » is wrong for a `LOW` line — fix: a text for the `LOW` case (lower the quantity)
+- [ ] P3 apps/web/lib/cart-count-server.ts — comment says « no count until the next cart answer », but `cartCountState(null)` stays `null` forever — fix: let a cart answer apply when the basis is null and the user is signed in, or correct the comment
+- [ ] P3 spec.md:16, :19 — still require « prépare sous 24 h » and the delivery line that plan.md:42 decided against — fix: one line in spec « decided / deferred to 07-03–07-04 »
+- [ ] P3 book page « Ajouter au panier » sends `PUT {quantity:1}`: a reader with 3 copies of it falls back to 1 with « Livre ajouté à votre panier. » — fix: when the copy is already in the cart, keep its quantity and say « Déjà dans votre panier » (link to /cart); test
