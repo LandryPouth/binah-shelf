@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-11T01:58:17.352Z",
+  "story": "epics/epic-01-foundations/story-01-07-scroll-area-at-the-edge",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "skipped",
+    "tests": "skipped",
+    "security": "skipped",
+    "quality": "skipped",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 0,
+    "p3": 0
+  },
+  "reviewer": "self",
+  "provenance": {
+    "capturedAt": "2026-12-11T01:58:13.403Z",
+    "git": {
+      "commit": "a9e3b946106623f0479148d46a8df2aee27c001f",
+      "shortCommit": "a9e3b94",
+      "branch": "story-01-07-scroll-area-at-the-edge",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "117624aceee6d9aefa556e5471db86152f08558e"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

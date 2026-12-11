@@ -1,0 +1,225 @@
+{
+  "generatedAt": "2026-12-11T01:30:52.429Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-01-07-scroll-area-at-the-edge",
+  "provenance": {
+    "capturedAt": "2026-12-11T01:30:49.921Z",
+    "git": {
+      "commit": "3d1501358fd3039631849e16ff386fd5d6f0096a",
+      "shortCommit": "3d15013",
+      "branch": "story-01-07-scroll-area-at-the-edge",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "e113f55a1213a424464abb4a335f94ef86252d86"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-01-foundations/story-01-07-scroll-area-at-the-edge",
+  "commandSource": "config",
+  "commandsFound": 4,
+  "commandsFingerprint": "2c53e2a5dd98a1d3310fd007b79fe22d46e3a277",
+  "coverageFloor": {
+    "high": "evidence",
+    "medium": "evidence",
+    "low": "not-required"
+  },
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "untrackedDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4",
+  "storyDigest": "d4b4cdb51a2e6d11aba85c27c6b0a7a4fbce63b6",
+  "environment": {
+    "node": "v22.15.1",
+    "platform": "linux",
+    "arch": "x64",
+    "lockfile": {
+      "name": "pnpm-lock.yaml",
+      "sha256": "0f0b31e3aae3f503e247a445e03ea65d466b1737e088b3603e352b85b7b025a7"
+    }
+  },
+  "unattended": true,
+  "commandsOk": true,
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "3d1501358fd3039631849e16ff386fd5d6f0096a",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "coverage": {
+    "required": true,
+    "ok": true,
+    "mode": "test-file",
+    "reason": "6 test file(s) strengthened alongside 3 behavior file(s)",
+    "riskSource": "story",
+    "changedFiles": [
+      "apps/web/__tests__/auth-modal.test.tsx",
+      "apps/web/__tests__/listing-photos.test.tsx",
+      "apps/web/__tests__/my-books.test.tsx",
+      "apps/web/__tests__/storefront.test.tsx",
+      "epics/epic-01-foundations/story-01-07-scroll-area-at-the-edge/story.md",
+      "packages/ui/src/components/overlay.test.tsx",
+      "packages/ui/src/components/overlay.tsx",
+      "packages/ui/src/components/select.tsx",
+      "scripts/check-native-elements.mjs",
+      "scripts/check-native-elements.test.mjs"
+    ],
+    "testFiles": [
+      "apps/web/__tests__/auth-modal.test.tsx",
+      "apps/web/__tests__/listing-photos.test.tsx",
+      "apps/web/__tests__/my-books.test.tsx",
+      "apps/web/__tests__/storefront.test.tsx",
+      "packages/ui/src/components/overlay.test.tsx",
+      "scripts/check-native-elements.test.mjs"
+    ],
+    "tier": "evidence"
+  },
+  "acceptanceCriteria": {
+    "total": 3,
+    "unchecked": [],
+    "deferred": []
+  },
+  "contraryPolicy": {
+    "strict": false,
+    "failOnContrarySignals": false,
+    "riskTerms": [
+      "auth",
+      "authorization",
+      "permission",
+      "role",
+      "admin",
+      "payment",
+      "stripe",
+      "secret",
+      "token",
+      "password",
+      "upload",
+      "migration",
+      "database",
+      "sensitive",
+      "private data",
+      "external api",
+      "webhook"
+    ],
+    "riskPaths": [
+      "**/auth/**",
+      "**/*auth.*",
+      "**/*authoriz*",
+      "**/*permission*",
+      "**/*session*",
+      "**/*rbac*",
+      "**/*acl.*",
+      "**/policies/**",
+      "**/*policy.*",
+      "**/middleware.*",
+      "**/migrations/**",
+      "**/migrate/**",
+      "**/*.sql",
+      "**/schema.prisma",
+      "**/*.schema.*",
+      "**/payments/**",
+      "**/*payment*",
+      "**/billing/**",
+      "**/*stripe*",
+      "**/*checkout*",
+      "**/*credential*",
+      "**/*secret*",
+      "**/webhooks/**",
+      "**/*webhook*"
+    ],
+    "policyGlobs": [
+      "**/.eslintrc*",
+      "**/eslint.config.*",
+      "**/.prettierrc*",
+      "**/tsconfig*.json",
+      "**/jest.config.*",
+      "**/vitest.config.*",
+      "**/.c8rc*",
+      "**/.nycrc*",
+      "**/.dependency-cruiser.*",
+      "**/.importlinter*",
+      "**/importlinter*",
+      "**/pyproject.toml",
+      "**/setup.cfg",
+      ".coding-flow/harness.json",
+      ".coding-flow/config.json"
+    ]
+  },
+  "contrary": {
+    "enforced": false,
+    "ok": true,
+    "failures": [],
+    "warnings": {
+      "deletedTests": [],
+      "openCriteria": [],
+      "assertionsRemoved": [],
+      "criteriaChanged": [],
+      "specInDiff": true,
+      "policyChanged": [],
+      "scanFindings": []
+    }
+  },
+  "scan": {
+    "base": "3d1501358fd3039631849e16ff386fd5d6f0096a",
+    "findings": [],
+    "suppressed": [],
+    "skipped": []
+  },
+  "ok": true,
+  "results": [
+    {
+      "command": "pnpm run typecheck",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 1954,
+      "cache": "partial",
+      "cached": 7,
+      "total": 8,
+      "stdoutTail": "\n> binah-shelf@ typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-01-07-scroll-area-at-the-edge\n> turbo typecheck\n\n\n   • turbo 2.11.13\n   • Packages in scope: @binah/api, @binah/openapi-client, @binah/openapi-typegen, @binah/shared, @binah/typescript-config, @binah/ui, @binah/web\n   • Running typecheck in 7 packages\n   • Remote caching disabled, using shared worktree cache\n\n@binah/shared:build: cache hit, replaying logs 7f39064f09ee9491\n@binah/ui:build: cache hit, replaying logs 387d9c10ccbd4b95\n@binah/shared:typecheck: cache hit, replaying logs d4918e13dd1ff0e2\n@binah/openapi-client:build: cache hit, replaying logs e20e0202e843baf2\n@binah/openapi-client:typecheck: cache hit, replaying logs 553cbb32bb375d9f\n@binah/openapi-client:build: \n@binah/openapi-client:build: > @binah/openapi-client@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-05-05-shelf-view-and-totals/packages/openapi-client\n@binah/openapi-client:build: > tsc --noEmit\n@binah/openapi-client:build: \n@binah/shared:typecheck: \n@binah/shared:typecheck: > @binah/shared@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-05-04-low-stock-alerts/packages/shared\n@binah/shared:typecheck: > tsc --noEmit\n@binah/shared:typecheck: \n@binah/ui:build: \n@binah/ui:build: > @binah/ui@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-01-07-scroll-area-at-the-edge/packages/ui\n@binah/ui:build: > tsc --noEmit\n@binah/ui:build: \n@binah/ui:typecheck: cache hit, replaying logs eb9a99aa7f598680\n@binah/ui:typecheck: \n@binah/ui:typecheck: > @binah/ui@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-01-07-scroll-area-at-the-edge/packages/ui\n@binah/ui:typecheck: > tsc --noEmit\n@binah/ui:typecheck: \n@binah/openapi-client:typecheck: \n@binah/openapi-client:typecheck: > @binah/openapi-client@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-05-05-shelf-view-and-totals/packages/openapi-client\n@binah/openapi-client:typecheck: > tsc --noEmit\n@binah/openapi-client:typecheck: \n@binah/shared:build: \n@binah/shared:build: > @binah/shared@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-05-04-low-stock-alerts/packages/shared\n@binah/shared:build: > tsc --noEmit\n@binah/shared:build: \n@binah/api:typecheck: cache hit, replaying logs 6cd6eb3fe6647c80\n@binah/api:typecheck: \n@binah/api:typecheck: > @binah/api@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-01-07-scroll-area-at-the-edge/apps/api\n@binah/api:typecheck: > tsc --noEmit\n@binah/api:typecheck: \n@binah/web:typecheck: cache miss, executing bc5a3d181b683aab\n@binah/web:typecheck: \n@binah/web:typecheck: > @binah/web@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-01-07-scroll-area-at-the-edge/apps/web\n@binah/web:typecheck: > tsc --noEmit\n@binah/web:typecheck: \n\n Tasks:    8 successful, 8 total\nCached:    7 cached, 8 total\n  Time:    1.688s \n\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run test",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 440858,
+      "cache": "partial",
+      "cached": 6,
+      "total": 8,
+      "stdoutTail": "adix sizing variables through\nok 79 - lets radius tokens, token-derived radii and Radix sizing variables through\n  ---\n  duration_ms: 0.181094\n  type: 'test'\n  ...\n# Subtest: closes the remaining token escapes (review 01-03, round 2)\nok 80 - closes the remaining token escapes (review 01-03, round 2)\n  ---\n  duration_ms: 0.352565\n  type: 'test'\n  ...\n# Subtest: keeps token-derived arbitrary values and Radix variables in brackets\nok 81 - keeps token-derived arbitrary values and Radix variables in brackets\n  ---\n  duration_ms: 0.220733\n  type: 'test'\n  ...\n# Subtest: accepts a local DATABASE_URL without DIRECT_URL\nok 82 - accepts a local DATABASE_URL without DIRECT_URL\n  ---\n  duration_ms: 1.686745\n  type: 'test'\n  ...\n# Subtest: refuses a missing DATABASE_URL\nok 83 - refuses a missing DATABASE_URL\n  ---\n  duration_ms: 0.515836\n  type: 'test'\n  ...\n# Subtest: refuses a remote DATABASE_URL\nok 84 - refuses a remote DATABASE_URL\n  ---\n  duration_ms: 0.307994\n  type: 'test'\n  ...\n# Subtest: refuses a remote DIRECT_URL when it is set\nok 85 - refuses a remote DIRECT_URL when it is set\n  ---\n  duration_ms: 0.252721\n  type: 'test'\n  ...\n# Subtest: reads the API env file when the variables are not exported\nok 86 - reads the API env file when the variables are not exported\n  ---\n  duration_ms: 0.403281\n  type: 'test'\n  ...\n# Subtest: the command exits 1 and runs nothing on a remote target\nok 87 - the command exits 1 and runs nothing on a remote target\n  ---\n  duration_ms: 70.112691\n  type: 'test'\n  ...\n# Subtest: accepts the IPv6 loopback, written in brackets in a URL\nok 88 - accepts the IPv6 loopback, written in brackets in a URL\n  ---\n  duration_ms: 0.597634\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports @prisma/client, naming the rule\nok 89 - lint:deps fails when apps/web imports @prisma/client, naming the rule\n  ---\n  duration_ms: 711.660681\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports the API generated Prisma client, naming the rule\nok 90 - lint:deps fails when apps/web imports the API generated Prisma client, naming the rule\n  ---\n  duration_ms: 627.171882\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports a SQL driver (postgres), naming the rule\nok 91 - lint:deps fails when apps/web imports a SQL driver (postgres), naming the rule\n  ---\n  duration_ms: 565.903264\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports a package that opens a connection (pg), naming the rule\nok 92 - lint:deps fails when apps/web imports a package that opens a connection (pg), naming the rule\n  ---\n  duration_ms: 540.166653\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when the seller space imports the admin space, naming the rule\nok 93 - lint:deps fails when the seller space imports the admin space, naming the rule\n  ---\n  duration_ms: 522.96154\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when the admin space imports the seller space, naming the rule\nok 94 - lint:deps fails when the admin space imports the seller space, naming the rule\n  ---\n  duration_ms: 496.266578\n  type: 'test'\n  ...\n# Subtest: lint:deps passes on the real tree\nok 95 - lint:deps passes on the real tree\n  ---\n  duration_ms: 2727.423924\n  type: 'test'\n  ...\n# Subtest: the API test task receives the database URLs from the environment\nok 96 - the API test task receives the database URLs from the environment\n  ---\n  duration_ms: 135.276193\n  type: 'test'\n  ...\n# Subtest: the OpenAPI export receives DATABASE_URL from the environment\nok 97 - the OpenAPI export receives DATABASE_URL from the environment\n  ---\n  duration_ms: 117.23536\n  type: 'test'\n  ...\n# Subtest: the API tests are never served from the turbo cache (database state is not in the hash)\nok 98 - the API tests are never served from the turbo cache (database state is not in the hash)\n  ---\n  duration_ms: 105.789057\n  type: 'test'\n  ...\n1..98\n# tests 98\n# suites 0\n# pass 98\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 7637.873664\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 5058,
+      "cache": "partial",
+      "cached": 7,
+      "total": 8,
+      "stdoutTail": "ame) ? [path] : [];\n@binah/api:lint:     :                                         ^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  25 |   });\n@binah/api:lint:     `----\n@binah/api:lint:   help: Replace `/\\.spec\\.ts$/.test(entry.name)` with `entry.name.endsWith('.spec.ts')`.\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/seller-listings.e2e-spec.ts:551:14]\n@binah/api:lint:  550 |       const [only] = await worksTitled(title);\n@binah/api:lint:  551 |       expect(only!.editions.map((e) => e.publisher).sort()).toEqual(['Clé', null]);\n@binah/api:lint:      :              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  552 |       // An edited author: another book.\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/seller-listings.e2e-spec.ts:666:14]\n@binah/api:lint:  665 |       const editions = await prisma.bookEdition.findMany({ where: { bookId: book.id } });\n@binah/api:lint:  666 |       expect(editions.map((e) => e.publisher).sort()).toEqual(['Clé', 'Clé Poche']);\n@binah/api:lint:      :              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  667 |       await prisma.listing.deleteMany({ where: { bookId: hidden.id } });\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/stock-holds.e2e-spec.ts:487:12]\n@binah/api:lint:  486 |     expect(statuses.filter((hold) => hold.status === 'ACTIVE')).toEqual([{ listingId: a.id, quantity: 1, status: 'ACTIVE' }]);\n@binah/api:lint:  487 |     expect((await linesOf(a.id)).filter(([type]) => type === 'RESERVATION_RELEASE').map(([, , held]) => held).sort()).toEqual([-1, -2]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  488 |     expect((await linesOf(b.id)).filter(([type]) => type === 'RESERVATION_RELEASE')).toEqual([['RESERVATION_RELEASE', 0, -1, 2]]);\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/identity/password-reset.e2e-spec.ts:348:12]\n@binah/api:lint:  347 |     const statuses = (await Promise.all([reset(token, 'premier8'), reset(token, 'second88')])).map((r) => r.status);\n@binah/api:lint:  348 |     expect(statuses.sort()).toEqual([204, 400]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^\n@binah/api:lint:  349 |   });\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint: Found 7 warnings and 0 errors.\n@binah/api:lint: Finished in 1.1s on 301 files with 111 rules using 8 threads.\n@binah/web:lint: cache miss, executing dbe41fb7b868bdc5\n@binah/web:lint: \n@binah/web:lint: > @binah/web@0.0.1 lint /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-01-07-scroll-area-at-the-edge/apps/web\n@binah/web:lint: > oxlint --type-aware .\n@binah/web:lint: \n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-misused-spread): Using the spread operator on class instances will lose their class prototype.\n@binah/web:lint:      ,-[__tests__/home.test.tsx:509:50]\n@binah/web:lint:  508 |       const original = window.matchMedia;\n@binah/web:lint:  509 |       window.matchMedia = ((query: string) => ({ ...original(query), matches: query.includes(\"reduce\") })) as typeof window.matchMedia;\n@binah/web:lint:      :                                                  ^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  510 |       try {\n@binah/web:lint:      `----\n@binah/web:lint: \n@binah/web:lint: Found 1 warning and 0 errors.\n@binah/web:lint: Finished in 928ms on 229 files with 171 rules using 8 threads.\n\n Tasks:    8 successful, 8 total\nCached:    7 cached, 8 total\n  Time:    1.219s \n\napi:check: no breaking change, openapi.json and client types up to date\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint:deps",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 2232,
+      "cache": "unknown",
+      "stdoutTail": "\n> binah-shelf@ lint:deps /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-01-07-scroll-area-at-the-edge\n> depcruise apps packages --config .dependency-cruiser.cjs\n\n\n✔ no dependency violations found (865 modules, 3180 dependencies cruised)\n\n",
+      "stderrTail": ""
+    }
+  ]
+}
