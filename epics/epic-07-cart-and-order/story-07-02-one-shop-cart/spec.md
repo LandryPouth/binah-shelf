@@ -42,7 +42,7 @@ The reader manages their cart as on board Panier: how many of each copy, within 
 - [x] Given Page 237 with 6 other in-stock copies, when `/cart` renders, then « Aussi chez Page 237 » shows 4 of them, none already in the cart, and « + Ajouter » adds one and updates the summary.
 - [x] Given a signed-in reader with 2 copies in the cart, when any page renders, then the bag's count reads 2 at both widths; when a line is removed on `/cart`, then it reads 1 without a reload.
 - [x] Given an empty cart, when `/cart` renders, then the empty state fills the page with « Chercher un livre ».
-- [ ] Given `/cart` with 2 lines, at 390 px and 1440 px, when rendered, then it matches boards Panier and Panier-mobile (summary column on a computer, glass bar on a phone).
+- [x] Given `/cart` with 2 lines, at 390 px and 1440 px, when rendered, then it matches boards Panier and Panier-mobile (summary column on a computer, glass bar on a phone).
 
 ## Edge Cases
 
