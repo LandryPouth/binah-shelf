@@ -79,6 +79,15 @@ the proof-derived state comes from `ai-flow status`.
 - 07-06 · Vos colis · planned
 - 07-07 · Préparer un colis · planned
 
+### Epic 10 — Admin & support (`epics/epic-10-admin-and-support/`)
+
+- 10-01 · Aide et boîte à idées · planned
+- 10-02 · Le journal · planned
+- 10-03 · Suspendre une boutique · planned
+- 10-04 · Retirer un exemplaire · planned
+- 10-05 · Signaler un exemplaire · planned
+- 10-06 · Le taux de commission · planned
+
 ### Epic 12 — Bilingue fr/en (`epics/epic-12-bilingual-fr-en/`)
 
 - 12-01 · English home and the language choice that sticks · planned
