@@ -53,6 +53,18 @@ function pauseOf(shop: { ordersPausedFrom: Date | null; ordersPausedUntil: Date 
   return pausedNow(pause, now) ? pause : null;
 }
 
+/**
+ * The last day (« 2026-12-26 ») of the pause covering `now` at the shop `storeId`, or null: what
+ * the cart refuses a copy on (`SHOP_PAUSED`, story 07-03). A pause past or to come is null.
+ */
+export async function ordersPausedUntil(db: Db, storeId: string, now: Date): Promise<string | null> {
+  const shop = await db.store.findUnique({
+    where: { id: storeId },
+    select: { ordersPausedFrom: true, ordersPausedUntil: true, ordersPausedNote: true },
+  });
+  return shop ? (pauseOf(shop, now)?.until ?? null) : null;
+}
+
 /** The modes of the approved shop `storeId` at `now`; null when there is no such approved shop. */
 export async function deliveryOptions(db: Db, storeId: string, now: Date): Promise<DeliveryOptions | null> {
   const shop = await db.store.findFirst({

@@ -15,6 +15,9 @@ const otherShop = () =>
     'CART_OTHER_SHOP',
     "Votre panier contient déjà les livres d'une autre boutique. Une commande se passe auprès d'une seule boutique.",
   );
+/** The shop paused its orders today (story 07-03): its storefront stays open, nobody adds its copies. */
+const shopPaused = () =>
+  new ApiError(HttpStatus.CONFLICT, 'SHOP_PAUSED', 'Cette boutique a mis ses commandes en pause : vous pourrez ajouter ce livre à sa réouverture.');
 /** The account was deleted while the put was on its way: the same answer as a session gone. */
 const accountGone = () => new ApiError(HttpStatus.UNAUTHORIZED, 'UNAUTHENTICATED', 'Vous devez être connecté.');
 
@@ -62,13 +65,17 @@ export class CartService {
   /**
    * Sets the line of `listingId` to `quantity` copies, adding it if needed. Unknown copy (or a
    * draft): `LISTING_NOT_FOUND`; not public (withdrawn, shop not approved) or fewer available than
-   * asked: `COPY_UNAVAILABLE`; another shop than the cart's lines: `CART_OTHER_SHOP` (the drawer
+   * asked: `COPY_UNAVAILABLE`; a shop whose orders are paused today: `SHOP_PAUSED` (story 07-03,
+   * a line already in the cart included); another shop than the cart's lines: `CART_OTHER_SHOP` (the drawer
    * is story 07-02). Under the account's then the cart's lock, so a put never crosses an order
    * being created from this cart.
    */
   async put(userId: string, listingId: string, quantity: number): Promise<void> {
     const fact = await this.factOf(listingId);
-    if (!fact.public || fact.available < quantity) throw copyUnavailable();
+    // Not public first: a shop not approved is never named, so neither is its pause.
+    if (!fact.public) throw copyUnavailable();
+    if ((await this.catalog.pausedUntil(fact.storeId)) !== null) throw shopPaused();
+    if (fact.available < quantity) throw copyUnavailable();
     try {
       await this.prisma.$transaction(async (tx) => {
         if (!(await lockActiveAccount(tx, userId))) throw accountGone();

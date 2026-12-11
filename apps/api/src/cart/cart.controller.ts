@@ -33,7 +33,7 @@ export class CartController {
   @Put('items/:listingId')
   @ApiOkResponse({ type: CartDto, description: 'The line is set (added if new); the cart as it now is' })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: 'LISTING_NOT_FOUND' })
-  @ApiConflictResponse({ type: ApiErrorDto, description: 'CART_OTHER_SHOP: the cart holds another shop\'s copies; COPY_UNAVAILABLE: not for sale, or fewer available than asked' })
+  @ApiConflictResponse({ type: ApiErrorDto, description: 'CART_OTHER_SHOP: the cart holds another shop\'s copies; COPY_UNAVAILABLE: not for sale, or fewer available than asked; SHOP_PAUSED: the shop paused its orders today (story 07-03)' })
   async put(
     @CurrentUser() user: SessionUser,
     @Param('listingId', uuid, lowerCase) listingId: string,

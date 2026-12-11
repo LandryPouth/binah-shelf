@@ -3998,7 +3998,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description CART_OTHER_SHOP: the cart holds another shop's copies; COPY_UNAVAILABLE: not for sale, or fewer available than asked */
+            /** @description CART_OTHER_SHOP: the cart holds another shop's copies; COPY_UNAVAILABLE: not for sale, or fewer available than asked; SHOP_PAUSED: the shop paused its orders today (story 07-03) */
             409: {
                 headers: {
                     [name: string]: unknown;

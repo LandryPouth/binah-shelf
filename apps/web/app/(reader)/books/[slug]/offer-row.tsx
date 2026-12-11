@@ -211,7 +211,8 @@ export function OfferRow({ offer, title, author, where, shopHref, edition, heart
         <span className={cn("text-xs whitespace-nowrap desktop:text-[13px]", last ? "font-semibold text-accent-strong" : "text-muted")}>
           {last ? t("lastCopy") : t("stock", { count: offer.quantity })}
         </span>
-        <span className="mt-1.5 desktop:mt-1">{addToCart}</span>
+        {/* Orders paused today (story 07-03): « Commandes en pause jusqu’au … » says why, nothing to add. */}
+        {offer.handover.pausedUntil ? null : <span className="mt-1.5 desktop:mt-1">{addToCart}</span>}
       </div>
 
       <Overlay

@@ -446,6 +446,16 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
     expect(within(rows()[0]!).queryByRole("button", { name: /^Recevoir/ })).toBeNull();
   });
 
+  it("a shop's orders paused today: no « Ajouter au panier » on its offer, the other shops keep theirs", async () => {
+    const handover: Offer["handover"] = { deliveryFromXaf: null, pickup: true, zones: [], pickupAddress: null, pickupNote: null, pausedUntil: "2026-12-26" };
+    await renderPage({ ...book, offers: [FEUILLETS, { ...PAGE, handover }], shopsCount: 2, minPriceXaf: 3800 });
+    const [open, paused] = rows();
+    expect(within(paused!).getByText("Commandes en pause jusqu’au 26 déc.")).toBeInTheDocument();
+    expect(within(paused!).queryByRole("button", { name: /^Ajouter au panier/ })).toBeNull();
+    expect(within(paused!).queryByText("Ajouter au panier")).toBeNull();
+    expect(within(open!).getByRole("button", { name: /^Ajouter au panier l’exemplaire de Feuillets/ })).toBeInTheDocument();
+  });
+
   it("renders the 404 page for an unknown book", async () => {
     await expect(renderPage(null)).rejects.toThrow("NEXT_NOT_FOUND");
     expect(notFound).toHaveBeenCalledOnce();
