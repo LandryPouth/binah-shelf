@@ -41,14 +41,14 @@ describe("messages sent to the browser", () => {
     expect(Object.keys(shelf).sort()).toEqual(["book", "search", "shelf"]);
   });
 
-  it("/sell/onboarding gets the steps' copy, its WhatsApp code step (story 03-02) and the shops' public words of its preview (03-03)", () => {
+  it("/sell/onboarding gets the steps' copy, its WhatsApp code step (story 03-02), the shops' public words of its preview (03-03) and the contact warnings (14-02)", () => {
     const onboarding = pickMessages(messages, CLIENT_NAMESPACES.onboarding);
-    expect(Object.keys(onboarding).sort()).toEqual(["onboarding", "phoneCode", "stores"]);
+    expect(Object.keys(onboarding).sort()).toEqual(["contactGuard", "onboarding", "phoneCode", "stores"]);
   });
 
-  it("« Ma vitrine » gets its own copy, the shops' words and only the application's field errors (story 03-07)", () => {
+  it("« Ma vitrine » gets its own copy, the shops' words, only the application's field errors (story 03-07) and the contact warnings (14-02)", () => {
     const storefront = pickMessages(messages, CLIENT_NAMESPACES.storefront);
-    expect(Object.keys(storefront).sort()).toEqual(["onboarding", "storefront", "stores"]);
+    expect(Object.keys(storefront).sort()).toEqual(["contactGuard", "onboarding", "storefront", "stores"]);
     expect(storefront.onboarding).toEqual({ errors: messages.onboarding.errors });
     expect(storefront).not.toHaveProperty("adminDesk");
   });

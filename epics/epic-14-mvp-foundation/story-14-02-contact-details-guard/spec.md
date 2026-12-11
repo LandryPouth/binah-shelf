@@ -22,10 +22,10 @@ A seller cannot put a phone number, a WhatsApp link, a website or an email in a 
 
 ## Acceptance Criteria
 
-- [ ] Given a description « Très bon état, appelez le 6 99 12 34 56 », when a seller creates or updates the listing, then 400 with `TEXT_CONTAINS_PHONE` on `description` and nothing is saved.
-- [ ] Given « wa.me/237699123456 », « www.page237.cm », « page237@gmail.com », « <b>promo</b> » in `about`, when the storefront is saved, then each is refused with its own code.
-- [ ] Given « ISBN 978-2-07-036822-8, 2e édition 2019, 352 pages, 12 000 F », when saved, then it is accepted.
-- [ ] Given the shared cases file, when the API spec and the web test run, then both give the same verdict on every case.
+- [x] Given a description « Très bon état, appelez le 6 99 12 34 56 », when a seller creates or updates the listing, then 400 with `TEXT_CONTAINS_PHONE` on `description` and nothing is saved.
+- [x] Given « wa.me/237699123456 », « www.page237.cm », « page237@gmail.com », « <b>promo</b> » in `about`, when the storefront is saved, then each is refused with its own code.
+- [x] Given « ISBN 978-2-07-036822-8, 2e édition 2019, 352 pages, 12 000 F », when saved, then it is accepted.
+- [x] Given the shared cases file, when the API spec and the web test run, then both give the same verdict on every case.
 - [ ] Given the listing form on `/fr` and `/en`, when the seller types a phone number in the description, then the warning appears under the field in that language before sending, and « Enregistrer » still sends (the API decides).
 
 ## Edge Cases

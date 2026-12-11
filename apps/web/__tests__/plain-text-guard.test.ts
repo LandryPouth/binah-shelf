@@ -1,5 +1,6 @@
 import { TEXT_GUARD_CASES } from "@binah/shared";
 import { describe, expect, it } from "vitest";
+import { CLIENT_NAMESPACES } from "@/lib/client-messages";
 import { contactProblem } from "@/lib/plain-text-guard";
 import { refusedContact } from "@/lib/seller-listings";
 
@@ -27,5 +28,9 @@ describe("the web's contact-details guard (story 14-02)", () => {
     expect(refusedContact(details, "sellerRef")).toBeUndefined();
     expect(refusedContact([{ field: "description", rules: ["listingText"] }], "description")).toBeUndefined();
     expect(refusedContact(undefined, "description")).toBeUndefined();
+  });
+
+  it("the pages that warn send the warnings' words to the browser", () => {
+    for (const segment of ["listingForm", "storefront", "onboarding"] as const) expect(CLIENT_NAMESPACES[segment]).toContain("contactGuard");
   });
 });
