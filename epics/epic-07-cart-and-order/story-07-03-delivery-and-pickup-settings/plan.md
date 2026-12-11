@@ -98,3 +98,13 @@ Revert the merge, then the rollback file in one transaction (`psql -1`): it drop
 - [x] P3 a line already in the cart cannot be lowered or removed during a pause (PUT → 409) — fix: allow a PUT that lowers the quantity during a pause (no new reservation), keep 409 for a raise or a new line; test
 - [x] P3 pause not read inside the cart transaction; POST /v1/orders does not check the pause — fix: none here, recorded in Decisions as 07-04 criterion 7 (07-03 does not ship to prod without 07-04)
 - [x] P3 dev DB migration order (07-03 applied before 07-01) — fix: none in code; note in Decisions (CI/prod order is correct)
+
+### Round 2 — PASS (tests/spec angle), HEAD 05d5a1e
+
+Fresh reviewer, blind on the full diff, then round 1 checked: all 8 round-1 findings fixed. 0 P1. Two consecutive PASS (security, then tests/spec): the STRICT review loop is closed; the findings below are fixed without a new reviewer.
+
+- [ ] P2 plan.md:49 — « 07-03 does not ship to production without 07-04 » is prose only; `POST /v1/orders` does not read the pause until 07-04 — fix: `## Human to-do` line `- [ ] (before: deploy) Ne pas déployer develop en production entre la fusion de 07-03 et celle de 07-04 (la commande ne lit pas encore la pause)`
+- [ ] P3 apps/api/test/cart.e2e-spec.ts:110-145 — the check order (not public → COPY_UNAVAILABLE → SHOP_PAUSED → stock) is not pinned — fix: assert a paused shop not approved (pending or CHANGES_REQUESTED) gives 409 COPY_UNAVAILABLE, and a paused shop asked 5 with a stock of 3 gives SHOP_PAUSED
+- [ ] P3 apps/api/src/shops/delivery-options.ts:61 — `ordersPausedUntil` has no `status: 'APPROVED'` filter, safe only because callers check « public » first — fix: comment stating the precondition (guarded by the P3 test above)
+- [ ] P3 spec.md criterion 2 — « another shop's owner gets 403 » cannot happen (no request names a shop); the test proves a `storeId` field is refused with 400 — fix: reword to « another owner can only write their own shop (a `storeId` field is 400) »
+- [ ] P3 tasks.md:7, `## Validation`, `## Result` — stale (the `[~]` merge line, the 02:25 verify, old counts) — fix: tick line 7 (develop merged, 294c5f2 in), point at the new verify, refresh counts
