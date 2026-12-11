@@ -8,7 +8,12 @@ import { Prisma } from '../generated/prisma/client.js';
 import { lockActiveAccount } from '../identity/public/index.js';
 import { StockHolds } from '../inventory/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { shopPickup } from '../shops/public/index.js';
+import { normalizeCameroonPhone } from '../common/phone/cameroon-phone.js';
+import { checkoutOptions, type CheckoutDeliveryOptions, shopPickup } from '../shops/public/index.js';
+import type { PlaceOrderDto } from './checkout.dto.js';
+import { optionsDto } from './checkout.service.js';
+import { type NewAddress, ownAddress, type SavedAddress, saveAddress, touchAddress } from './delivery-addresses.js';
+import { decideHandover, type HandoverChoice, type Recipient } from './handover-choice.js';
 import { orderRef } from './order-ref.js';
 import type { OrderDto } from './orders.dto.js';
 
@@ -18,6 +23,15 @@ const copiesUnavailable = (listingIds: string[]) =>
 const orderNotFound = () => new ApiError(HttpStatus.NOT_FOUND, 'ORDER_NOT_FOUND', 'Cette commande est introuvable.');
 const accountGone = () => new ApiError(HttpStatus.UNAUTHORIZED, 'UNAUTHENTICATED', 'Vous devez être connecté.');
 const crossed = () => new ApiError(HttpStatus.CONFLICT, 'ORDER_CROSSED', 'Votre commande a croisé une autre opération. Réessayez.');
+const PAUSE_DATE = new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', day: 'numeric', month: 'short' });
+const shopPaused = (until: string) =>
+  new ApiError(HttpStatus.CONFLICT, 'SHOP_PAUSED', `Cette boutique a mis ses commandes en pause jusqu’au ${PAUSE_DATE.format(new Date(`${until}T00:00:00Z`))}.`, { until });
+const handoverChanged = (options: CheckoutDeliveryOptions) =>
+  new ApiError(HttpStatus.CONFLICT, 'HANDOVER_CHANGED', 'Les modes de remise de la boutique ont changé. Vérifiez votre choix avant de payer.', { options: optionsDto(options) });
+const badPhone = (field: string) =>
+  new ApiError(HttpStatus.BAD_REQUEST, 'VALIDATION_FAILED', 'Numéro camerounais attendu (6XX XX XX XX).', [{ field, rules: ['cameroonPhone'] }]);
+const badChoice = (field: string, rule: string) =>
+  new ApiError(HttpStatus.BAD_REQUEST, 'VALIDATION_FAILED', 'Certaines informations envoyées sont invalides.', [{ field, rules: [rule] }]);
 const tooManyPending = () =>
   new ApiError(HttpStatus.CONFLICT, 'TOO_MANY_PENDING_ORDERS', 'Vous avez déjà trop de commandes en attente de paiement. Payez-en une ou attendez la fin de sa réservation.');
 
@@ -38,6 +52,16 @@ const ORDER_SELECT = {
   totalXaf: true,
   holdExpiresAt: true,
   createdAt: true,
+  termsAcceptedAt: true,
+  zoneLabel: true,
+  delayLabel: true,
+  recipientName: true,
+  recipientPhone: true,
+  district: true,
+  addressLine: true,
+  landmark: true,
+  pickupAddress: true,
+  pickupSlot: true,
   items: {
     select: {
       listingId: true,
@@ -55,6 +79,37 @@ const ORDER_SELECT = {
     orderBy: [{ title: 'asc' }, { id: 'asc' }],
   },
 } as const satisfies Prisma.OrderSelect;
+
+/**
+ * The handover asked by `POST /v1/orders`, its shape checked and its phone normalised before any
+ * read: a pickup (slot and recipient), or a delivery to a saved address or to a new one.
+ */
+export type OrderChoice =
+  | { mode: 'CUSTOMER_PICKUP'; slot: string; feeXaf: number; recipient: Recipient }
+  | { mode: 'SELLER_DELIVERY' | 'SELLER_PARTNER_DELIVERY'; zoneId: string; feeXaf: number; addressId: string }
+  | { mode: 'SELLER_DELIVERY' | 'SELLER_PARTNER_DELIVERY'; zoneId: string; feeXaf: number; address: Omit<NewAddress, 'city'> };
+
+/** The order's request: 400 VALIDATION_FAILED for a field its mode does not take or lacks, or a phone not from Cameroon. */
+export function orderChoice(body: Omit<PlaceOrderDto, 'idempotencyKey' | 'acceptTerms'>): OrderChoice {
+  const { mode, feeXaf } = body;
+  if (mode === 'CUSTOMER_PICKUP') {
+    for (const field of ['zoneId', 'addressId', 'address'] as const) if (body[field] !== undefined) throw badChoice(field, 'notForPickup');
+    if (!body.pickupSlot) throw badChoice('pickupSlot', 'isNotEmpty');
+    if (!body.recipient) throw badChoice('recipient', 'isNotEmpty');
+    const phone = normalizeCameroonPhone(body.recipient.phone);
+    if (!phone) throw badPhone('recipient.phone');
+    return { mode, slot: body.pickupSlot, feeXaf, recipient: { name: body.recipient.name, phone } };
+  }
+  for (const field of ['pickupSlot', 'recipient'] as const) if (body[field] !== undefined) throw badChoice(field, 'notForDelivery');
+  if (!body.zoneId) throw badChoice('zoneId', 'isNotEmpty');
+  if (body.addressId && body.address) throw badChoice('address', 'oneOfAddressIdOrAddress');
+  if (body.addressId) return { mode, zoneId: body.zoneId, feeXaf, addressId: body.addressId };
+  if (!body.address) throw badChoice('address', 'isNotEmpty');
+  const { label, name, phone: typed, district, addressLine, landmark } = body.address;
+  const phone = normalizeCameroonPhone(typed);
+  if (!phone) throw badPhone('address.phone');
+  return { mode, zoneId: body.zoneId, feeXaf, address: { label: label ?? 'Maison', recipientName: name, phone, district, addressLine, landmark: landmark ?? null } };
+}
 
 type OrderRow = Prisma.OrderGetPayload<{ select: typeof ORDER_SELECT }>;
 type CopyFact = Awaited<ReturnType<CatalogCopiesService['facts']>>[number];
@@ -79,12 +134,12 @@ export class OrdersService {
    * reader, the order it made (`repeat`, 200). Empty cart: `CART_EMPTY`; a copy no longer
    * available in its quantity: `COPIES_UNAVAILABLE` naming them, nothing written, the cart kept.
    */
-  async create(buyerId: string, idempotencyKey: string, now: Date = new Date()): Promise<{ outcome: 'created' | 'repeat'; order: OrderDto }> {
+  async create(buyerId: string, idempotencyKey: string, choice: OrderChoice, now: Date = new Date()): Promise<{ outcome: 'created' | 'repeat'; order: OrderDto }> {
     const made = await this.byKey(this.prisma, buyerId, idempotencyKey);
     if (made) return { outcome: 'repeat', order: await this.toDto(made) };
     let attempt: { ref: string; created: boolean };
     try {
-      attempt = await this.createOnce(buyerId, idempotencyKey, now);
+      attempt = await this.createOnce(buyerId, idempotencyKey, choice, now);
     } catch (error) {
       // Two calls with the same key at once on two connections: the second waits on the cart's
       // lock and reads the first's order; this is the last guard (the unique key), read back.
@@ -109,9 +164,11 @@ export class OrdersService {
    * One transaction: the account held live, the cart's lock (so two tabs order one after the
    * other), the key read again under it, the cart's lines and their facts, the holds
    * (`reserveIn`, `holderRef` = the new order's id), the order, its items and first history row,
-   * then the cart emptied. Run once more if Postgres broke a deadlock against it.
+   * then the cart emptied. Story 07-04: the shop's pause and the handover choice are checked
+   * against the shop's options read in the same transaction, before any hold; a new address is
+   * saved with the order. Run once more if Postgres broke a deadlock against it.
    */
-  private createOnce(buyerId: string, idempotencyKey: string, now: Date): Promise<{ ref: string; created: boolean }> {
+  private createOnce(buyerId: string, idempotencyKey: string, choice: OrderChoice, now: Date): Promise<{ ref: string; created: boolean }> {
     return onceMoreIfCrossed(
       () =>
         this.prisma.$transaction(async (tx) => {
@@ -125,6 +182,9 @@ export class OrdersService {
 
           const cart = await this.cart.linesIn(tx, buyerId);
           if (!cart) throw cartEmpty();
+          // The shop's options now (null: no longer approved, its copies are unavailable below).
+          const options = await checkoutOptions(tx, cart.storeId, now);
+          if (options?.paused) throw shopPaused(options.paused.until);
           const listingIds = cart.lines.map((line) => line.listingId);
           // A copy gone, not public, or of another shop than the cart's: unavailable, before any hold.
           const unavailableIn = (facts: Map<string, CopyFact>) =>
@@ -135,6 +195,11 @@ export class OrdersService {
           const before = await this.factsOf(tx, listingIds);
           const gone = unavailableIn(before);
           if (gone.length > 0) throw copiesUnavailable(gone.map((line) => line.listingId));
+
+          if (!options) throw copiesUnavailable(listingIds);
+          const address = 'addressId' in choice ? await ownAddress(tx, buyerId, choice.addressId) : null;
+          const decided = decideHandover(options, this.handoverOf(choice, options, address), now);
+          if (!decided.ok) throw handoverChanged(options);
 
           const orderId = randomUUID();
           const held = await this.holds.reserveIn(tx, { holderRef: orderId, idempotencyKey, lines: cart.lines }, now);
@@ -163,6 +228,10 @@ export class OrdersService {
             };
           });
           const booksXaf = items.reduce((sum, item) => sum + item.unitPriceXaf * item.quantity, 0);
+          // The address the order uses: a saved one comes first next time; a new one is saved now.
+          let used: SavedAddress | null = address;
+          if (address) await touchAddress(tx, address.id, now);
+          if ('address' in choice) used = await saveAddress(tx, buyerId, { ...choice.address, city: this.zoneCity(choice, options) }, now);
           const ref = await this.nextRef(tx, now);
           await tx.order.create({
             data: {
@@ -171,10 +240,13 @@ export class OrdersService {
               buyerId,
               storeId: cart.storeId,
               status: 'PENDING_PAYMENT',
-              mode: 'CUSTOMER_PICKUP',
+              mode: decided.mode,
               booksXaf,
-              deliveryFeeXaf: 0,
-              totalXaf: booksXaf,
+              deliveryFeeXaf: decided.feeXaf,
+              totalXaf: booksXaf + decided.feeXaf,
+              ...decided.snapshot,
+              recipientPhoneVerified: used?.phoneVerifiedAt != null,
+              termsAcceptedAt: now,
               holdExpiresAt: held.expiresAt,
               idempotencyKey,
               createdAt: now,
@@ -187,6 +259,34 @@ export class OrdersService {
         }),
       crossed,
     );
+  }
+
+  /** The city of the zone `choice` names: a new address is in its zone's city. */
+  private zoneCity(choice: Extract<OrderChoice, { zoneId: string }>, options: CheckoutDeliveryOptions) {
+    return options.zones.find((zone) => zone.id === choice.zoneId)?.city ?? options.pickup.city;
+  }
+
+  /** The choice as `decideHandover` reads it; a saved address not the reader's (or gone) is a stale choice. */
+  private handoverOf(choice: OrderChoice, options: CheckoutDeliveryOptions, address: SavedAddress | null): HandoverChoice {
+    if (choice.mode === 'CUSTOMER_PICKUP') return choice;
+    if ('addressId' in choice) {
+      if (!address) throw handoverChanged(options);
+      return {
+        mode: choice.mode,
+        zoneId: choice.zoneId,
+        feeXaf: choice.feeXaf,
+        recipient: { name: address.recipientName, phone: address.phone },
+        place: { city: address.city, district: address.district, addressLine: address.addressLine, landmark: address.landmark },
+      };
+    }
+    const { recipientName, phone, district, addressLine, landmark } = choice.address;
+    return {
+      mode: choice.mode,
+      zoneId: choice.zoneId,
+      feeXaf: choice.feeXaf,
+      recipient: { name: recipientName, phone },
+      place: { city: this.zoneCity(choice, options), district, addressLine, landmark },
+    };
   }
 
   /**
@@ -224,6 +324,20 @@ export class OrdersService {
       totalXaf: row.totalXaf,
       holdExpiresAt: row.holdExpiresAt,
       createdAt: row.createdAt,
+      // The reader's own order: their recipient and address, never the carrier's name.
+      handover: row.termsAcceptedAt
+        ? {
+            zoneLabel: row.zoneLabel,
+            delayLabel: row.delayLabel,
+            recipientName: row.recipientName ?? '',
+            recipientPhone: row.recipientPhone ?? '',
+            district: row.district,
+            addressLine: row.addressLine,
+            landmark: row.landmark,
+            pickupAddress: row.pickupAddress,
+            pickupSlot: row.pickupSlot,
+          }
+        : null,
     };
   }
 }

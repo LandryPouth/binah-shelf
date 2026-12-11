@@ -25,6 +25,13 @@ export type Cart = components['schemas']['CartDto'];
 export type CartLine = components['schemas']['CartLineDto'];
 export type Order = components['schemas']['OrderDto'];
 export type OrderItem = components['schemas']['OrderItemDto'];
+export type OrderHandover = components['schemas']['OrderHandoverDto'];
+export type Checkout = components['schemas']['CheckoutDto'];
+export type CheckoutOptions = components['schemas']['CheckoutOptionsDto'];
+export type CheckoutZone = components['schemas']['CheckoutZoneDto'];
+export type CheckoutSlot = components['schemas']['CheckoutSlotDto'];
+export type SavedAddress = components['schemas']['SavedAddressDto'];
+export type PlaceOrder = components['schemas']['PlaceOrderDto'];
 /** `GET /v1/home`: the public home's shelf, arrivals, example copy and shops. */
 export type HomeData = components['schemas']['HomeDto'];
 export type HomeBook = components['schemas']['HomeBookDto'];

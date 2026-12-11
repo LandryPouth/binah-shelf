@@ -15,7 +15,7 @@ import {
 } from '../../src/common/phone-messages/phone-code-sender.js';
 import { maskPhone } from '../../src/common/phone-messages/phone-mask.js';
 import { PHONE_VERIFICATION_CLEANUP_JOB, PhoneVerificationCleanup } from '../../src/phone-verification/phone-verification-cleanup.service.js';
-import { normalizeCameroonPhone } from '../../src/phone-verification/phone-number.js';
+import { normalizeCameroonPhone } from '../../src/common/phone/cameroon-phone.js';
 import { SYSTEM_ACTOR_ID } from '../../src/audit/public/index.js';
 import { PhoneCallbacks } from '../../src/phone-verification/public/index.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';

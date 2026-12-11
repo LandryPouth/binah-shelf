@@ -8,8 +8,9 @@ import { doualaTime } from "@/lib/orders";
 
 /**
  * One order (story 07-01, bare until story 07-05): its ref and status, the books as bought (the
- * order's snapshot, never the copies read back), the total, when the hold ends, and where to
- * collect it. Server-rendered: nothing on it acts yet (payment is epic 08).
+ * order's snapshot, never the copies read back), the total, when the hold ends, and how it is
+ * handed over as frozen at the checkout (story 07-04: the mode, its fee, the address or the pickup
+ * slot). Server-rendered: nothing on it acts yet (payment is epic 08).
  */
 export function OrderView({ order }: { order: Order }) {
   const t = useTranslations("orders");
@@ -23,9 +24,10 @@ export function OrderView({ order }: { order: Order }) {
           {t("title", { ref: order.ref })} <span className="text-muted">· {ORDER_STATUS_LABELS[order.status]}</span>
         </h1>
         {pending ? (
-          <p data-slot="order-hold" className="mt-3.5 max-w-[560px] text-base text-ink-2">
-            {t("held", { time: doualaTime(order.holdExpiresAt) })}
-          </p>
+          <div data-slot="order-hold" className="mt-3.5 max-w-[560px] text-base text-ink-2">
+            {order.handover ? <p className="font-semibold text-ink">{t("created")}</p> : null}
+            <p>{t("held", { time: doualaTime(order.holdExpiresAt) })}</p>
+          </div>
         ) : null}
       </header>
 
@@ -64,12 +66,10 @@ export function OrderView({ order }: { order: Order }) {
           </h2>
           <dl className="mt-3 text-[14.5px]">
             <Line label={t("booksTotal")} value={formatXaf(order.booksXaf)} />
-            <Line label={t("pickup")} value={order.deliveryFeeXaf === 0 ? t("free") : formatXaf(order.deliveryFeeXaf)} />
+            <Line label={t(`modes.${order.mode}`)} value={order.deliveryFeeXaf === 0 ? t("free") : formatXaf(order.deliveryFeeXaf)} />
             <Line label={t("total")} value={formatXaf(order.totalXaf)} strong />
           </dl>
-          <p data-slot="order-pickup" className="mt-3 text-[13.5px] text-ink-2">
-            {order.store.address ? t("pickupAt", { address: order.store.address }) : t("pickupAtShop", { shop: order.store.name })}
-          </p>
+          <Handover order={order} />
         </aside>
       </div>
     </article>
@@ -81,6 +81,31 @@ function Line({ label, value, strong }: { label: string; value: string; strong?:
     <div className={cn("flex items-baseline justify-between gap-4 py-2.5", strong ? "" : "border-b border-line")}>
       <dt className={strong ? "font-semibold text-ink" : "text-ink-2"}>{label}</dt>
       <dd className={cn("font-mono text-ink", strong && "text-[22px]")}>{value}</dd>
+    </div>
+  );
+}
+
+/** Where the books go: the frozen address or pickup slot (story 07-04), or the shop's address for an order of 07-01. */
+function Handover({ order }: { order: Order }) {
+  const t = useTranslations("orders");
+  const handover = order.handover;
+  if (!handover)
+    return (
+      <p data-slot="order-pickup" className="mt-3 text-[13.5px] text-ink-2">
+        {order.store.address ? t("pickupAt", { address: order.store.address }) : t("pickupAtShop", { shop: order.store.name })}
+      </p>
+    );
+  if (order.mode === "CUSTOMER_PICKUP")
+    return (
+      <p data-slot="order-pickup" className="mt-3 text-[13.5px] text-ink-2">
+        {t("pickupSlot", { slot: handover.pickupSlot ?? "", address: handover.pickupAddress ?? "" })}
+      </p>
+    );
+  return (
+    <div data-slot="order-delivery" className="mt-3 text-[13.5px] text-ink-2">
+      <p>{t("deliveryTo", { zone: handover.zoneLabel ?? "", delay: handover.delayLabel ?? "" })}</p>
+      <p>{t("address", { name: handover.recipientName, line: handover.addressLine ?? "", district: handover.district ?? "" })}</p>
+      {handover.landmark ? <p>{t("landmark", { landmark: handover.landmark })}</p> : null}
     </div>
   );
 }

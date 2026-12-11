@@ -1,11 +1,10 @@
-import type { ApiClient, Cart, Order } from "@binah/openapi-client";
+import type { ApiClient, Cart } from "@binah/openapi-client";
 import { fetchWithSession } from "./session-client";
 
 /**
- * The reader's cart and the order made from it (story 07-01). The API keys every call on the
+ * The reader's cart (story 07-01; the order is placed from `/checkout`, `lib/checkout.ts`, story 07-04). The API keys every call on the
  * session (its httpOnly cookies), never on an id sent from here, and computes every total and
- * availability: this file only carries them. No server-only import: the add button and
- * « Passer la commande » load it in the browser.
+ * availability: this file only carries them. No server-only import: the add button loads it in the browser.
  */
 
 /** The cart as the page reads it, or signed out between the guard and the data. */
@@ -51,26 +50,6 @@ export async function putCartItem(listingId: string, quantity: number, send: typ
     return { ok: false, error: "failed" };
   }
   return res.ok ? { ok: true } : refusal(res);
-}
-
-/**
- * `POST /v1/orders` from the browser: the order of the reader's cart. `idempotencyKey` is made
- * once per render of `/cart` and sent again on a retry, so a double tap or a lost answer never
- * makes a second order.
- */
-export async function placeOrder(idempotencyKey: string, send: typeof fetch = fetch): Promise<{ ok: true; order: Order } | CartFailure> {
-  let res: Response;
-  try {
-    res = await fetchWithSession(
-      "/api/v1/orders",
-      { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ idempotencyKey }) },
-      send,
-    );
-  } catch {
-    return { ok: false, error: "failed" };
-  }
-  if (res.ok) return { ok: true, order: (await res.json()) as Order };
-  return refusal(res);
 }
 
 /** The order page's address: `/orders/BNH-0712-0001`. */

@@ -32,6 +32,8 @@ export const CLIENT_NAMESPACES = {
   addToCart: ["cart"],
   /** /cart and /orders/<ref> (story 07-01): the lines, the summary, « Passer la commande » and its errors. */
   cart: ["cart", "book", "orders"],
+  /** /checkout (story 07-04): the modes, the address and pickup forms, the summary, « Payer » and its errors. */
+  checkout: ["checkout", "book"],
   /**
    * /sell/onboarding: the steps of « Ouvrir ma boutique » (story 03-03), its WhatsApp code step
    * (03-02), and the shops' public words its live preview borrows (place, specialities).

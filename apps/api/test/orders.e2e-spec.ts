@@ -5,7 +5,7 @@ import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { StockHolds } from '../src/inventory/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import { cartWorld } from './fixtures/cart-world.js';
+import { cartWorld, pickupBody } from './fixtures/cart-world.js';
 
 /** This file's own prefix: test files sharing the database clean up only their own rows. */
 const PREFIX = 'orders-e2e-';
@@ -39,7 +39,8 @@ describe('/v1/orders (story 07-01): an order from the cart, its snapshot and its
     for (const [id, quantity] of lines) await http().put(`/v1/cart/items/${id}`).set('Cookie', reader.cookie).send({ quantity }).expect(200);
     return reader;
   }
-  const order = (cookie: string, idempotencyKey: string = randomUUID()) => http().post('/v1/orders').set('Cookie', cookie).send({ idempotencyKey });
+  // Story 07-04: every order names its handover; a pickup on the shop's first slot here.
+  const order = (cookie: string, idempotencyKey: string = randomUUID()) => world.orderPickup(cookie, idempotencyKey);
   const activeHoldsOf = (orderId: string) => prisma.stockReservation.findMany({ where: { holderRef: orderId, status: 'ACTIVE' }, orderBy: { listingId: 'asc' } });
 
   it('creates the order: PENDING_PAYMENT, a BNH-DDMM-NNNN ref, the snapshot, ACTIVE holds for 15 minutes, an empty cart', async () => {
@@ -180,10 +181,10 @@ describe('/v1/orders (story 07-01): an order from the cart, its snapshot and its
     expect((await http().get(`/v1/orders/${ref}`).set('Cookie', b.cookie).expect(404)).body.error.code).toBe('ORDER_NOT_FOUND');
     await http().get('/v1/orders/BNH-0101-9999').set('Cookie', a.cookie).expect(404);
     await http().get(`/v1/orders/${ref}`).expect(401);
-    await http().post('/v1/orders').send({ idempotencyKey: randomUUID() }).expect(401);
+    await http().post('/v1/orders').send(pickupBody('2026-01-01-am')).expect(401);
     await http().get(`/v1/orders/${ref}`).query({ userId: a.id }).set('Cookie', b.cookie).expect(400);
-    await http().post('/v1/orders').set('Cookie', b.cookie).send({ idempotencyKey: randomUUID(), userId: a.id }).expect(400);
-    await http().post('/v1/orders').set('Cookie', b.cookie).send({ idempotencyKey: 'not-a-uuid' }).expect(400);
+    await http().post('/v1/orders').set('Cookie', b.cookie).send({ ...pickupBody('2026-01-01-am'), userId: a.id }).expect(400);
+    await http().post('/v1/orders').set('Cookie', b.cookie).send(pickupBody('2026-01-01-am', 'not-a-uuid')).expect(400);
     await http().post('/v1/orders').set('Cookie', b.cookie).send({}).expect(400);
     // B never orders A's cart: B's cart is empty.
     expect((await order(b.cookie).expect(409)).body.error.code).toBe('CART_EMPTY');
@@ -236,12 +237,12 @@ describe('/v1/orders (story 07-01): an order from the cart, its snapshot and its
     process.env.ORDER_IP_LIMIT = '2';
     try {
       const asClient = () =>
-        http().post('/v1/orders').set('Cookie', reader.cookie).set('x-binah-client-ip', '203.0.113.71').set('x-binah-edge', process.env.EDGE_PROXY_SECRET!).send({ idempotencyKey: randomUUID() });
+        http().post('/v1/orders').set('Cookie', reader.cookie).set('x-binah-client-ip', '203.0.113.71').set('x-binah-edge', process.env.EDGE_PROXY_SECRET!).send(pickupBody('2026-01-01-am'));
       await asClient().expect(409);
       await asClient().expect(409);
       await asClient().expect(429);
       // Another client keeps its own bucket.
-      await http().post('/v1/orders').set('Cookie', reader.cookie).set('x-binah-client-ip', '203.0.113.72').set('x-binah-edge', process.env.EDGE_PROXY_SECRET!).send({ idempotencyKey: randomUUID() }).expect(409);
+      await http().post('/v1/orders').set('Cookie', reader.cookie).set('x-binah-client-ip', '203.0.113.72').set('x-binah-edge', process.env.EDGE_PROXY_SECRET!).send(pickupBody('2026-01-01-am')).expect(409);
     } finally {
       if (previous === undefined) delete process.env.ORDER_IP_LIMIT;
       else process.env.ORDER_IP_LIMIT = previous;

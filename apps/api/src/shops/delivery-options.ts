@@ -68,6 +68,34 @@ export async function ordersPausedUntil(db: Db, storeId: string, now: Date): Pro
   return shop ? (pauseOf(shop, now)?.until ?? null) : null;
 }
 
+/** A zone as the checkout reads it (story 07-04): its id, and the carrier's name for the order's snapshot only. */
+export type CheckoutZone = ZoneOption & { id: string; carrierName: string };
+
+/**
+ * The options of `deliveryOptions`, with each zone's id (a reader's choice names it; the settings
+ * write the zones anew on each save, so an id read before a change no longer exists) and its
+ * carrier's name, which `orders` copies on the order and never shows the reader before payment.
+ */
+export type CheckoutDeliveryOptions = Omit<DeliveryOptions, 'zones'> & { zones: CheckoutZone[] };
+
+/** The checkout's options at the approved shop `storeId` at `now` (story 07-04); null when there is no such approved shop. */
+export async function checkoutOptions(db: Db, storeId: string, now: Date): Promise<CheckoutDeliveryOptions | null> {
+  const shop = await db.store.findFirst({
+    where: { id: storeId, status: 'APPROVED' },
+    select: {
+      ...SELECT,
+      deliveryZones: { select: { ...SELECT.deliveryZones.select, id: true, carrierName: true }, orderBy: { position: 'asc' } },
+      pickupHours: { select: { weekday: true, opensAt: true, closesAt: true } },
+    },
+  });
+  if (!shop) return null;
+  return {
+    zones: shop.deliveryZones,
+    pickup: { address: shop.address, district: shop.district, city: shop.city, note: shop.pickupNote, slots: pickupSlots(shop.pickupHours, now) },
+    paused: pauseOf(shop, now),
+  };
+}
+
 /** The modes of the approved shop `storeId` at `now`; null when there is no such approved shop. */
 export async function deliveryOptions(db: Db, storeId: string, now: Date): Promise<DeliveryOptions | null> {
   const shop = await db.store.findFirst({

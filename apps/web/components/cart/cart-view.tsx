@@ -8,22 +8,16 @@ import { EmptyState } from "@binah/ui/components/states";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
-import { toast } from "sonner";
 import { eyebrowClass, sectionTitleClass } from "@/components/home/section-head";
-import { orderHref, placeOrder } from "@/lib/cart";
 import { routes } from "@/lib/navigation";
-import { useOverlays } from "@/lib/overlays";
 import { listingHref } from "@/lib/search";
 
 /**
  * `/cart` (story 07-01, boards Panier and Panier-mobile, structure only: quantities, removal and
  * « Aussi chez » are story 07-02). Every figure comes from the API (`GET /v1/cart`): the lines at
- * their current price, the books' total. « Passer la commande » creates the order (`POST
- * /v1/orders`) with a key made once per cart content, so a double tap or a retry never orders twice,
- * then opens the order's page. Until story 07-04, the order is collected at the shop.
+ * their current price, the books' total. « Passer la commande » leads to `/checkout` (story 07-04),
+ * where the reader chooses how to receive the books and « Payer » creates the order.
  */
 export function CartView({ cart, shopHref }: { cart: Cart; /** The shop's page, built on the server (`lib/stores` is server-only). */ shopHref: string | null }) {
   const t = useTranslations("cart");
@@ -63,16 +57,10 @@ export function CartView({ cart, shopHref }: { cart: Cart; /** The shop's page, 
             <b className="font-semibold text-ink">{t("oneShop")}</b> {t("oneShopText")}
           </p>
         </section>
-        {/* A new key per cart content: an order retried after the cart changed is a new order. */}
-        <Summary key={cartContent(cart)} count={count} booksXaf={cart.booksXaf} />
+        <Summary count={count} booksXaf={cart.booksXaf} />
       </div>
     </div>
   );
-}
-
-/** What the cart holds, line by line: the order's key is made anew whenever it changes. */
-function cartContent(cart: Cart): string {
-  return cart.items.map((item) => `${item.copy.listingId}:${item.quantity}`).join(",");
 }
 
 function CartRow({ item }: { item: CartLine }) {
@@ -108,32 +96,9 @@ function CartRow({ item }: { item: CartLine }) {
   );
 }
 
-/** « Récapitulatif »: the books' total from the API, pickup at the shop, and « Passer la commande ». */
+/** « Récapitulatif »: the books' total from the API, the handover chosen next, and « Passer la commande » → `/checkout`. */
 function Summary({ count, booksXaf }: { count: number; booksXaf: number }) {
   const t = useTranslations("cart");
-  const router = useRouter();
-  const { openModal } = useOverlays();
-  // One key per cart content (plan « Technical Notes », review round 1): kept across retries of
-  // the same cart, new once the cart changes (the parent remounts this summary) or an order is made.
-  const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
-  const [busy, setBusy] = useState(false);
-
-  async function order() {
-    setBusy(true);
-    const outcome = await placeOrder(idempotencyKey);
-    if (outcome.ok) {
-      setIdempotencyKey(crypto.randomUUID());
-      router.push(orderHref(outcome.order.ref));
-      return;
-    }
-    setBusy(false);
-    if (outcome.error === "signedOut") openModal("login", { next: routes.cart });
-    else {
-      toast.error(outcome.error === "refused" ? outcome.message : t("errors.failed"));
-      // A line taken meanwhile, an emptied cart: the page shows the cart as it now is.
-      if (outcome.error === "refused") router.refresh();
-    }
-  }
 
   return (
     <aside aria-labelledby="cart-summary" className="rounded-dialog border border-line bg-surface p-4.5 desktop:sticky desktop:top-24 desktop:p-6">
@@ -154,8 +119,8 @@ function Summary({ count, booksXaf }: { count: number; booksXaf: number }) {
           <dd className="font-mono text-[22px] text-ink">{formatXaf(booksXaf)}</dd>
         </div>
       </dl>
-      <Button type="button" onClick={order} disabled={busy} className="mt-3 h-12 w-full text-[15px]">
-        {t("order")}
+      <Button asChild className="mt-3 h-12 w-full text-[15px]">
+        <Link href={routes.checkout}>{t("order")}</Link>
       </Button>
       <p className="mt-3.5 text-[12.5px] text-muted">{t("holdNote")}</p>
     </aside>

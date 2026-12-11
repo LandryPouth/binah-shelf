@@ -72,8 +72,8 @@ model Store {
   deliveryZones     DeliveryZone[]
   pickupHours       PickupHours[]
   pickupNote        String?
-  ordersPausedFrom  DateTime?          @db.Date
-  ordersPausedUntil DateTime?          @db.Date
+  ordersPausedFrom  DateTime?      @db.Date
+  ordersPausedUntil DateTime?      @db.Date
   ordersPausedNote  String?
 
   /// One approved shop per number (story 03-02): the last word at approval, and the PHONE_IN_USE lookup.
@@ -378,6 +378,8 @@ model User {
   cart                 Cart?
   /// The orders this account placed (story 07-01); kept with the anonymised account (§14.6).
   orders               Order[]
+  /// Saved by `orders` with an order (story 07-04); deleted by its account-deletion hook.
+  deliveryAddresses    DeliveryAddress[]
   /// The status changes this account made (story 07-01: a cancel, an acceptance).
   orderStatusChanges   OrderStatusHistory[]
   /// The stock movements this account made (story 05-01), owned by `inventory`: kept when the account is anonymised.
@@ -778,26 +780,50 @@ enum HandoverMode {
 /// `StockHolds` (`holderRef` = this id) in the transaction that writes it. Written by `orders` only.
 /// A commercial record: the buyer and the shop are RESTRICT (an account is anonymised, never removed).
 model Order {
-  id             String               @id @default(uuid()) @db.Uuid
+  id                     String               @id @default(uuid()) @db.Uuid
   /// « BNH-DDMM-NNNN »: day and month of creation in Africa/Douala, then `order_ref_seq` mod 10 000.
-  ref            String               @unique
-  buyerId        String               @db.Uuid
-  buyer          User                 @relation(fields: [buyerId], references: [id], onDelete: Restrict)
-  storeId        String               @db.Uuid
-  store          Store                @relation(fields: [storeId], references: [id], onDelete: Restrict)
-  status         OrderStatus          @default(PENDING_PAYMENT)
-  mode           HandoverMode
+  ref                    String               @unique
+  buyerId                String               @db.Uuid
+  buyer                  User                 @relation(fields: [buyerId], references: [id], onDelete: Restrict)
+  storeId                String               @db.Uuid
+  store                  Store                @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  status                 OrderStatus          @default(PENDING_PAYMENT)
+  mode                   HandoverMode
   /// Whole CFA francs; CHECK Order_amounts: all ≥ 0 and `totalXaf = booksXaf + deliveryFeeXaf`.
-  booksXaf       Int
-  deliveryFeeXaf Int                  @default(0)
-  totalXaf       Int
+  booksXaf               Int
+  deliveryFeeXaf         Int                  @default(0)
+  totalXaf               Int
   /// When the holds end unless paid: the holds' own `expiresAt`.
-  holdExpiresAt  DateTime
+  holdExpiresAt          DateTime
   /// The browser's key for « Passer la commande »: the same key answers the same order.
-  idempotencyKey String               @db.Uuid
-  createdAt      DateTime             @default(now())
-  items          OrderItem[]
-  history        OrderStatusHistory[]
+  idempotencyKey         String               @db.Uuid
+  createdAt              DateTime             @default(now())
+  /// The handover's snapshot (story 07-04), frozen at creation: never read back from the shop's
+  /// settings or the reader's addresses. CHECK Order_handover_snapshot: an order with
+  /// `termsAcceptedAt` (every order since 07-04) has its recipient, a delivery its district and
+  /// address line, a pickup its address and slot. Personal data: never logged; the shop reads it
+  /// only once the order is paid (stories 07-06, 07-07).
+  /// « Bastos, Nlongkak » or « Reste de Yaoundé »: the zone as it read then.
+  zoneLabel              String?
+  carrier                DeliveryCarrier?
+  carrierName            String?
+  /// « Demain », « Sous 48 h ».
+  delayLabel             String?
+  recipientName          String?
+  /// E.164, Cameroon (`+237…`).
+  recipientPhone         String?
+  /// False in epic 07: copied from the address's `phoneVerifiedAt` when a later story verifies it.
+  recipientPhoneVerified Boolean              @default(false)
+  district               String?
+  addressLine            String?
+  landmark               String?
+  pickupAddress          String?
+  /// « Samedi 12 déc. · 9 h – 12 h ».
+  pickupSlot             String?
+  /// When the reader accepted the shop's terms and the platform's handover and dispute policy (« Payer »).
+  termsAcceptedAt        DateTime?
+  items                  OrderItem[]
+  history                OrderStatusHistory[]
 
   @@unique([buyerId, idempotencyKey])
   @@index([buyerId, createdAt])
@@ -841,4 +867,31 @@ model OrderStatusHistory {
   actor   User?        @relation(fields: [actorId], references: [id], onDelete: SetNull)
 
   @@index([orderId, at])
+}
+
+/// A reader's saved delivery address (story 07-04), owned by `orders`: saved by the order that
+/// uses it (no route of its own), at most 5 per reader (the least recently used is replaced),
+/// deleted with the account (an `AccountDeletionHooks` hook). Orders keep their own snapshot.
+/// Personal data: never logged, only ever read by its own reader.
+model DeliveryAddress {
+  id              String    @id @default(uuid()) @db.Uuid
+  userId          String    @db.Uuid
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// « Maison », « Bureau »: 1–30 characters.
+  label           String
+  recipientName   String
+  /// E.164, Cameroon (`+237…`).
+  phone           String
+  city            City
+  district        String
+  /// 1–120 characters.
+  addressLine     String
+  /// « portail bleu après la pharmacie »: at most 160 characters.
+  landmark        String?
+  /// Null in epic 07: a later story verifies the number with epic 03's WhatsApp code.
+  phoneVerifiedAt DateTime?
+  lastUsedAt      DateTime  @default(now())
+  createdAt       DateTime  @default(now())
+
+  @@index([userId, lastUsedAt])
 }
