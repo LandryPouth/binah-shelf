@@ -32,6 +32,9 @@ export type CartShop = { href: string; where: string };
  * orderable (`state` OK): the reader removes or lowers a line, nothing is fixed silently.
  * « Passer la commande » creates the order with a key made once per cart content, so a double
  * tap or a retry never orders twice, while a cart changed since is a new order (07-01 review).
+ * Both order buttons wait while any change is on its way (a quantity, a removal, a suggestion
+ * added): the order is always the cart the reader sees, never one a late answer changes after it
+ * (review 2).
  */
 export function CartView({ cart: initial, shop }: { cart: Cart; shop: CartShop | null }) {
   const t = useTranslations("cart");
@@ -53,8 +56,14 @@ export function CartView({ cart: initial, shop }: { cart: Cart; shop: CartShop |
     else if (failure.error === "signedOut") router.refresh();
     else toast.error(t("errors.failed"));
   }
+  // Changes on their way: the order waits for every one of them.
+  const [inFlight, setInFlight] = useState(0);
+  const started = () => setInFlight((count) => count + 1);
   // Every change settled: the server's word (the bag in the layout, the cart) catches up.
-  const settled = () => router.refresh();
+  const settled = () => {
+    setInFlight((count) => Math.max(0, count - 1));
+    router.refresh();
+  };
 
   if (cart.items.length === 0) return <EmptyCart />;
   const orderable = cart.items.every((item) => item.state === "OK");
@@ -90,17 +99,17 @@ export function CartView({ cart: initial, shop }: { cart: Cart; shop: CartShop |
             )}
             <ul aria-label={t("lines")} className="divide-y divide-line">
               {cart.items.map((item) => (
-                <CartLine key={item.copy.listingId} item={item} onCart={answered} onFailure={failed} onSettled={settled} />
+                <CartLine key={item.copy.listingId} item={item} onCart={answered} onFailure={failed} onStarted={started} onSettled={settled} />
               ))}
             </ul>
           </section>
           <p className="mt-4 rounded-tile bg-mist px-3.5 py-3 text-[13.5px] text-ink-2">
             <b className="font-semibold text-ink">{t("oneShop")}</b> {t("oneShopText")}
           </p>
-          {cart.store ? <Suggestions shop={cart.store.name} copies={cart.suggestions} onCart={answered} onFailure={failed} onSettled={settled} /> : null}
+          {cart.store ? <Suggestions shop={cart.store.name} copies={cart.suggestions} onCart={answered} onFailure={failed} onStarted={started} onSettled={settled} /> : null}
         </div>
         {/* A new key per cart content: an order retried after the cart changed is a new order. */}
-        <Summary key={cartContent(cart)} cart={cart} orderable={orderable} onlyLow={onlyLow} />
+        <Summary key={cartContent(cart)} cart={cart} orderable={orderable} onlyLow={onlyLow} waiting={inFlight > 0} />
       </div>
     </div>
   );
@@ -142,9 +151,10 @@ function useOrder() {
 
 /**
  * « Récapitulatif » (computer) and the glass bar (phone): the API's count and books' total,
- * pickup at the shop until story 07-04, and the order. Disabled while a line is not orderable.
+ * pickup at the shop until story 07-04, and the order. Disabled while a line is not orderable or
+ * a change is on its way (`waiting`).
  */
-function Summary({ cart, orderable, onlyLow }: { cart: Cart; orderable: boolean; onlyLow: boolean }) {
+function Summary({ cart, orderable, onlyLow, waiting }: { cart: Cart; orderable: boolean; onlyLow: boolean; waiting: boolean }) {
   const t = useTranslations("cart");
   const { order, busy } = useOrder();
   return (
@@ -168,7 +178,7 @@ function Summary({ cart, orderable, onlyLow }: { cart: Cart; orderable: boolean;
               <dd className="font-mono text-[22px] text-ink">{formatXaf(cart.booksXaf)}</dd>
             </div>
           </dl>
-          <Button type="button" onClick={order} disabled={busy || !orderable} className="mt-3 h-12 w-full text-[15px]">
+          <Button type="button" onClick={order} disabled={busy || waiting || !orderable} className="mt-3 h-12 w-full text-[15px]">
             {t("order")}
           </Button>
           {orderable ? null : <p className="mt-2.5 text-[12.5px] font-semibold text-ink-2">{onlyLow ? t("blockedLow") : t("blocked")}</p>}
@@ -184,7 +194,7 @@ function Summary({ cart, orderable, onlyLow }: { cart: Cart; orderable: boolean;
           <span className="text-xs text-muted">{t("barBooks", { count: cart.count })}</span>
           <span className="font-mono text-xl text-ink">{formatXaf(cart.booksXaf)}</span>
         </span>
-        <Button type="button" onClick={order} disabled={busy || !orderable} className="h-11 px-5 text-[14.5px]">
+        <Button type="button" onClick={order} disabled={busy || waiting || !orderable} className="h-11 px-5 text-[14.5px]">
           {t("barOrder")}
         </Button>
       </GlassBar>
@@ -202,12 +212,14 @@ function Suggestions({
   copies,
   onCart,
   onFailure,
+  onStarted,
   onSettled,
 }: {
   shop: string;
   copies: ListingCopy[];
   onCart: (cart: Cart) => void;
   onFailure: (failure: CartFailure) => void;
+  onStarted: () => void;
   onSettled: () => void;
 }) {
   const t = useTranslations("cart");
@@ -220,7 +232,7 @@ function Suggestions({
       <p className="mt-1.5 text-[13.5px] text-muted">{t("alsoAtNote")}</p>
       <ul aria-label={t("suggestions", { shop })} className="mt-4.5 grid grid-cols-2 gap-3.5 desktop:grid-cols-4">
         {copies.map((copy) => (
-          <Suggestion key={copy.listingId} copy={copy} onCart={onCart} onFailure={onFailure} onSettled={onSettled} />
+          <Suggestion key={copy.listingId} copy={copy} onCart={onCart} onFailure={onFailure} onStarted={onStarted} onSettled={onSettled} />
         ))}
       </ul>
     </section>
@@ -231,11 +243,13 @@ function Suggestion({
   copy,
   onCart,
   onFailure,
+  onStarted,
   onSettled,
 }: {
   copy: ListingCopy;
   onCart: (cart: Cart) => void;
   onFailure: (failure: CartFailure) => void;
+  onStarted: () => void;
   onSettled: () => void;
 }) {
   const t = useTranslations("cart");
@@ -244,6 +258,7 @@ function Suggestion({
 
   async function add() {
     setBusy(true);
+    onStarted();
     const outcome = await putCartItem(copy.listingId, 1);
     setBusy(false);
     if (outcome.ok) {

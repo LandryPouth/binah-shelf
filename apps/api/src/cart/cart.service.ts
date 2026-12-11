@@ -93,10 +93,16 @@ export class CartService {
     };
   }
 
-  /** The navigation's bag count (story 07-02): the copies in the reader's cart, one aggregate. */
+  /**
+   * The navigation's bag count (story 07-02): the copies of the lines `read` lists, so the bag and
+   * `/cart` never disagree. A line whose copy went back to draft is left out, as `read` leaves it
+   * (review 2), through the same `catalog.facts`; no suggestion is read.
+   */
   async count(userId: string): Promise<number> {
-    const { _sum } = await this.prisma.cartItem.aggregate({ where: { cart: { userId } }, _sum: { quantity: true } });
-    return _sum.quantity ?? 0;
+    const lines = await this.prisma.cartItem.findMany({ where: { cart: { userId } }, select: { listingId: true, quantity: true } });
+    if (lines.length === 0) return 0;
+    const listed = new Set((await this.catalog.facts(lines.map((line) => line.listingId))).map((fact) => fact.listingId));
+    return lines.reduce((sum, line) => (listed.has(line.listingId.toLowerCase()) ? sum + line.quantity : sum), 0);
   }
 
   /**

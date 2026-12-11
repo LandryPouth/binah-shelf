@@ -177,4 +177,48 @@ describe('/v1/cart (story 07-02): quantities, removal, replace, states, suggesti
     await http().delete('/v1/cart').set('Cookie', stranger.cookie).expect(204);
     expect((await http().get('/v1/cart/count').set('Cookie', reader.cookie).expect(200)).body).toEqual({ count: 2 });
   });
+
+  it('count leaves out a line whose copy went back to draft, as the cart does (review 2)', async () => {
+    const reader = await world.reader('count-draft');
+    const drafted = (await world.copy(page237.id, 2, 3000, 'Le Ventre de l’Atlantique')).id;
+    await http().put(`/v1/cart/items/${threeLeft}`).set('Cookie', reader.cookie).send({ quantity: 2 }).expect(200);
+    await http().put(`/v1/cart/items/${drafted}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(200);
+    expect((await http().get('/v1/cart/count').set('Cookie', reader.cookie).expect(200)).body).toEqual({ count: 3 });
+
+    await prisma.listing.update({ where: { id: drafted }, data: { status: 'DRAFT' } });
+    const cart = await readCart(reader.cookie);
+    expect(cart.items.map((item) => item.copy.listingId)).toEqual([threeLeft]);
+    expect(cart.count).toBe(2);
+    expect((await http().get('/v1/cart/count').set('Cookie', reader.cookie).expect(200)).body).toEqual({ count: cart.count });
+  });
+
+  it('two puts of two shops at once on an empty cart: one 200, one 409 CART_OTHER_SHOP, one shop (review 2)', async () => {
+    const reader = await world.reader('race-put');
+    const answers = await Promise.all(
+      [threeLeft, other].map((id) => http().put(`/v1/cart/items/${id}`).set('Cookie', reader.cookie).send({ quantity: 1 })),
+    );
+    expect(answers.map((res) => res.status).sort()).toEqual([200, 409]);
+    expect(answers.find((res) => res.status === 409)!.body.error.code).toBe('CART_OTHER_SHOP');
+    const cart = await readCart(reader.cookie);
+    expect(cart.items).toHaveLength(1);
+    const winner = answers.find((res) => res.status === 200)!.body as Cart;
+    expect(cart.store!.name).toBe(winner.store!.name);
+  });
+
+  it('two replaces of two shops at once never mix shops (review 2)', async () => {
+    const reader = await world.reader('race-replace');
+    const own = (await world.copy(page237.id, 2, 2500, 'Ville cruelle')).id;
+    await http().put(`/v1/cart/items/${own}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(200);
+    const answers = await Promise.all(
+      [threeLeft, other].map((id) => http().put(`/v1/cart/items/${id}`).query({ replace: 'true' }).set('Cookie', reader.cookie).send({ quantity: 1 })),
+    );
+    // Each replace runs alone under the cart's lock: both succeed, the last one's shop wins whole.
+    expect(answers.map((res) => res.status)).toEqual([200, 200]);
+    const cart = await readCart(reader.cookie);
+    const shops = new Set(cart.items.map((item) => (item.copy as { store?: { name: string } | null }).store?.name));
+    expect(shops.size).toBe(1);
+    expect([...shops][0]).toBe(cart.store!.name);
+    // Never both copies of the two shops together.
+    expect(cart.items.map((item) => item.copy.listingId)).not.toEqual(expect.arrayContaining([threeLeft, other]));
+  });
 });

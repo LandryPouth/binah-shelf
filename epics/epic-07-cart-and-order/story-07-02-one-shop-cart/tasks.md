@@ -4,7 +4,7 @@
 
 ## Pre-Implementation
 
-- [x] Story 07-01 landed on `develop`; otherwise stop — not landed: built on the 07-01 branch (@17a24df) by the orchestrator's decision, 07-01 still in review
+- [x] Story 07-01 landed on `develop`; otherwise stop — started on the 07-01 branch (@17a24df) by the orchestrator's decision; 07-01 has since landed (#73) and `develop` is merged here (b6275dd)
 - [x] Read this story's `spec.md` and `plan.md`, boards Panier, Panier-mobile, Panier-conflit-mobile, Etats, Toasts
 
 ## Implementation

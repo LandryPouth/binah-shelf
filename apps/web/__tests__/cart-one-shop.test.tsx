@@ -132,6 +132,43 @@ describe("/cart (story 07-02): the stepper", () => {
   });
 });
 
+describe("/cart (story 07-02): no order while a change is on its way (review 2)", () => {
+  const orderButtons = () => [screen.getByRole("button", { name: "Passer la commande" }), screen.getByRole("button", { name: "Commander" })];
+
+  it("a quantity on its way: both order buttons wait for its answer, « Retirer » too", async () => {
+    const put = deferred();
+    fetchMock.mockReturnValueOnce(put.promise);
+    renderSegment("cart", <CartView cart={cartOf([line(1, "Les Impatientes", 2, 3, "OK")])} shop={SHOP} />);
+    for (const button of orderButtons()) expect(button).toBeEnabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Un exemplaire de plus de « Les Impatientes »" }));
+    for (const button of orderButtons()) expect(button).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Retirer « Les Impatientes » du panier" })).toBeDisabled();
+
+    await act(async () => put.settle(json(200, cartOf([line(1, "Les Impatientes", 3, 3, "OK")]))));
+    await waitFor(() => expectAllEnabled(orderButtons()));
+    expect(screen.getByRole("button", { name: "Retirer « Les Impatientes » du panier" })).toBeEnabled();
+    expect(screen.getByRole("complementary")).toHaveTextContent("3 livres");
+  });
+
+  it("a removal on its way: both order buttons wait for its answer", async () => {
+    const removal = deferred();
+    fetchMock.mockReturnValueOnce(removal.promise).mockResolvedValueOnce(json(200, cartOf([line(1, "Les Impatientes", 1, 3, "OK")])));
+    const items = [line(1, "Les Impatientes", 1, 3, "OK"), line(2, "Petit Pays", 1, 2, "OK", 5500)];
+    renderSegment("cart", <CartView cart={cartOf(items)} shop={SHOP} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Retirer « Petit Pays » du panier" }));
+    for (const button of orderButtons()) expect(button).toBeDisabled();
+
+    await act(async () => removal.settle(new Response(null, { status: 204 })));
+    await waitFor(() => expectAllEnabled(orderButtons()));
+  });
+});
+
+function expectAllEnabled(buttons: HTMLElement[]) {
+  for (const button of buttons) expect(button).toBeEnabled();
+}
+
 describe("/cart (story 07-02): lines that cannot be ordered", () => {
   it("sold-out line dimmed, order disabled", async () => {
     const items = [line(1, "Les Impatientes", 1, 3, "OK"), line(2, "Petit Pays", 1, 0, "SOLD_OUT", 5500)];

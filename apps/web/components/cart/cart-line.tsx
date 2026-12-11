@@ -27,12 +27,14 @@ const stepButton = "size-11 rounded-full text-lg font-medium text-ink hover:bg-m
  * and the price.
  * A line sold out or withdrawn is dimmed with « Plus en stock » and keeps only « Retirer ». The
  * quantity goes to the API one request at a time (`useLineQuantity`); every figure shown after
- * an answer is the API's.
+ * an answer is the API's. « Retirer » waits while a quantity is on its way, so a late PUT never
+ * puts back a line just removed (review 2).
  */
 export function CartLine({
   item,
   onCart,
   onFailure,
+  onStarted,
   onSettled,
 }: {
   item: CartLineData;
@@ -40,7 +42,9 @@ export function CartLine({
   onCart: (cart: Cart) => void;
   /** A refusal or a failure, for the page to say and read the cart again. */
   onFailure: (failure: CartFailure) => void;
-  /** Nothing more on its way for this line. */
+  /** A change of this line is on its way (a quantity run, a removal): the page holds the order. */
+  onStarted: () => void;
+  /** Nothing more on its way for this change. */
   onSettled: () => void;
 }) {
   const t = useTranslations("cart");
@@ -48,12 +52,18 @@ export function CartLine({
   const { copy } = item;
   const title = copy.book.title;
   const href = listingHref(copy.book.slug, copy.listingId);
-  const [quantity, setQuantity] = useLineQuantity(copy.listingId, item.quantity, { answered: onCart, refused: onFailure, settled: onSettled });
+  const [quantity, setQuantity, sending] = useLineQuantity(copy.listingId, item.quantity, {
+    started: onStarted,
+    answered: onCart,
+    refused: onFailure,
+    settled: onSettled,
+  });
   const [removing, setRemoving] = useState(false);
   const gone = item.state === "SOLD_OUT" || item.state === "WITHDRAWN";
 
   async function remove() {
     setRemoving(true);
+    onStarted();
     const outcome = await removeCartItem(copy.listingId);
     setRemoving(false);
     if (outcome.ok) {
@@ -125,7 +135,7 @@ export function CartLine({
             type="button"
             variant="bare"
             aria-label={t("removeNamed", { title })}
-            disabled={removing}
+            disabled={removing || sending}
             onClick={remove}
             className="h-11 rounded-full px-1 text-[13px] text-muted underline-offset-4 hover:text-ink hover:underline"
           >

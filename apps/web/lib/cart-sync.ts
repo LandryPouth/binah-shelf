@@ -4,6 +4,8 @@ import { type CartFailure, putCartItem } from "./cart";
 
 /** What a line's stepper does with the answers, read when each answer comes. */
 export type LineHandlers = {
+  /** A run begins: a request is about to go (the page holds the order until `settled`). */
+  started: () => void;
   /** The API set the line: the cart as it now is. */
   answered: (cart: Cart) => void;
   /** The quantity still wanted was refused; the stepper is back to the last one saved. */
@@ -16,11 +18,13 @@ export type LineHandlers = {
  * One line's quantity on `/cart` (story 07-02, 06-06's pattern of `shelf-sync.ts`): one request
  * at a time for the line, so two puts never race; taps while one is on its way only move the
  * quantity wanted, sent once it settles (the last tap wins, sent once). Returns the quantity to
- * show (the reader's last tap) and the setter. When the page's quantity (`serverQuantity`)
- * changes while nothing is on its way, it wins.
+ * show (the reader's last tap), the setter, and whether a request is on its way (the line's
+ * « Retirer » waits for it, review 2). When the page's quantity (`serverQuantity`) changes while
+ * nothing is on its way, it wins.
  */
-export function useLineQuantity(listingId: string, serverQuantity: number, handlers: LineHandlers): [number, (quantity: number) => void] {
+export function useLineQuantity(listingId: string, serverQuantity: number, handlers: LineHandlers): [number, (quantity: number) => void, boolean] {
   const [shown, setShown] = useState(serverQuantity);
+  const [running, setRunning] = useState(false);
   const line = useRef({ confirmed: serverQuantity, wanted: serverQuantity, running: false });
   const latest = useRef(handlers);
   useEffect(() => {
@@ -36,6 +40,8 @@ export function useLineQuantity(listingId: string, serverQuantity: number, handl
   async function run() {
     const state = line.current;
     state.running = true;
+    setRunning(true);
+    latest.current.started();
     try {
       while (state.wanted !== state.confirmed) {
         const target = state.wanted;
@@ -51,6 +57,7 @@ export function useLineQuantity(listingId: string, serverQuantity: number, handl
       }
     } finally {
       state.running = false;
+      setRunning(false);
       latest.current.settled();
     }
   }
@@ -61,5 +68,5 @@ export function useLineQuantity(listingId: string, serverQuantity: number, handl
     if (!line.current.running) void run();
   }
 
-  return [shown, want];
+  return [shown, want, running];
 }
