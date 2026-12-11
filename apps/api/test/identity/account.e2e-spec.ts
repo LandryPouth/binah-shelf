@@ -164,6 +164,7 @@ describe('/v1/me: « Mon compte » (story 02-06)', () => {
         hasPassword: true,
         providers: [],
         memberSince: expect.any(String),
+        locale: 'fr',
       });
       expect(JSON.stringify(res.body)).not.toMatch(/hash|token/i);
       await http().get('/v1/me').expect(401);

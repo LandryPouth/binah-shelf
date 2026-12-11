@@ -42,9 +42,12 @@ export class MeController {
 
   @Patch()
   @ApiOkResponse({ type: AccountDto })
-  @ApiBadRequestResponse({ type: ApiErrorDto, description: 'VALIDATION_FAILED: an empty name or one over 80 characters' })
-  rename(@CurrentUser() user: SessionUser, @Body() dto: UpdateProfileDto): Promise<AccountDto> {
-    return this.account.rename(user.id, dto.name);
+  @ApiBadRequestResponse({
+    type: ApiErrorDto,
+    description: 'VALIDATION_FAILED: an empty name or one over 80 characters, a language other than fr or en, or neither sent',
+  })
+  update(@CurrentUser() user: SessionUser, @Body() dto: UpdateProfileDto): Promise<AccountDto> {
+    return this.account.update(user.id, { name: dto.name, locale: dto.locale });
   }
 
   /**

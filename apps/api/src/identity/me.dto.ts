@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { Equals, IsOptional, IsString, Length } from 'class-validator';
+import { Equals, IsIn, IsOptional, IsString, Length, ValidateIf } from 'class-validator';
+import { LOCALES, type UserLocale } from './locale.js';
 import { NAME_MAX, PASSWORD_MAX, PASSWORD_MIN } from './auth.dto.js';
 import { SOCIAL_PROVIDERS, type SocialProviderName } from './social/social.config.js';
 
@@ -20,14 +21,25 @@ export class AccountDto {
   @ApiProperty({ enum: SOCIAL_PROVIDERS, enumName: 'SocialProvider', isArray: true })
   providers: SocialProviderName[];
   @ApiProperty({ format: 'date-time' }) memberSince: string;
+  /** The account's language (story 12-01); null until chosen or first signed in. */
+  @ApiProperty({ enum: LOCALES, enumName: 'Locale', nullable: true }) locale: UserLocale | null;
 }
 
+/** A new name, a new language (story 12-01), or both; at least one (an empty body is 400). */
 export class UpdateProfileDto {
-  @ApiProperty({ example: 'Aïcha Ngono', minLength: 1, maxLength: NAME_MAX })
+  @ApiPropertyOptional({ example: 'Aïcha Ngono', minLength: 1, maxLength: NAME_MAX })
+  // Required when no language is sent: a body naming nothing is refused.
+  @ValidateIf((dto: UpdateProfileDto) => dto.name !== undefined || dto.locale === undefined)
   @Transform(trim)
   @IsString()
   @Length(1, NAME_MAX)
-  name: string;
+  name?: string;
+
+  @ApiPropertyOptional({ enum: LOCALES, enumName: 'Locale' })
+  // Absent is fine; `null` is not a language (review 12-01): only `fr` or `en`.
+  @ValidateIf((dto: UpdateProfileDto) => dto.locale !== undefined)
+  @IsIn(LOCALES)
+  locale?: UserLocale;
 }
 
 /**

@@ -18,7 +18,7 @@ afterEach(() => {
 
 describe("/sell", () => {
   it("10 % and the example follow the constant", async () => {
-    const { default: SellRoute, generateMetadata } = await import("@/app/(reader)/sell/page");
+    const { default: SellRoute, generateMetadata } = await import("@/app/[locale]/(reader)/sell/page");
     renderWithIntl(<SellRoute />);
     expect(screen.getByRole("heading", { level: 1, name: "Votre rayon, ouvert à tout le pays." })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "10 %, seulement sur les livres remis." })).toBeInTheDocument();
@@ -47,7 +47,7 @@ describe("/sell", () => {
 
   it("a rate changed in the shared constant moves the title, the example and the home's line", async () => {
     vi.doMock("@binah/shared", async (importOriginal) => ({ ...(await importOriginal<typeof import("@binah/shared")>()), COMMISSION_RATE_PERCENT: 12 }));
-    const { default: SellRoute } = await import("@/app/(reader)/sell/page");
+    const { default: SellRoute } = await import("@/app/[locale]/(reader)/sell/page");
     const view = renderWithIntl(<SellRoute />);
     expect(screen.getByRole("heading", { name: "12 %, seulement sur les livres remis." })).toBeInTheDocument();
     const example = screen.getByText("Vous vendez « Les Impatientes »").closest("dl")!;
@@ -62,7 +62,7 @@ describe("/sell", () => {
   });
 
   it("links to onboarding and from the home", async () => {
-    const { default: SellRoute } = await import("@/app/(reader)/sell/page");
+    const { default: SellRoute } = await import("@/app/[locale]/(reader)/sell/page");
     const view = renderWithIntl(<SellRoute />);
     // Both « Ouvrir ma boutique » lead to the application; signed out, its guard signs in and comes back.
     const opens = screen.getAllByRole("link", { name: "Ouvrir ma boutique" });

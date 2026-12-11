@@ -6,7 +6,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-const { default: DesignPage } = await import("@/app/(dev)/design/page.dev");
+const { default: DesignPage } = await import("@/app/[locale]/(dev)/design/page.dev");
 const { pageExtensions } = await import("@/lib/page-extensions");
 
 describe("dev-only routes", () => {

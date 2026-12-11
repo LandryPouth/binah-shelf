@@ -73,6 +73,8 @@ describe('/v1/auth', () => {
       email: address,
       role: 'READER',
       emailVerified: false,
+      // No Accept-Language: recorded in French (story 12-01).
+      locale: 'fr',
     });
     const user = await prisma.user.findUniqueOrThrow({
       where: { email: address },
@@ -340,6 +342,7 @@ describe('/v1/auth', () => {
       'email',
       'emailVerified',
       'id',
+      'locale',
       'name',
       'role',
     ]);

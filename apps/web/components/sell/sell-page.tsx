@@ -3,7 +3,7 @@ import { buttonVariants } from "@binah/ui/components/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@binah/ui/components/table";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { eyebrowClass, sectionTitleClass } from "@/components/home/section-head";
 import { routes } from "@/lib/navigation";

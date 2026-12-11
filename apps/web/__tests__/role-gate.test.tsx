@@ -20,8 +20,8 @@ vi.mock("@/lib/session", () => ({ requireRole: (s: string, r: readonly string[])
 
 const { RoleSection } = await import("@/components/auth/role-section");
 const { SellerShell } = await import("@/components/shell/seller-shell");
-const { default: SellerLayout } = await import("@/app/(seller)/seller/layout");
-const { default: AdminLayout } = await import("@/app/(admin)/admin/layout");
+const { default: SellerLayout } = await import("@/app/[locale]/(seller)/seller/layout");
+const { default: AdminLayout } = await import("@/app/[locale]/(admin)/admin/layout");
 
 const as = (role: string) => ({ id: "u1", name: "Aïcha Ngono", email: "a@b.c", role, emailVerified: true });
 

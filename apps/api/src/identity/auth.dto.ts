@@ -1,6 +1,7 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsEmail, IsString, Length, MaxLength } from 'class-validator';
+import { IsEmail, IsIn, IsString, Length, MaxLength, ValidateIf } from 'class-validator';
+import { LOCALES, type UserLocale } from './locale.js';
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -41,6 +42,15 @@ export class RegisterDto extends EmailDto {
   @IsString()
   @Length(1, NAME_MAX)
   name: string;
+
+  /**
+   * The language of the page that signed up (story 12-01, R4), sent by the web: the account is
+   * recorded in it, whatever the browser's own settings. Without it, `Accept-Language` decides.
+   */
+  @ApiPropertyOptional({ enum: LOCALES, enumName: 'Locale' })
+  @ValidateIf((dto: RegisterDto) => dto.locale !== undefined)
+  @IsIn(LOCALES)
+  locale?: UserLocale;
 }
 
 export enum UserRoleDto {
@@ -56,4 +66,6 @@ export class SessionUserDto {
   @ApiProperty({ example: 'aicha@example.com' }) email: string;
   @ApiProperty({ enum: UserRoleDto, enumName: 'UserRole' }) role: UserRoleDto;
   @ApiProperty() emailVerified: boolean;
+  /** The account's language (story 12-01); null until chosen or first signed in. */
+  @ApiProperty({ enum: LOCALES, enumName: 'Locale', nullable: true }) locale: UserLocale | null;
 }

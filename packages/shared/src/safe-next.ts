@@ -16,7 +16,8 @@ export function safeNext(next: unknown): string {
     const code = value.charCodeAt(i);
     if (code < 0x20 || code === 0x7f) return '/';
   }
-  const path = value.split(/[?#]/)[0]!;
+  // The sign-in addresses, in either language too (`/en/login`, story 12-01).
+  const path = value.split(/[?#]/)[0]!.replace(/^\/(fr|en)(?=\/|$)/, '') || '/';
   if (path === '/login' || path === '/signup') return '/';
   return value;
 }
@@ -38,6 +39,11 @@ export const SAFE_NEXT_CASES: readonly unknown[] = [
   '/login',
   '/login?next=/cart',
   '/signup#x',
+  '/en/login?next=/en/cart',
+  '/fr/signup',
+  '/en',
+  '/en/account?tab=1',
+  '/english',
   `/${'a'.repeat(2047)}`,
   `/${'a'.repeat(2048)}`,
   '',
