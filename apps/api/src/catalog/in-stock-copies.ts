@@ -336,6 +336,8 @@ export type CopyFacts = {
   storeSlug: string;
   storeName: string;
   storeDistrict: string;
+  /** The shop's city (« Bastos, Yaoundé » on `/cart`, story 07-02), as text. */
+  storeCity: string;
 };
 
 /**
@@ -350,10 +352,27 @@ export function copyFacts(copies: CteName): Prisma.Sql {
            (${PUBLISHED} AND ${approvedShop()}) AS "public",
            l."condition"::text AS "condition", l."photoUrl", b."title", b."author",
            e."publisher", e."format"::text AS "format", e."publishedYear", e."isbn",
-           s."slug" AS "storeSlug", s."name" AS "storeName", s."district" AS "storeDistrict"
+           s."slug" AS "storeSlug", s."name" AS "storeName", s."district" AS "storeDistrict",
+           s."city"::text AS "storeCity"
     FROM ${copies} c
     JOIN "Listing" l ON l."id" = c."listingId" AND l."status" <> 'DRAFT'::"ListingStatus"
     JOIN "Store" s ON s."id" = l."storeId"
     JOIN "Book" b ON b."id" = l."bookId"
     JOIN "BookEdition" e ON e."id" = l."editionId"`;
+}
+
+/**
+ * The ids of at most `limit` copies in stock (`IN_STOCK`) of the shop `storeId`, if it is
+ * approved, other than `exclude`: the cart's « Aussi chez » (story 07-02), cheapest first, then
+ * the newest, then by id (two never tie). Read by the shop's id (`Listing_storeId_idx`). Every
+ * value is a bound parameter.
+ */
+export function shopInStockIds(storeId: string, exclude: readonly string[], limit: number): Prisma.Sql {
+  return Prisma.sql`
+    SELECT l."id" AS "listingId"
+    FROM "Listing" l
+    WHERE l."storeId" = ${storeId}::uuid AND ${IN_STOCK} AND ${inApprovedShop(Prisma.sql`l."storeId"`)}
+      AND NOT (l."id" = ANY(${[...exclude]}::uuid[]))
+    ORDER BY l."priceXaf", l."createdAt" DESC, l."id"
+    LIMIT ${limit}`;
 }

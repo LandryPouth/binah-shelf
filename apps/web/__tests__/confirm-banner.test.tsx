@@ -14,12 +14,14 @@ vi.mock("@/components/shell/client-messages", () => ({
 vi.mock("@/components/auth/session-refresh", () => ({ SessionRefresh: () => null }));
 const getSessionUser = vi.fn<() => Promise<unknown>>();
 vi.mock("@/lib/session", () => ({ getSessionUser: () => getSessionUser(), requireRole: vi.fn() }));
+// The reader layout also reads the bag's count (story 07-02): no request scope here.
+vi.mock("@/lib/cart-count-server", () => ({ readCartCount: async () => 0 }));
 
 const { ReaderShell } = await import("@/components/shell/reader-shell");
 const { SellerShell } = await import("@/components/shell/seller-shell");
 const { SpaceForbidden } = await import("@/components/auth/role-section");
-const { default: ReaderLayout } = await import("@/app/(reader)/layout");
-const { default: ConnexionLayout } = await import("@/app/(connexion)/layout");
+const { default: ReaderLayout } = await import("@/app/[locale]/(reader)/layout");
+const { default: ConnexionLayout } = await import("@/app/[locale]/(connexion)/layout");
 
 const fetchMock = vi.fn<typeof fetch>();
 const user = { name: "Aïcha Ngono" };

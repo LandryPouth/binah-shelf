@@ -269,7 +269,7 @@ export interface paths {
         delete: operations["MeController_remove"];
         options?: never;
         head?: never;
-        patch: operations["MeController_rename"];
+        patch: operations["MeController_update"];
         trace?: never;
     };
     "/v1/me/sessions": {
@@ -458,6 +458,22 @@ export interface paths {
         get: operations["CartController_read"];
         put?: never;
         post?: never;
+        delete: operations["CartController_clear"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cart/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CartController_count"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -474,7 +490,7 @@ export interface paths {
         get?: never;
         put: operations["CartController_put"];
         post?: never;
-        delete?: never;
+        delete: operations["CartController_remove"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1545,12 +1561,15 @@ export interface components {
             /** @description Up to 6 shops with copies in stock, in a turn that changes each Africa/Douala calendar day (not always the biggest) */
             stores: components["schemas"]["HomeStoreDto"][];
         };
+        /** @enum {string} */
+        Locale: "fr" | "en";
         RegisterDto: {
             /** @example aicha@example.com */
             email: string;
             password: string;
             /** @example Aïcha Bello */
             name: string;
+            locale?: components["schemas"]["Locale"];
         };
         /** @enum {string} */
         UserRole: "READER" | "SELLER" | "ADMIN";
@@ -1563,6 +1582,7 @@ export interface components {
             email: string;
             role: components["schemas"]["UserRole"];
             emailVerified: boolean;
+            locale: components["schemas"]["Locale"] | null;
         };
         LoginDto: {
             /** @example aicha@example.com */
@@ -1603,10 +1623,12 @@ export interface components {
             providers: components["schemas"]["SocialProvider"][];
             /** Format: date-time */
             memberSince: string;
+            locale: components["schemas"]["Locale"] | null;
         };
         UpdateProfileDto: {
             /** @example Aïcha Ngono */
-            name: string;
+            name?: string;
+            locale?: components["schemas"]["Locale"];
         };
         DeleteAccountDto: {
             /**
@@ -1676,15 +1698,18 @@ export interface components {
             items: components["schemas"]["ListingCopyDto"][];
         };
         NoFieldsDto: Record<string, never>;
+        /** @enum {string} */
+        CartLineState: "OK" | "LOW" | "SOLD_OUT" | "WITHDRAWN";
         CartLineDto: {
             copy: components["schemas"]["ListingCopyDto"];
             quantity: number;
-            /** @description On hand − held now (story 05-02): the order holds them only when it is created */
+            /** @description On hand − held now (story 05-02): the order holds them only when it is created; 0 when withdrawn */
             available: number;
+            state: components["schemas"]["CartLineState"];
         };
         CartDto: {
-            /** @description The shop of every line; null: the cart is empty, or its shop is no longer approved */
-            store: components["schemas"]["StoreSummaryDto"] | null;
+            /** @description The shop of every line, with its city; null: the cart is empty, or its shop is no longer approved */
+            store: components["schemas"]["CopyStoreDto"] | null;
             /** @description Oldest line first */
             items: components["schemas"]["CartLineDto"][];
             /**
@@ -1692,6 +1717,20 @@ export interface components {
              * @example 13000
              */
             booksXaf: number;
+            /**
+             * @description Copies in the cart (Σ quantity): the navigation's bag count
+             * @example 2
+             */
+            count: number;
+            /** @description « Aussi chez »: at most 4 other copies in stock of the cart's shop, none already in the cart, cheapest first then the newest; empty with no approved shop */
+            suggestions: components["schemas"]["ListingCopyDto"][];
+        };
+        CartCountDto: {
+            /**
+             * @description Copies in the cart (Σ quantity)
+             * @example 2
+             */
+            count: number;
         };
         PutCartItemDto: {
             /** @example 1 */
@@ -3662,7 +3701,7 @@ export interface operations {
             };
         };
     };
-    MeController_rename: {
+    MeController_update: {
         parameters: {
             query?: never;
             header?: never;
@@ -3683,7 +3722,7 @@ export interface operations {
                     "application/json": components["schemas"]["AccountDto"];
                 };
             };
-            /** @description VALIDATION_FAILED: an empty name or one over 80 characters */
+            /** @description VALIDATION_FAILED: an empty name or one over 80 characters, a language other than fr or en, or neither sent */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -4161,9 +4200,85 @@ export interface operations {
             };
         };
     };
-    CartController_put: {
+    CartController_clear: {
         parameters: {
             query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cart is empty */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description VALIDATION_FAILED: an unknown field was sent (the reader comes from the session) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    CartController_count: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CartCountDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: an unknown field was sent (the reader comes from the session) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    CartController_put: {
+        parameters: {
+            query?: {
+                /** @description true: empty a cart of another shop first, in the same transaction */
+                replace?: "true" | "false";
+            };
             header?: never;
             path: {
                 listingId: string;
@@ -4212,8 +4327,46 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description CART_OTHER_SHOP: the cart holds another shop's copies; COPY_UNAVAILABLE: not for sale, or fewer available than asked; SHOP_PAUSED: the shop paused its orders today (story 07-03) */
+            /** @description CART_OTHER_SHOP: the cart holds another shop's copies, `details.store` ({ slug, name } of the cart's shop, or null); COPY_UNAVAILABLE: not for sale, or none available; QUANTITY_UNAVAILABLE: fewer available than asked, `details.available`; SHOP_PAUSED: the shop paused its orders today (story 07-03) */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    CartController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                listingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The line is gone (or was never there) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description VALIDATION_FAILED: an unknown field was sent (the reader comes from the session) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

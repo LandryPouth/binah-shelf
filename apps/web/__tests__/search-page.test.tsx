@@ -15,7 +15,7 @@ vi.mock("@/components/shell/client-messages", () => ({ ClientMessages: ({ childr
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 
-const { default: SearchPage } = await import("@/app/(reader)/search/page");
+const { default: SearchPage } = await import("@/app/[locale]/(reader)/search/page");
 
 /** Two books: « Une vie de boy » at two shops, « Chemin d’Europe » at one (story 04-10: one card per book). */
 const results: SearchResults = {

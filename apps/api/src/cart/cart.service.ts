@@ -1,20 +1,40 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { CatalogCopiesService, type CopyFact } from '../catalog/public/index.js';
+import { CatalogCopiesService, type CopyFact, type ListingCopyDto } from '../catalog/public/index.js';
 import { ApiError } from '../common/errors/api-error.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { lockActiveAccount } from '../identity/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { lockCart } from './cart-lock.js';
-import type { CartDto } from './cart.dto.js';
+import { CART_SUGGESTIONS_MAX, type CartDto, CartLineState } from './cart.dto.js';
+import type { City } from '../generated/prisma/enums.js';
 
 const listingNotFound = () => new ApiError(HttpStatus.NOT_FOUND, 'LISTING_NOT_FOUND', 'Cet exemplaire est introuvable.');
 const copyUnavailable = () => new ApiError(HttpStatus.CONFLICT, 'COPY_UNAVAILABLE', "Cet exemplaire n'est plus disponible en cette quantité.");
-const otherShop = () =>
+/** More asked than the copy has available, though it has some: the line may hold `available`. */
+const quantityUnavailable = (available: number) =>
+  new ApiError(HttpStatus.CONFLICT, 'QUANTITY_UNAVAILABLE', `La boutique n'en a que ${available} pour l'instant.`, { available });
+/**
+ * The cart holds another shop's copies (story 07-02: the browser opens the conflict drawer).
+ * `details.store` names the cart's shop, or is null when it is no longer approved (never named then).
+ */
+const otherShop = (store: { slug: string; name: string } | null) =>
   new ApiError(
     HttpStatus.CONFLICT,
     'CART_OTHER_SHOP',
     "Votre panier contient déjà les livres d'une autre boutique. Une commande se passe auprès d'une seule boutique.",
+    { store },
   );
+
+/** Thrown inside the put's transaction: the conflict, answered once the transaction is over. */
+class OtherShopConflict extends Error {}
+
+/** A line's state (story 07-02), from what the catalog says of its copy now. */
+function lineState(copy: ListingCopyDto, quantity: number, available: number): CartLineState {
+  if (copy.withdrawn || copy.store === null) return CartLineState.WITHDRAWN;
+  if (available === 0) return CartLineState.SOLD_OUT;
+  return quantity > available ? CartLineState.LOW : CartLineState.OK;
+}
+
 /** The shop paused its orders today (story 07-03): its storefront stays open, nobody adds its copies. */
 const shopPaused = () =>
   new ApiError(HttpStatus.CONFLICT, 'SHOP_PAUSED', 'Cette boutique a mis ses commandes en pause : vous pourrez ajouter ce livre à sa réouverture.');
@@ -36,51 +56,103 @@ export class CartService {
     private readonly catalog: CatalogCopiesService,
   ) {}
 
-  /** The reader's cart: its shop, its lines oldest first with their copy and available stock, and the books' total. */
+  /**
+   * The reader's cart: its shop with its city, its lines oldest first with their copy, available
+   * stock and state, the books' total, the copies' count, and « Aussi chez » (story 07-02).
+   */
   async read(userId: string): Promise<CartDto> {
     const cart = await this.prisma.cart.findUnique({
       where: { userId },
-      select: { items: { select: { listingId: true, quantity: true }, orderBy: [{ addedAt: 'asc' }, { listingId: 'asc' }] } },
+      select: { storeId: true, items: { select: { listingId: true, quantity: true }, orderBy: [{ addedAt: 'asc' }, { listingId: 'asc' }] } },
     });
     const lines = cart?.items ?? [];
-    if (lines.length === 0) return { store: null, items: [], booksXaf: 0 };
+    if (!cart || lines.length === 0) return { store: null, items: [], booksXaf: 0, count: 0, suggestions: [] };
     const ids = lines.map((line) => line.listingId);
-    const [copies, facts] = await Promise.all([this.catalog.copies(ids), this.catalog.facts(ids)]);
+    const [copies, facts, suggestions] = await Promise.all([
+      this.catalog.copies(ids),
+      this.catalog.facts(ids),
+      // A shop not approved has none (`shopSuggestions` reads approved shops only).
+      this.catalog.shopSuggestions(cart.storeId, ids, CART_SUGGESTIONS_MAX),
+    ]);
     const copyById = new Map(copies.map((copy) => [copy.listingId, copy]));
     const factById = new Map(facts.map((fact) => [fact.listingId, fact]));
     const items = lines.flatMap((line) => {
       const copy = copyById.get(line.listingId);
       const fact = factById.get(line.listingId);
       if (!copy || !fact) return [];
-      return [{ copy, quantity: line.quantity, available: fact.public ? fact.available : 0 }];
+      const available = fact.public ? fact.available : 0;
+      return [{ copy, quantity: line.quantity, available, state: lineState(copy, line.quantity, available) }];
     });
     // The shop as a list names it: null when it is no longer approved (story 03-01, never named then).
+    const named = items.find((item) => item.copy.store !== null);
+    const city = named ? (factById.get(named.copy.listingId)!.storeCity as City) : null;
     return {
-      store: items.find((item) => item.copy.store !== null)?.copy.store ?? null,
+      store: named?.copy.store ? { ...named.copy.store, city: city! } : null,
       items,
       // Only what can still be ordered: a line no longer available (sold out, withdrawn, shop no
       // longer approved) stays listed, marked, but adds nothing to the total.
       booksXaf: items.reduce((sum, item) => (item.available > 0 ? sum + item.copy.priceXaf * item.quantity : sum), 0),
+      count: items.reduce((sum, item) => sum + item.quantity, 0),
+      suggestions: named ? suggestions : [],
     };
   }
 
   /**
-   * Sets the line of `listingId` to `quantity` copies, adding it if needed. Unknown copy (or a
-   * draft): `LISTING_NOT_FOUND`; not public (withdrawn, shop not approved) or fewer available than
-   * asked: `COPY_UNAVAILABLE`; a shop whose orders are paused today: `SHOP_PAUSED` (story 07-03,
-   * a line already in the cart included, unless it is lowered: that reserves nothing more); another
-   * shop than the cart's lines: `CART_OTHER_SHOP` (the drawer is story 07-02), unless none of those
-   * lines is still available: then they go and this copy starts the cart, so a cart nobody can order
-   * never blocks the reader. Under the account's then the cart's lock, so a put never crosses an order
-   * being created from this cart.
+   * The navigation's bag count (story 07-02): the copies of the lines `read` lists, so the bag and
+   * `/cart` never disagree. A line whose copy went back to draft is left out, as `read` leaves it
+   * (review 2), through the same `catalog.facts`; no suggestion is read.
    */
-  async put(userId: string, listingId: string, quantity: number): Promise<void> {
+  async count(userId: string): Promise<number> {
+    const lines = await this.prisma.cartItem.findMany({ where: { cart: { userId } }, select: { listingId: true, quantity: true } });
+    if (lines.length === 0) return 0;
+    const listed = new Set((await this.catalog.facts(lines.map((line) => line.listingId))).map((fact) => fact.listingId));
+    return lines.reduce((sum, line) => (listed.has(line.listingId.toLowerCase()) ? sum + line.quantity : sum), 0);
+  }
+
+  /**
+   * Removes the line of `listingId` (story 07-02), if any: idempotent. The last line gone, the
+   * cart goes too, so it names no shop and any shop's copy can be added. Under the cart's lock.
+   */
+  async remove(userId: string, listingId: string): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      await lockCart(tx, userId);
+      await tx.cartItem.deleteMany({ where: { listingId, cart: { userId } } });
+      await tx.cart.deleteMany({ where: { userId, items: { none: {} } } });
+    });
+  }
+
+  /** Empties the reader's cart (story 07-02, `DELETE /v1/cart`): idempotent, under the cart's lock. */
+  async clear(userId: string): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      await lockCart(tx, userId);
+      await this.emptyIn(tx, userId);
+    });
+  }
+
+  /**
+   * Sets the line of `listingId` to `quantity` copies, adding it if needed. Unknown copy (or a
+   * draft): `LISTING_NOT_FOUND`; not public (withdrawn, shop not approved) or none available:
+   * `COPY_UNAVAILABLE`; fewer available than asked: `QUANTITY_UNAVAILABLE` with `available`
+   * (story 07-02); a shop whose orders are paused today: `SHOP_PAUSED` (story 07-03, a line already
+   * in the cart included, unless it is lowered: that reserves nothing more); another shop than the
+   * cart's lines: `CART_OTHER_SHOP`, naming the cart's shop,
+   * unless `replace`, which empties that cart first in the same transaction (story 07-02's
+   * drawer), or unless none of those lines is still available: then they go and this copy starts
+   * the cart, so a cart nobody can order never blocks the reader (07-01). Under the account's then
+   * the cart's lock, so a put never crosses an order being created from this cart, nor another
+   * replace.
+   */
+  async put(userId: string, listingId: string, quantity: number, replace = false): Promise<void> {
     const fact = await this.factOf(listingId);
     // Not public first: a shop not approved is never named, so neither is its pause.
     if (!fact.public) throw copyUnavailable();
     const paused = (await this.catalog.pausedUntil(fact.storeId)) !== null;
     // During a pause, only lowering a line already in the cart (checked under the cart's lock).
-    if (!paused && fact.available < quantity) throw copyUnavailable();
+    if (!paused) {
+      if (fact.available === 0) throw copyUnavailable();
+      if (fact.available < quantity) throw quantityUnavailable(fact.available);
+    }
+    let conflict: string | null = null;
     try {
       await this.prisma.$transaction(async (tx) => {
         if (!(await lockActiveAccount(tx, userId))) throw accountGone();
@@ -94,12 +166,15 @@ export class CartService {
         if (cart && cart._count.items > 0 && cart.storeId !== fact.storeId) {
           // The same copy again is never « another shop »; any other line of another shop is.
           const onlyThis = cart._count.items === 1 && (await tx.cartItem.count({ where: { cartId: cart.id, listingId } })) === 1;
-          if (!onlyThis) {
+          if (!onlyThis && !replace) {
             const held = await tx.cartItem.findMany({ where: { cartId: cart.id }, select: { listingId: true } });
             const facts = await this.catalog.facts(held.map((line) => line.listingId));
-            if (facts.some((line) => line.public && line.available > 0)) throw otherShop();
-            await tx.cartItem.deleteMany({ where: { cartId: cart.id } });
+            if (facts.some((line) => line.public && line.available > 0)) {
+              conflict = held[0]!.listingId;
+              throw new OtherShopConflict();
+            }
           }
+          if (!onlyThis) await tx.cartItem.deleteMany({ where: { cartId: cart.id } });
         }
         const cartId = cart
           ? (await tx.cart.update({ where: { id: cart.id }, data: { storeId: fact.storeId }, select: { id: true } })).id
@@ -111,6 +186,7 @@ export class CartService {
         });
       });
     } catch (error) {
+      if (error instanceof OtherShopConflict) throw otherShop(await this.shopOf(conflict!));
       // The copy deleted (a draft) between the read and the write.
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') throw listingNotFound();
       throw error;
@@ -135,6 +211,12 @@ export class CartService {
   async forgetReader(tx: Prisma.TransactionClient, userId: string): Promise<void> {
     await lockCart(tx, userId);
     await this.emptyIn(tx, userId);
+  }
+
+  /** The shop of the copy `listingId` as a list names it: null when it is not approved. */
+  private async shopOf(listingId: string): Promise<{ slug: string; name: string } | null> {
+    const [copy] = await this.catalog.copies([listingId]);
+    return copy?.store ? { slug: copy.store.slug, name: copy.store.name } : null;
   }
 
   private async factOf(listingId: string): Promise<CopyFact> {

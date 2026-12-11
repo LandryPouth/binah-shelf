@@ -26,8 +26,8 @@ vi.mock("next/navigation", () => ({
 
 const { ReaderTopNav, ReaderTabBar } = await import("@/components/shell/reader-navigation");
 const { Hero } = await import("@/components/home/hero");
-const { default: SearchPage } = await import("@/app/(reader)/search/page");
-const { SearchIdle } = await import("@/app/(reader)/search/idle");
+const { default: SearchPage } = await import("@/app/[locale]/(reader)/search/page");
+const { SearchIdle } = await import("@/app/[locale]/(reader)/search/idle");
 const { addRecentSearch, readRecentSearches, RECENT_SEARCHES_KEY } = await import("@/lib/recent-searches");
 const { suggestListings: realSuggest, quietAfterRateLimit, SuggestError } = await vi.importActual<typeof import("@/lib/search")>("@/lib/search");
 

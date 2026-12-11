@@ -1,8 +1,7 @@
 "use client";
 
 import { Button } from "@binah/ui/components/button";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { type FormEvent, useId, useState } from "react";
 import { type AccountEmailError, resetPassword } from "@/lib/account-emails-client";

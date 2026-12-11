@@ -1,0 +1,332 @@
+import type { BookPage as BookPageData } from "@binah/openapi-client";
+import { formatXaf, SHOP_RULES } from "@binah/shared";
+import { BookCover } from "@binah/ui/components/book-cover";
+import { buttonVariants } from "@binah/ui/components/button";
+import { GlassBar } from "@binah/ui/components/glass-bar";
+import { Rail, RailItem } from "@binah/ui/components/rail";
+import { EmptyState } from "@binah/ui/components/states";
+import { focusRing } from "@binah/ui/lib/focus";
+import { cn } from "@binah/ui/lib/utils";
+import { Link } from "@/i18n/navigation";
+import { notFound } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { EditionLabel } from "@/components/catalog/edition-label";
+import { AddToCart } from "@/components/cart/add-to-cart";
+import { KeepHeart } from "@/components/catalog/keep-heart";
+import { BookCard } from "@/components/catalog/book-card";
+import { SectionHead } from "@/components/home/section-head";
+import { ClientMessages } from "@/components/shell/client-messages";
+import { visitorApi } from "@/lib/api";
+import { getBookPage, markedOffer, teaser } from "@/lib/books";
+import { NO_SEARCH_FILTERS, searchAddressHref, searchHref } from "@/lib/search";
+import { getSessionUser } from "@/lib/session";
+import { storeHref } from "@/lib/stores";
+import { readKeptIds } from "@/lib/shelf";
+import { readCartListingIds } from "@/lib/cart";
+import { BookSheets } from "./book-sheets";
+import { BookDetailsList, hasDetails, useDetailsTeaser, useLanguageName } from "./copy-details";
+import { OfferRow } from "./offer-row";
+
+type Props = {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
+
+/** Where « Où l'acheter » starts: the phone's bar and the `?listing=` anchor scroll to it. */
+const OFFERS_ID = "ou-l-acheter";
+
+/**
+ * The book page (story 04-09, boards Livre and Livre-mobile; rule P5 rewritten by the owner on
+ * 05/12/2026): the same layout for every book, the work, then every shop's offer in stock. A
+ * `?listing=` (the shelf, a shop's page, an old link) marks its offer when it is one of them and
+ * is otherwise ignored; the address is never rewritten.
+ */
+export default async function BookPage({ params, searchParams }: Props) {
+  const { slug } = await params;
+  const query = await searchParams;
+  const book = await getBookPage(slug);
+  if (!book) notFound();
+  // The hearts' first state comes from the server (story 06-06): no flash on the first paint.
+  const user = book.offers.length ? await getSessionUser() : null;
+  const kept = user ? await readKeptIds(await visitorApi()) : new Set<string>();
+  // The copies already in the cart: « Ajouter au panier » then keeps their quantity (story 07-02).
+  const inCart = user ? await readCartListingIds(await visitorApi()) : new Set<string>();
+  return <BookView book={book} marked={markedOffer(query.listing, book.offers)} hearts={{ userId: user?.id ?? null, kept, inCart }} />;
+}
+
+/** What the offers' hearts start from: the reader signed in (`null` signed out), and the copies they keep. */
+type Hearts = { userId: string | null; kept: Set<string>; inCart: Set<string> };
+
+function BookView({ book, marked, hearts }: { book: BookPageData; marked: string | null; hearts: Hearts }) {
+  const t = useTranslations("book");
+  const tFilters = useTranslations("search.filters");
+  const languageName = useLanguageName();
+  const detailsTeaser = useDetailsTeaser(book);
+  const rayonHref = searchAddressHref({ ...NO_SEARCH_FILTERS, q: null, rayon: book.rayon });
+  const cheapest = book.offers[0];
+  const cover = cheapest?.photos[0];
+  const details = hasDetails(book);
+  return (
+    <article data-slot="book-page" className={cn(book.offers.length && "pb-24 desktop:pb-0")}>
+      <Breadcrumb book={book} rayonHref={rayonHref} />
+      <div className="desktop:mt-7 desktop:grid desktop:grid-cols-[340px_minmax(0,1fr)] desktop:items-start desktop:gap-16">
+        <div className="desktop:sticky desktop:top-24">
+          {/* The cheapest offer's main photo, as the search card (story 04-10); none: the generated cover. */}
+          <div
+            data-slot="book-stand"
+            className="mx-auto flex aspect-[3/4] w-[58%] items-center justify-center overflow-hidden rounded-tile bg-mist desktop:w-full desktop:rounded-sheet"
+          >
+            <BookCover
+              title={book.title}
+              author={book.author}
+              photo={cover ? { src: cover, alt: t("photoAlt", { shop: cheapest!.store.name }) } : undefined}
+              className="w-[70%]"
+            />
+          </div>
+          {details ? (
+            <div className="mt-6.5 hidden desktop:block">
+              <BookDetailsList book={book} layout="rows" />
+            </div>
+          ) : null}
+        </div>
+
+        <div className="mt-5 desktop:mt-0">
+          {/* No genre or language given (story 04-07): no tag. */}
+          {book.rayon || book.language ? (
+            <p className="flex flex-wrap gap-2">
+              {book.rayon ? <span className="rounded-full px-3 py-1 text-[13px] text-ink-2 ring-1 ring-line-strong ring-inset">{tFilters(`rayonNames.${book.rayon}`)}</span> : null}
+              {book.language ? <span className="rounded-full px-3 py-1 text-[13px] text-ink-2 ring-1 ring-line-strong ring-inset">{languageName(book.language)}</span> : null}
+            </p>
+          ) : null}
+          <h1 className="mt-3 font-serif text-[38px] leading-[0.98] tracking-[-0.02em] text-balance text-ink desktop:mt-4.5 desktop:text-[clamp(52px,6vw,88px)] desktop:leading-[0.92] desktop:tracking-[-0.025em]">
+            {book.title}
+          </h1>
+          <p className="mt-1.5 text-muted desktop:mt-2.5 desktop:text-lg desktop:text-ink">{book.author}</p>
+          {cheapest ? <OffersCount book={book} className="mt-3 desktop:mt-4.5" /> : null}
+
+          {book.summary ? (
+            <div className="mt-6.5 hidden max-w-[640px] desktop:block">
+              <p className="text-xs font-semibold tracking-[0.12em] text-muted uppercase">{t("rows.summary")}</p>
+              <p className="mt-2 text-base text-ink-2">{book.summary}</p>
+            </div>
+          ) : null}
+
+          {/* The phone: the work's summary and details as rows that open a drawer (minimal first). */}
+          <BookSheets
+            closeLabel={t("sheets.close")}
+            sheets={[
+              ...(book.summary
+                ? [
+                    {
+                      key: "summary",
+                      label: t("rows.summary"),
+                      value: teaser(book.summary),
+                      title: t("rows.summary"),
+                      children: <p className="text-[15px] leading-relaxed text-ink">{book.summary}</p>,
+                    },
+                  ]
+                : []),
+              ...(details
+                ? [
+                    {
+                      key: "book",
+                      label: t("rows.book"),
+                      value: detailsTeaser,
+                      extra: book.pages !== null ? t("details.pagesShort", { count: book.pages }) : undefined,
+                      title: t("rows.book"),
+                      children: <BookDetailsList book={book} layout="list" />,
+                      action: { label: t("sheets.understood") },
+                    },
+                  ]
+                : []),
+            ]}
+          />
+
+          <Offers book={book} marked={marked} hearts={hearts} />
+        </div>
+      </div>
+      {cheapest ? <OffersBar book={book} hearts={hearts} /> : null}
+      <SameRayon book={book} rayonHref={rayonHref} />
+    </article>
+  );
+}
+
+/** « 4 boutiques · dès 3 800 F », or « 1 boutique · 7 500 F » for one offer. */
+function OffersCount({ book, className }: { book: BookPageData; className?: string }) {
+  const t = useTranslations("book.offers");
+  const price = formatXaf(book.minPriceXaf!);
+  return (
+    <p data-slot="offers-count" className={cn("flex flex-wrap items-baseline gap-2.5 text-[15px] text-ink desktop:text-base", className)}>
+      <span>{t("shops", { count: book.shopsCount })}</span>
+      <span aria-hidden="true" className="text-line-strong">
+        ·
+      </span>
+      <span className="font-mono text-base desktop:text-lg">{book.offers.length > 1 ? t("from", { price }) : price}</span>
+    </p>
+  );
+}
+
+/** « Où l'acheter »: one row per offer, cheapest first; none: « Plus aucune boutique ne l'a pour l'instant. » */
+function Offers({ book, marked, hearts }: { book: BookPageData; marked: string | null; hearts: Hearts }) {
+  const t = useTranslations("book");
+  const tFilters = useTranslations("search.filters");
+  const cityNames = Object.fromEntries(SHOP_RULES.cities.map((city) => [city, tFilters(`cities.${city}`)]));
+  // « Dernier exemplaire » keeps its per-shop meaning: the shop's one copy of this book on the page.
+  const perShop = new Map<string, number>();
+  for (const offer of book.offers) perShop.set(offer.store.slug, (perShop.get(offer.store.slug) ?? 0) + 1);
+  return (
+    <section id={OFFERS_ID} aria-labelledby="h-offres" className="mt-8 scroll-mt-20 desktop:mt-11">
+      <div className="flex flex-wrap items-baseline justify-between gap-3">
+        <h2 id="h-offres" className="font-serif text-[30px] leading-[1.05] text-ink desktop:text-[clamp(30px,3vw,40px)] desktop:leading-none">
+          {t("offers.title")}
+        </h2>
+        {book.offers.length > 1 ? <span className="text-[12.5px] text-muted desktop:text-[13px]">{t("offers.order")}</span> : null}
+      </div>
+      {book.offers.length ? (
+        <>
+          <ol data-slot="offers" className="mt-3 border-t-2 border-ink desktop:mt-3.5">
+            {book.offers.map((offer) => (
+              <OfferRow
+                key={offer.listingId}
+                offer={offer}
+                title={book.title}
+                author={book.author}
+                shopHref={storeHref(offer.store.slug)}
+                where={t("where", { district: offer.store.district, city: tFilters(`cities.${offer.store.city}`) })}
+                cityNames={cityNames}
+                edition={offer.edition ? <EditionLabel edition={offer.edition} /> : null}
+                heart={
+                  <ClientMessages segment="keepHeart">
+                    <KeepHeart
+                      listingId={offer.listingId}
+                      initialKept={hearts.kept.has(offer.listingId)}
+                      userId={hearts.userId}
+                      label={t("offers.keep", { shop: offer.store.name, condition: t(`conditions.${offer.condition}`), price: formatXaf(offer.priceXaf) })}
+                    />
+                  </ClientMessages>
+                }
+                addToCart={
+                  <ClientMessages segment="addToCart">
+                    <AddToCart
+                      listingId={offer.listingId}
+                      userId={hearts.userId}
+                      kept={hearts.kept.has(offer.listingId)}
+                      inCart={hearts.inCart.has(offer.listingId)}
+                      copy={{ title: book.title, seller: { name: offer.store.name, city: tFilters(`cities.${offer.store.city}`) } }}
+                      label={t("offers.addToCart", { shop: offer.store.name, condition: t(`conditions.${offer.condition}`), price: formatXaf(offer.priceXaf) })}
+                    />
+                  </ClientMessages>
+                }
+                marked={offer.listingId === marked}
+                lastCopy={offer.quantity === 1 && perShop.get(offer.store.slug) === 1}
+              />
+            ))}
+          </ol>
+          <p className="mt-3 text-[12.5px] text-muted desktop:mt-3.5">{t("offers.photosNote")}</p>
+        </>
+      ) : (
+        <EmptyState
+          linkAs={Link}
+          className="mt-3 border-t-2 border-ink"
+          title={t("noneLeft.title")}
+          description={t("noneLeft.description")}
+          actions={[{ href: searchHref(book.author), label: t("noneLeft.action", { author: book.author }), variant: "line" }]}
+        />
+      )}
+    </section>
+  );
+}
+
+/**
+ * The phone's bar (`GlassBar`, board Livre-mobile): « 4 boutiques · dès 3 800 F » and a link down
+ * to « Où l'acheter », where each offer has its « Ajouter au panier » (story 07-01). With one
+ * offer, the bar's own « Ajouter au panier » replaces « Voir l'offre » (story 07-02). Floating above
+ * the tab bar, leaving with it when the footer comes; the computer has none, its offers in view.
+ */
+function OffersBar({ book, hearts }: { book: BookPageData; hearts: Hearts }) {
+  const t = useTranslations("book.offers");
+  const tBook = useTranslations("book");
+  const tFilters = useTranslations("search.filters");
+  const price = formatXaf(book.minPriceXaf!);
+  const only = book.offers.length === 1 ? book.offers[0]! : null;
+  return (
+    <GlassBar
+      className={cn(
+        "inset-x-4 bottom-[calc(68px+1rem+10px+env(safe-area-inset-bottom))] mx-auto max-w-[420px] rounded-dialog pb-2.5 pl-4.5",
+        "transition-[translate] duration-300 motion-reduce:transition-none [html[data-footer-on]_&]:translate-y-[calc(100%+68px+3rem+env(safe-area-inset-bottom))]",
+        "desktop:hidden",
+      )}
+    >
+      <span className="flex min-w-0 flex-1 flex-col leading-tight">
+        <span className="text-xs text-muted">{t("shops", { count: book.shopsCount })}</span>
+        <span className="font-mono text-lg text-ink">{book.offers.length > 1 ? t("from", { price }) : price}</span>
+      </span>
+      {only ? (
+        <ClientMessages segment="addToCart">
+          <AddToCart
+            listingId={only.listingId}
+            userId={hearts.userId}
+            kept={hearts.kept.has(only.listingId)}
+            inCart={hearts.inCart.has(only.listingId)}
+            copy={{ title: book.title, seller: { name: only.store.name, city: tFilters(`cities.${only.store.city}`) } }}
+            label={tBook("offers.addToCart", { shop: only.store.name, condition: tBook(`conditions.${only.condition}`), price: formatXaf(only.priceXaf) })}
+            className="h-11 px-5 text-[14.5px]"
+          />
+        </ClientMessages>
+      ) : (
+        <a href={`#${OFFERS_ID}`} className={buttonVariants({ variant: "ink", className: "h-11 px-5 text-[14.5px] no-underline" })}>
+          {t("seeOffers")}
+        </a>
+      )}
+    </GlassBar>
+  );
+}
+
+/** « Livres / Romans / Les Impatientes » (desktop): the books, the rayon, as searches. */
+function Breadcrumb({ book, rayonHref }: { book: BookPageData; rayonHref: string }) {
+  const t = useTranslations("book");
+  const tFilters = useTranslations("search.filters");
+  const link = cn("text-muted no-underline hover:text-accent-strong", focusRing);
+  return (
+    <nav aria-label={t("breadcrumb")} className="hidden text-[13px] text-muted desktop:block">
+      <ol className="flex flex-wrap gap-1.5">
+        <li>
+          <Link href={searchAddressHref({ ...NO_SEARCH_FILTERS, q: null })} className={link}>
+            {t("books")}
+          </Link>
+          <span aria-hidden="true"> /</span>
+        </li>
+        {book.rayon ? (
+          <li>
+            <Link href={rayonHref} className={link}>
+              {tFilters(`rayonNames.${book.rayon}`)}
+            </Link>
+            <span aria-hidden="true"> /</span>
+          </li>
+        ) : null}
+        <li aria-current="page" className="text-ink">
+          {book.title}
+        </li>
+      </ol>
+    </nav>
+  );
+}
+
+/** « Du même rayon »: other books of the rayon, each once as a book card (story 04-10, A4). */
+function SameRayon({ book, rayonHref }: { book: BookPageData; rayonHref: string }) {
+  const t = useTranslations("book.sameRayon");
+  const tFilters = useTranslations("search.filters");
+  if (book.sameRayon.length === 0 || !book.rayon) return null;
+  return (
+    <section aria-labelledby="meme-rayon" className="pt-16 desktop:pt-24">
+      <SectionHead id="meme-rayon" eyebrow={tFilters(`rayonNames.${book.rayon}`)} title={t("title")} more={{ href: rayonHref, label: t("more") }} />
+      <Rail aria-label={t("rail")} className="-mx-[18px] desktop:mx-0" viewportClassName="scroll-px-[18px] px-[18px] desktop:scroll-px-0 desktop:px-0">
+        {book.sameRayon.map((item) => (
+          <RailItem key={item.slug} className="w-[150px] desktop:w-[196px]">
+            <BookCard book={item} layout="tile" />
+          </RailItem>
+        ))}
+      </Rail>
+    </section>
+  );
+}

@@ -2,7 +2,7 @@
 
 import { fullPageHeight } from "@binah/ui/components/states";
 import { cn } from "@binah/ui/lib/utils";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useState, useTransition } from "react";
 import { loginHref } from "@/lib/safe-next";

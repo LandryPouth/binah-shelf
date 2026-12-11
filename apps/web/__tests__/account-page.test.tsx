@@ -28,8 +28,8 @@ vi.mock("@/lib/api", () => ({
   }),
 }));
 
-const { default: AccountPage } = await import("@/app/(reader)/account/page");
-const { default: AccountLoading } = await import("@/app/(reader)/account/loading");
+const { default: AccountPage } = await import("@/app/[locale]/(reader)/account/page");
+const { default: AccountLoading } = await import("@/app/[locale]/(reader)/account/loading");
 
 const ME = {
   id: "u-1",

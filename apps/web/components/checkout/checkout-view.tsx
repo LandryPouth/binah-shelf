@@ -11,7 +11,7 @@ import { RadioGroup, RadioGroupItem } from "@binah/ui/components/radio-group";
 import { TapRow } from "@binah/ui/components/tap-row";
 import { ToggleGroup, ToggleGroupItem } from "@binah/ui/components/toggle-group";
 import { cn } from "@binah/ui/lib/utils";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
 import { toast } from "sonner";

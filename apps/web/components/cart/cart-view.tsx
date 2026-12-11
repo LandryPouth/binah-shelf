@@ -1,76 +1,248 @@
 "use client";
 
-import type { Cart, CartLine } from "@binah/openapi-client";
+import type { Cart, ShelfCopy as ListingCopy } from "@binah/openapi-client";
 import { formatXaf } from "@binah/shared";
 import { BookCover } from "@binah/ui/components/book-cover";
 import { Button } from "@binah/ui/components/button";
+import { GlassBar } from "@binah/ui/components/glass-bar";
 import { EmptyState } from "@binah/ui/components/states";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
-import Link from "next/link";
+import { Link, useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
+import { useState } from "react";
+import { toast } from "sonner";
 import { eyebrowClass, sectionTitleClass } from "@/components/home/section-head";
+import { type CartFailure, putCartItem } from "@/lib/cart";
+import { setCartCount } from "@/lib/cart-count";
 import { routes } from "@/lib/navigation";
 import { listingHref } from "@/lib/search";
+import { CartLine } from "./cart-line";
+
+/** The shop's row, built on the server: its page (`lib/stores` is server-only) and « Bastos, Yaoundé ». */
+export type CartShop = { href: string; where: string };
 
 /**
- * `/cart` (story 07-01, boards Panier and Panier-mobile, structure only: quantities, removal and
- * « Aussi chez » are story 07-02). Every figure comes from the API (`GET /v1/cart`): the lines at
- * their current price, the books' total. « Passer la commande » leads to `/checkout` (story 07-04),
- * where the reader chooses how to receive the books and « Payer » creates the order.
+ * `/cart` (stories 07-01, 07-02; boards Panier and Panier-mobile). Every figure comes from the
+ * API: the page's `GET /v1/cart` first, then each answer of a change (a quantity, a removal, a
+ * suggestion added), which also moves the bag's count (`setCartCount`). The summary is a column
+ * on a computer and a `GlassBar` on a phone. « Passer la commande » waits for every line to be
+ * orderable (`state` OK): the reader removes or lowers a line, nothing is fixed silently.
+ * « Passer la commande » opens `/checkout` (story 07-04), where the reader chooses how to
+ * receive the books and « Payer » creates the order (its key, and the cart it shows, checked by
+ * the API). Both order buttons wait while any change is on its way (a quantity, a removal, a
+ * suggestion added): the checkout always reads the cart the reader sees (07-02 review 2).
  */
-export function CartView({ cart, shopHref }: { cart: Cart; /** The shop's page, built on the server (`lib/stores` is server-only). */ shopHref: string | null }) {
+export function CartView({ cart: initial, shop }: { cart: Cart; shop: CartShop | null }) {
   const t = useTranslations("cart");
+  const router = useRouter();
+  const [cart, setCart] = useState(initial);
+  // The page read the cart again (a refresh after a change): it wins, from this render on.
+  const [read, setRead] = useState(initial);
+  if (read !== initial) {
+    setRead(initial);
+    setCart(initial);
+  }
+
+  function answered(next: Cart) {
+    setCart(next);
+    setCartCount(next.count);
+  }
+  function failed(failure: CartFailure) {
+    if (failure.error === "refused") toast.error(failure.message);
+    else if (failure.error === "signedOut") router.refresh();
+    else toast.error(t("errors.failed"));
+  }
+  // Changes on their way: the order waits for every one of them.
+  const [inFlight, setInFlight] = useState(0);
+  const started = () => setInFlight((count) => count + 1);
+  // Every change settled: the server's word (the bag in the layout, the cart) catches up.
+  const settled = () => {
+    setInFlight((count) => Math.max(0, count - 1));
+    router.refresh();
+  };
+
   if (cart.items.length === 0) return <EmptyCart />;
-  const count = cart.items.reduce((sum, item) => sum + item.quantity, 0);
+  const orderable = cart.items.every((item) => item.state === "OK");
+  const onlyLow = !orderable && cart.items.every((item) => item.state === "OK" || item.state === "LOW");
   return (
-    <div data-slot="cart" className="pb-24">
+    <div data-slot="cart" className="pb-28 desktop:pb-24">
       <header className="pb-5 desktop:pb-[30px]">
         <p className={eyebrowClass}>{t("eyebrow")}</p>
         <h1 className={cn("mt-3 text-ink", sectionTitleClass)}>{t("title")}</h1>
       </header>
       <div className="grid gap-8 desktop:grid-cols-[minmax(0,1fr)_340px] desktop:items-start desktop:gap-11">
-        <section aria-labelledby="cart-shop" className="min-w-0 rounded-dialog border border-line bg-surface p-4.5 desktop:p-6">
-          {cart.store && shopHref ? (
-            <div className="flex items-center gap-3 border-b border-line pb-4">
-              <span aria-hidden="true" className="flex size-11 flex-none items-center justify-center rounded-full bg-accent-soft font-semibold text-accent-strong">
-                {cart.store.name.charAt(0).toUpperCase()}
-              </span>
-              <span className="min-w-0">
-                <Link id="cart-shop" href={shopHref} className={cn("font-semibold text-ink no-underline hover:text-accent-strong", focusRing)}>
-                  {cart.store.name}
-                </Link>
-                <span className="block text-[12.5px] text-muted">{cart.store.district}</span>
-              </span>
-            </div>
-          ) : (
-            <h2 id="cart-shop" className="sr-only">
-              {t("lines")}
-            </h2>
-          )}
-          <ul aria-label={t("lines")} className="divide-y divide-line">
-            {cart.items.map((item) => (
-              <CartRow key={item.copy.listingId} item={item} />
-            ))}
-          </ul>
+        <div className="min-w-0">
+          <section aria-labelledby="cart-shop" className="rounded-dialog border border-line bg-surface p-4.5 desktop:p-6">
+            {cart.store && shop ? (
+              <div className="flex items-center gap-3 border-b border-line pb-4">
+                <span aria-hidden="true" className="flex size-11 flex-none items-center justify-center rounded-full bg-accent-soft font-semibold text-accent-strong">
+                  {cart.store.name.charAt(0).toUpperCase()}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <Link id="cart-shop" href={shop.href} className={cn("font-semibold text-ink no-underline hover:text-accent-strong", focusRing)}>
+                    {cart.store.name}
+                  </Link>
+                  <span className="block text-[12.5px] text-muted">{shop.where}</span>
+                </span>
+                <span className="hidden h-6.5 items-center gap-1.5 rounded-full bg-ok-soft px-2.5 text-xs font-semibold whitespace-nowrap text-ok before:size-1.75 before:rounded-full before:bg-current desktop:inline-flex">
+                  {t("verified")}
+                </span>
+              </div>
+            ) : (
+              <h2 id="cart-shop" className="sr-only">
+                {t("lines")}
+              </h2>
+            )}
+            <ul aria-label={t("lines")} className="divide-y divide-line">
+              {cart.items.map((item) => (
+                <CartLine key={item.copy.listingId} item={item} onCart={answered} onFailure={failed} onStarted={started} onSettled={settled} />
+              ))}
+            </ul>
+          </section>
           <p className="mt-4 rounded-tile bg-mist px-3.5 py-3 text-[13.5px] text-ink-2">
             <b className="font-semibold text-ink">{t("oneShop")}</b> {t("oneShopText")}
           </p>
-        </section>
-        <Summary count={count} booksXaf={cart.booksXaf} />
+          {cart.store ? <Suggestions shop={cart.store.name} copies={cart.suggestions} onCart={answered} onFailure={failed} onStarted={started} onSettled={settled} /> : null}
+        </div>
+        <Summary cart={cart} orderable={orderable} onlyLow={onlyLow} waiting={inFlight > 0} />
       </div>
     </div>
   );
 }
 
-function CartRow({ item }: { item: CartLine }) {
-  const t = useTranslations("cart");
-  const tBook = useTranslations("book");
-  const { copy } = item;
-  const href = listingHref(copy.book.slug, copy.listingId);
+/**
+ * « Passer la commande » / « Commander »: opens `/checkout` (story 07-04), where « Payer » makes the
+ * order. A button, not a link, so it can wait (disabled) while a line is not orderable or a change
+ * is on its way: the checkout then reads the cart the reader sees (07-02 review 2).
+ */
+function OrderButton({ ready, label, className }: { ready: boolean; label: string; className: string }) {
+  const router = useRouter();
   return (
-    <li data-slot="cart-line" className="grid grid-cols-[64px_minmax(0,1fr)_auto] gap-3.5 py-4 desktop:grid-cols-[84px_minmax(0,1fr)_auto] desktop:gap-5">
-      <Link href={href} aria-hidden="true" tabIndex={-1} className="block">
+    <Button type="button" onClick={() => router.push(routes.checkout)} disabled={!ready} className={className}>
+      {label}
+    </Button>
+  );
+}
+
+/**
+ * « Récapitulatif » (computer) and the glass bar (phone): the API's count and books' total,
+ * the handover chosen at the next step, and the way to `/checkout`. Disabled while a line is not
+ * orderable or a change is on its way (`waiting`).
+ */
+function Summary({ cart, orderable, onlyLow, waiting }: { cart: Cart; orderable: boolean; onlyLow: boolean; waiting: boolean }) {
+  const t = useTranslations("cart");
+  const ready = orderable && !waiting;
+  return (
+    <>
+      <aside aria-labelledby="cart-summary" className="hidden desktop:sticky desktop:top-24 desktop:block">
+        <div className="rounded-dialog border border-line bg-surface p-6">
+          <h2 id="cart-summary" className="text-xs font-semibold tracking-[0.12em] text-muted uppercase">
+            {t("summary")}
+          </h2>
+          <dl className="mt-3 text-[14.5px]">
+            <div className="flex items-baseline justify-between gap-4 border-b border-line py-2.5">
+              <dt className="text-ink-2">{t("books", { count: cart.count })}</dt>
+              <dd className="font-mono text-ink">{formatXaf(cart.booksXaf)}</dd>
+            </div>
+            <div className="flex items-baseline justify-between gap-4 border-b border-line py-2.5">
+              <dt className="text-ink-2">{t("handover")}</dt>
+              <dd className="text-[13.5px] text-muted">{t("pickup")}</dd>
+            </div>
+            <div className="flex items-baseline justify-between gap-4 py-3">
+              <dt className="font-semibold text-ink">{t("total")}</dt>
+              <dd className="font-mono text-[22px] text-ink">{formatXaf(cart.booksXaf)}</dd>
+            </div>
+          </dl>
+          <OrderButton ready={ready} label={t("order")} className="mt-3 h-12 w-full text-[15px]" />
+          {orderable ? null : <p className="mt-2.5 text-[12.5px] font-semibold text-ink-2">{onlyLow ? t("blockedLow") : t("blocked")}</p>}
+          <p className="mt-3.5 text-[12.5px] text-muted">{t("holdNote")}</p>
+        </div>
+        <p className="mt-3.5 rounded-tile bg-ok-soft px-3.5 py-3 text-[13px] text-ink-2">{t("payNote")}</p>
+      </aside>
+      <GlassBar
+        data-slot="cart-bar"
+        className="inset-x-3.5 bottom-[calc(68px+1rem+10px+env(safe-area-inset-bottom))] mx-auto max-w-[420px] rounded-dialog pb-3 pl-4.5 desktop:hidden"
+      >
+        <span className="flex min-w-0 flex-1 flex-col leading-tight">
+          <span className="text-xs text-muted">{t("barBooks", { count: cart.count })}</span>
+          <span className="font-mono text-xl text-ink">{formatXaf(cart.booksXaf)}</span>
+        </span>
+        <OrderButton ready={ready} label={t("barOrder")} className="h-11 px-5 text-[14.5px]" />
+      </GlassBar>
+    </>
+  );
+}
+
+/**
+ * « Aussi chez Page 237 · Même colis, même livraison. »: the API's suggestions (other copies in
+ * stock of the cart's shop, none already in it), each opening its book, with « + Ajouter ».
+ * None: no section (the page never shows an empty row).
+ */
+function Suggestions({
+  shop,
+  copies,
+  onCart,
+  onFailure,
+  onStarted,
+  onSettled,
+}: {
+  shop: string;
+  copies: ListingCopy[];
+  onCart: (cart: Cart) => void;
+  onFailure: (failure: CartFailure) => void;
+  onStarted: () => void;
+  onSettled: () => void;
+}) {
+  const t = useTranslations("cart");
+  if (copies.length === 0) return null;
+  return (
+    <section aria-labelledby="cart-also" className="mt-11">
+      <h2 id="cart-also" className="font-serif text-[28px] leading-[1.05] text-ink desktop:text-[32px]">
+        {t("alsoAt", { shop })}
+      </h2>
+      <p className="mt-1.5 text-[13.5px] text-muted">{t("alsoAtNote")}</p>
+      <ul aria-label={t("suggestions", { shop })} className="mt-4.5 grid grid-cols-2 gap-3.5 desktop:grid-cols-4">
+        {copies.map((copy) => (
+          <Suggestion key={copy.listingId} copy={copy} onCart={onCart} onFailure={onFailure} onStarted={onStarted} onSettled={onSettled} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Suggestion({
+  copy,
+  onCart,
+  onFailure,
+  onStarted,
+  onSettled,
+}: {
+  copy: ListingCopy;
+  onCart: (cart: Cart) => void;
+  onFailure: (failure: CartFailure) => void;
+  onStarted: () => void;
+  onSettled: () => void;
+}) {
+  const t = useTranslations("cart");
+  const [busy, setBusy] = useState(false);
+  const price = formatXaf(copy.priceXaf);
+
+  async function add() {
+    setBusy(true);
+    onStarted();
+    const outcome = await putCartItem(copy.listingId, 1);
+    setBusy(false);
+    if (outcome.ok) {
+      toast.success(t("added"));
+      onCart(outcome.cart);
+    } else onFailure(outcome);
+    onSettled();
+  }
+
+  return (
+    <li data-slot="cart-suggestion" className="min-w-0">
+      <Link href={listingHref(copy.book.slug, copy.listingId)} className={cn("block text-ink no-underline", focusRing)}>
         <span className="flex aspect-[3/4] items-center justify-center overflow-hidden rounded-tile bg-mist">
           <BookCover
             title={copy.book.title}
@@ -79,55 +251,26 @@ function CartRow({ item }: { item: CartLine }) {
             className={copy.photoUrl ? "w-full" : "w-[70%]"}
           />
         </span>
+        <span className="mt-2.5 block truncate font-serif text-[18px] leading-tight">{copy.book.title}</span>
       </Link>
-      <div className="min-w-0">
-        <Link href={href} className={cn("block font-serif text-[20px] leading-[1.1] text-ink no-underline hover:text-accent-strong desktop:text-[22px]", focusRing)}>
-          {copy.book.title}
-        </Link>
-        <span className="block text-[13px] text-muted">{copy.book.author}</span>
-        <p className="mt-2 flex flex-wrap items-center gap-2 text-[12.5px]">
-          <span className="rounded-full bg-mist px-2.5 py-0.5 text-ink-2">{tBook(`conditions.${copy.condition}`)}</span>
-          <span className="text-muted">{t("quantity", { count: item.quantity })}</span>
-          {item.available < item.quantity ? <span className="font-semibold text-accent-strong">{t("short", { count: item.available })}</span> : null}
-        </p>
-      </div>
-      <span className="self-start font-mono text-[17px] whitespace-nowrap text-ink desktop:text-lg">{formatXaf(copy.priceXaf * item.quantity)}</span>
+      <span className="mt-1.5 flex items-center justify-between gap-2">
+        <span className="font-mono text-sm text-ink">{price}</span>
+        <Button
+          type="button"
+          variant="outline"
+          aria-label={t("addSuggestionNamed", { title: copy.book.title, price })}
+          disabled={busy}
+          onClick={add}
+          className="h-11 rounded-full px-3 text-[13px] desktop:h-[30px]"
+        >
+          {t("addSuggestion")}
+        </Button>
+      </span>
     </li>
   );
 }
 
-/** « Récapitulatif »: the books' total from the API, the handover chosen next, and « Passer la commande » → `/checkout`. */
-function Summary({ count, booksXaf }: { count: number; booksXaf: number }) {
-  const t = useTranslations("cart");
-
-  return (
-    <aside aria-labelledby="cart-summary" className="rounded-dialog border border-line bg-surface p-4.5 desktop:sticky desktop:top-24 desktop:p-6">
-      <h2 id="cart-summary" className="text-xs font-semibold tracking-[0.12em] text-muted uppercase">
-        {t("summary")}
-      </h2>
-      <dl className="mt-3 text-[14.5px]">
-        <div className="flex items-baseline justify-between gap-4 border-b border-line py-2.5">
-          <dt className="text-ink-2">{t("books", { count })}</dt>
-          <dd className="font-mono text-ink">{formatXaf(booksXaf)}</dd>
-        </div>
-        <div className="flex items-baseline justify-between gap-4 border-b border-line py-2.5">
-          <dt className="text-ink-2">{t("handover")}</dt>
-          <dd className="text-[13.5px] text-muted">{t("pickup")}</dd>
-        </div>
-        <div className="flex items-baseline justify-between gap-4 py-3">
-          <dt className="font-semibold text-ink">{t("total")}</dt>
-          <dd className="font-mono text-[22px] text-ink">{formatXaf(booksXaf)}</dd>
-        </div>
-      </dl>
-      <Button asChild className="mt-3 h-12 w-full text-[15px]">
-        <Link href={routes.checkout}>{t("order")}</Link>
-      </Button>
-      <p className="mt-3.5 text-[12.5px] text-muted">{t("holdNote")}</p>
-    </aside>
-  );
-}
-
-/** Board Etats: « Votre panier attend son premier livre. » */
+/** Board Etats: « Votre panier attend son premier livre. », the page's full height. */
 function EmptyCart() {
   const t = useTranslations("cart.empty");
   return (

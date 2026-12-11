@@ -367,6 +367,8 @@ model User {
   /// Posé à chaque changement de mot de passe par lien (story 02-04) : un jeton d'accès
   /// émis avant n'est plus accepté, en plus des sessions révoquées.
   credentialsChangedAt DateTime?
+  /// The reader's language (story 12-01): null until chosen or first signed in; then it follows the account across devices.
+  locale               Locale?
   oneTimeTokens        OneTimeToken[]
   socialAccounts       SocialAccount[]
   store                Store?               @relation("StoreOwner")
@@ -384,6 +386,12 @@ model User {
   orderStatusChanges   OrderStatusHistory[]
   /// The stock movements this account made (story 05-01), owned by `inventory`: kept when the account is anonymised.
   stockMovements       StockMovement[]
+}
+
+/// The languages of the site (story 12-01): `/fr/…` and `/en/…`.
+enum Locale {
+  fr
+  en
 }
 
 /// Les services de connexion proposés (story 02-05).

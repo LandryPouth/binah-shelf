@@ -1,10 +1,11 @@
 "use client";
 
 import { Overlay } from "@binah/ui/components/overlay";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/i18n/navigation";
 import { useEffect } from "react";
 import { useTranslations } from "next-intl";
 import { modalHref, useOverlays } from "@/lib/overlays";
+import { withoutLocale } from "@/lib/locale";
 import { safeNext } from "@/lib/safe-next";
 import { type SocialProvider, socialNotice } from "@/lib/social";
 import { AuthForm } from "./auth-form";
@@ -29,7 +30,8 @@ export function AuthModal({ signedIn, providers = [] }: { signedIn: boolean; pro
   const notice = socialNotice(params.get("social"), params.get("social_provider"));
 
   function goOn() {
-    router.replace(next && next !== pathname ? next : hrefWithoutModal(), { scroll: false });
+    // `next` carries its language prefix (`/en/cart`), `pathname` does not (story 12-01).
+    router.replace(next && withoutLocale(next) !== pathname ? next : hrefWithoutModal(), { scroll: false });
   }
   function onSuccess() {
     goOn();

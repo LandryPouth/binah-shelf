@@ -1,5 +1,5 @@
 import type { Cart, Order } from "@binah/openapi-client";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -41,7 +41,7 @@ const urlOf = (input: Parameters<typeof fetch>[0]) => (typeof input === "string"
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
 const cart: Cart = {
-  store: { slug: "page-237", name: "Page 237", district: "Bastos" },
+  store: { slug: "page-237", name: "Page 237", district: "Bastos", city: "YAOUNDE" },
   items: [
     {
       copy: {
@@ -56,10 +56,15 @@ const cart: Cart = {
       },
       quantity: 2,
       available: 2,
+      state: "OK",
     },
   ],
   booksXaf: 13000,
+  count: 2,
+  suggestions: [],
 };
+/** The conflict drawer's words for this copy (story 07-02). */
+const COPY = { title: "Les Impatientes", seller: { name: "Page 237", city: "Yaoundé" } };
 
 const order: Order = {
   ref: "BNH-0712-0001",
@@ -100,7 +105,7 @@ beforeEach(() => {
 
 describe("« Ajouter au panier » on a copy (story 07-01)", () => {
   it("signed-out add opens sign-in with next back to the same copy, and adds nothing", () => {
-    const { onError } = renderSegment("addToCart", <AddToCart listingId={LISTING} userId={null} label={LABEL} />);
+    const { onError } = renderSegment("addToCart", <AddToCart listingId={LISTING} userId={null} label={LABEL} copy={COPY} />);
     fireEvent.click(screen.getByRole("button", { name: LABEL }));
     expect(fetchMock).not.toHaveBeenCalled();
     expect(push).toHaveBeenCalledTimes(1);
@@ -119,7 +124,7 @@ describe("« Ajouter au panier » on a copy (story 07-01)", () => {
     if (marked === null) search.delete("listing");
     else search.set("listing", marked);
     try {
-      renderSegment("addToCart", <AddToCart listingId={LISTING} userId={null} label={LABEL} />);
+      renderSegment("addToCart", <AddToCart listingId={LISTING} userId={null} label={LABEL} copy={COPY} />);
       fireEvent.click(screen.getByRole("button", { name: LABEL }));
       const target = new URL(push.mock.calls[0]![0] as string, "https://binah.test");
       expect(target.searchParams.get("modal")).toBe("login");
@@ -132,7 +137,7 @@ describe("« Ajouter au panier » on a copy (story 07-01)", () => {
 
   it("signed in: puts one copy, then « Livre ajouté à votre panier. » with « Voir » → /cart", async () => {
     fetchMock.mockResolvedValue(json(200, cart));
-    renderSegment("addToCart", <AddToCart listingId={LISTING} userId="reader-a" label={LABEL} />);
+    renderSegment("addToCart", <AddToCart listingId={LISTING} userId="reader-a" label={LABEL} copy={COPY} />);
     fireEvent.click(screen.getByRole("button", { name: LABEL }));
     await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1));
     const [input, init] = fetchMock.mock.calls[0]!;
@@ -145,10 +150,10 @@ describe("« Ajouter au panier » on a copy (story 07-01)", () => {
     expect(push).toHaveBeenCalledWith("/cart");
   });
 
-  it("a 409 shows the API's own French message", async () => {
-    const message = "Votre panier contient déjà les livres d'une autre boutique. Une commande se passe auprès d'une seule boutique.";
-    fetchMock.mockResolvedValue(json(409, { error: { code: "CART_OTHER_SHOP", message, requestId: "r" } }));
-    renderSegment("addToCart", <AddToCart listingId={LISTING} userId="reader-a" label={LABEL} />);
+  it("a 409 shows the API's own French message (another shop's cart opens the drawer instead, story 07-02)", async () => {
+    const message = "Cet exemplaire n'est plus disponible en cette quantité.";
+    fetchMock.mockResolvedValue(json(409, { error: { code: "COPY_UNAVAILABLE", message, requestId: "r" } }));
+    renderSegment("addToCart", <AddToCart listingId={LISTING} userId="reader-a" label={LABEL} copy={COPY} />);
     fireEvent.click(screen.getByRole("button", { name: LABEL }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(message));
     expect(toast.success).not.toHaveBeenCalled();
@@ -157,19 +162,23 @@ describe("« Ajouter au panier » on a copy (story 07-01)", () => {
 
 describe("/cart then the order page (story 07-01)", () => {
   it("shows the API's lines and total, and « Passer la commande » leads to /checkout, which places the order (story 07-04)", () => {
-    const { onError } = renderSegment("cart", <CartView cart={cart} shopHref="/stores/page-237" />);
+    const { onError } = renderSegment("cart", <CartView cart={cart} shop={{ href: "/stores/page-237", where: "Bastos, Yaoundé" }} />);
     expect(screen.getByRole("heading", { level: 1, name: "Votre panier" })).toBeInTheDocument();
     const line = within(screen.getByRole("list", { name: "Les livres de votre panier" })).getByRole("listitem");
     expect(line).toHaveTextContent("Les Impatientes");
     expect(line).toHaveTextContent("2 exemplaires");
-    expect(line).toHaveTextContent("13 000 F");
+    // Story 07-02: the line shows the copy's price (board Panier); the total is the API's, in the summary.
+    expect(line).toHaveTextContent("6 500 F");
     const summary = screen.getByRole("complementary");
     expect(summary).toHaveTextContent("2 livres");
+    expect(summary).toHaveTextContent("13 000 F");
     expect(summary).toHaveTextContent("Au choix, à l’étape suivante");
 
-    // No order is made from the cart any more: the link goes to the checkout.
-    expect(screen.getByRole("link", { name: "Passer la commande" })).toHaveAttribute("href", "/checkout");
-    expect(screen.queryByRole("button", { name: "Passer la commande" })).not.toBeInTheDocument();
+    // No order is made from the cart any more: both order buttons open the checkout, where « Payer »
+    // makes the order with its key (story 07-04; the key's tests moved to checkout.test.tsx).
+    fireEvent.click(within(summary).getByRole("button", { name: "Passer la commande" }));
+    fireEvent.click(screen.getByRole("button", { name: "Commander" }));
+    expect(push.mock.calls).toEqual([["/checkout"], ["/checkout"]]);
     expect(fetchMock).not.toHaveBeenCalled();
     expect(onError).not.toHaveBeenCalled();
   });
@@ -184,7 +193,7 @@ describe("/cart then the order page (story 07-01)", () => {
   });
 
   it("an empty cart is board Etats' « Votre panier attend son premier livre. »", () => {
-    renderSegment("cart", <CartView cart={{ store: null, items: [], booksXaf: 0 }} shopHref={null} />);
+    renderSegment("cart", <CartView cart={{ store: null, items: [], booksXaf: 0, count: 0, suggestions: [] }} shop={null} />);
     expect(screen.getByRole("heading", { level: 1, name: "Votre panier attend son premier livre." })).toBeInTheDocument();
   });
 
@@ -208,7 +217,7 @@ describe("the cart's browser code stays out of server-only modules (story 07-01)
     const { readFile } = await import("node:fs/promises");
     const { resolve } = await import("node:path");
     const serverOnly = /from\s+["'](next\/headers|@\/lib\/(api|stores|session|orders))["']/;
-    for (const file of ["components/cart/add-to-cart.tsx", "components/cart/cart-view.tsx", "lib/cart.ts", "components/checkout/checkout-view.tsx", "lib/checkout.ts"]) {
+    for (const file of ["components/cart/add-to-cart.tsx", "components/cart/cart-view.tsx", "lib/cart.ts"]) {
       const source = await readFile(resolve(process.cwd(), file), "utf8");
       expect(serverOnly.test(source), file).toBe(false);
     }

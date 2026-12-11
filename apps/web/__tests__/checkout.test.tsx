@@ -59,6 +59,7 @@ function copy(listingId: string, title: string, priceXaf: number) {
     },
     quantity: 1,
     available: 1,
+    state: "OK" as const,
   };
 }
 
@@ -81,9 +82,11 @@ const options: NonNullable<Checkout["options"]> = {
 
 const checkout: Checkout = {
   cart: {
-    store: { slug: "page-237", name: "Page 237", district: "Bastos" },
+    store: { slug: "page-237", name: "Page 237", district: "Bastos", city: "YAOUNDE" },
     items: [copy(IMPATIENTES, "Les Impatientes", 7500), copy(PETIT_PAYS, "Petit Pays", 5500)],
     booksXaf: 13_000,
+    count: 2,
+    suggestions: [],
   },
   options,
   addresses: [],
@@ -321,11 +324,13 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
     expect(toast.error).toHaveBeenCalledWith("Un livre de votre panier n'est plus disponible en cette quantité.");
 
     // /cart reads the cart again: the line sold meanwhile is marked, the other is not (review round 2).
-    const sold = { ...checkout.cart.items[1]!, available: 0 };
-    renderSegment("cart", <CartView cart={{ ...checkout.cart, items: [checkout.cart.items[0]!, sold], booksXaf: 7500 }} shopHref="/stores/page-237" />);
-    const lineOf = (title: string) => screen.getAllByRole("link", { name: title }).at(-1)!.closest("li")!;
-    expect(lineOf("Petit Pays")).toHaveTextContent("Plus disponible");
-    expect(lineOf("Les Impatientes")).not.toHaveTextContent("Plus disponible");
+    const sold = { ...checkout.cart.items[1]!, available: 0, state: "SOLD_OUT" as const, copy: { ...checkout.cart.items[1]!.copy, inStock: false } };
+    renderSegment("cart", <CartView cart={{ ...checkout.cart, items: [checkout.cart.items[0]!, sold], booksXaf: 7500 }} shop={{ href: "/stores/page-237", where: "Bastos, Yaoundé" }} />);
+    const rows = within(screen.getByRole("list", { name: "Les livres de votre panier" })).getAllByRole("listitem");
+    expect(rows[1]).toHaveAttribute("data-state", "SOLD_OUT");
+    expect(rows[1]).toHaveTextContent("Plus en stock");
+    expect(rows[0]).not.toHaveAttribute("data-state", "SOLD_OUT");
+    expect(rows[0]).not.toHaveTextContent("Plus en stock");
   });
 
   it("« Reste de Yaoundé »: a free district field, not chips; « Payer » sends the district typed (review round 2)", async () => {

@@ -1,4 +1,5 @@
 import { ACCOUNT_RULES, loginSchema, signupSchema } from "@binah/shared";
+import type { Locale } from "./locale";
 
 export type AuthMode = "login" | "signup";
 export type AuthField = "name" | "email" | "password";
@@ -45,18 +46,25 @@ type ApiErrorBody = { error?: { code?: string; details?: { field: string; rules:
 
 /**
  * Sends the form to the API through the site's own origin (`/api/v1/auth/*`). The API
- * sets the session cookies itself; nothing of the answer is kept here.
+ * sets the session cookies itself; nothing of the answer is kept here. A sign-up carries the
+ * page's language (`locale`): the account is recorded in the language it signed up in, not the
+ * browser's (story 12-01, R4).
  */
-export async function submitAuth(mode: AuthMode, values: Values, send: typeof fetch = fetch): Promise<AuthOutcome> {
+export async function submitAuth(
+  mode: AuthMode,
+  values: Values,
+  { locale, send = fetch }: { locale?: Locale; send?: typeof fetch } = {},
+): Promise<AuthOutcome> {
   const checked = checkForm(mode, values);
   if (!checked.ok) return checked;
+  const payload = mode === "signup" && locale ? { ...checked.data, locale } : checked.data;
   let res: Response;
   try {
     res = await send(`/api/v1/auth/${mode === "login" ? "login" : "register"}`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       credentials: "same-origin",
-      body: JSON.stringify(checked.data),
+      body: JSON.stringify(payload),
     });
   } catch {
     return { ok: false, fields: {}, form: "failed" };

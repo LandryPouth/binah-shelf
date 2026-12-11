@@ -1,6 +1,6 @@
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import type { ReactNode } from "react";
 
 /** The eyebrow of a home section (`.eyebrow` of binah.css). */

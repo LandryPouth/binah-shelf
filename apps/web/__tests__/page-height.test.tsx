@@ -20,9 +20,9 @@ vi.mock("@/lib/session", () => ({
 
 const { ReaderShell } = await import("@/components/shell/reader-shell");
 const { SellerShell } = await import("@/components/shell/seller-shell");
-const { default: AdminLayout } = await import("@/app/(admin)/admin/layout");
-const { default: ConnexionLayout } = await import("@/app/(connexion)/layout");
-const { default: NotFound } = await import("@/app/not-found");
+const { default: AdminLayout } = await import("@/app/[locale]/(admin)/admin/layout");
+const { default: ConnexionLayout } = await import("@/app/[locale]/(connexion)/layout");
+const { default: NotFound } = await import("@/app/[locale]/not-found");
 
 /** Renders a role-gated layout with its async gate resolved first (as in role-gate.test.tsx). */
 async function gated(Layout: (props: { children: ReactNode }) => ReactElement) {

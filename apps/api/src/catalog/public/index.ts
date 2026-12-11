@@ -6,7 +6,8 @@
  * read (`hasStock`), and the edition an edit of its book locks.
  * The shelf's `CatalogCopiesService` predates this surface (its own rule in
  * .dependency-cruiser.cjs). The reader's cart and order (story 07-01) read copies through it,
- * here: what a list shows (`copies`, `ListingCopyDto`) and what an order copies (`facts`).
+ * here: what a list shows (`copies`, `ListingCopyDto`) and what an order copies (`facts`); story
+ * 07-02 adds the shop's « Aussi chez » (`shopSuggestions`) and its city (`CopyStoreDto`).
  * Everything else is internal.
  */
 export { CatalogModule } from '../catalog.module.js';
@@ -19,4 +20,4 @@ export { othersPriceRange, PRICE_RANGE_MIN_SHOPS, type PriceRange } from '../pri
 export { hasStock } from '../in-stock-copies.js';
 export { CatalogCopiesService, type CopyFact, editionLabel } from '../catalog-copies.service.js';
 export { ListingCopyDto } from '../catalog-copies.dto.js';
-export { StoreSummaryDto } from '../store-summary.dto.js';
+export { CopyStoreDto, StoreSummaryDto } from '../store-summary.dto.js';

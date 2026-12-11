@@ -13,6 +13,7 @@ import { toSessionUser } from './access-token.provider.js';
 import type { LoginDto, RegisterDto } from './auth.dto.js';
 import { deviceLabel } from './device-label.js';
 import { REFRESH_GRACE_MS, SESSION_ID_CLAIM } from './identity.config.js';
+import { LOCALE_CLAIM, type UserLocale } from './locale.js';
 import { LoginFailures } from './login-failures.js';
 import type { SessionUser } from './public/session-user.js';
 import { refreshTokenId, SessionStore } from './session.store.js';
@@ -33,10 +34,17 @@ export const unauthenticated = () =>
     'Vous devez être connecté.',
   );
 
-const withSessionId =
-  (familyId: string) =>
-  (claims: Record<string, unknown>): Record<string, unknown> =>
-    claims[SESSION_ID_CLAIM] === familyId ? claims : { ...claims, [SESSION_ID_CLAIM]: familyId };
+/**
+ * The claims of a session's access token: its session id (story 02-06) and the account's
+ * language (story 12-01), refreshed at each rotation so a change reaches the web's proxy
+ * within one access token's life. No language yet: no claim.
+ */
+const withSessionClaims =
+  (familyId: string, locale: UserLocale | null | undefined) =>
+  (claims: Record<string, unknown>): Record<string, unknown> => {
+    const { [LOCALE_CLAIM]: _previous, ...rest } = claims;
+    return { ...rest, [SESSION_ID_CLAIM]: familyId, ...(locale ? { [LOCALE_CLAIM]: locale } : {}) };
+  };
 
 /** A rotation in flight or just done, keyed by the spent token's id. */
 interface Rotation {
@@ -84,6 +92,7 @@ export class AuthService {
   async register(
     { name, email, password }: RegisterDto,
     userAgent?: string,
+    locale: UserLocale = 'fr',
   ): Promise<SignedIn> {
     const taken = () =>
       new ApiError(
@@ -101,7 +110,7 @@ export class AuthService {
     const passwordHash = await this.passwords.hash(password);
     try {
       const user = await this.prisma.user.create({
-        data: { name, email, passwordHash },
+        data: { name, email, passwordHash, locale },
       });
       return await this.signIn(toSessionUser(user), userAgent);
     } catch (error) {
@@ -248,8 +257,12 @@ export class AuthService {
     let tokens: TokenPair;
     try {
       // A family opened before story 02-06 gets its `sid` here, at its next rotation.
-      const family = (await this.sessions.getRefreshToken(refreshTokenId(refreshToken)))?.familyId;
-      tokens = await this.tokens.refresh(refreshToken, family ? { claims: withSessionId(family) } : undefined);
+      const spent = await this.sessions.getRefreshToken(refreshTokenId(refreshToken));
+      const family = spent?.familyId;
+      const locale = spent
+        ? (await this.prisma.user.findUnique({ where: { id: spent.userId }, select: { locale: true } }))?.locale
+        : undefined;
+      tokens = await this.tokens.refresh(refreshToken, family ? { claims: withSessionClaims(family, locale) } : undefined);
     } catch (error) {
       if (error instanceof RefreshTokenError) throw unauthenticated();
       throw error;
@@ -310,7 +323,7 @@ export class AuthService {
     // The family id is drawn by the library inside `issue`: one rotation at once writes it
     // into the claims (`sid`), so every access token names its session (story 02-06).
     const family = (await this.sessions.getRefreshToken(refreshTokenId(issued.refreshToken)))!.familyId;
-    const tokens = await this.tokens.refresh(issued.refreshToken, { claims: withSessionId(family) });
+    const tokens = await this.tokens.refresh(issued.refreshToken, { claims: withSessionClaims(family, user.locale) });
     await this.sessions.labelDevice(
       tokens.refreshToken,
       deviceLabel(userAgent),

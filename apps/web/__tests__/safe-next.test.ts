@@ -17,10 +17,17 @@ describe("safeNext", () => {
     "/\u0000x",
     "/login",
     "/signup?next=/cart",
+    "/en/login?next=/en/cart",
+    "/fr/signup",
     `/${"a".repeat(2050)}`,
     "",
   ])("sends %j home", (next) => {
     expect(safeNext(next)).toBe("/");
+  });
+
+  it("keeps a localized path (story 12-01)", () => {
+    expect(safeNext("/en/account?tab=1")).toBe("/en/account?tab=1");
+    expect(safeNext("/english")).toBe("/english");
   });
 
   it("sends a missing next home", () => {

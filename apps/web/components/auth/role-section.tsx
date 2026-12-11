@@ -1,8 +1,9 @@
 import { EmptyState } from "@binah/ui/components/states";
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { SessionRefresh } from "@/components/auth/session-refresh";
 import { ReaderShell } from "@/components/shell/reader-shell";
+import { readCartCount } from "@/lib/cart-count-server";
 import { routes } from "@/lib/navigation";
 import type { SessionUser } from "@binah/openapi-client";
 import { type Role, requireRole } from "@/lib/session";
@@ -34,7 +35,8 @@ export async function RoleSection({
 }) {
   const access = await requireRole(section, roles);
   if (access.kind === "refresh") return <SessionRefresh next={access.next} />;
-  if (access.kind === "forbidden") return <SpaceForbidden space={space} user={access.user} />;
+  // The reader's frame shows the bag's real count here too (story 07-02, « any page »).
+  if (access.kind === "forbidden") return <SpaceForbidden space={space} user={access.user} cartCount={await readCartCount()} />;
   return children(access.user);
 }
 
@@ -43,11 +45,20 @@ export async function RoleSection({
  * The sell links of the reader's frame lead here until epic 03 brings the shop
  * sign-up, so the seller state says it is coming rather than leaving a wall.
  */
-export function SpaceForbidden({ space, user }: { space: RestrictedSpace; user: SessionUser }) {
+export function SpaceForbidden({
+  space,
+  user,
+  cartCount = null,
+}: {
+  space: RestrictedSpace;
+  user: SessionUser;
+  /** The bag's count the server read (`null`: none). */
+  cartCount?: number | null;
+}) {
   const t = useTranslations("states");
   return (
     // An ADMIN whose address is not confirmed lands here: the reminder is the way back in.
-    <ReaderShell user={{ name: user.name }} emailUnconfirmed={!user.emailVerified}>
+    <ReaderShell user={{ name: user.name }} emailUnconfirmed={!user.emailVerified} cartCount={cartCount}>
       <EmptyState
         level={1}
         linkAs={Link}

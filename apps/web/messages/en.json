@@ -1,0 +1,577 @@
+{
+  "app": {
+    "name": "Binah Shelf",
+    "tagline": "Gain understanding, one book at a time."
+  },
+  "shell": {
+    "skip": "Skip to content",
+    "backToTop": "Back to top",
+    "close": "Close"
+  },
+  "book": {
+    "conditions": {
+      "NEW": "New",
+      "LIKE_NEW": "Like new",
+      "VERY_GOOD": "Very good",
+      "GOOD": "Good",
+      "ACCEPTABLE": "Acceptable"
+    },
+    "breadcrumb": "You are here",
+    "books": "Books",
+    "photoAlt": "Photo of the copy, posted by {shop}",
+    "where": "{district}, {city}",
+    "stock": "{count} in stock",
+    "lastCopy": "Last copy",
+    "offers": {
+      "shops": "{count, plural, one {# shop} other {# shops}}",
+      "from": "from {price}",
+      "title": "Where to buy it",
+      "order": "Cheapest first",
+      "marked": "The one you opened",
+      "photos": "{count, plural, one {# photo} other {# photos}}",
+      "noPhoto": "no photo",
+      "seePhotos": "See the photos from {shop}, {condition}, {price}",
+      "copy": "The copy",
+      "copyOf": "The copy from {shop}, {condition}, {price}",
+      "readMore": "Read more",
+      "readLess": "Show less",
+      "meaning": "What “{condition}” means:",
+      "shopWords": "A word from the shop",
+      "edition": "Edition",
+      "seeShop": "See the shop",
+      "photosNote": "Each shop posts its own photos: for a used book, they show the very copy you will receive.",
+      "seeOffers": "See the offers",
+      "seeOffer": "See the offer",
+      "keep": "Keep the copy from {shop}, {condition}, {price}",
+      "addToCart": "Add to cart the copy from {shop}, {condition}, {price}"
+    },
+    "noneLeft": {
+      "title": "No shop has it right now.",
+      "description": "No Binah Shelf shop has a copy on its shelves today.",
+      "action": "See books by {author}"
+    },
+    "conditionMeaning": "What “{condition}” means",
+    "conditionText": {
+      "NEW": "A copy never read, sold as it leaves the publisher.",
+      "LIKE_NEW": "The book may have been opened, but it shows no trace of it: cover, spine and pages as on the first day.",
+      "VERY_GOOD": "The book has been read but it is clean: no dog-eared page, no stain. Small marks are described and photographed by the shop.",
+      "GOOD": "The book has lived: visible signs of use (corners, cover), but every page is there and readable.",
+      "ACCEPTABLE": "The book can be read from cover to cover, but its flaws show: notes, stains, a worn cover or binding. The shop describes them."
+    },
+    "details": {
+      "label": "The book",
+      "publisher": "Publisher",
+      "year": "Year",
+      "format": "Format",
+      "pages": "Pages",
+      "pagesShort": "{count} pp.",
+      "language": "Language",
+      "isbn": "ISBN"
+    },
+    "formats": {
+      "BROCHE": "Paperback",
+      "POCHE": "Pocket",
+      "RELIE": "Hardcover"
+    },
+    "rows": {
+      "summary": "Summary",
+      "book": "The book"
+    },
+    "sheets": {
+      "close": "Close",
+      "understood": "Got it"
+    },
+    "sameRayon": {
+      "title": "From the same section",
+      "more": "See the section →",
+      "rail": "Books from the same section"
+    },
+    "copyPhotos": {
+      "label": "Photos of the copy",
+      "count": "{n}/{total}",
+      "show": "See photo {n} of {total}"
+    },
+    "receive": {
+      "label": "Get it",
+      "deliveryAndPickup": "Delivery from {fee} · Free pickup",
+      "pickupOnly": "Pickup at the shop",
+      "paused": "Orders paused until {date}",
+      "title": "Get the book",
+      "description": "How {shop} hands over books. You choose at checkout.",
+      "pickupTitle": "Pickup at the shop",
+      "free": "Free",
+      "zoneTitle": "Delivery to {place}",
+      "restOf": "Rest of {city}",
+      "carriers": {
+        "SELLER": "by the shop's own deliverer",
+        "PARTNER": "partner courier"
+      },
+      "open": "See how to get it from {shop}",
+      "delays": {
+        "SAME_DAY": "Today",
+        "NEXT_DAY": "Tomorrow",
+        "WITHIN_48H": "Within 48 h",
+        "THREE_TO_FOUR_DAYS": "3 to 4 days"
+      }
+    }
+  },
+  "nav": {
+    "main": "Main",
+    "home": "Binah Shelf, home",
+    "books": "Books",
+    "stores": "Booksellers",
+    "sell": "Sell",
+    "search": "Search",
+    "shelf": "My shelf",
+    "cart": "My cart, {count, plural, =0 {empty} one {# book} other {# books}}",
+    "mobile": "Mobile navigation",
+    "tabs": {
+      "home": "Home",
+      "search": "Search",
+      "stores": "Booksellers",
+      "cart": "Cart",
+      "me": "Me"
+    },
+    "searchField": "Search for a book, an author, an ISBN",
+    "searchPlaceholder": "What would you like to read?",
+    "searchClear": "Clear the search",
+    "searchClose": "Close the search",
+    "account": "My account",
+    "cartCount": ", {count, plural, one {# book} other {# books}}",
+    "accountOf": "My account, {name}",
+    "signIn": "Sign in"
+  },
+  "footer": {
+    "label": "Footer",
+    "slogan": "Gain understanding, one book at a time.",
+    "subline": "Binah: the understanding that discerns. Every book gives a share of it.",
+    "read": {
+      "title": "Read",
+      "catalogue": "Catalogue",
+      "stores": "Booksellers",
+      "orders": "My orders"
+    },
+    "sell": {
+      "title": "Sell",
+      "openStore": "Open a shop"
+    },
+    "about": {
+      "title": "Binah Shelf",
+      "help": "Help",
+      "disputes": "Disputes & returns"
+    },
+    "colophon": "© {year} Binah Shelf · Made in Cameroon"
+  },
+  "states": {
+    "backHome": "Back to home",
+    "searchBook": "Search for a book",
+    "notFound": {
+      "label": "Page not found · 404",
+      "title": "This page has been shelved elsewhere.",
+      "description": "The link may be old, or the shop may have taken the book down."
+    },
+    "forbidden": {
+      "label": "Restricted · 403",
+      "seller": {
+        "title": "This space is for booksellers.",
+        "description": "Your account is a reader account. The seller space opens once a bookseller’s shop is approved by the Binah Shelf team.",
+        "soon": "Opening a shop online is coming soon."
+      },
+      "admin": {
+        "title": "This space is for the Binah Shelf team.",
+        "description": "Your account has no access to it. If you are on the team, ask the Binah Shelf technical team to open it for you."
+      }
+    },
+    "error": {
+      "label": "Server error",
+      "title": "Something got stuck on our side.",
+      "description": "Nothing was confirmed during the error. Try again, or go back to the home page.",
+      "retry": "Try again",
+      "reference": "ref. {digest}"
+    },
+    "offline": {
+      "message": "No connection. Check your network, then try again.",
+      "retry": "Try again"
+    }
+  },
+  "pages": {
+    "stores": {
+      "label": "Coming soon",
+      "title": "The booksellers",
+      "description": "Here: the partner bookshops, their neighbourhood and their books."
+    },
+    "help": {
+      "label": "Coming soon",
+      "title": "Help is on its way.",
+      "description": "Here: answers about orders, handover by code and disputes."
+    },
+    "sellerOrders": {
+      "label": "Coming soon",
+      "title": "Your parcels",
+      "description": "Here: the orders to prepare and hand over."
+    },
+    "sellerMoney": {
+      "label": "Coming soon",
+      "title": "Your money",
+      "description": "Here: your sales, the commission and your payouts."
+    }
+  },
+  "overlay": {
+    "close": "Close"
+  },
+  "auth": {
+    "login": {
+      "title": "Welcome back",
+      "titleEm": "among the books.",
+      "submit": "Sign in",
+      "forgot": "Forgot your password?",
+      "swap": "No account yet?",
+      "swapAction": "Create an account"
+    },
+    "signup": {
+      "title": "First time",
+      "titleEm": "on the shelf?",
+      "submit": "Create my account",
+      "swap": "Already have an account?",
+      "swapAction": "Sign in",
+      "legal": "By continuing, you accept the <terms>terms</terms> and the <privacy>privacy policy</privacy>. Your phone number will be asked at your first order, for delivery.",
+      "sell": "Do you sell books?",
+      "sellAction": "Open a shop"
+    },
+    "fields": {
+      "name": "First and last name",
+      "namePlaceholder": "Aïcha Ngono",
+      "email": "Email",
+      "emailPlaceholder": "you@example.com",
+      "password": "Password",
+      "newPasswordPlaceholder": "At least 8 characters",
+      "show": "Show",
+      "hide": "Hide",
+      "showLabel": "Show the password",
+      "hideLabel": "Hide the password"
+    },
+    "errors": {
+      "email": "Enter a valid email address.",
+      "passwordMissing": "Enter your password.",
+      "passwordShort": "At least 8 characters.",
+      "passwordLong": "128 characters at most.",
+      "nameMissing": "Enter your first and last name.",
+      "nameLong": "80 characters at most.",
+      "invalidCredentials": "Wrong email or password.",
+      "emailTaken": "An account already exists with this email.",
+      "rateLimited": "Too many tries. Try again in a minute.",
+      "failed": "Signing in did not go through. Check your network and try again."
+    },
+    "pending": "One moment…",
+    "session": {
+      "restoring": "One moment, signing you back in…",
+      "signedOut": "You are signed out.",
+      "signOutFailed": "Could not sign out. Check your internet connection."
+    },
+    "social": {
+      "continueWith": "Continue with {provider}",
+      "or": "or with your email",
+      "failures": {
+        "cancelled": "Sign-in cancelled.",
+        "failed": "Signing in with {provider} did not go through. Try again, or use your email.",
+        "email_exists": "An account already exists with this address. Sign in as usual: with your password, or the service you chose at sign-up.",
+        "already_linked": "This Binah Shelf account is already linked to another {provider} account. Sign in as usual: with your password, or the service you chose at sign-up."
+      }
+    }
+  },
+  "home": {
+    "hero": {
+      "eyebrow": "New & used books · in Cameroon",
+      "title": "Your booksellers’ books, <em>on a single shelf.</em>",
+      "lede": "Bookshops and second-hand sellers post their real copies, with their own photos and prices. You see the copy you will receive, you order from the shop, you pay on Binah Shelf.",
+      "searchLabel": "Search for a book",
+      "placeholder": "Title, author, ISBN, publisher…",
+      "submit": "Search",
+      "chipsLabel": "Search suggestions",
+      "chips": {
+        "school": {
+          "label": "Year 10 curriculum",
+          "query": "Programme de 3e"
+        },
+        "cameroon": {
+          "label": "Cameroonian literature",
+          "query": "Littérature camerounaise"
+        },
+        "selfHelp": {
+          "label": "Self-help",
+          "query": "Développement personnel"
+        },
+        "comics": {
+          "label": "Comics & manga",
+          "query": "BD mangas"
+        },
+        "english": {
+          "label": "In English",
+          "query": "anglais"
+        }
+      }
+    },
+    "shelf": {
+      "label": "The shelf: books in stock",
+      "word": "Binah",
+      "open": "See the book →",
+      "hint": "Run along the shelf: each book slides out.",
+      "scroll": "Scroll",
+      "invite": {
+        "spine": "Your book here",
+        "title": "Are you a bookseller?",
+        "body": "Put your books on this shelf.",
+        "action": "Open my shop →"
+      }
+    },
+    "arrivals": {
+      "week": "Arrived this week",
+      "latest": "Latest arrivals",
+      "title": "Freshly placed <br></br>on the shelves",
+      "all": "The whole catalogue →",
+      "rail": "Books that arrived on the shelves",
+      "empty": {
+        "label": "Empty shelves",
+        "title": "The first books are on their way.",
+        "description": "Booksellers, second-hand sellers, resellers: post your copies, they will show up here.",
+        "action": "Open my shop"
+      },
+      "tile": {
+        "title": "More copies arrive every week.",
+        "body": "Booksellers, second-hand sellers: your books belong here.",
+        "action": "Open my shop"
+      }
+    },
+    "principle": {
+      "eyebrow": "The Binah Shelf principle",
+      "title": "You see the copy, <br></br>not just the title.",
+      "body": "Every bookseller photographs the book they will send you, describes its condition and shows its flaws. What you see is what you open at handover.",
+      "condition": "Condition",
+      "photos": "Photos",
+      "photosValue": "The photo of the copy, taken by the shop",
+      "store": "The shop",
+      "photoTag": "Photo of the copy",
+      "photoAlt": "Photo of the copy taken by the shop",
+      "open": "See this book"
+    },
+    "steps": {
+      "eyebrow": "How it works",
+      "title": "Order without <br></br>sending ten messages",
+      "search": {
+        "title": "Search",
+        "body": "By title, author, ISBN or theme. You see at once who has it, in what condition, at what price and near you.",
+        "sample": "Houseboy"
+      },
+      "order": {
+        "title": "Order from one shop",
+        "body": "One cart, one shop. You choose delivery or pickup, and you pay on Binah Shelf. The money waits until you have your book.",
+        "delivery": "Delivery",
+        "pickup": "Pickup at the shop"
+      },
+      "code": {
+        "title": "Check, then give the code",
+        "body": "At handover, you open the parcel. If everything is right, you give your 4-digit code. Not before.",
+        "sampleLabel": "Sample code: 4 7 1 9",
+        "sample": "4719"
+      }
+    },
+    "stores": {
+      "eyebrow": "They sell on Binah Shelf",
+      "title": "The booksellers",
+      "all": "All the shops →",
+      "count": "{count, plural, one {# book} other {# books}}",
+      "tile": {
+        "label": "A place on the shelf",
+        "title": "Your shop here.",
+        "body": "Post your copies: readers find you next to the other booksellers.",
+        "action": "Open my shop"
+      }
+    },
+    "phase2": {
+      "badge": "Phase 2",
+      "title": "Soon: booksellers on video, book events, the map.",
+      "clips": {
+        "title": "Clips",
+        "body": "Booksellers show their new arrivals in 30 seconds. You follow the ones you like."
+      },
+      "events": {
+        "title": "Book events",
+        "body": "Signings, fairs, reading clubs: the book calendar, city by city."
+      },
+      "map": {
+        "title": "The map",
+        "body": "The shops and pickup points around you, with their opening hours."
+      }
+    },
+    "seller": {
+      "eyebrow": "Booksellers, second-hand sellers, resellers",
+      "title": "Open your shop in an afternoon.",
+      "free": "Posting is free, with no subscription during the launch.",
+      "commission": "{rate} % commission, only on books handed over.",
+      "control": "Your photos, your prices, your stock. You stay in control.",
+      "action": "Open my shop"
+    },
+    "loading": "Loading…"
+  },
+  "accountEmails": {
+    "page": {
+      "logo": "Binah Shelf, home",
+      "withoutAccount": "Continue without an account",
+      "home": "Back to home"
+    },
+    "link": {
+      "invalidTitle": "This link",
+      "invalidTitleEm": "is no longer valid."
+    },
+    "forgot": {
+      "title": "Forgot your",
+      "titleEm": "password?",
+      "intro": "Enter your account’s email: we will send you a link to choose a new password.",
+      "submit": "Get the link",
+      "sentTitle": "Check",
+      "sentTitleEm": "your inbox.",
+      "sent": "If an account exists for this address, a link is on its way. It is valid for 30 minutes.",
+      "back": "Back to sign-in"
+    },
+    "reset": {
+      "title": "A new",
+      "titleEm": "password.",
+      "intro": "Choose it: you will be signed out of all your devices, then you will sign in with it.",
+      "submit": "Save the password",
+      "doneTitle": "Password",
+      "doneTitleEm": "changed.",
+      "done": "Sign in with your new password.",
+      "login": "Sign in",
+      "invalid": "It has already been used, has expired or is incomplete. Ask for a new one: it arrives in a few seconds."
+    },
+    "confirm": {
+      "title": "Confirm",
+      "titleEm": "your address.",
+      "intro": "One click, and this address is confirmed as yours. You did not create a Binah Shelf account? Just close this page.",
+      "submit": "Confirm my address",
+      "retry": "Try again",
+      "doneTitle": "Address",
+      "doneTitleEm": "confirmed.",
+      "done": "Thank you. You can order whenever you like.",
+      "invalid": "It has already been used or has expired. Sign in to get a new one.",
+      "home": "Continue to the home page"
+    },
+    "notice": {
+      "message": "Confirm your email address",
+      "resend": "Send the link again",
+      "sent": "Link sent. Check your inbox.",
+      "dismiss": "Hide the reminder",
+      "failed": "Could not send. Try again."
+    },
+    "errors": {
+      "email": "Enter a valid email address.",
+      "passwordShort": "At least 8 characters.",
+      "passwordLong": "128 characters at most.",
+      "linkInvalid": "This link is no longer valid. Ask for a new one.",
+      "rateLimited": "Too many requests. Try again in a quarter of an hour.",
+      "failed": "The request did not go through. Check your network and try again."
+    },
+    "askAgain": "Ask for a new link",
+    "fields": {
+      "email": "Email"
+    },
+    "pending": "One moment…",
+    "social": {
+      "title": "An address",
+      "titleEm": "for your account.",
+      "intro": "{provider} did not give us an email address we can verify. Enter yours: a confirmation link will be sent to it, to open in this browser.",
+      "introOffered": "{provider} gave us this address, but we cannot treat it as verified. Confirm it, or enter another one: a confirmation link will be sent to it, to open in this browser.",
+      "someProvider": "The sign-in service",
+      "submit": "Get the link",
+      "sent": "A link is on its way to this address. Open it in this browser, within 30 minutes.",
+      "confirmTitle": "Finish",
+      "confirmTitleEm": "signing in.",
+      "confirmIntro": "One click confirms this address and signs you in. You did not ask for anything? Just close this page.",
+      "invalid": "It has expired, has already been used, or was opened in a different browser from the one you signed in with. Start again from the sign-in page.",
+      "expiredTitle": "This sign-in",
+      "expiredTitleEm": "is no longer pending.",
+      "expired": "It has expired (30 minutes) or was started in another browser. Start again from the sign-in page.",
+      "alreadyLinkedTitle": "Account",
+      "alreadyLinkedTitleEm": "already linked.",
+      "alreadyLinked": "This Binah Shelf account is already linked to another {provider, select, google {Google} facebook {Facebook} other {account of this service}}. Sign in as usual: with your password, or the service you chose at sign-up.",
+      "restart": "Back to sign-in"
+    }
+  },
+  "liveSearch": {
+    "list": "Results for “{query}”",
+    "hint": "A title, an author, a subject… or simply a mood.",
+    "books": "Books",
+    "authors": "{count, plural, one {Author} other {Authors}}",
+    "byline": "{author} · {shops, plural, one {# shop} other {# shops}}",
+    "price": "{price} F",
+    "authorMeta": "{books, plural, one {# book} other {# books}} · {shops, plural, one {# bookseller} other {# booksellers}}",
+    "seeAll": "{total, plural, one {See the book for “{query}”} other {See the # books for “{query}”}}",
+    "seeAllShort": "{total, plural, one {See the book} other {See the # books}}",
+    "enterHint": "Enter ↵",
+    "empty": "No book for “{query}”",
+    "clear": "Clear the search",
+    "announce": "{total, plural, =0 {No book} one {# book} other {# books}} for “{query}”",
+    "idle": {
+      "suggestions": "Suggestions",
+      "chips": {
+        "school": {
+          "label": "Year 10 curriculum",
+          "query": "Programme de 3e"
+        },
+        "cameroon": {
+          "label": "Cameroonian literature",
+          "query": "Littérature camerounaise"
+        },
+        "goncourt": {
+          "label": "Prix Goncourt",
+          "query": "Prix Goncourt"
+        },
+        "comics": {
+          "label": "Comics & manga",
+          "query": "BD mangas"
+        },
+        "shortNovels": {
+          "label": "Short novels",
+          "query": "Romans courts"
+        },
+        "selfHelp": {
+          "label": "Self-help",
+          "query": "Développement personnel"
+        },
+        "mongoBeti": {
+          "label": "Mongo Beti",
+          "query": "Mongo Beti"
+        },
+        "tleC": {
+          "label": "Upper sixth science textbooks",
+          "query": "Manuels Tle C"
+        },
+        "poetry": {
+          "label": "Poetry",
+          "query": "Poésie"
+        }
+      },
+      "recent": "Recent",
+      "clearRecent": "Clear",
+      "clearRecentLabel": "Clear recent searches",
+      "bar": "Title, author, ISBN…"
+    },
+    "from": "from"
+  },
+  "language": {
+    "label": "Language",
+    "fr": "Français",
+    "en": "English"
+  },
+  "search": {
+    "card": {
+      "photoTag": "Photo of the copy",
+      "photoAlt": "Photo of a copy",
+      "photoChip": "Photo",
+      "soldOut": "Out of stock",
+      "unavailable": "No longer available",
+      "shops": "{count, plural, one {# shop} other {# shops}}",
+      "from": "from"
+    }
+  }
+}

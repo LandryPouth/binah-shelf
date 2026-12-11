@@ -24,5 +24,9 @@ export default defineConfig({
     // CI runners have 4 vCPUs: 2 workers keep timing-sensitive focus tests from starving (05/12).
     maxWorkers: process.env.CI ? 2 : 3,
     passWithNoTests: true,
+    // next-intl's ESM imports `next/server` and `next/navigation` without an extension, which
+    // Node cannot resolve on its own; inlined, Vite resolves them, and a test's `vi.mock` of
+    // `next/navigation` reaches the locale-aware router of `i18n/navigation.ts` too (story 12-01).
+    server: { deps: { inline: ["next-intl"] } },
   },
 });

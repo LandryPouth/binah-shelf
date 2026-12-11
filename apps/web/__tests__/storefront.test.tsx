@@ -24,7 +24,7 @@ let answer: Answer = { status: 200 };
 const client = { GET: async () => ({ data: answer.data, response: new Response(null, { status: answer.status }) }) };
 vi.mock("@/lib/api", () => ({ visitorApi: async () => client, api: client }));
 
-const { default: SellerPage } = await import("@/app/(seller)/seller/page");
+const { default: SellerPage } = await import("@/app/[locale]/(seller)/seller/page");
 const { changesOf, checkValues, publishStorefront, rebaseValues, valuesOf } = await import("@/lib/seller-store");
 const { StorefrontEditor } = await import("@/components/storefront/storefront-editor");
 

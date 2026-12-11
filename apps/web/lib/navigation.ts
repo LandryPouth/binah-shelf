@@ -48,6 +48,9 @@ export const routes = {
 export const PERMANENT_REDIRECTS = [
   { source: routes.sellerStock, destination: routes.sellerBooks, permanent: true },
   { source: `${routes.sellerStock}/:path*`, destination: routes.sellerBooks, permanent: true },
+  // In either language (story 12-01): `/en/seller/stock` → `/en/seller/books`.
+  { source: `/:locale(fr|en)${routes.sellerStock}`, destination: `/:locale${routes.sellerBooks}`, permanent: true },
+  { source: `/:locale(fr|en)${routes.sellerStock}/:path*`, destination: `/:locale${routes.sellerBooks}`, permanent: true },
 ] as const;
 
 type Rule<K> = { key: K; exact?: string[]; prefixes?: string[] };

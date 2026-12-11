@@ -1,7 +1,7 @@
 "use client";
 
 import { ErrorState } from "@binah/ui/components/states";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 
 /** The search could not reach the API: the server-error state, whose retry runs the search again. */

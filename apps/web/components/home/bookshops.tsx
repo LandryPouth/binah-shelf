@@ -2,7 +2,7 @@ import type { HomeStore } from "@binah/openapi-client";
 import { buttonVariants } from "@binah/ui/components/button";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { initialsOf } from "@/lib/initials";

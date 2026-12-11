@@ -20,10 +20,10 @@ const fetchMock = vi.fn<typeof fetch>();
 const answer = (status: number, body: unknown) =>
   fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }));
 
-function openAt(query: string, path = "/books/les-impatientes", signedIn = false) {
+function openAt(query: string, path = "/books/les-impatientes", signedIn = false, locale: "fr" | "en" = "fr") {
   search = new URLSearchParams(query);
   pathname = path;
-  return renderWithIntl(<AuthModal signedIn={signedIn} />);
+  return renderWithIntl(<AuthModal signedIn={signedIn} />, locale);
 }
 
 async function modal() {
@@ -125,7 +125,19 @@ describe("AuthModal", () => {
     const [url, init] = fetchMock.mock.calls[0]!;
     expect(url).toBe("/api/v1/auth/register");
     expect(init?.credentials).toBe("same-origin");
-    expect(JSON.parse(init?.body as string)).toEqual({ name: "Aïcha Ngono", email: "aicha@example.com", password: "lecture8" });
+    expect(JSON.parse(init?.body as string)).toEqual({ name: "Aïcha Ngono", email: "aicha@example.com", password: "lecture8", locale: "fr" });
+  });
+
+  it("signing up on /en with a French browser records the account in English (the page's language, not the browser's)", async () => {
+    vi.spyOn(navigator, "language", "get").mockReturnValue("fr-FR");
+    vi.spyOn(navigator, "languages", "get").mockReturnValue(["fr-FR", "fr"]);
+    answer(201, { id: "u", name: "Aïcha Ngono", email: "aicha@example.com", role: "READER", emailVerified: false, locale: "en" });
+    openAt("modal=signup", "/books/les-impatientes", false, "en");
+    fillSignup(await modal());
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    const [, init] = fetchMock.mock.calls[0]!;
+    expect(JSON.parse(init?.body as string).locale).toBe("en");
+    vi.restoreAllMocks();
   });
 
   it("goes to next after signing in, but never off the site", async () => {

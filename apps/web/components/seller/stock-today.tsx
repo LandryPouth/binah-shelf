@@ -2,7 +2,7 @@ import type { StockSummary } from "@binah/openapi-client";
 import { Skeleton } from "@binah/ui/components/skeleton";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { visitorApi } from "@/lib/api";
 import { filterHref } from "@/lib/my-books";

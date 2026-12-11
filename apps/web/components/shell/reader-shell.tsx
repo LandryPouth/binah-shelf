@@ -3,9 +3,10 @@ import { BarsState } from "@binah/ui/hooks/use-bars";
 import { cn } from "@binah/ui/lib/utils";
 import { SiteFooter } from "@binah/ui/components/site-footer";
 import { SkipLink } from "@binah/ui/components/skip-link";
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { routes } from "@/lib/navigation";
+import { LanguageSwitcher } from "./language-switcher";
 import { ShellNotices } from "./shell-notices";
 import { ReaderTabBar, ReaderTopNav, type ShellUser } from "./reader-navigation";
 
@@ -17,10 +18,13 @@ export function ReaderShell({
   children,
   user = null,
   emailUnconfirmed = false,
+  cartCount = null,
 }: {
   children: React.ReactNode;
   user?: ShellUser | null;
   emailUnconfirmed?: boolean;
+  /** The bag's count, read on the server for the first paint (story 07-02); `null` signed out. */
+  cartCount?: number | null;
 }) {
   const t = useTranslations("footer");
   const app = useTranslations("app");
@@ -29,7 +33,7 @@ export function ReaderShell({
     <>
       <SkipLink label={shell("skip")} />
       <div className={cn(screenColumn, bandRoom.column)}>
-        <ReaderTopNav user={user} />
+        <ReaderTopNav user={user} cartCount={cartCount} />
         <main id="contenu" className={cn(pageFrame, heldRoom, bandRoom.page)}>
           {children}
         </main>
@@ -45,6 +49,7 @@ export function ReaderShell({
           subline={t("subline")}
           navLabel={t("label")}
           colophon={t("colophon", { year: currentYear() })}
+          colophonEnd={<LanguageSwitcher signedIn={user !== null} />}
           columns={[
             {
               title: t("read.title"),
@@ -69,7 +74,7 @@ export function ReaderShell({
       <BarsState />
       <BackToTop label={shell("backToTop")} />
       <ShellNotices emailUnconfirmed={user !== null && emailUnconfirmed} />
-      <ReaderTabBar user={user} />
+      <ReaderTabBar user={user} cartCount={cartCount} />
     </>
   );
 }

@@ -35,6 +35,12 @@ vi.mock("@/lib/shelf", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/shelf")>()),
   readKeptIds: () => readKeptIds(),
 }));
+/** The copies already in the cart (story 07-02): « Ajouter au panier » keeps their quantity. */
+const readCartListingIds = vi.fn();
+vi.mock("@/lib/cart", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/cart")>()),
+  readCartListingIds: () => readCartListingIds(),
+}));
 /** A server component in the app; here its children render inside the test's own provider. */
 vi.mock("@/components/shell/client-messages", () => ({
   ClientMessages: ({ children }: { children: React.ReactNode }) => children,
@@ -43,7 +49,7 @@ const toast = { error: vi.fn(), info: vi.fn(), success: vi.fn() };
 vi.mock("sonner", () => ({ toast }));
 const fetchMock = vi.fn<typeof fetch>();
 
-const { default: BookPage } = await import("@/app/(reader)/books/[slug]/page");
+const { default: BookPage } = await import("@/app/[locale]/(reader)/books/[slug]/page");
 const { resetShelfSync } = await import("@/lib/shelf-sync");
 
 const NBSP = " ";
@@ -113,6 +119,8 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
   beforeEach(() => {
     getSessionUser.mockReset().mockResolvedValue(null);
     readKeptIds.mockReset().mockResolvedValue(new Set());
+    readCartListingIds.mockReset().mockResolvedValue(new Set());
+    toast.info.mockReset();
     push.mockReset();
     toast.error.mockReset();
     fetchMock.mockReset();
@@ -464,6 +472,22 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
   describe("one heart per offer (story 06-06)", () => {
     const READER = { id: "u1", name: "Aïcha Ngono", email: "aicha@example.com", roles: ["READER"] };
     const hearts = () => screen.getAllByRole("button", { name: /^Garder l’exemplaire de/ });
+
+    it("a copy already in the cart: « Ajouter au panier » sends nothing (its quantity stays) and says so (story 07-02, review 1)", async () => {
+      getSessionUser.mockResolvedValue(READER);
+      readCartListingIds.mockResolvedValue(new Set([ESSOS.listingId]));
+      await renderPage(book);
+      const essos = rows().find((row) => within(row).queryByText("Les Bouquins d’Essos"))!;
+      fireEvent.click(within(essos).getByRole("button", { name: /^Ajouter au panier l’exemplaire de Les Bouquins d’Essos/ }));
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(toast.info).toHaveBeenCalledWith("Ce livre est déjà dans votre panier.", expect.objectContaining({ action: expect.objectContaining({ label: "Voir" }) }));
+      // Another offer, not in the cart: a put of 1 as before.
+      fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ store: null, items: [], booksXaf: 0, count: 1, suggestions: [] }), { status: 200, headers: { "content-type": "application/json" } }));
+      const other = rows().find((row) => row !== essos)!;
+      fireEvent.click(within(other).getByRole("button", { name: /^Ajouter au panier/ }));
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+      expect(fetchMock.mock.calls[0]![1]).toMatchObject({ method: "PUT", body: JSON.stringify({ quantity: 1 }) });
+    });
 
     it("one heart per offer", async () => {
       await renderPage(book);
