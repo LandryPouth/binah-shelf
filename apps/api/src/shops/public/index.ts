@@ -3,8 +3,10 @@
  * for `admin`, and the « approved shop » predicate, for the catalogue seam
  * (`catalog/in-stock-copies.ts`) only; the storefront (stories 03-07, 04-11), for `seller`; the caller's own approved shop, for `listings` (story 04-02), and its own shop whatever its
  * status, for reading its copies (story 04-06); the proposing shops of
- * book references, for `admin` (story 04-05); an order's pickup point, for `orders` (story 07-01).
- * Everything else is internal.
+ * book references, for `admin` (story 04-05); the delivery settings, for `seller`, and the
+ * modes a reader can pick (`deliveryOptions`, `offerHandovers`), for `orders` and the catalogue
+ * seam, and the pause a cart refuses a copy on (`ordersPausedUntil`, through the catalogue seam) (story 07-03); an order's pickup point, for `orders` (story 07-01). Everything else is
+ * internal.
  */
 export { approvedShop, inApprovedShop } from './approved-shop.js';
 export { ownApprovedShop, type OwnApprovedShop, ownShop, type OwnShop, shopNotApproved } from '../own-shop.js';
@@ -27,4 +29,9 @@ export { StorefrontModule } from '../storefront.module.js';
 export { StorefrontService } from '../storefront.service.js';
 export { SellerStoreDto, UpdateStorefrontDto } from '../storefront.dto.js';
 export { shopContacts, type ShopContact } from '../shop-contacts.js';
+export { DeliverySettingsModule } from '../delivery-settings.module.js';
+export { DeliverySettingsService } from '../delivery-settings.service.js';
+export { PutDeliveryZonesDto, PutOrdersPauseDto, PutPickupDto, SellerDeliveryDto } from '../delivery-settings.dto.js';
+export { deliveryOptions, type DeliveryOptions, offerHandovers, type OfferHandover, ordersPausedUntil, type ZoneOption } from '../delivery-options.js';
+export { type PickupSlot } from '../delivery-rules.js';
 export { shopPickup, type ShopPickup } from '../shop-pickup.js';

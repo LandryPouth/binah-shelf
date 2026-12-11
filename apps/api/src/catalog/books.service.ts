@@ -7,9 +7,12 @@ import { type BookPageDto, SAME_RAYON_MAX } from './book-page.dto.js';
 import type { EditionLabelDto } from './edition-label.dto.js';
 import { type BookCardRow, bookCards } from './book-cards.js';
 import { HOME_MAX_AGE_S, HOME_STATEMENT_TIMEOUT_MS } from './home.service.js';
-import { type BookOffer, type OfferPhoto, bookOffers, offerPhotos } from './in-stock-copies.js';
+import { type BookOffer, type OfferPhoto, bookOffers, offerHandovers, offerPhotos } from './in-stock-copies.js';
 import type { BookCardDto } from './search.dto.js';
 import { allowedPhotoUrl, stoppedByTimeout, toCard } from './search.service.js';
+
+/** A shop the seam did not answer for (approved a moment ago): pickup only, as a shop with no zone. */
+const NO_HANDOVER = { deliveryFromXaf: null, pickup: true, zones: [], pickupAddress: null, pickupNote: null, pausedUntil: null };
 
 /** An edition of the work, as the page reads it. */
 type Edition = {
@@ -94,7 +97,8 @@ export class BooksService {
     if (!book) return null;
     const { id: bookId, editions, ...work } = book;
     const [offers, sameRayon] = await Promise.all([this.offers(bookId), book.rayon ? this.sameRayon(book.slug, book.rayon) : []]);
-    const photos = await this.photos(offers);
+    // How each shop hands its copies over (story 07-03): its cheapest delivery fee, pickup, a pause.
+    const [photos, handovers] = await Promise.all([this.photos(offers), offerHandovers(this.prisma, offers.map((o) => o.storeId), new Date())]);
     const { shown, labelled } = editionOfThePage(offers, editions.map((e) => e.id));
     const among = new Set(offers.map((o) => o.editionId));
     const label = labelled ? labeller(editions.filter((e) => among.has(e.id))) : () => ({});
@@ -109,6 +113,7 @@ export class BooksService {
         quantity: o.quantity,
         photos: photos.get(o.listingId) ?? [],
         description: o.description,
+        handover: handovers.get(o.storeId) ?? NO_HANDOVER,
         ...label(o.editionId),
       })),
       ...offerSummary(offers),

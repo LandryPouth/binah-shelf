@@ -1,0 +1,275 @@
+{
+  "generatedAt": "2026-12-11T01:23:07.000Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-03-delivery-and-pickup-settings",
+  "provenance": {
+    "capturedAt": "2026-12-11T01:23:04.887Z",
+    "git": {
+      "commit": "88d47e0ebcfa9c4da7f3a17722d9e121cc5bb2fb",
+      "shortCommit": "88d47e0",
+      "branch": "story-07-03-delivery-and-pickup-settings",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "a7a1bbd0e49e60b6dfd8abf82cb3db2b218cbe41"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-07-cart-and-order/story-07-03-delivery-and-pickup-settings",
+  "commandSource": "config",
+  "commandsFound": 4,
+  "commandsFingerprint": "2c53e2a5dd98a1d3310fd007b79fe22d46e3a277",
+  "coverageFloor": {
+    "high": "evidence",
+    "medium": "evidence",
+    "low": "not-required"
+  },
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "untrackedDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4",
+  "storyDigest": "e1aba45a510fe82216aca43edce5c87ed50ecc34",
+  "environment": {
+    "node": "v22.15.1",
+    "platform": "linux",
+    "arch": "x64",
+    "lockfile": {
+      "name": "pnpm-lock.yaml",
+      "sha256": "0f0b31e3aae3f503e247a445e03ea65d466b1737e088b3603e352b85b7b025a7"
+    }
+  },
+  "unattended": true,
+  "commandsOk": true,
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "3d1501358fd3039631849e16ff386fd5d6f0096a",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "coverage": {
+    "required": true,
+    "ok": true,
+    "mode": "test-file",
+    "reason": "8 test file(s) strengthened alongside 32 behavior file(s)",
+    "riskSource": "diff",
+    "changedFiles": [
+      "apps/api/openapi.json",
+      "apps/api/prisma/migrations/20261210231000_delivery_settings/migration.sql",
+      "apps/api/prisma/rollbacks/20261210231000_delivery_settings.down.sql",
+      "apps/api/prisma/schema.prisma",
+      "apps/api/src/catalog/book-page.dto.ts",
+      "apps/api/src/catalog/books.service.ts",
+      "apps/api/src/catalog/in-stock-copies.ts",
+      "apps/api/src/seller/delivery.controller.ts",
+      "apps/api/src/seller/seller.module.ts",
+      "apps/api/src/shops/delivery-options.ts",
+      "apps/api/src/shops/delivery-rules.spec.ts",
+      "apps/api/src/shops/delivery-rules.ts",
+      "apps/api/src/shops/delivery-settings.dto.ts",
+      "apps/api/src/shops/delivery-settings.module.ts",
+      "apps/api/src/shops/delivery-settings.service.ts",
+      "apps/api/src/shops/public/index.ts",
+      "apps/api/test/books.e2e-spec.ts",
+      "apps/api/test/delivery-settings.e2e-spec.ts",
+      "apps/api/test/migrations/delivery-settings.e2e-spec.ts",
+      "apps/web/__tests__/book-page.test.tsx",
+      "apps/web/__tests__/books-client.test.ts",
+      "apps/web/__tests__/seller-settings.test.tsx",
+      "apps/web/app/(reader)/books/[slug]/offer-row.tsx",
+      "apps/web/app/(reader)/books/[slug]/page.tsx",
+      "apps/web/app/(reader)/books/[slug]/receive.tsx",
+      "apps/web/app/(seller)/seller/settings/page.tsx",
+      "apps/web/components/seller/settings/delivery-settings.tsx",
+      "apps/web/components/seller/settings/pause-editor.tsx",
+      "apps/web/components/seller/settings/pickup-editor.tsx",
+      "apps/web/components/seller/settings/zone-editor.tsx",
+      "apps/web/components/shell/placeholder-page.tsx",
+      "apps/web/lib/client-messages.ts",
+      "apps/web/lib/seller-delivery-server.ts",
+      "apps/web/lib/seller-delivery.ts",
+      "apps/web/messages/fr.json",
+      "epics/epic-07-cart-and-order/story-07-03-delivery-and-pickup-settings/plan.md",
+      "epics/epic-07-cart-and-order/story-07-03-delivery-and-pickup-settings/tasks.md",
+      "packages/openapi-client/src/index.ts",
+      "packages/openapi-client/src/schema.ts",
+      "packages/shared/src/delivery.test.ts",
+      "packages/shared/src/delivery.ts",
+      "packages/shared/src/index.ts"
+    ],
+    "testFiles": [
+      "apps/api/src/shops/delivery-rules.spec.ts",
+      "apps/api/test/books.e2e-spec.ts",
+      "apps/api/test/delivery-settings.e2e-spec.ts",
+      "apps/api/test/migrations/delivery-settings.e2e-spec.ts",
+      "apps/web/__tests__/book-page.test.tsx",
+      "apps/web/__tests__/books-client.test.ts",
+      "apps/web/__tests__/seller-settings.test.tsx",
+      "packages/shared/src/delivery.test.ts"
+    ],
+    "tier": "evidence"
+  },
+  "acceptanceCriteria": {
+    "total": 7,
+    "unchecked": [
+      "Given the owner of an approved shop, when they save zones « Bastos, Nlongkak, Etoa-Meki · votre livreur · Serge · Demain · 1 000 F » and « Reste de Yaoundé · coursier partenaire · Yango Delivery · Sous 48 h · 2 000 F », then `GET /v1/seller/delivery` answers them in that order.",
+      "Given another shop's owner, a reader, or a shop not approved, when any `/v1/seller/delivery` write is called, then it answers 403 and nothing changes; given no session, then 401.",
+      "Given a zone with a fee of −1, 50 001, 0 districts and no « reste de la ville », 31 districts or a 13th zone, when saved, then 400 `VALIDATION_FAILED` with a French message and nothing changes.",
+      "Given hours Mon–Fri 9 h–19 h, Sat 9 h–15 h, Sun closed, when `deliveryOptions` is read on a Friday at 17 h 30, then pickup offers « Aujourd'hui · 17 h 30 – 19 h », « Samedi · 9 h – 12 h », « Samedi · 12 h – 15 h ».",
+      "Given a pause from 24 to 26 December, when a reader opens a book page on the 25th, then the shop's offer reads « Commandes en pause jusqu'au 26 déc. » with no « Ajouter au panier ». When `PUT /v1/cart/items` is called for it, then 409 `SHOP_PAUSED`.",
+      "Given a shop with one zone at 1 000 F, when a reader opens one of its copies at 390 px, then « Recevoir » reads « Livraison dès 1 000 F · Retrait gratuit » and opens the drawer with both modes. Given a shop with no zone, then it reads « Retrait à la boutique ».",
+      "Given `/seller/settings` at 390 px and 1440 px, when rendered, then the « Livraison » and « Retrait & horaires » tabs match boards Vendeur-reglages and Vendeur-reglages-mobile without the other tabs."
+    ],
+    "deferred": []
+  },
+  "contraryPolicy": {
+    "strict": false,
+    "failOnContrarySignals": false,
+    "riskTerms": [
+      "auth",
+      "authorization",
+      "permission",
+      "role",
+      "admin",
+      "payment",
+      "stripe",
+      "secret",
+      "token",
+      "password",
+      "upload",
+      "migration",
+      "database",
+      "sensitive",
+      "private data",
+      "external api",
+      "webhook"
+    ],
+    "riskPaths": [
+      "**/auth/**",
+      "**/*auth.*",
+      "**/*authoriz*",
+      "**/*permission*",
+      "**/*session*",
+      "**/*rbac*",
+      "**/*acl.*",
+      "**/policies/**",
+      "**/*policy.*",
+      "**/middleware.*",
+      "**/migrations/**",
+      "**/migrate/**",
+      "**/*.sql",
+      "**/schema.prisma",
+      "**/*.schema.*",
+      "**/payments/**",
+      "**/*payment*",
+      "**/billing/**",
+      "**/*stripe*",
+      "**/*checkout*",
+      "**/*credential*",
+      "**/*secret*",
+      "**/webhooks/**",
+      "**/*webhook*"
+    ],
+    "policyGlobs": [
+      "**/.eslintrc*",
+      "**/eslint.config.*",
+      "**/.prettierrc*",
+      "**/tsconfig*.json",
+      "**/jest.config.*",
+      "**/vitest.config.*",
+      "**/.c8rc*",
+      "**/.nycrc*",
+      "**/.dependency-cruiser.*",
+      "**/.importlinter*",
+      "**/importlinter*",
+      "**/pyproject.toml",
+      "**/setup.cfg",
+      ".coding-flow/harness.json",
+      ".coding-flow/config.json"
+    ]
+  },
+  "contrary": {
+    "enforced": false,
+    "ok": true,
+    "failures": [],
+    "warnings": {
+      "deletedTests": [],
+      "openCriteria": [
+        "Given the owner of an approved shop, when they save zones « Bastos, Nlongkak, Etoa-Meki · votre livreur · Serge · Demain · 1 000 F » and « Reste de Yaoundé · coursier partenaire · Yango Delivery · Sous 48 h · 2 000 F », then `GET /v1/seller/delivery` answers them in that order.",
+        "Given another shop's owner, a reader, or a shop not approved, when any `/v1/seller/delivery` write is called, then it answers 403 and nothing changes; given no session, then 401.",
+        "Given a zone with a fee of −1, 50 001, 0 districts and no « reste de la ville », 31 districts or a 13th zone, when saved, then 400 `VALIDATION_FAILED` with a French message and nothing changes.",
+        "Given hours Mon–Fri 9 h–19 h, Sat 9 h–15 h, Sun closed, when `deliveryOptions` is read on a Friday at 17 h 30, then pickup offers « Aujourd'hui · 17 h 30 – 19 h », « Samedi · 9 h – 12 h », « Samedi · 12 h – 15 h ».",
+        "Given a pause from 24 to 26 December, when a reader opens a book page on the 25th, then the shop's offer reads « Commandes en pause jusqu'au 26 déc. » with no « Ajouter au panier ». When `PUT /v1/cart/items` is called for it, then 409 `SHOP_PAUSED`.",
+        "Given a shop with one zone at 1 000 F, when a reader opens one of its copies at 390 px, then « Recevoir » reads « Livraison dès 1 000 F · Retrait gratuit » and opens the drawer with both modes. Given a shop with no zone, then it reads « Retrait à la boutique ».",
+        "Given `/seller/settings` at 390 px and 1440 px, when rendered, then the « Livraison » and « Retrait & horaires » tabs match boards Vendeur-reglages and Vendeur-reglages-mobile without the other tabs."
+      ],
+      "assertionsRemoved": [],
+      "criteriaChanged": [],
+      "specInDiff": false,
+      "policyChanged": [],
+      "scanFindings": []
+    }
+  },
+  "scan": {
+    "base": "3d1501358fd3039631849e16ff386fd5d6f0096a",
+    "findings": [],
+    "suppressed": [],
+    "skipped": []
+  },
+  "ok": true,
+  "results": [
+    {
+      "command": "pnpm run typecheck",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 3393,
+      "cache": "partial",
+      "cached": 4,
+      "total": 8,
+      "stdoutTail": "\n> binah-shelf@ typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-03-delivery-and-pickup-settings\n> turbo typecheck\n\n\n   • turbo 2.11.13\n   • Packages in scope: @binah/api, @binah/openapi-client, @binah/openapi-typegen, @binah/shared, @binah/typescript-config, @binah/ui, @binah/web\n   • Running typecheck in 7 packages\n   • Remote caching disabled, using shared worktree cache\n\n@binah/shared:build: cache hit, replaying logs 2ce4af94445f3c20\n@binah/openapi-client:build: cache hit, replaying logs 23c1ec28d6c49db5\n@binah/openapi-client:typecheck: cache miss, executing e7cb1736fd2d9b53\n@binah/openapi-client:build: \n@binah/openapi-client:build: > @binah/openapi-client@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-03-delivery-and-pickup-settings/packages/openapi-client\n@binah/openapi-client:build: > tsc --noEmit\n@binah/openapi-client:build: \n@binah/shared:typecheck: cache miss, executing 55fbbb842f783b04\n@binah/ui:build: cache hit, replaying logs 6d6a83388c6c19f9\n@binah/ui:build: \n@binah/ui:build: > @binah/ui@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-05-05-shelf-view-and-totals/packages/ui\n@binah/ui:build: > tsc --noEmit\n@binah/ui:build: \n@binah/ui:typecheck: cache hit, replaying logs 387445a9d284fe7f\n@binah/ui:typecheck: \n@binah/ui:typecheck: > @binah/ui@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-05-05-shelf-view-and-totals/packages/ui\n@binah/ui:typecheck: > tsc --noEmit\n@binah/ui:typecheck: \n@binah/shared:build: \n@binah/shared:build: > @binah/shared@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-03-delivery-and-pickup-settings/packages/shared\n@binah/shared:build: > tsc --noEmit\n@binah/shared:build: \n@binah/web:typecheck: cache miss, executing d04c8cb19ffd2ba7\n@binah/api:typecheck: cache miss, executing 71ee06770cfc9f57\n@binah/shared:typecheck: \n@binah/shared:typecheck: > @binah/shared@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-03-delivery-and-pickup-settings/packages/shared\n@binah/shared:typecheck: > tsc --noEmit\n@binah/shared:typecheck: \n@binah/openapi-client:typecheck: \n@binah/openapi-client:typecheck: > @binah/openapi-client@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-03-delivery-and-pickup-settings/packages/openapi-client\n@binah/openapi-client:typecheck: > tsc --noEmit\n@binah/openapi-client:typecheck: \n@binah/web:typecheck: \n@binah/web:typecheck: > @binah/web@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-03-delivery-and-pickup-settings/apps/web\n@binah/web:typecheck: > tsc --noEmit\n@binah/web:typecheck: \n@binah/api:typecheck: \n@binah/api:typecheck: > @binah/api@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-03-delivery-and-pickup-settings/apps/api\n@binah/api:typecheck: > tsc --noEmit\n@binah/api:typecheck: \n\n Tasks:    8 successful, 8 total\nCached:    4 cached, 8 total\n  Time:    3.062s \n\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run test",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 386390,
+      "cache": "partial",
+      "cached": 7,
+      "total": 8,
+      "stdoutTail": "dix sizing variables through\nok 77 - lets radius tokens, token-derived radii and Radix sizing variables through\n  ---\n  duration_ms: 0.193437\n  type: 'test'\n  ...\n# Subtest: closes the remaining token escapes (review 01-03, round 2)\nok 78 - closes the remaining token escapes (review 01-03, round 2)\n  ---\n  duration_ms: 0.370184\n  type: 'test'\n  ...\n# Subtest: keeps token-derived arbitrary values and Radix variables in brackets\nok 79 - keeps token-derived arbitrary values and Radix variables in brackets\n  ---\n  duration_ms: 0.197896\n  type: 'test'\n  ...\n# Subtest: accepts a local DATABASE_URL without DIRECT_URL\nok 80 - accepts a local DATABASE_URL without DIRECT_URL\n  ---\n  duration_ms: 1.329295\n  type: 'test'\n  ...\n# Subtest: refuses a missing DATABASE_URL\nok 81 - refuses a missing DATABASE_URL\n  ---\n  duration_ms: 0.528733\n  type: 'test'\n  ...\n# Subtest: refuses a remote DATABASE_URL\nok 82 - refuses a remote DATABASE_URL\n  ---\n  duration_ms: 0.367211\n  type: 'test'\n  ...\n# Subtest: refuses a remote DIRECT_URL when it is set\nok 83 - refuses a remote DIRECT_URL when it is set\n  ---\n  duration_ms: 0.425626\n  type: 'test'\n  ...\n# Subtest: reads the API env file when the variables are not exported\nok 84 - reads the API env file when the variables are not exported\n  ---\n  duration_ms: 0.513147\n  type: 'test'\n  ...\n# Subtest: the command exits 1 and runs nothing on a remote target\nok 85 - the command exits 1 and runs nothing on a remote target\n  ---\n  duration_ms: 58.993941\n  type: 'test'\n  ...\n# Subtest: accepts the IPv6 loopback, written in brackets in a URL\nok 86 - accepts the IPv6 loopback, written in brackets in a URL\n  ---\n  duration_ms: 0.503364\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports @prisma/client, naming the rule\nok 87 - lint:deps fails when apps/web imports @prisma/client, naming the rule\n  ---\n  duration_ms: 584.058551\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports the API generated Prisma client, naming the rule\nok 88 - lint:deps fails when apps/web imports the API generated Prisma client, naming the rule\n  ---\n  duration_ms: 487.878746\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports a SQL driver (postgres), naming the rule\nok 89 - lint:deps fails when apps/web imports a SQL driver (postgres), naming the rule\n  ---\n  duration_ms: 457.880003\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports a package that opens a connection (pg), naming the rule\nok 90 - lint:deps fails when apps/web imports a package that opens a connection (pg), naming the rule\n  ---\n  duration_ms: 497.720554\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when the seller space imports the admin space, naming the rule\nok 91 - lint:deps fails when the seller space imports the admin space, naming the rule\n  ---\n  duration_ms: 538.018283\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when the admin space imports the seller space, naming the rule\nok 92 - lint:deps fails when the admin space imports the seller space, naming the rule\n  ---\n  duration_ms: 530.721201\n  type: 'test'\n  ...\n# Subtest: lint:deps passes on the real tree\nok 93 - lint:deps passes on the real tree\n  ---\n  duration_ms: 2355.170802\n  type: 'test'\n  ...\n# Subtest: the API test task receives the database URLs from the environment\nok 94 - the API test task receives the database URLs from the environment\n  ---\n  duration_ms: 131.044617\n  type: 'test'\n  ...\n# Subtest: the OpenAPI export receives DATABASE_URL from the environment\nok 95 - the OpenAPI export receives DATABASE_URL from the environment\n  ---\n  duration_ms: 93.864183\n  type: 'test'\n  ...\n# Subtest: the API tests are never served from the turbo cache (database state is not in the hash)\nok 96 - the API tests are never served from the turbo cache (database state is not in the hash)\n  ---\n  duration_ms: 105.835601\n  type: 'test'\n  ...\n1..96\n# tests 96\n# suites 0\n# pass 96\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 7029.832696\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 3470,
+      "cache": "full",
+      "cached": 8,
+      "total": 8,
+      "stdoutTail": " Require 'compare' argument.\n@binah/api:lint:      ,-[test/seller-listings.e2e-spec.ts:666:14]\n@binah/api:lint:  665 |       const editions = await prisma.bookEdition.findMany({ where: { bookId: book.id } });\n@binah/api:lint:  666 |       expect(editions.map((e) => e.publisher).sort()).toEqual(['Clé', 'Clé Poche']);\n@binah/api:lint:      :              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  667 |       await prisma.listing.deleteMany({ where: { bookId: hidden.id } });\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/identity/password-reset.e2e-spec.ts:348:12]\n@binah/api:lint:  347 |     const statuses = (await Promise.all([reset(token, 'premier8'), reset(token, 'second88')])).map((r) => r.status);\n@binah/api:lint:  348 |     expect(statuses.sort()).toEqual([204, 400]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^\n@binah/api:lint:  349 |   });\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/stock-holds.e2e-spec.ts:487:12]\n@binah/api:lint:  486 |     expect(statuses.filter((hold) => hold.status === 'ACTIVE')).toEqual([{ listingId: a.id, quantity: 1, status: 'ACTIVE' }]);\n@binah/api:lint:  487 |     expect((await linesOf(a.id)).filter(([type]) => type === 'RESERVATION_RELEASE').map(([, , held]) => held).sort()).toEqual([-1, -2]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  488 |     expect((await linesOf(b.id)).filter(([type]) => type === 'RESERVATION_RELEASE')).toEqual([['RESERVATION_RELEASE', 0, -1, 2]]);\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint: Found 7 warnings and 0 errors.\n@binah/api:lint: Finished in 2.0s on 310 files with 111 rules using 8 threads.\n@binah/web:lint: cache hit, replaying logs f2b2351863cde046\n@binah/web:lint: \n@binah/web:lint: > @binah/web@0.0.1 lint /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-03-delivery-and-pickup-settings/apps/web\n@binah/web:lint: > oxlint --type-aware .\n@binah/web:lint: \n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-misused-spread): Using the spread operator on class instances will lose their class prototype.\n@binah/web:lint:      ,-[__tests__/home.test.tsx:509:50]\n@binah/web:lint:  508 |       const original = window.matchMedia;\n@binah/web:lint:  509 |       window.matchMedia = ((query: string) => ({ ...original(query), matches: query.includes(\"reduce\") })) as typeof window.matchMedia;\n@binah/web:lint:      :                                                  ^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  510 |       try {\n@binah/web:lint:      `----\n@binah/web:lint: \n@binah/web:lint: Found 1 warning and 0 errors.\n@binah/web:lint: Finished in 1.9s on 237 files with 171 rules using 8 threads.\n@binah/ui:lint: cache hit, replaying logs 7b7fd59afe19c698\n@binah/ui:lint: \n@binah/ui:lint: > @binah/ui@0.0.0 lint /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-05-05-shelf-view-and-totals/packages/ui\n@binah/ui:lint: > oxlint --type-aware src\n@binah/ui:lint: \n@binah/ui:lint: \n@binah/ui:lint:   ! typescript(no-redundant-type-constituents): 'any' overrides all other types in this intersection type.\n@binah/ui:lint:     ,-[src/components/input-otp.tsx:12:4]\n@binah/ui:lint:  11 |   ...props\n@binah/ui:lint:  12 | }: React.ComponentProps<typeof OTPInput> & {\n@binah/ui:lint:     :    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/ui:lint:  13 |   containerClassName?: string\n@binah/ui:lint:     `----\n@binah/ui:lint: \n@binah/ui:lint: Found 1 warning and 0 errors.\n@binah/ui:lint: Finished in 904ms on 69 files with 111 rules using 8 threads.\n\n Tasks:    8 successful, 8 total\nCached:    8 cached, 8 total\n  Time:    33ms >>> FULL TURBO\n\napi:check: no breaking change, openapi.json and client types up to date\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint:deps",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 1978,
+      "cache": "unknown",
+      "stdoutTail": "\n> binah-shelf@ lint:deps /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-03-delivery-and-pickup-settings\n> depcruise apps packages --config .dependency-cruiser.cjs\n\n\n✔ no dependency violations found (887 modules, 3309 dependencies cruised)\n\n",
+      "stderrTail": ""
+    }
+  ]
+}

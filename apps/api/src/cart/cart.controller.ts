@@ -43,7 +43,7 @@ export class CartController {
   @ApiConflictResponse({
     type: ApiErrorDto,
     description:
-      "CART_OTHER_SHOP: the cart holds another shop's copies, `details.store` ({ slug, name } of the cart's shop, or null); COPY_UNAVAILABLE: not for sale, or none available; QUANTITY_UNAVAILABLE: fewer available than asked, `details.available`",
+      "CART_OTHER_SHOP: the cart holds another shop's copies, `details.store` ({ slug, name } of the cart's shop, or null); COPY_UNAVAILABLE: not for sale, or none available; QUANTITY_UNAVAILABLE: fewer available than asked, `details.available`; SHOP_PAUSED: the shop paused its orders today (story 07-03)",
   })
   async put(
     @CurrentUser() user: SessionUser,

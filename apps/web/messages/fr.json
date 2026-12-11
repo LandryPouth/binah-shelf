@@ -90,6 +90,29 @@
       "label": "Photos de l'exemplaire",
       "count": "{n}/{total}",
       "show": "Voir la photo {n} sur {total}"
+    },
+    "receive": {
+      "label": "Recevoir",
+      "deliveryAndPickup": "Livraison dès {fee} · Retrait gratuit",
+      "pickupOnly": "Retrait à la boutique",
+      "paused": "Commandes en pause jusqu’au {date}",
+      "title": "Recevoir le livre",
+      "description": "Les modes de {shop}. Vous choisissez au paiement.",
+      "pickupTitle": "Retrait en boutique",
+      "free": "Gratuit",
+      "zoneTitle": "Livraison à {place}",
+      "restOf": "Reste de {city}",
+      "carriers": {
+        "SELLER": "par le livreur de la boutique",
+        "PARTNER": "coursier partenaire"
+      },
+      "open": "Voir les modes de réception chez {shop}",
+      "delays": {
+        "SAME_DAY": "Aujourd’hui",
+        "NEXT_DAY": "Demain",
+        "WITHIN_48H": "Sous 48 h",
+        "THREE_TO_FOUR_DAYS": "3 à 4 jours"
+      }
     }
   },
   "nav": {
@@ -222,11 +245,6 @@
       "label": "À venir",
       "title": "Votre argent",
       "description": "Ici : vos ventes, la commission et vos reversements."
-    },
-    "sellerSettings": {
-      "label": "À venir",
-      "title": "Vos réglages",
-      "description": "Ici : vos modes de remise, vos frais et votre numéro de reversement."
     }
   },
   "overlay": {
@@ -1798,6 +1816,124 @@
     "label": "Vos livres vus de profil, avec la quantité",
     "spine": "{title}, {count} en stock",
     "spineDetail": "{title} ({detail})"
+  },
+  "sellerSettings": {
+    "title": "Réglages",
+    "eyebrow": "{shop} · {name}, propriétaire",
+    "eyebrowNoName": "{shop}",
+    "sections": "Sections",
+    "tabs": {
+      "delivery": "Livraison",
+      "pickup": "Retrait & horaires"
+    },
+    "notApproved": {
+      "label": "Réglages",
+      "title": "Votre boutique n’est pas encore validée",
+      "description": "Vous pourrez dire où vous livrez et quand on vient chercher dès que Binah Shelf aura validé votre boutique.",
+      "action": "Voir ma demande"
+    },
+    "zones": {
+      "title": "Où vous livrez",
+      "hint": "Le client voit le tarif de son quartier avant de payer. Les frais vous sont reversés en entier.",
+      "empty": "Aucune zone pour l’instant : vos lecteurs ne peuvent que venir chercher leurs livres.",
+      "add": "+ Ajouter une zone",
+      "edit": "Modifier la zone {title}",
+      "carriers": {
+        "SELLER": "votre livreur · {name}",
+        "PARTNER": "coursier partenaire · {name}"
+      },
+      "restOf": "Reste de {city}"
+    },
+    "zone": {
+      "addTitle": "Ajouter une zone",
+      "editTitle": "Modifier la zone",
+      "description": "Un tarif par zone : le lecteur le voit avant de payer.",
+      "where": "Où",
+      "districts": "Quartiers",
+      "districtsHint": "Séparés par des virgules : Bastos, Nlongkak, Etoa-Meki",
+      "restOfCity": "Tout le reste de la ville",
+      "city": "Ville",
+      "carrier": "Qui livre",
+      "carrierSeller": "Votre livreur",
+      "carrierPartner": "Un coursier partenaire",
+      "carrierName": "Son nom",
+      "carrierNameHint": "Serge, Yango Delivery, agence de voyage…",
+      "delay": "Délai",
+      "fee": "Frais de livraison (F)",
+      "save": "Enregistrer la zone",
+      "delete": "Supprimer la zone",
+      "cancel": "Annuler",
+      "errors": {
+        "districtsMissing": "Indiquez au moins un quartier, ou choisissez « Tout le reste de la ville ».",
+        "districtsTooMany": "30 quartiers au plus par zone.",
+        "districtLong": "Un quartier tient en 40 caractères.",
+        "districtTwice": "Ce quartier est déjà dans une zone : un quartier n’a qu’un tarif.",
+        "carrierMissing": "Indiquez qui livre.",
+        "carrierLong": "60 caractères au plus.",
+        "fee": "Un montant entre 0 et 50 000 F, sans centimes."
+      },
+      "full": "12 zones au plus."
+    },
+    "pickup": {
+      "title": "Retrait en boutique",
+      "address": "{address}, {district}",
+      "noAddress": "Adresse à compléter dans Ma vitrine",
+      "edit": "modifier",
+      "closed": "Fermé",
+      "days": {
+        "1": "LUN",
+        "2": "MAR",
+        "3": "MER",
+        "4": "JEU",
+        "5": "VEN",
+        "6": "SAM",
+        "7": "DIM"
+      },
+      "dayNames": {
+        "1": "Lundi",
+        "2": "Mardi",
+        "3": "Mercredi",
+        "4": "Jeudi",
+        "5": "Vendredi",
+        "6": "Samedi",
+        "7": "Dimanche"
+      },
+      "editHours": "Modifier les horaires",
+      "editTitle": "Retrait et horaires",
+      "editDescription": "Le lecteur choisit un créneau parmi les trois prochaines demi-journées d’ouverture.",
+      "note": "Repère pour trouver la boutique",
+      "noteHint": "en face de la pharmacie, à l’étage",
+      "open": "Ouvert le {day}",
+      "opensAt": "Ouverture",
+      "closesAt": "Fermeture",
+      "save": "Enregistrer",
+      "cancel": "Annuler",
+      "hoursInvalid": "La fermeture vient après l’ouverture, au plus tard à minuit."
+    },
+    "pause": {
+      "title": "Fermeture exceptionnelle",
+      "none": "Aucune : les commandes sont ouvertes",
+      "range": "{from} – {until} : la vitrine reste visible, les commandes sont mises en pause",
+      "edit": "Modifier",
+      "editTitle": "Fermeture exceptionnelle",
+      "editDescription": "La vitrine reste visible ; personne ne peut commander pendant ces jours.",
+      "from": "Du",
+      "until": "Au (inclus)",
+      "note": "Note (facultatif)",
+      "save": "Mettre en pause",
+      "lift": "Rouvrir les commandes",
+      "cancel": "Annuler",
+      "invalid": "Choisissez une fin après le début, dans les 60 prochains jours."
+    },
+    "save": {
+      "saved": "Enregistré.",
+      "errors": {
+        "districtTwice": "Ce quartier est déjà dans une autre zone.",
+        "notApproved": "Votre boutique n’est plus validée : rien n’a été enregistré.",
+        "signedOut": "Votre session a expiré : reconnectez-vous.",
+        "failed": "L’enregistrement n’a pas abouti. Réessayez."
+      }
+    }
   },
   "cart": {
     "add": "Ajouter au panier",

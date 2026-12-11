@@ -111,6 +111,53 @@ describe('/v1/cart (story 07-01): a reader\'s one-shop cart, their own only', ()
     expect((await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200)).body).toEqual(before);
   });
 
+  it("a shop whose orders are paused today is 409 SHOP_PAUSED and the cart is unchanged; before or after the pause, the copy is added (story 07-03)", async () => {
+    const reader = await world.reader('paused');
+    const shop = await world.shop('Librairie en pause');
+    const copy = (await world.copy(shop.id, 3, 5000)).id;
+    // Today in Douala, as the shop's pause reads it (a `date` column, Africa/Douala).
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Douala' }).format(new Date());
+    const day = (offset: number) => {
+      const d = new Date(`${today}T00:00:00Z`);
+      d.setUTCDate(d.getUTCDate() + offset);
+      return d;
+    };
+    const pause = (from: number, until: number) => prisma.store.update({ where: { id: shop.id }, data: { ordersPausedFrom: day(from), ordersPausedUntil: day(until) } });
+
+    await pause(-1, 1);
+    const res = await http().put(`/v1/cart/items/${copy}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(409);
+    expect(res.body.error.code).toBe('SHOP_PAUSED');
+    expect(res.body.error.message).toMatch(/pause/);
+    expect((await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200)).body).toEqual({ store: null, items: [], booksXaf: 0, count: 0, suggestions: [] });
+
+    // Check order (review 07-03 round 2): the pause comes before the stock, so more than the stock is SHOP_PAUSED…
+    expect((await http().put(`/v1/cart/items/${copy}`).set('Cookie', reader.cookie).send({ quantity: 5 }).expect(409)).body.error.code).toBe('SHOP_PAUSED');
+    // …and « not public » comes before the pause: a paused shop not approved is never named.
+    for (const status of ['PENDING', 'CHANGES_REQUESTED'] as const) {
+      await prisma.store.update({ where: { id: shop.id }, data: { status } });
+      expect((await http().put(`/v1/cart/items/${copy}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(409)).body.error.code).toBe('COPY_UNAVAILABLE');
+    }
+    await prisma.store.update({ where: { id: shop.id }, data: { status: 'APPROVED' } });
+    expect((await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200)).body).toEqual({ store: null, items: [], booksXaf: 0, count: 0, suggestions: [] });
+
+    // The pause's last day is still paused; the day after, and a pause to come, are not.
+    await pause(-2, 0);
+    expect((await http().put(`/v1/cart/items/${copy}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(409)).body.error.code).toBe('SHOP_PAUSED');
+    await pause(-3, -1);
+    await http().put(`/v1/cart/items/${copy}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(200);
+    await pause(1, 3);
+    await http().put(`/v1/cart/items/${copy}`).set('Cookie', reader.cookie).send({ quantity: 2 }).expect(200);
+
+    // A line already in the cart cannot be raised while the shop is paused.
+    await pause(0, 0);
+    expect((await http().put(`/v1/cart/items/${copy}`).set('Cookie', reader.cookie).send({ quantity: 3 }).expect(409)).body.error.code).toBe('SHOP_PAUSED');
+    expect((await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200)).body.items[0].quantity).toBe(2);
+    // Lowering it stays possible (review 07-03 P3): it reserves nothing more. The same quantity is still refused.
+    await http().put(`/v1/cart/items/${copy}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(200);
+    expect((await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200)).body.items[0].quantity).toBe(1);
+    expect((await http().put(`/v1/cart/items/${copy}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(409)).body.error.code).toBe('SHOP_PAUSED');
+  });
+
   it('an unknown copy is 404; a quantity out of 1–99 or missing is 400', async () => {
     const reader = await world.reader('bad');
     expect((await http().put(`/v1/cart/items/${randomUUID()}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(404)).body.error.code).toBe('LISTING_NOT_FOUND');

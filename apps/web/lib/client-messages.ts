@@ -63,6 +63,8 @@ export const CLIENT_NAMESPACES = {
    * shops' public words it previews (place, specialities, kinds) and the application's field errors (03-03).
    */
   storefront: ["storefront", "stores", "onboarding.errors"],
+  /** /seller/settings (story 07-03): the zones, the pickup hours and the pause, with the delays' names the book page shows too. */
+  sellerSettings: ["sellerSettings", "book.receive"],
 } as const;
 
 /**

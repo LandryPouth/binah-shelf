@@ -1,5 +1,5 @@
 import { Prisma } from '../generated/prisma/client.js';
-import { approvedShop, inApprovedShop } from '../shops/public/index.js';
+import { approvedShop, inApprovedShop, offerHandovers, type OfferHandover, ordersPausedUntil } from '../shops/public/index.js';
 
 /*
  * The one place the catalog (the search, the public home and the book page) reads copies and
@@ -308,6 +308,13 @@ export function priceRangeOfOthers(editionId: string, condition: string, storeId
     WHERE l."bookId" = (SELECT e."bookId" FROM "BookEdition" e WHERE e."id" = ${editionId}::uuid) AND l."condition" = ${condition}::"BookCondition" AND l."storeId" <> ${storeId}::uuid
       AND ${IN_STOCK} AND ${inApprovedShop(Prisma.sql`l."storeId"`)}`;
 }
+
+/**
+ * How each shop of the book page hands its copies over (story 07-03): « Livraison dès 1 000 F ·
+ * Retrait gratuit », its drawer, and a pause of orders. Read from `shops`, through this seam;
+ * so is the pause the reader's cart refuses a copy on (`SHOP_PAUSED`).
+ */
+export { offerHandovers, type OfferHandover, ordersPausedUntil };
 
 /** What `copyFacts` answers for each copy: what a cart and an order read of it (story 07-01). */
 export type CopyFacts = {
