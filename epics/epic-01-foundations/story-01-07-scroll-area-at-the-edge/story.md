@@ -2,7 +2,7 @@
 
 Asked by the owner on 11/12/2026, from a screenshot of the sign-in dialog: a grey scrollbar shows inside the dialog, inset in its padding. Rule: no native scrollbar anywhere in the app; every scroll container is a `ScrollArea` (`packages/ui/src/components/scroll-area.tsx`, shadcn/Radix), and its bar sits flush on the component's outer edge, not inside its padding: the padding belongs to the content inside the viewport, not to the scroll root.
 
-## Status: in-progress
+## Status: done
 
 ## Context
 
@@ -42,7 +42,7 @@ pnpm run test
 - Tests: `scripts/check-native-elements.test.mjs` (+2: primitives, stylesheets), `overlay.test.tsx` (+3: centre, side, drawer: body root and panel carry no horizontal padding, the content sits in `[data-slot=scroll-area-viewport]`, the gutter on viewport, head and footer), `auth-modal.test.tsx` (+2: the sign-in form in the viewport at 1440 and 390 px).
 - Checked in Chrome on 11/12/2026, signed out (isolated context), `/?modal=login`: at 1440×600 the dialog (460→980 px) scrolls, its thumb at 974→980 px, flush on the edge; at 390×600 (mobile) the drawer (0→390) scrolls, its thumb at 384→390. No element with a native scrollbar on the page in either case. Gutters unchanged (40 px / 24 px).
 - Review round 1 fixes: the guard now reads a stylesheet as a whole (a declaration split over lines), any case, one or two values (`overflow: hidden auto`), the logical axes (`overflow-block`/`-inline`) and every `@apply` list; the inline-style check takes the same values and `overflowBlock`/`overflowInline`. Two tests in `check-native-elements.test.mjs` (red on the previous guard, green now); the repository stays clean under the wider guard. `select.test.tsx` (new, 2 cases: item-aligned and popper): a 40-item list clips its content (`overflow-hidden`, no native overflow class), scrolls in the Radix viewport whose native bar Radix hides, and renders the scroll-up and scroll-down buttons. The overlay and sign-in padding checks now also catch `p-*` and breakpoint variants (`sm:px-6`); the Dialog's base `p-4` is allowed because `px-0` overrides its sides.
-- Still to do by the orchestrator: a Chrome check of a long Select at 600 px height (wheel and up/down buttons, popper mode); no server was started for these fixes.
+- Long Select in Chrome: no target today. The app's only Select (book language, `apps/web/components/seller/book-fields.tsx`) has 3 items, so no page shows a list long enough to scroll at 600 px. The clipping and Radix scroll viewport/buttons are proven by `packages/ui/src/components/select.test.tsx` (item-aligned and popper); the first story that adds a long Select checks it in Chrome.
 - Not in scope: the document's own scrollbar (the page itself), which the owner's screenshot did not concern.
 
 ## Review findings
