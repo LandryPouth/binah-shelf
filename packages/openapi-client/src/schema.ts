@@ -752,6 +752,70 @@ export interface paths {
         patch: operations["SellerStoreController_update"];
         trace?: never;
     };
+    "/v1/seller/delivery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SellerDeliveryController_settings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/delivery/zones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SellerDeliveryController_zones"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/delivery/pickup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SellerDeliveryController_pickup"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/delivery/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SellerDeliveryController_pause"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/seller/listings": {
         parameters: {
             query?: never;
@@ -1118,6 +1182,52 @@ export interface components {
         };
         /** @enum {string} */
         BookCondition: "NEW" | "LIKE_NEW" | "VERY_GOOD" | "GOOD" | "ACCEPTABLE";
+        /** @enum {string} */
+        DeliveryCarrier: "SELLER" | "PARTNER";
+        /** @enum {string} */
+        DeliveryDelay: "SAME_DAY" | "NEXT_DAY" | "WITHIN_48H" | "THREE_TO_FOUR_DAYS";
+        HandoverZoneDto: {
+            /** @description Its place in the shop’s list */
+            position: number;
+            /**
+             * @description Empty when the zone is the rest of its city
+             * @example [
+             *       "Bastos",
+             *       "Nlongkak"
+             *     ]
+             */
+            districts: string[];
+            restOfCity: boolean;
+            city: components["schemas"]["City"];
+            carrier: components["schemas"]["DeliveryCarrier"];
+            delay: components["schemas"]["DeliveryDelay"];
+            /**
+             * @description Whole CFA francs
+             * @example 1000
+             */
+            feeXaf: number;
+        };
+        OfferHandoverDto: {
+            /**
+             * @description The shop’s cheapest delivery fee; null: no zone, pickup only
+             * @example 1000
+             */
+            deliveryFromXaf: number | null;
+            /** @description Pickup in the shop: always offered */
+            pickup: boolean;
+            /** @description The shop’s zones, in its order */
+            zones: components["schemas"]["HandoverZoneDto"][];
+            /** @description Where to collect (the shop’s public address) */
+            pickupAddress: string | null;
+            /** @example en face de la pharmacie, à l’étage */
+            pickupNote: string | null;
+            /**
+             * Format: date
+             * @description Orders paused today, up to and including this date; null: open
+             * @example 2026-12-26
+             */
+            pausedUntil: string | null;
+        };
         EditionLabelDto: {
             /** @example Présence Africaine */
             publisher: string | null;
@@ -1152,6 +1262,7 @@ export interface components {
             photos: string[];
             /** @description The shop's own words on the copy, plain text (line breaks kept); never HTML */
             description: string | null;
+            handover: components["schemas"]["OfferHandoverDto"];
             /** @description Only when the offers are of more than one edition: this copy's edition, to label it */
             edition?: components["schemas"]["EditionLabelDto"];
         };
@@ -2079,6 +2190,88 @@ export interface components {
         };
         UpdateStorefrontDto: {
             changes: components["schemas"]["StoreChangesDto"];
+        };
+        DeliveryZoneDto: {
+            /**
+             * @description The districts, in the seller's words (1–30, each 1–40 characters, trimmed); empty when the zone is the rest of its city
+             * @example [
+             *       "Bastos",
+             *       "Nlongkak",
+             *       "Etoa-Meki"
+             *     ]
+             */
+            districts: string[];
+            /** @description « Reste de <ville> »: every district of the city no other zone names */
+            restOfCity: boolean;
+            city: components["schemas"]["City"];
+            /** @description SELLER: « votre livreur »; PARTNER: « coursier partenaire » */
+            carrier: components["schemas"]["DeliveryCarrier"];
+            /**
+             * @description Who delivers: the deliverer or the partner, by name
+             * @example Serge
+             */
+            carrierName: string;
+            delay: components["schemas"]["DeliveryDelay"];
+            /**
+             * @description Whole CFA francs, all of it to the shop
+             * @example 1000
+             */
+            feeXaf: number;
+        };
+        PickupDayDto: {
+            /** @description 1 = Monday … 7 = Sunday */
+            weekday: number;
+            /** @example 540 */
+            opensAt: number;
+            /**
+             * @description After opensAt; never past midnight (1440 = midnight)
+             * @example 1140
+             */
+            closesAt: number;
+        };
+        OrdersPauseDto: {
+            /**
+             * Format: date
+             * @example 2026-12-24
+             */
+            from: string;
+            /**
+             * Format: date
+             * @description On or after from, not past, at most 60 days from today
+             * @example 2026-12-26
+             */
+            until: string;
+            note: string | null;
+        };
+        SellerDeliveryDto: {
+            /** @description In order */
+            zones: components["schemas"]["DeliveryZoneDto"][];
+            /** @description Pickup is always at the shop’s address (story 03-02) */
+            address: string | null;
+            /** @example Bastos */
+            district: string;
+            city: components["schemas"]["City"];
+            pickupNote: string | null;
+            /** @description Open days, Monday first */
+            hours: components["schemas"]["PickupDayDto"][];
+            /** @description The pause saved, current or to come; null without one */
+            pause: components["schemas"]["OrdersPauseDto"] | null;
+        };
+        PutDeliveryZonesDto: {
+            /** @description In the order readers see them; at most 12; empty: pickup only */
+            zones: components["schemas"]["DeliveryZoneDto"][];
+        };
+        PutPickupDto: {
+            /**
+             * @description Empty or null clears it
+             * @example en face de la pharmacie, à l’étage
+             */
+            note: string | null;
+            /** @description One per open day; a day left out is closed */
+            hours: components["schemas"]["PickupDayDto"][];
+        };
+        PutOrdersPauseDto: {
+            pause: components["schemas"]["OrdersPauseDto"] | null;
         };
         BookFieldsDto: {
             /** @example Ville cruelle */
@@ -3805,7 +3998,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description CART_OTHER_SHOP: the cart holds another shop's copies; COPY_UNAVAILABLE: not for sale, or fewer available than asked */
+            /** @description CART_OTHER_SHOP: the cart holds another shop's copies; COPY_UNAVAILABLE: not for sale, or fewer available than asked; SHOP_PAUSED: the shop paused its orders today (story 07-03) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4962,6 +5155,197 @@ export interface operations {
             };
             /** @description NO_STORE: the session’s user has no approved shop */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SellerDeliveryController_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Zones, pickup address, note, weekly hours, pause */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerDeliveryDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description SHOP_NOT_APPROVED: the session’s user owns no approved shop */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SellerDeliveryController_zones: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PutDeliveryZonesDto"];
+            };
+        };
+        responses: {
+            /** @description The zones replaced, in the order sent */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerDeliveryDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED; DISTRICT_TWICE (a district, or the rest of a city, in two places) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description SHOP_NOT_APPROVED: the session’s user owns no approved shop */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SellerDeliveryController_pickup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PutPickupDto"];
+            };
+        };
+        responses: {
+            /** @description The pickup note and weekly hours replaced */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerDeliveryDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED (a day twice, closing not after opening) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description SHOP_NOT_APPROVED: the session’s user owns no approved shop */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SellerDeliveryController_pause: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PutOrdersPauseDto"];
+            };
+        };
+        responses: {
+            /** @description The pause saved, or lifted with null */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerDeliveryDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED (from after until, until past or more than 60 days ahead) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description SHOP_NOT_APPROVED: the session’s user owns no approved shop */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

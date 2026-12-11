@@ -1,0 +1,204 @@
+import type { DeliveryZone, SellerDelivery } from "@binah/openapi-client";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DeliverySettings } from "@/components/seller/settings/delivery-settings";
+import { checkZone, districtsOf, EMPTY_ZONE, minutesOf, pauseValid, timeOf, zoneOf } from "@/lib/seller-delivery";
+import { renderWithIntl } from "./intl";
+
+const toastSuccess = vi.fn();
+vi.mock("sonner", () => ({ toast: { success: (...args: unknown[]) => toastSuccess(...args), error: vi.fn() } }));
+
+const NEAR: DeliveryZone = { districts: ["Bastos", "Nlongkak", "Etoa-Meki"], restOfCity: false, city: "YAOUNDE", carrier: "SELLER", carrierName: "Serge", delay: "NEXT_DAY", feeXaf: 1000 };
+const REST: DeliveryZone = { districts: [], restOfCity: true, city: "YAOUNDE", carrier: "PARTNER", carrierName: "Yango Delivery", delay: "WITHIN_48H", feeXaf: 2000 };
+const DELIVERY: SellerDelivery = {
+  zones: [NEAR, REST],
+  address: "Rue 1.234",
+  district: "Bastos",
+  city: "YAOUNDE",
+  pickupNote: "à l’étage",
+  hours: [
+    { weekday: 1, opensAt: 540, closesAt: 1140 },
+    { weekday: 6, opensAt: 540, closesAt: 900 },
+  ],
+  pause: null,
+};
+const CITIES = { YAOUNDE: "Yaoundé", DOUALA: "Douala" };
+
+function show(delivery: SellerDelivery = DELIVERY) {
+  return renderWithIntl(<DeliverySettings delivery={delivery} eyebrow="Page 237 · Brice Mballa, propriétaire" cityNames={CITIES} />);
+}
+
+describe("the zone editor's own checks (story 07-03; the API decides)", () => {
+  it("districts: tidied, one tariff per district, the rest of the city once", () => {
+    expect(districtsOf(" Essos ,  , Mvog-Mbi  ")).toEqual(["Essos", "Mvog-Mbi"]);
+    const values = { ...EMPTY_ZONE, carrierName: "Serge", fee: "500" };
+    expect(checkZone({ ...values, districts: "" }, [])).toEqual({ districts: "districtsMissing" });
+    expect(checkZone({ ...values, districts: "Essos, essos" }, [])).toEqual({ districts: "districtTwice" });
+    expect(checkZone({ ...values, districts: "Essos, BASTOS" }, [NEAR])).toEqual({ districts: "districtTwice" });
+    expect(checkZone({ ...values, districts: "Bastos", city: "DOUALA" }, [NEAR])).toEqual({});
+    expect(checkZone({ ...values, restOfCity: true }, [REST])).toEqual({ districts: "districtTwice" });
+    expect(checkZone({ ...values, districts: Array.from({ length: 31 }, (_, i) => `Q${i}`).join(",") }, [])).toEqual({ districts: "districtsTooMany" });
+    expect(checkZone({ ...values, districts: "x".repeat(41) }, [])).toEqual({ districts: "districtLong" });
+  });
+
+  it("carrier and fee: a name of 1–60, a whole fee within 0–50 000", () => {
+    const values = { ...EMPTY_ZONE, districts: "Essos" };
+    expect(checkZone({ ...values, carrierName: " ", fee: "0" }, [])).toEqual({ carrierName: "carrierMissing" });
+    expect(checkZone({ ...values, carrierName: "x".repeat(61), fee: "0" }, [])).toEqual({ carrierName: "carrierLong" });
+    for (const fee of ["", "-1", "50001", "1,5", "abc"]) expect(checkZone({ ...values, carrierName: "Serge", fee }, [])).toEqual({ fee: "fee" });
+    expect(checkZone({ ...values, carrierName: "Serge", fee: "50 000" }, [])).toEqual({});
+    expect(zoneOf({ ...values, carrierName: "  Serge  ", fee: "1 500" })).toEqual({
+      districts: ["Essos"],
+      restOfCity: false,
+      city: "YAOUNDE",
+      carrier: "SELLER",
+      carrierName: "Serge",
+      delay: "NEXT_DAY",
+      feeXaf: 1500,
+    });
+  });
+
+  it("the pause: from ≤ until, until from today to 60 days after; times as « HH:MM »", () => {
+    expect(pauseValid("2026-12-24", "2026-12-26", "2026-12-11")).toBe(true);
+    expect(pauseValid("2026-12-26", "2026-12-24", "2026-12-11")).toBe(false);
+    expect(pauseValid("2026-12-01", "2026-12-10", "2026-12-11")).toBe(false);
+    expect(pauseValid("2026-12-11", "2027-02-09", "2026-12-11")).toBe(true);
+    expect(pauseValid("2026-12-11", "2027-02-10", "2026-12-11")).toBe(false);
+    expect([timeOf(540), timeOf(1440), minutesOf("17:30"), minutesOf("24:00"), minutesOf("9:00")]).toEqual(["09:00", "24:00", 1050, 1440, null]);
+  });
+});
+
+describe("/seller/settings « Réglages » (story 07-03, board Vendeur-reglages)", () => {
+  const sent: Array<{ url: string; method?: string; body: unknown }> = [];
+  let answer: (body: Record<string, unknown>) => Response;
+
+  beforeEach(() => {
+    sent.length = 0;
+    toastSuccess.mockReset();
+    answer = (body) => Response.json({ ...DELIVERY, ...body });
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const body = JSON.parse(init!.body as string) as Record<string, unknown>;
+      sent.push({ url: input as string, method: init?.method, body });
+      return answer(body);
+    });
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it("the header, the zones in order with who delivers, the delay and the fee", () => {
+    show();
+    expect(screen.getByRole("heading", { level: 1, name: "Réglages" })).toBeInTheDocument();
+    expect(screen.getByText("Page 237 · Brice Mballa, propriétaire")).toBeInTheDocument();
+    const zones = within(screen.getByRole("tabpanel", { name: "Livraison" })).getAllByRole("button", { name: /^Modifier la zone/ });
+    expect(zones.map((zone) => zone.textContent?.replace(/\s+/g, " "))).toEqual([
+      expect.stringMatching(/^Bastos, Nlongkak, Etoa-Mekivotre livreur · SergeDemain1.000 F$/),
+      expect.stringMatching(/^Reste de Yaoundécoursier partenaire · Yango DeliverySous 48 h2.000 F$/),
+    ]);
+  });
+
+  it("desktop: the sections sit in a side column beside the content (board's 220 px column), not above it", () => {
+    show();
+    // The Tabs base classes `data-horizontal:flex-col` (root) and `group-data-horizontal/tabs:h-8` (list)
+    // carry an attribute selector: a bare `desktop:flex-row` / `desktop:flex-col` loses to them, so the
+    // desktop layout must be written under the same attribute (browser check 1440 px, review 07-03 close).
+    const list = screen.getByRole("tablist", { name: "Sections" });
+    const root = list.closest("[data-slot=tabs]")!;
+    expect(root.className).toContain("desktop:data-horizontal:flex-row");
+    expect(list.className).toContain("desktop:group-data-horizontal/tabs:h-fit");
+    expect(list.className).toContain("desktop:group-data-horizontal/tabs:flex-col");
+  });
+
+  it("no zone: an honest line, pickup only", () => {
+    show({ ...DELIVERY, zones: [] });
+    expect(screen.getByText(/Aucune zone pour l’instant/)).toBeInTheDocument();
+  });
+
+  it("adds a zone: the whole ordered list is sent; the list shown is the API's", async () => {
+    const user = userEvent.setup();
+    show();
+    await user.click(screen.getByRole("button", { name: "+ Ajouter une zone" }));
+    const dialog = await screen.findByRole("dialog", { name: "Ajouter une zone" });
+    await user.type(within(dialog).getByRole("textbox", { name: "Quartiers" }), "Essos, Mvog-Mbi");
+    await user.type(within(dialog).getByRole("textbox", { name: "Son nom" }), "Serge");
+    await user.type(within(dialog).getByRole("textbox", { name: "Frais de livraison (F)" }), "1500");
+    await user.click(within(dialog).getByRole("button", { name: "Enregistrer la zone" }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    const third = { districts: ["Essos", "Mvog-Mbi"], restOfCity: false, city: "YAOUNDE", carrier: "SELLER", carrierName: "Serge", delay: "NEXT_DAY", feeXaf: 1500 };
+    expect(sent[0]).toEqual({ url: "/api/v1/seller/delivery/zones", method: "PUT", body: { zones: [NEAR, REST, third] } });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(toastSuccess).toHaveBeenCalledWith("Enregistré.");
+    expect(screen.getAllByRole("button", { name: /^Modifier la zone/ })).toHaveLength(3);
+  });
+
+  it("a district already priced is refused before sending; the API's refusal shows too", async () => {
+    const user = userEvent.setup();
+    show();
+    await user.click(screen.getByRole("button", { name: "+ Ajouter une zone" }));
+    const dialog = await screen.findByRole("dialog", { name: "Ajouter une zone" });
+    await user.type(within(dialog).getByRole("textbox", { name: "Quartiers" }), "bastos");
+    await user.type(within(dialog).getByRole("textbox", { name: "Son nom" }), "Serge");
+    await user.type(within(dialog).getByRole("textbox", { name: "Frais de livraison (F)" }), "500");
+    await user.click(within(dialog).getByRole("button", { name: "Enregistrer la zone" }));
+    expect(within(dialog).getByRole("alert")).toHaveTextContent("Ce quartier est déjà dans une zone");
+    expect(sent).toHaveLength(0);
+
+    answer = () => Response.json({ error: { code: "DISTRICT_TWICE", message: "« Essos » est déjà dans une autre zone." } }, { status: 400 });
+    const districts = within(dialog).getByRole("textbox", { name: "Quartiers" });
+    await user.clear(districts);
+    await user.type(districts, "Essos");
+    await user.click(within(dialog).getByRole("button", { name: "Enregistrer la zone" }));
+    expect(await within(dialog).findByText("Ce quartier est déjà dans une autre zone.")).toBeInTheDocument();
+  });
+
+  it("deletes a zone from its editor", async () => {
+    const user = userEvent.setup();
+    show();
+    await user.click(screen.getByRole("button", { name: "Modifier la zone Reste de Yaoundé" }));
+    const dialog = await screen.findByRole("dialog", { name: "Modifier la zone" });
+    await user.click(within(dialog).getByRole("button", { name: "Supprimer la zone" }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]!.body).toEqual({ zones: [NEAR] });
+  });
+
+  it("« Retrait & horaires »: the address and note, the week with « Fermé », the pause row", async () => {
+    const user = userEvent.setup();
+    show({ ...DELIVERY, pause: { from: "2026-12-24", until: "2026-12-26", note: "Inventaire" } });
+    await user.click(screen.getByRole("tab", { name: "Retrait & horaires" }));
+    const panel = screen.getByRole("tabpanel", { name: "Retrait & horaires" });
+    expect(within(panel).getByText(/Rue 1\.234, Bastos/)).toHaveTextContent("Rue 1.234, Bastos · à l’étage");
+    const days = within(within(panel).getByRole("list", { name: "Retrait et horaires" })).getAllByRole("listitem");
+    expect(days.map((day) => day.textContent?.replace(/\s+/g, " "))).toEqual([
+      "LUNLundi9 h – 19 h",
+      "MARMardiFermé",
+      "MERMercrediFermé",
+      "JEUJeudiFermé",
+      "VENVendrediFermé",
+      "SAMSamedi9 h – 15 h",
+      "DIMDimancheFermé",
+    ]);
+    expect(within(panel).getByText(/24 déc\. – 26 déc\./)).toHaveTextContent(/la vitrine reste visible.*· Inventaire$/);
+  });
+
+  it("the pickup editor sends the note and the open days only", async () => {
+    const user = userEvent.setup();
+    show();
+    await user.click(screen.getByRole("tab", { name: "Retrait & horaires" }));
+    await user.click(screen.getByRole("button", { name: "modifier" }));
+    const dialog = await screen.findByRole("dialog", { name: "Retrait et horaires" });
+    await user.click(within(dialog).getByRole("switch", { name: "Ouvert le Samedi" }));
+    await user.click(within(dialog).getByRole("button", { name: "Enregistrer" }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toEqual({ url: "/api/v1/seller/delivery/pickup", method: "PUT", body: { note: "à l’étage", hours: [{ weekday: 1, opensAt: 540, closesAt: 1140 }] } });
+  });
+
+  it("a pause is lifted from its editor", async () => {
+    const user = userEvent.setup();
+    show({ ...DELIVERY, pause: { from: "2026-12-24", until: "2026-12-26", note: null } });
+    await user.click(screen.getByRole("tab", { name: "Retrait & horaires" }));
+    await user.click(screen.getByRole("button", { name: "Modifier" }));
+    const dialog = await screen.findByRole("dialog", { name: "Fermeture exceptionnelle" });
+    await user.click(within(dialog).getByRole("button", { name: "Rouvrir les commandes" }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toEqual({ url: "/api/v1/seller/delivery/pause", method: "PUT", body: { pause: null } });
+  });
+});

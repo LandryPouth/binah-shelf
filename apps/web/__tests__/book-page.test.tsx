@@ -52,6 +52,8 @@ const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")
 const photo = (name: string) => `https://res.cloudinary.com/binah/image/upload/c_limit,h_1600,w_1600/e_improve/f_auto,q_auto/v1/binah-shelf/listings/${name}`;
 
 type Offer = BookPageData["offers"][number];
+/** A shop with no delivery zone (story 07-03): « Retrait à la boutique ». */
+const PICKUP_ONLY: Offer["handover"] = { deliveryFromXaf: null, pickup: true, zones: [], pickupAddress: null, pickupNote: null, pausedUntil: null };
 const offer = (n: number, name: string, priceXaf: number, over: Partial<Offer> = {}): Offer => ({
   listingId: id(n),
   store: { slug: name.toLowerCase().replace(/\W+/g, "-"), name, district: "Akwa", city: "DOUALA" },
@@ -60,6 +62,7 @@ const offer = (n: number, name: string, priceXaf: number, over: Partial<Offer> =
   quantity: 2,
   photos: [],
   description: null,
+  handover: PICKUP_ONLY,
   ...over,
 });
 
@@ -407,6 +410,50 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
     const link = within(rail).getByRole("link");
     expect(link).toHaveAttribute("href", "/books/munyal");
     expect(link.querySelector("[data-slot=book-offers]")!.textContent!.replace(/\s+/g, " ")).toBe("2 boutiques · dès 6 000 F");
+  });
+
+  it("« Recevoir » (story 07-03): the shop's cheapest delivery and free pickup; its drawer lists every mode", async () => {
+    const handover: Offer["handover"] = {
+      deliveryFromXaf: 1000,
+      pickup: true,
+      zones: [
+        { position: 0, districts: ["Bastos", "Nlongkak"], restOfCity: false, city: "YAOUNDE", carrier: "SELLER", delay: "NEXT_DAY", feeXaf: 1000 },
+        { position: 1, districts: [], restOfCity: true, city: "YAOUNDE", carrier: "PARTNER", delay: "WITHIN_48H", feeXaf: 2000 },
+      ],
+      pickupAddress: "Rue 1.234, Bastos",
+      pickupNote: "à l’étage",
+      pausedUntil: null,
+    };
+    await renderPage({ ...book, offers: [{ ...PAGE, handover }, ESSOS], shopsCount: 2, minPriceXaf: 4500 });
+    expect(within(rows()[1]!).getByText("Retrait à la boutique")).toBeInTheDocument();
+    const line = within(rows()[0]!).getByRole("button", { name: /^Recevoir : Livraison dès 1\s000\sF · Retrait gratuit/ });
+    await userEvent.click(line);
+    const drawer = await screen.findByRole("dialog", { name: "Recevoir le livre" });
+    const modes = within(drawer).getAllByRole("listitem").map((item) => item.textContent?.replace(/\s+/g, " "));
+    expect(modes).toEqual([
+      expect.stringMatching(/^Livraison à Bastos, NlongkakDemain · par le livreur de la boutique1 000.F$/),
+      expect.stringMatching(/^Livraison à Reste de YaoundéSous 48 h · coursier partenaire2 000.F$/),
+      "Retrait en boutiqueRue 1.234, Bastos · à l’étageGratuit",
+    ]);
+    // No deliverer's name reaches a reader.
+    expect(drawer.textContent).not.toMatch(/Serge|Yango/);
+  });
+
+  it("a shop's orders paused today: « Commandes en pause jusqu’au … » in place of « Recevoir »", async () => {
+    const handover: Offer["handover"] = { deliveryFromXaf: 1000, pickup: true, zones: [], pickupAddress: null, pickupNote: null, pausedUntil: "2026-12-26" };
+    await renderPage({ ...book, offers: [{ ...PAGE, handover }], shopsCount: 1, minPriceXaf: 7500 });
+    expect(within(rows()[0]!).getByText("Commandes en pause jusqu’au 26 déc.")).toBeInTheDocument();
+    expect(within(rows()[0]!).queryByRole("button", { name: /^Recevoir/ })).toBeNull();
+  });
+
+  it("a shop's orders paused today: no « Ajouter au panier » on its offer, the other shops keep theirs", async () => {
+    const handover: Offer["handover"] = { deliveryFromXaf: null, pickup: true, zones: [], pickupAddress: null, pickupNote: null, pausedUntil: "2026-12-26" };
+    await renderPage({ ...book, offers: [FEUILLETS, { ...PAGE, handover }], shopsCount: 2, minPriceXaf: 3800 });
+    const [open, paused] = rows();
+    expect(within(paused!).getByText("Commandes en pause jusqu’au 26 déc.")).toBeInTheDocument();
+    expect(within(paused!).queryByRole("button", { name: /^Ajouter au panier/ })).toBeNull();
+    expect(within(paused!).queryByText("Ajouter au panier")).toBeNull();
+    expect(within(open!).getByRole("button", { name: /^Ajouter au panier l’exemplaire de Feuillets/ })).toBeInTheDocument();
   });
 
   it("renders the 404 page for an unknown book", async () => {

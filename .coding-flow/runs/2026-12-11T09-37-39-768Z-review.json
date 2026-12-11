@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-11T09:37:39.768Z",
+  "story": "epics/epic-07-cart-and-order/story-07-03-delivery-and-pickup-settings",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "skipped",
+    "tests": "deep",
+    "security": "deep",
+    "quality": "skipped",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 4,
+    "p3": 9
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-11T09:37:37.503Z",
+    "git": {
+      "commit": "eb8ced0fa0171e7954f81b769a3d5c9f1bd6b1d1",
+      "shortCommit": "eb8ced0",
+      "branch": "story-07-03-delivery-and-pickup-settings",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "d9604ac5e2c5109126a6510773b1830aec712a25"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

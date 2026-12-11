@@ -1,5 +1,5 @@
 import type { BookPage as BookPageData } from "@binah/openapi-client";
-import { formatXaf } from "@binah/shared";
+import { formatXaf, SHOP_RULES } from "@binah/shared";
 import { BookCover } from "@binah/ui/components/book-cover";
 import { buttonVariants } from "@binah/ui/components/button";
 import { GlassBar } from "@binah/ui/components/glass-bar";
@@ -167,6 +167,7 @@ function OffersCount({ book, className }: { book: BookPageData; className?: stri
 function Offers({ book, marked, hearts }: { book: BookPageData; marked: string | null; hearts: Hearts }) {
   const t = useTranslations("book");
   const tFilters = useTranslations("search.filters");
+  const cityNames = Object.fromEntries(SHOP_RULES.cities.map((city) => [city, tFilters(`cities.${city}`)]));
   // « Dernier exemplaire » keeps its per-shop meaning: the shop's one copy of this book on the page.
   const perShop = new Map<string, number>();
   for (const offer of book.offers) perShop.set(offer.store.slug, (perShop.get(offer.store.slug) ?? 0) + 1);
@@ -189,6 +190,7 @@ function Offers({ book, marked, hearts }: { book: BookPageData; marked: string |
                 author={book.author}
                 shopHref={storeHref(offer.store.slug)}
                 where={t("where", { district: offer.store.district, city: tFilters(`cities.${offer.store.city}`) })}
+                cityNames={cityNames}
                 edition={offer.edition ? <EditionLabel edition={offer.edition} /> : null}
                 heart={
                   <ClientMessages segment="keepHeart">
