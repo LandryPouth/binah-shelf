@@ -1,0 +1,171 @@
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { AppModule } from '../src/app.module.js';
+import { configureApp } from '../src/app.setup.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+import { cartWorld } from './fixtures/cart-world.js';
+
+/** This file's own prefix: test files sharing the database clean up only their own rows. */
+const PREFIX = 'cart1shop-e2e-';
+
+type Line = { copy: { listingId: string }; quantity: number; available: number; state: string };
+type Cart = { store: { name: string; city: string } | null; items: Line[]; booksXaf: number; count: number; suggestions: { listingId: string }[] };
+
+describe('/v1/cart (story 07-02): quantities, removal, replace, states, suggestions, count', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  const world = cartWorld(PREFIX, () => app, () => prisma);
+  const { http } = world;
+  let page237: { id: string; slug: string };
+  let feuillets: { id: string; slug: string };
+  let threeLeft: string;
+  let other: string;
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = configureApp(moduleRef.createNestApplication());
+    await app.init();
+    prisma = app.get(PrismaService);
+    page237 = await world.shop('Page 237');
+    feuillets = await world.shop('Feuillets', 'Akwa');
+    await prisma.store.update({ where: { id: feuillets.id }, data: { city: 'DOUALA' } });
+    threeLeft = (await world.copy(page237.id, 3, 7500)).id;
+    other = (await world.copy(feuillets.id, 2, 4000, 'Ville cruelle')).id;
+  });
+
+  afterAll(async () => {
+    await world.cleanUp();
+    await app.close();
+  });
+
+  const readCart = async (cookie: string): Promise<Cart> => (await http().get('/v1/cart').set('Cookie', cookie).expect(200)).body as Cart;
+
+  it('quantity above available is refused', async () => {
+    const reader = await world.reader('qty');
+    await http().put(`/v1/cart/items/${threeLeft}`).set('Cookie', reader.cookie).send({ quantity: 3 }).expect(200);
+    const res = await http().put(`/v1/cart/items/${threeLeft}`).set('Cookie', reader.cookie).send({ quantity: 4 }).expect(409);
+    expect(res.body.error).toMatchObject({ code: 'QUANTITY_UNAVAILABLE', details: { available: 3 } });
+    const cart = await readCart(reader.cookie);
+    expect(cart.items.map((i) => i.quantity)).toEqual([3]);
+    expect(cart.count).toBe(3);
+  });
+
+  it('removing the last line frees the shop', async () => {
+    const reader = await world.reader('last');
+    await http().put(`/v1/cart/items/${threeLeft}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(200);
+    await http().delete(`/v1/cart/items/${threeLeft}`).set('Cookie', reader.cookie).expect(204);
+    // Idempotent: the line is already gone.
+    await http().delete(`/v1/cart/items/${threeLeft}`).set('Cookie', reader.cookie).expect(204);
+    const cart = await readCart(reader.cookie);
+    expect(cart).toMatchObject({ store: null, items: [], booksXaf: 0, count: 0, suggestions: [] });
+    expect(await prisma.cart.count({ where: { userId: reader.id } })).toBe(0);
+    // Any shop now: no conflict.
+    await http().put(`/v1/cart/items/${other}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(200);
+  });
+
+  it('DELETE /v1/cart empties it; on an empty cart it is still 204', async () => {
+    const reader = await world.reader('empty');
+    await http().delete('/v1/cart').set('Cookie', reader.cookie).expect(204);
+    await http().put(`/v1/cart/items/${threeLeft}`).set('Cookie', reader.cookie).send({ quantity: 2 }).expect(200);
+    await http().delete('/v1/cart').set('Cookie', reader.cookie).expect(204);
+    expect((await readCart(reader.cookie)).items).toEqual([]);
+  });
+
+  it('replace empties then adds', async () => {
+    const reader = await world.reader('replace');
+    await http().put(`/v1/cart/items/${threeLeft}`).set('Cookie', reader.cookie).send({ quantity: 2 }).expect(200);
+    const conflict = await http().put(`/v1/cart/items/${other}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(409);
+    // The drawer names the cart's shop: the API is the one place that knows it.
+    expect(conflict.body.error).toMatchObject({ code: 'CART_OTHER_SHOP', details: { store: { name: 'Page 237', slug: page237.slug } } });
+
+    const res = await http().put(`/v1/cart/items/${other}`).query({ replace: 'true' }).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(200);
+    expect(res.body.items.map((i: Line) => i.copy.listingId)).toEqual([other]);
+    expect(res.body.store).toMatchObject({ name: 'Feuillets', city: 'DOUALA' });
+    expect(res.body.count).toBe(1);
+    expect(await prisma.cartItem.count({ where: { cart: { userId: reader.id } } })).toBe(1);
+
+    // A replace whose copy cannot be added leaves the cart as it was.
+    const none = (await world.copy(page237.id, 0, 3000, 'Walaande')).id;
+    await http().put(`/v1/cart/items/${none}`).query({ replace: 'true' }).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(409);
+    expect((await readCart(reader.cookie)).items.map((i) => i.copy.listingId)).toEqual([other]);
+
+    // Only `true` or `false`: anything else is refused, never read as a replace.
+    await http().put(`/v1/cart/items/${threeLeft}`).query({ replace: 'yes' }).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(400);
+  });
+
+  it('line states', async () => {
+    const reader = await world.reader('states');
+    const shop = await world.shop('Les Lignes');
+    const ok = (await world.copy(shop.id, 3, 3000, 'Ok')).id;
+    const low = (await world.copy(shop.id, 2, 3000, 'Low')).id;
+    const soldOut = (await world.copy(shop.id, 1, 3000, 'Sold')).id;
+    const withdrawn = (await world.copy(shop.id, 2, 3000, 'Gone')).id;
+    for (const [id, quantity] of [[ok, 1], [low, 2], [soldOut, 1], [withdrawn, 1]] as const) {
+      await http().put(`/v1/cart/items/${id}`).set('Cookie', reader.cookie).send({ quantity }).expect(200);
+    }
+    // Sold meanwhile, a copy less, withdrawn by its seller.
+    await prisma.listing.update({ where: { id: soldOut }, data: { quantity: 0 } });
+    await prisma.listing.update({ where: { id: low }, data: { quantity: 1 } });
+    await prisma.listing.update({ where: { id: withdrawn }, data: { status: 'WITHDRAWN' } });
+
+    const cart = await readCart(reader.cookie);
+    expect(cart.items.map((i) => [i.copy.listingId, i.state, i.available])).toEqual([
+      [ok, 'OK', 3],
+      [low, 'LOW', 1],
+      [soldOut, 'SOLD_OUT', 0],
+      [withdrawn, 'WITHDRAWN', 0],
+    ]);
+
+    // The shop no longer approved: every line is withdrawn, no suggestion, no shop named.
+    await prisma.store.update({ where: { id: shop.id }, data: { status: 'PENDING', submittedAt: new Date() } });
+    const hidden = await readCart(reader.cookie);
+    expect(hidden.items.map((i) => i.state)).toEqual(['WITHDRAWN', 'WITHDRAWN', 'WITHDRAWN', 'WITHDRAWN']);
+    expect(hidden.store).toBeNull();
+    expect(hidden.suggestions).toEqual([]);
+  });
+
+  it('suggestions: same shop, in stock, not in cart, at most 4', async () => {
+    const reader = await world.reader('sugg');
+    const shop = await world.shop('Page 238');
+    const inCart = (await world.copy(shop.id, 2, 5000, 'Dans le panier')).id;
+    // Six others in stock, one sold out, one withdrawn, one draft, one of another shop.
+    const prices = [6000, 8000, 8500, 5000, 9000, 9500];
+    const six: string[] = [];
+    for (const [i, price] of prices.entries()) six.push((await world.copy(shop.id, 1, price, `Autre ${i}`)).id);
+    const soldOut = (await world.copy(shop.id, 0, 1000, 'Épuisé')).id;
+    const withdrawn = (await world.copy(shop.id, 1, 1000, 'Retiré')).id;
+    await prisma.listing.update({ where: { id: withdrawn }, data: { status: 'WITHDRAWN' } });
+    const draft = (await world.copy(shop.id, 1, 1000, 'Brouillon')).id;
+    await prisma.listing.update({ where: { id: draft }, data: { status: 'DRAFT' } });
+    await http().put(`/v1/cart/items/${inCart}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(200);
+
+    const cart = await readCart(reader.cookie);
+    // Cheapest first: 5 000, 6 000, 8 000, 8 500.
+    expect(cart.suggestions.map((s) => s.listingId)).toEqual([six[3], six[0], six[1], six[2]]);
+    expect(cart.suggestions.map((s) => s.listingId)).not.toContain(inCart);
+    for (const id of [soldOut, withdrawn, draft, threeLeft]) expect(cart.suggestions.map((s) => s.listingId)).not.toContain(id);
+
+    // « + Ajouter » adds one: it leaves the suggestions and the summary counts it.
+    const added = await http().put(`/v1/cart/items/${six[3]}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(200);
+    expect(added.body.count).toBe(2);
+    expect(added.body.booksXaf).toBe(10000);
+    expect(added.body.suggestions.map((s: { listingId: string }) => s.listingId)).toEqual([six[0], six[1], six[2], six[4]]);
+  });
+
+  it('count: GET /v1/cart/count is the copies in the cart, 0 when empty, own reader only, 401 signed out', async () => {
+    const reader = await world.reader('count');
+    const stranger = await world.reader('stranger');
+    expect((await http().get('/v1/cart/count').set('Cookie', reader.cookie).expect(200)).body).toEqual({ count: 0 });
+    await http().put(`/v1/cart/items/${threeLeft}`).set('Cookie', reader.cookie).send({ quantity: 2 }).expect(200);
+    expect((await http().get('/v1/cart/count').set('Cookie', reader.cookie).expect(200)).body).toEqual({ count: 2 });
+    expect((await http().get('/v1/cart/count').set('Cookie', stranger.cookie).expect(200)).body).toEqual({ count: 0 });
+    await http().get('/v1/cart/count').expect(401);
+    await http().get('/v1/cart/count').query({ userId: reader.id }).set('Cookie', stranger.cookie).expect(400);
+    // The removal routes are the session's too.
+    await http().delete(`/v1/cart/items/${threeLeft}`).expect(401);
+    await http().delete('/v1/cart').expect(401);
+    await http().delete(`/v1/cart/items/${threeLeft}`).set('Cookie', stranger.cookie).expect(204);
+    await http().delete('/v1/cart').set('Cookie', stranger.cookie).expect(204);
+    expect((await http().get('/v1/cart/count').set('Cookie', reader.cookie).expect(200)).body).toEqual({ count: 2 });
+  });
+});

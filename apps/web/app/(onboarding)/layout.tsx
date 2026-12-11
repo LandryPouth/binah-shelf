@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { PrivateSection } from "@/components/auth/private-section";
 import { ReaderShell } from "@/components/shell/reader-shell";
+import { readCartCount } from "@/lib/cart-count-server";
 import { routes } from "@/lib/navigation";
 import { getSessionUser } from "@/lib/session";
 
@@ -14,8 +15,10 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
  */
 export default async function OnboardingLayout({ children }: { children: React.ReactNode }) {
   const user = await getSessionUser();
+  // The reader's bag shows its real count here too (story 07-02).
+  const cartCount = user ? await readCartCount() : null;
   return (
-    <ReaderShell user={user ? { name: user.name } : null} emailUnconfirmed={user ? !user.emailVerified : false}>
+    <ReaderShell user={user ? { name: user.name } : null} emailUnconfirmed={user ? !user.emailVerified : false} cartCount={cartCount}>
       <PrivateSection section={routes.sellOnboarding}>{children}</PrivateSection>
     </ReaderShell>
   );

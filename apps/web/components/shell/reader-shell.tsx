@@ -17,10 +17,13 @@ export function ReaderShell({
   children,
   user = null,
   emailUnconfirmed = false,
+  cartCount = null,
 }: {
   children: React.ReactNode;
   user?: ShellUser | null;
   emailUnconfirmed?: boolean;
+  /** The bag's count, read on the server for the first paint (story 07-02); `null` signed out. */
+  cartCount?: number | null;
 }) {
   const t = useTranslations("footer");
   const app = useTranslations("app");
@@ -29,7 +32,7 @@ export function ReaderShell({
     <>
       <SkipLink label={shell("skip")} />
       <div className={cn(screenColumn, bandRoom.column)}>
-        <ReaderTopNav user={user} />
+        <ReaderTopNav user={user} cartCount={cartCount} />
         <main id="contenu" className={cn(pageFrame, heldRoom, bandRoom.page)}>
           {children}
         </main>
@@ -69,7 +72,7 @@ export function ReaderShell({
       <BarsState />
       <BackToTop label={shell("backToTop")} />
       <ShellNotices emailUnconfirmed={user !== null && emailUnconfirmed} />
-      <ReaderTabBar user={user} />
+      <ReaderTabBar user={user} cartCount={cartCount} />
     </>
   );
 }

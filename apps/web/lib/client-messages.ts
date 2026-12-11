@@ -29,7 +29,7 @@ export const CLIENT_NAMESPACES = {
   /** The heart of a copy's page (story 06-06): its labels and error toasts only. */
   keepHeart: ["shelf"],
   /** « Ajouter au panier » on a copy's page (story 07-01): its label, toasts and errors only. */
-  addToCart: ["cart"],
+  addToCart: ["cart", "shelf"],
   /** /cart and /orders/<ref> (story 07-01): the lines, the summary, « Passer la commande » and its errors. */
   cart: ["cart", "book", "orders"],
   /**

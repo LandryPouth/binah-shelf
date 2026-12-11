@@ -6,22 +6,56 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
-import { putCartItem } from "@/lib/cart";
+import { type CartFailure, conflictShop, putCartItem } from "@/lib/cart";
+import { setCartCount } from "@/lib/cart-count";
 import { routes } from "@/lib/navigation";
 import { useOverlays } from "@/lib/overlays";
+import type { ShelfError } from "@/lib/shelf";
+import { keptState, want } from "@/lib/shelf-sync";
+import { CartConflict, type ConflictCopy } from "./cart-conflict";
 
 /**
- * « Ajouter au panier » on one offer of the book page (story 07-01, boards Livre and Livre-mobile).
- * Signed out, it opens the sign-in modal with `next` back to the page on screen, and adds nothing
- * until tapped again (as the heart, story 06-06). Signed in, it puts one copy in the cart:
- * « Livre ajouté à votre panier. » with « Voir » → `/cart` (board Toasts); a refusal (another
- * shop's cart, a copy no longer available) shows the API's own French words.
+ * « Ajouter au panier » on one offer of the book page (stories 07-01, 07-02; boards Livre and
+ * Livre-mobile). Signed out, it opens the sign-in modal with `next` back to the page on screen,
+ * and adds nothing until tapped again (as the heart, story 06-06). Signed in, it puts one copy in
+ * the cart: « Livre ajouté à votre panier. » with « Voir » → `/cart` (board Toasts), and the bag's
+ * count follows. A cart of another shop opens the conflict drawer (`CartConflict`); any other
+ * refusal shows the API's own French words.
  */
-export function AddToCart({ listingId, userId, label, className }: { listingId: string; userId: string | null; label: string; className?: string }) {
+export function AddToCart({
+  listingId,
+  userId,
+  label,
+  copy,
+  kept = false,
+  className,
+}: {
+  listingId: string;
+  userId: string | null;
+  label: string;
+  /** The book and its shop, for the conflict drawer. */
+  copy: ConflictCopy;
+  /** Whether the server said the copy is on the reader's shelf (the drawer's « Garder »). */
+  kept?: boolean;
+  className?: string;
+}) {
   const t = useTranslations("cart");
+  const tShelf = useTranslations("shelf");
   const router = useRouter();
   const { openModal, hrefWithoutModal } = useOverlays();
   const [busy, setBusy] = useState(false);
+  const [conflict, setConflict] = useState<{ shop: { name: string } | null } | null>(null);
+
+  function added(count: number) {
+    setCartCount(count);
+    toast.success(t("added"), { action: { label: t("see"), onClick: () => router.push(routes.cart) } });
+    router.refresh();
+  }
+
+  function failed(outcome: CartFailure) {
+    if (outcome.error === "signedOut") openModal("login", { next: hrefWithoutModal() });
+    else toast.error(outcome.error === "refused" ? outcome.message : t("errors.failed"));
+  }
 
   async function add() {
     if (userId === null) {
@@ -31,16 +65,62 @@ export function AddToCart({ listingId, userId, label, className }: { listingId: 
     setBusy(true);
     const outcome = await putCartItem(listingId, 1);
     setBusy(false);
-    if (outcome.ok) {
-      toast.success(t("added"), { action: { label: t("see"), onClick: () => router.push(routes.cart) } });
-      router.refresh();
-    } else if (outcome.error === "signedOut") openModal("login", { next: hrefWithoutModal() });
-    else toast.error(outcome.error === "refused" ? outcome.message : t("errors.failed"));
+    if (outcome.ok) added(outcome.cart.count);
+    else if (outcome.error === "refused" && outcome.code === "CART_OTHER_SHOP") setConflict({ shop: conflictShop(outcome) });
+    else failed(outcome);
+  }
+
+  async function replace() {
+    setBusy(true);
+    const outcome = await putCartItem(listingId, 1, { replace: true });
+    setBusy(false);
+    setConflict(null);
+    if (outcome.ok) added(outcome.cart.count);
+    else failed(outcome);
+  }
+
+  function finish() {
+    setConflict(null);
+    router.push(routes.cart);
+  }
+
+  /** « Garder ce livre dans mon étagère »: the heart's own sync (06-06), so the page's hearts follow. */
+  function keep() {
+    setConflict(null);
+    if (userId === null) return;
+    if (keptState(userId, listingId, kept)) {
+      toast.success(t("conflict.kept"));
+      return;
+    }
+    want(userId, listingId, true, kept, {
+      refused: (error: ShelfError) => {
+        if (error === "signedOut") openModal("login", { next: hrefWithoutModal() });
+        else toast.error(tShelf(`errors.${error}`));
+      },
+      changed: () => {
+        toast.success(t("conflict.kept"));
+        router.refresh();
+      },
+    });
   }
 
   return (
-    <Button type="button" onClick={add} disabled={busy} aria-label={label} className={cn("h-[38px] px-4 text-[13.5px]", className)}>
-      {t("add")}
-    </Button>
+    <>
+      <Button type="button" onClick={add} disabled={busy} aria-label={label} className={cn("h-[38px] px-4 text-[13.5px]", className)}>
+        {t("add")}
+      </Button>
+      {conflict ? (
+        <CartConflict
+          open
+          onOpenChange={(open) => (open ? null : setConflict(null))}
+          copy={copy}
+          cartShop={conflict.shop}
+          busy={busy}
+          onFinish={finish}
+          onReplace={replace}
+          onKeep={keep}
+        />
+      ) : null}
+    </>
   );
 }

@@ -142,7 +142,7 @@ function BookView({ book, marked, hearts }: { book: BookPageData; marked: string
           <Offers book={book} marked={marked} hearts={hearts} />
         </div>
       </div>
-      {cheapest ? <OffersBar book={book} /> : null}
+      {cheapest ? <OffersBar book={book} hearts={hearts} /> : null}
       <SameRayon book={book} rayonHref={rayonHref} />
     </article>
   );
@@ -205,6 +205,8 @@ function Offers({ book, marked, hearts }: { book: BookPageData; marked: string |
                     <AddToCart
                       listingId={offer.listingId}
                       userId={hearts.userId}
+                      kept={hearts.kept.has(offer.listingId)}
+                      copy={{ title: book.title, seller: { name: offer.store.name, city: tFilters(`cities.${offer.store.city}`) } }}
                       label={t("offers.addToCart", { shop: offer.store.name, condition: t(`conditions.${offer.condition}`), price: formatXaf(offer.priceXaf) })}
                     />
                   </ClientMessages>
@@ -231,12 +233,16 @@ function Offers({ book, marked, hearts }: { book: BookPageData; marked: string |
 
 /**
  * The phone's bar (`GlassBar`, board Livre-mobile): « 4 boutiques · dès 3 800 F » and a link down
- * to « Où l'acheter », where each offer has its « Ajouter au panier » (story 07-01; the bar's own is story 07-02). Floating above
+ * to « Où l'acheter », where each offer has its « Ajouter au panier » (story 07-01). With one
+ * offer, the bar's own « Ajouter au panier » replaces « Voir l'offre » (story 07-02). Floating above
  * the tab bar, leaving with it when the footer comes; the computer has none, its offers in view.
  */
-function OffersBar({ book }: { book: BookPageData }) {
+function OffersBar({ book, hearts }: { book: BookPageData; hearts: Hearts }) {
   const t = useTranslations("book.offers");
+  const tBook = useTranslations("book");
+  const tFilters = useTranslations("search.filters");
   const price = formatXaf(book.minPriceXaf!);
+  const only = book.offers.length === 1 ? book.offers[0]! : null;
   return (
     <GlassBar
       className={cn(
@@ -249,9 +255,22 @@ function OffersBar({ book }: { book: BookPageData }) {
         <span className="text-xs text-muted">{t("shops", { count: book.shopsCount })}</span>
         <span className="font-mono text-lg text-ink">{book.offers.length > 1 ? t("from", { price }) : price}</span>
       </span>
-      <a href={`#${OFFERS_ID}`} className={buttonVariants({ variant: "ink", className: "h-11 px-5 text-[14.5px] no-underline" })}>
-        {book.offers.length > 1 ? t("seeOffers") : t("seeOffer")}
-      </a>
+      {only ? (
+        <ClientMessages segment="addToCart">
+          <AddToCart
+            listingId={only.listingId}
+            userId={hearts.userId}
+            kept={hearts.kept.has(only.listingId)}
+            copy={{ title: book.title, seller: { name: only.store.name, city: tFilters(`cities.${only.store.city}`) } }}
+            label={tBook("offers.addToCart", { shop: only.store.name, condition: tBook(`conditions.${only.condition}`), price: formatXaf(only.priceXaf) })}
+            className="h-11 px-5 text-[14.5px]"
+          />
+        </ClientMessages>
+      ) : (
+        <a href={`#${OFFERS_ID}`} className={buttonVariants({ variant: "ink", className: "h-11 px-5 text-[14.5px] no-underline" })}>
+          {t("seeOffers")}
+        </a>
+      )}
     </GlassBar>
   );
 }
