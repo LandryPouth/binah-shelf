@@ -322,44 +322,51 @@ describe('GET /v1/home', () => {
       expect(stores.map((s) => s.slug)).toEqual([only.slug]);
     });
 
-    it('20 000 copies in 50 shops: bounded answers within the time limit, the mix kept', async () => {
-      // Written in SQL in one go: 5 000 books, each in 4 of the 50 shops.
-      await prisma.$executeRaw`
-        INSERT INTO "Store" ("id", "slug", "name", "district", "updatedAt")
-        SELECT gen_random_uuid(), ${PREFIX} || 'masse-' || s, 'Boutique ' || s, 'Akwa', now() FROM generate_series(1, 50) s`;
-      await prisma.$executeRaw`
-        INSERT INTO "Book" ("id", "slug", "title", "author", "updatedAt")
-        SELECT gen_random_uuid(), ${PREFIX} || 'masse-' || b, 'Livre ' || b, 'Auteur Témoin', now() FROM generate_series(1, 5000) b`;
-      // One edition each (story 04-01), as the migration gave every book.
-      await prisma.$executeRaw`
-        INSERT INTO "BookEdition" ("id", "bookId", "updatedAt")
-        SELECT gen_random_uuid(), b."id", now() FROM "Book" b WHERE b."slug" LIKE ${PREFIX + 'masse-%'}`;
-      await prisma.$executeRaw`
-        INSERT INTO "Listing" ("id", "bookId", "editionId", "storeId", "priceXaf", "condition", "quantity", "photoUrl", "createdAt", "updatedAt")
-        SELECT gen_random_uuid(), b."id", e."id", s."id", 3000, 'GOOD', 1,
-               CASE WHEN k = 0 THEN '/seed/listings/temoin.webp' END, now(), now()
-        FROM "Book" b
-        JOIN "BookEdition" e ON e."bookId" = b."id"
-        CROSS JOIN generate_series(0, 3) k
-        JOIN "Store" s ON s."slug" = ${PREFIX} || 'masse-' || (1 + (abs(hashtext(b."slug")) + k * 13) % 50)
-        WHERE b."slug" LIKE ${PREFIX + 'masse-%'}`;
-      expect(await prisma.listing.count({ where: { book: { slug: { startsWith: `${PREFIX}masse-` } } } })).toBe(20_000);
-      // Fresh statistics, as a catalogue of this size has: 20 000 rows written in one go, and
-      // as many deleted by the previous run, otherwise leave the planner on stale counts (the
-      // answer then crossed the 2 s limit on back-to-back runs, review 06-05).
-      await prisma.$executeRaw`ANALYZE "Book"`;
-      await prisma.$executeRaw`ANALYZE "Listing"`;
-      await prisma.$executeRaw`ANALYZE "Store"`;
+    // The fill runs in a hook (under hookTimeout): on the CI runner it alone could take the
+    // whole test time limit; the test itself times the answer alone, against the same 2 s.
+    describe('20 000 copies in 50 shops', () => {
+      beforeAll(async () => {
+        // Written in SQL in one go: 5 000 books, each in 4 of the 50 shops.
+        await prisma.$executeRaw`
+          INSERT INTO "Store" ("id", "slug", "name", "district", "updatedAt")
+          SELECT gen_random_uuid(), ${PREFIX} || 'masse-' || s, 'Boutique ' || s, 'Akwa', now() FROM generate_series(1, 50) s`;
+        await prisma.$executeRaw`
+          INSERT INTO "Book" ("id", "slug", "title", "author", "updatedAt")
+          SELECT gen_random_uuid(), ${PREFIX} || 'masse-' || b, 'Livre ' || b, 'Auteur Témoin', now() FROM generate_series(1, 5000) b`;
+        // One edition each (story 04-01), as the migration gave every book.
+        await prisma.$executeRaw`
+          INSERT INTO "BookEdition" ("id", "bookId", "updatedAt")
+          SELECT gen_random_uuid(), b."id", now() FROM "Book" b WHERE b."slug" LIKE ${PREFIX + 'masse-%'}`;
+        await prisma.$executeRaw`
+          INSERT INTO "Listing" ("id", "bookId", "editionId", "storeId", "priceXaf", "condition", "quantity", "photoUrl", "createdAt", "updatedAt")
+          SELECT gen_random_uuid(), b."id", e."id", s."id", 3000, 'GOOD', 1,
+                 CASE WHEN k = 0 THEN '/seed/listings/temoin.webp' END, now(), now()
+          FROM "Book" b
+          JOIN "BookEdition" e ON e."bookId" = b."id"
+          CROSS JOIN generate_series(0, 3) k
+          JOIN "Store" s ON s."slug" = ${PREFIX} || 'masse-' || (1 + (abs(hashtext(b."slug")) + k * 13) % 50)
+          WHERE b."slug" LIKE ${PREFIX + 'masse-%'}`;
+        // Fresh statistics, as a catalogue of this size has: 20 000 rows written in one go, and
+        // as many deleted by the previous run, otherwise leave the planner on stale counts (the
+        // answer then crossed the 2 s limit on back-to-back runs, review 06-05).
+        await prisma.$executeRaw`ANALYZE "Book"`;
+        await prisma.$executeRaw`ANALYZE "Listing"`;
+        await prisma.$executeRaw`ANALYZE "Store"`;
+      });
 
-      const started = Date.now();
-      const answer = await home.home(day);
-      expect(Date.now() - started).toBeLessThan(2_000);
-      expect(answer.shelf).toHaveLength(6);
-      expect(answer.arrivals.items.length).toBeLessThanOrEqual(12);
-      expect(answer.stores).toHaveLength(6);
-      expect(answer.example).not.toBeNull();
-      // Still one rotation for the whole day.
-      expect((await home.home(dayEnd)).shelf).toEqual(answer.shelf);
+      it('20 000 copies in 50 shops: bounded answers within the time limit, the mix kept', async () => {
+        expect(await prisma.listing.count({ where: { book: { slug: { startsWith: `${PREFIX}masse-` } } } })).toBe(20_000);
+
+        const started = Date.now();
+        const answer = await home.home(day);
+        expect(Date.now() - started).toBeLessThan(2_000);
+        expect(answer.shelf).toHaveLength(6);
+        expect(answer.arrivals.items.length).toBeLessThanOrEqual(12);
+        expect(answer.stores).toHaveLength(6);
+        expect(answer.example).not.toBeNull();
+        // Still one rotation for the whole day.
+        expect((await home.home(dayEnd)).shelf).toEqual(answer.shelf);
+      });
     });
   });
 
