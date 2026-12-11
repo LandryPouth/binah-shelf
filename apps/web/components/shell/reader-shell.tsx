@@ -3,9 +3,10 @@ import { BarsState } from "@binah/ui/hooks/use-bars";
 import { cn } from "@binah/ui/lib/utils";
 import { SiteFooter } from "@binah/ui/components/site-footer";
 import { SkipLink } from "@binah/ui/components/skip-link";
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { routes } from "@/lib/navigation";
+import { LanguageSwitcher } from "./language-switcher";
 import { ShellNotices } from "./shell-notices";
 import { ReaderTabBar, ReaderTopNav, type ShellUser } from "./reader-navigation";
 
@@ -45,6 +46,7 @@ export function ReaderShell({
           subline={t("subline")}
           navLabel={t("label")}
           colophon={t("colophon", { year: currentYear() })}
+          colophonEnd={<LanguageSwitcher signedIn={user !== null} />}
           columns={[
             {
               title: t("read.title"),

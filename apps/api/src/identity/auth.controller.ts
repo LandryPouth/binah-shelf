@@ -36,6 +36,7 @@ import { AccountEmails } from './account-emails.service.js';
 import { AccountService } from './account.service.js';
 import { LoginDto, RegisterDto, SessionUserDto } from './auth.dto.js';
 import { AuthService, type SignedIn } from './auth.service.js';
+import { localeOfAcceptLanguage } from './locale.js';
 import { sessionIdOf } from './identity.config.js';
 import { ChangePasswordDto, PasswordChangedDto } from './me.dto.js';
 import { CurrentUser, JwtAuthGuard, type SessionUser } from './public/index.js';
@@ -65,9 +66,11 @@ export class AuthController {
   async register(
     @Body() dto: RegisterDto,
     @Headers('user-agent') userAgent: string | undefined,
+    @Headers('accept-language') acceptLanguage: string | undefined,
     @Res({ passthrough: true }) res: unknown,
   ): Promise<SessionUserDto> {
-    const signedIn = await this.auth.register(dto, userAgent);
+    // The web sends the page's locale: the account is recorded in the language it signed up in (story 12-01).
+    const signedIn = await this.auth.register(dto, userAgent, localeOfAcceptLanguage(acceptLanguage));
     // After the answer, and never failing the sign-up: the banner offers to resend it.
     this.emails.sendConfirmation(signedIn.user);
     return this.answer(res, signedIn);

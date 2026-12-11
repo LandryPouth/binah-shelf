@@ -14,7 +14,7 @@ vi.mock("@/lib/api", () => ({ api: {} }));
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 
-const { default: HomePage } = await import("@/app/(reader)/page");
+const { default: HomePage } = await import("@/app/[locale]/(reader)/page");
 
 const STORES = [
   { slug: "page-237", name: "Page 237", district: "Bastos" },

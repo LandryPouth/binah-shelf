@@ -13,7 +13,7 @@ vi.mock("next/navigation", () => ({
   notFound: () => notFound(),
 }));
 
-const { default: NotFound } = await import("@/app/not-found");
+const { default: NotFound } = await import("@/app/[locale]/not-found");
 const { ErrorScreen } = await import("@/components/shell/error-screen");
 const { OfflineNotice } = await import("@/components/shell/offline-notice");
 const { PLACEHOLDER_PAGES, PlaceholderPage } = await import("@/components/shell/placeholder-page");

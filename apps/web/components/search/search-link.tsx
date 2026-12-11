@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import type { ComponentProps } from "react";
 import { addRecentSearch } from "@/lib/recent-searches";
 import { searchHref } from "@/lib/search";

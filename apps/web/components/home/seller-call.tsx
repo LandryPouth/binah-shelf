@@ -1,7 +1,7 @@
 import { COMMISSION_RATE_PERCENT } from "@binah/shared";
 import { buttonVariants } from "@binah/ui/components/button";
 import { cn } from "@binah/ui/lib/utils";
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { routes } from "@/lib/navigation";
 import { sectionTitleClass } from "./section-head";

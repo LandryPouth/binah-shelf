@@ -2,7 +2,7 @@
 
 import { Button } from "@binah/ui/components/button";
 import { cn } from "@binah/ui/lib/utils";
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { type FormEvent, useId, useState } from "react";
 import { routes } from "@/lib/navigation";

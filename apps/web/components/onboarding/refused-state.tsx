@@ -1,8 +1,7 @@
 "use client";
 
 import { EmptyState } from "@binah/ui/components/states";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";

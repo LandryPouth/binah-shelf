@@ -269,7 +269,7 @@ export interface paths {
         delete: operations["MeController_remove"];
         options?: never;
         head?: never;
-        patch: operations["MeController_rename"];
+        patch: operations["MeController_update"];
         trace?: never;
     };
     "/v1/me/sessions": {
@@ -1427,6 +1427,8 @@ export interface components {
         };
         /** @enum {string} */
         UserRole: "READER" | "SELLER" | "ADMIN";
+        /** @enum {string} */
+        Locale: "fr" | "en";
         SessionUserDto: {
             /** Format: uuid */
             id: string;
@@ -1436,6 +1438,7 @@ export interface components {
             email: string;
             role: components["schemas"]["UserRole"];
             emailVerified: boolean;
+            locale: components["schemas"]["Locale"] | null;
         };
         LoginDto: {
             /** @example aicha@example.com */
@@ -1476,10 +1479,12 @@ export interface components {
             providers: components["schemas"]["SocialProvider"][];
             /** Format: date-time */
             memberSince: string;
+            locale: components["schemas"]["Locale"] | null;
         };
         UpdateProfileDto: {
             /** @example Aïcha Ngono */
-            name: string;
+            name?: string;
+            locale?: components["schemas"]["Locale"];
         };
         DeleteAccountDto: {
             /**
@@ -3255,7 +3260,7 @@ export interface operations {
             };
         };
     };
-    MeController_rename: {
+    MeController_update: {
         parameters: {
             query?: never;
             header?: never;
@@ -3276,7 +3281,7 @@ export interface operations {
                     "application/json": components["schemas"]["AccountDto"];
                 };
             };
-            /** @description VALIDATION_FAILED: an empty name or one over 80 characters */
+            /** @description VALIDATION_FAILED: an empty name or one over 80 characters, a language other than fr or en, or neither sent */
             400: {
                 headers: {
                     [name: string]: unknown;

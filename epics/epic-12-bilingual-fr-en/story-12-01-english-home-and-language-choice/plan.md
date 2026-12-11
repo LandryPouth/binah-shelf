@@ -32,6 +32,19 @@ Validation focus: every route of `routes` served under `/fr` and `/en`, and ever
 - **Landing window** — owner, 2026-12-11: after 07-01 and 07-03 merge, before 11-01 starts.
 - **Fallback registry instead of a full `en.json` now**: `PENDING_EN_NAMESPACES` keeps s1 small; 12-03 empties it and 12-07 forbids it from growing.
 - **Locale on `User`, an enum, nullable**: null = never chosen, so the first sign-in records the page's language.
+- **Started before 07-03 landed** (orchestrator, 2026-12-11): the owner's window is about *landing* (after 07-01 and 07-03, before 11-01); the story was built from `develop` f400d90 and lands only after 07-03, with `develop` merged in first. Every move is a `git mv` so 07-02 / 07-03 merge with rename detection.
+- **Our own `Link` / `useRouter` / `usePathname` (`i18n/navigation.tsx`) instead of next-intl's `createNavigation`**: the URL language comes from a `UrlLocaleProvider` set by `app/[locale]/layout.tsx`; a path that already has a prefix (`next` from the guards) is left alone, and outside a `[locale]` page nothing is prefixed. `routes` of `lib/navigation.ts` stay unprefixed, `usePathname` answers without the prefix so the tab matching is unchanged, and the 30-odd tests that mock `next/navigation` keep working. `createNavigation` would double-prefix a `next` that already carries its language.
+- **The proxy redirects unprefixed paths itself** (`lib/locale.ts` `pickLocale`), then hands prefixed pages to next-intl's middleware: next-intl's own detection has no "account" step. The account step reads the access token's `locale` claim **without checking its signature**: it only picks a language for a redirect, and a forged claim changes only the forger's language; the API checks the token on every call.
+- **`locale` claim**: set at sign-in and refreshed at every rotation (one extra `select locale` per refresh); no language yet, no claim.
+- **Account → cookie at sign-in, without a "signed-in" event**: `LocaleSync` (rendered by the root layout for a signed-in reader) compares the account with `binah:locale-synced` in `localStorage`. The first page after a sign-in in a browser follows the account (cookie, and the same page in its language, once); later pages leave the URL alone, so a shared `/fr` link stays French. Sign-out and deletion forget the marker. This covers password, Google, Facebook and emailed-link sign-ins alike. An account without a language gets the page's (PATCH), whatever the sign-in.
+- **A failed PATCH is retried from `binah:locale-pending`** at the next page load, not from "cookie differs from account": next-intl's cookie follows the last page opened, so a shared `/fr` link would otherwise rewrite an English account.
+- **Sign-up**: the browser's `submitAuth` is unchanged (it sends the browser's own `Accept-Language`); the API maps the first tag to `fr` / `en`, else `fr`; `LocaleSync` then aligns it with the page if needed. Social sign-ups store null and get the page's language at their first page.
+- **`PATCH /v1/me`**: `name` and `locale` both optional, at least one (`ValidateIf` on `name`): an empty body is 400 `VALIDATION_FAILED`. The handler is renamed `update` (OpenAPI `MeController_update`).
+- **`safeNext`** (shared and the API's copy) also refuses `/fr/login`, `/en/signup`: a sign-in page is never a `next`, in either language.
+- **The switcher is shadcn `ToggleGroup` with `role="radiogroup"`** (two options, segmented), each option named in its own language with `lang`; in the footer's bottom line (`SiteFooter` gets a `colophonEnd` slot) and as the « Langue » row of `/account` (profile on desktop, « Préférences » on mobile).
+- **`PERMANENT_REDIRECTS`** gain `/:locale(fr|en)/seller/stock` → `/:locale/seller/books`.
+- **Vitest inlines `next-intl`**: its ESM imports `next/server` without an extension, which Node cannot resolve.
+- **Not redirected by the proxy**: a path with a dot (`/icon.svg`), `_next`, `/api` (the `/api/v1` rewrite still names the visitor), `/webhooks`. A page slug with a dot would not be redirected (none today).
 
 ## Test Plan
 
@@ -43,17 +56,17 @@ Validation focus: every route of `routes` served under `/fr` and `/en`, and ever
 
 | # | Criterion | Proof |
 |---|---|---|
-| 1 | `Accept-Language: en` → `/en`, home in English | `apps/web/__tests__/locale-routing.test.ts::accept-language en redirects to /en`; `cdt` |
-| 2 | `<html lang>`, unprefixed paths → `/fr` | `apps/web/__tests__/locale-routing.test.ts::every unprefixed route redirects under /fr with its query` |
-| 2b | resolution order | `apps/web/__tests__/locale-routing.test.ts::cookie beats account beats accept-language beats fr` |
-| 3 | switch saves `User.locale` | `apps/web/__tests__/language-switcher.test.tsx::choosing English replaces the route and patches me`; `apps/api/test/me.e2e-spec.ts::patch locale` |
-| 4 | other browser lands in English | `apps/web/__tests__/session.test.ts::account locale sets the cookie and redirects once` |
-| 5 | first sign-in records locale | `apps/api/test/me.e2e-spec.ts::sign-in without locale stores the page locale` |
-| 6 | invalid locale / signed out | `apps/api/test/me.e2e-spec.ts::patch locale de is refused` |
-| 7 | guard keeps locale | `apps/web/__tests__/auth-redirect.test.ts::en guard keeps /en` |
-| 8 | switcher accessible | `apps/web/__tests__/language-switcher.test.tsx::radio group named Language` |
-| 9 | fallback only for listed namespaces | `apps/web/__tests__/client-messages.test.ts::en keys complete outside PENDING_EN_NAMESPACES` |
-| 10 | both widths | `cdt` at 390 and 1440 px |
+| 1 | `Accept-Language: en` → `/en`, home in English | `apps/web/__tests__/locale-routing.test.ts::accept-language en redirects to /en`; `apps/web/__tests__/client-messages.test.ts::en keys complete outside PENDING_EN_NAMESPACES`; browser check (cdt, outside verify) |
+| 2 | `<html lang>`, unprefixed paths → `/fr` | `apps/web/__tests__/session-wiring.test.tsx::<html lang> is the page's language`; `apps/web/__tests__/locale-routing.test.ts::every unprefixed route redirects under /fr with its query` |
+| 3 | resolution order | `apps/web/__tests__/locale-routing.test.ts::cookie beats account beats accept-language beats fr` |
+| 4 | switch saves `User.locale` | `apps/web/__tests__/language-switcher.test.tsx::choosing English replaces the route and patches me`; `apps/api/test/identity/locale.e2e-spec.ts::patch locale` |
+| 5 | other browser lands in English | `apps/web/__tests__/language-switcher.test.tsx::account locale sets the cookie and redirects once` |
+| 6 | first sign-in records locale | `apps/web/__tests__/language-switcher.test.tsx::an account without a language gets the page's`; `apps/api/test/identity/locale.e2e-spec.ts::sign-in without locale stores the page locale` |
+| 7 | invalid locale / signed out | `apps/api/test/identity/locale.e2e-spec.ts::patch locale de is refused` |
+| 8 | guard keeps locale | `apps/web/__tests__/session.test.ts::en guard keeps /en`; `apps/web/__tests__/auth-redirect.test.ts::in a language` |
+| 9 | switcher accessible | `apps/web/__tests__/language-switcher.test.tsx::radio group named Language` |
+| 10 | fallback only for listed namespaces | `apps/web/__tests__/client-messages.test.ts::an /en page lays French only under the pending namespaces`; `apps/web/__tests__/client-messages.test.ts::en keys complete outside PENDING_EN_NAMESPACES` |
+| 11 | both widths | browser check (cdt at 390 and 1440 px, outside verify) |
 
 ## Commands
 

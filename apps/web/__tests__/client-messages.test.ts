@@ -1,11 +1,51 @@
 import { describe, expect, it } from "vitest";
 import messages from "../messages/fr.json";
-import { CLIENT_NAMESPACES, pickMessages } from "@/lib/client-messages";
+import english from "../messages/en.json";
+import { CLIENT_NAMESPACES, messagesFor, PENDING_EN_NAMESPACES, pickMessages } from "@/lib/client-messages";
+
+/** Every leaf key of a message tree, as `group.part.key`. */
+function leafKeys(tree: object, prefix = ""): string[] {
+  return Object.entries(tree).flatMap(([key, value]) =>
+    typeof value === "object" && value !== null ? leafKeys(value, `${prefix}${key}.`) : [`${prefix}${key}`],
+  );
+}
+
+describe("English messages (story 12-01)", () => {
+  it("en keys complete outside PENDING_EN_NAMESPACES: a key missing from en.json is named", () => {
+    const pending = new Set<string>(PENDING_EN_NAMESPACES);
+    const translated = new Set(leafKeys(english));
+    const missing = leafKeys(messages).filter((key) => !pending.has(key.split(".")[0]!) && !translated.has(key));
+    expect(missing).toEqual([]);
+    // en.json holds no key French does not have.
+    const french = new Set(leafKeys(messages));
+    expect(leafKeys(english).filter((key) => !french.has(key))).toEqual([]);
+  });
+
+  it("an /en page lays French only under the pending namespaces, never a raw key", () => {
+    const en = messagesFor("en", messages, english) as typeof messages;
+    // /search is still pending: its words are French, not missing.
+    expect(PENDING_EN_NAMESPACES).toContain("search");
+    expect(en.search).toEqual(messages.search);
+    // A translated namespace stays English.
+    expect(en.nav.tabs.home).toBe("Home");
+    expect(en.home.hero.submit).toBe("Search");
+    // Outside the list, nothing French is laid under: a key dropped from en.json stays missing.
+    const partial = messagesFor("en", { nav: { a: "fr-a", b: "fr-b" }, search: { a: "fr-a", b: "fr-b" } }, { nav: { a: "en-a" }, search: { a: "en-a" } }, ["search"]);
+    expect(partial).toEqual({ nav: { a: "en-a" }, search: { a: "en-a", b: "fr-b" } });
+    expect(messagesFor("fr", messages, english)).toBe(messages);
+  });
+
+  it("the language switcher's words reach every page, in both languages", () => {
+    expect(CLIENT_NAMESPACES.root).toContain("language");
+    expect(messages.language).toEqual({ label: "Langue", fr: "Français", en: "English" });
+    expect(english.language).toEqual({ label: "Language", fr: "Français", en: "English" });
+  });
+});
 
 describe("messages sent to the browser", () => {
   it("every page gets the reader bar and its live search, the shell, the states, the auth modal and the emailed-link copy, never the seller's or admin's", () => {
     const root = pickMessages(messages, CLIENT_NAMESPACES.root);
-    expect(Object.keys(root).sort()).toEqual(["accountEmails", "app", "auth", "book", "liveSearch", "nav", "shell", "states"]);
+    expect(Object.keys(root).sort()).toEqual(["accountEmails", "app", "auth", "book", "language", "liveSearch", "nav", "shell", "states"]);
     expect(root).not.toHaveProperty("sellerNav");
     expect(root).not.toHaveProperty("adminNav");
     expect(root).not.toHaveProperty("pages");
@@ -13,7 +53,7 @@ describe("messages sent to the browser", () => {
 
   it("/account gets its own copy, the password fields and the « Renvoyer le lien » messages, never the seller's or admin's", () => {
     const account = pickMessages(messages, CLIENT_NAMESPACES.account);
-    expect(Object.keys(account).sort()).toEqual(["accountEmails", "auth", "myAccount", "shell"]);
+    expect(Object.keys(account).sort()).toEqual(["accountEmails", "auth", "language", "myAccount", "shell"]);
     expect(account).not.toHaveProperty("sellerNav");
     expect(account).not.toHaveProperty("adminNav");
   });

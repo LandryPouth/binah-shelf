@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsEmail, IsString, Length, MaxLength } from 'class-validator';
+import { LOCALES, type UserLocale } from './locale.js';
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -56,4 +57,6 @@ export class SessionUserDto {
   @ApiProperty({ example: 'aicha@example.com' }) email: string;
   @ApiProperty({ enum: UserRoleDto, enumName: 'UserRole' }) role: UserRoleDto;
   @ApiProperty() emailVerified: boolean;
+  /** The account's language (story 12-01); null until chosen or first signed in. */
+  @ApiProperty({ enum: LOCALES, enumName: 'Locale', nullable: true }) locale: UserLocale | null;
 }

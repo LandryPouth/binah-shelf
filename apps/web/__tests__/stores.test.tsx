@@ -44,8 +44,8 @@ vi.mock("@/lib/search", async (importOriginal) => ({
   },
 }));
 
-const { default: StoresPage, generateMetadata: storesMetadata } = await import("@/app/(reader)/stores/page");
-const { default: StorePage, generateMetadata: storeMetadata } = await import("@/app/(reader)/stores/[slug]/page");
+const { default: StoresPage, generateMetadata: storesMetadata } = await import("@/app/[locale]/(reader)/stores/page");
+const { default: StorePage, generateMetadata: storeMetadata } = await import("@/app/[locale]/(reader)/stores/[slug]/page");
 
 const item = (n: number, title = `Livre ${n}`): SearchItem => ({
   listingId: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,

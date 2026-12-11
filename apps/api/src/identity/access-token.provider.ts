@@ -113,7 +113,7 @@ export class AccessTokenCookieProvider extends AuthenticationProvider<
    */
   private async readUser(id: string, sid: string | undefined): Promise<GuardRow | undefined> {
     const [row] = await this.prisma.$queryRaw<GuardRow[]>`
-      SELECT u.id, u.name, u.email, u.role::text AS role, u."emailVerifiedAt", u."credentialsChangedAt",
+      SELECT u.id, u.name, u.email, u.role::text AS role, u."emailVerifiedAt", u."credentialsChangedAt", u.locale::text AS locale,
              s."userId" AS "sessionUserId", s."revokedAt" AS "sessionRevokedAt", s."expiresAt" AS "sessionExpiresAt"
       FROM "User" u
       LEFT JOIN "Session" s ON s.id = ${sid ?? null}
@@ -129,6 +129,7 @@ interface GuardRow {
   role: SessionUser['role'];
   emailVerifiedAt: Date | null;
   credentialsChangedAt: Date | null;
+  locale: SessionUser['locale'];
   sessionUserId: string | null;
   sessionRevokedAt: Date | null;
   sessionExpiresAt: Date | null;
@@ -140,6 +141,7 @@ export function toSessionUser(user: {
   email: string;
   role: SessionUser['role'];
   emailVerifiedAt: Date | null;
+  locale: SessionUser['locale'];
 }): SessionUser {
   return {
     id: user.id,
@@ -147,5 +149,6 @@ export function toSessionUser(user: {
     email: user.email,
     role: user.role,
     emailVerified: user.emailVerifiedAt !== null,
+    locale: user.locale,
   };
 }

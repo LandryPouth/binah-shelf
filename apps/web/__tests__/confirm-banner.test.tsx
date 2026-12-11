@@ -18,8 +18,8 @@ vi.mock("@/lib/session", () => ({ getSessionUser: () => getSessionUser(), requir
 const { ReaderShell } = await import("@/components/shell/reader-shell");
 const { SellerShell } = await import("@/components/shell/seller-shell");
 const { SpaceForbidden } = await import("@/components/auth/role-section");
-const { default: ReaderLayout } = await import("@/app/(reader)/layout");
-const { default: ConnexionLayout } = await import("@/app/(connexion)/layout");
+const { default: ReaderLayout } = await import("@/app/[locale]/(reader)/layout");
+const { default: ConnexionLayout } = await import("@/app/[locale]/(connexion)/layout");
 
 const fetchMock = vi.fn<typeof fetch>();
 const user = { name: "Aïcha Ngono" };

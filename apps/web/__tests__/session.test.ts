@@ -66,6 +66,18 @@ describe("private pages (requireSession)", () => {
     await expect(requireSession("/orders")).rejects.toThrow("redirect:/login?next=%2Forders%2FBNH-1112-0001");
   });
 
+  it("en guard keeps /en: signed out on /en/account, to /en/login with the English page as next (story 12-01)", async () => {
+    requestHeaders.set("x-binah-path", "/en/account");
+    await expect(requireSession("/account")).rejects.toThrow("redirect:/en/login?next=%2Fen%2Faccount");
+    requestHeaders.set("x-binah-path", "/en/account/orders?tab=open");
+    await expect(requireSession("/account")).rejects.toThrow("redirect:/en/login?next=%2Fen%2Faccount%2Forders%3Ftab%3Dopen");
+    // Not under the section: the section itself, in the page's language.
+    requestHeaders.set("x-binah-path", "/en/accounting");
+    await expect(requireSession("/account")).rejects.toThrow("redirect:/en/login?next=%2Fen%2Faccount");
+    requestHeaders.set("x-binah-path", "/fr/cart");
+    await expect(requireSession("/cart")).rejects.toThrow("redirect:/fr/login?next=%2Ffr%2Fcart");
+  });
+
   it("expired access refreshes once: with the session hint, the page asks the browser to refresh instead of redirecting", async () => {
     jar.set("signed_in", "1");
     requestHeaders.set("x-binah-path", "/account");

@@ -35,7 +35,7 @@ const client = {
 };
 vi.mock("@/lib/api", () => ({ visitorApi: async () => client, api: client }));
 
-const { default: AdminPage } = await import("@/app/(admin)/admin/page");
+const { default: AdminPage } = await import("@/app/[locale]/(admin)/admin/page");
 const { approveShop, refuseShop, markCallbackDone, reasonFits } = await import("@/lib/admin-shops");
 
 const NOW = new Date("2026-12-02T10:05:00.000Z");

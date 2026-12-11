@@ -43,7 +43,7 @@ const toast = { error: vi.fn(), info: vi.fn(), success: vi.fn() };
 vi.mock("sonner", () => ({ toast }));
 const fetchMock = vi.fn<typeof fetch>();
 
-const { default: BookPage } = await import("@/app/(reader)/books/[slug]/page");
+const { default: BookPage } = await import("@/app/[locale]/(reader)/books/[slug]/page");
 const { resetShelfSync } = await import("@/lib/shelf-sync");
 
 const NBSP = " ";

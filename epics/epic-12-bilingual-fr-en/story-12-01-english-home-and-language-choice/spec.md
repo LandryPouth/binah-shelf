@@ -19,17 +19,17 @@ Walking skeleton of epic 12: `/` → `proxy.ts` (picks `/fr` or `/en`) → (next
 
 ## Acceptance Criteria
 
-- [ ] Given a visitor without cookie and `Accept-Language: en`, When they open `/`, Then they are redirected to `/en` and the home, top bar, footer and tab bar show no French string (the home's book titles and shop names excepted).
-- [ ] Given `/fr/books/<slug>` and `/en/books/<slug>`, When the HTML is read, Then `<html lang="fr">` and `<html lang="en">` respectively; Given each path of `routes` in `lib/navigation.ts` without prefix (the fixture list of the routing test, with a query), When it is opened without cookie, account or `Accept-Language`, Then it redirects to the same path under `/fr` and renders as before (same guard, same redirect).
-- [ ] Given an unprefixed path and the order cookie > account > `Accept-Language` > `fr`, When each signal is set alone and then in pairs, Then the redirect follows the first one present (cookie `en` beats account `fr`; account `en` beats `Accept-Language: fr`).
-- [ ] Given a signed-in reader on `/fr` whose account has `locale = fr`, When they choose « English » in the switcher, Then the page becomes `/en` at once and `GET /v1/me` returns `locale: "en"`.
-- [ ] Given that reader signing in on another browser without cookie, When the sign-in succeeds on `/fr/search`, Then they land on `/en/search`.
-- [ ] Given an account without `locale` signing in on `/en`, When the sign-in succeeds, Then `User.locale` is `en`.
-- [ ] Given `PATCH /v1/me` with `{ locale: "de" }`, When it is sent, Then 400 `VALIDATION_FAILED`; Given it signed out, Then 401.
-- [ ] Given `/en/account` signed out, When it is opened, Then the visitor goes to `/en/login?next=/en/account`.
-- [ ] Given a screen reader on the switcher, When it is reached, Then it reads « Language, radio group » and « English, checked, 2 of 2 ».
-- [ ] Given `/en/search` (namespace `search` still in `PENDING_EN_NAMESPACES`), When it renders, Then it shows French text with no raw key; Given a key missing from `en.json` in a namespace not listed, When the tests run, Then a test names it.
-- [ ] Given the home at 390 px and 1440 px in English, When compared with board Main / Accueil-mobile, Then the layout holds (no overflow from longer English words).
+- [x] Given a visitor without cookie and `Accept-Language: en`, When they open `/`, Then they are redirected to `/en` and the home, top bar, footer and tab bar show no French string (the home's book titles and shop names excepted).
+- [x] Given `/fr/books/<slug>` and `/en/books/<slug>`, When the HTML is read, Then `<html lang="fr">` and `<html lang="en">` respectively; Given each path of `routes` in `lib/navigation.ts` without prefix (the fixture list of the routing test, with a query), When it is opened without cookie, account or `Accept-Language`, Then it redirects to the same path under `/fr` and renders as before (same guard, same redirect).
+- [x] Given an unprefixed path and the order cookie > account > `Accept-Language` > `fr`, When each signal is set alone and then in pairs, Then the redirect follows the first one present (cookie `en` beats account `fr`; account `en` beats `Accept-Language: fr`).
+- [x] Given a signed-in reader on `/fr` whose account has `locale = fr`, When they choose « English » in the switcher, Then the page becomes `/en` at once and `GET /v1/me` returns `locale: "en"`.
+- [x] Given that reader signing in on another browser without cookie, When the sign-in succeeds on `/fr/search`, Then they land on `/en/search`.
+- [x] Given an account without `locale` signing in on `/en`, When the sign-in succeeds, Then `User.locale` is `en`.
+- [x] Given `PATCH /v1/me` with `{ locale: "de" }`, When it is sent, Then 400 `VALIDATION_FAILED`; Given it signed out, Then 401.
+- [x] Given `/en/account` signed out, When it is opened, Then the visitor goes to `/en/login?next=/en/account`.
+- [x] Given a screen reader on the switcher, When it is reached, Then it reads « Language, radio group » and « English, checked, 2 of 2 ».
+- [x] Given `/en/search` (namespace `search` still in `PENDING_EN_NAMESPACES`), When it renders, Then it shows French text with no raw key; Given a key missing from `en.json` in a namespace not listed, When the tests run, Then a test names it.
+- [x] Given the home at 390 px and 1440 px in English, When compared with board Main / Accueil-mobile, Then the layout holds (no overflow from longer English words).
 
 ## Edge Cases
 

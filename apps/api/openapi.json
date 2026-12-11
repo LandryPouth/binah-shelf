@@ -910,7 +910,7 @@
         ]
       },
       "patch": {
-        "operationId": "MeController_rename",
+        "operationId": "MeController_update",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -934,7 +934,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED: an empty name or one over 80 characters",
+            "description": "VALIDATION_FAILED: an empty name or one over 80 characters, a language other than fr or en, or neither sent",
             "content": {
               "application/json": {
                 "schema": {
@@ -5444,6 +5444,13 @@
           "ADMIN"
         ]
       },
+      "Locale": {
+        "type": "string",
+        "enum": [
+          "fr",
+          "en"
+        ]
+      },
       "SessionUserDto": {
         "type": "object",
         "properties": {
@@ -5468,6 +5475,14 @@
           },
           "emailVerified": {
             "type": "boolean"
+          },
+          "locale": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Locale"
+              }
+            ]
           }
         },
         "required": [
@@ -5475,7 +5490,8 @@
           "name",
           "email",
           "role",
-          "emailVerified"
+          "emailVerified",
+          "locale"
         ]
       },
       "LoginDto": {
@@ -5606,6 +5622,14 @@
           "memberSince": {
             "type": "string",
             "format": "date-time"
+          },
+          "locale": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Locale"
+              }
+            ]
           }
         },
         "required": [
@@ -5615,7 +5639,8 @@
           "emailVerified",
           "hasPassword",
           "providers",
-          "memberSince"
+          "memberSince",
+          "locale"
         ]
       },
       "UpdateProfileDto": {
@@ -5626,11 +5651,15 @@
             "example": "Aïcha Ngono",
             "minLength": 1,
             "maxLength": 80
+          },
+          "locale": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Locale"
+              }
+            ]
           }
-        },
-        "required": [
-          "name"
-        ]
+        }
       },
       "DeleteAccountDto": {
         "type": "object",

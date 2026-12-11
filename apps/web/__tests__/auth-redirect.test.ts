@@ -33,6 +33,20 @@ describe("/login and /signup", () => {
     await expect(back({ social: "failed", social_provider: "myspace" })).rejects.toThrow("redirect:/?modal=login");
   });
 
+  it("in a language: /en/login opens the modal on /en, next kept as is (story 12-01)", async () => {
+    getSessionUser.mockResolvedValue(null);
+    const goIn = (modal: "login" | "signup", locale: string, next?: string) =>
+      toAuthModal(modal, Promise.resolve(next === undefined ? {} : { next }), locale);
+    await expect(goIn("login", "en", "/en/account")).rejects.toThrow("redirect:/en?modal=login&next=%2Fen%2Faccount");
+    await expect(goIn("signup", "fr")).rejects.toThrow("redirect:/fr?modal=signup");
+    // The home in a language is no next; a sign-in page as next is refused.
+    await expect(goIn("login", "en", "/en")).rejects.toThrow("redirect:/en?modal=login");
+    await expect(goIn("login", "en", "/en/login")).rejects.toThrow("redirect:/en?modal=login");
+    getSessionUser.mockResolvedValue({ id: "u1", name: "Aïcha", email: "a@b.c", role: "READER", emailVerified: true });
+    await expect(goIn("login", "en")).rejects.toThrow("redirect:/en");
+    await expect(goIn("login", "en", "/en/cart")).rejects.toThrow("redirect:/en/cart");
+  });
+
   it("already signed in: straight to next, never the form", async () => {
     getSessionUser.mockResolvedValue({ id: "u1", name: "Aïcha", email: "a@b.c", role: "READER", emailVerified: false });
     await expect(go("login", "/cart")).rejects.toThrow("redirect:/cart");
