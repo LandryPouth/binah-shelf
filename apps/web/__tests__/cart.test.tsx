@@ -20,7 +20,7 @@ vi.mock("sonner", () => ({ toast }));
 const { AddToCart } = await import("@/components/cart/add-to-cart");
 const { CartView } = await import("@/components/cart/cart-view");
 const { OrderView } = await import("@/components/cart/order-view");
-const { doualaTime } = await import("@/lib/orders");
+const { doualaTime, orderRefOf } = await import("@/lib/orders");
 const { CLIENT_NAMESPACES, pickMessages } = await import("@/lib/client-messages");
 
 /** As the browser gets it: only the segment's message groups, so a missing one shows. */
@@ -158,6 +158,34 @@ describe("/cart then the order page (story 07-01)", () => {
     expect(keys[1]).toBe(keys[0]);
     expect(urlOf(fetchMock.mock.calls[0]![0])).toBe("/api/v1/orders");
     expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("a cart changed in place takes a new key: a retry never answers with the order of the cart before (review round 1)", async () => {
+    fetchMock.mockResolvedValueOnce(new Response("", { status: 503 })).mockResolvedValueOnce(json(201, order));
+    const { rerender } = renderSegment("cart", <CartView cart={cart} shopHref="/stores/page-237" />);
+    fireEvent.click(screen.getByRole("button", { name: "Passer la commande" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
+    // The page refreshed with one more copy on the same line (story 07-02 edits it in place).
+    const changed: Cart = { ...cart, items: cart.items.map((item) => ({ ...item, quantity: item.quantity + 1 })) };
+    rerender(
+      <NextIntlClientProvider locale="fr" messages={pickMessages(messages, CLIENT_NAMESPACES.cart)}>
+        <CartView cart={changed} shopHref="/stores/page-237" />
+      </NextIntlClientProvider>,
+    );
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Passer la commande" })));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/orders/BNH-0712-0001"));
+    const keys = fetchMock.mock.calls.map(([, init]) => JSON.parse(String(init?.body)).idempotencyKey as string);
+    expect(keys).toHaveLength(2);
+    expect(keys[1]).not.toBe(keys[0]);
+  });
+
+  it("the order page's ref: read as the URL gives it, a malformed one is no order (review round 1)", () => {
+    expect(orderRefOf("BNH-0712-0001")).toBe("BNH-0712-0001");
+    expect(orderRefOf("bnh-0712-0001")).toBe("BNH-0712-0001");
+    expect(orderRefOf("BNH-0712-0001%")).toBeNull();
+    expect(orderRefOf("%")).toBeNull();
+    expect(orderRefOf("BNH%2D0712%2D0001")).toBeNull();
+    expect(orderRefOf("../admin")).toBeNull();
   });
 
   it("an empty cart is board Etats' « Votre panier attend son premier livre. »", () => {

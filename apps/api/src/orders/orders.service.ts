@@ -18,6 +18,14 @@ const copiesUnavailable = (listingIds: string[]) =>
 const orderNotFound = () => new ApiError(HttpStatus.NOT_FOUND, 'ORDER_NOT_FOUND', 'Cette commande est introuvable.');
 const accountGone = () => new ApiError(HttpStatus.UNAUTHORIZED, 'UNAUTHENTICATED', 'Vous devez être connecté.');
 const crossed = () => new ApiError(HttpStatus.CONFLICT, 'ORDER_CROSSED', 'Votre commande a croisé une autre opération. Réessayez.');
+const tooManyPending = () =>
+  new ApiError(HttpStatus.CONFLICT, 'TOO_MANY_PENDING_ORDERS', 'Vous avez déjà trop de commandes en attente de paiement. Payez-en une ou attendez la fin de sa réservation.');
+
+/**
+ * At most this many orders awaiting payment with live holds per reader (review of 07-01, round 1):
+ * one account cannot keep a shop's stock held without end. The owner may revise it (plan Decisions).
+ */
+export const MAX_PENDING_ORDERS = 3;
 
 const ORDER_SELECT = {
   id: true,
@@ -49,6 +57,7 @@ const ORDER_SELECT = {
 } as const satisfies Prisma.OrderSelect;
 
 type OrderRow = Prisma.OrderGetPayload<{ select: typeof ORDER_SELECT }>;
+type CopyFact = Awaited<ReturnType<CatalogCopiesService['facts']>>[number];
 
 /**
  * Orders (story 07-01): created from the reader's cart, with the snapshot of what was bought and
@@ -110,20 +119,32 @@ export class OrdersService {
           await lockCart(tx, buyerId);
           const made = await this.byKey(tx, buyerId, idempotencyKey);
           if (made) return { ref: made.ref, created: false };
+          // Counted under the account's and the cart's locks: two orders at once cannot both pass.
+          const pending = await tx.order.count({ where: { buyerId, status: 'PENDING_PAYMENT', holdExpiresAt: { gt: now } } });
+          if (pending >= MAX_PENDING_ORDERS) throw tooManyPending();
 
           const cart = await this.cart.linesIn(tx, buyerId);
           if (!cart) throw cartEmpty();
-          const facts = new Map((await this.catalog.facts(cart.lines.map((line) => line.listingId), tx)).map((fact) => [fact.listingId, fact]));
+          const listingIds = cart.lines.map((line) => line.listingId);
           // A copy gone, not public, or of another shop than the cart's: unavailable, before any hold.
-          const gone = cart.lines.filter((line) => {
-            const fact = facts.get(line.listingId);
-            return !fact || !fact.public || fact.storeId !== cart.storeId;
-          });
+          const unavailableIn = (facts: Map<string, CopyFact>) =>
+            cart.lines.filter((line) => {
+              const fact = facts.get(line.listingId);
+              return !fact || !fact.public || fact.storeId !== cart.storeId;
+            });
+          const before = await this.factsOf(tx, listingIds);
+          const gone = unavailableIn(before);
           if (gone.length > 0) throw copiesUnavailable(gone.map((line) => line.listingId));
 
           const orderId = randomUUID();
           const held = await this.holds.reserveIn(tx, { holderRef: orderId, idempotencyKey, lines: cart.lines }, now);
-          if (!held.ok) throw copiesUnavailable('unavailable' in held ? held.unavailable : cart.lines.map((line) => line.listingId));
+          if (!held.ok) throw copiesUnavailable('unavailable' in held ? held.unavailable : listingIds);
+          // Read again under the copies' locks (`reserveIn` holds them until commit): a price or a
+          // shop changed meanwhile is the one the order copies (review round 1). Still another shop,
+          // or no longer public: unavailable, and the holds roll back with the transaction.
+          const facts = await this.factsOf(tx, listingIds);
+          const changed = unavailableIn(facts);
+          if (changed.length > 0) throw copiesUnavailable(changed.map((line) => line.listingId));
 
           const items = cart.lines.map((line) => {
             const fact = facts.get(line.listingId)!;
@@ -179,6 +200,10 @@ export class OrdersService {
       if (!(await tx.order.findUnique({ where: { ref }, select: { id: true } }))) return ref;
     }
     throw new Error('Two order refs in a row were taken');
+  }
+
+  private async factsOf(tx: Prisma.TransactionClient, listingIds: string[]): Promise<Map<string, CopyFact>> {
+    return new Map((await this.catalog.facts(listingIds, tx)).map((fact) => [fact.listingId, fact]));
   }
 
   private byKey(db: Prisma.TransactionClient, buyerId: string, idempotencyKey: string): Promise<OrderRow | null> {

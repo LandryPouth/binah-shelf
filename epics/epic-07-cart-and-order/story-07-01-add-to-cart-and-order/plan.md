@@ -58,6 +58,14 @@ Validation focus:
   - Locks: `lockActiveAccount`, then the cart's advisory lock (class 701, `cart/public`'s `lockCart`), then `reserveIn`'s (502, then the copies). Two calls with one key: the second waits on 701 and reads the first's order (200); the unique (`buyerId`, `idempotencyKey`) is the last guard.
   - Web: « Ajouter au panier » is a shadcn `Button` (default = accent) in each offer row's right column; the phone's bar keeps « Voir les offres » (its own add button is story 07-02). `/cart` shows the summary under the lines on a phone. `pages.cart` (placeholder) moved to `cart.empty` (board Etats). `CartView` is a client component: the shop's link is built by the server page (`lib/stores` is server-only).
 
+- **Review round 1 decisions (11/12/2026, revisable by the owner):**
+  - **At most 3 orders awaiting payment with live holds per reader** (`MAX_PENDING_ORDERS`, `orders.service.ts`): a 4th is 409 `TOO_MANY_PENDING_ORDERS`, nothing written, the cart kept. Counted on `status = PENDING_PAYMENT AND holdExpiresAt > now` under `lockActiveAccount` and the cart's lock, so two calls at once cannot both pass. An order past its hold no longer counts, even before 07-05 marks it expired.
+  - **`POST /v1/orders`: 20 a minute per client** (`@Throttle`, `ORDER_IP_LIMIT` lifts it for the e2e suite), under the routes' 120.
+  - **The order copies the price under the copies' locks**: the facts are read once before the holds (so an unavailable copy is refused before any hold) and again after `reserveIn`, which locks the copies until commit; the second read is what the order copies.
+  - **The order ref reveals the platform's order count** (`BNH-DDMM-NNNN` from one global sequence): accepted, it is the mockups' format.
+  - **`/orders/[ref]`**: Next gives the param decoded; the page never decodes it again and answers the 404 page for anything not shaped `BNH-DDMM-NNNN`.
+  - **The cart's idempotency key** is one per cart content (`/cart`'s summary is keyed on its lines and quantities) and new after an order.
+
 ## Security Questions (for the STRICT review)
 
 - Who may act: the signed-in reader, on their own cart and orders only, through the guard and a `where: { userId }` / `{ buyerId }` in every query.
@@ -98,3 +106,15 @@ pnpm run test
 ## Rollback
 
 Revert the merge, then run `apps/api/prisma/rollbacks/<ts>_cart_and_orders.down.sql` in one transaction (`psql -1`). It must refuse while an order is `PENDING_PAYMENT` with ACTIVE holds (release them first), then drop the tables, enums and sequence and delete the migration's `_prisma_migrations` row. Carts and orders are lost: say so before running it on a shared database.
+
+## Review findings
+
+### Round 1 — PASS (sécurité / contournement) — 0 P1
+
+- [x] P2 apps/api/src/orders/orders.service.ts:94-170 — un compte peut retenir tout le stock d'une boutique en continu (commandes PENDING_PAYMENT sans plafond) — fix: plafond de commandes PENDING_PAYMENT à retenue active par acheteur (3 par défaut, constante nommée, décision consignée), vérifié dans la même transaction sous `lockActiveAccount`, 409 `TOO_MANY_PENDING_ORDERS` (code partagé + message fr) ; `@Throttle` dédié sur `POST /v1/orders` ; test e2e de régression
+- [x] P3 apps/api/src/orders/orders.service.ts:113-120 — prix et storeId lus avant le verrou des exemplaires (`reserveIn`) : prix figé périmé possible — fix: relire priceXaf/storeId après `reserveIn`, sous verrou (ou RETURNING) ; test
+- [x] P3 apps/api/src/orders/orders.service.ts:157 — commandes jamais expirées dans cette story — fix: noter dans `## Result` que l'expiration en PAYMENT_EXPIRED relève de 07-05 (et que les 2 commandes de test de `binah` restent PENDING_PAYMENT jusque-là)
+- [x] P3 apps/web/app/(reader)/orders/[ref]/page.tsx:17 — `decodeURIComponent` sur un paramètre déjà décodé : `%` isolé → 500 — fix: ne pas re-décoder (ou catch → notFound()) ; test
+- [~] P3 apps/web/app/(reader)/orders/[ref]/page.tsx:16 — `requireSession(routes.orders)` : retour après connexion vers /orders au lieu de la commande — écarté : `requireSession(section)` garde déjà la page demandée sous la section (`pagePath`, en-tête `x-binah-path` posé par `proxy.ts` pour `/orders/:path*`) ; une assertion ajoutée à `session.test.ts` le prouve pour `/orders/BNH-1112-0001`
+- [x] P3 apps/web/components/cart/cart-view.tsx:111 — clé d'idempotence créée par montage : un panier modifié sans remontage renverrait l'ancienne commande — fix: nouvelle clé après succès et à chaque changement du contenu du panier ; test
+- [x] P3 référence BNH-DDMM-NNNN issue d'une séquence globale (révèle le volume) — fix: conforme aux maquettes ; consigner en Decision (accepté), pas de code
