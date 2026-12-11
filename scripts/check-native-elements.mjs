@@ -28,8 +28,12 @@
  *
  * Structural and semantic elements (`section`, `nav`, `ul`, `form`, `output`, `a`, `img`…)
  * stay native: shadcn has no component for them. The shadcn primitives of
- * `packages/ui/src/components` (`PRIMITIVES`) wrap the native elements on purpose and are
- * not checked.
+ * `packages/ui/src/components` (`PRIMITIVES`) wrap the native elements on purpose: only the
+ * native scroll rule applies to them (story 01-07: no native scrollbar anywhere, the
+ * dialogs, drawers and selects included), except `scroll-area.tsx`, the one place a scroll
+ * is native (its bar hidden by Radix). A stylesheet (`.css`) fails on an
+ * `overflow(-x|-y|-block|-inline): auto|scroll` declaration (one or two values, any case, over
+ * several lines) or a Tailwind `@apply` of an overflow scroll class.
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -38,6 +42,15 @@ import { parse } from '@babel/parser';
 
 const SCOPES = ['apps/web/', 'packages/ui/src/'];
 const SOURCE = /\.(tsx|jsx|ts|js|mjs|cjs)$/;
+const STYLESHEET = /\.css$/;
+/** The one file where a scroll is native: Radix's viewport, its bar hidden, drawn by ScrollBar. */
+export const SCROLL_AREA = 'packages/ui/src/components/scroll-area.tsx';
+// One or two values (`overflow: hidden auto`), any case, the logical axes too; `\s` spans a declaration split over lines.
+const CSS_SCROLL = /(?:^|[\s{;])overflow(?:-[xy]|-block|-inline)?\s*:\s*(?:[a-z-]+\s+)?(?:auto|scroll)\b/gi;
+/** A Tailwind `@apply` list, read like a class string. */
+const CSS_APPLY = /@apply\s+([^;{}]+)/gi;
+/** An inline overflow value that scrolls: `auto`, `scroll`, or a two-value `hidden auto`. */
+const SCROLL_VALUE = /^\s*(?:[a-z-]+\s+)?(?:auto|scroll)\s*$/i;
 const IGNORED = /(^|\/)(__tests__|node_modules|\.next)\/|\.(test|spec)\.[cm]?[jt]sx?$|\.d\.ts$/;
 
 /** Files `shadcn add` wrote: they are where the native elements live. */
@@ -109,7 +122,7 @@ const GLOBALS = new Set(['window', 'globalThis', 'self']);
 const SCROLL_CLASS = /(?:^|[\s"'`:!])overflow(?:-[xy])?-(?:auto|scroll)(?![\w-])|\[overflow(?:-[xy])?:(?:auto|scroll)\]/;
 /** A piece the check cannot read (`\0`) right where `overflow-` wants its value. */
 const DYNAMIC_SCROLL = /(?:^|[\s"'`:!])overflow-(?:[xy]-)?\0/;
-const STYLE_OVERFLOW = new Set(['overflow', 'overflowX', 'overflowY', 'overflow-x', 'overflow-y']);
+const STYLE_OVERFLOW = new Set(['overflow', 'overflowX', 'overflowY', 'overflowBlock', 'overflowInline', 'overflow-x', 'overflow-y', 'overflow-block', 'overflow-inline']);
 const UNKNOWN = '\0';
 const MAX_VARIANTS = 64;
 const META = new Set(['loc', 'start', 'end', 'extra', 'leadingComments', 'trailingComments', 'innerComments']);
@@ -118,6 +131,26 @@ export function inScope(file) {
   if (!SCOPES.some((scope) => file.startsWith(scope))) return false;
   if (!SOURCE.test(file) || IGNORED.test(file)) return false;
   return !PRIMITIVES.has(file);
+}
+
+/** Files checked for a native scroll only: the shadcn primitives (but ScrollArea) and the stylesheets. */
+export function inScrollScope(file) {
+  if (!SCOPES.some((scope) => file.startsWith(scope)) || IGNORED.test(file)) return false;
+  if (STYLESHEET.test(file)) return true;
+  return PRIMITIVES.has(file) && file !== SCROLL_AREA;
+}
+
+/** `overflow: auto|scroll` declarations in a stylesheet: `{ line, rule, hint }`. */
+export function findScrollInCss(source) {
+  const found = [];
+  // Comments out, lines kept (a comment can say `overflow: auto` without declaring it).
+  const code = source.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ' '));
+  const lineOf = (index) => code.slice(0, index).split('\n').length;
+  const lines = new Set();
+  for (const m of code.matchAll(CSS_SCROLL)) lines.add(lineOf(m.index + m[0].search(/overflow/i)));
+  for (const m of code.matchAll(CSS_APPLY)) if (SCROLL_CLASS.test(` ${m[1]}`)) lines.add(lineOf(m.index));
+  for (const line of [...lines].sort((a, b) => a - b)) found.push({ line, rule: 'overflow scroll', hint: 'a scrolling area is a ScrollArea from @binah/ui' });
+  return found;
 }
 
 function children(node) {
@@ -332,7 +365,7 @@ export function findNativeIn(source, file = 'source.tsx') {
       if (name && DIALOG_BOXES.has(name)) add(node, `${name}()`, 'use AlertOverlay or a toast from @binah/ui');
     }
     // Inline style: { overflow: "auto" }, { overflowY: "scroll" }.
-    if (node.type === 'ObjectProperty' && STYLE_OVERFLOW.has(keyName(node) ?? '') && variants(node.value).some((v) => v === 'auto' || v === 'scroll'))
+    if (node.type === 'ObjectProperty' && STYLE_OVERFLOW.has(keyName(node) ?? '') && variants(node.value).some((v) => typeof v === 'string' && SCROLL_VALUE.test(v)))
       add(node, 'overflow scroll', 'a scrolling area is a ScrollArea from @binah/ui');
     // Class strings: a literal, or the whole of a template / `+` join (not its pieces again).
     const piece = parent && ((parent.type === 'BinaryExpression' && parent.operator === '+') || parent.type === 'TemplateLiteral');
@@ -351,14 +384,17 @@ export function findNativeIn(source, file = 'source.tsx') {
 /** Native elements in the given files: `{ file, line, rule, hint }`. */
 export function findNative(files, read) {
   const found = [];
-  for (const file of files.filter(inScope)) {
+  for (const file of files.filter((f) => inScope(f) || inScrollScope(f))) {
     let source;
     try {
       source = read(file);
     } catch {
       continue; // tracked but deleted in the working tree
     }
-    for (const item of findNativeIn(source, file)) found.push({ file, ...item });
+    const items = STYLESHEET.test(file)
+      ? findScrollInCss(source)
+      : findNativeIn(source, file).filter((item) => inScope(file) || item.rule === 'overflow scroll');
+    for (const item of items) found.push({ file, ...item });
   }
   return found;
 }

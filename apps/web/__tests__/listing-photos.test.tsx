@@ -234,7 +234,8 @@ describe("« Photos de l'exemplaire » (story 04-03)", () => {
     cloudinaryAnswers = false;
     await user.upload(picker(), jpeg("lent.jpg"));
     expect(await screen.findByText(/L'envoi n'a pas abouti\./)).toBeInTheDocument();
-    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ busy: false }));
+    // The failure shows first; the photos report « not busy » on the next render.
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ busy: false })));
     expect(onChange.mock.lastCall![0].ids).toHaveLength(5);
     cloudinaryAnswers = true;
     await user.click(screen.getByRole("button", { name: "Réessayer" }));
