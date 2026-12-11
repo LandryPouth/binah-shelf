@@ -488,4 +488,34 @@ describe('holds for a checkout: inventory/public StockHolds (story 05-02)', () =
     expect((await linesOf(b.id)).filter(([type]) => type === 'RESERVATION_RELEASE')).toEqual([['RESERVATION_RELEASE', 0, -1, 2]]);
     await counterHolds(a.id, b.id);
   });
+  it("reserveIn holds inside the caller's transaction: its commit keeps them, its rollback takes them back (story 07-01)", async () => {
+    const shop = await seller('in-tx');
+    const one = await copy(shop.store.id, 2);
+    const two = await copy(shop.store.id, 1);
+
+    // The caller's transaction fails after the holds: nothing stays, neither the holds, the count nor a movement.
+    const failed = ask([
+      [one.id, 1],
+      [two.id, 1],
+    ]);
+    await expect(
+      prisma.$transaction(async (tx) => {
+        expect(await holds.reserveIn(tx, failed, t0)).toMatchObject({ ok: true });
+        throw new Error('the order could not be written');
+      }),
+    ).rejects.toThrow('the order could not be written');
+    expect(await prisma.stockReservation.count({ where: { holderRef: failed.holderRef } })).toBe(0);
+    expect(await stockOf(one.id)).toEqual({ quantity: 2, reservedQuantity: 0 });
+    expect(await linesOf(two.id)).toEqual([]);
+
+    // Committed: held as `reserve` holds, and a repeat of the key in another transaction answers the same set.
+    const kept = ask([[two.id, 1]]);
+    const first = await prisma.$transaction((tx) => holds.reserveIn(tx, kept, t0));
+    expect(first).toMatchObject({ ok: true, expiresAt: at(holds.minutes) });
+    expect(await prisma.$transaction((tx) => holds.reserveIn(tx, kept, t0))).toEqual(first);
+    expect(await stockOf(two.id)).toEqual({ quantity: 1, reservedQuantity: 1 });
+    // A caller's mistake throws, as for `reserve`.
+    await expect(prisma.$transaction((tx) => holds.reserveIn(tx, ask([]), t0))).rejects.toThrow(RangeError);
+    await counterHolds(one.id, two.id);
+  });
 });

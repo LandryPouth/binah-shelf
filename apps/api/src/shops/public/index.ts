@@ -5,7 +5,8 @@
  * status, for reading its copies (story 04-06); the proposing shops of
  * book references, for `admin` (story 04-05); the delivery settings, for `seller`, and the
  * modes a reader can pick (`deliveryOptions`, `offerHandovers`), for `orders` and the catalogue
- * seam (story 07-03). Everything else is internal.
+ * seam (story 07-03); an order's pickup point, for `orders` (story 07-01). Everything else is
+ * internal.
  */
 export { approvedShop, inApprovedShop } from './approved-shop.js';
 export { ownApprovedShop, type OwnApprovedShop, ownShop, type OwnShop, shopNotApproved } from '../own-shop.js';
@@ -33,3 +34,4 @@ export { DeliverySettingsService } from '../delivery-settings.service.js';
 export { PutDeliveryZonesDto, PutOrdersPauseDto, PutPickupDto, SellerDeliveryDto } from '../delivery-settings.dto.js';
 export { deliveryOptions, type DeliveryOptions, offerHandovers, type OfferHandover, type ZoneOption } from '../delivery-options.js';
 export { type PickupSlot } from '../delivery-rules.js';
+export { shopPickup, type ShopPickup } from '../shop-pickup.js';

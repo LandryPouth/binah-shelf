@@ -1490,6 +1490,609 @@
         ]
       }
     },
+    "/v1/cart": {
+      "get": {
+        "operationId": "CartController_read",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CartDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: an unknown field was sent (the reader comes from the session)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "cart"
+        ]
+      }
+    },
+    "/v1/cart/items/{listingId}": {
+      "put": {
+        "operationId": "CartController_put",
+        "parameters": [
+          {
+            "name": "listingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutCartItemDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The line is set (added if new); the cart as it now is",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CartDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: an unknown field was sent (the reader comes from the session)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "LISTING_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CART_OTHER_SHOP: the cart holds another shop's copies; COPY_UNAVAILABLE: not for sale, or fewer available than asked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "cart"
+        ]
+      }
+    },
+    "/v1/orders": {
+      "post": {
+        "operationId": "OrdersController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "This key already made this order: the same one, nothing new",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDto"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created from the cart, awaiting payment, its copies held 15 minutes; the cart is emptied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: a missing key, or an unknown field (the buyer comes from the session)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CART_EMPTY; COPIES_UNAVAILABLE (`details.listingIds`): nothing written, the cart kept",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/v1/orders/{ref}": {
+      "get": {
+        "operationId": "OrdersController_read",
+        "parameters": [
+          {
+            "name": "ref",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: a missing key, or an unknown field (the buyer comes from the session)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ORDER_NOT_FOUND: unknown, or another reader's",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/v1/seller/listings/{id}/stock-movements": {
+      "post": {
+        "operationId": "StockMovementsController_correct",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateStockMovementDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The stock moved: its new quantity and the movement (author, reason, note, quantity after)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockCorrectionDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED, `details` naming each field: `delta` a whole number, not 0, keeping `expectedQuantity + delta` within 0–999; `reason` one of StockReason fitting the sign of `delta`; `note` 1–200 characters, no hidden character; `expectedQuantity` 0–999; an unknown field. Nothing is written",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "LISTING_NOT_FOUND: unknown, or another shop's copy (its existence is not said)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "STOCK_CHANGED « Le stock de ce livre vient de changer. »: the stock no longer holds `expectedQuantity` (a double tap, a stale screen). STOCK_RESERVED « n exemplaire(s) réservé(s) par un paiement en cours. »: the stock would go below the copies held for a checkout (story 05-02), `details.reservedQuantity` says how many. Nothing is written",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      },
+      "get": {
+        "operationId": "StockHistoryController_listing",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The `next` of the previous page: the lines right after its last one",
+            "schema": {
+              "maxLength": 120,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One copy's movements, newest first, 20 a page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockHistoryPageDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_CURSOR: `cursor` is not a `next` of this history; VALIDATION_FAILED: an unknown field",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or one never approved (not approved and no copy listed)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "LISTING_NOT_FOUND: unknown, or another shop's copy (its existence is not said)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/v1/seller/stock-movements": {
+      "get": {
+        "operationId": "StockHistoryController_shop",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The `next` of the previous page: the lines right after its last one",
+            "schema": {
+              "maxLength": 120,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The shop's movements, newest first, 20 a page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockHistoryPageDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_CURSOR: `cursor` is not a `next` of this history; VALIDATION_FAILED: an unknown field",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or one never approved (not approved and no copy listed)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/v1/seller/stock/summary": {
+      "get": {
+        "operationId": "StockAlertsController_summary",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The caller's shop: how many copies are low, sold out, held",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockSummaryDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/v1/seller/listings/{id}/stock-threshold": {
+      "put": {
+        "operationId": "StockAlertsController_setThreshold",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StockThresholdDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved: the copy's threshold and where its stock now stands. No stock movement is written",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockThresholdResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: `threshold` not a whole number within 0–99, or an unknown field. Nothing is written",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "LISTING_NOT_FOUND: unknown, or another shop's copy (its existence is not said)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
     "/v1/phone-verifications": {
       "get": {
         "operationId": "PhoneVerificationController_mine",
@@ -3514,357 +4117,6 @@
           },
           "503": {
             "description": "IMAGES_NOT_CONFIGURED: photos are not configured on this API",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "seller"
-        ]
-      }
-    },
-    "/v1/seller/listings/{id}/stock-movements": {
-      "post": {
-        "operationId": "StockMovementsController_correct",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateStockMovementDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "The stock moved: its new quantity and the movement (author, reason, note, quantity after)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StockCorrectionDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "VALIDATION_FAILED, `details` naming each field: `delta` a whole number, not 0, keeping `expectedQuantity + delta` within 0–999; `reason` one of StockReason fitting the sign of `delta`; `note` 1–200 characters, no hidden character; `expectedQuantity` 0–999; an unknown field. Nothing is written",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "UNAUTHENTICATED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "LISTING_NOT_FOUND: unknown, or another shop's copy (its existence is not said)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "STOCK_CHANGED « Le stock de ce livre vient de changer. »: the stock no longer holds `expectedQuantity` (a double tap, a stale screen). STOCK_RESERVED « n exemplaire(s) réservé(s) par un paiement en cours. »: the stock would go below the copies held for a checkout (story 05-02), `details.reservedQuantity` says how many. Nothing is written",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "seller"
-        ]
-      },
-      "get": {
-        "operationId": "StockHistoryController_listing",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "cursor",
-            "required": false,
-            "in": "query",
-            "description": "The `next` of the previous page: the lines right after its last one",
-            "schema": {
-              "maxLength": 120,
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "One copy's movements, newest first, 20 a page",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StockHistoryPageDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "INVALID_CURSOR: `cursor` is not a `next` of this history; VALIDATION_FAILED: an unknown field",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "UNAUTHENTICATED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or one never approved (not approved and no copy listed)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "LISTING_NOT_FOUND: unknown, or another shop's copy (its existence is not said)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "seller"
-        ]
-      }
-    },
-    "/v1/seller/stock-movements": {
-      "get": {
-        "operationId": "StockHistoryController_shop",
-        "parameters": [
-          {
-            "name": "cursor",
-            "required": false,
-            "in": "query",
-            "description": "The `next` of the previous page: the lines right after its last one",
-            "schema": {
-              "maxLength": 120,
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The shop's movements, newest first, 20 a page",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StockHistoryPageDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "INVALID_CURSOR: `cursor` is not a `next` of this history; VALIDATION_FAILED: an unknown field",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "UNAUTHENTICATED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or one never approved (not approved and no copy listed)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "seller"
-        ]
-      }
-    },
-    "/v1/seller/stock/summary": {
-      "get": {
-        "operationId": "StockAlertsController_summary",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "The caller's shop: how many copies are low, sold out, held",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StockSummaryDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "UNAUTHENTICATED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "seller"
-        ]
-      }
-    },
-    "/v1/seller/listings/{id}/stock-threshold": {
-      "put": {
-        "operationId": "StockAlertsController_setThreshold",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/StockThresholdDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Saved: the copy's threshold and where its stock now stands. No stock movement is written",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StockThresholdResultDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "VALIDATION_FAILED: `threshold` not a whole number within 0–99, or an unknown field. Nothing is written",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "UNAUTHENTICATED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "LISTING_NOT_FOUND: unknown, or another shop's copy (its existence is not said)",
             "content": {
               "application/json": {
                 "schema": {
@@ -5921,6 +6173,616 @@
         "type": "object",
         "properties": {}
       },
+      "CartLineDto": {
+        "type": "object",
+        "properties": {
+          "copy": {
+            "$ref": "#/components/schemas/ListingCopyDto"
+          },
+          "quantity": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 99
+          },
+          "available": {
+            "type": "number",
+            "minimum": 0,
+            "description": "On hand − held now (story 05-02): the order holds them only when it is created"
+          }
+        },
+        "required": [
+          "copy",
+          "quantity",
+          "available"
+        ]
+      },
+      "CartDto": {
+        "type": "object",
+        "properties": {
+          "store": {
+            "nullable": true,
+            "description": "The shop of every line; null: the cart is empty, or its shop is no longer approved",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StoreSummaryDto"
+              }
+            ]
+          },
+          "items": {
+            "description": "Oldest line first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CartLineDto"
+            }
+          },
+          "booksXaf": {
+            "type": "number",
+            "description": "Σ current price × quantity, whole CFA francs (XAF), computed by the API",
+            "example": 13000
+          }
+        },
+        "required": [
+          "store",
+          "items",
+          "booksXaf"
+        ]
+      },
+      "PutCartItemDto": {
+        "type": "object",
+        "properties": {
+          "quantity": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 99,
+            "example": 1
+          }
+        },
+        "required": [
+          "quantity"
+        ]
+      },
+      "CreateOrderDto": {
+        "type": "object",
+        "properties": {
+          "idempotencyKey": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The same key again answers the same order, never a second one"
+          }
+        },
+        "required": [
+          "idempotencyKey"
+        ]
+      },
+      "OrderStatus": {
+        "type": "string",
+        "enum": [
+          "PENDING_PAYMENT",
+          "PAYMENT_EXPIRED",
+          "CANCELLED",
+          "PAID",
+          "ACCEPTED",
+          "READY_FOR_HANDOVER"
+        ]
+      },
+      "HandoverMode": {
+        "type": "string",
+        "enum": [
+          "CUSTOMER_PICKUP",
+          "SELLER_DELIVERY",
+          "SELLER_PARTNER_DELIVERY"
+        ]
+      },
+      "OrderShopDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "example": "page-237"
+          },
+          "name": {
+            "type": "string",
+            "example": "Page 237"
+          },
+          "district": {
+            "type": "string",
+            "example": "Bastos"
+          },
+          "address": {
+            "type": "string",
+            "nullable": true,
+            "description": "Its address and landmark as its seller writes them today (« Retrait à la boutique »)"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "district",
+          "address"
+        ]
+      },
+      "OrderItemDto": {
+        "type": "object",
+        "properties": {
+          "listingId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The copy; null once its shop deleted it"
+          },
+          "quantity": {
+            "type": "number",
+            "minimum": 1
+          },
+          "unitPriceXaf": {
+            "type": "number",
+            "description": "The price paid per copy, whole CFA francs (XAF)",
+            "example": 6500
+          },
+          "title": {
+            "type": "string",
+            "example": "Les Impatientes"
+          },
+          "author": {
+            "type": "string",
+            "example": "Djaïli Amadou Amal"
+          },
+          "editionLabel": {
+            "type": "string",
+            "nullable": true,
+            "example": "Emmanuelle Collas · broché · 2020"
+          },
+          "isbn": {
+            "type": "string",
+            "nullable": true
+          },
+          "condition": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookCondition"
+              }
+            ]
+          },
+          "photoUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Under the rules of `SearchItemDto.photoUrl`; null: the web draws a cover"
+          }
+        },
+        "required": [
+          "listingId",
+          "quantity",
+          "unitPriceXaf",
+          "title",
+          "author",
+          "editionLabel",
+          "isbn",
+          "condition",
+          "photoUrl"
+        ]
+      },
+      "OrderDto": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "example": "BNH-0712-0001",
+            "pattern": "^BNH-\\d{4}-\\d{4}$"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderStatus"
+              }
+            ]
+          },
+          "mode": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HandoverMode"
+              }
+            ]
+          },
+          "store": {
+            "$ref": "#/components/schemas/OrderShopDto"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderItemDto"
+            }
+          },
+          "booksXaf": {
+            "type": "number",
+            "example": 13000
+          },
+          "deliveryFeeXaf": {
+            "type": "number",
+            "example": 0
+          },
+          "totalXaf": {
+            "type": "number",
+            "example": 13000
+          },
+          "holdExpiresAt": {
+            "format": "date-time",
+            "type": "string",
+            "description": "The copies are held until then, unless paid (15 minutes after the order)"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "status",
+          "mode",
+          "store",
+          "items",
+          "booksXaf",
+          "deliveryFeeXaf",
+          "totalXaf",
+          "holdExpiresAt",
+          "createdAt"
+        ]
+      },
+      "StockReason": {
+        "type": "string",
+        "enum": [
+          "RESTOCK_RECEIVED",
+          "COUNT_ERROR",
+          "SOLD_IN_SHOP",
+          "DAMAGED",
+          "LOST"
+        ],
+        "description": "Why. « + »: RESTOCK_RECEIVED « Réassort reçu », COUNT_ERROR « Erreur de comptage ». « − »: SOLD_IN_SHOP « Vendu en boutique », DAMAGED « Abîmé, retiré de la vente », LOST « Perdu », COUNT_ERROR. A reason of the other sign is refused"
+      },
+      "CreateStockMovementDto": {
+        "type": "object",
+        "properties": {
+          "delta": {
+            "type": "number",
+            "example": -1,
+            "minimum": -999,
+            "maximum": 999,
+            "description": "The change of the on-hand quantity: a whole number, not 0; the result stays within 0–999"
+          },
+          "reason": {
+            "description": "Why. « + »: RESTOCK_RECEIVED « Réassort reçu », COUNT_ERROR « Erreur de comptage ». « − »: SOLD_IN_SHOP « Vendu en boutique », DAMAGED « Abîmé, retiré de la vente », LOST « Perdu », COUNT_ERROR. A reason of the other sign is refused",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StockReason"
+              }
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 200,
+            "example": "Vendu au comptoir",
+            "description": "« Note », trimmed, 1–200 characters; empty is none; null is refused"
+          },
+          "expectedQuantity": {
+            "type": "number",
+            "example": 1,
+            "minimum": 0,
+            "maximum": 999,
+            "description": "The quantity the seller saw: the change lands only if the stock still holds it (409 STOCK_CHANGED otherwise), so a double tap or a stale screen never moves it twice"
+          }
+        },
+        "required": [
+          "delta",
+          "reason",
+          "expectedQuantity"
+        ]
+      },
+      "StockMovementType": {
+        "type": "string",
+        "enum": [
+          "OPENING_BALANCE",
+          "RESTOCK",
+          "MANUAL_ADJUSTMENT",
+          "DAMAGE",
+          "LOSS",
+          "RESERVATION",
+          "RESERVATION_RELEASE",
+          "SALE",
+          "RETURN",
+          "CANCELLATION",
+          "ADMIN_CORRECTION"
+        ]
+      },
+      "StockMovementDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StockMovementType"
+              }
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "RESTOCK_RECEIVED",
+              "COUNT_ERROR",
+              "SOLD_IN_SHOP",
+              "DAMAGED",
+              "LOST"
+            ],
+            "nullable": true
+          },
+          "delta": {
+            "type": "number",
+            "example": -1
+          },
+          "quantityAfter": {
+            "type": "number",
+            "example": 0
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "example": "Vendu au comptoir"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "reason",
+          "delta",
+          "quantityAfter",
+          "note",
+          "createdAt"
+        ]
+      },
+      "StockCorrectionDto": {
+        "type": "object",
+        "properties": {
+          "listingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "number",
+            "example": 0
+          },
+          "movement": {
+            "$ref": "#/components/schemas/StockMovementDto"
+          }
+        },
+        "required": [
+          "listingId",
+          "quantity",
+          "movement"
+        ]
+      },
+      "StockAuthorDto": {
+        "type": "object",
+        "properties": {
+          "deleted": {
+            "type": "boolean",
+            "description": "The account was deleted: no name is given"
+          },
+          "name": {
+            "type": "string",
+            "example": "Awa Ndzié",
+            "description": "The account's name; absent for a deleted account"
+          }
+        },
+        "required": [
+          "deleted"
+        ]
+      },
+      "StockHistoryLineDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "listingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StockMovementType"
+              }
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "RESTOCK_RECEIVED",
+              "COUNT_ERROR",
+              "SOLD_IN_SHOP",
+              "DAMAGED",
+              "LOST"
+            ],
+            "nullable": true
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "example": "couverture déchirée"
+          },
+          "delta": {
+            "type": "number",
+            "example": -1,
+            "description": "The change of the on-hand quantity; 0 for a line that moves only what is held"
+          },
+          "heldDelta": {
+            "type": "number",
+            "example": 0,
+            "description": "The change of the held quantity (story 05-02): +n a hold (RESERVATION), −n its release or expiry (RESERVATION_RELEASE) and a sale (SALE); 0 for every other line"
+          },
+          "quantityAfter": {
+            "type": "number",
+            "example": 0,
+            "description": "The on-hand quantity after it"
+          },
+          "author": {
+            "nullable": true,
+            "description": "Set only on a seller's correction or an opening balance; null otherwise (the backfilled opening balances, a hold, a sale: never a buyer's name)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StockAuthorDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "createdAt",
+          "listingId",
+          "type",
+          "reason",
+          "note",
+          "delta",
+          "heldDelta",
+          "quantityAfter",
+          "author"
+        ]
+      },
+      "StockHistoryPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StockHistoryLineDto"
+            }
+          },
+          "next": {
+            "type": "string",
+            "nullable": true,
+            "description": "Pass it as `cursor` for the older lines; null when there are none"
+          }
+        },
+        "required": [
+          "items",
+          "next"
+        ]
+      },
+      "StockSummaryDto": {
+        "type": "object",
+        "properties": {
+          "low": {
+            "type": "number",
+            "example": 2,
+            "minimum": 0,
+            "description": "« Stock bas »: published copies with a threshold above 0, some on hand, and available stock (on hand − held) at or below the threshold"
+          },
+          "soldOut": {
+            "type": "number",
+            "example": 1,
+            "minimum": 0,
+            "description": "« Épuisés »: published copies with nothing on hand"
+          },
+          "reserved": {
+            "type": "number",
+            "example": 3,
+            "minimum": 0,
+            "description": "« Réservés »: copies with some held for a checkout, whatever their status"
+          },
+          "copies": {
+            "type": "integer",
+            "example": 412,
+            "minimum": 0,
+            "description": "« exemplaires »: copies on hand over the published listings (sum of `quantity`), copies held for a checkout included"
+          },
+          "titles": {
+            "type": "integer",
+            "example": 186,
+            "minimum": 0,
+            "description": "« titres »: published listings"
+          },
+          "valueXaf": {
+            "type": "integer",
+            "example": 1984000,
+            "minimum": 0,
+            "description": "« valeur »: sum of `priceXaf × quantity` over the published listings, copies held for a checkout included, whole XAF"
+          }
+        },
+        "required": [
+          "low",
+          "soldOut",
+          "reserved",
+          "copies",
+          "titles",
+          "valueXaf"
+        ]
+      },
+      "StockThresholdDto": {
+        "type": "object",
+        "properties": {
+          "threshold": {
+            "type": "number",
+            "example": 3,
+            "minimum": 0,
+            "maximum": 99,
+            "description": "« Stock bas » once available stock is at or below it; 0 = never an alert. A whole number, 0–99"
+          }
+        },
+        "required": [
+          "threshold"
+        ]
+      },
+      "StockState": {
+        "type": "string",
+        "enum": [
+          "LOW",
+          "SOLD_OUT",
+          "IN_STOCK",
+          "OFF_SALE"
+        ],
+        "description": "LOW « Stock bas »; SOLD_OUT « Épuisé »; IN_STOCK; OFF_SALE (a draft or a withdrawn copy)"
+      },
+      "StockThresholdResultDto": {
+        "type": "object",
+        "properties": {
+          "listingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lowStockThreshold": {
+            "type": "number",
+            "example": 3,
+            "minimum": 0,
+            "maximum": 99
+          },
+          "stockState": {
+            "description": "LOW « Stock bas »; SOLD_OUT « Épuisé »; IN_STOCK; OFF_SALE (a draft or a withdrawn copy)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StockState"
+              }
+            ]
+          }
+        },
+        "required": [
+          "listingId",
+          "lowStockThreshold",
+          "stockState"
+        ]
+      },
       "VerifiedPhoneDto": {
         "type": "object",
         "properties": {
@@ -7236,16 +8098,6 @@
         ],
         "description": "DRAFT « Brouillon »; ONLINE « En ligne »; SOLD_OUT « Épuisé » (published, nothing available: on hand 0, or every copy held for a checkout, story 05-02); WITHDRAWN « Retiré »"
       },
-      "StockState": {
-        "type": "string",
-        "enum": [
-          "LOW",
-          "SOLD_OUT",
-          "IN_STOCK",
-          "OFF_SALE"
-        ],
-        "description": "Where its stock stands (story 05-04), the definition the summary counts: LOW « Stock bas » (published, threshold above 0, some on hand, available at or below the threshold); SOLD_OUT « Épuisé » (published, none on hand); IN_STOCK; OFF_SALE (a draft or a withdrawn copy)"
-      },
       "MyListingBookDto": {
         "type": "object",
         "properties": {
@@ -7788,351 +8640,6 @@
           "url",
           "width",
           "height"
-        ]
-      },
-      "StockReason": {
-        "type": "string",
-        "enum": [
-          "RESTOCK_RECEIVED",
-          "COUNT_ERROR",
-          "SOLD_IN_SHOP",
-          "DAMAGED",
-          "LOST"
-        ],
-        "description": "Why. « + »: RESTOCK_RECEIVED « Réassort reçu », COUNT_ERROR « Erreur de comptage ». « − »: SOLD_IN_SHOP « Vendu en boutique », DAMAGED « Abîmé, retiré de la vente », LOST « Perdu », COUNT_ERROR. A reason of the other sign is refused"
-      },
-      "CreateStockMovementDto": {
-        "type": "object",
-        "properties": {
-          "delta": {
-            "type": "number",
-            "example": -1,
-            "minimum": -999,
-            "maximum": 999,
-            "description": "The change of the on-hand quantity: a whole number, not 0; the result stays within 0–999"
-          },
-          "reason": {
-            "description": "Why. « + »: RESTOCK_RECEIVED « Réassort reçu », COUNT_ERROR « Erreur de comptage ». « − »: SOLD_IN_SHOP « Vendu en boutique », DAMAGED « Abîmé, retiré de la vente », LOST « Perdu », COUNT_ERROR. A reason of the other sign is refused",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/StockReason"
-              }
-            ]
-          },
-          "note": {
-            "type": "string",
-            "maxLength": 200,
-            "example": "Vendu au comptoir",
-            "description": "« Note », trimmed, 1–200 characters; empty is none; null is refused"
-          },
-          "expectedQuantity": {
-            "type": "number",
-            "example": 1,
-            "minimum": 0,
-            "maximum": 999,
-            "description": "The quantity the seller saw: the change lands only if the stock still holds it (409 STOCK_CHANGED otherwise), so a double tap or a stale screen never moves it twice"
-          }
-        },
-        "required": [
-          "delta",
-          "reason",
-          "expectedQuantity"
-        ]
-      },
-      "StockMovementType": {
-        "type": "string",
-        "enum": [
-          "OPENING_BALANCE",
-          "RESTOCK",
-          "MANUAL_ADJUSTMENT",
-          "DAMAGE",
-          "LOSS",
-          "RESERVATION",
-          "RESERVATION_RELEASE",
-          "SALE",
-          "RETURN",
-          "CANCELLATION",
-          "ADMIN_CORRECTION"
-        ]
-      },
-      "StockMovementDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "type": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/StockMovementType"
-              }
-            ]
-          },
-          "reason": {
-            "type": "string",
-            "enum": [
-              "RESTOCK_RECEIVED",
-              "COUNT_ERROR",
-              "SOLD_IN_SHOP",
-              "DAMAGED",
-              "LOST"
-            ],
-            "nullable": true
-          },
-          "delta": {
-            "type": "number",
-            "example": -1
-          },
-          "quantityAfter": {
-            "type": "number",
-            "example": 0
-          },
-          "note": {
-            "type": "string",
-            "nullable": true,
-            "example": "Vendu au comptoir"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "required": [
-          "id",
-          "type",
-          "reason",
-          "delta",
-          "quantityAfter",
-          "note",
-          "createdAt"
-        ]
-      },
-      "StockCorrectionDto": {
-        "type": "object",
-        "properties": {
-          "listingId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "quantity": {
-            "type": "number",
-            "example": 0
-          },
-          "movement": {
-            "$ref": "#/components/schemas/StockMovementDto"
-          }
-        },
-        "required": [
-          "listingId",
-          "quantity",
-          "movement"
-        ]
-      },
-      "StockAuthorDto": {
-        "type": "object",
-        "properties": {
-          "deleted": {
-            "type": "boolean",
-            "description": "The account was deleted: no name is given"
-          },
-          "name": {
-            "type": "string",
-            "example": "Awa Ndzié",
-            "description": "The account's name; absent for a deleted account"
-          }
-        },
-        "required": [
-          "deleted"
-        ]
-      },
-      "StockHistoryLineDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "listingId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "type": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/StockMovementType"
-              }
-            ]
-          },
-          "reason": {
-            "type": "string",
-            "enum": [
-              "RESTOCK_RECEIVED",
-              "COUNT_ERROR",
-              "SOLD_IN_SHOP",
-              "DAMAGED",
-              "LOST"
-            ],
-            "nullable": true
-          },
-          "note": {
-            "type": "string",
-            "nullable": true,
-            "example": "couverture déchirée"
-          },
-          "delta": {
-            "type": "number",
-            "example": -1,
-            "description": "The change of the on-hand quantity; 0 for a line that moves only what is held"
-          },
-          "heldDelta": {
-            "type": "number",
-            "example": 0,
-            "description": "The change of the held quantity (story 05-02): +n a hold (RESERVATION), −n its release or expiry (RESERVATION_RELEASE) and a sale (SALE); 0 for every other line"
-          },
-          "quantityAfter": {
-            "type": "number",
-            "example": 0,
-            "description": "The on-hand quantity after it"
-          },
-          "author": {
-            "nullable": true,
-            "description": "Set only on a seller's correction or an opening balance; null otherwise (the backfilled opening balances, a hold, a sale: never a buyer's name)",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/StockAuthorDto"
-              }
-            ]
-          }
-        },
-        "required": [
-          "id",
-          "createdAt",
-          "listingId",
-          "type",
-          "reason",
-          "note",
-          "delta",
-          "heldDelta",
-          "quantityAfter",
-          "author"
-        ]
-      },
-      "StockHistoryPageDto": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/StockHistoryLineDto"
-            }
-          },
-          "next": {
-            "type": "string",
-            "nullable": true,
-            "description": "Pass it as `cursor` for the older lines; null when there are none"
-          }
-        },
-        "required": [
-          "items",
-          "next"
-        ]
-      },
-      "StockSummaryDto": {
-        "type": "object",
-        "properties": {
-          "low": {
-            "type": "number",
-            "example": 2,
-            "minimum": 0,
-            "description": "« Stock bas »: published copies with a threshold above 0, some on hand, and available stock (on hand − held) at or below the threshold"
-          },
-          "soldOut": {
-            "type": "number",
-            "example": 1,
-            "minimum": 0,
-            "description": "« Épuisés »: published copies with nothing on hand"
-          },
-          "reserved": {
-            "type": "number",
-            "example": 3,
-            "minimum": 0,
-            "description": "« Réservés »: copies with some held for a checkout, whatever their status"
-          },
-          "copies": {
-            "type": "integer",
-            "example": 412,
-            "minimum": 0,
-            "description": "« exemplaires »: copies on hand over the published listings (sum of `quantity`), copies held for a checkout included"
-          },
-          "titles": {
-            "type": "integer",
-            "example": 186,
-            "minimum": 0,
-            "description": "« titres »: published listings"
-          },
-          "valueXaf": {
-            "type": "integer",
-            "example": 1984000,
-            "minimum": 0,
-            "description": "« valeur »: sum of `priceXaf × quantity` over the published listings, copies held for a checkout included, whole XAF"
-          }
-        },
-        "required": [
-          "low",
-          "soldOut",
-          "reserved",
-          "copies",
-          "titles",
-          "valueXaf"
-        ]
-      },
-      "StockThresholdDto": {
-        "type": "object",
-        "properties": {
-          "threshold": {
-            "type": "number",
-            "example": 3,
-            "minimum": 0,
-            "maximum": 99,
-            "description": "« Stock bas » once available stock is at or below it; 0 = never an alert. A whole number, 0–99"
-          }
-        },
-        "required": [
-          "threshold"
-        ]
-      },
-      "StockThresholdResultDto": {
-        "type": "object",
-        "properties": {
-          "listingId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "lowStockThreshold": {
-            "type": "number",
-            "example": 3,
-            "minimum": 0,
-            "maximum": 99
-          },
-          "stockState": {
-            "description": "LOW « Stock bas »; SOLD_OUT « Épuisé »; IN_STOCK; OFF_SALE (a draft or a withdrawn copy)",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/StockState"
-              }
-            ]
-          }
-        },
-        "required": [
-          "listingId",
-          "lowStockThreshold",
-          "stockState"
         ]
       },
       "ApplicantDto": {

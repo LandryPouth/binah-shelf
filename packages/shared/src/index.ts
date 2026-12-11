@@ -50,3 +50,4 @@ export {
   type DeliveryDelay,
   type PickupSlot,
 } from './delivery.ts';
+export { ORDER_REF_PATTERN, ORDER_STATUS_LABELS, ORDER_STATUSES, type OrderStatusName } from './orders.ts';

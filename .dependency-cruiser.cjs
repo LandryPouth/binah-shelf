@@ -240,6 +240,47 @@ module.exports = {
       from: { path: '^apps/api/src/common/images/' },
       to: { path: '^apps/api/src/', pathNot: '^apps/api/src/(common|generated)/' },
     },
+    {
+      name: 'cart-boundaries',
+      comment: 'Epic 07 (approuvé le 07/12) : cart n\'utilise que identity/public, catalog/public (les exemplaires et leurs faits), prisma, common et, du client Prisma généré, client et enums ; jamais orders ni les internes des autres modules.',
+      severity: 'error',
+      from: { path: '^apps/api/src/cart/' },
+      to: {
+        path: '^apps/api/src/',
+        pathNot: '^apps/api/src/(cart/|identity/public/|catalog/public/|prisma/|common/|generated/prisma/(client|enums)\\.ts$)',
+      },
+    },
+    {
+      name: 'cart-public-only',
+      comment: 'Epic 07 : les autres modules (orders) n\'utilisent que cart/public.',
+      severity: 'error',
+      from: { path: '^apps/api/(src|test)/', pathNot: '^apps/api/src/(cart/|app\\.module)' },
+      to: { path: '^apps/api/src/cart/', pathNot: '^apps/api/src/cart/public/' },
+    },
+    {
+      name: 'orders-boundaries',
+      comment: 'Epic 07 (approuvé le 07/12) : orders n\'utilise que identity/public, cart/public, inventory/public (StockHolds), catalog/public (le snapshot), listings/public, shops/public, prisma, common et, du client Prisma généré, client et enums.',
+      severity: 'error',
+      from: { path: '^apps/api/src/orders/' },
+      to: {
+        path: '^apps/api/src/',
+        pathNot: '^apps/api/src/(orders/|identity/public/|cart/public/|inventory/public/|catalog/public/|listings/public/|shops/public/|prisma/|common/|generated/prisma/(client|enums)\\.ts$)',
+      },
+    },
+    {
+      name: 'orders-public-only',
+      comment: 'Epic 07 : les autres modules (plus tard le paiement, epic 08) n\'utilisent que orders/public.',
+      severity: 'error',
+      from: { path: '^apps/api/(src|test)/', pathNot: '^apps/api/src/(orders/|app\\.module)' },
+      to: { path: '^apps/api/src/orders/', pathNot: '^apps/api/src/orders/public/' },
+    },
+    {
+      name: 'domain-no-cart-orders',
+      comment: 'Epic 07 : catalog, listings, inventory, shops et identity ne dépendent ni de cart ni de orders.',
+      severity: 'error',
+      from: { path: '^apps/api/src/(catalog|listings|inventory|shops|identity)/' },
+      to: { path: '^apps/api/src/(cart|orders)/' },
+    },
     { name: 'no-circular', severity: 'error', from: {}, to: { circular: true } },
   ],
   options: {

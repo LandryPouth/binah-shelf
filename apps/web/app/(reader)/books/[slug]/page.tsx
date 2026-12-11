@@ -11,6 +11,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { EditionLabel } from "@/components/catalog/edition-label";
+import { AddToCart } from "@/components/cart/add-to-cart";
 import { KeepHeart } from "@/components/catalog/keep-heart";
 import { BookCard } from "@/components/catalog/book-card";
 import { SectionHead } from "@/components/home/section-head";
@@ -201,6 +202,15 @@ function Offers({ book, marked, hearts }: { book: BookPageData; marked: string |
                     />
                   </ClientMessages>
                 }
+                addToCart={
+                  <ClientMessages segment="addToCart">
+                    <AddToCart
+                      listingId={offer.listingId}
+                      userId={hearts.userId}
+                      label={t("offers.addToCart", { shop: offer.store.name, condition: t(`conditions.${offer.condition}`), price: formatXaf(offer.priceXaf) })}
+                    />
+                  </ClientMessages>
+                }
                 marked={offer.listingId === marked}
                 lastCopy={offer.quantity === 1 && perShop.get(offer.store.slug) === 1}
               />
@@ -223,7 +233,7 @@ function Offers({ book, marked, hearts }: { book: BookPageData; marked: string |
 
 /**
  * The phone's bar (`GlassBar`, board Livre-mobile): « 4 boutiques · dès 3 800 F » and a link down
- * to « Où l'acheter ». No « Ajouter au panier » before the cart exists (epic 07). Floating above
+ * to « Où l'acheter », where each offer has its « Ajouter au panier » (story 07-01; the bar's own is story 07-02). Floating above
  * the tab bar, leaving with it when the footer comes; the computer has none, its offers in view.
  */
 function OffersBar({ book }: { book: BookPageData }) {

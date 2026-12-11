@@ -42,7 +42,8 @@
       "photosNote": "Chaque boutique publie ses propres photos : pour un livre d'occasion, elles montrent l'exemplaire que vous recevrez.",
       "seeOffers": "Voir les offres",
       "seeOffer": "Voir l’offre",
-      "keep": "Garder l’exemplaire de {shop}, {condition}, {price}"
+      "keep": "Garder l’exemplaire de {shop}, {condition}, {price}",
+      "addToCart": "Ajouter au panier l’exemplaire de {shop}, {condition}, {price}"
     },
     "noneLeft": {
       "title": "Plus aucune boutique ne l'a pour l'instant.",
@@ -229,11 +230,6 @@
       "label": "À venir",
       "title": "Les libraires",
       "description": "Ici : les librairies partenaires, leur quartier et leurs livres."
-    },
-    "cart": {
-      "label": "À venir",
-      "title": "Votre panier attend son premier livre.",
-      "description": "Ici : les livres d’une même boutique, prêts à commander."
     },
     "help": {
       "label": "À venir",
@@ -1938,5 +1934,47 @@
         "failed": "L’enregistrement n’a pas abouti. Réessayez."
       }
     }
+  },
+  "cart": {
+    "add": "Ajouter au panier",
+    "added": "Livre ajouté à votre panier.",
+    "see": "Voir",
+    "eyebrow": "Panier",
+    "title": "Votre panier",
+    "lines": "Les livres de votre panier",
+    "quantity": "{count, plural, one {# exemplaire} other {# exemplaires}}",
+    "short": "{count, plural, =0 {Plus disponible} one {Plus que # disponible} other {Plus que # disponibles}}",
+    "oneShop": "Un panier = une boutique.",
+    "oneShopText": "Pour un livre d’une autre boutique, terminez d’abord cette commande ou videz le panier. Chaque libraire prépare et remet son propre colis.",
+    "summary": "Récapitulatif",
+    "books": "{count, plural, one {# livre} other {# livres}}",
+    "handover": "Livraison ou retrait",
+    "pickup": "Retrait à la boutique",
+    "total": "Total",
+    "order": "Passer la commande",
+    "holdNote": "Le stock n’est pas réservé tant que le panier reste ouvert. Il l’est 15 minutes dès que vous passez la commande.",
+    "errors": {
+      "failed": "Le panier n’a pas pu être mis à jour. Vérifiez votre connexion, puis réessayez."
+    },
+    "empty": {
+      "label": "Panier",
+      "title": "Votre panier attend son premier livre.",
+      "description": "Ajoutez un livre depuis sa page : les livres d’une même boutique, prêts à commander.",
+      "action": "Chercher un livre"
+    }
+  },
+  "orders": {
+    "eyebrow": "Commande",
+    "title": "Commande {ref}",
+    "held": "Vos livres sont réservés jusqu’à {time}.",
+    "books": "Les livres de la commande",
+    "quantity": "{count, plural, one {# exemplaire} other {# exemplaires}}",
+    "summary": "Récapitulatif",
+    "booksTotal": "Livres",
+    "pickup": "Retrait à la boutique",
+    "free": "Gratuit",
+    "total": "Total",
+    "pickupAt": "Retrait à la boutique · {address}",
+    "pickupAtShop": "Retrait à la boutique · {shop}"
   }
 }

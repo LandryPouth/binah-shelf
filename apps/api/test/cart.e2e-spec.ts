@@ -1,0 +1,149 @@
+import { randomUUID } from 'node:crypto';
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { AppModule } from '../src/app.module.js';
+import { configureApp } from '../src/app.setup.js';
+import { type MailMessage, MailSender } from '../src/common/mail/mail-sender.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+import { cartWorld, READER_PASS } from './fixtures/cart-world.js';
+
+/** This file's own prefix: test files sharing the database clean up only their own rows. */
+const PREFIX = 'cart-e2e-';
+
+/** No account email leaves the test (deleting an account tells the old address). */
+class SilentMail extends MailSender {
+  send(_message: MailMessage): Promise<void> {
+    return Promise.resolve();
+  }
+}
+
+describe('/v1/cart (story 07-01): a reader\'s one-shop cart, their own only', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  const world = cartWorld(PREFIX, () => app, () => prisma);
+  const { http } = world;
+  const deletedIds: string[] = [];
+  let page237: { id: string; slug: string };
+  let feuillets: { id: string };
+  let twoLeft: string;
+  let other: string;
+  let none: string;
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(MailSender).useValue(new SilentMail()).compile();
+    app = configureApp(moduleRef.createNestApplication());
+    await app.init();
+    prisma = app.get(PrismaService);
+    page237 = await world.shop('Page 237');
+    feuillets = await world.shop('Feuillets', 'Akwa');
+    twoLeft = (await world.copy(page237.id, 2, 6500)).id;
+    other = (await world.copy(feuillets.id, 3, 4000, 'Munyal')).id;
+    none = (await world.copy(page237.id, 0, 3000, 'Walaande')).id;
+  });
+
+  afterAll(async () => {
+    await world.cleanUp(deletedIds);
+    await app.close();
+  });
+
+  it('put is idempotent and listed once: the copy, quantity 1, its shop and booksXaf', async () => {
+    const reader = await world.reader('idem');
+    await http().put(`/v1/cart/items/${twoLeft}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(200);
+    await http().put(`/v1/cart/items/${twoLeft}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(200);
+
+    const res = await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200);
+    expect(res.body).toEqual({
+      store: { slug: page237.slug, name: 'Page 237', district: 'Bastos' },
+      items: [
+        {
+          copy: expect.objectContaining({ listingId: twoLeft, priceXaf: 6500, condition: 'VERY_GOOD', inStock: true, book: expect.objectContaining({ title: 'Les Impatientes' }) }),
+          quantity: 1,
+          available: 2,
+        },
+      ],
+      booksXaf: 6500,
+    });
+    expect(await prisma.cartItem.count({ where: { cart: { userId: reader.id } } })).toBe(1);
+
+    // A put sets the line, it never adds: 2 then 1 is 1.
+    await http().put(`/v1/cart/items/${twoLeft}`).set('Cookie', reader.cookie).send({ quantity: 2 }).expect(200);
+    const set = await http().put(`/v1/cart/items/${twoLeft.toUpperCase()}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(200);
+    expect(set.body.items.map((i: { quantity: number }) => i.quantity)).toEqual([1]);
+  });
+
+  it('an empty cart reads as empty, no shop', async () => {
+    const reader = await world.reader('empty');
+    expect((await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200)).body).toEqual({ store: null, items: [], booksXaf: 0 });
+  });
+
+  it("reader B never sees A's cart; no session is 401; a userId in the query or body is refused", async () => {
+    const a = await world.reader('a');
+    const b = await world.reader('b');
+    await http().put(`/v1/cart/items/${twoLeft}`).set('Cookie', a.cookie).send({ quantity: 1 }).expect(200);
+    expect((await http().get('/v1/cart').set('Cookie', b.cookie).expect(200)).body.items).toEqual([]);
+    // B's own put never lands in A's cart.
+    await http().put(`/v1/cart/items/${other}`).set('Cookie', b.cookie).send({ quantity: 1 }).expect(200);
+    expect((await http().get('/v1/cart').set('Cookie', a.cookie).expect(200)).body.items.map((i: { copy: { listingId: string } }) => i.copy.listingId)).toEqual([twoLeft]);
+
+    await http().get('/v1/cart').expect(401);
+    await http().put(`/v1/cart/items/${twoLeft}`).send({ quantity: 1 }).expect(401);
+    await http().get('/v1/cart').query({ userId: a.id }).set('Cookie', b.cookie).expect(400);
+    await http().put(`/v1/cart/items/${twoLeft}`).set('Cookie', b.cookie).send({ quantity: 1, userId: a.id }).expect(400);
+    await http().put(`/v1/cart/items/${twoLeft}`).query({ userId: a.id }).set('Cookie', b.cookie).send({ quantity: 1 }).expect(400);
+    expect(await prisma.cartItem.count({ where: { cart: { userId: a.id } } })).toBe(1);
+  });
+
+  it('another shop is 409 CART_OTHER_SHOP and the cart is unchanged; a sold-out copy or too many is 409 COPY_UNAVAILABLE', async () => {
+    const reader = await world.reader('shop');
+    await http().put(`/v1/cart/items/${twoLeft}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(200);
+    const before = (await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200)).body;
+
+    const res = await http().put(`/v1/cart/items/${other}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(409);
+    expect(res.body.error.code).toBe('CART_OTHER_SHOP');
+    expect((await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200)).body).toEqual(before);
+
+    expect((await http().put(`/v1/cart/items/${none}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(409)).body.error.code).toBe('COPY_UNAVAILABLE');
+    expect((await http().put(`/v1/cart/items/${twoLeft}`).set('Cookie', reader.cookie).send({ quantity: 3 }).expect(409)).body.error.code).toBe('COPY_UNAVAILABLE');
+    expect((await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200)).body).toEqual(before);
+  });
+
+  it('an unknown copy is 404; a quantity out of 1–99 or missing is 400', async () => {
+    const reader = await world.reader('bad');
+    expect((await http().put(`/v1/cart/items/${randomUUID()}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(404)).body.error.code).toBe('LISTING_NOT_FOUND');
+    await http().put('/v1/cart/items/not-a-uuid').set('Cookie', reader.cookie).send({ quantity: 1 }).expect(404);
+    for (const quantity of [0, 100, 1.5, '1', null]) await http().put(`/v1/cart/items/${twoLeft}`).set('Cookie', reader.cookie).send({ quantity }).expect(400);
+    await http().put(`/v1/cart/items/${twoLeft}`).set('Cookie', reader.cookie).send({}).expect(400);
+  });
+
+  it('a copy of a shop no longer approved is not named, and cannot be added', async () => {
+    const reader = await world.reader('pending');
+    const hidden = await world.shop('Librairie Cachée');
+    const copy = (await world.copy(hidden.id, 2, 5000)).id;
+    await http().put(`/v1/cart/items/${copy}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(200);
+    await prisma.store.update({ where: { id: hidden.id }, data: { status: 'PENDING', submittedAt: new Date() } });
+    const res = await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200);
+    expect(res.body.store).toBeNull();
+    expect(res.body.items[0]).toMatchObject({ copy: { store: null, inStock: false }, available: 0 });
+    expect(JSON.stringify(res.body)).not.toContain('Librairie Cachée');
+    expect((await http().put(`/v1/cart/items/${copy}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(409)).body.error.code).toBe('COPY_UNAVAILABLE');
+  });
+
+  it('deleting the account empties the cart and touches no other reader', async () => {
+    const reader = await world.reader('gone');
+    const stays = await world.reader('stays');
+    await http().put(`/v1/cart/items/${twoLeft}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(200);
+    await http().put(`/v1/cart/items/${twoLeft}`).set('Cookie', stays.cookie).send({ quantity: 1 }).expect(200);
+    deletedIds.push(reader.id);
+    await http().delete('/v1/me').set('Cookie', reader.cookie).send({ confirmation: 'SUPPRIMER', current: READER_PASS }).expect(204);
+    expect(await prisma.cart.count({ where: { userId: reader.id } })).toBe(0);
+    expect(await prisma.cartItem.count({ where: { cart: { userId: stays.id } } })).toBe(1);
+  });
+
+  it('a deleted draft takes its cart line with it (cascade)', async () => {
+    const reader = await world.reader('draft');
+    const draft = await world.copy(page237.id, 1, 2000, 'Mistiriijo');
+    await http().put(`/v1/cart/items/${draft.id}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(200);
+    await prisma.listing.delete({ where: { id: draft.id } });
+    expect((await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200)).body.items).toEqual([]);
+  });
+});

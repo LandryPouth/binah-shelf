@@ -29,6 +29,8 @@ export type OfferRowProps = {
   edition: ReactNode;
   /** The offer's heart (story 06-06), server-rendered with its first state. */
   heart: ReactNode;
+  /** « Ajouter au panier » (story 07-01), server-rendered with the session's user. */
+  addToCart: ReactNode;
   /** The address's `?listing=` names this offer: the row is marked and scrolled to. */
   marked: boolean;
   /** Quantity 1 and no other offer of this shop on the page: « Dernier exemplaire ». */
@@ -61,7 +63,7 @@ function useOverflows(element: RefObject<HTMLElement | null>, active: boolean): 
  * edition — a drawer on a phone, a window on a computer, where the row already shows the same
  * content and « Ce que veut dire » opens the condition's explanation alone.
  */
-export function OfferRow({ offer, title, author, where, shopHref, edition, heart, marked, lastCopy, cityNames }: OfferRowProps) {
+export function OfferRow({ offer, title, author, where, shopHref, edition, heart, addToCart, marked, lastCopy, cityNames }: OfferRowProps) {
   const t = useTranslations("book");
   const [open, setOpen] = useState<null | { photo: number }>(null);
   const [meaning, setMeaning] = useState(false);
@@ -209,6 +211,7 @@ export function OfferRow({ offer, title, author, where, shopHref, edition, heart
         <span className={cn("text-xs whitespace-nowrap desktop:text-[13px]", last ? "font-semibold text-accent-strong" : "text-muted")}>
           {last ? t("lastCopy") : t("stock", { count: offer.quantity })}
         </span>
+        <span className="mt-1.5 desktop:mt-1">{addToCart}</span>
       </div>
 
       <Overlay

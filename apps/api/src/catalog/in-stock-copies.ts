@@ -314,3 +314,45 @@ export function priceRangeOfOthers(editionId: string, condition: string, storeId
  * Retrait gratuit », its drawer, and a pause of orders. Read from `shops`, through this seam.
  */
 export { offerHandovers, type OfferHandover };
+
+/** What `copyFacts` answers for each copy: what a cart and an order read of it (story 07-01). */
+export type CopyFacts = {
+  listingId: string;
+  storeId: string;
+  priceXaf: number;
+  /** On hand − held (story 05-02), never below 0. */
+  available: number;
+  /** Published, in an approved shop: a reader may buy it (the rule `StockHolds.reserve` checks again). */
+  public: boolean;
+  condition: string;
+  photoUrl: string | null;
+  title: string;
+  author: string;
+  publisher: string | null;
+  format: string | null;
+  publishedYear: number | null;
+  isbn: string | null;
+  storeSlug: string;
+  storeName: string;
+  storeDistrict: string;
+};
+
+/**
+ * The copies of the CTE `copies` (which has `listingId`) that exist and are not drafts, with the
+ * columns of `CopyFacts`: their shop (approved or not, `public` says), price, available stock and
+ * the facts an order copies into its snapshot (§10.2). For the reader's cart and order only
+ * (story 07-01): a copy whose shop is not approved reads `public = false` and is bought by no one.
+ */
+export function copyFacts(copies: CteName): Prisma.Sql {
+  return Prisma.sql`
+    SELECT c."listingId", l."storeId", l."priceXaf", GREATEST(${AVAILABLE}, 0)::int AS "available",
+           (${PUBLISHED} AND ${approvedShop()}) AS "public",
+           l."condition"::text AS "condition", l."photoUrl", b."title", b."author",
+           e."publisher", e."format"::text AS "format", e."publishedYear", e."isbn",
+           s."slug" AS "storeSlug", s."name" AS "storeName", s."district" AS "storeDistrict"
+    FROM ${copies} c
+    JOIN "Listing" l ON l."id" = c."listingId" AND l."status" <> 'DRAFT'::"ListingStatus"
+    JOIN "Store" s ON s."id" = l."storeId"
+    JOIN "Book" b ON b."id" = l."bookId"
+    JOIN "BookEdition" e ON e."id" = l."editionId"`;
+}

@@ -2,9 +2,26 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
 import type { BookCondition } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { copiesWithStock, type CopyWithStock, cte } from './in-stock-copies.js';
+import { copiesWithStock, type CopyFacts, copyFacts, type CopyWithStock, cte } from './in-stock-copies.js';
 import type { ListingCopyDto } from './catalog-copies.dto.js';
 import { allowedPhotoUrl } from './search.service.js';
+
+/** What a cart and an order read of a copy (story 07-01): `CopyFacts` with its edition as one label. */
+export type CopyFact = Omit<CopyFacts, 'publisher' | 'format' | 'publishedYear' | 'condition'> & {
+  condition: BookCondition;
+  /** « Présence Africaine · poche · 1971 »: what the edition has, or null when it has nothing. */
+  editionLabel: string | null;
+};
+
+/** The formats as the book page writes them (fr.json `catalogEditions.formats`). */
+const FORMAT_WORDS: Record<string, string> = { BROCHE: 'broché', POCHE: 'poche', RELIE: 'relié' };
+
+/** An edition's label, for an order's snapshot: publisher, format, year, what it has. */
+export function editionLabel(edition: { publisher: string | null; format: string | null; publishedYear: number | null }): string | null {
+  const parts = [edition.publisher, edition.format ? (FORMAT_WORDS[edition.format] ?? null) : null, edition.publishedYear?.toString() ?? null];
+  const label = parts.filter((part): part is string => Boolean(part)).join(' · ');
+  return label === '' ? null : label;
+}
 
 type CopyRow = CopyWithStock & { condition: BookCondition; bookSlug: string; title: string; author: string };
 
@@ -36,6 +53,26 @@ export class CatalogCopiesService {
     return listingIds.flatMap((id) => {
       const row = byId.get(id);
       return row ? [toCopy(row)] : [];
+    });
+  }
+
+  /**
+   * The facts of the copies `listingIds` (story 07-01: a reader's cart and order), in the order
+   * given, an unknown copy or a draft left out. Read through `db`, the caller's transaction when
+   * it has one (the order copies them into its snapshot under its locks). One statement.
+   */
+  async facts(listingIds: readonly string[], db: Prisma.TransactionClient = this.prisma): Promise<CopyFact[]> {
+    if (listingIds.length === 0) return [];
+    const ids = listingIds.map((id) => id.toLowerCase());
+    const rows = await db.$queryRaw<CopyFacts[]>(Prisma.sql`
+      WITH wanted AS (SELECT unnest(${ids}::uuid[]) AS "listingId")
+      ${copyFacts(cte('wanted'))}`);
+    const byId = new Map(rows.map((row) => [row.listingId, row]));
+    return ids.flatMap((id) => {
+      const row = byId.get(id);
+      if (!row) return [];
+      const { publisher, format, publishedYear, condition, photoUrl, ...rest } = row;
+      return [{ ...rest, condition: condition as BookCondition, photoUrl: allowedPhotoUrl(photoUrl), editionLabel: editionLabel({ publisher, format, publishedYear }) }];
     });
   }
 

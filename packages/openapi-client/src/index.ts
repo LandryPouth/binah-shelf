@@ -21,6 +21,10 @@ export type SuggestResults = components['schemas']['SuggestResultsDto'];
 /** `GET /v1/shelf`: the signed-in reader's kept copies (story 06-06), sold out or not. */
 export type Shelf = components['schemas']['ShelfDto'];
 export type ShelfCopy = components['schemas']['ListingCopyDto'];
+export type Cart = components['schemas']['CartDto'];
+export type CartLine = components['schemas']['CartLineDto'];
+export type Order = components['schemas']['OrderDto'];
+export type OrderItem = components['schemas']['OrderItemDto'];
 /** `GET /v1/home`: the public home's shelf, arrivals, example copy and shops. */
 export type HomeData = components['schemas']['HomeDto'];
 export type HomeBook = components['schemas']['HomeBookDto'];
