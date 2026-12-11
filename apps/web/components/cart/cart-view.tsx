@@ -17,7 +17,6 @@ import { orderHref, placeOrder } from "@/lib/cart";
 import { routes } from "@/lib/navigation";
 import { useOverlays } from "@/lib/overlays";
 import { listingHref } from "@/lib/search";
-import { storeHref } from "@/lib/stores";
 
 /**
  * `/cart` (story 07-01, boards Panier and Panier-mobile, structure only: quantities, removal and
@@ -26,7 +25,7 @@ import { storeHref } from "@/lib/stores";
  * /v1/orders`) with a key made once per render, so a double tap or a retry never orders twice,
  * then opens the order's page. Until story 07-04, the order is collected at the shop.
  */
-export function CartView({ cart }: { cart: Cart }) {
+export function CartView({ cart, shopHref }: { cart: Cart; /** The shop's page, built on the server (`lib/stores` is server-only). */ shopHref: string | null }) {
   const t = useTranslations("cart");
   if (cart.items.length === 0) return <EmptyCart />;
   const count = cart.items.reduce((sum, item) => sum + item.quantity, 0);
@@ -38,13 +37,13 @@ export function CartView({ cart }: { cart: Cart }) {
       </header>
       <div className="grid gap-8 desktop:grid-cols-[minmax(0,1fr)_340px] desktop:items-start desktop:gap-11">
         <section aria-labelledby="cart-shop" className="min-w-0 rounded-dialog border border-line bg-surface p-4.5 desktop:p-6">
-          {cart.store ? (
+          {cart.store && shopHref ? (
             <div className="flex items-center gap-3 border-b border-line pb-4">
               <span aria-hidden="true" className="flex size-11 flex-none items-center justify-center rounded-full bg-accent-soft font-semibold text-accent-strong">
                 {cart.store.name.charAt(0).toUpperCase()}
               </span>
               <span className="min-w-0">
-                <Link id="cart-shop" href={storeHref(cart.store.slug)} className={cn("font-semibold text-ink no-underline hover:text-accent-strong", focusRing)}>
+                <Link id="cart-shop" href={shopHref} className={cn("font-semibold text-ink no-underline hover:text-accent-strong", focusRing)}>
                   {cart.store.name}
                 </Link>
                 <span className="block text-[12.5px] text-muted">{cart.store.district}</span>

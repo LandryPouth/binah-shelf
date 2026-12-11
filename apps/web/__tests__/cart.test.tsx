@@ -137,7 +137,7 @@ describe("« Ajouter au panier » on a copy (story 07-01)", () => {
 describe("/cart then the order page (story 07-01)", () => {
   it("shows the API's lines and total, and « Passer la commande » opens the order with one key, the same on a retry", async () => {
     fetchMock.mockResolvedValueOnce(new Response("", { status: 503 })).mockResolvedValueOnce(json(201, order));
-    const { onError } = renderSegment("cart", <CartView cart={cart} />);
+    const { onError } = renderSegment("cart", <CartView cart={cart} shopHref="/stores/page-237" />);
     expect(screen.getByRole("heading", { level: 1, name: "Votre panier" })).toBeInTheDocument();
     const line = within(screen.getByRole("list", { name: "Les livres de votre panier" })).getByRole("listitem");
     expect(line).toHaveTextContent("Les Impatientes");
@@ -161,7 +161,7 @@ describe("/cart then the order page (story 07-01)", () => {
   });
 
   it("an empty cart is board Etats' « Votre panier attend son premier livre. »", () => {
-    renderSegment("cart", <CartView cart={{ store: null, items: [], booksXaf: 0 }} />);
+    renderSegment("cart", <CartView cart={{ store: null, items: [], booksXaf: 0 }} shopHref={null} />);
     expect(screen.getByRole("heading", { level: 1, name: "Votre panier attend son premier livre." })).toBeInTheDocument();
   });
 
@@ -177,5 +177,17 @@ describe("/cart then the order page (story 07-01)", () => {
   it("reads a time as Douala does: « 9 h 05 », whatever the computer's zone", () => {
     expect(doualaTime("2026-12-07T08:05:00.000Z")).toBe("9 h 05");
     expect(doualaTime("2026-12-07T23:30:00.000Z")).toBe("0 h 30");
+  });
+});
+
+describe("the cart's browser code stays out of server-only modules (story 07-01)", () => {
+  it("no client file of the cart imports next/headers or a module built on it", async () => {
+    const { readFile } = await import("node:fs/promises");
+    const { resolve } = await import("node:path");
+    const serverOnly = /from\s+["'](next\/headers|@\/lib\/(api|stores|session|orders))["']/;
+    for (const file of ["components/cart/add-to-cart.tsx", "components/cart/cart-view.tsx", "lib/cart.ts"]) {
+      const source = await readFile(resolve(process.cwd(), file), "utf8");
+      expect(serverOnly.test(source), file).toBe(false);
+    }
   });
 });

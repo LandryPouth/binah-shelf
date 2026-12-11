@@ -47,6 +47,17 @@ Validation focus:
 
 - **Owner's decisions of 07/12/2026** (epic Readiness questions 1, 3, 4): the 15-minute hold starts when the order is created (« Payer » once 07-04 lands, « Passer la commande » until then), never at add-to-cart or when the checkout opens (boards Panier and Checkout, over §6.3); the cart is server-side and for signed-in readers only; the cart is emptied in the order's transaction, and an expired or cancelled order offers « Remettre dans le panier » (07-05).
 
+- **Implementation decisions (implementer, 10–11/12/2026):**
+  - Migration `20261210225234_cart_and_orders` (Prisma's own timestamp, after every landed one); rollback `prisma/rollbacks/20261210225234_cart_and_orders.down.sql` refuses while an order still has ACTIVE holds. Extra CHECKs: `CartItem_quantity_range`, `Order_amounts`, `Order_ref_shape`, `OrderItem_quantity_range`, `OrderItem_price_non_negative`.
+  - `StockHolds.reserveIn(tx, …)`: `reserve` and `reserveIn` share one private body (`holdIn`); `reserve` keeps its own transaction and `onceMoreIfCrossed`. `OrdersService` wraps its whole transaction in `onceMoreIfCrossed` (a second crossing is 409 `ORDER_CROSSED`).
+  - The copy facts an order copies are read by `CatalogCopiesService.facts(ids, tx)` (new fragment `copyFacts` in `catalog/in-stock-copies.ts`, the only place the catalog reads shops), exported with `CatalogCopiesService` and `ListingCopyDto` through `catalog/public`. The snapshot's `editionLabel` is « publisher · format · year » in the book page's French words.
+  - Unknown copy or draft → 404 `LISTING_NOT_FOUND`; not public (withdrawn, shop not approved) or too few available → 409 `COPY_UNAVAILABLE`. `PUT` sets the line (it never adds). A cart whose lines were all deleted takes the next shop.
+  - `GET /v1/cart`'s `store` is the approved shop of the lines (`ListingCopyDto.store`), null when the cart is empty or the shop is no longer approved (never named then, story 03-01).
+  - `GET /v1/orders/{ref}`'s `store`: name and district from the snapshot, slug and `address` read live through `shops/public` (`shopPickup`): the buyer goes where the shop is now.
+  - The order is created even when its lines are checked before the holds: a copy gone, not public or of another shop answers `COPIES_UNAVAILABLE` before `reserveIn`, so the holds never see it.
+  - Locks: `lockActiveAccount`, then the cart's advisory lock (class 701, `cart/public`'s `lockCart`), then `reserveIn`'s (502, then the copies). Two calls with one key: the second waits on 701 and reads the first's order (200); the unique (`buyerId`, `idempotencyKey`) is the last guard.
+  - Web: « Ajouter au panier » is a shadcn `Button` (default = accent) in each offer row's right column; the phone's bar keeps « Voir les offres » (its own add button is story 07-02). `/cart` shows the summary under the lines on a phone. `pages.cart` (placeholder) moved to `cart.empty` (board Etats). `CartView` is a client component: the shop's link is built by the server page (`lib/stores` is server-only).
+
 ## Security Questions (for the STRICT review)
 
 - Who may act: the signed-in reader, on their own cart and orders only, through the guard and a `where: { userId }` / `{ buyerId }` in every query.
@@ -65,15 +76,15 @@ Validation focus:
 
 | # | Criterion | Proof |
 |---|---|---|
-| 1 | put twice, one line | `apps/api/test/cart.e2e-spec.ts::put is idempotent and listed once` |
-| 2 | another reader, no session, no user id | `apps/api/test/cart.e2e-spec.ts::reader B never sees A's cart`; `apps/api/test/orders.e2e-spec.ts::401 and userId refused` |
-| 3 | other shop, no stock | `apps/api/test/cart.e2e-spec.ts::another shop 409, sold out 409` |
-| 4 | order with snapshot and holds | `apps/api/test/orders.e2e-spec.ts::creates the order, its items, its holds, empties the cart` |
-| 5 | snapshot immutable | `apps/api/test/orders.e2e-spec.ts::later listing changes leave the order unchanged` |
-| 6 | idempotent order | `apps/api/test/orders.e2e-spec.ts::same key twice, also in parallel, one order` |
-| 7 | a line taken meanwhile | `apps/api/test/orders.e2e-spec.ts::unavailable line, nothing written, cart kept` |
-| 8 | signed-out add | `apps/web/__tests__/cart.test.tsx::signed-out add opens sign-in with next`; `cdt` |
-| 9 | the path in the browser | `apps/web/__tests__/cart.test.tsx::cart then order page`; `cdt` at 390 and 1440 px |
+| 1 | put twice, one line | `apps/api/test/cart.e2e-spec.ts::put is idempotent and listed once: the copy, quantity 1, its shop and booksXaf` |
+| 2 | another reader, no session, no user id | `apps/api/test/cart.e2e-spec.ts::reader B never sees A's cart; no session is 401; a userId in the query or body is refused`; `apps/api/test/orders.e2e-spec.ts::another reader's order is 404, as an unknown ref; no session is 401; a userId or a bad key is refused` |
+| 3 | other shop, no stock | `apps/api/test/cart.e2e-spec.ts::another shop is 409 CART_OTHER_SHOP and the cart is unchanged; a sold-out copy or too many is 409 COPY_UNAVAILABLE` |
+| 4 | order with snapshot and holds | `apps/api/test/orders.e2e-spec.ts::creates the order: PENDING_PAYMENT, a BNH-DDMM-NNNN ref, the snapshot, ACTIVE holds for 15 minutes, an empty cart` |
+| 5 | snapshot immutable | `apps/api/test/orders.e2e-spec.ts::the order keeps its snapshot when the copy's price, title or shop name change` |
+| 6 | idempotent order | `apps/api/test/orders.e2e-spec.ts::the same key twice, also at once, makes one order and one set of holds; both answers name it` |
+| 7 | a line taken meanwhile | `apps/api/test/orders.e2e-spec.ts::a line held by someone else meanwhile: 409 COPIES_UNAVAILABLE naming it, no order, no hold, the cart unchanged` |
+| 8 | signed-out add | `apps/web/__tests__/cart.test.tsx::signed-out add opens sign-in with next back to the same copy, and adds nothing`; browser check with `cdt` (outside verify) |
+| 9 | the path in the browser | `apps/web/__tests__/cart.test.tsx::shows the API's lines and total, and « Passer la commande » opens the order with one key, the same on a retry`; browser check with `cdt` at 390 and 1440 px (outside verify) |
 
 ## Commands
 
