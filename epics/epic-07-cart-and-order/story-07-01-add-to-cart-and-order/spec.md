@@ -35,15 +35,15 @@ A signed-in reader adds one shop's copy to their cart from its book page, sees i
 
 ## Acceptance Criteria
 
-- [ ] Given a signed-in reader and a published copy with 2 available, when `PUT /v1/cart/items/<listing>` `{ quantity: 1 }` is called twice, then `GET /v1/cart` lists that copy once with quantity 1, its shop and `booksXaf`.
-- [ ] Given reader A's cart, when reader B calls `GET /v1/cart` or `POST /v1/orders`, then B never sees or orders A's lines; given no session, when any `/v1/cart` or `/v1/orders` route is called, then it answers 401; given a `userId` in a body or query, then it is refused by the pipe.
-- [ ] Given a cart of one shop, when a copy of another shop is put, then 409 `CART_OTHER_SHOP` and the cart is unchanged; given a copy at 0 available, when put, then 409 `COPY_UNAVAILABLE`.
-- [ ] Given a cart with 2 copies, when `POST /v1/orders` runs, then one `PENDING_PAYMENT` order exists with a `BNH-DDMM-NNNN` ref, 2 items whose snapshot equals the copies' title, condition, price and shop, 2 ACTIVE holds whose `holderRef` is the order id, `holdExpiresAt` 15 min later, and an empty cart.
-- [ ] Given an order created, when its copy's price, title or shop name change, then `GET /v1/orders/<ref>` still answers the snapshot values.
-- [ ] Given the same idempotency key sent twice (also at once), when `POST /v1/orders` runs, then one order and one set of holds exist and both answers name the same ref.
-- [ ] Given a cart whose second line was held by someone else meanwhile, when `POST /v1/orders` runs, then 409 `COPIES_UNAVAILABLE` names that listing, no order and no hold exist, and the cart is unchanged.
-- [ ] Given a signed-out visitor on a book page, when « Ajouter au panier » is tapped on an offer, then the sign-in modal opens and, after sign-in, they are back on the same copy with nothing added.
-- [ ] Given a signed-in reader at 390 px and 1440 px, when they add a copy, open `/cart` and tap « Passer la commande », then `/orders/<ref>` shows « en attente de paiement », the books, the total and the hold's end time.
+- [x] Given a signed-in reader and a published copy with 2 available, when `PUT /v1/cart/items/<listing>` `{ quantity: 1 }` is called twice, then `GET /v1/cart` lists that copy once with quantity 1, its shop and `booksXaf`.
+- [x] Given reader A's cart, when reader B calls `GET /v1/cart` or `POST /v1/orders`, then B never sees or orders A's lines; given no session, when any `/v1/cart` or `/v1/orders` route is called, then it answers 401; given a `userId` in a body or query, then it is refused by the pipe.
+- [x] Given a cart of one shop, when a copy of another shop is put, then 409 `CART_OTHER_SHOP` and the cart is unchanged; given a copy at 0 available, when put, then 409 `COPY_UNAVAILABLE`.
+- [x] Given a cart with 2 copies, when `POST /v1/orders` runs, then one `PENDING_PAYMENT` order exists with a `BNH-DDMM-NNNN` ref, 2 items whose snapshot equals the copies' title, condition, price and shop, 2 ACTIVE holds whose `holderRef` is the order id, `holdExpiresAt` 15 min later, and an empty cart.
+- [x] Given an order created, when its copy's price, title or shop name change, then `GET /v1/orders/<ref>` still answers the snapshot values.
+- [x] Given the same idempotency key sent twice (also at once), when `POST /v1/orders` runs, then one order and one set of holds exist and both answers name the same ref.
+- [x] Given a cart whose second line was held by someone else meanwhile, when `POST /v1/orders` runs, then 409 `COPIES_UNAVAILABLE` names that listing, no order and no hold exist, and the cart is unchanged.
+- [x] Given a signed-out visitor on a book page, when « Ajouter au panier » is tapped on an offer, then the sign-in modal opens and, after sign-in, they are back on the same copy with nothing added.
+- [x] Given a signed-in reader at 390 px and 1440 px, when they add a copy, open `/cart` and tap « Passer la commande », then `/orders/<ref>` shows « en attente de paiement », the books, the total and the hold's end time.
 
 ## Edge Cases
 

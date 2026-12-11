@@ -3,7 +3,8 @@
  * for `admin`, and the « approved shop » predicate, for the catalogue seam
  * (`catalog/in-stock-copies.ts`) only; the storefront (stories 03-07, 04-11), for `seller`; the caller's own approved shop, for `listings` (story 04-02), and its own shop whatever its
  * status, for reading its copies (story 04-06); the proposing shops of
- * book references, for `admin` (story 04-05). Everything else is internal.
+ * book references, for `admin` (story 04-05); an order's pickup point, for `orders` (story 07-01).
+ * Everything else is internal.
  */
 export { approvedShop, inApprovedShop } from './approved-shop.js';
 export { ownApprovedShop, type OwnApprovedShop, ownShop, type OwnShop, shopNotApproved } from '../own-shop.js';
@@ -26,3 +27,4 @@ export { StorefrontModule } from '../storefront.module.js';
 export { StorefrontService } from '../storefront.service.js';
 export { SellerStoreDto, UpdateStorefrontDto } from '../storefront.dto.js';
 export { shopContacts, type ShopContact } from '../shop-contacts.js';
+export { shopPickup, type ShopPickup } from '../shop-pickup.js';

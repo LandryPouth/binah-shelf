@@ -5,7 +5,9 @@
  * « Mes livres » (story 04-06): the other shops' price range, the in-stock rule for a copy already
  * read (`hasStock`), and the edition an edit of its book locks.
  * The shelf's `CatalogCopiesService` predates this surface (its own rule in
- * .dependency-cruiser.cjs). Everything else is internal.
+ * .dependency-cruiser.cjs). The reader's cart and order (story 07-01) read copies through it,
+ * here: what a list shows (`copies`, `ListingCopyDto`) and what an order copies (`facts`).
+ * Everything else is internal.
  */
 export { CatalogModule } from '../catalog.module.js';
 export { editionOfWork, type EditionOfWork, referenceDecided, SellerEditionsService } from '../seller-editions.service.js';
@@ -15,3 +17,6 @@ export { type BookFields, lockLeftEdition, removeIfOrphan, resolveBook } from '.
 export { BookFieldsDto } from '../book-fields.dto.js';
 export { othersPriceRange, PRICE_RANGE_MIN_SHOPS, type PriceRange } from '../price-range.js';
 export { hasStock } from '../in-stock-copies.js';
+export { CatalogCopiesService, type CopyFact, editionLabel } from '../catalog-copies.service.js';
+export { ListingCopyDto } from '../catalog-copies.dto.js';
+export { StoreSummaryDto } from '../store-summary.dto.js';

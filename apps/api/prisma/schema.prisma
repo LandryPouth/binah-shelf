@@ -60,6 +60,10 @@ model Store {
   stockMovements    StockMovement[]
   /// Its copies held for a checkout (story 05-02).
   stockReservations StockReservation[]
+  /// The readers' carts of this shop (story 07-01, rule S5: one shop per cart).
+  carts             Cart[]
+  /// The orders placed with it (story 07-01); a commercial record, kept (RESTRICT).
+  orders            Order[]
 
   /// One approved shop per number (story 03-02): the last word at approval, and the PHONE_IN_USE lookup.
   @@unique([phone], map: "Store_phone_approved_key", where: raw("\"status\" = 'APPROVED'"))
@@ -319,6 +323,10 @@ model Listing {
   stockMovements    StockMovement[]
   /// Its holds (story 05-02); deleted with it (only a never-published draft is deleted, never held).
   stockReservations StockReservation[]
+  /// The readers' cart lines naming it (story 07-01); deleted with it (only a never-published draft is deleted).
+  cartItems         CartItem[]
+  /// The order lines that bought it (story 07-01); their snapshot stays, `listingId` set to null, if it goes.
+  orderItems        OrderItem[]
 
   @@index([bookId])
   @@index([editionId])
@@ -335,26 +343,32 @@ enum Role {
 /// Un compte. L'email est stocké en minuscules ; `passwordHash` est vide pour un compte
 /// ouvert par Google ou Facebook (epic 02, story 05).
 model User {
-  id                   String              @id @default(uuid()) @db.Uuid
+  id                   String               @id @default(uuid()) @db.Uuid
   name                 String
   /// Toujours en minuscules (contrainte `User_email_lower_check` de la migration).
-  email                String              @unique
+  email                String               @unique
   passwordHash         String?
   emailVerifiedAt      DateTime?
-  role                 Role                @default(READER)
-  createdAt            DateTime            @default(now())
-  updatedAt            DateTime            @updatedAt
+  role                 Role                 @default(READER)
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
   deletedAt            DateTime?
   /// Posé à chaque changement de mot de passe par lien (story 02-04) : un jeton d'accès
   /// émis avant n'est plus accepté, en plus des sessions révoquées.
   credentialsChangedAt DateTime?
   oneTimeTokens        OneTimeToken[]
   socialAccounts       SocialAccount[]
-  store                Store?              @relation("StoreOwner")
-  reviewedStores       Store[]             @relation("StoreReviewer")
+  store                Store?               @relation("StoreOwner")
+  reviewedStores       Store[]              @relation("StoreReviewer")
   phoneVerifications   PhoneVerification[]
   /// Owned by the `shelf` module (story 06-06): identity never reads it.
   shelfItems           ShelfItem[]
+  /// The reader's one cart (story 07-01); emptied when the account is deleted.
+  cart                 Cart?
+  /// The orders this account placed (story 07-01); kept with the anonymised account (§14.6).
+  orders               Order[]
+  /// The status changes this account made (story 07-01: a cancel, an acceptance).
+  orderStatusChanges   OrderStatusHistory[]
   /// The stock movements this account made (story 05-01), owned by `inventory`: kept when the account is anonymised.
   stockMovements       StockMovement[]
 }
@@ -652,4 +666,120 @@ model BookOfferSummary {
 
   @@id([bookId, storeId, condition])
   @@index([storeId])
+}
+
+/// A reader's cart (story 07-01): one per signed-in account, tied to ONE shop (rule S5). Written by
+/// `cart` only; `orders` empties it in the order's transaction (through `cart/public`).
+model Cart {
+  id        String     @id @default(uuid()) @db.Uuid
+  userId    String     @unique @db.Uuid
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// The shop of every line: a line of another shop is refused (`CART_OTHER_SHOP`).
+  storeId   String     @db.Uuid
+  store     Store      @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  updatedAt DateTime   @updatedAt
+  items     CartItem[]
+
+  @@index([storeId])
+}
+
+/// One line of a cart: a copy and how many (1–99, CHECK CartItem_quantity_range). No price: a line
+/// always shows the copy's current price; the order copies it at creation.
+model CartItem {
+  cartId    String   @db.Uuid
+  cart      Cart     @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  listingId String   @db.Uuid
+  listing   Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  quantity  Int
+  addedAt   DateTime @default(now())
+
+  @@id([cartId, listingId])
+  @@index([listingId])
+}
+
+/// Where an order stands (dossier §10.1, story 07-01): the values epic 07 uses. Epic 09 adds the later ones.
+/// The moves are written once, in `orders/order-transitions.ts`.
+enum OrderStatus {
+  PENDING_PAYMENT
+  PAYMENT_EXPIRED
+  CANCELLED
+  PAID
+  ACCEPTED
+  READY_FOR_HANDOVER
+}
+
+/// How the buyer gets the books (dossier §8.1). Story 07-01 creates CUSTOMER_PICKUP only; 07-04 adds the choice.
+enum HandoverMode {
+  CUSTOMER_PICKUP
+  SELLER_DELIVERY
+  SELLER_PARTNER_DELIVERY
+}
+
+/// An order (story 07-01): one shop, its lines' snapshot, its copies held through `inventory`'s
+/// `StockHolds` (`holderRef` = this id) in the transaction that writes it. Written by `orders` only.
+/// A commercial record: the buyer and the shop are RESTRICT (an account is anonymised, never removed).
+model Order {
+  id             String               @id @default(uuid()) @db.Uuid
+  /// « BNH-DDMM-NNNN »: day and month of creation in Africa/Douala, then `order_ref_seq` mod 10 000.
+  ref            String               @unique
+  buyerId        String               @db.Uuid
+  buyer          User                 @relation(fields: [buyerId], references: [id], onDelete: Restrict)
+  storeId        String               @db.Uuid
+  store          Store                @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  status         OrderStatus          @default(PENDING_PAYMENT)
+  mode           HandoverMode
+  /// Whole CFA francs; CHECK Order_amounts: all ≥ 0 and `totalXaf = booksXaf + deliveryFeeXaf`.
+  booksXaf       Int
+  deliveryFeeXaf Int                  @default(0)
+  totalXaf       Int
+  /// When the holds end unless paid: the holds' own `expiresAt`.
+  holdExpiresAt  DateTime
+  /// The browser's key for « Passer la commande »: the same key answers the same order.
+  idempotencyKey String               @db.Uuid
+  createdAt      DateTime             @default(now())
+  items          OrderItem[]
+  history        OrderStatusHistory[]
+
+  @@unique([buyerId, idempotencyKey])
+  @@index([buyerId, createdAt])
+  @@index([storeId, status])
+}
+
+/// One line of an order, with the snapshot of what was bought (§10.2): it never reads the copy back.
+model OrderItem {
+  id            String        @id @default(uuid()) @db.Uuid
+  orderId       String        @db.Uuid
+  order         Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  /// The copy bought; null once it is deleted (the snapshot is the record).
+  listingId     String?       @db.Uuid
+  listing       Listing?      @relation(fields: [listingId], references: [id], onDelete: SetNull)
+  /// CHECK OrderItem_quantity_range (1–99) and OrderItem_price_non_negative.
+  quantity      Int
+  unitPriceXaf  Int
+  title         String
+  author        String
+  editionLabel  String?
+  isbn          String?
+  condition     BookCondition
+  photoUrl      String?
+  storeName     String
+  storeDistrict String
+
+  @@index([orderId])
+  @@index([listingId])
+}
+
+/// Every status an order took, in order (story 07-01): the first row has no `from`.
+model OrderStatusHistory {
+  id      String       @id @default(uuid()) @db.Uuid
+  orderId String       @db.Uuid
+  order   Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  from    OrderStatus?
+  to      OrderStatus
+  at      DateTime     @default(now())
+  /// Who moved it (the buyer, the seller); null for the system (an expiry, a payment).
+  actorId String?      @db.Uuid
+  actor   User?        @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([orderId, at])
 }

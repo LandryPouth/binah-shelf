@@ -1,0 +1,86 @@
+import type { Order } from "@binah/openapi-client";
+import { formatXaf, ORDER_STATUS_LABELS } from "@binah/shared";
+import { BookCover } from "@binah/ui/components/book-cover";
+import { cn } from "@binah/ui/lib/utils";
+import { useTranslations } from "next-intl";
+import { eyebrowClass } from "@/components/home/section-head";
+import { doualaTime } from "@/lib/orders";
+
+/**
+ * One order (story 07-01, bare until story 07-05): its ref and status, the books as bought (the
+ * order's snapshot, never the copies read back), the total, when the hold ends, and where to
+ * collect it. Server-rendered: nothing on it acts yet (payment is epic 08).
+ */
+export function OrderView({ order }: { order: Order }) {
+  const t = useTranslations("orders");
+  const tBook = useTranslations("book");
+  const pending = order.status === "PENDING_PAYMENT";
+  return (
+    <article data-slot="order" className="pb-24">
+      <header className="pb-5 desktop:pb-[30px]">
+        <p className={eyebrowClass}>{t("eyebrow")}</p>
+        <h1 className="mt-3 font-serif text-[34px] leading-[1.02] text-ink desktop:text-[48px]">
+          {t("title", { ref: order.ref })} <span className="text-muted">· {ORDER_STATUS_LABELS[order.status]}</span>
+        </h1>
+        {pending ? (
+          <p data-slot="order-hold" className="mt-3.5 max-w-[560px] text-base text-ink-2">
+            {t("held", { time: doualaTime(order.holdExpiresAt) })}
+          </p>
+        ) : null}
+      </header>
+
+      <div className="grid gap-8 desktop:grid-cols-[minmax(0,1fr)_340px] desktop:items-start desktop:gap-11">
+        <section aria-labelledby="order-books" className="min-w-0 rounded-dialog border border-line bg-surface p-4.5 desktop:p-6">
+          <h2 id="order-books" className="font-semibold text-ink">
+            {order.store.name} <span className="font-normal text-muted">· {order.store.district}</span>
+          </h2>
+          <ul aria-label={t("books")} className="mt-2 divide-y divide-line">
+            {order.items.map((item, index) => (
+              <li key={`${item.listingId ?? "gone"}-${index}`} className="grid grid-cols-[56px_minmax(0,1fr)_auto] gap-3.5 py-4">
+                <span className="flex aspect-[3/4] items-center justify-center overflow-hidden rounded-tile bg-mist">
+                  <BookCover
+                    title={item.title}
+                    author={item.author}
+                    photo={item.photoUrl ? { src: item.photoUrl, alt: "" } : undefined}
+                    className={item.photoUrl ? "w-full" : "w-[70%]"}
+                  />
+                </span>
+                <span className="min-w-0">
+                  <span className="block font-serif text-[20px] leading-[1.1] text-ink">{item.title}</span>
+                  <span className="block text-[13px] text-muted">{item.author}</span>
+                  <span className="mt-1.5 block text-[12.5px] text-ink-2">
+                    {tBook(`conditions.${item.condition}`)} · {t("quantity", { count: item.quantity })}
+                  </span>
+                </span>
+                <span className="self-start font-mono text-[17px] whitespace-nowrap text-ink">{formatXaf(item.unitPriceXaf * item.quantity)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <aside aria-labelledby="order-summary" className="rounded-dialog border border-line bg-surface p-4.5 desktop:p-6">
+          <h2 id="order-summary" className="text-xs font-semibold tracking-[0.12em] text-muted uppercase">
+            {t("summary")}
+          </h2>
+          <dl className="mt-3 text-[14.5px]">
+            <Line label={t("booksTotal")} value={formatXaf(order.booksXaf)} />
+            <Line label={t("pickup")} value={order.deliveryFeeXaf === 0 ? t("free") : formatXaf(order.deliveryFeeXaf)} />
+            <Line label={t("total")} value={formatXaf(order.totalXaf)} strong />
+          </dl>
+          <p data-slot="order-pickup" className="mt-3 text-[13.5px] text-ink-2">
+            {order.store.address ? t("pickupAt", { address: order.store.address }) : t("pickupAtShop", { shop: order.store.name })}
+          </p>
+        </aside>
+      </div>
+    </article>
+  );
+}
+
+function Line({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <div className={cn("flex items-baseline justify-between gap-4 py-2.5", strong ? "" : "border-b border-line")}>
+      <dt className={strong ? "font-semibold text-ink" : "text-ink-2"}>{label}</dt>
+      <dd className={cn("font-mono text-ink", strong && "text-[22px]")}>{value}</dd>
+    </div>
+  );
+}
