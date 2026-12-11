@@ -18,6 +18,12 @@ Asked by the owner on 11/12/2026, from a screenshot of the sign-in dialog: a gre
 - [x] Given `apps/web` and `packages/ui`, when the source is scanned, then no `overflow-auto`, `overflow-y-auto`, `overflow-x-auto`, `overflow-scroll`, `overflow-y-scroll` or `overflow-x-scroll` class (nor an inline `overflow: auto|scroll`) sits on a visible scroll container outside `ScrollArea` itself. Exceptions, listed in the guard: none left (the Select's content clips, its Radix viewport scrolls with the native bar hidden and the scroll-up/down buttons).
 - [x] Given the guard tests, when someone adds a native overflow scroll class to `apps/web` or `packages/ui`, then a source-scan test fails naming the file; and a render test proves the overlay's content sits inside `[data-slot=scroll-area-viewport]`, the scroll root carries no horizontal padding and the overlay's panel carries none either (padding on the header, the viewport and the footer).
 
+## Acceptance Traceability
+
+- Criterion 1: packages/ui/src/components/overlay.test.tsx::the body's ScrollArea spans the panel edge to edge, its gutter inside the viewport (story 01-07, %i px, %s) ; apps/web/__tests__/auth-modal.test.tsx::its form scrolls in a ScrollArea whose bar sits on the dialog's edge, not in its margin (story 01-07, %i px) ; thumb position checked by hand in Chrome (see Result)
+- Criterion 2: scripts/check-native-elements.test.mjs::a stylesheet fails on overflow auto or scroll, not on hidden, clip or a comment (story 01-07) ; `pnpm run lint` runs the scan on the whole source
+- Criterion 3: scripts/check-native-elements.test.mjs::a native scroll fails in the shadcn primitives too, but not in ScrollArea itself (story 01-07) ; packages/ui/src/components/overlay.test.tsx::the body's ScrollArea spans the panel edge to edge, its gutter inside the viewport (story 01-07, %i px, %s)
+
 ## Commands
 
 ```bash
