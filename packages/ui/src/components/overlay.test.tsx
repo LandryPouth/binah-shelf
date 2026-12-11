@@ -129,12 +129,14 @@ describe("Overlay", () => {
     setViewport(width);
     render(<Harness placement={placement} />);
     const { dialog } = await openOverlay();
-    const horizontal = (el: Element) => el.className.split(/\s+/).filter((c) => /^-?(px|pl|pr|mx|ml|mr)-/.test(c));
+    const horizontal = (el: Element) => el.className.split(/\s+/).filter((c) => /(^|:)-?(p|px|pl|pr|mx|ml|mr)-/.test(c));
     const body = dialog.querySelector<HTMLElement>('[data-slot="overlay-body"]')!;
     // The bar is drawn at the root's right edge: neither the root nor the panel holds it off that edge.
     expect(body.parentElement).toBe(dialog);
     expect(horizontal(body)).toEqual([]);
-    expect(horizontal(dialog)).toEqual(["px-0"]);
+    // The panel keeps the Dialog's base `p-4`; Tailwind emits `px-*` after `p-*`, so `px-0` zeroes its sides.
+    // Nothing else (side padding, margin, a breakpoint variant) may put space back between the bar and the edge.
+    expect(horizontal(dialog).filter((c) => !/^p-/.test(c))).toEqual(["px-0"]);
     const viewport = body.querySelector<HTMLElement>("[data-slot=scroll-area-viewport]")!;
     expect(viewport).toContainElement(screen.getByText("Maison · Bastos"));
     expect(viewport).toHaveClass(gutter);

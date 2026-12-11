@@ -277,3 +277,46 @@ test('a stylesheet fails on overflow auto or scroll, not on hidden, clip or a co
   };
   assert.deepEqual(scan(files), ['packages/ui/src/styles/globals.css:2 overflow scroll', 'packages/ui/src/styles/globals.css:5 overflow scroll', 'apps/web/app/x.css:1 overflow scroll']);
 });
+
+test('a stylesheet fails on @apply, two values, any case, a split declaration and the logical axes (story 01-07, review P2)', () => {
+  const files = {
+    'apps/web/app/y.css': [
+      '.a { @apply flex overflow-y-auto; }',
+      '.b { overflow: hidden auto; }',
+      '.c { overflow-y: AUTO; }',
+      '.d { overflow-x:',
+      '  scroll; }',
+      '.e { overflow-block: auto; }',
+      '.f { overflow-inline: scroll; }',
+      '.g { @apply overflow-hidden; overflow: hidden clip; }',
+      '.h { @apply !overflow-x-scroll; }',
+    ].join('\n'),
+  };
+  assert.deepEqual(scan(files), [
+    'apps/web/app/y.css:1 overflow scroll',
+    'apps/web/app/y.css:2 overflow scroll',
+    'apps/web/app/y.css:3 overflow scroll',
+    'apps/web/app/y.css:4 overflow scroll',
+    'apps/web/app/y.css:6 overflow scroll',
+    'apps/web/app/y.css:7 overflow scroll',
+    'apps/web/app/y.css:9 overflow scroll',
+  ]);
+});
+
+test('an inline style fails on a two-value, upper-case or logical overflow that scrolls (story 01-07, review P2)', () => {
+  const files = {
+    'apps/web/app/i.tsx': [
+      '<div style={{ overflow: "hidden auto" }} />;',
+      '<div style={{ overflowY: "AUTO" }} />;',
+      '<div style={{ overflowBlock: "scroll" }} />;',
+      '<div style={{ overflowInline: "auto" }} />;',
+      '<div style={{ overflow: "hidden clip" }} />;',
+    ].join('\n'),
+  };
+  assert.deepEqual(scan(files), [
+    'apps/web/app/i.tsx:1 overflow scroll',
+    'apps/web/app/i.tsx:2 overflow scroll',
+    'apps/web/app/i.tsx:3 overflow scroll',
+    'apps/web/app/i.tsx:4 overflow scroll',
+  ]);
+});

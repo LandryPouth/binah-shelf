@@ -68,9 +68,10 @@ describe("AuthModal", () => {
     // No horizontal padding between the scroll root and the dialog's edge: the gutter is inside the viewport.
     const root = viewport.closest<HTMLElement>("[data-slot=overlay-body]")!;
     expect(root.parentElement).toBe(dialog);
-    const horizontal = /^-?(px|pl|pr|mx|ml|mr)-/;
+    const horizontal = /(^|:)-?(p|px|pl|pr|mx|ml|mr)-/;
     expect(root.className.split(/\s+/).filter((c) => horizontal.test(c))).toEqual([]);
-    expect(dialog.className.split(/\s+/).filter((c) => horizontal.test(c))).toEqual(["px-0"]);
+    // The Dialog's base `p-4` stays; Tailwind emits `px-*` after `p-*`, so `px-0` zeroes its sides.
+    expect(dialog.className.split(/\s+/).filter((c) => horizontal.test(c) && !/^p-/.test(c))).toEqual(["px-0"]);
     expect(viewport).toHaveClass(width === 1440 ? "px-10" : "px-6");
   });
 

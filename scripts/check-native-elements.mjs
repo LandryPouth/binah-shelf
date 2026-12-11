@@ -32,7 +32,8 @@
  * native scroll rule applies to them (story 01-07: no native scrollbar anywhere, the
  * dialogs, drawers and selects included), except `scroll-area.tsx`, the one place a scroll
  * is native (its bar hidden by Radix). A stylesheet (`.css`) fails on an
- * `overflow(-x|-y): auto|scroll` declaration.
+ * `overflow(-x|-y|-block|-inline): auto|scroll` declaration (one or two values, any case, over
+ * several lines) or a Tailwind `@apply` of an overflow scroll class.
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -44,7 +45,12 @@ const SOURCE = /\.(tsx|jsx|ts|js|mjs|cjs)$/;
 const STYLESHEET = /\.css$/;
 /** The one file where a scroll is native: Radix's viewport, its bar hidden, drawn by ScrollBar. */
 export const SCROLL_AREA = 'packages/ui/src/components/scroll-area.tsx';
-const CSS_SCROLL = /(?:^|[\s{;])overflow(?:-[xy])?\s*:\s*(?:auto|scroll)\b/;
+// One or two values (`overflow: hidden auto`), any case, the logical axes too; `\s` spans a declaration split over lines.
+const CSS_SCROLL = /(?:^|[\s{;])overflow(?:-[xy]|-block|-inline)?\s*:\s*(?:[a-z-]+\s+)?(?:auto|scroll)\b/gi;
+/** A Tailwind `@apply` list, read like a class string. */
+const CSS_APPLY = /@apply\s+([^;{}]+)/gi;
+/** An inline overflow value that scrolls: `auto`, `scroll`, or a two-value `hidden auto`. */
+const SCROLL_VALUE = /^\s*(?:[a-z-]+\s+)?(?:auto|scroll)\s*$/i;
 const IGNORED = /(^|\/)(__tests__|node_modules|\.next)\/|\.(test|spec)\.[cm]?[jt]sx?$|\.d\.ts$/;
 
 /** Files `shadcn add` wrote: they are where the native elements live. */
@@ -116,7 +122,7 @@ const GLOBALS = new Set(['window', 'globalThis', 'self']);
 const SCROLL_CLASS = /(?:^|[\s"'`:!])overflow(?:-[xy])?-(?:auto|scroll)(?![\w-])|\[overflow(?:-[xy])?:(?:auto|scroll)\]/;
 /** A piece the check cannot read (`\0`) right where `overflow-` wants its value. */
 const DYNAMIC_SCROLL = /(?:^|[\s"'`:!])overflow-(?:[xy]-)?\0/;
-const STYLE_OVERFLOW = new Set(['overflow', 'overflowX', 'overflowY', 'overflow-x', 'overflow-y']);
+const STYLE_OVERFLOW = new Set(['overflow', 'overflowX', 'overflowY', 'overflowBlock', 'overflowInline', 'overflow-x', 'overflow-y', 'overflow-block', 'overflow-inline']);
 const UNKNOWN = '\0';
 const MAX_VARIANTS = 64;
 const META = new Set(['loc', 'start', 'end', 'extra', 'leadingComments', 'trailingComments', 'innerComments']);
@@ -139,9 +145,11 @@ export function findScrollInCss(source) {
   const found = [];
   // Comments out, lines kept (a comment can say `overflow: auto` without declaring it).
   const code = source.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ' '));
-  code.split('\n').forEach((line, i) => {
-    if (CSS_SCROLL.test(line)) found.push({ line: i + 1, rule: 'overflow scroll', hint: 'a scrolling area is a ScrollArea from @binah/ui' });
-  });
+  const lineOf = (index) => code.slice(0, index).split('\n').length;
+  const lines = new Set();
+  for (const m of code.matchAll(CSS_SCROLL)) lines.add(lineOf(m.index + m[0].search(/overflow/i)));
+  for (const m of code.matchAll(CSS_APPLY)) if (SCROLL_CLASS.test(` ${m[1]}`)) lines.add(lineOf(m.index));
+  for (const line of [...lines].sort((a, b) => a - b)) found.push({ line, rule: 'overflow scroll', hint: 'a scrolling area is a ScrollArea from @binah/ui' });
   return found;
 }
 
@@ -357,7 +365,7 @@ export function findNativeIn(source, file = 'source.tsx') {
       if (name && DIALOG_BOXES.has(name)) add(node, `${name}()`, 'use AlertOverlay or a toast from @binah/ui');
     }
     // Inline style: { overflow: "auto" }, { overflowY: "scroll" }.
-    if (node.type === 'ObjectProperty' && STYLE_OVERFLOW.has(keyName(node) ?? '') && variants(node.value).some((v) => v === 'auto' || v === 'scroll'))
+    if (node.type === 'ObjectProperty' && STYLE_OVERFLOW.has(keyName(node) ?? '') && variants(node.value).some((v) => typeof v === 'string' && SCROLL_VALUE.test(v)))
       add(node, 'overflow scroll', 'a scrolling area is a ScrollArea from @binah/ui');
     // Class strings: a literal, or the whole of a template / `+` join (not its pieces again).
     const piece = parent && ((parent.type === 'BinaryExpression' && parent.operator === '+') || parent.type === 'TemplateLiteral');
