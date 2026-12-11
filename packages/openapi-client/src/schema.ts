@@ -1836,6 +1836,11 @@ export interface components {
              */
             feeXaf: number;
             /**
+             * @description The books total the page showed (the cart’s `booksXaf`): another total now (a line or a price changed) is 409 CART_CHANGED, never charged
+             * @example 13000
+             */
+            booksXaf: number;
+            /**
              * @description « En payant, vous acceptez les conditions… »: must be true
              * @enum {boolean}
              */
@@ -4299,7 +4304,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description CART_EMPTY; COPIES_UNAVAILABLE (`details.listingIds`); TOO_MANY_PENDING_ORDERS (3 orders already await payment with live holds); SHOP_PAUSED (`details.until`); HANDOVER_CHANGED: the zone, fee, district, slot or saved address no longer matches the shop’s options (`details.options`, as `GET /v1/checkout`): nothing written, the cart kept */
+            /** @description CART_EMPTY; COPIES_UNAVAILABLE (`details.listingIds`); TOO_MANY_PENDING_ORDERS (3 orders already await payment with live holds); SHOP_PAUSED (`details.until`); HANDOVER_CHANGED: the zone, fee, district, slot or saved address no longer matches the shop’s options (`details.options`, as `GET /v1/checkout`): nothing written, the cart kept; CART_CHANGED: the books total now (a line or a price changed since the page) is not `booksXaf` (`details.booksXaf`): nothing written, the cart kept */
             409: {
                 headers: {
                     [name: string]: unknown;

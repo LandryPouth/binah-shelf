@@ -7,8 +7,9 @@ import { City, DeliveryDelay, HandoverMode } from '../generated/prisma/enums.js'
 
 /*
  * The checkout (story 07-04): what `GET /v1/checkout` answers and what `POST /v1/orders` takes.
- * Every amount is the API's; the browser sends only what the reader chose and the fee it showed,
- * which a changed option refuses (409 HANDOVER_CHANGED), never reprices.
+ * Every amount is the API's; the browser sends only what the reader chose, the fee it showed and
+ * the books total it showed: a changed option (409 HANDOVER_CHANGED) or a changed cart (409
+ * CART_CHANGED) is refused, never repriced (review round 1).
  */
 
 export const ADDRESS_LABEL_MAX = 30;
@@ -18,6 +19,8 @@ export const ADDRESS_LINE_MAX = 120;
 export const LANDMARK_MAX = 160;
 /** Longer than any honest way of typing a Cameroon number; the service applies the rule itself. */
 const PHONE_TYPED_MAX = 32;
+/** Above any honest cart: the books total a body may carry. */
+export const BOOKS_XAF_MAX = 100_000_000;
 /** At most this many saved addresses per reader: a sixth replaces the least recently used. */
 export const SAVED_ADDRESSES_MAX = 5;
 
@@ -98,6 +101,12 @@ export class PlaceOrderDto {
   @Min(0)
   @Max(50_000)
   feeXaf: number;
+
+  @ApiProperty({ minimum: 0, maximum: BOOKS_XAF_MAX, example: 13000, description: 'The books total the page showed (the cart’s `booksXaf`): another total now (a line or a price changed) is 409 CART_CHANGED, never charged' })
+  @IsInt()
+  @Min(0)
+  @Max(BOOKS_XAF_MAX)
+  booksXaf: number;
 
   @ApiProperty({ enum: [true], description: '« En payant, vous acceptez les conditions… »: must be true' })
   @Equals(true)

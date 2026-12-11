@@ -1708,7 +1708,7 @@
             }
           },
           "409": {
-            "description": "CART_EMPTY; COPIES_UNAVAILABLE (`details.listingIds`); TOO_MANY_PENDING_ORDERS (3 orders already await payment with live holds); SHOP_PAUSED (`details.until`); HANDOVER_CHANGED: the zone, fee, district, slot or saved address no longer matches the shop’s options (`details.options`, as `GET /v1/checkout`): nothing written, the cart kept",
+            "description": "CART_EMPTY; COPIES_UNAVAILABLE (`details.listingIds`); TOO_MANY_PENDING_ORDERS (3 orders already await payment with live holds); SHOP_PAUSED (`details.until`); HANDOVER_CHANGED: the zone, fee, district, slot or saved address no longer matches the shop’s options (`details.options`, as `GET /v1/checkout`): nothing written, the cart kept; CART_CHANGED: the books total now (a line or a price changed since the page) is not `booksXaf` (`details.booksXaf`): nothing written, the cart kept",
             "content": {
               "application/json": {
                 "schema": {
@@ -6663,6 +6663,13 @@
             "example": 1000,
             "description": "The fee the page showed for this choice: another fee now is 409 HANDOVER_CHANGED"
           },
+          "booksXaf": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000000,
+            "example": 13000,
+            "description": "The books total the page showed (the cart’s `booksXaf`): another total now (a line or a price changed) is 409 CART_CHANGED, never charged"
+          },
           "acceptTerms": {
             "type": "boolean",
             "enum": [
@@ -6707,6 +6714,7 @@
           "idempotencyKey",
           "mode",
           "feeXaf",
+          "booksXaf",
           "acceptTerms"
         ]
       },

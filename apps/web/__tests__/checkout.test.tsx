@@ -150,6 +150,7 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
       mode: "SELLER_DELIVERY",
       zoneId: BASTOS,
       feeXaf: 1000,
+      booksXaf: 13_000,
       acceptTerms: true,
       address: { name: "Aïcha N.", phone: "6 90 12 34 56", district: "Bastos", addressLine: "Rue 1.839, portail bleu", landmark: "après la pharmacie" },
     });
@@ -243,6 +244,54 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
     expect(bodyOf(1).idempotencyKey).toBe(bodyOf(0).idempotencyKey);
   });
 
+  it("409 CART_CHANGED (a line or a price changed since the page): the API's message, the page reloads its total, and « Payer » sends the new total with the same key (review round 1, P2)", async () => {
+    const message = "Votre panier a changé : ses livres font maintenant 13 500 F. Vérifiez le total avant de payer.";
+    fetchMock.mockResolvedValueOnce(json(409, { error: { code: "CART_CHANGED", message, details: { booksXaf: 13_500 } } })).mockResolvedValueOnce(json(201, order));
+    const { rerender } = renderSegment("checkout", <CheckoutView checkout={checkout} />);
+    fireEvent.click(screen.getAllByRole("radio", { name: /Retrait à la boutique/ })[0]!);
+    type("Nom", "Aïcha N.");
+    type("Téléphone", "690123456");
+    await act(async () => fireEvent.click(payButton("13 000 F")));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(message));
+    expect(refresh).toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+    expect(bodyOf(0)).toMatchObject({ booksXaf: 13_000 });
+
+    // The refreshed server page hands the view the cart as it is now.
+    const now: Checkout = { ...checkout, cart: { ...checkout.cart, booksXaf: 13_500 } };
+    rerender(
+      <NextIntlClientProvider locale="fr" messages={pickMessages(messages, CLIENT_NAMESPACES.checkout)}>
+        <CheckoutView checkout={now} />
+      </NextIntlClientProvider>,
+    );
+    await act(async () => fireEvent.click(payButton("13 500 F")));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/orders/BNH-1212-0001"));
+    expect(bodyOf(1)).toMatchObject({ booksXaf: 13_500 });
+    expect(bodyOf(1).idempotencyKey).toBe(bodyOf(0).idempotencyKey);
+  });
+
+  it("one key per visit: after an order is made, another visit of /checkout sends a new key (review round 1, P3)", async () => {
+    fetchMock.mockImplementation(async () => json(201, order));
+    const pickup = async () => {
+      fireEvent.click(screen.getAllByRole("radio", { name: /Retrait à la boutique/ })[0]!);
+      type("Nom", "Aïcha N.");
+      type("Téléphone", "690123456");
+      await act(async () => fireEvent.click(payButton("13 000 F")));
+    };
+    const first = renderSegment("checkout", <CheckoutView checkout={checkout} />);
+    await pickup();
+    await waitFor(() => expect(push).toHaveBeenCalledTimes(1));
+    first.unmount();
+    // Another visit after the order is made: a new view, a new key (a key kept across visits would
+    // answer a new cart with the old order).
+    renderSegment("checkout", <CheckoutView checkout={checkout} />);
+    await pickup();
+    await waitFor(() => expect(push).toHaveBeenCalledTimes(2));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(bodyOf(1).idempotencyKey).toMatch(/^[0-9a-f-]{36}$/);
+    expect(bodyOf(1).idempotencyKey).not.toBe(bodyOf(0).idempotencyKey);
+  });
+
   it("a line sold meanwhile (409 COPIES_UNAVAILABLE): back to the cart, which marks it", async () => {
     fetchMock.mockResolvedValueOnce(json(409, { error: { code: "COPIES_UNAVAILABLE", message: "Un livre de votre panier n'est plus disponible en cette quantité.", details: { listingIds: [] } } }));
     renderSegment("checkout", <CheckoutView checkout={checkout} />);
@@ -270,10 +319,10 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
     expect(summary).toHaveTextContent("Repère : après la pharmacie");
   });
 
-  it("the rules the page shares with the API: a « reste de la ville » zone never serves a district another zone names; the body carries the fee shown", () => {
+  it("the rules the page shares with the API: a « reste de la ville » zone never serves a district another zone names; the body carries the fee and the books total shown", () => {
     expect(zoneServes(options.zones, options.zones[1]!, "YAOUNDE", "bastos")).toBe(false);
     expect(zoneServes(options.zones, options.zones[1]!, "YAOUNDE", "Mvog-Mbi")).toBe(true);
     expect(zoneServes(options.zones, options.zones[0]!, "YAOUNDE", "Étoa")).toBe(false);
-    expect(orderBody(options, { mode: { kind: "zone", zoneId: REST }, addressId: SAVED }, "k")).toEqual({ idempotencyKey: "k", feeXaf: 2000, acceptTerms: true, mode: "SELLER_PARTNER_DELIVERY", zoneId: REST, addressId: SAVED });
+    expect(orderBody(options, { mode: { kind: "zone", zoneId: REST }, addressId: SAVED }, "k", 13_000)).toEqual({ idempotencyKey: "k", feeXaf: 2000, booksXaf: 13_000, acceptTerms: true, mode: "SELLER_PARTNER_DELIVERY", zoneId: REST, addressId: SAVED });
   });
 });

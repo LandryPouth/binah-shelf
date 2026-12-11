@@ -124,7 +124,7 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
       if (window.matchMedia?.("(max-width: 700px)").matches) setSheet(mode?.kind === "pickup" ? "slot" : "address");
       return;
     }
-    const body = orderBody(options, input, idempotencyKey);
+    const body = orderBody(options, input, idempotencyKey, cart.booksXaf);
     if (!body) return;
     setBusy(true);
     const outcome = await placeOrder(body);
@@ -142,6 +142,11 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
       const still = mode?.kind === "zone" ? outcome.options.zones.find((z) => z.id === mode.zoneId) : mode;
       if (!still) setMode(firstMode(outcome.options));
       if (mode?.kind === "pickup" && !outcome.options.pickup.slots.some((s) => s.key === slot)) setSlot(outcome.options.pickup.slots[0]?.key ?? "");
+      router.refresh();
+    } else if (outcome.error === "cartChanged") {
+      // A line or a price changed since the page: it reloads the cart and its total, the reader
+      // checks « Payer » again. The key stays: the 409 wrote nothing under it.
+      toast.error(outcome.message);
       router.refresh();
     } else if (outcome.error === "unavailable") {
       toast.error(outcome.message);

@@ -23,11 +23,14 @@ const copiesUnavailable = (listingIds: string[]) =>
 const orderNotFound = () => new ApiError(HttpStatus.NOT_FOUND, 'ORDER_NOT_FOUND', 'Cette commande est introuvable.');
 const accountGone = () => new ApiError(HttpStatus.UNAUTHORIZED, 'UNAUTHENTICATED', 'Vous devez être connecté.');
 const crossed = () => new ApiError(HttpStatus.CONFLICT, 'ORDER_CROSSED', 'Votre commande a croisé une autre opération. Réessayez.');
+const XAF = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
 const PAUSE_DATE = new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', day: 'numeric', month: 'short' });
 const shopPaused = (until: string) =>
   new ApiError(HttpStatus.CONFLICT, 'SHOP_PAUSED', `Cette boutique a mis ses commandes en pause jusqu’au ${PAUSE_DATE.format(new Date(`${until}T00:00:00Z`))}.`, { until });
 const handoverChanged = (options: CheckoutDeliveryOptions) =>
   new ApiError(HttpStatus.CONFLICT, 'HANDOVER_CHANGED', 'Les modes de remise de la boutique ont changé. Vérifiez votre choix avant de payer.', { options: optionsDto(options) });
+const cartChanged = (booksXaf: number) =>
+  new ApiError(HttpStatus.CONFLICT, 'CART_CHANGED', `Votre panier a changé : ses livres font maintenant ${XAF.format(booksXaf)} F. Vérifiez le total avant de payer.`, { booksXaf });
 const badPhone = (field: string) =>
   new ApiError(HttpStatus.BAD_REQUEST, 'VALIDATION_FAILED', 'Numéro camerounais attendu (6XX XX XX XX).', [{ field, rules: ['cameroonPhone'] }]);
 const badChoice = (field: string, rule: string) =>
@@ -84,31 +87,32 @@ const ORDER_SELECT = {
  * The handover asked by `POST /v1/orders`, its shape checked and its phone normalised before any
  * read: a pickup (slot and recipient), or a delivery to a saved address or to a new one.
  */
-export type OrderChoice =
+export type OrderChoice = { booksXaf: number } & (
   | { mode: 'CUSTOMER_PICKUP'; slot: string; feeXaf: number; recipient: Recipient }
   | { mode: 'SELLER_DELIVERY' | 'SELLER_PARTNER_DELIVERY'; zoneId: string; feeXaf: number; addressId: string }
-  | { mode: 'SELLER_DELIVERY' | 'SELLER_PARTNER_DELIVERY'; zoneId: string; feeXaf: number; address: Omit<NewAddress, 'city'> };
+  | { mode: 'SELLER_DELIVERY' | 'SELLER_PARTNER_DELIVERY'; zoneId: string; feeXaf: number; address: Omit<NewAddress, 'city'> }
+);
 
 /** The order's request: 400 VALIDATION_FAILED for a field its mode does not take or lacks, or a phone not from Cameroon. */
 export function orderChoice(body: Omit<PlaceOrderDto, 'idempotencyKey' | 'acceptTerms'>): OrderChoice {
-  const { mode, feeXaf } = body;
+  const { mode, feeXaf, booksXaf } = body;
   if (mode === 'CUSTOMER_PICKUP') {
     for (const field of ['zoneId', 'addressId', 'address'] as const) if (body[field] !== undefined) throw badChoice(field, 'notForPickup');
     if (!body.pickupSlot) throw badChoice('pickupSlot', 'isNotEmpty');
     if (!body.recipient) throw badChoice('recipient', 'isNotEmpty');
     const phone = normalizeCameroonPhone(body.recipient.phone);
     if (!phone) throw badPhone('recipient.phone');
-    return { mode, slot: body.pickupSlot, feeXaf, recipient: { name: body.recipient.name, phone } };
+    return { mode, slot: body.pickupSlot, feeXaf, booksXaf, recipient: { name: body.recipient.name, phone } };
   }
   for (const field of ['pickupSlot', 'recipient'] as const) if (body[field] !== undefined) throw badChoice(field, 'notForDelivery');
   if (!body.zoneId) throw badChoice('zoneId', 'isNotEmpty');
   if (body.addressId && body.address) throw badChoice('address', 'oneOfAddressIdOrAddress');
-  if (body.addressId) return { mode, zoneId: body.zoneId, feeXaf, addressId: body.addressId };
+  if (body.addressId) return { mode, zoneId: body.zoneId, feeXaf, booksXaf, addressId: body.addressId };
   if (!body.address) throw badChoice('address', 'isNotEmpty');
   const { label, name, phone: typed, district, addressLine, landmark } = body.address;
   const phone = normalizeCameroonPhone(typed);
   if (!phone) throw badPhone('address.phone');
-  return { mode, zoneId: body.zoneId, feeXaf, address: { label: label ?? 'Maison', recipientName: name, phone, district, addressLine, landmark: landmark ?? null } };
+  return { mode, zoneId: body.zoneId, feeXaf, booksXaf, address: { label: label ?? 'Maison', recipientName: name, phone, district, addressLine, landmark: landmark ?? null } };
 }
 
 type OrderRow = Prisma.OrderGetPayload<{ select: typeof ORDER_SELECT }>;
@@ -228,6 +232,10 @@ export class OrdersService {
             };
           });
           const booksXaf = items.reduce((sum, item) => sum + item.unitPriceXaf * item.quantity, 0);
+          // The total the page showed, against the prices read under the copies' locks: a line or a
+          // price changed since is refused, and the holds roll back with the transaction (review
+          // round 1, P2): « Payer N F » never commits to another amount.
+          if (booksXaf !== choice.booksXaf) throw cartChanged(booksXaf);
           // The address the order uses: a saved one comes first next time; a new one is saved now.
           let used: SavedAddress | null = address;
           if (address) await touchAddress(tx, address.id, now);

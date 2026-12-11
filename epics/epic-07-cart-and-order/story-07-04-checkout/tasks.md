@@ -16,7 +16,7 @@
 
 ## Validation
 
-- [ ] Commands of `plan.md` green, via `heavy`
+- [x] Commands of `plan.md` green, via `heavy` (verify 2026-12-11T18-46-58-585Z, after review round 1)
 - [x] Browser at 390 px and 1440 px, delivery then pickup, with an existing test account (Playwright headless: `cdt` is down)
 
 ## Human to-do

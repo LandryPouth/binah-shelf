@@ -190,23 +190,29 @@ describe('/v1/orders (story 07-01): an order from the cart, its snapshot and its
     expect((await order(b.cookie).expect(409)).body.error.code).toBe('CART_EMPTY');
   });
 
-  it('a price changed while the order waits for the copy\'s lock: the order copies the price under the lock (review round 1, P3)', async () => {
+  it('a price changed while the order waits for the copy\'s lock: the price under the lock is the one checked, never the first read (review round 1, P3; 07-04 review round 1, P2)', async () => {
     const copy = await world.copy(shop.id, 2, 5000, 'Munyal, les larmes de la patience');
     const reader = await readerWithCart('price-race', [[copy.id, 1]]);
     // The seller's new price commits after the order read the copy's facts and before the hold
-    // locks the copy: the order must not freeze the price it read first.
+    // locks the copy: the order must not freeze the price it read first. The page showed 5 000 F,
+    // so the order is refused (CART_CHANGED, the total now), nothing held, the cart kept.
     const reserveIn = holds.reserveIn.bind(holds);
     const spy = vi.spyOn(holds, 'reserveIn').mockImplementationOnce(async (tx, request, now) => {
       await prisma.listing.update({ where: { id: copy.id }, data: { priceXaf: 6200 } });
       return reserveIn(tx, request, now);
     });
     try {
-      const res = await order(reader.cookie).expect(201);
-      expect(res.body.items[0]).toMatchObject({ listingId: copy.id, unitPriceXaf: 6200 });
-      expect(res.body).toMatchObject({ booksXaf: 6200, totalXaf: 6200 });
+      const refused = await order(reader.cookie).expect(409);
+      expect(refused.body.error).toMatchObject({ code: 'CART_CHANGED', details: { booksXaf: 6200 } });
     } finally {
       spy.mockRestore();
     }
+    expect(await prisma.order.count({ where: { buyerId: reader.id } })).toBe(0);
+    expect((await prisma.listing.findUniqueOrThrow({ where: { id: copy.id } })).reservedQuantity).toBe(0);
+    // The page shows 6 200 F now: that order copies the price under the lock.
+    const res = await order(reader.cookie).expect(201);
+    expect(res.body.items[0]).toMatchObject({ listingId: copy.id, unitPriceXaf: 6200 });
+    expect(res.body).toMatchObject({ booksXaf: 6200, totalXaf: 6200 });
   });
 
   it('at most 3 orders awaiting payment with live holds per reader: the 4th is 409 TOO_MANY_PENDING_ORDERS, nothing written (review round 1, P2)', async () => {
