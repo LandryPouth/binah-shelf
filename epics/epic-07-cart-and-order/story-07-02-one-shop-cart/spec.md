@@ -34,13 +34,13 @@ The reader manages their cart as on board Panier: how many of each copy, within 
 
 ## Acceptance Criteria
 
-- [ ] Given a line of a copy with 3 available, when its quantity is set to 3, then it is saved; when set to 4, then 409 `QUANTITY_UNAVAILABLE` with `available: 3` and the line stays at 3.
-- [ ] Given a cart of one line, when that line is removed, then `GET /v1/cart` answers an empty cart with no shop, and a copy of any shop can be added next.
-- [ ] Given a cart at Page 237, when « Ajouter au panier » is tapped on a Feuillets copy, then the conflict drawer opens; « Terminer ma commande chez Page 237 » leads to `/cart` with the cart unchanged; « Vider le panier et ajouter ce livre » leaves only the Feuillets copy; « Garder ce livre dans mon étagère » keeps it on `/shelf` and leaves the cart unchanged.
-- [ ] Given a cart line whose copy was sold meanwhile, when `/cart` renders, then the line is dimmed with « Plus en stock » and « Passer la commande » is disabled until it is removed.
-- [ ] Given Page 237 with 6 other in-stock copies, when `/cart` renders, then « Aussi chez Page 237 » shows 4 of them, none already in the cart, and « + Ajouter » adds one and updates the summary.
-- [ ] Given a signed-in reader with 2 copies in the cart, when any page renders, then the bag's count reads 2 at both widths; when a line is removed on `/cart`, then it reads 1 without a reload.
-- [ ] Given an empty cart, when `/cart` renders, then the empty state fills the page with « Chercher un livre ».
+- [x] Given a line of a copy with 3 available, when its quantity is set to 3, then it is saved; when set to 4, then 409 `QUANTITY_UNAVAILABLE` with `available: 3` and the line stays at 3.
+- [x] Given a cart of one line, when that line is removed, then `GET /v1/cart` answers an empty cart with no shop, and a copy of any shop can be added next.
+- [x] Given a cart at Page 237, when « Ajouter au panier » is tapped on a Feuillets copy, then the conflict drawer opens; « Terminer ma commande chez Page 237 » leads to `/cart` with the cart unchanged; « Vider le panier et ajouter ce livre » leaves only the Feuillets copy; « Garder ce livre dans mon étagère » keeps it on `/shelf` and leaves the cart unchanged.
+- [x] Given a cart line whose copy was sold meanwhile, when `/cart` renders, then the line is dimmed with « Plus en stock » and « Passer la commande » is disabled until it is removed.
+- [x] Given Page 237 with 6 other in-stock copies, when `/cart` renders, then « Aussi chez Page 237 » shows 4 of them, none already in the cart, and « + Ajouter » adds one and updates the summary.
+- [x] Given a signed-in reader with 2 copies in the cart, when any page renders, then the bag's count reads 2 at both widths; when a line is removed on `/cart`, then it reads 1 without a reload.
+- [x] Given an empty cart, when `/cart` renders, then the empty state fills the page with « Chercher un livre ».
 - [ ] Given `/cart` with 2 lines, at 390 px and 1440 px, when rendered, then it matches boards Panier and Panier-mobile (summary column on a computer, glass bar on a phone).
 
 ## Edge Cases

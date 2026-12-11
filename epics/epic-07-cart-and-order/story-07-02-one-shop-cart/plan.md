@@ -33,6 +33,16 @@ Validation focus: quantity never above available (server-side); the replace is a
 
 - **Owner's decision of 07/12/2026** (question 5): the conflict drawer's three actions as specified (« Terminer » → `/cart`, nothing added; « Vider et ajouter » → one atomic replace; « Garder dans mon étagère » → the shelf); an unpaid order does not block a new cart.
 
+- **Two refusal codes for a quantity** (implementation): `COPY_UNAVAILABLE` when the copy is not public or nothing is available; `QUANTITY_UNAVAILABLE` with `details.available` when fewer are left than asked. 07-01's e2e that expected `COPY_UNAVAILABLE` for 3 of 2 now expects `QUANTITY_UNAVAILABLE`: a change of spec, the refusal itself is unchanged.
+- **The 409 `CART_OTHER_SHOP` names the cart's shop** in `details.store` (`{ slug, name }`), `null` when that shop is no longer approved (it is never named then): the drawer takes a generic title, « Votre panier est chez une autre boutique », and « Voir mon panier ».
+- **A replace that cannot add leaves the cart as it was**: the emptying and the put are one transaction, so a sold-out copy answers 409 and the old cart stays.
+- **Removing the last line deletes the cart row** in the same transaction: the shop is free, `GET /v1/cart` answers `store: null`.
+- **The count** is read by the signed-in layouts (`readCartCount`, `GET /v1/cart/count`) for the first paint, then replaced by each cart answer's `count` (`setCartCount`, an external store read by both bars); the next server read wins again. A failed read shows no count, never a guess. The `SpaceForbidden` shell (a reader on a seller page) is not wired and shows no count.
+- **The stepper sends one request at a time per line** (`lib/cart-sync.ts`, the model of `shelf-sync.ts`): taps during a request only move the wanted quantity, the last one is sent once the answer comes; a refusal brings the line back to the last saved quantity.
+- **« prépare sous 24 h » is not shown**: no shop data says it (no fake data); it comes with 07-03/07-04. **« Livraison ou retrait »** shows « Retrait à la boutique » until 07-04, as the order of `/cart` is a pickup.
+- **New e2e in their own file** (`cart-one-shop.e2e-spec.ts`), web tests in `cart-one-shop.test.tsx`: 07-01 is still in review on its branch, a separate file keeps its fixes and these from colliding. The traceability points to these files.
+- **The phone bar of the book page** shows « Ajouter au panier » when the book has one offer; with several, « Voir les offres » still leads to « Où l'acheter ».
+
 ## Test Plan
 
 - e2e: quantity bounds, removal of the last line, replace, `state` values, suggestions, count.
@@ -43,14 +53,14 @@ Validation focus: quantity never above available (server-side); the replace is a
 
 | # | Criterion | Proof |
 |---|---|---|
-| 1 | quantity within available | `apps/api/test/cart.e2e-spec.ts::quantity above available is refused` |
-| 2 | last line removed | `apps/api/test/cart.e2e-spec.ts::removing the last line frees the shop` |
-| 3 | conflict drawer | `apps/web/__tests__/cart.test.tsx::conflict: finish, replace, keep on shelf`; `apps/api/test/cart.e2e-spec.ts::replace empties then adds` |
-| 4 | sold-out line | `apps/web/__tests__/cart.test.tsx::sold-out line dimmed, order disabled`; `apps/api/test/cart.e2e-spec.ts::line states` |
-| 5 | suggestions | `apps/api/test/cart.e2e-spec.ts::suggestions: same shop, in stock, not in cart, at most 4` |
-| 6 | live count | `apps/web/__tests__/cart.test.tsx::bag count follows a removal` |
-| 7 | empty cart | `apps/web/__tests__/cart.test.tsx::empty cart fills the page` |
-| 8 | boards | `cdt` at 390 and 1440 px |
+| 1 | Quantity 3 of 3 saved; 4 → 409 `QUANTITY_UNAVAILABLE` with `available: 3`, line stays at 3 | `apps/api/test/cart-one-shop.e2e-spec.ts::quantity above available is refused`; `apps/web/__tests__/cart-one-shop.test.tsx::stepper: + stops at available, one request at a time, the last quantity sent once` |
+| 2 | Last line removed → empty cart, no shop, any shop next | `apps/api/test/cart-one-shop.e2e-spec.ts::removing the last line frees the shop` |
+| 3 | Conflict drawer: finish → `/cart`, replace → only the new copy, keep → shelf, cart unchanged | `apps/web/__tests__/cart-one-shop.test.tsx::conflict: finish, replace, keep on shelf`; `apps/api/test/cart-one-shop.e2e-spec.ts::replace empties then adds` |
+| 4 | Sold-out line dimmed « Plus en stock », order disabled until removed | `apps/web/__tests__/cart-one-shop.test.tsx::sold-out line dimmed, order disabled`; `apps/api/test/cart-one-shop.e2e-spec.ts::line states` |
+| 5 | « Aussi chez Page 237 »: 4 of 6, none in the cart, « + Ajouter » updates the summary | `apps/api/test/cart-one-shop.e2e-spec.ts::suggestions: same shop, in stock, not in cart, at most 4`; `apps/web/__tests__/cart-one-shop.test.tsx::« Aussi chez Page 237 »: the API's suggestions, « + Ajouter » puts one and the summary follows` |
+| 6 | Bag count 2 at both widths; 1 after a removal, no reload | `apps/web/__tests__/cart-one-shop.test.tsx::any page: the reader layout reads the real count, the bag shows it at both widths`; `apps/web/__tests__/cart-one-shop.test.tsx::bag count follows a removal`; `apps/api/test/cart-one-shop.e2e-spec.ts::count: GET /v1/cart/count is the copies in the cart, 0 when empty, own reader only, 401 signed out` |
+| 7 | Empty cart fills the page with « Chercher un livre » | `apps/web/__tests__/cart-one-shop.test.tsx::empty cart fills the page` |
+| 8 | `/cart` with 2 lines matches Panier and Panier-mobile at 390 and 1440 px | Outside verify: `cdt` check at 390 and 1440 px, recorded in `tasks.md` `## Result` |
 
 ## Commands
 
