@@ -36,6 +36,14 @@ Validation focus: only the owner of an approved shop writes; zones validated ser
 
 - **Owner's decisions of 07/12/2026** (questions 6, 7, 10): a zone = districts or « Reste de <ville> », own deliverer or named partner, one of 4 delays, fee 0–50 000 F, the whole fee to the shop; pickup always offered; time slots for pickup only (next 3 open half-days), a delivery shows its zone's delay; the weekly grid stays separate from the storefront's one-line « Horaires » (`Store.hours`, 03-07).
 
+- **Early start before 07-01 (orchestration decision, 11/12/2026)**: 07-03 started while 07-01 (cart) was not on `develop`. Everything that does not need the cart is built here; `apps/api/src/cart` and « Ajouter au panier » are not touched. Criterion 5's cart half (409 `SHOP_PAUSED` on `PUT /v1/cart/items`, no « Ajouter au panier » on a paused offer) is done after 07-01 lands, by merging `develop`; until then criterion 5 stays unticked. `shops/public` already exports what the cart will call (`deliveryOptions(...).paused`, `pausedNow`).
+- **No stored zone label**: a zone's title is derived — its districts joined, or « Reste de <ville> ». One less free text to bound and translate; the board's titles all read this way.
+- **The deliverer's name stays with the seller**: `carrierName` is in `GET /v1/seller/delivery` only; the book page and `deliveryOptions` give the carrier kind (« par le livreur de la boutique », « coursier partenaire »), never a name.
+- **No on/off switch per zone** (the board draws one): a zone the seller no longer serves is deleted; a switched-off zone would be a second state for every reader of zones (cart, checkout) with no criterion asking for it.
+- **A pause hides itself once past**: `GET /v1/seller/delivery` and the book page show a pause only until its last day (inclusive, Douala calendar); a pause to come shows on the settings page, not on the book page. Dates are `date` columns, read in Africa/Douala (UTC+1, no DST).
+- **Dates and hours are chosen in shadcn Selects**, never the browser's date or time picker (rule ui-no-native-components): the pause from the next 60 days, hours by half-hour.
+- **Book page reads the handover through the catalog seam** (`catalog/in-stock-copies.ts` re-exports `offerHandovers` from `shops/public`): dependency-cruiser's `catalog-shops-seam-only` stays green.
+
 ## Security Questions (for the STRICT review)
 
 - Who may act: the owner of an approved shop, on their own shop, through `@Roles` and `ownApprovedShop` in the write's transaction.
@@ -52,13 +60,13 @@ Validation focus: only the owner of an approved shop writes; zones validated ser
 
 | # | Criterion | Proof |
 |---|---|---|
-| 1 | zones saved in order | `apps/api/test/delivery-settings.e2e-spec.ts::owner saves zones, read back in order` |
+| 1 | zones saved in order | `apps/api/test/delivery-settings.e2e-spec.ts::owner saves zones, read back in order`; `apps/web/__tests__/seller-settings.test.tsx::adds a zone: the whole ordered list is sent; the list shown is the API's` |
 | 2 | others refused | `apps/api/test/delivery-settings.e2e-spec.ts::other owner, reader, unapproved shop 403; no session 401` |
-| 3 | validation | `apps/api/test/delivery-settings.e2e-spec.ts::fee, districts and zone count bounds` |
-| 4 | pickup slots | `apps/api/src/shops/delivery-options.spec.ts::next three open half-days` |
-| 5 | pause | `apps/api/test/delivery-settings.e2e-spec.ts::paused shop refuses cart puts`; `apps/web/__tests__/book-page.test.tsx::paused offer has no add button` |
-| 6 | book page « Recevoir » | `apps/web/__tests__/book-page.test.tsx::Recevoir line and drawer` |
-| 7 | boards | `apps/web/__tests__/seller-settings.test.tsx::delivery and pickup tabs`; `cdt` at 390 and 1440 px |
+| 3 | validation | `apps/api/test/delivery-settings.e2e-spec.ts::fee, districts and zone count bounds`; `apps/api/test/migrations/delivery-settings.e2e-spec.ts::zones, hours, note and pause are held by their CHECKs; the rollback reverses them and leaves the shop` |
+| 4 | pickup slots | `apps/api/src/shops/delivery-rules.spec.ts::next three open half-days: a Friday at 17 h 30 in Douala` |
+| 5 | pause (book-page half; cart half pending 07-01) | `apps/api/test/delivery-settings.e2e-spec.ts::book page: « Recevoir » from the shop’s zones; pickup only without; a pause today`; `apps/web/__tests__/book-page.test.tsx::a shop's orders paused today: « Commandes en pause jusqu’au … » in place of « Recevoir »`; 409 `SHOP_PAUSED` and no « Ajouter au panier »: after 07-01 lands |
+| 6 | book page « Recevoir » | `apps/web/__tests__/book-page.test.tsx::« Recevoir » (story 07-03): the shop's cheapest delivery and free pickup; its drawer lists every mode` |
+| 7 | boards | `apps/web/__tests__/seller-settings.test.tsx::the header, the zones in order with who delivers, the delay and the fee`; `apps/web/__tests__/seller-settings.test.tsx::« Retrait & horaires »: the address and note, the week with « Fermé », the pause row`; `cdt` at 390 and 1440 px |
 
 ## Commands
 

@@ -29,13 +29,13 @@ The owner of an approved shop says, once, how buyers get their books: the distri
 
 ## Acceptance Criteria
 
-- [ ] Given the owner of an approved shop, when they save zones « Bastos, Nlongkak, Etoa-Meki · votre livreur · Serge · Demain · 1 000 F » and « Reste de Yaoundé · coursier partenaire · Yango Delivery · Sous 48 h · 2 000 F », then `GET /v1/seller/delivery` answers them in that order.
-- [ ] Given another shop's owner, a reader, or a shop not approved, when any `/v1/seller/delivery` write is called, then it answers 403 and nothing changes; given no session, then 401.
-- [ ] Given a zone with a fee of −1, 50 001, 0 districts and no « reste de la ville », 31 districts or a 13th zone, when saved, then 400 `VALIDATION_FAILED` with a French message and nothing changes.
-- [ ] Given hours Mon–Fri 9 h–19 h, Sat 9 h–15 h, Sun closed, when `deliveryOptions` is read on a Friday at 17 h 30, then pickup offers « Aujourd'hui · 17 h 30 – 19 h », « Samedi · 9 h – 12 h », « Samedi · 12 h – 15 h ».
-- [ ] Given a pause from 24 to 26 December, when a reader opens a book page on the 25th, then the shop's offer reads « Commandes en pause jusqu'au 26 déc. » with no « Ajouter au panier ». When `PUT /v1/cart/items` is called for it, then 409 `SHOP_PAUSED`.
-- [ ] Given a shop with one zone at 1 000 F, when a reader opens one of its copies at 390 px, then « Recevoir » reads « Livraison dès 1 000 F · Retrait gratuit » and opens the drawer with both modes. Given a shop with no zone, then it reads « Retrait à la boutique ».
-- [ ] Given `/seller/settings` at 390 px and 1440 px, when rendered, then the « Livraison » and « Retrait & horaires » tabs match boards Vendeur-reglages and Vendeur-reglages-mobile without the other tabs.
+- [x] Given the owner of an approved shop, when they save zones « Bastos, Nlongkak, Etoa-Meki · votre livreur · Serge · Demain · 1 000 F » and « Reste de Yaoundé · coursier partenaire · Yango Delivery · Sous 48 h · 2 000 F », then `GET /v1/seller/delivery` answers them in that order.
+- [x] Given another shop's owner, a reader, or a shop not approved, when any `/v1/seller/delivery` write is called, then it answers 403 and nothing changes; given no session, then 401.
+- [x] Given a zone with a fee of −1, 50 001, 0 districts and no « reste de la ville », 31 districts or a 13th zone, when saved, then 400 `VALIDATION_FAILED` with a French message and nothing changes.
+- [x] Given hours Mon–Fri 9 h–19 h, Sat 9 h–15 h, Sun closed, when `deliveryOptions` is read on a Friday at 17 h 30, then pickup offers « Aujourd'hui · 17 h 30 – 19 h », « Samedi · 9 h – 12 h », « Samedi · 12 h – 15 h ».
+- [ ] Given a pause from 24 to 26 December, when a reader opens a book page on the 25th, then the shop's offer reads « Commandes en pause jusqu'au 26 déc. » with no « Ajouter au panier ». When `PUT /v1/cart/items` is called for it, then 409 `SHOP_PAUSED`. *(Pending 07-01: the book-page half is done and tested; the cart's 409 and the hidden « Ajouter au panier » come after 07-01 lands — plan.md `## Decisions`.)*
+- [x] Given a shop with one zone at 1 000 F, when a reader opens one of its copies at 390 px, then « Recevoir » reads « Livraison dès 1 000 F · Retrait gratuit » and opens the drawer with both modes. Given a shop with no zone, then it reads « Retrait à la boutique ».
+- [ ] Given `/seller/settings` at 390 px and 1440 px, when rendered, then the « Livraison » and « Retrait & horaires » tabs match boards Vendeur-reglages and Vendeur-reglages-mobile without the other tabs. *(Tests green; `cdt` at 390/1440 px not run yet — the dev-server start was refused by the session's permission classifier.)*
 
 ## Edge Cases
 
