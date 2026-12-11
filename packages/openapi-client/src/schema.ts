@@ -1841,6 +1841,11 @@ export interface components {
              */
             booksXaf: number;
             /**
+             * @description The cart the page showed: its lines as `listingId:quantity`, sorted, comma-separated. Another cart now (a line swapped, even at the same total) is 409 CART_CHANGED
+             * @example 00000000-0000-4000-8000-000000000001:1,00000000-0000-4000-8000-000000000002:2
+             */
+            cartKey: string;
+            /**
              * @description « En payant, vous acceptez les conditions… »: must be true
              * @enum {boolean}
              */

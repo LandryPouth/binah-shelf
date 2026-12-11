@@ -21,6 +21,7 @@ import { orderHref } from "@/lib/cart";
 import {
   type AddressDraft,
   addressesFor,
+  cartKeyOf,
   EMPTY_DRAFT,
   feeOf,
   firstMode,
@@ -60,6 +61,13 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
   const count = cart.items.reduce((sum, item) => sum + item.quantity, 0);
 
   const [options, setOptions] = useState<CheckoutOptions>(checkout.options!);
+  // The server page's options as last seen: a `router.refresh()` (after a 409) hands newer ones (a
+  // pause, a new fee), which replace the page's own (review round 2).
+  const [seenOptions, setSeenOptions] = useState(checkout.options);
+  if (checkout.options !== seenOptions) {
+    setSeenOptions(checkout.options);
+    if (checkout.options) setOptions(checkout.options);
+  }
   const [mode, setMode] = useState<ModeChoice | null>(() => firstMode(checkout.options!));
   const last = addresses[0];
   const [savedId, setSavedId] = useState<string>(() => (mode?.kind === "zone" ? (addressesFor(options, mode.zoneId, addresses)[0]?.id ?? "new") : "new"));
@@ -67,8 +75,9 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
   const [slot, setSlot] = useState<string>(() => checkout.options!.pickup.slots[0]?.key ?? "");
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
-  // One key per visit of the checkout: a retry after a lost answer never makes a second order.
-  const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
+  // One key per visit of the checkout (per mount: an order made leaves the page, and the next
+  // visit mounts a new view): a retry after a lost answer never makes a second order.
+  const [idempotencyKey] = useState(() => crypto.randomUUID());
   const [sheet, setSheet] = useState<"" | "mode" | "address" | "slot">("");
 
   const zone = mode?.kind === "zone" ? options.zones.find((z) => z.id === mode.zoneId) : undefined;
@@ -124,12 +133,12 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
       if (window.matchMedia?.("(max-width: 700px)").matches) setSheet(mode?.kind === "pickup" ? "slot" : "address");
       return;
     }
-    const body = orderBody(options, input, idempotencyKey, cart.booksXaf);
+    const body = orderBody(options, input, idempotencyKey, { booksXaf: cart.booksXaf, cartKey: cartKeyOf(cart) });
     if (!body) return;
     setBusy(true);
     const outcome = await placeOrder(body);
     if (outcome.ok) {
-      setIdempotencyKey(crypto.randomUUID());
+      // « Payer » stays busy while the order page loads: this view is left, never paid twice.
       router.push(orderHref(outcome.order.ref));
       return;
     }
@@ -146,6 +155,11 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
     } else if (outcome.error === "cartChanged") {
       // A line or a price changed since the page: it reloads the cart and its total, the reader
       // checks « Payer » again. The key stays: the 409 wrote nothing under it.
+      toast.error(outcome.message);
+      router.refresh();
+    } else if (outcome.error === "paused") {
+      // The shop paused while the page was open: the page reloads, and its summary says until when
+      // in place of « Payer ».
       toast.error(outcome.message);
       router.refresh();
     } else if (outcome.error === "unavailable") {

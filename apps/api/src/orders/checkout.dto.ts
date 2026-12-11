@@ -23,6 +23,17 @@ const PHONE_TYPED_MAX = 32;
 export const BOOKS_XAF_MAX = 100_000_000;
 /** At most this many saved addresses per reader: a sixth replaces the least recently used. */
 export const SAVED_ADDRESSES_MAX = 5;
+/** The cart the page showed (review round 2): its lines as `listingId:quantity`, sorted, comma-separated; empty for an empty cart. */
+export const CART_KEY = /^([0-9a-f-]{36}:\d{1,4}(,[0-9a-f-]{36}:\d{1,4})*)?$/;
+const CART_KEY_MAX = 4000;
+
+/** `cartKey` of `lines`: what the page and the API compare (`checkout.ts` on the web writes it the same way). */
+export function cartKeyOf(lines: ReadonlyArray<{ listingId: string; quantity: number }>): string {
+  return lines
+    .map((line) => `${line.listingId}:${line.quantity}`)
+    .sort()
+    .join(',');
+}
 
 /** One line of plain text: trimmed, inner spaces and line breaks collapsed. */
 const tidy = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : value);
@@ -107,6 +118,16 @@ export class PlaceOrderDto {
   @Min(0)
   @Max(BOOKS_XAF_MAX)
   booksXaf: number;
+
+  @ApiProperty({
+    maxLength: CART_KEY_MAX,
+    example: '00000000-0000-4000-8000-000000000001:1,00000000-0000-4000-8000-000000000002:2',
+    description: 'The cart the page showed: its lines as `listingId:quantity`, sorted, comma-separated. Another cart now (a line swapped, even at the same total) is 409 CART_CHANGED',
+  })
+  @IsString()
+  @MaxLength(CART_KEY_MAX)
+  @Matches(CART_KEY)
+  cartKey: string;
 
   @ApiProperty({ enum: [true], description: '« En payant, vous acceptez les conditions… »: must be true' })
   @Equals(true)

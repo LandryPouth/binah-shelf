@@ -5,7 +5,7 @@ import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { StockHolds } from '../src/inventory/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import { cartWorld, pickupBody } from './fixtures/cart-world.js';
+import { cartKeyOfView, cartWorld, pickupBody } from './fixtures/cart-world.js';
 
 /** This file's own prefix: test files sharing the database clean up only their own rows. */
 const PREFIX = 'orders-e2e-';
@@ -209,10 +209,31 @@ describe('/v1/orders (story 07-01): an order from the cart, its snapshot and its
     }
     expect(await prisma.order.count({ where: { buyerId: reader.id } })).toBe(0);
     expect((await prisma.listing.findUniqueOrThrow({ where: { id: copy.id } })).reservedQuantity).toBe(0);
-    // The page shows 6 200 F now: that order copies the price under the lock.
-    const res = await order(reader.cookie).expect(201);
-    expect(res.body.items[0]).toMatchObject({ listingId: copy.id, unitPriceXaf: 6200 });
-    expect(res.body).toMatchObject({ booksXaf: 6200, totalXaf: 6200 });
+    // The page shows 6 200 F now. The race again, on the accepting path (07-04 review round 2): the
+    // price drops to 5 000 F before « Payer », so the order's first read sees 5 000 F, and the seller
+    // puts 6 200 F back while the order waits for the lock. The total under the lock is the one the
+    // page showed: the order is made, and it copies 6 200 F, never the 5 000 F read first.
+    const view = (await http().get('/v1/checkout').set('Cookie', reader.cookie).expect(200)).body;
+    expect(view.cart.booksXaf).toBe(6200);
+    await prisma.listing.update({ where: { id: copy.id }, data: { priceXaf: 5000 } });
+    const back = vi.spyOn(holds, 'reserveIn').mockImplementationOnce(async (tx, request, now) => {
+      await prisma.listing.update({ where: { id: copy.id }, data: { priceXaf: 6200 } });
+      return reserveIn(tx, request, now);
+    });
+    try {
+      const res = await http()
+        .post('/v1/orders')
+        .set('Cookie', reader.cookie)
+        .send(pickupBody(view.options.pickup.slots[0].key, randomUUID(), 6200, cartKeyOfView(view.cart)))
+        .expect(201);
+      expect(back).toHaveBeenCalledTimes(1);
+      expect(res.body.items[0]).toMatchObject({ listingId: copy.id, unitPriceXaf: 6200 });
+      expect(res.body).toMatchObject({ booksXaf: 6200, totalXaf: 6200 });
+    } finally {
+      back.mockRestore();
+    }
+    const row = await prisma.orderItem.findFirstOrThrow({ where: { listingId: copy.id, order: { buyerId: reader.id } } });
+    expect(row.unitPriceXaf).toBe(6200);
   });
 
   it('at most 3 orders awaiting payment with live holds per reader: the 4th is 409 TOO_MANY_PENDING_ORDERS, nothing written (review round 1, P2)', async () => {

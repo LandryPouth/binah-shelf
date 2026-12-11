@@ -10,7 +10,7 @@ import { StockHolds } from '../inventory/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { normalizeCameroonPhone } from '../common/phone/cameroon-phone.js';
 import { checkoutOptions, type CheckoutDeliveryOptions, shopPickup } from '../shops/public/index.js';
-import type { PlaceOrderDto } from './checkout.dto.js';
+import { cartKeyOf, type PlaceOrderDto } from './checkout.dto.js';
 import { optionsDto } from './checkout.service.js';
 import { type NewAddress, ownAddress, type SavedAddress, saveAddress, touchAddress } from './delivery-addresses.js';
 import { decideHandover, type HandoverChoice, type Recipient } from './handover-choice.js';
@@ -87,7 +87,7 @@ const ORDER_SELECT = {
  * The handover asked by `POST /v1/orders`, its shape checked and its phone normalised before any
  * read: a pickup (slot and recipient), or a delivery to a saved address or to a new one.
  */
-export type OrderChoice = { booksXaf: number } & (
+export type OrderChoice = { booksXaf: number; cartKey: string } & (
   | { mode: 'CUSTOMER_PICKUP'; slot: string; feeXaf: number; recipient: Recipient }
   | { mode: 'SELLER_DELIVERY' | 'SELLER_PARTNER_DELIVERY'; zoneId: string; feeXaf: number; addressId: string }
   | { mode: 'SELLER_DELIVERY' | 'SELLER_PARTNER_DELIVERY'; zoneId: string; feeXaf: number; address: Omit<NewAddress, 'city'> }
@@ -95,24 +95,24 @@ export type OrderChoice = { booksXaf: number } & (
 
 /** The order's request: 400 VALIDATION_FAILED for a field its mode does not take or lacks, or a phone not from Cameroon. */
 export function orderChoice(body: Omit<PlaceOrderDto, 'idempotencyKey' | 'acceptTerms'>): OrderChoice {
-  const { mode, feeXaf, booksXaf } = body;
+  const { mode, feeXaf, booksXaf, cartKey } = body;
   if (mode === 'CUSTOMER_PICKUP') {
     for (const field of ['zoneId', 'addressId', 'address'] as const) if (body[field] !== undefined) throw badChoice(field, 'notForPickup');
     if (!body.pickupSlot) throw badChoice('pickupSlot', 'isNotEmpty');
     if (!body.recipient) throw badChoice('recipient', 'isNotEmpty');
     const phone = normalizeCameroonPhone(body.recipient.phone);
     if (!phone) throw badPhone('recipient.phone');
-    return { mode, slot: body.pickupSlot, feeXaf, booksXaf, recipient: { name: body.recipient.name, phone } };
+    return { mode, slot: body.pickupSlot, feeXaf, booksXaf, cartKey, recipient: { name: body.recipient.name, phone } };
   }
   for (const field of ['pickupSlot', 'recipient'] as const) if (body[field] !== undefined) throw badChoice(field, 'notForDelivery');
   if (!body.zoneId) throw badChoice('zoneId', 'isNotEmpty');
   if (body.addressId && body.address) throw badChoice('address', 'oneOfAddressIdOrAddress');
-  if (body.addressId) return { mode, zoneId: body.zoneId, feeXaf, booksXaf, addressId: body.addressId };
+  if (body.addressId) return { mode, zoneId: body.zoneId, feeXaf, booksXaf, cartKey, addressId: body.addressId };
   if (!body.address) throw badChoice('address', 'isNotEmpty');
   const { label, name, phone: typed, district, addressLine, landmark } = body.address;
   const phone = normalizeCameroonPhone(typed);
   if (!phone) throw badPhone('address.phone');
-  return { mode, zoneId: body.zoneId, feeXaf, booksXaf, address: { label: label ?? 'Maison', recipientName: name, phone, district, addressLine, landmark: landmark ?? null } };
+  return { mode, zoneId: body.zoneId, feeXaf, booksXaf, cartKey, address: { label: label ?? 'Maison', recipientName: name, phone, district, addressLine, landmark: landmark ?? null } };
 }
 
 type OrderRow = Prisma.OrderGetPayload<{ select: typeof ORDER_SELECT }>;
@@ -234,8 +234,9 @@ export class OrdersService {
           const booksXaf = items.reduce((sum, item) => sum + item.unitPriceXaf * item.quantity, 0);
           // The total the page showed, against the prices read under the copies' locks: a line or a
           // price changed since is refused, and the holds roll back with the transaction (review
-          // round 1, P2): « Payer N F » never commits to another amount.
-          if (booksXaf !== choice.booksXaf) throw cartChanged(booksXaf);
+          // round 1, P2): « Payer N F » never commits to another amount. The lines are checked too
+          // (review round 2): a book swapped for another at the same total is not what the page listed.
+          if (booksXaf !== choice.booksXaf || cartKeyOf(cart.lines) !== choice.cartKey) throw cartChanged(booksXaf);
           // The address the order uses: a saved one comes first next time; a new one is saved now.
           let used: SavedAddress | null = address;
           if (address) await touchAddress(tx, address.id, now);

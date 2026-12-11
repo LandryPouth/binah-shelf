@@ -61,13 +61,24 @@ export type OrderInput =
   | { mode: { kind: "zone"; zoneId: string }; address: AddressDraft };
 
 /**
- * The body of `POST /v1/orders` for `input`, with the fee and the books total the page showed (the
- * API refuses another: HANDOVER_CHANGED, CART_CHANGED).
+ * The cart's lines as the API compares them (`cartKey`): `listingId:quantity`, sorted,
+ * comma-separated (`cartKeyOf` in the API's `checkout.dto.ts` writes them the same way).
  */
-export function orderBody(options: CheckoutOptions, input: OrderInput, idempotencyKey: string, booksXaf: number): PlaceOrder | null {
+export function cartKeyOf(cart: Pick<Checkout["cart"], "items">): string {
+  return cart.items
+    .map((item) => `${item.copy.listingId}:${item.quantity}`)
+    .sort()
+    .join(",");
+}
+
+/**
+ * The body of `POST /v1/orders` for `input`, with the fee, the books total and the lines the page
+ * showed (the API refuses another: HANDOVER_CHANGED, CART_CHANGED).
+ */
+export function orderBody(options: CheckoutOptions, input: OrderInput, idempotencyKey: string, shown: { booksXaf: number; cartKey: string }): PlaceOrder | null {
   const fee = feeOf(options, input.mode);
   if (fee === null) return null;
-  const base = { idempotencyKey, feeXaf: fee, booksXaf, acceptTerms: true as const };
+  const base = { idempotencyKey, feeXaf: fee, booksXaf: shown.booksXaf, cartKey: shown.cartKey, acceptTerms: true as const };
   if (input.mode.kind === "pickup" && "slot" in input) return { ...base, mode: "CUSTOMER_PICKUP", pickupSlot: input.slot, recipient: input.recipient };
   if (input.mode.kind !== "zone") return null;
   const zoneId = input.mode.zoneId;
@@ -81,7 +92,8 @@ export function orderBody(options: CheckoutOptions, input: OrderInput, idempoten
 /**
  * Why « Payer » did not make the order: `signedOut`; `changed` (409 HANDOVER_CHANGED: the shop's
  * options now, the page shows them); `cartChanged` (409 CART_CHANGED: a line or a price changed
- * since the page, which reloads its total); `unavailable` (a line sold meanwhile: back to `/cart`);
+ * since the page, which reloads its total); `paused` (409 SHOP_PAUSED: the shop paused while the
+ * page was open, which reloads to say so); `unavailable` (a line sold meanwhile: back to `/cart`);
  * `refused` (another 409, or a 400 the API worded: its French message, and the fields it names);
  * `failed` (network, server).
  */
@@ -89,6 +101,7 @@ export type OrderFailure =
   | { ok: false; error: "signedOut" }
   | { ok: false; error: "changed"; message: string; options: CheckoutOptions }
   | { ok: false; error: "cartChanged"; message: string }
+  | { ok: false; error: "paused"; message: string }
   | { ok: false; error: "unavailable"; message: string }
   | { ok: false; error: "refused"; code: string; message: string; fields: string[] }
   | { ok: false; error: "failed" };
@@ -109,6 +122,7 @@ async function failureOf(res: Response): Promise<OrderFailure> {
   if (code === "HANDOVER_CHANGED" && details && typeof details === "object" && "options" in details)
     return { ok: false, error: "changed", message, options: (details as { options: CheckoutOptions }).options };
   if (code === "CART_CHANGED") return { ok: false, error: "cartChanged", message };
+  if (code === "SHOP_PAUSED") return { ok: false, error: "paused", message };
   if (code === "COPIES_UNAVAILABLE" || code === "CART_EMPTY") return { ok: false, error: "unavailable", message };
   const fields = Array.isArray(details) ? details.flatMap((d) => (d && typeof d === "object" && typeof (d as { field?: unknown }).field === "string" ? [(d as { field: string }).field] : [])) : [];
   return { ok: false, error: "refused", code, message, fields };
