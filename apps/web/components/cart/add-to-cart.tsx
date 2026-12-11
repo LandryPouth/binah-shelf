@@ -28,6 +28,7 @@ export function AddToCart({
   label,
   copy,
   kept = false,
+  inCart = false,
   className,
 }: {
   listingId: string;
@@ -37,6 +38,11 @@ export function AddToCart({
   copy: ConflictCopy;
   /** Whether the server said the copy is on the reader's shelf (the drawer's « Garder »). */
   kept?: boolean;
+  /**
+   * Whether the server said the copy is already in the reader's cart: the button then sends
+   * nothing (a put would set its quantity back to 1) and says so, with the way to `/cart`.
+   */
+  inCart?: boolean;
   className?: string;
 }) {
   const t = useTranslations("cart");
@@ -60,6 +66,10 @@ export function AddToCart({
   async function add() {
     if (userId === null) {
       openModal("login", { next: hrefWithoutModal() });
+      return;
+    }
+    if (inCart) {
+      toast.info(t("alreadyIn"), { action: { label: t("see"), onClick: () => router.push(routes.cart) } });
       return;
     }
     setBusy(true);

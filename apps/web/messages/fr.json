@@ -1802,6 +1802,7 @@
   "cart": {
     "add": "Ajouter au panier",
     "added": "Livre ajouté à votre panier.",
+    "alreadyIn": "Ce livre est déjà dans votre panier.",
     "see": "Voir",
     "eyebrow": "Panier · étape 1 sur 3",
     "title": "Votre panier",
@@ -1829,6 +1830,7 @@
     "removeNamed": "Retirer « {title} » du panier",
     "removed": "« {title} » retiré du panier.",
     "blocked": "Retirez d’abord les livres qui ne sont plus en stock.",
+    "blockedLow": "Baissez d’abord la quantité : la boutique n’en a plus autant.",
     "alsoAt": "Aussi chez {shop}",
     "alsoAtNote": "Même colis, même livraison.",
     "suggestions": "D’autres livres de {shop}",

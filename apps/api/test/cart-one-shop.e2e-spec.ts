@@ -116,6 +116,15 @@ describe('/v1/cart (story 07-02): quantities, removal, replace, states, suggesti
       [withdrawn, 'WITHDRAWN', 0],
     ]);
 
+    // A `LOW` line (2 asked, 1 left), review 1 as decided: a lowering still above what is
+    // available stays refused (the cart never saves more than the shop has), lowering to what is
+    // available is saved and the line is `OK` again.
+    const above = await http().put(`/v1/cart/items/${low}`).set('Cookie', reader.cookie).send({ quantity: 2 }).expect(409);
+    expect(above.body.error).toMatchObject({ code: 'QUANTITY_UNAVAILABLE', details: { available: 1 } });
+    await http().put(`/v1/cart/items/${low}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(200);
+    const lowered = await readCart(reader.cookie);
+    expect(lowered.items.find((i) => i.copy.listingId === low)).toMatchObject({ quantity: 1, state: 'OK', available: 1 });
+
     // The shop no longer approved: every line is withdrawn, no suggestion, no shop named.
     await prisma.store.update({ where: { id: shop.id }, data: { status: 'PENDING', submittedAt: new Date() } });
     const hidden = await readCart(reader.cookie);

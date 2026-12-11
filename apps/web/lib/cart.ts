@@ -19,6 +19,16 @@ export async function readCart(client: ApiClient): Promise<CartRead> {
   return { signedOut: false, cart: data };
 }
 
+/** The copies in the reader's cart (story 07-02's book page); none when signed out or when the API fails. */
+export async function readCartListingIds(client: ApiClient): Promise<Set<string>> {
+  try {
+    const read = await readCart(client);
+    return new Set(read.signedOut ? [] : read.cart.items.map((item) => item.copy.listingId));
+  } catch {
+    return new Set();
+  }
+}
+
 /**
  * Why a call did not do what was asked: `signedOut` (sign in, then tap again), `refused` (a 404
  * or 409 whose French `message` the API wrote, shown as is, with its `details` when it sent

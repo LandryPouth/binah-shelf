@@ -22,7 +22,9 @@ const stepButton = "size-11 rounded-full text-lg font-medium text-ink hover:bg-m
 
 /**
  * One line of `/cart` (story 07-02, board Panier): cover, title, author, condition, the stock
- * line, the stepper « − n + » (+ stops at what the shop has available), « Retirer » and the price.
+ * line, the stepper « − n + » (+ stops at what the shop has available; − on a line asking more
+ * than available brings it straight to what is available, as the API never saves more), « Retirer »
+ * and the price.
  * A line sold out or withdrawn is dimmed with « Plus en stock » and keeps only « Retirer ». The
  * quantity goes to the API one request at a time (`useLineQuantity`); every figure shown after
  * an answer is the API's.
@@ -96,7 +98,7 @@ export function CartLine({
                 variant="ghost"
                 aria-label={t("less", { title })}
                 disabled={quantity <= 1}
-                onClick={() => setQuantity(quantity - 1)}
+                onClick={() => setQuantity(Math.min(quantity - 1, item.available))}
                 className={stepButton}
               >
                 <span aria-hidden="true">−</span>

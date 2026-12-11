@@ -22,6 +22,7 @@ import { NO_SEARCH_FILTERS, searchAddressHref, searchHref } from "@/lib/search";
 import { getSessionUser } from "@/lib/session";
 import { storeHref } from "@/lib/stores";
 import { readKeptIds } from "@/lib/shelf";
+import { readCartListingIds } from "@/lib/cart";
 import { BookSheets } from "./book-sheets";
 import { BookDetailsList, hasDetails, useDetailsTeaser, useLanguageName } from "./copy-details";
 import { OfferRow } from "./offer-row";
@@ -48,11 +49,13 @@ export default async function BookPage({ params, searchParams }: Props) {
   // The hearts' first state comes from the server (story 06-06): no flash on the first paint.
   const user = book.offers.length ? await getSessionUser() : null;
   const kept = user ? await readKeptIds(await visitorApi()) : new Set<string>();
-  return <BookView book={book} marked={markedOffer(query.listing, book.offers)} hearts={{ userId: user?.id ?? null, kept }} />;
+  // The copies already in the cart: « Ajouter au panier » then keeps their quantity (story 07-02).
+  const inCart = user ? await readCartListingIds(await visitorApi()) : new Set<string>();
+  return <BookView book={book} marked={markedOffer(query.listing, book.offers)} hearts={{ userId: user?.id ?? null, kept, inCart }} />;
 }
 
 /** What the offers' hearts start from: the reader signed in (`null` signed out), and the copies they keep. */
-type Hearts = { userId: string | null; kept: Set<string> };
+type Hearts = { userId: string | null; kept: Set<string>; inCart: Set<string> };
 
 function BookView({ book, marked, hearts }: { book: BookPageData; marked: string | null; hearts: Hearts }) {
   const t = useTranslations("book");
@@ -206,6 +209,7 @@ function Offers({ book, marked, hearts }: { book: BookPageData; marked: string |
                       listingId={offer.listingId}
                       userId={hearts.userId}
                       kept={hearts.kept.has(offer.listingId)}
+                      inCart={hearts.inCart.has(offer.listingId)}
                       copy={{ title: book.title, seller: { name: offer.store.name, city: tFilters(`cities.${offer.store.city}`) } }}
                       label={t("offers.addToCart", { shop: offer.store.name, condition: t(`conditions.${offer.condition}`), price: formatXaf(offer.priceXaf) })}
                     />
@@ -261,6 +265,7 @@ function OffersBar({ book, hearts }: { book: BookPageData; hearts: Hearts }) {
             listingId={only.listingId}
             userId={hearts.userId}
             kept={hearts.kept.has(only.listingId)}
+            inCart={hearts.inCart.has(only.listingId)}
             copy={{ title: book.title, seller: { name: only.store.name, city: tFilters(`cities.${only.store.city}`) } }}
             label={tBook("offers.addToCart", { shop: only.store.name, condition: tBook(`conditions.${only.condition}`), price: formatXaf(only.priceXaf) })}
             className="h-11 px-5 text-[14.5px]"

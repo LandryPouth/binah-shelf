@@ -56,6 +56,7 @@ export function CartView({ cart: initial, shop }: { cart: Cart; shop: CartShop |
 
   if (cart.items.length === 0) return <EmptyCart />;
   const orderable = cart.items.every((item) => item.state === "OK");
+  const onlyLow = !orderable && cart.items.every((item) => item.state === "OK" || item.state === "LOW");
   return (
     <div data-slot="cart" className="pb-28 desktop:pb-24">
       <header className="pb-5 desktop:pb-[30px]">
@@ -96,7 +97,7 @@ export function CartView({ cart: initial, shop }: { cart: Cart; shop: CartShop |
           </p>
           {cart.store ? <Suggestions shop={cart.store.name} copies={cart.suggestions} onCart={answered} onFailure={failed} onSettled={settled} /> : null}
         </div>
-        <Summary cart={cart} orderable={orderable} />
+        <Summary cart={cart} orderable={orderable} onlyLow={onlyLow} />
       </div>
     </div>
   );
@@ -133,7 +134,7 @@ function useOrder() {
  * « Récapitulatif » (computer) and the glass bar (phone): the API's count and books' total,
  * pickup at the shop until story 07-04, and the order. Disabled while a line is not orderable.
  */
-function Summary({ cart, orderable }: { cart: Cart; orderable: boolean }) {
+function Summary({ cart, orderable, onlyLow }: { cart: Cart; orderable: boolean; onlyLow: boolean }) {
   const t = useTranslations("cart");
   const { order, busy } = useOrder();
   return (
@@ -160,7 +161,7 @@ function Summary({ cart, orderable }: { cart: Cart; orderable: boolean }) {
           <Button type="button" onClick={order} disabled={busy || !orderable} className="mt-3 h-12 w-full text-[15px]">
             {t("order")}
           </Button>
-          {orderable ? null : <p className="mt-2.5 text-[12.5px] font-semibold text-ink-2">{t("blocked")}</p>}
+          {orderable ? null : <p className="mt-2.5 text-[12.5px] font-semibold text-ink-2">{onlyLow ? t("blockedLow") : t("blocked")}</p>}
           <p className="mt-3.5 text-[12.5px] text-muted">{t("holdNote")}</p>
         </div>
         <p className="mt-3.5 rounded-tile bg-ok-soft px-3.5 py-3 text-[13px] text-ink-2">{t("payNote")}</p>

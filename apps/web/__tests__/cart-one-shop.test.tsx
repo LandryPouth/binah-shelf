@@ -16,7 +16,8 @@ const toast = { error: vi.fn(), info: vi.fn(), success: vi.fn() };
 vi.mock("sonner", () => ({ toast }));
 vi.mock("@/components/shell/client-messages", () => ({ ClientMessages: ({ children }: { children: ReactNode }) => children }));
 const getSessionUser = vi.fn<() => Promise<unknown>>();
-vi.mock("@/lib/session", () => ({ getSessionUser: () => getSessionUser(), requireRole: vi.fn() }));
+const requireRole = vi.fn<() => Promise<unknown>>();
+vi.mock("@/lib/session", () => ({ getSessionUser: () => getSessionUser(), requireRole: () => requireRole() }));
 const readCartCount = vi.fn<() => Promise<number | null>>();
 vi.mock("@/lib/cart-count-server", () => ({ readCartCount: () => readCartCount() }));
 
@@ -27,6 +28,7 @@ const { resetCartCount } = await import("@/lib/cart-count");
 const { resetShelfSync, keptState } = await import("@/lib/shelf-sync");
 const { CLIENT_NAMESPACES, pickMessages } = await import("@/lib/client-messages");
 const { default: ReaderLayout } = await import("@/app/(reader)/layout");
+const { RoleSection } = await import("@/components/auth/role-section");
 
 /** As the browser gets it: only the segment's message groups, so a missing one shows. */
 function renderSegment(segment: keyof typeof CLIENT_NAMESPACES, ui: ReactElement) {
@@ -159,6 +161,20 @@ describe("/cart (story 07-02): lines that cannot be ordered", () => {
     expect(screen.getByRole("button", { name: "Un exemplaire de plus de « Les Impatientes »" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Un exemplaire de moins de « Les Impatientes »" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Passer la commande" })).toBeDisabled();
+    expect(screen.getByText("Baissez d’abord la quantité : la boutique n’en a plus autant.")).toBeInTheDocument();
+  });
+
+  it("a line of 3 with 1 left: one − asks for 1, never 2, and the order is possible again (review 1)", async () => {
+    fetchMock.mockResolvedValueOnce(json(200, cartOf([line(1, "Les Impatientes", 1, 1, "OK")])));
+    renderSegment("cart", <CartView cart={cartOf([line(1, "Les Impatientes", 3, 1, "LOW")])} shop={SHOP} />);
+    expect(screen.getByRole("button", { name: "Passer la commande" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Un exemplaire de moins de « Les Impatientes »" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Passer la commande" })).toBeEnabled());
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(urlOf(fetchMock.mock.calls[0]![0])).toBe(`/api/v1/cart/items/${id(1)}`);
+    expect(fetchMock.mock.calls[0]![1]).toMatchObject({ method: "PUT", body: JSON.stringify({ quantity: 1 }) });
+    expect(screen.queryByText("Baissez d’abord la quantité : la boutique n’en a plus autant.")).toBeNull();
+    expect(toast.error).not.toHaveBeenCalled();
   });
 });
 
@@ -208,6 +224,19 @@ describe("the bag's count (story 07-02)", () => {
       </NextIntlClientProvider>,
     );
     expect(readCartCount).not.toHaveBeenCalled();
+  });
+
+  it("a reader on a seller page (« réservé »): the reader's frame shows the real count too (review 1)", async () => {
+    requireRole.mockResolvedValueOnce({ kind: "forbidden", user: { id: "u1", name: "Aïcha Bello", email: "a@example.com", role: "READER", emailVerified: true } });
+    readCartCount.mockResolvedValueOnce(2);
+    render(
+      <NextIntlClientProvider locale="fr" messages={messages}>
+        {await RoleSection({ section: "/seller", roles: ["SELLER"], space: "seller", children: () => <p>stock</p> })}
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getByRole("link", { name: "Mon panier, 2 livres" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Panier, 2 livres$/ })).toBeInTheDocument();
+    expect(screen.queryByText("stock")).toBeNull();
   });
 
   it("bag count follows a removal", async () => {

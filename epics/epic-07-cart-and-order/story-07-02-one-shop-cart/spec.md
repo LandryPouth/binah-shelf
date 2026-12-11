@@ -15,6 +15,7 @@ The reader manages their cart as on board Panier: how many of each copy, within 
   - `PUT /v1/cart/items/{listingId}?replace=true` empties a cart of another shop and adds the copy, in one transaction (the drawer's « Vider le panier et ajouter ce livre »);
   - `GET /v1/cart` gains, per line, `available` and `state` (`OK`, `LOW` when the quantity asked is above available, `SOLD_OUT`, `WITHDRAWN`), and at the cart level `count` (number of copies), the shop's district, city and « prépare sous 24 h » text, and `suggestions`: up to 4 other in-stock copies of the same shop (« Aussi chez Page 237 »), cheapest of the newest first, never one already in the cart;
   - `GET /v1/cart/count` → `{ count }` for the navigation (light, no line detail).
+- *Decided during the story (plan.md › Decisions)*: « prépare sous 24 h » is not shown until a shop's data says it (07-03/07-04, no fake data), and « Livraison ou retrait » reads « Retrait à la boutique » until 07-04 brings the choice.
 - `/cart` (boards Panier, Panier-mobile):
   - eyebrow « Panier · étape 1 sur 3 », title « Votre panier », the shop row (initial, name, « Bastos, Yaoundé · prépare sous 24 h », « Boutique vérifiée »);
   - one row per line: cover, title, author, condition, stock line (« 3 en stock », « Plus que 1 en stock »), stepper − / + (shadcn `Button`s, 44 px targets, + disabled at available), « Retirer », price. A sold-out or withdrawn line is dimmed with « Plus en stock » and only « Retirer »;
