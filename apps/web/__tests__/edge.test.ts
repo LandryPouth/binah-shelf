@@ -43,6 +43,9 @@ describe("naming the visitor to the API", () => {
   it("a private page learns its own address, language prefix included; a forged one is replaced", () => {
     for (const url of ["/fr/account", "/en/account/orders", "/fr/cart", "/fr/shelf", "/fr/sell/onboarding", "/fr/seller", "/en/seller/books?x=1", "/fr/admin"])
       expect(unstable_doesMiddlewareMatch({ config, nextConfig, url })).toBe(true);
+    // What stays outside: Next's own files, Vercel's, webhooks and any file with an extension.
+    for (const url of ["/_next/image?url=x", "/_vercel/insights/script.js", "/webhooks/whatsapp", "/favicon.ico", "/robots.txt"])
+      expect(unstable_doesMiddlewareMatch({ config, nextConfig, url })).toBe(false);
 
     const request = new NextRequest("http://localhost/fr/cart?coupon=1", { headers: { "x-binah-path": "//evil.example" } });
     const forwarded = proxy(request).headers.get("x-middleware-request-x-binah-path");
