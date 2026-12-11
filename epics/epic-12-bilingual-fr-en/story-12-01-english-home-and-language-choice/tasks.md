@@ -1,6 +1,6 @@
 # Tasks — Story 12-01
 
-## Status: in-progress
+## Status: done
 
 ## Pre-Implementation
 
@@ -38,6 +38,7 @@
   - An `en` account signing in on `/fr/search` lands on `/en/search`.
   - Choosing Français on `/en/account` goes to `/fr/account`, and `GET /v1/me` then returns `fr`.
   - A shared `/en/books/…` link stays English.
+- After merging develop (07-02, 07-03), whose pages already sit under `app/[locale]/`: `/cart` redirects 307 to `/fr/cart` by default, and to `/en/cart` with `Accept-Language: en` or the cookie `NEXT_LOCALE=en`. Signed in, `/fr/cart` and `/en/cart` render with no page error and no raw keys. Signed out, both open the home in their language. The cart text on `/en/cart` stays French: `cart`, `orders` and `sellerSettings` are in `PENDING_EN_NAMESPACES` until 12-03.
 - Dev data: the dev DB `binah` is migrated with `User.locale`. The dev account `test.reader@binah.local` was reused (its password was reset in dev only); its locale ends as `fr`.
 - The local dev server needed `.next` cleared and `NODE_OPTIONS=--dns-result-order=ipv4first`: `next/font/google` fetches timed out (an environment problem, not this story).
 
