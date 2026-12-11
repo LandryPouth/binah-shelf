@@ -26,4 +26,4 @@ export {
   type ReserveResult,
   type SaleResult,
 } from '../stock-holds.service.js';
-export { STOCK_HOLD_SWEEP_JOB } from '../stock-hold-sweep.service.js';
+export { STOCK_HOLD_SWEEP_JOB, StockHoldSweep } from '../stock-hold-sweep.service.js';

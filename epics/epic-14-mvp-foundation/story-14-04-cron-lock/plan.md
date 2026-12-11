@@ -14,6 +14,15 @@ Port: Prisma 7 client import (`generated/client` path in binah), ESM `.js` impor
 
 - **Two-key advisory lock in its own class**, like `cart-lock.ts` and the shelf: no collision with any other lock.
 - **Skip, not wait**: the other instance's run already does the work.
+- **Class 801, keys 1–4** (`CRON_LOCK_CLASS`, `CRON_LOCK` in `common/cron-lock.ts`): the other two-key classes are 502 (holds), 606 (shelf), 701 (cart); the one-key `hashtext(…)` locks live in Postgres' one-key space, which never overlaps the two-key one. The spec reads every `*_LOCK_CLASS = N` of `src/` and fails on a duplicate.
+- **The job runs beside the lock's transaction, not inside it** (differs from bethl, whose jobs take `tx`): binah's jobs open their own transactions (`expireOverdue`, the photo cleanup's per-row writes), and nesting them would change their isolation. The lock is held by one pooled connection for the whole run.
+- **Edge case — photo cleanup and Cloudinary**: the lock is held for the whole run, network calls included (bethl's pattern has no early release); the default 10-minute bound covers 500 destroys. The hold sweep, every minute, is bounded at 50 s so a slow sweep never overlaps the next.
+- **Stuck job**: Prisma rolls the lock's transaction back at `timeoutMs`; `idle_in_transaction_session_timeout` (local, `timeoutMs + 5 s`) makes Postgres end the connection if the process hangs; a crashed process frees it with its connection. The job's promise is not cancelled: past the bound, a slow run may overlap the next one (documented on `withCronLock`).
+- **Result shape**: `withCronLock` returns `{ status: 'ran', result } | { status: 'skipped' }` (bethl: `T | null`), so « the other call returns skipped » is a value. The sweep keeps catching its own errors and returns `{ status: 'failed' }`.
+- **Correlation**: each run gets its own `cron-<uuid>` request id through binah's `runWithRequestContext`, so log lines of two runs never mix.
+- **ErrorReporter**: 14-01 has not landed when this story is written; the jobs' errors still reach Nest's scheduler log. When 14-01 lands second, it wires the reporter (its spec covers jobs) — noted for its implementer.
+- **`StockHoldSweep` exported from `inventory/public`**: the two-instance e2e builds a second sweep on another client; tests may only import a module's public entry (dependency rule `inventory-public-only`).
+- **Coverage spec scope**: a `@Cron` method must call `withCronLock(` in its own body (delegating to a helper that locks is flagged too: strict on purpose). 07-05's order-expiry sweep and any later `@Cron` must take a key in `CRON_LOCK`.
 
 ## Test Plan
 
@@ -24,10 +33,10 @@ Port: Prisma 7 client import (`generated/client` path in binah), ESM `.js` impor
 
 | # | Criterion | Proof |
 |---|---|---|
-| 1 | one run of two | `apps/api/test/cron-lock.e2e-spec.ts::two sweeps, one run` |
-| 2 | timeout frees lock | `apps/api/src/common/cron-lock.spec.ts::timeout` |
+| 1 | one run of two | `apps/api/test/cron-lock.e2e-spec.ts::two sweeps, one run` (real `binah_test`, two clients) |
+| 2 | timeout frees lock | `apps/api/test/cron-lock.e2e-spec.ts::timeout` (real Postgres: a stuck run's transaction times out, the next run takes the lock); bound passed to Prisma: `apps/api/src/common/cron-lock.spec.ts::timeout` |
 | 3 | distinct class | `apps/api/src/common/cron-lock.spec.ts::own lock class` |
-| 4 | every cron wrapped | `apps/api/src/common/cron-lock-coverage.spec.ts` |
+| 4 | every cron wrapped | `apps/api/src/common/cron-lock-coverage.spec.ts::flags a @Cron method` + `::src: every @Cron method` |
 
 ## Commands
 

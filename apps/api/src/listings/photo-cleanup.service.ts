@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
+import { CRON_LOCK, withCronLock } from '../common/cron-lock.js';
 import { ImageHostUnavailable } from '../common/images/cloudinary-client.js';
 import { ImageHost } from '../common/images/image-host.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -19,6 +20,8 @@ const BATCH = 500;
  * a Cloudinary failure dates the row (`cleanupFailedAt`) and leaves it for the next run, after the
  * rows never tried, so failing rows never block the others; a row a listing took meanwhile is kept
  * (a listing takes an upload only within 23 h).
+ * One instance runs it at a time (story 14-04): its lock is held for the whole run, Cloudinary calls
+ * included (500 destroys at most), under the default 10-minute bound; a second instance skips.
  */
 @Injectable()
 export class PhotoCleanup {
@@ -32,8 +35,10 @@ export class PhotoCleanup {
   @Cron(CronExpression.EVERY_DAY_AT_4AM, { name: PHOTO_CLEANUP_JOB })
   async run(): Promise<void> {
     if (!this.host.available) return;
-    const { destroyed, kept, stuck } = await this.purge();
-    this.logger.log(`Photo uploads destroyed: ${destroyed}, left for the next run: ${kept}, failing at least once: ${stuck}`);
+    await withCronLock(this.prisma, CRON_LOCK.PHOTO_CLEANUP, async () => {
+      const { destroyed, kept, stuck } = await this.purge();
+      this.logger.log(`Photo uploads destroyed: ${destroyed}, left for the next run: ${kept}, failing at least once: ${stuck}`);
+    });
   }
 
   /** `stuck`: due rows whose destroy failed at least once and are still there (to watch in the logs). */

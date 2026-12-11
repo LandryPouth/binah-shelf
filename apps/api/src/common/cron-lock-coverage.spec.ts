@@ -29,6 +29,20 @@ function balanced(text: string, open: number): string {
 }
 
 /**
+ * Where the method's body opens, after its parameters: the first `{` outside the return type's
+ * `<…>` (a type like `Promise<A | { status: 'failed' }>` has braces of its own).
+ */
+function bodyStart(text: string, from: number): number {
+  let angles = 0;
+  for (let i = from; i < text.length; i++) {
+    if (text[i] === '<') angles++;
+    else if (text[i] === '>' && text[i - 1] !== '=') angles--;
+    else if (text[i] === '{' && angles === 0) return i;
+  }
+  return -1;
+}
+
+/**
  * The name of each `@Cron(…)` method of `text` whose body never calls `withCronLock(`: the method
  * the decorator sits on, from its signature's parameters to the end of its body.
  */
@@ -42,7 +56,7 @@ export function cronMethodsWithoutLock(text: string): string[] {
       continue;
     }
     const paramsOpen = decoratorEnd + signature.index + signature[0].length - 1;
-    const bodyOpen = text.indexOf('{', paramsOpen + balanced(text, paramsOpen).length);
+    const bodyOpen = bodyStart(text, paramsOpen + balanced(text, paramsOpen).length);
     const body = bodyOpen < 0 ? '' : balanced(text, bodyOpen);
     if (!/\bwithCronLock\s*\(/.test(body)) missing.push(signature[1]!);
   }
@@ -54,12 +68,12 @@ describe('every @Cron job runs under withCronLock (story 14-04)', () => {
     const text = `
       class Jobs {
         @Cron(CronExpression.EVERY_MINUTE, { name: 'a' })
-        async locked(): Promise<void> {
+        async locked(): Promise<CronRun<void> | { status: 'failed' }> {
           await withCronLock(this.prisma, CRON_LOCK.STOCK_HOLD_SWEEP, () => this.work());
         }
 
         @Cron('0 3 * * *')
-        async bare(now = new Date()): Promise<void> {
+        async bare(now = new Date()): Promise<{ status: 'ran' } | void> {
           await this.work({ at: now });
         }
 

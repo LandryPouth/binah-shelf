@@ -22,7 +22,7 @@ describe('scheduled jobs run once across instances (story 14-04)', () => {
     app = configureApp(moduleRef.createNestApplication());
     await app.init();
     // The real every-minute sweep must not take the lock while the test does.
-    app.get(SchedulerRegistry).getCronJob(STOCK_HOLD_SWEEP_JOB).stop();
+    await app.get(SchedulerRegistry).getCronJob(STOCK_HOLD_SWEEP_JOB).stop();
     prisma = app.get(PrismaService);
     other = new PrismaService();
   });
@@ -46,7 +46,7 @@ describe('scheduled jobs run once across instances (story 14-04)', () => {
     const second = new StockHoldSweep(holds, other);
     const runs = await Promise.all([sweep.run(), second.run()]);
     expect(bodies).toBe(1);
-    expect(runs.map((r) => r.status).sort()).toEqual(['ran', 'skipped']);
+    expect(runs.map((r) => r.status).sort((a, b) => a.localeCompare(b))).toEqual(['ran', 'skipped']);
     // Once the first run is over, the next one takes the lock again.
     await expect(sweep.run()).resolves.toEqual({ status: 'ran', result: undefined });
     expect(bodies).toBe(2);
