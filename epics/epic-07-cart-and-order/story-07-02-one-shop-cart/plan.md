@@ -89,3 +89,14 @@ Revert the merge. No migration, no data change.
 - [x] P3 apps/web/lib/cart-count-server.ts — comment says « no count until the next cart answer », but `cartCountState(null)` stays `null` forever — fix: let a cart answer apply when the basis is null and the user is signed in, or correct the comment
 - [x] P3 spec.md:16, :19 — still require « prépare sous 24 h » and the delivery line that plan.md:42 decided against — fix: one line in spec « decided / deferred to 07-03–07-04 »
 - [x] P3 book page « Ajouter au panier » sends `PUT {quantity:1}`: a reader with 3 copies of it falls back to 1 with « Livre ajouté à votre panier. » — fix: when the copy is already in the cart, keep its quantity and say « Déjà dans votre panier » (link to /cart); test
+
+### Round 2 — PASS (security/bypass angle), HEAD b6275dd
+
+Fresh reviewer, blind on the full diff, then round 1 checked: all round-1 findings fixed. 0 P1. Round 1 was a FAIL, so STRICT needs a round 3 (fresh reviewer, tests/spec angle) after these fixes; P2-1 changes behaviour.
+
+- [ ] P2 apps/web/components/cart/cart-view.tsx:166,187 — « Commander » is enabled while a stepper PUT or a « Retirer » is still on its way: tap + then Commander → the order takes 2 copies, the late PUT creates a new cart with 3 (same with Retirer then Commander) — fix: lift a pending counter from `useLineQuantity` and `remove` into `CartView`, disable both order buttons while > 0; web test: the order button stays disabled while a PUT is unresolved
+- [ ] P2 spec.md Edge Cases « two replaces never mix shops » — no parallel test — fix: in `cart-one-shop.e2e-spec.ts`, `Promise.all` of a Page 237 put and a Feuillets put on an empty cart → one 200, one 409 CART_OTHER_SHOP, lines from one shop; two parallel `replace=true` puts from two shops → exactly one shop's lines
+- [ ] P3 plan.md:40 — stale sentence « The `SpaceForbidden` shell … is not wired » contradicts :45 and the code; tasks.md Pre-Implementation still says « built on the 07-01 branch… still in review » — fix: delete / update both
+- [ ] P3 apps/web/components/cart/cart-line.tsx:56 — « Retirer » during a stepper run: the DELETE can land before the in-flight PUT, which puts the line back after the « retiré » toast — fix: disable « Retirer » while the line's run is in flight (or chain it after the run)
+- [ ] P3 apps/api/src/cart/cart.service.ts:98 — `count()` sums every CartItem while `read()` drops lines whose copy went back to DRAFT → the bag can show more than /cart — fix: same `status <> 'DRAFT'` filter in `count()`, with a test
+- [ ] P3 apps/web/lib/cart.ts:23 — `readCartListingIds` runs the full GET /v1/cart (suggestions query included) on every signed-in book page — fix: a lighter read (the ids alone), or record the trade-off in Decisions
