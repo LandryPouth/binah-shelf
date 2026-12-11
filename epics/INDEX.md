@@ -88,6 +88,16 @@ the proof-derived state comes from `ai-flow status`.
 - 10-05 · Signaler un exemplaire · planned
 - 10-06 · Le taux de commission · planned
 
+### Epic 11 — Accueil connecté & demandes (`epics/epic-11-connected-home-and-requests/`)
+
+- 11-01 · Demander un livre, une boutique répond, le lecteur est prévenu · planned
+- 11-02 · Un webhook Meta partagé : statuts, « STOP », boîte simulée · planned
+- 11-03 · « Ce qu'on vous envoie » · planned
+- 11-04 · « On cherche… » : la page des demandes du lecteur · planned
+- 11-05 · « Demandes des lecteurs » côté boutique · planned
+- 11-06 · Alertes de l'étagère : prix en baisse, retour en stock · planned
+- 11-07 · L'accueil connecté · planned
+
 ### Epic 12 — Bilingue fr/en (`epics/epic-12-bilingual-fr-en/`)
 
 - 12-01 · English home and the language choice that sticks · planned
