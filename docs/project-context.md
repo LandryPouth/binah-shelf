@@ -69,7 +69,7 @@ polls `GET /v1/phone-verifications/current` for a minute after a send.
 | Data sensitivity | yes — names, phones, addresses, payout numbers (Cameroon law 2024/017) | review; no PII in logs test |
 | Logs & traces | yes — structured logs, Sentry (web + api) | review only until deploy epic |
 | Config & secrets | yes — `.env` per app, `.env.example` committed, never secrets | secret scan in hooks |
-| i18n | yes — French first via next-intl, English prepared | messages lint (missing keys) |
+| i18n | yes — bilingual fr/en via next-intl, French default (owner decision 11/12/2026, epic 12); user content machine-translated, labelled, original kept | key and ICU parity, API-code ↔ catalogue parity, hard-coded French detector (12-07) |
 | Accessibility | yes — WCAG AA, overlays trap focus | token contrast check + a11y unit tests |
 | Performance | yes — mobile on 3G is the target user; budgets set once the skeleton measures | deferred |
 | Reliability | yes — stock and money paths are transactional and idempotent | concurrency + webhook tests |

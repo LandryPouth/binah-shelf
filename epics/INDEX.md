@@ -88,4 +88,14 @@ the proof-derived state comes from `ai-flow status`.
 - 10-05 · Signaler un exemplaire · planned
 - 10-06 · Le taux de commission · planned
 
+### Epic 12 — Bilingue fr/en (`epics/epic-12-bilingual-fr-en/`)
+
+- 12-01 · English home and the language choice that sticks · planned
+- 12-02 · Server errors and emails in the reader's language · planned
+- 12-03 · Every screen in English, with local formats · planned
+- 12-04 · A copy's description, translated on the book page · planned
+- 12-05 · Translation guardrails and the owner's switch · planned
+- 12-06 · Shop texts and book summaries, translated · planned
+- 12-07 · The CI goes red on missing or hard-coded text · planned
+
 <!-- coding-flow:index:end -->
