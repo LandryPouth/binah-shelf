@@ -1,0 +1,81 @@
+# Plan — Story 10-01
+
+## Implementation Context
+
+Likely files:
+- `apps/api/prisma/schema.prisma` + a migration (`Idea`, CHECKs) and its rollback file;
+- `apps/api/src/support/{support.module,ideas.controller,admin-ideas.controller,ideas.service,ideas.dto,idea-deletion.hook}.ts`, `apps/api/src/support/public/index.ts`, `apps/api/src/app.module.ts`;
+- `packages/shared/src/ideas.ts` (`IDEA_RULES`) + its equality spec with the API;
+- `.dependency-cruiser.cjs` (`support-boundaries`, `support-public-only`), `apps/api/src/support/idea-writes.spec.ts`;
+- `apps/api/test/ideas.e2e-spec.ts`;
+- `apps/web/app/(reader)/help/page.tsx`, `apps/web/components/help/*`, `apps/web/app/(admin)/admin/ideas/page.tsx`, `apps/web/components/admin/{admin-nav-links,ideas-list}.tsx`, `apps/web/lib/ideas.ts`, `apps/web/messages/fr.json` (`help`, `ideas`, `adminDesk.ideas`);
+- `apps/web/__tests__/help-page.test.tsx`, `apps/web/__tests__/admin-ideas.test.tsx`;
+- regenerated OpenAPI files.
+
+Search anchors: `PlaceholderPage page="help"`, `AdminNavLinks`, `CallbackRequestsController` (admin route shape), `AccountDeletionHooks`, `shelf.module.ts`, `keep-heart.tsx` (sign-in modal from a signed-out action), `inventory-writes.spec.ts`.
+
+Execution mode: `STRICT` (new module, new public write endpoint, migration, admin route). Scout pre-step: `no`.
+
+Avoid: `apps/web/app/(reader)/books/**`, `apps/api/src/{cart,orders}/**`, shop delivery files (epic 07 in parallel).
+
+Validation focus:
+- only signed-in accounts write, only admins read;
+- the daily limit is enforced server-side;
+- no private data of the author reaches the admin list beyond first name and initial;
+- the FAQ never contradicts a rule.
+
+## Technical Notes
+
+- Daily limit: count the account's ideas since 00:00 Africa/Douala inside the insert's transaction, under an advisory lock per account (pattern of `shelf`).
+- The near-duplicate rule (same text within 60 s) is checked in the same transaction and answers the existing row.
+- Contacts are read on the server (`process.env` in a server component) and passed as props, never as `NEXT_PUBLIC_*`.
+- The admin tabs: `AdminNavLinks` takes a list `{ key, href, label, count? }`, so each later story adds one entry.
+
+## Decisions
+
+- Owner decision (Landry Pouth, 11/12/2026, Claude Code, questions epic 10): decisions 1–4 confirmed: signed-in accounts only, at most 5 ideas a day; no reply, the owner marks an idea « Lue »; the FAQ is static in `fr.json` and `en.json`, with a « Libraires » section; `/help` offers WhatsApp and a call, hours read from env, no « Être rappelé ».
+
+- **Ideas live in a new `support` module**, not in `admin`: the write route is public (any signed-in account), and `admin` stays the place of `@Roles('ADMIN')` routes over other domains. The admin read is in `support` too, as it reads only its own table.
+- **The FAQ is static**: no table, no admin screen. A change is a code change (pending the owner's decision 3).
+- **Ideas are not « À traiter »**: nothing makes the owner answer them, so they never inflate the queue he works through (solo owner).
+
+## Security Questions (for the STRICT review)
+
+- Who may act: any signed-in account sends; only `ADMIN` reads and marks read.
+- Hostile input: the text (length, trimmed, rendered as text), `page` (path only, ≤ 200, no host), the `id` (`ParseUUIDPipe`).
+- Private data: the admin sees first name and initial and role, never the email or phone. Nothing of the text goes to logs.
+- Proof: criteria 3–8 as e2e on the real test database, with a reader, a seller, an admin and a signed-out client.
+
+## Test Plan
+
+- e2e `ideas.e2e-spec.ts`: send, limits, roles, read, deletion hook.
+- Unit: `IDEA_RULES` shared ↔ API equality; `idea-writes.spec.ts`.
+- Web: help page (accordion, contacts present or missing, signed-out send), admin ideas list.
+- Browser (`cdt`): `/help` and `/admin/ideas` at 390 px and 1440 px with existing test accounts.
+
+## Acceptance Traceability
+
+| # | Criterion | Proof |
+|---|---|---|
+| 1 | FAQ opens, WhatsApp link | `apps/web/__tests__/help-page.test.tsx::faq answer opens and whatsapp link uses the env number` |
+| 2 | contacts missing | `apps/web/__tests__/help-page.test.tsx::no contact links without env` |
+| 3 | idea saved | `apps/api/test/ideas.e2e-spec.ts::reader sends an idea` |
+| 4 | bounds and daily limit | `apps/api/test/ideas.e2e-spec.ts::refuses short, long and sixth idea` |
+| 5 | signed out | `apps/api/test/ideas.e2e-spec.ts::signed out gets 401`; `apps/web/__tests__/help-page.test.tsx::signed out send opens sign-in` |
+| 6 | non-admin refused | `apps/api/test/ideas.e2e-spec.ts::reader and seller cannot read or mark` |
+| 7 | admin list and read | `apps/api/test/ideas.e2e-spec.ts::admin lists unread first and marks read once`; `apps/web/__tests__/admin-ideas.test.tsx::tab count and rows` |
+| 8 | account deletion | `apps/api/test/ideas.e2e-spec.ts::deleted author keeps the idea anonymous` |
+| 9 | both widths | browser check with `cdt` at 390 px and 1440 px (outside verify) |
+
+## Commands
+
+```bash
+pnpm run typecheck
+pnpm run lint
+pnpm run lint:deps
+pnpm run test
+```
+
+## Rollback
+
+Revert the merge, then the rollback file in one transaction (`psql -1`): it drops `Idea` and deletes the migration's `_prisma_migrations` row. Ideas sent are lost.

@@ -273,7 +273,8 @@ describe("« Mes livres » (story 04-06)", () => {
     renderWithIntl(<ListingEditor listing={listing("ONLINE")} shopName="Page 237" />);
     const hint = await screen.findByText(/Autres « bon état » : 2\s000 – 3\s500 F/);
     expect(hint.id).not.toBe("");
-    expect(screen.getByLabelText("Prix").getAttribute("aria-describedby")?.split(" ")).toContain(hint.id);
+    // The hint reports itself shown (`onShown`), then the input takes its id on the next render.
+    await waitFor(() => expect(screen.getByLabelText("Prix").getAttribute("aria-describedby")?.split(" ")).toContain(hint.id));
   });
 
   it("« Remettre en ligne » saves, then publishes; a missing photo is said by the API's answer", async () => {

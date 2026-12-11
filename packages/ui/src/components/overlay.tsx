@@ -35,12 +35,17 @@ export type OverlayProps = {
 /** The title of every overlay: the serif of the boards, large, with room to breathe. */
 const titleClass = "font-serif text-[34px] leading-[1.02] font-normal tracking-[-0.01em] text-balance text-ink desktop:text-[38px]";
 /**
- * The body scrolls (a ScrollArea), so it clips: `-mx-2 px-2 py-1` leaves the focus rings of its
- * fields room to show whole, without moving the content off the title's edge. The viewport's
- * content is a block, so a long line wraps instead of widening it.
+ * The body scrolls (a ScrollArea) from one edge of the panel to the other, so its bar sits flush
+ * on the panel's right edge, never inside its margin (story 01-07). The panel has no horizontal
+ * padding: the gutter is on the head, the viewport's content and the footer. `py-1` leaves the
+ * focus rings of the fields room to show whole. The viewport's content is a block, so a long
+ * line wraps instead of widening it.
  */
-const bodyClass = "-mx-2 flex min-h-0 flex-col";
-const bodyViewportClass = "h-auto min-h-0 flex-1 px-2 py-1 [&>div]:block!";
+const bodyClass = "flex min-h-0 flex-col";
+const bodyViewportClass = "h-auto min-h-0 flex-1 py-1 [&>div]:block!";
+/** The gutter of the desktop panel and of the mobile drawer. */
+const dialogGutter = "px-10";
+const drawerGutter = "px-6";
 const descriptionClass = "mt-2.5 text-[14.5px] text-muted";
 /**
  * No close button is drawn (Escape, the backdrop and, on mobile, the handle close). One
@@ -79,7 +84,7 @@ export function Overlay({
           showCloseButton={false}
           {...(description ? {} : { "aria-describedby": undefined })}
           className={cn(
-            "flex w-full flex-col gap-0 bg-surface px-10 pt-10 pb-9 shadow-dialog ring-0",
+            "flex w-full flex-col gap-0 bg-surface px-0 pt-10 pb-9 shadow-dialog ring-0",
             placement === "side"
               ? // Against the right edge, full height, sliding in.
                 "top-0 right-0 left-auto h-full max-h-none translate-x-0 translate-y-0 rounded-none rounded-l-dialog data-open:animate-in data-open:slide-in-from-right data-closed:animate-out data-closed:slide-out-to-right"
@@ -93,19 +98,19 @@ export function Overlay({
             className,
           )}
         >
-          <div>
+          <div className={dialogGutter}>
             <DialogTitle className={titleClass}>{title}</DialogTitle>
             {description ? <DialogDescription className={descriptionClass}>{description}</DialogDescription> : null}
           </div>
           <ScrollArea
             data-slot="overlay-body"
             className={cn("mt-7", bodyClass, placement === "side" && "flex-1")}
-            viewportClassName={bodyViewportClass}
+            viewportClassName={cn(bodyViewportClass, dialogGutter)}
           >
             {children}
           </ScrollArea>
           {footer ? (
-            <div data-slot="overlay-footer" className="mt-7 flex justify-end gap-2.5">
+            <div data-slot="overlay-footer" className={cn("mt-7 flex justify-end gap-2.5", dialogGutter)}>
               {footer}
             </div>
           ) : null}
@@ -123,18 +128,18 @@ export function Overlay({
       onOpenChange={onOpenChange}
       closeLabel={closeLabel}
       title={title}
-      titleClassName={cn(titleClass, "mt-3")}
+      titleClassName={cn(titleClass, "mt-3", drawerGutter)}
       className={cn(
-        "data-[vaul-drawer-direction=bottom]:max-h-[90%] rounded-t-drawer bg-surface px-6 pt-3 pb-[calc(28px+env(safe-area-inset-bottom))] shadow-dialog",
+        "data-[vaul-drawer-direction=bottom]:max-h-[90%] rounded-t-drawer bg-surface px-0 pt-3 pb-[calc(28px+env(safe-area-inset-bottom))] shadow-dialog",
         className,
       )}
     >
-      {description ? <DrawerDescription className={descriptionClass}>{description}</DrawerDescription> : null}
-      <ScrollArea data-slot="overlay-body" className={cn("mt-6", bodyClass)} viewportClassName={bodyViewportClass}>
+      {description ? <DrawerDescription className={cn(descriptionClass, drawerGutter)}>{description}</DrawerDescription> : null}
+      <ScrollArea data-slot="overlay-body" className={cn("mt-6", bodyClass)} viewportClassName={cn(bodyViewportClass, drawerGutter)}>
         {children}
       </ScrollArea>
       {footer ? (
-        <div data-slot="overlay-footer" className="mt-6 flex flex-col-reverse gap-2.5 *:w-full">
+        <div data-slot="overlay-footer" className={cn("mt-6 flex flex-col-reverse gap-2.5 *:w-full", drawerGutter)}>
           {footer}
         </div>
       ) : null}

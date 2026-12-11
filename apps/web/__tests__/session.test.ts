@@ -61,6 +61,9 @@ describe("private pages (requireSession)", () => {
     await expect(requireSession("/cart")).rejects.toThrow("redirect:/login?next=%2Fcart");
     requestHeaders.delete("x-binah-path");
     await expect(requireSession("/shelf")).rejects.toThrow("redirect:/login?next=%2Fshelf");
+    // An order's page (story 07-01, review round 1): signing in brings the reader back to that order.
+    requestHeaders.set("x-binah-path", "/orders/BNH-1112-0001");
+    await expect(requireSession("/orders")).rejects.toThrow("redirect:/login?next=%2Forders%2FBNH-1112-0001");
   });
 
   it("expired access refreshes once: with the session hint, the page asks the browser to refresh instead of redirecting", async () => {

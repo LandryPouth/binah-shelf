@@ -31,5 +31,5 @@ export class CartLineDto {
 export class CartDto {
   @ApiProperty({ type: StoreSummaryDto, nullable: true, description: 'The shop of every line; null: the cart is empty, or its shop is no longer approved' }) store: StoreSummaryDto | null;
   @ApiProperty({ type: [CartLineDto], description: 'Oldest line first' }) items: CartLineDto[];
-  @ApiProperty({ description: 'Σ current price × quantity, whole CFA francs (XAF), computed by the API', example: 13000 }) booksXaf: number;
+  @ApiProperty({ description: 'Σ current price × quantity of the lines still available (available > 0), whole CFA francs (XAF), computed by the API', example: 13000 }) booksXaf: number;
 }

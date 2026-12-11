@@ -22,7 +22,7 @@ import { listingHref } from "@/lib/search";
  * `/cart` (story 07-01, boards Panier and Panier-mobile, structure only: quantities, removal and
  * « Aussi chez » are story 07-02). Every figure comes from the API (`GET /v1/cart`): the lines at
  * their current price, the books' total. « Passer la commande » creates the order (`POST
- * /v1/orders`) with a key made once per render, so a double tap or a retry never orders twice,
+ * /v1/orders`) with a key made once per cart content, so a double tap or a retry never orders twice,
  * then opens the order's page. Until story 07-04, the order is collected at the shop.
  */
 export function CartView({ cart, shopHref }: { cart: Cart; /** The shop's page, built on the server (`lib/stores` is server-only). */ shopHref: string | null }) {
@@ -63,10 +63,16 @@ export function CartView({ cart, shopHref }: { cart: Cart; /** The shop's page, 
             <b className="font-semibold text-ink">{t("oneShop")}</b> {t("oneShopText")}
           </p>
         </section>
-        <Summary count={count} booksXaf={cart.booksXaf} />
+        {/* A new key per cart content: an order retried after the cart changed is a new order. */}
+        <Summary key={cartContent(cart)} count={count} booksXaf={cart.booksXaf} />
       </div>
     </div>
   );
+}
+
+/** What the cart holds, line by line: the order's key is made anew whenever it changes. */
+function cartContent(cart: Cart): string {
+  return cart.items.map((item) => `${item.copy.listingId}:${item.quantity}`).join(",");
 }
 
 function CartRow({ item }: { item: CartLine }) {
@@ -107,14 +113,16 @@ function Summary({ count, booksXaf }: { count: number; booksXaf: number }) {
   const t = useTranslations("cart");
   const router = useRouter();
   const { openModal } = useOverlays();
-  // One key per render of /cart (plan « Technical Notes »): kept across retries of this page.
-  const [idempotencyKey] = useState(() => crypto.randomUUID());
+  // One key per cart content (plan « Technical Notes », review round 1): kept across retries of
+  // the same cart, new once the cart changes (the parent remounts this summary) or an order is made.
+  const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
   const [busy, setBusy] = useState(false);
 
   async function order() {
     setBusy(true);
     const outcome = await placeOrder(idempotencyKey);
     if (outcome.ok) {
+      setIdempotencyKey(crypto.randomUUID());
       router.push(orderHref(outcome.order.ref));
       return;
     }

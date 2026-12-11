@@ -120,12 +120,13 @@ describe("/seller « Ma vitrine » (stories 03-07, 04-11)", () => {
     const [message, options] = toast.success.mock.calls[0]! as [string, { action: { label: string; onClick: () => void } }];
     expect(message).toBe("Vitrine mise à jour");
     expect(options.action.label).toBe("Voir ma page");
-    options.action.onClick();
-    expect(router.push).toHaveBeenCalledWith("/stores/page-237");
     expect(router.refresh).toHaveBeenCalled();
     // Live now: nothing left to publish, the edited values kept.
-    expect(screen.getByRole("button", { name: "Publier les changements · 0" })).toBeDisabled();
+    expect(await screen.findByRole("button", { name: "Publier les changements · 0" })).toBeDisabled();
     expect(screen.getByRole("heading", { level: 2, name: "Page 237 bis" })).toBeInTheDocument();
+    // « Voir ma page » is clicked once the toast is on screen, after that render: straight to the page, no prompt.
+    options.action.onClick();
+    expect(router.push).toHaveBeenCalledWith("/stores/page-237");
   });
 
   it("a refused publish says why and keeps the edits", async () => {

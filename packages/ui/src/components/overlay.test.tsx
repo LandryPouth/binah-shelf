@@ -121,6 +121,30 @@ describe("Overlay", () => {
     expect(dialog).toHaveAttribute("data-overlay-mode", "drawer");
   });
 
+  it.each([
+    [1440, "center", "px-10"],
+    [1440, "side", "px-10"],
+    [390, "center", "px-6"],
+  ] as const)("the body's ScrollArea spans the panel edge to edge, its gutter inside the viewport (story 01-07, %i px, %s)", async (width, placement, gutter) => {
+    setViewport(width);
+    render(<Harness placement={placement} />);
+    const { dialog } = await openOverlay();
+    const horizontal = (el: Element) => el.className.split(/\s+/).filter((c) => /(^|:)-?(p|px|pl|pr|mx|ml|mr)-/.test(c));
+    const body = dialog.querySelector<HTMLElement>('[data-slot="overlay-body"]')!;
+    // The bar is drawn at the root's right edge: neither the root nor the panel holds it off that edge.
+    expect(body.parentElement).toBe(dialog);
+    expect(horizontal(body)).toEqual([]);
+    // The panel keeps the Dialog's base `p-4`; Tailwind emits `px-*` after `p-*`, so `px-0` zeroes its sides.
+    // Nothing else (side padding, margin, a breakpoint variant) may put space back between the bar and the edge.
+    expect(horizontal(dialog).filter((c) => !/^p-/.test(c))).toEqual(["px-0"]);
+    const viewport = body.querySelector<HTMLElement>("[data-slot=scroll-area-viewport]")!;
+    expect(viewport).toContainElement(screen.getByText("Maison · Bastos"));
+    expect(viewport).toHaveClass(gutter);
+    // The head and the footer keep the same gutter.
+    expect(screen.getByRole("heading", { name: "Adresses" }).closest(`.${gutter}`)).not.toBeNull();
+    expect(dialog.querySelector('[data-slot="overlay-footer"]')).toHaveClass(gutter);
+  });
+
   it("scrolls long content inside the sheet", async () => {
     setViewport(390);
     render(<Harness />);

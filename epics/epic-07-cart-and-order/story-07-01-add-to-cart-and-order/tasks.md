@@ -1,6 +1,6 @@
 # Tasks — Story 07-01
 
-## Status: in-progress
+## Status: done
 
 ## Pre-Implementation
 
@@ -35,6 +35,9 @@ Browser check (`cdt`, 11/12/2026, API 8701 + web 3701 from this worktree on the 
 - 390 px: add button 142×38 in the offer row; `/cart` stacked (summary under the lines), `scrollWidth` 390; order → `/orders/BNH-1112-0002`, same content stacked; empty `/cart` → « Votre panier attend son premier livre. ». No console error (font preload warnings only).
 - Found and fixed during the check: `cart-view.tsx` (client) imported `storeHref` from server-only `lib/stores.ts` (→ `next/headers`), so `/cart` failed to build; the shop's href now comes from the server page, and `cart.test.tsx` guards the cart's client files against server-only imports.
 - The two orders' holds (15 min) expire on their own on the dev database.
+- Orders are not yet moved to `PAYMENT_EXPIRED` when their holds end: that sweep is story 07-05. Until it lands, an order past its hold stays « en attente de paiement » with an end time already past, and the two test orders above stay `PENDING_PAYMENT` on `binah` (they no longer count toward the pending cap, which reads `holdExpiresAt`).
+
+Review round 1 (security, PASS, 0 P1) — fixes: at most 3 orders awaiting payment with live holds per reader (409 `TOO_MANY_PENDING_ORDERS`, counted under the account's and the cart's locks) and 20 `POST /v1/orders` a minute per client (`ORDER_IP_LIMIT`); the order's price and shop read again under the copies' locks after `reserveIn`; `/orders/[ref]` no longer decodes its param twice (a malformed ref is the 404 page); the cart's idempotency key is new for each cart content and after an order. Tests: `orders.e2e-spec.ts` (+3), `cart.test.tsx` (+2), `session.test.ts` (+1 assertion: signing in returns to the order).
 
 ### Rollback Notes
 
