@@ -9,18 +9,19 @@ import { toast } from "sonner";
 import { type CartFailure, conflictShop, putCartItem } from "@/lib/cart";
 import { setCartCount } from "@/lib/cart-count";
 import { routes } from "@/lib/navigation";
-import { useOverlays } from "@/lib/overlays";
+import { useOverlays, withParams } from "@/lib/overlays";
 import type { ShelfError } from "@/lib/shelf";
 import { keptState, want } from "@/lib/shelf-sync";
 import { CartConflict, type ConflictCopy } from "./cart-conflict";
 
 /**
  * « Ajouter au panier » on one offer of the book page (stories 07-01, 07-02; boards Livre and
- * Livre-mobile). Signed out, it opens the sign-in modal with `next` back to the page on screen,
- * and adds nothing until tapped again (as the heart, story 06-06). Signed in, it puts one copy in
- * the cart: « Livre ajouté à votre panier. » with « Voir » → `/cart` (board Toasts), and the bag's
- * count follows. A cart of another shop opens the conflict drawer (`CartConflict`); any other
- * refusal shows the API's own French words.
+ * Livre-mobile). Signed out, it opens the sign-in modal with `next` back to this very copy
+ * (`?listing=<id>`, whatever offer the address marked before), and adds nothing until tapped
+ * again (as the heart, story 06-06). Signed in, it puts one copy in the cart: « Livre ajouté à
+ * votre panier. » with « Voir » → `/cart` (board Toasts), and the bag's count follows. A cart of
+ * another shop opens the conflict drawer (`CartConflict`); any other refusal shows the API's own
+ * French words.
  */
 export function AddToCart({
   listingId,
@@ -48,8 +49,11 @@ export function AddToCart({
   const t = useTranslations("cart");
   const tShelf = useTranslations("shelf");
   const router = useRouter();
-  const { openModal, hrefWithoutModal } = useOverlays();
+  const { openModal, pathname, params } = useOverlays();
   const [busy, setBusy] = useState(false);
+  /** Back to the copy tapped, not the one the address happened to mark, without the modal's parameters. */
+  const backToThisCopy = () =>
+    withParams(pathname, params.toString(), { modal: null, next: null, social: null, social_provider: null, listing: listingId });
   const [conflict, setConflict] = useState<{ shop: { name: string } | null } | null>(null);
 
   function added(count: number) {
@@ -59,13 +63,13 @@ export function AddToCart({
   }
 
   function failed(outcome: CartFailure) {
-    if (outcome.error === "signedOut") openModal("login", { next: hrefWithoutModal() });
+    if (outcome.error === "signedOut") openModal("login", { next: backToThisCopy() });
     else toast.error(outcome.error === "refused" ? outcome.message : t("errors.failed"));
   }
 
   async function add() {
     if (userId === null) {
-      openModal("login", { next: hrefWithoutModal() });
+      openModal("login", { next: backToThisCopy() });
       return;
     }
     if (inCart) {
@@ -104,7 +108,7 @@ export function AddToCart({
     }
     want(userId, listingId, true, kept, {
       refused: (error: ShelfError) => {
-        if (error === "signedOut") openModal("login", { next: hrefWithoutModal() });
+        if (error === "signedOut") openModal("login", { next: backToThisCopy() });
         else toast.error(tShelf(`errors.${error}`));
       },
       changed: () => {

@@ -30,6 +30,8 @@ export type CartShop = { href: string; where: string };
  * suggestion added), which also moves the bag's count (`setCartCount`). The summary is a column
  * on a computer and a `GlassBar` on a phone. « Passer la commande » waits for every line to be
  * orderable (`state` OK): the reader removes or lowers a line, nothing is fixed silently.
+ * « Passer la commande » creates the order with a key made once per cart content, so a double
+ * tap or a retry never orders twice, while a cart changed since is a new order (07-01 review).
  */
 export function CartView({ cart: initial, shop }: { cart: Cart; shop: CartShop | null }) {
   const t = useTranslations("cart");
@@ -97,25 +99,33 @@ export function CartView({ cart: initial, shop }: { cart: Cart; shop: CartShop |
           </p>
           {cart.store ? <Suggestions shop={cart.store.name} copies={cart.suggestions} onCart={answered} onFailure={failed} onSettled={settled} /> : null}
         </div>
-        <Summary cart={cart} orderable={orderable} onlyLow={onlyLow} />
+        {/* A new key per cart content: an order retried after the cart changed is a new order. */}
+        <Summary key={cartContent(cart)} cart={cart} orderable={orderable} onlyLow={onlyLow} />
       </div>
     </div>
   );
 }
 
-/** « Passer la commande » and « Commander »: the order of the reader's cart, once per render of /cart. */
+/** What the cart holds, line by line: the order's key is made anew whenever it changes. */
+function cartContent(cart: Cart): string {
+  return cart.items.map((item) => `${item.copy.listingId}:${item.quantity}`).join(",");
+}
+
+/** « Passer la commande » and « Commander »: the order of the reader's cart, once per cart content. */
 function useOrder() {
   const t = useTranslations("cart");
   const router = useRouter();
   const { openModal } = useOverlays();
-  // One key per render of /cart (07-01 plan « Technical Notes »): kept across retries of this page.
-  const [idempotencyKey] = useState(() => crypto.randomUUID());
+  // One key per cart content (plan « Technical Notes », review round 1): kept across retries of
+  // the same cart, new once the cart changes (the parent remounts this summary) or an order is made.
+  const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
   const [busy, setBusy] = useState(false);
 
   async function order() {
     setBusy(true);
     const outcome = await placeOrder(idempotencyKey);
     if (outcome.ok) {
+      setIdempotencyKey(crypto.randomUUID());
       router.push(orderHref(outcome.order.ref));
       return;
     }

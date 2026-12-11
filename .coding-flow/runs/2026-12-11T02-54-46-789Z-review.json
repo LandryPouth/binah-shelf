@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-11T02:54:46.789Z",
+  "story": "epics/epic-07-cart-and-order/story-07-01-add-to-cart-and-order",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "skipped",
+    "tests": "skipped",
+    "security": "skipped",
+    "quality": "skipped",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 0,
+    "p3": 0
+  },
+  "reviewer": "self",
+  "provenance": {
+    "capturedAt": "2026-12-11T02:54:44.020Z",
+    "git": {
+      "commit": "294c5f2784e2536889a8088c15959b649bc0228f",
+      "shortCommit": "294c5f2",
+      "branch": "story-07-01-add-to-cart-and-order",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "22bafafa16d1402a892dec5a058324b539293665"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

@@ -1580,7 +1580,7 @@ export interface components {
             /** @description Oldest line first */
             items: components["schemas"]["CartLineDto"][];
             /**
-             * @description Σ current price × quantity, whole CFA francs (XAF), computed by the API
+             * @description Σ current price × quantity of the lines still available (available > 0), whole CFA francs (XAF), computed by the API
              * @example 13000
              */
             booksXaf: number;
@@ -4012,8 +4012,17 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description CART_EMPTY; COPIES_UNAVAILABLE (`details.listingIds`): nothing written, the cart kept */
+            /** @description CART_EMPTY; COPIES_UNAVAILABLE (`details.listingIds`); TOO_MANY_PENDING_ORDERS (3 orders already await payment with live holds): nothing written, the cart kept */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description RATE_LIMITED: more than 20 orders a minute from one client */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

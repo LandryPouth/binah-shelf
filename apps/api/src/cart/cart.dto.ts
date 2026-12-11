@@ -60,7 +60,7 @@ export class CartLineDto {
 export class CartDto {
   @ApiProperty({ type: CopyStoreDto, nullable: true, description: 'The shop of every line, with its city; null: the cart is empty, or its shop is no longer approved' }) store: CopyStoreDto | null;
   @ApiProperty({ type: [CartLineDto], description: 'Oldest line first' }) items: CartLineDto[];
-  @ApiProperty({ description: 'Σ current price × quantity, whole CFA francs (XAF), computed by the API', example: 13000 }) booksXaf: number;
+  @ApiProperty({ description: 'Σ current price × quantity of the lines still available (available > 0), whole CFA francs (XAF), computed by the API', example: 13000 }) booksXaf: number;
   @ApiProperty({ minimum: 0, description: 'Copies in the cart (Σ quantity): the navigation\'s bag count', example: 2 }) count: number;
   @ApiProperty({
     type: [ListingCopyDto],

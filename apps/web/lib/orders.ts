@@ -12,6 +12,16 @@ export async function readOrder(client: ApiClient, ref: string): Promise<OrderRe
   return { kind: "order", order: data };
 }
 
+/**
+ * The ref of `/orders/[ref]` as Next gives it (already decoded: never decoded again, so a lone
+ * `%` is no order instead of a URIError), upper-cased; anything not shaped BNH-DDMM-NNNN is null
+ * and the page is the 404 one.
+ */
+export function orderRefOf(param: string): string | null {
+  const ref = param.toUpperCase();
+  return /^BNH-\d{4}-\d{4}$/.test(ref) ? ref : null;
+}
+
 /** « 14 h 32 »: a time as Douala reads it (Africa/Douala, UTC+1 all year), for the hold's end. */
 export function doualaTime(at: string | Date): string {
   const parts = new Intl.DateTimeFormat("fr-FR", { timeZone: "Africa/Douala", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(at));

@@ -189,6 +189,65 @@ describe('/v1/orders (story 07-01): an order from the cart, its snapshot and its
     expect((await order(b.cookie).expect(409)).body.error.code).toBe('CART_EMPTY');
   });
 
+  it('a price changed while the order waits for the copy\'s lock: the order copies the price under the lock (review round 1, P3)', async () => {
+    const copy = await world.copy(shop.id, 2, 5000, 'Munyal, les larmes de la patience');
+    const reader = await readerWithCart('price-race', [[copy.id, 1]]);
+    // The seller's new price commits after the order read the copy's facts and before the hold
+    // locks the copy: the order must not freeze the price it read first.
+    const reserveIn = holds.reserveIn.bind(holds);
+    const spy = vi.spyOn(holds, 'reserveIn').mockImplementationOnce(async (tx, request, now) => {
+      await prisma.listing.update({ where: { id: copy.id }, data: { priceXaf: 6200 } });
+      return reserveIn(tx, request, now);
+    });
+    try {
+      const res = await order(reader.cookie).expect(201);
+      expect(res.body.items[0]).toMatchObject({ listingId: copy.id, unitPriceXaf: 6200 });
+      expect(res.body).toMatchObject({ booksXaf: 6200, totalXaf: 6200 });
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('at most 3 orders awaiting payment with live holds per reader: the 4th is 409 TOO_MANY_PENDING_ORDERS, nothing written (review round 1, P2)', async () => {
+    const copy = await world.copy(shop.id, 10, 3000, 'Petit Pays');
+    const reader = await world.reader('cap');
+    const fillAndOrder = async () => {
+      await http().put(`/v1/cart/items/${copy.id}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(200);
+      return order(reader.cookie);
+    };
+    for (let i = 0; i < 3; i++) expect((await fillAndOrder()).status).toBe(201);
+
+    const refused = await fillAndOrder();
+    expect(refused.status).toBe(409);
+    expect(refused.body.error.code).toBe('TOO_MANY_PENDING_ORDERS');
+    expect(await prisma.order.count({ where: { buyerId: reader.id } })).toBe(3);
+    expect((await prisma.listing.findUniqueOrThrow({ where: { id: copy.id } })).reservedQuantity).toBe(3);
+    expect((await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200)).body.items).toHaveLength(1);
+
+    // One of them past its hold no longer counts: the reader may order again.
+    const first = await prisma.order.findFirstOrThrow({ where: { buyerId: reader.id }, orderBy: { createdAt: 'asc' } });
+    await prisma.order.update({ where: { id: first.id }, data: { holdExpiresAt: new Date(Date.now() - MINUTE) } });
+    await order(reader.cookie).expect(201);
+  });
+
+  it('POST /v1/orders has its own per-client cap (ORDER_IP_LIMIT), below the routes\' 120 a minute (review round 1, P2)', async () => {
+    const reader = await world.reader('throttle');
+    const previous = process.env.ORDER_IP_LIMIT;
+    process.env.ORDER_IP_LIMIT = '2';
+    try {
+      const asClient = () =>
+        http().post('/v1/orders').set('Cookie', reader.cookie).set('x-binah-client-ip', '203.0.113.71').set('x-binah-edge', process.env.EDGE_PROXY_SECRET!).send({ idempotencyKey: randomUUID() });
+      await asClient().expect(409);
+      await asClient().expect(409);
+      await asClient().expect(429);
+      // Another client keeps its own bucket.
+      await http().post('/v1/orders').set('Cookie', reader.cookie).set('x-binah-client-ip', '203.0.113.72').set('x-binah-edge', process.env.EDGE_PROXY_SECRET!).send({ idempotencyKey: randomUUID() }).expect(409);
+    } finally {
+      if (previous === undefined) delete process.env.ORDER_IP_LIMIT;
+      else process.env.ORDER_IP_LIMIT = previous;
+    }
+  });
+
   it('the copy deleted later: the order line keeps its snapshot with no listing', async () => {
     const copy = await world.copy(shop.id, 1, 2500, 'Walaande');
     const reader = await readerWithCart('deleted', [[copy.id, 1]]);
