@@ -25,7 +25,18 @@ export type CronLockKey = (typeof CRON_LOCK)[keyof typeof CRON_LOCK];
 export type CronRun<T> = { status: 'ran'; result: T } | { status: 'skipped' };
 
 /** Long enough for any daily job of the API; a job that may run longer passes its own. */
-const DEFAULT_TIMEOUT_MS = 10 * 60_000;
+export const DEFAULT_TIMEOUT_MS = 10 * 60_000;
+
+/**
+ * How long a run keeps the lock at least, counted from its start, for a daily job: two instances
+ * fire the same scheduled run a few milliseconds to a few seconds apart (clocks, start-up, load),
+ * and a fast job would commit and free the lock before the late instance tries; held this long,
+ * the late one finds it taken and skips. Far below a day; a job on a shorter period passes its own,
+ * always well below its period.
+ */
+export const DEFAULT_MIN_HOLD_MS = 30_000;
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 const logger = new Logger('CronLock');
 
@@ -46,14 +57,21 @@ const logger = new Logger('CronLock');
  * is not cancelled: past the timeout, a slow run may overlap the next one, so the timeout is set
  * above the job's longest run.
  *
+ * The lock is kept at least `minHoldMs` from the run's start, even when the job is done sooner:
+ * freed at once, a fast job would let the same scheduled run of a late instance take it again a
+ * moment later and do the work twice. So « once » holds for one scheduled run across instances, not
+ * only for two runs at the same instant. `minHoldMs` stays below `timeoutMs` and below the period.
+ *
  * Each run gets its own correlation id, so the lines of two runs of one job never mix in the logs.
  */
 export async function withCronLock<T>(
   prisma: PrismaService,
   key: CronLockKey,
   job: () => Promise<T>,
-  { timeoutMs = DEFAULT_TIMEOUT_MS }: { timeoutMs?: number } = {},
+  { timeoutMs = DEFAULT_TIMEOUT_MS, minHoldMs = DEFAULT_MIN_HOLD_MS }: { timeoutMs?: number; minHoldMs?: number } = {},
 ): Promise<CronRun<T>> {
+  if (minHoldMs >= timeoutMs) throw new Error(`Cron ${key}: minHoldMs (${minHoldMs}) must stay below timeoutMs (${timeoutMs})`);
+  const startedAt = Date.now();
   return runWithRequestContext({ requestId: `cron-${randomUUID()}` }, () =>
     prisma.$transaction(
       async (tx) => {
@@ -64,7 +82,10 @@ export async function withCronLock<T>(
           return { status: 'skipped' } as const;
         }
         await tx.$queryRaw`SELECT set_config('idle_in_transaction_session_timeout', ${`${timeoutMs + 5_000}ms`}, true)`;
-        return { status: 'ran', result: await job() } as const;
+        const result = await job();
+        const rest = minHoldMs - (Date.now() - startedAt);
+        if (rest > 0) await sleep(rest);
+        return { status: 'ran', result } as const;
       },
       { timeout: timeoutMs },
     ),

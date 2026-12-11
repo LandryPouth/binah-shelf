@@ -629,6 +629,21 @@ describe('a copy’s photos: /v1/seller/photo-uploads (story 04-03)', () => {
     expect((await cleanup.purge(new Date(), 1)).stuck).toBeGreaterThanOrEqual(1);
   });
 
+  it('a run past its deadline stops destroying: the rest is left as is for the next run (story 14-04, review round 1)', async () => {
+    const me = await seller('delai');
+    const late = (await sent(me)).publicId;
+    await prisma.photoUpload.update({ where: { publicId: late }, data: { createdAt: new Date('2000-01-03T00:00:00Z') } });
+    const cleanup = app.get(PhotoCleanup);
+    const destroyedBefore = cloudinary.destroyed.length;
+    // The deadline is already past: nothing is tried, nothing is dated as failed.
+    expect(await cleanup.purge(new Date(), 1, Date.now() - 1)).toMatchObject({ destroyed: 0, kept: 0, deferred: 1 });
+    expect(cloudinary.destroyed.length).toBe(destroyedBefore);
+    expect(await prisma.photoUpload.findUniqueOrThrow({ where: { publicId: late } })).toMatchObject({ cleanupFailedAt: null });
+    // The next run, in time, destroys it.
+    expect(await cleanup.purge(new Date(), 1)).toMatchObject({ destroyed: 1, deferred: 0 });
+    expect(cloudinary.destroyed).toContain(late);
+  });
+
   it('503 without configuration', async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(IMAGES_CONFIG).useValue(null).compile();
     const bare = configureApp(moduleRef.createNestApplication());

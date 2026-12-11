@@ -6,6 +6,8 @@ import { StockHolds } from './stock-holds.service.js';
 
 /** The job's name in the scheduler, so a test can see it is registered. */
 export const STOCK_HOLD_SWEEP_JOB = 'stock-hold-sweep';
+/** The least time one sweep keeps the lock (story 14-04): well below the minute between sweeps. */
+export const STOCK_HOLD_SWEEP_MIN_HOLD_MS = 5_000;
 
 /**
  * Every minute (story 05-02): the holds past their 15 minutes that nothing touched are expired, so
@@ -25,7 +27,8 @@ export class StockHoldSweep {
   @Cron(CronExpression.EVERY_MINUTE, { name: STOCK_HOLD_SWEEP_JOB })
   async run(): Promise<CronRun<void> | { status: 'failed' }> {
     try {
-      // Under the minute, so a slow sweep never overlaps the next one.
+      // Under the minute, so a slow sweep never overlaps the next one; held 5 s at least, so a late
+      // instance's sweep of the same minute finds the lock taken and skips.
       return await withCronLock(
         this.prisma,
         CRON_LOCK.STOCK_HOLD_SWEEP,
@@ -33,7 +36,7 @@ export class StockHoldSweep {
           const ended = await this.holds.expireOverdue();
           if (ended > 0) this.logger.log(`Stock holds expired: ${ended}`);
         },
-        { timeoutMs: 50_000 },
+        { timeoutMs: 50_000, minHoldMs: STOCK_HOLD_SWEEP_MIN_HOLD_MS },
       );
     } catch (error) {
       // The next minute tries again; until then a touched copy still expires its own holds.

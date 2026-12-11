@@ -2,7 +2,7 @@
 
 ## User Value
 
-When two API instances run at once (a Render deploy overlaps the old and the new one, or a later scale-out), each scheduled job — releasing expired holds every minute, cleaning sessions, photos and phone codes — runs once, not twice. The owner gets no duplicated work, no doubled logs, and no race between two sweeps.
+When two API instances run at once (a Render deploy overlaps the old and the new one, or a later scale-out), each scheduled job — releasing expired holds every minute, cleaning sessions, photos and phone codes — runs once per scheduled run, not twice, as long as the instances fire it within its minimum hold (seconds apart). The owner gets no duplicated work, no doubled logs, and no race between two sweeps.
 
 **Must land first:** nothing.
 
