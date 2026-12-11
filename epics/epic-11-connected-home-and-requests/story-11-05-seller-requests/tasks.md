@@ -11,7 +11,7 @@
 
 - [ ] Failing e2e: tabs, green dot, condition rule, link to book, roles, city
 - [ ] Migration and rollback file; seller routes; suggested price; `listings/public` export; OpenAPI regenerated
-- [ ] `/seller/requests` full page; « Mettre en vente » prefill; navigation count; French copy; seed
+- [ ] `/seller/requests` full page; « Mettre en vente » prefill; navigation count; optional table-of-contents photo in the add-book form (`ListingPhoto.kind`); French and English copy; seed
 
 ## Validation
 

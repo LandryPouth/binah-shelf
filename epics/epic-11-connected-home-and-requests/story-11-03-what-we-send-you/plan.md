@@ -21,6 +21,8 @@ Validation focus: nothing is sent without consent for the current number; per-us
 
 ## Decisions
 
+- **Owner decision (Landry Pouth, 11/12/2026, Claude Code, questions epic 11)**: decision 2: a verified number and consent per kind. The code step is epic 03's, on WhatsApp (simulated until the Meta account exists); no SMS channel is added. SMS alongside WhatsApp comes after the proof of concept.
+- **Owner decision (Landry Pouth, 11/12/2026, Claude Code, questions epic 11)**: Every new text exists in French and English (`fr.json` and `en.json`): the owner wants the app bilingual.
 - **Consent is per number**, not per account: the person who says yes is the holder of that number at that time.
 - **The four kinds default to on at consent**, as on board Compte. Before consent, nothing is sent at all.
 - **Opt-out by « STOP » wins over the switches.** Only the reader, from their phone, can undo it (Meta's opt-out rules).

@@ -81,7 +81,9 @@ s7
 
 ## Boundaries
 
-Three new API modules, plus one loosened rule. This is to be approved by the owner (decision 8 bears on the order, not on the modules).
+Three new API modules, plus one loosened rule.
+
+approved by: Landry Pouth, 11/12/2026 (Claude Code, questions epic 11)
 
 - **allowed**:
   - `apps/api/src/requests` (new: reader requests, « moi aussi », shop answers, « found ») → `identity/public`, `catalog/public` (book suggestions, linking a request to a `Book`, whether a book has an in-stock offer), `shops/public` (`ownApprovedShop`, a shop's city and name), `listings/public` (whether a shop ever listed a book: the green dot, story 11-05), `notifications/public`, `prisma`, `common`, the generated client's `client` and `enums`, `packages/shared`.
@@ -96,7 +98,8 @@ Three new API modules, plus one loosened rule. This is to be approved by the own
   - `Notification`, `NotificationPreference`, `WhatsAppOptOut`: only from `notifications`;
   - `WhatsAppEvent` (the replay guard): only from `meta-webhook`;
   - `ReaderTaste`: only from `home`;
-  - the shelf baseline columns: only from `shelf`.
+  - the shelf baseline columns: only from `shelf`;
+- `ProductView` (owner decision 5, added 11/12/2026 with the decisions; no new dependency): only from `home`.
 - **loosened, `phone-messages-via-verification-only`**: `common/phone-messages` is now also imported by `notifications`, for the new `WhatsAppMessageSender` port next to `PhoneCodeSender`. `phone-messages-no-domain` is unchanged.
 - **forbidden**:
   - `notifications` → any domain (`requests`, `shelf`, `catalog`, `orders`, `shops`, `home`): domains call it, never the reverse;
@@ -179,9 +182,22 @@ Three new API modules, plus one loosened rule. This is to be approved by the own
 - **Epic 09** sends « Suivi de commande sur WhatsApp » through `notifications/public`, honouring the preference that s3 stores.
 - **Epic 10** may add the request moderation queue. This epic lets the owner hide a request from `/admin` (decision 7).
 
-## Owner decisions (to confirm)
+## Decisions
 
-Each question opens with the recommended answer. None is answered by the repo or the dossier.
+Answered by the owner, Landry Pouth, on 11/12/2026 (Claude Code, questions epic 11). Decisions 1, 3, 4, 6, 7 and 8 follow the recommendation; 2 and 5 follow it with the owner's additions below. The original questions are kept underneath for the record.
+
+- **1 « Je l'ai »**: recommendation. An offer (price, condition, availability); the copy goes on sale through the usual add-book form; the request reads « Trouvé ».
+- **2 Where messages go**: recommendation (a number verified with the code, consent per kind). Owner's addition: the verification code goes out on **WhatsApp first**, through the simulated adapter until the Meta account exists. This is already how epic 03's `PhoneCodeSender` works (`WhatsAppCloudCodeSender`, or `DevPhoneCodeSender` in development), so `phone-verification` keeps its code; 11-03 reuses that step and adds no SMS channel. SMS alongside WhatsApp comes after the proof of concept (no-go kept).
+- **3 Production without the account**: recommendation. Notifications are recorded « WhatsApp non configuré » with a warning in the log. Note: epic 03's code sender already refuses to start in production without its three variables, and it keeps that rule; the skip applies to a missing notification template or sender configuration.
+- **4 « Vos goûts »**: recommendation (7 rayons, « En anglais », « Livres d'occasion »). Owner's additions:
+  - the app is bilingual: every new text of this epic exists in French and English (`apps/web/messages/fr.json` and `en.json`; 11-01 creates `en.json` with this epic's keys if it does not exist yet);
+  - the connected home (11-07) follows the **bento style of the mockup** (boards Accueil-connecte*), as an explicit acceptance criterion.
+- **5 What feeds the suggestions**: **both**. Tastes, shelf and orders, **plus** a record of the books a signed-in reader opens (`ProductView`, 11-07; kept 90 days then purged; never shown to shops; deleted with the account). Owner's addition: a copy's photos include a photo of its **table of contents**, asked for but optional (« si possible »: comics, picture books and books without one go through without it), in the add-book form (11-05).
+- **6 « Près de vous »**: recommendation, « Dans votre ville ».
+- **7 Requests**: recommendation. Published at once, at most 10 open per reader, 60 days, hidden after the fact by the owner (audited), reported by shops.
+- **8 Shared Meta webhook**: recommendation, story 11-02.
+
+### Questions as asked
 
 1. **What does « Je l'ai » do?**
    - Reco: the answer is an offer to the requesters (price, condition, availability « En rayon / Sur commande 7 j / 15 j »), shown with the shop's name and a link to its storefront. When the shop has the copy, it is invited to publish it through the usual add-book form, prefilled with the book (photo required, rule P4). The request reads « Trouvé » once the copy is on sale.
@@ -218,8 +234,6 @@ Defaults taken without a question (recorded in the stories' `## Decisions`):
 
 ## Readiness
 
-not ready — blocking:
-- the owner's answers to decisions 1–8 above;
-- the approval of `## Boundaries` (three new modules `requests`, `notifications`, `meta-webhook`, plus `home`, and the loosened `phone-messages-via-verification-only`), with the approver's name.
+ready — owner decisions 1–8 answered and Boundaries approved on 11/12/2026.
 
-Once both are given, story 11-01 is the first to run. It needs nothing from epic 07, so it can run in parallel with it.
+Order: the owner wants epic 11 before epic 10. Story 11-01 runs first; it needs nothing from epic 07, so it runs in parallel with it.

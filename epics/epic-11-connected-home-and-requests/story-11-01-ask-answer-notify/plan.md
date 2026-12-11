@@ -30,6 +30,8 @@ Validation focus: the shop sees only its city and never the reader; one answer p
 
 ## Decisions
 
+- **Owner decision (Landry Pouth, 11/12/2026, Claude Code, questions epic 11)**: decisions 1, 3 and 7 (recommendations).
+- **Owner decision (Landry Pouth, 11/12/2026, Claude Code, questions epic 11)**: Every new text exists in French and English (`fr.json` and `en.json`): the owner wants the app bilingual. If `apps/web/messages/en.json` does not exist, this story creates it with this epic's keys only; switching the app's English locale on is outside this epic.
 - **The webhook stays where it is in this story.** Nothing here reads inbound messages or statuses (owner decision 8, recommended answer). If the owner picks the alternative, this story waits for 11-02.
 - **One WhatsApp port for every kind of message**, next to `PhoneCodeSender`, rather than a second Meta client: the same variables, one place that knows Meta.
 

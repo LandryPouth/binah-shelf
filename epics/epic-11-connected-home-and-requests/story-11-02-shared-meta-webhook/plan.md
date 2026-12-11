@@ -27,6 +27,8 @@ Validation focus:
 
 ## Decisions
 
+- **Owner decision (Landry Pouth, 11/12/2026, Claude Code, questions epic 11)**: decision 8: the shared webhook lands here. The dev page `/dev/whatsapp` also lists the simulated verification codes (epic 03's `DevPhoneCodeSender`), since the code goes out on WhatsApp first (decision 2).
+- **Owner decision (Landry Pouth, 11/12/2026, Claude Code, questions epic 11)**: Every new text exists in French and English (`fr.json` and `en.json`): the owner wants the app bilingual.
 - **Move, then extend.** The first commit moves the files and their tests with no change of behaviour, so the diff that adds dispatch is reviewable on its own.
 - **Owners are asked `owns(wamid)`** rather than sharing a message table: each domain keeps its own ids (epic 03's `PhoneVerification`, the `Notification` outbox).
 - **Owner decision 8** (recommended answer): this is the first story that reads inbound messages, so the extraction lands here (human decision of 02/12).

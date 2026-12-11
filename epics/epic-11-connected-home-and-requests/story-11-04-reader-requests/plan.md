@@ -25,6 +25,8 @@ Validation focus:
 
 ## Decisions
 
+- **Owner decision (Landry Pouth, 11/12/2026, Claude Code, questions epic 11)**: decision 7: published at once, 10 open at most, 60 days, hidden afterwards by the owner (audited).
+- **Owner decision (Landry Pouth, 11/12/2026, Claude Code, questions epic 11)**: Every new text exists in French and English (`fr.json` and `en.json`): the owner wants the app bilingual.
 - **« Found » by sweep, not by an event from `listings`**: the boundary stays one-way (`requests` reads `catalog/public`). Ten minutes of delay is fine for a book someone waited weeks for.
 - **The request photo:** if `listings/public` does not export an upload for other modules, this story exports a narrow `PhotoUploads.forRequest` there rather than giving `requests` the Cloudinary secret (rule `images-via-listings-only`). Recorded in `## Decisions` when done.
 - Owner decision 7 (recommended answer): published at once, 10 open per reader, 60 days, hidden by the owner after the fact.

@@ -11,7 +11,7 @@
 
 - [ ] Failing rules spec and e2e
 - [ ] Migration and rollback file; `home` module, routes and rules; public exports needed from `orders`, `shops`, `requests`; dependency-cruiser
-- [ ] Signed-in `/` with tiles, picks, similar, tastes dialog, shops; French copy; seed
+- [ ] Signed-in `/` with tiles, picks, similar, tastes dialog, shops; `ProductView`, `POST /v1/me/views` from the book page, daily purge; French and English copy; bento layout; seed
 
 ## Validation
 

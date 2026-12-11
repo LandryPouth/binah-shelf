@@ -20,6 +20,7 @@ Validation focus: thresholds, the weekly cap, one message per return, baseline m
 
 ## Decisions
 
+- **Owner decision (Landry Pouth, 11/12/2026, Claude Code, questions epic 11)**: Every new text exists in French and English (`fr.json` and `en.json`): the owner wants the app bilingual.
 - **Threshold 5 % and 200 F**: below that a « drop » is noise (a 50 F rounding). A default, recorded here; the owner can change the constants.
 - **The baseline moves even when nothing is sent**, so turning a switch on never releases a backlog.
 - **Per-book alerts are out**: no board shows them, and P5 hides out-of-stock copies from the book page.

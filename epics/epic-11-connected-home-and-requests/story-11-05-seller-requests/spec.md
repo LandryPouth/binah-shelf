@@ -30,6 +30,7 @@ The shop sees what readers of its city could not find, the most wanted first. Bo
   - the tabs « Les plus demandés », « Dans mes rayons · N », « Scolaire », « Mes réponses · N »;
   - each row with its count, facts and green dot, and « Je l'ai » opening the inline form: « État de votre exemplaire », « Votre prix » prefilled with the suggestion, « Disponible » (En rayon, tout de suite / Sur commande, sous 7 jours / Sur commande, sous 15 jours), « Envoyer aux N lecteurs », « Annuler »;
   - after sending, « Vous avez répondu · 3 800 F » and « Mettre en vente ».
+- The add-book form (`/seller/books/new`, epic 04) gains an optional photo « Table des matières (si possible) » / « Table of contents (if possible) » (owner decision 5). A copy without it publishes as before; with it, the photo is stored with the copy's photos, marked as the table of contents, and shown last on the book page.
 - The seller navigation shows « Demandes » with the count of new `OPEN` requests in the city since the shop's last visit (stored per shop).
 - A shop can report a request (« Signaler »), which notifies the owner through the existing admin callback pattern. It never hides the request (owner decision 7).
 
@@ -39,6 +40,7 @@ The shop sees what readers of its city could not find, the most wanted first. Bo
 - [ ] Given a request « Neuf seulement », when Page 237 answers with condition `GOOD`, then 422 `CONDITION_NOT_ACCEPTED`; given `NEW` at 5 500 F « En rayon », then the requester's answer reads « Page 237 · Neuf · 5 500 F · En rayon ».
 - [ ] Given an unlinked request and Page 237 answering with `bookId` of « L'Aventure ambiguë », then the request is linked to that book and turns found when Page 237's copy is published (11-04's sweep).
 - [ ] Given « Mettre en vente », when tapped, then `/seller/books/new` opens with the book, price and condition filled, and publishing requires a photo.
+- [ ] Given the add-book form, when a seller adds a table-of-contents photo, then the copy publishes with it marked and the book page shows it last; given no such photo, then the copy publishes as before (the cover photo stays required).
 - [ ] Given a shop awaiting approval or a reader, when calling the seller routes, then 403; given another city's request id, then 404.
 - [ ] Given `/seller/requests` at 390 px and 1440 px, when rendered with the seed, then it matches boards Vendeur-demandes and Vendeur-demandes-mobile.
 
@@ -54,4 +56,4 @@ Boards Vendeur-demandes, Vendeur-demandes-mobile. shadcn `Tabs`, toggle chips, `
 
 ## Out of Scope
 
-The reader page (11-04); creating a listing without a photo (rule P4).
+The reader page (11-04); creating a listing without a photo (rule P4); making the table-of-contents photo required.

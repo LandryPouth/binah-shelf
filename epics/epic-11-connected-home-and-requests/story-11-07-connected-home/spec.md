@@ -32,12 +32,13 @@ Signed-out visitors keep the public home.
   - `similar`: « Parce que vous avez aimé <livre> »: 5 in-stock books sharing the rayon or the author of the reader's latest bought or shelved book;
   - `tastes`: the chosen ones and the sentence « Ce qu'on retient » built from them, e.g. « Vous lisez surtout des romans, souvent d'occasion. »;
   - `shops`: « Vos libraires », the shops of past orders and shelf copies, each with the count of its arrivals this week and « Vitrine ». No clips, no events (Phase 2).
+- Data (migration): `ProductView(userId, bookId, viewedAt)` (owner decision 5). `POST /v1/me/views { bookId }` (session guard) records a signed-in reader opening a book page, at most one row per reader, book and day; signed-out visitors record nothing. A daily job purges rows older than 90 days. Views are never exposed to shops and go with the account's `home` hook. They are one more pick signal: the rayon and author of books opened recently.
 - `PUT /v1/me/tastes { tastes[] }`: the reader's own; « Mettre à jour » refreshes the picks at once (outside the weekly stability).
 - Web `/`:
   - signed in → the connected home (boards Accueil-connecte, Accueil-connecte-mobile); signed out → today's public home, unchanged;
   - eyebrow « Vendredi 27 novembre · Bastos, Yaoundé », « Bonjour, Aïcha. », the tagline, « Mon étagère · 12 », « Chercher un livre »;
   - « Pour vous, cette semaine » and « Pourquoi ? », the bento tiles (the only cards allowed by RULES.md), « Parce que vous avez aimé … · Tout voir → », « Ce qu'on retient » with the chips and « Affiner mes goûts », « Vos libraires »;
-  - the dialog « Vos goûts » (board Accueil-connecte-gouts-mobile: a drawer on a phone) with toggle chips, the sentence (owner decision 5: « Calculé à partir de vos goûts, de votre étagère et de vos commandes. Rien n'est partagé avec les boutiques. »), « Plus tard », « Mettre à jour »;
+  - the dialog « Vos goûts » (board Accueil-connecte-gouts-mobile: a drawer on a phone) with toggle chips, the sentence (owner decision 5: « Calculé à partir de vos goûts, de votre étagère, de vos commandes et des livres que vous avez ouverts. Rien n'est partagé avec les boutiques. » / « Based on your tastes, your shelf, your orders and the books you opened. Nothing is shared with shops. »), « Plus tard », « Mettre à jour »;
   - « Le fil » is not built;
   - a new reader with no signal sees the tiles that apply and « Dites-nous ce que vous aimez » opening the dialog, instead of picks.
 
@@ -47,8 +48,9 @@ Signed-out visitors keep the public home.
 - [ ] Given the same reader the next day, when `/` reloads, then the picks are the same; given she changes her tastes and taps « Mettre à jour », then the picks change at once.
 - [ ] Given no order in progress, no found request and no city, when `/` renders, then those tiles are absent, never empty.
 - [ ] Given reader B, when calling `GET /v1/me/home` or `PUT /v1/me/tastes`, then only B's data is read or written; given no session, then 401; and the answer is never cached publicly.
+- [ ] Given Aïcha opens « Americanah » twice today and a signed-out visitor opens it, when views are read, then one row for Aïcha and none for the visitor; given a 91-day-old view, then the daily purge removes it; given reader B, then B's picks never use Aïcha's views.
 - [ ] Given `pnpm run lint:deps`, when `home` imports another module's internals, or a module imports `home`, then it fails.
-- [ ] Given `/` signed in at 390 px and 1440 px, when rendered with the seed, then it matches boards Accueil-connecte and Accueil-connecte-mobile without « Le fil », and « Vos goûts » matches Accueil-connecte-gouts-mobile.
+- [ ] Given `/` signed in at 390 px and 1440 px, when rendered with the seed, then it follows the mockup's bento layout (boards Accueil-connecte and Accueil-connecte-mobile: tiles of different sizes on one grid, without « Le fil »), « Vos goûts » matches Accueil-connecte-gouts-mobile, and every text exists in French and English.
 
 ## Edge Cases
 
@@ -62,4 +64,4 @@ Boards Accueil-connecte, Accueil-connecte-mobile, Accueil-connecte-gouts-mobile,
 
 ## Out of Scope
 
-« Le fil », follows, clips, events (Phase 2); AI recommendations; tracking which books a reader opens (owner decision 5); the « arrive demain / remis » lanes and the code (epic 09).
+« Le fil », follows, clips, events (Phase 2); AI recommendations; showing views to shops or anyone else; the « arrive demain / remis » lanes and the code (epic 09).
