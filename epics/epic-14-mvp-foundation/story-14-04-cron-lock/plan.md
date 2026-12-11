@@ -50,3 +50,13 @@ pnpm run test
 ## Rollback
 
 Revert the merge. No migration.
+
+## Review findings
+
+### Round 1 — PASS (STANDARD), HEAD 5542646 — 0 P1
+
+- [ ] P2 apps/api/src/common/cron-lock.ts:55-71 — the xact lock is freed at commit, so two instances firing the same scheduled run a few ms apart both run it when the body is fast (the e2e only passes because the mocked body sleeps 500 ms; `sweep.run()` returns `ran` again right after) — fix: keep the lock transaction open until a minimum hold time after the start (e.g. ~30 s for daily jobs, ~5 s for the every-minute sweep, always below the period), and add an e2e with a fast body and starts staggered by ~100 ms expecting one run + one skip.
+- [ ] P3 apps/api/src/inventory/photo-cleanup.service.ts:23-24 — the 10-min bound does not "cover 500 destroys" (sequential loop, 10 s client timeout → ~83 min when Cloudinary is degraded; the lock tx rolls back at 10 min, then `withCronLock` throws "transaction already closed") — fix: stop the purge loop at a deadline (timeoutMs minus a margin, the rest waits for the next run); correct the comment.
+- [ ] P3 error reporting — `StockHoldSweep.run` catches its own errors (`{status:'failed'}`), so a reporter wired only in `withCronLock` would miss sweep failures — fix: keep the note here (whoever lands second wires ErrorReporter in `withCronLock` AND in the sweep's catch); the orchestrator adds the same note to 14-01's plan.
+- [ ] P3 apps/api/src/inventory/public/index.ts:29 — `StockHoldSweep` exported for the test only — fix: say so in the export comment (or build the second instance through the testing module).
+- [ ] P3 apps/api/src/common/cron-lock.spec.ts — the class scan only sees `*_LOCK_CLASS = <number>` — fix: also scan `pg_(try_)?advisory_(xact_)?lock\(\s*(\d+)` literals.
