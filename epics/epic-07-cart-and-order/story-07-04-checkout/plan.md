@@ -84,3 +84,14 @@ pnpm run test
 ## Rollback
 
 Revert the merge, then the rollback file (`psql -1`): drops `DeliveryAddress` and the `Order` snapshot columns (refused while an order holds delivery data unless the operator confirms the loss), deletes its `_prisma_migrations` row. Saved addresses are lost.
+
+## Review findings
+
+### Round 1 — PASS (security/bypass angle), HEAD 5e17d83 — 0 P1
+
+- [ ] P2 apps/api/src/orders/orders.service.ts:194-224, apps/web/components/checkout/checkout-view.tsx:120-133 — « Payer N F » commits to a books total the API never checks: a cart changed in another tab or a seller price change between showing /checkout and paying gives an order of a different total — fix: the page sends the books total (or a cart version) it showed; the API refuses a mismatch with 409 `CART_CHANGED` (inside the transaction, nothing written, like HANDOVER_CHANGED), the page refreshes and shows the new total with a clear message; API e2e + web test.
+- [ ] P3 apps/api/test/checkout.e2e-spec.ts:70-75 — no API test that the same key after a 409 creates the order — fix: in the "fee changed" e2e, retry with the same key and the fresh fee → 201, then a third call with that key → 200 with the same ref.
+- [ ] P3 apps/web/components/checkout/checkout-view.tsx:71,132 — no test that the key changes between visits or after a success — fix: web test: after a 201, render the view again, pay again, assert a different key.
+- [ ] P3 plan.md Decisions — « the cart cannot change on that page » is inaccurate (`router.refresh()` on 409 re-renders with a possibly changed cart, same key) — fix: reword: safe because a 409 writes nothing (and, after P2-1, a changed cart is refused).
+- [ ] P3 shared dev DB — the 07-04 migration is applied on `binah`/`binah_test`; other worktrees must not `migrate dev`/`migrate reset` until 07-04 merges — fix: note it in plan.md Decisions (the orchestrator notes it in the run's Reprise).
+- [ ] P3 tasks.md — Validation « Commands of plan.md green, via heavy » still unticked — fix: tick it after the verify.
