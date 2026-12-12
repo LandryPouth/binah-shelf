@@ -1,6 +1,6 @@
 # Tasks — Story 14-01
 
-## Status: in-progress
+## Status: done
 
 ## Pre-Implementation
 
@@ -39,6 +39,6 @@
 - Browser check of criterion 4 on a production build (review round 2: under `next dev` Sentry is off from `NODE_ENV` alone, which proved nothing): inside one `binah-heavy` slot, `pnpm --filter web build` and `next start -p 3100` plus the built API, every Sentry variable empty. cdt, new page: `/fr` (title « Binah Shelf », `lang=fr`) and `/en` (`lang=en`) load, no console error, 0 request to a Sentry host among 71. Servers stopped, page closed.
 - Verify green after review round 2 (evidence `.coding-flow/runs/2026-12-12T14-40-17-139Z-verify.json`): typecheck, test, lint, lint:deps.
 - Review round 3 (privacy) fixed in dffe4e7: web-vital selectors (`browser.web_vital.inp.target`, `lcp.element`, `cls.source.N`, any selector-shaped value) lose their attributes in span, breadcrumb and root-span data; frame `filename`/`abs_path` and the transaction name lose their query; free-text `key=value`, JSON, `Basic` and provider-key secrets redacted; server-side Sentry settings added to the Human to-do. Verify green (evidence `.coding-flow/runs/2026-12-12T15-30-25-448Z-verify.json`).
-- Review round 4 (tests / spec) PASS, its P2 and P3s fixed: a non-Error throw caught by the SDK leaves without its text (`message`, `logentry`, `sentry.event` breadcrumb); wider `key=value` and credential-line patterns; unquoted selectors, relative URLs and the `transaction` tag; span scrubbing fails closed; `instrument.spec.ts` proves the start rule; global error page test checks `lang` and the report in both languages; spec aligned with what was built. Pattern tests now use our reporter's events (`source` tag), since a foreign event's message is redacted whole. Verify: see the next line.
+- Review round 4 (tests / spec) PASS, its P2 and P3s fixed: a non-Error throw caught by the SDK leaves without its text (`message`, `logentry`, `sentry.event` breadcrumb); wider `key=value` and credential-line patterns; unquoted selectors, relative URLs and the `transaction` tag; span scrubbing fails closed; `instrument.spec.ts` proves the start rule; global error page test checks `lang` and the report in both languages; spec aligned with what was built. Pattern tests now use our reporter's events (`source` tag), since a foreign event's message is redacted whole. Verify green on c8255fe (evidence `.coding-flow/runs/2026-12-12T16-14-08-562Z-verify.json`): typecheck, test, lint, lint:deps.
 
 ### Rollback Notes
