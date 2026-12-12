@@ -164,7 +164,7 @@ describe('no phone, link, email or HTML in a seller’s texts (story 14-02)', ()
     expect(rulesOf(await publish({ hours: 'Infos : www.page237.cm' }).expect(400), 'changes.hours')).toEqual(['TEXT_CONTAINS_LINK']);
     expect((await prisma.store.findUniqueOrThrow({ where: { id: me.store.id } })).about).toBeNull();
 
-    // The address and district are free: a street holds numbers.
+    // A street, a lot and a PO box hold numbers: the address accepts them.
     await publish({ about: `Rééditions de 1998 à 2019.\n${BOOK_NUMBERS}`, hours: 'Lun-Sam 08.00-19.00', address: 'BP 12345 Yaoundé, rue 1.839' }).expect(200);
     expect(await prisma.store.findUniqueOrThrow({ where: { id: me.store.id } })).toMatchObject({ hours: 'Lun-Sam 08.00-19.00' });
   });
@@ -180,6 +180,54 @@ describe('no phone, link, email or HTML in a seller’s texts (story 14-02)', ()
     expect(rulesOf(await pause('WhatsApp 6 77 12 34 56').expect(400), 'pause.note')).toEqual(['TEXT_CONTAINS_PHONE']);
     // A plain note, and one with a date, are accepted.
     await pickup('en face de la pharmacie, à l’étage, fermé le 24/12/2026').expect(200);
+  });
+
+  it('delivery-zone district names, shown on every book page, are guarded one by one (review round 2)', async () => {
+    const me = await seller('zones');
+    const zones = (districts: string[]) =>
+      http()
+        .put('/v1/seller/delivery/zones')
+        .set('Cookie', me.cookie)
+        .send({ zones: [{ districts, restOfCity: false, city: 'YAOUNDE', carrier: 'SELLER', carrierName: 'Serge', delay: 'NEXT_DAY', feeXaf: 1000 }] });
+    expect(rulesOf(await zones(['Nlongkak', 'Bastos 699 12 34 56']).expect(400), 'zones.0.districts')).toEqual(['TEXT_CONTAINS_PHONE']);
+    expect(rulesOf(await zones(['wa.me/237699']).expect(400), 'zones.0.districts')).toEqual(['TEXT_CONTAINS_LINK']);
+    // Plain district names, numbered ones included, are accepted.
+    await zones(['Bastos', 'Mvog-Ada', 'Nkolbisson 2']).expect(200);
+  });
+
+  it('book title, author and publisher hold no contact detail; the numbers of a book pass (owner, 12/12/2026)', async () => {
+    const me = await seller('bookfields');
+    const create = (book: Record<string, unknown>) =>
+      http()
+        .post('/v1/seller/listings')
+        .set('Cookie', me.cookie)
+        .send(draft({ book: { title: `${PREFIX}Ville cruelle ${randomUUID().slice(0, 6)}`, author: 'Eza Boto', ...book } }));
+    expect(rulesOf(await create({ title: 'Ville cruelle, WhatsApp 699 12 34 56' }).expect(400), 'book.title')).toEqual(['TEXT_CONTAINS_PHONE']);
+    expect(rulesOf(await create({ author: 'Eza Boto, page237@gmail.com' }).expect(400), 'book.author')).toEqual(['TEXT_CONTAINS_EMAIL']);
+    expect(rulesOf(await create({ publisher: 'voir editions-beti.cm' }).expect(400), 'book.publisher')).toEqual(['TEXT_CONTAINS_LINK']);
+    expect(await prisma.listing.count({ where: { storeId: me.store.id } })).toBe(0);
+    await create({ title: `${PREFIX}Les 1001 nuits, tome 2 ${randomUUID().slice(0, 6)}`, author: 'Victor Hugo (1802-1885)', publisher: 'Éditions CLÉ, Yaoundé, 1975' }).expect(201);
+  });
+
+  it('the shop name refuses phones and emails, a domain-like name stays; the address gets the full guard (owner, 12/12/2026)', async () => {
+    const me = await seller('nameaddress');
+    const publish = (changes: Record<string, unknown>) => http().patch('/v1/seller/store').set('Cookie', me.cookie).send({ changes });
+    expect(rulesOf(await publish({ name: 'Page 237 · 699 12 34 56' }).expect(400), 'changes.name')).toEqual(['TEXT_CONTAINS_PHONE']);
+    expect(rulesOf(await publish({ name: 'Librairie contact@page237.cm' }).expect(400), 'changes.name')).toEqual(['TEXT_CONTAINS_EMAIL']);
+    expect(rulesOf(await publish({ address: 'Akwa, appelez 677 12 34 56 au portail' }).expect(400), 'changes.address')).toEqual(['TEXT_CONTAINS_PHONE']);
+    expect(rulesOf(await publish({ address: 'Bastos, voir wa.me/237677' }).expect(400), 'changes.address')).toEqual(['TEXT_CONTAINS_LINK']);
+    await publish({ name: 'Librairie.cm', address: 'Lot 245, Cité SIC, Bonamoussadi, BP 8023 Douala' }).expect(200);
+    expect(await prisma.store.findUniqueOrThrow({ where: { id: me.store.id } })).toMatchObject({ name: 'Librairie.cm', address: 'Lot 245, Cité SIC, Bonamoussadi, BP 8023 Douala' });
+
+    // The application's name and address become the storefront's: the same rules.
+    const applicant = await account('applicantnames');
+    const res = await http()
+      .post('/v1/shop-application')
+      .set('Cookie', applicant.cookie)
+      .send({ name: 'Librairie 6 77 12 34 56', address: 'Akwa, écrivez à page237@gmail.com' })
+      .expect(400);
+    expect(rulesOf(res, 'name')).toEqual(['TEXT_CONTAINS_PHONE']);
+    expect(rulesOf(res, 'address')).toEqual(['TEXT_CONTAINS_EMAIL']);
   });
 
   it('the application’s tagline, which becomes the storefront’s, is guarded too', async () => {

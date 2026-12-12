@@ -12,6 +12,7 @@ import { useTranslations } from "next-intl";
 import { type ReactNode, type Ref, useEffect, useId, useImperativeHandle, useRef, useState } from "react";
 import { TextField } from "@/components/auth/fields";
 import { ContactWarning, useContactWarning } from "@/components/seller/contact-warning";
+import { SHOP_NAME_CONTACT_KINDS } from "@/lib/plain-text-guard";
 import { checkValues, type StorefrontError, type StorefrontValues } from "@/lib/seller-store";
 
 /** What one tap on the storefront edits: one field, or the place with the kind of shop. */
@@ -170,8 +171,11 @@ function Fields({
   const errorId = (field: StoreChangeField) => `${id}-${field}-error`;
   // Story 14-02: a phone, link, email or HTML in a text readers see, said while typing; the API decides.
   const contact: Partial<Record<StoreChangeField, ReturnType<typeof useContactWarning>>> = {
+    // The name looks for phones and emails only, the address for all (owner, 12/12/2026).
+    name: useContactWarning(draft.name, false, SHOP_NAME_CONTACT_KINDS),
     tagline: useContactWarning(draft.tagline),
     about: useContactWarning(draft.about, true),
+    address: useContactWarning(draft.address),
     hours: useContactWarning(draft.hours),
   };
   const error = (field: StoreChangeField) => {

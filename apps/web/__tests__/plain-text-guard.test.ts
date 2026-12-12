@@ -1,4 +1,4 @@
-import { TEXT_GUARD_CASES } from "@binah/shared";
+import { SHOP_NAME_GUARD_CASES, TEXT_GUARD_CASES } from "@binah/shared";
 import { describe, expect, it } from "vitest";
 import { CLIENT_NAMESPACES } from "@/lib/client-messages";
 import { contactProblem } from "@/lib/plain-text-guard";
@@ -11,6 +11,14 @@ describe("the web's contact-details guard (story 14-02)", () => {
       if (expected === "tooLong") continue;
       it(`${JSON.stringify(input)} → ${expected}`, () => {
         expect(contactProblem(input, { multiline: true })).toBe(expected === "ok" ? null : expected);
+      });
+    }
+  });
+
+  describe("the shop name: phones and emails only, as the API (SHOP_NAME_GUARD_CASES of @binah/shared)", () => {
+    for (const [input, expected] of SHOP_NAME_GUARD_CASES) {
+      it(`${JSON.stringify(input)} → ${expected}`, () => {
+        expect(contactProblem(input, { kinds: ["phone", "email"] })).toBe(expected === "ok" ? null : expected);
       });
     }
   });

@@ -298,6 +298,13 @@ describe("the storefront's changes", () => {
     const send = (async () =>
       Response.json({ error: { code: "VALIDATION_FAILED", details: [{ field: "changes.about", rules: ["TEXT_CONTAINS_PHONE"] }] } }, { status: 400 })) as typeof fetch;
     expect(await publishStorefront({ about: "Appelez le 699 12 34 56" }, send)).toEqual({ ok: false, error: "contact", field: "about", reason: "phone" });
+    // The name and the address too (owner, 12/12/2026).
+    const onName = (async () =>
+      Response.json({ error: { code: "VALIDATION_FAILED", details: [{ field: "changes.name", rules: ["TEXT_CONTAINS_EMAIL"] }] } }, { status: 400 })) as typeof fetch;
+    expect(await publishStorefront({ name: "x" }, onName)).toEqual({ ok: false, error: "contact", field: "name", reason: "email" });
+    const onAddress = (async () =>
+      Response.json({ error: { code: "VALIDATION_FAILED", details: [{ field: "changes.address", rules: ["TEXT_CONTAINS_LINK"] }] } }, { status: 400 })) as typeof fetch;
+    expect(await publishStorefront({ address: "x" }, onAddress)).toEqual({ ok: false, error: "contact", field: "address", reason: "link" });
     const other = (async () => Response.json({ error: { code: "VALIDATION_FAILED", details: [{ field: "changes.hours", rules: ["maxLength"] }] } }, { status: 400 })) as typeof fetch;
     expect(await publishStorefront({ hours: "x" }, other)).toEqual({ ok: false, error: "invalid" });
   });

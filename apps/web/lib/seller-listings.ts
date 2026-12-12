@@ -159,7 +159,13 @@ export function readRefusal(error: { code?: string; details?: unknown } | undefi
       const fields = refusedCopyFields(named);
       const contact = refusedContact(error.details, "description");
       if (contact) fields.description = contact;
-      const refusal = { fields, book: refusedBookFields(named) };
+      const book = refusedBookFields(named);
+      // Story 14-02 (owner, 12/12/2026): a contact detail in the title, author or publisher, said under the field.
+      for (const field of ["title", "author", "publisher"] as const) {
+        const bookContact = refusedContact(error.details, `book.${field}`);
+        if (bookContact) book[field] = bookContact;
+      }
+      const refusal = { fields, book };
       return Object.keys(refusal.fields).length || Object.keys(refusal.book).length ? refusal : null;
     }
     default:

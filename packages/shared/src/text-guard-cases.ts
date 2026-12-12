@@ -117,4 +117,88 @@ export const TEXT_GUARD_CASES: ReadonlyArray<readonly [string, TextGuardReason |
   ['monsite｡cm', 'link'],
   // An ISBN-10 written with spaces is not a phone.
   ['ISBN 2 07 036822 X', 'ok'],
+  // Review round 2: a 10-digit number is an ISBN only after « ISBN » or in its four hyphenated groups.
+  ['237 699 12 34 56', 'phone'],
+  ['6991234567', 'phone'],
+  ['WhatsApp 6 99 12 34 56 7 (sans le 7)', 'phone'],
+  ['ISBN 699123456-7', 'phone'],
+  // … a year or a date first does not clear the pieces after it…
+  ['2024, 699, 12, 34, 56', 'phone'],
+  ['2024, 6, 9, 9, 1, 2, 3, 4, 5, 6', 'phone'],
+  ['24/12/2024, 699, 12, 34, 56', 'phone'],
+  // … any short punctuation joins digits…
+  ['appelez 699 ; 12 ; 34 ; 56', 'phone'],
+  ['699;12;34;56', 'phone'],
+  ['699 , 12 , 34 , 56', 'phone'],
+  ["699'12'34'56", 'phone'],
+  ['699~12~34~56', 'phone'],
+  ['699#12#34#56', 'phone'],
+  ['699 = 12 = 34 = 56', 'phone'],
+  ['699&12&34&56', 'phone'],
+  ['699%12%34%56', 'phone'],
+  ['699^12^34^56', 'phone'],
+  ['699\\12\\34\\56', 'phone'],
+  ['699⁄12⁄34⁄56', 'phone'],
+  ['699∕12∕34∕56', 'phone'],
+  // … blank fillers and digits of other scripts are read too…
+  ['6⠀9⠀9⠀1⠀2⠀3⠀4⠀5⠀6', 'phone'],
+  ['699ㅤ123ㅤ456', 'phone'],
+  ['699ﾠ123ﾠ456', 'phone'],
+  ['❻❾❾❶❷❸❹❺❻', 'phone'],
+  ['➅➈➈➀➁➂➃➄➅', 'phone'],
+  ['٦٩٩١٢٣٤٥٦', 'phone'],
+  ['६९९१२३४५६', 'phone'],
+  // … opening hours are one or two ranges in the order of the day…
+  ['Ouvert 6.55-12.34-5.56', 'phone'],
+  ['Ouvert 08.00-12.00 / 14.00-18.00', 'ok'],
+  // … emails written with spaces or without their domain, links with a path, social handles…
+  ['page237 @ gmail . com', 'email'],
+  ['écrivez page237@gmail', 'email'],
+  ['goo.gl/abc', 'link'],
+  ['bit.do/abc', 'link'],
+  ['monsite.ci', 'link'],
+  ['monsite.sn', 'link'],
+  ['monsite⸳cm', 'link'],
+  ['instagram : @page237', 'link'],
+  ['tiktok @page237_cm', 'link'],
+  ['facebook/page237', 'link'],
+  ['Suivez-nous sur Instagram pour nos nouveautés', 'ok'],
+  // … and a list of prices passes when its currency follows, a number cut in two does not.
+  ['3 500, 4 500 F', 'ok'],
+  ['69 912, 3 456 F', 'phone'],
+  ['Collection Folio n° 1234, 1992', 'ok'],
+  // Owner, 12/12/2026: book title, author and publisher, and the shop address, get the full guard;
+  // the numbers they are written with stay accepted.
+  ['Harry Potter à l’école des sorciers, tome 1', 'ok'],
+  ['1984', 'ok'],
+  ['Les 1001 nuits', 'ok'],
+  ['Victor Hugo (1802-1885)', 'ok'],
+  ['Éditions CLÉ, Yaoundé, 1975', 'ok'],
+  ['Ville cruelle, WhatsApp 699 12 34 56', 'phone'],
+  ['Mongo Beti, voir editions-beti.cm', 'link'],
+  ['BP 1234 Yaoundé', 'ok'],
+  ['B.P. 12345 Douala', 'ok'],
+  ['Rue 1.839, en face de la pharmacie, à l’étage', 'ok'],
+  ['Lot 245, Cité SIC, Bonamoussadi', 'ok'],
+  ['Immeuble Kassap, 2e étage, porte 12, Akwa', 'ok'],
+  ['Carrefour Warda, face Total, 3e rue à gauche', 'ok'],
+  ['Rue 3.071, maison n° 45, Bastos', 'ok'],
+  ['Lot 12, bloc 3, appartement 21, Mendong', 'ok'],
+  ['BP 8023 Douala, rue Joffre n° 1245', 'ok'],
+  ['Akwa, appelez 677 12 34 56 au portail', 'phone'],
+  ['Bastos, écrivez à page237@gmail.com', 'email'],
+];
+
+/**
+ * The shop name (owner, 12/12/2026): phones and emails are refused, a domain-like name stays
+ * (« Librairie.cm »). Both copies of the rule run these with `kinds: ['phone', 'email']`.
+ */
+export const SHOP_NAME_GUARD_CASES: ReadonlyArray<readonly [string, 'phone' | 'email' | 'ok']> = [
+  ['Librairie.cm', 'ok'],
+  ['www.librairie.cm', 'ok'],
+  ['Page 237', 'ok'],
+  ['Les 3 Mousquetaires', 'ok'],
+  ['Page 237 · 699 12 34 56', 'phone'],
+  ['Librairie 6 77 12 34 56', 'phone'],
+  ['Librairie contact@page237.cm', 'email'],
 ];

@@ -117,7 +117,7 @@ export type PublishError = "noChange" | "invalid" | "nameInvalid" | "noStore" | 
 type ApiErrorBody = { error?: { code?: string; details?: unknown } };
 
 /** Story 14-02: the API refused a contact detail in one of the shop's texts. */
-export type ContactRefusal = { ok: false; error: "contact"; field: "tagline" | "about" | "hours"; reason: ContactReason };
+export type ContactRefusal = { ok: false; error: "contact"; field: "name" | "tagline" | "about" | "address" | "hours"; reason: ContactReason };
 
 /** « Publier les changements »: the changed fields, online at once; the shop as it is now live. */
 export async function publishStorefront(
@@ -146,7 +146,7 @@ export async function publishStorefront(
   const body = (await res.json().catch(() => ({}))) as ApiErrorBody;
   const code = body.error?.code;
   if (code === "VALIDATION_FAILED") {
-    for (const field of ["tagline", "about", "hours"] as const) {
+    for (const field of ["name", "tagline", "about", "address", "hours"] as const) {
       const contact = refusedContact(body.error?.details, `changes.${field}`);
       if (contact) return { ok: false, error: "contact", field, reason: contact.slice("contact:".length) as ContactReason };
     }

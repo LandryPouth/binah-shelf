@@ -67,7 +67,7 @@ class ShopProfileExtrasDto {
   @Transform(tidyOrClear)
   @IsString()
   @CharLength(0, SHOP_TAGLINE_MAX)
-  @PlainText()
+  @PlainText({ max: SHOP_TAGLINE_MAX })
   tagline?: string;
 
   @ApiProperty({
@@ -80,6 +80,8 @@ class ShopProfileExtrasDto {
   @Transform(tidyOrClear)
   @IsString()
   @CharLength(0, SHOP_ADDRESS_MAX)
+  // Becomes the storefront's: no phone, link, email or HTML (owner, 12/12/2026).
+  @PlainText({ max: SHOP_ADDRESS_MAX })
   address?: string;
 
   @ApiProperty({
@@ -123,6 +125,8 @@ export class CreateShopApplicationDto extends ShopProfileExtrasDto {
   @Transform(tidy)
   @IsString()
   @CharLength(1, SHOP_NAME_MAX)
+  // Becomes the storefront's: no phone nor email; a domain-like name stays (owner, 12/12/2026).
+  @PlainText({ max: SHOP_NAME_MAX, kinds: ['phone', 'email'] })
   name: string;
 
   @ApiProperty({ enum: City, enumName: 'City' })
@@ -155,6 +159,8 @@ export class UpdateShopApplicationDto extends ShopProfileExtrasDto {
   @Transform(tidy)
   @IsString()
   @CharLength(1, SHOP_NAME_MAX)
+  // Becomes the storefront's: no phone nor email; a domain-like name stays (owner, 12/12/2026).
+  @PlainText({ max: SHOP_NAME_MAX, kinds: ['phone', 'email'] })
   name?: string;
 
   @ApiProperty({ required: false, enum: City, enumName: 'City' })

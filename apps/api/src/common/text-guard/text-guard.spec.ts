@@ -2,8 +2,9 @@ import { checkPlainText, type TextGuardReason } from './text-guard.js';
 
 // A variable specifier: the API's build never compiles packages/shared.
 const specifier = '@binah/shared';
-const { TEXT_GUARD_CASES } = (await import(specifier)) as {
+const { SHOP_NAME_GUARD_CASES, TEXT_GUARD_CASES } = (await import(specifier)) as {
   TEXT_GUARD_CASES: ReadonlyArray<readonly [string, TextGuardReason | 'ok']>;
+  SHOP_NAME_GUARD_CASES: ReadonlyArray<readonly [string, 'phone' | 'email' | 'ok']>;
 };
 
 describe('checkPlainText', () => {
@@ -11,6 +12,16 @@ describe('checkPlainText', () => {
     for (const [input, expected] of TEXT_GUARD_CASES) {
       it(`${JSON.stringify(input)} → ${expected}`, () => {
         const result = checkPlainText(input, { max: 600, multiline: true });
+        if (expected === 'ok') expect(result.ok).toBe(true);
+        else expect(result).toEqual({ ok: false, reason: expected });
+      });
+    }
+  });
+
+  describe('the shop name: phones and emails only (SHOP_NAME_GUARD_CASES of @binah/shared, also run by the web)', () => {
+    for (const [input, expected] of SHOP_NAME_GUARD_CASES) {
+      it(`${JSON.stringify(input)} → ${expected}`, () => {
+        const result = checkPlainText(input, { max: 80, kinds: ['phone', 'email'] });
         if (expected === 'ok') expect(result.ok).toBe(true);
         else expect(result).toEqual({ ok: false, reason: expected });
       });
@@ -47,5 +58,12 @@ describe('checkPlainText', () => {
     expect(checkPlainText('a\nb', { max: 10, multiline: true })).toEqual({ ok: true, value: 'a\nb' });
     expect(checkPlainText('a\nb', { max: 10 })).toEqual({ ok: true, value: 'a b' });
     expect(checkPlainText('appelez le 6 99\n12 34 56', { max: 600, multiline: true })).toEqual({ ok: false, reason: 'phone' });
+  });
+  it('a long text costs linear time: no pattern backtracks over it (review round 2)', () => {
+    for (const input of ['a.'.repeat(25_000), `${'1.'.repeat(25_000)}x`, 'a@'.repeat(25_000), '1 a '.repeat(12_500), `${'a'.repeat(50_000)}@`]) {
+      const started = performance.now();
+      checkPlainText(input, { max: 100_000, multiline: true });
+      expect(performance.now() - started).toBeLessThan(1_500);
+    }
   });
 });

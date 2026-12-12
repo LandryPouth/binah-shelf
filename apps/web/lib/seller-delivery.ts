@@ -75,7 +75,7 @@ export function zoneOf(values: ZoneValues): DeliveryZone {
 
 /**
  * Keys of `sellerSettings.save.errors`; `invalid` shows the API's own French message; `contact`
- * is a note refused for a contact detail (story 14-02), said with `contactGuard.<reason>`.
+ * is a note or a district refused for a contact detail (story 14-02), said with `contactGuard.<reason>`.
  */
 export type SaveError = "invalid" | "districtTwice" | "notApproved" | "signedOut" | "failed";
 export type SaveResult =
@@ -84,6 +84,14 @@ export type SaveResult =
   | { ok: false; error: "contact"; reason: ContactReason };
 
 type ApiErrorBody = { error?: { code?: string; message?: string; details?: unknown } };
+
+/** The field a contact detail is refused in: a note, or a zone's districts (`zones.<n>.districts`). */
+function contactField(path: "zones" | "pickup" | "pause", details: unknown): string {
+  if (path === "pickup") return "note";
+  if (path === "pause") return "pause.note";
+  const fields = Array.isArray(details) ? (details as { field?: unknown }[]).map((detail) => detail?.field) : [];
+  return fields.find((field): field is string => typeof field === "string" && /^zones\.\d+\.districts$/.test(field)) ?? "zones.districts";
+}
 
 async function save(path: "zones" | "pickup" | "pause", body: unknown, send: typeof fetch): Promise<SaveResult> {
   let res: Response;
@@ -107,7 +115,7 @@ async function save(path: "zones" | "pickup" | "pause", body: unknown, send: typ
   if (res.status === 403) return { ok: false, error: "notApproved" };
   const error = (json as ApiErrorBody | null)?.error;
   if (res.status === 400 && error?.code === "DISTRICT_TWICE") return { ok: false, error: "districtTwice", message: error.message };
-  const contact = res.status === 400 ? refusedContact(error?.details, path === "pause" ? "pause.note" : "note") : undefined;
+  const contact = res.status === 400 ? refusedContact(error?.details, contactField(path, error?.details)) : undefined;
   if (contact) return { ok: false, error: "contact", reason: contact.slice("contact:".length) as ContactReason };
   if (res.status === 400) return { ok: false, error: "invalid", message: error?.message };
   return { ok: false, error: "failed" };

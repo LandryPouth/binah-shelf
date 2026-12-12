@@ -53,6 +53,8 @@ export class DeliveryZoneDto {
   @IsString({ each: true })
   @CharLength(1, DISTRICT_MAX, { each: true })
   @Matches(PLAIN_TEXT, { each: true })
+  // Shown to readers on every book page: no phone, link, email or HTML (story 14-02, review round 2).
+  @PlainText({ max: DISTRICT_MAX }, { each: true })
   districts: string[];
 
   @ApiProperty({ description: '« Reste de <ville> »: every district of the city no other zone names' })
@@ -125,7 +127,7 @@ export class PutPickupDto {
   @CharLength(1, DELIVERY_NOTE_MAX)
   @Matches(PLAIN_TEXT)
   // Shown to readers (book page, checkout): no phone, link, email or HTML (story 14-02).
-  @PlainText()
+  @PlainText({ max: DELIVERY_NOTE_MAX })
   note: string | null;
 
   @ApiProperty({ type: [PickupDayDto], maxItems: 7, description: 'One per open day; a day left out is closed' })
@@ -155,7 +157,7 @@ export class OrdersPauseDto {
   @CharLength(1, DELIVERY_NOTE_MAX)
   @Matches(PLAIN_TEXT)
   // Shown to readers (book page, checkout): no phone, link, email or HTML (story 14-02).
-  @PlainText()
+  @PlainText({ max: DELIVERY_NOTE_MAX })
   note: string | null;
 }
 

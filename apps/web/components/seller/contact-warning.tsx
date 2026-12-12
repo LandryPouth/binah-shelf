@@ -2,18 +2,18 @@
 
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
-import { type ContactReason, contactProblem } from "@/lib/plain-text-guard";
+import { CONTACT_KINDS, type ContactKind, type ContactReason, contactProblem } from "@/lib/plain-text-guard";
 
 /** The pause in typing before the warning is checked (story 14-02). */
 export const CONTACT_WARNING_DELAY_MS = 400;
 
-/** The contact detail in `value` once typing pauses, `null` when there is none (story 14-02). */
-export function useContactWarning(value: string, multiline = false): ContactReason | null {
-  const [reason, setReason] = useState<ContactReason | null>(() => contactProblem(value, { multiline }));
+/** The contact detail in `value` once typing pauses, `null` when there is none (story 14-02); `kinds` the ones looked for (a module constant). */
+export function useContactWarning(value: string, multiline = false, kinds: readonly ContactKind[] = CONTACT_KINDS): ContactReason | null {
+  const [reason, setReason] = useState<ContactReason | null>(() => contactProblem(value, { multiline, kinds }));
   useEffect(() => {
-    const timer = setTimeout(() => setReason(contactProblem(value, { multiline })), CONTACT_WARNING_DELAY_MS);
+    const timer = setTimeout(() => setReason(contactProblem(value, { multiline, kinds })), CONTACT_WARNING_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [value, multiline]);
+  }, [value, multiline, kinds]);
   return reason;
 }
 

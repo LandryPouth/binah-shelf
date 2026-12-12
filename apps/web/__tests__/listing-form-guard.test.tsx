@@ -3,7 +3,9 @@ import { NextIntlClientProvider } from "next-intl";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CONTACT_WARNING_DELAY_MS } from "@/components/seller/contact-warning";
+import { BookFields } from "@/components/seller/book-fields";
 import { CopyFields } from "@/components/seller/copy-fields";
+import { type BookErrors, type BookValues, EMPTY_BOOK } from "@/lib/book-fields";
 import { messagesFor } from "@/lib/client-messages";
 import { saveListing } from "@/lib/my-books";
 import { type CopyErrors, type CopyValues, checkCopy, EMPTY_COPY, readRefusal } from "@/lib/seller-listings";
@@ -12,10 +14,31 @@ import french from "../messages/fr.json";
 import { renderWithIntl } from "./intl";
 
 vi.mock("@/components/seller/price-hint", () => ({ PriceHint: () => null }));
+vi.mock("@/lib/seller-listings", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/seller-listings")>()),
+  searchEditions: vi.fn(async () => ({ ok: true, items: [] })),
+}));
 
 function Harness({ errors = {} }: { errors?: CopyErrors }) {
   const [values, setValues] = useState<CopyValues>(EMPTY_COPY);
   return <CopyFields id="c" values={values} errors={errors} attempt={0} onChange={(patch) => setValues((v) => ({ ...v, ...patch }))} />;
+}
+
+function BookHarness({ errors = {} }: { errors?: BookErrors }) {
+  const [values, setValues] = useState<BookValues>(EMPTY_BOOK);
+  return (
+    <BookFields
+      id="b"
+      values={values}
+      errors={errors}
+      attempt={0}
+      filled={false}
+      isbnOther={null}
+      onChange={(patch) => setValues((v) => ({ ...v, ...patch }))}
+      onPick={() => undefined}
+      onNotApproved={() => undefined}
+    />
+  );
 }
 
 describe("the listing form warns about contact details while typing (story 14-02)", () => {
@@ -76,5 +99,27 @@ describe("the listing form warns about contact details while typing (story 14-02
     expect(sent[0]).not.toHaveProperty("description");
     await saveListing(copy, null, { ...values, description: "Coin corné" }, [], send);
     expect(sent[1]).toMatchObject({ description: "Coin corné" });
+  });
+
+  it("the book's title and author warn too; the API's refusal on the author says why (owner, 12/12/2026)", async () => {
+    renderWithIntl(<BookHarness />);
+    const title = screen.getByRole("combobox", { name: /Titre/ });
+    fireEvent.change(title, { target: { value: "Ville cruelle, WhatsApp 699 12 34 56" } });
+    await act(() => vi.advanceTimersByTimeAsync(CONTACT_WARNING_DELAY_MS));
+    const warning = screen.getByText("Retirez le numéro de téléphone : les lecteurs commandent sur Binah.");
+    expect(title).toHaveAttribute("aria-invalid", "true");
+    expect(title.getAttribute("aria-describedby")).toContain(warning.id);
+    // A title with numbers is a title.
+    fireEvent.change(title, { target: { value: "Les 1001 nuits, tome 2" } });
+    await act(() => vi.advanceTimersByTimeAsync(CONTACT_WARNING_DELAY_MS));
+    expect(screen.queryByText(/Retirez/)).toBeNull();
+
+    const refusal = readRefusal({ code: "VALIDATION_FAILED", details: [{ field: "book.author", rules: ["TEXT_CONTAINS_EMAIL"] }] });
+    expect(refusal?.book).toEqual({ author: "contact:email" });
+  });
+
+  it("the API's refusal on the book is said under its field", () => {
+    renderWithIntl(<BookHarness errors={{ publisher: "contact:link" }} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Retirez le lien : les lecteurs commandent sur Binah.");
   });
 });

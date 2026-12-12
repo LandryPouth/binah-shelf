@@ -33,6 +33,8 @@ export class StoreChangesDto {
   @IsString()
   @CharLength(1, SHOP_NAME_MAX)
   @Matches(PLAIN_TEXT)
+  // Live at once on a PATCH: no phone nor email; a domain-like name (« Librairie.cm ») stays (owner, 12/12/2026).
+  @PlainText({ max: SHOP_NAME_MAX, kinds: ['phone', 'email'] })
   name?: string;
 
   @ApiProperty({ required: false, minLength: 1, maxLength: SHOP_TAGLINE_MAX })
@@ -41,7 +43,7 @@ export class StoreChangesDto {
   @IsString()
   @CharLength(1, SHOP_TAGLINE_MAX)
   @Matches(PLAIN_TEXT)
-  @PlainText()
+  @PlainText({ max: SHOP_TAGLINE_MAX })
   tagline?: string;
 
   @ApiProperty({ required: false, type: String, nullable: true, maxLength: STORE_ABOUT_MAX, description: '« À propos »: plain text, paragraphs kept. Empty or null clears it.' })
@@ -50,7 +52,7 @@ export class StoreChangesDto {
   @IsString()
   @CharLength(0, STORE_ABOUT_MAX)
   @Matches(ABOUT_TEXT)
-  @PlainText({ multiline: true })
+  @PlainText({ max: STORE_ABOUT_MAX, multiline: true })
   about?: string | null;
 
   @ApiProperty({ required: false, enum: City, enumName: 'City' })
@@ -72,6 +74,8 @@ export class StoreChangesDto {
   @IsString()
   @CharLength(1, SHOP_ADDRESS_MAX)
   @Matches(PLAIN_TEXT)
+  // Shown to readers: no phone, link, email or HTML; house, lot and PO box numbers pass (owner, 12/12/2026).
+  @PlainText({ max: SHOP_ADDRESS_MAX })
   address?: string;
 
   @ApiProperty({ required: false, type: String, nullable: true, maxLength: STORE_HOURS_MAX, example: 'Lun – sam · 9 h – 19 h · dimanche fermé', description: '« Horaires »: one line. Empty or null clears it.' })
@@ -80,7 +84,7 @@ export class StoreChangesDto {
   @IsString()
   @CharLength(0, STORE_HOURS_MAX)
   @Matches(PLAIN_TEXT)
-  @PlainText()
+  @PlainText({ max: STORE_HOURS_MAX })
   hours?: string | null;
 
   @ApiProperty({ required: false, enum: StoreSpeciality, enumName: 'StoreSpeciality', isArray: true, description: 'At least one; duplicates collapsed.' })

@@ -150,6 +150,28 @@ describe("/seller/settings « Réglages » (story 07-03, board Vendeur-reglages)
     expect(await within(dialog).findByText("Ce quartier est déjà dans une autre zone.")).toBeInTheDocument();
   });
 
+  it("a district holding a phone warns while typing; the API's refusal of a zone's districts says why (14-02, review round 2)", async () => {
+    const user = userEvent.setup();
+    answer = () =>
+      Response.json({ error: { code: "VALIDATION_FAILED", message: "Validation failed", details: [{ field: "zones.2.districts", rules: ["TEXT_CONTAINS_LINK"] }] } }, { status: 400 });
+    show();
+    await user.click(screen.getByRole("button", { name: "+ Ajouter une zone" }));
+    const dialog = await screen.findByRole("dialog", { name: "Ajouter une zone" });
+    const districts = within(dialog).getByRole("textbox", { name: "Quartiers" });
+    await user.type(districts, "Essos, Mvog 699;12;34;56");
+    const warning = await within(dialog).findByText("Retirez le numéro de téléphone : les lecteurs commandent sur Binah.");
+    expect(districts).toHaveAttribute("aria-invalid", "true");
+    expect(districts.getAttribute("aria-describedby")).toBe(warning.id);
+    await user.clear(districts);
+    await user.type(districts, "Essos");
+    await waitFor(() => expect(within(dialog).queryByText("Retirez le numéro de téléphone : les lecteurs commandent sur Binah.")).toBeNull());
+    await user.type(within(dialog).getByRole("textbox", { name: "Son nom" }), "Serge");
+    await user.type(within(dialog).getByRole("textbox", { name: "Frais de livraison (F)" }), "500");
+    await user.click(within(dialog).getByRole("button", { name: "Enregistrer la zone" }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(await within(dialog).findByText("Retirez le lien : les lecteurs commandent sur Binah.")).toBeInTheDocument();
+  });
+
   it("deletes a zone from its editor", async () => {
     const user = userEvent.setup();
     show();
