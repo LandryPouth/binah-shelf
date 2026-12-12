@@ -63,12 +63,20 @@ describe('« Mes livres »: /v1/seller/listings (story 04-06)', () => {
     const storeIds = stores.map((s) => s.id);
     const books = await prisma.book.findMany({ where: { slug: { startsWith: PREFIX } }, select: { id: true } });
     const bookIds = books.map((b) => b.id);
-    const editions = await prisma.bookEdition.findMany({ where: { bookId: { in: bookIds } }, select: { id: true } });
+    // A book the test's stores proposed through the API has a slug from its title (`livre-q…`),
+    // not this file's prefix: its editions, and then the book, are found by the proposing store.
+    const editions = await prisma.bookEdition.findMany({
+      where: { OR: [{ bookId: { in: bookIds } }, { proposedByStoreId: { in: storeIds } }] },
+      select: { id: true, bookId: true },
+    });
+    const proposedBookIds = [...new Set(editions.map((e) => e.bookId))].filter((id) => !bookIds.includes(id));
     await prisma.auditEntry.deleteMany({ where: { subjectId: { in: editions.map((e) => e.id) } } });
     await prisma.listing.deleteMany({ where: { OR: [{ storeId: { in: storeIds } }, { bookId: { in: bookIds } }] } });
     await prisma.photoUpload.deleteMany({ where: { storeId: { in: storeIds } } });
-    await prisma.bookEdition.deleteMany({ where: { bookId: { in: bookIds } } });
+    await prisma.bookEdition.deleteMany({ where: { OR: [{ bookId: { in: bookIds } }, { proposedByStoreId: { in: storeIds } }] } });
     await prisma.book.deleteMany({ where: { id: { in: bookIds } } });
+    // Those proposed books, once no other edition nor copy is on them (another store may share one).
+    await prisma.book.deleteMany({ where: { id: { in: proposedBookIds }, editions: { none: {} }, listings: { none: {} } } });
     await prisma.store.deleteMany({ where: { id: { in: storeIds } } });
     const users = await prisma.user.findMany({ where: { email: { startsWith: PREFIX, endsWith: '@example.com' } }, select: { id: true } });
     const userIds = users.map((u) => u.id);
