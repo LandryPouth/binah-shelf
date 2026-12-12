@@ -17,7 +17,7 @@
 ## Validation
 
 - [ ] Commands of `plan.md` green, via `flock ~/.cache/binah-test-db.lock heavy …`
-- [ ] `cdt` at 390 px and 1440 px on each zone in `/en`
+- [x] `cdt` at 390 px and 1440 px on each zone in `/en` (review round 1; `/en/admin` by test only: the dev DB has no admin account)
 
 ## Human to-do
 
@@ -34,6 +34,8 @@ Implemented on `story/12-03-…` from `3b5a563` (commits b170cfa, 6d7a0a3, e2daa
 - Known flake (pre-existing): `listing-form.test.tsx` « the quantity stays within 1–999 » takes 35–45 s under load with or without this change (timeout 20 s); it passed alone and in the last hook run.
 - Exception to criterion 1, owner decision 2026-12-12: « SUPPRIMER » on `/en/account` and the order snapshots on `/en/orders` go English in story 12-08 (built on this branch); not proven here.
 - Review round 1 (FAIL, 1 P1) fixed: admin desk eyebrow, seller day, onboarding « saved » time, application dates and « member since » through the shared module (`formatWeekdayDate`, `formatClockAt`, `doualaMinutes` added; `formatNumber`, `formatRelative` removed; invalid dates throw); « {price} FCFA » in the English live search; English wording (« 48 hours », plurals). Tests: shared format (14), web admin-desk, onboarding, account-page, storefront, client-messages, live-search, checkout; typecheck shared/web/api; oxlint; lint:deps.
+
+- Browser check (review round 1, `binah-serve` on the dev seed, cdt new tab, 390 and 1440 px, servers stopped after): `/en`, `/en/search`, `/en/stores`, `/en/books/ville-cruelle`, `/en/books/petit-pays`, `/en/sell`, `/en/help`; signed in as the existing test reader: `/en/shelf`, `/en/account` (« member since November 2026 »), `/en/sell/onboarding`, `/en/orders`; as the existing test seller: `/en/seller` (« Saturday 12 December · Hello Test »), `/en/seller/books`, `/en/seller/orders`, `/en/seller/settings`, `/en/seller/books/new`. No French UI string (the only hits are book titles and shop names, which the criterion excepts), no console error, no horizontal overflow except `/en/seller/books/new` at 1440 px: an input 92 px too wide, identical on `/fr`, so it predates this story (not fixed here). `/en/admin` not opened: the dev database has no ADMIN account; its eyebrow is proven by `admin-desk.test.tsx`. The two test accounts' dev passwords were reset in the dev DB to sign in (the dev mail sender is a real provider that refuses `.local` addresses); the password is not committed.
 
 ## Acceptance Traceability
 
