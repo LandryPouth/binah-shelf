@@ -1,6 +1,6 @@
 # Story 12-07 — The CI goes red on missing or hard-coded text
 
-## Status: planned
+## Status: in-progress
 
 Mode: **FAST** (tests and one script; no product code). Scout: no. Starts once **12-02** and **12-03** have landed on `develop`; 12-04 to 12-06 landing later keep it green.
 
@@ -19,6 +19,26 @@ Avoid: the catalogues themselves (except fixing what the tests reveal); comments
 - [ ] Given `toLocaleString("fr-FR")` outside the format module, When the tests run, Then the detector fails.
 - [ ] Given `develop` after 12-02 and 12-03, When the tests run, Then all four tests are green with a registry where every line has a reason.
 
+## Decisions
+
+- **One module of checks, four tests.** `apps/web/__tests__/text-checks.ts` holds pure functions (parity, ICU arguments, listed and thrown codes, the source scan); each test proves its red case on a fixture, then reads the real files. A helper inside `__tests__/` is never a test file (`include` is `*.test.*`) and is never read by the detector.
+- **Brace parser, not `@formatjs/icu-messageformat-parser`.** The package is only in next-intl's tree, not resolvable from `apps/web` (pnpm): the story's fallback. It reads names and types through `plural` / `select` / `selectordinal` branches, styles (`number, ::currency/XAF`), rich-text tags and ICU quoting (`''`, `'{…}'`); a typographic ’ is text.
+- **English may pluralise.** French « {count} min » is a plain argument; English says « 1 minute / 2 minutes » with `plural`. So a French `text`/`number` argument may be a `plural`/`selectordinal` in English; a French `plural`/`select` must stay one (the story's red case). Found on 12-03's catalogues: `adminDesk.wait.minutes|hours|days`.
+- **The detector parses with `@babel/parser`** (the root's dev dependency, already used by `scripts/check-messages.mjs`); comments live outside the AST, so they are never read. French markers: an accented letter or `«»`, or a word among le, la, les, des, du, vous, votre. Locale rules: the literal `"fr-FR"`, `toLocaleString/DateString/TimeString()` with no argument, any `Intl.*` outside `INTL_MODULES` (empty: `packages/shared/src/format.ts` is outside the scanned folders).
+- **Registry by text, not line number.** An exception names the file and the exact text; a line nothing matches any more fails, so the registry cannot outlive its reason. The `(dev)` route group (design gallery, absent in production) is excluded as a folder, with its reason, rather than 31 lines of sample copy.
+- **`api-codes.test.ts` overlaps 12-02's `error-codes.spec.ts`** on « every thrown code is listed », as the story asks: the web suite now also fails when a code has no `errors.<CODE>` in either catalogue, naming the catalogue.
+- **A missing message** (`i18n/missing-message.ts`): `onError` logs `[i18n] missing message: …` in every environment; `getMessageFallback` returns the key in development and test, and in production the French message if it exists, else an empty string (a reader never sees a key). These are set in `getRequestConfig` (server components); the client provider keeps next-intl's defaults, since functions cannot cross to the browser's provider from a server component.
+- **Built on `develop` before 12-02 and 12-03 landed** (orchestrator's choice): the four real-file assertions need 12-02's `error-codes.ts` and `errors` catalogue and 12-03's full `en.json`; they wait, uncommitted in the worktree, until `develop` brings both (PRs #94 and #96 had red CI on 2026-12-12 evening); then: merge `origin/develop`, calibrate the registry, fix what the tests reveal (on 12-03's tree: `"fr-FR"` in `app/[locale]/(seller)/seller/orders/page.tsx` for `doualaWeekday`, two `Intl.DateTimeFormat` in `components/orders/orders-list.tsx` `sinceMonth`), commit.
+
+## Acceptance Traceability
+
+1. apps/web/__tests__/messages-parity.test.ts::a key added to fr.json only is named, and so is one in en.json only
+2. apps/web/__tests__/messages-icu.test.ts::an English message that loses {count}, or turns a plural into text, is named
+3. apps/web/__tests__/api-codes.test.ts::a code thrown with no errors.<CODE> message is named, per catalogue
+4. apps/web/__tests__/no-hardcoded-text.test.ts::names the file and line of French JSX text; the same words in a comment pass
+5. apps/web/__tests__/no-hardcoded-text.test.ts::flags "fr-FR", a bare toLocale*() and Intl.* outside the format modules
+6. apps/web/__tests__/no-hardcoded-text.test.ts::app/, components/, lib/ and packages/ui write no French and no locale of their own (with messages-parity, messages-icu and api-codes real-file tests; every registry line has a reason: `every exception and format module has its reason`)
+
 ## Commands
 
 ```
@@ -30,6 +50,8 @@ pnpm run test
 ## Human to-do
 
 ## Result
+
+- In progress: helpers, fixture red cases and the missing-message hooks committed (b58c3d3, ffb14e8). The four real-file assertions are written and wait for 12-02 and 12-03 on `develop` (see Decisions).
 
 ### Rollback Notes
 
