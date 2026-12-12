@@ -606,13 +606,42 @@
     "empty": {
       "label": "Parcels",
       "title": "No order yet.",
-      "description": "A paid order arrives here, to accept within 2 h, then to prepare."
+      "description": "A paid order arrives here, to accept within {hours} h, then to prepare."
     },
     "notApproved": {
       "label": "Parcels",
       "title": "Your shop isn’t approved yet",
       "description": "Your orders will arrive here once Binah Shelf has approved your shop.",
       "action": "See my application"
+    },
+    "forbidden": {
+      "label": "Parcels",
+      "title": "This page is for booksellers.",
+      "description": "It shows a shop’s orders, to its bookseller only."
     }
+  },
+  "sellerNav": {
+    "label": "Seller space",
+    "space": "Seller space",
+    "home": "Seller space, home",
+    "mobile": "Seller space, mobile navigation",
+    "addBook": "Add a book",
+    "addBookShort": "Add",
+    "items": {
+      "storefront": "My storefront",
+      "stock": "My books",
+      "orders": "Parcels",
+      "money": "My money",
+      "settings": "Settings"
+    },
+    "tabs": {
+      "storefront": "Storefront",
+      "stock": "Books",
+      "orders": "Parcels",
+      "money": "Money",
+      "settings": "Settings"
+    },
+    "ordersCount": "{count, plural, one {# order to handle} other {# orders to handle}}",
+    "ordersCountShort": ", {count, plural, one {# to handle} other {# to handle}}"
   }
 }

@@ -5,6 +5,7 @@ import type { OrderStatus } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ownApprovedShop } from '../shops/public/index.js';
 import { transition } from './order-transitions.js';
+import { orderAcceptHours } from './payment.config.js';
 import type { SellerOrderCountsDto, SellerOrderRowDto, SellerOrdersDto } from './seller-orders.dto.js';
 
 /** A lane shows at most this many orders; its count is always the full one. */
@@ -71,6 +72,9 @@ function rowDto(row: Row): SellerOrderRowDto {
  */
 @Injectable()
 export class SellerOrdersService {
+  /** Read once, as `OrderPayments` reads it: the hours named by « réponse sous N h » are the ones `acceptBy` was set with. */
+  private readonly acceptHours = orderAcceptHours();
+
   constructor(private readonly prisma: PrismaService) {}
 
   async list(ownerId: string): Promise<SellerOrdersDto> {
@@ -80,7 +84,7 @@ export class SellerOrdersService {
       this.prisma.order.findMany({ where: { storeId: shop.id, status: 'ACCEPTED' }, select: ROW_SELECT, orderBy: [{ acceptedAt: 'asc' }, { ref: 'asc' }], take: SELLER_LANE_MAX }),
       this.countsOf(shop.id),
     ]);
-    return { toAccept: toAccept.map(rowDto), toPrepare: toPrepare.map(rowDto), counts };
+    return { toAccept: toAccept.map(rowDto), toPrepare: toPrepare.map(rowDto), counts, acceptHours: this.acceptHours };
   }
 
   async count(ownerId: string): Promise<SellerOrderCountsDto> {

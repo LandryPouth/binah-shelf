@@ -2112,6 +2112,11 @@ export interface components {
             toPrepare: components["schemas"]["SellerOrderRowDto"][];
             /** @description The lanes’ full counts (each list shows at most 100) */
             counts: components["schemas"]["SellerOrderCountsDto"];
+            /**
+             * @description The hours a shop has to accept a paid order (`ORDER_ACCEPT_HOURS`), the lane title names them
+             * @example 2
+             */
+            acceptHours: number;
         };
         /**
          * @description Why. « + »: RESTOCK_RECEIVED « Réassort reçu », COUNT_ERROR « Erreur de comptage ». « − »: SOLD_IN_SHOP « Vendu en boutique », DAMAGED « Abîmé, retiré de la vente », LOST « Perdu », COUNT_ERROR. A reason of the other sign is refused

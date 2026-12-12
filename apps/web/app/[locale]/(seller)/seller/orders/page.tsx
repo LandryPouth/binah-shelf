@@ -23,9 +23,10 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function SellerOrdersPage() {
   const mine = await getMyParcels(await visitorApi());
   if (mine.kind === "signedOut") return <SessionRefresh next={routes.sellerOrders} />;
-  // An admin, or a reader: the layout shows « réservé » or the seller space without a shop.
-  if (mine.kind === "forbidden") return null;
   const t = await getTranslations("sellerParcels");
+  // An admin (the layout lets one in, the API's @Roles('SELLER') does not): an honest state, never a blank page.
+  if (mine.kind === "forbidden")
+    return <EmptyState linkAs={Link} level={1} label={t("forbidden.label")} title={t("forbidden.title")} description={t("forbidden.description")} />;
   if (mine.kind === "notApproved")
     return (
       <EmptyState
@@ -44,7 +45,7 @@ export default async function SellerOrdersPage() {
     <ClientMessages segment="sellerParcels">
       <Parcels orders={mine.orders} today={today} now={now} />
       {toAccept + toPrepare === 0 ? (
-        <EmptyState linkAs={Link} level={2} art="empty" label={t("empty.label")} title={t("empty.title")} description={t("empty.description")} />
+        <EmptyState linkAs={Link} level={2} art="empty" label={t("empty.label")} title={t("empty.title")} description={t("empty.description", { hours: mine.orders.acceptHours })} />
       ) : null}
     </ClientMessages>
   );

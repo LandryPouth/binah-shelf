@@ -41,6 +41,7 @@ const ORDERS: SellerOrders = {
     row({ ref: "BNH-2611-0469", status: "ACCEPTED", itemCount: 3, titles: ["Contes et légendes", "Kirikou", "Mon cahier CE1"], buyer: "Mireille T.", district: "Etoa-Meki", totalXaf: 12800, mode: "SELLER_PARTNER_DELIVERY", handoverLabel: "Sous 48 h", acceptedAt: later(-20) }),
   ],
   counts: { toAccept: 1, toPrepare: 2 },
+  acceptHours: 2,
 };
 
 describe("« Vos colis » (story 07-06, boards Vendeur-colis and Vendeur-colis-mobile)", () => {
@@ -81,6 +82,13 @@ describe("« Vos colis » (story 07-06, boards Vendeur-colis and Vendeur-colis-m
     expect(document.body.textContent).not.toMatch(/\+237|Rue/);
   });
 
+  it("the lane names the API's answer time, never a fixed 2 h; the box's count is a shadcn Badge", () => {
+    renderWithIntl(<Parcels orders={{ ...ORDERS, acceptHours: 6 }} today="" now={NOW} />);
+    expect(screen.getByRole("heading", { level: 2, name: /À accepter/ })).toHaveTextContent("À accepter 1 · réponse sous 6 h");
+    const box = within(screen.getByRole("list", { name: "À accepter" })).getByRole("listitem").querySelector('[data-slot="badge"]');
+    expect(box).toHaveTextContent("1");
+  });
+
   it("« Accepter » posts, says so and reads the page again", async () => {
     const send = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify(row({ status: "ACCEPTED" })), { status: 200 }));
     renderWithIntl(<Parcels orders={ORDERS} today="" now={NOW} />);
@@ -109,7 +117,7 @@ describe("« Vos colis » (story 07-06, boards Vendeur-colis and Vendeur-colis-m
   });
 
   it("no order yet: both lanes say so", () => {
-    renderWithIntl(<Parcels orders={{ toAccept: [], toPrepare: [], counts: { toAccept: 0, toPrepare: 0 } }} today="" now={NOW} />);
+    renderWithIntl(<Parcels orders={{ toAccept: [], toPrepare: [], counts: { toAccept: 0, toPrepare: 0 }, acceptHours: 2 }} today="" now={NOW} />);
     expect(screen.getByText("Aucune commande à accepter, aucune à préparer. Le plus urgent en haut.")).toBeInTheDocument();
     expect(screen.getAllByText("Rien ici pour l’instant.")).toHaveLength(2);
   });

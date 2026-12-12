@@ -77,7 +77,6 @@ export const CLIENT_NAMESPACES = {
  * key missing from `en.json` in any other namespace fails `__tests__/client-messages.test.ts`.
  */
 export const PENDING_EN_NAMESPACES = [
-  "sellerNav",
   "adminNav",
   "search",
   "shelf",

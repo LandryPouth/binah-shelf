@@ -71,6 +71,8 @@ describe('/v1/seller/orders (story 07-06): « Vos colis », the shop’s paid or
 
     const res = await list(owner.cookie).expect(200);
     expect(res.body.counts).toEqual({ toAccept: 1, toPrepare: 1 });
+    // The hours the lane title names come from the API (`ORDER_ACCEPT_HOURS`, 2 by default), never fixed in the page.
+    expect(res.body.acceptHours).toBe(2);
     expect(res.body.toAccept).toEqual([
       {
         ref: paid.ref,

@@ -1,16 +1,14 @@
 import type { SellerOrderRow, SellerOrders } from "@binah/openapi-client";
+import { Badge } from "@binah/ui/components/badge";
 import { cn } from "@binah/ui/lib/utils";
 import { useFormatter, useTranslations } from "next-intl";
 import { sectionTitleClass } from "@/components/home/section-head";
 import { dueOf } from "@/lib/seller-orders";
 import { AcceptButton, PrepareLink } from "./parcel-actions";
 
-/** The answer time the lane's title names: `ORDER_ACCEPT_HOURS` by default (« réponse sous 2 h »). */
-export const ACCEPT_HOURS_SHOWN = 2;
-
 /**
  * « Vos colis » (story 07-06; boards Vendeur-colis and Vendeur-colis-mobile): the date in Douala,
- * the title, the sentence of counts, then the lanes « À accepter · réponse sous 2 h » and
+ * the title, the sentence of counts, then the lanes « À accepter · réponse sous N h » (N: `acceptHours`, from the API) and
  * « À préparer », one row per order, the most urgent first. « En route » and « Remis cette
  * semaine » are epic 09's. `now`: the moment the countdowns are read at (the server's render).
  */
@@ -24,7 +22,7 @@ export function Parcels({ orders, today, now }: { orders: SellerOrders; today: s
         <h1 className={cn("mt-2 text-ink", sectionTitleClass)}>{t("title")}</h1>
         <p className="mt-3 text-[16px] text-ink-2">{t("summary", { toAccept, toPrepare })}</p>
       </header>
-      <Lane id="a-accepter" title={t("lanes.toAccept")} hint={t("lanes.toAcceptHint", { count: toAccept, hours: ACCEPT_HOURS_SHOWN })} rows={orders.toAccept} now={now} />
+      <Lane id="a-accepter" title={t("lanes.toAccept")} hint={t("lanes.toAcceptHint", { count: toAccept, hours: orders.acceptHours })} rows={orders.toAccept} now={now} />
       <Lane id="a-preparer" title={t("lanes.toPrepare")} hint={String(toPrepare)} rows={orders.toPrepare} now={now} />
     </div>
   );
@@ -65,9 +63,7 @@ export function ParcelRow({ row, now }: { row: SellerOrderRow; now: Date }) {
     >
       <span aria-hidden="true" className="relative block h-[46px] w-16 rounded-cover bg-illustration-kraft ring-1 ring-ink/25 ring-inset desktop:h-[66px] desktop:w-24">
         <span className="absolute inset-y-0 left-1/2 w-3.5 -translate-x-1/2 bg-surface/35" />
-        <b className="absolute -top-2.5 -right-2 inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-ink px-1.5 font-mono text-[12px] font-medium text-paper">
-          {row.itemCount}
-        </b>
+        <Badge className="absolute -top-2.5 -right-2 h-6 min-w-6 rounded-full bg-ink px-1.5 font-mono text-[12px] text-paper">{row.itemCount}</Badge>
       </span>
       <span className="min-w-0">
         <span className="block truncate font-serif text-[22px] leading-[1.1] text-ink">{row.titles.join(", ")}</span>

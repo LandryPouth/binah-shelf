@@ -1,4 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
+import { ModulesContainer } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
@@ -112,6 +113,78 @@ describe('markPaid (story 07-06): the order side of a payment, all or nothing, i
     expect(await copyState(a.id)).toEqual({ quantity: 0, reservedQuantity: 0 });
     expect(await prisma.stockMovement.count({ where: { listingId: a.id, type: 'SALE' } })).toBe(1);
     expect(await prisma.orderStatusHistory.count({ where: { orderId, to: 'PAID' } })).toBe(1);
+  });
+
+  it('a payment alongside a cart holding the reverse pair: never a deadlock (review P2)', async () => {
+    // The order holds copy A (book X) and copy B (book Y), A < B. A cart's `reserve` locks B and C
+    // (another copy of book X), then its stock summary, book X's key included. The cart's transaction
+    // is played by hand so the order of events is fixed: it locks B and C, the payment starts, then
+    // the cart asks for X's key. Locked hold by hold, the payment had taken A and X's key and waited on
+    // B: Postgres broke the cycle (40P01). Locked up front, it waits on B before any key.
+    const one = await world.copy(shop.id, 3, 5000, 'Croisé X');
+    const two = await world.copy(shop.id, 3, 5000, 'Croisé Y');
+    const [a, b] = one.id < two.id ? [one, two] : [two, one];
+    // A, the lower id, has two copies: this order's and the other reader's below.
+    await prisma.listing.update({ where: { id: a.id }, data: { quantity: 2 } });
+    const editionOfA = (await prisma.listing.findUniqueOrThrow({ where: { id: a.id }, select: { editionId: true } })).editionId;
+    const c = await prisma.listing.create({ data: { bookId: a.bookId, editionId: editionOfA, storeId: shop.id, priceXaf: 5000, condition: 'GOOD', quantity: 3 } });
+    const orderId = await pendingOrder('cross', [
+      [a.id, 1],
+      [b.id, 1],
+    ]);
+    // Another reader's hold takes A's last copy and is past its time: the payment's expiry of it
+    // makes A available again, so the stock summary takes book X's key (it does only when a copy's
+    // availability changes; a sale lowers on-hand and held together and changes nothing).
+    const other = await pendingOrder('cross-other', [[a.id, 1]]);
+    await prisma.stockReservation.updateMany({ where: { holderRef: other }, data: { createdAt: new Date(Date.now() - 3_600_000), expiresAt: new Date(Date.now() - 60_000) } });
+
+    let paying: Promise<unknown> | undefined;
+    await prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT "id" FROM "Listing" WHERE "id" = ANY(${[b.id, c.id]}::uuid[]) ORDER BY "id" FOR UPDATE`;
+        paying = payments.markPaid(orderId);
+        // Long enough for the payment to take whatever it takes before it waits on B.
+        await new Promise((resolve) => setTimeout(resolve, 400));
+        await tx.$executeRaw`SELECT public.binah_lock_book_stock(${[b.id, c.id]}::uuid[])`;
+      },
+      { timeout: 15_000 },
+    );
+    expect(await paying).toMatchObject({ ok: true, status: 'PAID' });
+    // A: one sold, the other reader's copy given back; B: one sold.
+    expect(await copyState(a.id)).toEqual({ quantity: 1, reservedQuantity: 0 });
+    expect(await copyState(b.id)).toEqual({ quantity: 2, reservedQuantity: 0 });
+  });
+
+  it('no controller reaches OrderPayments, directly or through any service it holds (rule A4, review P3)', () => {
+    // Walks the live instance graph from every controller of the app: what a controller holds, what
+    // those services hold, and so on. A route that could mark paid would have to hold OrderPayments.
+    const controllers = [...app.get(ModulesContainer).values()].flatMap((module) => [...module.controllers.values()].map((wrapper) => wrapper.instance as object));
+    expect(controllers.length).toBeGreaterThan(5);
+    const seen = new Set<object>();
+    const paths: string[] = [];
+    const walk = (node: unknown, path: string, depth: number): void => {
+      if (!node || typeof node !== 'object' || seen.has(node) || depth > 8) return;
+      seen.add(node);
+      if (node instanceof OrderPayments) paths.push(path);
+      // Services only: their own fields (injected dependencies), not data, arrays or framework internals.
+      if (node === prisma || node.constructor === Object || Array.isArray(node) || node instanceof Map || node instanceof Set) return;
+      for (const [key, value] of Object.entries(node)) walk(value, `${path}.${key}`, depth + 1);
+    };
+    for (const controller of controllers) {
+      seen.clear();
+      walk(controller, controller.constructor.name, 0);
+    }
+    expect(paths).toEqual([]);
+    // The walk does find it when a service holds it, as a webhook controller of epic 08 will.
+    class Probe {
+      constructor(readonly holder: { payments: OrderPayments }) {}
+    }
+    class Holder {
+      constructor(readonly payments: OrderPayments) {}
+    }
+    seen.clear();
+    walk(new Probe(new Holder(payments)), 'probe', 0);
+    expect(paths).toEqual(['probe.holder.payments']);
   });
 
   it('no HTTP route marks an order paid (rule A4)', async () => {

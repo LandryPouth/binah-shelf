@@ -80,3 +80,25 @@ pnpm run test
 ## Rollback
 
 Revert the merge, then the rollback file (`psql -1`): drops the four columns and deletes the migration's `_prisma_migrations` row. Orders already `PAID` or `ACCEPTED` keep their status but lose their payment dates and rate: say so before running it on a shared database. Stock sales already made stay (they are movements).
+
+## Review findings
+
+### Round 1 — PASS (STRICT, security / authorization) — 0 P1, 1 P2, 6 P3: fix and close (round without P1 → no new full review)
+
+- [x] P2 apps/api/src/orders/mark-paid.ts:72-76 + inventory/stock-holds.service.ts `saleIn` — `markPaid` locks copies one hold at a time, interleaving copy locks and book summary keys: deadlock with a cart `reserve` on the reverse pair (40P01 → payment or cart call fails) — fix: `StockHolds.convertHolderToSaleIn(tx, holderRef, now)`: `lockCopies(all, sorted)`, then `lockSummary(all)`, then `expireOverdueHolds`, then convert each hold (same order as `reserve`); `payIn` calls it once; e2e running `markPaid` on a 2-book order alongside `reserve` on the reverse pair N times, expecting no 40P01
+- [x] P3 orders/scripts/mark-paid.ts:28 — guard is only `NODE_ENV`; a dev shell with a production DATABASE_URL exported would mark a real order paid — fix: also refuse unless the database host is local/test, or an explicit opt-in flag; same for `stock:hold`; unit test
+- [x] P3 test/mark-paid.e2e-spec.ts:117 — « no HTTP route marks paid » probes four guessed URLs — fix: structural test walking every controller of the app module, asserting none depends on `OrderPayments` (directly or through a service)
+- [x] P3 parcels.tsx:9 `ACCEPT_HOURS_SHOWN = 2` + fr/en `empty.description` — UI hardcodes 2 h while the API reads `ORDER_ACCEPT_HOURS` — fix: return `acceptHours` in `SellerOrdersDto` and render from it
+- [x] P3 parcels.tsx ~70 — hand-made quantity badge — fix: shadcn `Badge` from packages/ui
+- [x] P3 seller/orders/page.tsx — an ADMIN gets a blank main (403 → `return null`) — fix: an honest « réservé aux libraires » empty state
+- [~] P3 en.json missing `sellerNav.ordersCount*`, `handoverLabel` frozen in French — predates this story: i18n follow-up (add `sellerNav.ordersCount*` en keys here if trivial)
+
+Round 1 fixes (fresh implementer):
+- P2: `StockHolds.convertHolderToSaleIn(tx, holderRef, now)` locks every copy of the holder (id order), then `lockSummary`, then expires the overdue holds, then sells each hold (`sellLocked`); `markPaid` calls it once. `convertToSaleIn` (single hold, added by this story, no other caller) is gone. E2e `mark-paid.e2e-spec.ts` « a payment alongside a cart holding the reverse pair », deterministic: a hand-played cart transaction locks B and C, the payment starts (an overdue hold on A makes A available again, so the stock summary takes book X's key), then the cart asks for X's key. Proved red on the old hold-by-hold path (40P01 in 3 of 3 runs), green with the fix (4 of 4). Note: a sale alone never takes a book key (on-hand and held drop together, availability unchanged); the cycle needs an overdue hold expired during the payment.
+- P3 script guard: `common/dev-script-guard.ts` `devScriptRefusal`: refused under `NODE_ENV=production`, or with a `DATABASE_URL` whose host is not local (localhost, 127.0.0.1, ::1, the compose service names) unless `BINAH_DEV_SCRIPT_ALLOW_REMOTE_DB=1`; used by `order:mark-paid` and `stock:hold`. Unit tests in `dev-script-guard.spec.ts` and both script specs.
+- P3 structural: the e2e walks the live instance graph from every controller of the app (their fields, their services' fields…) and asserts none holds `OrderPayments`; a probe proves the walk finds it two levels down.
+- P3 hours: `SellerOrdersDto.acceptHours` (`ORDER_ACCEPT_HOURS`, read once like `OrderPayments`); the lane title and the empty state render it (`{hours}` in fr/en). `PARCEL_URGENT_MINUTES` stays a fixed design threshold (the accent under 2 h left), not the answer window.
+- P3 badge: the box's count is the shadcn `Badge` (`data-slot="badge"`).
+- P3 admin: `/seller/orders` answers an admin (403 from `@Roles('SELLER')`) with an `EmptyState` « Cette page est réservée aux libraires. » (fr/en), page test `seller-orders-page.test.tsx`.
+- [~] P3 i18n: `sellerNav` translated into English (all keys, `ordersCount*` included) and removed from `PENDING_EN_NAMESPACES`; `handoverLabel` frozen in French by 07-04 stays an i18n follow-up (epic 12).
+

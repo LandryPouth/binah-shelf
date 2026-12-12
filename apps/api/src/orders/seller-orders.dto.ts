@@ -32,4 +32,6 @@ export class SellerOrdersDto {
   @ApiProperty({ type: [SellerOrderRowDto], description: 'PAID, by `acceptBy` (the nearest deadline first)' }) toAccept: SellerOrderRowDto[];
   @ApiProperty({ type: [SellerOrderRowDto], description: 'ACCEPTED, the earliest accepted first' }) toPrepare: SellerOrderRowDto[];
   @ApiProperty({ type: SellerOrderCountsDto, description: 'The lanes’ full counts (each list shows at most 100)' }) counts: SellerOrderCountsDto;
+  @ApiProperty({ type: Number, example: 2, description: 'The hours a shop has to accept a paid order (`ORDER_ACCEPT_HOURS`), the lane title names them' })
+  acceptHours: number;
 }

@@ -7457,12 +7457,18 @@
                 "$ref": "#/components/schemas/SellerOrderCountsDto"
               }
             ]
+          },
+          "acceptHours": {
+            "type": "number",
+            "example": 2,
+            "description": "The hours a shop has to accept a paid order (`ORDER_ACCEPT_HOURS`), the lane title names them"
           }
         },
         "required": [
           "toAccept",
           "toPrepare",
-          "counts"
+          "counts",
+          "acceptHours"
         ]
       },
       "StockReason": {

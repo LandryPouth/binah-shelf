@@ -28,6 +28,15 @@ describe('order:mark-paid (story 07-06)', () => {
     expect(lines.join('\n')).toMatch(/Refused: NODE_ENV is production/);
   });
 
+  it('refused with a remote DATABASE_URL in development: nothing is read nor paid', async () => {
+    const fake = fakeApi();
+    const lines: string[] = [];
+    const env = { NODE_ENV: 'development', DATABASE_URL: 'postgresql://u:p@db.example.org:5432/binah' };
+    expect(await main(['BNH-1212-0001'], env, fake.factory, (l) => lines.push(l))).toBe(1);
+    expect(fake.factory).not.toHaveBeenCalled();
+    expect(lines.join('\n')).toMatch(/not a local database/);
+  });
+
   it('pays the order named by its ref', async () => {
     const fake = fakeApi();
     const lines: string[] = [];

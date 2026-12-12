@@ -45,8 +45,8 @@ export class OrderPayments {
 
   /**
    * Marks the order `orderId` paid at `now`, all or nothing, in one transaction: the order row is
-   * locked first (`FOR UPDATE`, as the reader's cancel and the expiry do), then each of its holds
-   * becomes a sale (`StockHolds.convertToSaleIn`), then the payment's facts are written (`paidAt`,
+   * locked first (`FOR UPDATE`, as the reader's cancel and the expiry do), then all its holds
+   * become sales (`StockHolds.convertHolderToSaleIn`: every copy, then the stock summary, locked up front), then the payment's facts are written (`paidAt`,
    * `acceptBy` = `now` + `ORDER_ACCEPT_HOURS`, the commission rate, rule A2) and the order moves
    * `PENDING_PAYMENT → PAID` with a history row (no actor: the system). Idempotent: an order already
    * paid answers its payment, nothing new. A hold that can no longer be sold answers its reason and
@@ -69,12 +69,9 @@ export class OrderPayments {
     if (PAID_ON.includes(order.status)) return this.paid(tx, order.id);
     if (order.status !== 'PENDING_PAYMENT') return { ok: false, reason: order.status as 'PAYMENT_EXPIRED' | 'CANCELLED' };
 
-    const holds = await tx.stockReservation.findMany({ where: { holderRef: order.id }, select: { id: true }, orderBy: { listingId: 'asc' } });
-    if (holds.length === 0) throw new HoldNotSold('NOT_FOUND');
-    for (const hold of holds) {
-      const sale = await this.holds.convertToSaleIn(tx, hold.id, now);
-      if (!sale.ok) throw new HoldNotSold(sale.reason);
-    }
+    // All the copies, then their stock summary, are locked up front, as a cart's `reserve` does (review P2).
+    const sales = await this.holds.convertHolderToSaleIn(tx, order.id, now);
+    if (!sales.ok) throw new HoldNotSold(sales.reason);
     await tx.order.update({
       where: { id: order.id },
       data: { paidAt: now, acceptBy: new Date(now.getTime() + this.acceptHours * 3_600_000), commissionRateBps: this.rateBps },

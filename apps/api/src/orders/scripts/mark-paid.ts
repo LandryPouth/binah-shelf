@@ -1,3 +1,4 @@
+import { devScriptRefusal } from '../../common/dev-script-guard.js';
 import { pathToFileURL } from 'node:url';
 import type { MarkPaidResult } from '../mark-paid.js';
 
@@ -13,7 +14,7 @@ const REF = /^BNH-\d{4}-\d{4}$/;
 /**
  * `pnpm --filter api run order:mark-paid -- <ref>` (story 07-06): the only way an order becomes paid
  * before epic 08's payment, through `orders/public`'s `markPaid`, so a shop's « Vos colis » can be
- * seen in the browser. Development only: refused under `NODE_ENV=production` before anything is
+ * seen in the browser. Development only: refused under `NODE_ENV=production`, or with a `DATABASE_URL` that is not local (`devScriptRefusal`), before anything is
  * read (rule A4: in production only the payment provider confirms a payment). `api` is a factory,
  * called once the call is valid. Exit 0 when paid, 1 when refused or not paid, 2 on a bad call.
  */
@@ -23,10 +24,8 @@ export async function main(
   api: () => MarkPaidApi,
   log: (line: string) => void = (line) => process.stdout.write(`${line}\n`),
 ): Promise<number> {
-  if (env.NODE_ENV === 'production') {
-    log('Refused: NODE_ENV is production. order:mark-paid is a development script; nothing was paid.');
-    return 1;
-  }
+  const refusal = devScriptRefusal('order:mark-paid', env);
+  if (refusal) return (log(refusal), 1);
   const args = argv.filter((arg) => arg !== '--');
   const ref = args[0]?.toUpperCase();
   if (args.length !== 1 || !ref || !REF.test(ref)) return (log(USAGE), 2);

@@ -2130,13 +2130,18 @@
     "empty": {
       "label": "Colis",
       "title": "Aucune commande pour l’instant.",
-      "description": "Une commande payée arrive ici, à accepter sous 2 h, puis à préparer."
+      "description": "Une commande payée arrive ici, à accepter sous {hours} h, puis à préparer."
     },
     "notApproved": {
       "label": "Colis",
       "title": "Votre boutique n’est pas encore validée",
       "description": "Vos commandes arriveront ici dès que Binah Shelf aura validé votre boutique.",
       "action": "Voir ma demande"
+    },
+    "forbidden": {
+      "label": "Colis",
+      "title": "Cette page est réservée aux libraires.",
+      "description": "Elle montre les commandes d’une boutique, à son libraire seulement."
     }
   }
 }
