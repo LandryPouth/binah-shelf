@@ -67,3 +67,17 @@ pnpm run test
 ## Rollback
 
 Revert the merge; copy and formatting only.
+
+## Review findings
+
+### Round 1 — FAIL (spec / criteria) — P1: 1
+- [ ] P1 apps/web/app/[locale]/(admin)/admin/page.tsx:80 — `deskDate()` builds « 11 h 05 » on /en/admin, and the `cdt` proof cited for criterion 1 was never run — fix: build from `formatFor(locale)` (`adminDesk.eyebrow` `{day} · {time}`), /en test of deskDate; actually run cdt on every zone criterion 1 lists (or drop cdt from traceability).
+- [ ] P2 apps/web/messages/en.json:506 `liveSearch.price` « {price} F » — English shows « 7,500 F » — fix: « {price} FCFA » (or format.price()); add ` F\b` to the French markers in client-messages.test.ts.
+- [ ] P2 next-intl formatters on /en give US style with a 12-hour clock: components/admin/application-detail.tsx:275, components/onboarding/onboarding-flow.tsx:51-53, app/[locale]/(seller)/seller/page.tsx:53, app/[locale]/(admin)/admin/page.tsx:78 — R3 says every web date goes through the shared module — fix: route through `formatFor(locale)` (weekday-long helper if needed); tests.
+- [~] P2 « SUPPRIMER » on /en/account breaks criterion 1 — owner decision 12/12 (« passe tout en anglais, la plateforme doit être bilingue »): done in story 12-08 (word per locale, built on this branch); here record the exception in `## Result` pointing to 12-08 and remove the Human to-do lines for both points (owner decided: 12-08 does them).
+- [ ] P3 components/checkout/checkout-view.tsx:522-527 — duplicated doc comments, PickupChoice lost its doc — fix.
+- [ ] P3 unused exports (formatRelative, formatDate, formatDateTime, formatNumber, formatDayMonth in shared and lib/format.ts) — fix: remove the unused ones (keep what the API email will use, say which in Decisions).
+- [ ] P3 invalid dates throw RangeError — fix: explicit guard or a test that documents it.
+- [ ] P3 French slot labels: no-break spaces in checkout vs plain spaces in the API snapshot `handover-choice.ts hour()` — fix: same rule both sides.
+- [ ] P3 search/stores canonical ignores the query — fix: document it in Decisions.
+- [ ] P3 `stockAlerts.thresholdSaved` lacks a `one` plural; « Within 48 h », « for {count} h » — fix: natural English (« 48 hours »).
