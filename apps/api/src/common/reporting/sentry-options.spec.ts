@@ -86,7 +86,14 @@ describe('the API Sentry options (story 14-01)', () => {
     try {
       Sentry.setCurrentClient(client);
       client.init();
-      Sentry.startSpan({ name: 'GET /v1/orders?reader=aicha@example.cm', op: 'http.server' }, () => {
+      // Review round 3: a selector in a span attribute (the web vitals' form) loses its attributes.
+      Sentry.startSpan(
+        {
+          name: 'GET /v1/orders?reader=aicha@example.cm',
+          op: 'http.server',
+          attributes: { 'lcp.element': 'body > main > img.cover[alt="Photo de Aicha Ndongo"]' },
+        },
+        () => {
         Sentry.startSpan(
           {
             name: 'main > button.x[aria-label="Rappel de Aicha Ndongo fait"]',
@@ -99,7 +106,8 @@ describe('the API Sentry options (story 14-01)', () => {
           },
           () => undefined,
         );
-      });
+        },
+      );
       await client.flush(2000);
     } finally {
       await client.close(0);
@@ -108,6 +116,7 @@ describe('the API Sentry options (story 14-01)', () => {
     }
     const sent = bodies.join('\n');
     expect(sent).toContain('ui.interaction.click');
+    expect(sent).toContain('img.cover');
     expect(sent).not.toContain('Aicha');
     expect(sent).not.toContain('aicha@example.cm');
     expect(sent).not.toContain('aicha%40example.cm');

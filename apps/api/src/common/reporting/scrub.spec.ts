@@ -18,7 +18,12 @@ type LooseCase =
   | 'jwt'
   | 'fragmentToken'
   | 'shortIpv4'
-  | 'ipv6';
+  | 'ipv6'
+  | 'keyValuePassword'
+  | 'jsonPassword'
+  | 'basicAuth'
+  | 'providerKey';
+type SpanCase = { op: string; description: string; data: Record<string, string> };
 const shared = (await import(specifier)) as {
   ERROR_SCRUB_CASES: Record<'email' | 'phone' | 'nationalPhone' | 'cookie' | 'token' | 'authBody' | 'clickedName', string> & {
     clickBreadcrumb: { category: string; message: string };
@@ -26,6 +31,10 @@ const shared = (await import(specifier)) as {
     consoleBreadcrumb: Breadcrumb;
     interactionSpan: { op: string; description: string; data: Record<string, string>; span_id: string; trace_id: string };
     looseText: Record<LooseCase, string>;
+    inpSpan: SpanCase;
+    pageloadSpan: SpanCase;
+    pageFrameException: NonNullable<ErrorEvent['exception']>;
+    pageTransaction: string;
   };
   LOOSE_TEXT_SECRETS: Record<LooseCase, string>;
   scrubErrorEvent: (event: ErrorEvent) => ErrorEvent;
@@ -285,6 +294,61 @@ describe('the forms a second review found passing', () => {
     );
     expect(everything(scrubbed)).not.toContain('41.202.219.75');
     expect(scrubbed.request?.headers).toEqual({ 'user-agent': 'kept' });
+  });
+
+  describe('the forms a third review found passing', () => {
+    it('an INP span keeps its target element, never the element attributes', () => {
+      const scrubbed = scrubSpan({ ...SCRUB_CASES.inpSpan, data: { ...SCRUB_CASES.inpSpan.data } });
+      expect(everything(scrubbed)).not.toContain('Aicha');
+      expect(scrubbed.data['browser.web_vital.inp.target']).toBe('body > main > button.x');
+    });
+
+    it('a pageload span keeps its LCP element and layout-shift sources, never their attributes', () => {
+      const scrubbed = scrubSpan({ ...SCRUB_CASES.pageloadSpan, data: { ...SCRUB_CASES.pageloadSpan.data } });
+      expect(everything(scrubbed)).not.toContain('Aicha');
+      expect(scrubbed.data['lcp.element']).toBe('body > main > img.cover');
+      expect(scrubbed.data['cls.source.1']).toBe('div.row');
+    });
+
+    it("a transaction's root span (contexts.trace.data) loses the same attributes", () => {
+      const scrubbed = scrubEvent(
+        event({
+          contexts: {
+            trace: {
+              op: 'pageload',
+              span_id: '0123456789abcdef',
+              trace_id: '0123456789abcdef0123456789abcdef',
+              data: { ...SCRUB_CASES.pageloadSpan.data },
+            },
+          },
+        }),
+      );
+      expect(everything(scrubbed)).not.toContain('Aicha');
+      expect(scrubbed.contexts?.trace?.data?.['lcp.element']).toBe('body > main > img.cover');
+    });
+
+    it('a selector-shaped value under any key loses its attributes, in a breadcrumb too', () => {
+      const crumb = scrubBreadcrumb({
+        category: 'ui.click',
+        data: { target: 'section > a.link[title="Librairie de Aicha Ndongo"]' },
+      });
+      expect(everything(crumb)).not.toContain('Aicha');
+      expect(crumb.data?.target).toBe('section > a.link');
+    });
+
+    it("a frame built from the page's address, and the transaction name, lose their query", () => {
+      const scrubbed = scrubEvent(
+        event({
+          exception: structuredClone(SCRUB_CASES.pageFrameException),
+          transaction: SCRUB_CASES.pageTransaction,
+        }),
+      );
+      expect(everything(scrubbed)).not.toContain('Aicha');
+      const frame = scrubbed.exception?.values?.[0]?.stacktrace?.frames?.[0];
+      expect(frame?.filename).toBe('https://binah.test/fr/search');
+      expect(frame?.abs_path).toBe('https://binah.test/fr/search');
+      expect(scrubbed.transaction).toBe('/fr/search');
+    });
   });
 });
 });

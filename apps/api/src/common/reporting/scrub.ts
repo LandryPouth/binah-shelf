@@ -16,6 +16,12 @@ import { REDACTED, scrubText } from '../logging/redact.js';
 const EXTRA_QUERY_SECRET = /([?&;#](?:state|next)=)[^&\s#]*/gi;
 /** A client address: an IPv4, or an IPv6 (full, or shortened with `::`). */
 const IPV4 = /(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.])/g;
+/** A secret written as `key=value` or `"key": "value"` in free text (a log line, a JSON body). */
+const KEY_VALUE_SECRET =
+  /((?:password|passwd|pwd|token|secret|api[_-]?key|authorization)["']?\s*[:=]\s*["']?)[^\s"',;&}]+/gi;
+/** HTTP basic credentials (`Basic dXNlcjpwYXNz`) and payment provider keys (`sk_<mode>_…`). */
+const BASIC_AUTH = /\bBasic\s+[A-Za-z0-9+/=]{8,}/g;
+const PROVIDER_KEY = /\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{8,}/g;
 const IPV6 =
   /(?<![\w:])(?:(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}|(?:[0-9a-f]{1,4}:){1,7}:(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4}){0,6})?|::(?:[0-9a-f]{1,4}:){0,6}[0-9a-f]{1,4})(?![\w:])/gi;
 
@@ -119,7 +125,10 @@ export function scrubReportText(text: string): string {
   return scrubText(text)
     .replace(EXTRA_QUERY_SECRET, `$1${REDACTED}`)
     .replace(IPV4, '[ip]')
-    .replace(IPV6, '[ip]');
+    .replace(IPV6, '[ip]')
+    .replace(BASIC_AUTH, `Basic ${REDACTED}`)
+    .replace(PROVIDER_KEY, '[secret]')
+    .replace(KEY_VALUE_SECRET, `$1${REDACTED}`);
 }
 
 function isSecretKey(key: string): boolean {
@@ -143,16 +152,54 @@ const QUERY_KEYS = new Set([
 ]);
 /** A value that is a URL (absolute, or a path with a query or a fragment). */
 const URL_LIKE = /^(?:[a-z][a-z0-9+.-]*:\/\/|\/)\S*$/i;
+/**
+ * Attributes that name an element by its selector (web vitals: the INP target, the LCP
+ * element, each layout-shift source), and any value shaped like a selector with attributes.
+ */
+const SELECTOR_KEY = /(?:^|\.)(?:inp\.target|lcp\.element|cls\.source\.\d+)$/;
+const SELECTOR_SHAPED = /\[[A-Za-z-]+=["']/;
 
-/** Attributes of a breadcrumb or a span: no query string or fragment left in any URL. */
+/**
+ * Attributes of a breadcrumb or a span: no query string or fragment left in any URL, and no
+ * element attribute (`aria-label`, `alt`, `title`, `name`) left in any selector.
+ */
 function withoutQueries(data: Bag): Bag {
   const out: Bag = {};
   for (const [key, item] of Object.entries(data)) {
     if (QUERY_KEYS.has(key)) continue;
-    out[key] =
-      typeof item === 'string' && URL_LIKE.test(item) ? withoutQuery(item) : item;
+    if (typeof item !== 'string') out[key] = item;
+    else if (URL_LIKE.test(item)) out[key] = withoutQuery(item);
+    else if (SELECTOR_KEY.test(key) || SELECTOR_SHAPED.test(item))
+      out[key] = withoutElementAttributes(item);
+    else out[key] = item;
   }
   return out;
+}
+
+/** Stack frames built from a page's address keep the file, never the query. */
+function withoutFrameQueries(exception: unknown): unknown {
+  if (!isBag(exception) || !Array.isArray(exception.values)) return exception;
+  return {
+    ...exception,
+    values: exception.values.map((item: unknown) => {
+      if (
+        !isBag(item) ||
+        !isBag(item.stacktrace) ||
+        !Array.isArray(item.stacktrace.frames)
+      )
+        return item;
+      const frames = item.stacktrace.frames.map((frame: unknown) => {
+        if (!isBag(frame)) return frame;
+        const out = { ...frame };
+        if (typeof out.filename === 'string')
+          out.filename = withoutQuery(out.filename);
+        if (typeof out.abs_path === 'string')
+          out.abs_path = withoutQuery(out.abs_path);
+        return out;
+      });
+      return { ...item, stacktrace: { ...item.stacktrace, frames } };
+    }),
+  };
 }
 
 function scrubValue(value: unknown, depth: number): unknown {
@@ -234,11 +281,22 @@ export function scrubEvent<T extends Event>(event: T): T {
     isBag(tags) &&
     typeof tags.source === 'string' &&
     REPORTED_SOURCES.has(tags.source);
+  if (typeof rest.transaction === 'string')
+    rest.transaction = withoutQuery(rest.transaction);
   const out = scrubValue(rest, 0) as Bag;
   if (exception !== undefined)
-    out.exception = scrubValue(withoutForeignMessages(exception, reported), 0);
+    out.exception = scrubValue(
+      withoutFrameQueries(withoutForeignMessages(exception, reported)),
+      0,
+    );
   if (isBag(tags)) out.tags = allowlisted(tags, SAFE_TAGS);
-  if (isBag(contexts)) out.contexts = allowlisted(contexts, SAFE_CONTEXTS);
+  if (isBag(contexts)) {
+    const safe = allowlisted(contexts, SAFE_CONTEXTS);
+    // A transaction's root span carries selectors in its data, like a span.
+    if (isBag(safe.trace) && isBag(safe.trace.data))
+      safe.trace = { ...safe.trace, data: withoutQueries(safe.trace.data) };
+    out.contexts = safe;
+  }
   if (isBag(extra)) out.extra = allowlisted(extra, new Set());
   if (isBag(request)) out.request = scrubRequest(request);
   if (isBag(user))

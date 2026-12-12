@@ -115,12 +115,17 @@ describe("sentry options", () => {
     try {
       Sentry.setCurrentClient(client as never);
       client.init();
-      Sentry.startSpan({ name: "/fr/commandes", op: "pageload" }, () => {
+      // Review round 3: the web vitals name elements by selector in span attributes.
+      Sentry.startSpan({ name: "/fr/commandes", op: "pageload", attributes: { ...CASES.pageloadSpan.data } }, () => {
         Sentry.startSpan(
           {
             name: 'main > button.x[aria-label="Rappel de Aicha Ndongo fait"]',
             op: "ui.interaction.click",
-            attributes: { "user.email": "aicha@example.cm", "url.full": "https://binah.test/orders?q=Aicha+Ndongo" },
+            attributes: {
+              "user.email": "aicha@example.cm",
+              "url.full": "https://binah.test/orders?q=Aicha+Ndongo",
+              ...CASES.inpSpan.data,
+            },
           },
           () => undefined,
         );
@@ -133,6 +138,8 @@ describe("sentry options", () => {
     }
     const sent = bodies.join("\n");
     expect(sent).toContain("ui.interaction.click");
+    expect(sent).toContain("img.cover");
+    expect(sent).toContain("browser.web_vital.inp.target");
     expect(sent).not.toContain("Aicha");
     expect(sent).not.toContain("aicha@example.cm");
     const lifecycleWarnings = warn.mock.calls.filter((args) =>
