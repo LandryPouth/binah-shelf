@@ -1,5 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { localize } from "../core/localize.js";
+import { Circuit, type CircuitState } from "../core/circuit.js";
+import { type InFlight, localize } from "../core/localize.js";
 import { baseLanguage } from "../core/normalise.js";
 import { silentLogger, type Logger } from "../core/ports.js";
 import type { Localized, LocalizeEntry } from "../core/types.js";
@@ -12,12 +13,15 @@ export type FieldEntry = LocalizeEntry & { field: string };
 /**
  * Localises fields for a reader (story 12-04) under the host's policy: a field or a language the
  * policy does not name is never sent (`skipped`). With no provider, it says so once in the logs
- * and every field stays as written.
+ * and every field stays as written. Holds this instance's guardrails (story 12-05): the circuit
+ * and the texts in flight; the switch, the register and the budgets come from the host.
  */
 @Injectable()
 export class TranslationService {
   private readonly options: TranslationModuleOptions;
   private readonly logger: Logger;
+  private readonly circuit = new Circuit();
+  private readonly inflight: InFlight = new Map();
 
   constructor(@Inject(TRANSLATION_OPTIONS) options: TranslationModuleOptions) {
     validateOptions(options);
@@ -31,6 +35,11 @@ export class TranslationService {
     return this.options.provider !== null;
   }
 
+  /** The circuit of this instance now (open after a quota error or a burst of failures). */
+  circuitState(): CircuitState {
+    return this.circuit.state((this.options.clock ?? { now: () => Date.now() }).now());
+  }
+
   async localize(entries: FieldEntry[], target: string): Promise<Localized[]> {
     const { policy } = this.options;
     const targetLang = baseLanguage(target);
@@ -42,7 +51,13 @@ export class TranslationService {
       store: this.options.store,
       timeoutMs: policy.timeoutMs,
       logger: this.logger,
+      circuit: this.circuit,
+      inflight: this.inflight,
       ...(this.options.clock ? { clock: this.options.clock } : {}),
+      ...(this.options.enabled ? { enabled: this.options.enabled } : {}),
+      ...(this.options.usage ? { usage: this.options.usage } : {}),
+      ...(policy.budget ? { budget: policy.budget } : {}),
+      ...(policy.maxRequestBytes ? { maxRequestBytes: policy.maxRequestBytes } : {}),
     });
     let next = 0;
     return entries.map((entry, i) => {

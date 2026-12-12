@@ -2,6 +2,7 @@ import { Test } from "@nestjs/testing";
 import deepl from "deepl-node";
 import { describe, expect, it } from "vitest";
 import type { Logger } from "../core/ports.js";
+import { InMemoryLedger } from "../testing/memory-ledger.js";
 import { InMemoryStore } from "../testing/memory-store.js";
 import { providerContract } from "../testing/provider-contract.js";
 import { DeepLProvider, type DeepLTranslator, TranslationProviderError } from "./deepl.provider.js";
@@ -34,6 +35,42 @@ describe("TranslationModule.forRootAsync", () => {
     await expect(boot(() => ({ provider: null, store: new InMemoryStore(), policy: { locales: [], fields: ["x"], timeoutMs: 0 } }))).rejects.toThrow(
       /policy\.locales.*policy\.timeoutMs/,
     );
+  });
+
+  it("refuses a budget without a register, or an author's ceiling above the app's (story 12-05)", async () => {
+    const budget = { appDailyCharacters: 100, authorDailyCharacters: 200 };
+    await expect(boot(() => ({ provider: null, store: new InMemoryStore(), policy: { ...POLICY, budget } }))).rejects.toThrow(
+      /policy\.budget.*usage \(a budget needs the register\)/,
+    );
+  });
+
+  it("keeps one circuit for the instance: after a 456, the next read sends nothing (story 12-05)", async () => {
+    const provider = new FakeTranslationProvider({ failWith: Object.assign(new Error("quota"), { kind: "quota" }) });
+    const service = await boot(() => ({ provider, store: new InMemoryStore(), policy: POLICY }));
+    await service.localize([{ field: "listing.description", text: "Coins usés", sourceLang: "fr" }], "en");
+    provider.configure({ failWith: null });
+    const [field] = await service.localize([{ field: "listing.description", text: "Dos cassé", sourceLang: "fr" }], "en");
+    expect(field!.status).toBe("skipped");
+    expect(provider.calls).toHaveLength(1);
+    expect(service.circuitState()).toMatchObject({ open: true, reason: "quota" });
+  });
+
+  it("passes the switch, the register and the budget to every read (story 12-05)", async () => {
+    const provider = new FakeTranslationProvider();
+    const usage = new InMemoryLedger();
+    let on = false;
+    const service = await boot(() => ({
+      provider,
+      store: new InMemoryStore(),
+      usage,
+      enabled: async () => on,
+      policy: { ...POLICY, budget: { appDailyCharacters: 1_000, authorDailyCharacters: 1_000 } },
+    }));
+    const entry = { field: "listing.description", text: "Coins usés", sourceLang: "fr", author: "store:a" };
+    expect((await service.localize([entry], "en"))[0]!.status).toBe("disabled");
+    on = true;
+    expect((await service.localize([entry], "en"))[0]!.status).toBe("translated");
+    expect(usage.rows).toMatchObject([{ author: "store:a", billedCharacters: "Coins usés".length }]);
   });
 
   it("starts without a provider, says so once, and every field stays as written", async () => {
@@ -88,6 +125,20 @@ describe("DeepLProvider", () => {
     expect(results).toEqual([{ text: "EN Coins usés", detectedSourceLang: "fr", billedCharacters: 10 }]);
   });
 
+  it("protected texts go as XML, the protected tag ignored (story 12-05)", async () => {
+    const { fake, asked } = client(echo);
+    await new DeepLProvider({ authKey: "test-only", client: fake }).translate(['Appelez le <x id="0"/>'], {
+      sourceLang: "fr",
+      targetLang: "en",
+      protectedTag: "x",
+    });
+    expect(asked[0]![3]).toEqual({ tagHandling: "xml", ignoreTags: ["x"] });
+  });
+
+  it("its options fingerprint names the XML mode: older memory entries are missed", () => {
+    expect(JSON.parse(new DeepLProvider({ authKey: "test-only", client: client(echo).fake }).optionsFingerprint)).toMatchObject({ tagHandling: "xml" });
+  });
+
   it("sends an unknown source as null (auto-detection) and French as fr", async () => {
     const { fake, asked } = client(echo);
     await new DeepLProvider({ authKey: "test-only", client: fake }).translate(["Light notes"], { sourceLang: null, targetLang: "fr" });
@@ -100,6 +151,7 @@ describe("DeepLProvider", () => {
       [new deepl.AuthorizationError("bad key"), "auth"],
       [new deepl.TooManyRequestsError("slow down"), "rate-limited"],
       [new deepl.ConnectionError("down"), "connection"],
+      [Object.assign(new deepl.DeepLError("503 « Coins usés »"), { shouldRetry: true }), "unavailable"],
       [new Error("other"), "unknown"],
     ];
     for (const [error, kind] of cases) {

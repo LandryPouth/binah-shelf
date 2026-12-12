@@ -34,7 +34,13 @@ export type Localized = {
 };
 
 /** One text to localise: `sourceLang` null when the writer's language is unknown (the provider detects it). */
-export type LocalizeEntry = { text: string; sourceLang: string | null; field?: string };
+export type LocalizeEntry = {
+  text: string;
+  sourceLang: string | null;
+  field?: string;
+  /** Whose text it is, for the budgets and the register (story 12-05): `store:<id>` for a shop's copy. */
+  author?: string;
+};
 
 /** The statuses whose `value` is a translation (the label and the toggle show only for them). */
 export const TRANSLATED_STATUSES: readonly TranslationStatus[] = ["translated", "cached"];
