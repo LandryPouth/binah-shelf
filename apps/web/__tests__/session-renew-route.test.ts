@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { POST, RENEW_TIMEOUT_MS } from "@/app/api/v1/auth/renew/route";
+import { POST } from "@/app/api/v1/auth/renew/route";
+import { RENEW_TIMEOUT_MS } from "@/lib/session-renew";
 
 const cleared = ["access_token=; Path=/; HttpOnly", "refresh_token=; Path=/api/v1/auth; HttpOnly", "signed_in=; Path=/; HttpOnly"];
 

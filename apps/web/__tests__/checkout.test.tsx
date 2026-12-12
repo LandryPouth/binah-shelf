@@ -115,6 +115,7 @@ const order: Order = {
     pickupAddress: null,
     pickupSlot: null,
   },
+  history: [{ from: null, to: "PENDING_PAYMENT", at: "2026-12-12T09:00:00.000Z" }],
 };
 
 /** « Payer 14 000 F »: `formatXaf` groups digits with narrow no-break spaces. */
@@ -426,7 +427,9 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
     renderSegment("cart", <OrderView order={order} />);
     expect(screen.getByText("Commande créée · paiement à venir")).toBeInTheDocument();
     const summary = screen.getByRole("complementary");
-    expect(summary).toHaveTextContent("Livraison par la boutique");
+    // Owner's decision of 12/12/2026: a buyer reads « Livraison », never who delivers.
+    expect(summary).toHaveTextContent("Livraison");
+    expect(summary).not.toHaveTextContent("par la boutique");
     expect(summary).toHaveTextContent("1 000 F");
     expect(summary).toHaveTextContent("Bastos, Nlongkak · Demain");
     expect(summary).toHaveTextContent("Aïcha N. · Rue 1.839, portail bleu, Bastos");
@@ -470,7 +473,9 @@ describe("/en/checkout and the order page in English (story 12-03, criterion 1)"
 
   it("the order page: the status from the catalogue, the hold's end on a 24-hour clock", () => {
     const { onError } = renderSegment("cart", <OrderView order={order} />, "en");
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("awaiting payment");
+    // The status sits under the title since 07-05 (`OrderStatus`), in the catalogue's words.
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Order BNH");
+    expect(document.body).toHaveTextContent("Awaiting payment");
     expect(screen.getByRole("complementary")).toHaveTextContent("1,000 FCFA");
     // The handover's words are the order's French snapshot (zone, delay, address): data, not UI.
     const text = document.body.textContent!.replace(/Demain|Rue 1\.839, portail bleu|après la pharmacie|Repère/g, "");

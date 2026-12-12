@@ -39,10 +39,10 @@ type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
-/** Once per request: the metadata and the page both ask. */
-const bookOf = cache((slug: string) => getBookPage(slug));
-
 const localeOf = (locale: string | undefined): Locale => (isLocale(locale) ? locale : DEFAULT_LOCALE);
+
+/** Once per request: the metadata and the page both ask, in the page's language (story 12-04: the shops' words translated). */
+const bookOf = cache((slug: string, locale: Locale) => getBookPage(slug, undefined, locale));
 
 /**
  * What a search engine and a link preview read (story 14-06): the title and author, the
@@ -52,7 +52,7 @@ const localeOf = (locale: string | undefined): Locale => (isLocale(locale) ? loc
 export async function generateMetadata({ params }: Pick<Props, "params">): Promise<Metadata> {
   const { slug, locale: segment } = await params;
   const locale = localeOf(segment);
-  const book = await bookOf(slug);
+  const book = await bookOf(slug, locale);
   if (!book) return {};
   const t = await getTranslations({ locale, namespace: "seo" });
   const description = plainDescription(
@@ -79,7 +79,7 @@ const OFFERS_ID = "ou-l-acheter";
 export default async function BookPage({ params, searchParams }: Props) {
   const { slug, locale } = await params;
   const query = await searchParams;
-  const book = await bookOf(slug);
+  const book = await bookOf(slug, localeOf(locale));
   if (!book) notFound();
   // The hearts' first state comes from the server (story 06-06): no flash on the first paint.
   const user = book.offers.length ? await getSessionUser() : null;

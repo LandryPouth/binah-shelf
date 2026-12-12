@@ -14,6 +14,7 @@ import { ConditionTag } from "./copy-details";
 import { CopyPhotoList, CopyStand } from "./copy-photos";
 import { Receive } from "./receive";
 import { useFormat } from "@/lib/format";
+import { ShopWords } from "@/components/catalog/shop-words";
 
 const ACTION = "h-12 px-5.5 text-[15px] no-underline";
 
@@ -138,16 +139,15 @@ export function OfferRow({ offer, title, author, where, shopHref, edition, heart
         </p>
         {offer.description ? (
           <>
-            <p
-              ref={description}
-              data-slot="offer-description"
+            <ShopWords
+              field={offer.description}
+              textRef={description}
+              slot="offer-description"
               className={cn(
                 "mt-2 max-w-[560px] text-[13.5px] whitespace-pre-line text-ink-2 [overflow-wrap:anywhere] desktop:mt-2.5 desktop:text-[14.5px]",
                 expanded ? "line-clamp-3 desktop:line-clamp-none" : "line-clamp-3",
               )}
-            >
-              {offer.description}
-            </p>
+            />
             {clamped || expanded ? (
               <>
                 {/* The phone opens the copy's drawer, where the whole text is; the computer opens it in place. */}
@@ -256,7 +256,7 @@ export function OfferRow({ offer, title, author, where, shopHref, edition, heart
           {offer.description ? (
             <div className="mt-2.5 border-b border-line py-3">
               <span className="block text-[12.5px] text-muted">{t("offers.shopWords")}</span>
-              <p className="mt-1 whitespace-pre-line text-ink [overflow-wrap:anywhere]">{offer.description}</p>
+              <ShopWords field={offer.description} className="mt-1 whitespace-pre-line text-ink [overflow-wrap:anywhere]" />
             </div>
           ) : null}
           {edition ? (

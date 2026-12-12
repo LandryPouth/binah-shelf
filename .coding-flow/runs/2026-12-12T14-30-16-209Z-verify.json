@@ -1,0 +1,218 @@
+{
+  "generatedAt": "2026-12-12T14:30:16.209Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-02-contact-details-guard",
+  "provenance": {
+    "capturedAt": "2026-12-12T14:30:14.876Z",
+    "git": {
+      "commit": "f8b04fe42cbdfe3334043ab3d5f19f961eb80a8e",
+      "shortCommit": "f8b04fe",
+      "branch": "story-14-02-contact-details-guard",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "7395a56e21aab4aeb35effb30993b481598f273e"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-14-mvp-foundation/story-14-02-contact-details-guard",
+  "commandSource": "config",
+  "commandsFound": 4,
+  "commandsFingerprint": "2c53e2a5dd98a1d3310fd007b79fe22d46e3a277",
+  "coverageFloor": {
+    "high": "evidence",
+    "medium": "evidence",
+    "low": "not-required"
+  },
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "untrackedDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4",
+  "storyDigest": "2cd51c79a80d678b575a6ef94cd909f6c8229cbb",
+  "environment": {
+    "node": "v22.15.1",
+    "platform": "linux",
+    "arch": "x64",
+    "lockfile": {
+      "name": "pnpm-lock.yaml",
+      "sha256": "0f0b31e3aae3f503e247a445e03ea65d466b1737e088b3603e352b85b7b025a7"
+    }
+  },
+  "unattended": true,
+  "commandsOk": false,
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "3d1fc3587f50362e6dd92493b9f0f8c7132e3220",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "coverage": {
+    "required": false,
+    "ok": true,
+    "reason": "not evaluated (commands did not pass)",
+    "changedFiles": [],
+    "testFiles": []
+  },
+  "acceptanceCriteria": {
+    "total": 5,
+    "unchecked": [],
+    "deferred": []
+  },
+  "contraryPolicy": {
+    "strict": false,
+    "failOnContrarySignals": false,
+    "riskTerms": [
+      "auth",
+      "authorization",
+      "permission",
+      "role",
+      "admin",
+      "payment",
+      "stripe",
+      "secret",
+      "token",
+      "password",
+      "upload",
+      "migration",
+      "database",
+      "sensitive",
+      "private data",
+      "external api",
+      "webhook"
+    ],
+    "riskPaths": [
+      "**/auth/**",
+      "**/*auth.*",
+      "**/*authoriz*",
+      "**/*permission*",
+      "**/*session*",
+      "**/*rbac*",
+      "**/*acl.*",
+      "**/policies/**",
+      "**/*policy.*",
+      "**/middleware.*",
+      "**/migrations/**",
+      "**/migrate/**",
+      "**/*.sql",
+      "**/schema.prisma",
+      "**/*.schema.*",
+      "**/payments/**",
+      "**/*payment*",
+      "**/billing/**",
+      "**/*stripe*",
+      "**/*checkout*",
+      "**/*credential*",
+      "**/*secret*",
+      "**/webhooks/**",
+      "**/*webhook*"
+    ],
+    "policyGlobs": [
+      "**/.eslintrc*",
+      "**/eslint.config.*",
+      "**/.prettierrc*",
+      "**/tsconfig*.json",
+      "**/jest.config.*",
+      "**/vitest.config.*",
+      "**/.c8rc*",
+      "**/.nycrc*",
+      "**/.dependency-cruiser.*",
+      "**/.importlinter*",
+      "**/importlinter*",
+      "**/pyproject.toml",
+      "**/setup.cfg",
+      ".coding-flow/harness.json",
+      ".coding-flow/config.json"
+    ]
+  },
+  "contrary": {
+    "enforced": false,
+    "ok": true,
+    "failures": [],
+    "warnings": {
+      "deletedTests": [],
+      "openCriteria": [],
+      "assertionsRemoved": [],
+      "criteriaChanged": [],
+      "specInDiff": false,
+      "policyChanged": [],
+      "scanFindings": []
+    }
+  },
+  "scan": {
+    "base": "3d1fc3587f50362e6dd92493b9f0f8c7132e3220",
+    "findings": [],
+    "suppressed": [],
+    "skipped": []
+  },
+  "ok": false,
+  "results": [
+    {
+      "command": "pnpm run typecheck",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 4799,
+      "cache": "partial",
+      "cached": 5,
+      "total": 8,
+      "stdoutTail": "\n> binah-shelf@ typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-02-contact-details-guard\n> turbo typecheck\n\n\n   • turbo 2.11.13\n   • Packages in scope: @binah/api, @binah/openapi-client, @binah/openapi-typegen, @binah/shared, @binah/typescript-config, @binah/ui, @binah/web\n   • Running typecheck in 7 packages\n   • Remote caching disabled, using shared worktree cache\n\n@binah/openapi-client:build: cache hit, replaying logs c14c5f16f1bad930\n@binah/openapi-client:build: \n@binah/openapi-client:build: > @binah/openapi-client@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-01-english-home-and-language-choice/packages/openapi-client\n@binah/openapi-client:build: > tsc --noEmit\n@binah/openapi-client:build: \n@binah/openapi-client:typecheck: cache hit, replaying logs 85ccaab10d6297db\n@binah/shared:build: cache hit, replaying logs b416b6e6a0c9a722\n@binah/openapi-client:typecheck: \n@binah/openapi-client:typecheck: > @binah/openapi-client@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-01-english-home-and-language-choice/packages/openapi-client\n@binah/openapi-client:typecheck: > tsc --noEmit\n@binah/openapi-client:typecheck: \n@binah/shared:build: \n@binah/shared:build: > @binah/shared@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-02-contact-details-guard/packages/shared\n@binah/shared:build: > tsc --noEmit\n@binah/shared:build: \n@binah/ui:typecheck: cache hit, replaying logs edb0d5e9f4184925\n@binah/ui:typecheck: \n@binah/ui:typecheck: > @binah/ui@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-01-english-home-and-language-choice/packages/ui\n@binah/ui:typecheck: > tsc --noEmit\n@binah/ui:typecheck: \n@binah/api:typecheck: cache miss, executing fe1eab9f53ce49f9\n@binah/ui:build: cache hit, replaying logs 25f79e5ace7ca3e8\n@binah/ui:build: \n@binah/ui:build: > @binah/ui@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-01-english-home-and-language-choice/packages/ui\n@binah/ui:build: > tsc --noEmit\n@binah/ui:build: \n@binah/web:typecheck: cache miss, executing d406ff8cf25c7377\n@binah/shared:typecheck: cache miss, executing 07580854fd615faa\n@binah/api:typecheck: \n@binah/api:typecheck: > @binah/api@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-02-contact-details-guard/apps/api\n@binah/api:typecheck: > tsc --noEmit\n@binah/api:typecheck: \n@binah/shared:typecheck: \n@binah/shared:typecheck: > @binah/shared@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-02-contact-details-guard/packages/shared\n@binah/shared:typecheck: > tsc --noEmit\n@binah/shared:typecheck: \n@binah/web:typecheck: \n@binah/web:typecheck: > @binah/web@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-02-contact-details-guard/apps/web\n@binah/web:typecheck: > tsc --noEmit\n@binah/web:typecheck: \n\n Tasks:    8 successful, 8 total\nCached:    5 cached, 8 total\n  Time:    4.281s \n\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run test",
+      "exitCode": 1,
+      "ok": false,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 503093,
+      "cache": "partial",
+      "cached": 5,
+      "total": 8,
+      "stdoutTail": "h/api:test:     \u001b[90m   |\u001b[39m          \u001b[31m^\u001b[39m\n@binah/api:test:     \u001b[90m517|\u001b[39m       return prisma.listing.findUniqueOrThrow({ where: { id: res.body.…\n@binah/api:test:     \u001b[90m518|\u001b[39m     }\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m test/my-books.e2e-spec.ts:\u001b[2m672:22\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m Test._assertStatus ../../node_modules/.pnpm/supertest@7.3.2/node_modules/supertest/lib/test.js:\u001b[2m535:14\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m ../../node_modules/.pnpm/supertest@7.3.2/node_modules/supertest/lib/test.js:\u001b[2m591:13\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m Test._assertFunction ../../node_modules/.pnpm/supertest@7.3.2/node_modules/supertest/lib/test.js:\u001b[2m568:13\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m Test.assert ../../node_modules/.pnpm/supertest@7.3.2/node_modules/supertest/lib/test.js:\u001b[2m432:23\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m localAssert ../../node_modules/.pnpm/supertest@7.3.2/node_modules/supertest/lib/test.js:\u001b[2m382:38\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m Server.<anonymous> ../../node_modules/.pnpm/supertest@7.3.2/node_modules/supertest/lib/test.js:\u001b[2m126:7\u001b[22m\u001b[39m\n@binah/api:test: \n@binah/api:test: \u001b[31m\u001b[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/9]⎯\u001b[22m\u001b[39m\n@binah/api:test: \n@binah/api:test: \u001b[41m\u001b[1m FAIL \u001b[22m\u001b[49m test/my-books.e2e-spec.ts\u001b[2m > \u001b[22m« Mes livres »: /v1/seller/listings (story 04-06)\u001b[2m > \u001b[22mthe book of a copy, edited (story 04-07, A3)\u001b[2m > \u001b[22ma known ISBN of a book another shop created is 409 naming it; its own title and author join it and fill its blanks (story 04-08)\n@binah/api:test: \u001b[31m\u001b[1mError\u001b[22m: expected 201 \"Created\", got 400 \"Bad Request\"\u001b[39m\n@binah/api:test: \u001b[36m \u001b[2m❯\u001b[22m test/my-books.e2e-spec.ts:\u001b[2m717:10\u001b[22m\u001b[39m\n@binah/api:test:     \u001b[90m715|\u001b[39m         \u001b[33m.\u001b[39m\u001b[35mset\u001b[39m(\u001b[32m'Cookie'\u001b[39m\u001b[33m,\u001b[39m me\u001b[33m.\u001b[39mcookie)\n@binah/api:test:     \u001b[90m716|\u001b[39m         .send({ book: { title: pending.title, author: pending.author, …\n@binah/api:test:     \u001b[90m717|\u001b[39m         \u001b[33m.\u001b[39m\u001b[34mexpect\u001b[39m(\u001b[34m201\u001b[39m)\u001b[33m;\u001b[39m\n@binah/api:test:     \u001b[90m   |\u001b[39m          \u001b[31m^\u001b[39m\n@binah/api:test:     \u001b[90m718|\u001b[39m       expect(await prisma.bookEdition.findUniqueOrThrow({ where: { id:…\n@binah/api:test:     \u001b[90m719|\u001b[39m     })\u001b[33m;\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m Test._assertStatus ../../node_modules/.pnpm/supertest@7.3.2/node_modules/supertest/lib/test.js:\u001b[2m535:14\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m ../../node_modules/.pnpm/supertest@7.3.2/node_modules/supertest/lib/test.js:\u001b[2m591:13\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m Test._assertFunction ../../node_modules/.pnpm/supertest@7.3.2/node_modules/supertest/lib/test.js:\u001b[2m568:13\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m Test.assert ../../node_modules/.pnpm/supertest@7.3.2/node_modules/supertest/lib/test.js:\u001b[2m432:23\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m localAssert ../../node_modules/.pnpm/supertest@7.3.2/node_modules/supertest/lib/test.js:\u001b[2m382:38\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m Server.<anonymous> ../../node_modules/.pnpm/supertest@7.3.2/node_modules/supertest/lib/test.js:\u001b[2m126:7\u001b[22m\u001b[39m\n@binah/api:test: \n@binah/api:test: \u001b[31m\u001b[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/9]⎯\u001b[22m\u001b[39m\n@binah/api:test: \n@binah/api:test: \n@binah/api:test: \u001b[2m Test Files \u001b[22m \u001b[1m\u001b[31m1 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m50 passed\u001b[39m\u001b[22m\u001b[90m (51)\u001b[39m\n@binah/api:test: \u001b[2m      Tests \u001b[22m \u001b[1m\u001b[31m9 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m535 passed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[33m1 skipped\u001b[39m\u001b[90m (545)\u001b[39m\n@binah/api:test: \u001b[2m   Start at \u001b[22m 15:21:58\n@binah/api:test: \u001b[2m   Duration \u001b[22m 486.88s\u001b[2m (tests 90%, import 9%)\u001b[22m\n@binah/api:test: \n@binah/api:test:  ELIFECYCLE  Test failed. See above for more details.\n@binah/web:test: cache miss, executing 605a40ea7785b395\n\n Tasks:    6 successful, 8 total\nCached:    5 cached, 8 total\n  Time:    8m22.534s \nFailed:    @binah/api#test\n\n ELIFECYCLE  Test failed. See above for more details.\n",
+      "stderrTail": "@binah/api#test:  ERROR  command (/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-02-contact-details-guard/apps/api) /home/landry_pouth/.local/share/pnpm/pnpm run test exited (1)\n ERROR  run failed: command  exited (1)\n",
+      "failureLines": [
+        "@binah/api:test: \u001b[31m\u001b[1mError\u001b[22m: expected 201 \"Created\", got 400 \"Bad Request\"\u001b[39m",
+        "@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m Test._assertStatus ../../node_modules/.pnpm/supertest@7.3.2/node_modules/supertest/lib/test.js:\u001b[2m535:14\u001b[22m\u001b[39m",
+        "@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m Test._assertFunction ../../node_modules/.pnpm/supertest@7.3.2/node_modules/supertest/lib/test.js:\u001b[2m568:13\u001b[22m\u001b[39m",
+        "@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m Test.assert ../../node_modules/.pnpm/supertest@7.3.2/node_modules/supertest/lib/test.js:\u001b[2m432:23\u001b[22m\u001b[39m",
+        "@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m localAssert ../../node_modules/.pnpm/supertest@7.3.2/node_modules/supertest/lib/test.js:\u001b[2m382:38\u001b[22m\u001b[39m",
+        "@binah/api:test: \u001b[2m Test Files \u001b[22m \u001b[1m\u001b[31m1 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m50 passed\u001b[39m\u001b[22m\u001b[90m (51)\u001b[39m",
+        "@binah/api:test: \u001b[2m      Tests \u001b[22m \u001b[1m\u001b[31m9 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m535 passed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[33m1 skipped\u001b[39m\u001b[90m (545)\u001b[39m",
+        "@binah/api:test:  ELIFECYCLE  Test failed. See above for more details.",
+        "Failed:    @binah/api#test",
+        "ELIFECYCLE  Test failed. See above for more details.",
+        "@binah/api#test:  ERROR  command (/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-02-contact-details-guard/apps/api) /home/landry_pouth/.local/share/pnpm/pnpm run test exited (1)",
+        "ERROR  run failed: command  exited (1)"
+      ]
+    },
+    {
+      "command": "pnpm run lint",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 6467,
+      "cache": "partial",
+      "cached": 7,
+      "total": 8,
+      "stdoutTail": "(token, 'second88')])).map((r) => r.status);\n@binah/api:lint:  348 |     expect(statuses.sort()).toEqual([204, 400]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^\n@binah/api:lint:  349 |   });\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint: Found 9 warnings and 0 errors.\n@binah/api:lint: Finished in 2.7s on 342 files with 111 rules using 8 threads.\n@binah/web:lint: cache miss, executing 17168105373cd037\n@binah/web:lint: \n@binah/web:lint: > @binah/web@0.0.1 lint /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-02-contact-details-guard/apps/web\n@binah/web:lint: > oxlint --type-aware .\n@binah/web:lint: \n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-base-to-string): 'fetchMock.mock.calls[0]![1]?.body' may use Object's default stringification format ('[object Object]') when stringified.\n@binah/web:lint:      ,-[__tests__/cart-one-shop.test.tsx:112:30]\n@binah/web:lint:  111 |     expect(fetchMock).toHaveBeenCalledTimes(1);\n@binah/web:lint:  112 |     expect(JSON.parse(String(fetchMock.mock.calls[0]![1]?.body))).toEqual({ quantity: 2 });\n@binah/web:lint:      :                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  113 | \n@binah/web:lint:      `----\n@binah/web:lint:   help: Consider picking a property (e.g. `user.name`), using a formatter (or `JSON.stringify`), or implementing a custom `toString()`/`toLocaleString()` on the type.\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-base-to-string): 'init?.body' may use Object's default stringification format ('[object Object]') when stringified.\n@binah/web:lint:      ,-[__tests__/cart.test.tsx:181:75]\n@binah/web:lint:  180 |     await waitFor(() => expect(push).toHaveBeenCalledWith(\"/orders/BNH-0712-0001\"));\n@binah/web:lint:  181 |     const keys = fetchMock.mock.calls.map(([, init]) => JSON.parse(String(init?.body)).idempotencyKey as string);\n@binah/web:lint:      :                                                                           ^^^^^^^^^^\n@binah/web:lint:  182 |     expect(keys).toHaveLength(2);\n@binah/web:lint:      `----\n@binah/web:lint:   help: Consider picking a property (e.g. `user.name`), using a formatter (or `JSON.stringify`), or implementing a custom `toString()`/`toLocaleString()` on the type.\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-base-to-string): 'init?.body' may use Object's default stringification format ('[object Object]') when stringified.\n@binah/web:lint:      ,-[__tests__/cart.test.tsx:203:75]\n@binah/web:lint:  202 |     await waitFor(() => expect(push).toHaveBeenCalledWith(\"/orders/BNH-0712-0001\"));\n@binah/web:lint:  203 |     const keys = fetchMock.mock.calls.map(([, init]) => JSON.parse(String(init?.body)).idempotencyKey as string);\n@binah/web:lint:      :                                                                           ^^^^^^^^^^\n@binah/web:lint:  204 |     expect(keys).toHaveLength(2);\n@binah/web:lint:      `----\n@binah/web:lint:   help: Consider picking a property (e.g. `user.name`), using a formatter (or `JSON.stringify`), or implementing a custom `toString()`/`toLocaleString()` on the type.\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-misused-spread): Using the spread operator on class instances will lose their class prototype.\n@binah/web:lint:      ,-[__tests__/home.test.tsx:531:50]\n@binah/web:lint:  530 |       const original = window.matchMedia;\n@binah/web:lint:  531 |       window.matchMedia = ((query: string) => ({ ...original(query), matches: query.includes(\"reduce\") })) as typeof window.matchMedia;\n@binah/web:lint:      :                                                  ^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  532 |       try {\n@binah/web:lint:      `----\n@binah/web:lint: \n@binah/web:lint: Found 4 warnings and 0 errors.\n@binah/web:lint: Finished in 1.4s on 264 files with 171 rules using 8 threads.\n\n Tasks:    8 successful, 8 total\nCached:    7 cached, 8 total\n  Time:    1.826s \n\napi:check: no breaking change, openapi.json and client types up to date\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint:deps",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 2986,
+      "cache": "unknown",
+      "stdoutTail": "\n> binah-shelf@ lint:deps /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-02-contact-details-guard\n> depcruise apps packages --config .dependency-cruiser.cjs\n\n\n✔ no dependency violations found (971 modules, 3681 dependencies cruised)\n\n",
+      "stderrTail": ""
+    }
+  ]
+}

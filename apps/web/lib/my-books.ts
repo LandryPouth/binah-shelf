@@ -141,9 +141,11 @@ async function call(path: string, init: RequestInit, send: typeof fetch): Promis
  * livre » when it changed (story 04-07), sent with the suggestion tapped as the hint (the copy's
  * edition when none was tapped); the API may move
  * the copy to another work or edition. Empty texts are cleared (`null`). No quantity (epic 05).
+ * A saved description left as it is is not sent (story 14-02): a text saved before the
+ * contact-details guard is refused only when the seller edits it.
  */
 export async function saveListing(
-  copy: Pick<MyListing, "id" | "edition">,
+  copy: Pick<MyListing, "id" | "edition"> & { description?: string | null },
   book: { values: BookValues; fromEditionId: string | null } | null,
   values: CopyValues,
   photoUploadIds: string[],
@@ -156,7 +158,9 @@ export async function saveListing(
     ...(book && { book: bookBody(book.values), fromEditionId: book.fromEditionId ?? copy.edition.id }),
     condition: values.condition as BookCondition,
     priceXaf: readPrice(values.price),
-    description: tidyListingText(values.description) || null,
+    ...(!(copy.description && tidyListingText(values.description) === tidyListingText(copy.description)) && {
+      description: tidyListingText(values.description) || null,
+    }),
     sellerRef: tidyListingText(values.sellerRef) || null,
     photoUploadIds,
   };

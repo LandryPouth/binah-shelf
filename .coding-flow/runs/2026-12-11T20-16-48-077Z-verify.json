@@ -1,0 +1,252 @@
+{
+  "generatedAt": "2026-12-11T20:16:48.077Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-01-error-reporting",
+  "provenance": {
+    "capturedAt": "2026-12-11T20:16:46.588Z",
+    "git": {
+      "commit": "3fdab7e7b15eea2ef6a911c178777f56da3b1f10",
+      "shortCommit": "3fdab7e",
+      "branch": "story-14-01-error-reporting",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "2fbc50a43dd02a5f5753eb3443e35abd1078c0a2"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-14-mvp-foundation/story-14-01-error-reporting",
+  "commandSource": "config",
+  "commandsFound": 4,
+  "commandsFingerprint": "2c53e2a5dd98a1d3310fd007b79fe22d46e3a277",
+  "coverageFloor": {
+    "high": "evidence",
+    "medium": "evidence",
+    "low": "not-required"
+  },
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "untrackedDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4",
+  "storyDigest": "e3766db920bd4053062a41d523cc14db7a1f6369",
+  "environment": {
+    "node": "v22.15.1",
+    "platform": "linux",
+    "arch": "x64",
+    "lockfile": {
+      "name": "pnpm-lock.yaml",
+      "sha256": "726f425cdcdd3b220aef6506691faf971c4b81ef2a95bb3e1199b51a5d6818ee"
+    }
+  },
+  "unattended": true,
+  "commandsOk": false,
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "3fdab7e7b15eea2ef6a911c178777f56da3b1f10",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "coverage": {
+    "required": false,
+    "ok": true,
+    "reason": "not evaluated (commands did not pass)",
+    "changedFiles": [],
+    "testFiles": []
+  },
+  "acceptanceCriteria": {
+    "total": 5,
+    "unchecked": [
+      "Given `SENTRY_DSN` unset, when the API boots and a route throws, then the client gets the usual 500 envelope and no network call to Sentry is attempted (`NoopErrorReporter`).",
+      "Given a reporter spy, when a route throws a plain `Error`, then exactly one event is reported with the request id tag; given a `NotFoundException` or a validation 400, then none.",
+      "Given an event carrying `aicha@example.cm`, `+237 6 99 12 34 56`, a `cookie` header, `?token=abc` and a `/v1/auth/login` body, when scrubbed, then none of these values remain (API and web scrubbers share the same cases).",
+      "Given the web without `NEXT_PUBLIC_SENTRY_DSN`, when built, then the build passes and no Sentry request is made in the browser.",
+      "Given a render error in the root layout, when the page loads at 390 px and 1440 px, then `global-error.tsx` shows the branded error page with « Réessayer », in French on `/fr` and English on `/en`."
+    ],
+    "deferred": []
+  },
+  "contraryPolicy": {
+    "strict": false,
+    "failOnContrarySignals": false,
+    "riskTerms": [
+      "auth",
+      "authorization",
+      "permission",
+      "role",
+      "admin",
+      "payment",
+      "stripe",
+      "secret",
+      "token",
+      "password",
+      "upload",
+      "migration",
+      "database",
+      "sensitive",
+      "private data",
+      "external api",
+      "webhook"
+    ],
+    "riskPaths": [
+      "**/auth/**",
+      "**/*auth.*",
+      "**/*authoriz*",
+      "**/*permission*",
+      "**/*session*",
+      "**/*rbac*",
+      "**/*acl.*",
+      "**/policies/**",
+      "**/*policy.*",
+      "**/middleware.*",
+      "**/migrations/**",
+      "**/migrate/**",
+      "**/*.sql",
+      "**/schema.prisma",
+      "**/*.schema.*",
+      "**/payments/**",
+      "**/*payment*",
+      "**/billing/**",
+      "**/*stripe*",
+      "**/*checkout*",
+      "**/*credential*",
+      "**/*secret*",
+      "**/webhooks/**",
+      "**/*webhook*"
+    ],
+    "policyGlobs": [
+      "**/.eslintrc*",
+      "**/eslint.config.*",
+      "**/.prettierrc*",
+      "**/tsconfig*.json",
+      "**/jest.config.*",
+      "**/vitest.config.*",
+      "**/.c8rc*",
+      "**/.nycrc*",
+      "**/.dependency-cruiser.*",
+      "**/.importlinter*",
+      "**/importlinter*",
+      "**/pyproject.toml",
+      "**/setup.cfg",
+      ".coding-flow/harness.json",
+      ".coding-flow/config.json"
+    ]
+  },
+  "contrary": {
+    "enforced": false,
+    "ok": true,
+    "failures": [],
+    "warnings": {
+      "deletedTests": [],
+      "openCriteria": [],
+      "assertionsRemoved": [],
+      "criteriaChanged": [],
+      "specInDiff": false,
+      "policyChanged": [],
+      "scanFindings": []
+    }
+  },
+  "scan": {
+    "base": "3fdab7e7b15eea2ef6a911c178777f56da3b1f10",
+    "findings": [],
+    "suppressed": [],
+    "skipped": []
+  },
+  "ok": false,
+  "results": [
+    {
+      "command": "pnpm run typecheck",
+      "exitCode": 1,
+      "ok": false,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 5623,
+      "cache": "partial",
+      "cached": 4,
+      "total": 8,
+      "stdoutTail": "\n> binah-shelf@ typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-01-error-reporting\n> turbo typecheck\n\n\n   • turbo 2.11.13\n   • Packages in scope: @binah/api, @binah/openapi-client, @binah/openapi-typegen, @binah/shared, @binah/typescript-config, @binah/ui, @binah/web\n   • Running typecheck in 7 packages\n   • Remote caching disabled, using shared worktree cache\n\n@binah/ui:build: cache hit, replaying logs cfe6f7dfae37f63b\n@binah/openapi-client:build: cache hit, replaying logs 49d9bbde31e60a90\n@binah/shared:build: cache hit, replaying logs ed28d1bc8d9baae9\n@binah/ui:build: \n@binah/ui:build: > @binah/ui@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-01-error-reporting/packages/ui\n@binah/ui:build: > tsc --noEmit\n@binah/ui:build: \n@binah/shared:typecheck: cache miss, executing 796cf25051cba440\n@binah/ui:typecheck: cache miss, executing eb5f709882a8dddd\n@binah/openapi-client:build: \n@binah/openapi-client:build: > @binah/openapi-client@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-02-one-shop-cart/packages/openapi-client\n@binah/openapi-client:build: > tsc --noEmit\n@binah/openapi-client:build: \n@binah/shared:build: \n@binah/shared:build: > @binah/shared@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-01-error-reporting/packages/shared\n@binah/shared:build: > tsc --noEmit\n@binah/shared:build: \n@binah/openapi-client:typecheck: cache hit, replaying logs a1194c222865eee3\n@binah/web:typecheck: cache miss, executing 514638b0f65610cf\n@binah/api:typecheck: cache miss, executing ae1ee1a93a07edfd\n@binah/openapi-client:typecheck: \n@binah/openapi-client:typecheck: > @binah/openapi-client@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-02-one-shop-cart/packages/openapi-client\n@binah/openapi-client:typecheck: > tsc --noEmit\n@binah/openapi-client:typecheck: \n@binah/ui:typecheck: \n@binah/ui:typecheck: > @binah/ui@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-01-error-reporting/packages/ui\n@binah/ui:typecheck: > tsc --noEmit\n@binah/ui:typecheck: \n@binah/shared:typecheck: \n@binah/shared:typecheck: > @binah/shared@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-01-error-reporting/packages/shared\n@binah/shared:typecheck: > tsc --noEmit\n@binah/shared:typecheck: \n@binah/api:typecheck: \n@binah/api:typecheck: > @binah/api@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-01-error-reporting/apps/api\n@binah/api:typecheck: > tsc --noEmit\n@binah/api:typecheck: \n@binah/web:typecheck: \n@binah/web:typecheck: > @binah/web@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-01-error-reporting/apps/web\n@binah/web:typecheck: > tsc --noEmit\n@binah/web:typecheck: \n@binah/api:typecheck: src/instrument.ts(18,5): error TS2353: Object literal may only specify known properties, and 'sendDefaultPii' does not exist in type 'NodeOptions'.\n@binah/api:typecheck:  ELIFECYCLE  Command failed with exit code 1.\n@binah/web:typecheck: next.config.ts(2,10): error TS2305: Module '\"@sentry/nextjs\"' has no exported member 'withSentryConfig'.\n\n Tasks:    6 successful, 8 total\nCached:    4 cached, 8 total\n  Time:    5.294s \nFailed:    @binah/api#typecheck\n\n ELIFECYCLE  Command failed with exit code 1.\n",
+      "stderrTail": "@binah/api#typecheck:  ERROR  command (/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-01-error-reporting/apps/api) /home/landry_pouth/.local/share/pnpm/pnpm run typecheck exited (1)\n ERROR  run failed: command  exited (1)\n",
+      "failureLines": [
+        "@binah/shared:build: > @binah/shared@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-01-error-reporting/packages/shared",
+        "@binah/ui:typecheck: > @binah/ui@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-01-error-reporting/packages/ui",
+        "@binah/shared:typecheck: > @binah/shared@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-01-error-reporting/packages/shared",
+        "@binah/api:typecheck: > @binah/api@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-01-error-reporting/apps/api",
+        "@binah/web:typecheck: > @binah/web@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-01-error-reporting/apps/web",
+        "@binah/api:typecheck: src/instrument.ts(18,5): error TS2353: Object literal may only specify known properties, and 'sendDefaultPii' does not exist in type 'NodeOptions'.",
+        "@binah/api:typecheck:  ELIFECYCLE  Command failed with exit code 1.",
+        "@binah/web:typecheck: next.config.ts(2,10): error TS2305: Module '\"@sentry/nextjs\"' has no exported member 'withSentryConfig'.",
+        "Failed:    @binah/api#typecheck",
+        "ELIFECYCLE  Command failed with exit code 1.",
+        "@binah/api#typecheck:  ERROR  command (/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-01-error-reporting/apps/api) /home/landry_pouth/.local/share/pnpm/pnpm run typecheck exited (1)",
+        "ERROR  run failed: command  exited (1)"
+      ]
+    },
+    {
+      "command": "pnpm run test",
+      "exitCode": 1,
+      "ok": false,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 590034,
+      "cache": "partial",
+      "cached": 6,
+      "total": 8,
+      "stdoutTail": ";\u001b[39m\n@binah/api:test:     \u001b[90m 41|\u001b[39m   }\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m test/orders.e2e-spec.ts:\u001b[2m253:20\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m Test._assertStatus ../../node_modules/.pnpm/supertest@7.3.2/node_modules/supertest/lib/test.js:\u001b[2m535:14\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m ../../node_modules/.pnpm/supertest@7.3.2/node_modules/supertest/lib/test.js:\u001b[2m591:13\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m Test._assertFunction ../../node_modules/.pnpm/supertest@7.3.2/node_modules/supertest/lib/test.js:\u001b[2m568:13\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m Test.assert ../../node_modules/.pnpm/supertest@7.3.2/node_modules/supertest/lib/test.js:\u001b[2m432:23\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m localAssert ../../node_modules/.pnpm/supertest@7.3.2/node_modules/supertest/lib/test.js:\u001b[2m382:38\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m Server.<anonymous> ../../node_modules/.pnpm/supertest@7.3.2/node_modules/supertest/lib/test.js:\u001b[2m126:7\u001b[22m\u001b[39m\n@binah/api:test: \n@binah/api:test: \u001b[31m\u001b[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯\u001b[22m\u001b[39m\n@binah/api:test: \n@binah/api:test: \u001b[41m\u001b[1m FAIL \u001b[22m\u001b[49m test/shop-review.e2e-spec.ts\u001b[2m > \u001b[22mthe guichet (story 03-04): refuse, ask for a change, checks, callbacks\u001b[2m > \u001b[22ma reason with HTML is kept as text, and escaped in the email\n@binah/api:test: \u001b[31m\u001b[1mError\u001b[22m: expected 201 \"Created\", got 401 \"Unauthorized\"\u001b[39m\n@binah/api:test: \u001b[36m \u001b[2m❯\u001b[22m pending test/shop-review.e2e-spec.ts:\u001b[2m57:102\u001b[22m\u001b[39m\n@binah/api:test:     \u001b[90m 55|\u001b[39m   async function pending(owner: Account, label: string, extra: Record<…\n@binah/api:test:     \u001b[90m 56|\u001b[39m     const body = { ...PROFILE, name: shopName(label), city: 'YAOUNDE',…\n@binah/api:test:     \u001b[90m 57|\u001b[39m     const created = await http().post('/v1/shop-application').set('Coo…\n@binah/api:test:     \u001b[90m   |\u001b[39m                                                                                                      \u001b[31m^\u001b[39m\n@binah/api:test:     \u001b[90m 58|\u001b[39m     await http().post('/v1/shop-application/submit').set('Cookie', own…\n@binah/api:test:     \u001b[90m 59|\u001b[39m     \u001b[35mreturn\u001b[39m created\u001b[33m.\u001b[39mbody\u001b[33m.\u001b[39mid \u001b[35mas\u001b[39m string\u001b[33m;\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m test/shop-review.e2e-spec.ts:\u001b[2m164:22\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m Test._assertStatus ../../node_modules/.pnpm/supertest@7.3.2/node_modules/supertest/lib/test.js:\u001b[2m535:14\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m ../../node_modules/.pnpm/supertest@7.3.2/node_modules/supertest/lib/test.js:\u001b[2m591:13\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m Test._assertFunction ../../node_modules/.pnpm/supertest@7.3.2/node_modules/supertest/lib/test.js:\u001b[2m568:13\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m Test.assert ../../node_modules/.pnpm/supertest@7.3.2/node_modules/supertest/lib/test.js:\u001b[2m432:23\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m localAssert ../../node_modules/.pnpm/supertest@7.3.2/node_modules/supertest/lib/test.js:\u001b[2m382:38\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m Server.<anonymous> ../../node_modules/.pnpm/supertest@7.3.2/node_modules/supertest/lib/test.js:\u001b[2m126:7\u001b[22m\u001b[39m\n@binah/api:test: \n@binah/api:test: \u001b[31m\u001b[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯\u001b[22m\u001b[39m\n@binah/api:test: \n@binah/api:test: \n@binah/api:test: \u001b[2m Test Files \u001b[22m \u001b[1m\u001b[31m4 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m45 passed\u001b[39m\u001b[22m\u001b[90m (49)\u001b[39m\n@binah/api:test: \u001b[2m      Tests \u001b[22m \u001b[1m\u001b[31m2 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m522 passed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[33m1 skipped\u001b[39m\u001b[90m (525)\u001b[39m\n@binah/api:test: \u001b[2m   Start at \u001b[22m 21:07:01\n@binah/api:test: \u001b[2m   Duration \u001b[22m 571.44s\u001b[2m (tests 89%, import 11%)\u001b[22m\n@binah/api:test: \n@binah/api:test:  ELIFECYCLE  Test failed. See above for more details.\n@binah/web:test: cache miss, executing 8390c949ee8ce22e\n\n Tasks:    6 successful, 8 total\nCached:    6 cached, 8 total\n  Time:    9m49.563s \nFailed:    @binah/api#test\n\n ELIFECYCLE  Test failed. See above for more details.\n",
+      "stderrTail": "@binah/api#test:  ERROR  command (/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-01-error-reporting/apps/api) /home/landry_pouth/.local/share/pnpm/pnpm run test exited (1)\n ERROR  run failed: command  exited (1)\n",
+      "failureLines": [
+        "@binah/api:test: \u001b[31m\u001b[1mError\u001b[22m: expected 201 \"Created\", got 401 \"Unauthorized\"\u001b[39m",
+        "@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m Test._assertStatus ../../node_modules/.pnpm/supertest@7.3.2/node_modules/supertest/lib/test.js:\u001b[2m535:14\u001b[22m\u001b[39m",
+        "@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m Test._assertFunction ../../node_modules/.pnpm/supertest@7.3.2/node_modules/supertest/lib/test.js:\u001b[2m568:13\u001b[22m\u001b[39m",
+        "@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m Test.assert ../../node_modules/.pnpm/supertest@7.3.2/node_modules/supertest/lib/test.js:\u001b[2m432:23\u001b[22m\u001b[39m",
+        "@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m localAssert ../../node_modules/.pnpm/supertest@7.3.2/node_modules/supertest/lib/test.js:\u001b[2m382:38\u001b[22m\u001b[39m",
+        "@binah/api:test: \u001b[2m Test Files \u001b[22m \u001b[1m\u001b[31m4 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m45 passed\u001b[39m\u001b[22m\u001b[90m (49)\u001b[39m",
+        "@binah/api:test: \u001b[2m      Tests \u001b[22m \u001b[1m\u001b[31m2 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m522 passed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[33m1 skipped\u001b[39m\u001b[90m (525)\u001b[39m",
+        "@binah/api:test:  ELIFECYCLE  Test failed. See above for more details.",
+        "Failed:    @binah/api#test",
+        "ELIFECYCLE  Test failed. See above for more details.",
+        "@binah/api#test:  ERROR  command (/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-01-error-reporting/apps/api) /home/landry_pouth/.local/share/pnpm/pnpm run test exited (1)",
+        "ERROR  run failed: command  exited (1)"
+      ]
+    },
+    {
+      "command": "pnpm run lint",
+      "exitCode": 1,
+      "ok": false,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 9386,
+      "cache": "partial",
+      "cached": 4,
+      "total": 8,
+      "stdoutTail": "les using 8 threads.\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-base-to-string): 'init?.body' may use Object's default stringification format ('[object Object]') when stringified.\n@binah/web:lint:      ,-[__tests__/cart.test.tsx:181:75]\n@binah/web:lint:  180 |     await waitFor(() => expect(push).toHaveBeenCalledWith(\"/orders/BNH-0712-0001\"));\n@binah/web:lint:  181 |     const keys = fetchMock.mock.calls.map(([, init]) => JSON.parse(String(init?.body)).idempotencyKey as string);\n@binah/web:lint:      :                                                                           ^^^^^^^^^^\n@binah/web:lint:  182 |     expect(keys).toHaveLength(2);\n@binah/web:lint:      `----\n@binah/web:lint:   help: Consider picking a property (e.g. `user.name`), using a formatter (or `JSON.stringify`), or implementing a custom `toString()`/`toLocaleString()` on the type.\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-base-to-string): 'init?.body' may use Object's default stringification format ('[object Object]') when stringified.\n@binah/web:lint:      ,-[__tests__/cart.test.tsx:203:75]\n@binah/web:lint:  202 |     await waitFor(() => expect(push).toHaveBeenCalledWith(\"/orders/BNH-0712-0001\"));\n@binah/web:lint:  203 |     const keys = fetchMock.mock.calls.map(([, init]) => JSON.parse(String(init?.body)).idempotencyKey as string);\n@binah/web:lint:      :                                                                           ^^^^^^^^^^\n@binah/web:lint:  204 |     expect(keys).toHaveLength(2);\n@binah/web:lint:      `----\n@binah/web:lint:   help: Consider picking a property (e.g. `user.name`), using a formatter (or `JSON.stringify`), or implementing a custom `toString()`/`toLocaleString()` on the type.\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-base-to-string): 'fetchMock.mock.calls[0]![1]?.body' may use Object's default stringification format ('[object Object]') when stringified.\n@binah/web:lint:      ,-[__tests__/cart-one-shop.test.tsx:112:30]\n@binah/web:lint:  111 |     expect(fetchMock).toHaveBeenCalledTimes(1);\n@binah/web:lint:  112 |     expect(JSON.parse(String(fetchMock.mock.calls[0]![1]?.body))).toEqual({ quantity: 2 });\n@binah/web:lint:      :                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  113 | \n@binah/web:lint:      `----\n@binah/web:lint:   help: Consider picking a property (e.g. `user.name`), using a formatter (or `JSON.stringify`), or implementing a custom `toString()`/`toLocaleString()` on the type.\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-misused-spread): Using the spread operator on class instances will lose their class prototype.\n@binah/web:lint:     ,-[__tests__/global-error.test.tsx:38:59]\n@binah/web:lint:  37 |     const reload = vi.fn();\n@binah/web:lint:  38 |     vi.spyOn(window, \"location\", \"get\").mockReturnValue({ ...window.location, pathname: \"/\", reload } as Location);\n@binah/web:lint:     :                                                           ^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  39 |     render(<GlobalError error={new Error(\"x\")} />, { container: document.documentElement });\n@binah/web:lint:     `----\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-misused-spread): Using the spread operator on class instances will lose their class prototype.\n@binah/web:lint:      ,-[__tests__/home.test.tsx:509:50]\n@binah/web:lint:  508 |       const original = window.matchMedia;\n@binah/web:lint:  509 |       window.matchMedia = ((query: string) => ({ ...original(query), matches: query.includes(\"reduce\") })) as typeof window.matchMedia;\n@binah/web:lint:      :                                                  ^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  510 |       try {\n@binah/web:lint:      `----\n@binah/web:lint: \n@binah/web:lint: Found 5 warnings and 0 errors.\n@binah/web:lint: Finished in 3.5s on 261 files with 171 rules using 8 threads.\n\n Tasks:    8 successful, 8 total\nCached:    4 cached, 8 total\n  Time:    4.382s \n\n ELIFECYCLE  Command failed with exit code 1.\n",
+      "stderrTail": "\n> @binah/api@0.0.1 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-01-error-reporting/apps/api\n> tsc -p tsconfig.build.json\n\nsrc/instrument.ts(18,5): error TS2353: Object literal may only specify known properties, and 'sendDefaultPii' does not exist in type 'NodeOptions'.\n/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-01-error-reporting/apps/api:\n ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL  @binah/api@0.0.1 build: `tsc -p tsconfig.build.json`\nExit status 2\nfile:///home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-01-error-reporting/scripts/api-check.mjs:33\n    throw new Error(`api:check: \\`${command} ${args.join(' ')}\\` failed`);\n          ^\n\nError: api:check: `pnpm --filter @binah/api run build` failed\n    at run (file:///home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-01-error-reporting/scripts/api-check.mjs:33:11)\n    at freshSpecPath (file:///home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-01-error-reporting/scripts/api-check.mjs:41:3)\n    at file:///home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-01-error-reporting/scripts/api-check.mjs:52:39\n    at ModuleJob.run (node:internal/modules/esm/module_job:274:25)\n    at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:644:26)\n    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:116:5)\n\nNode.js v22.15.1\n",
+      "failureLines": [
+        "@binah/web:lint: Found 5 warnings and 0 errors.",
+        "ELIFECYCLE  Command failed with exit code 1.",
+        "> @binah/api@0.0.1 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-01-error-reporting/apps/api",
+        "src/instrument.ts(18,5): error TS2353: Object literal may only specify known properties, and 'sendDefaultPii' does not exist in type 'NodeOptions'.",
+        "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-01-error-reporting/apps/api:",
+        "ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL  @binah/api@0.0.1 build: `tsc -p tsconfig.build.json`",
+        "file:///home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-01-error-reporting/scripts/api-check.mjs:33",
+        "throw new Error(`api:check: \\`${command} ${args.join(' ')}\\` failed`);",
+        "Error: api:check: `pnpm --filter @binah/api run build` failed",
+        "at run (file:///home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-01-error-reporting/scripts/api-check.mjs:33:11)",
+        "at freshSpecPath (file:///home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-01-error-reporting/scripts/api-check.mjs:41:3)",
+        "at file:///home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-01-error-reporting/scripts/api-check.mjs:52:39"
+      ]
+    },
+    {
+      "command": "pnpm run lint:deps",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 3935,
+      "cache": "unknown",
+      "stdoutTail": "\n> binah-shelf@ lint:deps /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-01-error-reporting\n> depcruise apps packages --config .dependency-cruiser.cjs\n\n\n✔ no dependency violations found (960 modules, 3589 dependencies cruised)\n\n",
+      "stderrTail": ""
+    }
+  ]
+}

@@ -9,6 +9,8 @@ import {
   type StoreChangeField,
   tidyAbout,
 } from "@binah/shared";
+import type { ContactReason } from "./plain-text-guard";
+import { refusedContact } from "./seller-listings";
 import { fetchWithSession } from "./session-client";
 import { type ApplicationError, checkProfile, tidy } from "./shops-client";
 
@@ -112,13 +114,16 @@ export function checkValues(values: StorefrontValues): StorefrontErrors {
 /** Keys of `storefront.publish.errors`. */
 export type PublishError = "noChange" | "invalid" | "nameInvalid" | "noStore" | "signedOut" | "failed";
 
-type ApiErrorBody = { error?: { code?: string } };
+type ApiErrorBody = { error?: { code?: string; details?: unknown } };
+
+/** Story 14-02: the API refused a contact detail in one of the shop's texts. */
+export type ContactRefusal = { ok: false; error: "contact"; field: "name" | "tagline" | "about" | "district" | "address" | "hours"; reason: ContactReason };
 
 /** « Publier les changements »: the changed fields, online at once; the shop as it is now live. */
 export async function publishStorefront(
   changes: StoreChanges,
   send: typeof fetch = fetch,
-): Promise<{ ok: true; store: SellerStore } | { ok: false; error: PublishError }> {
+): Promise<{ ok: true; store: SellerStore } | { ok: false; error: PublishError } | ContactRefusal> {
   let res: Response;
   try {
     res = await fetchWithSession(
@@ -138,7 +143,14 @@ export async function publishStorefront(
     }
   }
   if (res.status === 401) return { ok: false, error: "signedOut" };
-  const code = ((await res.json().catch(() => ({}))) as ApiErrorBody).error?.code;
+  const body = (await res.json().catch(() => ({}))) as ApiErrorBody;
+  const code = body.error?.code;
+  if (code === "VALIDATION_FAILED") {
+    for (const field of ["name", "tagline", "about", "district", "address", "hours"] as const) {
+      const contact = refusedContact(body.error?.details, `changes.${field}`);
+      if (contact) return { ok: false, error: "contact", field, reason: contact.slice("contact:".length) as ContactReason };
+    }
+  }
   switch (code) {
     case "NO_CHANGE":
       return { ok: false, error: "noChange" };

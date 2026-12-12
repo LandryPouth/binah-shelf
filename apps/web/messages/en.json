@@ -192,7 +192,8 @@
     "offline": {
       "message": "No connection. Check your network, then try again.",
       "retry": "Try again"
-    }
+    },
+    "rateLimited": "Too many tries, try again a little later."
   },
   "pages": {
     "stores": {
@@ -689,9 +690,51 @@
       "countStatus": "{count, plural, =0 {No book} one {# book} other {# books}} with these filters"
     }
   },
-  "seo": {
-    "bookTitle": "{title}, {author}",
-    "bookDescription": "“{title}” by {author}{count, plural, =0 {, out of stock for now} one {, at one bookshop for {price}} other {, at # bookshops from {price}}}. New and used books in Cameroon on Binah Shelf."
+  "sellerParcels": {
+    "title": "Your parcels",
+    "summary": "{toAccept, plural, =0 {No order to accept} one {# order to accept} other {# orders to accept}}, {toPrepare, plural, =0 {none to prepare} other {# to prepare}}. Most urgent first.",
+    "lanes": {
+      "toAccept": "To accept",
+      "toAcceptHint": "{count} · answer within {hours} h",
+      "toPrepare": "To prepare",
+      "empty": "Nothing here yet."
+    },
+    "modes": {
+      "CUSTOMER_PICKUP": "Pickup at the shop",
+      "SELLER_DELIVERY": "Shop delivery",
+      "SELLER_PARTNER_DELIVERY": "Partner courier"
+    },
+    "due": {
+      "leftHours": "{hours} h {minutes} left",
+      "leftMinutes": "{minutes} min left",
+      "overdue": "Answer time passed"
+    },
+    "copies": "{count, plural, one {# book} other {# books}}",
+    "accept": "Accept",
+    "accepting": "Accepting…",
+    "prepare": "Prepare",
+    "accepted": "Order {ref} accepted: it moves to “To prepare”.",
+    "errors": {
+      "gone": "This order is no longer waiting for you.",
+      "notApproved": "Your shop must be approved to accept an order.",
+      "failed": "Couldn’t accept right now. Try again."
+    },
+    "empty": {
+      "label": "Parcels",
+      "title": "No order yet.",
+      "description": "A paid order arrives here, to accept within {hours} h, then to prepare."
+    },
+    "notApproved": {
+      "label": "Parcels",
+      "title": "Your shop isn’t approved yet",
+      "description": "Your orders will arrive here once Binah Shelf has approved your shop.",
+      "action": "See my application"
+    },
+    "forbidden": {
+      "label": "Parcels",
+      "title": "This page is for booksellers.",
+      "description": "It shows a shop’s orders, to its bookseller only."
+    }
   },
   "sellerNav": {
     "label": "Seller space",
@@ -714,8 +757,119 @@
       "money": "Money",
       "settings": "Settings"
     },
-    "ordersCount": "{count, plural, one {# to prepare} other {# to prepare}}",
-    "ordersCountShort": ", {count, plural, one {# to prepare} other {# to prepare}}"
+    "ordersCount": "{count, plural, one {# order to handle} other {# orders to handle}}",
+    "ordersCountShort": ", {count, plural, one {# to handle} other {# to handle}}"
+  },
+  "orders": {
+    "eyebrow": "Order",
+    "title": "Order {ref}",
+    "held": "Your books are reserved until {time}.",
+    "books": "The books of the order",
+    "quantity": "{count, plural, one {# copy} other {# copies}}",
+    "summary": "Summary",
+    "booksTotal": "Books",
+    "pickup": "Pickup at the shop",
+    "free": "Free",
+    "total": "Total",
+    "pickupAt": "Pickup at the shop · {address}",
+    "pickupAtShop": "Pickup at the shop · {shop}",
+    "created": "Order placed · payment to come",
+    "createdText": "Your books are reserved until {time}. Payment is coming soon to Binah Shelf.",
+    "fee": "Delivery",
+    "handover": "Handover",
+    "modes": {
+      "SELLER_DELIVERY": "Delivery",
+      "SELLER_PARTNER_DELIVERY": "Delivery",
+      "CUSTOMER_PICKUP": "Pickup at the shop"
+    },
+    "deliveryTo": "{zone} · {delay}",
+    "address": "{name} · {line}, {district}",
+    "landmark": "Landmark: {landmark}",
+    "pickupSlot": "{slot} · {address}",
+    "back": "My orders",
+    "delay": "Delay",
+    "statuses": {
+      "PENDING_PAYMENT": "Awaiting payment",
+      "PAYMENT_EXPIRED": "Payment not received · books back on the shelf",
+      "CANCELLED": "Cancelled",
+      "PAID": "Paid · waiting for the shop",
+      "ACCEPTED": "Being prepared",
+      "READY_FOR_HANDOVER_DELIVERY": "Ready · delivery",
+      "READY_FOR_HANDOVER_PICKUP": "Ready · to collect"
+    },
+    "history": {
+      "title": "Tracking",
+      "created": "Order placed",
+      "PENDING_PAYMENT": "Order placed",
+      "PAYMENT_EXPIRED": "Payment not received: books back on the shelf",
+      "CANCELLED": "Order cancelled",
+      "PAID": "Payment received",
+      "ACCEPTED": "Accepted by the shop",
+      "READY_FOR_HANDOVER": "Ready"
+    },
+    "cancel": {
+      "action": "Cancel the order",
+      "title": "Cancel the order?",
+      "description": "Your books go back on the shelf and the shop will not receive this order.",
+      "confirm": "Cancel the order",
+      "keep": "Keep the order",
+      "done": "Order cancelled. Your books are back on the shelf.",
+      "failed": "The order could not be cancelled. Try again."
+    },
+    "backToCart": {
+      "action": "Put back in the cart",
+      "done": "{count, plural, one {# book put back in the cart.} other {# books put back in the cart.}}",
+      "unavailable": "No longer available: {titles}.",
+      "none": "None of these books is available any more.",
+      "open": "See the cart",
+      "failed": "The books could not be put back in the cart. Try again."
+    },
+    "list": {
+      "eyebrow": "{name} · {count, plural, one {# order} other {# orders}} since {month}",
+      "eyebrowNone": "{name}",
+      "title": "My orders",
+      "tabsLabel": "Filter the orders",
+      "tabs": {
+        "all": "All · {count}",
+        "active": "Ongoing · {count}",
+        "received": "Received · {count}"
+      },
+      "row": "{shop} · {ref}",
+      "today": "Today",
+      "open": "Open order {ref}",
+      "more": "See more",
+      "loading": "Loading orders…",
+      "failed": "The next orders could not be loaded. Try again.",
+      "retry": "Try again",
+      "empty": {
+        "label": "My orders",
+        "title": "No order yet",
+        "description": "The books you order will show here, with where each order stands.",
+        "action": "Find a book"
+      },
+      "emptyTab": {
+        "active": "No ongoing order.",
+        "received": "No order received yet.",
+        "all": "No order."
+      }
+    },
+    "refused": {
+      "ORDER_NOT_FOUND": "This order cannot be found.",
+      "ORDER_NOT_CANCELLABLE": "This order can no longer be cancelled.",
+      "ORDER_NOT_RESTORABLE": "Only a cancelled order, or one whose payment never came, can go back to the cart.",
+      "CART_OTHER_SHOP": "Your cart already holds another shop’s books: empty it first.",
+      "SHOP_PAUSED": "This shop is paused: its books cannot go back to the cart for now."
+    }
+  },
+  "contactGuard": {
+    "phone": "Remove the phone number: readers order on Binah.",
+    "link": "Remove the link: readers order on Binah.",
+    "email": "Remove the email address: readers order on Binah.",
+    "html": "Write plain text, without tags."
+  },
+  "seo": {
+    "bookTitle": "{title}, {author}",
+    "bookDescription": "“{title}” by {author}{count, plural, =0 {, out of stock for now} one {, at one bookshop for {price}} other {, at # bookshops from {price}}}. New and used books in Cameroon on Binah Shelf."
   },
   "adminNav": {
     "title": "Desk",
@@ -824,41 +978,6 @@
     "label": "Your books seen from the spine, with their quantity",
     "spine": "{title}, {count} in stock",
     "spineDetail": "{title} ({detail})"
-  },
-  "orders": {
-    "eyebrow": "Order",
-    "title": "Order {ref}",
-    "held": "Your books are held until {time}.",
-    "books": "The order’s books",
-    "quantity": "{count, plural, one {# copy} other {# copies}}",
-    "summary": "Summary",
-    "booksTotal": "Books",
-    "pickup": "Pickup at the bookshop",
-    "free": "Free",
-    "total": "Total",
-    "pickupAt": "Pickup at the bookshop · {address}",
-    "pickupAtShop": "Pickup at the bookshop · {shop}",
-    "created": "Order created · payment to come",
-    "createdText": "Your books are held until {time}. Payment is coming soon to Binah Shelf.",
-    "fee": "Delivery",
-    "handover": "Handover",
-    "modes": {
-      "SELLER_DELIVERY": "Delivery by the bookshop",
-      "SELLER_PARTNER_DELIVERY": "The bookshop’s partner courier",
-      "CUSTOMER_PICKUP": "Pickup at the bookshop"
-    },
-    "deliveryTo": "{zone} · {delay}",
-    "address": "{name} · {line}, {district}",
-    "landmark": "Landmark: {landmark}",
-    "pickupSlot": "{slot} · {address}",
-    "statuses": {
-      "PENDING_PAYMENT": "awaiting payment",
-      "PAYMENT_EXPIRED": "payment expired",
-      "CANCELLED": "cancelled",
-      "PAID": "paid",
-      "ACCEPTED": "accepted",
-      "READY_FOR_HANDOVER": "ready to hand over"
-    }
   },
   "stockHistory": {
     "title": "Latest movements",
@@ -1711,6 +1830,7 @@
       "payment": "Payment",
       "notifications": "Notifications",
       "security": "Data & security",
+      "orders": "My orders ↗",
       "shelf": "My shelf ↗"
     },
     "groups": {
@@ -1841,6 +1961,10 @@
     },
     "reauth": {
       "again": "Sign in again with {provider}"
+    },
+    "orders": {
+      "tap": "My orders",
+      "hint": "Track, cancel or put back in the cart"
     }
   },
   "adminDesk": {
@@ -2120,5 +2244,10 @@
       "description": "{name} is visible to readers: add your books from your space.",
       "action": "Go to my space"
     }
+  },
+  "translation": {
+    "label": "Machine translated",
+    "showOriginal": "Show original",
+    "showTranslation": "Show translation"
   }
 }

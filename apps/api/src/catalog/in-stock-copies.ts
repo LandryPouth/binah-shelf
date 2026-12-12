@@ -264,6 +264,8 @@ export type BookOffer = CopyDetails & {
   /** Available: on hand − held (story 05-02), under the name the book page reads. */
   quantity: number;
   description: string | null;
+  /** The language the description is written in (story 12-04); null: unknown (written before). */
+  descriptionLang: 'fr' | 'en' | null;
   createdAt: Date;
 };
 
@@ -277,7 +279,7 @@ export type BookOffer = CopyDetails & {
 export function bookOffers(bookId: string): Prisma.Sql {
   return Prisma.sql`
     SELECT l."id" AS "listingId", l."editionId", l."storeId", l."priceXaf", ${AVAILABLE}::int AS "quantity", l."condition", l."photoUrl",
-           l."description", l."createdAt", ${STORE_COLUMNS}, s."city"::text AS "city"
+           l."description", l."descriptionLang"::text AS "descriptionLang", l."createdAt", ${STORE_COLUMNS}, s."city"::text AS "city"
     FROM "Listing" l
     JOIN "Store" s ON s."id" = l."storeId" AND ${approvedShop()}
     WHERE l."bookId" = ${bookId}::uuid AND ${IN_STOCK}

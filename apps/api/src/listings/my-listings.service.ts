@@ -6,6 +6,7 @@ import { ImageHost } from '../common/images/image-host.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { BookCondition } from '../generated/prisma/enums.js';
 import type { SessionUser } from '../identity/public/index.js';
+import { descriptionLanguage } from './listing-rules.js';
 import { stockState, withStockHistory } from '../inventory/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ownApprovedShop, ownShop } from '../shops/public/index.js';
@@ -135,7 +136,7 @@ export class MyListingsService {
    * shelf keeps it. The work and edition it left are deleted in the same transaction when a shop
    * made them and no copy is left on them (`removeIfOrphan`).
    */
-  async update(user: SessionUser, id: string, dto: UpdateListingDto): Promise<MyListingDto> {
+  async update(user: SessionUser, id: string, dto: UpdateListingDto, acceptLanguage?: string): Promise<MyListingDto> {
     const { listing, discarded } = await this.write(user, id, async (tx, storeId, current) => {
       const data: Prisma.ListingUncheckedUpdateInput = {};
       let left: { editionId: string; bookId: string } | null = null;
@@ -149,7 +150,14 @@ export class MyListingsService {
       }
       if (dto.condition !== undefined) data.condition = dto.condition;
       if (dto.priceXaf !== undefined) data.priceXaf = dto.priceXaf;
-      if (dto.description !== undefined) data.description = dto.description;
+      if (dto.description !== undefined) {
+        // The language this description is written in (story 12-04): a new text, a new language;
+        // none once cleared. The same text sent again (a form saves every field) keeps its language.
+        if (dto.description !== current.description) {
+          data.description = dto.description;
+          data.descriptionLang = dto.description ? descriptionLanguage(user, acceptLanguage) : null;
+        }
+      }
       if (dto.sellerRef !== undefined) data.sellerRef = dto.sellerRef;
 
       let discarded: string[] = [];

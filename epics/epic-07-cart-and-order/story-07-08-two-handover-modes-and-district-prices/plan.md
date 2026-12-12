@@ -1,0 +1,85 @@
+# Plan — Story 07-08
+
+## Implementation Context
+
+Likely files:
+- `apps/api/prisma/schema.prisma` + one migration (`DeliveryZone` and `Order` carrier columns dropped, `HandoverMode` without `SELLER_PARTNER_DELIVERY`, `DeliveryCarrier` dropped, CHECK `Order_handover_snapshot` rewritten) and `apps/api/prisma/rollbacks/<ts>_two_handover_modes.down.sql`; `apps/api/test/migrations/two-handover-modes.e2e-spec.ts` (pattern: `test/migrations/delivery-settings.e2e-spec.ts`);
+- `apps/api/src/shops/{delivery-settings.dto,delivery-settings.service,delivery-options,delivery-rules}.ts` (+ spec), `shops/public/index.ts` (the district grid);
+- `apps/api/src/catalog/book-page.dto.ts` (offer `handover` without `carrier`, with the grid), `catalog/in-stock-copies.ts` (seam re-export only);
+- `apps/api/src/orders/{handover-choice,checkout.dto,orders.service,new-order-mail}.ts` (+ specs: `handover-choice.spec.ts`, `new-order-mail.spec.ts`), `MODE_OF_CARRIER` removed;
+- `apps/api/test/{delivery-settings,checkout,orders,books}.e2e-spec.ts`;
+- `packages/shared/src/delivery.ts` (`DELIVERY_CARRIERS`, `carrierNameMax` removed; grid helper if shared), `packages/shared/src/orders.ts` (mode labels);
+- web: `apps/web/components/seller/settings/{delivery-settings,zone-editor}.tsx`, `apps/web/lib/seller-delivery.ts`, `apps/web/app/[locale]/(reader)/books/[slug]/receive.tsx` (and the offer row), `apps/web/components/checkout/*`, `apps/web/lib/checkout.ts`, the order page and list of 07-05, 07-07's parcel page if landed;
+- `apps/web/messages/{fr,en}.json` (`delivery`, `checkout`, `orders`, seller landing lines quoted in spec.md);
+- `apps/web/__tests__/{seller-settings,book-page,checkout}.test.tsx`;
+- `docs/product/business-rules.md` (R1), `docs/ideas.md` (automatic pricing, « Plus tard »);
+- regenerated `apps/api/openapi.json`, `packages/openapi-client/src/schema.ts`.
+
+Search anchors: `rg -n "carrier|PARTNER|SELLER_PARTNER_DELIVERY|livreur|partenaire|courier" apps packages --glob '!**/generated/**'`; `zoneServes`, `districtKey`, `deliveryOptions`, `offerHandovers`, `HANDOVER_CHANGED`.
+
+Execution mode: `STRICT` (a migration that rewrites order rows and removes an enum value, the fee computation at order creation, a public API field removed). Scout pre-step: `no` (the search anchor lists every file).
+
+Avoid: the cart module; `StockHolds`; the payment-shaped words « Payer N F » (07-04); 07-03's pause and pickup-slot logic; the 12-zone / 30-district caps.
+
+Validation focus: the migration keeps every order's fee, zone label, delay and address; the fee is still recomputed server-side from the district; no carrier wording reaches a buyer in either language.
+
+## Technical Notes
+
+- **Migration** (one folder, timestamp picked when the story starts, after every landed one):
+  1. `UPDATE "Order" SET "mode" = 'SELLER_DELIVERY' WHERE "mode" = 'SELLER_PARTNER_DELIVERY'`;
+  2. `ALTER TABLE "Order" DROP CONSTRAINT "Order_handover_snapshot"`; drop `Order.carrier`, `Order.carrierName`; re-add the CHECK without `carrier` (same `NOT VALID` / `VALIDATE` pattern as `20261211150000_checkout`);
+  3. recreate `HandoverMode`: `ALTER TYPE … RENAME TO "HandoverMode_old"`, `CREATE TYPE "HandoverMode" AS ENUM ('CUSTOMER_PICKUP','SELLER_DELIVERY')`, `ALTER TABLE "Order" ALTER COLUMN "mode" TYPE "HandoverMode" USING "mode"::text::"HandoverMode"`, `DROP TYPE "HandoverMode_old"`;
+  4. drop `DeliveryZone.carrier`, `DeliveryZone.carrierName` (and CHECK `DeliveryZone_carrierName_length`), then `DROP TYPE "DeliveryCarrier"`.
+  Before step 1, the migration may `RAISE NOTICE` the counts it rewrites (zones in `PARTNER`, orders in `SELLER_PARTNER_DELIVERY`) so the deploy log shows them.
+- **Rollback**: recreate `DeliveryCarrier`, add the zone columns back with `SELLER` / « — » for every row, add `SELLER_PARTNER_DELIVERY` back, add the order columns back nullable (`carrier = 'SELLER'` on delivery orders so the old CHECK holds), restore the old CHECK, delete the `_prisma_migrations` row. Lossy on purpose: which zones and orders were « partner » is not restored (the decision removes it; dev and test data only — see Human to-do for production).
+- **District grid** (`shops`): `districtGrid(zones)` → `[{ district, zoneId, delay, feeXaf }]` sorted with `localeCompare(…, 'fr', { sensitivity: 'base' })`, plus `rest: { city, zoneId, delay, feeXaf } | null`. Pure, specced. Book page and `GET /v1/checkout` carry it; the web never derives a fee itself (it looks a district up in the grid the API sent, the API recomputes at `POST`).
+- **Checkout request**: the body keeps `zoneId` + `feeXaf` + `district` (07-04's stale-choice guard); only the mode enum narrows. The web derives `zoneId` from the picked district through the grid.
+- Mode labels: `SELLER_DELIVERY` « Livraison » / « Delivery », `CUSTOMER_PICKUP` « Retrait à la boutique » / « Pickup at the shop », one place (`packages/shared/src/orders.ts` keys → messages).
+
+## Decisions
+
+- **Two modes, the shop delivers itself** *(owner, 12/12/2026, Trello GkguzaAw)*: buyers see « Livraison » or « Retrait à la boutique » only; the « Qui livre » question and `SELLER_PARTNER_DELIVERY` are removed. Supersedes 07-03's carrier decision (« own deliverer or named partner ») and the « The deliverer's name stays with the seller » decision, and 07-04's « Carrier's name stays off the reader's answers » (nothing left to hide).
+- **Prices by district = 07-03's zones, no new table** *(owner: « grille quartier → prix construite sur les zones de 07-03 »)*: a zone is the set of districts sharing one price; a district is in one zone only, so the grid district → price is read straight from the zones. A per-district price is a one-district zone. Kept the 12-zone cap (up to 12 distinct prices per shop) — *assumption: enough for a Cameroonian bookshop's delivery area; raising it is a one-line change in `packages/shared/src/delivery.ts` if a seller hits it.*
+- **The fee shows on the district pick, not on a separate step** *(owner: « le client voit le prix dès qu'il choisit son quartier »)*: the district is the first field of « Où vous livrer ? »; the book page's drawer shows the whole grid so a reader knows before adding to the cart.
+- **Order carrier columns dropped, not kept as history**: they were never shown to a buyer, only the shop knows who it sent, and keeping a column the domain no longer has would make every later story ask what it means. Orders keep their fee, zone label and delay, which is what a buyer and epic 08's ledger need.
+- **Combobox for districts** (shadcn `Command` in a `Popover`; `Drawer` on a phone through the `Overlay`): a shop may list up to 360 districts; 07-04's toggle chips do not scale past a dozen.
+- **Automatic pricing is « Plus tard »** *(owner)*: written in `docs/ideas.md`, not in this epic.
+
+## Security Questions (for the STRICT review)
+
+- Who may act: unchanged (seller writes through `@Roles` + `ownApprovedShop`; the reader's order on their own cart).
+- Hostile input: a body with `carrier`, `carrierName` or `SELLER_PARTNER_DELIVERY` is refused (400), never ignored into a default; the fee is never taken from the client (compared, then recomputed).
+- Data: the migration rewrites order rows; it runs in one transaction and the e2e proves amounts unchanged.
+
+## Test Plan
+
+- TDD: `delivery-rules.spec.ts` / new `district-grid.spec.ts` (sort, rest of city, one-district zones), `handover-choice.spec.ts` (two modes, district → zone, stale fee), `new-order-mail.spec.ts` (no « coursier »).
+- e2e: migration (rewrite, rollback, re-apply), seller zones without carrier (and 400 with it), checkout delivery to a named district and to « Reste de », 400 on the old mode, 409 on a stale fee.
+- Web Vitest: settings zone editor (no « Qui livre »), book page drawer grid, checkout (two rows, fee on pick, unserved saved address), a fr/en scan for the forbidden words on these screens.
+- Browser: `binah-heavy binah-serve`, `cdt`, seller test account then reader test account, 390 and 1440 px.
+
+## Acceptance Traceability
+
+| # | Criterion | Proof |
+|---|---|---|
+| 1 | migration and rollback | `apps/api/test/migrations/two-handover-modes.e2e-spec.ts::partner zone and order rewritten, two modes left; rollback restores columns, order amounts intact` |
+| 2 | zones without carrier | `apps/api/test/delivery-settings.e2e-spec.ts::zones saved without carrier, read back in order; carrier in the body is 400` |
+| 3 | book page grid | `apps/api/test/books.e2e-spec.ts::offer handover carries the district grid, no carrier`; `apps/web/__tests__/book-page.test.tsx::« Recevoir » drawer: two modes, the district grid with delay and fee, no carrier word (fr, en)` |
+| 4 | fee on district pick | `apps/web/__tests__/checkout.test.tsx::two modes; picking a district shows its fee and the total at once; « Autre quartier » gives the rest-of-city fee` |
+| 5 | order and refusals | `apps/api/test/checkout.e2e-spec.ts::delivery to a rest-of-city district: SELLER_DELIVERY, its fee and label; old mode 400; stale fee 409`; `apps/api/src/orders/handover-choice.spec.ts::district resolves its zone; a stale fee is refused` |
+| 6 | unserved saved address | `apps/web/__tests__/checkout.test.tsx::a saved address the shop does not serve is shown, not selectable; pickup stays` |
+| 7 | no carrier wording | `apps/web/__tests__/delivery-wording.test.ts::no carrier word in the buyer namespaces of fr.json and en.json`; `apps/api/src/orders/new-order-mail.spec.ts::delivery line says « Livraison », never a courier`; `apps/web/__tests__/seller-settings.test.tsx::zone editor: districts, delay, fee, no « Qui livre »` |
+| 8 | boards | browser check (outside verify), recorded in tasks.md `## Result` |
+
+## Commands
+
+```bash
+pnpm run typecheck
+pnpm run lint
+pnpm run lint:deps
+pnpm run test
+```
+
+## Rollback
+
+Revert the merge, then run the rollback file in one transaction (`psql -1 -f apps/api/prisma/rollbacks/<ts>_two_handover_modes.down.sql`): the carrier columns, `DeliveryCarrier` and `SELLER_PARTNER_DELIVERY` come back (zones as `SELLER` « — », delivery orders as `SELLER`), the old CHECK is restored, the `_prisma_migrations` row deleted. Which zones or orders were « partner » is not restored.

@@ -45,15 +45,24 @@ export const REDACTED = '[redacted]';
 
 /** `scheme://user:password@` up to the last `@` before the host, whatever the password holds. */
 const URL_CREDENTIALS = /([a-z][a-z0-9+.-]*:\/\/)[^\s'"<>]*@/gi;
-/** A secret passed in a query string. */
+/** A secret passed in a query string or a fragment. */
 const QUERY_SECRET =
-  /([?&;](?:password|passwd|pwd|mdp|token|access_token|refresh_token|id_token|secret|client_secret|api_?key|apikey|otp|code)=)[^&\s#]*/gi;
-const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
-/** Nine digits or more, optionally after + or 00, with spaces, dots or dashes between them. */
-const PHONE = /(?<![\w-])(?:\+|00)?\d(?:[\s.-]?\d){8,}(?![\w-])/g;
+  /([?&;#](?:password|passwd|pwd|mdp|token|access_token|refresh_token|id_token|secret|client_secret|api_?key|apikey|otp|code)=)[^&\s#]*/gi;
+/** An `Authorization: Bearer …` value written in free text. */
+const BEARER = /\bBearer\s+[A-Za-z0-9._~+/=-]+/gi;
+/** A JSON Web Token (`eyJ…` header, payload, signature). */
+const JWT = /\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}(?:\.[A-Za-z0-9_-]*)?/g;
+/** An email, also URL-encoded (`aicha%40example.cm`). */
+const EMAIL = /[A-Za-z0-9._%+-]+(?:@|%40)[A-Za-z0-9.-]+\.[A-Za-z]{2,}/gi;
+/**
+ * Nine digits or more, optionally after + or 00, with up to three spaces, dots or dashes
+ * between them; glued to an underscore (`user_699123456`) still counts.
+ */
+const PHONE =
+  /(?<![A-Za-z0-9-])(?:\+|00)?\d(?:[\s.-]{0,3}\d){8,}(?![A-Za-z0-9-])/g;
 /** An ISBN-13 is a 978/979 number of 13 digits: a book, not a phone. */
 const ISBN13 = /^97[89]\d{10}$/;
-const ZERO_WIDTH = /[​-‍⁠﻿]/g;
+const ZERO_WIDTH = /[\u200B-\u200D\u2060\uFEFF]/g;
 /** A V8 stack frame: `at fn (file:line:col)` or `at file:line:col`. */
 const V8_FRAME = /^\s+at (?:[^()\n]+ \()?[^\s()]+:\d+:\d+\)?$/;
 /** The first line of a reduced stack: an error type alone, never a message. */
@@ -80,10 +89,14 @@ export function scrubPath(path: string): string {
   );
 }
 
+/** Full-width and other compatibility digits become ASCII first (NFKC), so they are caught. */
 export function scrubText(text: string): string {
   return text
     .replace(ZERO_WIDTH, '')
+    .normalize('NFKC')
     .replace(URL_CREDENTIALS, '$1[credentials]@')
+    .replace(BEARER, `Bearer ${REDACTED}`)
+    .replace(JWT, '[jwt]')
     .replace(QUERY_SECRET, `$1${REDACTED}`)
     .replace(EMAIL, '[email]')
     .replace(PHONE, (match) =>

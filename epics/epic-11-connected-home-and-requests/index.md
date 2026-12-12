@@ -16,7 +16,7 @@
   5. Replying « STOP » in the simulated outbox turns her WhatsApp messages off.
   6. Works at 390 px and 1440 px.
   *(user-stated: `docs/roadmap.md` row 11; boards Accueil-connecte, Demande, Vendeur-demandes, Compte)*
-- Appetite: 7 stories.
+- Appetite: 8 stories (story 08 added by the owner's decision of 12/12/2026: WhatsApp between reader and shop once an order is accepted).
 - No-gos:
   - not built:
     - « Le fil », clips, « suivre un libraire », events (Phase 2);
@@ -50,6 +50,8 @@ s1
 └── s5
 
 s7
+
+s8
 ```
 
 - **s1 is the walking skeleton**, crossing every layer the epic touches:
@@ -68,6 +70,7 @@ s7
 
   Both migrate the request tables; each picks its migration timestamp when it starts. They share `fr.json` (top-level keys `requests` / `sellerRequests`) and the generated OpenAPI files: the second to land merges `develop` first.
 - **s7 is its own root.** It starts only once 11-04, 11-06 and the whole of epic 07 have landed on `develop`. The « En route » tile reads epic 07's order statuses (`PAID`, `ACCEPTED`, `READY_FOR_HANDOVER`) and the delivery delay label written by 07-04, through `orders/public`. It adds no status: « arrive demain / remis » belong to epic 09.
+- **s8 is its own root, and runs first in time.** The owner wants « WhatsApp débloqué à la confirmation » before the rest of the epic. It needs nothing from s1–s7 (no message is sent by Binah: a `wa.me` link opens WhatsApp on the person's device, so neither `notifications` nor the simulated adapter is involved), only epic 07's stories 07-05, 07-06 and 07-07 on `develop`. It is numbered 08 and listed last on purpose: `ai-flow` reads `s<N>` from the list position, so listing it first (or numbering it 11-00) would relabel s1–s7, break this tree and displace s1 as the walking skeleton. Start it as soon as 07-07 lands, in parallel with s1. It shares `fr.json` / `en.json` and the generated OpenAPI files with whatever runs beside it.
 - **Migrations:**
   - s1: `BookRequest`, `RequestAnswer`, `Notification`;
   - s2: delivery statuses, `WhatsAppOptOut`, inbound rows;
@@ -127,10 +130,11 @@ approved by: Landry Pouth, 11/12/2026 (Claude Code, questions epic 11)
 5. [story-11-05-seller-requests](story-11-05-seller-requests/spec.md) — the full « Demandes des lecteurs » of board Vendeur-demandes: tabs, the green dot, the answer's condition and availability, « Mes réponses », publish the copy from an answer *(STANDARD)*
 6. [story-11-06-shelf-alerts](story-11-06-shelf-alerts/spec.md) — a shelf copy's price drop (once a week at most) and its return to stock reach the reader on WhatsApp *(STANDARD)*
 7. [story-11-07-connected-home](story-11-07-connected-home/spec.md) — the signed-in `/` of boards Accueil-connecte: greeting, « Pour vous, cette semaine » by rules, the tiles (En route, Demande exaucée, Mon étagère, Dans votre ville), « Parce que vous avez aimé », « Vos libraires », and the « Vos goûts » dialog *(STANDARD)*
+8. [story-11-08-whatsapp-after-confirmation](story-11-08-whatsapp-after-confirmation/spec.md) — once the shop accepts an order, the reader gets « Écrire à la boutique sur WhatsApp » (`wa.me`, message prefilled with the order's ref) and the shop the same toward the reader; before, no number or link on either side; no in-app chat *(STRICT)*
 
 ## Context Strategy
 
-- **Default execution mode:** `STANDARD`. s1 and s2 are `STRICT`:
+- **Default execution mode:** `STANDARD`. s1, s2 and s8 are `STRICT` (s8: a shop's private number and a buyer's phone released by an order status, on two roles' routes):
   - s1 adds two modules, a migration, shop-scoped writes and personal data (a reader's number) leaving through a third party;
   - s2 moves a public, signed webhook, which is an existing external trust boundary.
 - **Scout pre-step:** s1 and s2 only.
@@ -178,6 +182,7 @@ approved by: Landry Pouth, 11/12/2026 (Claude Code, questions epic 11)
 - **Epic 07:**
   - s7 needs `orders/public` (statuses and the delivery snapshot), so the whole epic must have landed first;
   - s1 to s6 need nothing from it;
+  - s8 needs 07-05 (the reader's order page), 07-06 (`ACCEPTED`) and 07-07 (the parcel page's buyer block);
   - 07-04's `DeliveryAddress.city` is read by s7 for « Dans votre ville » when present.
 - **Epic 09** sends « Suivi de commande sur WhatsApp » through `notifications/public`, honouring the preference that s3 stores.
 - **Epic 10** may add the request moderation queue. This epic lets the owner hide a request from `/admin` (decision 7).
@@ -232,8 +237,12 @@ Defaults taken without a question (recorded in the stories' `## Decisions`):
 - a price-drop message goes out at most once a week per reader;
 - back-in-stock goes out at once.
 
+## Decisions (12/12/2026)
+
+- **No in-app chat** (owner, Trello GkguzaAw): once the shop has accepted an order, a WhatsApp button opens a chat between reader and shop with a message carrying the order's ref; before, contact details stay blocked (14-02's guard for texts, a status rule for numbers). WhatsApp stays the main channel. Story 11-08.
+
 ## Readiness
 
-ready — owner decisions 1–8 answered and Boundaries approved on 11/12/2026.
+ready — owner decisions 1–8 answered and Boundaries approved on 11/12/2026; story 11-08 added and ready on 12/12/2026 (owner's decision, no open question).
 
 Order: the owner wants epic 11 before epic 10. Story 11-01 runs first; it needs nothing from epic 07, so it runs in parallel with it.

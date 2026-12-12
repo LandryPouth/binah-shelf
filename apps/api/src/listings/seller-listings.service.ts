@@ -4,12 +4,12 @@ import { ApiError } from '../common/errors/api-error.js';
 import { crossedAnotherTransaction } from '../common/errors/crossed-transaction.js';
 import { ImageHost } from '../common/images/image-host.js';
 import { Prisma } from '../generated/prisma/client.js';
-import type { SessionUser } from '../identity/public/index.js';
+import type { SessionUser, UserLocale } from '../identity/public/index.js';
 import { openingBalance } from '../inventory/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ownApprovedShop, type OwnApprovedShop } from '../shops/public/index.js';
 import { attachablePhotos, photoRequired } from './listing-photos.js';
-import { QUANTITY_MIN } from './listing-rules.js';
+import { QUANTITY_MIN, descriptionLanguage } from './listing-rules.js';
 import type { CreateListingDto, ListingCopyDto, SellerListingDto } from './seller-listings.dto.js';
 
 /**
@@ -77,9 +77,9 @@ export class SellerListingsService {
    * 04-03) are the shop's ready uploads in the order given; published, it needs one, whatever the
    * condition (`PHOTO_REQUIRED`). Races lost on every run answer 409 `REFERENCE_DECIDED`.
    */
-  async create(user: SessionUser, dto: CreateListingDto): Promise<SellerListingDto> {
+  async create(user: SessionUser, dto: CreateListingDto, acceptLanguage?: string): Promise<SellerListingDto> {
     try {
-      return await retriedOnRace(this.prisma, (tx) => this.createCopy(tx, user, dto));
+      return await retriedOnRace(this.prisma, (tx) => this.createCopy(tx, user, dto, acceptLanguage));
     } catch (error) {
       // A work or edition deleted meanwhile (P2003), or races lost on every run: 409, the seller searches the book again.
       if (lostARace(error)) throw referenceDecided();
@@ -87,10 +87,10 @@ export class SellerListingsService {
     }
   }
 
-  private async createCopy(tx: Prisma.TransactionClient, user: SessionUser, dto: CreateListingDto): Promise<SellerListingDto> {
+  private async createCopy(tx: Prisma.TransactionClient, user: SessionUser, dto: CreateListingDto, acceptLanguage?: string): Promise<SellerListingDto> {
     const shop = await ownApprovedShop(tx, user.id);
     const edition = await resolveBook(tx, shop.id, dto.book, dto.fromEditionId);
-    const { listing, photos, quantity } = await this.writeCopy(tx, shop.id, edition, dto, user.id);
+    const { listing, photos, quantity } = await this.writeCopy(tx, shop.id, edition, dto, user.id, descriptionLanguage(user, acceptLanguage));
     return {
       id: listing.id,
       status: listing.status,
@@ -114,7 +114,7 @@ export class SellerListingsService {
    * its `OPENING_BALANCE` movement by `actorId`, in the same transaction; `listings` never writes
    * `Listing.quantity` itself.
    */
-  private async writeCopy(tx: Prisma.TransactionClient, storeId: string, edition: EditionOfWork, copy: ListingCopyDto, actorId: string) {
+  private async writeCopy(tx: Prisma.TransactionClient, storeId: string, edition: EditionOfWork, copy: ListingCopyDto, actorId: string, writtenIn: UserLocale) {
     const photos = await attachablePhotos(tx, this.images, storeId, copy.photoUploadIds ?? []);
     if (copy.publish && photos.length === 0) throw photoRequired();
     const listing = await tx.listing.create({
@@ -125,6 +125,8 @@ export class SellerListingsService {
         condition: copy.condition,
         priceXaf: copy.priceXaf,
         description: copy.description ?? null,
+        // The language it is written in (story 12-04), only with a description.
+        descriptionLang: copy.description ? writtenIn : null,
         sellerRef: copy.sellerRef ?? null,
         status: copy.publish ? 'PUBLISHED' : 'DRAFT',
         publishedAt: copy.publish ? new Date() : null,

@@ -18,12 +18,24 @@ export default defineConfig({
       LOGIN_IP_LIMIT: '1000',
       // The suite places many orders from one address (the per-reader cap of pending orders still applies).
       ORDER_IP_LIMIT: '1000',
+      // The suite writes carts, places orders and creates listings from few accounts in a minute
+      // (story 14-03); per-account-limits.e2e-spec.ts runs the real limits.
+      CART_ACCOUNT_LIMIT: '1000',
+      ORDER_ACCOUNT_LIMIT_MINUTE: '1000',
+      ORDER_ACCOUNT_LIMIT_HOUR: '1000',
+      LISTING_ACCOUNT_LIMIT: '1000',
       // The suite asks and types many phone codes from one address (per-account limits still apply).
       PHONE_CODE_IP_LIMIT_ISSUE: '1000',
       PHONE_CODE_IP_LIMIT_CHECK: '1000',
       PHONE_CODE_IP_LIMIT_CALLBACK: '1000',
+      // Never DeepL from a test, even with DEEPL_API_KEY in apps/api/.env (story 12-04): the deterministic fake;
+      // a test of « no provider » clears TRANSLATION_PROVIDER itself.
+      DEEPL_API_KEY: '',
+      TRANSLATION_PROVIDER: 'fake',
       // Never a real email from a test, even with a key in apps/api/.env: the dev sink, or a fake.
       RESEND_API_KEY: '',
+      // Never a report to Sentry from a test, even with a DSN in apps/api/.env (story 14-01).
+      SENTRY_DSN: '',
       // No Google or Facebook keys from apps/api/.env: tests that need a provider configure a fake one.
       GOOGLE_CLIENT_ID: '',
       GOOGLE_CLIENT_SECRET: '',

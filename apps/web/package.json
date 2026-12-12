@@ -14,8 +14,10 @@
   "dependencies": {
     "@binah/openapi-client": "workspace:*",
     "@binah/shared": "workspace:*",
+    "@binah/translation": "workspace:*",
     "@binah/ui": "workspace:*",
     "@hookform/resolvers": "^7.0.9",
+    "@sentry/nextjs": "^11.27.0",
     "@tanstack/react-query": "^5.108.4",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

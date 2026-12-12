@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-12T17:40:35.496Z",
+  "story": "epics/epic-07-cart-and-order/story-07-06-seller-parcels",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "quick",
+    "tests": "deep",
+    "security": "deep",
+    "quality": "quick",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 1,
+    "p3": 6
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-12T17:40:32.229Z",
+    "git": {
+      "commit": "7cee11a15ab2e4e7c7ac9e83c50d9feb3f9d67af",
+      "shortCommit": "7cee11a",
+      "branch": "story-07-06-seller-parcels",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "fbb38b4bd7be96d2afb175ea35ce10c364d72aec"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}
