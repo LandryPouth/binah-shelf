@@ -1,3 +1,4 @@
+import { HANDOVER_MODES } from "@binah/shared";
 import { describe, expect, it } from "vitest";
 import en from "../messages/en.json";
 import fr from "../messages/fr.json";
@@ -30,9 +31,18 @@ describe("delivery wording (story 07-08)", () => {
   });
 
   it("the two modes read « Livraison » and « Retrait à la boutique » wherever a buyer sees them", () => {
-    expect(fr.checkout.modes).toEqual({ SELLER_DELIVERY: "Livraison", CUSTOMER_PICKUP: "Retrait à la boutique" });
-    expect(fr.orders.modes).toEqual({ SELLER_DELIVERY: "Livraison", CUSTOMER_PICKUP: "Retrait à la boutique" });
-    expect(en.orders.modes).toEqual({ SELLER_DELIVERY: "Delivery", CUSTOMER_PICKUP: "Pickup at the shop" });
+    // Every mode-keyed list names exactly the two modes of packages/shared, with one wording per language.
+    const words = { fr: { SELLER_DELIVERY: "Livraison", CUSTOMER_PICKUP: "Retrait à la boutique" }, en: { SELLER_DELIVERY: "Delivery", CUSTOMER_PICKUP: "Pickup at the shop" } };
+    for (const [locale, messages] of [
+      ["fr", fr],
+      ["en", en],
+    ] as const) {
+      for (const namespace of ["checkout", "orders", "sellerParcels"] as const) {
+        const modes = messages[namespace].modes as Record<string, string>;
+        expect(Object.keys(modes).sort(), `${locale}.${namespace}.modes`).toEqual([...HANDOVER_MODES].sort());
+        expect(modes, `${locale}.${namespace}.modes`).toEqual(words[locale]);
+      }
+    }
     expect(fr.book.receive.pickupTitle).toBe("Retrait à la boutique");
     expect(en.book.receive.pickupTitle).toBe("Pickup at the shop");
   });

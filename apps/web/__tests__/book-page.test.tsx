@@ -555,6 +555,31 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
     expect(document.body.textContent).not.toMatch(/\b0\sF/);
   });
 
+  it("a shop whose only price is « Reste de Yaoundé »: the drawer reads « Tous les quartiers de Yaoundé » with its fee (review round 2, P3)", async () => {
+    const { Receive } = await import("@/app/[locale]/(reader)/books/[slug]/receive");
+    const handover: Offer["handover"] = {
+      deliveryFromXaf: 2000,
+      pickup: true,
+      zones: [{ position: 0, districts: [], restOfCity: true, city: "YAOUNDE", delay: "WITHIN_48H", feeXaf: 2000 }],
+      grid: { districts: [], rests: [{ city: "YAOUNDE", delay: "WITHIN_48H", feeXaf: 2000 }] },
+      pickupAddress: null,
+      pickupNote: null,
+      pausedUntil: null,
+    };
+    render(
+      <NextIntlClientProvider locale="fr" messages={messages}>
+        <Receive handover={handover} shop="Page 237" cityNames={{ YAOUNDE: "Yaoundé" }} />
+      </NextIntlClientProvider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: /^Recevoir/ }));
+    const drawer = await screen.findByRole("dialog");
+    expect(within(drawer).getAllByRole("listitem").map((item) => item.textContent?.replace(/\s+/g, " "))).toEqual([
+      expect.stringMatching(/^Tous les quartiers de YaoundéSous 48 h2 000.F$/),
+      "Retrait à la boutiqueGratuit",
+    ]);
+    expect(within(drawer).queryByText(/Autres quartiers/)).toBeNull();
+  });
+
   it("a shop's orders paused today: « Commandes en pause jusqu’au … » in place of « Recevoir »", async () => {
     const handover: Offer["handover"] = { deliveryFromXaf: 1000, pickup: true, zones: [], grid: { districts: [], rests: [] }, pickupAddress: null, pickupNote: null, pausedUntil: "2026-12-26" };
     await renderPage({ ...book, offers: [{ ...PAGE, handover }], shopsCount: 1, minPriceXaf: 7500 });

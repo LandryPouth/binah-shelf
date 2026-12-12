@@ -1192,7 +1192,7 @@
       "failed": "The books could not be loaded.",
       "retry": "Try again",
       "about": "About",
-      "pickup": "Pickup at the bookshop"
+      "pickup": "Pickup at the shop"
     },
     "seeStorefront": "See the storefront"
   },
@@ -1435,7 +1435,7 @@
     "when": "When will you come?",
     "modes": {
       "SELLER_DELIVERY": "Delivery",
-      "CUSTOMER_PICKUP": "Pickup at the bookshop"
+      "CUSTOMER_PICKUP": "Pickup at the shop"
     },
     "cities": {
       "YAOUNDE": "Yaoundé",
@@ -1751,7 +1751,7 @@
       "full": "12 fees at most."
     },
     "pickup": {
-      "title": "Pickup at the bookshop",
+      "title": "Pickup at the shop",
       "address": "{address}, {district}",
       "noAddress": "Address to complete in My storefront",
       "edit": "edit",
