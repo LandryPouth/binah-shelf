@@ -1,5 +1,5 @@
 import { EmptyState } from "@binah/ui/components/states";
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { routes } from "@/lib/navigation";
 

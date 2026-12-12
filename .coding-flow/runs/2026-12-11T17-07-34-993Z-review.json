@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-11T17:07:34.993Z",
+  "story": "epics/epic-12-bilingual-fr-en/story-12-01-english-home-and-language-choice",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "quick",
+    "tests": "deep",
+    "security": "deep",
+    "quality": "quick",
+    "e2e": "quick"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 0,
+    "p3": 4
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-11T17:07:32.561Z",
+    "git": {
+      "commit": "5d50886e839a37654c6a2f64d432ea9059be8006",
+      "shortCommit": "5d50886",
+      "branch": "story-12-01-english-home-and-language-choice",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "135ff01c534d9b7af654767864aeb2295bbb7dd9"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

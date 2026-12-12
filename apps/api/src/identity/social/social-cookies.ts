@@ -64,7 +64,8 @@ export function safeNextPath(next: unknown): string {
     const code = value.charCodeAt(i);
     if (code < 0x20 || code === 0x7f) return '/';
   }
-  const path = value.split(/[?#]/)[0]!;
+  // The sign-in addresses, in either language too (`/en/login`, story 12-01).
+  const path = value.split(/[?#]/)[0]!.replace(/^\/(fr|en)(?=\/|$)/, '') || '/';
   if (path === '/login' || path === '/signup') return '/';
   return value;
 }

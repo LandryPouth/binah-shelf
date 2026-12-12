@@ -523,7 +523,7 @@ describe("/shelf page", () => {
     vi.doMock("@/lib/api", () => ({ visitorApi: async () => ({}) }));
     const shelf = { read: { signedOut: true } as unknown };
     vi.doMock("@/lib/shelf", async (original) => ({ ...(await original<object>()), readShelf: async () => shelf.read }));
-    const { default: ShelfPage } = await import("@/app/(reader)/shelf/page");
+    const { default: ShelfPage } = await import("@/app/[locale]/(reader)/shelf/page");
     const tree = (await ShelfPage()) as ReactElement<{ next: string }>;
     expect(tree.type).toBe(SessionRefresh);
     expect(tree.props.next).toBe("/shelf");

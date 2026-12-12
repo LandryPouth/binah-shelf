@@ -2,7 +2,7 @@ import type { HomeBook } from "@binah/openapi-client";
 import { coverStyle } from "@binah/ui/components/book-cover";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { bookHref, SHELF_MAX } from "@/lib/home";

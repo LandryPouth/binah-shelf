@@ -5,6 +5,7 @@ import { ApiError } from '../common/errors/api-error.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AccountEmails, credentialsChangeTime } from './account-emails.service.js';
 import { afterCredentialsChange, AuthService, type SignedIn } from './auth.service.js';
+import type { UserLocale } from './locale.js';
 import { LoginFailures } from './login-failures.js';
 import type { AccountDto, DeviceSessionDto } from './me.dto.js';
 import { AccountDeletionHooks } from './public/account-deletion-hooks.js';
@@ -66,13 +67,15 @@ export class AccountService {
       hasPassword: user.passwordHash !== null,
       providers: user.socialAccounts.map((account) => account.provider),
       memberSince: user.createdAt.toISOString(),
+      locale: user.locale,
     };
   }
 
-  async rename(userId: string, name: string): Promise<AccountDto> {
+  /** A new name, a new language (story 12-01), or both: only what is sent changes. */
+  async update(userId: string, { name, locale }: { name?: string; locale?: UserLocale }): Promise<AccountDto> {
     const { count } = await this.prisma.user.updateMany({
       where: { id: userId, deletedAt: null },
-      data: { name },
+      data: { ...(name !== undefined && { name }), ...(locale !== undefined && { locale }) },
     });
     if (count !== 1) throw signedOut();
     return this.profile(userId);

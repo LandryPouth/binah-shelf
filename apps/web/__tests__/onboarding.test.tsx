@@ -39,7 +39,7 @@ const client = {
 };
 vi.mock("@/lib/api", () => ({ visitorApi: async () => client, api: client }));
 
-const { default: OnboardingPage } = await import("@/app/(onboarding)/sell/onboarding/page");
+const { default: OnboardingPage } = await import("@/app/[locale]/(onboarding)/sell/onboarding/page");
 const { checkProfile, saveDraft, submitApplication, EMPTY_PROFILE } = await import("@/lib/shops-client");
 
 const APPLICATION = {

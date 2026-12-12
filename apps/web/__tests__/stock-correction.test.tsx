@@ -285,6 +285,7 @@ describe("the rules the panel checks before the API", () => {
 describe("/seller/stock (story 05-01)", () => {
   it("seller stock redirects to my books", async () => {
     expect(PERMANENT_REDIRECTS).toContainEqual({ source: "/seller/stock", destination: "/seller/books", permanent: true });
+    expect(PERMANENT_REDIRECTS).toContainEqual({ source: "/:locale(fr|en)/seller/stock", destination: "/:locale/seller/books", permanent: true });
     const { default: config } = await import("../next.config");
     const rules = await config.redirects!();
     expect(rules).toEqual(expect.arrayContaining([{ source: routes.sellerStock, destination: routes.sellerBooks, permanent: true }]));

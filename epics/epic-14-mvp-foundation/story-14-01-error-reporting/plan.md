@@ -24,6 +24,8 @@ Port: ESM imports with `.js`; Express `Request` → binah's platform-node reques
 - **Two scrubbers, one set of cases**: the web's lives in `packages/shared/src/error-scrub.ts` (browser, server and edge), the API's in `common/reporting/scrub.ts` on top of its log redaction (`scrubText`), because the API's build never compiles `packages/shared` (same pattern as the phone and delivery rules). `scrub.spec.ts` runs the same cases (`ERROR_SCRUB_CASES`) on both.
 - **`beforeSendTransaction` of bethl not ported**: tracing is off by default (rate 0) and `/v1/health` is never sampled; keeping slow/error transactions is for when the owner turns tracing on. Transactions still go through the scrubber.
 - **Global error copy outside next-intl** (`lib/global-error-copy.ts`), not `messages/{fr,en}.json`: the page replaces the root layout that provides next-intl, and `en.json` arrives with 12-01 (no conflict). The language comes from the address (`/en/…` English, else French). « Réessayer » reloads the page rather than `reset()`: the layout that failed must be rebuilt.
+- **`dataCollection` all off, not `sendDefaultPii`** (API and web): Sentry 11 removed `sendDefaultPii` and collects users, cookies, headers, query params, bodies, database values, queue arguments and frame variables by default. Both option builders (`common/reporting/sentry-options.ts`, `apps/web/lib/sentry-options.ts`) are typed against the SDK (`satisfies`), so a renamed option fails the typecheck instead of being ignored silently, as `sendDefaultPii` was on the web.
+- **Scheduled jobs reported through the 14-04 lock** (14-04 landed first, so this story wires it): `withCronLock` reports any failure (the job's or the lock's) once, with `source: cron`, the job's key and the run's correlation id, then rethrows; the hold sweep, which swallows its errors, calls `reportCronError` in its catch; a `WeakSet` keeps one report per error. `ReportingModule` hands its `ErrorReporter` to the lock at start-up (`reportCronErrorsTo`); before that, the no-op one.
 - **Request id as a tag**, plus `source`, `errorCode` (our constant, never `code`: a `code` field is scrubbed as a possible OAuth code) and `status`.
 
 ## Risks
@@ -48,6 +50,7 @@ Port: ESM imports with `.js`; Express `Request` → binah's platform-node reques
 | 3 | scrubbing | `apps/api/src/common/reporting/scrub.spec.ts` and `apps/web/__tests__/sentry-scrub.test.ts`, both on `ERROR_SCRUB_CASES` (`packages/shared/src/error-scrub.ts`, also `error-scrub.test.ts`) |
 | 4 | web build without DSN | `heavy pnpm --filter web build` without DSN, and no Sentry request in the browser (Playwright, outside verify; recorded in tasks.md) |
 | 5 | global error page | `apps/web/__tests__/global-error.test.tsx`; browser at 390/1440 px (Playwright, outside verify; recorded in tasks.md) |
+| — | cron failures (Edge Cases) | `apps/api/src/common/cron-lock-reporting.spec.ts`; `apps/api/src/inventory/stock-hold-sweep-reporting.spec.ts` |
 
 ## Commands
 

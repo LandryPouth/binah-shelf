@@ -10,6 +10,8 @@ export type ErrorContext = {
   /** Our API error code (`INTERNAL`, `SERVICE_UNAVAILABLE`…), a constant. */
   errorCode?: string;
   status?: number;
+  /** A scheduled job's lock key (`CRON_LOCK`), for `source: 'cron'`. */
+  job?: number;
 };
 
 /**
@@ -71,6 +73,7 @@ export class SentryErrorReporter extends ErrorReporter {
           ...(context.requestId ? { requestId: context.requestId } : {}),
           ...(context.errorCode ? { errorCode: context.errorCode } : {}),
           ...(context.status ? { status: String(context.status) } : {}),
+          ...(context.job !== undefined ? { job: String(context.job) } : {}),
         },
       });
     } catch {

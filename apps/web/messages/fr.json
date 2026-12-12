@@ -2009,5 +2009,10 @@
     "total": "Total",
     "pickupAt": "Retrait à la boutique · {address}",
     "pickupAtShop": "Retrait à la boutique · {shop}"
+  },
+  "language": {
+    "label": "Langue",
+    "fr": "Français",
+    "en": "English"
   }
 }

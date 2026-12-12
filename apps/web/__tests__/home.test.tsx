@@ -3,6 +3,8 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { messagesFor } from "@/lib/client-messages";
+import english from "../messages/en.json";
 import messages from "../messages/fr.json";
 
 const getHome = vi.fn<() => Promise<HomeData>>();
@@ -14,7 +16,7 @@ vi.mock("@/lib/api", () => ({ api: {} }));
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 
-const { default: HomePage } = await import("@/app/(reader)/page");
+const { default: HomePage } = await import("@/app/[locale]/(reader)/page");
 
 const STORES = [
   { slug: "page-237", name: "Page 237", district: "Bastos" },
@@ -142,6 +144,26 @@ describe("/ (public home)", () => {
     expect(screen.getByText("10 % de commission, seulement sur les livres remis.")).toBeInTheDocument();
     const sellerBlock = screen.getByRole("heading", { name: "Ouvrez votre boutique en une après-midi." }).closest("section")!;
     expect(within(sellerBlock).getByRole("link", { name: "Ouvrir ma boutique" })).toHaveAttribute("href", "/sell");
+  });
+
+  it("in English, no French word is left on the home (criterion 1, review 12-01 round 2)", async () => {
+    getHome.mockResolvedValue(home());
+    const { container } = await act(async () =>
+      render(
+        <NextIntlClientProvider locale="en" messages={messagesFor("en", messages, english)}>
+          <HomePage />
+        </NextIntlClientProvider>,
+      ),
+    );
+    await waitFor(() => expect(screen.queryAllByText("Loading…")).toHaveLength(0));
+    // The fixtures' titles, authors, shops and districts carry no accent (« Livre fictif » is data,
+    // so `livre` is not looked for): any accented letter, French quote or French word below comes
+    // from the page's own words — the book cards' `search.card` too, though `search` is pending.
+    const labels = Array.from(container.querySelectorAll("[aria-label],[alt],[placeholder],[title]"))
+      .flatMap((el) => ["aria-label", "alt", "placeholder", "title"].map((name) => el.getAttribute(name) ?? ""));
+    const words = [container.textContent ?? "", ...labels].join(" ");
+    expect(words.match(/\S*[éèêàâçôûùîï«»]\S*/gi) ?? []).toEqual([]);
+    expect(words).not.toMatch(/\b(librairies?|libraires?|boutiques?|chercher|vendre|dès|exemplaires?)\b/i);
   });
 
   it("hero search and chips link to search", async () => {
