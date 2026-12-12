@@ -1,0 +1,89 @@
+{
+  "generatedAt": "2026-12-12T01:14:09.979Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-04-checkout",
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "provenance": {
+    "capturedAt": "2026-12-12T01:14:09.979Z",
+    "git": {
+      "commit": "c580406031c3435024bb1562629a5b4f57a7b450",
+      "shortCommit": "c580406",
+      "branch": "story-07-04-checkout",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "8364195a5635cd74e642af2dd08736c3656c29a2"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-07-cart-and-order/story-07-04-checkout",
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "3d1fc3587f50362e6dd92493b9f0f8c7132e3220",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "auth",
+      "payment",
+      "migration",
+      "database",
+      "private data"
+    ],
+    "matchedPaths": [
+      "apps/api/prisma/migrations/20261211150000_checkout/migration.sql",
+      "apps/api/prisma/rollbacks/20261211150000_checkout.down.sql",
+      "apps/api/prisma/schema.prisma",
+      "apps/api/src/orders/checkout.controller.ts",
+      "apps/api/src/orders/checkout.dto.ts",
+      "apps/api/src/orders/checkout.service.ts",
+      "apps/api/test/checkout.e2e-spec.ts",
+      "apps/api/test/migrations/checkout.e2e-spec.ts",
+      "apps/web/__tests__/checkout.test.tsx",
+      "apps/web/components/checkout/checkout-view.tsx",
+      "apps/web/lib/checkout.ts"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/prisma/migrations/20261211150000_checkout/migration.sql, apps/api/prisma/rollbacks/20261211150000_checkout.down.sql, apps/api/prisma/schema.prisma, …."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [
+    "epics/epic-07-cart-and-order/story-07-04-checkout/spec.md",
+    "epics/epic-07-cart-and-order/story-07-04-checkout/tasks.md"
+  ],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "Revert the merge of 07-04, then run `apps/api/prisma/rollbacks/20261211150000_checkout.down.sql` with `psql -1` (runbook in the file). It drops `DeliveryAddress` and the order's snapshot columns and forgets the migration. While an order holds a snapshot it stops, unless the operator confirms the loss in the same transaction (`SET LOCAL binah.confirm_checkout_loss = 'yes'`). Tested on a scratch database by `apps/api/test/migrations/checkout.e2e-spec.ts`. Lost: saved addresses, and the recipient, address and slot of every order placed at the checkout. Copies, holds, carts and the orders themselves stay.",
+  "remainingRisks": []
+}

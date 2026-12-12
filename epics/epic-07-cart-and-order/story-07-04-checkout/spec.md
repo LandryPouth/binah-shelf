@@ -33,14 +33,14 @@ From the cart, the reader chooses how to receive their books among the shop's ow
 
 ## Acceptance Criteria
 
-- [ ] Given Page 237 with zones Bastos (1 000 F, own deliverer) and « Reste de Yaoundé » (2 000 F, partner), when a reader with 13 000 F of books chooses delivery to Bastos and pays, then the order's fee is 1 000 F, its total 14 000 F, and its snapshot holds the zone, carrier, delay, name, phone, district, address and landmark.
-- [ ] Given a pickup choice « Samedi · 9 h – 12 h », when the reader pays, then the order's mode is `CUSTOMER_PICKUP`, fee 0, with the shop's address and that slot in its snapshot.
-- [ ] Given the seller changed the Bastos fee to 1 500 F after the page loaded, when the reader pays, then 409 `HANDOVER_CHANGED` and no order. After the page refreshes, the new fee shows. An order paid before the change keeps 1 000 F.
-- [ ] Given a district no zone covers and no « reste de la ville » zone, when sent, then 409 `HANDOVER_CHANGED`; given a phone « 12345 » or a non-Cameroon number, then 400 `VALIDATION_FAILED` « Numéro camerounais attendu (6XX XX XX XX). »; given `acceptTerms` missing, then 400.
-- [ ] Given a reader's first order with a new address, when paid, then the address is saved and prefilled at the next checkout; given 5 saved addresses, when a sixth is used, then the oldest unused one is replaced.
-- [ ] Given reader B, when B reads `GET /v1/checkout`, then A's addresses never appear; given account deletion, then A's saved addresses are removed (an `AccountDeletionHooks` hook) and A's orders keep their snapshot.
-- [ ] Given a paused shop (07-03), when `/checkout` opens, then it says « Commandes en pause jusqu'au 26 déc. » with no « Payer », and `POST /v1/orders` answers 409 `SHOP_PAUSED`.
-- [ ] Given `/checkout` at 1440 px and 390 px, when rendered for delivery then pickup, then it matches boards Checkout, Checkout-mobile and Checkout-recevoir-mobile without « Payer avec », and « Payer » leads to the order page.
+- [x] Given Page 237 with zones Bastos (1 000 F, own deliverer) and « Reste de Yaoundé » (2 000 F, partner), when a reader with 13 000 F of books chooses delivery to Bastos and pays, then the order's fee is 1 000 F, its total 14 000 F, and its snapshot holds the zone, carrier, delay, name, phone, district, address and landmark.
+- [x] Given a pickup choice « Samedi · 9 h – 12 h », when the reader pays, then the order's mode is `CUSTOMER_PICKUP`, fee 0, with the shop's address and that slot in its snapshot.
+- [x] Given the seller changed the Bastos fee to 1 500 F after the page loaded, when the reader pays, then 409 `HANDOVER_CHANGED` and no order. After the page refreshes, the new fee shows. An order paid before the change keeps 1 000 F.
+- [x] Given a district no zone covers and no « reste de la ville » zone, when sent, then 409 `HANDOVER_CHANGED`; given a phone « 12345 » or a non-Cameroon number, then 400 `VALIDATION_FAILED` « Numéro camerounais attendu (6XX XX XX XX). »; given `acceptTerms` missing, then 400.
+- [x] Given a reader's first order with a new address, when paid, then the address is saved and prefilled at the next checkout; given 5 saved addresses, when a sixth is used, then the oldest unused one is replaced.
+- [x] Given reader B, when B reads `GET /v1/checkout`, then A's addresses never appear; given account deletion, then A's saved addresses are removed (an `AccountDeletionHooks` hook) and A's orders keep their snapshot.
+- [x] Given a paused shop (07-03), when `/checkout` opens, then it says « Commandes en pause jusqu'au 26 déc. » with no « Payer », and `POST /v1/orders` answers 409 `SHOP_PAUSED`.
+- [x] Given `/checkout` at 1440 px and 390 px, when rendered for delivery then pickup, then it matches boards Checkout, Checkout-mobile and Checkout-recevoir-mobile without « Payer avec », and « Payer » leads to the order page.
 
 ## Edge Cases
 

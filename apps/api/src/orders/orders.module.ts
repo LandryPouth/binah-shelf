@@ -1,19 +1,31 @@
-import { Module } from '@nestjs/common';
+import { Module, type OnModuleInit } from '@nestjs/common';
 import { CartModule } from '../cart/public/index.js';
 import { CatalogModule } from '../catalog/public/index.js';
+import { AccountDeletionHooks, AccountDeletionHooksModule } from '../identity/public/index.js';
 import { InventoryModule } from '../inventory/public/index.js';
+import { CheckoutController } from './checkout.controller.js';
+import { CheckoutService } from './checkout.service.js';
+import { forgetAddresses } from './delivery-addresses.js';
 import { OrdersController } from './orders.controller.js';
 import { OrdersService } from './orders.service.js';
 
 /**
  * Orders (epic 07): created from the reader's cart (`cart/public`) with the copies' snapshot
  * (`catalog/public`) and their holds (`inventory/public`'s `StockHolds`), the shop's pickup point
- * read from `shops/public`. The only writer of `Order`, `OrderItem` and `OrderStatusHistory`
+ * read from `shops/public`; the checkout (story 07-04) and the reader's saved addresses. The only
+ * writer of `Order`, `OrderItem`, `OrderStatusHistory` and `DeliveryAddress`
  * (orders-writes.spec.ts); its statuses move only through `order-transitions.ts`.
  */
 @Module({
-  imports: [CartModule, CatalogModule, InventoryModule],
-  controllers: [OrdersController],
-  providers: [OrdersService],
+  imports: [CartModule, CatalogModule, InventoryModule, AccountDeletionHooksModule],
+  controllers: [CheckoutController, OrdersController],
+  providers: [OrdersService, CheckoutService],
 })
-export class OrdersModule {}
+export class OrdersModule implements OnModuleInit {
+  constructor(private readonly hooks: AccountDeletionHooks) {}
+
+  /** A deleted account is anonymised, never removed (02-06): its saved addresses go; its orders keep their snapshot. */
+  onModuleInit(): void {
+    this.hooks.register((tx, userId) => forgetAddresses(tx, userId));
+  }
+}

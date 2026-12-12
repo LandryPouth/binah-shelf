@@ -1,7 +1,7 @@
 /**
  * The shop's phone (story 03-02), as the web form checks it before asking a code. The API
- * enforces the same rule (`apps/api/src/phone-verification/phone-number.ts`; its
- * phone-number.spec.ts checks they agree): Cameroon, 9 digits starting with 6 or 2, typed with
+ * enforces the same rule (`apps/api/src/common/phone/cameroon-phone.ts`; its
+ * cameroon-phone.spec.ts checks they agree): Cameroon, 9 digits starting with 6 or 2, typed with
  * spaces, dots, dashes, `+237`, `00237` or `237`.
  */
 export const PHONE_CODE_RULES = {

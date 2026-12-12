@@ -1,0 +1,295 @@
+{
+  "generatedAt": "2026-12-11T16:25:26.369Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-04-checkout",
+  "provenance": {
+    "capturedAt": "2026-12-11T16:25:22.325Z",
+    "git": {
+      "commit": "24e77915ce54166f98db32b4422b6842502ddfec",
+      "shortCommit": "24e7791",
+      "branch": "story-07-04-checkout",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "16e47d32f3001b5351c23635cec9db8bc5894eae"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-07-cart-and-order/story-07-04-checkout",
+  "commandSource": "config",
+  "commandsFound": 4,
+  "commandsFingerprint": "2c53e2a5dd98a1d3310fd007b79fe22d46e3a277",
+  "coverageFloor": {
+    "high": "evidence",
+    "medium": "evidence",
+    "low": "not-required"
+  },
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "untrackedDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4",
+  "storyDigest": "f47c73ed1604d2af472ec364249a19b4f4a09853",
+  "environment": {
+    "node": "v22.15.1",
+    "platform": "linux",
+    "arch": "x64",
+    "lockfile": {
+      "name": "pnpm-lock.yaml",
+      "sha256": "0f0b31e3aae3f503e247a445e03ea65d466b1737e088b3603e352b85b7b025a7"
+    }
+  },
+  "unattended": true,
+  "commandsOk": true,
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "982dd6c936ee5ccbcd0fe1c21587e9da0ad8d2f7",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "coverage": {
+    "required": true,
+    "ok": true,
+    "mode": "test-file",
+    "reason": "6 test file(s) strengthened alongside 35 behavior file(s)",
+    "riskSource": "diff",
+    "changedFiles": [
+      "apps/api/openapi.json",
+      "apps/api/prisma/migrations/20261211150000_checkout/migration.sql",
+      "apps/api/prisma/rollbacks/20261211150000_checkout.down.sql",
+      "apps/api/prisma/schema.prisma",
+      "apps/api/src/cart/public/index.ts",
+      "apps/api/src/common/phone/cameroon-phone.spec.ts",
+      "apps/api/src/common/phone/cameroon-phone.ts",
+      "apps/api/src/orders/checkout.controller.ts",
+      "apps/api/src/orders/checkout.dto.ts",
+      "apps/api/src/orders/checkout.service.ts",
+      "apps/api/src/orders/delivery-addresses.ts",
+      "apps/api/src/orders/handover-choice.spec.ts",
+      "apps/api/src/orders/handover-choice.ts",
+      "apps/api/src/orders/orders.controller.ts",
+      "apps/api/src/orders/orders.dto.ts",
+      "apps/api/src/orders/orders.module.ts",
+      "apps/api/src/orders/orders.service.ts",
+      "apps/api/src/phone-verification/phone-verification.service.ts",
+      "apps/api/src/phone-verification/phone-verifications.ts",
+      "apps/api/src/shops/delivery-options.ts",
+      "apps/api/src/shops/public/index.ts",
+      "apps/api/test/checkout.e2e-spec.ts",
+      "apps/api/test/fixtures/cart-world.ts",
+      "apps/api/test/migrations/checkout.e2e-spec.ts",
+      "apps/api/test/orders.e2e-spec.ts",
+      "apps/api/test/phone-verification/phone-verification.e2e-spec.ts",
+      "apps/web/__tests__/cart.test.tsx",
+      "apps/web/__tests__/checkout.test.tsx",
+      "apps/web/app/(reader)/checkout/layout.tsx",
+      "apps/web/app/(reader)/checkout/page.tsx",
+      "apps/web/components/cart/cart-view.tsx",
+      "apps/web/components/cart/order-view.tsx",
+      "apps/web/components/checkout/checkout-view.tsx",
+      "apps/web/components/shell/shell-notices.tsx",
+      "apps/web/lib/cart.ts",
+      "apps/web/lib/checkout.ts",
+      "apps/web/lib/client-messages.ts",
+      "apps/web/lib/navigation.ts",
+      "apps/web/messages/fr.json",
+      "apps/web/proxy.ts",
+      "epics/epic-07-cart-and-order/story-07-04-checkout/plan.md",
+      "epics/epic-07-cart-and-order/story-07-04-checkout/tasks.md",
+      "packages/openapi-client/src/index.ts",
+      "packages/openapi-client/src/schema.ts",
+      "packages/shared/src/phone.ts",
+      "packages/ui/src/components/radio-group.tsx"
+    ],
+    "testFiles": [
+      "apps/api/src/common/phone/cameroon-phone.spec.ts",
+      "apps/api/src/orders/handover-choice.spec.ts",
+      "apps/api/test/checkout.e2e-spec.ts",
+      "apps/api/test/fixtures/cart-world.ts",
+      "apps/api/test/migrations/checkout.e2e-spec.ts",
+      "apps/api/test/orders.e2e-spec.ts",
+      "apps/api/test/phone-verification/phone-verification.e2e-spec.ts",
+      "apps/web/__tests__/cart.test.tsx",
+      "apps/web/__tests__/checkout.test.tsx"
+    ],
+    "weakenedTests": [
+      {
+        "file": "apps/web/__tests__/cart.test.tsx",
+        "signal": "assertions-removed",
+        "detail": "7 more assertion(s) removed than added"
+      }
+    ],
+    "neutralTests": [
+      "apps/api/src/common/phone/cameroon-phone.spec.ts",
+      "apps/api/test/phone-verification/phone-verification.e2e-spec.ts"
+    ],
+    "tier": "evidence"
+  },
+  "acceptanceCriteria": {
+    "total": 8,
+    "unchecked": [
+      "Given Page 237 with zones Bastos (1 000 F, own deliverer) and « Reste de Yaoundé » (2 000 F, partner), when a reader with 13 000 F of books chooses delivery to Bastos and pays, then the order's fee is 1 000 F, its total 14 000 F, and its snapshot holds the zone, carrier, delay, name, phone, district, address and landmark.",
+      "Given a pickup choice « Samedi · 9 h – 12 h », when the reader pays, then the order's mode is `CUSTOMER_PICKUP`, fee 0, with the shop's address and that slot in its snapshot.",
+      "Given the seller changed the Bastos fee to 1 500 F after the page loaded, when the reader pays, then 409 `HANDOVER_CHANGED` and no order. After the page refreshes, the new fee shows. An order paid before the change keeps 1 000 F.",
+      "Given a district no zone covers and no « reste de la ville » zone, when sent, then 409 `HANDOVER_CHANGED`; given a phone « 12345 » or a non-Cameroon number, then 400 `VALIDATION_FAILED` « Numéro camerounais attendu (6XX XX XX XX). »; given `acceptTerms` missing, then 400.",
+      "Given a reader's first order with a new address, when paid, then the address is saved and prefilled at the next checkout; given 5 saved addresses, when a sixth is used, then the oldest unused one is replaced.",
+      "Given reader B, when B reads `GET /v1/checkout`, then A's addresses never appear; given account deletion, then A's saved addresses are removed (an `AccountDeletionHooks` hook) and A's orders keep their snapshot.",
+      "Given a paused shop (07-03), when `/checkout` opens, then it says « Commandes en pause jusqu'au 26 déc. » with no « Payer », and `POST /v1/orders` answers 409 `SHOP_PAUSED`.",
+      "Given `/checkout` at 1440 px and 390 px, when rendered for delivery then pickup, then it matches boards Checkout, Checkout-mobile and Checkout-recevoir-mobile without « Payer avec », and « Payer » leads to the order page."
+    ],
+    "deferred": []
+  },
+  "contraryPolicy": {
+    "strict": false,
+    "failOnContrarySignals": false,
+    "riskTerms": [
+      "auth",
+      "authorization",
+      "permission",
+      "role",
+      "admin",
+      "payment",
+      "stripe",
+      "secret",
+      "token",
+      "password",
+      "upload",
+      "migration",
+      "database",
+      "sensitive",
+      "private data",
+      "external api",
+      "webhook"
+    ],
+    "riskPaths": [
+      "**/auth/**",
+      "**/*auth.*",
+      "**/*authoriz*",
+      "**/*permission*",
+      "**/*session*",
+      "**/*rbac*",
+      "**/*acl.*",
+      "**/policies/**",
+      "**/*policy.*",
+      "**/middleware.*",
+      "**/migrations/**",
+      "**/migrate/**",
+      "**/*.sql",
+      "**/schema.prisma",
+      "**/*.schema.*",
+      "**/payments/**",
+      "**/*payment*",
+      "**/billing/**",
+      "**/*stripe*",
+      "**/*checkout*",
+      "**/*credential*",
+      "**/*secret*",
+      "**/webhooks/**",
+      "**/*webhook*"
+    ],
+    "policyGlobs": [
+      "**/.eslintrc*",
+      "**/eslint.config.*",
+      "**/.prettierrc*",
+      "**/tsconfig*.json",
+      "**/jest.config.*",
+      "**/vitest.config.*",
+      "**/.c8rc*",
+      "**/.nycrc*",
+      "**/.dependency-cruiser.*",
+      "**/.importlinter*",
+      "**/importlinter*",
+      "**/pyproject.toml",
+      "**/setup.cfg",
+      ".coding-flow/harness.json",
+      ".coding-flow/config.json"
+    ]
+  },
+  "contrary": {
+    "enforced": false,
+    "ok": true,
+    "failures": [],
+    "warnings": {
+      "deletedTests": [],
+      "openCriteria": [
+        "Given Page 237 with zones Bastos (1 000 F, own deliverer) and « Reste de Yaoundé » (2 000 F, partner), when a reader with 13 000 F of books chooses delivery to Bastos and pays, then the order's fee is 1 000 F, its total 14 000 F, and its snapshot holds the zone, carrier, delay, name, phone, district, address and landmark.",
+        "Given a pickup choice « Samedi · 9 h – 12 h », when the reader pays, then the order's mode is `CUSTOMER_PICKUP`, fee 0, with the shop's address and that slot in its snapshot.",
+        "Given the seller changed the Bastos fee to 1 500 F after the page loaded, when the reader pays, then 409 `HANDOVER_CHANGED` and no order. After the page refreshes, the new fee shows. An order paid before the change keeps 1 000 F.",
+        "Given a district no zone covers and no « reste de la ville » zone, when sent, then 409 `HANDOVER_CHANGED`; given a phone « 12345 » or a non-Cameroon number, then 400 `VALIDATION_FAILED` « Numéro camerounais attendu (6XX XX XX XX). »; given `acceptTerms` missing, then 400.",
+        "Given a reader's first order with a new address, when paid, then the address is saved and prefilled at the next checkout; given 5 saved addresses, when a sixth is used, then the oldest unused one is replaced.",
+        "Given reader B, when B reads `GET /v1/checkout`, then A's addresses never appear; given account deletion, then A's saved addresses are removed (an `AccountDeletionHooks` hook) and A's orders keep their snapshot.",
+        "Given a paused shop (07-03), when `/checkout` opens, then it says « Commandes en pause jusqu'au 26 déc. » with no « Payer », and `POST /v1/orders` answers 409 `SHOP_PAUSED`.",
+        "Given `/checkout` at 1440 px and 390 px, when rendered for delivery then pickup, then it matches boards Checkout, Checkout-mobile and Checkout-recevoir-mobile without « Payer avec », and « Payer » leads to the order page."
+      ],
+      "assertionsRemoved": [
+        "apps/web/__tests__/cart.test.tsx"
+      ],
+      "criteriaChanged": [],
+      "specInDiff": false,
+      "policyChanged": [],
+      "scanFindings": []
+    }
+  },
+  "scan": {
+    "base": "982dd6c936ee5ccbcd0fe1c21587e9da0ad8d2f7",
+    "findings": [],
+    "suppressed": [],
+    "skipped": []
+  },
+  "ok": true,
+  "results": [
+    {
+      "command": "pnpm run typecheck",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 1446,
+      "cache": "partial",
+      "cached": 7,
+      "total": 8,
+      "stdoutTail": "\n> binah-shelf@ typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-04-checkout\n> turbo typecheck\n\n\n   • turbo 2.11.13\n   • Packages in scope: @binah/api, @binah/openapi-client, @binah/openapi-typegen, @binah/shared, @binah/typescript-config, @binah/ui, @binah/web\n   • Running typecheck in 7 packages\n   • Remote caching disabled, using shared worktree cache\n\n@binah/shared:build: cache hit, replaying logs c1a1945b21d96a36\n@binah/shared:build: \n@binah/shared:build: > @binah/shared@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-04-checkout/packages/shared\n@binah/shared:build: > tsc --noEmit\n@binah/shared:build: \n@binah/ui:typecheck: cache hit, replaying logs e85c9fe6b4fc1458\n@binah/openapi-client:typecheck: cache hit, replaying logs 06bed9280c733724\n@binah/ui:typecheck: \n@binah/ui:typecheck: > @binah/ui@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-04-checkout/packages/ui\n@binah/ui:typecheck: > tsc --noEmit\n@binah/ui:typecheck: \n@binah/openapi-client:build: cache hit, replaying logs 027ae1f0bd50430a\n@binah/openapi-client:build: \n@binah/openapi-client:build: > @binah/openapi-client@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-04-checkout/packages/openapi-client\n@binah/openapi-client:build: > tsc --noEmit\n@binah/openapi-client:build: \n@binah/openapi-client:typecheck: \n@binah/openapi-client:typecheck: > @binah/openapi-client@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-04-checkout/packages/openapi-client\n@binah/openapi-client:typecheck: > tsc --noEmit\n@binah/openapi-client:typecheck: \n@binah/api:typecheck: cache miss, executing 2a0c090fec4becf7\n@binah/ui:build: cache hit, replaying logs b3d0520388736e77\n@binah/ui:build: \n@binah/ui:build: > @binah/ui@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-04-checkout/packages/ui\n@binah/ui:build: > tsc --noEmit\n@binah/ui:build: \n@binah/shared:typecheck: cache hit, replaying logs d08e03f014705fb0\n@binah/shared:typecheck: \n@binah/shared:typecheck: > @binah/shared@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-04-checkout/packages/shared\n@binah/shared:typecheck: > tsc --noEmit\n@binah/shared:typecheck: \n@binah/web:typecheck: cache hit, replaying logs a9de404cf0973af5\n@binah/web:typecheck: \n@binah/web:typecheck: > @binah/web@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-04-checkout/apps/web\n@binah/web:typecheck: > tsc --noEmit\n@binah/web:typecheck: \n@binah/api:typecheck: \n@binah/api:typecheck: > @binah/api@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-04-checkout/apps/api\n@binah/api:typecheck: > tsc --noEmit\n@binah/api:typecheck: \n\n Tasks:    8 successful, 8 total\nCached:    7 cached, 8 total\n  Time:    1.058s \n\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run test",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 571025,
+      "cache": "partial",
+      "cached": 7,
+      "total": 8,
+      "stdoutTail": "ing variables through\nok 81 - lets radius tokens, token-derived radii and Radix sizing variables through\n  ---\n  duration_ms: 0.258052\n  type: 'test'\n  ...\n# Subtest: closes the remaining token escapes (review 01-03, round 2)\nok 82 - closes the remaining token escapes (review 01-03, round 2)\n  ---\n  duration_ms: 0.344918\n  type: 'test'\n  ...\n# Subtest: keeps token-derived arbitrary values and Radix variables in brackets\nok 83 - keeps token-derived arbitrary values and Radix variables in brackets\n  ---\n  duration_ms: 0.222616\n  type: 'test'\n  ...\n# Subtest: accepts a local DATABASE_URL without DIRECT_URL\nok 84 - accepts a local DATABASE_URL without DIRECT_URL\n  ---\n  duration_ms: 1.845629\n  type: 'test'\n  ...\n# Subtest: refuses a missing DATABASE_URL\nok 85 - refuses a missing DATABASE_URL\n  ---\n  duration_ms: 0.339418\n  type: 'test'\n  ...\n# Subtest: refuses a remote DATABASE_URL\nok 86 - refuses a remote DATABASE_URL\n  ---\n  duration_ms: 0.245171\n  type: 'test'\n  ...\n# Subtest: refuses a remote DIRECT_URL when it is set\nok 87 - refuses a remote DIRECT_URL when it is set\n  ---\n  duration_ms: 0.22367\n  type: 'test'\n  ...\n# Subtest: reads the API env file when the variables are not exported\nok 88 - reads the API env file when the variables are not exported\n  ---\n  duration_ms: 0.576863\n  type: 'test'\n  ...\n# Subtest: the command exits 1 and runs nothing on a remote target\nok 89 - the command exits 1 and runs nothing on a remote target\n  ---\n  duration_ms: 110.704549\n  type: 'test'\n  ...\n# Subtest: accepts the IPv6 loopback, written in brackets in a URL\nok 90 - accepts the IPv6 loopback, written in brackets in a URL\n  ---\n  duration_ms: 0.711766\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports @prisma/client, naming the rule\nok 91 - lint:deps fails when apps/web imports @prisma/client, naming the rule\n  ---\n  duration_ms: 1037.020201\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports the API generated Prisma client, naming the rule\nok 92 - lint:deps fails when apps/web imports the API generated Prisma client, naming the rule\n  ---\n  duration_ms: 766.601269\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports a SQL driver (postgres), naming the rule\nok 93 - lint:deps fails when apps/web imports a SQL driver (postgres), naming the rule\n  ---\n  duration_ms: 802.088606\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports a package that opens a connection (pg), naming the rule\nok 94 - lint:deps fails when apps/web imports a package that opens a connection (pg), naming the rule\n  ---\n  duration_ms: 799.579657\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when the seller space imports the admin space, naming the rule\nok 95 - lint:deps fails when the seller space imports the admin space, naming the rule\n  ---\n  duration_ms: 936.056841\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when the admin space imports the seller space, naming the rule\nok 96 - lint:deps fails when the admin space imports the seller space, naming the rule\n  ---\n  duration_ms: 824.825347\n  type: 'test'\n  ...\n# Subtest: lint:deps passes on the real tree\nok 97 - lint:deps passes on the real tree\n  ---\n  duration_ms: 4067.321366\n  type: 'test'\n  ...\n# Subtest: the API test task receives the database URLs from the environment\nok 98 - the API test task receives the database URLs from the environment\n  ---\n  duration_ms: 194.039222\n  type: 'test'\n  ...\n# Subtest: the OpenAPI export receives DATABASE_URL from the environment\nok 99 - the OpenAPI export receives DATABASE_URL from the environment\n  ---\n  duration_ms: 142.279286\n  type: 'test'\n  ...\n# Subtest: the API tests are never served from the turbo cache (database state is not in the hash)\nok 100 - the API tests are never served from the turbo cache (database state is not in the hash)\n  ---\n  duration_ms: 141.249038\n  type: 'test'\n  ...\n1..100\n# tests 100\n# suites 0\n# pass 100\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 11609.772964\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 8432,
+      "cache": "full",
+      "cached": 8,
+      "total": 8,
+      "stdoutTail": "re-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/seller-listings.e2e-spec.ts:666:14]\n@binah/api:lint:  665 |       const editions = await prisma.bookEdition.findMany({ where: { bookId: book.id } });\n@binah/api:lint:  666 |       expect(editions.map((e) => e.publisher).sort()).toEqual(['Clé', 'Clé Poche']);\n@binah/api:lint:      :              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  667 |       await prisma.listing.deleteMany({ where: { bookId: hidden.id } });\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/stock-holds.e2e-spec.ts:487:12]\n@binah/api:lint:  486 |     expect(statuses.filter((hold) => hold.status === 'ACTIVE')).toEqual([{ listingId: a.id, quantity: 1, status: 'ACTIVE' }]);\n@binah/api:lint:  487 |     expect((await linesOf(a.id)).filter(([type]) => type === 'RESERVATION_RELEASE').map(([, , held]) => held).sort()).toEqual([-1, -2]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  488 |     expect((await linesOf(b.id)).filter(([type]) => type === 'RESERVATION_RELEASE')).toEqual([['RESERVATION_RELEASE', 0, -1, 2]]);\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/identity/password-reset.e2e-spec.ts:348:12]\n@binah/api:lint:  347 |     const statuses = (await Promise.all([reset(token, 'premier8'), reset(token, 'second88')])).map((r) => r.status);\n@binah/api:lint:  348 |     expect(statuses.sort()).toEqual([204, 400]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^\n@binah/api:lint:  349 |   });\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint: Found 8 warnings and 0 errors.\n@binah/api:lint: Finished in 3.2s on 338 files with 111 rules using 8 threads.\n@binah/shared:lint: cache hit, replaying logs 612abc00823dd31c\n@binah/web:lint: \n@binah/web:lint: > @binah/web@0.0.1 lint /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-04-checkout/apps/web\n@binah/web:lint: > oxlint --type-aware .\n@binah/web:lint: \n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-misused-spread): Using the spread operator on class instances will lose their class prototype.\n@binah/web:lint:      ,-[__tests__/home.test.tsx:509:50]\n@binah/web:lint:  508 |       const original = window.matchMedia;\n@binah/web:lint:  509 |       window.matchMedia = ((query: string) => ({ ...original(query), matches: query.includes(\"reduce\") })) as typeof window.matchMedia;\n@binah/web:lint:      :                                                  ^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  510 |       try {\n@binah/web:lint:      `----\n@binah/web:lint: \n@binah/web:lint: Found 1 warning and 0 errors.\n@binah/web:lint: Finished in 3.1s on 250 files with 171 rules using 8 threads.\n@binah/openapi-client:lint: cache hit, replaying logs b89be3830f06c884\n@binah/shared:lint: \n@binah/shared:lint: > @binah/shared@0.0.0 lint /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-04-checkout/packages/shared\n@binah/shared:lint: > oxlint --type-aware src\n@binah/shared:lint: \n@binah/shared:lint: Found 0 warnings and 0 errors.\n@binah/shared:lint: Finished in 847ms on 20 files with 111 rules using 8 threads.\n@binah/openapi-client:lint: \n@binah/openapi-client:lint: > @binah/openapi-client@0.0.0 lint /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-04-checkout/packages/openapi-client\n@binah/openapi-client:lint: > oxlint --type-aware src\n@binah/openapi-client:lint: \n@binah/openapi-client:lint: Found 0 warnings and 0 errors.\n@binah/openapi-client:lint: Finished in 790ms on 2 files with 111 rules using 8 threads.\n\n Tasks:    8 successful, 8 total\nCached:    8 cached, 8 total\n  Time:    65ms >>> FULL TURBO\n\napi:check: no breaking change, openapi.json and client types up to date\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint:deps",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 4515,
+      "cache": "unknown",
+      "stdoutTail": "\n> binah-shelf@ lint:deps /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-04-checkout\n> depcruise apps packages --config .dependency-cruiser.cjs\n\n\n✔ no dependency violations found (941 modules, 3562 dependencies cruised)\n\n",
+      "stderrTail": ""
+    }
+  ]
+}
