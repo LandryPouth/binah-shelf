@@ -1,4 +1,4 @@
-import { doualaDay } from "@binah/shared";
+import { doualaWeekday } from "@binah/shared";
 import { EmptyState } from "@binah/ui/components/states";
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -39,7 +39,7 @@ export default async function SellerOrdersPage() {
       />
     );
   const now = new Date();
-  const today = doualaDay(now, (await getLocale()) === "en" ? "en-GB" : "fr-FR");
+  const today = doualaWeekday(now, (await getLocale()) === "en" ? "en-GB" : "fr-FR");
   const { toAccept, toPrepare } = mine.orders.counts;
   return (
     <ClientMessages segment="sellerParcels">

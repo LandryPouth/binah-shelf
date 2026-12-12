@@ -20,10 +20,10 @@ A shop owner learns of a new paid order within a minute, by email, without keepi
 
 ## Acceptance Criteria
 
-- [ ] Given a `PENDING_PAYMENT` order of Page 237, when `markPaid` runs, then the owner of Page 237 receives exactly one email with the ref, titles, mode, total, deadline and the « Voir le colis » link; when `markPaid` runs again, then no second email.
-- [ ] Given the mail sender failing, when `markPaid` runs, then the order is still `PAID` and the failure is logged (and reported if 14-01 landed).
-- [ ] Given an owner with `locale = en`, when the email is built, then subject and body are in English with `/en/seller/orders/<ref>`; given no locale, then French.
-- [ ] Given the email body, when inspected, then it contains neither the buyer's phone nor their address.
+- [x] Given a `PENDING_PAYMENT` order of Page 237, when `markPaid` runs, then the owner of Page 237 receives exactly one email with the ref, titles, mode, total, deadline and the « Voir le colis » link; when `markPaid` runs again, then no second email.
+- [x] Given the mail sender failing, when `markPaid` runs, then the order is still `PAID` and the failure is logged (and reported if 14-01 landed).
+- [x] Given an owner with `locale = en`, when the email is built, then subject and body are in English with `/en/seller/orders/<ref>`; given no locale, then French.
+- [x] Given the email body, when inspected, then it contains neither the buyer's phone nor their address.
 
 ## Edge Cases
 

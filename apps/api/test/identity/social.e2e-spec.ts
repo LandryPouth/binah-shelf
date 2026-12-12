@@ -634,6 +634,26 @@ describe('sign in with Google or Facebook (story 02-05)', () => {
       return pending ? req.set('Cookie', pending) : req;
     };
 
+    it('the link speaks the page’s language sent in the body, not the browser’s Accept-Language (review 12-02 round 1, P2-1)', async () => {
+      const pending = await pendingFor({ id: `f-locale-${Date.now()}`, name: 'Paul Biya Jr' });
+      const address = email('fb-page-locale');
+      await ask(pending, address).set('Accept-Language', 'fr-FR,fr;q=0.9').send({ email: address, locale: 'en' }).expect(202);
+      await app.get(AccountEmails).idle();
+      const sent = mail.to(address);
+      expect(sent).toHaveLength(1);
+      expect(sent[0]!.subject).not.toBe('Terminer votre connexion avec Facebook');
+      tokenOf(sent[0], '/complete-email', 'en');
+    });
+
+    it('a locale that is not fr or en is refused: 400, nothing sent', async () => {
+      const pending = await pendingFor({ id: `f-locale-de-${Date.now()}`, name: 'Paul Biya Jr' });
+      const address = email('fb-locale-de');
+      const res = await ask(pending, address).send({ email: address, locale: 'de' }).expect(400);
+      expect(res.body.error.code).toBe('VALIDATION_FAILED');
+      await app.get(AccountEmails).idle();
+      expect(mail.to(address)).toHaveLength(0);
+    });
+
     it('Facebook without email: the typed address gets a link; following it here creates the account, signed in', async () => {
       const id = `f-noemail-${Date.now()}`;
       const pending = await pendingFor({ id, name: 'Paul Biya Jr' });

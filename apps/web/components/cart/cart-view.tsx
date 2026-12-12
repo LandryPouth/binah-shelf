@@ -1,7 +1,7 @@
 "use client";
 
 import type { Cart, ShelfCopy as ListingCopy } from "@binah/openapi-client";
-import { formatXaf } from "@binah/shared";
+import { errorText } from "@/lib/api-errors";
 import { BookCover } from "@binah/ui/components/book-cover";
 import { Button } from "@binah/ui/components/button";
 import { GlassBar } from "@binah/ui/components/glass-bar";
@@ -18,6 +18,7 @@ import { setCartCount } from "@/lib/cart-count";
 import { routes } from "@/lib/navigation";
 import { listingHref } from "@/lib/search";
 import { CartLine } from "./cart-line";
+import { useFormat } from "@/lib/format";
 
 /** The shop's row, built on the server: its page (`lib/stores` is server-only) and « Bastos, Yaoundé ». */
 export type CartShop = { href: string; where: string };
@@ -35,6 +36,7 @@ export type CartShop = { href: string; where: string };
  */
 export function CartView({ cart: initial, shop }: { cart: Cart; shop: CartShop | null }) {
   const t = useTranslations("cart");
+  const tAll = useTranslations();
   const tStates = useTranslations("states");
   const router = useRouter();
   const [cart, setCart] = useState(initial);
@@ -50,7 +52,7 @@ export function CartView({ cart: initial, shop }: { cart: Cart; shop: CartShop |
     setCartCount(next.count);
   }
   function failed(failure: CartFailure) {
-    if (failure.error === "refused") toast.error(failure.message);
+    if (failure.error === "refused") toast.error(errorText(tAll, failure));
     // Too many changes in a minute (story 14-03): the line keeps what the API last said.
     else if (failure.error === "rateLimited") toast.error(tStates("rateLimited"));
     else if (failure.error === "signedOut") router.refresh();
@@ -134,6 +136,7 @@ function OrderButton({ ready, label, className }: { ready: boolean; label: strin
  * orderable or a change is on its way (`waiting`).
  */
 function Summary({ cart, orderable, onlyLow, waiting }: { cart: Cart; orderable: boolean; onlyLow: boolean; waiting: boolean }) {
+  const format = useFormat();
   const t = useTranslations("cart");
   const ready = orderable && !waiting;
   return (
@@ -146,7 +149,7 @@ function Summary({ cart, orderable, onlyLow, waiting }: { cart: Cart; orderable:
           <dl className="mt-3 text-[14.5px]">
             <div className="flex items-baseline justify-between gap-4 border-b border-line py-2.5">
               <dt className="text-ink-2">{t("books", { count: cart.count })}</dt>
-              <dd className="font-mono text-ink">{formatXaf(cart.booksXaf)}</dd>
+              <dd className="font-mono text-ink">{format.price(cart.booksXaf)}</dd>
             </div>
             <div className="flex items-baseline justify-between gap-4 border-b border-line py-2.5">
               <dt className="text-ink-2">{t("handover")}</dt>
@@ -154,7 +157,7 @@ function Summary({ cart, orderable, onlyLow, waiting }: { cart: Cart; orderable:
             </div>
             <div className="flex items-baseline justify-between gap-4 py-3">
               <dt className="font-semibold text-ink">{t("total")}</dt>
-              <dd className="font-mono text-[22px] text-ink">{formatXaf(cart.booksXaf)}</dd>
+              <dd className="font-mono text-[22px] text-ink">{format.price(cart.booksXaf)}</dd>
             </div>
           </dl>
           <OrderButton ready={ready} label={t("order")} className="mt-3 h-12 w-full text-[15px]" />
@@ -169,7 +172,7 @@ function Summary({ cart, orderable, onlyLow, waiting }: { cart: Cart; orderable:
       >
         <span className="flex min-w-0 flex-1 flex-col leading-tight">
           <span className="text-xs text-muted">{t("barBooks", { count: cart.count })}</span>
-          <span className="font-mono text-xl text-ink">{formatXaf(cart.booksXaf)}</span>
+          <span className="font-mono text-xl text-ink">{format.price(cart.booksXaf)}</span>
         </span>
         <OrderButton ready={ready} label={t("barOrder")} className="h-11 px-5 text-[14.5px]" />
       </GlassBar>
@@ -227,9 +230,10 @@ function Suggestion({
   onStarted: () => void;
   onSettled: () => void;
 }) {
+  const format = useFormat();
   const t = useTranslations("cart");
   const [busy, setBusy] = useState(false);
-  const price = formatXaf(copy.priceXaf);
+  const price = format.price(copy.priceXaf);
 
   async function add() {
     setBusy(true);

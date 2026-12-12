@@ -1,7 +1,7 @@
 "use client";
 
 import type { BookOffer } from "@binah/openapi-client";
-import { formatXaf } from "@binah/shared";
+
 import { BookCover } from "@binah/ui/components/book-cover";
 import { Button, buttonVariants } from "@binah/ui/components/button";
 import { Overlay } from "@binah/ui/components/overlay";
@@ -13,6 +13,7 @@ import { type ReactNode, type RefObject, useEffect, useRef, useState } from "rea
 import { ConditionTag } from "./copy-details";
 import { CopyPhotoList, CopyStand } from "./copy-photos";
 import { Receive } from "./receive";
+import { useFormat } from "@/lib/format";
 import { ShopWords } from "@/components/catalog/shop-words";
 
 const ACTION = "h-12 px-5.5 text-[15px] no-underline";
@@ -65,6 +66,7 @@ function useOverflows(element: RefObject<HTMLElement | null>, active: boolean): 
  * content and « Ce que veut dire » opens the condition's explanation alone.
  */
 export function OfferRow({ offer, title, author, where, shopHref, edition, heart, addToCart, marked, lastCopy, cityNames }: OfferRowProps) {
+  const format = useFormat();
   const t = useTranslations("book");
   const [open, setOpen] = useState<null | { photo: number }>(null);
   const [meaning, setMeaning] = useState(false);
@@ -78,7 +80,7 @@ export function OfferRow({ offer, title, author, where, shopHref, edition, heart
   const alt = t("photoAlt", { shop });
   const main = offer.photos[0];
   const last = lastCopy;
-  const priced = { condition, price: formatXaf(offer.priceXaf) };
+  const priced = { condition, price: format.price(offer.priceXaf) };
 
   useEffect(() => {
     // The offer a shared link, the shelf or a shop page pointed to: brought into view once.
@@ -206,7 +208,7 @@ export function OfferRow({ offer, title, author, where, shopHref, edition, heart
       <div className="flex flex-col items-end gap-0.5 text-right desktop:gap-1.5">
         <span className="-mt-1 -mr-1.5 desktop:order-last desktop:mt-0.5 desktop:mr-0">{heart}</span>
         <span data-slot="offer-price" className="font-mono text-[17px] whitespace-nowrap text-ink desktop:text-2xl desktop:tracking-[-0.03em]">
-          {formatXaf(offer.priceXaf)}
+          {format.price(offer.priceXaf)}
         </span>
         <span className={cn("text-xs whitespace-nowrap desktop:text-[13px]", last ? "font-semibold text-accent-strong" : "text-muted")}>
           {last ? t("lastCopy") : t("stock", { count: offer.quantity })}
@@ -243,7 +245,7 @@ export function OfferRow({ offer, title, author, where, shopHref, edition, heart
           </div>
           <p className="mt-4 flex flex-wrap items-center gap-2.5">
             <ConditionTag condition={offer.condition} />
-            <span className="font-mono text-lg text-ink">{formatXaf(offer.priceXaf)}</span>
+            <span className="font-mono text-lg text-ink">{format.price(offer.priceXaf)}</span>
             <span className={cn("text-[13px]", last ? "font-semibold text-accent-strong" : "text-muted")}>
               {last ? t("lastCopy") : t("stock", { count: offer.quantity })}
             </span>

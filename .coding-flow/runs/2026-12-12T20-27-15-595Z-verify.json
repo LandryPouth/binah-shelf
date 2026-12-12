@@ -1,0 +1,317 @@
+{
+  "generatedAt": "2026-12-12T20:27:15.595Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-03-every-screen-in-english-with-local-formats",
+  "provenance": {
+    "capturedAt": "2026-12-12T20:27:05.034Z",
+    "git": {
+      "commit": "fd8f0dc2de032363a0a6335524cc4edb41b99460",
+      "shortCommit": "fd8f0dc",
+      "branch": "story-12-03-every-screen-in-english-with-local-formats",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": false,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "712a71301c45cadbb9b801f9fa50fbb44b662c0d"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-12-bilingual-fr-en/story-12-03-every-screen-in-english-with-local-formats",
+  "commandSource": "config",
+  "commandsFound": 4,
+  "commandsFingerprint": "2c53e2a5dd98a1d3310fd007b79fe22d46e3a277",
+  "coverageFloor": {
+    "high": "evidence",
+    "medium": "evidence",
+    "low": "not-required"
+  },
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "untrackedDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4",
+  "storyDigest": "a813c01d9c1656532e0c57ad14614ee93a54dbe0",
+  "environment": {
+    "node": "v22.15.1",
+    "platform": "linux",
+    "arch": "x64",
+    "lockfile": {
+      "name": "pnpm-lock.yaml",
+      "sha256": "0f0b31e3aae3f503e247a445e03ea65d466b1737e088b3603e352b85b7b025a7"
+    }
+  },
+  "unattended": true,
+  "commandsOk": true,
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "3b5a5636766a70b2c75f300bd24ee75f1b51c6a6",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "coverage": {
+    "required": true,
+    "ok": true,
+    "mode": "test-file",
+    "reason": "14 test file(s) strengthened alongside 48 behavior file(s)",
+    "riskSource": "diff",
+    "changedFiles": [
+      "apps/api/src/common/format.spec.ts",
+      "apps/api/src/common/format.ts",
+      "apps/api/src/orders/handover-choice.ts",
+      "apps/api/src/orders/orders.service.ts",
+      "apps/web/__tests__/account-page.test.tsx",
+      "apps/web/__tests__/admin-desk.test.tsx",
+      "apps/web/__tests__/cart.test.tsx",
+      "apps/web/__tests__/checkout.test.tsx",
+      "apps/web/__tests__/client-messages.test.ts",
+      "apps/web/__tests__/format-display.test.ts",
+      "apps/web/__tests__/home.test.tsx",
+      "apps/web/__tests__/listing-form.test.tsx",
+      "apps/web/__tests__/onboarding.test.tsx",
+      "apps/web/__tests__/sell.test.tsx",
+      "apps/web/__tests__/seo-metadata.test.ts",
+      "apps/web/__tests__/stock-history.test.tsx",
+      "apps/web/__tests__/storefront.test.tsx",
+      "apps/web/__tests__/stores.test.tsx",
+      "apps/web/app/[locale]/(admin)/admin/page.tsx",
+      "apps/web/app/[locale]/(reader)/account/page.tsx",
+      "apps/web/app/[locale]/(reader)/books/[slug]/copy-details.tsx",
+      "apps/web/app/[locale]/(reader)/books/[slug]/offer-row.tsx",
+      "apps/web/app/[locale]/(reader)/books/[slug]/page.tsx",
+      "apps/web/app/[locale]/(reader)/books/[slug]/receive.tsx",
+      "apps/web/app/[locale]/(reader)/help/page.tsx",
+      "apps/web/app/[locale]/(reader)/page.tsx",
+      "apps/web/app/[locale]/(reader)/search/page.tsx",
+      "apps/web/app/[locale]/(reader)/sell/page.tsx",
+      "apps/web/app/[locale]/(reader)/stores/page.tsx",
+      "apps/web/app/[locale]/(seller)/seller/page.tsx",
+      "apps/web/components/admin/application-detail.tsx",
+      "apps/web/components/cart/cart-line.tsx",
+      "apps/web/components/cart/cart-view.tsx",
+      "apps/web/components/cart/order-view.tsx",
+      "apps/web/components/catalog/book-card.tsx",
+      "apps/web/components/catalog/listing-card.tsx",
+      "apps/web/components/checkout/checkout-view.tsx",
+      "apps/web/components/home/principle.tsx",
+      "apps/web/components/onboarding/onboarding-flow.tsx",
+      "apps/web/components/search/search-filters.tsx",
+      "apps/web/components/search/use-live-search.ts",
+      "apps/web/components/sell/sell-page.tsx",
+      "apps/web/components/seller/book-row.tsx",
+      "apps/web/components/seller/listing-preview.tsx",
+      "apps/web/components/seller/price-hint.tsx",
+      "apps/web/components/seller/settings/delivery-settings.tsx",
+      "apps/web/components/seller/settings/pickup-editor.tsx",
+      "apps/web/components/seller/stock-history.tsx",
+      "apps/web/components/seller/stock-shelf.tsx",
+      "apps/web/components/stores/store-page.tsx",
+      "apps/web/i18n/request.ts",
+      "apps/web/lib/checkout.ts",
+      "apps/web/lib/client-messages.ts",
+      "apps/web/lib/format-server.ts",
+      "apps/web/lib/format.ts",
+      "apps/web/lib/orders.ts",
+      "apps/web/lib/seller-delivery.ts",
+      "apps/web/lib/seo.ts",
+      "apps/web/lib/stock-history.ts",
+      "apps/web/messages/en.json",
+      "apps/web/messages/fr.json",
+      "epics/epic-12-bilingual-fr-en/story-12-03-every-screen-in-english-with-local-formats/plan.md",
+      "epics/epic-12-bilingual-fr-en/story-12-03-every-screen-in-english-with-local-formats/tasks.md",
+      "packages/shared/src/format.test.ts",
+      "packages/shared/src/format.ts",
+      "packages/shared/src/index.ts"
+    ],
+    "testFiles": [
+      "apps/api/src/common/format.spec.ts",
+      "apps/web/__tests__/account-page.test.tsx",
+      "apps/web/__tests__/admin-desk.test.tsx",
+      "apps/web/__tests__/cart.test.tsx",
+      "apps/web/__tests__/checkout.test.tsx",
+      "apps/web/__tests__/client-messages.test.ts",
+      "apps/web/__tests__/format-display.test.ts",
+      "apps/web/__tests__/home.test.tsx",
+      "apps/web/__tests__/listing-form.test.tsx",
+      "apps/web/__tests__/onboarding.test.tsx",
+      "apps/web/__tests__/sell.test.tsx",
+      "apps/web/__tests__/seo-metadata.test.ts",
+      "apps/web/__tests__/stock-history.test.tsx",
+      "apps/web/__tests__/storefront.test.tsx",
+      "apps/web/__tests__/stores.test.tsx",
+      "packages/shared/src/format.test.ts"
+    ],
+    "weakenedTests": [
+      {
+        "file": "apps/web/__tests__/client-messages.test.ts",
+        "signal": "assertions-removed",
+        "detail": "2 more assertion(s) removed than added"
+      }
+    ],
+    "neutralTests": [
+      "apps/web/__tests__/home.test.tsx"
+    ],
+    "tier": "evidence"
+  },
+  "acceptanceCriteria": {
+    "total": 6,
+    "unchecked": [
+      "Given `/en/search`, a book page, `/en/stores`, `/en/shelf`, `/en/account`, `/en/sell/onboarding`, `/en/seller/books`, `/en/admin`, When each is opened with the dev seed, Then no French UI string shows (book titles, shop names, cities and the shops' own texts excepted).",
+      "Given a copy at 7 500 XAF, When shown on `/en/books/<slug>` and `/fr/books/<slug>`, Then « 7,500 FCFA » and « 7 500 F ».",
+      "Given a stock movement at 23:30 UTC on 11/12/2026, When « Derniers mouvements » shows it on `/en`, Then « 12 Dec 2026, 00:30 » (Douala, UTC+1); on `/fr`, « 12 déc. 2026, 00:30 ».",
+      "Given the API email of a date (12-02's catalogue), When rendered for `en`, Then it uses the same `formatDate`.",
+      "Given `/en/books/<slug>`, When its HTML is read, Then `<link rel=\"alternate\" hreflang=\"fr\">` points to `/fr/books/<slug>`, `hreflang=\"en\"` to `/en/books/<slug>`, `hreflang=\"x-default\"` to the `/fr` one, and the canonical is the `/en` one; on `/fr/books/<slug>`, the canonical is the `/fr` one.",
+      "Given `PENDING_EN_NAMESPACES`, When the tests run, Then it no longer exists and every `fr.json` leaf key is in `en.json`."
+    ],
+    "deferred": []
+  },
+  "contraryPolicy": {
+    "strict": false,
+    "failOnContrarySignals": false,
+    "riskTerms": [
+      "auth",
+      "authorization",
+      "permission",
+      "role",
+      "admin",
+      "payment",
+      "stripe",
+      "secret",
+      "token",
+      "password",
+      "upload",
+      "migration",
+      "database",
+      "sensitive",
+      "private data",
+      "external api",
+      "webhook"
+    ],
+    "riskPaths": [
+      "**/auth/**",
+      "**/*auth.*",
+      "**/*authoriz*",
+      "**/*permission*",
+      "**/*session*",
+      "**/*rbac*",
+      "**/*acl.*",
+      "**/policies/**",
+      "**/*policy.*",
+      "**/middleware.*",
+      "**/migrations/**",
+      "**/migrate/**",
+      "**/*.sql",
+      "**/schema.prisma",
+      "**/*.schema.*",
+      "**/payments/**",
+      "**/*payment*",
+      "**/billing/**",
+      "**/*stripe*",
+      "**/*checkout*",
+      "**/*credential*",
+      "**/*secret*",
+      "**/webhooks/**",
+      "**/*webhook*"
+    ],
+    "policyGlobs": [
+      "**/.eslintrc*",
+      "**/eslint.config.*",
+      "**/.prettierrc*",
+      "**/tsconfig*.json",
+      "**/jest.config.*",
+      "**/vitest.config.*",
+      "**/.c8rc*",
+      "**/.nycrc*",
+      "**/.dependency-cruiser.*",
+      "**/.importlinter*",
+      "**/importlinter*",
+      "**/pyproject.toml",
+      "**/setup.cfg",
+      ".coding-flow/harness.json",
+      ".coding-flow/config.json"
+    ]
+  },
+  "contrary": {
+    "enforced": false,
+    "ok": true,
+    "failures": [],
+    "warnings": {
+      "deletedTests": [],
+      "openCriteria": [
+        "Given `/en/search`, a book page, `/en/stores`, `/en/shelf`, `/en/account`, `/en/sell/onboarding`, `/en/seller/books`, `/en/admin`, When each is opened with the dev seed, Then no French UI string shows (book titles, shop names, cities and the shops' own texts excepted).",
+        "Given a copy at 7 500 XAF, When shown on `/en/books/<slug>` and `/fr/books/<slug>`, Then « 7,500 FCFA » and « 7 500 F ».",
+        "Given a stock movement at 23:30 UTC on 11/12/2026, When « Derniers mouvements » shows it on `/en`, Then « 12 Dec 2026, 00:30 » (Douala, UTC+1); on `/fr`, « 12 déc. 2026, 00:30 ».",
+        "Given the API email of a date (12-02's catalogue), When rendered for `en`, Then it uses the same `formatDate`.",
+        "Given `/en/books/<slug>`, When its HTML is read, Then `<link rel=\"alternate\" hreflang=\"fr\">` points to `/fr/books/<slug>`, `hreflang=\"en\"` to `/en/books/<slug>`, `hreflang=\"x-default\"` to the `/fr` one, and the canonical is the `/en` one; on `/fr/books/<slug>`, the canonical is the `/fr` one.",
+        "Given `PENDING_EN_NAMESPACES`, When the tests run, Then it no longer exists and every `fr.json` leaf key is in `en.json`."
+      ],
+      "assertionsRemoved": [
+        "apps/web/__tests__/client-messages.test.ts"
+      ],
+      "criteriaChanged": [],
+      "specInDiff": false,
+      "policyChanged": [],
+      "scanFindings": []
+    }
+  },
+  "scan": {
+    "base": "3b5a5636766a70b2c75f300bd24ee75f1b51c6a6",
+    "findings": [],
+    "suppressed": [],
+    "skipped": []
+  },
+  "ok": true,
+  "results": [
+    {
+      "command": "pnpm run typecheck",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 573,
+      "cache": "full",
+      "cached": 8,
+      "total": 8,
+      "stdoutTail": "\n> binah-shelf@ typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-03-every-screen-in-english-with-local-formats\n> turbo typecheck\n\n\n   • turbo 2.11.13\n   • Packages in scope: @binah/api, @binah/openapi-client, @binah/openapi-typegen, @binah/shared, @binah/typescript-config, @binah/ui, @binah/web\n   • Running typecheck in 7 packages\n   • Remote caching disabled, using shared worktree cache\n\n@binah/openapi-client:build: cache hit, replaying logs ffdc44a50d7947c6\n@binah/shared:typecheck: cache hit, replaying logs f0ef27b39e333411\n@binah/shared:build: cache hit, replaying logs 760fcc5b8e3ce432\n@binah/ui:build: cache hit, replaying logs c7e3337762ac1cc8\n@binah/shared:typecheck: \n@binah/shared:typecheck: > @binah/shared@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-03-every-screen-in-english-with-local-formats/packages/shared\n@binah/shared:typecheck: > tsc --noEmit\n@binah/shared:typecheck: \n@binah/ui:build: \n@binah/ui:build: > @binah/ui@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-04-checkout/packages/ui\n@binah/ui:build: > tsc --noEmit\n@binah/ui:build: \n@binah/shared:build: \n@binah/shared:build: > @binah/shared@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-03-every-screen-in-english-with-local-formats/packages/shared\n@binah/shared:build: > tsc --noEmit\n@binah/shared:build: \n@binah/api:typecheck: cache hit, replaying logs 074bb52683c1c766\n@binah/api:typecheck: \n@binah/api:typecheck: > @binah/api@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-03-every-screen-in-english-with-local-formats/apps/api\n@binah/api:typecheck: > tsc --noEmit\n@binah/api:typecheck: \n@binah/ui:typecheck: cache hit, replaying logs 2b55fafc4360e77b\n@binah/ui:typecheck: \n@binah/ui:typecheck: > @binah/ui@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-04-checkout/packages/ui\n@binah/ui:typecheck: > tsc --noEmit\n@binah/ui:typecheck: \n@binah/openapi-client:build: \n@binah/openapi-client:build: > @binah/openapi-client@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-06-seo-basics/packages/openapi-client\n@binah/openapi-client:build: > tsc --noEmit\n@binah/openapi-client:build: \n@binah/web:typecheck: cache hit, replaying logs 1831c8ca13927c47\n@binah/web:typecheck: \n@binah/web:typecheck: > @binah/web@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-03-every-screen-in-english-with-local-formats/apps/web\n@binah/web:typecheck: > tsc --noEmit\n@binah/web:typecheck: \n@binah/openapi-client:typecheck: cache hit, replaying logs 9af4529ea0b4d222\n@binah/openapi-client:typecheck: \n@binah/openapi-client:typecheck: > @binah/openapi-client@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-06-seo-basics/packages/openapi-client\n@binah/openapi-client:typecheck: > tsc --noEmit\n@binah/openapi-client:typecheck: \n\n Tasks:    8 successful, 8 total\nCached:    8 cached, 8 total\n  Time:    51ms >>> FULL TURBO\n\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run test",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 708651,
+      "cache": "partial",
+      "cached": 5,
+      "total": 8,
+      "stdoutTail": " sizing variables through\nok 81 - lets radius tokens, token-derived radii and Radix sizing variables through\n  ---\n  duration_ms: 0.155997\n  type: 'test'\n  ...\n# Subtest: closes the remaining token escapes (review 01-03, round 2)\nok 82 - closes the remaining token escapes (review 01-03, round 2)\n  ---\n  duration_ms: 0.188007\n  type: 'test'\n  ...\n# Subtest: keeps token-derived arbitrary values and Radix variables in brackets\nok 83 - keeps token-derived arbitrary values and Radix variables in brackets\n  ---\n  duration_ms: 0.118812\n  type: 'test'\n  ...\n# Subtest: accepts a local DATABASE_URL without DIRECT_URL\nok 84 - accepts a local DATABASE_URL without DIRECT_URL\n  ---\n  duration_ms: 1.588365\n  type: 'test'\n  ...\n# Subtest: refuses a missing DATABASE_URL\nok 85 - refuses a missing DATABASE_URL\n  ---\n  duration_ms: 0.80505\n  type: 'test'\n  ...\n# Subtest: refuses a remote DATABASE_URL\nok 86 - refuses a remote DATABASE_URL\n  ---\n  duration_ms: 0.52561\n  type: 'test'\n  ...\n# Subtest: refuses a remote DIRECT_URL when it is set\nok 87 - refuses a remote DIRECT_URL when it is set\n  ---\n  duration_ms: 0.561483\n  type: 'test'\n  ...\n# Subtest: reads the API env file when the variables are not exported\nok 88 - reads the API env file when the variables are not exported\n  ---\n  duration_ms: 0.853572\n  type: 'test'\n  ...\n# Subtest: the command exits 1 and runs nothing on a remote target\nok 89 - the command exits 1 and runs nothing on a remote target\n  ---\n  duration_ms: 67.823677\n  type: 'test'\n  ...\n# Subtest: accepts the IPv6 loopback, written in brackets in a URL\nok 90 - accepts the IPv6 loopback, written in brackets in a URL\n  ---\n  duration_ms: 0.617056\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports @prisma/client, naming the rule\nok 91 - lint:deps fails when apps/web imports @prisma/client, naming the rule\n  ---\n  duration_ms: 854.607926\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports the API generated Prisma client, naming the rule\nok 92 - lint:deps fails when apps/web imports the API generated Prisma client, naming the rule\n  ---\n  duration_ms: 588.645273\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports a SQL driver (postgres), naming the rule\nok 93 - lint:deps fails when apps/web imports a SQL driver (postgres), naming the rule\n  ---\n  duration_ms: 662.096128\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports a package that opens a connection (pg), naming the rule\nok 94 - lint:deps fails when apps/web imports a package that opens a connection (pg), naming the rule\n  ---\n  duration_ms: 693.006187\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when the seller space imports the admin space, naming the rule\nok 95 - lint:deps fails when the seller space imports the admin space, naming the rule\n  ---\n  duration_ms: 715.369632\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when the admin space imports the seller space, naming the rule\nok 96 - lint:deps fails when the admin space imports the seller space, naming the rule\n  ---\n  duration_ms: 698.999024\n  type: 'test'\n  ...\n# Subtest: lint:deps passes on the real tree\nok 97 - lint:deps passes on the real tree\n  ---\n  duration_ms: 3825.463816\n  type: 'test'\n  ...\n# Subtest: the API test task receives the database URLs from the environment\nok 98 - the API test task receives the database URLs from the environment\n  ---\n  duration_ms: 177.221775\n  type: 'test'\n  ...\n# Subtest: the OpenAPI export receives DATABASE_URL from the environment\nok 99 - the OpenAPI export receives DATABASE_URL from the environment\n  ---\n  duration_ms: 166.747916\n  type: 'test'\n  ...\n# Subtest: the API tests are never served from the turbo cache (database state is not in the hash)\nok 100 - the API tests are never served from the turbo cache (database state is not in the hash)\n  ---\n  duration_ms: 153.348566\n  type: 'test'\n  ...\n1..100\n# tests 100\n# suites 0\n# pass 100\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 9924.033819\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 4955,
+      "cache": "full",
+      "cached": 8,
+      "total": 8,
+      "stdoutTail": ".test.tsx:139:46]\n@binah/ui:lint:  138 |     // Nothing else (side padding, margin, a breakpoint variant) may put space back between the bar and the edge.\n@binah/ui:lint:  139 |     expect(horizontal(dialog).filter((c) => !/^p-/.test(c))).toEqual([\"px-0\"]);\n@binah/ui:lint:      :                                              ^^^^^^^^^^\n@binah/ui:lint:  140 |     const viewport = body.querySelector<HTMLElement>(\"[data-slot=scroll-area-viewport]\")!;\n@binah/ui:lint:      `----\n@binah/ui:lint:   help: Replace `/^p-/.test(c)` with `c.startsWith('p-')`.\n@binah/ui:lint: \n@binah/ui:lint: Found 1 warning and 0 errors.\n@binah/ui:lint: Finished in 1.8s on 71 files with 111 rules using 8 threads.\n@binah/ui:build: cache hit, replaying logs c7e3337762ac1cc8\n@binah/ui:build: \n@binah/ui:build: > @binah/ui@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-04-checkout/packages/ui\n@binah/ui:build: > tsc --noEmit\n@binah/ui:build: \n@binah/web:lint: cache hit, replaying logs db31655d1dfa7480\n@binah/web:lint: \n@binah/web:lint: > @binah/web@0.0.1 lint /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-03-every-screen-in-english-with-local-formats/apps/web\n@binah/web:lint: > oxlint --type-aware .\n@binah/web:lint: \n@binah/web:lint: \n@binah/web:lint:   ! eslint(no-unused-vars): Identifier 'act' is imported but never used.\n@binah/web:lint:    ,-[__tests__/cart.test.tsx:2:10]\n@binah/web:lint:  1 | import type { Cart, Order } from \"@binah/openapi-client\";\n@binah/web:lint:  2 | import { act, fireEvent, render, screen, waitFor, within } from \"@testing-library/react\";\n@binah/web:lint:    :          ^|^\n@binah/web:lint:    :           `-- 'act' is imported here\n@binah/web:lint:  3 | import { NextIntlClientProvider } from \"next-intl\";\n@binah/web:lint:    `----\n@binah/web:lint:   help: Consider removing this import.\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-base-to-string): 'fetchMock.mock.calls[0]![1]?.body' may use Object's default stringification format ('[object Object]') when stringified.\n@binah/web:lint:      ,-[__tests__/cart-one-shop.test.tsx:112:30]\n@binah/web:lint:  111 |     expect(fetchMock).toHaveBeenCalledTimes(1);\n@binah/web:lint:  112 |     expect(JSON.parse(String(fetchMock.mock.calls[0]![1]?.body))).toEqual({ quantity: 2 });\n@binah/web:lint:      :                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  113 | \n@binah/web:lint:      `----\n@binah/web:lint:   help: Consider picking a property (e.g. `user.name`), using a formatter (or `JSON.stringify`), or implementing a custom `toString()`/`toLocaleString()` on the type.\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-misused-spread): Using the spread operator on class instances will lose their class prototype.\n@binah/web:lint:      ,-[__tests__/home.test.tsx:530:50]\n@binah/web:lint:  529 |       const original = window.matchMedia;\n@binah/web:lint:  530 |       window.matchMedia = ((query: string) => ({ ...original(query), matches: query.includes(\"reduce\") })) as typeof window.matchMedia;\n@binah/web:lint:      :                                                  ^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  531 |       try {\n@binah/web:lint:      `----\n@binah/web:lint: \n@binah/web:lint: Found 3 warnings and 0 errors.\n@binah/web:lint: Finished in 4.7s on 278 files with 171 rules using 8 threads.\n@binah/openapi-client:lint: cache hit, replaying logs 747c3874bef0d7b2\n@binah/openapi-client:lint: \n@binah/openapi-client:lint: > @binah/openapi-client@0.0.0 lint /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-06-seo-basics/packages/openapi-client\n@binah/openapi-client:lint: > oxlint --type-aware src\n@binah/openapi-client:lint: \n@binah/openapi-client:lint: Found 0 warnings and 0 errors.\n@binah/openapi-client:lint: Finished in 431ms on 2 files with 111 rules using 8 threads.\n\n Tasks:    8 successful, 8 total\nCached:    8 cached, 8 total\n  Time:    42ms >>> FULL TURBO\n\napi:check: no breaking change, openapi.json and client types up to date\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint:deps",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 2898,
+      "cache": "unknown",
+      "stdoutTail": "\n> binah-shelf@ lint:deps /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-03-every-screen-in-english-with-local-formats\n> depcruise apps packages --config .dependency-cruiser.cjs\n\n\n✔ no dependency violations found (1008 modules, 3872 dependencies cruised)\n\n",
+      "stderrTail": ""
+    }
+  ]
+}

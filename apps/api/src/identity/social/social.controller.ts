@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Headers, HttpCode, HttpStatus, Logger, Param, Post, Query, Redirect, Req, Res } from '@nestjs/common';
+import { localeOfAcceptLanguage } from '../locale.js';
 import {
   ApiAcceptedResponse,
   ApiBadRequestResponse,
@@ -113,11 +114,12 @@ export class SocialController {
     @Query() query: Record<string, unknown>,
     @Headers('cookie') cookie: string | undefined,
     @Headers('user-agent') userAgent: string | undefined,
+    @Headers('accept-language') acceptLanguage: string | undefined,
     @Res({ passthrough: true }) res: unknown,
   ): Promise<{ url: string; statusCode: number }> {
     const cookies = stateCookies(cookie);
     const name = this.social.stateCookieFor(provider, query, cookies);
-    const outcome = await this.social.callback(provider, query, name ? cookies[name] : undefined, userAgent);
+    const outcome = await this.social.callback(provider, query, name ? cookies[name] : undefined, userAgent, localeOfAcceptLanguage(acceptLanguage));
     this.responses.noStore(res);
     // Single use, whatever happened.
     if (name) this.responses.clearCookie(res, name, { path: SOCIAL_COOKIE_PATH });
@@ -135,8 +137,11 @@ export class SocialController {
     @Headers('cookie') cookie: string | undefined,
     @Req() req: Parameters<typeof clientIp>[0],
     @Res({ passthrough: true }) res: unknown,
+    @Headers('accept-language') acceptLanguage: string | undefined,
   ): void {
-    const pending = this.social.requestEmail(readCookie(cookie, PENDING_COOKIE), dto.email, clientIp(req));
+    // The typed address may have no account yet: its email speaks the page's language (story 12-02),
+    // sent in the body by the web (review round 1, P2-1), else the client's Accept-Language.
+    const pending = this.social.requestEmail(readCookie(cookie, PENDING_COOKIE), dto.email, clientIp(req), dto.locale ?? localeOfAcceptLanguage(acceptLanguage));
     this.responses.noStore(res);
     this.responses.setCookie(res, PENDING_COOKIE, pending.value, { path: SOCIAL_COOKIE_PATH, maxAge: pending.maxAgeSeconds });
   }
@@ -154,10 +159,16 @@ export class SocialController {
     @Body() dto: SocialEmailConfirmDto,
     @Headers('cookie') cookie: string | undefined,
     @Headers('user-agent') userAgent: string | undefined,
+    @Headers('accept-language') acceptLanguage: string | undefined,
     @Res({ passthrough: true }) res: unknown,
   ): Promise<SocialSignedInDto> {
     this.responses.noStore(res);
-    const { signedIn, next } = await this.social.confirmEmail(readCookie(cookie, PENDING_COOKIE), dto.token, userAgent);
+    const { signedIn, next } = await this.social.confirmEmail(
+      readCookie(cookie, PENDING_COOKIE),
+      dto.token,
+      userAgent,
+      localeOfAcceptLanguage(acceptLanguage),
+    );
     this.responses.clearCookie(res, PENDING_COOKIE, { path: SOCIAL_COOKIE_PATH });
     await this.replaceSession(res, cookie, signedIn);
     return { next };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { acceptCountdown, doualaDay } from './parcels.ts';
+import { acceptCountdown, doualaWeekday } from './parcels.ts';
 
 const NOW = new Date('2026-11-27T09:00:00Z');
 const at = (minutes: number) => new Date(NOW.getTime() + minutes * 60_000);
@@ -18,9 +18,9 @@ describe('acceptCountdown (story 07-06)', () => {
   });
 });
 
-describe('doualaDay', () => {
+describe('doualaWeekday', () => {
   it('the day in Douala, not in UTC', () => {
-    expect(doualaDay(new Date('2026-11-27T23:30:00Z'), 'fr-FR')).toBe('samedi 28 novembre');
-    expect(doualaDay(NOW, 'en-GB')).toBe('Friday 27 November');
+    expect(doualaWeekday(new Date('2026-11-27T23:30:00Z'), 'fr-FR')).toBe('samedi 28 novembre');
+    expect(doualaWeekday(NOW, 'en-GB')).toBe('Friday 27 November');
   });
 });

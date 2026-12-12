@@ -21,14 +21,19 @@ const { CartView } = await import("@/components/cart/cart-view");
 const { CheckoutView } = await import("@/components/checkout/checkout-view");
 const { putCartItem, removeCartItem } = await import("@/lib/cart");
 const { placeOrder } = await import("@/lib/checkout");
-const { CLIENT_NAMESPACES, messagesFor, pickMessages } = await import("@/lib/client-messages");
+const { CLIENT_NAMESPACES, pickMessages } = await import("@/lib/client-messages");
 
 const MESSAGE = { fr: "Trop d’essais, réessayez un peu plus tard.", en: "Too many tries, try again a little later." } as const;
+/** The page's own words, French or English (story 12-03 translated cart and checkout). */
+const WORDS = {
+  fr: { more: "Un exemplaire de plus de « Les Impatientes »", books: "2 livres", pickup: /Retrait à la boutique/, name: "Nom", phone: "Téléphone", pay: /^Payer 6\s500\sF$/ },
+  en: { more: "One more copy of “Les Impatientes”", books: "2 books", pickup: /Pickup at the bookshop/, name: "Name", phone: "Phone", pay: /^Pay 6,500\sFCFA$/ },
+} as const;
 
 /** As the browser of a `/fr` or `/en` page gets it: only the segment's groups. */
 function renderSegment(locale: "fr" | "en", segment: keyof typeof CLIENT_NAMESPACES, ui: ReactElement) {
   const onError = vi.fn();
-  const messages = locale === "en" ? messagesFor("en", fr, en) : fr;
+  const messages = locale === "en" ? en : fr;
   render(
     <NextIntlClientProvider locale={locale} messages={pickMessages(messages, CLIENT_NAMESPACES[segment])} onError={onError}>
       {ui}
@@ -98,12 +103,12 @@ describe("429 RATE_LIMITED (story 14-03): « Trop d’essais » in the page's la
   it.each(["fr", "en"] as const)("/%s/cart: a refused quantity says so in that language; the stepper goes back and works again", async (locale) => {
     fetchMock.mockResolvedValueOnce(tooMany()).mockResolvedValueOnce(json(200, { ...cart, items: [{ ...line, quantity: 2 }], booksXaf: 13000, count: 2 }));
     const { onError } = renderSegment(locale, "cart", <CartView cart={cart} shop={{ href: "/stores/page-237", where: "Bastos, Yaoundé" }} />);
-    const more = screen.getByRole("button", { name: "Un exemplaire de plus de « Les Impatientes »" });
+    const more = screen.getByRole("button", { name: WORDS[locale].more });
     await act(async () => fireEvent.click(more));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(MESSAGE[locale]));
     await waitFor(() => expect(more).toBeEnabled());
     await act(async () => fireEvent.click(more));
-    await waitFor(() => expect(screen.getByRole("complementary")).toHaveTextContent("2 livres"));
+    await waitFor(() => expect(screen.getByRole("complementary")).toHaveTextContent(WORDS[locale].books));
     expect(onError).not.toHaveBeenCalled();
   });
 
@@ -120,10 +125,10 @@ describe("429 RATE_LIMITED (story 14-03): « Trop d’essais » in the page's la
   it.each(["fr", "en"] as const)("/%s/checkout: « Payer » refused says so in that language; « Payer » again sends the same key and places the order", async (locale) => {
     fetchMock.mockResolvedValueOnce(tooMany()).mockResolvedValueOnce(json(201, order));
     const { onError } = renderSegment(locale, "checkout", <CheckoutView checkout={checkout} />);
-    fireEvent.click(screen.getAllByRole("radio", { name: /Retrait à la boutique/ })[0]!);
-    fireEvent.change(screen.getAllByLabelText("Nom")[0]!, { target: { value: "Aïcha N." } });
-    fireEvent.change(screen.getAllByLabelText("Téléphone")[0]!, { target: { value: "690123456" } });
-    const pay = () => screen.getAllByRole("button", { name: /^Payer 6\s500\sF$/ })[0]!;
+    fireEvent.click(screen.getAllByRole("radio", { name: WORDS[locale].pickup })[0]!);
+    fireEvent.change(screen.getAllByLabelText(WORDS[locale].name)[0]!, { target: { value: "Aïcha N." } });
+    fireEvent.change(screen.getAllByLabelText(WORDS[locale].phone)[0]!, { target: { value: "690123456" } });
+    const pay = () => screen.getAllByRole("button", { name: WORDS[locale].pay })[0]!;
     await act(async () => fireEvent.click(pay()));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(MESSAGE[locale]));
     expect(push).not.toHaveBeenCalled();

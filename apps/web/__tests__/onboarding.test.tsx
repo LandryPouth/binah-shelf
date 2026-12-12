@@ -22,6 +22,7 @@ const session = { user: { id: "u-1", name: "Aïcha", email: "a@example.com", rol
 vi.mock("@/lib/session", () => ({ requireSession: async () => (session.user ? { user: session.user } : { user: null, next: "/sell/onboarding" }) }));
 vi.mock("next-intl/server", () => ({
   getFormatter: async () => createFormatter({ locale: "fr", timeZone: "Africa/Douala" }),
+  getLocale: async () => "fr",
   getTranslations: async (namespace: string) => createTranslator({ locale: "fr", messages, namespace: namespace as "onboarding" }),
 }));
 const toast = vi.hoisted(() => ({ success: vi.fn(), info: vi.fn(), error: vi.fn() }));
@@ -738,5 +739,21 @@ describe("the application, in the browser", () => {
     expect(await submitApplication("+237699124021", refusing("EMAIL_NOT_CONFIRMED", 403))).toMatchObject({ form: "emailNotConfirmed" });
     expect(await submitApplication("+237699124021", refusing("APPLICATION_LOCKED", 409))).toMatchObject({ form: "locked" });
     expect(await submitApplication("+237699124021", refusing("NO_APPLICATION", 404))).toMatchObject({ form: "failed" });
+  });
+});
+
+describe("« Enregistré automatiquement à … »: the time in the page's language (story 12-03, review 1 P2)", () => {
+  it("today the time alone, another day the day first, on a 24-hour clock in both languages", async () => {
+    const { savedTime } = await import("@/components/onboarding/onboarding-flow");
+    const { formatFor } = await import("@/lib/format");
+    const now = new Date("2026-12-02T15:00:00Z");
+    // 13:32 UTC is 14:32 in Douala.
+    expect(savedTime(new Date("2026-12-02T13:32:00Z"), formatFor("en"), now)).toBe("14:32");
+    expect(savedTime(new Date("2026-12-01T13:32:00Z"), formatFor("en"), now)).toBe("1 Dec, 14:32");
+    // A date it cannot read: a dash, never a thrown RangeError (story 12-03, review 2 P2-2).
+    expect(savedTime(new Date("not-a-date"), formatFor("en"), now)).toBe("—");
+    expect(savedTime(new Date("2026-12-01T13:32:00Z"), formatFor("fr"), now)).toBe("1 déc., 14:32");
+    // 23:30 UTC on 1/12 is already 2/12 in Douala: today.
+    expect(savedTime(new Date("2026-12-01T23:30:00Z"), formatFor("en"), now)).toBe("00:30");
   });
 });
