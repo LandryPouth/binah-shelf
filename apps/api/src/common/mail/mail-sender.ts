@@ -1,4 +1,4 @@
-/** One email: plain French text, a simple HTML version, and the link it carries. */
+/** One email: plain text, a simple HTML version, the link it carries and the language it is written in. */
 export interface MailMessage {
   to: string;
   subject: string;
@@ -6,6 +6,8 @@ export interface MailMessage {
   html: string;
   /** The one link of the email (its button), written to the dev log by `DevMailSender`. */
   link: string;
+  /** The recipient's language (story 12-02), printed by `DevMailSender`. */
+  locale: 'fr' | 'en';
 }
 
 /**

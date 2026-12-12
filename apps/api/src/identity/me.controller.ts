@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Req, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, HttpStatus, Param, Patch, Post, Req, Res, UseGuards } from '@nestjs/common';
 import { CurrentSession, type JwtClaims } from '@nestjs/authentication';
 import {
   ApiBadRequestResponse,
@@ -13,6 +13,7 @@ import { clientIp } from '../common/client-ip.js';
 import { ApiError, ApiErrorDto } from '../common/errors/api-error.js';
 import { AccountService } from './account.service.js';
 import { sessionIdOf } from './identity.config.js';
+import { localeOfAcceptLanguage } from './locale.js';
 import { AccountDto, DeleteAccountDto, DeviceSessionDto, UpdateProfileDto } from './me.dto.js';
 import { CurrentUser, JwtAuthGuard, type SessionUser } from './public/index.js';
 import { SessionResponses } from './session-responses.js';
@@ -68,9 +69,13 @@ export class MeController {
     @CurrentSession() claims: JwtClaims,
     @Body() dto: DeleteAccountDto,
     @Req() req: Parameters<typeof clientIp>[0],
+    @Headers('accept-language') acceptLanguage: string | undefined,
     @Res({ passthrough: true }) res: unknown,
   ): Promise<void> {
-    await this.account.delete(user, sessionIdOf(claims), dto.current, clientIp(req));
+    // An account without a language hears the page's (story 12-02, review round 2): the web sends
+    // it in the body; a client that does not falls back on its Accept-Language.
+    const requestLocale = dto.locale ?? localeOfAcceptLanguage(acceptLanguage);
+    await this.account.delete(user, sessionIdOf(claims), dto.current, clientIp(req), requestLocale);
     this.responses.clear(res);
   }
 

@@ -4,15 +4,17 @@ import { Button } from "@binah/ui/components/button";
 import { Input } from "@binah/ui/components/input";
 import { Label } from "@binah/ui/components/label";
 import { Link } from "@/i18n/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { type FormEvent, useId, useState } from "react";
 import { type AccountEmailError, requestPasswordReset } from "@/lib/account-emails-client";
+import { isLocale } from "@/lib/locale";
 import { routes } from "@/lib/navigation";
 import { AccountEmailFrame, fieldClass, linkClass, submitClass } from "./account-email-frame";
 
 /** `/forgot-password`: one field, then the same « regardez votre boîte mail » for any address. */
 export function ForgotPasswordForm() {
   const t = useTranslations("accountEmails");
+  const pageLocale = useLocale();
   const id = useId();
   const [error, setError] = useState<AccountEmailError>();
   // Each try mounts a new alert, so the same error is announced again.
@@ -25,7 +27,7 @@ export function ForgotPasswordForm() {
     if (pending) return;
     const email = new FormData(event.currentTarget).get("email");
     setPending(true);
-    const outcome = await requestPasswordReset(typeof email === "string" ? email : "");
+    const outcome = await requestPasswordReset(typeof email === "string" ? email : "", { locale: isLocale(pageLocale) ? pageLocale : undefined });
     setPending(false);
     setAttempt((n) => n + 1);
     if (outcome.ok) setSent(true);

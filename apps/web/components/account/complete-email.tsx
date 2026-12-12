@@ -4,9 +4,10 @@ import { Button } from "@binah/ui/components/button";
 import { Input } from "@binah/ui/components/input";
 import { Label } from "@binah/ui/components/label";
 import { Link, useRouter } from "@/i18n/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { type AccountEmailError, confirmSocialEmail, readSocialPending, requestSocialEmail } from "@/lib/account-emails-client";
+import { isLocale } from "@/lib/locale";
 import { routes } from "@/lib/navigation";
 import { PROVIDER_LABELS, type SocialProvider } from "@/lib/social";
 import { AccountEmailFrame, fieldClass, linkClass, submitClass, useLinkToken } from "./account-email-frame";
@@ -35,6 +36,7 @@ function Restart() {
 
 function AskStep({ provider }: { provider: SocialProvider | null }) {
   const t = useTranslations("accountEmails");
+  const pageLocale = useLocale();
   const id = useId();
   const [error, setError] = useState<AccountEmailError>();
   const [attempt, setAttempt] = useState(0);
@@ -67,7 +69,7 @@ function AskStep({ provider }: { provider: SocialProvider | null }) {
     if (pending) return;
     const email = new FormData(event.currentTarget).get("email");
     setPending(true);
-    const outcome = await requestSocialEmail(typeof email === "string" ? email : "");
+    const outcome = await requestSocialEmail(typeof email === "string" ? email : "", { locale: isLocale(pageLocale) ? pageLocale : undefined });
     setPending(false);
     setAttempt((n) => n + 1);
     if (outcome.ok) setSent(true);

@@ -695,7 +695,8 @@ describe('shops (story 03-01): apply, approve, publish', () => {
       // 121 characters: refused whatever the browser checked; the draft keeps its sentence.
       const long = await save(reader.cookie, { tagline: 'x'.repeat(121), specialities: ['SCOLAIRE'] }).expect(400);
       expect(long.body.error.code).toBe('VALIDATION_FAILED');
-      expect(long.body.error.details).toEqual([{ field: 'tagline', rules: ['charLength'] }]);
+      // The bound travels with the rule, for the page to say it (story 12-02).
+      expect(long.body.error.details).toEqual([{ field: 'tagline', rules: ['charLength'], limits: { min: 0, max: 120 } }]);
       await save(reader.cookie, { tagline: 'x'.repeat(120), specialities: ['SCOLAIRE'] }).expect(200);
       expect(await prisma.store.findUniqueOrThrow({ where: { ownerId: reader.id } })).toMatchObject({ status: 'DRAFT', tagline: 'x'.repeat(120) });
       expect((await submit(reader.cookie).expect(200)).body.status).toBe('PENDING');

@@ -1,8 +1,9 @@
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createTranslator } from "next-intl";
 import { type ReactNode, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createTranslator, NextIntlClientProvider } from "next-intl";
+import english from "../messages/en.json";
 import messages from "../messages/fr.json";
 import { CopyFields } from "@/components/seller/copy-fields";
 import { ListingForm } from "@/components/seller/listing-form";
@@ -390,6 +391,27 @@ describe("the rules the form checks before the API", () => {
     // Only what is filled goes; a suggestion's fields as it had them.
     expect(bookBody({ ...book, publisher: "  " })).toEqual({ title: "Ville cruelle", author: "Eza Boto" });
     expect(bookBody(bookOf(VILLE))).toEqual({ title: "Ville cruelle", author: "Eza Boto", publisher: "Présence Africaine", publishedYear: 1954, isbn: "9782708701236", language: "fr", rayon: "ROMANS", pages: 220 });
+  });
+
+  it("a server refusal reads in the page's language with its limit: an /en page says the description's 500 (story 12-02, R2; the API's real `listingText` answer, review round 1 P1-2)", async () => {
+    api(() => Response.json({ error: { code: "VALIDATION_FAILED", message: "La requête est invalide.", details: [{ field: "description", rules: ["listingText"], limits: { min: 1, max: 500 } }] } }, { status: 400 }));
+    const user = userEvent.setup();
+    render(
+      <NextIntlClientProvider locale="en" messages={english}>
+        <ListingForm shopName="Page 237" />
+      </NextIntlClientProvider>,
+    );
+    // The whole form is English since 12-03.
+    await user.type(screen.getByRole("combobox", { name: "Title" }), "Ville cr");
+    const list = await screen.findByRole("listbox", { name: "Books Binah already knows" });
+    await user.click(within(list).getAllByRole("option")[0]!);
+    await user.type(screen.getByLabelText(/^Price/), "2 500");
+    await user.click(screen.getByRole("radio", { name: "Good" }));
+    await user.click(screen.getByRole("button", { name: "Photo prête" }));
+    await user.click(screen.getByRole("button", { name: "Publish on my storefront" }));
+    expect(await screen.findByText("Between 1 and 500 visible characters.")).toBeInTheDocument();
+    expect(screen.queryByText(english.validation.invalid)).toBeNull();
+    expect(screen.queryByText("La requête est invalide.")).toBeNull();
   });
 
   it("maps the API's refusals", async () => {

@@ -92,7 +92,7 @@ function titles(items: NewOrderFacts['items'], locale: Locale): string {
  */
 export function newOrderMail(order: NewOrderFacts, locale: Locale, env?: NodeJS.ProcessEnv): MailContent {
   const count = order.items.reduce((sum, item) => sum + item.quantity, 0);
-  const link = webLink(`/${locale}/seller/orders/${encodeURIComponent(order.ref)}`, env);
+  const link = webLink(`/seller/orders/${encodeURIComponent(order.ref)}`, locale, { env });
   const total = francs(order.totalXaf, locale);
   if (locale === 'en') {
     return {

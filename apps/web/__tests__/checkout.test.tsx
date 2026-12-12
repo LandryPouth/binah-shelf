@@ -231,7 +231,20 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("409 HANDOVER_CHANGED: the API's message, the new fee and total show, and the retry keeps the same key", async () => {
+  it("a phone the API refuses (400 cameroonPhone) is said under its field in the page's words, never a raw key (review 12-02 round 1, P1-1)", async () => {
+    fetchMock.mockResolvedValueOnce(json(400, { error: { code: "VALIDATION_FAILED", message: "Certaines informations envoyées sont invalides.", details: [{ field: "recipient.phone", rules: ["cameroonPhone"] }] } }));
+    const { onError } = renderSegment("checkout", <CheckoutView checkout={checkout} />);
+    fireEvent.click(screen.getAllByRole("radio", { name: /Retrait à la boutique/ })[0]!);
+    fireEvent.click(screen.getAllByRole("radio", { name: "Samedi 12 déc. · 12\u00A0h – 19\u00A0h" })[0]!);
+    type("Nom", "Aïcha N.");
+    type("Téléphone", "690123456");
+    await act(async () => fireEvent.click(payButton("13 000 F")));
+    expect((await screen.findAllByText(messages.validation.cameroonPhone)).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/validation\./)).toBeNull();
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("409 HANDOVER_CHANGED: its code's sentence, the new fee and total show, and the retry keeps the same key", async () => {
     const changed = { ...options, zones: [{ ...options.zones[0]!, feeXaf: 1500 }, options.zones[1]!] };
     fetchMock
       .mockResolvedValueOnce(json(409, { error: { code: "HANDOVER_CHANGED", message: "Les modes de remise de la boutique ont changé. Vérifiez votre choix avant de payer.", details: { options: changed } } }))
@@ -242,7 +255,7 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
     fireEvent.click(screen.getAllByRole("radio", { name: "Bastos" })[0]!);
     type("Adresse", "Rue 1");
     await act(async () => fireEvent.click(payButton("14 000 F")));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Les modes de remise de la boutique ont changé. Vérifiez votre choix avant de payer."));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(messages.errors.HANDOVER_CHANGED));
     expect(refresh).toHaveBeenCalled();
     expect(screen.getByRole("complementary")).toHaveTextContent("14 500 F");
 
@@ -269,7 +282,7 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
     expect(bodyOf(1).idempotencyKey).toBe(bodyOf(0).idempotencyKey);
   });
 
-  it("409 CART_CHANGED (a line or a price changed since the page): the API's message, the page reloads its total, and « Payer » sends the new total with the same key (review round 1, P2)", async () => {
+  it("409 CART_CHANGED (a line or a price changed since the page): its code's sentence (story 12-02), the page reloads its total, and « Payer » sends the new total with the same key (review round 1, P2)", async () => {
     const message = "Votre panier a changé : ses livres font maintenant 13 500 F. Vérifiez le total avant de payer.";
     fetchMock.mockResolvedValueOnce(json(409, { error: { code: "CART_CHANGED", message, details: { booksXaf: 13_500 } } })).mockResolvedValueOnce(json(201, order));
     const { rerender } = renderSegment("checkout", <CheckoutView checkout={checkout} />);
@@ -277,7 +290,9 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
     type("Nom", "Aïcha N.");
     type("Téléphone", "690123456");
     await act(async () => fireEvent.click(payButton("13 000 F")));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(message));
+    // The new books' total the API sent is in the sentence (review 12-02 round 1, P3).
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/^Votre panier a changé : ses livres font maintenant 13\s500 F\./)));
+    expect(toast.error).not.toHaveBeenCalledWith(message);
     expect(refresh).toHaveBeenCalled();
     expect(push).not.toHaveBeenCalled();
     expect(bodyOf(0)).toMatchObject({ booksXaf: 13_000, cartKey: SHOWN_KEY });
@@ -326,7 +341,7 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
     type("Téléphone", "690123456");
     await act(async () => fireEvent.click(payButton("13 000 F")));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/cart"));
-    expect(toast.error).toHaveBeenCalledWith("Un livre de votre panier n'est plus disponible en cette quantité.");
+    expect(toast.error).toHaveBeenCalledWith(messages.errors.COPIES_UNAVAILABLE);
 
     // /cart reads the cart again: the line sold meanwhile is marked, the other is not (review round 2).
     const sold = { ...checkout.cart.items[1]!, available: 0, state: "SOLD_OUT" as const, copy: { ...checkout.cart.items[1]!.copy, inStock: false } };
@@ -364,7 +379,7 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("the shop paused while the page was open (409 SHOP_PAUSED): the API's message, the page reloads, and its options as they are now hide « Payer » (review round 2)", async () => {
+  it("the shop paused while the page was open (409 SHOP_PAUSED): its code's sentence (story 12-02), the page reloads, and its options as they are now hide « Payer » (review round 2)", async () => {
     const message = "Cette boutique a mis ses commandes en pause jusqu’au 26 déc.";
     fetchMock.mockResolvedValueOnce(json(409, { error: { code: "SHOP_PAUSED", message, details: { until: "2026-12-26" } } }));
     const { rerender } = renderSegment("checkout", <CheckoutView checkout={checkout} />);
@@ -372,7 +387,8 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
     type("Nom", "Aïcha N.");
     type("Téléphone", "690123456");
     await act(async () => fireEvent.click(payButton("13 000 F")));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(message));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(messages.errors.SHOP_PAUSED));
+    expect(toast.error).not.toHaveBeenCalledWith(message);
     expect(refresh).toHaveBeenCalled();
 
     // The refreshed server page hands the view the shop's options as they are now: paused.

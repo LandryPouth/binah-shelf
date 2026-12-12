@@ -2,7 +2,7 @@ import { Logger } from '@nestjs/common';
 import { deliverLater, mailRetry } from './deliver-later.js';
 import { MailDeliveryError, type MailMessage, MailSender } from './mail-sender.js';
 
-const message: MailMessage = { to: 'vendeur@example.com', subject: 'Sujet', text: 'Texte', html: '<p>Texte</p>', link: 'https://example.com' };
+const message: MailMessage = { to: 'vendeur@example.com', subject: 'Sujet', text: 'Texte', html: '<p>Texte</p>', link: 'https://example.com', locale: 'fr' };
 
 class Flaky extends MailSender {
   calls = 0;

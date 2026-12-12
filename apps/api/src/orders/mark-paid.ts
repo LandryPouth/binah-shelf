@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { deliverLater } from '../common/mail/deliver-later.js';
 import { MailSender } from '../common/mail/mail-sender.js';
-import { composeMail } from '../common/mail/templates.js';
+import { layoutMail } from '../common/mail/templates.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { OrderStatus } from '../generated/prisma/enums.js';
 import { StockHolds } from '../inventory/public/index.js';
@@ -144,7 +144,8 @@ export class OrderPayments {
           items: order.items,
         };
         const to = owner.ownerEmail;
-        deliverLater(this.mail, this.logger, () => composeMail(to, newOrderMail(facts, owner.ownerLocale ?? 'fr')), 'New order email not delivered', { orderRef: ref });
+        const locale = owner.ownerLocale ?? 'fr';
+        deliverLater(this.mail, this.logger, () => layoutMail(to, locale, newOrderMail(facts, locale)), 'New order email not delivered', { orderRef: ref });
       } catch {
         this.logger.error('New order email not delivered', { orderRef: ref, errorCode: 'MAIL_UNEXPECTED' });
       }

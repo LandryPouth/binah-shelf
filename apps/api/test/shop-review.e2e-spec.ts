@@ -68,7 +68,7 @@ describe('the guichet (story 03-04): refuse, ask for a change, checks, callbacks
   const tick = (id: string, check: string, cookie: string, seen = true) => http().put(desk(`/${id}/checks/${check}`)).set('Cookie', cookie).send({ seen });
   const detail = (id: string, cookie: string) => http().get(desk(`/${id}`)).set('Cookie', cookie);
   const queue = async (cookie: string) => (await http().get(desk('')).set('Cookie', cookie).expect(200)).body.items as Record<string, unknown>[];
-  const decisionMails = (to: string) => mail.to(to).filter((m) => new URL(m.link).pathname === '/sell/onboarding');
+  const decisionMails = (to: string) => mail.to(to).filter((m) => new URL(m.link).pathname === '/fr/sell/onboarding');
   const status = async (id: string) => (await prisma.store.findUniqueOrThrow({ where: { id }, select: { status: true } })).status;
 
   /** Deletes `who`'s account as they would, from « Mon compte » (02-06). */
@@ -301,6 +301,26 @@ describe('the guichet (story 03-04): refuse, ask for a change, checks, callbacks
     expect(sent[0]!.text).toContain('Vue sur place, bienvenue.');
   });
 
+  it('an owner whose account is in English hears the decision in English, under /en/ (story 12-02)', async () => {
+    const owner = await account('english');
+    await prisma.user.update({ where: { id: owner.id }, data: { locale: 'en' } });
+    const admin = await account('english-desk', 'ADMIN');
+    const id = await pending(owner, 'In English');
+    await approve(id, admin.cookie, { note: 'Seen on site.' }).expect(200);
+    // The decision is the one email under /en/sell/onboarding; the account's own (confirmation) goes apart.
+    const english = () => mail.to(owner.email).filter((m) => new URL(m.link).pathname === '/en/sell/onboarding');
+    await vi.waitFor(() => expect(english()).toHaveLength(1));
+    expect(decisionMails(owner.email)).toHaveLength(0);
+    const [sent] = english();
+    const { name } = await prisma.store.findUniqueOrThrow({ where: { id }, select: { name: true } });
+    expect(sent!.subject).toBe(`Your shop ${name} is approved`);
+    expect(sent!.text).toContain('Note from the team: “Seen on site.”');
+    expect(sent!.text).toContain('Open my bookseller space: ');
+    expect(sent!.html).toContain('<html lang="en">');
+    expect(new URL(sent!.link).pathname).toBe('/en/sell/onboarding');
+    expect(sent!.locale).toBe('en');
+  });
+
   it('a reason or note over 500 characters counted as the database counts it (code points) is 400', async () => {
     // 251 characters for validator.js `isLength` (it skips a U+FE0F after a character), 502 for
     // Postgres `char_length`: the 500 of `SHOP_REVIEW_RULES`, counted like 03-07's review notes.
@@ -454,7 +474,7 @@ describe('the guichet (story 03-04): refuse, ask for a change, checks, callbacks
     const admin = await account('gone-desk', 'ADMIN');
     const id = await pending(owner, 'Fantôme');
     await tick(id, 'IDENTITY', admin.cookie).expect(200);
-    const decisionsSent = () => mail.sent.filter((m) => new URL(m.link).pathname === '/sell/onboarding').length;
+    const decisionsSent = () => mail.sent.filter((m) => new URL(m.link).pathname === '/fr/sell/onboarding').length;
     const before = decisionsSent();
     await deleteAccount(owner);
 

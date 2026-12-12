@@ -22,11 +22,11 @@ export class FakeMailSender extends MailSender {
   }
 }
 
-/** The token of a link `…/<path>?token=…`. */
-export function tokenOf(message: MailMessage | undefined, path: string): string {
+/** The token of a link `…/<locale>/<path>?token=…`: every emailed link carries the language prefix (story 12-02). */
+export function tokenOf(message: MailMessage | undefined, path: string, locale: 'fr' | 'en' = 'fr'): string {
   if (!message) throw new Error('no email');
   const url = new URL(message.link);
-  expect(url.pathname).toBe(path);
+  expect(url.pathname).toBe(`/${locale}${path}`);
   const token = url.searchParams.get('token');
   if (!token) throw new Error('no token in the link');
   return token;

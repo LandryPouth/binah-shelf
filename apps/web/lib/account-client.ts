@@ -1,5 +1,6 @@
 import { signupSchema } from "@binah/shared";
 import { checkNewPassword } from "./account-emails-client";
+import type { Locale } from "./locale";
 import { fetchWithSession, refreshSession } from "./session-client";
 
 /**
@@ -85,11 +86,13 @@ export async function changePassword(
   current: string | null,
   next: string,
   fetcher: typeof fetch = fetch,
+  locale?: Locale,
 ): Promise<PasswordOutcome> {
   if (current !== null && !current) return { ok: false, error: "passwordMissing" };
   const invalid = checkNewPassword(next);
   if (invalid === "passwordShort" || invalid === "passwordLong") return { ok: false, error: invalid };
-  const init = json("POST", current === null ? { new: next } : { current, new: next });
+  // The page's language: an account without one hears it in the email (story 12-02, review round 2).
+  const init = json("POST", { ...(current === null ? {} : { current }), new: next, ...(locale && { locale }) });
   const res = await send("/api/v1/auth/password/change", init, fetcher);
   if (res instanceof Response && res.ok) {
     const body = (await res.json().catch(() => ({}))) as { staysSignedIn?: unknown };
@@ -112,9 +115,16 @@ export async function signOutOthers(fetcher: typeof fetch = fetch): Promise<Acco
  * story 12-08; the API takes either), and the current password when the account has one
  * (`current` null otherwise: a Google or Facebook sign-in of less than 10 minutes).
  */
-export async function deleteAccount(confirmation: string, word: string, current: string | null, fetcher: typeof fetch = fetch): Promise<AccountOutcome> {
+export async function deleteAccount(
+  confirmation: string,
+  word: string,
+  current: string | null,
+  fetcher: typeof fetch = fetch,
+  locale?: Locale,
+): Promise<AccountOutcome> {
   if (confirmation.trim() !== word) return { ok: false, error: "confirmation" };
   if (current !== null && !current) return { ok: false, error: "passwordMissing" };
-  const body = current === null ? { confirmation: word } : { confirmation: word, current };
+  // The page's language, for the farewell email of an account without one (story 12-02, review round 2).
+  const body = { confirmation: word, ...(current !== null && { current }), ...(locale && { locale }) };
   return outcome(await send("/api/v1/me", json("DELETE", body), fetcher));
 }

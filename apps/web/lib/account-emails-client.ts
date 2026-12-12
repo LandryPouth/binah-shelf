@@ -1,4 +1,5 @@
 import { ACCOUNT_RULES, forgotPasswordSchema } from "@binah/shared";
+import type { Locale } from "./locale";
 import { safeNext } from "./safe-next";
 import { isSocialProvider, type SocialProvider } from "./social";
 
@@ -39,10 +40,14 @@ async function outcome(res: Response | null, invalidCode?: string): Promise<Outc
 }
 
 /** « Mot de passe oublié » : the same answer whether an account exists or not. */
-export async function requestPasswordReset(email: string, send: typeof fetch = fetch): Promise<Outcome> {
+/**
+ * Asks for a reset link. `locale` is the page's language: an account without one, or an unknown
+ * address, gets the email in it, whatever the browser's own settings (review 12-02 round 1, P2-1).
+ */
+export async function requestPasswordReset(email: string, { locale, send = fetch }: { locale?: Locale; send?: typeof fetch } = {}): Promise<Outcome> {
   const parsed = forgotPasswordSchema.safeParse({ email });
   if (!parsed.success) return { ok: false, error: "email" };
-  return outcome(await post("password/forgot", parsed.data, send));
+  return outcome(await post("password/forgot", locale ? { ...parsed.data, locale } : parsed.data, send));
 }
 
 /** The password rule of sign-up, checked first; the API decides. */
@@ -65,18 +70,20 @@ export async function confirmEmail(token: string, send: typeof fetch = fetch): P
   return outcome(await post("email/confirm", { token }, send), "CONFIRM_TOKEN_INVALID");
 }
 
-export async function resendConfirmation(send: typeof fetch = fetch): Promise<Outcome> {
-  return outcome(await post("email/send-confirmation", undefined, send));
+/** Sends the confirmation link again, in the page's language (`locale`) when the account has none. */
+export async function resendConfirmation(send: typeof fetch = fetch, locale?: Locale): Promise<Outcome> {
+  return outcome(await post("email/send-confirmation", locale ? { locale } : undefined, send));
 }
 
 /**
  * A Google or Facebook sign-in without an address Binah can trust (story 02-05): the
  * link goes to the typed address. Only this browser can use it (its pending cookie).
  */
-export async function requestSocialEmail(email: string, send: typeof fetch = fetch): Promise<Outcome> {
+/** Asks for the link proving the typed address, in the page's language (`locale`, as `requestPasswordReset`). */
+export async function requestSocialEmail(email: string, { locale, send = fetch }: { locale?: Locale; send?: typeof fetch } = {}): Promise<Outcome> {
   const parsed = forgotPasswordSchema.safeParse({ email });
   if (!parsed.success) return { ok: false, error: "email" };
-  return outcome(await post("social/email", parsed.data, send), "SOCIAL_LINK_INVALID");
+  return outcome(await post("social/email", locale ? { ...parsed.data, locale } : parsed.data, send), "SOCIAL_LINK_INVALID");
 }
 
 export type SocialConfirmOutcome =

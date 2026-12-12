@@ -1,4 +1,5 @@
 import type { DeliveryZone, OrdersPause, PickupDay, SellerDelivery } from "@binah/openapi-client";
+import { type ApiFailure, readApiFailure } from "./api-errors";
 import { DELIVERY_RULES, districtKey, doualaDay, tidyDistrict } from "@binah/shared";
 import type { ContactReason } from "./plain-text-guard";
 import { refusedContact } from "./seller-listings";
@@ -74,16 +75,15 @@ export function zoneOf(values: ZoneValues): DeliveryZone {
 }
 
 /**
- * Keys of `sellerSettings.save.errors`; `invalid` shows the API's own French message; `contact`
- * is a note or a district refused for a contact detail (story 14-02), said with `contactGuard.<reason>`.
+ * Keys of `sellerSettings.save.errors`; `invalid` carries the API's refusal, said by `lib/api-errors.ts`
+ * (story 12-02); `contact` is a note or a district refused for a contact detail (story 14-02), said
+ * with `contactGuard.<reason>`.
  */
 export type SaveError = "invalid" | "districtTwice" | "notApproved" | "signedOut" | "failed";
 export type SaveResult =
   | { ok: true; delivery: SellerDelivery }
-  | { ok: false; error: SaveError; message?: string }
+  | { ok: false; error: SaveError; failure?: ApiFailure }
   | { ok: false; error: "contact"; reason: ContactReason };
-
-type ApiErrorBody = { error?: { code?: string; message?: string; details?: unknown } };
 
 /** The field a contact detail is refused in: a note, or a zone's districts (`zones.<n>.districts`). */
 function contactField(path: "zones" | "pickup" | "pause", details: unknown): string {
@@ -113,11 +113,11 @@ async function save(path: "zones" | "pickup" | "pause", body: unknown, send: typ
   if (res.ok && json) return { ok: true, delivery: json as SellerDelivery };
   if (res.status === 401) return { ok: false, error: "signedOut" };
   if (res.status === 403) return { ok: false, error: "notApproved" };
-  const error = (json as ApiErrorBody | null)?.error;
-  if (res.status === 400 && error?.code === "DISTRICT_TWICE") return { ok: false, error: "districtTwice", message: error.message };
-  const contact = res.status === 400 ? refusedContact(error?.details, contactField(path, error?.details)) : undefined;
+  const failure = readApiFailure(json, res.status);
+  if (res.status === 400 && failure.code === "DISTRICT_TWICE") return { ok: false, error: "districtTwice", failure };
+  const contact = res.status === 400 ? refusedContact(failure.details, contactField(path, failure.details)) : undefined;
   if (contact) return { ok: false, error: "contact", reason: contact.slice("contact:".length) as ContactReason };
-  if (res.status === 400) return { ok: false, error: "invalid", message: error?.message };
+  if (res.status === 400) return { ok: false, error: "invalid", failure };
   return { ok: false, error: "failed" };
 }
 

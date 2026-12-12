@@ -7,8 +7,8 @@ const toStdout: DevMailSink = (line) => {
 };
 
 /**
- * Development without `RESEND_API_KEY`: the email is not sent, its subject and link are
- * written to the terminal so the developer can follow it. It writes beside the logger,
+ * Development without `RESEND_API_KEY`: the email is not sent, its language, subject and link
+ * are written to the terminal so the developer can follow it. It writes beside the logger,
  * not through it: the logger rightly scrubs `?token=` from every line, and its redaction
  * is not widened for this. Never the address. Refused in production (and with no
  * `NODE_ENV`, which counts as production).
@@ -25,8 +25,8 @@ export class DevMailSender extends MailSender {
       );
   }
 
-  send({ subject, link }: MailMessage): Promise<void> {
-    this.sink(`[mail] ${subject} → ${link}\n`);
+  send({ subject, link, locale }: MailMessage): Promise<void> {
+    this.sink(`[mail] (${locale}) ${subject} → ${link}\n`);
     return Promise.resolve();
   }
 }
