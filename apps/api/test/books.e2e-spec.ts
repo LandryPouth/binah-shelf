@@ -6,18 +6,27 @@ import { configureApp } from '../src/app.setup.js';
 import { BooksService } from '../src/catalog/books.service.js';
 import { HOME_MAX_AGE_S } from '../src/catalog/home.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { TRANSLATION_SWITCH_ID } from '../src/translation/translation-switch.service.js';
 import { createWork } from './fixtures/works.js';
 
 describe('GET /v1/books/:slug', () => {
   let app: INestApplication;
+  let switchWas: boolean;
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = configureApp(moduleRef.createNestApplication());
     await app.init();
+    // Story 12-05: translation is off until the owner turns it on. The offers below read the
+    // description as a localised field (12-04), so this file reads it on, whatever an earlier
+    // run left in the shared row, and restores it after.
+    const prisma = app.get(PrismaService);
+    switchWas = (await prisma.translationSwitch.findUniqueOrThrow({ where: { id: TRANSLATION_SWITCH_ID } })).enabled;
+    await prisma.translationSwitch.update({ where: { id: TRANSLATION_SWITCH_ID }, data: { enabled: true } });
   });
 
   afterAll(async () => {
+    await app.get(PrismaService).translationSwitch.update({ where: { id: TRANSLATION_SWITCH_ID }, data: { enabled: switchWas } });
     await app.close();
   });
 

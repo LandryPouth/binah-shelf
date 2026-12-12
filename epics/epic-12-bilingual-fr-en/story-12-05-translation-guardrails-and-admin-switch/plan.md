@@ -96,3 +96,4 @@ Revert the merge; the migration adds two tables (down migration drops them). Tra
 - [x] P3 — `adminNav.translation` missing from `en.json` — fix: add the English key now
 - [x] P3 — `SCHEMA_VERSION` 2 re-bills 12-04 rows once — fix: one line in `## Decisions`
 - [x] P3 R9 write scan misses `"public"."TranslationUsage"` and unquoted table names — fix: widen the pattern
+- [x] (found by the round 1 fixer's verify) apps/api/test/books.e2e-spec.ts — expected `lang: 'fr'`, which holds only with the switch on; the migration seeds it off and only the translation e2e files turn it on, so the result hung on the shared row's leftover state — fix: the file turns the switch on in `beforeAll` and restores it, as the translation e2e files do
