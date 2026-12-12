@@ -32,6 +32,8 @@ export const CLIENT_NAMESPACES = {
   addToCart: ["cart", "shelf"],
   /** /cart and /orders/<ref> (story 07-01): the lines, the summary, « Passer la commande » and its errors. */
   cart: ["cart", "book", "orders"],
+  /** /orders and /orders/<ref> (story 07-05): the tabs, the rows and their next pages, « Annuler la commande », « Remettre dans le panier ». */
+  orders: ["orders", "book"],
   /** /checkout (story 07-04): the modes, the address and pickup forms, the summary, « Payer » and its errors. */
   checkout: ["checkout", "book"],
   /**
@@ -96,7 +98,6 @@ export const PENDING_EN_NAMESPACES = [
   "stockAlerts",
   "stockShelf",
   "cart",
-  "orders",
   "checkout",
   "sellerSettings",
 ] as const;

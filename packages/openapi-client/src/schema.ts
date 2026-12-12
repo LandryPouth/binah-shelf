@@ -519,7 +519,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["OrdersController_list"];
         put?: never;
         post: operations["OrdersController_create"];
         delete?: never;
@@ -538,6 +538,38 @@ export interface paths {
         get: operations["OrdersController_read"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/{ref}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["OrdersController_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/{ref}/back-to-cart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["OrdersController_backToCart"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1821,11 +1853,71 @@ export interface components {
             options: components["schemas"]["CheckoutOptionsDto"] | null;
             addresses: components["schemas"]["SavedAddressDto"][];
         };
-        /**
-         * @description A delivery mode must be the chosen zone’s carrier
-         * @enum {string}
-         */
+        /** @enum {string} */
+        OrderStatus: "PENDING_PAYMENT" | "PAYMENT_EXPIRED" | "CANCELLED" | "PAID" | "ACCEPTED" | "READY_FOR_HANDOVER";
+        /** @enum {string} */
         HandoverMode: "CUSTOMER_PICKUP" | "SELLER_DELIVERY" | "SELLER_PARTNER_DELIVERY";
+        OrderShopDto: {
+            /** @example page-237 */
+            slug: string;
+            /** @example Page 237 */
+            name: string;
+            /** @example Bastos */
+            district: string;
+            /** @description Its address and landmark as its seller writes them today (« Retrait à la boutique ») */
+            address: string | null;
+        };
+        OrderCoverDto: {
+            /** @example Les Impatientes */
+            title: string;
+            /** @example Djaïli Amadou Amal */
+            author: string;
+            photoUrl: string | null;
+        };
+        OrderSummaryDto: {
+            /** @example BNH-2611-0482 */
+            ref: string;
+            status: components["schemas"]["OrderStatus"];
+            mode: components["schemas"]["HandoverMode"];
+            store: components["schemas"]["OrderShopDto"];
+            /**
+             * @description Its books’ titles, as bought
+             * @example [
+             *       "Les Impatientes",
+             *       "Petit Pays"
+             *     ]
+             */
+            titles: string[];
+            /** @description Up to 3 covers */
+            covers: components["schemas"]["OrderCoverDto"][];
+            /**
+             * @description How many copies
+             * @example 3
+             */
+            count: number;
+            /** @example 14000 */
+            totalXaf: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            holdExpiresAt: string;
+        };
+        OrderCountsDto: {
+            all: number;
+            active: number;
+            received: number;
+        };
+        OrderListDto: {
+            items: components["schemas"]["OrderSummaryDto"][];
+            /** @description Pass it as `cursor` for the older orders; null when there are none */
+            nextCursor: string | null;
+            counts: components["schemas"]["OrderCountsDto"];
+            /**
+             * Format: date-time
+             * @description When the reader’s first order was placed (« 7 commandes depuis mars »); null without any
+             */
+            since: string | null;
+        };
         AddressInputDto: {
             /** @example Aïcha N. */
             name: string;
@@ -1909,18 +2001,6 @@ export interface components {
             /** @description Pickup: who comes, and their phone */
             recipient?: components["schemas"]["RecipientInputDto"];
         };
-        /** @enum {string} */
-        OrderStatus: "PENDING_PAYMENT" | "PAYMENT_EXPIRED" | "CANCELLED" | "PAID" | "ACCEPTED" | "READY_FOR_HANDOVER";
-        OrderShopDto: {
-            /** @example page-237 */
-            slug: string;
-            /** @example Page 237 */
-            name: string;
-            /** @example Bastos */
-            district: string;
-            /** @description Its address and landmark as its seller writes them today (« Retrait à la boutique ») */
-            address: string | null;
-        };
         OrderItemDto: {
             /**
              * Format: uuid
@@ -1976,6 +2056,13 @@ export interface components {
              */
             pickupSlot: string | null;
         };
+        OrderHistoryDto: {
+            /** @description Null for the order’s creation */
+            from: components["schemas"]["OrderStatus"] | null;
+            to: components["schemas"]["OrderStatus"];
+            /** Format: date-time */
+            at: string;
+        };
         OrderDto: {
             /** @example BNH-0712-0001 */
             ref: string;
@@ -1998,6 +2085,23 @@ export interface components {
             createdAt: string;
             /** @description Null for an order of story 07-01 (collected at the shop, no snapshot) */
             handover: components["schemas"]["OrderHandoverDto"] | null;
+            /** @description Its statuses, oldest first (story 07-05) */
+            history: components["schemas"]["OrderHistoryDto"][];
+        };
+        RestoredLineDto: {
+            /** Format: uuid */
+            listingId: string;
+            quantity: number;
+        };
+        UnavailableLineDto: {
+            /** Format: uuid */
+            listingId: string;
+            /** @example Petit Pays */
+            title: string;
+        };
+        BackToCartDto: {
+            added: components["schemas"]["RestoredLineDto"][];
+            unavailable: components["schemas"]["UnavailableLineDto"][];
         };
         /**
          * @description Why. « + »: RESTOCK_RECEIVED « Réassort reçu », COUNT_ERROR « Erreur de comptage ». « − »: SOLD_IN_SHOP « Vendu en boutique », DAMAGED « Abîmé, retiré de la vente », LOST « Perdu », COUNT_ERROR. A reason of the other sign is refused
@@ -4413,6 +4517,49 @@ export interface operations {
             };
         };
     };
+    OrdersController_list: {
+        parameters: {
+            query?: {
+                /** @description The tab: `active` (unpaid, paid, in preparation, ready), `received` (epic 09: none yet), `all` */
+                status?: "all" | "active" | "received";
+                /** @description The `nextCursor` of the previous page */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description « Mes commandes » (story 07-05): the reader’s orders of a tab, newest first, 20 a page, the tabs’ counts; overdue unpaid orders are expired first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderListDto"];
+                };
+            };
+            /** @description INVALID_CURSOR: a `cursor` that is not a `nextCursor`; VALIDATION_FAILED: an unknown tab or field */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
     OrdersController_create: {
         parameters: {
             query?: never;
@@ -4521,6 +4668,130 @@ export interface operations {
             };
             /** @description ORDER_NOT_FOUND: unknown, or another reader's */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    OrdersController_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoFieldsDto"];
+            };
+        };
+        responses: {
+            /** @description Cancelled (story 07-05): its holds released, its copies back on the shelf; already cancelled: the same answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: a missing key, terms not accepted, a field the mode does not take or lacks, a phone not from Cameroon (« Numéro camerounais attendu (6XX XX XX XX). »), or an unknown field (the buyer comes from the session) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description ORDER_NOT_FOUND: unknown, or another reader's */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description ORDER_NOT_CANCELLABLE: no longer awaiting payment (paid, or its 15 minutes over: it expired) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    OrdersController_backToCart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoFieldsDto"];
+            };
+        };
+        responses: {
+            /** @description « Remettre dans le panier » (story 07-05): the copies still available are in the cart, each up to what is available; the others are named */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackToCartDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: a missing key, terms not accepted, a field the mode does not take or lacks, a phone not from Cameroon (« Numéro camerounais attendu (6XX XX XX XX). »), or an unknown field (the buyer comes from the session) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description ORDER_NOT_FOUND: unknown, or another reader's */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description ORDER_NOT_RESTORABLE: not expired nor cancelled; CART_OTHER_SHOP (`details.store`): the cart holds another shop’s copies; SHOP_PAUSED */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

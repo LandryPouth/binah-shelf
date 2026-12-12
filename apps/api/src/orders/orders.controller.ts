@@ -1,11 +1,12 @@
-import { Body, Controller, Get, HttpStatus, Param, Post, Query, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query, Res, UseGuards } from '@nestjs/common';
 import { ApiBadRequestResponse, ApiConflictResponse, ApiCreatedResponse, ApiNotFoundResponse, ApiOkResponse, ApiTags, ApiTooManyRequestsResponse, ApiUnauthorizedResponse } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { ApiErrorDto } from '../common/errors/api-error.js';
 import { CurrentUser, JwtAuthGuard, type SessionUser } from '../identity/public/index.js';
 import { PlaceOrderDto } from './checkout.dto.js';
-import { NoFieldsDto, OrderDto } from './orders.dto.js';
+import { BackToCartDto, NoFieldsDto, OrderDto, OrderListDto, OrderListQueryDto } from './orders.dto.js';
 import { orderChoice, OrdersService } from './orders.service.js';
+import { ReaderOrdersService } from './reader-orders.service.js';
 
 type StatusResponse = { status(code: number): unknown };
 
@@ -22,7 +23,17 @@ type StatusResponse = { status(code: number): unknown };
   description: 'VALIDATION_FAILED: a missing key, terms not accepted, a field the mode does not take or lacks, a phone not from Cameroon (« Numéro camerounais attendu (6XX XX XX XX). »), or an unknown field (the buyer comes from the session)',
 })
 export class OrdersController {
-  constructor(private readonly orders: OrdersService) {}
+  constructor(
+    private readonly orders: OrdersService,
+    private readonly mine: ReaderOrdersService,
+  ) {}
+
+  @Get()
+  @ApiOkResponse({ type: OrderListDto, description: '« Mes commandes » (story 07-05): the reader’s orders of a tab, newest first, 20 a page, the tabs’ counts; overdue unpaid orders are expired first' })
+  @ApiBadRequestResponse({ type: ApiErrorDto, description: 'INVALID_CURSOR: a `cursor` that is not a `nextCursor`; VALIDATION_FAILED: an unknown tab or field' })
+  list(@CurrentUser() user: SessionUser, @Query() query: OrderListQueryDto): Promise<OrderListDto> {
+    return this.mine.list(user.id, query.status ?? 'all', query.cursor);
+  }
 
   @Post()
   // A per-client cap below the routes' 120 a minute (review round 1): a script cannot place order
@@ -53,5 +64,23 @@ export class OrdersController {
   @ApiNotFoundResponse({ type: ApiErrorDto, description: "ORDER_NOT_FOUND: unknown, or another reader's" })
   read(@CurrentUser() user: SessionUser, @Param('ref') ref: string, @Query() _query: NoFieldsDto): Promise<OrderDto> {
     return this.orders.read(user.id, ref.toUpperCase());
+  }
+
+  @Post(':ref/cancel')
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({ type: OrderDto, description: 'Cancelled (story 07-05): its holds released, its copies back on the shelf; already cancelled: the same answer' })
+  @ApiNotFoundResponse({ type: ApiErrorDto, description: "ORDER_NOT_FOUND: unknown, or another reader's" })
+  @ApiConflictResponse({ type: ApiErrorDto, description: 'ORDER_NOT_CANCELLABLE: no longer awaiting payment (paid, or its 15 minutes over: it expired)' })
+  cancel(@CurrentUser() user: SessionUser, @Param('ref') ref: string, @Query() _query: NoFieldsDto, @Body() _body: NoFieldsDto): Promise<OrderDto> {
+    return this.mine.cancel(user.id, ref.toUpperCase());
+  }
+
+  @Post(':ref/back-to-cart')
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({ type: BackToCartDto, description: '« Remettre dans le panier » (story 07-05): the copies still available are in the cart, each up to what is available; the others are named' })
+  @ApiNotFoundResponse({ type: ApiErrorDto, description: "ORDER_NOT_FOUND: unknown, or another reader's" })
+  @ApiConflictResponse({ type: ApiErrorDto, description: 'ORDER_NOT_RESTORABLE: not expired nor cancelled; CART_OTHER_SHOP (`details.store`): the cart holds another shop’s copies; SHOP_PAUSED' })
+  backToCart(@CurrentUser() user: SessionUser, @Param('ref') ref: string, @Query() _query: NoFieldsDto, @Body() _body: NoFieldsDto): Promise<BackToCartDto> {
+    return this.mine.backToCart(user.id, ref.toUpperCase());
   }
 }

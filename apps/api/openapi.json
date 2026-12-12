@@ -1780,6 +1780,71 @@
       }
     },
     "/v1/orders": {
+      "get": {
+        "operationId": "OrdersController_list",
+        "parameters": [
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "The tab: `active` (unpaid, paid, in preparation, ready), `received` (epic 09: none yet), `all`",
+            "schema": {
+              "default": "all",
+              "type": "string",
+              "enum": [
+                "all",
+                "active",
+                "received"
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The `nextCursor` of the previous page",
+            "schema": {
+              "maxLength": 120,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "« Mes commandes » (story 07-05): the reader’s orders of a tab, newest first, 20 a page, the tabs’ counts; overdue unpaid orders are expired first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderListDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_CURSOR: a `cursor` that is not a `nextCursor`; VALIDATION_FAILED: an unknown tab or field",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "orders"
+        ]
+      },
       "post": {
         "operationId": "OrdersController_create",
         "parameters": [],
@@ -1906,6 +1971,166 @@
           },
           "404": {
             "description": "ORDER_NOT_FOUND: unknown, or another reader's",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/v1/orders/{ref}/cancel": {
+      "post": {
+        "operationId": "OrdersController_cancel",
+        "parameters": [
+          {
+            "name": "ref",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoFieldsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Cancelled (story 07-05): its holds released, its copies back on the shelf; already cancelled: the same answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: a missing key, terms not accepted, a field the mode does not take or lacks, a phone not from Cameroon (« Numéro camerounais attendu (6XX XX XX XX). »), or an unknown field (the buyer comes from the session)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ORDER_NOT_FOUND: unknown, or another reader's",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ORDER_NOT_CANCELLABLE: no longer awaiting payment (paid, or its 15 minutes over: it expired)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/v1/orders/{ref}/back-to-cart": {
+      "post": {
+        "operationId": "OrdersController_backToCart",
+        "parameters": [
+          {
+            "name": "ref",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoFieldsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "« Remettre dans le panier » (story 07-05): the copies still available are in the cart, each up to what is available; the others are named",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackToCartDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: a missing key, terms not accepted, a field the mode does not take or lacks, a phone not from Cameroon (« Numéro camerounais attendu (6XX XX XX XX). »), or an unknown field (the buyer comes from the session)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ORDER_NOT_FOUND: unknown, or another reader's",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ORDER_NOT_RESTORABLE: not expired nor cancelled; CART_OTHER_SHOP (`details.store`): the cart holds another shop’s copies; SHOP_PAUSED",
             "content": {
               "application/json": {
                 "schema": {
@@ -6770,14 +6995,197 @@
           "addresses"
         ]
       },
+      "OrderStatus": {
+        "type": "string",
+        "enum": [
+          "PENDING_PAYMENT",
+          "PAYMENT_EXPIRED",
+          "CANCELLED",
+          "PAID",
+          "ACCEPTED",
+          "READY_FOR_HANDOVER"
+        ]
+      },
       "HandoverMode": {
         "type": "string",
         "enum": [
           "CUSTOMER_PICKUP",
           "SELLER_DELIVERY",
           "SELLER_PARTNER_DELIVERY"
-        ],
-        "description": "A delivery mode must be the chosen zone’s carrier"
+        ]
+      },
+      "OrderShopDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "example": "page-237"
+          },
+          "name": {
+            "type": "string",
+            "example": "Page 237"
+          },
+          "district": {
+            "type": "string",
+            "example": "Bastos"
+          },
+          "address": {
+            "type": "string",
+            "nullable": true,
+            "description": "Its address and landmark as its seller writes them today (« Retrait à la boutique »)"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "district",
+          "address"
+        ]
+      },
+      "OrderCoverDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "example": "Les Impatientes"
+          },
+          "author": {
+            "type": "string",
+            "example": "Djaïli Amadou Amal"
+          },
+          "photoUrl": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "title",
+          "author",
+          "photoUrl"
+        ]
+      },
+      "OrderSummaryDto": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "example": "BNH-2611-0482"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderStatus"
+              }
+            ]
+          },
+          "mode": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HandoverMode"
+              }
+            ]
+          },
+          "store": {
+            "$ref": "#/components/schemas/OrderShopDto"
+          },
+          "titles": {
+            "example": [
+              "Les Impatientes",
+              "Petit Pays"
+            ],
+            "description": "Its books’ titles, as bought",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "covers": {
+            "description": "Up to 3 covers",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderCoverDto"
+            }
+          },
+          "count": {
+            "type": "number",
+            "example": 3,
+            "description": "How many copies"
+          },
+          "totalXaf": {
+            "type": "number",
+            "example": 14000
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "holdExpiresAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "status",
+          "mode",
+          "store",
+          "titles",
+          "covers",
+          "count",
+          "totalXaf",
+          "createdAt",
+          "holdExpiresAt"
+        ]
+      },
+      "OrderCountsDto": {
+        "type": "object",
+        "properties": {
+          "all": {
+            "type": "number"
+          },
+          "active": {
+            "type": "number"
+          },
+          "received": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "all",
+          "active",
+          "received"
+        ]
+      },
+      "OrderListDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderSummaryDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Pass it as `cursor` for the older orders; null when there are none"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/OrderCountsDto"
+          },
+          "since": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "When the reader’s first order was placed (« 7 commandes depuis mars »); null without any"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor",
+          "counts",
+          "since"
+        ]
       },
       "AddressInputDto": {
         "type": "object",
@@ -6934,45 +7342,6 @@
           "acceptTerms"
         ]
       },
-      "OrderStatus": {
-        "type": "string",
-        "enum": [
-          "PENDING_PAYMENT",
-          "PAYMENT_EXPIRED",
-          "CANCELLED",
-          "PAID",
-          "ACCEPTED",
-          "READY_FOR_HANDOVER"
-        ]
-      },
-      "OrderShopDto": {
-        "type": "object",
-        "properties": {
-          "slug": {
-            "type": "string",
-            "example": "page-237"
-          },
-          "name": {
-            "type": "string",
-            "example": "Page 237"
-          },
-          "district": {
-            "type": "string",
-            "example": "Bastos"
-          },
-          "address": {
-            "type": "string",
-            "nullable": true,
-            "description": "Its address and landmark as its seller writes them today (« Retrait à la boutique »)"
-          }
-        },
-        "required": [
-          "slug",
-          "name",
-          "district",
-          "address"
-        ]
-      },
       "OrderItemDto": {
         "type": "object",
         "properties": {
@@ -7096,6 +7465,36 @@
           "pickupSlot"
         ]
       },
+      "OrderHistoryDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "nullable": true,
+            "description": "Null for the order’s creation",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderStatus"
+              }
+            ]
+          },
+          "to": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderStatus"
+              }
+            ]
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "at"
+        ]
+      },
       "OrderDto": {
         "type": "object",
         "properties": {
@@ -7157,6 +7556,13 @@
                 "$ref": "#/components/schemas/OrderHandoverDto"
               }
             ]
+          },
+          "history": {
+            "description": "Its statuses, oldest first (story 07-05)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderHistoryDto"
+            }
           }
         },
         "required": [
@@ -7170,7 +7576,63 @@
           "totalXaf",
           "holdExpiresAt",
           "createdAt",
-          "handover"
+          "handover",
+          "history"
+        ]
+      },
+      "RestoredLineDto": {
+        "type": "object",
+        "properties": {
+          "listingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "number",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "listingId",
+          "quantity"
+        ]
+      },
+      "UnavailableLineDto": {
+        "type": "object",
+        "properties": {
+          "listingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "example": "Petit Pays"
+          }
+        },
+        "required": [
+          "listingId",
+          "title"
+        ]
+      },
+      "BackToCartDto": {
+        "type": "object",
+        "properties": {
+          "added": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RestoredLineDto"
+            }
+          },
+          "unavailable": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnavailableLineDto"
+            }
+          }
+        },
+        "required": [
+          "added",
+          "unavailable"
         ]
       },
       "StockReason": {
