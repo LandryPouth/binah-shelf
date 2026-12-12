@@ -223,7 +223,8 @@
     "offline": {
       "message": "Pas de connexion. Vérifiez votre réseau, puis réessayez.",
       "retry": "Réessayer"
-    }
+    },
+    "rateLimited": "Trop d’essais, réessayez un peu plus tard."
   },
   "pages": {
     "stores": {

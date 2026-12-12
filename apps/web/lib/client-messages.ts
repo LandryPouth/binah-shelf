@@ -28,12 +28,12 @@ export const CLIENT_NAMESPACES = {
   shelf: ["shelf", "search", "book"],
   /** The heart of a copy's page (story 06-06): its labels and error toasts only. */
   keepHeart: ["shelf"],
-  /** « Ajouter au panier » on a copy's page (story 07-01): its label, toasts and errors only. */
-  addToCart: ["cart", "shelf"],
-  /** /cart and /orders/<ref> (story 07-01): the lines, the summary, « Passer la commande » and its errors. */
-  cart: ["cart", "book", "orders"],
-  /** /checkout (story 07-04): the modes, the address and pickup forms, the summary, « Payer » and its errors. */
-  checkout: ["checkout", "book"],
+  /** « Ajouter au panier » on a copy's page (story 07-01): its label, toasts and errors only; « Trop d’essais » (story 14-03). */
+  addToCart: ["cart", "shelf", "states.rateLimited"],
+  /** /cart and /orders/<ref> (story 07-01): the lines, the summary, « Passer la commande » and its errors; « Trop d’essais » (story 14-03). */
+  cart: ["cart", "book", "orders", "states.rateLimited"],
+  /** /checkout (story 07-04): the modes, the address and pickup forms, the summary, « Payer » and its errors; « Trop d’essais » (story 14-03). */
+  checkout: ["checkout", "book", "states.rateLimited"],
   /**
    * /sell/onboarding: the steps of « Ouvrir ma boutique » (story 03-03), its WhatsApp code step
    * (03-02), and the shops' public words its live preview borrows (place, specialities).

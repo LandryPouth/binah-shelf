@@ -8,8 +8,10 @@ import {
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiTags,
+  ApiTooManyRequestsResponse,
 } from '@nestjs/swagger';
 import { ApiError, ApiErrorDto } from '../common/errors/api-error.js';
+import { PerUserLimit } from '../common/throttler/user-throttler.guard.js';
 import { CurrentUser, Roles, type SessionUser } from '../identity/public/index.js';
 import { MyListingsService } from './my-listings.service.js';
 import { CreateListingDto, ListingShopDto, MyListingDto, MyListingsDto, SellerListingDto, UpdateListingDto } from './seller-listings.dto.js';
@@ -40,6 +42,8 @@ export class SellerListingsController {
   ) {}
 
   @Post()
+  @PerUserLimit('perUserListing')
+  @ApiTooManyRequestsResponse({ type: ApiErrorDto, description: 'RATE_LIMITED: more than 30 listings a minute from one account (`Retry-After`)' })
   @ApiCreatedResponse({ type: SellerListingDto, description: 'PUBLISHED (public at once) or DRAFT' })
   @ApiBadRequestResponse({
     type: ApiErrorDto,
