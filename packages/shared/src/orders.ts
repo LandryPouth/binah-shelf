@@ -16,6 +16,14 @@ export const ORDER_STATUS_LABELS: Record<OrderStatusName, string> = {
   READY_FOR_HANDOVER: 'prête à remettre',
 };
 
+/**
+ * The statuses in which the buyer and the shop may reach each other on WhatsApp (story 11-08,
+ * owner 12/12/2026): from the shop's « Accepter » on. The API decides (`contactOpen` in
+ * `apps/api/src/orders/contact.ts`); this mirror only picks the web's wording. Epic 09 adds its
+ * later statuses to both.
+ */
+export const CONTACT_OPEN_STATUSES: readonly OrderStatusName[] = ['ACCEPTED', 'READY_FOR_HANDOVER'];
+
 /** « BNH-DDMM-NNNN »: an order's reference as the API writes it. */
 export const ORDER_REF_PATTERN = /^BNH-\d{4}-\d{4}$/;
 
