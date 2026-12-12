@@ -512,6 +512,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/checkout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CheckoutController_read"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orders": {
         parameters: {
             query?: never;
@@ -1763,17 +1779,181 @@ export interface components {
             /** @example 1 */
             quantity: number;
         };
-        CreateOrderDto: {
+        /** @enum {string} */
+        DeliveryMode: "SELLER_DELIVERY" | "SELLER_PARTNER_DELIVERY";
+        CheckoutZoneDto: {
+            /**
+             * Format: uuid
+             * @description Changes whenever the seller saves the zones again
+             */
+            id: string;
+            mode: components["schemas"]["DeliveryMode"];
+            /**
+             * @description « Reste de Yaoundé » for the rest of a city
+             * @example Bastos, Nlongkak
+             */
+            label: string;
+            /** @description Empty for the rest of a city */
+            districts: string[];
+            restOfCity: boolean;
+            city: components["schemas"]["City"];
+            delay: components["schemas"]["DeliveryDelay"];
+            /** @example 1000 */
+            feeXaf: number;
+        };
+        CheckoutSlotDto: {
+            /**
+             * @description What `POST /v1/orders` sends back as `pickupSlot`
+             * @example 2026-12-12-am
+             */
+            key: string;
+            /** @example Samedi 12 déc. · 9 h – 12 h */
+            label: string;
+            /** @example 2026-12-12 */
+            date: string;
+            weekday: number;
+            today: boolean;
+            /** @description Minutes from midnight, Douala */
+            from: number;
+            /** @description Minutes from midnight, Douala */
+            to: number;
+        };
+        CheckoutPickupDto: {
+            /** @example Rue 1.839, Bastos */
+            address: string | null;
+            /** @example Bastos */
+            district: string;
+            /** @example en face de la pharmacie */
+            note: string | null;
+            /** @description The next 3 open half-days; none: the shop sets no hours, pickup is not offered */
+            slots: components["schemas"]["CheckoutSlotDto"][];
+        };
+        CheckoutPauseDto: {
+            /**
+             * @description The last day of the pause
+             * @example 2026-12-26
+             */
+            until: string;
+            note: string | null;
+        };
+        CheckoutOptionsDto: {
+            zones: components["schemas"]["CheckoutZoneDto"][];
+            pickup: components["schemas"]["CheckoutPickupDto"];
+            /** @description Orders paused today: no « Payer » */
+            paused: components["schemas"]["CheckoutPauseDto"] | null;
+        };
+        SavedAddressDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example Maison */
+            label: string;
+            /** @example Aïcha N. */
+            recipientName: string;
+            /** @example +237690123456 */
+            phone: string;
+            city: components["schemas"]["City"];
+            /** @example Bastos */
+            district: string;
+            /** @example Rue 1.839, portail bleu */
+            addressLine: string;
+            landmark: string | null;
+        };
+        CheckoutDto: {
+            cart: components["schemas"]["CartDto"];
+            /** @description Null: the cart is empty, or its shop is no longer approved */
+            options: components["schemas"]["CheckoutOptionsDto"] | null;
+            addresses: components["schemas"]["SavedAddressDto"][];
+        };
+        /**
+         * @description A delivery mode must be the chosen zone’s carrier
+         * @enum {string}
+         */
+        HandoverMode: "CUSTOMER_PICKUP" | "SELLER_DELIVERY" | "SELLER_PARTNER_DELIVERY";
+        AddressInputDto: {
+            /** @example Aïcha N. */
+            name: string;
+            /**
+             * @description A Cameroon number, as typed: normalised to E.164 by the API (`+237`, then 9 digits starting with 6 or 2)
+             * @example 6 90 12 34 56
+             */
+            phone: string;
+            /**
+             * @description « Maison » when left out
+             * @example Maison
+             */
+            label?: string;
+            /**
+             * @description One of the chosen zone’s districts, or any for « Reste de <ville> »
+             * @example Bastos
+             */
+            district: string;
+            /** @example Rue 1.839, portail bleu */
+            addressLine: string;
+            /**
+             * @description « Repère pour trouver la maison »
+             * @example après la pharmacie
+             */
+            landmark?: string;
+        };
+        RecipientInputDto: {
+            /** @example Aïcha N. */
+            name: string;
+            /**
+             * @description A Cameroon number, as typed: normalised to E.164 by the API (`+237`, then 9 digits starting with 6 or 2)
+             * @example 6 90 12 34 56
+             */
+            phone: string;
+        };
+        PlaceOrderDto: {
             /**
              * Format: uuid
              * @description The same key again answers the same order, never a second one
              */
             idempotencyKey: string;
+            /** @description A delivery mode must be the chosen zone’s carrier */
+            mode: components["schemas"]["HandoverMode"];
+            /**
+             * @description The fee the page showed for this choice: another fee now is 409 HANDOVER_CHANGED
+             * @example 1000
+             */
+            feeXaf: number;
+            /**
+             * @description The books total the page showed (the cart’s `booksXaf`): another total now (a line or a price changed) is 409 CART_CHANGED, never charged
+             * @example 13000
+             */
+            booksXaf: number;
+            /**
+             * @description The cart the page showed: its lines as `listingId:quantity`, sorted, comma-separated. Another cart now (a line swapped, even at the same total) is 409 CART_CHANGED
+             * @example 00000000-0000-4000-8000-000000000001:1,00000000-0000-4000-8000-000000000002:2
+             */
+            cartKey: string;
+            /**
+             * @description « En payant, vous acceptez les conditions… »: must be true
+             * @enum {boolean}
+             */
+            acceptTerms: true;
+            /**
+             * Format: uuid
+             * @description Delivery: the zone, from `GET /v1/checkout`
+             */
+            zoneId?: string;
+            /**
+             * Format: uuid
+             * @description Delivery: one of the reader’s saved addresses (or `address`)
+             */
+            addressId?: string;
+            /** @description Delivery: a new address, saved with the order (or `addressId`) */
+            address?: components["schemas"]["AddressInputDto"];
+            /**
+             * @description Pickup: a slot’s `key`, from `GET /v1/checkout`
+             * @example 2026-12-12-am
+             */
+            pickupSlot?: string;
+            /** @description Pickup: who comes, and their phone */
+            recipient?: components["schemas"]["RecipientInputDto"];
         };
         /** @enum {string} */
         OrderStatus: "PENDING_PAYMENT" | "PAYMENT_EXPIRED" | "CANCELLED" | "PAID" | "ACCEPTED" | "READY_FOR_HANDOVER";
-        /** @enum {string} */
-        HandoverMode: "CUSTOMER_PICKUP" | "SELLER_DELIVERY" | "SELLER_PARTNER_DELIVERY";
         OrderShopDto: {
             /** @example page-237 */
             slug: string;
@@ -1807,6 +1987,38 @@ export interface components {
             /** @description Under the rules of `SearchItemDto.photoUrl`; null: the web draws a cover */
             photoUrl: string | null;
         };
+        OrderHandoverDto: {
+            /**
+             * @description Delivery: the zone
+             * @example Bastos, Nlongkak
+             */
+            zoneLabel: string | null;
+            /**
+             * @description Delivery: the delay promised
+             * @example Demain
+             */
+            delayLabel: string | null;
+            /** @example Aïcha N. */
+            recipientName: string;
+            /** @example +237690123456 */
+            recipientPhone: string;
+            /** @example Bastos */
+            district: string | null;
+            /** @example Rue 1.839, portail bleu */
+            addressLine: string | null;
+            /** @example après la pharmacie */
+            landmark: string | null;
+            /**
+             * @description Pickup: the shop’s address then
+             * @example Rue 1.839, Bastos · en face de la pharmacie
+             */
+            pickupAddress: string | null;
+            /**
+             * @description Pickup: the half-day chosen
+             * @example Samedi 12 déc. · 9 h – 12 h
+             */
+            pickupSlot: string | null;
+        };
         OrderDto: {
             /** @example BNH-0712-0001 */
             ref: string;
@@ -1827,6 +2039,8 @@ export interface components {
             holdExpiresAt: string;
             /** Format: date-time */
             createdAt: string;
+            /** @description Null for an order of story 07-01 (collected at the shop, no snapshot) */
+            handover: components["schemas"]["OrderHandoverDto"] | null;
         };
         /**
          * @description Why. « + »: RESTOCK_RECEIVED « Réassort reçu », COUNT_ERROR « Erreur de comptage ». « − »: SOLD_IN_SHOP « Vendu en boutique », DAMAGED « Abîmé, retiré de la vente », LOST « Perdu », COUNT_ERROR. A reason of the other sign is refused
@@ -4236,6 +4450,43 @@ export interface operations {
             };
         };
     };
+    CheckoutController_read: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckoutDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: any query field (the reader comes from the session) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
     OrdersController_create: {
         parameters: {
             query?: never;
@@ -4245,7 +4496,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CreateOrderDto"];
+                "application/json": components["schemas"]["PlaceOrderDto"];
             };
         };
         responses: {
@@ -4267,7 +4518,7 @@ export interface operations {
                     "application/json": components["schemas"]["OrderDto"];
                 };
             };
-            /** @description VALIDATION_FAILED: a missing key, or an unknown field (the buyer comes from the session) */
+            /** @description VALIDATION_FAILED: a missing key, terms not accepted, a field the mode does not take or lacks, a phone not from Cameroon (« Numéro camerounais attendu (6XX XX XX XX). »), or an unknown field (the buyer comes from the session) */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -4285,7 +4536,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description CART_EMPTY; COPIES_UNAVAILABLE (`details.listingIds`); TOO_MANY_PENDING_ORDERS (3 orders already await payment with live holds): nothing written, the cart kept */
+            /** @description CART_EMPTY; COPIES_UNAVAILABLE (`details.listingIds`); TOO_MANY_PENDING_ORDERS (3 orders already await payment with live holds); SHOP_PAUSED (`details.until`); HANDOVER_CHANGED: the zone, fee, district, slot or saved address no longer matches the shop’s options (`details.options`, as `GET /v1/checkout`): nothing written, the cart kept; CART_CHANGED: the books total now (a line or a price changed since the page) is not `booksXaf` (`details.booksXaf`): nothing written, the cart kept */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4324,7 +4575,7 @@ export interface operations {
                     "application/json": components["schemas"]["OrderDto"];
                 };
             };
-            /** @description VALIDATION_FAILED: a missing key, or an unknown field (the buyer comes from the session) */
+            /** @description VALIDATION_FAILED: a missing key, terms not accepted, a field the mode does not take or lacks, a phone not from Cameroon (« Numéro camerounais attendu (6XX XX XX XX). »), or an unknown field (the buyer comes from the session) */
             400: {
                 headers: {
                     [name: string]: unknown;

@@ -1,4 +1,4 @@
-import { normalizeCameroonPhone } from './phone-number.js';
+import { normalizeCameroonPhone } from './cameroon-phone.js';
 
 describe('normalizeCameroonPhone', () => {
   it('spaces, dots, dashes, 00237, 237 and +237 give the same E.164', () => {

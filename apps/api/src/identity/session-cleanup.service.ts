@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
+import { CRON_LOCK, withCronLock } from '../common/cron-lock.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   REFRESH_TOKEN_TTL_SECONDS,
@@ -19,7 +20,7 @@ export const SESSION_CLEANUP_JOB = 'session-cleanup';
  * session is revoked) only while its row exists, so they go with their session. A
  * device refreshing every 15 minutes keeps about 100 rows a day, for at most the
  * session's 180 days. Idempotent, so two instances running it at once only delete
- * twice nothing.
+ * twice nothing; still, one instance runs it at a time (story 14-04).
  */
 @Injectable()
 export class SessionCleanup {
@@ -29,8 +30,10 @@ export class SessionCleanup {
 
   @Cron(CronExpression.EVERY_DAY_AT_3AM, { name: SESSION_CLEANUP_JOB })
   async run(): Promise<void> {
-    const { sessions } = await this.purge();
-    this.logger.log(`Sessions purged: ${sessions}`);
+    await withCronLock(this.prisma, CRON_LOCK.SESSION_CLEANUP, async () => {
+      const { sessions } = await this.purge();
+      this.logger.log(`Sessions purged: ${sessions}`);
+    });
   }
 
   async purge(now = new Date()): Promise<{ sessions: number }> {

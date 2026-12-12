@@ -1781,6 +1781,47 @@
         ]
       }
     },
+    "/v1/checkout": {
+      "get": {
+        "operationId": "CheckoutController_read",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: any query field (the reader comes from the session)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "orders"
+        ]
+      }
+    },
     "/v1/orders": {
       "post": {
         "operationId": "OrdersController_create",
@@ -1790,7 +1831,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreateOrderDto"
+                "$ref": "#/components/schemas/PlaceOrderDto"
               }
             }
           }
@@ -1817,7 +1858,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED: a missing key, or an unknown field (the buyer comes from the session)",
+            "description": "VALIDATION_FAILED: a missing key, terms not accepted, a field the mode does not take or lacks, a phone not from Cameroon (« Numéro camerounais attendu (6XX XX XX XX). »), or an unknown field (the buyer comes from the session)",
             "content": {
               "application/json": {
                 "schema": {
@@ -1837,7 +1878,7 @@
             }
           },
           "409": {
-            "description": "CART_EMPTY; COPIES_UNAVAILABLE (`details.listingIds`); TOO_MANY_PENDING_ORDERS (3 orders already await payment with live holds): nothing written, the cart kept",
+            "description": "CART_EMPTY; COPIES_UNAVAILABLE (`details.listingIds`); TOO_MANY_PENDING_ORDERS (3 orders already await payment with live holds); SHOP_PAUSED (`details.until`); HANDOVER_CHANGED: the zone, fee, district, slot or saved address no longer matches the shop’s options (`details.options`, as `GET /v1/checkout`): nothing written, the cart kept; CART_CHANGED: the books total now (a line or a price changed since the page) is not `booksXaf` (`details.booksXaf`): nothing written, the cart kept",
             "content": {
               "application/json": {
                 "schema": {
@@ -1887,7 +1928,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED: a missing key, or an unknown field (the buyer comes from the session)",
+            "description": "VALIDATION_FAILED: a missing key, terms not accepted, a field the mode does not take or lacks, a phone not from Cameroon (« Numéro camerounais attendu (6XX XX XX XX). »), or an unknown field (the buyer comes from the session)",
             "content": {
               "application/json": {
                 "schema": {
@@ -6584,17 +6625,436 @@
           "quantity"
         ]
       },
-      "CreateOrderDto": {
+      "DeliveryMode": {
+        "type": "string",
+        "enum": [
+          "SELLER_DELIVERY",
+          "SELLER_PARTNER_DELIVERY"
+        ]
+      },
+      "CheckoutZoneDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Changes whenever the seller saves the zones again"
+          },
+          "mode": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryMode"
+              }
+            ]
+          },
+          "label": {
+            "type": "string",
+            "example": "Bastos, Nlongkak",
+            "description": "« Reste de Yaoundé » for the rest of a city"
+          },
+          "districts": {
+            "description": "Empty for the rest of a city",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "restOfCity": {
+            "type": "boolean"
+          },
+          "city": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/City"
+              }
+            ]
+          },
+          "delay": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryDelay"
+              }
+            ]
+          },
+          "feeXaf": {
+            "type": "number",
+            "example": 1000
+          }
+        },
+        "required": [
+          "id",
+          "mode",
+          "label",
+          "districts",
+          "restOfCity",
+          "city",
+          "delay",
+          "feeXaf"
+        ]
+      },
+      "CheckoutSlotDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "example": "2026-12-12-am",
+            "description": "What `POST /v1/orders` sends back as `pickupSlot`"
+          },
+          "label": {
+            "type": "string",
+            "example": "Samedi 12 déc. · 9 h – 12 h"
+          },
+          "date": {
+            "type": "string",
+            "example": "2026-12-12"
+          },
+          "weekday": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 7
+          },
+          "today": {
+            "type": "boolean"
+          },
+          "from": {
+            "type": "number",
+            "description": "Minutes from midnight, Douala"
+          },
+          "to": {
+            "type": "number",
+            "description": "Minutes from midnight, Douala"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "date",
+          "weekday",
+          "today",
+          "from",
+          "to"
+        ]
+      },
+      "CheckoutPickupDto": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string",
+            "nullable": true,
+            "example": "Rue 1.839, Bastos"
+          },
+          "district": {
+            "type": "string",
+            "example": "Bastos"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "example": "en face de la pharmacie"
+          },
+          "slots": {
+            "description": "The next 3 open half-days; none: the shop sets no hours, pickup is not offered",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CheckoutSlotDto"
+            }
+          }
+        },
+        "required": [
+          "address",
+          "district",
+          "note",
+          "slots"
+        ]
+      },
+      "CheckoutPauseDto": {
+        "type": "object",
+        "properties": {
+          "until": {
+            "type": "string",
+            "example": "2026-12-26",
+            "description": "The last day of the pause"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "until",
+          "note"
+        ]
+      },
+      "CheckoutOptionsDto": {
+        "type": "object",
+        "properties": {
+          "zones": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CheckoutZoneDto"
+            }
+          },
+          "pickup": {
+            "$ref": "#/components/schemas/CheckoutPickupDto"
+          },
+          "paused": {
+            "nullable": true,
+            "description": "Orders paused today: no « Payer »",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CheckoutPauseDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "zones",
+          "pickup",
+          "paused"
+        ]
+      },
+      "SavedAddressDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "label": {
+            "type": "string",
+            "example": "Maison"
+          },
+          "recipientName": {
+            "type": "string",
+            "example": "Aïcha N."
+          },
+          "phone": {
+            "type": "string",
+            "example": "+237690123456"
+          },
+          "city": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/City"
+              }
+            ]
+          },
+          "district": {
+            "type": "string",
+            "example": "Bastos"
+          },
+          "addressLine": {
+            "type": "string",
+            "example": "Rue 1.839, portail bleu"
+          },
+          "landmark": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "recipientName",
+          "phone",
+          "city",
+          "district",
+          "addressLine",
+          "landmark"
+        ]
+      },
+      "CheckoutDto": {
+        "type": "object",
+        "properties": {
+          "cart": {
+            "$ref": "#/components/schemas/CartDto"
+          },
+          "options": {
+            "nullable": true,
+            "description": "Null: the cart is empty, or its shop is no longer approved",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CheckoutOptionsDto"
+              }
+            ]
+          },
+          "addresses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SavedAddressDto"
+            }
+          }
+        },
+        "required": [
+          "cart",
+          "options",
+          "addresses"
+        ]
+      },
+      "HandoverMode": {
+        "type": "string",
+        "enum": [
+          "CUSTOMER_PICKUP",
+          "SELLER_DELIVERY",
+          "SELLER_PARTNER_DELIVERY"
+        ],
+        "description": "A delivery mode must be the chosen zone’s carrier"
+      },
+      "AddressInputDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Aïcha N.",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "phone": {
+            "type": "string",
+            "example": "6 90 12 34 56",
+            "maxLength": 32,
+            "description": "A Cameroon number, as typed: normalised to E.164 by the API (`+237`, then 9 digits starting with 6 or 2)"
+          },
+          "label": {
+            "type": "string",
+            "example": "Maison",
+            "minLength": 1,
+            "maxLength": 30,
+            "description": "« Maison » when left out"
+          },
+          "district": {
+            "type": "string",
+            "example": "Bastos",
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "One of the chosen zone’s districts, or any for « Reste de <ville> »"
+          },
+          "addressLine": {
+            "type": "string",
+            "example": "Rue 1.839, portail bleu",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "landmark": {
+            "type": "string",
+            "example": "après la pharmacie",
+            "maxLength": 160,
+            "description": "« Repère pour trouver la maison »"
+          }
+        },
+        "required": [
+          "name",
+          "phone",
+          "district",
+          "addressLine"
+        ]
+      },
+      "RecipientInputDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Aïcha N.",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "phone": {
+            "type": "string",
+            "example": "6 90 12 34 56",
+            "maxLength": 32,
+            "description": "A Cameroon number, as typed: normalised to E.164 by the API (`+237`, then 9 digits starting with 6 or 2)"
+          }
+        },
+        "required": [
+          "name",
+          "phone"
+        ]
+      },
+      "PlaceOrderDto": {
         "type": "object",
         "properties": {
           "idempotencyKey": {
             "type": "string",
             "format": "uuid",
             "description": "The same key again answers the same order, never a second one"
+          },
+          "mode": {
+            "description": "A delivery mode must be the chosen zone’s carrier",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HandoverMode"
+              }
+            ]
+          },
+          "feeXaf": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 50000,
+            "example": 1000,
+            "description": "The fee the page showed for this choice: another fee now is 409 HANDOVER_CHANGED"
+          },
+          "booksXaf": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000000,
+            "example": 13000,
+            "description": "The books total the page showed (the cart’s `booksXaf`): another total now (a line or a price changed) is 409 CART_CHANGED, never charged"
+          },
+          "cartKey": {
+            "type": "string",
+            "maxLength": 4000,
+            "example": "00000000-0000-4000-8000-000000000001:1,00000000-0000-4000-8000-000000000002:2",
+            "description": "The cart the page showed: its lines as `listingId:quantity`, sorted, comma-separated. Another cart now (a line swapped, even at the same total) is 409 CART_CHANGED"
+          },
+          "acceptTerms": {
+            "type": "boolean",
+            "enum": [
+              true
+            ],
+            "description": "« En payant, vous acceptez les conditions… »: must be true"
+          },
+          "zoneId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Delivery: the zone, from `GET /v1/checkout`"
+          },
+          "addressId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Delivery: one of the reader’s saved addresses (or `address`)"
+          },
+          "address": {
+            "description": "Delivery: a new address, saved with the order (or `addressId`)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AddressInputDto"
+              }
+            ]
+          },
+          "pickupSlot": {
+            "type": "string",
+            "example": "2026-12-12-am",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}-(am|pm)$",
+            "description": "Pickup: a slot’s `key`, from `GET /v1/checkout`"
+          },
+          "recipient": {
+            "description": "Pickup: who comes, and their phone",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RecipientInputDto"
+              }
+            ]
           }
         },
         "required": [
-          "idempotencyKey"
+          "idempotencyKey",
+          "mode",
+          "feeXaf",
+          "booksXaf",
+          "cartKey",
+          "acceptTerms"
         ]
       },
       "OrderStatus": {
@@ -6606,14 +7066,6 @@
           "PAID",
           "ACCEPTED",
           "READY_FOR_HANDOVER"
-        ]
-      },
-      "HandoverMode": {
-        "type": "string",
-        "enum": [
-          "CUSTOMER_PICKUP",
-          "SELLER_DELIVERY",
-          "SELLER_PARTNER_DELIVERY"
         ]
       },
       "OrderShopDto": {
@@ -6704,6 +7156,69 @@
           "photoUrl"
         ]
       },
+      "OrderHandoverDto": {
+        "type": "object",
+        "properties": {
+          "zoneLabel": {
+            "type": "string",
+            "nullable": true,
+            "example": "Bastos, Nlongkak",
+            "description": "Delivery: the zone"
+          },
+          "delayLabel": {
+            "type": "string",
+            "nullable": true,
+            "example": "Demain",
+            "description": "Delivery: the delay promised"
+          },
+          "recipientName": {
+            "type": "string",
+            "example": "Aïcha N."
+          },
+          "recipientPhone": {
+            "type": "string",
+            "example": "+237690123456"
+          },
+          "district": {
+            "type": "string",
+            "nullable": true,
+            "example": "Bastos"
+          },
+          "addressLine": {
+            "type": "string",
+            "nullable": true,
+            "example": "Rue 1.839, portail bleu"
+          },
+          "landmark": {
+            "type": "string",
+            "nullable": true,
+            "example": "après la pharmacie"
+          },
+          "pickupAddress": {
+            "type": "string",
+            "nullable": true,
+            "example": "Rue 1.839, Bastos · en face de la pharmacie",
+            "description": "Pickup: the shop’s address then"
+          },
+          "pickupSlot": {
+            "type": "string",
+            "nullable": true,
+            "example": "Samedi 12 déc. · 9 h – 12 h",
+            "description": "Pickup: the half-day chosen"
+          }
+        },
+        "required": [
+          "zoneLabel",
+          "delayLabel",
+          "recipientName",
+          "recipientPhone",
+          "district",
+          "addressLine",
+          "landmark",
+          "pickupAddress",
+          "pickupSlot"
+        ]
+      },
       "OrderDto": {
         "type": "object",
         "properties": {
@@ -6755,6 +7270,16 @@
           "createdAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "handover": {
+            "nullable": true,
+            "description": "Null for an order of story 07-01 (collected at the shop, no snapshot)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderHandoverDto"
+              }
+            ]
           }
         },
         "required": [
@@ -6767,7 +7292,8 @@
           "deliveryFeeXaf",
           "totalXaf",
           "holdExpiresAt",
-          "createdAt"
+          "createdAt",
+          "handover"
         ]
       },
       "StockReason": {

@@ -3,8 +3,9 @@ import { ApiBadRequestResponse, ApiConflictResponse, ApiCreatedResponse, ApiNotF
 import { Throttle } from '@nestjs/throttler';
 import { ApiErrorDto } from '../common/errors/api-error.js';
 import { CurrentUser, JwtAuthGuard, type SessionUser } from '../identity/public/index.js';
-import { CreateOrderDto, NoFieldsDto, OrderDto } from './orders.dto.js';
-import { OrdersService } from './orders.service.js';
+import { PlaceOrderDto } from './checkout.dto.js';
+import { NoFieldsDto, OrderDto } from './orders.dto.js';
+import { orderChoice, OrdersService } from './orders.service.js';
 
 type StatusResponse = { status(code: number): unknown };
 
@@ -16,7 +17,10 @@ type StatusResponse = { status(code: number): unknown };
 @Controller('orders')
 @UseGuards(JwtAuthGuard)
 @ApiUnauthorizedResponse({ type: ApiErrorDto, description: 'UNAUTHENTICATED' })
-@ApiBadRequestResponse({ type: ApiErrorDto, description: 'VALIDATION_FAILED: a missing key, or an unknown field (the buyer comes from the session)' })
+@ApiBadRequestResponse({
+  type: ApiErrorDto,
+  description: 'VALIDATION_FAILED: a missing key, terms not accepted, a field the mode does not take or lacks, a phone not from Cameroon (« Numéro camerounais attendu (6XX XX XX XX). »), or an unknown field (the buyer comes from the session)',
+})
 export class OrdersController {
   constructor(private readonly orders: OrdersService) {}
 
@@ -27,14 +31,19 @@ export class OrdersController {
   @ApiTooManyRequestsResponse({ type: ApiErrorDto, description: 'RATE_LIMITED: more than 20 orders a minute from one client' })
   @ApiCreatedResponse({ type: OrderDto, description: 'Created from the cart, awaiting payment, its copies held 15 minutes; the cart is emptied' })
   @ApiOkResponse({ type: OrderDto, description: 'This key already made this order: the same one, nothing new' })
-  @ApiConflictResponse({ type: ApiErrorDto, description: 'CART_EMPTY; COPIES_UNAVAILABLE (`details.listingIds`); TOO_MANY_PENDING_ORDERS (3 orders already await payment with live holds): nothing written, the cart kept' })
+  @ApiConflictResponse({
+    type: ApiErrorDto,
+    description:
+      'CART_EMPTY; COPIES_UNAVAILABLE (`details.listingIds`); TOO_MANY_PENDING_ORDERS (3 orders already await payment with live holds); SHOP_PAUSED (`details.until`); HANDOVER_CHANGED: the zone, fee, district, slot or saved address no longer matches the shop’s options (`details.options`, as `GET /v1/checkout`): nothing written, the cart kept; CART_CHANGED: the books total now (a line or a price changed since the page) is not `booksXaf` (`details.booksXaf`): nothing written, the cart kept',
+  })
   async create(
     @CurrentUser() user: SessionUser,
     @Query() _query: NoFieldsDto,
-    @Body() body: CreateOrderDto,
+    @Body() body: PlaceOrderDto,
     @Res({ passthrough: true }) res: StatusResponse,
   ): Promise<OrderDto> {
-    const { outcome, order } = await this.orders.create(user.id, body.idempotencyKey.toLowerCase());
+    const { idempotencyKey, acceptTerms: _accepted, ...choice } = body;
+    const { outcome, order } = await this.orders.create(user.id, idempotencyKey.toLowerCase(), orderChoice(choice));
     res.status(outcome === 'created' ? HttpStatus.CREATED : HttpStatus.OK);
     return order;
   }

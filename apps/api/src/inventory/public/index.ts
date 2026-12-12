@@ -26,4 +26,6 @@ export {
   type ReserveResult,
   type SaleResult,
 } from '../stock-holds.service.js';
-export { STOCK_HOLD_SWEEP_JOB } from '../stock-hold-sweep.service.js';
+// `StockHoldSweep` is exported for the e2e of story 14-04 only (it builds a second instance on
+// another pool); no module calls the scheduler's sweep: it runs on its own every minute.
+export { STOCK_HOLD_SWEEP_JOB, STOCK_HOLD_SWEEP_MIN_HOLD_MS, StockHoldSweep } from '../stock-hold-sweep.service.js';

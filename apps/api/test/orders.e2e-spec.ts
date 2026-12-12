@@ -5,7 +5,7 @@ import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { StockHolds } from '../src/inventory/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import { cartWorld } from './fixtures/cart-world.js';
+import { cartKeyOfView, cartWorld, pickupBody } from './fixtures/cart-world.js';
 
 /** This file's own prefix: test files sharing the database clean up only their own rows. */
 const PREFIX = 'orders-e2e-';
@@ -39,7 +39,8 @@ describe('/v1/orders (story 07-01): an order from the cart, its snapshot and its
     for (const [id, quantity] of lines) await http().put(`/v1/cart/items/${id}`).set('Cookie', reader.cookie).send({ quantity }).expect(200);
     return reader;
   }
-  const order = (cookie: string, idempotencyKey: string = randomUUID()) => http().post('/v1/orders').set('Cookie', cookie).send({ idempotencyKey });
+  // Story 07-04: every order names its handover; a pickup on the shop's first slot here.
+  const order = (cookie: string, idempotencyKey: string = randomUUID()) => world.orderPickup(cookie, idempotencyKey);
   const activeHoldsOf = (orderId: string) => prisma.stockReservation.findMany({ where: { holderRef: orderId, status: 'ACTIVE' }, orderBy: { listingId: 'asc' } });
 
   it('creates the order: PENDING_PAYMENT, a BNH-DDMM-NNNN ref, the snapshot, ACTIVE holds for 15 minutes, an empty cart', async () => {
@@ -180,32 +181,59 @@ describe('/v1/orders (story 07-01): an order from the cart, its snapshot and its
     expect((await http().get(`/v1/orders/${ref}`).set('Cookie', b.cookie).expect(404)).body.error.code).toBe('ORDER_NOT_FOUND');
     await http().get('/v1/orders/BNH-0101-9999').set('Cookie', a.cookie).expect(404);
     await http().get(`/v1/orders/${ref}`).expect(401);
-    await http().post('/v1/orders').send({ idempotencyKey: randomUUID() }).expect(401);
+    await http().post('/v1/orders').send(pickupBody('2026-01-01-am')).expect(401);
     await http().get(`/v1/orders/${ref}`).query({ userId: a.id }).set('Cookie', b.cookie).expect(400);
-    await http().post('/v1/orders').set('Cookie', b.cookie).send({ idempotencyKey: randomUUID(), userId: a.id }).expect(400);
-    await http().post('/v1/orders').set('Cookie', b.cookie).send({ idempotencyKey: 'not-a-uuid' }).expect(400);
+    await http().post('/v1/orders').set('Cookie', b.cookie).send({ ...pickupBody('2026-01-01-am'), userId: a.id }).expect(400);
+    await http().post('/v1/orders').set('Cookie', b.cookie).send(pickupBody('2026-01-01-am', 'not-a-uuid')).expect(400);
     await http().post('/v1/orders').set('Cookie', b.cookie).send({}).expect(400);
     // B never orders A's cart: B's cart is empty.
     expect((await order(b.cookie).expect(409)).body.error.code).toBe('CART_EMPTY');
   });
 
-  it('a price changed while the order waits for the copy\'s lock: the order copies the price under the lock (review round 1, P3)', async () => {
+  it('a price changed while the order waits for the copy\'s lock: the price under the lock is the one checked, never the first read (review round 1, P3; 07-04 review round 1, P2)', async () => {
     const copy = await world.copy(shop.id, 2, 5000, 'Munyal, les larmes de la patience');
     const reader = await readerWithCart('price-race', [[copy.id, 1]]);
     // The seller's new price commits after the order read the copy's facts and before the hold
-    // locks the copy: the order must not freeze the price it read first.
+    // locks the copy: the order must not freeze the price it read first. The page showed 5 000 F,
+    // so the order is refused (CART_CHANGED, the total now), nothing held, the cart kept.
     const reserveIn = holds.reserveIn.bind(holds);
     const spy = vi.spyOn(holds, 'reserveIn').mockImplementationOnce(async (tx, request, now) => {
       await prisma.listing.update({ where: { id: copy.id }, data: { priceXaf: 6200 } });
       return reserveIn(tx, request, now);
     });
     try {
-      const res = await order(reader.cookie).expect(201);
-      expect(res.body.items[0]).toMatchObject({ listingId: copy.id, unitPriceXaf: 6200 });
-      expect(res.body).toMatchObject({ booksXaf: 6200, totalXaf: 6200 });
+      const refused = await order(reader.cookie).expect(409);
+      expect(refused.body.error).toMatchObject({ code: 'CART_CHANGED', details: { booksXaf: 6200 } });
     } finally {
       spy.mockRestore();
     }
+    expect(await prisma.order.count({ where: { buyerId: reader.id } })).toBe(0);
+    expect((await prisma.listing.findUniqueOrThrow({ where: { id: copy.id } })).reservedQuantity).toBe(0);
+    // The page shows 6 200 F now. The race again, on the accepting path (07-04 review round 2): the
+    // price drops to 5 000 F before « Payer », so the order's first read sees 5 000 F, and the seller
+    // puts 6 200 F back while the order waits for the lock. The total under the lock is the one the
+    // page showed: the order is made, and it copies 6 200 F, never the 5 000 F read first.
+    const view = (await http().get('/v1/checkout').set('Cookie', reader.cookie).expect(200)).body;
+    expect(view.cart.booksXaf).toBe(6200);
+    await prisma.listing.update({ where: { id: copy.id }, data: { priceXaf: 5000 } });
+    const back = vi.spyOn(holds, 'reserveIn').mockImplementationOnce(async (tx, request, now) => {
+      await prisma.listing.update({ where: { id: copy.id }, data: { priceXaf: 6200 } });
+      return reserveIn(tx, request, now);
+    });
+    try {
+      const res = await http()
+        .post('/v1/orders')
+        .set('Cookie', reader.cookie)
+        .send(pickupBody(view.options.pickup.slots[0].key, randomUUID(), 6200, cartKeyOfView(view.cart)))
+        .expect(201);
+      expect(back).toHaveBeenCalledTimes(1);
+      expect(res.body.items[0]).toMatchObject({ listingId: copy.id, unitPriceXaf: 6200 });
+      expect(res.body).toMatchObject({ booksXaf: 6200, totalXaf: 6200 });
+    } finally {
+      back.mockRestore();
+    }
+    const row = await prisma.orderItem.findFirstOrThrow({ where: { listingId: copy.id, order: { buyerId: reader.id } } });
+    expect(row.unitPriceXaf).toBe(6200);
   });
 
   it('at most 3 orders awaiting payment with live holds per reader: the 4th is 409 TOO_MANY_PENDING_ORDERS, nothing written (review round 1, P2)', async () => {
@@ -236,12 +264,12 @@ describe('/v1/orders (story 07-01): an order from the cart, its snapshot and its
     process.env.ORDER_IP_LIMIT = '2';
     try {
       const asClient = () =>
-        http().post('/v1/orders').set('Cookie', reader.cookie).set('x-binah-client-ip', '203.0.113.71').set('x-binah-edge', process.env.EDGE_PROXY_SECRET!).send({ idempotencyKey: randomUUID() });
+        http().post('/v1/orders').set('Cookie', reader.cookie).set('x-binah-client-ip', '203.0.113.71').set('x-binah-edge', process.env.EDGE_PROXY_SECRET!).send(pickupBody('2026-01-01-am'));
       await asClient().expect(409);
       await asClient().expect(409);
       await asClient().expect(429);
       // Another client keeps its own bucket.
-      await http().post('/v1/orders').set('Cookie', reader.cookie).set('x-binah-client-ip', '203.0.113.72').set('x-binah-edge', process.env.EDGE_PROXY_SECRET!).send({ idempotencyKey: randomUUID() }).expect(409);
+      await http().post('/v1/orders').set('Cookie', reader.cookie).set('x-binah-client-ip', '203.0.113.72').set('x-binah-edge', process.env.EDGE_PROXY_SECRET!).send(pickupBody('2026-01-01-am')).expect(409);
     } finally {
       if (previous === undefined) delete process.env.ORDER_IP_LIMIT;
       else process.env.ORDER_IP_LIMIT = previous;

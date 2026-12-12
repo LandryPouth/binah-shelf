@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
+import { CRON_LOCK, withCronLock } from '../common/cron-lock.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { purgeCutoffs } from './code-rules.js';
 
@@ -14,7 +15,8 @@ const WHATSAPP_EVENTS_KEPT_MS = 3 * 24 * 3600_000;
  * limits read the last hour, the callback the last 24 h) and verifications older than the 30
  * days an application may use them. A number is personal data: it is not kept longer.
  * Also deletes the WhatsApp webhook's events older than 3 days (story 03-06).
- * Idempotent, so two instances running it at once only delete twice nothing.
+ * Idempotent, so two instances running it at once only delete twice nothing; still, one instance
+ * runs it at a time (story 14-04).
  */
 @Injectable()
 export class PhoneVerificationCleanup {
@@ -24,8 +26,10 @@ export class PhoneVerificationCleanup {
 
   @Cron(CronExpression.EVERY_DAY_AT_3AM, { name: PHONE_VERIFICATION_CLEANUP_JOB })
   async run(): Promise<void> {
-    const { codes, events } = await this.purge();
-    this.logger.log(`Phone codes purged: ${codes}; WhatsApp events purged: ${events}`);
+    await withCronLock(this.prisma, CRON_LOCK.PHONE_VERIFICATION_CLEANUP, async () => {
+      const { codes, events } = await this.purge();
+      this.logger.log(`Phone codes purged: ${codes}; WhatsApp events purged: ${events}`);
+    });
   }
 
   async purge(now = new Date()): Promise<{ codes: number; events: number }> {
