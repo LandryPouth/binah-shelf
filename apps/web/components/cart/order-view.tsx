@@ -1,16 +1,23 @@
 import type { Order } from "@binah/openapi-client";
-import { formatXaf, ORDER_STATUS_LABELS } from "@binah/shared";
+import { formatXaf } from "@binah/shared";
 import { BookCover } from "@binah/ui/components/book-cover";
 import { cn } from "@binah/ui/lib/utils";
-import { useTranslations } from "next-intl";
+import { ChevronLeftIcon } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import { eyebrowClass } from "@/components/home/section-head";
+import { OrderActions } from "@/components/orders/order-actions";
+import { OrderStatus } from "@/components/orders/order-status";
+import { Link } from "@/i18n/navigation";
+import { routes } from "@/lib/navigation";
 import { doualaTime } from "@/lib/orders";
 
 /**
- * One order (story 07-01, bare until story 07-05): its ref and status, the books as bought (the
- * order's snapshot, never the copies read back), the total, when the hold ends, and how it is
- * handed over as frozen at the checkout (story 07-04: the mode, its fee, the address or the pickup
- * slot). Server-rendered: nothing on it acts yet (payment is epic 08).
+ * One order (story 07-01, completed by 07-05): its ref and status with its history, the books as
+ * bought (the order's snapshot, never the copies read back), the total, when the hold ends, and how
+ * it is handed over as frozen at the checkout (story 07-04: delivery or pickup, never who delivers
+ * (owner's decision of 12/12/2026), its fee, the address or the pickup slot). While it awaits
+ * payment, « Annuler la commande »; once ended unpaid, « Remettre dans le panier » (`OrderActions`).
+ * Payment is epic 08.
  */
 export function OrderView({ order }: { order: Order }) {
   const t = useTranslations("orders");
@@ -19,16 +26,22 @@ export function OrderView({ order }: { order: Order }) {
   return (
     <article data-slot="order" className="pb-24">
       <header className="pb-5 desktop:pb-[30px]">
-        <p className={eyebrowClass}>{t("eyebrow")}</p>
-        <h1 className="mt-3 font-serif text-[34px] leading-[1.02] text-ink desktop:text-[48px]">
-          {t("title", { ref: order.ref })} <span className="text-muted">· {ORDER_STATUS_LABELS[order.status]}</span>
-        </h1>
+        <Link href={routes.orders} className="inline-flex items-center gap-1 text-[13.5px] text-muted no-underline hover:text-ink">
+          <ChevronLeftIcon aria-hidden="true" className="size-4" />
+          {t("back")}
+        </Link>
+        <p className={cn(eyebrowClass, "mt-4")}>{t("eyebrow")}</p>
+        <h1 className="mt-3 font-serif text-[34px] leading-[1.02] text-ink desktop:text-[48px]">{t("title", { ref: order.ref })}</h1>
+        <OrderStatus order={order} className="mt-3" />
         {pending ? (
           <div data-slot="order-hold" className="mt-3.5 max-w-[560px] text-base text-ink-2">
             {order.handover ? <p className="font-semibold text-ink">{t("created")}</p> : null}
             <p>{t("held", { time: doualaTime(order.holdExpiresAt) })}</p>
           </div>
         ) : null}
+        <div className="mt-4 flex flex-wrap gap-2.5 empty:hidden">
+          <OrderActions order={order} />
+        </div>
       </header>
 
       <div className="grid gap-8 desktop:grid-cols-[minmax(0,1fr)_340px] desktop:items-start desktop:gap-11">
@@ -70,6 +83,7 @@ export function OrderView({ order }: { order: Order }) {
             <Line label={t("total")} value={formatXaf(order.totalXaf)} strong />
           </dl>
           <Handover order={order} />
+          <History order={order} />
         </aside>
       </div>
     </article>
@@ -82,6 +96,31 @@ function Line({ label, value, strong }: { label: string; value: string; strong?:
       <dt className={strong ? "font-semibold text-ink" : "text-ink-2"}>{label}</dt>
       <dd className={cn("font-mono text-ink", strong && "text-[22px]")}>{value}</dd>
     </div>
+  );
+}
+
+/** « Suivi »: the order's statuses, oldest first, each with its day and time in Douala (story 07-05). */
+function History({ order }: { order: Order }) {
+  const t = useTranslations("orders");
+  const locale = useLocale();
+  const day = new Intl.DateTimeFormat(locale, { timeZone: "Africa/Douala", day: "numeric", month: "short" });
+  if (order.history.length === 0) return null;
+  return (
+    <section aria-labelledby="order-history" className="mt-5 border-t border-line pt-4">
+      <h2 id="order-history" className="text-xs font-semibold tracking-[0.12em] text-muted uppercase">
+        {t("history.title")}
+      </h2>
+      <ol data-slot="order-history" className="mt-2.5 space-y-2 text-[13.5px]">
+        {order.history.map((step, index) => (
+          <li key={`${step.to}-${index}`} className="flex items-baseline justify-between gap-4">
+            <span className="text-ink-2">{step.from === null ? t("history.created") : t(`history.${step.to}`)}</span>
+            <span className="font-mono text-[12.5px] whitespace-nowrap text-muted">
+              {day.format(new Date(step.at))} · {doualaTime(step.at)}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 

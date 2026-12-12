@@ -30,3 +30,5 @@ export { lockActiveAccount } from './active-account.js';
 export { type AccountAuthor, accountAuthors } from './account-authors.js';
 export { RoleGrants, ROLE_RANK, type RoleChange } from './role-grants.js';
 export { RoleGrantsModule } from './role-grants.module.js';
+// The site language of an `Accept-Language` (story 12-01), for a module that records the language a user wrote in (story 12-04).
+export { localeOfAcceptLanguage, type UserLocale } from '../locale.js';

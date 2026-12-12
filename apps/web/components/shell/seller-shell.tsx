@@ -8,14 +8,17 @@ import { pageFrame, screenColumn } from "./reader-shell";
 import { SellerTabBar, SellerTopNav } from "./seller-navigation";
 import { ShellNotices } from "./shell-notices";
 
-/** The seller's frame: the seller navigation replaces the reader's; the same quiet pills. */
-export function SellerShell({ children, emailUnconfirmed = false }: { children: React.ReactNode; emailUnconfirmed?: boolean }) {
+/**
+ * The seller's frame: the seller navigation replaces the reader's; the same quiet pills.
+ * `parcels`: the « Colis » count (story 07-06), read by the layout from the API.
+ */
+export function SellerShell({ children, emailUnconfirmed = false, parcels = 0 }: { children: React.ReactNode; emailUnconfirmed?: boolean; parcels?: number }) {
   const shell = useTranslations("shell");
   return (
     <ClientMessages segment="seller">
       <SkipLink label={shell("skip")} />
       <div className={screenColumn}>
-        <SellerTopNav />
+        <SellerTopNav parcels={parcels} />
         <main id="contenu" className={cn(pageFrame, "pb-[calc(110px+env(safe-area-inset-bottom))] desktop:pb-24")}>
           {children}
         </main>
@@ -23,7 +26,7 @@ export function SellerShell({ children, emailUnconfirmed = false }: { children: 
       <BarsState />
       <BackToTop label={shell("backToTop")} />
       <ShellNotices emailUnconfirmed={emailUnconfirmed} />
-      <SellerTabBar />
+      <SellerTabBar parcels={parcels} />
     </ClientMessages>
   );
 }

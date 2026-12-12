@@ -37,6 +37,7 @@ export type CartShop = { href: string; where: string };
 export function CartView({ cart: initial, shop }: { cart: Cart; shop: CartShop | null }) {
   const t = useTranslations("cart");
   const tAll = useTranslations();
+  const tStates = useTranslations("states");
   const router = useRouter();
   const [cart, setCart] = useState(initial);
   // The page read the cart again (a refresh after a change): it wins, from this render on.
@@ -52,6 +53,8 @@ export function CartView({ cart: initial, shop }: { cart: Cart; shop: CartShop |
   }
   function failed(failure: CartFailure) {
     if (failure.error === "refused") toast.error(errorText(tAll, failure));
+    // Too many changes in a minute (story 14-03): the line keeps what the API last said.
+    else if (failure.error === "rateLimited") toast.error(tStates("rateLimited"));
     else if (failure.error === "signedOut") router.refresh();
     else toast.error(t("errors.failed"));
   }

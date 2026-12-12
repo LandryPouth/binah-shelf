@@ -32,15 +32,19 @@ export async function readCartListingIds(client: ApiClient): Promise<Set<string>
 /**
  * Why a call did not do what was asked: `signedOut` (sign in, then tap again), `refused` (a 404
  * or 409: its `code`, `details` and request id, said in the page's language by `errorText` of
- * `lib/api-errors.ts`; never the API's French `message`, story 12-02), `failed` (network, server).
+ * `lib/api-errors.ts`; never the API's French `message`, story 12-02), `rateLimited` (429: too many
+ * cart writes from this account in a minute, story 14-03, worded by the page in its language),
+ * `failed` (network, server).
  */
 export type CartFailure =
   | { ok: false; error: "signedOut" }
   | ({ ok: false; error: "refused"; code: string } & Omit<ApiFailure, "code">)
+  | { ok: false; error: "rateLimited" }
   | { ok: false; error: "failed" };
 
 async function refusal(res: Response): Promise<CartFailure> {
   if (res.status === 401) return { ok: false, error: "signedOut" };
+  if (res.status === 429) return { ok: false, error: "rateLimited" };
   if (res.status === 404 || res.status === 409) {
     const failure = readApiFailure(await res.json().catch(() => null), res.status);
     if (failure.code) return { ok: false, error: "refused", ...failure, code: failure.code };

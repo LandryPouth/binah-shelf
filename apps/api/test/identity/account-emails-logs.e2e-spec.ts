@@ -21,12 +21,20 @@ describe('account emails in production mode', () => {
   let emails: AccountEmails;
   const mail = new FakeMailSender();
   const lines: string[] = [];
-  const saved = { NODE_ENV: process.env.NODE_ENV, FRONTEND_URL: process.env.FRONTEND_URL };
+  const saved = {
+    NODE_ENV: process.env.NODE_ENV,
+    FRONTEND_URL: process.env.FRONTEND_URL,
+    TRANSLATION_PROVIDER: process.env.TRANSLATION_PROVIDER,
+    DEEPL_API_KEY: process.env.DEEPL_API_KEY,
+  };
   const http = () => request(app.getHttpServer());
 
   beforeAll(async () => {
     process.env.NODE_ENV = 'production';
     process.env.FRONTEND_URL = 'https://shelf.example.com';
+    // Production refuses the fake translator the e2e config sets (story 12-04), and this file translates nothing.
+    process.env.TRANSLATION_PROVIDER = '';
+    process.env.DEEPL_API_KEY = '';
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(MailSender)
       .useValue(mail)

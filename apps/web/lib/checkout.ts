@@ -95,9 +95,10 @@ export function orderBody(options: CheckoutOptions, input: OrderInput, idempoten
  * options now, the page shows them); `cartChanged` (409 CART_CHANGED: a line or a price changed
  * since the page, which reloads its total); `paused` (409 SHOP_PAUSED: the shop paused while the
  * page was open, which reloads to say so); `unavailable` (a line sold meanwhile: back to `/cart`);
- * `refused` (another 409, or a 400: the fields it names); `failed` (network, server). Each refusal
- * keeps the API's `failure` (code, details, request id), said in the page's language by `errorText`
- * (story 12-02): never the API's French `message`.
+ * `refused` (another 409, or a 400: the fields it names); `rateLimited` (429: too many attempts from
+ * this account or address, story 14-03: nothing was written, the page words it in its language);
+ * `failed` (network, server). Each refusal keeps the API's `failure` (code, details, request id),
+ * said in the page's language by `errorText` (story 12-02): never the API's French `message`.
  */
 export type OrderFailure =
   | { ok: false; error: "signedOut" }
@@ -106,10 +107,12 @@ export type OrderFailure =
   | { ok: false; error: "paused"; failure: ApiFailure }
   | { ok: false; error: "unavailable"; failure: ApiFailure }
   | { ok: false; error: "refused"; code: string; failure: ApiFailure; fields: string[] }
+  | { ok: false; error: "rateLimited" }
   | { ok: false; error: "failed" };
 
 async function failureOf(res: Response): Promise<OrderFailure> {
   if (res.status === 401) return { ok: false, error: "signedOut" };
+  if (res.status === 429) return { ok: false, error: "rateLimited" };
   if (res.status !== 400 && res.status !== 409) return { ok: false, error: "failed" };
   const failure = readApiFailure(await res.json().catch(() => null), res.status);
   const { code, details } = failure;

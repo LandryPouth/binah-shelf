@@ -243,6 +243,9 @@ function DesktopSections({
             {t(`toc.${section}`)}
           </a>
         ))}
+        <Link href={routes.orders} className="border-l-2 border-transparent py-2.25 pl-3.5 text-[14.5px] text-muted no-underline hover:text-ink">
+          {t("toc.orders")}
+        </Link>
         <Link href={routes.shelf} className="border-l-2 border-transparent py-2.25 pl-3.5 text-[14.5px] text-muted no-underline hover:text-ink">
           {t("toc.shelf")}
         </Link>
@@ -310,6 +313,7 @@ function MobileSections({
         ) : null}
       </MobileGroup>
       <MobileGroup title={t("groups.buy")}>
+        <TapRow value={t("orders.tap")} hint={t("orders.hint")} href={routes.orders} linkAs={Link} />
         <TapRow value={t("soon.addresses.tap")} hint={t("soon.addresses.hint")} onClick={open("addresses")} />
         <TapRow value={t("soon.payment.tap")} hint={t("soon.payment.hint")} onClick={open("payment")} />
       </MobileGroup>

@@ -322,6 +322,10 @@ model Listing {
   publishedAt       DateTime?          @default(now())
   /// « Défauts à signaler »: 1–500 characters (CHECK Listing_description_length); required by the API for ACCEPTABLE.
   description       String?
+  /// The language `description` is written in (story 12-04): the seller's `User.locale` (else the page's) at
+  /// each write of the description, by `listings` only. Null: written before, or no description; the
+  /// translator then detects it (the detected language is kept in `TranslationMemory`, never here).
+  descriptionLang   Locale?
   /// « Votre référence »: the seller's own, 1–40 characters (CHECK Listing_sellerRef_length). Never shown to a reader.
   sellerRef         String?
   createdAt         DateTime           @default(now())
@@ -830,12 +834,22 @@ model Order {
   pickupSlot             String?
   /// When the reader accepted the shop's terms and the platform's handover and dispute policy (« Payer »).
   termsAcceptedAt        DateTime?
+  /// The payment (story 07-06, `markPaid`): when it was confirmed, the seller's answer deadline
+  /// (`paidAt` + `ORDER_ACCEPT_HOURS`) and the platform's commission rate copied then (rule A2), in
+  /// basis points (1 000 = 10 %). CHECK Order_commissionRateBps_range: 0–10 000. Null before payment,
+  /// and on orders written straight in tests or by hand (no CHECK ties them to the status).
+  paidAt                 DateTime?
+  acceptBy               DateTime?
+  acceptedAt             DateTime?
+  commissionRateBps      Int?
   items                  OrderItem[]
   history                OrderStatusHistory[]
 
   @@unique([buyerId, idempotencyKey])
   @@index([buyerId, createdAt])
   @@index([storeId, status])
+  /// The expiry sweep's read (story 07-05): unpaid orders past their 15 minutes, oldest first.
+  @@index([holdExpiresAt], map: "Order_pending_holdExpiresAt_idx", where: raw("\"status\" = 'PENDING_PAYMENT'"))
 }
 
 /// One line of an order, with the snapshot of what was bought (§10.2): it never reads the copy back.
@@ -902,4 +916,26 @@ model DeliveryAddress {
   createdAt       DateTime  @default(now())
 
   @@index([userId, lastUsedAt])
+}
+
+/// A machine translation kept so each text is sent once per target language (story 12-04), written
+/// by `translation` only. The key is the sha256 of the normalised text and of everything that shapes
+/// the translation (source, target, provider, its options, the schema version): the text itself is
+/// never a key nor logged. A shop's words, translated: read only to show them on public pages.
+model TranslationMemory {
+  /// sha256 hex (64 characters) of `memoryKey` (packages/translation).
+  key                String   @id
+  /// The target language's base subtag (`en`, `fr`).
+  targetLang         String
+  text               String
+  /// The language the provider read (lower-case base subtag).
+  detectedSourceLang String
+  /// `deepl`, or `fake` in tests and development.
+  provider           String
+  billedCharacters   Int      @default(0)
+  createdAt          DateTime @default(now())
+  /// Touched at each read: the oldest unused entries can be purged later (story 12-05).
+  lastUsedAt         DateTime @default(now())
+
+  @@index([lastUsedAt])
 }

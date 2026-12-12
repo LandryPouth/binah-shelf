@@ -56,6 +56,7 @@ const modeOf = (value: string): ModeChoice => (value === "pickup" ? { kind: "pic
 export function CheckoutView({ checkout }: { checkout: Checkout }) {
   const t = useTranslations("checkout");
   const tAll = useTranslations();
+  const tStates = useTranslations("states");
   const router = useRouter();
   const { openModal } = useOverlays();
   const { cart, addresses } = checkout;
@@ -172,7 +173,9 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
       const phone = refusedFields(outcome.failure).find((f) => f.field.endsWith(".phone"));
       if (phone) setErrors({ phone: validationText(tAll, phone) });
       else toast.error(errorText(tAll, outcome.failure));
-    } else toast.error(t("errors.failed"));
+      // Too many attempts (story 14-03): nothing was written, the key stays for the next « Payer ».
+    } else if (outcome.error === "rateLimited") toast.error(tStates("rateLimited"));
+    else toast.error(t("errors.failed"));
   }
 
   const paused = options.paused;

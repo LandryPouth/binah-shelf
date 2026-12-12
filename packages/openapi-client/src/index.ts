@@ -26,6 +26,11 @@ export type CartLine = components['schemas']['CartLineDto'];
 export type Order = components['schemas']['OrderDto'];
 export type OrderItem = components['schemas']['OrderItemDto'];
 export type OrderHandover = components['schemas']['OrderHandoverDto'];
+/** « Mes commandes » (story 07-05): a page of the reader's orders, a row, an order's history, « Remettre dans le panier ». */
+export type OrderList = components['schemas']['OrderListDto'];
+export type OrderSummary = components['schemas']['OrderSummaryDto'];
+export type OrderHistory = components['schemas']['OrderHistoryDto'];
+export type BackToCart = components['schemas']['BackToCartDto'];
 export type Checkout = components['schemas']['CheckoutDto'];
 export type CheckoutOptions = components['schemas']['CheckoutOptionsDto'];
 export type CheckoutZone = components['schemas']['CheckoutZoneDto'];
@@ -108,3 +113,7 @@ export type PickupDay = components['schemas']['PickupDayDto'];
 export type OrdersPause = components['schemas']['OrdersPauseDto'];
 export type OfferHandover = components['schemas']['OfferHandoverDto'];
 export type HandoverZone = components['schemas']['HandoverZoneDto'];
+/** « Vos colis » (story 07-06): the shop's paid orders by lane, one row, the lanes' counts. */
+export type SellerOrders = components['schemas']['SellerOrdersDto'];
+export type SellerOrderRow = components['schemas']['SellerOrderRowDto'];
+export type SellerOrderCounts = components['schemas']['SellerOrderCountsDto'];

@@ -14,6 +14,7 @@ import { cartKeyOf, type PlaceOrderDto } from './checkout.dto.js';
 import { optionsDto } from './checkout.service.js';
 import { type NewAddress, ownAddress, type SavedAddress, saveAddress, touchAddress } from './delivery-addresses.js';
 import { decideHandover, type HandoverChoice, type Recipient } from './handover-choice.js';
+import { OrderExpiry } from './order-expiry.service.js';
 import { orderRef } from './order-ref.js';
 import type { OrderDto } from './orders.dto.js';
 
@@ -81,6 +82,7 @@ const ORDER_SELECT = {
     },
     orderBy: [{ title: 'asc' }, { id: 'asc' }],
   },
+  history: { select: { from: true, to: true, at: true }, orderBy: [{ at: 'asc' }, { id: 'asc' }] },
 } as const satisfies Prisma.OrderSelect;
 
 /**
@@ -131,6 +133,7 @@ export class OrdersService {
     private readonly cart: CartService,
     private readonly catalog: CatalogCopiesService,
     private readonly holds: StockHolds,
+    private readonly expiry: OrderExpiry,
   ) {}
 
   /**
@@ -157,11 +160,15 @@ export class OrdersService {
     return { outcome: attempt.created ? 'created' : 'repeat', order: await this.toDto(row) };
   }
 
-  /** The buyer's own order of reference `ref`; another reader's, or none: `ORDER_NOT_FOUND`. */
-  async read(buyerId: string, ref: string): Promise<OrderDto> {
-    const row = await this.prisma.order.findFirst({ where: { ref, buyerId }, select: ORDER_SELECT });
-    if (!row) throw orderNotFound();
-    return this.toDto(row);
+  /**
+   * The buyer's own order of reference `ref`; another reader's, or none: `ORDER_NOT_FOUND`. An
+   * unpaid order past its time is expired first (story 07-05), so it is never read as payable.
+   */
+  async read(buyerId: string, ref: string, now: Date = new Date()): Promise<OrderDto> {
+    const found = await this.prisma.order.findFirst({ where: { ref, buyerId }, select: { id: true, status: true, holdExpiresAt: true } });
+    if (!found) throw orderNotFound();
+    if (found.status === 'PENDING_PAYMENT' && found.holdExpiresAt <= now) await this.prisma.$transaction((tx) => this.expiry.expireIn(tx, found, now));
+    return this.toDto(await this.prisma.order.findUniqueOrThrow({ where: { id: found.id }, select: ORDER_SELECT }));
   }
 
   /**
@@ -347,6 +354,7 @@ export class OrdersService {
             pickupSlot: row.pickupSlot,
           }
         : null,
+      history: row.history,
     };
   }
 }

@@ -12,7 +12,9 @@ import { cn } from "@binah/ui/lib/utils";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { fieldClass, TextField } from "@/components/auth/fields";
-import { type CopyErrors, type CopyField, type CopyValues, clampQuantity } from "@/lib/seller-listings";
+import type { ContactReason } from "@/lib/plain-text-guard";
+import { type ContactError, type CopyError, type CopyErrors, type CopyField, type CopyValues, clampQuantity } from "@/lib/seller-listings";
+import { ContactWarning, useContactText, useContactWarning } from "./contact-warning";
 import { PriceHint } from "./price-hint";
 
 /** A chip of the board (`.chip`, `.chip.on`): outlined, ink when chosen. */
@@ -58,18 +60,24 @@ export function CopyFields({
   const tForm = useTranslations("listingForm");
   const tBook = useTranslations("book");
   const tEditor = useTranslations("myBooks.editor");
+  const contactText = useContactText();
+  // Story 14-02: a phone, link, email or HTML in the description, said while typing; the API decides.
+  const contact = useContactWarning(values.description);
   const errorId = (field: CopyField) => `${id}-${field}-error`;
   // The price hint, once shown, describes the price input too (review P3-8).
   const [hintShown, setHintShown] = useState(false);
   const hintId = `${id}-price-hint`;
   const priceDescribedBy = [errors.price ? errorId("price") : null, hintShown ? hintId : null].filter(Boolean).join(" ") || undefined;
+  const errorText = (error: CopyError | undefined) =>
+    error?.startsWith("contact:") ? contactText(error.slice("contact:".length) as ContactReason) : tForm(`errors.${error as Exclude<CopyError, ContactError>}`);
   const errorLine = (field: CopyField) =>
     errors[field] ? (
       <p key={attempt} id={errorId(field)} role="alert" className="mt-1.5 text-[13px] text-danger">
-        {errorTexts[field] ?? tForm(`errors.${errors[field]}`)}
+        {errors[field]?.startsWith("contact:") ? errorText(errors[field]) : (errorTexts[field] ?? errorText(errors[field]))}
       </p>
     ) : null;
   const descriptionHint = `${id}-description-hint`;
+  const contactId = `${id}-description-contact`;
 
   return (
     <div className="mt-4 flex flex-col gap-5">
@@ -165,14 +173,14 @@ export function CopyFields({
           value={values.description}
           onChange={(event) => onChange({ description: event.target.value })}
           maxLength={LISTING_RULES.descriptionMax * 2}
-          aria-invalid={errors.description ? true : undefined}
-          aria-describedby={[errors.description ? errorId("description") : null, descriptionHint].filter(Boolean).join(" ")}
+          aria-invalid={errors.description || contact ? true : undefined}
+          aria-describedby={[errors.description ? errorId("description") : contact ? contactId : null, descriptionHint].filter(Boolean).join(" ")}
           className={cn(fieldClass, "h-auto min-h-24 resize-y py-3 leading-[1.45]")}
         />
         <p id={descriptionHint} className="mt-1.5 text-[12px] text-muted">
           {t("descriptionHint", { count: charLength(tidyListingText(values.description)), max: LISTING_RULES.descriptionMax })}
         </p>
-        {errorLine("description")}
+        {errors.description ? errorLine("description") : <ContactWarning id={contactId} reason={contact} />}
       </div>
 
       <div className="wide:max-w-[320px]">

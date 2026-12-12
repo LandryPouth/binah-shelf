@@ -193,6 +193,68 @@ export class CartService {
     }
   }
 
+  /**
+   * « Remettre dans le panier » (story 07-05): the lines of an ended order go back in the reader's
+   * cart, each up to what its copy has available now, under `put`'s rules: one shop
+   * (`CART_OTHER_SHOP` when the cart holds another shop's copies still available, otherwise those
+   * go), a paused shop refused (`SHOP_PAUSED`). A line already in the cart is raised to the order's
+   * quantity, never added twice. Answers the lines put back and the given lines that could not be
+   * (copy deleted since, withdrawn, sold out, or of a shop no longer approved), as given, so the
+   * caller can name each one. Nothing available: the cart is left as it was. Under the account's
+   * then the cart's lock, as `put`.
+   */
+  async restore<Line extends { listingId: string | null; quantity: number }>(userId: string, lines: Line[]): Promise<{ added: CartLine[]; unavailable: Line[] }> {
+    const ids = lines.flatMap((line) => (line.listingId ? [line.listingId] : []));
+    const facts = new Map((await this.catalog.facts(ids)).map((fact) => [fact.listingId, fact]));
+    const added: CartLine[] = [];
+    const unavailable: Line[] = [];
+    let storeId: string | null = null;
+    for (const line of lines) {
+      const fact = line.listingId ? facts.get(line.listingId) : undefined;
+      if (!line.listingId || !fact || !fact.public || fact.available === 0) {
+        unavailable.push(line);
+        continue;
+      }
+      storeId = fact.storeId;
+      added.push({ listingId: line.listingId, quantity: Math.min(line.quantity, fact.available) });
+    }
+    if (!storeId || added.length === 0) return { added: [], unavailable };
+    if ((await this.catalog.pausedUntil(storeId)) !== null) throw shopPaused();
+    let conflict: string | null = null;
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        if (!(await lockActiveAccount(tx, userId))) throw accountGone();
+        await lockCart(tx, userId);
+        const cart = await tx.cart.findUnique({ where: { userId }, select: { id: true, storeId: true, _count: { select: { items: true } } } });
+        if (cart && cart._count.items > 0 && cart.storeId !== storeId) {
+          const held = await tx.cartItem.findMany({ where: { cartId: cart.id }, select: { listingId: true } });
+          const heldFacts = await this.catalog.facts(held.map((line) => line.listingId));
+          if (heldFacts.some((line) => line.public && line.available > 0)) {
+            conflict = held[0]!.listingId;
+            throw new OtherShopConflict();
+          }
+          await tx.cartItem.deleteMany({ where: { cartId: cart.id } });
+        }
+        const cartId = cart
+          ? (await tx.cart.update({ where: { id: cart.id }, data: { storeId: storeId! }, select: { id: true } })).id
+          : (await tx.cart.create({ data: { userId, storeId: storeId! }, select: { id: true } })).id;
+        for (const line of added) {
+          const current = await tx.cartItem.findUnique({ where: { cartId_listingId: { cartId, listingId: line.listingId } }, select: { quantity: true } });
+          if (current && current.quantity >= line.quantity) continue;
+          await tx.cartItem.upsert({
+            where: { cartId_listingId: { cartId, listingId: line.listingId } },
+            create: { cartId, listingId: line.listingId, quantity: line.quantity },
+            update: { quantity: line.quantity },
+          });
+        }
+      });
+    } catch (error) {
+      if (error instanceof OtherShopConflict) throw otherShop(await this.shopOf(conflict!));
+      throw error;
+    }
+    return { added, unavailable };
+  }
+
   /** The reader's lines inside the order's transaction `tx`, oldest first; the caller holds the cart's lock. */
   async linesIn(tx: Prisma.TransactionClient, userId: string): Promise<{ storeId: string; lines: CartLine[] } | null> {
     const cart = await tx.cart.findUnique({

@@ -281,6 +281,57 @@ module.exports = {
       from: { path: '^apps/api/src/(catalog|listings|inventory|shops|identity)/' },
       to: { path: '^apps/api/src/(cart|orders)/' },
     },
+    {
+      name: 'translation-package-isolated',
+      comment: 'Epic 12 : packages/translation ne dépend ni d\'une app, ni de packages/ui, ni du client API, ni de Prisma.',
+      severity: 'error',
+      from: { path: '^packages/translation/' },
+      to: { path: ['^(apps|packages/(ui|openapi-client))/', '(^|/)node_modules/@prisma/', '^@prisma($|/)', '^@binah/(ui|openapi-client)($|/)'] },
+    },
+    {
+      name: 'translation-core-framework-free',
+      comment: 'Epic 12 : le cœur de @binah/translation (src/core, src/index.ts) n\'importe ni NestJS, ni React, ni un client réseau, ni ses propres entrées server/react.',
+      severity: 'error',
+      from: { path: '^packages/translation/src/(core/|index\\.ts$)' },
+      to: {
+        path: [
+          '(^|/)node_modules/(@nestjs|react|react-dom|deepl-node|axios|node-fetch|undici|got|ky)/',
+          '^(@nestjs|react|react-dom|deepl-node|axios|node-fetch|undici|got|ky)($|/)',
+          '^packages/translation/src/(server|react)/',
+        ],
+      },
+    },
+    {
+      name: 'translation-react-unstyled',
+      comment: 'Epic 12 : @binah/translation/react n\'impose aucun style ni composant (pas de packages/ui) et n\'importe pas l\'entrée server.',
+      severity: 'error',
+      from: { path: '^packages/translation/src/react/' },
+      to: { path: ['^packages/ui/', '^@binah/ui($|/)', '^packages/translation/src/server/', '(^|/)node_modules/(@nestjs|deepl-node)/'] },
+    },
+    {
+      name: 'translation-deepl-in-adapter-only',
+      comment: 'Epic 12 : deepl-node n\'est importé que par l\'adaptateur DeepL du paquet.',
+      severity: 'error',
+      from: { pathNot: '^packages/translation/src/server/deepl\\.provider(\\.test)?\\.ts$|^packages/translation/src/server/server\\.test\\.ts$' },
+      to: { path: ['(^|/)node_modules/deepl-node/', '^deepl-node($|/)'] },
+    },
+    {
+      name: 'translation-boundaries',
+      comment: 'Epic 12 : le module translation de l\'API n\'utilise que @binah/translation, identity/public, audit/public, prisma, common et le client Prisma généré ; jamais un module du domaine.',
+      severity: 'error',
+      from: { path: '^apps/api/src/translation/' },
+      to: {
+        path: '^apps/api/src/',
+        pathNot: '^apps/api/src/(translation/|identity/public/|audit/public/|prisma/|common/|generated/prisma/(client|enums)\\.ts$)',
+      },
+    },
+    {
+      name: 'translation-public-only',
+      comment: 'Epic 12 : les autres modules n\'utilisent que translation/public.',
+      severity: 'error',
+      from: { path: '^apps/api/(src|test)/', pathNot: '^apps/api/(src/(translation/|app\\.module)|test/translation/)' },
+      to: { path: '^apps/api/src/translation/', pathNot: '^apps/api/src/translation/public/' },
+    },
     { name: 'no-circular', severity: 'error', from: {}, to: { circular: true } },
   ],
   options: {

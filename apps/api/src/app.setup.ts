@@ -5,6 +5,10 @@ import { AllExceptionsFilter } from './common/errors/all-exceptions.filter.js';
 import { createValidationPipe } from './common/errors/validation.js';
 import { rawBodyFor, writeApiError } from './common/http/raw-body.js';
 import { requestIdMiddleware } from './common/logging/request-id.middleware.js';
+import {
+  createErrorReporter,
+  ErrorReporter,
+} from './common/reporting/error-reporter.js';
 
 export const API_PREFIX = 'v1';
 
@@ -44,6 +48,15 @@ function outsidePrefixNotFound(
   writeApiError(res, new NotFoundException());
 }
 
+/** The app's reporter (ReportingModule, overridable in tests); a module without it gets the default. */
+function errorReporterOf(app: INestApplication): ErrorReporter {
+  try {
+    return app.get(ErrorReporter, { strict: false });
+  } catch {
+    return createErrorReporter();
+  }
+}
+
 /**
  * Settings shared by the server, the tests and the OpenAPI export, so all three see
  * the same routes and behaviour: `/v1`, request ids, validation and one error shape.
@@ -62,6 +75,8 @@ export function configureApp<T extends INestApplication>(app: T): T {
     exclude: WEBHOOK_PATHS.map((path) => ({ path: path.slice(1), method: RequestMethod.ALL })),
   });
   app.useGlobalPipes(createValidationPipe());
-  app.useGlobalFilters(new AllExceptionsFilter(app.get(HttpAdapterHost)));
+  app.useGlobalFilters(
+    new AllExceptionsFilter(app.get(HttpAdapterHost), errorReporterOf(app)),
+  );
   return app;
 }

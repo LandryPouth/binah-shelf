@@ -1,0 +1,10 @@
+{
+  "extends": "@binah/typescript-config/react-library.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "types": ["node"]
+  },
+  "include": ["src", "vitest.config.ts", "vitest.setup.ts"]
+}
