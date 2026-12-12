@@ -115,9 +115,6 @@ export function DeliverySettings({ delivery: initial, eyebrow, cityNames }: Deli
                     >
                       <span className="min-w-0">
                         <span className="block font-medium text-ink">{zoneTitle(zone)}</span>
-                        <span className="block text-[13px] text-muted">
-                          {t(`zones.carriers.${zone.carrier}`, { name: zone.carrierName })}
-                        </span>
                       </span>
                       <span className="order-3 col-span-2 text-[13.5px] text-ink-2 desktop:order-none desktop:col-span-1">{receive(`delays.${zone.delay}`)}</span>
                       <span className="text-right font-medium whitespace-nowrap text-ink">

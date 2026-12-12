@@ -1,4 +1,4 @@
-import type { City, DeliveryCarrier, DeliveryDelay, HandoverMode } from '../generated/prisma/enums.js';
+import type { City, DeliveryDelay, HandoverMode } from '../generated/prisma/enums.js';
 import { type CheckoutDeliveryOptions, districtKey, type PickupSlot } from '../shops/public/index.js';
 
 /**
@@ -6,7 +6,8 @@ import { type CheckoutDeliveryOptions, districtKey, type PickupSlot } from '../s
  * as they are now, and the snapshot the order keeps (§10.2). Pure: the service reads the options
  * (`shops/public`'s `checkoutOptions`) and hands them here. The fee is the zone's, never the
  * client's: a fee, a zone, a district or a slot that no longer matches is `{ ok: false }`, which
- * the service answers with 409 HANDOVER_CHANGED and the current options.
+ * the service answers with 409 HANDOVER_CHANGED and the current options. Two modes (story 07-08):
+ * the shop delivers itself, or the reader picks up; no carrier is chosen nor copied.
  */
 
 export type CheckoutOptions = CheckoutDeliveryOptions;
@@ -19,13 +20,11 @@ export type DeliveryPlace = { city: City; district: string; addressLine: string;
 
 export type HandoverChoice =
   | { mode: 'CUSTOMER_PICKUP'; slot: string; feeXaf: number; recipient: Recipient }
-  | { mode: 'SELLER_DELIVERY' | 'SELLER_PARTNER_DELIVERY'; zoneId: string; feeXaf: number; recipient: Recipient; place: DeliveryPlace };
+  | { mode: 'SELLER_DELIVERY'; zoneId: string; feeXaf: number; recipient: Recipient; place: DeliveryPlace };
 
 /** What the order copies of its handover (the `Order` columns of story 07-04). */
 export type HandoverSnapshot = {
   zoneLabel: string | null;
-  carrier: DeliveryCarrier | null;
-  carrierName: string | null;
   delayLabel: string | null;
   recipientName: string;
   recipientPhone: string;
@@ -37,12 +36,6 @@ export type HandoverSnapshot = {
 };
 
 export type HandoverDecision = { ok: true; mode: HandoverMode; feeXaf: number; snapshot: HandoverSnapshot } | { ok: false };
-
-/** The delivery mode of a zone's carrier. */
-export const MODE_OF_CARRIER: Record<DeliveryCarrier, Exclude<HandoverMode, 'CUSTOMER_PICKUP'>> = {
-  SELLER: 'SELLER_DELIVERY',
-  PARTNER: 'SELLER_PARTNER_DELIVERY',
-};
 
 export const CITY_NAMES: Record<City, string> = {
   YAOUNDE: 'Yaoundé',
@@ -113,8 +106,6 @@ export function decideHandover(options: CheckoutOptions, choice: HandoverChoice,
       feeXaf: 0,
       snapshot: {
         zoneLabel: null,
-        carrier: null,
-        carrierName: null,
         delayLabel: null,
         ...recipient,
         district: null,
@@ -126,16 +117,14 @@ export function decideHandover(options: CheckoutOptions, choice: HandoverChoice,
     };
   }
   const zone = options.zones.find((z) => z.id === choice.zoneId);
-  if (!zone || MODE_OF_CARRIER[zone.carrier] !== choice.mode || zone.feeXaf !== choice.feeXaf) return { ok: false };
+  if (!zone || zone.feeXaf !== choice.feeXaf) return { ok: false };
   if (!zoneServes(options.zones, zone, choice.place.city, choice.place.district)) return { ok: false };
   return {
     ok: true,
-    mode: choice.mode,
+    mode: 'SELLER_DELIVERY',
     feeXaf: zone.feeXaf,
     snapshot: {
       zoneLabel: zoneLabel(zone),
-      carrier: zone.carrier,
-      carrierName: zone.carrierName,
       delayLabel: DELAY_LABELS[zone.delay],
       ...recipient,
       district: choice.place.district,

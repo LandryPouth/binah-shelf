@@ -67,6 +67,7 @@ const checkout: Checkout = {
   cart,
   options: {
     zones: [],
+    grid: { districts: [], rests: [] },
     pickup: {
       address: "Rue 1.839, Bastos",
       district: "Bastos",

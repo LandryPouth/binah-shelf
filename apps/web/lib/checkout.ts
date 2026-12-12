@@ -19,46 +19,55 @@ export async function readCheckout(client: ApiClient): Promise<CheckoutRead> {
   return { signedOut: false, checkout: data };
 }
 
-/** The mode picked in « Comment recevoir vos livres ? »: a zone by its id, or pickup. */
-export type ModeChoice = { kind: "zone"; zoneId: string } | { kind: "pickup" };
+/**
+ * The mode picked in « Comment recevoir vos livres ? » (story 07-08: two modes only, the shop
+ * delivers itself): « Livraison » or « Retrait à la boutique ». The delivery's zone comes from
+ * the district the reader picks, through the shop's district grid.
+ */
+export type ModeChoice = { kind: "delivery" } | { kind: "pickup" };
 
 /** What the address form holds. */
 export type AddressDraft = { name: string; phone: string; district: string; addressLine: string; landmark: string };
 export const EMPTY_DRAFT: AddressDraft = { name: "", phone: "", district: "", addressLine: "", landmark: "" };
 
-/** The fee shown for `mode`: the zone's, 0 for pickup; null while nothing is picked. */
-export function feeOf(options: CheckoutOptions, mode: ModeChoice | null): number | null {
-  if (!mode) return null;
-  if (mode.kind === "pickup") return 0;
-  return options.zones.find((zone) => zone.id === mode.zoneId)?.feeXaf ?? null;
+/** A district's price as the grid gives it: the zone `POST /v1/orders` names, its delay and fee. */
+export type DistrictPrice = { zoneId: string; delay: CheckoutZone["delay"]; feeXaf: number };
+
+/**
+ * The price of `district` in `city` (as the API's `priceOfDistrict` and `zoneServes`): the named
+ * district's, accents and case ignored, else the city's « Reste de » price; null when the shop does
+ * not deliver there. One district, one price: a district typed under « Autre quartier » that a
+ * zone names gets that zone's price.
+ */
+export function priceOf(options: CheckoutOptions, city: string, district: string): DistrictPrice | null {
+  if (!district.trim()) return null;
+  const key = districtKey(district);
+  const named = options.grid.districts.find((d) => d.city === city && districtKey(d.district) === key);
+  const found = named ?? options.grid.rests.find((r) => r.city === city);
+  return found ? { zoneId: found.zoneId, delay: found.delay, feeXaf: found.feeXaf } : null;
 }
 
-/** The first mode the page offers: the first zone, else pickup when the shop has a slot. */
+/** The lowest delivery fee of the shop: « Livraison · dès 1 000 F » until a district is picked; null with no zone. */
+export function lowestFee(options: CheckoutOptions): number | null {
+  return options.zones.length ? Math.min(...options.zones.map((zone) => zone.feeXaf)) : null;
+}
+
+/** The first mode the page offers: « Livraison » when the shop has a zone, else pickup when it has a slot. */
 export function firstMode(options: CheckoutOptions): ModeChoice | null {
-  const zone = options.zones[0];
-  if (zone) return { kind: "zone", zoneId: zone.id };
+  if (options.zones.length) return { kind: "delivery" };
   return options.pickup.slots.length ? { kind: "pickup" } : null;
 }
 
-/** Whether `zone` serves a district (as the API's `zoneServes`): named by it, or its city's rest when no other zone names it. */
-export function zoneServes(zones: CheckoutZone[], zone: CheckoutZone, city: string, district: string): boolean {
-  if (zone.city !== city || !district.trim()) return false;
-  const key = districtKey(district);
-  const named = (z: CheckoutZone) => !z.restOfCity && z.city === city && z.districts.some((d) => districtKey(d) === key);
-  return zone.restOfCity ? !zones.some(named) : named(zone);
+/** The shop's delivery price for a saved address, null when it does not deliver there. */
+export function addressPrice(options: CheckoutOptions, address: SavedAddress): DistrictPrice | null {
+  return priceOf(options, address.city, address.district);
 }
 
-/** The saved addresses the chosen zone delivers to, last used first. */
-export function addressesFor(options: CheckoutOptions, zoneId: string, addresses: SavedAddress[]): SavedAddress[] {
-  const zone = options.zones.find((z) => z.id === zoneId);
-  return zone ? addresses.filter((address) => zoneServes(options.zones, zone, address.city, address.district)) : [];
-}
-
-/** The reader's choice, as `POST /v1/orders` takes it. */
+/** The reader's choice, as `POST /v1/orders` takes it: a delivery names the zone and the fee the page showed. */
 export type OrderInput =
   | { mode: { kind: "pickup" }; slot: string; recipient: { name: string; phone: string } }
-  | { mode: { kind: "zone"; zoneId: string }; addressId: string }
-  | { mode: { kind: "zone"; zoneId: string }; address: AddressDraft };
+  | { mode: { kind: "delivery" }; price: DistrictPrice; addressId: string }
+  | { mode: { kind: "delivery" }; price: DistrictPrice; address: AddressDraft };
 
 /**
  * The cart's lines as the API compares them (`cartKey`): `listingId:quantity`, sorted,
@@ -75,18 +84,14 @@ export function cartKeyOf(cart: Pick<Checkout["cart"], "items">): string {
  * The body of `POST /v1/orders` for `input`, with the fee, the books total and the lines the page
  * showed (the API refuses another: HANDOVER_CHANGED, CART_CHANGED).
  */
-export function orderBody(options: CheckoutOptions, input: OrderInput, idempotencyKey: string, shown: { booksXaf: number; cartKey: string }): PlaceOrder | null {
-  const fee = feeOf(options, input.mode);
-  if (fee === null) return null;
-  const base = { idempotencyKey, feeXaf: fee, booksXaf: shown.booksXaf, cartKey: shown.cartKey, acceptTerms: true as const };
-  if (input.mode.kind === "pickup" && "slot" in input) return { ...base, mode: "CUSTOMER_PICKUP", pickupSlot: input.slot, recipient: input.recipient };
-  if (input.mode.kind !== "zone") return null;
-  const zoneId = input.mode.zoneId;
-  const zone = options.zones.find((z) => z.id === zoneId)!;
-  if ("addressId" in input) return { ...base, mode: zone.mode, zoneId, addressId: input.addressId };
-  if (!("address" in input)) return null;
+export function orderBody(input: OrderInput, idempotencyKey: string, shown: { booksXaf: number; cartKey: string }): PlaceOrder {
+  const base = { idempotencyKey, booksXaf: shown.booksXaf, cartKey: shown.cartKey, acceptTerms: true as const };
+  if (input.mode.kind === "pickup" && "slot" in input) return { ...base, feeXaf: 0, mode: "CUSTOMER_PICKUP", pickupSlot: input.slot, recipient: input.recipient };
+  if (!("price" in input)) throw new Error("A delivery names its price");
+  const { zoneId, feeXaf } = input.price;
+  if ("addressId" in input) return { ...base, feeXaf, mode: "SELLER_DELIVERY", zoneId, addressId: input.addressId };
   const { name, phone, district, addressLine, landmark } = input.address;
-  return { ...base, mode: zone.mode, zoneId, address: { name, phone, district, addressLine, ...(landmark.trim() ? { landmark } : {}) } };
+  return { ...base, feeXaf, mode: "SELLER_DELIVERY", zoneId, address: { name, phone, district, addressLine, ...(landmark.trim() ? { landmark } : {}) } };
 }
 
 /**

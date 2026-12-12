@@ -69,12 +69,11 @@ function deadline(acceptBy: Date, paidAt: Date, locale: Locale): string {
 function handover(mode: HandoverMode, district: string | null, locale: Locale): string {
   if (locale === 'en') {
     if (mode === 'CUSTOMER_PICKUP') return 'Pickup at the shop';
-    const how = mode === 'SELLER_PARTNER_DELIVERY' ? 'Delivery by courier' : 'Delivery';
-    return district ? `${how} to ${district}` : how;
+    return district ? `Delivery to ${district}` : 'Delivery';
   }
+  // Two modes (story 07-08): the shop delivers itself, so a delivery is « Livraison », never a courier.
   if (mode === 'CUSTOMER_PICKUP') return 'Retrait à la boutique';
-  const how = mode === 'SELLER_PARTNER_DELIVERY' ? 'Livraison par coursier' : 'Livraison';
-  return district ? `${how} à ${district}` : how;
+  return district ? `Livraison à ${district}` : 'Livraison';
 }
 
 /** « Petit Pays, Les Impatientes (×2), Ville cruelle et 2 autres ». */

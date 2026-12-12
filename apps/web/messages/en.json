@@ -100,12 +100,9 @@
       "description": "How {shop} hands over books. You choose at checkout.",
       "pickupTitle": "Pickup at the shop",
       "free": "Free",
-      "zoneTitle": "Delivery to {place}",
-      "restOf": "Rest of {city}",
-      "carriers": {
-        "SELLER": "by the shop's own deliverer",
-        "PARTNER": "partner courier"
-      },
+      "deliveryTitle": "Delivery",
+      "otherDistricts": "Other districts of {city}",
+      "allDistricts": "All districts of {city}",
       "open": "See how to get it from {shop}",
       "delays": {
         "SAME_DAY": "Today",
@@ -586,8 +583,7 @@
     },
     "modes": {
       "CUSTOMER_PICKUP": "Pickup at the shop",
-      "SELLER_DELIVERY": "Shop delivery",
-      "SELLER_PARTNER_DELIVERY": "Partner courier"
+      "SELLER_DELIVERY": "Delivery"
     },
     "due": {
       "leftHours": "{hours} h {minutes} left",
@@ -664,7 +660,6 @@
     "handover": "Handover",
     "modes": {
       "SELLER_DELIVERY": "Delivery",
-      "SELLER_PARTNER_DELIVERY": "Delivery",
       "CUSTOMER_PICKUP": "Pickup at the shop"
     },
     "deliveryTo": "{zone} · {delay}",

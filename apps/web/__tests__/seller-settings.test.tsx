@@ -9,8 +9,8 @@ import { renderWithIntl } from "./intl";
 const toastSuccess = vi.fn();
 vi.mock("sonner", () => ({ toast: { success: (...args: unknown[]) => toastSuccess(...args), error: vi.fn() } }));
 
-const NEAR: DeliveryZone = { districts: ["Bastos", "Nlongkak", "Etoa-Meki"], restOfCity: false, city: "YAOUNDE", carrier: "SELLER", carrierName: "Serge", delay: "NEXT_DAY", feeXaf: 1000 };
-const REST: DeliveryZone = { districts: [], restOfCity: true, city: "YAOUNDE", carrier: "PARTNER", carrierName: "Yango Delivery", delay: "WITHIN_48H", feeXaf: 2000 };
+const NEAR: DeliveryZone = { districts: ["Bastos", "Nlongkak", "Etoa-Meki"], restOfCity: false, city: "YAOUNDE", delay: "NEXT_DAY", feeXaf: 1000 };
+const REST: DeliveryZone = { districts: [], restOfCity: true, city: "YAOUNDE", delay: "WITHIN_48H", feeXaf: 2000 };
 const DELIVERY: SellerDelivery = {
   zones: [NEAR, REST],
   address: "Rue 1.234",
@@ -32,7 +32,7 @@ function show(delivery: SellerDelivery = DELIVERY) {
 describe("the zone editor's own checks (story 07-03; the API decides)", () => {
   it("districts: tidied, one tariff per district, the rest of the city once", () => {
     expect(districtsOf(" Essos ,  , Mvog-Mbi  ")).toEqual(["Essos", "Mvog-Mbi"]);
-    const values = { ...EMPTY_ZONE, carrierName: "Serge", fee: "500" };
+    const values = { ...EMPTY_ZONE, fee: "500" };
     expect(checkZone({ ...values, districts: "" }, [])).toEqual({ districts: "districtsMissing" });
     expect(checkZone({ ...values, districts: "Essos, essos" }, [])).toEqual({ districts: "districtTwice" });
     expect(checkZone({ ...values, districts: "Essos, BASTOS" }, [NEAR])).toEqual({ districts: "districtTwice" });
@@ -42,21 +42,11 @@ describe("the zone editor's own checks (story 07-03; the API decides)", () => {
     expect(checkZone({ ...values, districts: "x".repeat(41) }, [])).toEqual({ districts: "districtLong" });
   });
 
-  it("carrier and fee: a name of 1–60, a whole fee within 0–50 000", () => {
+  it("fee: a whole fee within 0–50 000; no carrier (story 07-08: the shop delivers itself)", () => {
     const values = { ...EMPTY_ZONE, districts: "Essos" };
-    expect(checkZone({ ...values, carrierName: " ", fee: "0" }, [])).toEqual({ carrierName: "carrierMissing" });
-    expect(checkZone({ ...values, carrierName: "x".repeat(61), fee: "0" }, [])).toEqual({ carrierName: "carrierLong" });
-    for (const fee of ["", "-1", "50001", "1,5", "abc"]) expect(checkZone({ ...values, carrierName: "Serge", fee }, [])).toEqual({ fee: "fee" });
-    expect(checkZone({ ...values, carrierName: "Serge", fee: "50 000" }, [])).toEqual({});
-    expect(zoneOf({ ...values, carrierName: "  Serge  ", fee: "1 500" })).toEqual({
-      districts: ["Essos"],
-      restOfCity: false,
-      city: "YAOUNDE",
-      carrier: "SELLER",
-      carrierName: "Serge",
-      delay: "NEXT_DAY",
-      feeXaf: 1500,
-    });
+    for (const fee of ["", "-1", "50001", "1,5", "abc"]) expect(checkZone({ ...values, fee }, [])).toEqual({ fee: "fee" });
+    expect(checkZone({ ...values, fee: "50 000" }, [])).toEqual({});
+    expect(zoneOf({ ...values, fee: "1 500" })).toEqual({ districts: ["Essos"], restOfCity: false, city: "YAOUNDE", delay: "NEXT_DAY", feeXaf: 1500 });
   });
 
   it("the pause: from ≤ until, until from today to 60 days after; times as « HH:MM »", () => {
@@ -85,15 +75,20 @@ describe("/seller/settings « Réglages » (story 07-03, board Vendeur-reglages)
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it("the header, the zones in order with who delivers, the delay and the fee", () => {
+  it("the header, « Vos prix de livraison par quartier » in order: districts, delay and fee, never who delivers (story 07-08)", () => {
     show();
     expect(screen.getByRole("heading", { level: 1, name: "Réglages" })).toBeInTheDocument();
     expect(screen.getByText("Page 237 · Brice Mballa, propriétaire")).toBeInTheDocument();
-    const zones = within(screen.getByRole("tabpanel", { name: "Livraison" })).getAllByRole("button", { name: /^Modifier la zone/ });
+    const zones = within(screen.getByRole("tabpanel", { name: "Livraison" })).getAllByRole("button", { name: /^Modifier le prix/ });
     expect(zones.map((zone) => zone.textContent?.replace(/\s+/g, " "))).toEqual([
-      expect.stringMatching(/^Bastos, Nlongkak, Etoa-Mekivotre livreur · SergeDemain1.000 F$/),
-      expect.stringMatching(/^Reste de Yaoundécoursier partenaire · Yango DeliverySous 48 h2.000 F$/),
+      expect.stringMatching(/^Bastos, Nlongkak, Etoa-MekiDemain1.000 F$/),
+      expect.stringMatching(/^Reste de YaoundéSous 48 h2.000 F$/),
     ]);
+    const panel = screen.getByRole("tabpanel", { name: "Livraison" });
+    expect(within(panel).getByRole("heading", { name: "Vos prix de livraison par quartier" })).toBeInTheDocument();
+    expect(panel).toHaveTextContent("Le client voit le prix de son quartier dès qu’il le choisit. Vous livrez vous-même ; les frais vous sont reversés en entier.");
+    expect(within(panel).getByRole("button", { name: "+ Ajouter un prix" })).toBeInTheDocument();
+    expect(panel).not.toHaveTextContent(/livreur|partenaire/i);
   });
 
   it("desktop: the sections sit in a side column beside the content (board's 220 px column), not above it", () => {
@@ -110,35 +105,46 @@ describe("/seller/settings « Réglages » (story 07-03, board Vendeur-reglages)
 
   it("no zone: an honest line, pickup only", () => {
     show({ ...DELIVERY, zones: [] });
-    expect(screen.getByText(/Aucune zone pour l’instant/)).toBeInTheDocument();
+    expect(screen.getByText(/Aucun prix de livraison pour l’instant/)).toBeInTheDocument();
+  });
+
+  it("zone editor: districts, delay, fee, no « Qui livre »", async () => {
+    const user = userEvent.setup();
+    show();
+    await user.click(screen.getByRole("button", { name: "+ Ajouter un prix" }));
+    const dialog = await screen.findByRole("dialog", { name: "Ajouter un prix" });
+    expect(within(dialog).getByRole("textbox", { name: "Quartiers" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("combobox", { name: "Délai" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("textbox", { name: "Frais de livraison (F)" })).toBeInTheDocument();
+    expect(within(dialog).queryByText("Qui livre")).toBeNull();
+    expect(within(dialog).queryByRole("textbox", { name: "Son nom" })).toBeNull();
+    expect(dialog).not.toHaveTextContent(/livreur|partenaire|coursier/i);
   });
 
   it("adds a zone: the whole ordered list is sent; the list shown is the API's", async () => {
     const user = userEvent.setup();
     show();
-    await user.click(screen.getByRole("button", { name: "+ Ajouter une zone" }));
-    const dialog = await screen.findByRole("dialog", { name: "Ajouter une zone" });
+    await user.click(screen.getByRole("button", { name: "+ Ajouter un prix" }));
+    const dialog = await screen.findByRole("dialog", { name: "Ajouter un prix" });
     await user.type(within(dialog).getByRole("textbox", { name: "Quartiers" }), "Essos, Mvog-Mbi");
-    await user.type(within(dialog).getByRole("textbox", { name: "Son nom" }), "Serge");
     await user.type(within(dialog).getByRole("textbox", { name: "Frais de livraison (F)" }), "1500");
-    await user.click(within(dialog).getByRole("button", { name: "Enregistrer la zone" }));
+    await user.click(within(dialog).getByRole("button", { name: "Enregistrer le prix" }));
     await waitFor(() => expect(sent).toHaveLength(1));
-    const third = { districts: ["Essos", "Mvog-Mbi"], restOfCity: false, city: "YAOUNDE", carrier: "SELLER", carrierName: "Serge", delay: "NEXT_DAY", feeXaf: 1500 };
+    const third = { districts: ["Essos", "Mvog-Mbi"], restOfCity: false, city: "YAOUNDE", delay: "NEXT_DAY", feeXaf: 1500 };
     expect(sent[0]).toEqual({ url: "/api/v1/seller/delivery/zones", method: "PUT", body: { zones: [NEAR, REST, third] } });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(toastSuccess).toHaveBeenCalledWith("Enregistré.");
-    expect(screen.getAllByRole("button", { name: /^Modifier la zone/ })).toHaveLength(3);
+    expect(screen.getAllByRole("button", { name: /^Modifier le prix/ })).toHaveLength(3);
   });
 
   it("a district already priced is refused before sending; the API's refusal shows too", async () => {
     const user = userEvent.setup();
     show();
-    await user.click(screen.getByRole("button", { name: "+ Ajouter une zone" }));
-    const dialog = await screen.findByRole("dialog", { name: "Ajouter une zone" });
+    await user.click(screen.getByRole("button", { name: "+ Ajouter un prix" }));
+    const dialog = await screen.findByRole("dialog", { name: "Ajouter un prix" });
     await user.type(within(dialog).getByRole("textbox", { name: "Quartiers" }), "bastos");
-    await user.type(within(dialog).getByRole("textbox", { name: "Son nom" }), "Serge");
     await user.type(within(dialog).getByRole("textbox", { name: "Frais de livraison (F)" }), "500");
-    await user.click(within(dialog).getByRole("button", { name: "Enregistrer la zone" }));
+    await user.click(within(dialog).getByRole("button", { name: "Enregistrer le prix" }));
     expect(within(dialog).getByRole("alert")).toHaveTextContent("Ce quartier est déjà dans une zone");
     expect(sent).toHaveLength(0);
 
@@ -146,7 +152,7 @@ describe("/seller/settings « Réglages » (story 07-03, board Vendeur-reglages)
     const districts = within(dialog).getByRole("textbox", { name: "Quartiers" });
     await user.clear(districts);
     await user.type(districts, "Essos");
-    await user.click(within(dialog).getByRole("button", { name: "Enregistrer la zone" }));
+    await user.click(within(dialog).getByRole("button", { name: "Enregistrer le prix" }));
     expect(await within(dialog).findByText("Ce quartier est déjà dans une autre zone.")).toBeInTheDocument();
   });
 
@@ -155,8 +161,8 @@ describe("/seller/settings « Réglages » (story 07-03, board Vendeur-reglages)
     answer = () =>
       Response.json({ error: { code: "VALIDATION_FAILED", message: "Validation failed", details: [{ field: "zones.2.districts", rules: ["TEXT_CONTAINS_LINK"] }] } }, { status: 400 });
     show();
-    await user.click(screen.getByRole("button", { name: "+ Ajouter une zone" }));
-    const dialog = await screen.findByRole("dialog", { name: "Ajouter une zone" });
+    await user.click(screen.getByRole("button", { name: "+ Ajouter un prix" }));
+    const dialog = await screen.findByRole("dialog", { name: "Ajouter un prix" });
     const districts = within(dialog).getByRole("textbox", { name: "Quartiers" });
     await user.type(districts, "Essos, Mvog 699;12;34;56");
     const warning = await within(dialog).findByText("Retirez le numéro de téléphone : les lecteurs commandent sur Binah.");
@@ -165,9 +171,8 @@ describe("/seller/settings « Réglages » (story 07-03, board Vendeur-reglages)
     await user.clear(districts);
     await user.type(districts, "Essos");
     await waitFor(() => expect(within(dialog).queryByText("Retirez le numéro de téléphone : les lecteurs commandent sur Binah.")).toBeNull());
-    await user.type(within(dialog).getByRole("textbox", { name: "Son nom" }), "Serge");
     await user.type(within(dialog).getByRole("textbox", { name: "Frais de livraison (F)" }), "500");
-    await user.click(within(dialog).getByRole("button", { name: "Enregistrer la zone" }));
+    await user.click(within(dialog).getByRole("button", { name: "Enregistrer le prix" }));
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(await within(dialog).findByText("Retirez le lien : les lecteurs commandent sur Binah.")).toBeInTheDocument();
   });
@@ -175,9 +180,9 @@ describe("/seller/settings « Réglages » (story 07-03, board Vendeur-reglages)
   it("deletes a zone from its editor", async () => {
     const user = userEvent.setup();
     show();
-    await user.click(screen.getByRole("button", { name: "Modifier la zone Reste de Yaoundé" }));
-    const dialog = await screen.findByRole("dialog", { name: "Modifier la zone" });
-    await user.click(within(dialog).getByRole("button", { name: "Supprimer la zone" }));
+    await user.click(screen.getByRole("button", { name: "Modifier le prix Reste de Yaoundé" }));
+    const dialog = await screen.findByRole("dialog", { name: "Modifier le prix" });
+    await user.click(within(dialog).getByRole("button", { name: "Supprimer ce prix" }));
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]!.body).toEqual({ zones: [NEAR] });
   });

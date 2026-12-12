@@ -103,7 +103,7 @@ export class PlaceOrderDto {
   @IsUUID()
   idempotencyKey: string;
 
-  @ApiProperty({ enum: HandoverMode, enumName: 'HandoverMode', description: 'A delivery mode must be the chosen zone’s carrier' })
+  @ApiProperty({ enum: HandoverMode, enumName: 'HandoverMode', description: 'Two modes (story 07-08): the shop delivers itself, or the reader picks up' })
   @IsEnum(HandoverMode)
   mode: HandoverMode;
 
@@ -164,16 +164,38 @@ export class PlaceOrderDto {
   recipient?: RecipientInputDto;
 }
 
-/** A delivery zone as the reader picks it: never its carrier's name. */
+/** A delivery zone as the reader picks it: the districts that share one price. */
 export class CheckoutZoneDto {
   @ApiProperty({ format: 'uuid', description: 'Changes whenever the seller saves the zones again' }) id: string;
-  @ApiProperty({ enum: ['SELLER_DELIVERY', 'SELLER_PARTNER_DELIVERY'], enumName: 'DeliveryMode' }) mode: 'SELLER_DELIVERY' | 'SELLER_PARTNER_DELIVERY';
   @ApiProperty({ example: 'Bastos, Nlongkak', description: '« Reste de Yaoundé » for the rest of a city' }) label: string;
   @ApiProperty({ type: [String], description: 'Empty for the rest of a city' }) districts: string[];
   @ApiProperty() restOfCity: boolean;
   @ApiProperty({ enum: City, enumName: 'City' }) city: City;
   @ApiProperty({ enum: DeliveryDelay, enumName: 'DeliveryDelay' }) delay: DeliveryDelay;
   @ApiProperty({ example: 1000 }) feeXaf: number;
+}
+
+/** A named district, its price and the zone that serves it (story 07-08). */
+export class CheckoutDistrictPriceDto {
+  @ApiProperty({ example: 'Nlongkak', description: 'In the seller’s words' }) district: string;
+  @ApiProperty({ enum: City, enumName: 'City' }) city: City;
+  @ApiProperty({ format: 'uuid', description: 'What `POST /v1/orders` sends as `zoneId` for this district' }) zoneId: string;
+  @ApiProperty({ enum: DeliveryDelay, enumName: 'DeliveryDelay' }) delay: DeliveryDelay;
+  @ApiProperty({ example: 1000 }) feeXaf: number;
+}
+
+/** Every other district of a city, and its zone (« Autre quartier de Yaoundé »). */
+export class CheckoutRestPriceDto {
+  @ApiProperty({ enum: City, enumName: 'City' }) city: City;
+  @ApiProperty({ format: 'uuid' }) zoneId: string;
+  @ApiProperty({ enum: DeliveryDelay, enumName: 'DeliveryDelay' }) delay: DeliveryDelay;
+  @ApiProperty({ example: 2000 }) feeXaf: number;
+}
+
+/** The checkout's district grid (story 07-08): the fee shows the moment the reader picks a district. */
+export class CheckoutGridDto {
+  @ApiProperty({ type: [CheckoutDistrictPriceDto], description: 'Sorted by name (accents and case ignored)' }) districts: CheckoutDistrictPriceDto[];
+  @ApiProperty({ type: [CheckoutRestPriceDto] }) rests: CheckoutRestPriceDto[];
 }
 
 /** A pickup half-day. */
@@ -202,6 +224,7 @@ export class CheckoutPauseDto {
 /** How the cart's shop hands its books over, now. */
 export class CheckoutOptionsDto {
   @ApiProperty({ type: [CheckoutZoneDto] }) zones: CheckoutZoneDto[];
+  @ApiProperty({ type: CheckoutGridDto }) grid: CheckoutGridDto;
   @ApiProperty({ type: CheckoutPickupDto }) pickup: CheckoutPickupDto;
   @ApiProperty({ type: CheckoutPauseDto, nullable: true, description: 'Orders paused today: no « Payer »' }) paused: CheckoutPauseDto | null;
 }

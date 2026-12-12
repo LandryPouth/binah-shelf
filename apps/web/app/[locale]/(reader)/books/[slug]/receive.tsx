@@ -7,7 +7,7 @@ import { Overlay } from "@binah/ui/components/overlay";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import { useFormatter, useTranslations } from "next-intl";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 export type ReceiveProps = {
   handover: OfferHandover;
@@ -18,15 +18,19 @@ export type ReceiveProps = {
 
 /**
  * « Recevoir » of an offer (story 07-03, board Livre-mobile sheet `rc`): « Livraison dès 1 000 F ·
- * Retrait gratuit », or « Retrait à la boutique » without zone; tapped, « Recevoir le livre » lists
- * every mode with its delay and price. A pause of orders today replaces it with « Commandes en
- * pause jusqu'au … ». The reader chooses at checkout (story 07-04), not here.
+ * Retrait gratuit », or « Retrait à la boutique » without zone; tapped, « Recevoir le livre » shows
+ * the two modes (story 07-08): « Livraison » with the price of each district (« Bastos · Demain ·
+ * 1 000 F », then « Autres quartiers de Yaoundé · 2 000 F »), and « Retrait à la boutique ». The
+ * shop delivers itself: no carrier is named. A pause of orders today replaces it with « Commandes
+ * en pause jusqu'au … ». The reader chooses at checkout (story 07-04), not here.
  */
 export function Receive({ handover, shop, cityNames }: ReceiveProps) {
   const t = useTranslations("book.receive");
   const sheets = useTranslations("book.sheets");
   const format = useFormatter();
   const [open, setOpen] = useState(false);
+  const id = useId();
+  const { grid } = handover;
 
   if (handover.pausedUntil) {
     const date = format.dateTime(new Date(`${handover.pausedUntil}T12:00:00Z`), { day: "numeric", month: "short", timeZone: "UTC" });
@@ -63,30 +67,59 @@ export function Receive({ handover, shop, cityNames }: ReceiveProps) {
         description={t("description", { shop })}
         closeLabel={sheets("close")}
       >
-        <ul data-slot="receive-modes" className="border-t border-line">
-          {handover.zones.map((zone) => {
-            const place = zone.restOfCity ? t("restOf", { city: cityNames[zone.city] ?? zone.city }) : zone.districts.join(", ");
-            return (
-              <li key={`${zone.position}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3 border-b border-line py-3.5">
+        <div data-slot="receive-modes" className="flex flex-col gap-5">
+          {grid.districts.length || grid.rests.length ? (
+            <section aria-labelledby={`${id}-delivery`}>
+              <h3 id={`${id}-delivery`} className="mb-1 text-[13px] font-medium tracking-wide text-muted uppercase">
+                {t("deliveryTitle")}
+              </h3>
+              <ul data-slot="receive-grid" className="border-t border-line">
+                {grid.districts.map((price) => (
+                  <PriceRow key={`${price.city}-${price.district}`} place={price.district} delay={t(`delays.${price.delay}`)} fee={formatXaf(price.feeXaf)} />
+                ))}
+                {grid.rests.map((rest) => {
+                  const city = cityNames[rest.city] ?? rest.city;
+                  return (
+                    <PriceRow
+                      key={`rest-${rest.city}`}
+                      place={grid.districts.some((d) => d.city === rest.city) ? t("otherDistricts", { city }) : t("allDistricts", { city })}
+                      delay={t(`delays.${rest.delay}`)}
+                      fee={formatXaf(rest.feeXaf)}
+                    />
+                  );
+                })}
+              </ul>
+            </section>
+          ) : null}
+          <section aria-labelledby={`${id}-pickup`}>
+            <h3 id={`${id}-pickup`} className="mb-1 text-[13px] font-medium tracking-wide text-muted uppercase">
+              {t("pickupTitle")}
+            </h3>
+            <ul className="border-t border-line">
+              <li className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3 border-b border-line py-3.5">
                 <span className="min-w-0">
-                  <span className="block font-medium text-ink">{t("zoneTitle", { place })}</span>
-                  <span className="block text-[13px] text-muted">
-                    {t(`delays.${zone.delay}`)} · {t(`carriers.${zone.carrier}`)}
-                  </span>
+                  <span className="block font-medium text-ink">{t("pickupTitle")}</span>
+                  {pickupPlace ? <span className="block text-[13px] text-muted">{pickupPlace}</span> : null}
                 </span>
-                <span className="font-mono whitespace-nowrap text-ink">{formatXaf(zone.feeXaf)}</span>
+                <span className="whitespace-nowrap text-ink">{t("free")}</span>
               </li>
-            );
-          })}
-          <li className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3 border-b border-line py-3.5">
-            <span className="min-w-0">
-              <span className="block font-medium text-ink">{t("pickupTitle")}</span>
-              {pickupPlace ? <span className="block text-[13px] text-muted">{pickupPlace}</span> : null}
-            </span>
-            <span className="whitespace-nowrap text-ink">{t("free")}</span>
-          </li>
-        </ul>
+            </ul>
+          </section>
+        </div>
       </Overlay>
     </>
+  );
+}
+
+/** One price of the grid: « Bastos » / « Demain » / « 1 000 F ». */
+function PriceRow({ place, delay, fee }: { place: string; delay: string; fee: string }) {
+  return (
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3 border-b border-line py-3.5">
+      <span className="min-w-0">
+        <span className="block font-medium text-ink">{place}</span>
+        <span className="block text-[13px] text-muted">{delay}</span>
+      </span>
+      <span className="font-mono whitespace-nowrap text-ink">{fee}</span>
+    </li>
   );
 }

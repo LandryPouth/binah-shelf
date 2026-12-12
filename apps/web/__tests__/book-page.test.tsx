@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { userEvent } from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from "vitest";
+import en from "../messages/en.json";
 import messages from "../messages/fr.json";
 
 const getBookPage = vi.fn();
@@ -61,7 +62,7 @@ type Offer = BookPageData["offers"][number];
 /** A shop's words as written, in French, as the API sends them to a French page (story 12-04). */
 const asWritten = (text: string): NonNullable<Offer["description"]> => ({ value: text, original: text, sourceLang: "fr", lang: "fr", status: "same-language" });
 /** A shop with no delivery zone (story 07-03): « Retrait à la boutique ». */
-const PICKUP_ONLY: Offer["handover"] = { deliveryFromXaf: null, pickup: true, zones: [], pickupAddress: null, pickupNote: null, pausedUntil: null };
+const PICKUP_ONLY: Offer["handover"] = { deliveryFromXaf: null, pickup: true, zones: [], grid: { districts: [], rests: [] }, pickupAddress: null, pickupNote: null, pausedUntil: null };
 const offer = (n: number, name: string, priceXaf: number, over: Partial<Offer> = {}): Offer => ({
   listingId: id(n),
   store: { slug: name.toLowerCase().replace(/\W+/g, "-"), name, district: "Akwa", city: "DOUALA" },
@@ -470,42 +471,69 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
     expect(link.querySelector("[data-slot=book-offers]")!.textContent!.replace(/\s+/g, " ")).toBe("2 boutiques · dès 6 000 F");
   });
 
-  it("« Recevoir » (story 07-03): the shop's cheapest delivery and free pickup; its drawer lists every mode", async () => {
+  it("« Recevoir » drawer: two modes, the district grid with delay and fee, no carrier word (fr, en)", async () => {
     const handover: Offer["handover"] = {
       deliveryFromXaf: 1000,
       pickup: true,
       zones: [
-        { position: 0, districts: ["Bastos", "Nlongkak"], restOfCity: false, city: "YAOUNDE", carrier: "SELLER", delay: "NEXT_DAY", feeXaf: 1000 },
-        { position: 1, districts: [], restOfCity: true, city: "YAOUNDE", carrier: "PARTNER", delay: "WITHIN_48H", feeXaf: 2000 },
+        { position: 0, districts: ["Bastos", "Nlongkak"], restOfCity: false, city: "YAOUNDE", delay: "NEXT_DAY", feeXaf: 1000 },
+        { position: 1, districts: [], restOfCity: true, city: "YAOUNDE", delay: "WITHIN_48H", feeXaf: 2000 },
       ],
+      grid: {
+        districts: [
+          { district: "Bastos", city: "YAOUNDE", delay: "NEXT_DAY", feeXaf: 1000 },
+          { district: "Nlongkak", city: "YAOUNDE", delay: "NEXT_DAY", feeXaf: 1000 },
+        ],
+        rests: [{ city: "YAOUNDE", delay: "WITHIN_48H", feeXaf: 2000 }],
+      },
       pickupAddress: "Rue 1.234, Bastos",
       pickupNote: "à l’étage",
       pausedUntil: null,
     };
-    await renderPage({ ...book, offers: [{ ...PAGE, handover }, ESSOS], shopsCount: 2, minPriceXaf: 4500 });
+    const { unmount } = await renderPage({ ...book, offers: [{ ...PAGE, handover }, ESSOS], shopsCount: 2, minPriceXaf: 4500 });
     expect(within(rows()[1]!).getByText("Retrait à la boutique")).toBeInTheDocument();
     const line = within(rows()[0]!).getByRole("button", { name: /^Recevoir : Livraison dès 1\s000\sF · Retrait gratuit/ });
     await userEvent.click(line);
     const drawer = await screen.findByRole("dialog", { name: "Recevoir le livre" });
+    expect(within(drawer).getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Livraison", "Retrait à la boutique"]);
     const modes = within(drawer).getAllByRole("listitem").map((item) => item.textContent?.replace(/\s+/g, " "));
     expect(modes).toEqual([
-      expect.stringMatching(/^Livraison à Bastos, NlongkakDemain · par le livreur de la boutique1 000.F$/),
-      expect.stringMatching(/^Livraison à Reste de YaoundéSous 48 h · coursier partenaire2 000.F$/),
-      "Retrait en boutiqueRue 1.234, Bastos · à l’étageGratuit",
+      expect.stringMatching(/^BastosDemain1 000.F$/),
+      expect.stringMatching(/^NlongkakDemain1 000.F$/),
+      expect.stringMatching(/^Autres quartiers de YaoundéSous 48 h2 000.F$/),
+      "Retrait à la boutiqueRue 1.234, Bastos · à l’étageGratuit",
     ]);
-    // No deliverer's name reaches a reader.
-    expect(drawer.textContent).not.toMatch(/Serge|Yango/);
+    expect(document.body.textContent).not.toMatch(/livreur|partenaire|coursier/i);
+    unmount();
+
+    // The same drawer in English (`/en`).
+    const { Receive } = await import("@/app/[locale]/(reader)/books/[slug]/receive");
+    render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <Receive handover={handover} shop="Page 237" cityNames={{ YAOUNDE: "Yaoundé" }} />
+      </NextIntlClientProvider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: /Delivery from 1\s000\sF/ }));
+    const english = await screen.findByRole("dialog");
+    expect(within(english).getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Delivery", "Pickup at the shop"]);
+    expect(within(english).getAllByRole("listitem").map((item) => item.textContent?.replace(/\s+/g, " "))).toEqual([
+      expect.stringMatching(/^Bastos.*1 000.F$/),
+      expect.stringMatching(/^Nlongkak.*1 000.F$/),
+      expect.stringMatching(/^Other districts of Yaoundé.*2 000.F$/),
+      expect.stringMatching(/^Pickup at the shop.*Free$/),
+    ]);
+    expect(document.body.textContent).not.toMatch(/deliverer|partner|courier/i);
   });
 
   it("a shop's orders paused today: « Commandes en pause jusqu’au … » in place of « Recevoir »", async () => {
-    const handover: Offer["handover"] = { deliveryFromXaf: 1000, pickup: true, zones: [], pickupAddress: null, pickupNote: null, pausedUntil: "2026-12-26" };
+    const handover: Offer["handover"] = { deliveryFromXaf: 1000, pickup: true, zones: [], grid: { districts: [], rests: [] }, pickupAddress: null, pickupNote: null, pausedUntil: "2026-12-26" };
     await renderPage({ ...book, offers: [{ ...PAGE, handover }], shopsCount: 1, minPriceXaf: 7500 });
     expect(within(rows()[0]!).getByText("Commandes en pause jusqu’au 26 déc.")).toBeInTheDocument();
     expect(within(rows()[0]!).queryByRole("button", { name: /^Recevoir/ })).toBeNull();
   });
 
   it("a shop's orders paused today: no « Ajouter au panier » on its offer, the other shops keep theirs", async () => {
-    const handover: Offer["handover"] = { deliveryFromXaf: null, pickup: true, zones: [], pickupAddress: null, pickupNote: null, pausedUntil: "2026-12-26" };
+    const handover: Offer["handover"] = { deliveryFromXaf: null, pickup: true, zones: [], grid: { districts: [], rests: [] }, pickupAddress: null, pickupNote: null, pausedUntil: "2026-12-26" };
     await renderPage({ ...book, offers: [FEUILLETS, { ...PAGE, handover }], shopsCount: 2, minPriceXaf: 3800 });
     const [open, paused] = rows();
     expect(within(paused!).getByText("Commandes en pause jusqu’au 26 déc.")).toBeInTheDocument();

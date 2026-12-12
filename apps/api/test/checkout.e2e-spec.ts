@@ -9,7 +9,8 @@ import { cartKeyOfView, cartWorld, READER_PASS } from './fixtures/cart-world.js'
 /** This file's own prefix: test files sharing the database clean up only their own rows. */
 const PREFIX = 'checkout-e2e-';
 
-type Zone = { id: string; mode: string; feeXaf: number; label: string };
+type Zone = { id: string; feeXaf: number; label: string; restOfCity: boolean };
+type Grid = { districts: Array<{ district: string; zoneId: string; feeXaf: number }>; rests: Array<{ city: string; zoneId: string; feeXaf: number }> };
 type Slot = { key: string; label: string };
 
 describe('/v1/checkout and POST /v1/orders with a handover (story 07-04)', () => {
@@ -31,13 +32,13 @@ describe('/v1/checkout and POST /v1/orders with a handover (story 07-04)', () =>
     await app.close();
   });
 
-  /** Page 237 with zones Bastos (1 000 F, own deliverer) and « Reste de Yaoundé » (2 000 F, partner), or `zones`. */
+  /** Page 237 with zones Bastos, Nlongkak (1 000 F) and « Reste de Yaoundé » (2 000 F), or without the rest. */
   async function page237(withRest = true) {
     const shop = await world.shop('Page 237');
     await prisma.store.update({ where: { id: shop.id }, data: { pickupNote: 'en face de la pharmacie' } });
     await setZones(shop.id, [
-      { districts: ['Bastos', 'Nlongkak'], restOfCity: false, carrier: 'SELLER', carrierName: 'Serge', delay: 'NEXT_DAY', feeXaf: 1000 },
-      ...(withRest ? [{ districts: [], restOfCity: true, carrier: 'PARTNER' as const, carrierName: 'Yango Delivery', delay: 'WITHIN_48H' as const, feeXaf: 2000 }] : []),
+      { districts: ['Bastos', 'Nlongkak'], restOfCity: false, delay: 'NEXT_DAY', feeXaf: 1000 },
+      ...(withRest ? [{ districts: [], restOfCity: true, delay: 'WITHIN_48H' as const, feeXaf: 2000 }] : []),
     ]);
     return shop;
   }
@@ -45,7 +46,7 @@ describe('/v1/checkout and POST /v1/orders with a handover (story 07-04)', () =>
   /** The zones written anew, as the settings save them (story 07-03): new ids each time. */
   async function setZones(
     storeId: string,
-    zones: Array<{ districts: string[]; restOfCity: boolean; carrier: 'SELLER' | 'PARTNER'; carrierName: string; delay: 'NEXT_DAY' | 'WITHIN_48H'; feeXaf: number }>,
+    zones: Array<{ districts: string[]; restOfCity: boolean; delay: 'NEXT_DAY' | 'WITHIN_48H'; feeXaf: number }>,
   ) {
     await prisma.deliveryZone.deleteMany({ where: { storeId } });
     await prisma.deliveryZone.createMany({ data: zones.map((zone, position) => ({ ...zone, storeId, position, city: 'YAOUNDE' })) });
@@ -61,7 +62,7 @@ describe('/v1/checkout and POST /v1/orders with a handover (story 07-04)', () =>
   async function checkout(cookie: string) {
     return (await http().get('/v1/checkout').set('Cookie', cookie).expect(200)).body as {
       cart: { booksXaf: number; items: unknown[] };
-      options: { zones: Zone[]; pickup: { address: string; slots: Slot[] }; paused: { until: string } | null } | null;
+      options: { zones: Zone[]; grid: Grid; pickup: { address: string; slots: Slot[] }; paused: { until: string } | null } | null;
       addresses: Array<{ id: string; label: string; recipientName: string; phone: string; district: string; addressLine: string; landmark: string | null }>;
     };
   }
@@ -79,12 +80,12 @@ describe('/v1/checkout and POST /v1/orders with a handover (story 07-04)', () =>
       test: http()
         .post('/v1/orders')
         .set('Cookie', cookie)
-        .send({ idempotencyKey: randomUUID(), mode: zone.mode, zoneId: zone.id, feeXaf: zone.feeXaf, ...shown, acceptTerms: true, ...extra }),
+        .send({ idempotencyKey: randomUUID(), mode: 'SELLER_DELIVERY', zoneId: zone.id, feeXaf: zone.feeXaf, ...shown, acceptTerms: true, ...extra }),
     }));
     return { expect: (status: number) => sent.then(({ test }) => test.expect(status)) };
   };
 
-  it('delivery to Bastos: fee 1 000 F, total 14 000 F, the snapshot holds zone, carrier, delay, name, phone, district, address and landmark', async () => {
+  it('delivery to Bastos: fee 1 000 F, total 14 000 F, the snapshot holds zone, delay, name, phone, district, address and landmark', async () => {
     const shop = await page237();
     const a = await world.copy(shop.id, 2, 7500, 'Les Impatientes');
     const b = await world.copy(shop.id, 2, 5500, 'Petit Pays');
@@ -94,12 +95,20 @@ describe('/v1/checkout and POST /v1/orders with a handover (story 07-04)', () =>
     ]);
     const view = await checkout(reader.cookie);
     expect(view.cart.booksXaf).toBe(13_000);
-    expect(view.options!.zones.map((z) => [z.mode, z.label, z.feeXaf])).toEqual([
-      ['SELLER_DELIVERY', 'Bastos, Nlongkak', 1000],
-      ['SELLER_PARTNER_DELIVERY', 'Reste de Yaoundé', 2000],
+    expect(view.options!.zones.map((z) => [z.label, z.feeXaf])).toEqual([
+      ['Bastos, Nlongkak', 1000],
+      ['Reste de Yaoundé', 2000],
     ]);
-    // The carrier's name is never the reader's to read before payment.
-    expect(JSON.stringify(view)).not.toContain('Serge');
+    // The price of each district, and of the rest of the city (story 07-08); no carrier anywhere.
+    const [near, rest] = view.options!.zones as [Zone, Zone];
+    expect(view.options!.grid).toEqual({
+      districts: [
+        { district: 'Bastos', city: 'YAOUNDE', zoneId: near.id, delay: 'NEXT_DAY', feeXaf: 1000 },
+        { district: 'Nlongkak', city: 'YAOUNDE', zoneId: near.id, delay: 'NEXT_DAY', feeXaf: 1000 },
+      ],
+      rests: [{ city: 'YAOUNDE', zoneId: rest.id, delay: 'WITHIN_48H', feeXaf: 2000 }],
+    });
+    expect(JSON.stringify(view)).not.toMatch(/carrier|PARTNER/i);
 
     const res = await deliver(reader.cookie, view.options!.zones[0]!).expect(201);
     expect(res.body).toMatchObject({
@@ -119,10 +128,46 @@ describe('/v1/checkout and POST /v1/orders with a handover (story 07-04)', () =>
         pickupSlot: null,
       },
     });
-    expect(JSON.stringify(res.body)).not.toContain('Serge');
     const row = await prisma.order.findUniqueOrThrow({ where: { ref: res.body.ref } });
-    expect(row).toMatchObject({ carrier: 'SELLER', carrierName: 'Serge', recipientPhoneVerified: false });
+    expect(row).toMatchObject({ mode: 'SELLER_DELIVERY', recipientPhoneVerified: false });
+    expect(row).not.toHaveProperty('carrier');
     expect(row.termsAcceptedAt).toBeInstanceOf(Date);
+  });
+
+  it('delivery to a rest-of-city district: SELLER_DELIVERY, its fee and label; old mode 400; stale fee 409', async () => {
+    const shop = await page237();
+    const copy = await world.copy(shop.id, 3, 6000);
+    const reader = await readerWithCart('two-modes', [[copy.id, 1]]);
+    const view = await checkout(reader.cookie);
+    // « Autre quartier de Yaoundé » → « Mvog-Mbi »: the rest of the city's price, from the grid.
+    const rest = view.options!.grid.rests[0]!;
+    expect(rest).toMatchObject({ city: 'YAOUNDE', feeXaf: 2000 });
+    const zone = view.options!.zones.find((z) => z.id === rest.zoneId)!;
+    const mvogMbi = { address: { ...NEW_ADDRESS, district: 'Mvog-Mbi' } };
+
+    // The old third mode is gone: refused (400), never read as a delivery.
+    const old = await deliver(reader.cookie, zone, { ...mvogMbi, mode: 'SELLER_PARTNER_DELIVERY' }).expect(400);
+    expect(old.body.error.code).toBe('VALIDATION_FAILED');
+    expect(old.body.error.details.map((d: { field: string }) => d.field)).toEqual(['mode']);
+    // A carrier sent with the order is an unknown field.
+    expect((await deliver(reader.cookie, zone, { ...mvogMbi, carrier: 'PARTNER' }).expect(400)).body.error.code).toBe('VALIDATION_FAILED');
+
+    // The seller reprices Nlongkak's zone after the page loaded: the fee shown is stale, 409 with the new grid.
+    const nlongkak = view.options!.grid.districts.find((d) => d.district === 'Nlongkak')!;
+    const near = view.options!.zones.find((z) => z.id === nlongkak.zoneId)!;
+    await prisma.deliveryZone.update({ where: { id: near.id }, data: { feeXaf: 1200 } });
+    const stale = await deliver(reader.cookie, near, { address: { ...NEW_ADDRESS, district: 'Nlongkak' } }).expect(409);
+    expect(stale.body.error.code).toBe('HANDOVER_CHANGED');
+    expect(stale.body.error.details.options.grid.districts.find((d: { district: string }) => d.district === 'Nlongkak').feeXaf).toBe(1200);
+    expect(await prisma.order.count({ where: { buyerId: reader.id } })).toBe(0);
+
+    const made = await deliver(reader.cookie, zone, mvogMbi).expect(201);
+    expect(made.body).toMatchObject({
+      mode: 'SELLER_DELIVERY',
+      deliveryFeeXaf: 2000,
+      totalXaf: 8000,
+      handover: { zoneLabel: 'Reste de Yaoundé', delayLabel: 'Sous 48 h', district: 'Mvog-Mbi' },
+    });
   });
 
   it('pickup « Samedi · 9 h – 12 h »-like slot: CUSTOMER_PICKUP, fee 0, the shop’s address and that slot in the snapshot', async () => {
@@ -153,7 +198,7 @@ describe('/v1/checkout and POST /v1/orders with a handover (story 07-04)', () =>
 
     const reader = await readerWithCart('stale', [[copy.id, 1]]);
     const seen = (await checkout(reader.cookie)).options!.zones[0]!;
-    await setZones(shop.id, [{ districts: ['Bastos', 'Nlongkak'], restOfCity: false, carrier: 'SELLER', carrierName: 'Serge', delay: 'NEXT_DAY', feeXaf: 1500 }]);
+    await setZones(shop.id, [{ districts: ['Bastos', 'Nlongkak'], restOfCity: false, delay: 'NEXT_DAY', feeXaf: 1500 }]);
 
     // One key for the whole visit, as the page keeps it after a 409 (review round 1, P3).
     const key = randomUUID();
@@ -267,7 +312,7 @@ describe('/v1/checkout and POST /v1/orders with a handover (story 07-04)', () =>
       expect(res.body.error.code).toBe('VALIDATION_FAILED');
       return res.body.error.details.map((detail) => detail.field);
     };
-    const { acceptTerms: _terms, ...withoutTerms } = { idempotencyKey: randomUUID(), mode: bastos.mode, zoneId: bastos.id, feeXaf: 1000, ...shown, acceptTerms: true, address: NEW_ADDRESS };
+    const { acceptTerms: _terms, ...withoutTerms } = { idempotencyKey: randomUUID(), mode: 'SELLER_DELIVERY', zoneId: bastos.id, feeXaf: 1000, ...shown, acceptTerms: true, address: NEW_ADDRESS };
     expect(fieldsOf(await http().post('/v1/orders').set('Cookie', reader.cookie).send(withoutTerms).expect(400))).toEqual(['acceptTerms']);
     expect(fieldsOf(await deliver(reader.cookie, bastos, { address: NEW_ADDRESS, acceptTerms: false }).expect(400))).toEqual(['acceptTerms']);
     expect(fieldsOf(await deliver(reader.cookie, bastos, { address: NEW_ADDRESS, pickupSlot: view.options!.pickup.slots[0]!.key }).expect(400))).toEqual(['pickupSlot']);
@@ -291,7 +336,7 @@ describe('/v1/checkout and POST /v1/orders with a handover (story 07-04)', () =>
     const orderTo = async (address: Record<string, unknown>) => {
       await http().put(`/v1/cart/items/${copy.id}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(200);
       const view = await checkout(reader.cookie);
-      const zone = view.options!.zones.find((z) => z.mode === 'SELLER_PARTNER_DELIVERY')!;
+      const zone = view.options!.zones.find((z) => z.restOfCity)!;
       await deliver(reader.cookie, zone, address).expect(201);
       // Paid or not, the next order is not capped by pending ones here.
       await prisma.order.updateMany({ where: { buyerId: reader.id }, data: { holdExpiresAt: new Date(Date.now() - 60_000) } });
