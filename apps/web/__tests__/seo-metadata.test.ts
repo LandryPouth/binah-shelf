@@ -10,7 +10,9 @@ vi.mock("@/lib/books", async (importOriginal) => ({
   getBookPage: (...args: unknown[]) => getBookPage(...args),
 }));
 vi.mock("@/lib/api", () => ({ api: {}, visitorApi: vi.fn() }));
+let requestLocale = "fr";
 vi.mock("next-intl/server", () => ({
+  getLocale: async () => requestLocale,
   getTranslations: async ({ locale, namespace }: { locale: "fr" | "en"; namespace: "seo" }) =>
     createTranslator({ locale, messages: locale === "en" ? en : fr, namespace }),
 }));
@@ -72,7 +74,7 @@ describe("book page metadata (story 14-06)", () => {
   it("in English: the English page is canonical, the sentence in English", async () => {
     const meta = await metadata("en");
     expect(meta.alternates?.canonical).toBe("http://localhost:3000/en/books/ville-cruelle");
-    expect(meta.description).toMatch(/^“Ville cruelle” by Eza Boto, at 2 bookshops from /);
+    expect(meta.description).toMatch(/^“Ville cruelle” by Eza Boto, at 2 bookshops from 12,000\sFCFA\. /);
   });
 
   it("the summary, one plain line of at most 160 characters, when the book has one", async () => {
@@ -88,5 +90,39 @@ describe("book page metadata (story 14-06)", () => {
     expect(meta.description).toMatch(/plus en stock pour l'instant/);
     expect(meta.openGraph).not.toHaveProperty("images");
     expect(await metadata("fr", null)).toEqual({});
+  });
+});
+
+describe("the other public pages' alternates (story 12-03, R4)", () => {
+  const pages = {
+    "/": () => import("@/app/[locale]/(reader)/page"),
+    "/search": () => import("@/app/[locale]/(reader)/search/page"),
+    "/help": () => import("@/app/[locale]/(reader)/help/page"),
+  };
+  it.each(Object.entries(pages))("%s: canonical in its own locale, fr, en and x-default → fr", async (path, load) => {
+    const { generateMetadata: meta } = await load();
+    const suffix = path === "/" ? "" : path;
+    for (const locale of ["fr", "en"]) {
+      requestLocale = locale;
+      expect((await meta()).alternates).toEqual({
+        canonical: `http://localhost:3000/${locale}${suffix}`,
+        languages: {
+          fr: `http://localhost:3000/fr${suffix}`,
+          en: `http://localhost:3000/en${suffix}`,
+          "x-default": `http://localhost:3000/fr${suffix}`,
+        },
+      });
+    }
+    requestLocale = "fr";
+  });
+
+  it("the bookshops and sell pages keep their localised title and add the alternates", async () => {
+    requestLocale = "en";
+    const stores = await (await import("@/app/[locale]/(reader)/stores/page")).generateMetadata();
+    expect(stores.alternates?.canonical).toBe("http://localhost:3000/en/stores");
+    const sell = await (await import("@/app/[locale]/(reader)/sell/page")).generateMetadata();
+    expect(sell.alternates?.canonical).toBe("http://localhost:3000/en/sell");
+    expect(sell.alternates?.languages).toMatchObject({ "x-default": "http://localhost:3000/fr/sell" });
+    requestLocale = "fr";
   });
 });

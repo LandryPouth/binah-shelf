@@ -1,4 +1,4 @@
-import { COMMISSION_RATE_PERCENT, commissionXaf, formatXaf } from "@binah/shared";
+import { COMMISSION_RATE_PERCENT, commissionXaf } from "@binah/shared";
 import { buttonVariants } from "@binah/ui/components/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@binah/ui/components/table";
 import { focusRing } from "@binah/ui/lib/focus";
@@ -7,6 +7,7 @@ import { Link } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { eyebrowClass, sectionTitleClass } from "@/components/home/section-head";
 import { routes } from "@/lib/navigation";
+import { useFormat } from "@/lib/format";
 
 /** The tariff's example (board Vendre): a real book of the catalogue at its usual price. */
 export const SELL_EXAMPLE = { title: "Les Impatientes", priceXaf: 7500 } as const;
@@ -31,6 +32,7 @@ const openClass = buttonVariants({ className: "h-14 rounded-full px-7 text-base 
  * shared commission rate (rule A1), « Validation sous 48 h »; no pilot counter, no testimonial.
  */
 export function SellPage() {
+  const format = useFormat();
   const t = useTranslations("sell");
   const rate = COMMISSION_RATE_PERCENT;
   const commission = commissionXaf(SELL_EXAMPLE.priceXaf, rate);
@@ -83,9 +85,9 @@ export function SellPage() {
         </h2>
         <p className="mt-[18px] max-w-[640px] text-[16.5px] text-ink-2">{t("tariff.lead")}</p>
         <dl aria-label={t("tariff.example")} className="mt-10 grid border-t-2 border-ink desktop:grid-cols-3">
-          <Figure label={t("tariff.sold", { title: SELL_EXAMPLE.title })} value={formatXaf(SELL_EXAMPLE.priceXaf)} />
-          <Figure label={t("tariff.commission", { rate })} value={`− ${formatXaf(commission)}`} accent />
-          <Figure label={t("tariff.paid")} value={formatXaf(SELL_EXAMPLE.priceXaf - commission)} note={t("tariff.paidNote")} />
+          <Figure label={t("tariff.sold", { title: SELL_EXAMPLE.title })} value={format.price(SELL_EXAMPLE.priceXaf)} />
+          <Figure label={t("tariff.commission", { rate })} value={`− ${format.price(commission)}`} accent />
+          <Figure label={t("tariff.paid")} value={format.price(SELL_EXAMPLE.priceXaf - commission)} note={t("tariff.paidNote")} />
         </dl>
       </section>
 

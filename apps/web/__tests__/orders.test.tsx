@@ -180,6 +180,9 @@ describe("« Mes commandes » (story 07-05, boards Commandes and Commandes-mobil
     expect(orderDay("2026-12-12T23:10:00.000Z", "fr", "Aujourd’hui", new Date("2026-12-12T23:30:00.000Z"))).toBe("Aujourd’hui");
     expect(orderDay("2026-11-09T09:00:00.000Z", "fr", "Aujourd’hui", now)).toBe("9 nov.");
     expect(orderDay("2025-11-09T09:00:00.000Z", "fr", "Aujourd’hui", now)).toBe("9 nov. 2025");
+    // On /en, British day-month through the shared module, never « Nov 9 » (story 12-03 met 07-05).
+    expect(orderDay("2026-11-09T09:00:00.000Z", "en", "Today", now)).toBe("9 Nov");
+    expect(orderDay("2025-11-09T09:00:00.000Z", "en", "Today", now)).toBe("9 Nov 2025");
     // Every status but the received ones (epic 09) is in « Toutes ».
     expect(ORDER_TABS.all).toHaveLength(6);
   });

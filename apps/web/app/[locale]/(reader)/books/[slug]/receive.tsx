@@ -1,13 +1,14 @@
 "use client";
 
 import type { OfferHandover } from "@binah/openapi-client";
-import { formatXaf } from "@binah/shared";
+
 import { Button } from "@binah/ui/components/button";
 import { Overlay } from "@binah/ui/components/overlay";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
+import { useFormat } from "@/lib/format";
 
 export type ReceiveProps = {
   handover: OfferHandover;
@@ -25,15 +26,15 @@ export type ReceiveProps = {
  * en pause jusqu'au … ». The reader chooses at checkout (story 07-04), not here.
  */
 export function Receive({ handover, shop, cityNames }: ReceiveProps) {
+  const format = useFormat();
   const t = useTranslations("book.receive");
   const sheets = useTranslations("book.sheets");
-  const format = useFormatter();
   const [open, setOpen] = useState(false);
   const id = useId();
   const { grid } = handover;
 
   if (handover.pausedUntil) {
-    const date = format.dateTime(new Date(`${handover.pausedUntil}T12:00:00Z`), { day: "numeric", month: "short", timeZone: "UTC" });
+    const date = format.calendarDay(handover.pausedUntil);
     return (
       <p data-slot="offer-paused" className="mt-2 text-[13.5px] font-medium text-accent-strong">
         {t("paused", { date })}
@@ -42,7 +43,7 @@ export function Receive({ handover, shop, cityNames }: ReceiveProps) {
   }
 
   const summary =
-    handover.deliveryFromXaf === null ? t("pickupOnly") : t("deliveryAndPickup", { fee: formatXaf(handover.deliveryFromXaf) });
+    handover.deliveryFromXaf === null ? t("pickupOnly") : t("deliveryAndPickup", { fee: format.price(handover.deliveryFromXaf) });
   const pickupPlace = [handover.pickupAddress, handover.pickupNote].filter(Boolean).join(" · ");
 
   return (
@@ -75,7 +76,7 @@ export function Receive({ handover, shop, cityNames }: ReceiveProps) {
               </h3>
               <ul data-slot="receive-grid" className="border-t border-line">
                 {grid.districts.map((price) => (
-                  <PriceRow key={`${price.city}-${price.district}`} place={price.district} delay={t(`delays.${price.delay}`)} fee={formatXaf(price.feeXaf)} />
+                  <PriceRow key={`${price.city}-${price.district}`} place={price.district} delay={t(`delays.${price.delay}`)} fee={format.price(price.feeXaf)} />
                 ))}
                 {grid.rests.map((rest) => {
                   const city = cityNames[rest.city] ?? rest.city;
@@ -84,7 +85,7 @@ export function Receive({ handover, shop, cityNames }: ReceiveProps) {
                       key={`rest-${rest.city}`}
                       place={grid.districts.some((d) => d.city === rest.city) ? t("otherDistricts", { city }) : t("allDistricts", { city })}
                       delay={t(`delays.${rest.delay}`)}
-                      fee={formatXaf(rest.feeXaf)}
+                      fee={format.price(rest.feeXaf)}
                     />
                   );
                 })}

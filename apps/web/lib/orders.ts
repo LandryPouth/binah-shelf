@@ -1,5 +1,7 @@
+import { formatTime } from "@binah/shared";
 import type { ApiClient, BackToCart, Order, OrderList } from "@binah/openapi-client";
 import type { OrderTab } from "@binah/shared";
+import { NO_DATE } from "@/lib/format";
 import { fetchWithSession } from "./session-client";
 
 /** An order as its page reads it: the buyer's own, none (unknown or another's), or signed out meanwhile. */
@@ -24,11 +26,21 @@ export function orderRefOf(param: string): string | null {
   return /^BNH-\d{4}-\d{4}$/.test(ref) ? ref : null;
 }
 
-/** « 14 h 32 »: a time as Douala reads it (Africa/Douala, UTC+1 all year), for the hold's end. */
-export function doualaTime(at: string | Date): string {
-  const parts = new Intl.DateTimeFormat("fr-FR", { timeZone: "Africa/Douala", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(at));
-  const hour = parts.find((part) => part.type === "hour")!.value;
-  const minute = parts.find((part) => part.type === "minute")!.value;
+/**
+ * The hold's end as Douala reads it (UTC+1 all year): « 14 h 32 » in French, as the boards write
+ * it; « 14:32 » in English (`formatTime`, story 12-03).
+ */
+export function doualaTime(at: string | Date, locale: string = "fr"): string {
+  let time: string;
+  try {
+    time = formatTime(locale, at);
+  } catch (error) {
+    // Not a date (story 12-03, review 2 P2-2): a dash on the order page, never a crashed page.
+    if (error instanceof RangeError) return NO_DATE;
+    throw error;
+  }
+  if (locale === "en") return time;
+  const [hour, minute] = time.split(":");
   return `${Number(hour)} h ${minute}`;
 }
 

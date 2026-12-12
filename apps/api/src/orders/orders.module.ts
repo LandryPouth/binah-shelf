@@ -11,6 +11,7 @@ import { OrderPayments } from './mark-paid.js';
 import { OrderExpiry, OrderExpirySweep } from './order-expiry.service.js';
 import { OrdersService } from './orders.service.js';
 import { SellerOrdersController } from './seller-orders.controller.js';
+import { SellerParcelService } from './seller-parcel.service.js';
 import { SellerOrdersService } from './seller-orders.service.js';
 import { ReaderOrdersService } from './reader-orders.service.js';
 
@@ -27,7 +28,7 @@ import { ReaderOrdersService } from './reader-orders.service.js';
 @Module({
   imports: [CartModule, CatalogModule, InventoryModule, AccountDeletionHooksModule],
   controllers: [CheckoutController, OrdersController, SellerOrdersController],
-  providers: [OrdersService, CheckoutService, ReaderOrdersService, OrderExpiry, OrderExpirySweep, SellerOrdersService, OrderPayments],
+  providers: [OrdersService, CheckoutService, ReaderOrdersService, OrderExpiry, OrderExpirySweep, SellerOrdersService, SellerParcelService, OrderPayments],
   // Epic 08's payment webhook calls `OrderPayments.markPaid` (story 07-06).
   exports: [OrderPayments],
 })

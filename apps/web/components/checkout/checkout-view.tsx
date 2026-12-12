@@ -1,7 +1,7 @@
 "use client";
 
 import type { Checkout, CheckoutOptions, SavedAddress } from "@binah/openapi-client";
-import { districtKey, formatCameroonPhone, formatXaf, normalizeCameroonPhone } from "@binah/shared";
+import { districtKey, formatCameroonPhone, normalizeCameroonPhone } from "@binah/shared";
 import { BookCover } from "@binah/ui/components/book-cover";
 import { Button } from "@binah/ui/components/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@binah/ui/components/command";
@@ -32,12 +32,12 @@ import {
   type ModeChoice,
   type OrderInput,
   orderBody,
-  pauseDay,
   placeOrder,
   priceOf,
 } from "@/lib/checkout";
 import { routes } from "@/lib/navigation";
 import { useOverlays } from "@/lib/overlays";
+import { useFormat } from "@/lib/format";
 
 /**
  * `/checkout` (story 07-04, boards Checkout, Checkout-mobile, Checkout-recevoir-mobile): how to
@@ -82,6 +82,8 @@ function pickPrice(options: CheckoutOptions, pick: Pick, typed: string): Distric
 type ServedAddress = SavedAddress & { price: DistrictPrice | null };
 
 export function CheckoutView({ checkout }: { checkout: Checkout }) {
+  const format = useFormat();
+  const slotLabel = useSlotLabel();
   const t = useTranslations("checkout");
   const tStates = useTranslations("states");
   const router = useRouter();
@@ -209,9 +211,9 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
 
   const paused = options.paused;
   const modeLabel = !mode ? "" : mode.kind === "pickup" ? t("modes.CUSTOMER_PICKUP") : t("modes.SELLER_DELIVERY");
-  const fromLabel = lowest === null ? "" : t("from", { fee: formatXaf(lowest) });
-  const feeLabel = fee === null ? fromLabel : fee === 0 ? t("free") : formatXaf(fee);
-  const payLabel = t("pay", { total: formatXaf(total) });
+  const fromLabel = lowest === null ? "" : t("from", { fee: format.price(lowest) });
+  const feeLabel = fee === null ? fromLabel : fee === 0 ? t("free") : format.price(fee);
+  const payLabel = t("pay", { total: format.price(total) });
 
   const modes = <ModeOptions options={options} mode={mode} price={mode?.kind === "delivery" ? price : null} onChange={chooseMode} />;
   const where =
@@ -266,7 +268,6 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
         </ul>
       </header>
 
-
       <div className="grid gap-8 desktop:grid-cols-[minmax(0,1fr)_380px] desktop:items-start desktop:gap-14">
         <div className="hidden min-w-0 desktop:block">
           <section aria-labelledby="checkout-how">
@@ -314,7 +315,7 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
             />
           ) : null}
           {mode?.kind === "pickup" ? (
-            <TapRow label={t("slot")} value={options.pickup.slots.find((s) => s.key === slot)?.label ?? t("choose")} onClick={() => setSheet("slot")} />
+            <TapRow label={t("slot")} value={(() => { const chosen = options.pickup.slots.find((s) => s.key === slot); return chosen ? slotLabel(chosen) : t("choose"); })()} onClick={() => setSheet("slot")} />
           ) : null}
           {Object.keys(errors).length ? (
             <p role="alert" className="mt-2 text-[13px] text-destructive">
@@ -335,7 +336,7 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
           <dl className="mt-2 text-[14.5px]">
             <div className="flex items-baseline justify-between gap-4 border-b border-line py-2.5">
               <dt className="text-ink-2">{t("books")}</dt>
-              <dd className="font-mono text-ink">{formatXaf(cart.booksXaf)}</dd>
+              <dd className="font-mono text-ink">{format.price(cart.booksXaf)}</dd>
             </div>
             {mode ? (
               <div className="flex items-baseline justify-between gap-4 border-b border-line py-2.5">
@@ -348,7 +349,7 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
             <div className="flex items-baseline justify-between gap-4 py-3">
               <dt className="font-semibold text-ink">{t("total")}</dt>
               <dd data-slot="checkout-total" className="font-mono text-[22px] text-ink">
-                {formatXaf(total)}
+                {format.price(total)}
               </dd>
             </div>
           </dl>
@@ -359,7 +360,7 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
           ) : null}
           {paused ? (
             <p data-slot="checkout-paused" className="mt-3 text-[14px] text-ink">
-              <b className="block font-semibold">{t("paused", { date: pauseDay(paused.until) })}</b>
+              <b className="block font-semibold">{t("paused", { date: format.calendarDay(paused.until) })}</b>
               <span className="text-ink-2">{t("pausedText", { shop })}</span>
             </p>
           ) : null}
@@ -373,7 +374,7 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
         <GlassBar className="inset-x-3.5 bottom-[calc(96px+env(safe-area-inset-bottom))] rounded-dialog pb-3 desktop:hidden">
           <span className="flex-1">
             <span className="block text-xs text-muted">{t("totalShort")}</span>
-            <b className="font-serif text-2xl font-normal">{formatXaf(total)}</b>
+            <b className="font-serif text-2xl font-normal">{format.price(total)}</b>
           </span>
           <Button type="button" onClick={pay} disabled={busy} aria-busy={busy || undefined} className="h-11.5 px-5.5">
             {payLabel}
@@ -404,6 +405,7 @@ function DoneButton({ onClick }: { onClick: () => void }) {
 }
 
 function SummaryLine({ title, condition, quantity, amount }: { title: string; condition: string; quantity: number; amount: number }) {
+  const format = useFormat();
   const t = useTranslations("checkout");
   const tBook = useTranslations("book");
   return (
@@ -412,7 +414,7 @@ function SummaryLine({ title, condition, quantity, amount }: { title: string; co
         <span className="block truncate text-ink">{title}</span>
         <span className="block text-[12.5px] text-muted">{t("line", { condition: tBook(`conditions.${condition}`), count: quantity })}</span>
       </span>
-      <span className="font-mono text-ink">{formatXaf(amount)}</span>
+      <span className="font-mono text-ink">{format.price(amount)}</span>
     </li>
   );
 }
@@ -423,8 +425,10 @@ function SummaryLine({ title, condition, quantity, amount }: { title: string; co
  * boutique » when it has a slot.
  */
 function ModeOptions({ options, mode, price, onChange }: { options: CheckoutOptions; mode: ModeChoice | null; price: DistrictPrice | null; onChange: (mode: ModeChoice) => void }) {
+  const format = useFormat();
   const t = useTranslations("checkout");
   const tBook = useTranslations("book");
+  const slotLabel = useSlotLabel();
   const id = useId();
   const lowest = lowestFee(options);
   const rows = [
@@ -434,7 +438,7 @@ function ModeOptions({ options, mode, price, onChange }: { options: CheckoutOpti
             value: "delivery",
             title: t("modes.SELLER_DELIVERY"),
             hint: price ? tBook(`receive.delays.${price.delay}`) : t("deliveryHint"),
-            price: price ? (price.feeXaf === 0 ? t("free") : formatXaf(price.feeXaf)) : t("from", { fee: formatXaf(lowest) }),
+            price: price ? (price.feeXaf === 0 ? t("free") : format.price(price.feeXaf)) : t("from", { fee: format.price(lowest) }),
           },
         ]
       : []),
@@ -443,7 +447,7 @@ function ModeOptions({ options, mode, price, onChange }: { options: CheckoutOpti
           {
             value: "pickup",
             title: t("modes.CUSTOMER_PICKUP"),
-            hint: t("pickupHint", { address: options.pickup.address ?? options.pickup.district, first: options.pickup.slots[0]!.label }),
+            hint: t("pickupHint", { address: options.pickup.address ?? options.pickup.district, first: slotLabel(options.pickup.slots[0]!) }),
             price: t("free"),
           },
         ]
@@ -512,6 +516,7 @@ function AddressChoice({
 }) {
   const t = useTranslations("checkout");
   const tBook = useTranslations("book");
+  const format = useFormat();
   const id = useId();
   const { errors } = form;
   const anyServed = served.some((a) => a.price);
@@ -540,7 +545,7 @@ function AddressChoice({
                 </span>
               </span>
               <span className="font-mono text-[14px] whitespace-nowrap text-ink">
-                {address.price ? (address.price.feeXaf === 0 ? t("free") : formatXaf(address.price.feeXaf)) : null}
+                {address.price ? (address.price.feeXaf === 0 ? t("free") : format.price(address.price.feeXaf)) : null}
               </span>
             </Label>
           ))}
@@ -565,7 +570,7 @@ function AddressChoice({
           {price ? (
             <p data-slot="district-price" className="flex items-baseline justify-between gap-4 rounded-tile bg-mist px-4 py-3 text-[14px] text-ink-2">
               <span>{tBook(`receive.delays.${price.delay}`)}</span>
-              <span className="font-mono text-ink">{price.feeXaf === 0 ? t("free") : formatXaf(price.feeXaf)}</span>
+              <span className="font-mono text-ink">{price.feeXaf === 0 ? t("free") : format.price(price.feeXaf)}</span>
             </p>
           ) : null}
           <div className="grid gap-4 desktop:grid-cols-2">
@@ -591,7 +596,8 @@ function DistrictPicker({ options, pick, onPick, labelledBy, invalid }: { option
   const [open, setOpen] = useState(false);
   const listId = useId();
   const cityName = (city: string) => t(`cities.${city}`);
-  const fee = (feeXaf: number) => (feeXaf === 0 ? t("free") : formatXaf(feeXaf));
+  const format = useFormat();
+  const fee = (feeXaf: number) => (feeXaf === 0 ? t("free") : format.price(feeXaf));
   const named = options.grid.districts.find((d) => namedPick(d.city, d.district) === pick);
   const rest = options.grid.rests.find((r) => restPick(r.city) === pick);
   const chosen = named ? named.district : rest ? t("otherDistrict", { city: cityName(rest.city) }) : "";
@@ -654,9 +660,25 @@ function DistrictPicker({ options, pick, onPick, labelledBy, invalid }: { option
   );
 }
 
+/**
+ * A pickup half-day in the page's language, from its fields (story 12-03): « Samedi 12 déc. · 9 h –
+ * 12 h », « Saturday 12 Dec · 9:00 – 12:00 »; the API's French `label` is never shown.
+ */
+function useSlotLabel() {
+  const t = useTranslations("checkout");
+  const format = useFormat();
+  return (slot: CheckoutOptions["pickup"]["slots"][number]) =>
+    t("slotLabel", {
+      day: slot.today ? t("today") : t(`weekdays.${String(slot.weekday) as "1"}`),
+      date: format.calendarDay(slot.date),
+      hours: format.clockRange(slot.from, slot.to),
+    });
+}
+
 /** « 02 Quand passez-vous ? »: the shop's address, its next half-days, and who comes. */
 function PickupChoice({ options, slot, onSlot, ...form }: DraftProps & { options: CheckoutOptions; slot: string; onSlot: (slot: string) => void }) {
   const t = useTranslations("checkout");
+  const slotLabel = useSlotLabel();
   const id = useId();
   const { address, district, note } = options.pickup;
   return (
@@ -669,7 +691,7 @@ function PickupChoice({ options, slot, onSlot, ...form }: DraftProps & { options
         <ToggleGroup type="single" value={slot} onValueChange={(value) => value && onSlot(value)} spacing={2} aria-labelledby={`${id}-slots`} className="flex-wrap">
           {options.pickup.slots.map((s) => (
             <ToggleGroupItem key={s.key} value={s.key} variant="outline" className={cn(chipClass)}>
-              {s.label}
+              {slotLabel(s)}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>

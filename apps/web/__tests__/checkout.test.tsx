@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { NextIntlClientProvider } from "next-intl";
 import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import english from "../messages/en.json";
 import messages from "../messages/fr.json";
 
 const push = vi.fn();
@@ -22,10 +23,10 @@ const { cartKeyOf, orderBody, priceOf } = await import("@/lib/checkout");
 const { CLIENT_NAMESPACES, pickMessages } = await import("@/lib/client-messages");
 
 /** As the browser gets it: only the segment's message groups, so a missing one shows. */
-function renderSegment(segment: keyof typeof CLIENT_NAMESPACES, ui: ReactElement) {
+function renderSegment(segment: keyof typeof CLIENT_NAMESPACES, ui: ReactElement, locale: "fr" | "en" = "fr") {
   const onError = vi.fn();
   const result = render(
-    <NextIntlClientProvider locale="fr" messages={pickMessages(messages, CLIENT_NAMESPACES[segment])} onError={onError}>
+    <NextIntlClientProvider locale={locale} messages={pickMessages(locale === "en" ? english : messages, CLIENT_NAMESPACES[segment])} onError={onError}>
       {ui}
     </NextIntlClientProvider>,
   );
@@ -201,7 +202,7 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
     expect(within(summary).getByText("Gratuit")).toBeInTheDocument();
     expect(summary).toHaveTextContent("13 000 F");
 
-    fireEvent.click(screen.getAllByRole("radio", { name: "Samedi 12 déc. · 12 h – 19 h" })[0]!);
+    fireEvent.click(screen.getAllByRole("radio", { name: "Samedi 12 déc. · 12\u00A0h – 19\u00A0h" })[0]!);
     type("Nom", "Aïcha N.");
     type("Téléphone", "690123456");
     await act(async () => fireEvent.click(payButton("13 000 F")));
@@ -534,5 +535,34 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
     });
     // The lines as the API writes them: `listingId:quantity`, sorted, whatever the cart's order.
     expect(cartKeyOf({ items: [{ ...copy(PETIT_PAYS, "Petit Pays", 5500), quantity: 2 }, copy(IMPATIENTES, "Les Impatientes", 7500)] })).toBe(`${IMPATIENTES}:1,${PETIT_PAYS}:2`);
+  });
+});
+
+describe("/en/checkout and the order page in English (story 12-03, criterion 1)", () => {
+  // Words the French screens write and the English ones never should (the fixtures' data aside).
+  const FRENCH = /\b(Payer|Gratuit|Retrait|Livraison|Commande|Samedi|Récapitulatif|boutique|déc\.)\b|«|»| F\b/;
+
+  it("each zone renders without French markers: slots built from their fields, prices in FCFA", () => {
+    const { onError } = renderSegment("checkout", <CheckoutView checkout={checkout} />, "en");
+    fireEvent.click(screen.getAllByRole("radio", { name: /Pickup at the bookshop/ })[0]!);
+    expect(screen.getAllByRole("radio", { name: "Saturday 12 Dec · 09:00 – 12:00" })[0]).toBeInTheDocument();
+    expect(screen.getAllByRole("radio", { name: "Saturday 12 Dec · 12:00 – 19:00" })[0]).toBeInTheDocument();
+    const summary = screen.getByRole("complementary");
+    expect(summary).toHaveTextContent("13,000 FCFA");
+    const text = document.body.textContent!.replace("en face de la pharmacie", "");
+    expect(text).not.toMatch(FRENCH);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("the order page: the status from the catalogue, the hold's end on a 24-hour clock", () => {
+    const { onError } = renderSegment("cart", <OrderView order={order} />, "en");
+    // The status sits under the title since 07-05 (`OrderStatus`), in the catalogue's words.
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Order BNH");
+    expect(document.body).toHaveTextContent("Awaiting payment");
+    expect(screen.getByRole("complementary")).toHaveTextContent("1,000 FCFA");
+    // The handover's words are the order's French snapshot (zone, delay, address): data, not UI.
+    const text = document.body.textContent!.replace(/Demain|Rue 1\.839, portail bleu|après la pharmacie|Repère/g, "");
+    expect(text).not.toMatch(FRENCH);
+    expect(onError).not.toHaveBeenCalled();
   });
 });

@@ -1,0 +1,68 @@
+import { ApiProperty } from '@nestjs/swagger';
+import { IsBoolean } from 'class-validator';
+import { BookCondition, HandoverMode, OrderStatus } from '../generated/prisma/enums.js';
+
+/** One book of the parcel (story 07-07): the order's snapshot, the seller's own shelf note, and whether it is in hand. */
+export class SellerParcelItemDto {
+  @ApiProperty({ format: 'uuid', description: 'The order line, the id `PUT …/items/{itemId}/picked` takes' }) id: string;
+  @ApiProperty({ example: 'Les Impatientes' }) title: string;
+  @ApiProperty({ example: 'Djaïli Amadou Amal' }) author: string;
+  @ApiProperty({ type: String, nullable: true, example: 'Emmanuelle Collas, 2020' }) editionLabel: string | null;
+  @ApiProperty({ enum: BookCondition, enumName: 'BookCondition' }) condition: BookCondition;
+  @ApiProperty({ type: 'integer', minimum: 1, example: 1 }) quantity: number;
+  @ApiProperty({ example: 4500 }) unitPriceXaf: number;
+  @ApiProperty({ type: String, nullable: true }) photoUrl: string | null;
+  @ApiProperty({ type: String, nullable: true, example: 'rayon Jeunesse, étagère 2', description: 'The seller’s « Votre référence » of the copy, when it still exists; never shown to a reader' })
+  shelfRef: string | null;
+  @ApiProperty({ type: Date, nullable: true, description: 'When the shop ticked it as in hand; null: not yet' }) pickedAt: Date | null;
+}
+
+/** Who the parcel is for: what the shop needs to reach the buyer and find the place. */
+export class SellerParcelBuyerDto {
+  @ApiProperty({ example: 'Mireille Tchouta', description: 'The recipient’s full name, as given at checkout' }) name: string;
+  @ApiProperty({ type: String, nullable: true, example: 'Etoa-Meki', description: 'Delivery: the buyer’s district; null for a pickup' }) district: string | null;
+  @ApiProperty({ type: String, nullable: true, description: 'Delivery: the address line' }) addressLine: string | null;
+  @ApiProperty({ type: String, nullable: true, example: 'immeuble jaune après la boulangerie', description: 'Delivery: the landmark' }) landmark: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: '+237690123456',
+    description: 'E.164. Only once the shop has accepted the order (ACCEPTED, READY_FOR_HANDOVER, owner’s decision of 12/12/2026); null before, and on an order with no recipient phone',
+  })
+  phone: string | null;
+  @ApiProperty({ type: 'integer', minimum: 1, example: 4, description: '« 4e commande chez vous »: this buyer’s paid orders at this shop up to this one' }) nthOrder: number;
+}
+
+/** « L’argent »: the order's amounts and the rate copied at payment; the page computes the commission and « Pour vous » with `@binah/shared`. */
+export class SellerParcelMoneyDto {
+  @ApiProperty({ example: 11800 }) booksXaf: number;
+  @ApiProperty({ example: 2000, description: 'The delivery fee, 0 for a pickup; no commission on it (rule A1)' }) deliveryFeeXaf: number;
+  @ApiProperty({ type: Number, nullable: true, example: 1000, description: 'Basis points, copied at payment (rule A2); null only on an order not paid through `markPaid`' })
+  commissionRateBps: number | null;
+  @ApiProperty({ type: Number, nullable: true, example: 1180, description: 'The commission on the books at the copied rate, rounded half up; null when the rate is' })
+  commissionXaf: number | null;
+  @ApiProperty({ type: Number, nullable: true, example: 12620, description: '« Pour vous, après la remise »: books less commission plus the delivery fee; null when the rate is' })
+  payoutXaf: number | null;
+}
+
+/** The parcel's page (story 07-07): where it stands, the books, the buyer, the money. */
+export class SellerParcelDto {
+  @ApiProperty({ example: 'BNH-2611-0469', pattern: '^BNH-\\d{4}-\\d{4}$' }) ref: string;
+  @ApiProperty({ enum: OrderStatus, enumName: 'OrderStatus', description: 'PAID, ACCEPTED or READY_FOR_HANDOVER' }) status: OrderStatus;
+  @ApiProperty({ enum: HandoverMode, enumName: 'HandoverMode' }) mode: HandoverMode;
+  @ApiProperty({ type: 'integer', minimum: 1, example: 3, description: 'Copies in the order (sum of the quantities)' }) itemCount: number;
+  @ApiProperty({ type: String, nullable: true, example: 'Demain', description: 'Delivery: the delay promised; pickup: the half-day chosen' }) handoverLabel: string | null;
+  @ApiProperty({ type: String, nullable: true, description: 'Pickup: the shop’s address as the order froze it' }) pickupAddress: string | null;
+  @ApiProperty({ type: Date, nullable: true }) paidAt: Date | null;
+  @ApiProperty({ type: Date, nullable: true, description: 'The answer deadline while PAID' }) acceptBy: Date | null;
+  @ApiProperty({ type: Date, nullable: true }) acceptedAt: Date | null;
+  @ApiProperty({ type: Date, nullable: true, description: 'When « Colis prêt » was tapped' }) readyAt: Date | null;
+  @ApiProperty({ type: [SellerParcelItemDto] }) items: SellerParcelItemDto[];
+  @ApiProperty({ type: SellerParcelBuyerDto }) buyer: SellerParcelBuyerDto;
+  @ApiProperty({ type: SellerParcelMoneyDto }) money: SellerParcelMoneyDto;
+}
+
+/** Ticks or unticks one book of the parcel. */
+export class PickItemDto {
+  @ApiProperty({ example: true, description: 'true: in hand; false: not yet' }) @IsBoolean() picked: boolean;
+}

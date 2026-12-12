@@ -1,13 +1,13 @@
 import type { Order } from "@binah/openapi-client";
-import { formatXaf } from "@binah/shared";
 import { BookCover } from "@binah/ui/components/book-cover";
 import { cn } from "@binah/ui/lib/utils";
 import { ChevronLeftIcon } from "lucide-react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { eyebrowClass } from "@/components/home/section-head";
 import { OrderActions } from "@/components/orders/order-actions";
 import { OrderStatus } from "@/components/orders/order-status";
 import { Link } from "@/i18n/navigation";
+import { useFormat } from "@/lib/format";
 import { routes } from "@/lib/navigation";
 import { doualaTime } from "@/lib/orders";
 
@@ -20,6 +20,7 @@ import { doualaTime } from "@/lib/orders";
  * Payment is epic 08.
  */
 export function OrderView({ order }: { order: Order }) {
+  const format = useFormat();
   const t = useTranslations("orders");
   const tBook = useTranslations("book");
   const pending = order.status === "PENDING_PAYMENT";
@@ -36,7 +37,7 @@ export function OrderView({ order }: { order: Order }) {
         {pending ? (
           <div data-slot="order-hold" className="mt-3.5 max-w-[560px] text-base text-ink-2">
             {order.handover ? <p className="font-semibold text-ink">{t("created")}</p> : null}
-            <p>{t("held", { time: doualaTime(order.holdExpiresAt) })}</p>
+            <p>{t("held", { time: doualaTime(order.holdExpiresAt, format.locale) })}</p>
           </div>
         ) : null}
         <div className="mt-4 flex flex-wrap gap-2.5 empty:hidden">
@@ -67,7 +68,7 @@ export function OrderView({ order }: { order: Order }) {
                     {tBook(`conditions.${item.condition}`)} · {t("quantity", { count: item.quantity })}
                   </span>
                 </span>
-                <span className="self-start font-mono text-[17px] whitespace-nowrap text-ink">{formatXaf(item.unitPriceXaf * item.quantity)}</span>
+                <span className="self-start font-mono text-[17px] whitespace-nowrap text-ink">{format.price(item.unitPriceXaf * item.quantity)}</span>
               </li>
             ))}
           </ul>
@@ -78,9 +79,9 @@ export function OrderView({ order }: { order: Order }) {
             {t("summary")}
           </h2>
           <dl className="mt-3 text-[14.5px]">
-            <Line label={t("booksTotal")} value={formatXaf(order.booksXaf)} />
-            <Line label={t(`modes.${order.mode}`)} value={order.deliveryFeeXaf === 0 ? t("free") : formatXaf(order.deliveryFeeXaf)} />
-            <Line label={t("total")} value={formatXaf(order.totalXaf)} strong />
+            <Line label={t("booksTotal")} value={format.price(order.booksXaf)} />
+            <Line label={t(`modes.${order.mode}`)} value={order.deliveryFeeXaf === 0 ? t("free") : format.price(order.deliveryFeeXaf)} />
+            <Line label={t("total")} value={format.price(order.totalXaf)} strong />
           </dl>
           <Handover order={order} />
           <History order={order} />
@@ -102,8 +103,7 @@ function Line({ label, value, strong }: { label: string; value: string; strong?:
 /** « Suivi »: the order's statuses, oldest first, each with its day and time in Douala (story 07-05). */
 function History({ order }: { order: Order }) {
   const t = useTranslations("orders");
-  const locale = useLocale();
-  const day = new Intl.DateTimeFormat(locale, { timeZone: "Africa/Douala", day: "numeric", month: "short" });
+  const format = useFormat();
   if (order.history.length === 0) return null;
   return (
     <section aria-labelledby="order-history" className="mt-5 border-t border-line pt-4">
@@ -115,7 +115,7 @@ function History({ order }: { order: Order }) {
           <li key={`${step.to}-${index}`} className="flex items-baseline justify-between gap-4">
             <span className="text-ink-2">{step.from === null ? t("history.created") : t(`history.${step.to}`)}</span>
             <span className="font-mono text-[12.5px] whitespace-nowrap text-muted">
-              {day.format(new Date(step.at))} · {doualaTime(step.at)}
+              {format.dayMonth(step.at)} · {doualaTime(step.at, format.locale)}
             </span>
           </li>
         ))}

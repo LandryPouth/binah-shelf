@@ -1,0 +1,59 @@
+import { EmptyState } from "@binah/ui/components/states";
+import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
+import { SessionRefresh } from "@/components/auth/session-refresh";
+import { ParcelView } from "@/components/seller/parcel/parcel-view";
+import { ClientMessages } from "@/components/shell/client-messages";
+import { Link } from "@/i18n/navigation";
+import { visitorApi } from "@/lib/api";
+import { routes } from "@/lib/navigation";
+import { getMyParcel } from "@/lib/seller-parcel-server";
+
+export async function generateMetadata({ params }: { params: Promise<{ ref: string }> }): Promise<Metadata> {
+  const { ref } = await params;
+  const t = await getTranslations("sellerParcel");
+  return { title: t("title", { ref: ref.toUpperCase() }) };
+}
+
+/**
+ * `/seller/orders/{ref}` (story 07-07): « Préparer un colis », one order of the seller's approved
+ * shop, read from `@Roles('SELLER')` with the visitor's cookies (the layout's gate is UX only,
+ * RULES.md). Another shop's, unknown or unpaid: « introuvable » (the API answers 404).
+ */
+export default async function SellerParcelPage({ params }: { params: Promise<{ ref: string }> }) {
+  const ref = (await params).ref.toUpperCase();
+  const read = await getMyParcel(await visitorApi(), ref);
+  if (read.kind === "signedOut") return <SessionRefresh next={`${routes.sellerOrders}/${ref}`} />;
+  const t = await getTranslations("sellerParcels");
+  if (read.kind === "forbidden")
+    return <EmptyState linkAs={Link} level={1} label={t("forbidden.label")} title={t("forbidden.title")} description={t("forbidden.description")} />;
+  if (read.kind === "notApproved")
+    return (
+      <EmptyState
+        linkAs={Link}
+        level={1}
+        label={t("notApproved.label")}
+        title={t("notApproved.title")}
+        description={t("notApproved.description")}
+        actions={[{ href: routes.sellOnboarding, label: t("notApproved.action"), variant: "ink" }]}
+      />
+    );
+  if (read.kind === "notFound") {
+    const tGone = await getTranslations("sellerParcel.notFound");
+    return (
+      <EmptyState
+        linkAs={Link}
+        level={1}
+        label={tGone("label")}
+        title={tGone("title")}
+        description={tGone("description")}
+        actions={[{ href: routes.sellerOrders, label: tGone("action"), variant: "ink" }]}
+      />
+    );
+  }
+  return (
+    <ClientMessages segment="sellerParcel">
+      <ParcelView key={`${read.parcel.status}-${read.parcel.readyAt ?? ""}`} parcel={read.parcel} />
+    </ClientMessages>
+  );
+}

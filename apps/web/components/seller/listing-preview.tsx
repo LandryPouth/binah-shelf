@@ -1,11 +1,12 @@
 "use client";
 
 import type { BookCondition, SellerEdition } from "@binah/openapi-client";
-import { COMMISSION_RATE_PERCENT, formatXaf } from "@binah/shared";
+import { COMMISSION_RATE_PERCENT } from "@binah/shared";
 import { BookCover } from "@binah/ui/components/book-cover";
 import { useTranslations } from "next-intl";
 import { conditionTone } from "@/components/catalog/listing-card";
 import { payout } from "@/lib/seller-listings";
+import { useFormat } from "@/lib/format";
 
 /**
  * « Ce que verront les lecteurs » (boards Vendeur-ajout, Vendeur-ajout-mobile): the copy as a
@@ -27,6 +28,7 @@ export function ListingPreview({
   /** The main photo's local preview, once the seller picked one. */
   photoUrl?: string | null;
 }) {
+  const format = useFormat();
   const t = useTranslations("listingForm.preview");
   const tBook = useTranslations("book");
   const money = payout(priceXaf);
@@ -53,7 +55,7 @@ export function ListingPreview({
           <p className="mt-1.5 flex items-baseline gap-2">
             {money ? (
               <span data-slot="preview-price" className="font-mono text-[15px] whitespace-nowrap text-ink">
-                {formatXaf(money.priceXaf)}
+                {format.price(money.priceXaf)}
               </span>
             ) : (
               <span className="text-[13px] whitespace-nowrap text-muted">{t("noPrice")}</span>
@@ -66,13 +68,13 @@ export function ListingPreview({
         <div className="flex items-baseline justify-between gap-4 border-b border-line py-2.75">
           <dt>{t("receive")}</dt>
           <dd data-slot="preview-receive" className="font-mono text-[15px] whitespace-nowrap text-ink">
-            {money ? formatXaf(money.receivedXaf) : "—"}
+            {money ? format.price(money.receivedXaf) : "—"}
           </dd>
         </div>
         <div className="flex items-baseline justify-between gap-4 border-b border-line py-2.75">
           <dt>{t("commission", { rate: COMMISSION_RATE_PERCENT })}</dt>
           <dd data-slot="preview-commission" className="font-mono text-[15px] whitespace-nowrap text-muted">
-            {money ? formatXaf(money.commissionXaf) : "—"}
+            {money ? format.price(money.commissionXaf) : "—"}
           </dd>
         </div>
       </dl>

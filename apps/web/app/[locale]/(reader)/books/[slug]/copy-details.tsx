@@ -1,6 +1,7 @@
 import type { BookCondition, BookPage } from "@binah/openapi-client";
 import { cn } from "@binah/ui/lib/utils";
 import { useTranslations } from "next-intl";
+import { useFormat } from "@/lib/format";
 import { conditionTone } from "@/components/catalog/listing-card";
 
 /** The condition as a small pill. */
@@ -16,11 +17,8 @@ export function ConditionTag({ condition, className }: { condition: BookConditio
 /** A language's French name: from the messages for the usual ones, else the browser's own list. */
 export function useLanguageName() {
   const t = useTranslations("search.filters");
-  return (code: string) => {
-    if (t.has(`languages.${code}`)) return t(`languages.${code}`);
-    const name = new Intl.DisplayNames(["fr"], { type: "language" }).of(code) ?? code;
-    return name.charAt(0).toUpperCase() + name.slice(1);
-  };
+  const format = useFormat();
+  return (code: string) => (t.has(`languages.${code}`) ? t(`languages.${code}`) : format.languageName(code));
 }
 
 type Detail = { key: string; label: string; value: string; mono?: boolean };

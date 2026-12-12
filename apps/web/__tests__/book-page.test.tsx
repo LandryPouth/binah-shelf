@@ -513,13 +513,14 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
         <Receive handover={handover} shop="Page 237" cityNames={{ YAOUNDE: "Yaoundé" }} />
       </NextIntlClientProvider>,
     );
-    await userEvent.click(screen.getByRole("button", { name: /Delivery from 1\s000\sF/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Delivery from 1,000\sFCFA/ }));
     const english = await screen.findByRole("dialog");
     expect(within(english).getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Delivery", "Pickup at the shop"]);
     expect(within(english).getAllByRole("listitem").map((item) => item.textContent?.replace(/\s+/g, " "))).toEqual([
-      expect.stringMatching(/^Bastos.*1 000.F$/),
-      expect.stringMatching(/^Nlongkak.*1 000.F$/),
-      expect.stringMatching(/^Other districts of Yaoundé.*2 000.F$/),
+      // Prices in the English format of 12-03 (`useFormat`): « 1,000 FCFA ».
+      expect.stringMatching(/^Bastos.*1,000.FCFA$/),
+      expect.stringMatching(/^Nlongkak.*1,000.FCFA$/),
+      expect.stringMatching(/^Other districts of Yaoundé.*2,000.FCFA$/),
       expect.stringMatching(/^Pickup at the shop.*Free$/),
     ]);
     expect(document.body.textContent).not.toMatch(/deliverer|partner|courier/i);
