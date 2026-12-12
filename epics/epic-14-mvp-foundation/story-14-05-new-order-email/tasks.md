@@ -4,7 +4,7 @@
 
 ## Pre-Implementation
 
-- [x] Epic 07 (07-06) landed on `develop` — not yet: 07-06 is closed (done) but waits for 07-05's PR; this branch merges `story-07-06-seller-parcels` (e423d7d), so its PR lands after 07-06's
+- [ ] Epic 07 (07-06) landed on `develop` — not yet: 07-06 is closed (done) but waits for 07-05's PR; this branch merges `story-07-06-seller-parcels` (e423d7d), so its PR lands after 07-06's
 - [x] Read this story's `spec.md`, `plan.md`, `common/mail/*`, 07-06's `markPaid`
 
 ## Implementation
