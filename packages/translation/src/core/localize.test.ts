@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { FakeTranslationProvider } from "../server/fake.provider.js";
+import { FakeTranslationProvider } from "../testing/fake.provider.js";
 import { InMemoryStore } from "../testing/memory-store.js";
 import { providerContract } from "../testing/provider-contract.js";
-import { DEFAULT_TIMEOUT_MS, localize } from "./localize.js";
+import { DEFAULT_TIMEOUT_MS, localize, MAX_TEXTS_PER_CALL } from "./localize.js";
 import { memoryKey, normalise } from "./normalise.js";
 import type { Logger } from "./ports.js";
 
@@ -114,6 +114,14 @@ describe("localize", () => {
     expect(fields[1]!.original).toBe(`${NOTES}  `);
     expect(provider.textsSent).toBe(1);
     expect(store.entries.size).toBe(1);
+  });
+
+  it("sends more than 50 new texts in calls of 50 at most, and keeps their order", async () => {
+    const { deps, provider } = setup();
+    const texts = Array.from({ length: MAX_TEXTS_PER_CALL * 2 + 1 }, (_, i) => `Note ${i} sur l'état`);
+    const fields = await localize(texts.map((text) => ({ text, sourceLang: "fr" })), "en", deps);
+    expect(provider.calls.map((call) => call.texts.length)).toEqual([MAX_TEXTS_PER_CALL, MAX_TEXTS_PER_CALL, 1]);
+    expect(fields.map((f) => f.value)).toEqual(texts.map((text) => `[en] ${text}`));
   });
 
   it("sends a text of unknown language as auto, and keeps the detected language", async () => {

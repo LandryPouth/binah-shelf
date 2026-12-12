@@ -5,7 +5,7 @@ import type { Logger } from "../core/ports.js";
 import { InMemoryStore } from "../testing/memory-store.js";
 import { providerContract } from "../testing/provider-contract.js";
 import { DeepLProvider, type DeepLTranslator, TranslationProviderError } from "./deepl.provider.js";
-import { FakeTranslationProvider } from "./fake.provider.js";
+import { FakeTranslationProvider } from "../testing/fake.provider.js";
 import type { TranslationModuleOptions } from "./options.js";
 import { TranslationModule } from "./translation.module.js";
 import { TranslationService } from "./translation.service.js";

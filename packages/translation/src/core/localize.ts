@@ -8,6 +8,9 @@ export const SCHEMA_VERSION = 1;
 /** The longest a page waits for the provider (story 12-04): past it, the original shows. */
 export const DEFAULT_TIMEOUT_MS = 4_000;
 
+/** The most texts one provider call carries (DeepL refuses more than 50 a request). */
+export const MAX_TEXTS_PER_CALL = 50;
+
 export type LocalizeDeps = {
   /** null: no provider configured (no key) — every field is its original, `not-configured`. */
   provider: TranslationProvider | null;
@@ -93,8 +96,12 @@ export async function localize(entries: LocalizeEntry[], target: string, deps: L
   // The rest, one call per source language (a call has one source, or none: detected).
   const bySource = new Map<string | null, Pending[]>();
   for (const item of missing) bySource.set(item.sourceLang, [...(bySource.get(item.sourceLang) ?? []), item]);
+  // DeepL takes at most 50 texts a request: a longer list goes in several calls.
+  const calls: Array<[string | null, Pending[]]> = [];
+  for (const [sourceLang, items] of bySource)
+    for (let start = 0; start < items.length; start += MAX_TEXTS_PER_CALL) calls.push([sourceLang, items.slice(start, start + MAX_TEXTS_PER_CALL)]);
   await Promise.all(
-    [...bySource.entries()].map(async ([sourceLang, items]) => {
+    calls.map(async ([sourceLang, items]) => {
       const started = clock.now();
       const controller = new AbortController();
       const timer = deadline(timeoutMs, controller);

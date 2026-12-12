@@ -29,7 +29,7 @@ describe("TranslatedText", () => {
     expect(text()).toHaveTextContent(TRANSLATED.original);
     expect(text()).toHaveAttribute("lang", "fr");
     expect(screen.queryByText(/Machine translated/)).toBeNull();
-    expect(screen.getByRole("button", { name: "Show translation" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Show translation" })).not.toHaveAttribute("aria-pressed");
     await userEvent.click(screen.getByRole("button", { name: "Show translation" }));
     expect(text()).toHaveTextContent(TRANSLATED.value);
   });
@@ -51,6 +51,11 @@ describe("TranslatedText", () => {
     render(<TranslatedText field={field} labels={LABELS} toggle={Toggle} />);
     expect(document.querySelector("img")).toBeNull();
     expect(screen.getByText(/<b>bold<\/b>/)).toBeInTheDocument();
+  });
+
+  it("the original alone carries its source language, whatever the field's lang says", () => {
+    render(<TranslatedText field={{ ...TRANSLATED, value: TRANSLATED.original, lang: "en", status: "failed" }} labels={LABELS} toggle={Toggle} />);
+    expect(screen.getByText(TRANSLATED.original)).toHaveAttribute("lang", "fr");
   });
 
   it("an unknown language leaves lang out", () => {

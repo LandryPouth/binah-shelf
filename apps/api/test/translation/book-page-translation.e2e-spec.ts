@@ -104,6 +104,17 @@ describe('a copy’s description, translated on the book page (story 12-04)', ()
     const res = await page(app, slug, 'en');
     expect(res.body.offers[0].description).toMatchObject({ value: `[en] ${NOTES} (cache)`, status: 'cached', lang: 'en' });
     expect(fake.calls.length).toBe(before);
+    // The page differs by language: a shared cache keeps one per Accept-Language.
+    expect(res.headers.vary).toMatch(/accept-language/i);
+    // A hit writes `lastUsedAt` once a day at most: a fresh entry is left alone, a day-old one renewed.
+    const where = { text: `[en] ${NOTES} (cache)`, provider: 'fake' };
+    const fresh = await prisma.translationMemory.findFirstOrThrow({ where });
+    await page(app, slug, 'en');
+    expect((await prisma.translationMemory.findFirstOrThrow({ where })).lastUsedAt).toEqual(fresh.lastUsedAt);
+    const old = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
+    await prisma.translationMemory.updateMany({ where, data: { lastUsedAt: old } });
+    await page(app, slug, 'en');
+    expect((await prisma.translationMemory.findFirstOrThrow({ where })).lastUsedAt.getTime()).toBeGreaterThan(old.getTime() + 24 * 60 * 60 * 1000);
   });
 
   it('same language never calls provider: the French page shows the original', async () => {
@@ -230,6 +241,9 @@ describe('a copy’s description, translated on the book page (story 12-04)', ()
       await http().patch(`/v1/seller/listings/${listing.id}`).set('Cookie', me.cookie).set('Accept-Language', 'fr').send({ description: 'Coins usés' }).expect(200);
       expect((await prisma.listing.findUniqueOrThrow({ where: { id: listing.id } })).descriptionLang).toBe('fr');
       await http().patch(`/v1/seller/listings/${listing.id}`).set('Cookie', me.cookie).set('Accept-Language', 'en').send({ priceXaf: 3000 }).expect(200);
+      expect((await prisma.listing.findUniqueOrThrow({ where: { id: listing.id } })).descriptionLang).toBe('fr');
+      // The form saves every field: the same text sent again from an English page keeps its language.
+      await http().patch(`/v1/seller/listings/${listing.id}`).set('Cookie', me.cookie).set('Accept-Language', 'en').send({ priceXaf: 3100, description: '  Coins usés ' }).expect(200);
       expect((await prisma.listing.findUniqueOrThrow({ where: { id: listing.id } })).descriptionLang).toBe('fr');
       await http().patch(`/v1/seller/listings/${listing.id}`).set('Cookie', me.cookie).send({ description: null }).expect(200);
       expect(await prisma.listing.findUniqueOrThrow({ where: { id: listing.id } })).toMatchObject({ description: null, descriptionLang: null });

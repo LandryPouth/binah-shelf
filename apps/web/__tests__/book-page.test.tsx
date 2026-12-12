@@ -220,7 +220,7 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
       expect(text).toHaveAttribute("lang", "en");
       expect(within(row).getByText(/Traduit automatiquement/)).toBeInTheDocument();
       const toggle = within(row).getByRole("button", { name: "Voir l’original" });
-      expect(toggle).toHaveAttribute("aria-pressed", "false");
+      expect(toggle).not.toHaveAttribute("aria-pressed");
       expect(toggle).toHaveClass("min-h-11");
       await userEvent.click(toggle);
       expect(row.querySelector("[data-slot=offer-description]")).toHaveTextContent(NOTES);

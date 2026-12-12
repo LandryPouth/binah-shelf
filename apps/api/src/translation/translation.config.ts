@@ -15,9 +15,10 @@ export const LISTING_DESCRIPTION = 'listing.description';
 /**
  * The translator of this environment (story 12-04), « simulated until configured » like the
  * WhatsApp sender: `TRANSLATION_PROVIDER=fake` → the deterministic fake, in development and tests
- * only (production refuses to start); else `DEEPL_API_KEY` set → DeepL; else none (null: every
- * text shows as written, `not-configured`). An unknown `TRANSLATION_PROVIDER` is a typo, refused.
- * Errors name variables, never values.
+ * only (production refuses to start); `TRANSLATION_PROVIDER=deepl` → DeepL; else, in production
+ * only, `DEEPL_API_KEY` set → DeepL; else none (null: every text shows as written, `not-configured`).
+ * Outside production a key alone never reaches DeepL: a local `.env` holding one spends no quota.
+ * An unknown `TRANSLATION_PROVIDER` is a typo, refused. Errors name variables, never values.
  */
 export function createTranslationProvider(env: NodeJS.ProcessEnv = process.env): TranslationProvider | null {
   const chosen = env.TRANSLATION_PROVIDER?.trim().toLowerCase() ?? '';
@@ -31,5 +32,5 @@ export function createTranslationProvider(env: NodeJS.ProcessEnv = process.env):
     return new DeepLProvider({ authKey: key, timeoutMs: TRANSLATION_POLICY.timeoutMs });
   }
   if (chosen !== '') throw new Error('TRANSLATION_PROVIDER must be fake, deepl or empty');
-  return key ? new DeepLProvider({ authKey: key, timeoutMs: TRANSLATION_POLICY.timeoutMs }) : null;
+  return key && !isDevelopmentLike(env) ? new DeepLProvider({ authKey: key, timeoutMs: TRANSLATION_POLICY.timeoutMs }) : null;
 }

@@ -151,9 +151,12 @@ export class MyListingsService {
       if (dto.condition !== undefined) data.condition = dto.condition;
       if (dto.priceXaf !== undefined) data.priceXaf = dto.priceXaf;
       if (dto.description !== undefined) {
-        data.description = dto.description;
-        // The language this description is written in (story 12-04): a new text, a new language; none once cleared.
-        data.descriptionLang = dto.description ? descriptionLanguage(user, acceptLanguage) : null;
+        // The language this description is written in (story 12-04): a new text, a new language;
+        // none once cleared. The same text sent again (a form saves every field) keeps its language.
+        if (dto.description !== current.description) {
+          data.description = dto.description;
+          data.descriptionLang = dto.description ? descriptionLanguage(user, acceptLanguage) : null;
+        }
       }
       if (dto.sellerRef !== undefined) data.sellerRef = dto.sellerRef;
 

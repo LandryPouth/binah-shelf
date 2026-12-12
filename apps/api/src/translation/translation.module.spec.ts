@@ -27,6 +27,13 @@ describe('createTranslationProvider (story 12-04)', () => {
     expect(createTranslationProvider({ NODE_ENV: 'test', DEEPL_API_KEY: 'test-only:fx', TRANSLATION_PROVIDER: 'fake' })).toBeInstanceOf(FakeTranslationProvider);
   });
 
+  it('outside production a key alone reaches no one: DeepL only when TRANSLATION_PROVIDER=deepl', () => {
+    for (const NODE_ENV of ['development', 'test']) {
+      expect(createTranslationProvider({ NODE_ENV, DEEPL_API_KEY: 'test-only:fx' })).toBeNull();
+      expect(createTranslationProvider({ NODE_ENV, DEEPL_API_KEY: 'test-only:fx', TRANSLATION_PROVIDER: 'deepl' })).toBeInstanceOf(DeepLProvider);
+    }
+  });
+
   it('refuses a typo or deepl without a key, naming variables only', () => {
     expect(() => createTranslationProvider({ NODE_ENV: 'test', TRANSLATION_PROVIDER: 'deepI' })).toThrow('TRANSLATION_PROVIDER must be fake, deepl or empty');
     expect(() => createTranslationProvider({ NODE_ENV: 'test', TRANSLATION_PROVIDER: 'deepl' })).toThrow(/needs DEEPL_API_KEY/);

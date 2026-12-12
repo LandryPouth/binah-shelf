@@ -1,5 +1,5 @@
 /** `@binah/translation` core (story 12-04): framework-free — no NestJS, React, Prisma or network client. */
-export { DEFAULT_TIMEOUT_MS, SCHEMA_VERSION, localize, type LocalizeDeps } from "./core/localize.js";
+export { DEFAULT_TIMEOUT_MS, MAX_TEXTS_PER_CALL, SCHEMA_VERSION, localize, type LocalizeDeps } from "./core/localize.js";
 export { baseLanguage, memoryKey, normalise, nothingToTranslate, type MemoryKeyParts } from "./core/normalise.js";
 export {
   silentLogger,
