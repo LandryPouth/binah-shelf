@@ -6,6 +6,7 @@ import { shelfRefsOf } from '../listings/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ownApprovedShop } from '../shops/public/index.js';
 import { contactOpen } from './contact.js';
+import { orderCommissionXaf, sellerPayoutXaf } from './commission.js';
 import { transition } from './order-transitions.js';
 import type { SellerParcelDto } from './seller-parcel.dto.js';
 
@@ -155,7 +156,16 @@ export class SellerParcelService {
         // An order set PAID by hand has no `paidAt`: it still counts as one.
         nthOrder: row.paidAt ? paidBefore : paidBefore + 1,
       },
-      money: { booksXaf: row.booksXaf, deliveryFeeXaf: row.deliveryFeeXaf, commissionRateBps: row.commissionRateBps },
+      money: {
+        booksXaf: row.booksXaf,
+        deliveryFeeXaf: row.deliveryFeeXaf,
+        commissionRateBps: row.commissionRateBps,
+        commissionXaf: row.commissionRateBps === null ? null : orderCommissionXaf(row.booksXaf, row.commissionRateBps),
+        payoutXaf:
+          row.commissionRateBps === null
+            ? null
+            : sellerPayoutXaf({ booksXaf: row.booksXaf, deliveryFeeXaf: row.deliveryFeeXaf, commissionRateBps: row.commissionRateBps }),
+      },
     };
   }
 }

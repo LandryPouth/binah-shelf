@@ -144,10 +144,11 @@ describe('/v1/seller/orders/{ref} (story 07-07): « Préparer un colis », the p
     // Three earlier paid orders here, one elsewhere, and one never paid here: this is the 4th.
     for (const n of [1, 2, 3]) await paidOrderAt(shop.id, `regular-${n}`, ['Petit Pays'], buyer);
     await paidOrderAt(elsewhere.shop.id, 'regular-elsewhere', ['Petit Pays'], buyer);
-    const order = await paidOrderAt(shop.id, 'regular-4', ['Les Impatientes', 'Ville cruelle'], buyer);
+    // Never paid, and created before this order: only the `paidAt` filter keeps it out of the count.
     const unpaidCopy = await world.copy(shop.id, 2, 4500);
     await http().put(`/v1/cart/items/${unpaidCopy.id}`).set('Cookie', buyer.cookie).send({ quantity: 1 }).expect(200);
     await world.orderPickup(buyer.cookie).expect(201);
+    const order = await paidOrderAt(shop.id, 'regular-4', ['Les Impatientes', 'Ville cruelle'], buyer);
 
     // The seller's own shelf note on one copy; the other copy deleted since: its snapshot stays, with no location.
     await prisma.listing.update({ where: { id: order.copies[0]!.id }, data: { sellerRef: 'rayon Jeunesse, étagère 2' } });
@@ -170,14 +171,45 @@ describe('/v1/seller/orders/{ref} (story 07-07): « Préparer un colis », the p
       acceptedAt: expect.any(String),
       readyAt: null,
       handoverLabel: expect.any(String),
-      buyer: { name: 'Aïcha N.', nthOrder: 4, phone: '+237690123456', district: null },
-      money: { booksXaf: 9000, deliveryFeeXaf: 2000, commissionRateBps: 1000 },
+      buyer: { name: 'Aïcha N.', nthOrder: 4, phone: '+237690123456', district: null, addressLine: null, landmark: null },
+      money: { booksXaf: 9000, deliveryFeeXaf: 2000, commissionRateBps: 1000, commissionXaf: 900, payoutXaf: 10100 },
     });
     const byTitle = Object.fromEntries(res.items.map((item: { title: string }) => [item.title, item]));
     expect(byTitle['Les Impatientes']).toMatchObject({ shelfRef: 'rayon Jeunesse, étagère 2', unitPriceXaf: 4500, quantity: 1, condition: 'VERY_GOOD', pickedAt: null });
     expect(byTitle['Ville cruelle']).toMatchObject({ shelfRef: null, unitPriceXaf: 4500 });
     // The list « Vos colis » still never carries a phone.
     expect(JSON.stringify((await http().get('/v1/seller/orders').set('Cookie', owner.cookie).expect(200)).body)).not.toMatch(/\+237|690123456/);
+  });
+
+  it('a delivery order: the district, address and landmark, the delay as its label', async () => {
+    const { owner, shop } = await sellerShop('delivery', 'Librairie du Carrefour');
+    const order = await paidOrderAt(shop.id, 'delivery-reader', ['Les Impatientes']);
+    // A delivery snapshot as 07-04 freezes it (CHECK Order_handover_snapshot), on the paid order.
+    await prisma.order.update({
+      where: { id: order.id },
+      data: {
+        mode: 'SELLER_DELIVERY',
+        zoneLabel: 'Bastos, Etoa-Meki',
+        carrier: 'SELLER',
+        delayLabel: 'Demain',
+        district: 'Etoa-Meki',
+        addressLine: 'Rue 1.234, porte bleue',
+        landmark: 'Face à la pharmacie',
+        pickupAddress: null,
+        pickupSlot: null,
+        deliveryFeeXaf: 1500,
+        totalXaf: 4500 + 1500,
+      },
+    });
+    await accept(owner.cookie, order.ref);
+    const res = (await parcel(owner.cookie, order.ref).expect(200)).body;
+    expect(res).toMatchObject({
+      mode: 'SELLER_DELIVERY',
+      handoverLabel: 'Demain',
+      pickupAddress: null,
+      buyer: { district: 'Etoa-Meki', addressLine: 'Rue 1.234, porte bleue', landmark: 'Face à la pharmacie', phone: '+237690123456' },
+      money: { booksXaf: 4500, deliveryFeeXaf: 1500, commissionRateBps: 1000, commissionXaf: 450, payoutXaf: 5550 },
+    });
   });
 
   it('a shelf note of another shop’s copy is never read, a malformed ref is « introuvable »', async () => {

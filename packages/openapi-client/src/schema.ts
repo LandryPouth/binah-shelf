@@ -2407,6 +2407,16 @@ export interface components {
              * @example 1000
              */
             commissionRateBps: number | null;
+            /**
+             * @description The commission on the books at the copied rate, rounded half up; null when the rate is
+             * @example 1180
+             */
+            commissionXaf: number | null;
+            /**
+             * @description « Pour vous, après la remise »: books less commission plus the delivery fee; null when the rate is
+             * @example 12620
+             */
+            payoutXaf: number | null;
         };
         SellerParcelDto: {
             /** @example BNH-2611-0469 */

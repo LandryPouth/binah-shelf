@@ -39,6 +39,10 @@ export class SellerParcelMoneyDto {
   @ApiProperty({ example: 2000, description: 'The delivery fee, 0 for a pickup; no commission on it (rule A1)' }) deliveryFeeXaf: number;
   @ApiProperty({ type: Number, nullable: true, example: 1000, description: 'Basis points, copied at payment (rule A2); null only on an order not paid through `markPaid`' })
   commissionRateBps: number | null;
+  @ApiProperty({ type: Number, nullable: true, example: 1180, description: 'The commission on the books at the copied rate, rounded half up; null when the rate is' })
+  commissionXaf: number | null;
+  @ApiProperty({ type: Number, nullable: true, example: 12620, description: '« Pour vous, après la remise »: books less commission plus the delivery fee; null when the rate is' })
+  payoutXaf: number | null;
 }
 
 /** The parcel's page (story 07-07): where it stands, the books, the buyer, the money. */

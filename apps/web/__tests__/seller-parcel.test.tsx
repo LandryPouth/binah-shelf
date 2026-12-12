@@ -38,7 +38,7 @@ function parcel(over: Partial<SellerParcel> = {}, picked = [false, false, false]
       { id: ITEM_IDS[2]!, title: "Mon cahier CE1", author: "Collectif", editionLabel: null, condition: "NEW", quantity: 1, unitPriceXaf: 3500, photoUrl: null, shelfRef: null, pickedAt: picked[2] ? PICKED_AT : null },
     ],
     buyer: { name: "Mireille Tchouta", district: "Etoa-Meki", addressLine: "Rue 1.234", landmark: "immeuble jaune après la boulangerie", phone: "+237690123434", nthOrder: 4 },
-    money: { booksXaf: 11800, deliveryFeeXaf: 2000, commissionRateBps: 1000 },
+    money: { booksXaf: 11800, deliveryFeeXaf: 2000, commissionRateBps: 1000, commissionXaf: 1180, payoutXaf: 12620 },
     ...over,
   };
 }

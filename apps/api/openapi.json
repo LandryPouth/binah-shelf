@@ -8543,12 +8543,26 @@
             "nullable": true,
             "example": 1000,
             "description": "Basis points, copied at payment (rule A2); null only on an order not paid through `markPaid`"
+          },
+          "commissionXaf": {
+            "type": "number",
+            "nullable": true,
+            "example": 1180,
+            "description": "The commission on the books at the copied rate, rounded half up; null when the rate is"
+          },
+          "payoutXaf": {
+            "type": "number",
+            "nullable": true,
+            "example": 12620,
+            "description": "« Pour vous, après la remise »: books less commission plus the delivery fee; null when the rate is"
           }
         },
         "required": [
           "booksXaf",
           "deliveryFeeXaf",
-          "commissionRateBps"
+          "commissionRateBps",
+          "commissionXaf",
+          "payoutXaf"
         ]
       },
       "SellerParcelDto": {
