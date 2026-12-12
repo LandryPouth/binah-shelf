@@ -51,7 +51,7 @@ Validation focus: no French on `/en` screens; formats pinned to `Africa/Douala`;
 
 | # | Criterion | Proof |
 |---|---|---|
-| 1 | no French on `/en` zones | `apps/web/__tests__/checkout.test.tsx::each zone renders without French markers: slots built from their fields, prices in FCFA`; `apps/web/__tests__/client-messages.test.ts::every English plural has its other form, and none is a French word copied`; `cdt` |
+| 1 | no French on `/en` zones | `apps/web/__tests__/checkout.test.tsx::each zone renders without French markers: slots built from their fields, prices in FCFA`; `apps/web/__tests__/client-messages.test.ts::every English plural has its other form, and none is a French word copied`; `apps/web/__tests__/admin-desk.test.tsx::on /en the eyebrow reads the English day and a 24-hour clock, never « 11 h 05 » (story 12-03, review 1 P1)`; `cdt` (run in review round 1, every listed zone but `/en/admin`: see tasks.md Result) |
 | 2 | price per locale | `packages/shared/src/format.test.ts::en: « 7,500 FCFA »`; `packages/shared/src/format.test.ts::fr is formatXaf unchanged: « 7 500 F »` |
 | 3 | Douala date/time | `packages/shared/src/format.test.ts::23:30 UTC on 11/12 is « 12 Dec 2026, 00:30 » / « 12 déc. 2026, 00:30 »`; `apps/web/__tests__/stock-history.test.tsx::on /en, a line at 23:30 UTC on 11/12 reads « 12 Dec 2026, 00:30 » (Douala), « 12 déc. 2026, 00:30 » on /fr (story 12-03)` |
 | 4 | emails use the module | `apps/api/src/common/format.spec.ts::dates through formatDate: Douala’s day, in both languages (criterion 4)` |
