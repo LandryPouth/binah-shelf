@@ -10,7 +10,7 @@ import { Overlay } from "@binah/ui/components/overlay";
 import { Skeleton } from "@binah/ui/components/skeleton";
 import { ErrorState } from "@binah/ui/components/states";
 import { Textarea } from "@binah/ui/components/textarea";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/i18n/navigation";
 import { useFormatter, useTranslations } from "next-intl";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";

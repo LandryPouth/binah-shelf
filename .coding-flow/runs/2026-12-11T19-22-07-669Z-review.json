@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-11T19:22:07.669Z",
+  "story": "epics/epic-14-mvp-foundation/story-14-04-cron-lock",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "skipped",
+    "tests": "deep",
+    "security": "deep",
+    "quality": "skipped",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 1,
+    "p3": 4
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-11T19:22:02.218Z",
+    "git": {
+      "commit": "de14c4e2b1620893f6d960751d4d9e390eef0abd",
+      "shortCommit": "de14c4e",
+      "branch": "story-14-04-cron-lock",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "7e090bc5d8c60b66457928820afd2886b46f1ef0"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

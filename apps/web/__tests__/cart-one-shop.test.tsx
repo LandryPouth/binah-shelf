@@ -27,7 +27,7 @@ const { ReaderTabBar } = await import("@/components/shell/reader-navigation");
 const { resetCartCount } = await import("@/lib/cart-count");
 const { resetShelfSync, keptState } = await import("@/lib/shelf-sync");
 const { CLIENT_NAMESPACES, pickMessages } = await import("@/lib/client-messages");
-const { default: ReaderLayout } = await import("@/app/(reader)/layout");
+const { default: ReaderLayout } = await import("@/app/[locale]/(reader)/layout");
 const { RoleSection } = await import("@/components/auth/role-section");
 
 /** As the browser gets it: only the segment's message groups, so a missing one shows. */

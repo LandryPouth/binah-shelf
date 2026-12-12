@@ -3,7 +3,7 @@ import { SEARCH_FILTERS } from "@binah/shared";
 import { ScrollArea } from "@binah/ui/components/scroll-area";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { type SearchAddress, searchAddressHref } from "@/lib/search";
 

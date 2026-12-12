@@ -3,7 +3,7 @@ import { buttonVariants } from "@binah/ui/components/button";
 import { Rail, RailItem } from "@binah/ui/components/rail";
 import { EmptyState } from "@binah/ui/components/states";
 import { cn } from "@binah/ui/lib/utils";
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { BookCard } from "@/components/catalog/book-card";

@@ -35,7 +35,7 @@ Execution mode: `STRICT` (refuses seller input: a false positive blocks an hones
 | 2 | each reason on storefront, own code | `apps/api/test/contact-guard.e2e-spec.ts::storefront texts: each reason refused with its own code, book numbers and hours accepted` |
 | 3 | book numbers allowed | `apps/api/src/common/text-guard/text-guard.spec.ts::isbn, years, pages, prices: the numbers a book is described with stay accepted`; `apps/api/test/contact-guard.e2e-spec.ts::the numbers a book is described with are accepted` |
 | 4 | same verdicts | `apps/api/src/common/text-guard/text-guard.spec.ts::shared cases (TEXT_GUARD_CASES of @binah/shared, also run by the web)`; `apps/web/__tests__/plain-text-guard.test.ts::shared cases: the same verdict as the API (TEXT_GUARD_CASES of @binah/shared)` |
-| 5 | live warning, « Enregistrer » still sends | `apps/web/__tests__/listing-form-guard.test.tsx::a phone in the description: the warning appears under the field once typing pauses`; `…::« Enregistrer » still sends: the form's own checks never refuse a contact detail, the API decides`; French only until `en.json` exists (12-01); browser, outside verify (see tasks.md Result) |
+| 5 | live warning, « Enregistrer » still sends | `apps/web/__tests__/listing-form-guard.test.tsx::a phone in the description: the warning appears under the field once typing pauses`; `…::« Enregistrer » still sends: the form's own checks never refuse a contact detail, the API decides`; `…::on /en the same warning is said in English (the form's own words stay French until listingForm is translated)` (en.json `contactGuard`, after merging 12-01); browser /fr, outside verify (see tasks.md Result) |
 
 ## Commands
 

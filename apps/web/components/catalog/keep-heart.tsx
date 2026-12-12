@@ -4,7 +4,7 @@ import { Button } from "@binah/ui/components/button";
 import { HeartIcon } from "@binah/ui/components/nav-icons";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { type Ref, useEffect, useRef } from "react";
 import { toast } from "sonner";

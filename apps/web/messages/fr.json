@@ -2015,5 +2015,10 @@
     "link": "Retirez le lien : les lecteurs commandent sur Binah.",
     "email": "Retirez l’adresse e-mail : les lecteurs commandent sur Binah.",
     "html": "Écrivez en texte simple, sans balises."
+  },
+  "language": {
+    "label": "Langue",
+    "fr": "Français",
+    "en": "English"
   }
 }

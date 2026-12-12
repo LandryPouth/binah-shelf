@@ -1,10 +1,14 @@
-import { act, fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CONTACT_WARNING_DELAY_MS } from "@/components/seller/contact-warning";
 import { CopyFields } from "@/components/seller/copy-fields";
+import { messagesFor } from "@/lib/client-messages";
 import { saveListing } from "@/lib/my-books";
 import { type CopyErrors, type CopyValues, checkCopy, EMPTY_COPY, readRefusal } from "@/lib/seller-listings";
+import english from "../messages/en.json";
+import french from "../messages/fr.json";
 import { renderWithIntl } from "./intl";
 
 vi.mock("@/components/seller/price-hint", () => ({ PriceHint: () => null }));
@@ -34,6 +38,19 @@ describe("the listing form warns about contact details while typing (story 14-02
     await act(() => vi.advanceTimersByTimeAsync(CONTACT_WARNING_DELAY_MS));
     expect(screen.queryByText(/Retirez/)).toBeNull();
     expect(description).not.toHaveAttribute("aria-invalid");
+  });
+
+  it("on /en the same warning is said in English (the form's own words stay French until listingForm is translated)", async () => {
+    render(
+      <NextIntlClientProvider locale="en" messages={messagesFor("en", french, english)}>
+        <Harness />
+      </NextIntlClientProvider>,
+    );
+    const description = screen.getByLabelText("Votre description (facultatif)");
+    fireEvent.change(description, { target: { value: "Very good condition, call 6 99 12 34 56" } });
+    await act(() => vi.advanceTimersByTimeAsync(CONTACT_WARNING_DELAY_MS));
+    expect(screen.getByText("Remove the phone number: readers order on Binah.")).toBeInTheDocument();
+    expect(screen.queryByText(/Retirez/)).toBeNull();
   });
 
   it("the API's refusal says the reason under the field", () => {

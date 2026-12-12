@@ -10,9 +10,9 @@ export const CLIENT_NAMESPACES = {
    * Every page: the reader bar and its live search (with the books' condition names, and the
    * suggestions and recent searches its phone drawer shows before typing), the offline pill,
    * the error boundaries, the global overlays (auth modal), and the emailed-link pages with
-   * the « confirmez » reminder.
+   * the « confirmez » reminder, and the language switcher of the footer and the account menu (story 12-01).
    */
-  root: ["app", "shell", "nav", "liveSearch", "book", "states", "auth", "accountEmails"],
+  root: ["app", "shell", "nav", "liveSearch", "book", "states", "auth", "accountEmails", "language"],
   /**
    * /search: the result cards and the grid's next pages, rendered in the browser after the
    * first; the filters, their drawer and the phone's dock (its ↑ bubble says « Haut de page »,
@@ -20,8 +20,8 @@ export const CLIENT_NAMESPACES = {
    * (story 04-01).
    */
   search: ["book", "search", "nav", "shell", "catalogEditions"],
-  /** /account: its sections and forms, the password fields' labels, the sign-out toasts, « Renvoyer le lien ». */
-  account: ["myAccount", "auth", "accountEmails", "shell"],
+  /** /account: its sections and forms, the password fields' labels, the sign-out toasts, « Renvoyer le lien », « Langue » (story 12-01). */
+  account: ["myAccount", "auth", "accountEmails", "shell", "language"],
   /** /stores/<slug>: « Partager » and its toasts, « Le rayon » with its search and next copies (the result cards, an ISBN's edition labels). */
   stores: ["book", "search", "stores", "catalogEditions"],
   /** /shelf: the kept copies (their cards: condition names, « Plus en stock ») and the hearts that take one off, with their error toasts. */
@@ -69,6 +69,60 @@ export const CLIENT_NAMESPACES = {
   /** /seller/settings (story 07-03): the zones, the pickup hours and the pause, with the delays' names the book page shows too. */
   sellerSettings: ["sellerSettings", "book.receive"],
 } as const;
+
+/**
+ * The namespaces not translated into English yet (story 12-01): an `/en` page shows their French
+ * words rather than a raw key. Story 12-03 empties this list and 12-07 forbids it from growing; a
+ * key missing from `en.json` in any other namespace fails `__tests__/client-messages.test.ts`.
+ */
+export const PENDING_EN_NAMESPACES = [
+  "sellerNav",
+  "adminNav",
+  "search",
+  "shelf",
+  "myAccount",
+  "onboarding",
+  "adminDesk",
+  "stores",
+  "sell",
+  "phoneCode",
+  "storefront",
+  "catalogEditions",
+  "listingForm",
+  "listingPhotos",
+  "myBooks",
+  "stock",
+  "stockHolds",
+  "stockHistory",
+  "stockAlerts",
+  "stockShelf",
+  "cart",
+  "orders",
+  "sellerSettings",
+] as const;
+
+type Messages = { [key: string]: string | Messages };
+
+function underlay(base: Messages | string | undefined, over: Messages | string | undefined): Messages | string | undefined {
+  if (typeof base !== "object" || typeof over !== "object") return over ?? base;
+  const merged: Messages = { ...base };
+  for (const [key, value] of Object.entries(over)) merged[key] = underlay(base[key], value)!;
+  return merged;
+}
+
+/**
+ * The messages of a page in `locale`: French as is; English from `en`, with the French words laid
+ * under it only for `pending` namespaces (deep merge: an English key wins where it exists).
+ */
+export function messagesFor(locale: string, fr: Messages, en: Messages, pending: readonly string[] = PENDING_EN_NAMESPACES): Messages {
+  if (locale !== "en") return fr;
+  const messages: Messages = { ...en };
+  for (const namespace of pending) {
+    const merged = underlay(fr[namespace], en[namespace]);
+    if (merged !== undefined) messages[namespace] = merged;
+  }
+  return messages;
+}
 
 /**
  * The groups `namespaces` of `messages`. An entry `group.part` sends only that part of the group

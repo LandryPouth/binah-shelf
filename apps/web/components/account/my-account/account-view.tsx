@@ -6,16 +6,17 @@ import { Overlay } from "@binah/ui/components/overlay";
 import { EmptyState, ErrorState, ShelfArt } from "@binah/ui/components/states";
 import { TapRow } from "@binah/ui/components/tap-row";
 import { cn } from "@binah/ui/lib/utils";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
 import { useFormatter, useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { type AccountOutcome, signOutDevice, signOutOthers } from "@/lib/account-client";
 import { resendConfirmation } from "@/lib/account-emails-client";
 import { initialsOf } from "@/lib/initials";
+import { localeMemory } from "@/lib/locale-client";
 import { routes } from "@/lib/navigation";
 import { signOut } from "@/lib/session-client";
+import { LanguageSwitcher } from "@/components/shell/language-switcher";
 import { DeleteOverlay, NameOverlay, PasswordOverlay } from "./account-forms";
 import { type AccountDevice, type AccountOverlay, type AccountProfile, SOON_SECTIONS, type SoonSection } from "./types";
 
@@ -96,6 +97,8 @@ export function AccountView({ profile, devices, sellLabel }: Props) {
 
   async function confirmSignOut() {
     if (await signOut()) {
+      // The next sign-in on this browser lines the language up with its account again (story 12-01).
+      localeMemory.forget();
       toast.info(session("signedOut"));
       router.replace(routes.home);
       router.refresh();
@@ -162,6 +165,7 @@ export function AccountView({ profile, devices, sellLabel }: Props) {
         onOpenChange={childChange("delete")}
         onDone={() => {
           finish();
+          localeMemory.forget();
           toast.info(t("delete.done"));
           router.replace(routes.home);
           router.refresh();
@@ -253,6 +257,7 @@ function DesktopSections({
           {profile.providers.length ? (
             <Row title={t("profile.providers")} detail={providers} action={() => <Status ok>{t("profile.linked")}</Status>} />
           ) : null}
+          <LanguageRow />
         </Group>
         {SOON_SECTIONS.map((section) => (
           <Group key={section} id={section} title={t(`soon.${section}.title`)}>
@@ -308,6 +313,7 @@ function MobileSections({
         <TapRow value={t("soon.payment.tap")} hint={t("soon.payment.hint")} onClick={open("payment")} />
       </MobileGroup>
       <MobileGroup title={t("groups.preferences")}>
+        <LanguageRow compact />
         <TapRow value={t("soon.notifications.tap")} hint={t("soon.notifications.hint")} onClick={open("notifications")} />
       </MobileGroup>
       <MobileGroup title={t("groups.help")}>
@@ -356,6 +362,12 @@ function Group({ id, title, children }: { id: Section; title: string; children: 
       {children}
     </section>
   );
+}
+
+/** « Langue » (story 12-01): the switcher as the row's action; the choice is saved on the account. */
+function LanguageRow({ compact }: { compact?: boolean }) {
+  const t = useTranslations("language");
+  return <Row title={t("label")} compact={compact} action={() => <LanguageSwitcher signedIn />} />;
 }
 
 /**

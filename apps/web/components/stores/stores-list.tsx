@@ -6,7 +6,7 @@ import { EmptyState } from "@binah/ui/components/states";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import { Check } from "lucide-react";
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { eyebrowClass, sectionTitleClass } from "@/components/home/section-head";
 import { initialsOf } from "@/lib/initials";

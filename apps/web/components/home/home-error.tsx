@@ -1,7 +1,7 @@
 "use client";
 
 import { ErrorState } from "@binah/ui/components/states";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 
 /**

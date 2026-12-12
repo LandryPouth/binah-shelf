@@ -3,8 +3,7 @@
 import { MoneyIcon, ParcelIcon, SettingsIcon, ShowcaseIcon, StockIcon } from "@binah/ui/components/nav-icons";
 import { SellerNav } from "@binah/ui/components/seller-nav";
 import { TabBar } from "@binah/ui/components/tab-bar";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { Link, usePathname } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { activeSellerTab, currentPathOf, routes } from "@/lib/navigation";
 

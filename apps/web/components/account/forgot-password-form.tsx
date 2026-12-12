@@ -3,7 +3,7 @@
 import { Button } from "@binah/ui/components/button";
 import { Input } from "@binah/ui/components/input";
 import { Label } from "@binah/ui/components/label";
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { type FormEvent, useId, useState } from "react";
 import { type AccountEmailError, requestPasswordReset } from "@/lib/account-emails-client";

@@ -9,6 +9,8 @@ export interface SessionUser {
   email: string;
   role: UserRole;
   emailVerified: boolean;
+  /** The account's language (story 12-01); null until chosen or first signed in. */
+  locale: 'fr' | 'en' | null;
 }
 
 declare module '@nestjs/authentication' {

@@ -2,7 +2,7 @@ import { Logo } from "@binah/ui/components/logo";
 import { SkipLink } from "@binah/ui/components/skip-link";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { routes } from "@/lib/navigation";
 
