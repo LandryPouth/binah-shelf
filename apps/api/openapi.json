@@ -1599,6 +1599,16 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "RATE_LIMITED: more than 30 cart writes a minute from one account (`Retry-After`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -1733,6 +1743,16 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "RATE_LIMITED: more than 30 cart writes a minute from one account (`Retry-After`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -1767,6 +1787,16 @@
           },
           "401": {
             "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: more than 30 cart writes a minute from one account (`Retry-After`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -1888,7 +1918,7 @@
             }
           },
           "429": {
-            "description": "RATE_LIMITED: more than 20 orders a minute from one client",
+            "description": "RATE_LIMITED (`Retry-After`): more than 20 orders a minute from one client, or more than 5 attempts a minute or 20 an hour from one account; nothing written",
             "content": {
               "application/json": {
                 "schema": {
@@ -3530,6 +3560,16 @@
           },
           "409": {
             "description": "ISBN_OTHER_BOOK: `book.isbn` is a book Binah knows under another title or author, `details.edition` naming it; nothing written. REFERENCE_DECIDED: races lost on every run (another shop wrote the same book at that instant): search it again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: more than 30 listings a minute from one account (`Retry-After`)",
             "content": {
               "application/json": {
                 "schema": {

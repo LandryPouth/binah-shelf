@@ -2,10 +2,12 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { AdminModule } from './admin/admin.module.js';
 import { CatalogModule } from './catalog/catalog.module.js';
-import { clientIp, trustedHops } from './common/client-ip.js';
+import { trustedHops } from './common/client-ip.js';
+import { AppThrottlerGuard } from './common/throttler/app-throttler.guard.js';
+import { throttlerOptions } from './common/throttler/throttler-options.js';
 
 // Refused at startup rather than read as 0 on every request.
 trustedHops();
@@ -26,15 +28,10 @@ import { ShopsModule } from './shops/shops.module.js';
     ConfigModule.forRoot({ isGlobal: true }),
     // Daily jobs (identity/session-cleanup.service.ts).
     ScheduleModule.forRoot(),
-    // 120 requests a minute per client; THROTTLE_LIMIT raises it for load scripts.
-    // Per client (common/client-ip.ts): without it, every visitor coming through the web
-    // server would share one bucket.
-    ThrottlerModule.forRoot({
-      throttlers: [
-        { ttl: 60_000, limit: Number(process.env.THROTTLE_LIMIT) || 120 },
-      ],
-      getTracker: (req) => clientIp(req),
-    }),
+    // 120 requests a minute per client address; THROTTLE_LIMIT raises it for load scripts. Per
+    // client (common/client-ip.ts): without it, every visitor coming through the web server would
+    // share one bucket. Plus the per-user limits of story 14-03 (common/throttler/per-user-limits.ts).
+    ThrottlerModule.forRoot(throttlerOptions()),
     PrismaModule,
     HealthModule,
     CatalogModule,
@@ -49,6 +46,6 @@ import { ShopsModule } from './shops/shops.module.js';
     InventoryModule,
     AdminModule,
   ],
-  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
+  providers: [{ provide: APP_GUARD, useClass: AppThrottlerGuard }],
 })
 export class AppModule {}

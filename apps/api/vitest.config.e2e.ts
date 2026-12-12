@@ -18,6 +18,12 @@ export default defineConfig({
       LOGIN_IP_LIMIT: '1000',
       // The suite places many orders from one address (the per-reader cap of pending orders still applies).
       ORDER_IP_LIMIT: '1000',
+      // The suite writes carts, places orders and creates listings from few accounts in a minute
+      // (story 14-03); per-account-limits.e2e-spec.ts runs the real limits.
+      CART_ACCOUNT_LIMIT: '1000',
+      ORDER_ACCOUNT_LIMIT_MINUTE: '1000',
+      ORDER_ACCOUNT_LIMIT_HOUR: '1000',
+      LISTING_ACCOUNT_LIMIT: '1000',
       // The suite asks and types many phone codes from one address (per-account limits still apply).
       PHONE_CODE_IP_LIMIT_ISSUE: '1000',
       PHONE_CODE_IP_LIMIT_CHECK: '1000',
