@@ -5,7 +5,23 @@
  */
 export type HardcodedTextException = { file: string; text: string; reason: string };
 
-export const HARDCODED_TEXT_EXCEPTIONS: readonly HardcodedTextException[] = [];
+export const HARDCODED_TEXT_EXCEPTIONS: readonly HardcodedTextException[] = [
+  {
+    file: "packages/ui/src/components/logo.tsx",
+    text: "Bi",
+    reason: "The wordmark « Binah Shelf » drawn in two coloured halves: a brand name, the same in every language, never translated.",
+  },
+  {
+    file: "packages/ui/src/components/logo.tsx",
+    text: "Shlf",
+    reason: "Second half of the wordmark (see « Bi »): a brand name, the same in every language, never translated.",
+  },
+  {
+    file: "packages/ui/src/components/dialog.tsx",
+    text: "Close",
+    reason: "shadcn's DialogFooter default, drawn only with `showCloseButton`, which no screen passes (grep): a screen that turns it on must pass its own label from the catalogue first.",
+  },
+];
 
 /** Files allowed to call `Intl.*`: the format modules every screen formats through. */
 export const INTL_MODULES: readonly { file: string; reason: string }[] = [];

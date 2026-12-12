@@ -26,7 +26,7 @@ describe("no hard-coded French in a component (story 12-07)", () => {
       'toast.error("Impossible de payer la commande");',
       'toast(t("saved"));',
       '<img alt="Cover of the book" label="Close" data-x="les autres" />;',
-      "<p>{t('cart.title')} Books for you</p>;",
+      "<p>{t('cart.title')} · {count}</p>;",
     ].join("\n");
     expect(scanSource("x.tsx", source).map(show)).toEqual([
       "x.tsx:1 — Votre e-mail",
@@ -36,17 +36,69 @@ describe("no hard-coded French in a component (story 12-07)", () => {
     ]);
   });
 
+  it("reads a string written in braces among JSX children, ternaries and templates too", () => {
+    const source = [
+      '<span>{"Réessayer plus tard"}</span>;',
+      '<span>{ok ? "Enregistré" : "Échec"}</span>;',
+      "<p>{`Réessayer`}</p>;",
+      '<>{"—"}{" "}{"?"}{"✓"}</>;',
+    ].join("\n");
+    expect(scanSource("x.tsx", source).map(show)).toEqual([
+      "x.tsx:1 — Réessayer plus tard",
+      "x.tsx:2 — Enregistré",
+      "x.tsx:2 — Échec",
+      "x.tsx:3 — Réessayer",
+    ]);
+  });
+
+  it("any word written as JSX text is named, French without accents and English too", () => {
+    const source = ["<button>Annuler</button>;", "<h1>Mon panier</h1>;", "<h1>Your cart</h1>;", "<p>{n} · {m} — ✓ ?</p>;"].join("\n");
+    expect(scanSource("x.tsx", source).map(show)).toEqual(["x.tsx:1 — Annuler", "x.tsx:2 — Mon panier", "x.tsx:3 — Your cart"]);
+  });
+
+  it("reads every prop's literal text, toast options and aliases, and the page metadata", () => {
+    const source = [
+      'import { toast as notify } from "sonner";',
+      'toast.success(t("ok"), { description: "Vérifiez votre téléphone" });',
+      'toast.promise(p, { success: "Commande envoyée" });',
+      'notify.error("Paiement refusé");',
+      '<Section heading="Vos commandes" description="Toutes vos commandes" aria-description="Liste des livres" className="les-x" href="/les" variant="ghost" />;',
+      'export const metadata = { title: "Mes commandes", description: "Suivez vos livres" };',
+    ].join("\n");
+    expect(scanSource("x.tsx", source).map(show)).toEqual([
+      "x.tsx:2 — Vérifiez votre téléphone",
+      "x.tsx:3 — Commande envoyée",
+      "x.tsx:4 — Paiement refusé",
+      "x.tsx:5 — Vos commandes",
+      "x.tsx:5 — Toutes vos commandes",
+      "x.tsx:5 — Liste des livres",
+      "x.tsx:6 — Mes commandes",
+      "x.tsx:6 — Suivez vos livres",
+    ]);
+  });
+
   it('flags "fr-FR", a bare toLocale*() and Intl.* outside the format modules', () => {
     const source = [
       'price.toLocaleString("fr-FR");',
       "date.toLocaleDateString();",
       "n.toLocaleString(locale);",
       "new Intl.NumberFormat(locale);",
+      "d?.toLocaleDateString();",
+      "d.toLocaleDateString(undefined, { day: 'numeric' });",
+      'n.toLocaleString("fr");',
+      'n.toLocaleString("fr-CM");',
+      "const { NumberFormat } = Intl;",
+      "let options: Intl.DateTimeFormatOptions;",
     ].join("\n");
     expect(scanSource("lib/price.ts", source).map(show)).toEqual([
       'lib/price.ts:1 — "fr-FR"',
       "lib/price.ts:2 — toLocaleDateString() without a locale",
       "lib/price.ts:4 — Intl.NumberFormat",
+      "lib/price.ts:5 — toLocaleDateString() without a locale",
+      "lib/price.ts:6 — toLocaleDateString() without a locale",
+      'lib/price.ts:7 — toLocaleString("fr")',
+      'lib/price.ts:8 — toLocaleString("fr-CM")',
+      "lib/price.ts:9 — Intl",
     ]);
     expect(scanSource("lib/format.ts", "new Intl.NumberFormat(locale);", { intlAllowed: true })).toEqual([]);
   });

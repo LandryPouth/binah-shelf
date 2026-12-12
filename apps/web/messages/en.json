@@ -2430,7 +2430,8 @@
     "WEBHOOK_VERIFY_REFUSED": "Verification refused.",
     "ITEMS_NOT_PICKED": "Tick every book before marking the parcel ready.",
     "ORDER_ITEM_NOT_FOUND": "This book is not part of the order.",
-    "PARCEL_NOT_IN_PREPARATION": "This parcel can’t be prepared right now: accept the order first, or it is already ready."
+    "PARCEL_NOT_IN_PREPARATION": "This parcel can’t be prepared right now: accept the order first, or it is already ready.",
+    "UPSTREAM_UNAVAILABLE": "The service is briefly unavailable. Try again in a moment."
   },
   "validation": {
     "isNotEmpty": "Required.",

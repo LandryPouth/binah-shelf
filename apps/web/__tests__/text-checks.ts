@@ -43,7 +43,19 @@ export function parityGaps(fr: MessageTree, en: MessageTree): string[] {
  * `#` quotes up to the next lone `'`; a typographic ’ is plain text.
  */
 export function icuArguments(message: string): Map<string, string> {
+  return icuDetails(message).args;
+}
+
+/**
+ * What an ICU message says, read once: its arguments (see `icuArguments`), the plurals whose
+ * branches show their number with `#`, and the plural, select or selectordinal arguments that have
+ * no `other` branch (formatjs throws on those at run time).
+ */
+export function icuDetails(message: string): { args: Map<string, string>; hashed: Set<string>; withoutOther: string[] } {
   const found = new Map<string, string>();
+  const hashed = new Set<string>();
+  const withoutOther: string[] = [];
+  const plurals: string[] = [];
   let i = 0;
 
   const add = (name: string, type: string) => {
@@ -72,6 +84,11 @@ export function icuArguments(message: string): Map<string, string> {
       }
       if (c === "{") {
         argument();
+        continue;
+      }
+      if (c === "#" && plurals.length > 0) {
+        hashed.add(plurals[plurals.length - 1]!);
+        i += 1;
         continue;
       }
       if (c === "}") {
@@ -106,20 +123,26 @@ export function icuArguments(message: string): Map<string, string> {
     if (message[i] !== ",") throw new Error(`unreadable argument ${name} in « ${message} »`);
     i += 1;
     if (type === "plural" || type === "select" || type === "selectordinal") {
+      const counted = type !== "select";
+      let other = false;
       // Selectors (`=0`, `one`, `offset:1`, `other`) each followed by a branch `{…}`.
       while (i < message.length) {
         while (/\s/.test(message[i] ?? "")) i += 1;
         if (message[i] === "}") {
           i += 1;
+          if (!other) withoutOther.push(`{${name}, ${type}}`);
           return;
         }
         const selector = /^(offset:\s*\d+|=?[\w-]+)\s*/.exec(message.slice(i));
         if (!selector) throw new Error(`unreadable branch of ${name} in « ${message} »`);
         i += selector[0].length;
         if (selector[1]!.startsWith("offset")) continue;
+        if (selector[1] === "other") other = true;
         if (message[i] !== "{") throw new Error(`branch of ${name} without {…} in « ${message} »`);
         i += 1;
+        if (counted) plurals.push(name);
         text(true);
+        if (counted) plurals.pop();
         i += 1; // the branch's closing }
       }
       throw new Error(`unclosed ${type} ${name} in « ${message} »`);
@@ -131,7 +154,7 @@ export function icuArguments(message: string): Map<string, string> {
   };
 
   text(false);
-  return found;
+  return { args: found, hashed, withoutOther };
 }
 
 /**
@@ -151,15 +174,17 @@ export function icuGaps(fr: MessageTree, en: MessageTree): string[] {
     const french = messageAt(fr, key)!;
     const english = messageAt(en, key);
     if (english === undefined) continue; // parity's job
-    let frArgs: Map<string, string>;
-    let enArgs: Map<string, string>;
+    let frDetails: ReturnType<typeof icuDetails>;
+    let enDetails: ReturnType<typeof icuDetails>;
     try {
-      frArgs = icuArguments(french);
-      enArgs = icuArguments(english);
+      frDetails = icuDetails(french);
+      enDetails = icuDetails(english);
     } catch (error) {
       gaps.push(`${key} — ${(error as Error).message}`);
       continue;
     }
+    const frArgs = frDetails.args;
+    const enArgs = enDetails.args;
     const describe = (args: Map<string, string>) =>
       [...args].map(([name, type]) => `${name}:${type}`).sort().join(", ");
     const same =
@@ -167,6 +192,11 @@ export function icuGaps(fr: MessageTree, en: MessageTree): string[] {
     if (!same) {
       gaps.push(`${key} — fr {${describe(frArgs)}} ≠ en {${describe(enArgs)}}`);
     }
+    for (const name of frDetails.hashed) {
+      if (enArgs.get(name) === "plural" && !enDetails.hashed.has(name)) gaps.push(`${key} — fr shows the number of {${name}} (#), en never does`);
+    }
+    for (const argument of frDetails.withoutOther) gaps.push(`${key} — fr ${argument} has no other branch`);
+    for (const argument of enDetails.withoutOther) gaps.push(`${key} — en ${argument} has no other branch`);
   }
   return gaps;
 }
@@ -183,6 +213,11 @@ export function thrownCodes(source: string): string[] {
   return [...source.matchAll(/new ApiError\(\s*[^,]+,\s*['"]([A-Z][A-Z0-9_]*)['"]/g)].map((match) => match[1]!);
 }
 
+/** The literal `code: "CODE"` a web API route answers with. */
+export function routeCodes(source: string): string[] {
+  return [...source.matchAll(/\bcode:\s*['"]([A-Z][A-Z0-9_]*)['"]/g)].map((match) => match[1]!);
+}
+
 /** Codes listed without `errors.<CODE>` in a catalogue, the catalogue named. */
 export function codesWithoutMessage(codes: readonly string[], catalogues: Record<string, MessageTree>): string[] {
   return Object.entries(catalogues).flatMap(([name, tree]) =>
@@ -194,16 +229,24 @@ export function codesWithoutMessage(codes: readonly string[], catalogues: Record
 // French written in a component.
 
 const ACCENTED = /[àâäçéèêëîïôöùûüÿœæÀÂÄÇÉÈÊËÎÏÔÖÙÛÜŸŒÆ«»]/;
-const FRENCH_WORDS = /(^|[^\p{L}])(le|la|les|des|du|vous|votre)(?=[^\p{L}]|$)/iu;
-const TEXT_PROPS = new Set(["placeholder", "aria-label", "title", "alt", "label"]);
+const FRENCH_WORDS = /(^|[^\p{L}])(le|la|les|des|du|une|aux|vous|votre|vos|nos|notre|mes|mon|ma|avec|pour|dans|sur|est|sont|cette|ces)(?=[^\p{L}]|$)/iu;
+/** A word: two letters in a row. JSX text and braced JSX children carry none (punctuation, « — », « ✓ » pass). */
+const WORD = /\p{L}\p{L}/u;
+/** Props whose literal value is never read by a reader (classes, routes, ids, variants…). Every other prop is read. */
+const CODE_PROPS = new Set([
+  "className", "href", "src", "srcSet", "sizes", "id", "key", "ref", "variant", "size", "type", "name", "htmlFor", "role", "as",
+  "side", "align", "inputMode", "autoComplete", "rel", "target", "method", "action", "form", "lang", "dir", "mode", "orientation",
+  "aria-controls", "aria-labelledby", "aria-describedby", "aria-haspopup", "aria-current", "aria-live", "fill", "stroke", "viewBox",
+]);
 const LOCALE_METHODS = new Set(["toLocaleString", "toLocaleDateString", "toLocaleTimeString"]);
+const FRENCH_LOCALE = /^fr(-[A-Z]{2})?$/;
 const META = new Set(["loc", "start", "end", "extra", "leadingComments", "trailingComments", "innerComments", "comments", "tokens"]);
 
 export function looksFrench(text: string): boolean {
   return ACCENTED.test(text) || FRENCH_WORDS.test(text);
 }
 
-export type Finding = { file: string; line: number; text: string; rule: "french" | "locale" };
+export type Finding = { file: string; line: number; text: string; rule: "french" | "text" | "locale" };
 
 type Node = { type: string; loc?: { start: { line: number } }; [key: string]: unknown };
 
@@ -219,7 +262,10 @@ function children(node: Node): Node[] {
   return out;
 }
 
-/** The literal strings of an expression a prop or a toast receives (strings, templates, branches). */
+/**
+ * The literal strings of an expression a prop, a toast or a JSX child receives: strings,
+ * templates, branches, and the values of an object (`toast(…, { description })`, `metadata`).
+ */
 function literals(node: Node | undefined | null): Node[] {
   if (!node) return [];
   switch (node.type) {
@@ -233,8 +279,17 @@ function literals(node: Node | undefined | null): Node[] {
     case "ConditionalExpression":
       return [...literals(node.consequent as Node), ...literals(node.alternate as Node)];
     case "LogicalExpression":
+      // `test && "text"` shows the right side only; `a || "text"` and `a ?? "text"` may show either.
+      return node.operator === "&&" ? literals(node.right as Node) : [...literals(node.left as Node), ...literals(node.right as Node)];
     case "BinaryExpression":
-      return [...literals(node.left as Node), ...literals(node.right as Node)];
+      // Only a concatenation shows its strings; a comparison (`kind === "waves"`) shows none.
+      return node.operator === "+" ? [...literals(node.left as Node), ...literals(node.right as Node)] : [];
+    case "ObjectExpression":
+      return ((node.properties as Node[]) ?? []).flatMap((property) => (property.type === "ObjectProperty" ? literals(property.value as Node) : []));
+    case "TSAsExpression":
+    case "TSSatisfiesExpression":
+    case "ParenthesizedExpression":
+      return literals(node.expression as Node);
     default:
       return [];
   }
@@ -251,48 +306,91 @@ function propName(node: Node): string {
   return String(name.name);
 }
 
-/** `toast("…")`, `toast.error("…")`, `toast.success(…)`… */
-function isToast(callee: Node): boolean {
-  if (callee.type === "Identifier") return callee.name === "toast";
-  return callee.type === "MemberExpression" && (callee.object as Node).type === "Identifier" && (callee.object as Node).name === "toast";
+/** The local names `toast` goes by in a file: `toast`, and any `import { toast as notify }`. */
+function toastNames(ast: Node): Set<string> {
+  const names = new Set(["toast"]);
+  const body = ((ast.program as Node | undefined)?.body as Node[]) ?? [];
+  for (const statement of body) {
+    if (statement.type !== "ImportDeclaration") continue;
+    for (const specifier of (statement.specifiers as Node[]) ?? []) {
+      if (specifier.type === "ImportSpecifier" && (specifier.imported as Node).name === "toast") names.add(String((specifier.local as Node).name));
+    }
+  }
+  return names;
 }
 
+/** `toast("…")`, `toast.error("…")`, `notify.success(…)`… */
+function isToast(callee: Node, names: Set<string>): boolean {
+  if (callee.type === "Identifier") return names.has(String(callee.name));
+  return (
+    (callee.type === "MemberExpression" || callee.type === "OptionalMemberExpression") &&
+    (callee.object as Node).type === "Identifier" &&
+    names.has(String((callee.object as Node).name))
+  );
+}
+
+const isJsxParent = (parent: Node | undefined) => parent?.type === "JSXElement" || parent?.type === "JSXFragment";
+
 /**
- * French text and locale formatting a source file writes where a reader sees it: JSX text,
- * the text props (`placeholder`, `aria-label`, `title`, `alt`, `label`), `toast(…)` strings; and
- * `"fr-FR"`, a bare `toLocale*()` or any `Intl.*` (outside the format modules). Comments are never
- * read: the parser keeps them apart from the code.
+ * Text and locale formatting a source file writes where a reader sees it. Any word written as JSX
+ * text or as a braced string among JSX children (French or not: it must come from a catalogue);
+ * French in any prop but code props (`className`, `href`, `variant`…), in `toast(…)` strings and
+ * options, and in `export const metadata`; and `"fr-FR"`, a `toLocale*()` with no locale, `undefined`
+ * or a French one, or any `Intl` (outside the format modules). Comments are never read: the parser
+ * keeps them apart from the code; TypeScript types (`Intl.DateTimeFormatOptions`) are not code.
  */
 export function scanSource(file: string, source: string, options: { intlAllowed?: boolean } = {}): Finding[] {
   const ast = parse(source, { sourceType: "module", plugins: ["typescript", "jsx"], errorRecovery: true }) as unknown as Node;
   const findings: Finding[] = [];
+  const toasts = toastNames(ast);
   const at = (node: Node) => node.loc?.start.line ?? 0;
+  const tidy = (text: string) => text.replace(/\s+/g, " ").trim();
   const french = (node: Node, text: string) => {
-    const trimmed = text.replace(/\s+/g, " ").trim();
+    const trimmed = tidy(text);
     if (trimmed && looksFrench(trimmed)) findings.push({ file, line: at(node), text: trimmed, rule: "french" });
+  };
+  const words = (node: Node, text: string) => {
+    const trimmed = tidy(text);
+    if (WORD.test(trimmed)) findings.push({ file, line: at(node), text: trimmed, rule: "text" });
   };
   const locale = (node: Node, text: string) => findings.push({ file, line: at(node), text, rule: "locale" });
 
-  const visit = (node: Node) => {
+  const call = (node: Node) => {
+    const callee = node.callee as Node;
+    const args = (node.arguments as Node[]) ?? [];
+    if (isToast(callee, toasts)) for (const argument of args) for (const literal of literals(argument)) french(literal, literalText(literal));
+    if ((callee.type === "MemberExpression" || callee.type === "OptionalMemberExpression") && !callee.computed) {
+      const method = String((callee.property as Node).name);
+      if (!LOCALE_METHODS.has(method)) return;
+      const first = args[0];
+      if (!first || (first.type === "Identifier" && first.name === "undefined")) locale(node, `${method}() without a locale`);
+      else if (first.type === "StringLiteral" && FRENCH_LOCALE.test(String(first.value)) && first.value !== "fr-FR") locale(node, `${method}("${String(first.value)}")`);
+    }
+  };
+
+  const visit = (node: Node, parent?: Node) => {
     switch (node.type) {
       case "JSXText":
-        french(node, String(node.value));
+        words(node, String(node.value));
+        break;
+      case "JSXExpressionContainer":
+        if (isJsxParent(parent)) for (const literal of literals(node.expression as Node)) words(literal, literalText(literal));
         break;
       case "JSXAttribute": {
-        if (TEXT_PROPS.has(propName(node))) for (const literal of literals(node.value as Node)) french(literal, literalText(literal));
-        break;
+        const name = propName(node);
+        if (!CODE_PROPS.has(name) && !name.startsWith("data-")) for (const literal of literals(node.value as Node)) french(literal, literalText(literal));
+        // The prop's own value is read here; its literals are not read again as JSX children.
+        return;
       }
-      case "CallExpression": {
-        const callee = node.callee as Node;
-        if (isToast(callee)) {
-          for (const argument of (node.arguments as Node[]) ?? []) for (const literal of literals(argument)) french(literal, literalText(literal));
-        }
-        if (callee.type === "MemberExpression" && !callee.computed) {
-          const method = String((callee.property as Node).name);
-          if (LOCALE_METHODS.has(method) && ((node.arguments as Node[]) ?? []).length === 0) locale(node, `${method}() without a locale`);
+      case "CallExpression":
+      case "OptionalCallExpression":
+        call(node);
+        break;
+      case "VariableDeclarator":
+        if ((node.id as Node).type === "Identifier" && (node.id as Node).name === "metadata") {
+          for (const literal of literals(node.init as Node)) french(literal, literalText(literal));
         }
         break;
-      }
       case "StringLiteral":
         if (node.value === "fr-FR") locale(node, '"fr-FR"');
         break;
@@ -300,12 +398,19 @@ export function scanSource(file: string, source: string, options: { intlAllowed?
         if (literalText(node).includes("fr-FR")) locale(node, '"fr-FR"');
         break;
       case "MemberExpression":
+      case "OptionalMemberExpression":
         if (!options.intlAllowed && (node.object as Node).type === "Identifier" && (node.object as Node).name === "Intl") {
           locale(node, `Intl.${String((node.property as Node).name)}`);
         }
         break;
+      case "Identifier": {
+        const member = (parent?.type === "MemberExpression" || parent?.type === "OptionalMemberExpression") && (parent.object === node || (parent.property === node && !parent.computed));
+        const typeName = parent?.type === "TSQualifiedName";
+        if (!options.intlAllowed && node.name === "Intl" && !member && !typeName) locale(node, "Intl");
+        break;
+      }
     }
-    for (const child of children(node)) visit(child);
+    for (const child of children(node)) visit(child, node);
   };
   visit(ast);
   return findings;

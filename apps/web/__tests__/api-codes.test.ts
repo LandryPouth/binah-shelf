@@ -3,9 +3,10 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import fr from "../messages/fr.json";
 import en from "../messages/en.json";
-import { codesWithoutMessage, listedCodes, type MessageTree, readText, sourceFiles, thrownCodes } from "./text-checks";
+import { codesWithoutMessage, listedCodes, type MessageTree, readText, routeCodes, sourceFiles, thrownCodes } from "./text-checks";
 
 const API = join(import.meta.dirname, "..", "..", "api");
+const WEB = join(import.meta.dirname, "..");
 const ERROR_CODES = "src/common/errors/error-codes.ts";
 
 describe("API error codes said in both languages (story 12-07)", () => {
@@ -37,5 +38,12 @@ describe("API error codes said in both languages (story 12-07)", () => {
         .map((code) => `${code} — thrown in apps/api/${file}, not in ${ERROR_CODES}`),
     );
     expect(unlisted).toEqual([]);
+  });
+
+  it("every code the web's own API routes answer has errors.<CODE> in fr.json and en.json", () => {
+    expect(routeCodes('return NextResponse.json({ error: { code: "UPSTREAM_DOWN", message: "x" } });')).toEqual(["UPSTREAM_DOWN"]);
+    const codes = [...new Set(sourceFiles(WEB, ["app/api"]).flatMap((file) => routeCodes(readText(WEB, file))))];
+    expect(codes.length).toBeGreaterThan(0);
+    expect(codesWithoutMessage(codes, { "fr.json": fr as MessageTree, "en.json": en as MessageTree })).toEqual([]);
   });
 });

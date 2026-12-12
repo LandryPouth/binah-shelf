@@ -26,6 +26,33 @@ describe("ICU arguments (story 12-07)", () => {
     expect(icuGaps(french, english)).toEqual(["wait.lines — fr {count:plural} ≠ en {count:select}"]);
   });
 
+  it("an English plural that drops the French #, or a plural/select without other, is named", () => {
+    const french = {
+      cart: {
+        lines: "{count, plural, one {# livre} other {# livres}}",
+        some: "{count, plural, one {# livre} other {# livres}}",
+        kept: "{count, plural, one {# livre} other {# livres}}",
+        kind: "{kind, select, a {A} other {B}}",
+        zero: "{count, plural, =0 {Aucun livre} other {Des livres}}",
+      },
+    };
+    const english = {
+      cart: {
+        lines: "{count, plural, one {a book} other {books}}",
+        some: "{count, plural, one {# book}}",
+        kept: "{count, plural, one {a book} other {# books}}",
+        kind: "{kind, select, a {A} b {B}}",
+        zero: "{count, plural, =0 {No book} other {Books}}",
+      },
+    };
+    expect(icuGaps(french, english)).toEqual([
+      "cart.lines — fr shows the number of {count} (#), en never does",
+      "cart.some — en {count, plural} has no other branch",
+      "cart.kind — en {kind, select} has no other branch",
+    ]);
+    expect(icuGaps({ a: { b: "{n, plural, one {#}}" } }, { a: { b: "{n, plural, one {#} other {#}}" } })).toEqual(["a.b — fr {n, plural} has no other branch"]);
+  });
+
   it("a message ICU cannot read is named too", () => {
     expect(icuGaps({ a: { b: "{count, plural, one {x}" } }, { a: { b: "x" } })[0]).toMatch(/^a\.b — unclosed/);
   });
