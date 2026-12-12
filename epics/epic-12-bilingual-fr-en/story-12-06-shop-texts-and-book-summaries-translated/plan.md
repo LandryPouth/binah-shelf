@@ -65,3 +65,16 @@ pnpm run test
 ## Rollback
 
 Revert the merge; the migration adds two nullable columns (down migration drops them).
+
+## Review findings
+
+### Round 1 — PASS (security / data leak, then spec; fresh reviewer) — 0 P1
+
+- [ ] P2 apps/web/components/stores/store-page.tsx:31 — criterion 1 says tagline AND « À propos » show translated with label; the page shows the tagline only when there is no « À propos » — fix: show the tagline in the store header through `ShopWords` (label + original toggle), with a web test for a shop that has both
+- [ ] P3 store.controller.ts:31-32, shop-application.controller.ts:72,95, storefront.service.ts:544, shop-application.service.ts:477-486 — « page's locale » is really the browser `Accept-Language` (same-origin fetch through proxy.ts) — fix: send `accept-language: <page locale>` from `apps/web/lib/seller-store.ts:130` and `shops-client.ts:168` (and 12-04's description writer if it shares the path), with a test
+- [ ] P3 apps/api/openapi.json:3111,3179,3639 — `accept-language` header marked required on three routes — fix: `@ApiHeader({ name: 'accept-language', required: false })`, then `generate:api`
+- [ ] P3 storefront.service.ts:544 — clearing the tagline rewrites `textLang` for the remaining « À propos » — fix: set `textLang` only when a changed field receives non-empty text; test
+- [ ] P3 storefront-translation.e2e-spec.ts — no test that a SUBMITTED/SUSPENDED shop is never sent to the translator — fix: 404 and `fake.calls` unchanged
+- [ ] P3 apps/api/test/stores.e2e-spec.ts:312-323 — private-field scan reads `.value` only — fix: scan `value` and `original`
+- [ ] P3 plan.md — author/budget of `book.summary` left open — fix: decide now in `## Decisions` (app budget only, or `book:<id>` key) so 12-05's land does not decide it
+- [ ] P3 spec.md criterion 6 — « every seeded book has fr » — fix: « every seeded book with a summary »
