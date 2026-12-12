@@ -67,3 +67,23 @@ Revert the merge. No migration; saved texts untouched.
 - [x] P3 a number split across fields is not caught — accept as a known limit in spec Edge Cases. — noted in spec Edge Cases.
 - [~] P3 pickup `address` stays free by decision but is shown to readers — OWNER DECISION asked (guard +237 / 9-digit mobiles there?); note it. — not guarded: owner decision pending (asked in the run report).
 - [x] P3 tasks.md bookkeeping: « Commands of plan.md green » unticked while Result says verify passed — tick it once verify is green.
+
+### Round 2 — FAIL (security / bypass), HEAD 24aa371 — 6 P1
+
+Line numbers refer to apps/api/src/common/text-guard/text-guard.ts; every fix applies to the web copy apps/web/lib/plain-text-guard.ts too, with the cases added to TEXT_GUARD_CASES.
+
+- [ ] P1 text-guard.ts:52,75 — spaced ISBN-10 exemption swallows phones (`237 699 12 34 56`, `6991234567`, `WhatsApp 6 99 12 34 56 7 (sans le 7)`, `ISBN 699123456-7` pass) — fix: exempt an ISBN-10 only right after « ISBN »/« ISBN-10 » or hyphenated in 4 groups; keep bare 978/979 ISBN-13; never let the « isbn » substitution sit inside a longer digit run.
+- [ ] P1 text-guard.ts:105 chainIsPhone — a year/date anywhere in a comma chain clears it (`2024, 699, 12, 34, 56`, `24/12/2024, 699, 12, 34, 56`) — fix: split the chain at year/date pieces and test each segment between them as a phone.
+- [ ] P1 text-guard.ts:30,32 DIGIT_RUN/COMMA_GAP — punctuation not counted as separator (`699;12;34;56`, `699 , 12 , 34 , 56`, `699'12'34'56`, `~ # = & % ^ \ ⁄ ∕`) — fix: any 1–3 run of non-letter non-number chars joins digits (e.g. `/\d(?:[^\p{L}\p{N}]{0,3}\d)*/gu`), exemptions judge the joined run.
+- [ ] P1 text-guard.ts:132,140 — unicode: blank fillers (U+2800, U+3164, U+FFA0, U+115F, \p{Zs}) and non-NFKC digits (dingbats U+2776–2793, Arabic-Indic, Devanagari, any \p{Nd}) pass — fix: map every \p{Nd} to ASCII, dingbat/circled digits via table, fillers to space, in scanText.
+- [ ] P1 plain-text.decorator.ts:21, text-guard.ts:22,25 — DoS: guard runs 4×/field before length, EMAIL and LINK_DOMAIN backtrack O(n²) (`"a.".repeat(25000)` = 3.6 s per call) — fix: pass the field max to @PlainText and skip the guard when value > ~2×max (length rule refuses), compute the reason once per value, bound the regex quantifiers; add a timing regression test.
+- [ ] P1 apps/api/src/shops/delivery-settings.dto.ts:56 — delivery-zone district names are public (delivery-options.ts:45) and unguarded (`districts: ["Bastos 699 12 34 56"]`) — fix: @PlainText each element (each-aware variant) + e2e + web warning.
+- [ ] P2 text-guard.ts:45 TIMES_ONLY — `Ouvert 6.55-12.34-5.56` hides 655 12 34 56 — fix: cap a times-only run at 2 times (or apply only to hours/pickup fields).
+- [ ] P2 EMAIL — `page237 @ gmail . com`, `écrivez page237@gmail` pass — fix: spaces around @ and dots; refuse @(gmail|yahoo|hotmail|outlook|icloud) without TLD.
+- [ ] P2 LINK_DOMAIN — `goo.gl/abc`, `bit.do/abc`, `monsite.ci`, `monsite.sn`, `monsite⸳cm` (U+2E33) pass — fix: refuse any domain-looking word followed by `/`; add ci, sn, gl, do, to, ai; map U+2E33/U+2024 to `.`.
+- [ ] P2 storefront.dto.ts:36 shop `name` unguarded (`Page 237 · 699 12 34 56`) — needs-decision: owner question added next to the address one; do not guard until answered.
+- [ ] P3 social handles (`instagram : @page237`, `facebook/page237`) — fix: refuse `@[\w.]{3,}` or `platform/handle` after a platform word (instagram, insta, ig, tiktok, facebook, fb, snap, telegram, x, twitter), or document in Out of Scope.
+- [ ] P3 « 3 500, 4 500 » refused — let a chain pass when every piece is a THOUSANDS group followed by a currency; else document in Edge Cases.
+- [ ] P3 `appelez 699 123 000 F` passes via the amount exemption — document in Edge Cases.
+- [ ] P3 tasks.md Result: strike the stale « Not done here: the English copy… French only » line.
+- [ ] P3 first browser check used Playwright headless — note it in tasks.md; later checks are cdt (no action beyond the note).
