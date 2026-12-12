@@ -69,3 +69,16 @@ Revert the merge. No migration. Unset the DSN to stop reporting at once.
 ## Note from the 14-04 review (orchestrator, 2026-12-11)
 
 - 14-04 (`withCronLock`) may land first. Whoever lands second wires `ErrorReporter` for scheduled jobs in TWO places: inside `withCronLock` (apps/api/src/common/cron-lock.ts) and in `StockHoldSweep.run`'s catch, which swallows its errors and returns `{status:'failed'}`.
+
+## Review findings
+
+### Round 1 — FAIL (security / privacy), HEAD 68a1b18
+
+- [ ] P1 packages/shared/src/error-scrub.ts:115-127 + apps/web/lib/sentry-options.ts:39 — browser `ui.click` breadcrumbs carry aria-label/name/title/alt values (e.g. « Rappel de {name} fait » in admin/desk.tsx:208, shop names) to Sentry; reproduced with jsdom + htmlTreeAsString — fix: drop `ui.*` breadcrumbs or strip every `[attr=…]` from their message (or breadcrumbsIntegration({ dom: false })); shared ERROR_SCRUB_CASES case run by both scrubbers.
+- [ ] P2 apps/api/src/common/reporting/error-reporter.ts:39-60 (+ web global-error.tsx:27, onRequestError, window.onerror) — SDK auto-captures (onUncaughtException, onUnhandledRejection, web) keep the raw exception message; text patterns miss « 699  12 34 56 », « user_699123456 », « aicha%40example.cm », full-width digits, `Bearer eyJ…`, `#access_token=` — fix: in scrubEvent/scrubErrorEvent empty exception.values[].value unless the event comes from our reporter (mark it); widen patterns (decode %40, `_` boundary, multiple separators, JWT/Bearer, fragments); fix the « single capture point » claim in instrument.ts:7 / plan.
+- [ ] P2 apps/api/package.json:10-11 + local .env — a real SENTRY_DSN in local apps/api/.env makes every local start report to the real project — fix: init Sentry only when NODE_ENV=production or SENTRY_ENVIRONMENT is set explicitly (test it); add `## Human to-do` lines naming exact variables: SENTRY_DSN (+ SENTRY_ENVIRONMENT) on Render, NEXT_PUBLIC_SENTRY_DSN at build on Vercel, SENTRY_AUTH_TOKEN/SENTRY_ORG/SENTRY_PROJECT for source maps; the old web SENTRY_DSN name is ignored now.
+- [ ] P3 scrub.ts:35-54 / error-scrub.ts:42-61 — SECRET_KEYS denylist misses phoneNumber, userEmail, name, address, apiKey, x-api-key, session, jwt, x-hub-signature-256, x-vercel-ip-*, Referer with query — fix: allowlist keys of extra/contexts/tags (or add compound variants).
+- [ ] P3 traces-sampler.ts:28 — inbound `sentry-trace` parentSampled forces sampling while rate is 0 — fix: min(rate, parent) / ignore parent for public inbound requests.
+- [ ] P3 scrub.spec.ts:14-17 — parity test only checks values disappear — fix: assert scrubReportText(x) === scrubErrorText(x) over a corpus.
+- [ ] P3 cron-lock.ts:48 — cronReporter never reset on app close — fix: onModuleDestroy restores the no-op reporter.
+- [ ] P3 web segment error.tsx boundaries ((reader), (seller)/seller, (admin)/admin) never report client errors — fix: report through the scrubbed client (captureException) in each.
