@@ -943,3 +943,33 @@ model TranslationMemory {
 
   @@index([lastUsedAt])
 }
+
+/// The register of machine translation (story 12-05, R6): what each author cost each UTC day,
+/// per provider, summed after every call. Never a text. Written by `translation` only.
+model TranslationUsage {
+  /// The UTC day.
+  day              DateTime @db.Date
+  /// Whose texts: `store:<id>` for a shop's copies, `unknown` when no caller named one.
+  authorKey        String
+  /// `deepl`, or `fake` in tests and development.
+  provider         String
+  billedCharacters Int      @default(0)
+  /// Provider calls that carried this author's texts, and those that failed.
+  calls            Int      @default(0)
+  failures         Int      @default(0)
+
+  @@id([day, authorKey, provider])
+  @@index([day])
+}
+
+/// The owner's switch of machine translation (story 12-05, R7): a single row, off until the
+/// owner turns it on in /admin. Each change is journaled (`TRANSLATION_SWITCHED`). Written by
+/// `translation` only.
+model TranslationSwitch {
+  /// Always `TRANSLATION_SWITCH_ID` (a CHECK keeps the row single).
+  id          String    @id @db.Uuid
+  enabled     Boolean   @default(false)
+  changedAt   DateTime?
+  /// The admin who last changed it (no foreign key: the journal keeps who, even after an account is gone).
+  changedById String?   @db.Uuid
+}

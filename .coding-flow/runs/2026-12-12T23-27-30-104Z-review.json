@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-12T23:27:30.104Z",
+  "story": "epics/epic-12-bilingual-fr-en/story-12-05-translation-guardrails-and-admin-switch",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "skipped",
+    "tests": "deep",
+    "security": "deep",
+    "quality": "skipped",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 3,
+    "p3": 7
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-12T23:27:25.182Z",
+    "git": {
+      "commit": "07c85b7cd04414e23daeb1aac6bac44ef75c1802",
+      "shortCommit": "07c85b7",
+      "branch": "story-12-05-translation-guardrails-and-admin-switch",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "5646dea42949f759f9ac516f5f777de59ab9a97c"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}
