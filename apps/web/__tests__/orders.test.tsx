@@ -211,6 +211,7 @@ const order: Order = {
     pickupSlot: null,
   },
   history: [{ from: null, to: "PENDING_PAYMENT", at: "2026-12-12T13:17:00.000Z" }],
+  contact: null,
 };
 
 describe("an order's page (story 07-05)", () => {

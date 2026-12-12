@@ -2225,6 +2225,13 @@ export interface components {
             /** Format: date-time */
             at: string;
         };
+        OrderContactDto: {
+            /**
+             * @description The shop’s number, digits only (no `+`): `https://wa.me/<whatsapp>`
+             * @example 237699123456
+             */
+            whatsapp: string;
+        };
         OrderDto: {
             /** @example BNH-0712-0001 */
             ref: string;
@@ -2249,6 +2256,8 @@ export interface components {
             handover: components["schemas"]["OrderHandoverDto"] | null;
             /** @description Its statuses, oldest first (story 07-05) */
             history: components["schemas"]["OrderHistoryDto"][];
+            /** @description The shop’s WhatsApp (story 11-08): only once it accepted the order (`ACCEPTED`, `READY_FOR_HANDOVER`) and while it is approved with a phone; null otherwise */
+            contact: components["schemas"]["OrderContactDto"] | null;
         };
         RestoredLineDto: {
             /** Format: uuid */

@@ -116,6 +116,7 @@ const order: Order = {
     pickupSlot: null,
   },
   history: [{ from: null, to: "PENDING_PAYMENT", at: "2026-12-12T09:00:00.000Z" }],
+  contact: null,
 };
 
 /** « Payer 14 000 F »: `formatXaf` groups digits with narrow no-break spaces. */

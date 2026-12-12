@@ -5,7 +5,7 @@
  * status, for reading its copies (story 04-06); the proposing shops of
  * book references, for `admin` (story 04-05); the delivery settings, for `seller`, and the
  * modes a reader can pick (`deliveryOptions`, `offerHandovers`), for `orders` and the catalogue
- * seam, and the pause a cart refuses a copy on (`ordersPausedUntil`, through the catalogue seam) (story 07-03), and the checkout's own reading of them with zone ids and carrier names (`checkoutOptions`, story 07-04); an order's pickup point, for `orders` (story 07-01). Everything else is
+ * seam, and the pause a cart refuses a copy on (`ordersPausedUntil`, through the catalogue seam) (story 07-03), and the checkout's own reading of them with zone ids and carrier names (`checkoutOptions`, story 07-04); an order's pickup point, for `orders` (story 07-01); a shop's WhatsApp number once an order is accepted, for `orders` (story 11-08). Everything else is
  * internal.
  */
 export { approvedShop, inApprovedShop } from './approved-shop.js';
@@ -40,4 +40,4 @@ export {
   type DeliveryOptions,
   offerHandovers, type OfferHandover, ordersPausedUntil, type ZoneOption } from '../delivery-options.js';
 export { districtKey, type Pause, type PickupSlot } from '../delivery-rules.js';
-export { shopPickup, type ShopPickup, shopSlugs } from '../shop-pickup.js';
+export { shopPickup, type ShopPickup, shopSlugs, shopWhatsApp } from '../shop-pickup.js';

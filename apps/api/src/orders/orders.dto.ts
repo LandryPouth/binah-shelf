@@ -45,6 +45,12 @@ export class OrderHandoverDto {
   @ApiProperty({ type: String, nullable: true, example: 'Samedi 12 déc. · 9 h – 12 h', description: 'Pickup: the half-day chosen' }) pickupSlot: string | null;
 }
 
+/** How the reader reaches the shop (story 11-08): its WhatsApp number, from « Accepter » on. */
+export class OrderContactDto {
+  @ApiProperty({ example: '237699123456', pattern: '^\\d{8,15}$', description: 'The shop’s number, digits only (no `+`): `https://wa.me/<whatsapp>`' })
+  whatsapp: string;
+}
+
 /** One step of an order's life (story 07-05): from which status to which, and when. Never who. */
 export class OrderHistoryDto {
   @ApiProperty({ enum: OrderStatus, enumName: 'OrderStatus', nullable: true, description: 'Null for the order’s creation' }) from: OrderStatus | null;
@@ -66,6 +72,12 @@ export class OrderDto {
   @ApiProperty() createdAt: Date;
   @ApiProperty({ type: OrderHandoverDto, nullable: true, description: 'Null for an order of story 07-01 (collected at the shop, no snapshot)' }) handover: OrderHandoverDto | null;
   @ApiProperty({ type: [OrderHistoryDto], description: 'Its statuses, oldest first (story 07-05)' }) history: OrderHistoryDto[];
+  @ApiProperty({
+    type: OrderContactDto,
+    nullable: true,
+    description: 'The shop’s WhatsApp (story 11-08): only once it accepted the order (`ACCEPTED`, `READY_FOR_HANDOVER`) and while it is approved with a phone; null otherwise',
+  })
+  contact: OrderContactDto | null;
 }
 
 /** `?status=&cursor=` of « Mes commandes » (story 07-05). */

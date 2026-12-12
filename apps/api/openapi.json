@@ -8125,6 +8125,20 @@
           "at"
         ]
       },
+      "OrderContactDto": {
+        "type": "object",
+        "properties": {
+          "whatsapp": {
+            "type": "string",
+            "example": "237699123456",
+            "pattern": "^\\d{8,15}$",
+            "description": "The shop’s number, digits only (no `+`): `https://wa.me/<whatsapp>`"
+          }
+        },
+        "required": [
+          "whatsapp"
+        ]
+      },
       "OrderDto": {
         "type": "object",
         "properties": {
@@ -8193,6 +8207,16 @@
             "items": {
               "$ref": "#/components/schemas/OrderHistoryDto"
             }
+          },
+          "contact": {
+            "nullable": true,
+            "description": "The shop’s WhatsApp (story 11-08): only once it accepted the order (`ACCEPTED`, `READY_FOR_HANDOVER`) and while it is approved with a phone; null otherwise",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderContactDto"
+              }
+            ]
           }
         },
         "required": [
@@ -8207,7 +8231,8 @@
           "holdExpiresAt",
           "createdAt",
           "handover",
-          "history"
+          "history",
+          "contact"
         ]
       },
       "RestoredLineDto": {

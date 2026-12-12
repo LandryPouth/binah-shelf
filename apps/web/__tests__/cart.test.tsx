@@ -93,6 +93,7 @@ const order: Order = {
   // An order of story 07-01: no checkout snapshot.
   handover: null,
   history: [{ from: null, to: "PENDING_PAYMENT", at: "2026-12-07T13:17:00.000Z" }],
+  contact: null,
 };
 
 beforeEach(() => {
