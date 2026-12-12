@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { LocalizedDto } from '../translation/public/index.js';
 import { BookCondition, BookFormat, City, DeliveryCarrier, DeliveryDelay, Rayon } from '../generated/prisma/enums.js';
 import { EditionLabelDto } from './edition-label.dto.js';
 import { BookCardDto } from './search.dto.js';
@@ -41,8 +42,13 @@ export class OfferDto {
     description: "The copy's photos in order (story 04-03), the first its main one, each under the rules of `SearchItemDto.photoUrl`; empty: the web draws a cover",
   })
   photos: string[];
-  @ApiProperty({ type: String, nullable: true, description: "The shop's own words on the copy, plain text (line breaks kept); never HTML" })
-  description: string | null;
+  @ApiProperty({
+    type: LocalizedDto,
+    nullable: true,
+    description:
+      "The shop's own words on the copy (« Défauts à signaler »), plain text (line breaks kept), never HTML; in the reader's language when translated (story 12-04: `Accept-Language` fr or en), the original always in `original`. null: no description",
+  })
+  description: LocalizedDto | null;
   @ApiProperty({ type: OfferHandoverDto }) handover: OfferHandoverDto;
   @ApiPropertyOptional({
     type: EditionLabelDto,

@@ -31,6 +31,8 @@ describe("English messages (stories 12-01, 12-03)", () => {
     const french = /\b(le|la|les|des|du|une|vous|votre|vos|est|pas|avec|pour|dans|sur|livre|boutique|panier|réessayez)\b/i;
     const allowed = new Set(["myAccount.delete.field", "myAccount.errors.confirmation"]);
     expect(entries.filter(([key, text]) => !allowed.has(key) && french.test(text.replace(/\{[^{}]*\}/g, ""))).map(([key]) => key)).toEqual([]);
+    // A price written the French way, « {price} F » or « 7 500 F »: English writes « 7,500 FCFA » (review 1 P2).
+    expect(entries.filter(([, text]) => /(\}|\d) F\b/.test(text)).map(([key]) => key)).toEqual([]);
   });
 
   it("the language switcher's words reach every page, in both languages", () => {
@@ -43,7 +45,7 @@ describe("English messages (stories 12-01, 12-03)", () => {
 describe("messages sent to the browser", () => {
   it("every page gets the reader bar and its live search, the shell, the states, the auth modal and the emailed-link copy, never the seller's or admin's", () => {
     const root = pickMessages(messages, CLIENT_NAMESPACES.root);
-    expect(Object.keys(root).sort()).toEqual(["accountEmails", "app", "auth", "book", "language", "liveSearch", "nav", "shell", "states"]);
+    expect(Object.keys(root).sort()).toEqual(["accountEmails", "app", "auth", "book", "language", "liveSearch", "nav", "shell", "states", "translation"]);
     expect(root).not.toHaveProperty("sellerNav");
     expect(root).not.toHaveProperty("adminNav");
     expect(root).not.toHaveProperty("pages");
@@ -79,14 +81,14 @@ describe("messages sent to the browser", () => {
     expect(Object.keys(shelf).sort()).toEqual(["book", "search", "shelf"]);
   });
 
-  it("/sell/onboarding gets the steps' copy, its WhatsApp code step (story 03-02) and the shops' public words of its preview (03-03)", () => {
+  it("/sell/onboarding gets the steps' copy, its WhatsApp code step (story 03-02), the shops' public words of its preview (03-03) and the contact warnings (14-02)", () => {
     const onboarding = pickMessages(messages, CLIENT_NAMESPACES.onboarding);
-    expect(Object.keys(onboarding).sort()).toEqual(["onboarding", "phoneCode", "stores"]);
+    expect(Object.keys(onboarding).sort()).toEqual(["contactGuard", "onboarding", "phoneCode", "stores"]);
   });
 
-  it("« Ma vitrine » gets its own copy, the shops' words and only the application's field errors (story 03-07)", () => {
+  it("« Ma vitrine » gets its own copy, the shops' words, only the application's field errors (story 03-07) and the contact warnings (14-02)", () => {
     const storefront = pickMessages(messages, CLIENT_NAMESPACES.storefront);
-    expect(Object.keys(storefront).sort()).toEqual(["onboarding", "storefront", "stores"]);
+    expect(Object.keys(storefront).sort()).toEqual(["contactGuard", "onboarding", "storefront", "stores"]);
     expect(storefront.onboarding).toEqual({ errors: messages.onboarding.errors });
     expect(storefront).not.toHaveProperty("adminDesk");
   });

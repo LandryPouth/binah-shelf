@@ -1,0 +1,241 @@
+{
+  "generatedAt": "2026-12-12T12:41:55.251Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-05-my-orders",
+  "provenance": {
+    "capturedAt": "2026-12-12T12:41:53.795Z",
+    "git": {
+      "commit": "e92ff3004f5540e1a3fab7a059b5dcd7dff84b9c",
+      "shortCommit": "e92ff30",
+      "branch": "story-07-05-my-orders",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "b41bad0dbd9be1485e8b89d8d49ac8d2f1a341d2"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-07-cart-and-order/story-07-05-my-orders",
+  "commandSource": "config",
+  "commandsFound": 4,
+  "commandsFingerprint": "2c53e2a5dd98a1d3310fd007b79fe22d46e3a277",
+  "coverageFloor": {
+    "high": "evidence",
+    "medium": "evidence",
+    "low": "not-required"
+  },
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "untrackedDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4",
+  "storyDigest": "ec797bed6d27daa5ec3e3bb60f33fb02608fa76a",
+  "environment": {
+    "node": "v22.15.1",
+    "platform": "linux",
+    "arch": "x64",
+    "lockfile": {
+      "name": "pnpm-lock.yaml",
+      "sha256": "0f0b31e3aae3f503e247a445e03ea65d466b1737e088b3603e352b85b7b025a7"
+    }
+  },
+  "unattended": true,
+  "commandsOk": false,
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "e92ff3004f5540e1a3fab7a059b5dcd7dff84b9c",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "coverage": {
+    "required": false,
+    "ok": true,
+    "reason": "not evaluated (commands did not pass)",
+    "changedFiles": [],
+    "testFiles": []
+  },
+  "acceptanceCriteria": {
+    "total": 6,
+    "unchecked": [
+      "Given reader A with 3 orders and reader B with 1, when A calls `GET /v1/orders`, then A gets their 3, newest first, and never B's; given B calling `GET /v1/orders/<A's ref>`, then 404.",
+      "Given a `PENDING_PAYMENT` order created at 10:00 with 15-minute holds, when A reads it at 10:16 with no sweep run, then it reads `PAYMENT_EXPIRED` with a history row and its copies are available again; given no read, when the sweep runs at 10:16, then the same.",
+      "Given a `PENDING_PAYMENT` order, when A cancels it twice, then it is `CANCELLED` once, its holds are `RELEASED` and the copies available; given a `PAID` order, when cancelled, then 409 `ORDER_NOT_CANCELLABLE`.",
+      "Given an expired order of 2 copies, one sold since, when « Remettre dans le panier » runs on an empty cart, then the available copy is in the cart and the answer names the other.",
+      "Given 25 orders, when `/orders` scrolls to the end, then the second page loads and the counts of the tabs are right.",
+      "Given `/orders` and an order's page at 390 px and 1440 px, when rendered, then they match boards Commandes and Commandes-mobile without the featured code block or the « Litige » tab."
+    ],
+    "deferred": []
+  },
+  "contraryPolicy": {
+    "strict": false,
+    "failOnContrarySignals": false,
+    "riskTerms": [
+      "auth",
+      "authorization",
+      "permission",
+      "role",
+      "admin",
+      "payment",
+      "stripe",
+      "secret",
+      "token",
+      "password",
+      "upload",
+      "migration",
+      "database",
+      "sensitive",
+      "private data",
+      "external api",
+      "webhook"
+    ],
+    "riskPaths": [
+      "**/auth/**",
+      "**/*auth.*",
+      "**/*authoriz*",
+      "**/*permission*",
+      "**/*session*",
+      "**/*rbac*",
+      "**/*acl.*",
+      "**/policies/**",
+      "**/*policy.*",
+      "**/middleware.*",
+      "**/migrations/**",
+      "**/migrate/**",
+      "**/*.sql",
+      "**/schema.prisma",
+      "**/*.schema.*",
+      "**/payments/**",
+      "**/*payment*",
+      "**/billing/**",
+      "**/*stripe*",
+      "**/*checkout*",
+      "**/*credential*",
+      "**/*secret*",
+      "**/webhooks/**",
+      "**/*webhook*"
+    ],
+    "policyGlobs": [
+      "**/.eslintrc*",
+      "**/eslint.config.*",
+      "**/.prettierrc*",
+      "**/tsconfig*.json",
+      "**/jest.config.*",
+      "**/vitest.config.*",
+      "**/.c8rc*",
+      "**/.nycrc*",
+      "**/.dependency-cruiser.*",
+      "**/.importlinter*",
+      "**/importlinter*",
+      "**/pyproject.toml",
+      "**/setup.cfg",
+      ".coding-flow/harness.json",
+      ".coding-flow/config.json"
+    ]
+  },
+  "contrary": {
+    "enforced": false,
+    "ok": true,
+    "failures": [],
+    "warnings": {
+      "deletedTests": [],
+      "openCriteria": [],
+      "assertionsRemoved": [],
+      "criteriaChanged": [],
+      "specInDiff": false,
+      "policyChanged": [],
+      "scanFindings": []
+    }
+  },
+  "scan": {
+    "base": "e92ff3004f5540e1a3fab7a059b5dcd7dff84b9c",
+    "findings": [],
+    "suppressed": [],
+    "skipped": []
+  },
+  "ok": false,
+  "results": [
+    {
+      "command": "pnpm run typecheck",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 2452,
+      "cache": "partial",
+      "cached": 4,
+      "total": 8,
+      "stdoutTail": "\n> binah-shelf@ typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-05-my-orders\n> turbo typecheck\n\n\n   • turbo 2.11.13\n   • Packages in scope: @binah/api, @binah/openapi-client, @binah/openapi-typegen, @binah/shared, @binah/typescript-config, @binah/ui, @binah/web\n   • Running typecheck in 7 packages\n   • Remote caching disabled, using shared worktree cache\n\n@binah/shared:build: cache hit, replaying logs f352e492981ba0ee\n@binah/openapi-client:build: cache hit, replaying logs 7bf6954702d33940\n@binah/openapi-client:typecheck: cache miss, executing b69e61d493018bc3\n@binah/shared:build: \n@binah/shared:build: > @binah/shared@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-05-my-orders/packages/shared\n@binah/shared:build: > tsc --noEmit\n@binah/shared:build: \n@binah/ui:build: cache hit, replaying logs c7e3337762ac1cc8\n@binah/openapi-client:build: \n@binah/openapi-client:build: > @binah/openapi-client@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-05-my-orders/packages/openapi-client\n@binah/openapi-client:build: > tsc --noEmit\n@binah/openapi-client:build: \n@binah/shared:typecheck: cache miss, executing 3eb82cb8e76a7ec5\n@binah/ui:build: \n@binah/ui:build: > @binah/ui@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-04-checkout/packages/ui\n@binah/ui:build: > tsc --noEmit\n@binah/ui:build: \n@binah/ui:typecheck: cache hit, replaying logs 2b55fafc4360e77b\n@binah/ui:typecheck: \n@binah/ui:typecheck: > @binah/ui@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-04-checkout/packages/ui\n@binah/ui:typecheck: > tsc --noEmit\n@binah/ui:typecheck: \n@binah/api:typecheck: cache miss, executing e6c95e37ac9bc520\n@binah/web:typecheck: cache miss, executing 280a4c27b9dd7190\n@binah/shared:typecheck: \n@binah/shared:typecheck: > @binah/shared@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-05-my-orders/packages/shared\n@binah/shared:typecheck: > tsc --noEmit\n@binah/shared:typecheck: \n@binah/openapi-client:typecheck: \n@binah/openapi-client:typecheck: > @binah/openapi-client@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-05-my-orders/packages/openapi-client\n@binah/openapi-client:typecheck: > tsc --noEmit\n@binah/openapi-client:typecheck: \n@binah/api:typecheck: \n@binah/api:typecheck: > @binah/api@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-05-my-orders/apps/api\n@binah/api:typecheck: > tsc --noEmit\n@binah/api:typecheck: \n@binah/web:typecheck: \n@binah/web:typecheck: > @binah/web@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-05-my-orders/apps/web\n@binah/web:typecheck: > tsc --noEmit\n@binah/web:typecheck: \n\n Tasks:    8 successful, 8 total\nCached:    4 cached, 8 total\n  Time:    2.179s \n\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run test",
+      "exitCode": 1,
+      "ok": false,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 472968,
+      "cache": "partial",
+      "cached": 7,
+      "total": 8,
+      "stdoutTail": "  duration_ms: 0.427065\n  type: 'test'\n  ...\n# Subtest: reads the API env file when the variables are not exported\nok 88 - reads the API env file when the variables are not exported\n  ---\n  duration_ms: 0.621056\n  type: 'test'\n  ...\n# Subtest: the command exits 1 and runs nothing on a remote target\nok 89 - the command exits 1 and runs nothing on a remote target\n  ---\n  duration_ms: 58.388824\n  type: 'test'\n  ...\n# Subtest: accepts the IPv6 loopback, written in brackets in a URL\nok 90 - accepts the IPv6 loopback, written in brackets in a URL\n  ---\n  duration_ms: 0.82851\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports @prisma/client, naming the rule\nok 91 - lint:deps fails when apps/web imports @prisma/client, naming the rule\n  ---\n  duration_ms: 746.140962\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports the API generated Prisma client, naming the rule\nok 92 - lint:deps fails when apps/web imports the API generated Prisma client, naming the rule\n  ---\n  duration_ms: 551.060216\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports a SQL driver (postgres), naming the rule\nok 93 - lint:deps fails when apps/web imports a SQL driver (postgres), naming the rule\n  ---\n  duration_ms: 493.684493\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports a package that opens a connection (pg), naming the rule\nok 94 - lint:deps fails when apps/web imports a package that opens a connection (pg), naming the rule\n  ---\n  duration_ms: 521.333288\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when the seller space imports the admin space, naming the rule\nok 95 - lint:deps fails when the seller space imports the admin space, naming the rule\n  ---\n  duration_ms: 515.416939\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when the admin space imports the seller space, naming the rule\nok 96 - lint:deps fails when the admin space imports the seller space, naming the rule\n  ---\n  duration_ms: 520.273457\n  type: 'test'\n  ...\n# Subtest: lint:deps passes on the real tree\nnot ok 97 - lint:deps passes on the real tree\n  ---\n  duration_ms: 2796.625408\n  type: 'test'\n  location: '/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-05-my-orders/scripts/lint-deps.test.mjs:41:1'\n  failureType: 'testCodeFailure'\n  error: |-\n    \n      error orders-public-only: apps/api/test/reader-orders.e2e-spec.ts → apps/api/src/orders/order-expiry.service.ts\n    \n    x 1 dependency violations (1 errors, 0 warnings). 990 modules, 3813 dependencies cruised.\n    \n    \n    \n    1 !== 0\n    \n  code: 'ERR_ASSERTION'\n  name: 'AssertionError'\n  expected: 0\n  actual: 1\n  operator: 'strictEqual'\n  stack: |-\n    TestContext.<anonymous> (file:///home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-05-my-orders/scripts/lint-deps.test.mjs:46:10)\n    Test.runInAsyncScope (node:async_hooks:214:14)\n    Test.run (node:internal/test_runner/test:1047:25)\n    Test.processPendingSubtests (node:internal/test_runner/test:744:18)\n    Test.postRun (node:internal/test_runner/test:1173:19)\n    Test.run (node:internal/test_runner/test:1101:12)\n    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)\n  ...\n# Subtest: the API test task receives the database URLs from the environment\nok 98 - the API test task receives the database URLs from the environment\n  ---\n  duration_ms: 170.143172\n  type: 'test'\n  ...\n# Subtest: the OpenAPI export receives DATABASE_URL from the environment\nok 99 - the OpenAPI export receives DATABASE_URL from the environment\n  ---\n  duration_ms: 117.729646\n  type: 'test'\n  ...\n# Subtest: the API tests are never served from the turbo cache (database state is not in the hash)\nok 100 - the API tests are never served from the turbo cache (database state is not in the hash)\n  ---\n  duration_ms: 135.98922\n  type: 'test'\n  ...\n1..100\n# tests 100\n# suites 0\n# pass 99\n# fail 1\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 7734.461716\n ELIFECYCLE  Test failed. See above for more details.\n",
+      "stderrTail": "",
+      "failureLines": [
+        "@binah/web:test: \u001b[22m\u001b[39mThe language could not be saved on the account; it will be sent again. Error: offline",
+        "@binah/web:test: \u001b[22m\u001b[39mThe language could not be saved on the account; it will be sent again. Error: offline",
+        "not ok 97 - lint:deps passes on the real tree",
+        "failureType: 'testCodeFailure'",
+        "error: |-",
+        "error orders-public-only: apps/api/test/reader-orders.e2e-spec.ts → apps/api/src/orders/order-expiry.service.ts",
+        "x 1 dependency violations (1 errors, 0 warnings). 990 modules, 3813 dependencies cruised.",
+        "code: 'ERR_ASSERTION'",
+        "name: 'AssertionError'",
+        "expected: 0",
+        "# fail 1",
+        "ELIFECYCLE  Test failed. See above for more details."
+      ]
+    },
+    {
+      "command": "pnpm run lint",
+      "exitCode": 1,
+      "ok": false,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 2768,
+      "cache": "partial",
+      "cached": 4,
+      "total": 8,
+      "stdoutTail": ":       ^^^^\n@binah/api:lint:  69 |         return ready.then(({ test }) => test.then((res) => res)).then(onOk, onError);\n@binah/api:lint:     `----\n@binah/api:lint:   help: If an object is defined as 'thenable', once it's accidentally used in an await expression, it may cause problems\n@binah/api:lint: \n@binah/api:lint:   ! typescript(no-misused-spread): Using the spread operator on class instances will lose their class prototype.\n@binah/api:lint:     ,-[src/cart/cart.service.ts:90:36]\n@binah/api:lint:  89 |     return {\n@binah/api:lint:  90 |       store: named?.copy.store ? { ...named.copy.store, city: city! } : null,\n@binah/api:lint:     :                                    ^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  91 |       items,\n@binah/api:lint:     `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/cart-one-shop.e2e-spec.ts:200:12]\n@binah/api:lint:  199 |     );\n@binah/api:lint:  200 |     expect(answers.map((res) => res.status).sort()).toEqual([200, 409]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  201 |     expect(answers.find((res) => res.status === 409)!.body.error.code).toBe('CART_OTHER_SHOP');\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/seller-listings.e2e-spec.ts:551:14]\n@binah/api:lint:  550 |       const [only] = await worksTitled(title);\n@binah/api:lint:  551 |       expect(only!.editions.map((e) => e.publisher).sort()).toEqual(['Clé', null]);\n@binah/api:lint:      :              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  552 |       // An edited author: another book.\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/seller-listings.e2e-spec.ts:666:14]\n@binah/api:lint:  665 |       const editions = await prisma.bookEdition.findMany({ where: { bookId: book.id } });\n@binah/api:lint:  666 |       expect(editions.map((e) => e.publisher).sort()).toEqual(['Clé', 'Clé Poche']);\n@binah/api:lint:      :              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  667 |       await prisma.listing.deleteMany({ where: { bookId: hidden.id } });\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/stock-holds.e2e-spec.ts:487:12]\n@binah/api:lint:  486 |     expect(statuses.filter((hold) => hold.status === 'ACTIVE')).toEqual([{ listingId: a.id, quantity: 1, status: 'ACTIVE' }]);\n@binah/api:lint:  487 |     expect((await linesOf(a.id)).filter(([type]) => type === 'RESERVATION_RELEASE').map(([, , held]) => held).sort()).toEqual([-1, -2]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  488 |     expect((await linesOf(b.id)).filter(([type]) => type === 'RESERVATION_RELEASE')).toEqual([['RESERVATION_RELEASE', 0, -1, 2]]);\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/identity/password-reset.e2e-spec.ts:348:12]\n@binah/api:lint:  347 |     const statuses = (await Promise.all([reset(token, 'premier8'), reset(token, 'second88')])).map((r) => r.status);\n@binah/api:lint:  348 |     expect(statuses.sort()).toEqual([204, 400]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^\n@binah/api:lint:  349 |   });\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint: Found 10 warnings and 0 errors.\n@binah/api:lint: Finished in 1.8s on 353 files with 111 rules using 8 threads.\n\n Tasks:    8 successful, 8 total\nCached:    4 cached, 8 total\n  Time:    2.28s \n\n ELIFECYCLE  Command failed with exit code 1.\n",
+      "stderrTail": "lint:tokens: 1 problem(s)\n  apps/web/components/orders/orders-list.tsx:180 radius — use a token from packages/ui/src/styles/tokens.css: \"-mr-4.5 flex h-11.5 w-8.5 shrink-0 items-center justify-center overflow-hidden rounded-[4px] bg-mist shadow-thumb desktop:-mr-5.5 desktop:h-15.5 desktop:w-11.5\",\n",
+      "failureLines": [
+        "@binah/ui:lint: Found 1 warning and 0 errors.",
+        "@binah/openapi-client:lint: Found 0 warnings and 0 errors.",
+        "@binah/shared:lint: Found 0 warnings and 0 errors.",
+        "@binah/web:lint: Found 3 warnings and 0 errors.",
+        "@binah/api:lint:  68 |       then<A = request.Response, B = never>(onOk?: (res: request.Response) => A | PromiseLike<A>, onError?: (reason: unknown) => B | PromiseLike<B>): Promise<A | B> {",
+        "@binah/api:lint:  69 |         return ready.then(({ test }) => test.then((res) => res)).then(onOk, onError);",
+        "@binah/api:lint:  201 |     expect(answers.find((res) => res.status === 409)!.body.error.code).toBe('CART_OTHER_SHOP');",
+        "@binah/api:lint: Found 10 warnings and 0 errors.",
+        "ELIFECYCLE  Command failed with exit code 1."
+      ]
+    },
+    {
+      "command": "pnpm run lint:deps",
+      "exitCode": 1,
+      "ok": false,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 2200,
+      "cache": "unknown",
+      "stdoutTail": "\n> binah-shelf@ lint:deps /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-05-my-orders\n> depcruise apps packages --config .dependency-cruiser.cjs\n\n\n  error orders-public-only: apps/api/test/reader-orders.e2e-spec.ts → apps/api/src/orders/order-expiry.service.ts\n\nx 1 dependency violations (1 errors, 0 warnings). 990 modules, 3813 dependencies cruised.\n\n ELIFECYCLE  Command failed with exit code 1.\n",
+      "stderrTail": "",
+      "failureLines": [
+        "error orders-public-only: apps/api/test/reader-orders.e2e-spec.ts → apps/api/src/orders/order-expiry.service.ts",
+        "x 1 dependency violations (1 errors, 0 warnings). 990 modules, 3813 dependencies cruised.",
+        "ELIFECYCLE  Command failed with exit code 1."
+      ]
+    }
+  ]
+}

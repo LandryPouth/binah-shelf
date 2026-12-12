@@ -12,3 +12,10 @@ export type ShopPickup = { slug: string; address: string | null };
 export async function shopPickup(db: Prisma.TransactionClient, storeId: string): Promise<ShopPickup | null> {
   return db.store.findUnique({ where: { id: storeId }, select: { slug: true, address: true } });
 }
+
+/** The slugs of the shops `storeIds` (story 07-05: « Mes commandes » links each row's shop), whatever their status. */
+export async function shopSlugs(db: Prisma.TransactionClient, storeIds: string[]): Promise<Map<string, string>> {
+  if (storeIds.length === 0) return new Map();
+  const rows = await db.store.findMany({ where: { id: { in: storeIds } }, select: { id: true, slug: true } });
+  return new Map(rows.map((row) => [row.id, row.slug]));
+}

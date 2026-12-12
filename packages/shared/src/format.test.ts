@@ -2,17 +2,18 @@ import { describe, expect, it } from 'vitest';
 import {
   appLocale,
   doualaDay,
+  doualaMinutes,
   formatCalendarDay,
   formatClock,
+  formatClockAt,
   formatClockRange,
   formatDate,
   formatDateTime,
   formatDayMonth,
   formatMonthYear,
-  formatNumber,
   formatPrice,
-  formatRelative,
   formatTime,
+  formatWeekdayDate,
   languageName,
   priceDigits,
 } from './format.ts';
@@ -47,11 +48,6 @@ describe('formatPrice fr and en', () => {
     expect(priceDigits('fr', 25000)).toBe(`25${NNBSP}000`);
     expect(priceDigits('en', 25000)).toBe('25,000');
   });
-
-  it('formatNumber', () => {
-    expect(formatNumber('en', 1250)).toBe('1,250');
-    expect(formatNumber('fr', 1250)).toBe(`1${NNBSP}250`);
-  });
 });
 
 describe('formatDateTime pins Africa/Douala', () => {
@@ -82,21 +78,43 @@ describe('formatDateTime pins Africa/Douala', () => {
   });
 });
 
-describe('formatRelative', () => {
-  const now = new Date('2026-12-12T10:00:00Z');
+describe('a board eyebrow: weekday date and the time in Douala', () => {
+  // 10:05 UTC on 2/12/2026 is Wednesday, 11:05 in Douala.
+  const NOW = '2026-12-02T10:05:00.000Z';
 
-  it('days in the Douala calendar, both languages', () => {
-    expect(formatRelative('en', '2026-12-11T10:00:00Z', now)).toBe('yesterday');
-    expect(formatRelative('fr', '2026-12-11T10:00:00Z', now)).toBe('hier');
-    expect(formatRelative('en', '2026-12-09T10:00:00Z', now)).toBe('3 days ago');
-    expect(formatRelative('fr', '2026-12-09T10:00:00Z', now)).toBe('il y a 3 jours');
+  it('weekday date, capitalised, in each language', () => {
+    expect(formatWeekdayDate('fr', NOW)).toBe('Mercredi 2 décembre');
+    expect(formatWeekdayDate('en', NOW)).toBe('Wednesday 2 December');
   });
 
-  it('under a day: hours then minutes; one minute and two', () => {
-    expect(formatRelative('en', '2026-12-12T07:00:00Z', now)).toBe('3 hours ago');
-    expect(formatRelative('en', '2026-12-12T09:59:00Z', now)).toBe('1 minute ago');
-    expect(formatRelative('en', '2026-12-12T09:58:00Z', now)).toBe('2 minutes ago');
-    expect(formatRelative('en', '2026-12-12T09:59:30Z', now)).toBe('this minute');
+  it('minutes after midnight in Douala, across midnight', () => {
+    expect(doualaMinutes(NOW)).toBe(665);
+    expect(formatClock('en', doualaMinutes(NOW))).toBe('11:05');
+    expect(formatClock('fr', doualaMinutes(NOW))).toBe(formatHour(665));
+    expect(doualaMinutes(LATE)).toBe(30);
+  });
+
+  it('a clock reading keeps its minutes: « 12 h 00 », « 00:30 »', () => {
+    expect(formatClockAt('fr', NOW)).toBe('11 h 05');
+    expect(formatClockAt('en', NOW)).toBe('11:05');
+    expect(formatClockAt('fr', '2026-12-02T11:00:00Z')).toBe('12 h 00');
+    expect(formatClockAt('en', LATE)).toBe('00:30');
+  });
+
+  it('English writes the hour with two digits everywhere, like formatTime: « 09:05 » (review 2 P3)', () => {
+    const morning = '2026-12-02T08:05:00Z';
+    expect(formatClockAt('en', morning)).toBe('09:05');
+    expect(formatClockAt('en', morning)).toBe(formatTime('en', morning));
+    expect(formatClock('en', 545)).toBe('09:05');
+  });
+});
+
+describe('an invalid date is refused, never « Invalid Date » on a screen', () => {
+  it('throws a RangeError naming the value', () => {
+    expect(() => formatDate('en', 'not a date')).toThrow(new RangeError('not a date: not a date'));
+    expect(() => formatDateTime('fr', Number.NaN)).toThrow(RangeError);
+    expect(() => formatWeekdayDate('en', new Date('nope'))).toThrow(RangeError);
+    expect(() => doualaMinutes('')).toThrow(RangeError);
   });
 });
 
@@ -104,10 +122,10 @@ describe('formatClock', () => {
   it('fr as the boards (formatHour), en on a 24-hour clock', () => {
     expect(formatClock('fr', 540)).toBe(formatHour(540));
     expect(formatClock('fr', 1050)).toBe(formatHour(1050));
-    expect(formatClock('en', 540)).toBe('9:00');
+    expect(formatClock('en', 540)).toBe('09:00');
     expect(formatClock('en', 1050)).toBe('17:30');
     expect(formatClock('en', 1440)).toBe('24:00');
-    expect(formatClockRange('en', 540, 1140)).toBe('9:00 – 19:00');
+    expect(formatClockRange('en', 540, 1140)).toBe('09:00 – 19:00');
   });
 });
 

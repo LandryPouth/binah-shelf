@@ -1,0 +1,73 @@
+{
+  "generatedAt": "2026-12-12T19:08:54.737Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-03-per-account-limits",
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "provenance": {
+    "capturedAt": "2026-12-12T19:08:54.738Z",
+    "git": {
+      "commit": "0dbb862f3c8592b3b2656a898f43ff13a036255d",
+      "shortCommit": "0dbb862",
+      "branch": "story-14-03-per-account-limits",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "e460be9f6bc907015e142ef0e157f2cb98df9cd7"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-14-mvp-foundation/story-14-03-per-account-limits",
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "6acd7ab6fc4e3cb8e4fb86aeabc92dc7df3a356c",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "migration"
+    ],
+    "matchedPaths": [
+      "apps/web/components/checkout/checkout-view.tsx",
+      "apps/web/lib/checkout.ts"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/web/components/checkout/checkout-view.tsx, apps/web/lib/checkout.ts."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "",
+  "remainingRisks": []
+}

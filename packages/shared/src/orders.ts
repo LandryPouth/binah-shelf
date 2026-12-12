@@ -18,3 +18,16 @@ export const ORDER_STATUS_LABELS: Record<OrderStatusName, string> = {
 
 /** « BNH-DDMM-NNNN »: an order's reference as the API writes it. */
 export const ORDER_REF_PATTERN = /^BNH-\d{4}-\d{4}$/;
+
+/**
+ * The tabs of « Mes commandes » (story 07-05) and the statuses each holds: « Toutes », « En cours »
+ * (unpaid, paid, in preparation, ready), « Reçues » (epic 09 writes its statuses; empty until then).
+ * The API's `ORDER_TABS` (apps/api/src/orders/order-tabs.ts) is the same.
+ */
+export const ORDER_TABS = {
+  all: ['PENDING_PAYMENT', 'PAYMENT_EXPIRED', 'CANCELLED', 'PAID', 'ACCEPTED', 'READY_FOR_HANDOVER'],
+  active: ['PENDING_PAYMENT', 'PAID', 'ACCEPTED', 'READY_FOR_HANDOVER'],
+  received: [],
+} as const satisfies Record<string, readonly OrderStatusName[]>;
+export type OrderTab = keyof typeof ORDER_TABS;
+export const ORDER_TAB_NAMES = ['all', 'active', 'received'] as const satisfies readonly OrderTab[];

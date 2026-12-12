@@ -56,6 +56,7 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
   const format = useFormat();
   const slotLabel = useSlotLabel();
   const t = useTranslations("checkout");
+  const tStates = useTranslations("states");
   const router = useRouter();
   const { openModal } = useOverlays();
   const { cart, addresses } = checkout;
@@ -171,7 +172,9 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
       const field = outcome.fields.find((f) => f.endsWith(".phone")) ? "phone" : null;
       if (field) setErrors({ phone: outcome.message });
       else toast.error(outcome.message);
-    } else toast.error(t("errors.failed"));
+      // Too many attempts (story 14-03): nothing was written, the key stays for the next « Payer ».
+    } else if (outcome.error === "rateLimited") toast.error(tStates("rateLimited"));
+    else toast.error(t("errors.failed"));
   }
 
   const paused = options.paused;
@@ -519,7 +522,6 @@ function AddressChoice({
   );
 }
 
-/** « 02 Quand passez-vous ? »: the shop's address, its next half-days, and who comes. */
 /**
  * A pickup half-day in the page's language, from its fields (story 12-03): « Samedi 12 déc. · 9 h –
  * 12 h », « Saturday 12 Dec · 9:00 – 12:00 »; the API's French `label` is never shown.
@@ -535,6 +537,7 @@ function useSlotLabel() {
     });
 }
 
+/** « 02 Quand passez-vous ? »: the shop's address, its next half-days, and who comes. */
 function PickupChoice({ options, slot, onSlot, ...form }: DraftProps & { options: CheckoutOptions; slot: string; onSlot: (slot: string) => void }) {
   const t = useTranslations("checkout");
   const slotLabel = useSlotLabel();

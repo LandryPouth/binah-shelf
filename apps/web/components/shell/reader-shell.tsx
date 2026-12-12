@@ -56,7 +56,7 @@ export function ReaderShell({
               links: [
                 { href: routes.search, label: t("read.catalogue") },
                 { href: routes.stores, label: t("read.stores") },
-                { href: routes.account, label: t("read.orders") },
+                { href: routes.orders, label: t("read.orders") },
               ],
             },
             { title: t("sell.title"), links: [{ href: routes.sell, label: t("sell.openStore") }] },

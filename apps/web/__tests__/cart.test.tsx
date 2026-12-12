@@ -92,6 +92,7 @@ const order: Order = {
   createdAt: "2026-12-07T13:17:00.000Z",
   // An order of story 07-01: no checkout snapshot.
   handover: null,
+  history: [{ from: null, to: "PENDING_PAYMENT", at: "2026-12-07T13:17:00.000Z" }],
 };
 
 beforeEach(() => {
@@ -197,9 +198,11 @@ describe("/cart then the order page (story 07-01)", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Votre panier attend son premier livre." })).toBeInTheDocument();
   });
 
-  it("the order page: « en attente de paiement », the books, the total, the hold's end in Douala time, the pickup address", () => {
+  it("the order page: « En attente de paiement », the books, the total, the hold's end in Douala time, the pickup address", () => {
     renderSegment("cart", <OrderView order={order} />);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Commande BNH-0712-0001 · en attente de paiement");
+    // Story 07-05: the status is the row's pill (board Commandes), under the title.
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Commande BNH-0712-0001");
+    expect(screen.getByText("En attente de paiement")).toBeInTheDocument();
     expect(screen.getByText("Vos livres sont réservés jusqu’à 14 h 32.")).toBeInTheDocument();
     expect(within(screen.getByRole("list", { name: "Les livres de la commande" })).getByRole("listitem")).toHaveTextContent("Les Impatientes");
     expect(screen.getByRole("complementary")).toHaveTextContent("13 000 F");

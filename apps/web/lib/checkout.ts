@@ -95,7 +95,8 @@ export function orderBody(options: CheckoutOptions, input: OrderInput, idempoten
  * since the page, which reloads its total); `paused` (409 SHOP_PAUSED: the shop paused while the
  * page was open, which reloads to say so); `unavailable` (a line sold meanwhile: back to `/cart`);
  * `refused` (another 409, or a 400 the API worded: its French message, and the fields it names);
- * `failed` (network, server).
+ * `rateLimited` (429: too many attempts from this account or address, story 14-03: nothing was
+ * written, the page words it in its language); `failed` (network, server).
  */
 export type OrderFailure =
   | { ok: false; error: "signedOut" }
@@ -104,12 +105,14 @@ export type OrderFailure =
   | { ok: false; error: "paused"; message: string }
   | { ok: false; error: "unavailable"; message: string }
   | { ok: false; error: "refused"; code: string; message: string; fields: string[] }
+  | { ok: false; error: "rateLimited" }
   | { ok: false; error: "failed" };
 
 type ErrorBody = { error?: { code?: unknown; message?: unknown; details?: unknown } };
 
 async function failureOf(res: Response): Promise<OrderFailure> {
   if (res.status === 401) return { ok: false, error: "signedOut" };
+  if (res.status === 429) return { ok: false, error: "rateLimited" };
   if (res.status !== 400 && res.status !== 409) return { ok: false, error: "failed" };
   let body: ErrorBody;
   try {

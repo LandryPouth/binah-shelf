@@ -1,0 +1,37 @@
+import { ApiProperty } from '@nestjs/swagger';
+import { HandoverMode, OrderStatus } from '../generated/prisma/enums.js';
+
+/**
+ * One order in « Vos colis » (story 07-06): what the shop needs to sort its work, and no more of the
+ * buyer than a first name, an initial and a district (their full name, phone and address are on
+ * the parcel's page, story 07-07).
+ */
+export class SellerOrderRowDto {
+  @ApiProperty({ example: 'BNH-2711-0501', pattern: '^BNH-\\d{4}-\\d{4}$' }) ref: string;
+  @ApiProperty({ enum: OrderStatus, enumName: 'OrderStatus', description: 'PAID (« À accepter ») or ACCEPTED (« À préparer »)' }) status: OrderStatus;
+  @ApiProperty({ type: 'integer', example: 2, minimum: 1, description: 'Copies in the order (sum of the quantities)' }) itemCount: number;
+  @ApiProperty({ type: [String], example: ['Les Impatientes', 'Petit Pays'] }) titles: string[];
+  @ApiProperty({ example: 'Joël T.', description: 'The recipient’s first name and the initial of their last name' }) buyer: string;
+  @ApiProperty({ type: String, nullable: true, example: 'Nlongkak', description: 'Delivery: the buyer’s district; null for a pickup' }) district: string | null;
+  @ApiProperty({ example: 9000 }) totalXaf: number;
+  @ApiProperty({ enum: HandoverMode, enumName: 'HandoverMode' }) mode: HandoverMode;
+  @ApiProperty({ type: String, nullable: true, example: 'Demain', description: 'Delivery: the delay promised; pickup: the half-day chosen' }) handoverLabel: string | null;
+  @ApiProperty({ type: Date, nullable: true, description: 'The shop answers by then (« réponse sous 2 h »): a countdown only, nothing happens after it. Null only for an order not paid through `markPaid`' })
+  acceptBy: Date | null;
+  @ApiProperty({ type: Date, nullable: true, description: 'When the shop accepted it; null while « À accepter »' }) acceptedAt: Date | null;
+}
+
+/** How many orders wait in each lane: the « Colis » count of the seller navigation is their sum. */
+export class SellerOrderCountsDto {
+  @ApiProperty({ type: 'integer', example: 1, minimum: 0, description: '« À accepter »: paid, not yet accepted' }) toAccept: number;
+  @ApiProperty({ type: 'integer', example: 2, minimum: 0, description: '« À préparer »: accepted, not yet ready' }) toPrepare: number;
+}
+
+/** « Vos colis »: the shop's paid orders by lane, the most urgent first. */
+export class SellerOrdersDto {
+  @ApiProperty({ type: [SellerOrderRowDto], description: 'PAID, by `acceptBy` (the nearest deadline first)' }) toAccept: SellerOrderRowDto[];
+  @ApiProperty({ type: [SellerOrderRowDto], description: 'ACCEPTED, the earliest accepted first' }) toPrepare: SellerOrderRowDto[];
+  @ApiProperty({ type: SellerOrderCountsDto, description: 'The lanes’ full counts (each list shows at most 100)' }) counts: SellerOrderCountsDto;
+  @ApiProperty({ type: Number, example: 2, description: 'The hours a shop has to accept a paid order (`ORDER_ACCEPT_HOURS`), the lane title names them' })
+  acceptHours: number;
+}

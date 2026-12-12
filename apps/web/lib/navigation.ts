@@ -17,7 +17,7 @@ export const routes = {
   cart: "/cart",
   /** « Remise & paiement » (story 07-04): from the cart to the order. */
   checkout: "/checkout",
-  /** A reader's order (story 07-01): `/orders/BNH-…`; « Mes commandes » is story 07-05. */
+  /** « Mes commandes » (story 07-05) and an order's page `/orders/BNH-…` (story 07-01). */
   orders: "/orders",
   account: "/account",
   login: "/login",
@@ -76,7 +76,7 @@ const READER_TABS: Rule<ReaderTab>[] = [
   { key: "search", prefixes: [routes.search, "/books"] },
   { key: "stores", prefixes: [routes.stores] },
   { key: "cart", prefixes: [routes.cart, routes.checkout] },
-  { key: "me", prefixes: [routes.account, routes.shelf, routes.help, routes.forgotPassword, routes.resetPassword, routes.confirmEmail] },
+  { key: "me", prefixes: [routes.account, routes.orders, routes.shelf, routes.help, routes.forgotPassword, routes.resetPassword, routes.confirmEmail] },
 ];
 
 const READER_LINKS: Rule<ReaderLink>[] = [
@@ -84,7 +84,7 @@ const READER_LINKS: Rule<ReaderLink>[] = [
   { key: "stores", prefixes: [routes.stores] },
   { key: "shelf", prefixes: [routes.shelf] },
   { key: "cart", prefixes: [routes.cart, routes.checkout] },
-  { key: "account", prefixes: [routes.account] },
+  { key: "account", prefixes: [routes.account, routes.orders] },
 ];
 
 const SELLER_TABS: Rule<SellerTab>[] = [

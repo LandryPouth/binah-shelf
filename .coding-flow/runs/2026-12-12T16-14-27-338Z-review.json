@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-12T16:14:27.338Z",
+  "story": "epics/epic-14-mvp-foundation/story-14-01-error-reporting",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "skipped",
+    "tests": "deep",
+    "security": "deep",
+    "quality": "skipped",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 1,
+    "p3": 7
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-12T16:14:23.545Z",
+    "git": {
+      "commit": "c8255fe4ee9d5ee985f6bf5384463fe2aa590de7",
+      "shortCommit": "c8255fe",
+      "branch": "story-14-01-error-reporting",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "90dea332706ea71d6760eb02baabbce43dddf88e"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

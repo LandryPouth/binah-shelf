@@ -27,7 +27,9 @@ function cookieHeader(res: request.Response): string {
 }
 
 /** A word no other row holds, so a search for it finds only this file's book (the test database keeps rows across runs). */
-const uniqueWord = () => `Q${randomUUID().replace(/-/g, '')}`;
+// Letters only: a title holds no long run of digits since story 14-02 (owner, 12/12/2026), and a
+// random hex word can carry eight digits in a row, which the guard reads as a phone.
+const uniqueWord = () => `Q${randomUUID().replace(/-/g, '').replace(/\d/g, (d) => 'ghijklmnop'[Number(d)] ?? 'g')}`;
 
 describe('« Mes livres »: /v1/seller/listings (story 04-06)', () => {
   let app: INestApplication;
@@ -249,7 +251,7 @@ describe('« Mes livres »: /v1/seller/listings (story 04-06)', () => {
     expect(await prisma.listing.findUniqueOrThrow({ where: { id } })).toMatchObject({ condition: 'ACCEPTABLE', description: 'Coin corné', sellerRef: 'RAYON-B3' });
     await http().patch(`/v1/seller/listings/${id}`).set('Cookie', me.cookie).send({ description: null }).expect(200);
     await http().patch(`/v1/seller/listings/${id}`).set('Cookie', me.cookie).send({ condition: 'GOOD', description: null, sellerRef: null }).expect(200);
-    expect(await prisma.listing.findUniqueOrThrow({ where: { id } })).toMatchObject({ condition: 'GOOD', description: null, sellerRef: null });
+    expect(await prisma.listing.findUniqueOrThrow({ where: { id } })).toMatchObject({ condition: 'GOOD', description: null, descriptionLang: null, sellerRef: null });
   });
 
   it('photos: the main one changes at once, a removed one is discarded (its asset destroyed, 04-03), a published copy keeps one', async () => {

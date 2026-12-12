@@ -154,11 +154,12 @@ describe('GET /v1/books/:slug', () => {
         condition: 'GOOD',
         quantity: 1,
         photos: [],
-        description: 'Coin corné.\nToutes les pages.',
+        // A French page shows the shop's own words (story 12-04: the description is a localised field).
+        description: expect.objectContaining({ value: 'Coin corné.\nToutes les pages.', original: 'Coin corné.\nToutes les pages.', lang: 'fr' }),
         // A shop with no delivery zone (story 07-03): pickup only, orders open.
         handover: { deliveryFromXaf: null, pickup: true, zones: [], pickupAddress: null, pickupNote: null, pausedUntil: null },
       });
-      expect(res.body.offers[3]).toMatchObject({ condition: 'NEW', quantity: 2, description: 'Sous film.' });
+      expect(res.body.offers[3]).toMatchObject({ condition: 'NEW', quantity: 2, description: { value: 'Sous film.', original: 'Sous film.' } });
       expect(res.body).toMatchObject({ shopsCount: 3, minPriceXaf: 3800 });
       // Rule P5 of 06-03 is gone with its fields.
       for (const gone of ['listing', 'lastCopy', 'otherShopsCount', 'otherCopies', 'sameShopCopy']) expect(res.body).not.toHaveProperty(gone);

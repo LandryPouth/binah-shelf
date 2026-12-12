@@ -1,0 +1,249 @@
+{
+  "generatedAt": "2026-12-12T17:24:36.829Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-05-my-orders",
+  "provenance": {
+    "capturedAt": "2026-12-12T17:24:33.356Z",
+    "git": {
+      "commit": "4dd782255590e00bc4b8dafb24a2e017400b107b",
+      "shortCommit": "4dd7822",
+      "branch": "story-07-05-my-orders",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "7721788e45ba5ae969259cbb8cf877a26f323dbf"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-07-cart-and-order/story-07-05-my-orders",
+  "commandSource": "config",
+  "commandsFound": 4,
+  "commandsFingerprint": "2c53e2a5dd98a1d3310fd007b79fe22d46e3a277",
+  "coverageFloor": {
+    "high": "evidence",
+    "medium": "evidence",
+    "low": "not-required"
+  },
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "untrackedDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4",
+  "storyDigest": "61692f74286c4a54e005b6091cd3edf31246aa1d",
+  "environment": {
+    "node": "v22.15.1",
+    "platform": "linux",
+    "arch": "x64",
+    "lockfile": {
+      "name": "pnpm-lock.yaml",
+      "sha256": "0f0b31e3aae3f503e247a445e03ea65d466b1737e088b3603e352b85b7b025a7"
+    }
+  },
+  "unattended": true,
+  "commandsOk": false,
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "e92ff3004f5540e1a3fab7a059b5dcd7dff84b9c",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "coverage": {
+    "required": false,
+    "ok": true,
+    "reason": "not evaluated (commands did not pass)",
+    "changedFiles": [],
+    "testFiles": []
+  },
+  "acceptanceCriteria": {
+    "total": 6,
+    "unchecked": [
+      "Given reader A with 3 orders and reader B with 1, when A calls `GET /v1/orders`, then A gets their 3, newest first, and never B's; given B calling `GET /v1/orders/<A's ref>`, then 404.",
+      "Given a `PENDING_PAYMENT` order created at 10:00 with 15-minute holds, when A reads it at 10:16 with no sweep run, then it reads `PAYMENT_EXPIRED` with a history row and its copies are available again; given no read, when the sweep runs at 10:16, then the same.",
+      "Given a `PENDING_PAYMENT` order, when A cancels it twice, then it is `CANCELLED` once, its holds are `RELEASED` and the copies available; given a `PAID` order, when cancelled, then 409 `ORDER_NOT_CANCELLABLE`.",
+      "Given an expired order of 2 copies, one sold since, when « Remettre dans le panier » runs on an empty cart, then the available copy is in the cart and the answer names the other.",
+      "Given 25 orders, when `/orders` scrolls to the end, then the second page loads and the counts of the tabs are right.",
+      "Given `/orders` and an order's page at 390 px and 1440 px, when rendered, then they match boards Commandes and Commandes-mobile without the featured code block or the « Litige » tab."
+    ],
+    "deferred": []
+  },
+  "contraryPolicy": {
+    "strict": false,
+    "failOnContrarySignals": false,
+    "riskTerms": [
+      "auth",
+      "authorization",
+      "permission",
+      "role",
+      "admin",
+      "payment",
+      "stripe",
+      "secret",
+      "token",
+      "password",
+      "upload",
+      "migration",
+      "database",
+      "sensitive",
+      "private data",
+      "external api",
+      "webhook"
+    ],
+    "riskPaths": [
+      "**/auth/**",
+      "**/*auth.*",
+      "**/*authoriz*",
+      "**/*permission*",
+      "**/*session*",
+      "**/*rbac*",
+      "**/*acl.*",
+      "**/policies/**",
+      "**/*policy.*",
+      "**/middleware.*",
+      "**/migrations/**",
+      "**/migrate/**",
+      "**/*.sql",
+      "**/schema.prisma",
+      "**/*.schema.*",
+      "**/payments/**",
+      "**/*payment*",
+      "**/billing/**",
+      "**/*stripe*",
+      "**/*checkout*",
+      "**/*credential*",
+      "**/*secret*",
+      "**/webhooks/**",
+      "**/*webhook*"
+    ],
+    "policyGlobs": [
+      "**/.eslintrc*",
+      "**/eslint.config.*",
+      "**/.prettierrc*",
+      "**/tsconfig*.json",
+      "**/jest.config.*",
+      "**/vitest.config.*",
+      "**/.c8rc*",
+      "**/.nycrc*",
+      "**/.dependency-cruiser.*",
+      "**/.importlinter*",
+      "**/importlinter*",
+      "**/pyproject.toml",
+      "**/setup.cfg",
+      ".coding-flow/harness.json",
+      ".coding-flow/config.json"
+    ]
+  },
+  "contrary": {
+    "enforced": false,
+    "ok": true,
+    "failures": [],
+    "warnings": {
+      "deletedTests": [],
+      "openCriteria": [],
+      "assertionsRemoved": [],
+      "criteriaChanged": [],
+      "specInDiff": false,
+      "policyChanged": [],
+      "scanFindings": []
+    }
+  },
+  "scan": {
+    "base": "e92ff3004f5540e1a3fab7a059b5dcd7dff84b9c",
+    "findings": [],
+    "suppressed": [],
+    "skipped": []
+  },
+  "ok": false,
+  "results": [
+    {
+      "command": "pnpm run typecheck",
+      "exitCode": 1,
+      "ok": false,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 3325,
+      "cache": "partial",
+      "cached": 5,
+      "total": 8,
+      "stdoutTail": "\n> binah-shelf@ typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-05-my-orders\n> turbo typecheck\n\n\n   • turbo 2.11.13\n   • Packages in scope: @binah/api, @binah/openapi-client, @binah/openapi-typegen, @binah/shared, @binah/typescript-config, @binah/ui, @binah/web\n   • Running typecheck in 7 packages\n   • Remote caching disabled, using shared worktree cache\n\n@binah/openapi-client:typecheck: cache miss, executing 12588a220bb3ae7f\n@binah/shared:typecheck: cache hit, replaying logs 3eb82cb8e76a7ec5\n@binah/ui:build: cache hit, replaying logs c7e3337762ac1cc8\n@binah/openapi-client:build: cache hit, replaying logs c82c8f5d582b1887\n@binah/ui:typecheck: cache hit, replaying logs 2b55fafc4360e77b\n@binah/ui:typecheck: \n@binah/ui:typecheck: > @binah/ui@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-04-checkout/packages/ui\n@binah/ui:typecheck: > tsc --noEmit\n@binah/ui:typecheck: \n@binah/openapi-client:build: \n@binah/openapi-client:build: > @binah/openapi-client@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-05-my-orders/packages/openapi-client\n@binah/openapi-client:build: > tsc --noEmit\n@binah/openapi-client:build: \n@binah/ui:build: \n@binah/ui:build: > @binah/ui@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-04-checkout/packages/ui\n@binah/ui:build: > tsc --noEmit\n@binah/ui:build: \n@binah/shared:typecheck: \n@binah/shared:typecheck: > @binah/shared@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-05-my-orders/packages/shared\n@binah/shared:typecheck: > tsc --noEmit\n@binah/shared:typecheck: \n@binah/shared:build: cache hit, replaying logs f352e492981ba0ee\n@binah/shared:build: \n@binah/shared:build: > @binah/shared@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-05-my-orders/packages/shared\n@binah/shared:build: > tsc --noEmit\n@binah/shared:build: \n@binah/api:typecheck: cache miss, executing 2a1ff208812b80f3\n@binah/web:typecheck: cache miss, executing a82348c32a346d8b\n@binah/openapi-client:typecheck: \n@binah/openapi-client:typecheck: > @binah/openapi-client@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-05-my-orders/packages/openapi-client\n@binah/openapi-client:typecheck: > tsc --noEmit\n@binah/openapi-client:typecheck: \n@binah/api:typecheck: \n@binah/api:typecheck: > @binah/api@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-05-my-orders/apps/api\n@binah/api:typecheck: > tsc --noEmit\n@binah/api:typecheck: \n@binah/web:typecheck: \n@binah/web:typecheck: > @binah/web@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-05-my-orders/apps/web\n@binah/web:typecheck: > tsc --noEmit\n@binah/web:typecheck: \n@binah/web:typecheck: .next/dev/types/app/api/v1/auth/renew/route.ts(14,13): error TS2344: Type 'OmitWithTag<typeof import(\"/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-05-my-orders/apps/web/app/api/v1/auth/renew/route\"), \"DELETE\" | \"GET\" | \"HEAD\" | \"OPTIONS\" | \"PATCH\" | ... 14 more ... | \"unstable_dynamicStaleTime\", \"\">' does not satisfy the constraint '{ [x: string]: never; }'.\n@binah/web:typecheck:   Property 'RENEW_TIMEOUT_MS' is incompatible with index signature.\n@binah/web:typecheck:     Type '5000' is not assignable to type 'never'.\n@binah/web:typecheck: app/[locale]/(reader)/orders/layout.tsx(7,14): error TS2451: Cannot redeclare block-scoped variable 'metadata'.\n@binah/web:typecheck: app/[locale]/(reader)/orders/layout.tsx(10,14): error TS2451: Cannot redeclare block-scoped variable 'metadata'.\n@binah/web:typecheck:  ELIFECYCLE  Command failed with exit code 1.\n\n Tasks:    7 successful, 8 total\nCached:    5 cached, 8 total\n  Time:    3.023s \nFailed:    @binah/web#typecheck\n\n ELIFECYCLE  Command failed with exit code 1.\n",
+      "stderrTail": "@binah/web#typecheck:  ERROR  command (/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-05-my-orders/apps/web) /home/landry_pouth/.local/share/pnpm/pnpm run typecheck exited (1)\n ERROR  run failed: command  exited (1)\n",
+      "failureLines": [
+        "@binah/web:typecheck: .next/dev/types/app/api/v1/auth/renew/route.ts(14,13): error TS2344: Type 'OmitWithTag<typeof import(\"/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-05-my-orders/apps/web/app/api/v1/auth/renew/route\"), \"DELETE\" | \"GET\" | \"HEAD\" | \"OPTIONS\" | \"PATCH\" | ... 14 more ... | \"unstable_dynamicStaleTime\", \"\">' does not satisfy the constraint '{ [x: string]: never; }'.",
+        "@binah/web:typecheck: app/[locale]/(reader)/orders/layout.tsx(7,14): error TS2451: Cannot redeclare block-scoped variable 'metadata'.",
+        "@binah/web:typecheck: app/[locale]/(reader)/orders/layout.tsx(10,14): error TS2451: Cannot redeclare block-scoped variable 'metadata'.",
+        "@binah/web:typecheck:  ELIFECYCLE  Command failed with exit code 1.",
+        "Failed:    @binah/web#typecheck",
+        "ELIFECYCLE  Command failed with exit code 1.",
+        "@binah/web#typecheck:  ERROR  command (/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-05-my-orders/apps/web) /home/landry_pouth/.local/share/pnpm/pnpm run typecheck exited (1)",
+        "ERROR  run failed: command  exited (1)"
+      ]
+    },
+    {
+      "command": "pnpm run test",
+      "exitCode": 1,
+      "ok": false,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 644406,
+      "cache": "partial",
+      "cached": 6,
+      "total": 8,
+      "stdoutTail": "binah/web:test: \u001b[90m \u001b[2m❯\u001b[22m loadAndTransform ../../node_modules/.pnpm/vite@8.4.0_@types+node@26.6.11_esbuild@0.28.2_jiti@2.7.0_tsx@4.23.15_yaml@2.9.1/node_modules/vite/dist/node/chunks/node.js:\u001b[2m19302:26\u001b[22m\u001b[39m\n@binah/web:test: \u001b[90m \u001b[2m❯\u001b[22m fetchModule ../../node_modules/.pnpm/vite@8.4.0_@types+node@26.6.11_esbuild@0.28.2_jiti@2.7.0_tsx@4.23.15_yaml@2.9.1/node_modules/vite/dist/node/chunks/node.js:\u001b[2m36875:15\u001b[22m\u001b[39m\n@binah/web:test: \n@binah/web:test: \u001b[31m\u001b[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯\u001b[22m\u001b[39m\n@binah/web:test: \n@binah/web:test: \u001b[41m\u001b[1m FAIL \u001b[22m\u001b[49m __tests__/session-wiring.test.tsx\u001b[2m > \u001b[22mprivate sections: each layout puts its pages behind the session gate\u001b[2m > \u001b[22m/orders renders its pages inside PrivateSection for that section\n@binah/web:test: \u001b[31m\u001b[1mError\u001b[22m: Transform failed with 1 error:\n@binah/web:test: \n@binah/web:test: [PARSE_ERROR] Identifier `metadata` has already been declared\n@binah/web:test:     ╭─[ app/[locale]/(reader)/orders/layout.tsx:7:14 ]\n@binah/web:test:     │\n@binah/web:test:   7 │ export const metadata = NOINDEX_METADATA;\n@binah/web:test:     │              ────┬───  \n@binah/web:test:     │                  ╰───── `metadata` has already been declared here\n@binah/web:test:     │ \n@binah/web:test:  10 │ export const metadata: Metadata = { robots: { index: false, follow: false } };\n@binah/web:test:     │              ────┬───  \n@binah/web:test:     │                  ╰───── It can not be redeclared here\n@binah/web:test: ────╯\n@binah/web:test: \u001b[39m\n@binah/web:test:   Plugin: \u001b[35mvite:oxc\u001b[39m\n@binah/web:test:   File: \u001b[36m/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-05-my-orders/apps/web/app/[locale]/(reader)/orders/layout.tsx\u001b[39m\n@binah/web:test: \u001b[90m \u001b[2m❯\u001b[22m transformWithOxc ../../node_modules/.pnpm/vite@8.4.0_@types+node@26.6.11_esbuild@0.28.2_jiti@2.7.0_tsx@4.23.15_yaml@2.9.1/node_modules/vite/dist/node/chunks/node.js:\u001b[2m7249:19\u001b[22m\u001b[39m\n@binah/web:test: \u001b[90m \u001b[2m❯\u001b[22m TransformPluginContext.transform ../../node_modules/.pnpm/vite@8.4.0_@types+node@26.6.11_esbuild@0.28.2_jiti@2.7.0_tsx@4.23.15_yaml@2.9.1/node_modules/vite/dist/node/chunks/node.js:\u001b[2m7323:26\u001b[22m\u001b[39m\n@binah/web:test: \u001b[90m \u001b[2m❯\u001b[22m TransformPluginContext.<anonymous> ../../node_modules/.pnpm/vite@8.4.0_@types+node@26.6.11_esbuild@0.28.2_jiti@2.7.0_tsx@4.23.15_yaml@2.9.1/node_modules/vite/dist/node/chunks/node.js:\u001b[2m34813:27\u001b[22m\u001b[39m\n@binah/web:test: \u001b[90m \u001b[2m❯\u001b[22m EnvironmentPluginContainer.transform ../../node_modules/.pnpm/vite@8.4.0_@types+node@26.6.11_esbuild@0.28.2_jiti@2.7.0_tsx@4.23.15_yaml@2.9.1/node_modules/vite/dist/node/chunks/node.js:\u001b[2m8764:51\u001b[22m\u001b[39m\n@binah/web:test: \u001b[90m \u001b[2m❯\u001b[22m loadAndTransform ../../node_modules/.pnpm/vite@8.4.0_@types+node@26.6.11_esbuild@0.28.2_jiti@2.7.0_tsx@4.23.15_yaml@2.9.1/node_modules/vite/dist/node/chunks/node.js:\u001b[2m19302:26\u001b[22m\u001b[39m\n@binah/web:test: \n@binah/web:test: \u001b[31m\u001b[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯\u001b[22m\u001b[39m\n@binah/web:test: \n@binah/web:test: \n@binah/web:test: \u001b[2m Test Files \u001b[22m \u001b[1m\u001b[31m2 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m57 passed\u001b[39m\u001b[22m\u001b[90m (59)\u001b[39m\n@binah/web:test: \u001b[2m      Tests \u001b[22m \u001b[1m\u001b[31m3 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m770 passed\u001b[39m\u001b[22m\u001b[90m (773)\u001b[39m\n@binah/web:test: \u001b[2m   Start at \u001b[22m 18:23:05\n@binah/web:test: \u001b[2m   Duration \u001b[22m 80.15s\u001b[2m (tests 50%, environment 25%, import 16%, setup 7%, transform 2%)\u001b[22m\n@binah/web:test: \n@binah/web:test: \u001b[2m    Isolate \u001b[22m \u001b[33m59 workers spawned\u001b[39m\u001b[2m · ~1.14s startup each (spawn + environment, per file)\u001b[22m\n@binah/web:test: \u001b[2m            \u001b[22m \u001b[2mat least ~21.26s faster with \u001b[22m\u001b[33misolate: false\u001b[39m\u001b[2m — reuses workers across files instead of one per file\u001b[22m\n@binah/web:test: \n@binah/web:test:  ELIFECYCLE  Test failed. See above for more details.\n\n Tasks:    7 successful, 8 total\nCached:    6 cached, 8 total\n  Time:    10m44.06s \nFailed:    @binah/web#test\n\n ELIFECYCLE  Test failed. See above for more details.\n",
+      "stderrTail": "@binah/web#test:  ERROR  command (/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-05-my-orders/apps/web) /home/landry_pouth/.local/share/pnpm/pnpm run test exited (1)\n ERROR  run failed: command  exited (1)\n",
+      "failureLines": [
+        "@binah/web:test: \u001b[31m\u001b[1mError\u001b[22m: Transform failed with 1 error:",
+        "@binah/web:test: [PARSE_ERROR] Identifier `metadata` has already been declared",
+        "@binah/web:test: \u001b[41m\u001b[1m FAIL \u001b[22m\u001b[49m __tests__/session-wiring.test.tsx\u001b[2m > \u001b[22mprivate sections: each layout puts its pages behind the session gate\u001b[2m > \u001b[22m/orders renders its pages inside PrivateSection for that section",
+        "@binah/web:test: \u001b[31m\u001b[1mError\u001b[22m: Transform failed with 1 error:",
+        "@binah/web:test: [PARSE_ERROR] Identifier `metadata` has already been declared",
+        "@binah/web:test: \u001b[2m Test Files \u001b[22m \u001b[1m\u001b[31m2 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m57 passed\u001b[39m\u001b[22m\u001b[90m (59)\u001b[39m",
+        "@binah/web:test: \u001b[2m      Tests \u001b[22m \u001b[1m\u001b[31m3 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m770 passed\u001b[39m\u001b[22m\u001b[90m (773)\u001b[39m",
+        "@binah/web:test:  ELIFECYCLE  Test failed. See above for more details.",
+        "Failed:    @binah/web#test",
+        "ELIFECYCLE  Test failed. See above for more details.",
+        "@binah/web#test:  ERROR  command (/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-05-my-orders/apps/web) /home/landry_pouth/.local/share/pnpm/pnpm run test exited (1)",
+        "ERROR  run failed: command  exited (1)"
+      ]
+    },
+    {
+      "command": "pnpm run lint",
+      "exitCode": 1,
+      "ok": false,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 4134,
+      "cache": "partial",
+      "cached": 5,
+      "total": 8,
+      "stdoutTail": "nt:     ,-[src/orders/order-expiry.spec.ts:29:12]\n@binah/api:lint:  28 |     expect(holds.endHolderIn).toHaveBeenCalledWith(tx, 'fine', NOW);\n@binah/api:lint:  29 |     expect(holds.endHolderIn).not.toHaveBeenCalledWith(tx, 'broken', NOW);\n@binah/api:lint:     :            ^^^^^^^^^^^^^^^^^|\n@binah/api:lint:     :                    |        `-- This reference may be unbound and lose `this` context\n@binah/api:lint:  30 |     expect(logged).toHaveBeenCalledWith(expect.stringContaining('broken'));\n@binah/api:lint:     `----\n@binah/api:lint:   help: If your function does not access `this`, you can annotate it with `this: void`, or consider using an arrow function instead.\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/cart-one-shop.e2e-spec.ts:200:12]\n@binah/api:lint:  199 |     );\n@binah/api:lint:  200 |     expect(answers.map((res) => res.status).sort()).toEqual([200, 409]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  201 |     expect(answers.find((res) => res.status === 409)!.body.error.code).toBe('CART_OTHER_SHOP');\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/seller-listings.e2e-spec.ts:551:14]\n@binah/api:lint:  550 |       const [only] = await worksTitled(title);\n@binah/api:lint:  551 |       expect(only!.editions.map((e) => e.publisher).sort()).toEqual(['Clé', null]);\n@binah/api:lint:      :              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  552 |       // An edited author: another book.\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/seller-listings.e2e-spec.ts:666:14]\n@binah/api:lint:  665 |       const editions = await prisma.bookEdition.findMany({ where: { bookId: book.id } });\n@binah/api:lint:  666 |       expect(editions.map((e) => e.publisher).sort()).toEqual(['Clé', 'Clé Poche']);\n@binah/api:lint:      :              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  667 |       await prisma.listing.deleteMany({ where: { bookId: hidden.id } });\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/stock-holds.e2e-spec.ts:487:12]\n@binah/api:lint:  486 |     expect(statuses.filter((hold) => hold.status === 'ACTIVE')).toEqual([{ listingId: a.id, quantity: 1, status: 'ACTIVE' }]);\n@binah/api:lint:  487 |     expect((await linesOf(a.id)).filter(([type]) => type === 'RESERVATION_RELEASE').map(([, , held]) => held).sort()).toEqual([-1, -2]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  488 |     expect((await linesOf(b.id)).filter(([type]) => type === 'RESERVATION_RELEASE')).toEqual([['RESERVATION_RELEASE', 0, -1, 2]]);\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/identity/password-reset.e2e-spec.ts:348:12]\n@binah/api:lint:  347 |     const statuses = (await Promise.all([reset(token, 'premier8'), reset(token, 'second88')])).map((r) => r.status);\n@binah/api:lint:  348 |     expect(statuses.sort()).toEqual([204, 400]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^\n@binah/api:lint:  349 |   });\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint: Found 12 warnings and 0 errors.\n@binah/api:lint: Finished in 3.0s on 360 files with 111 rules using 8 threads.\n@binah/web:lint:  ELIFECYCLE  Command failed with exit code 1.\n\n Tasks:    7 successful, 8 total\nCached:    5 cached, 8 total\n  Time:    3.752s \nFailed:    @binah/web#lint\n\n ELIFECYCLE  Command failed with exit code 1.\n",
+      "stderrTail": "@binah/web#lint:  ERROR  command (/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-05-my-orders/apps/web) /home/landry_pouth/.local/share/pnpm/pnpm run lint exited (1)\n ERROR  run failed: command  exited (1)\n",
+      "failureLines": [
+        "@binah/ui:lint: Found 1 warning and 0 errors.",
+        "@binah/openapi-client:lint: Found 0 warnings and 0 errors.",
+        "@binah/web:lint: Found 3 warnings and 1 error.",
+        "@binah/api:lint:  68 |       then<A = request.Response, B = never>(onOk?: (res: request.Response) => A | PromiseLike<A>, onError?: (reason: unknown) => B | PromiseLike<B>): Promise<A | B> {",
+        "@binah/api:lint:  69 |         return ready.then(({ test }) => test.then((res) => res)).then(onOk, onError);",
+        "@binah/api:lint:  201 |     expect(answers.find((res) => res.status === 409)!.body.error.code).toBe('CART_OTHER_SHOP');",
+        "@binah/api:lint: Found 12 warnings and 0 errors.",
+        "@binah/web:lint:  ELIFECYCLE  Command failed with exit code 1.",
+        "Failed:    @binah/web#lint",
+        "ELIFECYCLE  Command failed with exit code 1.",
+        "@binah/web#lint:  ERROR  command (/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-05-my-orders/apps/web) /home/landry_pouth/.local/share/pnpm/pnpm run lint exited (1)",
+        "ERROR  run failed: command  exited (1)"
+      ]
+    },
+    {
+      "command": "pnpm run lint:deps",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 3401,
+      "cache": "unknown",
+      "stdoutTail": "\n> binah-shelf@ lint:deps /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-05-my-orders\n> depcruise apps packages --config .dependency-cruiser.cjs\n\n\n✔ no dependency violations found (1012 modules, 3917 dependencies cruised)\n\n",
+      "stderrTail": ""
+    }
+  ]
+}

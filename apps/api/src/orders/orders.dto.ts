@@ -1,5 +1,8 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsIn, IsOptional, IsString } from 'class-validator';
 import { BookCondition, City, DeliveryDelay, HandoverMode, OrderStatus } from '../generated/prisma/enums.js';
+import { ORDER_CURSOR_MAX } from './order-cursor.js';
+import { ORDER_TABS, type OrderTab } from './order-tabs.js';
 
 /**
  * No field: `GET /v1/orders/{ref}` takes nothing but the ref, the buyer comes from the session.
@@ -55,7 +58,14 @@ export class OrderHandoverDto {
   @ApiProperty({ type: OrderPickupWindowDto, nullable: true, description: 'Pickup: the half-day chosen, as data' }) pickupWindow: OrderPickupWindowDto | null;
 }
 
-/** A reader's order (story 07-01: created awaiting payment; story 07-04: with its handover). */
+/** One step of an order's life (story 07-05): from which status to which, and when. Never who. */
+export class OrderHistoryDto {
+  @ApiProperty({ enum: OrderStatus, enumName: 'OrderStatus', nullable: true, description: 'Null for the order’s creation' }) from: OrderStatus | null;
+  @ApiProperty({ enum: OrderStatus, enumName: 'OrderStatus' }) to: OrderStatus;
+  @ApiProperty() at: Date;
+}
+
+/** A reader's order (story 07-01: created awaiting payment; story 07-04: with its handover; 07-05: its history). */
 export class OrderDto {
   @ApiProperty({ example: 'BNH-0712-0001', pattern: '^BNH-\\d{4}-\\d{4}$' }) ref: string;
   @ApiProperty({ enum: OrderStatus, enumName: 'OrderStatus' }) status: OrderStatus;
@@ -68,4 +78,74 @@ export class OrderDto {
   @ApiProperty({ description: 'The copies are held until then, unless paid (15 minutes after the order)' }) holdExpiresAt: Date;
   @ApiProperty() createdAt: Date;
   @ApiProperty({ type: OrderHandoverDto, nullable: true, description: 'Null for an order of story 07-01 (collected at the shop, no snapshot)' }) handover: OrderHandoverDto | null;
+  @ApiProperty({ type: [OrderHistoryDto], description: 'Its statuses, oldest first (story 07-05)' }) history: OrderHistoryDto[];
+}
+
+/** `?status=&cursor=` of « Mes commandes » (story 07-05). */
+export class OrderListQueryDto {
+  @ApiPropertyOptional({ enum: Object.keys(ORDER_TABS), default: 'all', description: 'The tab: `active` (unpaid, paid, in preparation, ready), `received` (epic 09: none yet), `all`' })
+  @IsOptional()
+  @IsIn(Object.keys(ORDER_TABS))
+  status?: OrderTab;
+
+  @ApiPropertyOptional({ maxLength: ORDER_CURSOR_MAX, description: 'The `nextCursor` of the previous page' })
+  @IsOptional()
+  @IsString()
+  // Its length is the decoder's check: any cursor not of ours is INVALID_CURSOR.
+  cursor?: string;
+}
+
+/** A book's cover as a row draws it: its photo, or a cover drawn from its title. */
+export class OrderCoverDto {
+  @ApiProperty({ example: 'Les Impatientes' }) title: string;
+  @ApiProperty({ example: 'Djaïli Amadou Amal' }) author: string;
+  @ApiProperty({ type: String, nullable: true }) photoUrl: string | null;
+}
+
+/** One row of « Mes commandes »: enough to recognise the order, the rest is on its page. */
+export class OrderSummaryDto {
+  @ApiProperty({ example: 'BNH-2611-0482' }) ref: string;
+  @ApiProperty({ enum: OrderStatus, enumName: 'OrderStatus' }) status: OrderStatus;
+  @ApiProperty({ enum: HandoverMode, enumName: 'HandoverMode' }) mode: HandoverMode;
+  @ApiProperty({ type: OrderShopDto }) store: OrderShopDto;
+  @ApiProperty({ type: [String], example: ['Les Impatientes', 'Petit Pays'], description: 'Its books’ titles, as bought' }) titles: string[];
+  @ApiProperty({ type: [OrderCoverDto], description: 'Up to 3 covers' }) covers: OrderCoverDto[];
+  @ApiProperty({ example: 3, description: 'How many copies' }) count: number;
+  @ApiProperty({ example: 14000 }) totalXaf: number;
+  @ApiProperty() createdAt: Date;
+  @ApiProperty() holdExpiresAt: Date;
+}
+
+/** How many orders each tab holds. */
+export class OrderCountsDto {
+  @ApiProperty() all: number;
+  @ApiProperty() active: number;
+  @ApiProperty() received: number;
+}
+
+/** A page of « Mes commandes »: 20 orders, newest first, the tabs' counts and when the first order was placed. */
+export class OrderListDto {
+  @ApiProperty({ type: [OrderSummaryDto] }) items: OrderSummaryDto[];
+  @ApiProperty({ type: String, nullable: true, description: 'Pass it as `cursor` for the older orders; null when there are none' }) nextCursor: string | null;
+  @ApiProperty({ type: OrderCountsDto }) counts: OrderCountsDto;
+  @ApiProperty({ type: Date, nullable: true, description: 'When the reader’s first order was placed (« 7 commandes depuis mars »); null without any' }) since: Date | null;
+}
+
+/** A line « Remettre dans le panier » put back. */
+export class RestoredLineDto {
+  @ApiProperty({ format: 'uuid' }) listingId: string;
+  @ApiProperty({ minimum: 1 }) quantity: number;
+}
+
+/** A copy of the order no longer available. */
+export class UnavailableLineDto {
+  /** Null when the copy was deleted since the order: the line is still named by its title. */
+  @ApiProperty({ format: 'uuid', type: String, nullable: true }) listingId: string | null;
+  @ApiProperty({ example: 'Petit Pays' }) title: string;
+}
+
+/** What « Remettre dans le panier » did (story 07-05). */
+export class BackToCartDto {
+  @ApiProperty({ type: [RestoredLineDto] }) added: RestoredLineDto[];
+  @ApiProperty({ type: [UnavailableLineDto] }) unavailable: UnavailableLineDto[];
 }

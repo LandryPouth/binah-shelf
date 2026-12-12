@@ -22,6 +22,7 @@ const session = { user: { id: "u-1", name: "Aïcha", email: "a@example.com", rol
 vi.mock("@/lib/session", () => ({ requireSession: async () => (session.user ? { user: session.user } : { user: null, next: "/sell/onboarding" }) }));
 vi.mock("next-intl/server", () => ({
   getFormatter: async () => createFormatter({ locale: "fr", timeZone: "Africa/Douala" }),
+  getLocale: async () => "fr",
   getTranslations: async (namespace: string) => createTranslator({ locale: "fr", messages, namespace: namespace as "onboarding" }),
 }));
 const toast = vi.hoisted(() => ({ success: vi.fn(), info: vi.fn(), error: vi.fn() }));
@@ -145,6 +146,30 @@ describe("/sell/onboarding: the steps (story 03-03)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Neuf" }));
     fireEvent.click(screen.getByRole("button", { name: "Jeunesse" }));
     expect(preview().getByText("Littérature africaine · Jeunesse · Neuf")).toBeInTheDocument();
+  });
+
+  it("a contact detail in the name, district or address is said under the field while typing (14-02)", async () => {
+    answers["/v1/shop-application"] = { status: 404 };
+    await page();
+    next();
+    const name = screen.getByLabelText("Nom de la boutique");
+    fireEvent.change(name, { target: { value: "Librairie 6 77 12 34 56" } });
+    expect(await screen.findByText("Retirez le numéro de téléphone : les lecteurs commandent sur Binah.", undefined, { timeout: 2000 })).toBeInTheDocument();
+    expect(name).toHaveAttribute("aria-invalid", "true");
+    fireEvent.change(name, { target: { value: "Librairie.cm" } });
+    await waitFor(() => expect(screen.queryByText(/Retirez/)).toBeNull(), { timeout: 2000 });
+
+    const district = screen.getByLabelText("Quartier");
+    fireEvent.change(district, { target: { value: "Bastos 699 // 12 // 34 // 56" } });
+    expect(await screen.findByText("Retirez le numéro de téléphone : les lecteurs commandent sur Binah.", undefined, { timeout: 2000 })).toBeInTheDocument();
+    expect(district).toHaveAttribute("aria-invalid", "true");
+    fireEvent.change(district, { target: { value: "Bastos" } });
+    await waitFor(() => expect(screen.queryByText(/Retirez/)).toBeNull(), { timeout: 2000 });
+
+    const address = screen.getByLabelText("Adresse et repère");
+    fireEvent.change(address, { target: { value: "Akwa, voir monsite . cm" } });
+    expect(await screen.findByText("Retirez le lien : les lecteurs commandent sur Binah.", undefined, { timeout: 2000 })).toBeInTheDocument();
+    expect(address).toHaveAttribute("aria-invalid", "true");
   });
 
   it("on a phone, the preview opens in a bottom drawer « Aperçu »", async () => {
@@ -634,6 +659,40 @@ describe("the application, in the browser", () => {
       fields: { tagline: "taglineHidden", address: "addressHidden" },
     });
     expect(await saveDraft(FULL, true, (async () => new Response(null, { status: 401 })) as typeof fetch)).toMatchObject({ signedOut: true });
+    // Story 14-02: the API's contact refusal on the tagline is said under the field, not as « failed ».
+    expect(await saveDraft(FULL, true, refusing("VALIDATION_FAILED", 400, [{ field: "tagline", rules: ["TEXT_CONTAINS_LINK"] }]))).toEqual({
+      ok: false,
+      fields: { tagline: "contact:link" },
+    });
+  });
+
+  it("a name or address with a contact detail is left out and named; a domain-like name is kept (owner, 12/12/2026)", async () => {
+    const send = vi.fn(async (_url: string, _init?: RequestInit) => Response.json(DRAFT));
+    const outcome = await saveDraft({ ...FULL, name: "Librairie.cm", address: "Akwa, appelez 677 12 34 56" }, true, send as typeof fetch);
+    expect(outcome).toMatchObject({ ok: true, unsaved: { address: "contact:phone" } });
+    const body = JSON.parse(send.mock.calls[0]![1]!.body as string) as Record<string, unknown>;
+    expect(body).not.toHaveProperty("address");
+    expect(body).toMatchObject({ name: "Librairie.cm" });
+    const named = await saveDraft({ ...FULL, name: "Librairie 6 77 12 34 56" }, true, send as typeof fetch);
+    expect(named).toMatchObject({ unsaved: { name: "contact:phone" } });
+    const refusing = (async () =>
+      Response.json({ error: { code: "VALIDATION_FAILED", details: [{ field: "name", rules: ["TEXT_CONTAINS_EMAIL"] }, { field: "address", rules: ["TEXT_CONTAINS_LINK"] }] } }, { status: 400 })) as typeof fetch;
+    expect(await saveDraft(FULL, true, refusing)).toEqual({ ok: false, fields: { name: "contact:email", address: "contact:link" } });
+    // The district too (review 14-02 round 3): left out and named, refused by the API and said.
+    const district = await saveDraft({ ...FULL, district: "Bastos 699 12 34 56" }, true, send as typeof fetch);
+    expect(district).toMatchObject({ unsaved: { district: "contact:phone" } });
+    const onDistrict = (async () =>
+      Response.json({ error: { code: "VALIDATION_FAILED", details: [{ field: "district", rules: ["TEXT_CONTAINS_PHONE"] }] } }, { status: 400 })) as typeof fetch;
+    expect(await saveDraft(FULL, true, onDistrict)).toEqual({ ok: false, fields: { district: "contact:phone" } });
+  });
+
+  it("a tagline with a contact detail is left out of the draft and named; the rest still saves (14-02)", async () => {
+    const send = vi.fn(async (_url: string, _init?: RequestInit) => Response.json(DRAFT));
+    const outcome = await saveDraft({ ...FULL, tagline: "WhatsApp 6 77 12 34 56" }, true, send as typeof fetch);
+    expect(outcome).toMatchObject({ ok: true, unsaved: { tagline: "contact:phone" } });
+    const body = JSON.parse(send.mock.calls[0]![1]!.body as string) as Record<string, unknown>;
+    expect(body).not.toHaveProperty("tagline");
+    expect(body).toMatchObject({ name: FULL.name });
   });
 
   it("saves a half-filled draft: the rules of form only, the name, the city and the district to create it (review 1)", async () => {
@@ -680,5 +739,21 @@ describe("the application, in the browser", () => {
     expect(await submitApplication("+237699124021", refusing("EMAIL_NOT_CONFIRMED", 403))).toMatchObject({ form: "emailNotConfirmed" });
     expect(await submitApplication("+237699124021", refusing("APPLICATION_LOCKED", 409))).toMatchObject({ form: "locked" });
     expect(await submitApplication("+237699124021", refusing("NO_APPLICATION", 404))).toMatchObject({ form: "failed" });
+  });
+});
+
+describe("« Enregistré automatiquement à … »: the time in the page's language (story 12-03, review 1 P2)", () => {
+  it("today the time alone, another day the day first, on a 24-hour clock in both languages", async () => {
+    const { savedTime } = await import("@/components/onboarding/onboarding-flow");
+    const { formatFor } = await import("@/lib/format");
+    const now = new Date("2026-12-02T15:00:00Z");
+    // 13:32 UTC is 14:32 in Douala.
+    expect(savedTime(new Date("2026-12-02T13:32:00Z"), formatFor("en"), now)).toBe("14:32");
+    expect(savedTime(new Date("2026-12-01T13:32:00Z"), formatFor("en"), now)).toBe("1 Dec, 14:32");
+    // A date it cannot read: a dash, never a thrown RangeError (story 12-03, review 2 P2-2).
+    expect(savedTime(new Date("not-a-date"), formatFor("en"), now)).toBe("—");
+    expect(savedTime(new Date("2026-12-01T13:32:00Z"), formatFor("fr"), now)).toBe("1 déc., 14:32");
+    // 23:30 UTC on 1/12 is already 2/12 in Douala: today.
+    expect(savedTime(new Date("2026-12-01T23:30:00Z"), formatFor("en"), now)).toBe("00:30");
   });
 });

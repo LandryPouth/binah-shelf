@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
@@ -13,6 +13,8 @@ import { createWork } from './fixtures/works.js';
 
 /** This file's own prefix: users, shops and books it creates start with it and are deleted by it. */
 const PREFIX = 'e2e-shops-';
+/** Random lowercase letters: a suffix with no digit, so it never joins a number in a guarded text. */
+const randomLetters = (length: number) => Array.from(randomBytes(length), (byte) => String.fromCodePoint(97 + (byte % 26))).join('');
 const READER_PASS = 'lecture8';
 const email = (label: string) => `${PREFIX}${label}-${randomUUID().slice(0, 8)}@example.com`;
 /** A Cameroon mobile number of its own per account (`+2376…`), never one the dev sender refuses. */
@@ -597,13 +599,16 @@ describe('shops (story 03-01): apply, approve, publish', () => {
 
     it('the slug follows a rename to a prefix of the old name (review 1)', async () => {
       const reader = await account('draft-prefix');
-      const base = `${PREFIX}prefixe ${randomUUID().slice(0, 6)}`;
+      // Letters only: six random hex digits followed by « 237 » read as a 9-digit phone number, and the
+      // contact guard refused the name about one run in seventeen ((10/16)^6).
+      const suffix = randomLetters(6);
+      const base = `${PREFIX}prefixe ${suffix}`;
       const id = (await draft(reader.cookie, { ...START, name: `${base} 237` }).expect(201)).body.id as string;
       expect(await storedSlug(id)).toMatch(/-237$/);
       // « Page 237 » renamed « Page »: the slug is « page », not still « page-237 ».
       await save(reader.cookie, { name: base }).expect(200);
       expect(await storedSlug(id)).not.toMatch(/-237$/);
-      expect(await storedSlug(id)).toMatch(/^e2e-shops-prefixe-[0-9a-f]{6}$/);
+      expect(await storedSlug(id)).toBe(`e2e-shops-prefixe-${suffix}`);
     });
 
     it('null is refused on every field that cannot be cleared, and clears the sentence and the address (review 1)', async () => {

@@ -118,6 +118,7 @@ const order: Order = {
     restOfCity: null,
     pickupWindow: null,
   },
+  history: [{ from: null, to: "PENDING_PAYMENT", at: "2026-12-12T09:00:00.000Z" }],
 };
 
 /** « Payer 14 000 F »: `formatXaf` groups digits with narrow no-break spaces. */
@@ -429,7 +430,9 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
     renderSegment("cart", <OrderView order={order} />);
     expect(screen.getByText("Commande créée · paiement à venir")).toBeInTheDocument();
     const summary = screen.getByRole("complementary");
-    expect(summary).toHaveTextContent("Livraison par la boutique");
+    // Owner's decision of 12/12/2026: a buyer reads « Livraison », never who delivers.
+    expect(summary).toHaveTextContent("Livraison");
+    expect(summary).not.toHaveTextContent("par la boutique");
     expect(summary).toHaveTextContent("1 000 F");
     // An order is read later: its delay says what was bought, never « Demain » (story 12-08, review P3).
     expect(summary).toHaveTextContent("Bastos, Nlongkak · Livraison le lendemain");
@@ -464,7 +467,7 @@ describe("/en/checkout and the order page in English (story 12-03, criterion 1)"
   it("each zone renders without French markers: slots built from their fields, prices in FCFA", () => {
     const { onError } = renderSegment("checkout", <CheckoutView checkout={checkout} />, "en");
     fireEvent.click(screen.getAllByRole("radio", { name: /Pickup at the bookshop/ })[0]!);
-    expect(screen.getAllByRole("radio", { name: "Saturday 12 Dec · 9:00 – 12:00" })[0]).toBeInTheDocument();
+    expect(screen.getAllByRole("radio", { name: "Saturday 12 Dec · 09:00 – 12:00" })[0]).toBeInTheDocument();
     expect(screen.getAllByRole("radio", { name: "Saturday 12 Dec · 12:00 – 19:00" })[0]).toBeInTheDocument();
     const summary = screen.getByRole("complementary");
     expect(summary).toHaveTextContent("13,000 FCFA");
@@ -475,7 +478,9 @@ describe("/en/checkout and the order page in English (story 12-03, criterion 1)"
 
   it("the order page: the status from the catalogue, the hold's end on a 24-hour clock", () => {
     const { onError } = renderSegment("cart", <OrderView order={order} />, "en");
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("awaiting payment");
+    // The status sits under the title since 07-05 (`OrderStatus`), in the catalogue's words.
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Order BNH");
+    expect(document.body).toHaveTextContent("Awaiting payment");
     expect(screen.getByRole("complementary")).toHaveTextContent("1,000 FCFA");
     // The delay reads in English from the order's facts (story 12-08); the address is the reader's own words.
     expect(screen.getByText("Bastos, Nlongkak · Next-day delivery")).toBeInTheDocument();
@@ -509,7 +514,7 @@ describe("an order's handover in the page's language, from its facts (story 12-0
 
   it("/en: the pickup half-day, a city's rest and its delay in English", () => {
     const pickup = renderSegment("cart", <OrderView order={pickupOrder} />, "en");
-    expect(screen.getByText(/^Saturday 12 Dec · 9:00 – 12:00 · Rue 1\.839, Bastos$/)).toBeInTheDocument();
+    expect(screen.getByText(/^Saturday 12 Dec · 09:00 – 12:00 · Rue 1\.839, Bastos$/)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/Samedi|déc\./);
     expect(pickup.onError).not.toHaveBeenCalled();
     pickup.unmount();

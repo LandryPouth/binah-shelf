@@ -16,10 +16,10 @@ const SECTIONS = [
   { key: "settings", href: routes.sellerSettings, Icon: SettingsIcon },
 ] as const;
 
-// Shops, their name and their parcels arrive with epics 03 and 07; until then no parcel waits.
-const PARCELS_TO_PREPARE = 0;
+/** The « Colis » count (story 07-06): orders to accept plus orders to prepare, read by the layout. */
+type NavProps = { parcels?: number };
 
-export function SellerTopNav() {
+export function SellerTopNav({ parcels = 0 }: NavProps) {
   const t = useTranslations("sellerNav");
   const pathname = usePathname();
   return (
@@ -33,7 +33,7 @@ export function SellerTopNav() {
         href,
         label: t(`items.${key}`),
         ...(key === "orders"
-          ? { count: PARCELS_TO_PREPARE, countLabel: t("ordersCount", { count: PARCELS_TO_PREPARE }) }
+          ? { count: parcels, countLabel: t("ordersCount", { count: parcels }) }
           : {}),
       }))}
       active={activeSellerTab(pathname)}
@@ -43,7 +43,7 @@ export function SellerTopNav() {
   );
 }
 
-export function SellerTabBar() {
+export function SellerTabBar({ parcels = 0 }: NavProps) {
   const t = useTranslations("sellerNav");
   const pathname = usePathname();
   return (
@@ -58,7 +58,7 @@ export function SellerTabBar() {
         label: t(`tabs.${key}`),
         icon: <Icon />,
         ...(key === "orders"
-          ? { count: PARCELS_TO_PREPARE, countLabel: t("ordersCountShort", { count: PARCELS_TO_PREPARE }) }
+          ? { count: parcels, countLabel: t("ordersCountShort", { count: parcels }) }
           : {}),
       }))}
     />

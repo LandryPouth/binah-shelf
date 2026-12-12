@@ -11,6 +11,8 @@ import { useIsDesktop } from "@binah/ui/hooks/use-is-desktop";
 import { useTranslations } from "next-intl";
 import { type ReactNode, type Ref, useEffect, useId, useImperativeHandle, useRef, useState } from "react";
 import { TextField } from "@/components/auth/fields";
+import { ContactWarning, useContactWarning } from "@/components/seller/contact-warning";
+import { SHOP_NAME_CONTACT_KINDS } from "@/lib/plain-text-guard";
 import { checkValues, type StorefrontError, type StorefrontValues } from "@/lib/seller-store";
 
 /** What one tap on the storefront edits: one field, or the place with the kind of shop. */
@@ -167,9 +169,19 @@ function Fields({
   const onboarding = useTranslations("onboarding");
   const stores = useTranslations("stores");
   const errorId = (field: StoreChangeField) => `${id}-${field}-error`;
+  // Story 14-02: a phone, link, email or HTML in a text readers see, said while typing; the API decides.
+  const contact: Partial<Record<StoreChangeField, ReturnType<typeof useContactWarning>>> = {
+    // The name looks for phones and emails only, the district and the address for all (owner, 12/12/2026).
+    name: useContactWarning(draft.name, false, SHOP_NAME_CONTACT_KINDS),
+    tagline: useContactWarning(draft.tagline),
+    about: useContactWarning(draft.about, true),
+    district: useContactWarning(draft.district),
+    address: useContactWarning(draft.address),
+    hours: useContactWarning(draft.hours),
+  };
   const error = (field: StoreChangeField) => {
     const key = errors[field];
-    if (!key) return null;
+    if (!key) return <ContactWarning id={errorId(field)} reason={contact[field] ?? null} />;
     return (
       <p id={errorId(field)} role="alert" className="mt-1.5 text-[13px] text-danger">
         {STOREFRONT_ERRORS.includes(key) ? t(`errors.${key as "aboutLong"}`) : onboarding(`errors.${key as "nameMissing"}`)}
@@ -189,7 +201,7 @@ function Fields({
       value={draft[field]}
       onChange={(event) => onChange({ [field]: event.target.value })}
       maxLength={max}
-      invalid={Boolean(errors[field])}
+      invalid={Boolean(errors[field] || contact[field])}
       describedBy={errorId(field)}
       autoComplete="off"
     >
@@ -225,8 +237,8 @@ function Fields({
             value={draft.about}
             rows={6}
             maxLength={STORE_CHANGE_RULES.aboutMax}
-            aria-invalid={errors.about ? true : undefined}
-            aria-describedby={`${id}-about-hint${errors.about ? ` ${errorId("about")}` : ""}`}
+            aria-invalid={errors.about || contact.about ? true : undefined}
+            aria-describedby={`${id}-about-hint${errors.about || contact.about ? ` ${errorId("about")}` : ""}`}
             onChange={(event) => onChange({ about: event.target.value })}
             className="mt-2 min-h-36 rounded-field border-line bg-surface px-3.5 py-3 text-[15px] text-ink"
           />

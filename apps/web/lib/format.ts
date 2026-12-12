@@ -1,19 +1,47 @@
 import {
+  doualaDay,
   formatCalendarDay,
   formatClock,
+  formatClockAt,
   formatClockRange,
   formatDate,
   formatDateTime,
   formatDayMonth,
   formatMonthYear,
-  formatNumber,
   formatPrice,
-  formatRelative,
   formatTime,
+  formatWeekdayDate,
   languageName,
   priceDigits,
 } from "@binah/shared";
 import { useLocale } from "next-intl";
+
+/** What a screen shows for a date it cannot read: a dash, never « Invalid Date » nor a crashed page. */
+export const NO_DATE = "—";
+
+/**
+ * A date written for a screen: the shared module throws `RangeError` on a value that is not a date
+ * (a caller's bug, caught by its tests), and a screen shows `NO_DATE` instead of taking its whole
+ * segment down through the error boundary (story 12-03, review 2 P2-2). Other errors still throw.
+ */
+function shown(write: () => string): string {
+  try {
+    return write();
+  } catch (error) {
+    if (error instanceof RangeError) return NO_DATE;
+    throw error;
+  }
+}
+
+/** Douala's calendar day `YYYY-MM-DD` of `at`, or null when `at` is not a date (a screen's key, never thrown). */
+export function doualaDayOrNull(at: string | number | Date): string | null {
+  try {
+    return doualaDay(at);
+  } catch (error) {
+    if (error instanceof RangeError) return null;
+    throw error;
+  }
+}
 
 /**
  * The shared format module (`@binah/shared`, story 12-03) bound to one locale: prices, numbers,
@@ -26,21 +54,28 @@ export function formatFor(locale: string) {
     locale,
     price: (xaf: number) => formatPrice(locale, xaf),
     priceDigits: (xaf: number) => priceDigits(locale, xaf),
-    number: (value: number) => formatNumber(locale, value),
-    date: (at: string | number | Date) => formatDate(locale, at),
-    dayMonth: (at: string | number | Date) => formatDayMonth(locale, at),
-    time: (at: string | number | Date) => formatTime(locale, at),
-    dateTime: (at: string | number | Date) => formatDateTime(locale, at),
-    calendarDay: (day: string, options?: { year?: boolean }) => formatCalendarDay(locale, day, options),
-    monthYear: (day: string) => formatMonthYear(locale, day),
-    relative: (at: string | number | Date, now?: Date) => formatRelative(locale, at, now),
+    date: (at: string | number | Date) => shown(() => formatDate(locale, at)),
+    dayMonth: (at: string | number | Date) => shown(() => formatDayMonth(locale, at)),
+    time: (at: string | number | Date) => shown(() => formatTime(locale, at)),
+    dateTime: (at: string | number | Date) => shown(() => formatDateTime(locale, at)),
+    calendarDay: (day: string, options?: { year?: boolean }) => shown(() => formatCalendarDay(locale, day, options)),
+    monthYear: (day: string) => shown(() => formatMonthYear(locale, day)),
     clock: (minutes: number) => formatClock(locale, minutes),
+    /** The time `at` reads in Douala, minutes always written: `fr` « 11 h 05 », `en` « 11:05 ». */
+    clockAt: (at: string | number | Date) => shown(() => formatClockAt(locale, at)),
+    weekdayDate: (at: string | number | Date) => shown(() => formatWeekdayDate(locale, at)),
     clockRange: (from: number, to: number) => formatClockRange(locale, from, to),
     languageName: (code: string) => languageName(locale, code),
   };
 }
 
 export type Format = ReturnType<typeof formatFor>;
+
+/** « novembre 2026 » / « November 2026 »: the month of Douala's day for `at`, or `NO_DATE` when it is not a date. */
+export function memberSinceOf(format: Format, at: string | number | Date): string {
+  const day = doualaDayOrNull(at);
+  return day === null ? NO_DATE : format.monthYear(day);
+}
 
 /** The page's formats, in a client component or a server component that is not async. */
 const byLocale = new Map<string, Format>();

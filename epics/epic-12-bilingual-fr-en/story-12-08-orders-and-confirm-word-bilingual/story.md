@@ -18,7 +18,7 @@ Avoid: dropping the frozen text columns (the API clients and the fallback read t
 
 - [x] Given a new delivery order, When it is created, Then it stores its zone's delay and, for a « rest of the city » zone, that city, besides the frozen text.
 - [x] Given a new pickup order, When it is created, Then it stores the half-day's day, start and end.
-- [x] Given an order (new or backfilled) read on `/en/orders/<ref>`, When its handover shows, Then the zone, the delay and the slot read in English (« Rest of Yaoundé · Delivery within 48 hours », « Bastos · Next-day delivery », « Saturday 12 Dec · 9:00 – 12:00 »), and in French on `/fr` (« Reste de Yaoundé · Livraison sous 48 heures »).
+- [x] Given an order (new or backfilled) read on `/en/orders/<ref>`, When its handover shows, Then the zone, the delay and the slot read in English (« Rest of Yaoundé · Delivery within 48 hours », « Bastos · Next-day delivery », « Saturday 12 Dec · 09:00 – 12:00 », the clock format of 12-03), and in French on `/fr` (« Reste de Yaoundé · Livraison sous 48 heures »).
 - [x] Given existing orders with the French texts of 07-04, When the migration runs, Then their delay, rest-of-city and pickup half-day are filled from the text; Given a text it cannot read, Then the columns stay null and the page shows the frozen text.
 - [x] Given `DELETE /v1/me` with `confirmation` « SUPPRIMER » or « DELETE », When the rest is right, Then the account is deleted; Given any other word, an empty one or a lower-case one, Then 400 `VALIDATION_FAILED` on `confirmation`.
 - [x] Given `/en/account`, When the reader opens « Delete my account », Then the screen asks to type « DELETE », and on `/fr` « SUPPRIMER »; a word typed for the other language is refused on the page.
