@@ -206,6 +206,18 @@ describe("switch (R7)", () => {
     expect(store.reads).toBe(0);
   });
 
+  it("flipped off while a batch is in flight: the batch completes and is kept, the next read is disabled", async () => {
+    const { provider, store } = setup({ latencyMs: 20 });
+    let on = true;
+    const enabled = async () => on;
+    const reading = localize([fr("Reliure solide")], "en", { provider, store, enabled });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    on = false;
+    expect((await reading)[0]!.status).toBe("translated");
+    expect(store.entries.size).toBe(1);
+    expect((await localize([fr("Reliure solide")], "en", { provider, store, enabled }))[0]!.status).toBe("disabled");
+  });
+
   it("unreadable: treated as off", async () => {
     const { provider, store } = setup();
     const [field] = await localize([fr("Très bon état")], "en", {

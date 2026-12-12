@@ -28,6 +28,16 @@ Validation focus: nothing personal in a provider request or a log; one call per 
 - **Switch off by default in production code** — owner, 2026-12-11: the migration seeds `enabled = false`; the owner turns it on in `/admin`. Development and the pilot use the owner's DeepL Free key once this story ships; tests keep `FakeTranslationProvider`.
 - **The author is the shop** for listings and store texts: the budget protects against one shop pasting large texts, not against readers (readers cannot choose the text or the target beyond `fr` | `en`).
 - **No generic settings table**: the switch is the translation module's own row; epic 10's settings (commission rate) stay separate.
+- **Pipeline order (12-05, as built)**: short-circuits → not configured → switch → memory → single-flight → mask → budget → circuit → byte batches → provider → restore → persist per batch → register. Masking runs before the budget, so the budget counts what DeepL bills (the masked text, tags included), not the raw text.
+- **Fail closed**: a switch that cannot be read counts as off (`disabled`); a register that cannot be read sends nothing (`skipped`). Writing the register after a call is best effort (logged), so a paid translation is never lost for a register error.
+- **The memory keeps the restored text**, keyed on the original normalised text; `SCHEMA_VERSION` 2 and the DeepL options fingerprint (`tagHandling: xml`) miss every 12-04 entry once, so no entry from before masking is served.
+- **A lost tag fails the field** (`failed`, original shown, nothing stored) rather than showing a translation with a hole.
+- **Author key `store:<id>`**, `unknown` when a caller names none; a CHECK keeps any other value (a text) out of the register.
+- **Connection errors and 5xx count toward the burst** as transient, with 429; a 456 opens until the 1st of next month (UTC); auth and unknown errors do not open the circuit.
+- **The reason is asked in the shared `Overlay`**, not `AlertOverlay`: the alert has no body for a field, and putting a textarea in its description would nest it in a paragraph. Same component family: a dialog on desktop, a bottom drawer on a phone.
+- **The budget bars are drawn `div`s with `role="meter"`**: the browser's `<meter>` is a native element (ui rules); oxlint's `prefer-tag-over-role` is disabled on that line with the reason.
+- **Asking for the state the switch is already in journals nothing**; the row is locked (`FOR UPDATE`) so two admins switching at once are journaled in order.
+- **`adminNav.translation` is in French only in `en.json`'s absence**: `adminNav` is still in `PENDING_EN_NAMESPACES` (12-03 translates it); `adminTranslation` is in both languages.
 
 ## Test Plan
 
@@ -40,16 +50,16 @@ Validation focus: nothing personal in a provider request or a log; one call per 
 
 | # | Criterion | Proof |
 |---|---|---|
-| 1 | PII masked and restored | `packages/translation/src/core/protect.test.ts::corpus` |
-| 2 | single-flight | `packages/translation/src/core/localize.test.ts::20 concurrent reads one call` |
-| 3 | byte batches, persist per batch | `packages/translation/src/core/batches.test.ts::second batch fails first kept` |
-| 4 | quota cut-off | `packages/translation/src/core/circuit.test.ts::456 opens until next month` |
-| 5 | per-author budget | `packages/translation/src/core/budgets.test.ts::author over budget skipped other served` |
-| 6 | register | `apps/api/test/translation/usage.e2e-spec.ts::batch writes billed characters` |
-| 7 | switch off, journaled | `apps/api/test/translation/admin-switch.e2e-spec.ts::off serves original disabled and journals` |
-| 8 | not configured | `apps/web/__tests__/admin-translation.test.tsx::no key disables switch` |
-| 9 | permissions | `apps/api/test/translation/admin-switch.e2e-spec.ts::reader 403 anonymous 401` |
-| 10 | both widths | `cdt` at 390 and 1440 px |
+| 1 | PII masked and restored | `packages/translation/src/core/guardrails.test.ts::the provider receives none of the number, the email or the amount, and the result restores all three`; corpus: `packages/translation/src/core/protect.test.ts::corpus` |
+| 2 | single-flight | `packages/translation/src/core/guardrails.test.ts::20 concurrent reads of the same uncached text make one provider call` |
+| 3 | byte batches, persist per batch | `packages/translation/src/core/guardrails.test.ts::300 uncached descriptions: each request under the byte limit, and a failed second batch keeps the first` |
+| 4 | quota cut-off | `packages/translation/src/core/guardrails.test.ts::after a 456, no call the same month and the field is skipped; next month calls resume` |
+| 5 | per-author budget | `packages/translation/src/core/guardrails.test.ts::a shop over its daily budget gets the original, skipped; another shop's copy is still translated`; API: `apps/api/test/translation/usage.e2e-spec.ts::shop over its daily budget: the original, skipped; another shop is still translated` |
+| 6 | register | `apps/api/test/translation/usage.e2e-spec.ts::batch writes billed characters: today, that shop, the fake provider; no text in the register` |
+| 7 | switch off, journaled | `apps/api/test/translation/admin-switch.e2e-spec.ts::off serves original disabled and journals: on translates, off again serves the original, each change journaled`; 30 s: `apps/api/src/translation/translation-switch.service.spec.ts::reads the row once per 30 s: another instance’s change shows within it` |
+| 8 | not configured | `apps/web/__tests__/admin-translation.test.tsx::no key disables switch: « Non configurée » and how to turn it on` |
+| 9 | permissions | `apps/api/test/translation/admin-switch.e2e-spec.ts::reader 403 anonymous 401: only an admin reads or flips the switch` |
+| 10 | both widths | not done in this run: no admin account in the dev database (Human to-do); the drawer at 390 px is covered by `apps/web/__tests__/admin-translation.test.tsx::on a phone the reason opens in the bottom drawer` |
 
 ## Commands
 
