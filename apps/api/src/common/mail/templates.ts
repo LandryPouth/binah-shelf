@@ -63,7 +63,14 @@ export function mailContent(locale: MailLocale, { key, params = {}, link }: Mail
  * « Messages to a user »): never a sentence written in advance.
  */
 export function composeMail(to: string, locale: MailLocale, request: MailRequest): MailMessage {
-  const { subject, line, button, link } = mailContent(locale, request);
+  return layoutMail(to, locale, mailContent(locale, request));
+}
+
+/**
+ * The layout of `composeMail` for an email whose content is already said in `locale` (the shop
+ * owner's new-order email of story 14-05 builds its own lines in both languages).
+ */
+export function layoutMail(to: string, locale: MailLocale, { subject, line, button, link }: MailContent): MailMessage {
   const text = `Binah Shelf\n\n${line}\n\n${button}${locale === 'fr' ? ' : ' : ': '}${link}\n`;
   const html = `<!doctype html><html lang="${locale}"><body style="margin:0;padding:32px 16px;background:${PAPER};font-family:Helvetica,Arial,sans-serif;color:${INK}">
 <div style="max-width:480px;margin:0 auto">

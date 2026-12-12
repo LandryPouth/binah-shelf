@@ -14,6 +14,7 @@ vi.mock("@/components/shell/client-messages", () => ({ ClientMessages: ({ childr
 vi.mock("@/lib/session", () => ({ requireSession: async () => ({ user: { id: "u-1" } }) }));
 vi.mock("next-intl/server", () => ({
   getFormatter: async () => createFormatter({ locale: "fr", timeZone: "Africa/Douala" }),
+  getLocale: async () => "fr",
   getTranslations: async (namespace: string) => createTranslator({ locale: "fr", messages, namespace: namespace as "myAccount" }),
 }));
 

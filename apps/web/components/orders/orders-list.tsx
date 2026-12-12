@@ -1,7 +1,7 @@
 "use client";
 
 import type { OrderList, OrderSummary } from "@binah/openapi-client";
-import { formatXaf, type OrderTab } from "@binah/shared";
+import { doualaDay, formatDate, formatDayMonth, type OrderTab } from "@binah/shared";
 import { BookCover } from "@binah/ui/components/book-cover";
 import { Button } from "@binah/ui/components/button";
 import { EmptyState } from "@binah/ui/components/states";
@@ -14,6 +14,7 @@ import { useEffect, useRef, useState } from "react";
 import { eyebrowClass } from "@/components/home/section-head";
 import { Link, useRouter } from "@/i18n/navigation";
 import { orderHref } from "@/lib/cart";
+import { useFormat } from "@/lib/format";
 import { routes } from "@/lib/navigation";
 import { fetchOrders, ORDER_LIST_TABS } from "@/lib/orders";
 import { OrderStatus } from "./order-status";
@@ -21,14 +22,14 @@ import { OrderStatus } from "./order-status";
 /** What one tab has loaded so far. */
 type TabPages = { items: OrderSummary[]; nextCursor: string | null };
 
-/** « 9 nov. », « 23 nov. 2025 », « Aujourd’hui »: an order's day as Douala reads it. */
+/**
+ * « 9 nov. », « 23 nov. 2025 », « Aujourd’hui » (`en` « 9 Nov », « 23 Nov 2025 »): an order's day as
+ * Douala reads it, through the shared format module (story 12-03 met 07-05).
+ */
 export function orderDay(at: string, locale: string, today: string, now: Date = new Date()): string {
-  const zone = { timeZone: "Africa/Douala" } as const;
-  const day = (date: Date) => new Intl.DateTimeFormat("en-CA", { ...zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
-  const date = new Date(at);
-  if (day(date) === day(now)) return today;
-  const sameYear = day(date).slice(0, 4) === day(now).slice(0, 4);
-  return new Intl.DateTimeFormat(locale, { ...zone, day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }) }).format(date);
+  const day = doualaDay(at);
+  if (day === doualaDay(now)) return today;
+  return day.slice(0, 4) === doualaDay(now).slice(0, 4) ? formatDayMonth(locale, at) : formatDate(locale, at);
 }
 
 /** « mars », « mars 2025 »: the month of the first order, for the eyebrow; the year as Douala reads it. */
@@ -172,6 +173,7 @@ export function OrdersList({ list, firstName, initialTab = "all" }: { list: Orde
 /** One order (board Commandes' `.orow`): rows, not cards; the day and the arrow hide on a phone. */
 function OrderRow({ order, day }: { order: OrderSummary; day: string }) {
   const t = useTranslations("orders.list");
+  const format = useFormat();
   return (
     <Link
       href={orderHref(order.ref)}
@@ -203,7 +205,7 @@ function OrderRow({ order, day }: { order: OrderSummary; day: string }) {
         <OrderStatus order={order} className="mt-2.5" />
       </span>
       <span className="hidden text-[13.5px] text-muted desktop:block">{day}</span>
-      <span className="text-right font-mono text-[15px] whitespace-nowrap desktop:text-[17px]">{formatXaf(order.totalXaf)}</span>
+      <span className="text-right font-mono text-[15px] whitespace-nowrap desktop:text-[17px]">{format.price(order.totalXaf)}</span>
       <ChevronRightIcon aria-hidden="true" className="hidden size-5 desktop:block" />
     </Link>
   );

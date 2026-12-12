@@ -145,7 +145,3 @@ export async function placeOrder(body: PlaceOrder, send: typeof fetch = fetch): 
   return failureOf(res);
 }
 
-/** « 26 déc. »: the last day of a pause (`YYYY-MM-DD`), as the boards write it. */
-export function pauseDay(until: string): string {
-  return new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", day: "numeric", month: "short" }).format(new Date(`${until}T00:00:00Z`));
-}

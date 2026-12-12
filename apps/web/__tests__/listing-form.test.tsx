@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTranslator, NextIntlClientProvider } from "next-intl";
 import english from "../messages/en.json";
 import messages from "../messages/fr.json";
-import { messagesFor } from "@/lib/client-messages";
 import { CopyFields } from "@/components/seller/copy-fields";
 import { ListingForm } from "@/components/seller/listing-form";
 import { bookBody, bookOf, checkBook, EMPTY_BOOK } from "@/lib/book-fields";
@@ -398,14 +397,18 @@ describe("the rules the form checks before the API", () => {
     api(() => Response.json({ error: { code: "VALIDATION_FAILED", message: "La requête est invalide.", details: [{ field: "description", rules: ["listingText"], limits: { min: 1, max: 500 } }] } }, { status: 400 }));
     const user = userEvent.setup();
     render(
-      <NextIntlClientProvider locale="en" messages={messagesFor("en", messages, english)}>
+      <NextIntlClientProvider locale="en" messages={english}>
         <ListingForm shopName="Page 237" />
       </NextIntlClientProvider>,
     );
-    await tapVille(user);
-    // The book's words are English already (`book`); the form's own still French (12-03 translates it).
-    await copy(user, "Good");
-    await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
+    // The whole form is English since 12-03.
+    await user.type(screen.getByRole("combobox", { name: "Title" }), "Ville cr");
+    const list = await screen.findByRole("listbox", { name: "Books Binah already knows" });
+    await user.click(within(list).getAllByRole("option")[0]!);
+    await user.type(screen.getByLabelText(/^Price/), "2 500");
+    await user.click(screen.getByRole("radio", { name: "Good" }));
+    await user.click(screen.getByRole("button", { name: "Photo prête" }));
+    await user.click(screen.getByRole("button", { name: "Publish on my storefront" }));
     expect(await screen.findByText("Between 1 and 500 visible characters.")).toBeInTheDocument();
     expect(screen.queryByText(english.validation.invalid)).toBeNull();
     expect(screen.queryByText("La requête est invalide.")).toBeNull();

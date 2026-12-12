@@ -1,7 +1,7 @@
 "use client";
 
 import { createApiClient, type SuggestResults } from "@binah/openapi-client";
-import { SEARCH_RULES, searchQueryText, suggestQueryText, xafDigits } from "@binah/shared";
+import { SEARCH_RULES, searchQueryText, suggestQueryText } from "@binah/shared";
 import type { LiveSearchAnswer, LiveSearchSource } from "@binah/ui/components/live-search";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
@@ -9,6 +9,7 @@ import { useMemo } from "react";
 import { initialsOf } from "@/lib/initials";
 import { addRecentSearch } from "@/lib/recent-searches";
 import { bookHref, quietAfterRateLimit, searchHref, suggestListings } from "@/lib/search";
+import { useFormat } from "@/lib/format";
 
 /** The browser's client of the API, on the site's own origin (`/api`, next.config rewrites). */
 const browserApi = createApiClient("/api");
@@ -31,6 +32,7 @@ const isBookRow = (item: SuggestItem): boolean => {
  * router, and keeps each full search in this browser's recent searches.
  */
 export function useLiveSearchSource(): LiveSearchSource {
+  const format = useFormat();
   const t = useTranslations("liveSearch");
   const router = useRouter();
   return useMemo(() => {
@@ -46,7 +48,7 @@ export function useLiveSearchSource(): LiveSearchSource {
         title: item.title,
         author: item.author,
         byline: t("byline", { author: item.author, shops: item.shopsCount }),
-        price: t("price", { price: xafDigits(item.minPriceXaf) }),
+        price: t("price", { price: format.priceDigits(item.minPriceXaf) }),
         from: item.shopsCount > 1 ? t("from") : undefined,
         photo: item.photoUrl,
       })),
@@ -79,5 +81,5 @@ export function useLiveSearchSource(): LiveSearchSource {
         announce: (total, query) => t("announce", { total, query }),
       },
     };
-  }, [t, router]);
+  }, [t, router, format]);
 }

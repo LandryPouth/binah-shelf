@@ -2,12 +2,13 @@
 
 import type { DeliveryZone, OrdersPause, PickupDay, SellerDelivery } from "@binah/openapi-client";
 import { type ApiFailure, errorText, refusedFields, validationText } from "@/lib/api-errors";
-import { DELIVERY_RULES, formatHours, WEEKDAYS } from "@binah/shared";
+import { DELIVERY_RULES, WEEKDAYS } from "@binah/shared";
 import { Button } from "@binah/ui/components/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@binah/ui/components/tabs";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
+import { useFormat } from "@/lib/format";
 import { eyebrowClass } from "@/components/home/section-head";
 import { useContactText } from "@/components/seller/contact-warning";
 import { type SaveResult, doualaToday, savePause, savePickup, saveZones } from "@/lib/seller-delivery";
@@ -49,14 +50,14 @@ export function DeliverySettings({ delivery: initial, eyebrow, cityNames }: Deli
     const [field] = refusedFields(failure);
     return field && field.rules.some((rule) => SETTINGS_RULES.has(rule)) ? validationText(tAll, field) : errorText(tAll, failure);
   };
-  const format = useFormatter();
+  const format = useFormat();
   const [delivery, setDelivery] = useState(initial);
   const [editing, setEditing] = useState<Editing>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const contactText = useContactText();
   const today = doualaToday();
-  const formatDay = (date: string) => format.dateTime(new Date(`${date}T12:00:00Z`), { day: "numeric", month: "short", timeZone: "UTC" });
+  const formatDay = (date: string) => format.calendarDay(date);
 
   const close = () => {
     setEditing(null);
@@ -137,7 +138,7 @@ export function DeliverySettings({ delivery: initial, eyebrow, cityNames }: Deli
                       </span>
                       <span className="order-3 col-span-2 text-[13.5px] text-ink-2 desktop:order-none desktop:col-span-1">{receive(`delays.${zone.delay}`)}</span>
                       <span className="text-right font-medium whitespace-nowrap text-ink">
-                        {format.number(zone.feeXaf)} F
+                        {format.price(zone.feeXaf)}
                       </span>
                     </Button>
                   </li>
@@ -178,7 +179,7 @@ export function DeliverySettings({ delivery: initial, eyebrow, cityNames }: Deli
                       <span className="sr-only">{t(`pickup.dayNames.${weekday}`)}</span>
                     </span>
                     <span className={day ? "text-[14px] text-ink" : "text-[14px] text-muted"}>
-                      {day ? formatHours(day.opensAt, day.closesAt) : t("pickup.closed")}
+                      {day ? format.clockRange(day.opensAt, day.closesAt) : t("pickup.closed")}
                     </span>
                   </li>
                 );

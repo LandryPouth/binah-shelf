@@ -9,6 +9,8 @@ import { PhaseTwo } from "@/components/home/phase-two";
 import { Principle } from "@/components/home/principle";
 import { SellerCall } from "@/components/home/seller-call";
 import { getHome } from "@/lib/home";
+import type { Metadata } from "next";
+import { pageAlternates } from "@/lib/seo";
 
 /** The home's data, or `null` when the API failed (the server log says why). */
 type HomeAnswer = Promise<HomeData | null>;
@@ -27,6 +29,11 @@ function loadHome(): HomeAnswer {
  * call runs, then its data, its drawn fallback for little or no data, or — the API down —
  * the error state in its place (shelf, arrivals, shops). Never an empty box.
  */
+/** Canonical and hreflang alternates (story 12-03); the title is the layout's. */
+export function generateMetadata(): Promise<Metadata> {
+  return pageAlternates("/");
+}
+
 export default function HomePage() {
   const home = loadHome();
   return (

@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-12T20:27:43.856Z",
+  "story": "epics/epic-12-bilingual-fr-en/story-12-03-every-screen-in-english-with-local-formats",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "skipped",
+    "tests": "deep",
+    "security": "skipped",
+    "quality": "deep",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 2,
+    "p3": 5
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-12T20:27:33.296Z",
+    "git": {
+      "commit": "fd8f0dc2de032363a0a6335524cc4edb41b99460",
+      "shortCommit": "fd8f0dc",
+      "branch": "story-12-03-every-screen-in-english-with-local-formats",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "712a71301c45cadbb9b801f9fa50fbb44b662c0d"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

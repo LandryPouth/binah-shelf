@@ -213,6 +213,8 @@ describe("/cart then the order page (story 07-01)", () => {
   it("reads a time as Douala does: « 9 h 05 », whatever the computer's zone", () => {
     expect(doualaTime("2026-12-07T08:05:00.000Z")).toBe("9 h 05");
     expect(doualaTime("2026-12-07T23:30:00.000Z")).toBe("0 h 30");
+    // English reads the 24-hour clock of the shared format module (story 12-03).
+    expect(doualaTime("2026-12-07T23:30:00.000Z", "en")).toBe("00:30");
   });
 });
 

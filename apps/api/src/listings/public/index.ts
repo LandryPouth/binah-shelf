@@ -1,6 +1,8 @@
 /**
  * What other API modules (and the tests) may use from `listings` (boundaries of epic 04): the
- * daily photo cleanup's job (story 04-03), as `identity/public` exposes its session cleanup.
+ * daily photo cleanup's job (story 04-03), as `identity/public` exposes its session cleanup;
+ * the seller's own shelf notes of its copies, for the parcel's page of `orders` (story 07-07).
  * Everything else is internal.
  */
 export { PHOTO_CLEANUP_JOB, PhotoCleanup } from '../photo-cleanup.service.js';
+export { shelfRefsOf } from '../shelf-refs.js';

@@ -12,6 +12,7 @@ const notFound = vi.fn(() => {
 });
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }), notFound: () => notFound() }));
 vi.mock("next-intl/server", () => ({
+  getLocale: async () => "fr",
   getTranslations: async (namespace: string) => createTranslator({ locale: "fr", messages, namespace: namespace as "stores" }),
 }));
 vi.mock("@/components/shell/client-messages", () => ({ ClientMessages: ({ children }: { children: ReactNode }) => children }));
@@ -133,7 +134,7 @@ describe("/stores", () => {
     expect(within(call).getByRole("link", { name: "Vendre sur Binah Shelf" })).toHaveAttribute("href", "/sell");
 
     expect(asked).toEqual([{ path: "/v1/stores", query: {} }]);
-    expect(await storesMetadata()).toMatchObject({ title: "Les libraires" });
+    expect(await storesMetadata()).toMatchObject({ title: "Les libraires", alternates: { canonical: "http://localhost:3000/fr/stores" } });
   });
 
   it("the eyebrow counts every approved shop without a filter, and names the filters with one", async () => {

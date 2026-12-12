@@ -842,6 +842,8 @@ model Order {
   acceptBy               DateTime?
   acceptedAt             DateTime?
   commissionRateBps      Int?
+  /// « Colis prêt » (story 07-07): when the shop had every book in hand (ACCEPTED → READY_FOR_HANDOVER).
+  readyAt                DateTime?
   items                  OrderItem[]
   history                OrderStatusHistory[]
 
@@ -871,6 +873,8 @@ model OrderItem {
   photoUrl      String?
   storeName     String
   storeDistrict String
+  /// When the shop ticked this book as in hand while preparing the parcel (story 07-07); null: not yet.
+  pickedAt      DateTime?
 
   @@index([orderId])
   @@index([listingId])

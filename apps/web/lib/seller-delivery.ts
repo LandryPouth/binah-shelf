@@ -1,6 +1,6 @@
 import type { DeliveryZone, OrdersPause, PickupDay, SellerDelivery } from "@binah/openapi-client";
 import { type ApiFailure, readApiFailure } from "./api-errors";
-import { DELIVERY_RULES, districtKey, tidyDistrict } from "@binah/shared";
+import { DELIVERY_RULES, districtKey, doualaDay, tidyDistrict } from "@binah/shared";
 import type { ContactReason } from "./plain-text-guard";
 import { refusedContact } from "./seller-listings";
 import { fetchWithSession } from "./session-client";
@@ -152,11 +152,9 @@ export function minutesOf(time: string): number | null {
 /** Half-hours of the day, « 00:00 » to « 24:00 »: the hours editor's choices. */
 export const HALF_HOURS: number[] = Array.from({ length: 49 }, (_, i) => i * 30);
 
-const DOUALA = "Africa/Douala";
-
-/** Today in Douala, « YYYY-MM-DD » (the API's calendar, `delivery-rules.ts`). */
+/** Today in Douala, « YYYY-MM-DD » (the API's calendar, `delivery-rules.ts`): the shared module's day key. */
 export function doualaToday(now: Date = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: DOUALA, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+  return doualaDay(now);
 }
 
 /** `date` and the `count` days after it, « YYYY-MM-DD ». */

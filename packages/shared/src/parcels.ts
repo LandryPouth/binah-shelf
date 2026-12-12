@@ -21,7 +21,10 @@ export function acceptCountdown(acceptBy: Date | string, now: Date = new Date())
   return { overdue, hours: Math.floor(total / 60), minutes: total % 60, urgent: !overdue && total < PARCEL_URGENT_MINUTES };
 }
 
-/** « vendredi 27 novembre »: the day in Douala, in the page's language. */
-export function doualaDay(now: Date, locale: string): string {
+/**
+ * « vendredi 27 novembre »: the day in Douala, in the page's language, written inside a sentence.
+ * Not `doualaDay` (`format.ts`, the `YYYY-MM-DD` key): renamed when 12-03 met 07-05.
+ */
+export function doualaWeekday(now: Date, locale: string): string {
   return new Intl.DateTimeFormat(locale, { timeZone: DOUALA_TIME_ZONE, weekday: 'long', day: 'numeric', month: 'long' }).format(now);
 }
