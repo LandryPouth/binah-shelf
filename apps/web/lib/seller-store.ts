@@ -119,16 +119,26 @@ type ApiErrorBody = { error?: { code?: string; details?: unknown } };
 /** Story 14-02: the API refused a contact detail in one of the shop's texts. */
 export type ContactRefusal = { ok: false; error: "contact"; field: "name" | "tagline" | "about" | "district" | "address" | "hours"; reason: ContactReason };
 
-/** « Publier les changements »: the changed fields, online at once; the shop as it is now live. */
+/**
+ * « Publier les changements »: the changed fields, online at once; the shop as it is now live.
+ * `locale`: the page's language, sent as `accept-language` so the API stores the texts' language
+ * from the page when the account has none (story 12-06, review 1), never the browser's setting.
+ */
 export async function publishStorefront(
   changes: StoreChanges,
   send: typeof fetch = fetch,
+  { locale }: { locale?: string } = {},
 ): Promise<{ ok: true; store: SellerStore } | { ok: false; error: PublishError } | ContactRefusal> {
   let res: Response;
   try {
     res = await fetchWithSession(
       "/api/v1/seller/store",
-      { method: "PATCH", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ changes }) },
+      {
+        method: "PATCH",
+        credentials: "same-origin",
+        headers: { "content-type": "application/json", ...(locale && { "accept-language": locale }) },
+        body: JSON.stringify({ changes }),
+      },
       send,
     );
   } catch {

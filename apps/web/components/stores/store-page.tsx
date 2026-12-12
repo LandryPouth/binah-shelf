@@ -27,8 +27,10 @@ export function monthYear(since: string): string {
 export function StorePage({ store, cityName, shelf }: { store: PublicStore; cityName: string; shelf: CopyResults | "empty" | null }) {
   const t = useTranslations("stores");
   const storefront = useTranslations("storefront");
-  // « À propos » (story 03-07) once the shop wrote one; its sentence until then.
+  // « À propos » (story 03-07) once the shop wrote one; its sentence until then. When the shop
+  // wrote both, the sentence sits in the header card, translated with its own label (story 12-06).
   const about = store.about ?? store.tagline;
+  const headerTagline = store.about ? store.tagline : null;
   const place = t("place", { district: store.district, city: cityName });
   const since = monthYear(store.since);
   return (
@@ -55,6 +57,9 @@ export function StorePage({ store, cityName, shelf }: { store: PublicStore; city
                 ? t("page.facts", { kind: t(`activityTypes.${store.activityType}`), place, since })
                 : t("page.factsNoKind", { place, since })}
             </p>
+            {headerTagline ? (
+              <ShopWords field={headerTagline} slot="store-tagline" className="mt-2 text-[14.5px] break-words text-ink desktop:text-base" />
+            ) : null}
           </div>
           <ShareStore name={store.name} />
         </div>

@@ -315,6 +315,15 @@ describe("the storefront's changes", () => {
     expect(rebaseValues(current, base, server)).toEqual({ ...base, name: "Page 237 bis", hours: "Tous les jours" });
   });
 
+  it("a publish sends the page's language, never the browser's, so the API stores the texts' language (story 12-06, review 1)", async () => {
+    const send = vi.fn(async (_url: string, _init?: RequestInit) => Response.json(live));
+    await publishStorefront({ about: "About us" }, send as typeof fetch, { locale: "en" });
+    expect(new Headers(send.mock.calls[0]![1]!.headers).get("accept-language")).toBe("en");
+    // Without a page language the browser's own header is left alone (nothing forced).
+    await publishStorefront({ about: "About us" }, send as typeof fetch);
+    expect(new Headers(send.mock.calls[1]![1]!.headers).get("accept-language")).toBeNull();
+  });
+
   it("a publish whose 2xx body is not JSON is « failed », never a throw", async () => {
     const send = (async () => new Response("not json", { status: 200 })) as typeof fetch;
     expect(await publishStorefront({ hours: "x" }, send)).toEqual({ ok: false, error: "failed" });

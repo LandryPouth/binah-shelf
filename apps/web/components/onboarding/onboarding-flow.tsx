@@ -5,7 +5,7 @@ import { Button } from "@binah/ui/components/button";
 import { Overlay } from "@binah/ui/components/overlay";
 import { cn } from "@binah/ui/lib/utils";
 import { Link, useRouter } from "@/i18n/navigation";
-import { useFormatter, useTranslations } from "next-intl";
+import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { resendConfirmation } from "@/lib/account-emails-client";
 import { routes } from "@/lib/navigation";
@@ -86,6 +86,7 @@ export function OnboardingFlow({
   const t = useTranslations("onboarding");
   const tStores = useTranslations("stores");
   const format = useFormatter();
+  const locale = useLocale();
   const router = useRouter();
   const id = useId();
   const [step, setStep] = useState<Step>(() => resumeStep(application));
@@ -125,7 +126,7 @@ export function OnboardingFlow({
       const { values: now, exists: saved } = latest.current;
       const key = JSON.stringify(now);
       if (key === lastSaved.current || (!saved && !draftCreatable(now))) return null;
-      const outcome = await saveDraft(now, saved, undefined, { keepalive });
+      const outcome = await saveDraft(now, saved, undefined, { keepalive, locale });
       if (outcome.ok) {
         const unsaved = outcome.unsaved ?? {};
         latest.current = { ...latest.current, exists: true };

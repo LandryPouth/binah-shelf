@@ -403,6 +403,32 @@ describe("a shop's words translated (story 12-06)", () => {
     expect(aboutBlock.querySelectorAll('[data-slot="translation-label"]')).toHaveLength(1);
   });
 
+  it("a shop with both texts: the tagline in the header and « À propos » below, each translated with its own label and toggle (review 1)", async () => {
+    const tagline = "Livres d’occasion à Bastos";
+    answers["/v1/stores/{slug}"] = { status: 200, data: { ...STORE, tagline: translated(tagline), about: translated(ABOUT) } };
+    renderWithIntl(await StorePage(params("page-237")));
+    const header = screen.getByRole("heading", { level: 1, name: "Page 237" }).closest("header")!;
+    const headerText = within(header).getByText(`[en] ${tagline}`);
+    expect(headerText).toHaveAttribute("lang", "en");
+    expect(header.querySelectorAll('[data-slot="translation-label"]')).toHaveLength(1);
+    const aboutBlock = screen.getByRole("heading", { name: "À propos" }).parentElement!;
+    expect(within(aboutBlock).getByText(`[en] ${ABOUT}`)).toHaveAttribute("lang", "en");
+    expect(within(aboutBlock).queryByText(`[en] ${tagline}`)).not.toBeInTheDocument();
+    fireEvent.click(within(header).getByRole("button", { name: "Voir l’original" }));
+    expect(within(header).getByText(tagline)).toHaveAttribute("lang", "fr");
+    // The « À propos » block keeps its translation: each text toggles on its own.
+    expect(within(aboutBlock).getByText(`[en] ${ABOUT}`)).toBeInTheDocument();
+  });
+
+  it("a shop with a tagline only: the sentence fills « À propos », never twice on the page", async () => {
+    const tagline = "Livres d’occasion à Bastos";
+    answers["/v1/stores/{slug}"] = { status: 200, data: { ...STORE, tagline: translated(tagline), about: null } };
+    renderWithIntl(await StorePage(params("page-237")));
+    expect(screen.getAllByText(`[en] ${tagline}`)).toHaveLength(1);
+    const aboutBlock = screen.getByRole("heading", { name: "À propos" }).parentElement!;
+    expect(within(aboutBlock).getByText(`[en] ${tagline}`)).toBeInTheDocument();
+  });
+
   it("the page asks the API in its own language, and the metadata reads the translated tagline", async () => {
     const tagline = "Livres d’occasion à Bastos";
     const calls: unknown[] = [];

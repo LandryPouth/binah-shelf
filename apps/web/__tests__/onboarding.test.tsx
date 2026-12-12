@@ -643,6 +643,12 @@ describe("the application, in the browser", () => {
     expect(checkProfile({ ...FULL, name: "Page\u0000Neuve", tagline: "x".repeat(120) })).toEqual({ name: "nameHidden" });
   });
 
+  it("a draft carries the page's language as accept-language, the tagline's language when the account has none (story 12-06, review 1)", async () => {
+    const send = vi.fn(async (_url: string, _init?: RequestInit) => Response.json(DRAFT));
+    await saveDraft(FULL, true, send as typeof fetch, { locale: "en" });
+    expect(new Headers(send.mock.calls[0]![1]!.headers).get("accept-language")).toBe("en");
+  });
+
   it("saves the draft: POST first, PATCH after; a draft made in another tab is saved instead", async () => {
     const send = vi.fn(async (_url: string, init?: RequestInit) =>
       init?.method === "POST" ? Response.json({ error: { code: "APPLICATION_EXISTS" } }, { status: 409 }) : Response.json(DRAFT),
