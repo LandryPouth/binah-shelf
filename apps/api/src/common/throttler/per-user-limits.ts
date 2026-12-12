@@ -38,21 +38,31 @@ export const PER_USER_LIMIT_VARIABLES = [
 ] as const;
 
 /**
- * The raising variables set in production, where they are ignored (review 14-03 round 1: a
- * variable copied from a load-test setup would otherwise remove the protection without a word).
- * The app logs them once at startup.
+ * Whether the raising variables are honoured: only in development and test. An unset `NODE_ENV`
+ * counts as production, as everywhere in the API (`phone-verification/code-rules.ts`; `start:prod`
+ * sets none) — review 14-03 round 2.
+ */
+function overridesAllowed(env: NodeJS.ProcessEnv): boolean {
+  return env.NODE_ENV === 'development' || env.NODE_ENV === 'test';
+}
+
+/**
+ * The raising variables set outside development and test, where they are ignored (review 14-03
+ * round 1: a variable copied from a load-test setup would otherwise remove the protection without
+ * a word). The app logs them once at startup.
  */
 export function ignoredLimitOverrides(env: NodeJS.ProcessEnv = process.env): string[] {
-  if (env.NODE_ENV !== 'production') return [];
+  if (overridesAllowed(env)) return [];
   return PER_USER_LIMIT_VARIABLES.filter((variable) => env[variable] !== undefined && env[variable] !== '');
 }
 
 /**
  * The variable when it is a positive whole number (the e2e suite and load scripts raise it), else
- * the default. Never in production: there the limits the spec names always hold.
+ * the default. Only in development and test: elsewhere (production, or `NODE_ENV` unset) the limits
+ * the spec names always hold.
  */
 export function limitFrom(variable: string, fallback: number, env: NodeJS.ProcessEnv = process.env): number {
-  if (env.NODE_ENV === 'production') return fallback;
+  if (!overridesAllowed(env)) return fallback;
   const value = Number(env[variable]);
   return Number.isInteger(value) && value > 0 ? value : fallback;
 }

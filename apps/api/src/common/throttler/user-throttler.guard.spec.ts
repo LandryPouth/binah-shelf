@@ -124,4 +124,14 @@ describe('per-user limits (story 14-03, ported)', () => {
     expect(ignoredLimitOverrides(test)).toEqual([]);
     expect(ignoredLimitOverrides({ NODE_ENV: 'production' })).toEqual([]);
   });
+
+  it('with NODE_ENV unset a raising variable is ignored and named, as in production (review 2)', () => {
+    const unset = { CART_ACCOUNT_LIMIT: '1000' };
+    expect(limitFrom('CART_ACCOUNT_LIMIT', 30, unset)).toBe(30);
+    expect(ignoredLimitOverrides(unset)).toEqual(['CART_ACCOUNT_LIMIT']);
+    const development = { NODE_ENV: 'development', CART_ACCOUNT_LIMIT: '1000' };
+    expect(limitFrom('CART_ACCOUNT_LIMIT', 30, development)).toBe(1000);
+    expect(ignoredLimitOverrides(development)).toEqual([]);
+    expect(limitFrom('CART_ACCOUNT_LIMIT', 30, { NODE_ENV: 'staging', CART_ACCOUNT_LIMIT: '1000' })).toBe(30);
+  });
 });

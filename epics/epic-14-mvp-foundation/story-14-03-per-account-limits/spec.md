@@ -15,7 +15,7 @@ A reader's account — or a bot holding one — cannot fill and empty carts or c
   - `PUT /v1/cart/items/:listingId` and cart deletes: 30;
   - `POST /v1/orders` (and the checkout route of 07-04 if separate): 5 per minute and 20 per hour;
   - `POST /v1/seller/listings` (listing creation): 30.
-- Refusal: 429 with the existing error envelope, code `RATE_LIMITED`, and `Retry-After`; the web shows « Trop d'essais, réessayez dans une minute » (fr/en) on these actions.
+- Refusal: 429 with the existing error envelope, code `RATE_LIMITED`, and `Retry-After`; the web shows « Trop d’essais, réessayez un peu plus tard. » / "Too many tries, try again a little later." (review 14-03 round 1: the hourly block can last an hour) on these actions.
 - `THROTTLE_LIMIT` (load scripts) and the test-suite skip keep working as today.
 
 ## Acceptance Criteria

@@ -95,6 +95,22 @@ describe('per-account limits (story 14-03): an account cannot hold stock in a lo
     }
   });
 
+  it('listing creation across IPs: the 31st in a minute is 429 RATE_LIMITED (review 2)', async () => {
+    const who = await world.reader('seller');
+    await prisma.user.update({ where: { id: who.id }, data: { role: 'SELLER' } });
+    await prisma.store.create({
+      data: { slug: `${PREFIX}seller-shop`, name: 'Les Rayons du vendeur', district: 'Bastos', ownerId: who.id, status: 'APPROVED', reviewedAt: new Date(), reviewedById: who.id },
+    });
+    // The limiter runs before validation: empty bodies (400) count, as refused orders do.
+    for (let i = 0; i < 30; i++) {
+      const res = await from(http().post('/v1/seller/listings').set('Cookie', who.cookie).send({}), `192.0.2.${i + 1}`);
+      expect(res.status).toBe(400);
+    }
+    const refused = await from(http().post('/v1/seller/listings').set('Cookie', who.cookie).send({}), '192.0.2.31');
+    expect(refused.status).toBe(429);
+    expect(refused.body.error.code).toBe('RATE_LIMITED');
+  });
+
   it('signed out is 401 before the per-user limiter counts it', async () => {
     const copy = await world.copy(shop.id, 1, 3000, 'Une saison blanche');
     const statuses: number[] = [];

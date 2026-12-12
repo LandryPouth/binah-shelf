@@ -22,7 +22,7 @@
 ## Acceptance Traceability
 
 1. per-account cart limit across IPs, another account on the same IP passes — `apps/api/test/per-account-limits.e2e-spec.ts::cart writes across IPs: the 31st in a minute is 429 RATE_LIMITED with Retry-After; another account on the same IP still writes` (DB e2e, run by hand on a test DB and in verify)
-2. 6th order in a minute / 21st in an hour: 429, no order nor hold — `apps/api/test/per-account-limits.e2e-spec.ts::orders per minute and hour: the 6th attempt in a minute is 429 and creates no order nor hold; the 21st in an hour too`
+2. 6th order in a minute / 21st in an hour: 429, no order nor hold — `apps/api/test/per-account-limits.e2e-spec.ts::orders per minute and hour: the 6th attempt in a minute is 429 and creates no order nor hold; the 21st in an hour too` (the e2e's 21 attempts fall within a minute, so the 1 h window itself is proven by `apps/api/src/common/throttler/user-throttler.guard.spec.ts::the limits the spec names, raised only by their variables`, which asserts each TTL — review 2)
 3. /64 and IPv4-mapped buckets — `apps/api/src/common/throttler/app-throttler.guard.spec.ts::one IPv6 subscriber (its /64) is one bucket` and `::an IPv4-mapped IPv6 address is its IPv4`
 4. signed out is 401 before the per-user count — `apps/api/test/per-account-limits.e2e-spec.ts::signed out is 401 before the per-user limiter counts it` (+ `user-throttler.guard.spec.ts::the per-user guard counts only the limits its route names`)
 5. 429 message fr/en on cart and checkout, page usable — `apps/web/__tests__/rate-limited.test.tsx::/%s/cart: …`, `::/%s/checkout: …`, `::/%s, a copy's page: …` (fr and en each)

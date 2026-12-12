@@ -12,9 +12,9 @@ import { ignoredLimitOverrides } from './common/throttler/per-user-limits.js';
 
 // Refused at startup rather than read as 0 on every request.
 trustedHops();
-// A per-account limit raised in production is ignored; say so once (review 14-03 round 1).
+// A per-account limit raised outside development and test is ignored; say so once (review 14-03 rounds 1 and 2).
 for (const variable of ignoredLimitOverrides())
-  new Logger('Throttler').warn(`${variable} is ignored in production: the per-account limit keeps its default`);
+  new Logger('Throttler').warn(`${variable} is ignored outside development and test: the per-account limit keeps its default`);
 import { HealthModule } from './health/health.module.js';
 import { IdentityModule } from './identity/identity.module.js';
 import { InventoryModule } from './inventory/inventory.module.js';
