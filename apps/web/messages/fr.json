@@ -223,7 +223,8 @@
     "offline": {
       "message": "Pas de connexion. Vérifiez votre réseau, puis réessayez.",
       "retry": "Réessayer"
-    }
+    },
+    "rateLimited": "Trop d’essais, réessayez un peu plus tard."
   },
   "pages": {
     "stores": {
@@ -2092,6 +2093,12 @@
       "slot": "Choisissez un créneau.",
       "failed": "La commande n’a pas pu être créée. Vérifiez votre connexion, puis réessayez."
     }
+  },
+  "contactGuard": {
+    "phone": "Retirez le numéro de téléphone : les lecteurs commandent sur Binah.",
+    "link": "Retirez le lien : les lecteurs commandent sur Binah.",
+    "email": "Retirez l’adresse e-mail : les lecteurs commandent sur Binah.",
+    "html": "Écrivez en texte simple, sans balises."
   },
   "language": {
     "label": "Langue",

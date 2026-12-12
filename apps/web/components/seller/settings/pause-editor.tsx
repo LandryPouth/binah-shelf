@@ -10,6 +10,7 @@ import { cn } from "@binah/ui/lib/utils";
 import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
 import { fieldClass, TextField } from "@/components/auth/fields";
+import { ContactWarning, useContactWarning } from "@/components/seller/contact-warning";
 import { daysFrom, pauseValid } from "@/lib/seller-delivery";
 
 const ACTION = "h-12 px-5.5 text-[15px]";
@@ -44,6 +45,8 @@ function PauseForm({ pause, today, formatDay, busy, error, onSave, onClose }: Pa
   const [from, setFrom] = useState(pause?.from ?? today);
   const [until, setUntil] = useState(pause?.until ?? today);
   const [note, setNote] = useState(pause?.note ?? "");
+  // Story 14-02: a phone, link, email or HTML in the note is said while typing.
+  const noteContact = useContactWarning(note);
   const [invalid, setInvalid] = useState(false);
 
   const submit = () => {
@@ -97,7 +100,17 @@ function PauseForm({ pause, today, formatDay, busy, error, onSave, onClose }: Pa
           {day(from, setFrom, t("from"), fromChoices)}
           {day(until, setUntil, t("until"), days)}
         </div>
-        <TextField id={`${id}-note`} label={t("note")} value={note} maxLength={DELIVERY_RULES.noteMax} onChange={(event) => setNote(event.target.value)} />
+        <TextField
+          id={`${id}-note`}
+          label={t("note")}
+          value={note}
+          maxLength={DELIVERY_RULES.noteMax}
+          invalid={noteContact !== null}
+          describedBy={`${id}-note-contact`}
+          onChange={(event) => setNote(event.target.value)}
+        >
+          <ContactWarning id={`${id}-note-contact`} reason={noteContact} />
+        </TextField>
         {invalid ? (
           <p role="alert" className="text-[13.5px] text-destructive">
             {t("invalid")}

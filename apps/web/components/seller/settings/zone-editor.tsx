@@ -12,7 +12,8 @@ import { cn } from "@binah/ui/lib/utils";
 import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
 import { fieldClass, TextField } from "@/components/auth/fields";
-import { checkZone, EMPTY_ZONE, type ZoneErrors, type ZoneValues, zoneOf, zoneValues } from "@/lib/seller-delivery";
+import { ContactWarning, useContactWarning } from "@/components/seller/contact-warning";
+import { checkZone, districtsOf, EMPTY_ZONE, type ZoneErrors, type ZoneValues, zoneOf, zoneValues } from "@/lib/seller-delivery";
 
 const ACTION = "h-12 px-5.5 text-[15px]";
 
@@ -46,6 +47,8 @@ function ZoneForm({ zone, others, cityNames, busy, error, onSave, onDelete, onCl
   const [values, setValues] = useState<ZoneValues>(zone ? zoneValues(zone) : EMPTY_ZONE);
   const [errors, setErrors] = useState<ZoneErrors>({});
   const set = (next: Partial<ZoneValues>) => setValues((v) => ({ ...v, ...next }));
+  // Story 14-02: the districts are shown on every book page, so a contact detail in one is said here.
+  const districtsContact = useContactWarning(districtsOf(values.districts).join("\n"), true);
 
   const submit = () => {
     const found = checkZone(values, others);
@@ -119,14 +122,16 @@ function ZoneForm({ zone, others, cityNames, busy, error, onSave, onDelete, onCl
             label={t("districts")}
             value={values.districts}
             placeholder={t("districtsHint")}
-            invalid={Boolean(errors.districts)}
-            describedBy={`${id}-districts-error`}
+            invalid={Boolean(errors.districts) || districtsContact !== null}
+            describedBy={errors.districts ? `${id}-districts-error` : `${id}-districts-contact`}
             onChange={(event) => set({ districts: event.target.value })}
           >
             {errors.districts ? (
               <p id={`${id}-districts-error`} role="alert" className="mt-1.5 text-[13px] text-destructive">
                 {t(`errors.${errors.districts}`)}
               </p>
+            ) : districtsContact ? (
+              <ContactWarning id={`${id}-districts-contact`} reason={districtsContact} />
             ) : (
               <p className="mt-1.5 text-[12.5px] text-muted">{t("districtsHint")}</p>
             )}

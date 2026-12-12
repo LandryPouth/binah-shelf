@@ -1,3 +1,5 @@
+// First: error reporting starts before anything else is loaded (story 14-01).
+import './instrument.js';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
 import { configureApp, frontendOrigins } from './app.setup.js';

@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpStatus, Param, Post, Query, Res, UseGuards }
 import { ApiBadRequestResponse, ApiConflictResponse, ApiCreatedResponse, ApiNotFoundResponse, ApiOkResponse, ApiTags, ApiTooManyRequestsResponse, ApiUnauthorizedResponse } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { ApiErrorDto } from '../common/errors/api-error.js';
+import { PerUserLimit } from '../common/throttler/user-throttler.guard.js';
 import { CurrentUser, JwtAuthGuard, type SessionUser } from '../identity/public/index.js';
 import { PlaceOrderDto } from './checkout.dto.js';
 import { NoFieldsDto, OrderDto } from './orders.dto.js';
@@ -28,7 +29,13 @@ export class OrdersController {
   // A per-client cap below the routes' 120 a minute (review round 1): a script cannot place order
   // after order to hold a shop's stock. ORDER_IP_LIMIT lifts it for the e2e suite (one address).
   @Throttle({ default: { ttl: 60_000, limit: () => Number(process.env.ORDER_IP_LIMIT) || 20 } })
-  @ApiTooManyRequestsResponse({ type: ApiErrorDto, description: 'RATE_LIMITED: more than 20 orders a minute from one client' })
+  // Per account (story 14-03): 5 attempts a minute and 20 an hour, whatever the address; refused
+  // attempts count too (a bot probing which copies are left).
+  @PerUserLimit('perUserOrderMinute', 'perUserOrderHour')
+  @ApiTooManyRequestsResponse({
+    type: ApiErrorDto,
+    description: 'RATE_LIMITED (`Retry-After`): more than 20 orders a minute from one client, or more than 5 attempts a minute or 20 an hour from one account; nothing written',
+  })
   @ApiCreatedResponse({ type: OrderDto, description: 'Created from the cart, awaiting payment, its copies held 15 minutes; the cart is emptied' })
   @ApiOkResponse({ type: OrderDto, description: 'This key already made this order: the same one, nothing new' })
   @ApiConflictResponse({

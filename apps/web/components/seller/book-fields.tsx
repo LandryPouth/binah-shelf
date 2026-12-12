@@ -11,7 +11,9 @@ import { cn } from "@binah/ui/lib/utils";
 import { useTranslations } from "next-intl";
 import { type KeyboardEvent, useEffect, useState } from "react";
 import { fieldClass, TextField } from "@/components/auth/fields";
-import { BOOK_LANGUAGES, type BookErrors, type BookField, type BookValues, bookOf, hasDetails } from "@/lib/book-fields";
+import { ContactWarning, useContactText, useContactWarning } from "@/components/seller/contact-warning";
+import { BOOK_LANGUAGES, type BookError, type BookErrors, type BookField, type BookValues, bookOf, hasDetails } from "@/lib/book-fields";
+import type { ContactReason } from "@/lib/plain-text-guard";
 import { searchEditions } from "@/lib/seller-listings";
 
 /** Letters typed before Binah is asked (one letter matches too much to help). */
@@ -132,14 +134,29 @@ export function BookFields({
   };
 
   const errorId = (field: BookField) => `${id}-${field}-error`;
-  const errorLine = (field: BookField) =>
-    errors[field] ? (
-      <p key={attempt} id={errorId(field)} role="alert" className="mt-1.5 text-[13px] text-danger">
-        {t(`errors.${errors[field]}`)}
-      </p>
-    ) : null;
+  const contactText = useContactText();
+  // Story 14-02 (owner, 12/12/2026): a phone, link, email or HTML in the title, author or
+  // publisher, said while typing (an edition is shared by every shop); the API decides.
+  const contact: Partial<Record<BookField, ContactReason | null>> = {
+    title: useContactWarning(values.title),
+    author: useContactWarning(values.author),
+    publisher: useContactWarning(values.publisher),
+  };
+  const errorText = (error: BookError) =>
+    error.startsWith("contact:") ? contactText(error.slice("contact:".length) as ContactReason) : t(`errors.${error as Exclude<BookError, `contact:${string}`>}`);
+  const errorLine = (field: BookField) => {
+    const error = errors[field];
+    if (error)
+      return (
+        <p key={attempt} id={errorId(field)} role="alert" className="mt-1.5 text-[13px] text-danger">
+          {errorText(error)}
+        </p>
+      );
+    return <ContactWarning id={errorId(field)} reason={contact[field] ?? null} />;
+  };
+  const invalid = (field: BookField) => Boolean(errors[field] || contact[field]);
   // A refused detail, or an ISBN of another book, opens the details.
-  const showMore = more || Boolean(errors.publisher || errors.year || errors.isbn || errors.language || errors.rayon || errors.pages || isbnOther);
+  const showMore = more || Boolean(errors.publisher || contact.publisher || errors.year || errors.isbn || errors.language || errors.rayon || errors.pages || isbnOther);
   const languages: string[] = values.language && !(BOOK_LANGUAGES as readonly string[]).includes(values.language) ? [...BOOK_LANGUAGES, values.language] : [...BOOK_LANGUAGES];
 
   return (
@@ -159,7 +176,7 @@ export function BookFields({
           {...combobox}
           aria-required
           maxLength={REFERENCE_RULES.titleMax * 2}
-          invalid={Boolean(errors.title)}
+          invalid={invalid("title")}
           describedBy={errorId("title")}
           autoComplete="off"
         >
@@ -211,7 +228,7 @@ export function BookFields({
           onChange={(event) => onChange({ author: event.target.value })}
           aria-required
           maxLength={REFERENCE_RULES.authorMax * 2}
-          invalid={Boolean(errors.author)}
+          invalid={invalid("author")}
           describedBy={errorId("author")}
           autoComplete="off"
         >
@@ -239,7 +256,7 @@ export function BookFields({
               value={values.publisher}
               onChange={(event) => onChange({ publisher: event.target.value })}
               maxLength={REFERENCE_RULES.publisherMax * 2}
-              invalid={Boolean(errors.publisher)}
+              invalid={invalid("publisher")}
               describedBy={errorId("publisher")}
               autoComplete="off"
             >

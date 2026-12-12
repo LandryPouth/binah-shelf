@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { eyebrowClass } from "@/components/home/section-head";
+import { useContactText } from "@/components/seller/contact-warning";
 import { StoreCover } from "@/components/stores/storefront";
 import { initialsOf } from "@/lib/initials";
 import { changedFields, changesOf, publishStorefront, rebaseValues, type StorefrontValues, valuesOf } from "@/lib/seller-store";
@@ -41,6 +42,7 @@ export function StorefrontEditor({
   today?: ReactNode;
 }) {
   const t = useTranslations("storefront");
+  const contactText = useContactText();
   const stores = useTranslations("stores");
   const router = useRouter();
   const [values, setValues] = useState<StorefrontValues>(() => valuesOf(store));
@@ -110,6 +112,11 @@ export function StorefrontEditor({
       // The shop is no longer the seller's: the page says where it stands.
       toast.info(t("publish.errors.noStore"));
       router.refresh();
+      return;
+    }
+    // Story 14-02: a contact detail the API refused, said in the page's language.
+    if (outcome.error === "contact") {
+      toast.error(contactText(outcome.reason));
       return;
     }
     toast.error(t(`publish.errors.${outcome.error}`));
