@@ -1675,10 +1675,10 @@ export interface components {
         };
         DeleteAccountDto: {
             /**
-             * @description The reader typed « SUPPRIMER »
+             * @description The reader typed « SUPPRIMER » (/fr) or « DELETE » (/en), in capitals
              * @enum {string}
              */
-            confirmation: "SUPPRIMER";
+            confirmation: "SUPPRIMER" | "DELETE";
             current?: string;
         };
         DeviceSessionDto: {
@@ -3746,7 +3746,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description INVALID_CREDENTIALS (wrong or missing current password), or VALIDATION_FAILED (« SUPPRIMER » not typed) */
+            /** @description INVALID_CREDENTIALS (wrong or missing current password), or VALIDATION_FAILED (neither « SUPPRIMER » nor « DELETE » typed) */
             400: {
                 headers: {
                     [name: string]: unknown;

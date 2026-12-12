@@ -821,6 +821,7 @@
       "action": "Supprimer",
       "title": "Supprimer mon compte ?",
       "description": "Votre nom et votre email sont effacés, vos connexions Google ou Facebook retirées et tous vos appareils déconnectés. C’est définitif. Un email vous le confirmera.",
+      "word": "SUPPRIMER",
       "field": "Tapez SUPPRIMER pour confirmer",
       "submit": "Supprimer mon compte",
       "cancel": "Garder mon compte",

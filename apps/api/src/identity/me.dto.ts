@@ -1,14 +1,18 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { Equals, IsIn, IsOptional, IsString, Length, ValidateIf } from 'class-validator';
+import { IsIn, IsOptional, IsString, Length, ValidateIf } from 'class-validator';
 import { LOCALES, type UserLocale } from './locale.js';
 import { NAME_MAX, PASSWORD_MAX, PASSWORD_MIN } from './auth.dto.js';
 import { SOCIAL_PROVIDERS, type SocialProviderName } from './social/social.config.js';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
-/** The word typed to confirm « Supprimer mon compte ». */
-export const DELETE_CONFIRMATION = 'SUPPRIMER';
+/**
+ * The word typed to confirm « Supprimer mon compte », one per language of the site (story 12-08):
+ * « SUPPRIMER » on /fr, « DELETE » on /en. Either is accepted whatever the page's language: the
+ * word proves intent, it is not a secret, and a reader who switches language mid-form is not refused.
+ */
+export const DELETE_CONFIRMATIONS = ['SUPPRIMER', 'DELETE'] as const;
 
 /** The reader's own account, as `/account` shows it (story 02-06). */
 export class AccountDto {
@@ -65,8 +69,8 @@ export class ChangePasswordDto {
  * or Facebook must have signed in less than 10 minutes ago instead (403 `REAUTH_REQUIRED`).
  */
 export class DeleteAccountDto {
-  @ApiProperty({ enum: [DELETE_CONFIRMATION], description: 'The reader typed « SUPPRIMER »' })
-  @Equals(DELETE_CONFIRMATION)
+  @ApiProperty({ enum: DELETE_CONFIRMATIONS, description: 'The reader typed « SUPPRIMER » (/fr) or « DELETE » (/en), in capitals' })
+  @IsIn(DELETE_CONFIRMATIONS)
   confirmation: string;
 
   @ApiPropertyOptional({ minLength: 1, maxLength: PASSWORD_MAX })

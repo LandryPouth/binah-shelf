@@ -4,6 +4,9 @@ import { setViewport } from "@binah/ui/test/viewport";
 import type { AccountDevice, AccountProfile } from "@/components/account/my-account/types";
 import messages from "../messages/fr.json";
 import { renderWithIntl } from "./intl";
+import enMessages from "../messages/en.json";
+import { NextIntlClientProvider } from "next-intl";
+import { render } from "@testing-library/react";
 
 const replace = vi.fn();
 const refresh = vi.fn();
@@ -358,6 +361,32 @@ describe("/account", () => {
     expect(toast.info).toHaveBeenCalledWith("Votre compte est supprimé.");
   });
 
+  it("on /en the word is « DELETE »: « SUPPRIMER » is refused on the page, « DELETE » is sent (story 12-08)", async () => {
+    render(
+      <NextIntlClientProvider locale="en" messages={enMessages}>
+        <AccountView profile={PROFILE} devices={DEVICES} sellLabel={enMessages.onboarding.entry} />
+      </NextIntlClientProvider>,
+    );
+    fireEvent.click(desktop().getByRole("button", { name: "Delete" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Delete my account?" }));
+    expect(dialog.queryByText(/SUPPRIMER/)).toBeNull();
+    const field = dialog.getByLabelText("Type DELETE to confirm");
+    fireEvent.change(field, { target: { value: "SUPPRIMER" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Delete my account" }));
+    expect(await dialog.findByRole("alert")).toHaveTextContent("Type DELETE, in capital letters.");
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    noContent();
+    fireEvent.change(field, { target: { value: "DELETE" } });
+    fireEvent.change(dialog.getByLabelText("Current password"), { target: { value: "le-bon-pass" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Delete my account" }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      "/api/v1/me",
+      expect.objectContaining({ method: "DELETE", body: JSON.stringify({ confirmation: "DELETE", current: "le-bon-pass" }) }),
+    );
+  });
+
   it("an account opened with Facebook deletes without a password, or is asked to sign in again", async () => {
     show({ hasPassword: false, providers: ["facebook"] });
     fireEvent.click(desktop().getByRole("button", { name: "Supprimer" }));
@@ -463,8 +492,12 @@ describe("account-client", () => {
     expect(await changePassword("", "nouveau-pass9", fetchMock)).toEqual({ ok: false, error: "passwordMissing" });
     expect(await changePassword("ancien", "court", fetchMock)).toEqual({ ok: false, error: "passwordShort" });
     expect(await changePassword("ancien", "x".repeat(129), fetchMock)).toEqual({ ok: false, error: "passwordLong" });
-    expect(await deleteAccount("SUPPRIME", "ancien", fetchMock)).toEqual({ ok: false, error: "confirmation" });
-    expect(await deleteAccount("SUPPRIMER", "", fetchMock)).toEqual({ ok: false, error: "passwordMissing" });
+    expect(await deleteAccount("SUPPRIME", "SUPPRIMER", "ancien", fetchMock)).toEqual({ ok: false, error: "confirmation" });
+    expect(await deleteAccount("SUPPRIMER", "SUPPRIMER", "", fetchMock)).toEqual({ ok: false, error: "passwordMissing" });
+    // The other language's word is refused on the page (story 12-08): /en asks for DELETE, /fr for SUPPRIMER.
+    expect(await deleteAccount("SUPPRIMER", "DELETE", "ancien", fetchMock)).toEqual({ ok: false, error: "confirmation" });
+    expect(await deleteAccount("DELETE", "SUPPRIMER", "ancien", fetchMock)).toEqual({ ok: false, error: "confirmation" });
+    expect(await deleteAccount("delete", "DELETE", "ancien", fetchMock)).toEqual({ ok: false, error: "confirmation" });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

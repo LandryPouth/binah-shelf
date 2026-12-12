@@ -1,6 +1,6 @@
 # Story 12-08 — An order's handover and the deletion word read in the reader's language
 
-## Status: planned
+## Status: in-progress
 
 Mode: **STANDARD** (one migration with a backfill, one API rule). Scout: no. Built on **12-03** (its branch): lands after it.
 

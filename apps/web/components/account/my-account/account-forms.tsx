@@ -237,7 +237,8 @@ export function PasswordOverlay({
 }
 
 /**
- * Deleting asks for « SUPPRIMER », typed, and the current password when the account has
+ * Deleting asks for the page's word typed (« SUPPRIMER » on /fr, « DELETE » on /en: `delete.word`,
+ * story 12-08), and the current password when the account has
  * one (otherwise a Google or Facebook sign-in of less than 10 minutes): the API checks both.
  */
 export function DeleteOverlay({ hasPassword, providers, onDone, ...props }: GuardedProps & { onDone: () => void }) {
@@ -253,7 +254,7 @@ export function DeleteOverlay({ hasPassword, providers, onDone, ...props }: Guar
       submitLabel={t("submit")}
       cancelLabel={t("cancel")}
       reauthWith={providers}
-      submit={(form) => deleteAccount(field(form, "confirmation"), hasPassword ? field(form, "current") : null)}
+      submit={(form) => deleteAccount(field(form, "confirmation"), t("word"), hasPassword ? field(form, "current") : null)}
     >
       {({ errorId, invalid, clear }) => (
         <>

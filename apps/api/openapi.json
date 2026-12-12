@@ -1019,7 +1019,7 @@
             "description": "Account deleted, signed out everywhere"
           },
           "400": {
-            "description": "INVALID_CREDENTIALS (wrong or missing current password), or VALIDATION_FAILED (« SUPPRIMER » not typed)",
+            "description": "INVALID_CREDENTIALS (wrong or missing current password), or VALIDATION_FAILED (neither « SUPPRIMER » nor « DELETE » typed)",
             "content": {
               "application/json": {
                 "schema": {
@@ -6314,9 +6314,10 @@
           "confirmation": {
             "type": "string",
             "enum": [
-              "SUPPRIMER"
+              "SUPPRIMER",
+              "DELETE"
             ],
-            "description": "The reader typed « SUPPRIMER »"
+            "description": "The reader typed « SUPPRIMER » (/fr) or « DELETE » (/en), in capitals"
           },
           "current": {
             "type": "string",
