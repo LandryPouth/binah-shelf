@@ -2,7 +2,7 @@
 
 ## Implementation Context
 
-- Execution mode: `STANDARD`: data written by an importer into a table a reader's search reads, and an import inside the book creation transaction. TDD for the matching (title **and** author), idempotence and the never-re-suggest rule.
+- Execution mode: `STANDARD`: data written by an importer into a table a reader's search reads, and an import inside the book creation transaction. TDD for the matching (title **and** author), idempotence and the never-recreate rule.
 - Targets:
   - **Data:**
     - `apps/api/src/catalog/title-pairs/title-pairs.json` and its schema test;
@@ -11,7 +11,7 @@
   - **Code:**
     - `catalog/title-pairs/` (loader, matcher, `attach`);
     - the book creation path of `listings` (04-04 / 04-07) calls `attach` through an exported function of `catalog`, never its tables;
-    - a migration only if the dismissed-suggestion memory needs a column or a table.
+    - no migration: 15-03's tables and tombstone are enough.
   - **Docs:** `docs/product/data-sources.md`.
 
 ## Decisions
@@ -22,7 +22,8 @@
   - it is re-buildable by the script;
   - a pair for a book not yet sold costs no row.
 - **Title and author must both match**, normalised with `binah_normalise`: two books are never linked on a title alone.
-- **Suggestions are unverified**: only the admin's « Valider » makes them count (owner decision 1).
+- **Pairs are applied at once, with no validation** (owner, 13/12): title **and** author must match, and the source is open. The admin only removes a wrong one after the fact.
+- **Last of all epics** (owner, 13/12): the seed list then includes the books sellers really list.
 - **The build script calls open sources only, by hand.** No test or CI job reaches the network; the seed list of works to look up is in the script, so the run is reproducible.
 
 ## Test Plan
@@ -31,10 +32,10 @@
   - the file's schema (count, sources, licences, no duplicates, the three allowed sources only);
   - the matcher (title and author, normalisation, pen names).
 - API e2e:
-  - `attach` over a catalogue: idempotent, links both ways, wrong author, dismissed not re-created;
+  - `attach` over a catalogue: idempotent, links both ways, wrong author, removed not re-created;
   - book creation by a seller attaches in the same transaction;
-  - search does not find an unverified alias.
-- No browser check: no new screen. 15-03's `/admin/titles` already shows the suggestions; a quick look at it with the seeded rows is noted in the Result.
+  - search finds an attached alias at once.
+- No browser check: no new screen. A quick search for a seeded title on `/fr` and `/en` is noted in the Result.
 
 ## Acceptance Traceability
 
@@ -44,5 +45,5 @@
 | 2 | attach, idempotent | |
 | 3 | linked both ways | |
 | 4 | author must match | |
-| 5 | on book creation, unverified | |
-| 6 | dismissed not re-created | |
+| 5 | on book creation, live at once | |
+| 6 | removed not re-created | |

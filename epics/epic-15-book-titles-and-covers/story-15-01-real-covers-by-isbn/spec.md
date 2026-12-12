@@ -14,6 +14,7 @@ A reader scrolling the search sees each book's real cover, the one printed on th
 - Open Library request: `https://covers.openlibrary.org/b/isbn/<isbn13>-L.jpg?default=false`.
   - Only an ISBN-13 that passes its check digit is ever sent, and the host is fixed: no URL comes from a user.
   - Identified User-Agent: `BinahShelf/<version> (+<OPEN_LIBRARY_CONTACT>)`.
+  - `OPEN_LIBRARY_CONTACT=landryp.dev@gmail.com`, the address the owner gave on 13/12: in `apps/api/.env.example`, in the local `.env` and in the API's config schema. It is sent to Open Library only, in the User-Agent.
   - Without `OPEN_LIBRARY_CONTACT`, the adapter answers `null` for everything, logs once at start-up, and calls nothing.
 - These count as « no cover »:
   - an answer 404 or 403;
@@ -56,6 +57,12 @@ A reader scrolling the search sees each book's real cover, the one printed on th
   - checked: the copy shows the edition's cover as its image when it has no photo;
   - unchecked with no photo: nothing can be published.
 - Copies published before this story all have a photo; nothing changes for them.
+- **One rule for the count: a published copy has between 1 and 6 pictures in all, a kept edition cover counting as one** (owner, 13/12: « 6 photos ça va, la couverture prise en ligne comprise », « Donc on a entre 1 et 6 »):
+  - minimum 1: one seller photo **or** the kept cover; 0 pictures → 400 `PHOTO_REQUIRED`;
+  - maximum 6: the kept cover + 5 photos, or 6 photos; 7 in all → refused;
+  - `PHOTOS_MAX = 6` (`apps/api/src/listings/listing-rules.ts:52`) stays and is checked on the total;
+  - over the limit: 400 `VALIDATION_FAILED` on `photoUploadIds` as today, with the sentence « 6 photos au plus, couverture comprise. » / « 6 photos at most, cover included. »; the form disables « Ajouter une photo » at the limit and says so.
+- **No label on the offer**: a copy that shows the edition's cover carries no « Photo de l'édition » mention. The seller vouches for the condition of the copy they list (owner, 13/12).
 
 ### Reader: what a picture shows
 
@@ -73,7 +80,7 @@ A reader scrolling the search sees each book's real cover, the one printed on th
 - Attribution:
   - under a cover shown on the book page, a discreet « Couverture : Open Library » links to the edition on openlibrary.org;
   - on cards, no mention (the space is too small); the attribution is on the book page and in `docs/product/data-sources.md`.
-- Admin: on the existing admin page, an action « Retirer cette couverture » for an edition, found by ISBN.
+- Admin, the only admin action of this story and a rare one (a publisher's request): on the book page, seen as admin, « Retirer cette couverture » for an edition. No list, no queue, nothing to do day to day.
   - It sets `REMOVED`, deletes the Cloudinary copy, and writes an `AuditEntry`.
   - It is for a takedown request.
 
@@ -83,7 +90,7 @@ A reader scrolling the search sees each book's real cover, the one printed on th
 - New file `docs/product/data-sources.md`:
   - each external source with its licence, its attribution duty and its usage limits;
   - Open Library « no rights claimed », covers under the publishers' copyright: thumbnails tied to an offer, never used in advertising;
-  - the sources 15-04 will add.
+  - the sources 15-03 (Wikidata, for title links) and 15-04 will add.
 
 ## Acceptance Criteria
 
@@ -92,6 +99,7 @@ A reader scrolling the search sees each book's real cover, the one printed on th
 - [ ] Given an invalid ISBN, or a valid ISBN-10, when the cover is asked, then 400 and no request leaves the API; given `OPEN_LIBRARY_CONTACT` unset, then `NONE`/`UNKNOWN` and no request leaves.
 - [ ] Given a seller publishing a copy with no photo, when its edition has no valid cover or no ISBN, or the box is unchecked, then 400 `PHOTO_REQUIRED` as today (create, edit and publish again); when the edition has a `FOUND` cover and « Utiliser cette couverture » is kept, then it is published; given that copy, when its edition's cover is later removed by the admin, then it stays published and shows the generated cover until the seller adds a photo.
 - [ ] Given a book whose cheapest copy has a seller photo and whose edition has a cover, when it appears in `/fr/search?q=…`, the no-word search, the live search and the home, then its card shows the cover; given no counted copy's edition has a cover, then the card shows the cheapest copy's photo; given neither, the generated cover.
+- [ ] Given the 1-to-6 rule: 0 pictures (no photo, box unchecked or no cover) → 400 `PHOTO_REQUIRED`; the kept cover alone → published; 7 pictures in all → refused. Given an edition with a `FOUND` cover kept by the seller, when the copy is sent with 6 photos, then 400 with the sentence « 6 photos au plus, couverture comprise. » in the seller's language and nothing changes; with 5 photos, then it is published and shows 6 pictures (the 5 photos, then the cover); with the box unchecked, 6 photos are accepted.
 - [ ] Given that book's page, then each offer shows its own photos first, the header and the Open Graph image show the cover, and « Couverture : Open Library » links to openlibrary.org.
 - [ ] Given the admin removes an edition's cover, then the card falls back to the photo, the edition is never looked up again, and an audit row names the admin.
 - [ ] Browser check at 390 px and 1440 px: the listing form with a found cover (box checked, then unchecked → « Ajoutez au moins une photo »), a search page with covers, a book page with the attribution.
@@ -125,4 +133,8 @@ A reader scrolling the search sees each book's real cover, the one printed on th
 
 ## Questions (do not block)
 
-- Should a used copy listed with the edition's cover alone show « Photo de l'édition, pas de l'exemplaire » on its offer? Proposed: yes, a small label. The implementer adds it unless the owner says otherwise.
+None left. Settled by the owner on 13/12:
+- no « Photo de l'édition » label on an offer that shows the edition's cover;
+- `OPEN_LIBRARY_CONTACT` is `landryp.dev@gmail.com`;
+- the cover counts in the 6 photos;
+- a lawyer's opinion comes later and does not block, as long as the sources are free and open.

@@ -18,6 +18,8 @@
 
 ## Decisions
 
+- **`PHOTOS_MAX = 6` stays** (owner, 13/12), the kept cover included (15-01 carries that count). The book page offer's gallery is drawn for 1 picture as for 6: no thumbnail strip with one, opens on the main photo with several.
+
 - **An `isMain` flag rather than « position 0 is main »**, as the owner asked: « à défaut la première photo » means the choice and the order are two things. A seller can keep their order and still pick the main photo. The database enforces one main photo per copy with a partial unique index.
 - **`Listing.photoUrl` stays the one column readers' queries use**, now meaning « the main photo, else the first ». No summary, trigger or card query changes, and story 15-01's card rule (cover, else the cheapest copy's main photo) reads it as is.
 - **Removing the main photo clears the choice**, never promotes another photo to main. The first photo is the fallback by rule, so a later reorder still follows the seller's order.
@@ -46,4 +48,5 @@
 | 4 | main removed → fallback | |
 | 5 | reorder keeps main | |
 | 6 | older copies unchanged | |
-| 7 | browser check | |
+| 7 | gallery with 1, 2 and 6 pictures | |
+| 8 | browser check | |

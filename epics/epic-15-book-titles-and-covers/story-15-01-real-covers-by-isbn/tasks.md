@@ -23,7 +23,7 @@
 
 ## Human to-do
 
-- [ ] (before: deploy) Set `OPEN_LIBRARY_CONTACT` (an address Open Library can write to about the platform's traffic) on the API host; without it no cover is looked up and every copy needs a photo
-- [ ] (before: deploy) Ask a lawyer whether showing edition covers (thumbnails tied to an offer, credited to Open Library, removable on request) is acceptable in Cameroon and for French publishers (research report, « risque juridique »)
+- [ ] (before: deploy) Set `OPEN_LIBRARY_CONTACT=landryp.dev@gmail.com` on the API host (the run sets it in `.env.example` and the local `.env`)
+- [ ] (later) A lawyer's opinion on showing edition covers: later, not blocking while the sources are free and open (owner, 13/12)
 
 ## Result

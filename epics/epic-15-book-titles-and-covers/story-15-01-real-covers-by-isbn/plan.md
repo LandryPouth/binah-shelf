@@ -18,8 +18,9 @@
     - `listings/seller-editions.controller.ts`: `GET cover`;
     - the existing publish check in `listings` (`listing-photos.ts` `photoRequired`, its three callers), relaxed for a kept `FOUND` cover;
     - the picture rule next to `copyDetails`;
-    - admin action in the existing admin module;
-    - `.env.example`: `OPEN_LIBRARY_CONTACT`.
+    - the admin's « Retirer cette couverture » on the book page, an admin-only route with an audit;
+    - `.env.example` and the config schema: `OPEN_LIBRARY_CONTACT=landryp.dev@gmail.com`;
+    - the photo limit in `seller-listings.dto.ts` / `my-listings`: a kept cover counts in `PHOTOS_MAX`.
   - **Web:**
     - `components/seller/listing-form.tsx` / `book-fields.tsx`;
     - `book-card.tsx` (the DTO already gives one `photoUrl`);
@@ -39,6 +40,9 @@
   - A backfill of old editions is a later idea.
 - **Cloudinary upload by remote URL**: Cloudinary fetches the image itself, and the API never streams it. The size check uses Cloudinary's answer (`width`, `height`, `bytes`, `format`). If it is too small, the upload is destroyed and the status becomes `NONE`.
 - **No ISBN-10 lookup**: the owner's rule is exact ISBN-13. A valid ISBN-10 is refused with 400, as asked.
+- **Between 1 and 6 pictures in all, the kept cover counting as one** (owner, 13/12): one check, both bounds, on `photoUploadIds.length + (useEditionCover && cover FOUND ? 1 : 0)`, in the DTO's service check, not in the decorator alone.
+- **No « Photo de l'édition » label** (owner, 13/12): the seller vouches for the copy's condition.
+- **Admin work kept to one rare action**: removing a cover on a publisher's request, from the book page. The owner runs the platform alone.
 
 ## Test Plan
 
@@ -65,6 +69,7 @@
 | 3 | invalid ISBN, contact unset | |
 | 4 | publish rule | |
 | 5 | card picture everywhere | |
-| 6 | book page, attribution | |
-| 7 | admin removal | |
-| 8 | browser check | |
+| 6 | cover counts in the 6 photos | |
+| 7 | book page, attribution | |
+| 8 | admin removal | |
+| 9 | browser check | |

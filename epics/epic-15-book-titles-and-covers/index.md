@@ -11,20 +11,21 @@
   - **Book data.** `BookEdition` has no cover, and no open book data source is used. *(repo-observed)*
   - **Titles.** A title exists in one language only: `Book.title`, normalised into `searchText` / `searchTitle`. A reader who types « Houseboy » on the French site does not find « Une vie de boy ». Translating titles by machine is wrong, since a published title is a name, not a sentence (« Les Impatientes » is « The Impatient », not « The Impatient Women »). *(research report « Titres de livres bilingues », 12/12/2026)*
 - Source: owner decisions of 12/12/2026 and 13/12/2026, including the main photo (see below); research report `~/dev/saas/reports/Titres de livres bilingues.md` and its notes. *(user-stated)*
-- Actors: readers (search in either language, see the real cover), sellers (use the edition's cover, or film their copy and choose its main photo), the owner as admin (validates title pairs, removes a cover on request).
+- Actors: readers (search in either language, see the real cover), sellers (use the edition's cover, or film their copy and choose its main photo, give the book's title in the other language), the system (finds sure title links in open sources, links catalogue books whose title and author match), the owner as admin (only removes, after the fact and rarely: a wrong title, a cover on a publisher's request).
 - Success signal:
   - a search card for a book whose edition has an Open Library cover shows that cover, not the cheapest copy's photo;
   - a copy with no ISBN, or with no valid cover, cannot be published without a photo;
   - the seller's chosen main photo is the one every card and gallery shows first;
   - « Houseboy » typed on `/fr` finds « Une vie de boy », shown under its French title with « Paru en anglais sous le titre *Houseboy* »;
-  - the admin validates the 100–300 seeded pairs.
+  - the admin has no daily work: no queue, no validation; titles come from sellers and the system.
 - Appetite: 4 stories, a few days.
 - No-gos:
   - no machine-translated title, ever;
   - no source other than open ones: Open Library, Wikidata (CC0), BnF. Never ISBNdb (dropped by the owner on 12/12), Google Books, Amazon, WorldCat, Electre or Babelio;
   - no cover looked up by title, only by exact ISBN-13;
   - no live call to Open Library from a reader's page: covers are copied once to Cloudinary;
-  - no automatic suggestions at listing time and no monthly dumps (later);
+  - no monthly dumps (later);
+  - no admin validation queue, for titles or anything else (owner, 13/12);
   - no embeddings, no Meilisearch;
   - no merge of two `Book` rows on a title.
 - Must not change:
@@ -38,9 +39,9 @@
 
 1. **12/12/2026:**
    - A title is never machine-translated.
-   - A table of title aliases (language, source, `verified` flag, trigram index) links the editions of one work.
-   - Cross-language search goes through verified aliases only. A reader who searches the English title with the interface in French finds the French edition, shown under its French title, and vice versa, with « Paru en anglais sous le titre … » / « Published in French as … ».
-   - The admin validates. A batch of 100–300 pairs is seeded from open sources.
+   - A table of title aliases (language, source, trigram index) links the editions of one work.
+   - Cross-language search goes through these aliases. A reader who searches the English title with the interface in French finds the French edition, shown under its French title, and vice versa, with « Paru en anglais sous le titre … » / « Published in French as … ».
+   - A batch of 100–300 pairs is seeded from open sources. *(Admin validation of 12/12 replaced on 13/12, decision 6.)*
 2. **12/12/2026 — open sources only:**
    - Open Library first, then Wikidata (CC0), then BnF (Licence Ouverte).
    - Each source is recorded with its licence and its attribution duty.
@@ -60,12 +61,23 @@
    - It loads first everywhere: the offer's gallery, the cards, the search results, sharing and SEO.
    - Without a choice, the first photo is used.
    - One main photo per copy; when it is removed, the first photo takes over.
+6. **13/12/2026 — the admin does almost nothing; sellers and the system do the work:**
+   - « l'admin de la plateforme ne doit pas vraiment faire beaucoup de travail, ce sont les vendeurs qui doivent faire tout ça, comme les titres, ou le système qui doit être assez intelligent pour le faire ou le faciliter ».
+   - Titles: the system publishes a sure link from an open source (two precise editions) by itself; the seller may give the other-language title in the listing form, with suggestions, published at once and guarded by 14-02; two catalogue books are linked when the other title and the author match. No `verified` flag: the source sets the weight; a title typed by one seller weighs less and leaves with their listing.
+   - The admin only removes, after the fact, from the book page: a wrong title, or a cover on a publisher's request (rare). No `/admin/titles` page.
+7. **13/12/2026 — photos, covers, sources:**
+   - A published copy has **between 1 and 6 pictures in all**, a kept edition cover counting as one: one photo or the kept cover at least; the cover + 5 photos, or 6 photos, at most. `PHOTOS_MAX = 6` stays.
+   - No « Photo de l'édition » label: the seller vouches for the copy's condition.
+   - The book page looks good with one picture as with six: one shows large with no empty gallery; several open on the main photo.
+   - `OPEN_LIBRARY_CONTACT=landryp.dev@gmail.com`.
+   - A lawyer's opinion comes later and does not block while the sources are free and open.
+8. **13/12/2026 — 15-04 last:** the seeded pairs run after every other epic, since what sellers will list is not yet known. The pairs are applied by the system when title and author match, with no validation.
 
 ## Backbone
 
 ```text
-s1   s2           (covers, main photo: independent; s1's card fallback reads the main photo s2 defines)
-s3 ──► s4         (s4 seeds the table s3 creates and fills the screen s3 builds)
+s1   s2   s3      (covers, main photo, titles: independent; s1's card fallback reads the main photo s2 defines)
+s3 ──► … every other epic … ──► s4   (s4 seeds s3's table, last of all)
 ```
 
 - **s1 — Real covers by ISBN, shown first on book cards** · `STANDARD`
@@ -77,24 +89,26 @@ s3 ──► s4         (s4 seeds the table s3 creates and fills the screen s3 b
   - Without a choice, the first photo is used. When the main photo is removed, the first photo takes over.
   - `Listing.photoUrl` keeps meaning « the copy's main photo », so every card, gallery and Open Graph image follows.
 - **s3 — Titles across languages** · `STANDARD`
-  - `BookTitleAlias` with a trigram index; search and live search match verified aliases.
+  - `BookTitleAlias` with a trigram index; search and live search match live aliases, weighed by source.
+  - Aliases come from sure open-source links (Open Library, Wikidata), from the seller's optional field with suggestions, and from title-and-author matches in the catalogue. All published at once.
   - The book in the interface's language ranks first; the card and book page say « Paru en anglais sous le titre … ».
-  - Admin screen to add, verify or remove an alias.
-- **s4 — Seeded title pairs from open sources** · `STANDARD`
+  - The admin only has « Retirer ce titre » on the book page.
+- **s4 — Seeded title pairs from open sources** · `STANDARD` · **last of all epics**
   - A committed file of 100–300 FR/EN pairs, each with its source and licence: Cameroonian and African literature, school set texts, classics.
-  - An idempotent importer attaches them as unverified suggestions to the books that exist, and again when a matching book is created later.
-  - The admin validates them on s3's screen.
+  - An idempotent importer attaches them, live at once, to the books whose title and author match, and again when a matching book is created later. Nobody validates.
 
 Migrations, all additive:
 - s1 adds cover columns to `BookEdition` and `Listing.useEditionCover`;
 - s2 adds `ListingPhoto.isMain` and its partial unique index;
-- s3 adds `BookTitleAlias` (new table, `pg_trgm` already installed);
-- s4 adds at most the dismissed-suggestion memory.
+- s3 adds `BookTitleAlias` and `BookTitleAliasClaim` (new tables, `pg_trgm` already installed);
+- s4 adds none.
 
 Shared files:
-- `apps/web/messages/{fr,en}.json`: s1 `cover`, s2 `listingPhotos.main*`, s3 `titleAlias` / `admin.titles`, s4 none beyond s3's. Same keys in both, with 12-07's checks.
+- `apps/web/messages/{fr,en}.json`: s1 `cover`, s2 `listingPhotos.main*`, s3 `titleAlias`, s4 none. Same keys in both, with 12-07's checks.
 - `apps/api/src/catalog/search.service.ts`: s1 and s3 both edit it. The second to land merges `develop` first.
 - `apps/web/components/catalog/book-card.tsx`: s1 and s3.
+- `apps/web/components/seller/book-fields.tsx`: s1 (the cover box) and s3 (the other-title field).
+- s1 and s3 share the Open Library adapter's budget and User-Agent: the second to land reuses the first's.
 - `apps/api/src/listings/*` and `apps/web/components/seller/listing-*.tsx`: s1 (the cover box, the relaxed photo rule) and s2 (the main photo). The second to land merges `develop` first.
 - Generated OpenAPI files: on conflict take either side, then `pnpm run generate:api`.
 
@@ -110,23 +124,26 @@ Shared files:
   - ISBN: `listings/seller-editions.*` and the web's `components/seller/book-fields.tsx` (`ISBN_OTHER_BOOK`);
   - normalisation: SQL `binah_normalise`, migrations `20261129120000_book_search` and `20261202130000_book_editions`;
   - ranking: `search.service.ts:129-143` (`searchTitle` exact or prefix, then `word_similarity`);
-  - the admin page: `apps/web/app/[locale]/(admin)/admin/`, and `/admin/translation` from 12-05;
+  - admin-only actions on a public page: the book page, `@Roles('ADMIN')` routes and `audit`;
   - crons: under the 14-04 lock;
   - an external HTTP adapter behind a port, with a fake in tests: `@binah/translation`'s provider (12-04).
-- No test calls Open Library, Wikidata or the BnF. Every test uses a fake adapter. Only s4's build script calls them, by hand, once.
+- No test calls Open Library, Wikidata or the BnF. Every test uses a fake adapter. s1's lookup and s3's job call them in the running app only; s4's build script calls them by hand, once.
 - Heavy operations go through `binah-heavy`.
 
 ## Human prerequisites
 
-- s1:
-  - a contact address for Open Library's identified User-Agent (env `OPEN_LIBRARY_CONTACT`). Without it, the lookup is off and every copy needs a photo;
-  - a lawyer's opinion on showing edition covers on a marketplace is advised before launch (report, « risque juridique »).
-- s4: the owner skims the seeded list before it is validated in production.
+- None blocks. `OPEN_LIBRARY_CONTACT=landryp.dev@gmail.com` is given (owner, 13/12): the run writes it in `apps/api/.env.example` and the local `.env`; it is set on the API host at deploy.
+
+## Later
+
+- A lawyer's opinion on showing edition covers: later, not blocking while the sources are free and open (owner, 13/12).
+- A scan module so the platform makes its own covers and pages from the sellers' scans (owner, 13/12).
 
 ## Dependencies on other epics
 
 - After epic 12 is finished: s2's and s3's copy is bilingual, and 12-07's CI checks the catalogues.
-- Before epic 11: its home cards reuse s1's card rule.
+- Before epic 11: its home cards reuse s1's card rule (s1, s2, s3).
+- s4 after every other epic.
 - Story 06-05 (live search) and 04-10 (one card per book) are the surfaces s1, s2 and s3 change.
 - Story 14-06 (SEO): s1 changes the book page's Open Graph image to the cover first.
 
