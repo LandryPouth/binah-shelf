@@ -63,3 +63,15 @@ pnpm run test
 ## Rollback
 
 Revert the merge; no data change.
+
+## Review findings
+
+### Round 1 — FAIL (contract / regressions) — P1: 2
+- [ ] P1 apps/web/lib/client-messages.ts:35 and :69 — `checkout` and `sellerSettings` segments lack the `validation` namespace (nested provider replaces messages): a refused phone at checkout and seller-settings field errors (districtsMissing, closesAfterOpens, pauseDates) show the raw key `validation.invalid` — fix: add `validation` to both segments; tests through `renderSegment` with a 400 `cameroonPhone` and a 400 `districtsMissing`; a client-messages test that every segment using `validationText` includes `validation`.
+- [ ] P1 apps/api/src/listings/listing-rules.ts:31 / apps/web copy-fields — the API refuses description/sellerRef with rule `listingText` `[max]`, unknown to `BOUNDS` and the catalogue: the form now says « Valeur invalide. » instead of « 500 caractères au plus. » (criterion 2 not held; its test feeds a hand-written `charLength` payload) — fix: `listingText: ([max]) => ({ max })` in BOUNDS + `validation.listingText` fr/en (or keep the form's own key when no rule is known); test payload built from what `invalidFields` returns for the real ListingCopyDto (API unit test: 501-char description → rules/limits); browser check of `/en/seller/books/new`.
+- [ ] P2 auth.controller.ts:181, social.controller.ts:139 — password reset / social link email language comes from the browser's Accept-Language, not the page — fix: send the page `locale` in the body of `password/forgot` and `social/email` (optional DTO field, Accept-Language fallback), as `register` does; test.
+- [ ] P2 validation.charLength / validation.length always say « At most {max} » even when the minimum failed (CharLength(1,…), REVIEW_REASON_MIN, PASSWORD_MIN) — fix: ICU select on min (or the API puts only the violated bound in limits); test with an empty value.
+- [ ] P3 errors.CART_CHANGED / SHOP_PAUSED dropped the new total (`details.booksXaf`) and the pause end (`details.until`) — fix: use them in the catalogue (fr/en).
+- [ ] P3 tasks.md Result stale (« Not committed yet… ») and the test-seller password note — fix the Result line.
+- [ ] P3 shop-review.service.ts:9 — `type MailRecipient` between imports — move below.
+- [ ] P3 mail catalogues `shopRefused` — no full stop after the closing quote — fix fr/en.
