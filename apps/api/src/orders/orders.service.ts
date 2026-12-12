@@ -16,6 +16,7 @@ import { type NewAddress, ownAddress, type SavedAddress, saveAddress, touchAddre
 import { decideHandover, type HandoverChoice, type Recipient } from './handover-choice.js';
 import { orderRef } from './order-ref.js';
 import type { OrderDto } from './orders.dto.js';
+import { formatCalendarDay, formatPrice } from '../common/format.js';
 
 const cartEmpty = () => new ApiError(HttpStatus.CONFLICT, 'CART_EMPTY', 'Votre panier est vide.');
 const copiesUnavailable = (listingIds: string[]) =>
@@ -23,14 +24,12 @@ const copiesUnavailable = (listingIds: string[]) =>
 const orderNotFound = () => new ApiError(HttpStatus.NOT_FOUND, 'ORDER_NOT_FOUND', 'Cette commande est introuvable.');
 const accountGone = () => new ApiError(HttpStatus.UNAUTHORIZED, 'UNAUTHENTICATED', 'Vous devez être connecté.');
 const crossed = () => new ApiError(HttpStatus.CONFLICT, 'ORDER_CROSSED', 'Votre commande a croisé une autre opération. Réessayez.');
-const XAF = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
-const PAUSE_DATE = new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', day: 'numeric', month: 'short' });
 const shopPaused = (until: string) =>
-  new ApiError(HttpStatus.CONFLICT, 'SHOP_PAUSED', `Cette boutique a mis ses commandes en pause jusqu’au ${PAUSE_DATE.format(new Date(`${until}T00:00:00Z`))}.`, { until });
+  new ApiError(HttpStatus.CONFLICT, 'SHOP_PAUSED', `Cette boutique a mis ses commandes en pause jusqu’au ${formatCalendarDay('fr', until)}.`, { until });
 const handoverChanged = (options: CheckoutDeliveryOptions) =>
   new ApiError(HttpStatus.CONFLICT, 'HANDOVER_CHANGED', 'Les modes de remise de la boutique ont changé. Vérifiez votre choix avant de payer.', { options: optionsDto(options) });
 const cartChanged = (booksXaf: number) =>
-  new ApiError(HttpStatus.CONFLICT, 'CART_CHANGED', `Votre panier a changé : ses livres font maintenant ${XAF.format(booksXaf)} F. Vérifiez le total avant de payer.`, { booksXaf });
+  new ApiError(HttpStatus.CONFLICT, 'CART_CHANGED', `Votre panier a changé : ses livres font maintenant ${formatPrice('fr', booksXaf)}. Vérifiez le total avant de payer.`, { booksXaf });
 const badPhone = (field: string) =>
   new ApiError(HttpStatus.BAD_REQUEST, 'VALIDATION_FAILED', 'Numéro camerounais attendu (6XX XX XX XX).', [{ field, rules: ['cameroonPhone'] }]);
 const badChoice = (field: string, rule: string) =>

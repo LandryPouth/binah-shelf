@@ -1,5 +1,4 @@
 import type { Order } from "@binah/openapi-client";
-import { ORDER_STATUS_LABELS } from "@binah/shared";
 import { BookCover } from "@binah/ui/components/book-cover";
 import { cn } from "@binah/ui/lib/utils";
 import { useTranslations } from "next-intl";
@@ -23,7 +22,7 @@ export function OrderView({ order }: { order: Order }) {
       <header className="pb-5 desktop:pb-[30px]">
         <p className={eyebrowClass}>{t("eyebrow")}</p>
         <h1 className="mt-3 font-serif text-[34px] leading-[1.02] text-ink desktop:text-[48px]">
-          {t("title", { ref: order.ref })} <span className="text-muted">· {ORDER_STATUS_LABELS[order.status]}</span>
+          {t("title", { ref: order.ref })} <span className="text-muted">· {t(`statuses.${order.status}`)}</span>
         </h1>
         {pending ? (
           <div data-slot="order-hold" className="mt-3.5 max-w-[560px] text-base text-ink-2">

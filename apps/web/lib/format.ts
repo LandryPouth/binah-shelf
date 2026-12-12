@@ -1,5 +1,7 @@
 import {
   formatCalendarDay,
+  formatClock,
+  formatClockRange,
   formatDate,
   formatDateTime,
   formatDayMonth,
@@ -32,6 +34,8 @@ export function formatFor(locale: string) {
     calendarDay: (day: string, options?: { year?: boolean }) => formatCalendarDay(locale, day, options),
     monthYear: (day: string) => formatMonthYear(locale, day),
     relative: (at: string | number | Date, now?: Date) => formatRelative(locale, at, now),
+    clock: (minutes: number) => formatClock(locale, minutes),
+    clockRange: (from: number, to: number) => formatClockRange(locale, from, to),
     languageName: (code: string) => languageName(locale, code),
   };
 }

@@ -3,6 +3,8 @@ import {
   appLocale,
   doualaDay,
   formatCalendarDay,
+  formatClock,
+  formatClockRange,
   formatDate,
   formatDateTime,
   formatDayMonth,
@@ -14,6 +16,7 @@ import {
   languageName,
   priceDigits,
 } from './format.ts';
+import { formatHour } from './delivery.ts';
 import { formatXaf } from './money.ts';
 
 const NNBSP = ' ';
@@ -94,6 +97,17 @@ describe('formatRelative', () => {
     expect(formatRelative('en', '2026-12-12T09:59:00Z', now)).toBe('1 minute ago');
     expect(formatRelative('en', '2026-12-12T09:58:00Z', now)).toBe('2 minutes ago');
     expect(formatRelative('en', '2026-12-12T09:59:30Z', now)).toBe('this minute');
+  });
+});
+
+describe('formatClock', () => {
+  it('fr as the boards (formatHour), en on a 24-hour clock', () => {
+    expect(formatClock('fr', 540)).toBe(formatHour(540));
+    expect(formatClock('fr', 1050)).toBe(formatHour(1050));
+    expect(formatClock('en', 540)).toBe('9:00');
+    expect(formatClock('en', 1050)).toBe('17:30');
+    expect(formatClock('en', 1440)).toBe('24:00');
+    expect(formatClockRange('en', 540, 1140)).toBe('9:00 – 19:00');
   });
 });
 

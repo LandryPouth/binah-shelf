@@ -54,6 +54,7 @@ const modeOf = (value: string): ModeChoice => (value === "pickup" ? { kind: "pic
 
 export function CheckoutView({ checkout }: { checkout: Checkout }) {
   const format = useFormat();
+  const slotLabel = useSlotLabel();
   const t = useTranslations("checkout");
   const router = useRouter();
   const { openModal } = useOverlays();
@@ -277,7 +278,7 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
             />
           ) : null}
           {mode?.kind === "pickup" ? (
-            <TapRow label={t("slot")} value={options.pickup.slots.find((s) => s.key === slot)?.label ?? t("choose")} onClick={() => setSheet("slot")} />
+            <TapRow label={t("slot")} value={(() => { const chosen = options.pickup.slots.find((s) => s.key === slot); return chosen ? slotLabel(chosen) : t("choose"); })()} onClick={() => setSheet("slot")} />
           ) : null}
           {Object.keys(errors).length ? (
             <p role="alert" className="mt-2 text-[13px] text-destructive">
@@ -386,6 +387,7 @@ function ModeOptions({ options, mode, onChange }: { options: CheckoutOptions; mo
   const format = useFormat();
   const t = useTranslations("checkout");
   const tBook = useTranslations("book");
+  const slotLabel = useSlotLabel();
   const id = useId();
   const rows = [
     ...options.zones.map((zone) => ({
@@ -399,7 +401,7 @@ function ModeOptions({ options, mode, onChange }: { options: CheckoutOptions; mo
           {
             value: "pickup",
             title: t("modes.CUSTOMER_PICKUP"),
-            hint: t("pickupHint", { address: options.pickup.address ?? options.pickup.district, first: options.pickup.slots[0]!.label }),
+            hint: t("pickupHint", { address: options.pickup.address ?? options.pickup.district, first: slotLabel(options.pickup.slots[0]!) }),
             price: t("free"),
           },
         ]
@@ -518,8 +520,24 @@ function AddressChoice({
 }
 
 /** « 02 Quand passez-vous ? »: the shop's address, its next half-days, and who comes. */
+/**
+ * A pickup half-day in the page's language, from its fields (story 12-03): « Samedi 12 déc. · 9 h –
+ * 12 h », « Saturday 12 Dec · 9:00 – 12:00 »; the API's French `label` is never shown.
+ */
+function useSlotLabel() {
+  const t = useTranslations("checkout");
+  const format = useFormat();
+  return (slot: CheckoutOptions["pickup"]["slots"][number]) =>
+    t("slotLabel", {
+      day: slot.today ? t("today") : t(`weekdays.${String(slot.weekday) as "1"}`),
+      date: format.calendarDay(slot.date),
+      hours: format.clockRange(slot.from, slot.to),
+    });
+}
+
 function PickupChoice({ options, slot, onSlot, ...form }: DraftProps & { options: CheckoutOptions; slot: string; onSlot: (slot: string) => void }) {
   const t = useTranslations("checkout");
+  const slotLabel = useSlotLabel();
   const id = useId();
   const { address, district, note } = options.pickup;
   return (
@@ -532,7 +550,7 @@ function PickupChoice({ options, slot, onSlot, ...form }: DraftProps & { options
         <ToggleGroup type="single" value={slot} onValueChange={(value) => value && onSlot(value)} spacing={2} aria-labelledby={`${id}-slots`} className="flex-wrap">
           {options.pickup.slots.map((s) => (
             <ToggleGroupItem key={s.key} value={s.key} variant="outline" className={cn(chipClass)}>
-              {s.label}
+              {slotLabel(s)}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>

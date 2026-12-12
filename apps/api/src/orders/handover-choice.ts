@@ -1,5 +1,6 @@
 import type { City, DeliveryCarrier, DeliveryDelay, HandoverMode } from '../generated/prisma/enums.js';
 import { type CheckoutDeliveryOptions, districtKey, type PickupSlot } from '../shops/public/index.js';
+import { formatCalendarDay } from '../common/format.js';
 
 /**
  * How a reader receives an order (story 07-04): their choice checked against the shop's options
@@ -63,7 +64,6 @@ const DELAY_LABELS: Record<DeliveryDelay, string> = {
 };
 
 const WEEKDAYS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'] as const;
-const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'] as const;
 const MIDDAY = 12 * 60;
 
 /**
@@ -82,9 +82,8 @@ function hour(minutes: number): string {
 
 /** « Samedi 12 déc. · 9 h – 12 h », « Aujourd’hui 12 déc. · 14 h 15 – 19 h ». */
 export function slotLabel(slot: PickupSlot): string {
-  const [, month, day] = slot.date.split('-').map(Number) as [number, number, number];
   const name = slot.today ? 'Aujourd’hui' : WEEKDAYS[slot.weekday - 1];
-  return `${name} ${day} ${MONTHS[month - 1]} · ${hour(slot.from)} – ${hour(slot.to)}`;
+  return `${name} ${formatCalendarDay('fr', slot.date)} · ${hour(slot.from)} – ${hour(slot.to)}`;
 }
 
 /** « Bastos, Nlongkak » or « Reste de Yaoundé ». */

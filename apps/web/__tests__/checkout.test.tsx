@@ -188,7 +188,7 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
     expect(within(summary).getByText("Gratuit")).toBeInTheDocument();
     expect(summary).toHaveTextContent("13 000 F");
 
-    fireEvent.click(screen.getAllByRole("radio", { name: "Samedi 12 déc. · 12 h – 19 h" })[0]!);
+    fireEvent.click(screen.getAllByRole("radio", { name: "Samedi 12 déc. · 12\u00A0h – 19\u00A0h" })[0]!);
     type("Nom", "Aïcha N.");
     type("Téléphone", "690123456");
     await act(async () => fireEvent.click(payButton("13 000 F")));

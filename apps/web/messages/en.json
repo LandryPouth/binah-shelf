@@ -850,7 +850,15 @@
     "deliveryTo": "{zone} · {delay}",
     "address": "{name} · {line}, {district}",
     "landmark": "Landmark: {landmark}",
-    "pickupSlot": "{slot} · {address}"
+    "pickupSlot": "{slot} · {address}",
+    "statuses": {
+      "PENDING_PAYMENT": "awaiting payment",
+      "PAYMENT_EXPIRED": "payment expired",
+      "CANCELLED": "cancelled",
+      "PAID": "paid",
+      "ACCEPTED": "accepted",
+      "READY_FOR_HANDOVER": "ready to hand over"
+    }
   },
   "stockHistory": {
     "title": "Latest movements",
@@ -1364,6 +1372,17 @@
       "district": "This district is not delivered with this method.",
       "slot": "Choose a time slot.",
       "failed": "The order could not be created. Check your connection, then try again."
+    },
+    "slotLabel": "{day} {date} · {hours}",
+    "today": "Today",
+    "weekdays": {
+      "1": "Monday",
+      "2": "Tuesday",
+      "3": "Wednesday",
+      "4": "Thursday",
+      "5": "Friday",
+      "6": "Saturday",
+      "7": "Sunday"
     }
   },
   "myBooks": {

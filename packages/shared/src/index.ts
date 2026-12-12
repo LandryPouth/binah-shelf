@@ -56,6 +56,8 @@ export {
   appLocale,
   doualaDay,
   formatCalendarDay,
+  formatClock,
+  formatClockRange,
   formatDate,
   formatDateTime,
   formatDayMonth,

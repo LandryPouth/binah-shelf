@@ -22,10 +22,17 @@ import {
   withoutFilters,
 } from "@/lib/search";
 import { SearchIdle } from "./idle";
+import type { Metadata } from "next";
+import { pageAlternates } from "@/lib/seo";
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
+
+/** Canonical and hreflang alternates (story 12-03); the title is the layout's. */
+export function generateMetadata(): Promise<Metadata> {
+  return pageAlternates(routes.search);
+}
 
 export default async function SearchPage({ searchParams }: Props) {
   const params = await searchParams;

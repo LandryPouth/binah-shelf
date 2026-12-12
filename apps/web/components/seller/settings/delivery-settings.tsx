@@ -1,7 +1,7 @@
 "use client";
 
 import type { DeliveryZone, OrdersPause, PickupDay, SellerDelivery } from "@binah/openapi-client";
-import { DELIVERY_RULES, formatHours, WEEKDAYS } from "@binah/shared";
+import { DELIVERY_RULES, WEEKDAYS } from "@binah/shared";
 import { Button } from "@binah/ui/components/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@binah/ui/components/tabs";
 import { useTranslations } from "next-intl";
@@ -160,7 +160,7 @@ export function DeliverySettings({ delivery: initial, eyebrow, cityNames }: Deli
                       <span className="sr-only">{t(`pickup.dayNames.${weekday}`)}</span>
                     </span>
                     <span className={day ? "text-[14px] text-ink" : "text-[14px] text-muted"}>
-                      {day ? formatHours(day.opensAt, day.closesAt) : t("pickup.closed")}
+                      {day ? format.clockRange(day.opensAt, day.closesAt) : t("pickup.closed")}
                     </span>
                   </li>
                 );

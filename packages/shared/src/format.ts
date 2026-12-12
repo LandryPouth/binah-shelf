@@ -1,3 +1,4 @@
+import { formatHour } from './delivery.ts';
 import { formatXaf, xafDigits } from './money.ts';
 
 /**
@@ -115,6 +116,21 @@ export function formatRelative(locale: string, value: string | number | Date, no
   const days = Math.round((Date.parse(doualaDay(then)) - Date.parse(doualaDay(now))) / 86_400_000);
   if (days === 0) return format.format(Math.trunc(seconds / 3600), 'hour');
   return format.format(days, 'day');
+}
+
+/**
+ * A time of day given in minutes after midnight (opening hours, pickup slots): `fr` « 9 h »,
+ * « 17 h 30 » (as the boards write it, `formatHour`), `en` « 9:00 », « 17:30 »; 1440 is « 24 h » / « 24:00 ».
+ */
+export function formatClock(locale: string, minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const rest = String(minutes % 60).padStart(2, '0');
+  return appLocale(locale) === 'en' ? `${hours}:${rest}` : formatHour(minutes);
+}
+
+/** `fr` « 9 h – 19 h », `en` « 9:00 – 19:00 ». */
+export function formatClockRange(locale: string, from: number, to: number): string {
+  return `${formatClock(locale, from)} – ${formatClock(locale, to)}`;
 }
 
 /** A language's name in the page's language, capitalised: `fr` « Anglais », `en` « English ». */
