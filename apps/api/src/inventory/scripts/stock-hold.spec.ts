@@ -51,6 +51,15 @@ describe('stock:hold (story 05-02, development only)', () => {
     expect(lines[0]).toMatch(/Refused: NODE_ENV is production/);
   });
 
+  it('refused with a remote DATABASE_URL in development: nothing is built, nothing is held', async () => {
+    const { api, factory } = fakeHolds();
+    const env = { NODE_ENV: 'development', DATABASE_URL: 'postgresql://u:p@db.example.org:5432/binah' };
+    expect(await main([ID, '1'], env, factory, () => {})).toBe(1);
+    expect(await main(['--release', 'r1'], env, factory, () => {})).toBe(1);
+    expect(factory).not.toHaveBeenCalled();
+    expect(api.reserve).not.toHaveBeenCalled();
+  });
+
   it('holds through inventory/public with the quantity and minutes given', async () => {
     const { api, factory } = fakeHolds();
     expect(

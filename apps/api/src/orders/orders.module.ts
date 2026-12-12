@@ -7,14 +7,18 @@ import { CheckoutController } from './checkout.controller.js';
 import { CheckoutService } from './checkout.service.js';
 import { forgetAddresses } from './delivery-addresses.js';
 import { OrdersController } from './orders.controller.js';
+import { OrderPayments } from './mark-paid.js';
 import { OrderExpiry, OrderExpirySweep } from './order-expiry.service.js';
 import { OrdersService } from './orders.service.js';
+import { SellerOrdersController } from './seller-orders.controller.js';
+import { SellerOrdersService } from './seller-orders.service.js';
 import { ReaderOrdersService } from './reader-orders.service.js';
 
 /**
  * Orders (epic 07): created from the reader's cart (`cart/public`) with the copies' snapshot
  * (`catalog/public`) and their holds (`inventory/public`'s `StockHolds`), the shop's pickup point
- * read from `shops/public`; the checkout (story 07-04) and the reader's saved addresses. The only
+ * read from `shops/public`; the checkout (story 07-04) and the reader's saved addresses; the
+ * payment's order side (`markPaid`) and the seller's « Vos colis » (story 07-06). The only
  * writer of `Order`, `OrderItem`, `OrderStatusHistory` and `DeliveryAddress`
  * (orders-writes.spec.ts); its statuses move only through `order-transitions.ts`. Story 07-05:
  * « Mes commandes », the cancel and « Remettre dans le panier » (`cart/public`), the expiry of an
@@ -22,8 +26,10 @@ import { ReaderOrdersService } from './reader-orders.service.js';
  */
 @Module({
   imports: [CartModule, CatalogModule, InventoryModule, AccountDeletionHooksModule],
-  controllers: [CheckoutController, OrdersController],
-  providers: [OrdersService, CheckoutService, ReaderOrdersService, OrderExpiry, OrderExpirySweep],
+  controllers: [CheckoutController, OrdersController, SellerOrdersController],
+  providers: [OrdersService, CheckoutService, ReaderOrdersService, OrderExpiry, OrderExpirySweep, SellerOrdersService, OrderPayments],
+  // Epic 08's payment webhook calls `OrderPayments.markPaid` (story 07-06).
+  exports: [OrderPayments],
 })
 export class OrdersModule implements OnModuleInit {
   constructor(private readonly hooks: AccountDeletionHooks) {}
