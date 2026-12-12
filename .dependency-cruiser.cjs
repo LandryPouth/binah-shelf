@@ -292,7 +292,8 @@ module.exports = {
       name: 'translation-core-framework-free',
       comment: 'Epic 12 : le cœur de @binah/translation (src/core, src/index.ts) n\'importe ni NestJS, ni React, ni un client réseau, ni ses propres entrées server/react.',
       severity: 'error',
-      from: { path: '^packages/translation/src/(core/|index\\.ts$)' },
+      // Its tests may drive the core with the fake provider of the server entry (no framework in it).
+      from: { path: '^packages/translation/src/(core/|index\\.ts$)', pathNot: '\\.test\\.tsx?$' },
       to: {
         path: [
           '(^|/)node_modules/(@nestjs|react|react-dom|deepl-node|axios|node-fetch|undici|got|ky)/',

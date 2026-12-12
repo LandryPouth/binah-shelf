@@ -1,9 +1,10 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiForbiddenResponse,
+  ApiHeader,
   ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
@@ -52,8 +53,9 @@ export class SellerListingsController {
     description:
       'ISBN_OTHER_BOOK: `book.isbn` is a book Binah knows under another title or author, `details.edition` naming it; nothing written. REFERENCE_DECIDED: races lost on every run (another shop wrote the same book at that instant): search it again',
   })
-  create(@CurrentUser() user: SessionUser, @Body() dto: CreateListingDto): Promise<SellerListingDto> {
-    return this.listings.create(user, dto);
+  @ApiHeader({ name: 'accept-language', required: false, description: "The page's language (fr or en): the description's, when the account has none (story 12-04)" })
+  create(@CurrentUser() user: SessionUser, @Body() dto: CreateListingDto, @Headers('accept-language') acceptLanguage?: string): Promise<SellerListingDto> {
+    return this.listings.create(user, dto, acceptLanguage);
   }
 
   @Get('shop')
@@ -93,8 +95,14 @@ export class SellerListingsController {
     description:
       'ISBN_OTHER_BOOK: `book.isbn` is another book (`details.edition` naming it); an edition the shop made, holding this copy alone, gives its ISBN up instead and the copy moves. BOOK_SHARED: another `book.language` or `book.rayon` asked for a work other copies (or the catalogue) share, `details` naming the field; a work this copy holds alone takes them. REFERENCE_DECIDED: the copy changed meanwhile (another edit of it)',
   })
-  update(@CurrentUser() user: SessionUser, @Param('id', listingIdPipe) id: string, @Body() dto: UpdateListingDto): Promise<MyListingDto> {
-    return this.mine.update(user, id, dto);
+  @ApiHeader({ name: 'accept-language', required: false, description: "The page's language (fr or en): the description's, when the account has none (story 12-04)" })
+  update(
+    @CurrentUser() user: SessionUser,
+    @Param('id', listingIdPipe) id: string,
+    @Body() dto: UpdateListingDto,
+    @Headers('accept-language') acceptLanguage?: string,
+  ): Promise<MyListingDto> {
+    return this.mine.update(user, id, dto, acceptLanguage);
   }
 
   @Post(':id/withdraw')

@@ -36,6 +36,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "accept-language",
+            "required": false,
+            "in": "header",
+            "description": "The page's language, fr or en (anything else reads as fr): each offer's description comes in it when translated",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -3476,7 +3485,17 @@
     "/v1/seller/listings": {
       "post": {
         "operationId": "SellerListingsController_create",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "accept-language",
+            "required": false,
+            "in": "header",
+            "description": "The page's language (fr or en): the description's, when the account has none (story 12-04)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -3690,6 +3709,15 @@
             "name": "id",
             "required": true,
             "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "accept-language",
+            "required": false,
+            "in": "header",
+            "description": "The page's language (fr or en): the description's, when the account has none (story 12-04)",
             "schema": {
               "type": "string"
             }
@@ -5157,6 +5185,60 @@
           "ACCEPTABLE"
         ]
       },
+      "TranslationStatus": {
+        "type": "string",
+        "enum": [
+          "original",
+          "translated",
+          "cached",
+          "same-language",
+          "not-configured",
+          "disabled",
+          "failed",
+          "skipped"
+        ],
+        "description": "translated / cached: show the label « Traduit automatiquement · Voir l’original »; anything else: the original, no label"
+      },
+      "LocalizedDto": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "description": "What to show: the translation when `status` is translated or cached, else the original"
+          },
+          "original": {
+            "type": "string",
+            "description": "The shop's own words, unchanged"
+          },
+          "sourceLang": {
+            "type": "string",
+            "nullable": true,
+            "example": "fr",
+            "description": "The language `original` is in (declared or detected); null: unknown"
+          },
+          "lang": {
+            "type": "string",
+            "nullable": true,
+            "example": "en",
+            "description": "The language of `value` (its lang attribute); null: unknown"
+          },
+          "status": {
+            "description": "translated / cached: show the label « Traduit automatiquement · Voir l’original »; anything else: the original, no label",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TranslationStatus"
+              }
+            ]
+          }
+        },
+        "required": [
+          "value",
+          "original",
+          "sourceLang",
+          "lang",
+          "status"
+        ]
+      },
       "DeliveryCarrier": {
         "type": "string",
         "enum": [
@@ -5348,9 +5430,14 @@
             }
           },
           "description": {
-            "type": "string",
             "nullable": true,
-            "description": "The shop's own words on the copy, plain text (line breaks kept); never HTML"
+            "description": "The shop's own words on the copy (« Défauts à signaler »), plain text (line breaks kept), never HTML; in the reader's language when translated (story 12-04: `Accept-Language` fr or en), the original always in `original`. null: no description",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LocalizedDto"
+              }
+            ]
           },
           "handover": {
             "$ref": "#/components/schemas/OfferHandoverDto"

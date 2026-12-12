@@ -20,6 +20,9 @@ importers:
 
   apps/api:
     dependencies:
+      '@binah/translation':
+        specifier: workspace:*
+        version: link:../../packages/translation
       '@nestjs/authentication':
         specifier: ^0.1.8
         version: 0.1.8(@nestjs/common@12.6.3(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.6.3)(reflect-metadata@0.2.2)(rxjs@7.8.2)
@@ -156,6 +159,9 @@ importers:
       '@binah/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@binah/translation':
+        specifier: workspace:*
+        version: link:../../packages/translation
       '@binah/ui':
         specifier: workspace:*
         version: link:../../packages/ui

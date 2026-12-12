@@ -1246,6 +1246,29 @@ export interface components {
         };
         /** @enum {string} */
         BookCondition: "NEW" | "LIKE_NEW" | "VERY_GOOD" | "GOOD" | "ACCEPTABLE";
+        /**
+         * @description translated / cached: show the label « Traduit automatiquement · Voir l’original »; anything else: the original, no label
+         * @enum {string}
+         */
+        TranslationStatus: "original" | "translated" | "cached" | "same-language" | "not-configured" | "disabled" | "failed" | "skipped";
+        LocalizedDto: {
+            /** @description What to show: the translation when `status` is translated or cached, else the original */
+            value: string;
+            /** @description The shop's own words, unchanged */
+            original: string;
+            /**
+             * @description The language `original` is in (declared or detected); null: unknown
+             * @example fr
+             */
+            sourceLang: string | null;
+            /**
+             * @description The language of `value` (its lang attribute); null: unknown
+             * @example en
+             */
+            lang: string | null;
+            /** @description translated / cached: show the label « Traduit automatiquement · Voir l’original »; anything else: the original, no label */
+            status: components["schemas"]["TranslationStatus"];
+        };
         /** @enum {string} */
         DeliveryCarrier: "SELLER" | "PARTNER";
         /** @enum {string} */
@@ -1324,8 +1347,8 @@ export interface components {
             quantity: number;
             /** @description The copy's photos in order (story 04-03), the first its main one, each under the rules of `SearchItemDto.photoUrl`; empty: the web draws a cover */
             photos: string[];
-            /** @description The shop's own words on the copy, plain text (line breaks kept); never HTML */
-            description: string | null;
+            /** @description The shop's own words on the copy (« Défauts à signaler »), plain text (line breaks kept), never HTML; in the reader's language when translated (story 12-04: `Accept-Language` fr or en), the original always in `original`. null: no description */
+            description: components["schemas"]["LocalizedDto"] | null;
             handover: components["schemas"]["OfferHandoverDto"];
             /** @description Only when the offers are of more than one edition: this copy's edition, to label it */
             edition?: components["schemas"]["EditionLabelDto"];
@@ -3099,7 +3122,10 @@ export interface operations {
     BooksController_getBookPage: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description The page's language, fr or en (anything else reads as fr): each offer's description comes in it when translated */
+                "accept-language"?: string;
+            };
             path: {
                 slug: string;
             };
@@ -5905,7 +5931,10 @@ export interface operations {
     SellerListingsController_create: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description The page's language (fr or en): the description's, when the account has none (story 12-04) */
+                "accept-language"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -6108,7 +6137,10 @@ export interface operations {
     SellerListingsController_update: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description The page's language (fr or en): the description's, when the account has none (story 12-04) */
+                "accept-language"?: string;
+            };
             path: {
                 id: string;
             };
