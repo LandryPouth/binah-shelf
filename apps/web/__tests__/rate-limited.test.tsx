@@ -23,7 +23,7 @@ const { putCartItem, removeCartItem } = await import("@/lib/cart");
 const { placeOrder } = await import("@/lib/checkout");
 const { CLIENT_NAMESPACES, messagesFor, pickMessages } = await import("@/lib/client-messages");
 
-const MESSAGE = { fr: "Trop d’essais, réessayez dans une minute.", en: "Too many tries, try again in a minute." } as const;
+const MESSAGE = { fr: "Trop d’essais, réessayez un peu plus tard.", en: "Too many tries, try again a little later." } as const;
 
 /** As the browser of a `/fr` or `/en` page gets it: only the segment's groups. */
 function renderSegment(locale: "fr" | "en", segment: keyof typeof CLIENT_NAMESPACES, ui: ReactElement) {

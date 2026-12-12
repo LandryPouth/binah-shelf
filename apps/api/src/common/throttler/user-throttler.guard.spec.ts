@@ -3,7 +3,7 @@ import { Reflector } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerException, type ThrottlerRequest } from '@nestjs/throttler';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppThrottlerGuard } from './app-throttler.guard.js';
-import { PER_USER_LIMIT_NAMES } from './per-user-limits.js';
+import { ignoredLimitOverrides, limitFrom, PER_USER_LIMIT_NAMES, PER_USER_LIMIT_VARIABLES } from './per-user-limits.js';
 import { perUserTracker, throttlerOptions } from './throttler-options.js';
 import { PER_USER_THROTTLERS_KEY, UserThrottlerGuard } from './user-throttler.guard.js';
 
@@ -93,24 +93,35 @@ describe('per-user limits (story 14-03, ported)', () => {
   });
 
   it('the limits the spec names, raised only by their variables', () => {
-    const limits = Object.fromEntries(
-      throttlerOptions().throttlers.map((t) => [t.name, [t.ttl, typeof t.limit === 'function' ? (t.limit as () => number)() : t.limit]]),
-    );
-    const saved = { ...process.env };
+    const saved = Object.fromEntries(PER_USER_LIMIT_VARIABLES.map((v) => [v, process.env[v]]));
+    const limitOf = (name: string) => {
+      const t = throttlerOptions().throttlers.find((x) => x.name === name)!;
+      return [t.ttl, typeof t.limit === 'function' ? (t.limit as () => number)() : t.limit];
+    };
     try {
-      for (const v of ['CART_ACCOUNT_LIMIT', 'ORDER_ACCOUNT_LIMIT_MINUTE', 'ORDER_ACCOUNT_LIMIT_HOUR', 'LISTING_ACCOUNT_LIMIT']) delete process.env[v];
-      const fresh = Object.fromEntries(
-        throttlerOptions().throttlers.map((t) => [t.name, [t.ttl, typeof t.limit === 'function' ? (t.limit as () => number)() : t.limit]]),
-      );
-      expect(fresh.perUserCart).toEqual([60_000, 30]);
-      expect(fresh.perUserOrderMinute).toEqual([60_000, 5]);
-      expect(fresh.perUserOrderHour).toEqual([3_600_000, 20]);
-      expect(fresh.perUserListing).toEqual([60_000, 30]);
+      for (const v of PER_USER_LIMIT_VARIABLES) delete process.env[v];
+      expect(limitOf('perUserCart')).toEqual([60_000, 30]);
+      expect(limitOf('perUserOrderMinute')).toEqual([60_000, 5]);
+      expect(limitOf('perUserOrderHour')).toEqual([3_600_000, 20]);
+      expect(limitOf('perUserListing')).toEqual([60_000, 30]);
       process.env.CART_ACCOUNT_LIMIT = 'abc';
-      expect((throttlerOptions().throttlers.find((t) => t.name === 'perUserCart')!.limit as () => number)()).toBe(30);
+      expect(limitOf('perUserCart')).toEqual([60_000, 30]);
     } finally {
-      process.env = saved;
+      for (const [v, value] of Object.entries(saved)) {
+        if (value === undefined) delete process.env[v];
+        else process.env[v] = value;
+      }
     }
-    expect(limits.default).toBeDefined();
+  });
+
+  it('in production a raising variable is ignored, and named once at startup (review 1)', () => {
+    const production = { NODE_ENV: 'production', CART_ACCOUNT_LIMIT: '1000', ORDER_ACCOUNT_LIMIT_HOUR: '5000' };
+    expect(limitFrom('CART_ACCOUNT_LIMIT', 30, production)).toBe(30);
+    expect(limitFrom('ORDER_ACCOUNT_LIMIT_HOUR', 20, production)).toBe(20);
+    expect(ignoredLimitOverrides(production)).toEqual(['CART_ACCOUNT_LIMIT', 'ORDER_ACCOUNT_LIMIT_HOUR']);
+    const test = { NODE_ENV: 'test', CART_ACCOUNT_LIMIT: '1000' };
+    expect(limitFrom('CART_ACCOUNT_LIMIT', 30, test)).toBe(1000);
+    expect(ignoredLimitOverrides(test)).toEqual([]);
+    expect(ignoredLimitOverrides({ NODE_ENV: 'production' })).toEqual([]);
   });
 });

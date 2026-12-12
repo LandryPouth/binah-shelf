@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Logger, Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
@@ -8,9 +8,13 @@ import { CatalogModule } from './catalog/catalog.module.js';
 import { trustedHops } from './common/client-ip.js';
 import { AppThrottlerGuard } from './common/throttler/app-throttler.guard.js';
 import { throttlerOptions } from './common/throttler/throttler-options.js';
+import { ignoredLimitOverrides } from './common/throttler/per-user-limits.js';
 
 // Refused at startup rather than read as 0 on every request.
 trustedHops();
+// A per-account limit raised in production is ignored; say so once (review 14-03 round 1).
+for (const variable of ignoredLimitOverrides())
+  new Logger('Throttler').warn(`${variable} is ignored in production: the per-account limit keeps its default`);
 import { HealthModule } from './health/health.module.js';
 import { IdentityModule } from './identity/identity.module.js';
 import { InventoryModule } from './inventory/inventory.module.js';

@@ -193,7 +193,7 @@
       "message": "No connection. Check your network, then try again.",
       "retry": "Try again"
     },
-    "rateLimited": "Too many tries, try again in a minute."
+    "rateLimited": "Too many tries, try again a little later."
   },
   "pages": {
     "stores": {

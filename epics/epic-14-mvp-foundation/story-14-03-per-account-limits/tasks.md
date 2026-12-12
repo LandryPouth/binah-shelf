@@ -31,6 +31,7 @@
 
 - API: `common/throttler/` — `per-user-limits.ts` (the limits, one comment each), `throttler-options.ts` (module options: `default` per address via `clientIp`, `perUser*` per account), `app-throttler.guard.ts` (global, ignores `perUser*`), `user-throttler.guard.ts` (`UserThrottlerGuard`, `@PerUserLimit`, plain `Retry-After`). Wired on `PUT/DELETE /v1/cart/items/:id`, `DELETE /v1/cart`, `POST /v1/orders`, `POST /v1/seller/listings`. OpenAPI regenerated (429 descriptions).
 - Web: `rateLimited` failure in `lib/cart.ts` and `lib/checkout.ts`; toast `states.rateLimited` (fr/en) on add-to-cart, the cart page and « Payer ».
-- Tests: unit 10 (throttler) + client-ip 5; e2e `per-account-limits` 3 + `identity/rate-limits` 4 green on a test DB; web 23 (rate-limited + client-messages).
+- Review 1 (PASS, P3 only) fixed: raising variables ignored in production and logged at startup (unit test, seen red without the check); in-memory counts written as a known limit; neutral 429 wording in fr/en; dead code and env restore in the limits spec. The throttler unit specs were written first but not seen red; those that mock `ThrottlerGuard.handleRequest`, and `app-throttler.guard.spec.ts` (pre-existing `client-ip` behaviour), mirror the code: the real proof is the e2e `per-account-limits`.
+- Tests: unit 11 (throttler) + client-ip 5; e2e `per-account-limits` 3 + `identity/rate-limits` 4 green on a test DB; web 23 (rate-limited + client-messages).
 
 ### Rollback Notes

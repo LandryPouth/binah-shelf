@@ -29,8 +29,30 @@ export type PerUserLimitName = keyof typeof PER_USER_LIMITS;
 
 export const PER_USER_LIMIT_NAMES = Object.keys(PER_USER_LIMITS) as PerUserLimitName[];
 
-/** The variable when it is a positive whole number (the e2e suite and load scripts raise it), else the default. */
-function limitFrom(variable: string, fallback: number): number {
-  const value = Number(process.env[variable]);
+/** The variables that raise a per-account limit: for the e2e suite and load scripts only. */
+export const PER_USER_LIMIT_VARIABLES = [
+  'CART_ACCOUNT_LIMIT',
+  'ORDER_ACCOUNT_LIMIT_MINUTE',
+  'ORDER_ACCOUNT_LIMIT_HOUR',
+  'LISTING_ACCOUNT_LIMIT',
+] as const;
+
+/**
+ * The raising variables set in production, where they are ignored (review 14-03 round 1: a
+ * variable copied from a load-test setup would otherwise remove the protection without a word).
+ * The app logs them once at startup.
+ */
+export function ignoredLimitOverrides(env: NodeJS.ProcessEnv = process.env): string[] {
+  if (env.NODE_ENV !== 'production') return [];
+  return PER_USER_LIMIT_VARIABLES.filter((variable) => env[variable] !== undefined && env[variable] !== '');
+}
+
+/**
+ * The variable when it is a positive whole number (the e2e suite and load scripts raise it), else
+ * the default. Never in production: there the limits the spec names always hold.
+ */
+export function limitFrom(variable: string, fallback: number, env: NodeJS.ProcessEnv = process.env): number {
+  if (env.NODE_ENV === 'production') return fallback;
+  const value = Number(env[variable]);
   return Number.isInteger(value) && value > 0 ? value : fallback;
 }
