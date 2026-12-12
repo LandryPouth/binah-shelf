@@ -90,6 +90,8 @@ const order: Order = {
   // 13 h 32 UTC is 14 h 32 in Douala.
   holdExpiresAt: "2026-12-07T13:32:00.000Z",
   createdAt: "2026-12-07T13:17:00.000Z",
+  // An order of story 07-01: no checkout snapshot.
+  handover: null,
 };
 
 beforeEach(() => {
@@ -159,8 +161,7 @@ describe("« Ajouter au panier » on a copy (story 07-01)", () => {
 });
 
 describe("/cart then the order page (story 07-01)", () => {
-  it("shows the API's lines and total, and « Passer la commande » opens the order with one key, the same on a retry", async () => {
-    fetchMock.mockResolvedValueOnce(new Response("", { status: 503 })).mockResolvedValueOnce(json(201, order));
+  it("shows the API's lines and total, and « Passer la commande » leads to /checkout, which places the order (story 07-04)", () => {
     const { onError } = renderSegment("cart", <CartView cart={cart} shop={{ href: "/stores/page-237", where: "Bastos, Yaoundé" }} />);
     expect(screen.getByRole("heading", { level: 1, name: "Votre panier" })).toBeInTheDocument();
     const line = within(screen.getByRole("list", { name: "Les livres de votre panier" })).getByRole("listitem");
@@ -171,38 +172,15 @@ describe("/cart then the order page (story 07-01)", () => {
     const summary = screen.getByRole("complementary");
     expect(summary).toHaveTextContent("2 livres");
     expect(summary).toHaveTextContent("13 000 F");
-    expect(summary).toHaveTextContent("Retrait à la boutique");
+    expect(summary).toHaveTextContent("Au choix, à l’étape suivante");
 
-    const button = screen.getByRole("button", { name: "Passer la commande" });
-    fireEvent.click(button);
-    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
-    await act(async () => fireEvent.click(button));
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/orders/BNH-0712-0001"));
-    const keys = fetchMock.mock.calls.map(([, init]) => JSON.parse(String(init?.body)).idempotencyKey as string);
-    expect(keys).toHaveLength(2);
-    expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/);
-    expect(keys[1]).toBe(keys[0]);
-    expect(urlOf(fetchMock.mock.calls[0]![0])).toBe("/api/v1/orders");
+    // No order is made from the cart any more: both order buttons open the checkout, where « Payer »
+    // makes the order with its key (story 07-04; the key's tests moved to checkout.test.tsx).
+    fireEvent.click(within(summary).getByRole("button", { name: "Passer la commande" }));
+    fireEvent.click(screen.getByRole("button", { name: "Commander" }));
+    expect(push.mock.calls).toEqual([["/checkout"], ["/checkout"]]);
+    expect(fetchMock).not.toHaveBeenCalled();
     expect(onError).not.toHaveBeenCalled();
-  });
-
-  it("a cart changed in place takes a new key: a retry never answers with the order of the cart before (review round 1)", async () => {
-    fetchMock.mockResolvedValueOnce(new Response("", { status: 503 })).mockResolvedValueOnce(json(201, order));
-    const { rerender } = renderSegment("cart", <CartView cart={cart} shop={{ href: "/stores/page-237", where: "Bastos, Yaoundé" }} />);
-    fireEvent.click(screen.getByRole("button", { name: "Passer la commande" }));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
-    // The page refreshed with one more copy on the same line (story 07-02 edits it in place).
-    const changed: Cart = { ...cart, items: cart.items.map((item) => ({ ...item, quantity: item.quantity + 1 })) };
-    rerender(
-      <NextIntlClientProvider locale="fr" messages={pickMessages(messages, CLIENT_NAMESPACES.cart)}>
-        <CartView cart={changed} shop={{ href: "/stores/page-237", where: "Bastos, Yaoundé" }} />
-      </NextIntlClientProvider>,
-    );
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Passer la commande" })));
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/orders/BNH-0712-0001"));
-    const keys = fetchMock.mock.calls.map(([, init]) => JSON.parse(String(init?.body)).idempotencyKey as string);
-    expect(keys).toHaveLength(2);
-    expect(keys[1]).not.toBe(keys[0]);
   });
 
   it("the order page's ref: read as the URL gives it, a malformed one is no order (review round 1)", () => {

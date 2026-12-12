@@ -26,7 +26,7 @@ import { type DeliveryFailure, FREED_BY_DELIVERY_FAILURE } from '../common/phone
 import type { PhoneDeliveryStatus } from './whatsapp-webhook/delivery-rules.js';
 import { WhatsAppWebhookService } from './whatsapp-webhook/whatsapp-webhook.service.js';
 import type { CurrentPhoneCodeDto, MyPhoneDto, PhoneCallbackRequestedDto, PhoneCodeSentDto, PhoneVerifiedDto } from './phone-verification.dto.js';
-import { normalizeCameroonPhone } from './phone-number.js';
+import { normalizeCameroonPhone } from '../common/phone/cameroon-phone.js';
 import { lockCallbacks, openRequests, PHONE_CALLBACK_DONE, PHONE_CALLBACK_REQUESTED } from './callback-journal.js';
 
 /** The window of the send a callback answers: the team calls back « sous 24 h ». */

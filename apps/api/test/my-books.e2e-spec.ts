@@ -67,7 +67,7 @@ describe('« Mes livres »: /v1/seller/listings (story 04-06)', () => {
     await prisma.auditEntry.deleteMany({ where: { subjectId: { in: editions.map((e) => e.id) } } });
     await prisma.listing.deleteMany({ where: { OR: [{ storeId: { in: storeIds } }, { bookId: { in: bookIds } }] } });
     await prisma.photoUpload.deleteMany({ where: { storeId: { in: storeIds } } });
-    await prisma.bookEdition.deleteMany({ where: { bookId: { in: bookIds } } });
+    await prisma.bookEdition.deleteMany({ where: { OR: [{ bookId: { in: bookIds } }, { proposedByStoreId: { in: storeIds } }] } });
     await prisma.book.deleteMany({ where: { id: { in: bookIds } } });
     await prisma.store.deleteMany({ where: { id: { in: storeIds } } });
     const users = await prisma.user.findMany({ where: { email: { startsWith: PREFIX, endsWith: '@example.com' } }, select: { id: true } });

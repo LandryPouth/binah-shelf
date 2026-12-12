@@ -1,5 +1,4 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsUUID } from 'class-validator';
 import { BookCondition, HandoverMode, OrderStatus } from '../generated/prisma/enums.js';
 
 /**
@@ -7,13 +6,6 @@ import { BookCondition, HandoverMode, OrderStatus } from '../generated/prisma/en
  * Any field sent (a `userId` in the query) is refused by the validation pipe, never read.
  */
 export class NoFieldsDto {}
-
-/** `POST /v1/orders`: the browser's key for this « Passer la commande » (made when `/cart` renders). */
-export class CreateOrderDto {
-  @ApiProperty({ format: 'uuid', description: 'The same key again answers the same order, never a second one' })
-  @IsUUID()
-  idempotencyKey: string;
-}
 
 /** One line of an order: the snapshot of what was bought (§10.2), never the copy read back. */
 export class OrderItemDto {
@@ -37,7 +29,20 @@ export class OrderShopDto {
   address: string | null;
 }
 
-/** A reader's order (story 07-01: created awaiting payment, collected at the shop). */
+/** How the order is handed over, as frozen at the checkout (story 07-04): the reader's own data. */
+export class OrderHandoverDto {
+  @ApiProperty({ type: String, nullable: true, example: 'Bastos, Nlongkak', description: 'Delivery: the zone' }) zoneLabel: string | null;
+  @ApiProperty({ type: String, nullable: true, example: 'Demain', description: 'Delivery: the delay promised' }) delayLabel: string | null;
+  @ApiProperty({ example: 'Aïcha N.' }) recipientName: string;
+  @ApiProperty({ example: '+237690123456' }) recipientPhone: string;
+  @ApiProperty({ type: String, nullable: true, example: 'Bastos' }) district: string | null;
+  @ApiProperty({ type: String, nullable: true, example: 'Rue 1.839, portail bleu' }) addressLine: string | null;
+  @ApiProperty({ type: String, nullable: true, example: 'après la pharmacie' }) landmark: string | null;
+  @ApiProperty({ type: String, nullable: true, example: 'Rue 1.839, Bastos · en face de la pharmacie', description: 'Pickup: the shop’s address then' }) pickupAddress: string | null;
+  @ApiProperty({ type: String, nullable: true, example: 'Samedi 12 déc. · 9 h – 12 h', description: 'Pickup: the half-day chosen' }) pickupSlot: string | null;
+}
+
+/** A reader's order (story 07-01: created awaiting payment; story 07-04: with its handover). */
 export class OrderDto {
   @ApiProperty({ example: 'BNH-0712-0001', pattern: '^BNH-\\d{4}-\\d{4}$' }) ref: string;
   @ApiProperty({ enum: OrderStatus, enumName: 'OrderStatus' }) status: OrderStatus;
@@ -49,4 +54,5 @@ export class OrderDto {
   @ApiProperty({ example: 13000 }) totalXaf: number;
   @ApiProperty({ description: 'The copies are held until then, unless paid (15 minutes after the order)' }) holdExpiresAt: Date;
   @ApiProperty() createdAt: Date;
+  @ApiProperty({ type: OrderHandoverDto, nullable: true, description: 'Null for an order of story 07-01 (collected at the shop, no snapshot)' }) handover: OrderHandoverDto | null;
 }

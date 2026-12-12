@@ -13,10 +13,9 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 import { eyebrowClass, sectionTitleClass } from "@/components/home/section-head";
-import { type CartFailure, orderHref, placeOrder, putCartItem } from "@/lib/cart";
+import { type CartFailure, putCartItem } from "@/lib/cart";
 import { setCartCount } from "@/lib/cart-count";
 import { routes } from "@/lib/navigation";
-import { useOverlays } from "@/lib/overlays";
 import { listingHref } from "@/lib/search";
 import { CartLine } from "./cart-line";
 
@@ -29,11 +28,10 @@ export type CartShop = { href: string; where: string };
  * suggestion added), which also moves the bag's count (`setCartCount`). The summary is a column
  * on a computer and a `GlassBar` on a phone. « Passer la commande » waits for every line to be
  * orderable (`state` OK): the reader removes or lowers a line, nothing is fixed silently.
- * « Passer la commande » creates the order with a key made once per cart content, so a double
- * tap or a retry never orders twice, while a cart changed since is a new order (07-01 review).
- * Both order buttons wait while any change is on its way (a quantity, a removal, a suggestion
- * added): the order is always the cart the reader sees, never one a late answer changes after it
- * (review 2).
+ * « Passer la commande » opens `/checkout` (story 07-04), where the reader chooses how to
+ * receive the books and « Payer » creates the order (its key, and the cart it shows, checked by
+ * the API). Both order buttons wait while any change is on its way (a quantity, a removal, a
+ * suggestion added): the checkout always reads the cart the reader sees (07-02 review 2).
  */
 export function CartView({ cart: initial, shop }: { cart: Cart; shop: CartShop | null }) {
   const t = useTranslations("cart");
@@ -107,55 +105,34 @@ export function CartView({ cart: initial, shop }: { cart: Cart; shop: CartShop |
           </p>
           {cart.store ? <Suggestions shop={cart.store.name} copies={cart.suggestions} onCart={answered} onFailure={failed} onStarted={started} onSettled={settled} /> : null}
         </div>
-        {/* A new key per cart content: an order retried after the cart changed is a new order. */}
-        <Summary key={cartContent(cart)} cart={cart} orderable={orderable} onlyLow={onlyLow} waiting={inFlight > 0} />
+        <Summary cart={cart} orderable={orderable} onlyLow={onlyLow} waiting={inFlight > 0} />
       </div>
     </div>
   );
 }
 
-/** What the cart holds, line by line: the order's key is made anew whenever it changes. */
-function cartContent(cart: Cart): string {
-  return cart.items.map((item) => `${item.copy.listingId}:${item.quantity}`).join(",");
-}
-
-/** « Passer la commande » and « Commander »: the order of the reader's cart, once per cart content. */
-function useOrder() {
-  const t = useTranslations("cart");
+/**
+ * « Passer la commande » / « Commander »: opens `/checkout` (story 07-04), where « Payer » makes the
+ * order. A button, not a link, so it can wait (disabled) while a line is not orderable or a change
+ * is on its way: the checkout then reads the cart the reader sees (07-02 review 2).
+ */
+function OrderButton({ ready, label, className }: { ready: boolean; label: string; className: string }) {
   const router = useRouter();
-  const { openModal } = useOverlays();
-  // One key per cart content (plan « Technical Notes », review round 1): kept across retries of
-  // the same cart, new once the cart changes (the parent remounts this summary) or an order is made.
-  const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
-  const [busy, setBusy] = useState(false);
-
-  async function order() {
-    setBusy(true);
-    const outcome = await placeOrder(idempotencyKey);
-    if (outcome.ok) {
-      setIdempotencyKey(crypto.randomUUID());
-      router.push(orderHref(outcome.order.ref));
-      return;
-    }
-    setBusy(false);
-    if (outcome.error === "signedOut") openModal("login", { next: routes.cart });
-    else {
-      toast.error(outcome.error === "refused" ? outcome.message : t("errors.failed"));
-      // A line taken meanwhile, an emptied cart: the page shows the cart as it now is.
-      if (outcome.error === "refused") router.refresh();
-    }
-  }
-  return { order, busy };
+  return (
+    <Button type="button" onClick={() => router.push(routes.checkout)} disabled={!ready} className={className}>
+      {label}
+    </Button>
+  );
 }
 
 /**
  * « Récapitulatif » (computer) and the glass bar (phone): the API's count and books' total,
- * pickup at the shop until story 07-04, and the order. Disabled while a line is not orderable or
- * a change is on its way (`waiting`).
+ * the handover chosen at the next step, and the way to `/checkout`. Disabled while a line is not
+ * orderable or a change is on its way (`waiting`).
  */
 function Summary({ cart, orderable, onlyLow, waiting }: { cart: Cart; orderable: boolean; onlyLow: boolean; waiting: boolean }) {
   const t = useTranslations("cart");
-  const { order, busy } = useOrder();
+  const ready = orderable && !waiting;
   return (
     <>
       <aside aria-labelledby="cart-summary" className="hidden desktop:sticky desktop:top-24 desktop:block">
@@ -177,9 +154,7 @@ function Summary({ cart, orderable, onlyLow, waiting }: { cart: Cart; orderable:
               <dd className="font-mono text-[22px] text-ink">{formatXaf(cart.booksXaf)}</dd>
             </div>
           </dl>
-          <Button type="button" onClick={order} disabled={busy || waiting || !orderable} className="mt-3 h-12 w-full text-[15px]">
-            {t("order")}
-          </Button>
+          <OrderButton ready={ready} label={t("order")} className="mt-3 h-12 w-full text-[15px]" />
           {orderable ? null : <p className="mt-2.5 text-[12.5px] font-semibold text-ink-2">{onlyLow ? t("blockedLow") : t("blocked")}</p>}
           <p className="mt-3.5 text-[12.5px] text-muted">{t("holdNote")}</p>
         </div>
@@ -193,9 +168,7 @@ function Summary({ cart, orderable, onlyLow, waiting }: { cart: Cart; orderable:
           <span className="text-xs text-muted">{t("barBooks", { count: cart.count })}</span>
           <span className="font-mono text-xl text-ink">{formatXaf(cart.booksXaf)}</span>
         </span>
-        <Button type="button" onClick={order} disabled={busy || waiting || !orderable} className="h-11 px-5 text-[14.5px]">
-          {t("barOrder")}
-        </Button>
+        <OrderButton ready={ready} label={t("barOrder")} className="h-11 px-5 text-[14.5px]" />
       </GlassBar>
     </>
   );
