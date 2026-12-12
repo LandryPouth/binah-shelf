@@ -7,19 +7,23 @@ import { CheckoutController } from './checkout.controller.js';
 import { CheckoutService } from './checkout.service.js';
 import { forgetAddresses } from './delivery-addresses.js';
 import { OrdersController } from './orders.controller.js';
+import { OrderExpiry, OrderExpirySweep } from './order-expiry.service.js';
 import { OrdersService } from './orders.service.js';
+import { ReaderOrdersService } from './reader-orders.service.js';
 
 /**
  * Orders (epic 07): created from the reader's cart (`cart/public`) with the copies' snapshot
  * (`catalog/public`) and their holds (`inventory/public`'s `StockHolds`), the shop's pickup point
  * read from `shops/public`; the checkout (story 07-04) and the reader's saved addresses. The only
  * writer of `Order`, `OrderItem`, `OrderStatusHistory` and `DeliveryAddress`
- * (orders-writes.spec.ts); its statuses move only through `order-transitions.ts`.
+ * (orders-writes.spec.ts); its statuses move only through `order-transitions.ts`. Story 07-05:
+ * « Mes commandes », the cancel and « Remettre dans le panier » (`cart/public`), the expiry of an
+ * unpaid order on read and by the sweep `ORDER_EXPIRY_SWEEP_JOB`.
  */
 @Module({
   imports: [CartModule, CatalogModule, InventoryModule, AccountDeletionHooksModule],
   controllers: [CheckoutController, OrdersController],
-  providers: [OrdersService, CheckoutService],
+  providers: [OrdersService, CheckoutService, ReaderOrdersService, OrderExpiry, OrderExpirySweep],
 })
 export class OrdersModule implements OnModuleInit {
   constructor(private readonly hooks: AccountDeletionHooks) {}

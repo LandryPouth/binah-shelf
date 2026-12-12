@@ -114,6 +114,7 @@ const order: Order = {
     pickupAddress: null,
     pickupSlot: null,
   },
+  history: [{ from: null, to: "PENDING_PAYMENT", at: "2026-12-12T09:00:00.000Z" }],
 };
 
 /** « Payer 14 000 F »: `formatXaf` groups digits with narrow no-break spaces. */
@@ -425,7 +426,9 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
     renderSegment("cart", <OrderView order={order} />);
     expect(screen.getByText("Commande créée · paiement à venir")).toBeInTheDocument();
     const summary = screen.getByRole("complementary");
-    expect(summary).toHaveTextContent("Livraison par la boutique");
+    // Owner's decision of 12/12/2026: a buyer reads « Livraison », never who delivers.
+    expect(summary).toHaveTextContent("Livraison");
+    expect(summary).not.toHaveTextContent("par la boutique");
     expect(summary).toHaveTextContent("1 000 F");
     expect(summary).toHaveTextContent("Bastos, Nlongkak · Demain");
     expect(summary).toHaveTextContent("Aïcha N. · Rue 1.839, portail bleu, Bastos");

@@ -307,6 +307,49 @@ export class StockHolds {
   }
 
   /**
+   * Ends every ACTIVE hold of `holderRef` inside the caller's transaction `tx` (story 07-05: an
+   * order cancelled or expired, written with its status): a hold past its time is `EXPIRED`, any
+   * other `RELEASED`; the copies get their count back with one `RESERVATION_RELEASE` line each. The
+   * copies are locked in id order first, as every write of the holds does. Idempotent: holds already
+   * ended are left as they are. Answers how many holds it ended.
+   */
+  async endHolderIn(tx: Prisma.TransactionClient, holderRef: string, now: Date = new Date()): Promise<number> {
+    if (!isRef(holderRef)) throw new RangeError(`holderRef is 1–${REF_MAX} characters`);
+    const held = await tx.stockReservation.findMany({ where: { holderRef, status: 'ACTIVE' }, select: { listingId: true }, distinct: ['listingId'] });
+    if (held.length === 0) return 0;
+    const ids = await lockCopies(tx, held.map((hold) => hold.listingId));
+    const expired = await expireOverdueHolds(tx, ids, now);
+    const released = await tx.$queryRaw<{ id: string; listingId: string; storeId: string; quantity: number; onHand: number }[]>(Prisma.sql`
+      WITH ended AS (
+        UPDATE "StockReservation" SET "status" = 'RELEASED'::"StockReservationStatus", "endedAt" = ${now}
+        WHERE "holderRef" = ${holderRef} AND "listingId" = ANY(${ids}::uuid[]) AND "status" = 'ACTIVE'::"StockReservationStatus"
+        RETURNING "id", "listingId", "storeId", "quantity"
+      ), given AS (
+        UPDATE "Listing" l SET "reservedQuantity" = l."reservedQuantity" - e."held"
+        FROM (SELECT "listingId", sum("quantity")::int AS "held" FROM ended GROUP BY "listingId") e
+        WHERE l."id" = e."listingId"
+        RETURNING l."id", l."quantity"
+      )
+      SELECT ended."id", ended."listingId", ended."storeId", ended."quantity", given."quantity" AS "onHand"
+      FROM ended JOIN given ON given."id" = ended."listingId"`);
+    if (released.length > 0)
+      await tx.stockMovement.createMany({
+        data: released.map((hold) => ({
+          listingId: hold.listingId,
+          storeId: hold.storeId,
+          type: 'RESERVATION_RELEASE' as const,
+          delta: 0,
+          heldDelta: -hold.quantity,
+          quantityAfter: hold.onHand,
+          reservationId: hold.id,
+          createdAt: now,
+        })),
+      });
+    // `expired` counts every overdue hold of these copies (another holder's too): the sweep's work done early.
+    return expired + released.length;
+  }
+
+  /**
    * The hold becomes a sale: ACTIVE and not over → `CONVERTED`, on hand and held both lower by its
    * count, one `SALE` line. A repeat answers the same sale. An expired or released hold is not sold
    * and nothing changes (epic 08 owns a late payment, brief §6.3). Only the hold is checked, not the

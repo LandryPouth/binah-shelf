@@ -836,6 +836,8 @@ model Order {
   @@unique([buyerId, idempotencyKey])
   @@index([buyerId, createdAt])
   @@index([storeId, status])
+  /// The expiry sweep's read (story 07-05): unpaid orders past their 15 minutes, oldest first.
+  @@index([holdExpiresAt], map: "Order_pending_holdExpiresAt_idx", where: raw("\"status\" = 'PENDING_PAYMENT'"))
 }
 
 /// One line of an order, with the snapshot of what was bought (§10.2): it never reads the copy back.
