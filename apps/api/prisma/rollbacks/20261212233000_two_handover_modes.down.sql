@@ -1,6 +1,6 @@
--- Reverse of migrations/20261212230000_two_handover_modes (story 07-08). Not run by Prisma.
+-- Reverse of migrations/20261212233000_two_handover_modes (story 07-08). Not run by Prisma.
 -- Runbook, on a database where the merge of 07-08 is reverted:
---   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f prisma/rollbacks/20261212230000_two_handover_modes.down.sql
+--   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f prisma/rollbacks/20261212233000_two_handover_modes.down.sql
 -- One transaction (`-1`): the last statement deletes the migration's `_prisma_migrations` row, so
 -- a later `prisma migrate deploy` applies it again.
 -- Lossy on purpose: which zones and orders were « partner » is not restored. Every zone comes back
@@ -29,4 +29,4 @@ ALTER TABLE "Order" ADD CONSTRAINT "Order_handover_snapshot"
 ALTER TABLE "Order" VALIDATE CONSTRAINT "Order_handover_snapshot";
 
 -- Last: forget the migration, in the same transaction as the reverse above.
-DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261212230000_two_handover_modes';
+DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261212233000_two_handover_modes';

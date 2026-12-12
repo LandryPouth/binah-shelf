@@ -4,13 +4,13 @@ import pg from 'pg';
 import { testDatabaseUrl } from '../test-database-url.js';
 
 /**
- * Migration 20261212230000_two_handover_modes (story 07-08): a partner zone keeps its districts,
+ * Migration 20261212233000_two_handover_modes (story 07-08): a partner zone keeps its districts,
  * delay and fee without carrier columns; a partner order becomes SELLER_DELIVERY with its fee and
  * snapshot unchanged; HandoverMode has two values. Then its rollback, in one transaction: the
  * columns and the enum value come back (zones as SELLER « — »), order data intact, and the
  * migration applies again. On a scratch database of its own, built by replaying every migration before it.
  */
-const MIGRATION = '20261212230000_two_handover_modes';
+const MIGRATION = '20261212233000_two_handover_modes';
 const PRISMA_DIR = fileURLToPath(new URL('../../prisma/', import.meta.url));
 const migrationSql = (name: string) => readFileSync(`${PRISMA_DIR}migrations/${name}/migration.sql`, 'utf8');
 const before = readdirSync(`${PRISMA_DIR}migrations`, { withFileTypes: true })
