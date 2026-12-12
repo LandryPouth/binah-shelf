@@ -52,4 +52,8 @@ describe("protect and restore (story 12-05, R1)", () => {
     expect(table).toEqual([]);
     expect(restore("Good condition", table)).toBe("Good condition");
   });
+
+  it("an entity beyond Unicode's range stays as written instead of throwing", () => {
+    expect(restore("Good &#99999999; and &#x110000; &#233;", [])).toBe("Good &#99999999; and &#x110000; é");
+  });
 });

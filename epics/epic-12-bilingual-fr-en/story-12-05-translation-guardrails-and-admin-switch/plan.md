@@ -78,12 +78,12 @@ Revert the merge; the migration adds two tables (down migration drops them). Tra
 
 ### Round 1 — FAIL (security / spec R1, reviewer fresh) — 1 P1
 
-- [ ] P1 packages/translation/src/core/protect.ts:27-31 — phones with dashes (`699-12-34-56`, `+237-699-12-34-56`), U+2011/U+00A0/U+202F separators and a bare `237699123456` reach DeepL — fix: allow `-`, U+2011, U+00A0, U+202F as separators in both phone patterns (keep the `(?<![\p{N}-])` start guard so ISBNs stay unmasked), add `(?<![\p{N}])237[ .-]?[26](?:[ .-]?\d){8}`, add each case to `protect.corpus.ts`
+- [x] P1 packages/translation/src/core/protect.ts:27-31 — phones with dashes (`699-12-34-56`, `+237-699-12-34-56`), U+2011/U+00A0/U+202F separators and a bare `237699123456` reach DeepL — fix: allow `-`, U+2011, U+00A0, U+202F as separators in both phone patterns (keep the `(?<![\p{N}-])` start guard so ISBNs stay unmasked), add `(?<![\p{N}])237[ .-]?[26](?:[ .-]?\d){8}`, add each case to `protect.corpus.ts`
 - [ ] P2 packages/translation/src/core/localize.ts:256-260 — single-flight releases the key before `store.putMany` settles, so a read arriving meanwhile pays DeepL again — fix: delete from `inflight` after `putMany` settles (waiters may resolve earlier); regression test with a slow store
 - [ ] P2 localize.ts:199-208, budgets.ts — budgets read without reservation, concurrent reads overshoot — fix: per-instance pending characters per author and app, added to `today` in `withinBudget`, released after `register()`; test with two concurrent `localize` on a slow fake
 - [ ] P2 localize.ts:265-280, circuit.ts:28-33 — timeouts register 0 billed characters and do not count toward the burst — fix: `TranslationTimeoutError`/aborted → `transient`; on failure register the masked character count
-- [ ] P3 protect.ts:43 — `restore()` throws RangeError on `&#99999999;` — fix: guard ≤ 0x10FFFF, return the entity unchanged
-- [ ] P3 protect.ts — `7 500 francs`, `7500 frs` not masked — fix: add `francs?|frs?`
+- [x] P3 protect.ts:43 — `restore()` throws RangeError on `&#99999999;` — fix: guard ≤ 0x10FFFF, return the entity unchanged
+- [x] P3 protect.ts — `7 500 francs`, `7500 frs` not masked — fix: add `francs?|frs?`
 - [ ] P3 localize.ts — failed restores re-pay every read — fix: short negative cache per key (or decide and record why not)
 - [ ] P3 apps/api/.../prisma-usage-ledger.ts:28-37 — one bad author key drops later rows — fix: write each row independently (or one statement); note widening the CHECK when the account author arrives
 - [ ] P3 apps/web/.../translation-panel.tsx:80 — switch cannot be turned off when no key is configured — fix: disable only turning on
