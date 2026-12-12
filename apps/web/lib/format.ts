@@ -43,6 +43,15 @@ export function formatFor(locale: string) {
 export type Format = ReturnType<typeof formatFor>;
 
 /** The page's formats, in a client component or a server component that is not async. */
+const byLocale = new Map<string, Format>();
+
+/** The page's formatter: one object per locale, stable across renders (safe in a hook's dependencies). */
 export function useFormat(): Format {
-  return formatFor(useLocale());
+  const locale = useLocale();
+  let format = byLocale.get(locale);
+  if (!format) {
+    format = formatFor(locale);
+    byLocale.set(locale, format);
+  }
+  return format;
 }

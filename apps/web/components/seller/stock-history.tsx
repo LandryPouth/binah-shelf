@@ -134,7 +134,7 @@ const sectionTitle = "text-[12px] font-semibold tracking-[0.1em] text-muted uppe
 function MovementLine({ line, title }: { line: StockHistoryLine; title?: string | null }) {
   const t = useTranslations("stockHistory");
   const locale = useLocale();
-  const when = whenOf(line.createdAt, new Date(), locale);
+  const when = whenOf(line.createdAt, undefined, locale);
   const typeKey = `types.${line.type}` as const;
   // A type with its own word (a hold « réservé », its end « libéré », story 05-02) shows it, counted
   // from what it held (`heldDelta`), instead of a signed number; a sale keeps its signed number (board).

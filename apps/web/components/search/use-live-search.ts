@@ -81,5 +81,5 @@ export function useLiveSearchSource(): LiveSearchSource {
         announce: (total, query) => t("announce", { total, query }),
       },
     };
-  }, [t, router]);
+  }, [t, router, format]);
 }
