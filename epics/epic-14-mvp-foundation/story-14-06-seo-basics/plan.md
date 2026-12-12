@@ -51,3 +51,19 @@ pnpm --filter web build
 ## Rollback
 
 Revert the merge. No migration.
+
+## Review findings
+
+### Round 1 — PASS (STANDARD), HEAD ae6555c — no P0/P1: fix and close without a new reviewer
+
+- [ ] P2 tasks.md Validation — `pnpm --filter web build` never run but ticked — fix: run `flock ~/.cache/binah-test-db.lock heavy pnpm --filter web build`, record it.
+- [ ] P2 apps/web/lib/sitemap.ts:43-55 — no timeout on sitemap fetches; a cold or stuck API makes /sitemap.xml (or the build prerender) hang to 504 — fix: AbortSignal.timeout / total deadline for readAll; test with a GET that never resolves.
+- [ ] P3 apps/web/lib/seo.ts:93 — openingHours free text is invalid schema.org — fix: leave it out until hours are structured.
+- [ ] P3 apps/web/lib/seo.ts:80-86 — AggregateOffer without lowPrice when no offer is left — fix: single Offer OutOfStock (or no offers).
+- [ ] P3 apps/web/lib/sitemap.ts:31-33 — sitemap alternates lack x-default — fix: add it.
+- [ ] P3 app/[locale]/layout.tsx — no metadataBase; relative og:image resolves on the request host — fix: metadataBase: new URL(siteUrl()).
+- [ ] P3 apps/api/src/common/sitemap/sitemap.dto.ts:18 — cursor MaxLength(SLUG_MAX) rejects a freeSlug of 102+ chars — fix: allow SLUG_MAX + 10 (or clamp in freeSlug).
+- [ ] P3 apps/web/lib/sitemap.ts:52 — a mid-way error yields a truncated 200 sitemap silently — fix: console.warn / ErrorReporter breadcrumb.
+- [ ] P3 apps/api/src/catalog/sitemap-books.service.ts:20 — lastModified ignores offer/price changes — fix: GREATEST(book.updatedAt, max(listing.updatedAt)).
+- [ ] P3 search/home canonical missing — later story (note in plan Decisions / docs/ideas), not here.
+- [ ] P3 criterion 3 browser check (sitemap with API stopped) not written up — do it with cdt or write it up.
