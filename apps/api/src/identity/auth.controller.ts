@@ -38,7 +38,7 @@ import { LoginDto, RegisterDto, SessionUserDto } from './auth.dto.js';
 import { AuthService, type SignedIn } from './auth.service.js';
 import { localeOfAcceptLanguage } from './locale.js';
 import { sessionIdOf } from './identity.config.js';
-import { ChangePasswordDto, PasswordChangedDto } from './me.dto.js';
+import { ChangePasswordDto, PasswordChangedDto, ResendConfirmationDto } from './me.dto.js';
 import { CurrentUser, JwtAuthGuard, type SessionUser } from './public/index.js';
 import { SessionResponses } from './session-responses.js';
 
@@ -178,8 +178,11 @@ export class AuthController {
   forgotPassword(
     @Body() dto: ForgotPasswordDto,
     @Req() req: Parameters<typeof clientIp>[0],
+    @Headers('accept-language') acceptLanguage: string | undefined,
   ): void {
-    this.emails.requestPasswordReset(dto.email, clientIp(req));
+    // An account without a language hears the page's (story 12-02): the web sends it in the body
+    // (review round 1, P2-1); a client that does not falls back on its Accept-Language.
+    this.emails.requestPasswordReset(dto.email, clientIp(req), dto.locale ?? localeOfAcceptLanguage(acceptLanguage));
   }
 
   /**
@@ -237,6 +240,7 @@ export class AuthController {
     @CurrentSession() claims: JwtClaims,
     @Body() dto: ChangePasswordDto,
     @Headers('cookie') cookie: string | undefined,
+    @Headers('accept-language') acceptLanguage: string | undefined,
     @Req() req: Parameters<typeof clientIp>[0],
     @Res({ passthrough: true }) res: unknown,
   ): Promise<PasswordChangedDto> {
@@ -247,6 +251,7 @@ export class AuthController {
       dto.new,
       readCookie(cookie, REFRESH_COOKIE),
       clientIp(req),
+      dto.locale ?? localeOfAcceptLanguage(acceptLanguage),
     );
     if (renewed) this.answer(res, renewed);
     else this.clear(res);
@@ -265,9 +270,11 @@ export class AuthController {
   })
   sendConfirmation(
     @CurrentUser() user: SessionUser,
+    @Body() dto: ResendConfirmationDto,
     @Req() req: Parameters<typeof clientIp>[0],
+    @Headers('accept-language') acceptLanguage: string | undefined,
   ): void {
-    this.emails.resendConfirmation(user, clientIp(req));
+    this.emails.resendConfirmation(user, clientIp(req), dto?.locale ?? localeOfAcceptLanguage(acceptLanguage));
   }
 
   /** Confirms the address of the link's owner (`emailVerified` turns true). No sign-in needed. */

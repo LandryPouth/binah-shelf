@@ -97,6 +97,7 @@ export class AccountService {
     next: string,
     refreshToken: string | undefined,
     clientIp: string,
+    requestLocale?: UserLocale,
   ): Promise<SignedIn | null> {
     const row = await this.proveIdentity(user, sid, current, clientIp);
     const keep = await this.ownSessionOf(user.id, sid, refreshToken);
@@ -118,7 +119,7 @@ export class AccountService {
       return true;
     });
     if (!changed) throw wrongPassword();
-    this.emails.sendPasswordChanged(row.email);
+    this.emails.sendPasswordChanged(row.email, requestLocale);
     if (!keep || !refreshToken) return null;
     return this.renew(refreshToken, changedAt);
   }
@@ -154,10 +155,10 @@ export class AccountService {
     sid: string | undefined,
     current: string | undefined,
     clientIp: string,
-  ): Promise<{ passwordHash: string | null; email: string }> {
+  ): Promise<{ passwordHash: string | null; email: string; locale: UserLocale | null }> {
     const row = await this.prisma.user.findFirst({
       where: { id: user.id, deletedAt: null },
-      select: { passwordHash: true, email: true },
+      select: { passwordHash: true, email: true, locale: true },
     });
     if (!row) throw signedOut();
     if (row.passwordHash === null) {
@@ -236,8 +237,14 @@ export class AccountService {
    * `AccountDeletionHooks`, in the same transaction: one failing rolls everything back. The
    * old address is told, after the commit.
    */
-  async delete(user: SessionUser, sid: string | undefined, current: string | undefined, clientIp: string): Promise<void> {
-    const { email } = await this.proveIdentity(user, sid, current, clientIp);
+  async delete(
+    user: SessionUser,
+    sid: string | undefined,
+    current: string | undefined,
+    clientIp: string,
+    requestLocale?: UserLocale,
+  ): Promise<void> {
+    const { email, locale } = await this.proveIdentity(user, sid, current, clientIp);
     const now = new Date();
     await this.prisma.$transaction(async (tx) => {
       const { count } = await tx.user.updateMany({
@@ -258,7 +265,7 @@ export class AccountService {
       // What other modules keep per reader (the shelf, …): removed in this same transaction.
       await this.deletionHooks.run(tx, user.id);
     });
-    this.emails.sendAccountDeleted(email);
+    this.emails.sendAccountDeleted(email, locale, requestLocale);
   }
 
   /**

@@ -78,6 +78,30 @@ On DRY, the most misapplied principle (and worse with an agent):
 - Transactions:
 - Migrations:
 
+## Messages to a user
+
+Story 12-02. Binah Shelf speaks French and English; a sentence is chosen in the reader's language
+where it is shown or sent, never stored.
+
+- **API refusals**: `ApiError(status, code, message, details)`. The code is listed once in
+  `apps/api/src/common/errors/error-codes.ts` (mirrored in `@binah/shared` `API_ERROR_CODES`, kept
+  equal by `error-codes.spec.ts`). `message` stays French, for logs and API clients; the web never
+  shows it: `errorText(t, failure)` of `apps/web/lib/api-errors.ts` says `errors.<CODE>` with the
+  ICU values of `details`, and `errors.generic` with the request id for a 5xx or an unknown code.
+  A new code gets its `errors.<CODE>` sentence in `fr.json` and `en.json` in the same story.
+- **Validation**: `VALIDATION_FAILED` lists `{ field, rules, limits? }`; `limits` come from the
+  class-validator metadata, never from the value sent. The web says a field with
+  `validationText(t, refusal)` from `validation.<rule>`; a rule of the API's own (`districtsMissing`)
+  comes first in `rules` and has its `validation.*` sentence.
+- **Emails**: one key per email in `apps/api/src/common/mail/messages/{fr,en}.json` (ICU: subject,
+  line, button), rendered by `composeMail(to, locale, { key, params, link })`. The recipient's
+  language: `User.locale`, else the `Accept-Language` of the request that caused the email, else
+  `fr` (`recipientLocale`).
+- **Links**: every link sent to a user is built by `webLink(path, locale)` and starts with `/fr` or
+  `/en`; none is unprefixed.
+- **Later senders** (order emails, WhatsApp notifications): a message is stored or queued as a key
+  plus parameters and rendered in the recipient's language at send time, never as a sentence.
+
 ## Testing Conventions
 
 - Unit test framework:

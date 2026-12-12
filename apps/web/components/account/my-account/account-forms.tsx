@@ -3,7 +3,8 @@
 import { Button } from "@binah/ui/components/button";
 import { Overlay } from "@binah/ui/components/overlay";
 import { useRouter } from "@/i18n/navigation";
-import { useFormatter, useTranslations } from "next-intl";
+import { useFormatter, useLocale, useTranslations } from "next-intl";
+import type { Locale } from "@/lib/locale";
 import { type FormEvent, type ReactNode, useId, useState } from "react";
 import { PasswordField, TextField } from "@/components/auth/fields";
 import {
@@ -193,6 +194,7 @@ export function PasswordOverlay({
   ...props
 }: GuardedProps & { anyProvider: string; onDone: (staysSignedIn: boolean) => void }) {
   const t = useTranslations("myAccount.password");
+  const locale = useLocale() as Locale;
   const profile = useTranslations("myAccount.profile");
   const auth = useTranslations("auth.fields");
   const id = useId();
@@ -205,7 +207,7 @@ export function PasswordOverlay({
       submitLabel={t("submit")}
       cancelLabel={profile("cancel")}
       reauthWith={providers}
-      submit={(form) => changePassword(hasPassword ? field(form, "current") : null, field(form, "new"))}
+      submit={(form) => changePassword(hasPassword ? field(form, "current") : null, field(form, "new"), fetch, locale)}
     >
       {({ errorId, invalid, clear }) => (
         <>
@@ -242,6 +244,7 @@ export function PasswordOverlay({
  */
 export function DeleteOverlay({ hasPassword, providers, onDone, ...props }: GuardedProps & { onDone: () => void }) {
   const t = useTranslations("myAccount.delete");
+  const locale = useLocale() as Locale;
   const id = useId();
   return (
     <FormOverlay<AccountOutcome>
@@ -253,7 +256,7 @@ export function DeleteOverlay({ hasPassword, providers, onDone, ...props }: Guar
       submitLabel={t("submit")}
       cancelLabel={t("cancel")}
       reauthWith={providers}
-      submit={(form) => deleteAccount(field(form, "confirmation"), hasPassword ? field(form, "current") : null)}
+      submit={(form) => deleteAccount(field(form, "confirmation"), hasPassword ? field(form, "current") : null, fetch, locale)}
     >
       {({ errorId, invalid, clear }) => (
         <>

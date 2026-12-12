@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import messages from "../messages/fr.json";
 import english from "../messages/en.json";
@@ -122,5 +124,60 @@ describe("copy decisions of 28/11", () => {
 
   it("the error page promises nothing it cannot check", () => {
     expect(messages.states.error.description).toBe("Rien n’a été validé pendant l’erreur. Réessayez, ou revenez à l’accueil.");
+  });
+});
+
+describe("an API code's sentence reaches the browser (review 12-02 round 2)", () => {
+  // The client components that say an API refusal by its code (`errorText` reads `errors.*`), and their segment.
+  const SAYS_CODES: Record<string, keyof typeof CLIENT_NAMESPACES> = {
+    "components/cart/add-to-cart.tsx": "addToCart",
+    "components/cart/cart-view.tsx": "cart",
+    "components/checkout/checkout-view.tsx": "checkout",
+    "components/seller/settings/delivery-settings.tsx": "sellerSettings",
+  };
+
+  it("each segment whose component calls errorText carries the errors group", () => {
+    for (const [file, segment] of Object.entries(SAYS_CODES)) {
+      expect(readFileSync(join(__dirname, "..", file), "utf8"), file).toContain("errorText(");
+      expect(CLIENT_NAMESPACES[segment], segment).toContain("errors");
+    }
+  });
+
+  it("a new component that calls errorText is named here, with its segment", () => {
+    const web = join(__dirname, "..");
+    const callers = ["components", "app"].flatMap((dir) =>
+      (readdirSync(join(web, dir), { recursive: true }) as string[])
+        // The `errorText` of lib/api-errors (a form may have its own local helper of that name).
+        .filter((file) => /\.tsx?$/.test(file) && /import \{[^}]*\berrorText\b[^}]*\} from "@\/lib\/api-errors"/.test(readFileSync(join(web, dir, file), "utf8")))
+        .map((file) => `${dir}/${file.split("\\").join("/")}`),
+    );
+    expect(callers.sort()).toEqual(Object.keys(SAYS_CODES).sort());
+  });
+});
+
+describe("a refused field's rule reaches the browser (review 12-02 round 1, P1-1)", () => {
+  // The client components that say a 400's field by its rule (`validationText` reads `validation.*`), and their segment.
+  const SAYS_RULES: Record<string, keyof typeof CLIENT_NAMESPACES> = {
+    "components/checkout/checkout-view.tsx": "checkout",
+    "components/seller/settings/delivery-settings.tsx": "sellerSettings",
+    "components/seller/listing-form.tsx": "listingForm",
+    "components/seller/listing-editor.tsx": "listingForm",
+  };
+
+  it("each segment whose component calls validationText carries the validation group", () => {
+    for (const [file, segment] of Object.entries(SAYS_RULES)) {
+      expect(readFileSync(join(__dirname, "..", file), "utf8"), file).toContain("validationText(");
+      expect(CLIENT_NAMESPACES[segment], segment).toContain("validation");
+    }
+  });
+
+  it("a new component that calls validationText is named here, with its segment", () => {
+    const web = join(__dirname, "..");
+    const callers = ["components", "app"].flatMap((dir) =>
+      (readdirSync(join(web, dir), { recursive: true }) as string[])
+        .filter((file) => file.endsWith(".tsx") && readFileSync(join(web, dir, file), "utf8").includes("validationText("))
+        .map((file) => `${dir}/${file.split("\\").join("/")}`),
+    );
+    expect(callers.sort()).toEqual(Object.keys(SAYS_RULES).sort());
   });
 });
