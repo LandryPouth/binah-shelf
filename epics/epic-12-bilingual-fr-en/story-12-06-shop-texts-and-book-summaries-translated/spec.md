@@ -21,7 +21,7 @@ An English reader on a Douala shop's storefront reads its tagline and « À prop
 - [ ] Given a book whose summary has `summaryLang = fr`, When `/en/books/<slug>` is read, Then the summary shows translated with its label.
 - [ ] Given a seller with `locale = en` who writes « About » in English on `/en/seller` « Ma vitrine », When a French reader opens `/fr/stores/<slug>`, Then the French translation shows with « Traduit automatiquement · Voir l'original », and the seller's form still shows their English text.
 - [ ] Given the switch off, When any of these pages is read, Then the originals show without label.
-- [ ] Given the seed, When migrated, Then every seeded store and book has `fr`.
+- [ ] Given the seed, When migrated, Then every seeded store and every seeded book with a summary has `fr` (a book without a summary keeps `summaryLang` null: `CHECK Book_summaryLang_with_summary`).
 
 ## Edge Cases
 
