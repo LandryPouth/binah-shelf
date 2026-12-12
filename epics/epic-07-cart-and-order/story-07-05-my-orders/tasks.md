@@ -1,6 +1,6 @@
 # Tasks — Story 07-05
 
-## Status: in-progress
+## Status: done
 
 ## Pre-Implementation
 
@@ -65,6 +65,17 @@
   - Cancelling an order past its 15 minutes answers 409 and expires it.
   - The footer holds the only link to « Mes commandes », as the account menu leads to `/account`.
   - « Reçues » stays empty until epic 09.
+
+- **Review round 1 (STANDARD, PASS, 0 P1; 1 P2 and 7 P3 fixed, commit 1971633):**
+  - Back to cart names every line it could not restore, a copy deleted since the order included (`listingId: null`, by its title); the toast names them even when nothing went back.
+  - The sweep has its partial index `Order_pending_holdExpiresAt_idx` (migration `20261212150000_order_expiry_index`, rollback in `prisma/rollbacks/`), and one order that fails is logged and skipped instead of stopping the run.
+  - A refusal is said from its code in the page's language (fr/en), never the API's French sentence.
+  - « Voir la suite » and the end of the list in view at once load the next page once.
+  - `/account` links « Mes commandes »: a row under « Acheter » on a phone, beside « Mon étagère » on a wide screen.
+  - The eyebrow's month uses Douala's year; « Toutes » is tested to hold every `OrderStatus`; the sweep e2e asserts an exact count.
+  - Verify after the fixes: typecheck, test, lint, lint:deps green (`.coding-flow/runs/2026-12-12T15-51-44-354Z-verify.json`).
+  - Browser check of the round-1 fixes not run: starting the dev servers was refused by the session's permission classifier. Covered by `account.test.tsx` and `orders.test.tsx`; the orchestrator may run the cdt check.
+  - Carrier words on the book page (`books/[slug]/receive.tsx`) are left to story 07-08.
 
 ### Rollback Notes
 
