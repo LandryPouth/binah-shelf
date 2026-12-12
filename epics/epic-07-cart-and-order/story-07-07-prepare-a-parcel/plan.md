@@ -60,3 +60,13 @@ pnpm run test
 ## Rollback
 
 Revert the merge, then the rollback file (`psql -1`): drops `pickedAt` and `readyAt`, deletes its `_prisma_migrations` row. Orders already `READY_FOR_HANDOVER` keep their status.
+
+## Review findings
+
+### Round 1 — PASS (security / spec, fresh reviewer) — 0 P1, P3 only
+
+- [ ] P3 apps/api/src/orders/seller-parcel.dto.ts SellerParcelMoneyDto — API returns only `commissionRateBps`, not the commission and « Pour vous » the spec names — fix: compute `commissionXaf` and `payoutXaf` in the API (load `@binah/shared` or a tested copy of `orderCommissionXaf` on the same cases), page reads them
+- [ ] P3 seller-parcel.service.ts dto() `nthOrder` — counts every paid order whatever its later status — fix: one line in `## Decisions` for epic 08/09 (refused/refunded)
+- [ ] P3 apps/api/test/seller-parcel.e2e-spec.ts "nth order" — `paidAt` filter untested (unpaid order created after the target) — fix: create the unpaid order before the target
+- [ ] P3 seller-parcel.e2e-spec.ts — no delivery order covered — fix: add one delivery order (district, addressLine, landmark, handoverLabel = delayLabel)
+- [ ] P3 seller-parcel.e2e-spec.ts — pickup order: assert addressLine and landmark are null too
