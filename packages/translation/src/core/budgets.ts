@@ -38,3 +38,41 @@ export function withinBudget(planned: readonly PlannedCost[], today: UsageToday,
 export function utcDay(now: number): string {
   return new Date(now).toISOString().slice(0, 10);
 }
+
+/**
+ * What this instance has sent and not yet written to the register (review round 1 of 12-05):
+ * added to today's usage before each check, so concurrent reads cannot each pass a ceiling only
+ * one of them fits under. Reserved right after the check (no await between), released once the
+ * call's billed characters are in the register.
+ */
+export class PendingCosts {
+  private app = 0;
+  private readonly byAuthor = new Map<string, number>();
+
+  /** `today` with what is in flight added. */
+  addTo(today: UsageToday): UsageToday {
+    const byAuthor = new Map(today.byAuthor);
+    for (const [author, characters] of this.byAuthor) byAuthor.set(author, (byAuthor.get(author) ?? 0) + characters);
+    return { app: today.app + this.app, byAuthor };
+  }
+
+  reserve(costs: readonly PlannedCost[]): void {
+    for (const { author, characters } of costs) {
+      this.app += characters;
+      this.byAuthor.set(author, (this.byAuthor.get(author) ?? 0) + characters);
+    }
+  }
+
+  release(costs: readonly PlannedCost[]): void {
+    for (const { author, characters } of costs) {
+      this.app = Math.max(0, this.app - characters);
+      const left = (this.byAuthor.get(author) ?? 0) - characters;
+      if (left > 0) this.byAuthor.set(author, left);
+      else this.byAuthor.delete(author);
+    }
+  }
+
+  isEmpty(): boolean {
+    return this.app === 0 && this.byAuthor.size === 0;
+  }
+}

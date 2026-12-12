@@ -1,4 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { PendingCosts } from "../core/budgets.js";
 import { Circuit, type CircuitState } from "../core/circuit.js";
 import { type InFlight, localize } from "../core/localize.js";
 import { baseLanguage } from "../core/normalise.js";
@@ -14,7 +15,7 @@ export type FieldEntry = LocalizeEntry & { field: string };
  * Localises fields for a reader (story 12-04) under the host's policy: a field or a language the
  * policy does not name is never sent (`skipped`). With no provider, it says so once in the logs
  * and every field stays as written. Holds this instance's guardrails (story 12-05): the circuit
- * and the texts in flight; the switch, the register and the budgets come from the host.
+ * the texts in flight and the characters sent but not yet registered; the switch, the register and the budgets come from the host.
  */
 @Injectable()
 export class TranslationService {
@@ -22,6 +23,7 @@ export class TranslationService {
   private readonly logger: Logger;
   private readonly circuit = new Circuit();
   private readonly inflight: InFlight = new Map();
+  private readonly reserved = new PendingCosts();
 
   constructor(@Inject(TRANSLATION_OPTIONS) options: TranslationModuleOptions) {
     validateOptions(options);
@@ -53,6 +55,7 @@ export class TranslationService {
       logger: this.logger,
       circuit: this.circuit,
       inflight: this.inflight,
+      reserved: this.reserved,
       ...(this.options.clock ? { clock: this.options.clock } : {}),
       ...(this.options.enabled ? { enabled: this.options.enabled } : {}),
       ...(this.options.usage ? { usage: this.options.usage } : {}),

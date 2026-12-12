@@ -1,5 +1,5 @@
 import { DEFAULT_MAX_REQUEST_BYTES, splitIntoBatches } from "./batches.js";
-import { type Budget, type UsageToday, utcDay, withinBudget } from "./budgets.js";
+import { type Budget, type PendingCosts, type PlannedCost, type UsageToday, utcDay, withinBudget } from "./budgets.js";
 import { type Circuit, failureKind } from "./circuit.js";
 import { baseLanguage, memoryKey, normalise, nothingToTranslate } from "./normalise.js";
 import type { Clock, Logger, MemoryEntry, TranslationProvider, TranslationStore, UsageLedger, UsageRow } from "./ports.js";
@@ -46,6 +46,8 @@ export type LocalizeDeps = {
   /** The register (R6), read for the budgets (R5) and written after each call. */
   usage?: UsageLedger;
   budget?: Budget;
+  /** The instance's characters sent and not yet in the register: counted by the budgets (R5). */
+  reserved?: PendingCosts;
   /** The byte limit of one request (R3, default 100 KiB). */
   maxRequestBytes?: number;
 };
@@ -147,6 +149,9 @@ export async function localize(entries: LocalizeEntry[], target: string, deps: L
   const joined: Array<[Pending, Promise<InFlightResult>]> = [];
   const owned: Pending[] = [];
   const settle = new Map<string, (result: InFlightResult) => void>();
+  const claims = new Map<string, Promise<InFlightResult>>();
+  /** The items whose cost this read reserved (R5) and has not released yet. */
+  const reservedItems = new Set<Prepared>();
   for (const item of missing) {
     const running = inflight?.get(item.key);
     if (running) {
@@ -157,13 +162,17 @@ export async function localize(entries: LocalizeEntry[], target: string, deps: L
     if (inflight) {
       const promise = new Promise<InFlightResult>((resolve) => settle.set(item.key, resolve));
       inflight.set(item.key, promise);
+      claims.set(item.key, promise);
     }
   }
+  /**
+   * Answers the reads waiting on `item`. The claim itself stays until this read is done (the
+   * memory written): a read arriving in between finds the answer here instead of paying again.
+   */
   const finish = (item: Pending, result: InFlightResult) => {
     const resolve = settle.get(item.key);
     if (!resolve) return;
     settle.delete(item.key);
-    inflight?.delete(item.key);
     resolve(result);
   };
 
@@ -172,6 +181,7 @@ export async function localize(entries: LocalizeEntry[], target: string, deps: L
   } finally {
     // Whatever happened, no read stays waiting on a call that will not come.
     for (const item of owned) finish(item, { status: "failed" });
+    for (const [key, promise] of claims) if (inflight?.get(key) === promise) inflight.delete(key);
   }
   for (const [item, running] of joined) {
     const result = await running;
@@ -179,6 +189,11 @@ export async function localize(entries: LocalizeEntry[], target: string, deps: L
     else leave(item, result.status);
   }
   return out as Localized[];
+
+  function release(items: Prepared[]): void {
+    const mine = items.filter((item) => reservedItems.delete(item));
+    if (mine.length > 0) deps.reserved?.release(mine.map(costOf));
+  }
 
   async function translateOwned(items: Pending[]): Promise<void> {
     if (items.length === 0 || !provider) return;
@@ -195,18 +210,33 @@ export async function localize(entries: LocalizeEntry[], target: string, deps: L
       else ready.push({ ...item, masked, table });
     }
 
-    // Today's budgets: an author or the app past its ceiling is not sent.
+    // Today's budgets: an author or the app past its ceiling is not sent. What this instance has
+    // in flight counts too, and what passes is reserved at once (no await in between).
     if (deps.usage && deps.budget && ready.length > 0) {
-      const today = await usageToday(deps.usage, utcDay(clock.now()), ready, logger);
-      const allowed = today ? withinBudget(ready.map((p) => ({ author: p.author, characters: characterCount(p.masked) })), today, deps.budget) : ready.map(() => false);
+      const read = await usageToday(deps.usage, utcDay(clock.now()), ready, logger);
+      const today = read && deps.reserved ? deps.reserved.addTo(read) : read;
+      const allowed = today ? withinBudget(ready.map(costOf), today, deps.budget) : ready.map(() => false);
       const over = ready.filter((_, i) => !allowed[i]);
       for (const item of over) {
         logger?.warn("translation over budget", { hash: item.key.slice(0, 16), author: item.author, length: item.masked.length, status: "skipped" });
         skip(item, "skipped");
       }
       ready = ready.filter((_, i) => allowed[i]);
+      if (deps.reserved) {
+        deps.reserved.reserve(ready.map(costOf));
+        for (const item of ready) reservedItems.add(item);
+      }
     }
 
+    try {
+      await sendAll(ready, skip);
+    } finally {
+      // Sent or not, nothing stays reserved once this read is done.
+      release([...reservedItems]);
+    }
+  }
+
+  async function sendAll(ready: Prepared[], skip: (item: Pending, status: "skipped" | "failed") => void): Promise<void> {
     // The circuit: after a quota error or a burst of failures, nothing is sent for a while.
     if (deps.circuit && ready.length > 0 && !deps.circuit.allows(clock.now())) {
       logger?.warn("translation circuit open", { texts: ready.length, status: "skipped" });
@@ -262,6 +292,7 @@ export async function localize(entries: LocalizeEntry[], target: string, deps: L
         logger?.warn("translation memory not written", { error: errorName(error), keys: fresh.length });
       }
       await register(batch, results.map((r) => r.billedCharacters), false);
+      release(batch);
     } catch (error) {
       const latencyMs = clock.now() - started;
       deps.circuit?.onFailure(failureKind(error), clock.now());
@@ -277,7 +308,9 @@ export async function localize(entries: LocalizeEntry[], target: string, deps: L
         });
         skip(item, "failed");
       }
-      await register(batch, batch.map(() => 0), true);
+      // A call cut short (our deadline, a lost connection) may still be billed: counted as sent.
+      await register(batch, batch.map((item) => (billingUnknown(error) ? costOf(item).characters : 0)), true);
+      release(batch);
     } finally {
       timer.clear();
     }
@@ -333,6 +366,18 @@ function fromProvider(entry: LocalizeEntry, text: string, detected: string, targ
   const source = entry.sourceLang ? baseLanguage(entry.sourceLang) : baseLanguage(detected) || null;
   if (source === target) return asWritten(entry, "same-language", source);
   return translated(entry, text, target, source ?? detected, status);
+}
+
+/** What sending `item` costs, as the budgets count it: its masked characters. */
+function costOf(item: Prepared): PlannedCost {
+  return { author: item.author, characters: characterCount(item.masked) };
+}
+
+/** Whether a failed call may still have been billed: our deadline fired, or the request was cut. */
+function billingUnknown(error: unknown): boolean {
+  if (error instanceof Error && error.name === "TranslationTimeoutError") return true;
+  const kind = typeof error === "object" && error !== null && "kind" in error ? (error as { kind: unknown }).kind : null;
+  return kind === "aborted" || kind === "connection";
 }
 
 /** The characters DeepL bills: code points (an emoji is one, not two UTF-16 units). */

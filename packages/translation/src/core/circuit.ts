@@ -5,7 +5,7 @@
  * instance has its own (one at launch). Reads during an open circuit show the original, `skipped`.
  */
 
-/** How a provider failure counts: `quota` opens until next month, `transient` counts toward a burst, `other` does not count. */
+/** How a provider failure counts: `quota` opens until next month, `transient` (429, 5xx, lost connection, timeout) counts toward a burst, `other` does not count. */
 export type FailureKind = "quota" | "transient" | "other";
 
 export type CircuitState = { open: false } | { open: true; reason: "quota" | "failures"; until: number };
@@ -26,9 +26,11 @@ export function startOfNextMonthUtc(now: number): number {
 
 /** The adapters' typed errors carry a `kind` (`TranslationProviderError`); a message is never read (it may quote the text). */
 export function failureKind(error: unknown): FailureKind {
+  // Our own deadline: the provider was too slow, which says as much about it as a 5xx.
+  if (error instanceof Error && error.name === "TranslationTimeoutError") return "transient";
   const kind = typeof error === "object" && error !== null && "kind" in error ? (error as { kind: unknown }).kind : null;
   if (kind === "quota") return "quota";
-  if (kind === "rate-limited" || kind === "unavailable" || kind === "connection") return "transient";
+  if (kind === "rate-limited" || kind === "unavailable" || kind === "connection" || kind === "aborted") return "transient";
   return "other";
 }
 

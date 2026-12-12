@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { FakeTranslationProvider } from "../testing/fake.provider.js";
 import { InMemoryLedger } from "../testing/memory-ledger.js";
 import { InMemoryStore } from "../testing/memory-store.js";
-import { Circuit } from "./circuit.js";
+import { PendingCosts } from "./budgets.js";
+import { Circuit, failureKind } from "./circuit.js";
 import { type InFlight, localize } from "./localize.js";
 import type { Logger, ProviderResult, TranslateRequest } from "./ports.js";
 
@@ -235,5 +236,67 @@ describe("switch (R7)", () => {
     const { store } = setup();
     const [field] = await localize([fr("Très bon état")], "en", { provider: null, store, enabled: async () => false });
     expect(field!.status).toBe("not-configured");
+  });
+});
+
+describe("review round 1 (story 12-05)", () => {
+  it("a read arriving while the memory is still being written waits for that call instead of paying again", async () => {
+    const { provider } = setup();
+    const store = new InMemoryStore();
+    let releaseWrite!: () => void;
+    let writing!: () => void;
+    const writeStarted = new Promise<void>((resolve) => (writing = resolve));
+    const gate = new Promise<void>((resolve) => (releaseWrite = resolve));
+    const write = store.putMany.bind(store);
+    store.putMany = async (entries) => {
+      writing();
+      await gate;
+      return write(entries);
+    };
+    const inflight: InFlight = new Map();
+    const first = localize([fr("Très bon état, annoté au crayon")], "en", { provider, store, inflight });
+    await writeStarted;
+    const second = localize([fr("Très bon état, annoté au crayon")], "en", { provider, store, inflight });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    releaseWrite();
+    const [[a], [b]] = await Promise.all([first, second]);
+    expect(provider.calls).toHaveLength(1);
+    expect(a!.status).toBe("translated");
+    expect(b).toMatchObject({ status: "translated", value: "[en] Très bon état, annoté au crayon" });
+    expect(inflight.size).toBe(0);
+  });
+
+  it("two concurrent reads of one shop cannot both pass its budget: what is in flight counts", async () => {
+    const { provider, store, ledger, clock } = setup({ latencyMs: 30 });
+    const reserved = new PendingCosts();
+    const budget = { appDailyCharacters: 10_000, authorDailyCharacters: 30 };
+    const deps = { provider, store, usage: ledger, budget, clock, reserved };
+    const [[a], [b]] = await Promise.all([
+      localize([fr("Un premier texte assez long")], "en", deps),
+      localize([fr("Un second texte assez long")], "en", deps),
+    ]);
+    expect([a!.status, b!.status].sort()).toEqual(["skipped", "translated"]);
+    expect(provider.calls).toHaveLength(1);
+    expect(reserved.isEmpty()).toBe(true);
+  });
+
+  it("a timeout counts toward the burst and registers what was sent, since the provider may still bill it", async () => {
+    const { provider, store, ledger, clock } = setup({ latencyMs: 50 });
+    const circuit = new Circuit({ failures: 2 });
+    const text = "Couverture un peu abîmée";
+    for (const t of [text, `${text} encore`]) {
+      const [field] = await localize([fr(t)], "en", { provider, store, usage: ledger, clock, circuit, timeoutMs: 5 });
+      expect(field!.status).toBe("failed");
+    }
+    expect(circuit.state(clock.now()).open).toBe(true);
+    expect(ledger.rows).toEqual([
+      { day: "2026-12-12", author: "store:a", provider: "fake", calls: 2, failures: 2, billedCharacters: text.length + `${text} encore`.length },
+    ]);
+  });
+
+  it("an aborted or timed-out provider call is a transient failure", () => {
+    expect(failureKind(Object.assign(new Error("t"), { name: "TranslationTimeoutError" }))).toBe("transient");
+    expect(failureKind({ kind: "aborted" })).toBe("transient");
+    expect(failureKind({ kind: "auth" })).toBe("other");
   });
 });
