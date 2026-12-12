@@ -30,6 +30,10 @@ const PHONE = /(?<![A-Za-z0-9-])(?:\+|00)?\d(?:[\s.-]{0,3}\d){8,}(?![A-Za-z0-9-]
 /** An ISBN-13 is a 978/979 number of 13 digits: a book, not a phone. */
 const ISBN13 = /^97[89]\d{10}$/;
 const ZERO_WIDTH = /[\u200B-\u200D\u2060\uFEFF]/g;
+/** A client address: an IPv4, or an IPv6 (full, or shortened with `::`). */
+const IPV4 = /(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.])/g;
+const IPV6 =
+  /(?<![\w:])(?:(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}|(?:[0-9a-f]{1,4}:){1,7}:(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4}){0,6})?|::(?:[0-9a-f]{1,4}:){0,6}[0-9a-f]{1,4})(?![\w:])/gi;
 
 /** Request headers that carry a session, a secret or the client's address. */
 const DROPPED_HEADERS = new Set([
@@ -44,6 +48,10 @@ const DROPPED_HEADERS = new Set([
   "x-vercel-forwarded-for",
   "cf-connecting-ip",
   "true-client-ip",
+  "forwarded",
+  "x-client-ip",
+  "x-cluster-client-ip",
+  "fastly-client-ip",
 ]);
 
 /**
@@ -94,7 +102,9 @@ export function scrubErrorText(text: string): string {
     .replace(JWT, "[jwt]")
     .replace(QUERY_SECRET, `$1${REDACTED}`)
     .replace(EMAIL, "[email]")
-    .replace(PHONE, (match) => (ISBN13.test(match.replace(/\D/g, "")) ? match : "[phone]"));
+    .replace(PHONE, (match) => (ISBN13.test(match.replace(/\D/g, "")) ? match : "[phone]"))
+    .replace(IPV4, "[ip]")
+    .replace(IPV6, "[ip]");
 }
 
 function isSecretKey(key: string): boolean {
@@ -104,6 +114,21 @@ function isSecretKey(key: string): boolean {
 
 function withoutQuery(url: string): string {
   return url.split(/[?#]/)[0] ?? "";
+}
+
+/** Span and breadcrumb attributes that hold a query string or a fragment: dropped whole. */
+const QUERY_KEYS = new Set(["http.query", "http.fragment", "url.query", "url.fragment"]);
+/** A value that is a URL (absolute, or a path with a query or a fragment). */
+const URL_LIKE = /^(?:[a-z][a-z0-9+.-]*:\/\/|\/)\S*$/i;
+
+/** Attributes of a breadcrumb or a span: no query string or fragment left in any URL. */
+function withoutQueries(data: Bag): Bag {
+  const out: Bag = {};
+  for (const [key, item] of Object.entries(data)) {
+    if (QUERY_KEYS.has(key)) continue;
+    out[key] = typeof item === "string" && URL_LIKE.test(item) ? withoutQuery(item) : item;
+  }
+  return out;
 }
 
 function scrubValue(value: unknown, depth: number): unknown {
@@ -153,9 +178,9 @@ function withoutForeignMessages(exception: unknown, reported: boolean): unknown 
   };
 }
 
-/** `beforeSend`: the event as it may leave, or the same shape with every personal value gone. */
+/** `beforeSend` and `beforeSendTransaction`: the same event with every personal value gone. */
 export function scrubErrorEvent<T extends object>(event: T): T {
-  const { request, user, tags, contexts, extra, exception, ...rest } = event as Bag;
+  const { request, user, tags, contexts, extra, exception, breadcrumbs, ...rest } = event as Bag;
   const reported = isBag(tags) && typeof tags.source === "string" && REPORTED_SOURCES.has(tags.source);
   const out = scrubValue(rest, 0) as Bag;
   if (exception !== undefined) out.exception = scrubValue(withoutForeignMessages(exception, reported), 0);
@@ -164,11 +189,31 @@ export function scrubErrorEvent<T extends object>(event: T): T {
   if (isBag(extra)) out.extra = allowlisted(extra, new Set());
   if (isBag(request)) out.request = scrubRequest(request);
   if (isBag(user)) out.user = typeof user.id === "string" || typeof user.id === "number" ? { id: user.id } : {};
+  // Breadcrumbs added with `scope.addBreadcrumb` never went through `beforeBreadcrumb`.
+  if (Array.isArray(breadcrumbs)) out.breadcrumbs = breadcrumbs.map((item) => (isBag(item) ? scrubErrorBreadcrumb(item) : item));
+  else if (isBag(breadcrumbs) && Array.isArray(breadcrumbs.values))
+    out.breadcrumbs = { ...breadcrumbs, values: breadcrumbs.values.map((item: unknown) => (isBag(item) ? scrubErrorBreadcrumb(item) : item)) };
   return out as T;
 }
 
-/** An element's attributes in a `ui.*` breadcrumb (`[aria-label="Rappel de Aicha fait"]`). */
-const ELEMENT_ATTRIBUTES = /\[[^\]]*\]/g;
+/** One element of a selector path, once its attributes are cut: a tag, then ids and classes. */
+const ELEMENT = /^[A-Za-z][A-Za-z0-9-]*(?:[#.][^\s#.[\]"'=]+)*$/;
+
+/**
+ * A selector path (`body > main > button.x[aria-label="Rappel de Aicha fait"]`, how the SDK
+ * names a clicked element) with every element cut at its first `[`: attributes carry the names
+ * of readers and shops, and a label may itself hold `]` or ` > `. A piece that is not a plain
+ * element afterwards (the tail of such a label) becomes `?`.
+ */
+function withoutElementAttributes(path: string): string {
+  return path
+    .split(" > ")
+    .map((part) => {
+      const cut = part.split("[")[0] ?? "";
+      return ELEMENT.test(cut) ? cut : "?";
+    })
+    .join(" > ");
+}
 
 /**
  * `beforeBreadcrumb`: no request or response body, no query string, scrubbed text. A click or
@@ -177,16 +222,35 @@ const ELEMENT_ATTRIBUTES = /\[[^\]]*\]/g;
  */
 export function scrubErrorBreadcrumb<T extends object>(breadcrumb: T): T {
   const { data, ...rest } = breadcrumb as Bag;
+  // A console line prints whatever was logged, an exception message included: only its level stays.
+  if (rest.category === "console") {
+    const { message: _message, ...kept } = rest;
+    return scrubValue(kept, 0) as T;
+  }
   if (typeof rest.category === "string" && rest.category.startsWith("ui.") && typeof rest.message === "string")
-    rest.message = rest.message.replace(ELEMENT_ATTRIBUTES, "");
+    rest.message = withoutElementAttributes(rest.message);
   const out = scrubValue(rest, 0) as Bag;
   if (isBag(data)) {
     const { body: _body, request_body_size: _req, response_body_size: _res, ...kept } = data;
-    for (const key of ["url", "to", "from"] as const) {
-      if (typeof kept[key] === "string") kept[key] = withoutQuery(kept[key] as string);
-    }
-    out.data = scrubValue(kept, 0);
+    out.data = scrubValue(withoutQueries(kept), 0);
   }
+  return out as T;
+}
+
+/**
+ * `beforeSendSpan` (static spans, `traceLifecycle: 'static'`): a span's name and attributes as
+ * they may leave. An interaction span (`ui.*`) is named after the element's selector, so it
+ * loses the element's attributes like a click breadcrumb; a query string never stays.
+ */
+export function scrubErrorSpan<T extends object>(span: T): T {
+  const { description, data, ...rest } = span as Bag;
+  const out = scrubValue(rest, 0) as Bag;
+  if (typeof description === "string") {
+    const noQuery = description.replace(/\?\S*/g, "");
+    const named = typeof rest.op === "string" && rest.op.startsWith("ui.") ? withoutElementAttributes(noQuery) : noQuery;
+    out.description = scrubErrorText(named);
+  }
+  if (isBag(data)) out.data = scrubValue(withoutQueries(data), 0);
   return out as T;
 }
 
@@ -208,6 +272,35 @@ export const ERROR_SCRUB_CASES = {
     category: "ui.click",
     message: 'button.inline-flex.h-11.rounded-button[aria-label="Rappel de Aicha Ndongo fait"][type="button"]',
   },
+  /** A label that holds a `]` and a ` > ` of its own: its tail must not survive the cut. */
+  bracketedClickBreadcrumb: {
+    category: "ui.click",
+    message: 'main > button.x[aria-label="Commande [n°12] de Aicha > Ndongo"]',
+  },
+  /** A console line: Next logs a caught error's message, which names a reader. */
+  consoleBreadcrumb: {
+    category: "console",
+    level: "error",
+    message: "Error: Commande de Aicha Ndongo, quartier Bastos",
+    data: { arguments: ["Commande de Aicha Ndongo, quartier Bastos"], logger: "console" },
+  },
+  /**
+   * An interaction span (INP) is named after the clicked element's selector; its attributes may
+   * hold a URL with a query, a query of their own and a contact detail.
+   */
+  interactionSpan: {
+    op: "ui.interaction.click",
+    description: 'body > main > button.x[aria-label="Rappel de Aicha Ndongo fait"]',
+    data: {
+      "url.full": "https://binah.test/orders?q=Aicha+Ndongo",
+      "http.query": "q=Aicha+Ndongo",
+      "http.fragment": "Aicha",
+      "user.email": "aicha@example.cm",
+      note: "rappeler aicha@example.cm",
+    },
+    span_id: "0123456789abcdef",
+    trace_id: "0123456789abcdef0123456789abcdef",
+  },
   /** Free text that once passed the patterns: each must lose the value after the colon. */
   looseText: {
     doubleSpacedPhone: "call 699  12 34 56",
@@ -217,6 +310,8 @@ export const ERROR_SCRUB_CASES = {
     bearer: "Bearer abc.def-ghi_jkl",
     jwt: "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1LTEifQ.c2lnbmF0dXJl",
     fragmentToken: "https://binah.test/callback#access_token=frag-secret",
+    shortIpv4: "client 10.0.0.42 refused",
+    ipv6: "from 2001:db8::7334 refused",
   },
 } as const;
 
@@ -229,4 +324,6 @@ export const LOOSE_TEXT_SECRETS: Record<keyof typeof ERROR_SCRUB_CASES.looseText
   bearer: "abc.def-ghi_jkl",
   jwt: "eyJzdWIiOiJ1LTEifQ",
   fragmentToken: "frag-secret",
+  shortIpv4: "10.0.0.42",
+  ipv6: "2001:db8::7334",
 };

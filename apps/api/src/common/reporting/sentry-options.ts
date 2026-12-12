@@ -1,6 +1,6 @@
-import type { NodeOptions } from '@sentry/node';
+import { type NodeOptions, withStaticSpan } from '@sentry/node';
 import { tracesSampler } from '../tracing/traces-sampler.js';
-import { scrubBreadcrumb, scrubEvent } from './scrub.js';
+import { scrubBreadcrumb, scrubEvent, scrubSpan } from './scrub.js';
 
 /**
  * What the SDK may collect by itself: nothing about the person or the request. Sentry 11
@@ -22,6 +22,10 @@ export const SENTRY_DATA_COLLECTION = {
   stackFrameVariables: false,
 } satisfies NonNullable<NodeOptions['dataCollection']>;
 
+/** `scrubSpan` marked for the static span format (`withStaticSpan`), as the static lifecycle needs. */
+export const SCRUB_STATIC_SPAN: NonNullable<NodeOptions['beforeSendSpan']> =
+  withStaticSpan(scrubSpan);
+
 /**
  * The API's Sentry options, or null: then Sentry is never started. It starts only with
  * `SENTRY_DSN` AND in production (`NODE_ENV=production`) or an environment named on purpose
@@ -37,8 +41,13 @@ export function sentryNodeOptions(env: NodeJS.ProcessEnv): NodeOptions | null {
     release: env.RENDER_GIT_COMMIT ?? env.SENTRY_RELEASE,
     dataCollection: SENTRY_DATA_COLLECTION,
     tracesSampler,
+    // Sentry 11 streams spans by default, and a streamed span skips `beforeSendTransaction`
+    // (review round 2): with the static lifecycle every transaction goes through `scrubEvent`
+    // and every span, a standalone one included, through `scrubSpan`.
+    traceLifecycle: 'static',
     beforeSend: scrubEvent,
     beforeSendTransaction: scrubEvent,
+    beforeSendSpan: SCRUB_STATIC_SPAN,
     beforeBreadcrumb: scrubBreadcrumb,
   };
 }

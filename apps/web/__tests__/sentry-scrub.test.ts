@@ -1,6 +1,7 @@
 import { ERROR_SCRUB_CASES as CASES, scrubErrorBreadcrumb, scrubErrorEvent } from "@binah/shared";
+import * as Sentry from "@sentry/nextjs";
 import { describe, expect, it, vi } from "vitest";
-import { SENTRY_DATA_COLLECTION, sentryOptions } from "@/lib/sentry-options";
+import { SCRUB_STATIC_SPAN, SENTRY_DATA_COLLECTION, sentryOptions } from "@/lib/sentry-options";
 import { sampleRate, tracesSampler } from "@/lib/sentry-tracing";
 
 describe("the web's error scrubber (the cases the API's scrubber runs too)", () => {
@@ -49,7 +50,14 @@ describe("sentry options", () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE", "");
     const options = sentryOptions("sha");
-    expect(options).toMatchObject({ release: "sha", beforeSend: scrubErrorEvent, beforeBreadcrumb: scrubErrorBreadcrumb });
+    expect(options).toMatchObject({
+      release: "sha",
+      traceLifecycle: "static",
+      beforeSend: scrubErrorEvent,
+      beforeSendTransaction: scrubErrorEvent,
+      beforeSendSpan: SCRUB_STATIC_SPAN,
+      beforeBreadcrumb: scrubErrorBreadcrumb,
+    });
     expect(options?.dataCollection).toEqual(SENTRY_DATA_COLLECTION);
     expect(SENTRY_DATA_COLLECTION).toMatchObject({
       userInfo: false,
@@ -74,5 +82,63 @@ describe("sentry options", () => {
     vi.stubEnv("NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE", "0.5");
     expect(tracesSampler({ parentSampled: true })).toBe(0.5);
     expect(tracesSampler({ parentSampled: false })).toBe(0);
+  });
+
+  it("with tracing on, a real client sends spans only through the scrubber, and warns about nothing", async () => {
+    // Review round 2: Sentry 11 streams spans by default and a streamed span skips
+    // `beforeSendTransaction`. A real client (the one this runtime resolves) with a fake transport.
+    vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", "https://key@o0.ingest.sentry.io/0");
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("NEXT_PUBLIC_SENTRY_ENVIRONMENT", "");
+    vi.stubEnv("NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE", "1");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const options = sentryOptions("sha");
+    if (!options) throw new Error("options expected with a DSN in production");
+    const sdk = Sentry as unknown as Record<string, unknown>;
+    const Client = (sdk.BrowserClient ?? sdk.NodeClient) as new (options: object) => {
+      init(): void;
+      flush(timeout: number): Promise<boolean>;
+      close(timeout: number): Promise<boolean>;
+    };
+    const bodies: string[] = [];
+    const client = new Client({
+      ...options,
+      integrations: [],
+      stackParser: Sentry.defaultStackParser,
+      transport: (transportOptions: Parameters<typeof Sentry.createTransport>[0]) =>
+        Sentry.createTransport(transportOptions, (request) => {
+          bodies.push(typeof request.body === "string" ? request.body : new TextDecoder().decode(request.body));
+          return Promise.resolve({ statusCode: 200 });
+        }),
+    });
+    const previous = Sentry.getClient();
+    try {
+      Sentry.setCurrentClient(client as never);
+      client.init();
+      Sentry.startSpan({ name: "/fr/commandes", op: "pageload" }, () => {
+        Sentry.startSpan(
+          {
+            name: 'main > button.x[aria-label="Rappel de Aicha Ndongo fait"]',
+            op: "ui.interaction.click",
+            attributes: { "user.email": "aicha@example.cm", "url.full": "https://binah.test/orders?q=Aicha+Ndongo" },
+          },
+          () => undefined,
+        );
+      });
+      await client.flush(2000);
+    } finally {
+      await client.close(0);
+      if (previous) Sentry.setCurrentClient(previous);
+      vi.unstubAllEnvs();
+    }
+    const sent = bodies.join("\n");
+    expect(sent).toContain("ui.interaction.click");
+    expect(sent).not.toContain("Aicha");
+    expect(sent).not.toContain("aicha@example.cm");
+    const lifecycleWarnings = warn.mock.calls.filter((args) =>
+      args.some((arg) => typeof arg === "string" && /traceLifecycle|beforeSendSpan/.test(arg)),
+    );
+    expect(lifecycleWarnings).toEqual([]);
+    warn.mockRestore();
   });
 });

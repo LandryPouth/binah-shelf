@@ -14,6 +14,10 @@ import { REDACTED, scrubText } from '../logging/redact.js';
  */
 
 const EXTRA_QUERY_SECRET = /([?&;#](?:state|next)=)[^&\s#]*/gi;
+/** A client address: an IPv4, or an IPv6 (full, or shortened with `::`). */
+const IPV4 = /(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.])/g;
+const IPV6 =
+  /(?<![\w:])(?:(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}|(?:[0-9a-f]{1,4}:){1,7}:(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4}){0,6})?|::(?:[0-9a-f]{1,4}:){0,6}[0-9a-f]{1,4})(?![\w:])/gi;
 
 /** Request headers that carry a session, a secret or the client's address. */
 const DROPPED_HEADERS = new Set([
@@ -28,6 +32,10 @@ const DROPPED_HEADERS = new Set([
   'x-vercel-forwarded-for',
   'cf-connecting-ip',
   'true-client-ip',
+  'forwarded',
+  'x-client-ip',
+  'x-cluster-client-ip',
+  'fastly-client-ip',
 ]);
 
 /**
@@ -106,9 +114,12 @@ type Bag = Record<string, unknown>;
 const isBag = (value: unknown): value is Bag =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 
-/** The log redaction's patterns, plus the OAuth `state` and the `next` link. */
+/** The log redaction's patterns, plus the OAuth `state`, the `next` link and client addresses. */
 export function scrubReportText(text: string): string {
-  return scrubText(text).replace(EXTRA_QUERY_SECRET, `$1${REDACTED}`);
+  return scrubText(text)
+    .replace(EXTRA_QUERY_SECRET, `$1${REDACTED}`)
+    .replace(IPV4, '[ip]')
+    .replace(IPV6, '[ip]');
 }
 
 function isSecretKey(key: string): boolean {
@@ -121,6 +132,27 @@ function isSecretKey(key: string): boolean {
 
 function withoutQuery(url: string): string {
   return url.split(/[?#]/)[0] ?? '';
+}
+
+/** Span and breadcrumb attributes that hold a query string or a fragment: dropped whole. */
+const QUERY_KEYS = new Set([
+  'http.query',
+  'http.fragment',
+  'url.query',
+  'url.fragment',
+]);
+/** A value that is a URL (absolute, or a path with a query or a fragment). */
+const URL_LIKE = /^(?:[a-z][a-z0-9+.-]*:\/\/|\/)\S*$/i;
+
+/** Attributes of a breadcrumb or a span: no query string or fragment left in any URL. */
+function withoutQueries(data: Bag): Bag {
+  const out: Bag = {};
+  for (const [key, item] of Object.entries(data)) {
+    if (QUERY_KEYS.has(key)) continue;
+    out[key] =
+      typeof item === 'string' && URL_LIKE.test(item) ? withoutQuery(item) : item;
+  }
+  return out;
 }
 
 function scrubValue(value: unknown, depth: number): unknown {
@@ -188,8 +220,16 @@ function withoutForeignMessages(exception: unknown, reported: boolean): unknown 
 
 /** `beforeSend` and `beforeSendTransaction`: the same event with every personal value gone. */
 export function scrubEvent<T extends Event>(event: T): T {
-  const { request, user, tags, contexts, extra, exception, ...rest } =
-    event as Bag;
+  const {
+    request,
+    user,
+    tags,
+    contexts,
+    extra,
+    exception,
+    breadcrumbs,
+    ...rest
+  } = event as Bag;
   const reported =
     isBag(tags) &&
     typeof tags.source === 'string' &&
@@ -206,11 +246,35 @@ export function scrubEvent<T extends Event>(event: T): T {
       typeof user.id === 'string' || typeof user.id === 'number'
         ? { id: user.id }
         : {};
+  // Breadcrumbs added with `scope.addBreadcrumb` never went through `beforeBreadcrumb`.
+  const scrubCrumb = (item: unknown): unknown =>
+    isBag(item) ? scrubBreadcrumb(item) : item;
+  if (Array.isArray(breadcrumbs)) out.breadcrumbs = breadcrumbs.map(scrubCrumb);
+  else if (isBag(breadcrumbs) && Array.isArray(breadcrumbs.values))
+    out.breadcrumbs = {
+      ...breadcrumbs,
+      values: breadcrumbs.values.map(scrubCrumb),
+    };
   return out as T;
 }
 
-/** An element's attributes in a `ui.*` breadcrumb (`[aria-label="Rappel de Aicha fait"]`). */
-const ELEMENT_ATTRIBUTES = /\[[^\]]*\]/g;
+/** One element of a selector path, once its attributes are cut: a tag, then ids and classes. */
+const ELEMENT = /^[A-Za-z][A-Za-z0-9-]*(?:[#.][^\s#.[\]"'=]+)*$/;
+
+/**
+ * A selector path (`body > main > button.x[aria-label="Rappel de Aicha fait"]`) with every
+ * element cut at its first `[`: attributes carry names, and a label may itself hold `]` or
+ * ` > `. A piece that is not a plain element afterwards (the tail of such a label) becomes `?`.
+ */
+function withoutElementAttributes(path: string): string {
+  return path
+    .split(' > ')
+    .map((part) => {
+      const cut = part.split('[')[0] ?? '';
+      return ELEMENT.test(cut) ? cut : '?';
+    })
+    .join(' > ');
+}
 
 /**
  * `beforeBreadcrumb`: no request or response body, no query string, scrubbed text; a `ui.*`
@@ -218,12 +282,17 @@ const ELEMENT_ATTRIBUTES = /\[[^\]]*\]/g;
  */
 export function scrubBreadcrumb(breadcrumb: Breadcrumb): Breadcrumb {
   const { data, ...rest } = breadcrumb as Bag;
+  // A console line prints whatever was logged, an exception message included: only its level stays.
+  if (rest.category === 'console') {
+    const { message: _message, ...kept } = rest;
+    return scrubValue(kept, 0) as Breadcrumb;
+  }
   if (
     typeof rest.category === 'string' &&
     rest.category.startsWith('ui.') &&
     typeof rest.message === 'string'
   )
-    rest.message = rest.message.replace(ELEMENT_ATTRIBUTES, '');
+    rest.message = withoutElementAttributes(rest.message);
   const out = scrubValue(rest, 0) as Bag;
   if (isBag(data)) {
     const {
@@ -232,11 +301,27 @@ export function scrubBreadcrumb(breadcrumb: Breadcrumb): Breadcrumb {
       response_body_size: _res,
       ...kept
     } = data;
-    for (const key of ['url', 'to', 'from'] as const) {
-      const value = kept[key];
-      if (typeof value === 'string') kept[key] = withoutQuery(value);
-    }
-    out.data = scrubValue(kept, 0);
+    out.data = scrubValue(withoutQueries(kept), 0);
   }
   return out as Breadcrumb;
+}
+
+/**
+ * `beforeSendSpan` (static spans, `traceLifecycle: 'static'`): a span's name and attributes as
+ * they may leave. An interaction span (`ui.*`) loses the element's attributes like a click
+ * breadcrumb; a query string never stays.
+ */
+export function scrubSpan<T extends object>(span: T): T {
+  const { description, data, ...rest } = span as Bag;
+  const out = scrubValue(rest, 0) as Bag;
+  if (typeof description === 'string') {
+    const noQuery = description.replace(/\?\S*/g, '');
+    const named =
+      typeof rest.op === 'string' && rest.op.startsWith('ui.')
+        ? withoutElementAttributes(noQuery)
+        : noQuery;
+    out.description = scrubReportText(named);
+  }
+  if (isBag(data)) out.data = scrubValue(withoutQueries(data), 0);
+  return out as T;
 }

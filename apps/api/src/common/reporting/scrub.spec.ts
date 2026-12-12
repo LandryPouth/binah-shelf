@@ -3,6 +3,7 @@ import {
   scrubBreadcrumb as apiScrubBreadcrumb,
   scrubEvent as apiScrubEvent,
   scrubReportText,
+  scrubSpan as apiScrubSpan,
 } from './scrub.js';
 
 // A variable specifier: the API's build never compiles packages/shared. The web's scrubber lives
@@ -15,22 +16,33 @@ type LooseCase =
   | 'fullWidthPhone'
   | 'bearer'
   | 'jwt'
-  | 'fragmentToken';
+  | 'fragmentToken'
+  | 'shortIpv4'
+  | 'ipv6';
 const shared = (await import(specifier)) as {
   ERROR_SCRUB_CASES: Record<'email' | 'phone' | 'nationalPhone' | 'cookie' | 'token' | 'authBody' | 'clickedName', string> & {
     clickBreadcrumb: { category: string; message: string };
+    bracketedClickBreadcrumb: { category: string; message: string };
+    consoleBreadcrumb: Breadcrumb;
+    interactionSpan: { op: string; description: string; data: Record<string, string>; span_id: string; trace_id: string };
     looseText: Record<LooseCase, string>;
   };
   LOOSE_TEXT_SECRETS: Record<LooseCase, string>;
   scrubErrorEvent: (event: ErrorEvent) => ErrorEvent;
   scrubErrorBreadcrumb: (breadcrumb: Breadcrumb) => Breadcrumb;
+  scrubErrorSpan: <T extends object>(span: T) => T;
   scrubErrorText: (text: string) => string;
 };
 const SCRUB_CASES = shared.ERROR_SCRUB_CASES;
 
 const SCRUBBERS = [
-  { side: 'api', scrubEvent: apiScrubEvent, scrubBreadcrumb: apiScrubBreadcrumb },
-  { side: 'web (packages/shared)', scrubEvent: shared.scrubErrorEvent, scrubBreadcrumb: shared.scrubErrorBreadcrumb },
+  { side: 'api', scrubEvent: apiScrubEvent, scrubBreadcrumb: apiScrubBreadcrumb, scrubSpan: apiScrubSpan },
+  {
+    side: 'web (packages/shared)',
+    scrubEvent: shared.scrubErrorEvent,
+    scrubBreadcrumb: shared.scrubErrorBreadcrumb,
+    scrubSpan: shared.scrubErrorSpan,
+  },
 ];
 
 const event = (overrides: Partial<ErrorEvent> = {}): ErrorEvent =>
@@ -39,7 +51,7 @@ const event = (overrides: Partial<ErrorEvent> = {}): ErrorEvent =>
 /** Every value of the event, as one string: a scrubbed value must not appear anywhere. */
 const everything = (value: unknown): string => JSON.stringify(value);
 
-describe.each(SCRUBBERS)('$side scrubber', ({ scrubEvent, scrubBreadcrumb }) => {
+describe.each(SCRUBBERS)('$side scrubber', ({ scrubEvent, scrubBreadcrumb, scrubSpan }) => {
 describe('scrubEvent', () => {
   it('removes the personal values of the shared cases from every part of an event', () => {
     const scrubbed = scrubEvent(
@@ -206,6 +218,73 @@ describe('the forms a first review found passing', () => {
     expect(scrubbed.tags).toMatchObject({ source: 'cron', job: '7' });
     expect(scrubbed.contexts?.runtime).toEqual({ name: 'node', version: 'v24' });
     expect(scrubbed.request?.headers?.referer).toBe('https://binah.test/search');
+  });
+});
+
+describe('the forms a second review found passing', () => {
+  it('a label holding `]` or ` > ` leaves no tail behind', () => {
+    const scrubbed = scrubBreadcrumb({ ...SCRUB_CASES.bracketedClickBreadcrumb });
+    expect(scrubbed?.message).not.toContain('Aicha');
+    expect(scrubbed?.message).not.toContain('Ndongo');
+    expect(scrubbed?.message).toBe('main > button.x > ?');
+  });
+
+  it('a console breadcrumb keeps its level, never the logged message or arguments', () => {
+    const scrubbed = scrubBreadcrumb({ ...SCRUB_CASES.consoleBreadcrumb });
+    expect(everything(scrubbed)).not.toContain('Aicha');
+    expect(scrubbed).toMatchObject({ category: 'console', level: 'error' });
+    expect(scrubbed).not.toHaveProperty('message');
+    expect(scrubbed).not.toHaveProperty('data');
+  });
+
+  it("breadcrumbs already on the event (scope.addBreadcrumb) are scrubbed like the others", () => {
+    const scrubbed = scrubEvent(
+      event({
+        breadcrumbs: [
+          { ...SCRUB_CASES.consoleBreadcrumb },
+          { ...SCRUB_CASES.clickBreadcrumb },
+          { category: 'fetch', data: { url: 'https://api.binah.test/v1/x?q=Aicha+Ndongo', body: 'Aicha' } },
+        ],
+      }),
+    );
+    expect(everything(scrubbed)).not.toContain('Aicha');
+  });
+
+  it('an interaction span loses its element attributes, queries and contact details; its ids stay', () => {
+    const scrubbed = scrubSpan({ ...SCRUB_CASES.interactionSpan, data: { ...SCRUB_CASES.interactionSpan.data } });
+    const text = everything(scrubbed);
+    expect(text).not.toContain('Aicha');
+    expect(text).not.toContain('aicha@example.cm');
+    expect(scrubbed.description).toBe('body > main > button.x');
+    expect(scrubbed.data).not.toHaveProperty('http.query');
+    expect(scrubbed.data).not.toHaveProperty('http.fragment');
+    expect(scrubbed.data['url.full']).toBe('https://binah.test/orders');
+    expect(scrubbed.span_id).toBe(SCRUB_CASES.interactionSpan.span_id);
+    expect(scrubbed.trace_id).toBe(SCRUB_CASES.interactionSpan.trace_id);
+  });
+
+  it('a server span name keeps its path, never its query', () => {
+    const scrubbed = scrubSpan({ op: 'http.server', description: 'GET /v1/orders?reader=aicha@example.cm' });
+    expect(scrubbed.description).toBe('GET /v1/orders');
+  });
+
+  it('client-address headers are dropped', () => {
+    const scrubbed = scrubEvent(
+      event({
+        request: {
+          url: 'https://api.binah.test/v1/x',
+          headers: {
+            forwarded: 'for=41.202.219.75;proto=https',
+            'x-client-ip': '41.202.219.75',
+            'x-cluster-client-ip': '41.202.219.75',
+            'fastly-client-ip': '41.202.219.75',
+            'user-agent': 'kept',
+          },
+        },
+      }),
+    );
+    expect(everything(scrubbed)).not.toContain('41.202.219.75');
+    expect(scrubbed.request?.headers).toEqual({ 'user-agent': 'kept' });
   });
 });
 });

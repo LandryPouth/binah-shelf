@@ -22,14 +22,14 @@
 
 ## Human to-do
 
-- [ ] (later) Create the Sentry organisation and the `binah-api` / `binah-web` projects (epic 13).
+- [ ] (later) Create the Sentry organisation and the `binah-api` / `binah-web` projects (epic 13); choose its data region (EU or US) first, an owner decision under Cameroon law 2024/017 (personal data leaving the country), and it cannot be changed after creation.
 - [ ] (before: deploy) Render (API): set `SENTRY_DSN`; Sentry starts only with `NODE_ENV=production` or a named `SENTRY_ENVIRONMENT`, so set `SENTRY_ENVIRONMENT=production` there too; optional `SENTRY_TRACES_SAMPLE_RATE` (0 by default).
 - [ ] (before: deploy) Vercel (web): set `NEXT_PUBLIC_SENTRY_DSN` (read at build time, so redeploy after setting it) and `NEXT_PUBLIC_SENTRY_ENVIRONMENT` (`production` on Production, `preview` on Preview, otherwise previews report as production); for source maps `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT=binah-web`. The old web name `SENTRY_DSN` is ignored now.
 - [ ] (later) Local: the DSN already in `apps/api/.env` no longer reports local runs (no production, no environment named); remove it, or leave it. The one in `apps/web/.env.local` uses the old name and is ignored.
 
 ## Result
 
-- API: `ErrorReporter` (Sentry with `SENTRY_DSN`, no-op otherwise) called once from the exception filter for 5xx only, tags `source`, `requestId`, `errorCode`, `status`; `@sentry/node` 11 started by `src/instrument.ts` with every `dataCollection` category off; scrubber on events, breadcrumbs, transactions. Scheduled jobs: `withCronLock` (14-04) and the hold sweep report a failed run once (`source: cron`, job key, run correlation id).
+- API: `ErrorReporter` (Sentry with `SENTRY_DSN`, no-op otherwise) called once from the exception filter for 5xx only, tags `source`, `requestId`, `errorCode`, `status`; `@sentry/node` 11 started by `src/instrument.ts` with every `dataCollection` category off; scrubber on events, breadcrumbs, and, with the static trace lifecycle (`traceLifecycle: 'static'`, review round 2), on transactions and every span (`beforeSendSpan`). Scheduled jobs: `withCronLock` (14-04) and the hold sweep report a failed run once (`source: cron`, job key, run correlation id).
 - Web: `@sentry/nextjs` 11 on client/server/edge, off without `NEXT_PUBLIC_SENTRY_DSN`, same `dataCollection` and shared scrub cases; `app/global-error.tsx` in fr/en; source maps only with `SENTRY_AUTH_TOKEN`.
 - Verify green on the merged tree (51aeaea's tree; evidence `.coding-flow/runs/2026-12-12T01-32-11-068Z-verify.json`): typecheck, test, lint, lint:deps.
 - Review round 1 (privacy) fixed in aae179e; develop e92ff30 (07-04) merged in 62404bf, with the shared my-books e2e cleanup (editions proposed by its stores). Verify green on 62404bf's tree (evidence `.coding-flow/runs/2026-12-12T13-36-19-703Z-verify.json`). A first verify of that tree failed once in the API suite without naming the test; the API suite alone then passed 538 unit + 548 e2e, and the rerun is green.
