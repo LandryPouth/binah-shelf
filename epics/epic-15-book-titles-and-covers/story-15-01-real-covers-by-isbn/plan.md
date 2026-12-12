@@ -16,10 +16,9 @@
   - **API:**
     - `catalog/covers/`: port, Open Library adapter, fake, budget, service;
     - `listings/seller-editions.controller.ts`: `GET cover`;
-    - publish check in `listings`;
+    - the existing publish check in `listings` (`listing-photos.ts` `photoRequired`, its three callers), relaxed for a kept `FOUND` cover;
     - the picture rule next to `copyDetails`;
     - admin action in the existing admin module;
-    - error code `PHOTO_REQUIRED`;
     - `.env.example`: `OPEN_LIBRARY_CONTACT`.
   - **Web:**
     - `components/seller/listing-form.tsx` / `book-fields.tsx`;

@@ -1,4 +1,4 @@
-# Plan — Story 15-02
+# Plan — Story 15-03
 
 ## Implementation Context
 

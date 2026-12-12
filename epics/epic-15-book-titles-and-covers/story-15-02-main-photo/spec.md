@@ -1,0 +1,69 @@
+# Story 15-02 — La photo principale, choisie par le vendeur
+
+## User Value
+
+A seller chooses which photo of their copy readers see first. It might be the whole book on a table rather than a close-up of a worn corner. That photo loads first everywhere: the offer's gallery, the cards, the search results, and the image shared on WhatsApp or found on Google. Without a choice, the first photo is used, as today.
+
+## Requirements
+
+### Today *(repo-observed)*
+
+- A copy's photos are `ListingPhoto` rows with a `position`, unique per copy (`@@unique([listingId, position])`).
+- « The first is the main one » (story 04-03): `Listing.photoUrl` is the first photo's URL, written on create (`apps/api/src/listings/seller-listings.service.ts:133`) and on each replace (`my-listings.service.ts:169`, `replacePhotos` at `:327-339`, `mainUrl = uploadIds[0]`).
+- The seller changes the main photo only by moving a photo first with the arrows of `apps/web/components/seller/listing-photos.tsx:48` (« reorder (the first is the main one) »).
+- Readers get the photos in `position` order (`apps/api/src/catalog/in-stock-copies.ts:297-302`, `offerPhotos`). Cards read `Listing.photoUrl` through `copyDetails`.
+
+### The choice
+
+- `ListingPhoto.isMain`, a boolean, false by default.
+  - A partial unique index `(listingId) WHERE isMain` guarantees **at most one main photo per copy**, in the database.
+- Which photo is the copy's main photo:
+  - the one with `isMain`;
+  - else its first by `position` (the fallback).
+- `Listing.photoUrl` always holds that photo's URL. It is written by `listings` only, in the same transaction as any change of photos or of the choice, so the summaries, `copyDetails`, the cards and the Open Graph image keep reading one column.
+- **Seller API:**
+  - the create body (`seller-listings.dto.ts`) and the edit body (`photoUploadIds`) gain an optional `mainUploadId`;
+  - it must be one of the body's photos, else 400 `MAIN_PHOTO_NOT_IN_PHOTOS`, a new code in the shared list and the `errors` catalogue fr/en;
+  - left out on create: none chosen (the first is used);
+  - left out on edit: the current choice is kept if that photo stays, and cleared if it is removed;
+  - `MyListingPhotoDto` gains `isMain`.
+- **A main photo removed:**
+  - the choice is cleared, and the copy falls back to its first remaining photo;
+  - `Listing.photoUrl` follows in the same transaction;
+  - no photo left: the existing publish rule applies (`PHOTO_REQUIRED`, or story 15-01's kept cover).
+- **Reader order:** `offerPhotos` answers the main photo first, then the others by `position`. The book page offer's gallery therefore opens on it. `SearchItemDto.photoUrl` / `BookCardDto.photoUrl` are unchanged in name; their description says « the copy's main photo ».
+- **Seller form** (`listing-photos.tsx`, create and edit):
+  - each photo has « Photo principale » (a radio-like toggle from `packages/ui`, one at a time), and the main one carries a « Principale » badge;
+  - the arrows still order the others;
+  - with no choice, the first shows the badge « Principale » in a muted style, to say it is the fallback;
+  - the preview (`listing-preview.tsx`) and the « Mes livres » row (`book-row.tsx`) show the main photo.
+
+## Acceptance Criteria
+
+- [ ] Given a copy with photos A, B, C and `mainUploadId` B, when it is created, then B has `isMain`, `Listing.photoUrl` is B's URL, the book page offer lists B, A, C, and the search card of that book (when this copy is the cheapest and its edition has no cover) shows B.
+- [ ] Given two rows of one copy set `isMain` directly in the database, then the second write fails on the unique index (at most one main photo per copy).
+- [ ] Given `mainUploadId` that is not among the body's photos, then 400 `MAIN_PHOTO_NOT_IN_PHOTOS` with the sentence in the seller's language, and nothing changes.
+- [ ] Given main photo B is removed on edit (photos A, C sent), then no photo has `isMain`, `Listing.photoUrl` is A's URL, and the card shows A; given every photo removed on a published copy, then `PHOTO_REQUIRED` as today.
+- [ ] Given an edit that only reorders A and C with B kept as main, then B stays main.
+- [ ] Given a copy created before this story (no `isMain`), then nothing changes: its first photo is its main photo, and `photoUrl` is unchanged.
+- [ ] Browser check at 390 px and 1440 px: choose a main photo in « Vendre » and in « Mes livres », see the badge, remove it and see the fallback badge on the first, and check the book page gallery and the search card.
+
+## Edge Cases
+
+- Two tabs choosing different main photos: the last save wins, and the unique index forbids two at once.
+- A photo moved first while another is main: the main stays main (order and choice are independent).
+- A draft: the same rules, nothing public.
+
+## UX
+
+- Board `Vendeur-ajout*` (photos step) and `Mes livres` edit.
+- Copy fr/en via messages:
+  - « Photo principale » / « Main photo »;
+  - « Principale » / « Main »;
+  - « Choisissez la photo que les lecteurs verront en premier. » / « Choose the photo readers see first. ».
+
+## Out of Scope
+
+- Cropping.
+- Auto-choosing a photo by quality.
+- A main photo for a shop's storefront.

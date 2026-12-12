@@ -1,4 +1,4 @@
-# Plan — Story 15-03
+# Plan — Story 15-04
 
 ## Implementation Context
 
@@ -34,7 +34,7 @@
   - `attach` over a catalogue: idempotent, links both ways, wrong author, dismissed not re-created;
   - book creation by a seller attaches in the same transaction;
   - search does not find an unverified alias.
-- No browser check: no new screen. 15-02's `/admin/titles` already shows the suggestions; a quick look at it with the seeded rows is noted in the Result.
+- No browser check: no new screen. 15-03's `/admin/titles` already shows the suggestions; a quick look at it with the seeded rows is noted in the Result.
 
 ## Acceptance Traceability
 

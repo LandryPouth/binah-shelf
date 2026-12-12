@@ -11,7 +11,7 @@
 
 - [ ] Migration `book_edition_cover` with rollback and its test
 - [ ] Cover port, Open Library adapter, fake, budget (red tests first)
-- [ ] `GET /v1/seller/editions/cover` and the publish rule `PHOTO_REQUIRED`
+- [ ] `GET /v1/seller/editions/cover` and the relaxed publish rule (`PHOTO_REQUIRED` unless a kept `FOUND` cover)
 - [ ] The card picture rule in one function, used by `bookCards` and the search CTEs
 - [ ] Web: listing form, card, offer image order, book page header, attribution, Open Graph
 - [ ] Admin « Retirer cette couverture » with audit

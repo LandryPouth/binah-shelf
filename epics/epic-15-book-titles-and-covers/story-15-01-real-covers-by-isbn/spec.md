@@ -47,25 +47,27 @@ A reader scrolling the search sees each book's real cover, the one printed on th
   - the form shows the cover under « Couverture de l'édition », with the checkbox « Utiliser cette couverture », checked by default;
   - below it, the invitation « Ajoutez des photos de votre exemplaire » stays;
   - photos are optional then.
-- `NONE`, `UNKNOWN`, no ISBN, or the box unchecked: at least one photo of the copy is required to publish.
-  - The API checks it again on publish: refusal 400 `PHOTO_REQUIRED`, a new code in the shared list and in the `errors` catalogue fr/en.
-  - A draft can be saved without a photo.
+- `NONE`, `UNKNOWN`, no ISBN, or the box unchecked: at least one photo of the copy is required to publish, as today.
+  - Today a photo is **always** required to publish: `photoRequired()` in `apps/api/src/listings/listing-photos.ts:16`, thrown at `seller-listings.service.ts:119` and `my-listings.service.ts:172,200`, code `PHOTO_REQUIRED` in `packages/shared/src/errors.ts:79`.
+  - This story **relaxes** the rule: a copy whose edition has a `FOUND` cover, with « Utiliser cette couverture » kept, may be published without a photo.
+  - The same three places check it, with the same code and sentence.
+  - A draft can still be saved without a photo.
 - What the box writes:
   - checked: the copy shows the edition's cover as its image when it has no photo;
   - unchecked with no photo: nothing can be published.
-- Copies published before this story keep their state. The rule applies at the next publish, not retroactively.
+- Copies published before this story all have a photo; nothing changes for them.
 
 ### Reader: what a picture shows
 
 1. **Book cards** (search, no-word search, live search, home, shelf: everything `bookCards` and `search.service` feed), and the book page's header picture and Open Graph image (14-06):
    1. the cover of the edition of the **cheapest counted copy**, if it has one;
    2. else the cover of another counted copy's edition, cheapest first;
-   3. else the main photo of the cheapest counted copy, as today;
+   3. else the **main photo** of the cheapest counted copy: today its first photo (`Listing.photoUrl`, written from `photos[0]` in `seller-listings.service.ts:133` and `my-listings.service.ts:169`); after story 15-02, the photo the seller chose as main;
    4. else the generated cover.
 
    One rule, one place in the API (a function next to `copyDetails`, used by `book-cards.ts` and the three cover CTEs of `search.service.ts`). The DTO `BookCardDto.photoUrl` keeps its name, and its description changes to this rule.
 2. **A copy's own offer** (book page P5, storefront, cart line, order, parcel):
-   1. the copy's photos first, as today (rule P4);
+   1. the copy's photos first, its main photo leading, as today (rule P4);
    2. else, if the seller kept « Utiliser cette couverture », its edition's cover;
    3. else the generated cover.
 - Attribution:
@@ -81,14 +83,14 @@ A reader scrolling the search sees each book's real cover, the one printed on th
 - New file `docs/product/data-sources.md`:
   - each external source with its licence, its attribution duty and its usage limits;
   - Open Library « no rights claimed », covers under the publishers' copyright: thumbnails tied to an offer, never used in advertising;
-  - the sources s3 will add.
+  - the sources 15-04 will add.
 
 ## Acceptance Criteria
 
 - [ ] Given the fake source returns a 600×900 JPEG for ISBN 9782266261548, when a seller asks `GET /v1/seller/editions/cover?isbn=9782266261548`, then the answer is `FOUND` with a Cloudinary URL, the edition stores `coverStatus FOUND`, its provenance and the size, and a second request does not call the source again.
 - [ ] Given the source returns 404, a 128×212 image, a 600-byte body, or times out after 8 s, when the cover is asked, then the answer is `NONE` (the timeout: `UNKNOWN`), nothing is uploaded, and `NONE` is not looked up again before 30 days.
 - [ ] Given an invalid ISBN, or a valid ISBN-10, when the cover is asked, then 400 and no request leaves the API; given `OPEN_LIBRARY_CONTACT` unset, then `NONE`/`UNKNOWN` and no request leaves.
-- [ ] Given a seller publishing a copy with no photo, when its edition has no valid cover or no ISBN, then 400 `PHOTO_REQUIRED` with the sentence of the reader's language; when the edition has a cover and « Utiliser cette couverture » is kept, then it is published.
+- [ ] Given a seller publishing a copy with no photo, when its edition has no valid cover or no ISBN, or the box is unchecked, then 400 `PHOTO_REQUIRED` as today (create, edit and publish again); when the edition has a `FOUND` cover and « Utiliser cette couverture » is kept, then it is published; given that copy, when its edition's cover is later removed by the admin, then it stays published and shows the generated cover until the seller adds a photo.
 - [ ] Given a book whose cheapest copy has a seller photo and whose edition has a cover, when it appears in `/fr/search?q=…`, the no-word search, the live search and the home, then its card shows the cover; given no counted copy's edition has a cover, then the card shows the cheapest copy's photo; given neither, the generated cover.
 - [ ] Given that book's page, then each offer shows its own photos first, the header and the Open Graph image show the cover, and « Couverture : Open Library » links to openlibrary.org.
 - [ ] Given the admin removes an edition's cover, then the card falls back to the photo, the edition is never looked up again, and an audit row names the admin.

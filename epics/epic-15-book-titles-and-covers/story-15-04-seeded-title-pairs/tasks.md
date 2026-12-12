@@ -1,10 +1,10 @@
-# Tasks — Story 15-03
+# Tasks — Story 15-04
 
 ## Status: planned
 
 ## Pre-Implementation
 
-- [ ] Story 15-02 landed on `develop` (table `BookTitleAlias`, `/admin/titles`)
+- [ ] Story 15-03 landed on `develop` (table `BookTitleAlias`, `/admin/titles`)
 - [ ] Read `spec.md`, `plan.md`, the epic index (owner decisions 1 and 2), the research notes `~/dev/saas/research_notes/Titres de livres bilingues/`
 
 ## Implementation

@@ -124,7 +124,8 @@ the proof-derived state comes from `ai-flow status`.
 ### Epic 15 — Vraies couvertures et titres bilingues (`epics/epic-15-book-titles-and-covers/`)
 
 - 15-01 · De vraies couvertures, trouvées par l'ISBN · planned
-- 15-02 · Un titre trouvé dans l'autre langue · planned
-- 15-03 · 100 à 300 paires de titres, prises aux sources ouvertes · planned
+- 15-02 · La photo principale, choisie par le vendeur · planned
+- 15-03 · Un titre trouvé dans l'autre langue · planned
+- 15-04 · 100 à 300 paires de titres, prises aux sources ouvertes · planned
 
 <!-- coding-flow:index:end -->

@@ -1,4 +1,4 @@
-# Story 15-03 — 100 à 300 paires de titres, prises aux sources ouvertes
+# Story 15-04 — 100 à 300 paires de titres, prises aux sources ouvertes
 
 ## User Value
 
@@ -36,7 +36,7 @@ From launch, the books readers most often look for in the other language are alr
   - once over the whole catalogue, through a script `pnpm --filter api title-pairs:attach`, idempotent, run per environment (Human to-do);
   - for each new `Book` created by a seller or an admin (04-04 / 04-07 create path), in the same transaction;
   - never at read time.
-- The admin validates on `/admin/titles` (15-02): the suggestions appear there with their source links.
+- The admin validates on `/admin/titles` (15-03): the suggestions appear there with their source links.
 
 ## Acceptance Criteria
 
@@ -55,7 +55,7 @@ From launch, the books readers most often look for in the other language are alr
 
 ## UX
 
-No new screen: `/admin/titles` (15-02) shows the suggestions with their source links.
+No new screen: `/admin/titles` (15-03) shows the suggestions with their source links.
 
 ## Out of Scope
 

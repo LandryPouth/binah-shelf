@@ -1,4 +1,4 @@
-# Story 15-02 — Un titre trouvé dans l'autre langue
+# Story 15-03 — Un titre trouvé dans l'autre langue
 
 ## User Value
 
@@ -53,7 +53,7 @@ In binah a `Book` is a work **as printed in one language**: its editions have no
 
 - A page `/admin/titles`, role admin, in the admin navigation, fr/en.
 - It shows:
-  - the suggested aliases, `verified = false` (s3 fills them), each with its source as a link, its book, and the other book if linked;
+  - the suggested aliases, `verified = false` (15-04 fills them), each with its source as a link, its book, and the other book if linked;
   - the verified ones.
 - Actions:
   - **« Valider »** sets `verified`, `verifiedBy` and `verifiedAt`, and writes an `AuditEntry`;
@@ -88,6 +88,6 @@ In binah a `Book` is a work **as printed in one language**: its editions have no
 
 - Suggestions while a seller lists a book.
 - Seller-entered aliases.
-- Automatic import (s3 brings the seeded pairs).
+- Automatic import (15-04 brings the seeded pairs).
 - `wikidataQid` on `Book`.
 - Merging books into works.
