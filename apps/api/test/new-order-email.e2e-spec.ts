@@ -6,6 +6,7 @@ import { mailRetry } from '../src/common/mail/deliver-later.js';
 import type { MailMessage } from '../src/common/mail/mail-sender.js';
 import { MailSender } from '../src/common/mail/mail-sender.js';
 import { OrderPayments } from '../src/orders/public/index.js';
+import { shopContacts } from '../src/shops/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { cartWorld } from './fixtures/cart-world.js';
 import { FakeMailSender } from './identity/account-email-helpers.js';
@@ -79,7 +80,7 @@ describe('new-order email (story 14-05): the shop owner learns of each paid orde
 
     expect(await payments.markPaid(order.id, now)).toMatchObject({ ok: true, status: 'PAID' });
     await vi.waitFor(() => expect(ownerMails(email)).toHaveLength(1));
-    // Again, and twice at once: still one email.
+    // Again, and twice at once on the paid order: still one email.
     await Promise.all([payments.markPaid(order.id, now), payments.markPaid(order.id, now)]);
     await settle();
     expect(ownerMails(email)).toHaveLength(1);
@@ -94,6 +95,46 @@ describe('new-order email (story 14-05): the shop owner learns of each paid orde
     expect(message!.text).toContain('à accepter avant 12 h');
     expect(message!.text).toContain('Voir le colis');
     expect(new URL(message!.link).pathname).toBe(`/fr/seller/orders/${order.ref}`);
+  });
+
+  it('two first payments at once (two webhooks): both ok, exactly one email (review 1)', async () => {
+    const { shop, email } = await ownedShop('race');
+    const a = await world.copy(shop.id, 2, 5000, 'Trois prétendants, un mari');
+    const order = await pendingOrder('race', [[a.id, 1]]);
+
+    const results = await Promise.all([payments.markPaid(order.id), payments.markPaid(order.id)]);
+    expect(results).toEqual([expect.objectContaining({ ok: true, status: 'PAID' }), expect.objectContaining({ ok: true, status: 'PAID' })]);
+    await vi.waitFor(() => expect(ownerMails(email)).toHaveLength(1));
+    await settle();
+    expect(ownerMails(email)).toHaveLength(1);
+  });
+
+  it('the owner’s address and language come from shops: shopContacts gives the locale, nothing for a deleted owner (review 1)', async () => {
+    const english = await ownedShop('contact-en', 'en');
+    const unset = await ownedShop('contact-unset');
+    const gone = await ownedShop('contact-gone', 'en');
+    await prisma.user.update({ where: { id: gone.ownerId }, data: { deletedAt: new Date() } });
+
+    const contacts = await shopContacts(prisma, [english.shop.id, unset.shop.id, gone.shop.id]);
+    expect(contacts.get(english.shop.id)).toMatchObject({ ownerEmail: english.email, ownerLocale: 'en' });
+    expect(contacts.get(unset.shop.id)).toMatchObject({ ownerEmail: unset.email, ownerLocale: null });
+    expect(contacts.get(gone.shop.id)).toMatchObject({ ownerEmail: null, ownerLocale: null });
+  });
+
+  it('the order cannot be read after the commit: logged as NEW_ORDER_READ_FAILED, no email (review 1)', async () => {
+    const { shop, email } = await ownedShop('unread');
+    const a = await world.copy(shop.id, 1, 5000, 'Cruel destin');
+    const order = await pendingOrder('unread', [[a.id, 1]]);
+    const errors = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    // markPaid reads and writes in its transaction (`tx`); only the detached read after it goes through `prisma.order`.
+    vi.spyOn(prisma.order, 'findUniqueOrThrow').mockRejectedValueOnce(new Error('connection lost'));
+
+    expect(await payments.markPaid(order.id)).toMatchObject({ ok: true, status: 'PAID' });
+    await vi.waitFor(() => expect(errors.mock.calls.filter(([message]) => message === 'New order email not sent: the order could not be read')).toHaveLength(1));
+    const [, context] = errors.mock.calls.find(([message]) => message === 'New order email not sent: the order could not be read')!;
+    expect(context).toEqual({ orderRef: order.ref, errorCode: 'NEW_ORDER_READ_FAILED' });
+    await settle();
+    expect(ownerMails(email)).toHaveLength(0);
   });
 
   it('sender fails: the order is still PAID and the failure is logged, without the address', async () => {

@@ -5,6 +5,7 @@ import { composeMail } from '../common/mail/templates.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { OrderStatus } from '../generated/prisma/enums.js';
 import { StockHolds } from '../inventory/public/index.js';
+import { shopContacts } from '../shops/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { newOrderMail } from './new-order-mail.js';
 import { transition } from './order-transitions.js';
@@ -104,36 +105,46 @@ export class OrderPayments {
    */
   private tellShop(orderId: string, ref: string): void {
     const told = (async () => {
+      let order;
       try {
-        const order = await this.prisma.order.findUniqueOrThrow({
+        order = await this.prisma.order.findUniqueOrThrow({
           where: { id: orderId },
           select: {
             ref: true,
+            storeId: true,
             mode: true,
             district: true,
             totalXaf: true,
             paidAt: true,
             acceptBy: true,
             items: { select: { title: true, quantity: true }, orderBy: { title: 'asc' } },
-            store: { select: { owner: { select: { email: true, deletedAt: true, locale: true } } } },
           },
         });
-        const owner = order.store.owner;
-        if (!owner || owner.deletedAt) {
+      } catch {
+        this.logger.error('New order email not sent: the order could not be read', { orderRef: ref, errorCode: 'NEW_ORDER_READ_FAILED' });
+        return;
+      }
+      try {
+        // The owner's address and language come from shops (architecture: no module reads another's models).
+        const owner = (await shopContacts(this.prisma, [order.storeId])).get(order.storeId);
+        if (!owner?.ownerEmail) {
           this.logger.warn('New order email not sent: the shop has no owner to write to', { orderRef: ref });
           return;
         }
-        const paidAt = order.paidAt ?? new Date();
+        // The move to PAID that called this wrote both in its transaction: null would be a broken invariant.
+        const { paidAt, acceptBy } = order;
+        if (!paidAt || !acceptBy) throw new Error(`Order ${ref} is PAID without paidAt or acceptBy`);
         const facts = {
           ref: order.ref,
           mode: order.mode,
           district: order.mode === 'CUSTOMER_PICKUP' ? null : order.district,
           totalXaf: order.totalXaf,
           paidAt,
-          acceptBy: order.acceptBy ?? new Date(paidAt.getTime() + this.acceptHours * 3_600_000),
+          acceptBy,
           items: order.items,
         };
-        deliverLater(this.mail, this.logger, () => composeMail(owner.email, newOrderMail(facts, owner.locale ?? 'fr')), 'New order email not delivered', { orderRef: ref });
+        const to = owner.ownerEmail;
+        deliverLater(this.mail, this.logger, () => composeMail(to, newOrderMail(facts, owner.ownerLocale ?? 'fr')), 'New order email not delivered', { orderRef: ref });
       } catch {
         this.logger.error('New order email not delivered', { orderRef: ref, errorCode: 'MAIL_UNEXPECTED' });
       }
