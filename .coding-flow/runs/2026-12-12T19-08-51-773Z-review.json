@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-12T19:08:51.773Z",
+  "story": "epics/epic-14-mvp-foundation/story-14-03-per-account-limits",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "skipped",
+    "tests": "deep",
+    "security": "deep",
+    "quality": "skipped",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 1,
+    "p3": 7
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-12T19:08:40.557Z",
+    "git": {
+      "commit": "0dbb862f3c8592b3b2656a898f43ff13a036255d",
+      "shortCommit": "0dbb862",
+      "branch": "story-14-03-per-account-limits",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "e460be9f6bc907015e142ef0e157f2cb98df9cd7"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}
