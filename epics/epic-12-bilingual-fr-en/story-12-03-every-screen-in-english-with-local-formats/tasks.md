@@ -1,6 +1,6 @@
 # Tasks — Story 12-03
 
-## Status: in-progress
+## Status: done
 
 ## Pre-Implementation
 
@@ -36,6 +36,10 @@ Implemented on `story/12-03-…` from `3b5a563` (commits b170cfa, 6d7a0a3, e2daa
 - Review round 1 (FAIL, 1 P1) fixed: admin desk eyebrow, seller day, onboarding « saved » time, application dates and « member since » through the shared module (`formatWeekdayDate`, `formatClockAt`, `doualaMinutes` added; `formatNumber`, `formatRelative` removed; invalid dates throw); « {price} FCFA » in the English live search; English wording (« 48 hours », plurals). Tests: shared format (14), web admin-desk, onboarding, account-page, storefront, client-messages, live-search, checkout; typecheck shared/web/api; oxlint; lint:deps.
 
 - Browser check (review round 1, `binah-serve` on the dev seed, cdt new tab, 390 and 1440 px, servers stopped after): `/en`, `/en/search`, `/en/stores`, `/en/books/ville-cruelle`, `/en/books/petit-pays`, `/en/sell`, `/en/help`; signed in as the existing test reader: `/en/shelf`, `/en/account` (« member since November 2026 »), `/en/sell/onboarding`, `/en/orders`; as the existing test seller: `/en/seller` (« Saturday 12 December · Hello Test »), `/en/seller/books`, `/en/seller/orders`, `/en/seller/settings`, `/en/seller/books/new`. No French UI string (the only hits are book titles and shop names, which the criterion excepts), no console error, no horizontal overflow except `/en/seller/books/new` at 1440 px: an input 92 px too wide, identical on `/fr`, so it predates this story (not fixed here). `/en/admin` not opened: the dev database has no ADMIN account; its eyebrow is proven by `admin-desk.test.tsx`. The two test accounts' dev passwords were reset in the dev DB to sign in (the dev mail sender is a real provider that refuses `.local` addresses); the password is not committed.
+
+**Rollback notes.** No migration and no data change: rolling back is reverting the merge commit. The English strings, the shared format module and the hreflang alternates leave with it; French pages are unchanged by a revert except the dates (« 3 déc. 2026, 11:00 » back to the older shapes). Story 12-08, built on this branch, must be reverted first if it has landed.
+
+**Review.** Round 1 FAIL (1 P1: the French « 11 h 05 » on /en/admin and the unrun browser check) fixed; round 2 PASS (2 P2, 5 P3) fixed in fd8f0dc. Closing verify green: `.coding-flow/runs/2026-12-12T20-27-15-595Z-verify.json`.
 
 ## Acceptance Traceability
 
