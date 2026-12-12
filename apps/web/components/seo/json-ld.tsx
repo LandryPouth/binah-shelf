@@ -1,7 +1,7 @@
 /**
  * Structured data for a `<script type="application/ld+json">` (story 14-06).
  * `JSON.stringify` alone leaves `<` as it is: a title or a shop's words containing `</script>`
- * would close the tag and inject HTML. `<`, `>` and `&` become `\uXXXX`, which every JSON
+ * would close the tag and inject HTML. `<`, `>` and `&` become JSON unicode escapes (backslash-u plus four hex digits), which every JSON
  * reader reads back the same.
  */
 export function serializeJsonLd(data: unknown): string {

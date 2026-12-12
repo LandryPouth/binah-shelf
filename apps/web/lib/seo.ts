@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { DEFAULT_LOCALE, LOCALES, type Locale, withLocale } from "./locale";
 
 /** What the SEO helpers read of the environment (`process.env`, or a test's). */
-export type SeoEnv = { NEXT_PUBLIC_SITE_URL?: string; VERCEL_ENV?: string };
+export type SeoEnv = { NEXT_PUBLIC_SITE_URL?: string; VERCEL_ENV?: string; readonly [name: string]: string | undefined };
 
 /**
  * The site's public base (canonical, sitemap, Open Graph, JSON-LD; story 14-06):

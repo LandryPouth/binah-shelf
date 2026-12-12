@@ -45,7 +45,7 @@ function scripts(container: HTMLElement) {
 describe("JSON-LD (story 14-06)", () => {
   it("book aggregate offer: Book with AggregateOffer XAF 12000–14500, 2 offers, InStock", () => {
     const { container } = render(<JsonLd data={bookJsonLd(book(), URL)} />);
-    const [{ data }] = scripts(container) as [{ data: Record<string, unknown> }];
+    const [{ data }] = scripts(container) as [{ raw: string; data: Record<string, unknown> }];
     expect(data).toEqual({
       "@context": "https://schema.org",
       "@type": "Book",
