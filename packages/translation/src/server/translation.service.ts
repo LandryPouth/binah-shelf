@@ -31,7 +31,8 @@ export class TranslationService {
     return this.options.provider !== null;
   }
 
-  async localize(entries: FieldEntry[], target: string): Promise<Localized[]> {
+  /** `options.cacheOnly`: the memory only, the provider never called (story 12-06: lists). */
+  async localize(entries: FieldEntry[], target: string, options: { cacheOnly?: boolean } = {}): Promise<Localized[]> {
     const { policy } = this.options;
     const targetLang = baseLanguage(target);
     const allowed = policy.locales.includes(targetLang);
@@ -42,6 +43,7 @@ export class TranslationService {
       store: this.options.store,
       timeoutMs: policy.timeoutMs,
       logger: this.logger,
+      ...(options.cacheOnly ? { cacheOnly: true } : {}),
       ...(this.options.clock ? { clock: this.options.clock } : {}),
     });
     let next = 0;

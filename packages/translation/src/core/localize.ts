@@ -18,6 +18,11 @@ export type LocalizeDeps = {
   timeoutMs?: number;
   clock?: Clock;
   logger?: Logger;
+  /**
+   * Read the memory only (story 12-06, a list of shops): a text it does not hold is shown as
+   * written, `original`, and the provider is never called, so a list never waits on it nor pays.
+   */
+  cacheOnly?: boolean;
 };
 
 /** A field as written: nothing translated, `status` says why. */
@@ -86,6 +91,10 @@ export async function localize(entries: LocalizeEntry[], target: string, deps: L
   const missing: Pending[] = [];
   for (const item of pending.values()) {
     const entry = kept.get(item.key);
+    if (!entry && deps.cacheOnly) {
+      for (const index of item.indexes) out[index] = asWritten(entries[index]!, "original", item.sourceLang);
+      continue;
+    }
     if (!entry) {
       missing.push(item);
       continue;
