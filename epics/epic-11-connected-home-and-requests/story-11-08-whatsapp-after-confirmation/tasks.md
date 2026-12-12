@@ -24,7 +24,7 @@
 
 In progress — implementation done; review, verify and the browser check not yet run.
 
-- Shared: `whatsAppLink` / `whatsAppDigits` (`packages/shared/src/whatsapp-link.ts`), `CONTACT_OPEN_STATUSES` (`orders.ts`, wording only).
+- Shared: `whatsAppLink` / `whatsAppDigits` (`packages/shared/src/whatsapp-link.ts`); the web keeps no status list of its own (it draws what the API gave).
 - API: `GET /v1/orders/{ref}` gains `contact: { whatsapp } | null` (`orders.dto.ts` `OrderContactDto`, `orders.service.ts` `toDto`), gated by 07-07's `contactOpen`; `shops/public` `shopWhatsApp` (current `Store.phone`, digits, APPROVED only); `SellerParcelDto.shopName`. The seller's `buyer.phone` stays 07-07's gate. OpenAPI and client regenerated. No migration.
 - Web: `components/orders/whatsapp-contact.tsx` (`ReaderWhatsApp` under the status of `/orders/{ref}`, `ShopWhatsApp` in the buyer block of `/seller/orders/{ref}`), shadcn `Button asChild` links, `target="_blank" rel="noopener noreferrer"`; `orderContact` messages fr + en, in the `orders` and `sellerParcel` client segments; `sellerParcel.buyer.whatsapp` / `phoneLater` removed (replaced).
 - Targeted runs: `packages/shared/src/whatsapp-link.test.ts` 4/4; `apps/api/src/orders/contact.spec.ts` 1/1; e2e via `binah-heavy`: `test/order-contact.e2e-spec.ts` 6/6, with `orders`, `reader-orders`, `seller-parcel`, `checkout` e2e 37/37; web `__tests__/order-contact.test.tsx` 5/5 with `seller-parcel`, `orders`, `cart`, `checkout` 53/53; typecheck through the commit hook (api, web, shared, openapi-client); `lint:deps`, `check-messages`, `check-native-elements`, `check-tokens`, `check-project-name`, `api-check` clean; oxlint clean on the changed files.

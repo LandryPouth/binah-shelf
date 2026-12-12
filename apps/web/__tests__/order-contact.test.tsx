@@ -248,4 +248,30 @@ describe("WhatsApp after the confirmation (story 11-08)", () => {
     expect(screen.queryByText(/s’affiche quand vous acceptez/)).toBeNull();
     expect(noBuyerPhone.onError).not.toHaveBeenCalled();
   });
+
+  it("seller block: follows what the API gave, not a status list of its own", () => {
+    // A cancelled parcel: the number will never come, so no « s’affiche quand vous acceptez » line.
+    const cancelled = renderSegment("sellerParcel", <ParcelView parcel={parcel({ status: "CANCELLED", buyer: { ...parcel().buyer, phone: null } })} />);
+    expect(waLinks()).toHaveLength(0);
+    expect(screen.queryByText(/s’affiche quand vous acceptez/)).toBeNull();
+    expect(cancelled.onError).not.toHaveBeenCalled();
+    cancelled.unmount();
+
+    // The API gave the phone: the button shows, whatever the status says.
+    const given = renderSegment("sellerParcel", <ParcelView parcel={parcel({ status: "PAID" })} />);
+    expect(waLink(screen.getByRole("link", { name: "Écrire à Mireille sur WhatsApp" }).getAttribute("href")).digits).toBe("237690123434");
+    expect(screen.queryByText(/s’affiche quand vous acceptez/)).toBeNull();
+    given.unmount();
+  });
+
+  it("a number that is not one draws no WhatsApp link and does not throw", () => {
+    const reader = renderSegment("orders", <OrderView order={order({ contact: { whatsapp: "abc" } })} readerName="Aïcha N." />);
+    expect(waLinks()).toHaveLength(0);
+    expect(document.querySelector('[data-slot="order-whatsapp"]')).toBeNull();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Commande BNH-1212-0001");
+    reader.unmount();
+
+    renderSegment("sellerParcel", <ParcelView parcel={parcel({ buyer: { ...parcel().buyer, phone: "javascript:alert(1)" } })} />);
+    expect(waLinks()).toHaveLength(0);
+  });
 });

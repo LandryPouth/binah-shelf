@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { CONTACT_OPEN_STATUSES, ORDER_STATUSES } from './orders.ts';
 import { whatsAppDigits, whatsAppLink } from './whatsapp-link.ts';
 
 describe('whatsAppLink (story 11-08): a wa.me link the person opens on their own device', () => {
@@ -23,11 +22,5 @@ describe('whatsAppLink (story 11-08): a wa.me link the person opens on their own
   it('refuses anything that is not a phone number: no link at all', () => {
     for (const bad of ['', '+', 'abc', '12', '2376991234567890123', 'javascript:alert(1)']) expect(whatsAppDigits(bad)).toBeNull();
     expect(() => whatsAppLink('', 'x')).toThrow();
-  });
-});
-
-describe('CONTACT_OPEN_STATUSES (mirror of the API’s contactOpen, for wording only)', () => {
-  it('is ACCEPTED and READY_FOR_HANDOVER, of every status', () => {
-    expect(ORDER_STATUSES.filter((status) => CONTACT_OPEN_STATUSES.includes(status))).toEqual(['ACCEPTED', 'READY_FOR_HANDOVER']);
   });
 });

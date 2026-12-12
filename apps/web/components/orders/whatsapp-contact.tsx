@@ -1,5 +1,5 @@
 import type { Order, SellerParcel } from "@binah/openapi-client";
-import { CONTACT_OPEN_STATUSES, whatsAppLink } from "@binah/shared";
+import { whatsAppDigits, whatsAppLink } from "@binah/shared";
 import { Button } from "@binah/ui/components/button";
 import { cn } from "@binah/ui/lib/utils";
 import { useTranslations } from "next-intl";
@@ -10,6 +10,11 @@ import { useTranslations } from "next-intl";
  * decides whether a number is given (`contactOpen`); these rows only draw what it gave. The
  * message is written in the language of the person who taps, who can edit it before sending.
  */
+
+/** The wa.me link, or null for a number that is not one: a bad number draws nothing, never throws. */
+function linkOrNull(phone: string, message: string): string | null {
+  return whatsAppDigits(phone) ? whatsAppLink(phone, message) : null;
+}
 
 /** « Aïcha » of « Aïcha N. »: the first word of a name, how both messages greet. */
 export function firstNameOf(name: string): string {
@@ -28,10 +33,12 @@ export function ReaderWhatsApp({ order, readerName, className }: { order: Order;
   if (order.contact) {
     const values = { shop: order.store.name, firstName: firstNameOf(readerName), ref: order.ref };
     const message = order.mode === "CUSTOMER_PICKUP" ? t("readerPickup", values) : t("readerDelivery", values);
+    const href = linkOrNull(order.contact.whatsapp, message);
+    if (!href) return null;
     return (
       <div data-slot="order-whatsapp" className={cn("max-w-[560px]", className)}>
         <Button asChild variant="outline" className={linkClass}>
-          <a href={whatsAppLink(order.contact.whatsapp, message)} target="_blank" rel="noopener noreferrer">
+          <a href={href} target="_blank" rel="noopener noreferrer">
             {t("readerButton", { shop: order.store.name })}
           </a>
         </Button>
@@ -49,22 +56,23 @@ export function ReaderWhatsApp({ order, readerName, className }: { order: Order;
 }
 
 /**
- * The shop's buyer block: « Écrire à Mireille sur WhatsApp » beside « Appeler » once accepted
- * (the buyer's phone given), the line saying when it shows while paid. An accepted order with no
- * phone (story 07-01) draws nothing.
+ * The shop's buyer block: « Écrire à Mireille sur WhatsApp » beside « Appeler » when the API gave
+ * the buyer's phone (it alone decides, from « Accepter » on), the line saying when it shows while
+ * paid, nothing otherwise (an accepted order with no phone, story 07-01; a cancelled one).
  */
 export function ShopWhatsApp({ parcel }: { parcel: SellerParcel }) {
   const t = useTranslations("orderContact");
   const firstName = firstNameOf(parcel.buyer.name);
-  if (!CONTACT_OPEN_STATUSES.includes(parcel.status)) return <p className="mt-4 text-[13.5px] text-muted">{t("shopWait", { firstName })}</p>;
-  if (!parcel.buyer.phone) return null;
+  if (!parcel.buyer.phone) return parcel.status === "PAID" ? <p className="mt-4 text-[13.5px] text-muted">{t("shopWait", { firstName })}</p> : null;
   const pickup = parcel.mode === "CUSTOMER_PICKUP";
   const message = pickup
     ? t("shopPickup", { firstName, shop: parcel.shopName, ref: parcel.ref, pickupAddress: parcel.pickupAddress ?? "" })
     : t("shopDelivery", { firstName, shop: parcel.shopName, ref: parcel.ref });
+  const href = linkOrNull(parcel.buyer.phone, message);
+  if (!href) return null;
   return (
     <Button asChild variant="outline" className={linkClass}>
-      <a href={whatsAppLink(parcel.buyer.phone, message)} target="_blank" rel="noopener noreferrer">
+      <a href={href} target="_blank" rel="noopener noreferrer">
         {t("shopButton", { firstName })}
       </a>
     </Button>
