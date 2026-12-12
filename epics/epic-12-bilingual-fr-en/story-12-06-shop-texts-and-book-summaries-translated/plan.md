@@ -80,3 +80,10 @@ Revert the merge; the migration adds two nullable columns (down migration drops 
 - [x] P3 apps/api/test/stores.e2e-spec.ts:312-323 — private-field scan reads `.value` only — fix: scan `value` and `original`
 - [x] P3 plan.md — author/budget of `book.summary` left open — fix: decide now in `## Decisions` (app budget only, or `book:<id>` key) so 12-05's land does not decide it — app budget only, author `unknown` (Decisions)
 - [x] P3 spec.md criterion 6 — « every seeded book has fr » — fix: « every seeded book with a summary »
+
+### Round 2 — PASS (tests / spec, then bypass; fresh reviewer) — 0 P1; round 1 findings all verified fixed
+
+- [ ] P3 apps/web/components/storefront/storefront-editor.tsx:96, onboarding/onboarding-flow.tsx:129, app/[locale]/(reader)/stores/page.tsx:27 — page locale wiring untested at the call site — fix: `stores.test.tsx` list test asserts `header["accept-language"] === "en"`; one component test (editor publish or onboarding save under `/en`) asserts the header on the `send` mock
+- [ ] P3 apps/api/prisma/seed.ts:423-428, test/seed-guard.e2e-spec.ts:139-143 — criterion 6 proven on a copy of the seed loop — fix: `main()` iterates the same `seedWorks()` / shared `seedBookRows()` the test reads
+- [ ] P3 seed.ts:417-422 — `seedShop`'s doc comment now sits above `seedWorks` — fix: move `seedWorks`/`seedWork` above the comment
+- [ ] P3 apps/web/components/catalog/shop-words.tsx:69, books/[slug]/page.tsx:165 — no `lang` on a text of unknown language (list miss with `sourceLang: null`; phone summary teaser) — fix: put `lang` on the teaser from `sourceLang` when known; for unknown language, record the accepted trade-off in Decisions (until 12-05 / backfill)
