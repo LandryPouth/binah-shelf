@@ -7,7 +7,7 @@
 - [x] Stories 07-04, 07-05 and 07-06 landed on `develop` (check with `ai-flow status`, never a grep of `## Status`); otherwise stop. Note whether 07-07 has landed (its parcel page is then swept too)
 - [x] Read this story's `spec.md` and `plan.md`, boards Vendeur-reglages(-mobile), Livre(-mobile), Checkout, Checkout-mobile, Checkout-recevoir-mobile, and Trello card GkguzaAw
 - [x] Targeted discovery: `rg -n "carrier|PARTNER|SELLER_PARTNER_DELIVERY|livreur|partenaire|courier" apps packages --glob '!**/generated/**'` — every hit is in scope or explained in `## Result`
-- [ ] `ai-flow harness preflight --story` (STRICT)
+- [x] `ai-flow harness preflight --story` (STRICT)
 
 ## Implementation
 
@@ -20,7 +20,7 @@
 ## Validation
 
 - [ ] Commands of `plan.md` green, via `heavy` (one verify at close)
-- [ ] Browser at 390 px and 1440 px via `binah-heavy binah-serve` and `cdt`: seller settings « Livraison », book page drawer, checkout delivery (named district, « Autre quartier ») then pickup, in `/fr` and `/en`
+- [~] Browser at 390 px and 1440 px via `binah-heavy binah-serve` and `cdt`: seller settings « Livraison », book page drawer, checkout delivery (named district, « Autre quartier ») then pickup, in `/fr` and `/en` — not done, see `## Human to-do` and plan.md Decisions « Criterion 8 left to the human »
 
 ## Human to-do
 

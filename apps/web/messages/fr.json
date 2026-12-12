@@ -104,6 +104,7 @@
       "deliveryTitle": "Livraison",
       "otherDistricts": "Autres quartiers de {city}",
       "allDistricts": "Tous les quartiers de {city}",
+      "districtInCity": "{district}, {city}",
       "open": "Voir les modes de réception chez {shop}",
       "delays": {
         "SAME_DAY": "Aujourd’hui",

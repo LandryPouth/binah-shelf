@@ -104,6 +104,7 @@
       "deliveryTitle": "Delivery",
       "otherDistricts": "Other districts of {city}",
       "allDistricts": "All districts of {city}",
+      "districtInCity": "{district}, {city}",
       "open": "See how to get it from {shop}",
       "delays": {
         "SAME_DAY": "Today",

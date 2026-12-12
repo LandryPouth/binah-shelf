@@ -35,7 +35,7 @@ export const EMPTY_DRAFT: AddressDraft = { name: "", phone: "", district: "", ad
 export type DistrictPrice = { zoneId: string; delay: CheckoutZone["delay"]; feeXaf: number };
 
 /**
- * The price of `district` in `city` (as the API's `priceOfDistrict` and `zoneServes`): the named
+ * The price of `district` in `city` (as the API's `priceOfDistrict`): the named
  * district's, accents and case ignored, else the city's « Reste de » price; null when the shop does
  * not deliver there. One district, one price: a district typed under « Autre quartier » that a
  * zone names gets that zone's price.
@@ -148,4 +148,12 @@ export async function placeOrder(body: PlaceOrder, send: typeof fetch = fetch): 
   }
   if (res.ok) return { ok: true, order: (await res.json()) as Order };
   return failureOf(res);
+}
+
+/**
+ * Whether a price grid covers more than one city: then a named district reads with its city
+ * (« Akwa, Douala »), since two cities can each name an « Akwa » at different prices.
+ */
+export function gridSpansCities(grid: { districts: { city: string }[]; rests: { city: string }[] }): boolean {
+  return new Set([...grid.districts, ...grid.rests].map((place) => place.city)).size > 1;
 }

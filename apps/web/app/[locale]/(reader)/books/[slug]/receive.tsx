@@ -8,6 +8,7 @@ import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
+import { gridSpansCities } from "@/lib/checkout";
 import { useFormat } from "@/lib/format";
 
 export type ReceiveProps = {
@@ -32,6 +33,7 @@ export function Receive({ handover, shop, cityNames }: ReceiveProps) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const { grid } = handover;
+  const manyCities = gridSpansCities(grid);
 
   if (handover.pausedUntil) {
     const date = format.calendarDay(handover.pausedUntil);
@@ -82,7 +84,12 @@ export function Receive({ handover, shop, cityNames }: ReceiveProps) {
               </h3>
               <ul data-slot="receive-grid" className="border-t border-line">
                 {grid.districts.map((price) => (
-                  <PriceRow key={`${price.city}-${price.district}`} place={price.district} delay={t(`delays.${price.delay}`)} fee={fee(price.feeXaf)} />
+                  <PriceRow
+                    key={`${price.city}-${price.district}`}
+                    place={manyCities ? t("districtInCity", { district: price.district, city: cityNames[price.city] ?? price.city }) : price.district}
+                    delay={t(`delays.${price.delay}`)}
+                    fee={fee(price.feeXaf)}
+                  />
                 ))}
                 {grid.rests.map((rest) => {
                   const city = cityNames[rest.city] ?? rest.city;

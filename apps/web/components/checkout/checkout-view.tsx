@@ -29,6 +29,7 @@ import {
   type DistrictPrice,
   EMPTY_DRAFT,
   firstMode,
+  gridSpansCities,
   lowestFee,
   type ModeChoice,
   type OrderInput,
@@ -622,9 +623,11 @@ function DistrictPicker({ options, pick, onPick, labelledBy, invalid }: { option
   const cityName = (city: string) => t(`cities.${city}`);
   const format = useFormat();
   const fee = (feeXaf: number) => (feeXaf === 0 ? t("free") : format.price(feeXaf));
+  const manyCities = gridSpansCities(options.grid);
+  const place = (d: { district: string; city: string }) => (manyCities ? tBook("receive.districtInCity", { district: d.district, city: cityName(d.city) }) : d.district);
   const named = options.grid.districts.find((d) => namedPick(d.city, d.district) === pick);
   const rest = options.grid.rests.find((r) => restPick(r.city) === pick);
-  const chosen = named ? named.district : rest ? t("otherDistrict", { city: cityName(rest.city) }) : "";
+  const chosen = named ? place(named) : rest ? t("otherDistrict", { city: cityName(rest.city) }) : "";
   const choose = (next: Pick) => {
     onPick(next);
     setOpen(false);
@@ -655,7 +658,7 @@ function DistrictPicker({ options, pick, onPick, labelledBy, invalid }: { option
               {options.grid.districts.map((d) => (
                 <CommandItem key={namedPick(d.city, d.district)} value={namedPick(d.city, d.district)} keywords={[d.district]} data-checked={pick === namedPick(d.city, d.district)} onSelect={choose}>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-ink">{d.district}</span>
+                    <span className="block text-ink">{place(d)}</span>
                     <span className="block text-[12.5px] text-muted">{tBook(`receive.delays.${d.delay}`)}</span>
                   </span>
                   <span className="font-mono text-ink">{fee(d.feeXaf)}</span>

@@ -580,6 +580,37 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
     expect(within(drawer).queryByText(/Autres quartiers/)).toBeNull();
   });
 
+  it("a shop delivering two cities that both have an « Akwa »: each drawer line says its city (review round 3, P3)", async () => {
+    const { Receive } = await import("@/app/[locale]/(reader)/books/[slug]/receive");
+    const handover: Offer["handover"] = {
+      deliveryFromXaf: 1000,
+      pickup: true,
+      zones: [],
+      grid: {
+        districts: [
+          { district: "Akwa", city: "DOUALA", delay: "WITHIN_48H", feeXaf: 3000 },
+          { district: "Akwa", city: "YAOUNDE", delay: "NEXT_DAY", feeXaf: 1000 },
+        ],
+        rests: [],
+      },
+      pickupAddress: null,
+      pickupNote: null,
+      pausedUntil: null,
+    };
+    render(
+      <NextIntlClientProvider locale="fr" messages={messages}>
+        <Receive handover={handover} shop="Page 237" cityNames={{ YAOUNDE: "Yaoundé", DOUALA: "Douala" }} />
+      </NextIntlClientProvider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: /^Recevoir/ }));
+    const drawer = await screen.findByRole("dialog");
+    expect(within(drawer).getAllByRole("listitem").map((item) => item.textContent?.replace(/\s+/g, " "))).toEqual([
+      expect.stringMatching(/^Akwa, DoualaSous 48 h3 000.F$/),
+      expect.stringMatching(/^Akwa, YaoundéDemain1 000.F$/),
+      "Retrait à la boutiqueGratuit",
+    ]);
+  });
+
   it("a shop's orders paused today: « Commandes en pause jusqu’au … » in place of « Recevoir »", async () => {
     const handover: Offer["handover"] = { deliveryFromXaf: 1000, pickup: true, zones: [], grid: { districts: [], rests: [] }, pickupAddress: null, pickupNote: null, pausedUntil: "2026-12-26" };
     await renderPage({ ...book, offers: [{ ...PAGE, handover }], shopsCount: 1, minPriceXaf: 7500 });

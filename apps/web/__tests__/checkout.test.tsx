@@ -258,6 +258,31 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
     expect(onError).not.toHaveBeenCalled();
   });
 
+  it("a grid over two cities naming the same district: each line says its city, so two « Akwa » never look alike (review round 3, P3)", async () => {
+    const twoCities = {
+      ...options,
+      grid: {
+        districts: [
+          { district: "Akwa", city: "DOUALA" as const, zoneId: REST, delay: "WITHIN_48H" as const, feeXaf: 3000 },
+          { district: "Akwa", city: "YAOUNDE" as const, zoneId: BASTOS, delay: "NEXT_DAY" as const, feeXaf: 1000 },
+        ],
+        rests: [],
+      },
+    };
+    renderSegment("checkout", <CheckoutView checkout={{ ...checkout, options: twoCities }} />);
+    fireEvent.click(screen.getAllByRole("combobox", { name: "Quartier" })[0]!);
+    const names = (await screen.findAllByRole("option")).map((o) => o.textContent?.replace(/\s+/g, " "));
+    expect(names).toEqual([expect.stringMatching(/^Akwa, Douala.*3 000.F$/), expect.stringMatching(/^Akwa, Yaoundé.*1 000.F$/)]);
+    fireEvent.click(screen.getByRole("option", { name: /^Akwa, Douala/ }));
+    expect(screen.getAllByRole("combobox", { name: "Quartier" })[0]).toHaveTextContent("Akwa, Douala");
+  });
+
+  it("a grid over one city: a district reads alone, without its city", async () => {
+    renderSegment("checkout", <CheckoutView checkout={checkout} />);
+    fireEvent.click(screen.getAllByRole("combobox", { name: "Quartier" })[0]!);
+    expect(await screen.findByRole("option", { name: /^Bastos/ })).not.toHaveTextContent("Bastos, Yaoundé");
+  });
+
   it("409 HANDOVER_CHANGED: its code's sentence, the new fee and total show, and the retry keeps the same key", async () => {
     // The shop saved its prices again: the API replaces the zones, so their ids are new too.
     const changed = {
@@ -266,7 +291,7 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
       grid: { districts: options.grid.districts.map((d) => ({ ...d, zoneId: BASTOS_NEW, feeXaf: 1500 })), rests: options.grid.rests.map((r) => ({ ...r, zoneId: REST_NEW })) },
     };
     fetchMock
-      .mockResolvedValueOnce(json(409, { error: { code: "HANDOVER_CHANGED", message: "Les modes de remise de la boutique ont changé. Vérifiez votre choix avant de payer.", details: { options: changed } } }))
+      .mockResolvedValueOnce(json(409, { error: { code: "HANDOVER_CHANGED", message: "API wording that must never reach the screen", details: { options: changed } } }))
       .mockResolvedValueOnce(json(201, order));
     renderSegment("checkout", <CheckoutView checkout={checkout} />);
     await pickDistrict(/^Bastos/);
@@ -275,6 +300,7 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
     type("Adresse", "Rue 1");
     await act(async () => fireEvent.click(payButton("14 000 F")));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(messages.errors.HANDOVER_CHANGED));
+    expect(toast.error).not.toHaveBeenCalledWith("API wording that must never reach the screen");
     expect(refresh).toHaveBeenCalled();
     expect(screen.getByRole("complementary")).toHaveTextContent("14 500 F");
 
