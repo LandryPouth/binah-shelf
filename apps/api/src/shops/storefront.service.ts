@@ -72,7 +72,8 @@ export class StorefrontService {
       const after = changedFields(live, changes);
       if (Object.keys(after).length === 0) throw noChange();
       // The tagline and « À propos » are in their writer's language (story 12-06): the account's, else the page's.
-      const writesText = 'tagline' in after || 'about' in after;
+      // Only a text written now moves it: clearing one keeps the other's language (review 1).
+      const writesText = [after.tagline, after.about].some((text) => typeof text === 'string' && text.trim() !== '');
       const textLang = writesText ? { textLang: user.locale ?? localeOfAcceptLanguage(acceptLanguage) } : {};
       const updated = await tx.store.update({ where: { id: live.id }, data: { ...after, ...textLang }, select: SHOP_COLUMNS });
       await this.audit.record(tx, {

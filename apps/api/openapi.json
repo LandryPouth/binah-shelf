@@ -3108,8 +3108,9 @@
         "parameters": [
           {
             "name": "accept-language",
-            "required": true,
+            "required": false,
             "in": "header",
+            "description": "The page's language (fr or en): the tagline's, when the account has none (story 12-06)",
             "schema": {
               "type": "string"
             }
@@ -3176,8 +3177,9 @@
         "parameters": [
           {
             "name": "accept-language",
-            "required": true,
+            "required": false,
             "in": "header",
+            "description": "The page's language (fr or en): the tagline's, when the account has none (story 12-06)",
             "schema": {
               "type": "string"
             }
@@ -3636,8 +3638,9 @@
         "parameters": [
           {
             "name": "accept-language",
-            "required": true,
+            "required": false,
             "in": "header",
+            "description": "The page's language (fr or en): the tagline's and « À propos »'s, when the account has none (story 12-06)",
             "schema": {
               "type": "string"
             }

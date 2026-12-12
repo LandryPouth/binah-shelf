@@ -5795,8 +5795,9 @@ export interface operations {
     ShopApplicationController_create: {
         parameters: {
             query?: never;
-            header: {
-                "accept-language": string;
+            header?: {
+                /** @description The page's language (fr or en): the tagline's, when the account has none (story 12-06) */
+                "accept-language"?: string;
             };
             path?: never;
             cookie?: never;
@@ -5848,8 +5849,9 @@ export interface operations {
     ShopApplicationController_update: {
         parameters: {
             query?: never;
-            header: {
-                "accept-language": string;
+            header?: {
+                /** @description The page's language (fr or en): the tagline's, when the account has none (story 12-06) */
+                "accept-language"?: string;
             };
             path?: never;
             cookie?: never;
@@ -6210,8 +6212,9 @@ export interface operations {
     SellerStoreController_update: {
         parameters: {
             query?: never;
-            header: {
-                "accept-language": string;
+            header?: {
+                /** @description The page's language (fr or en): the tagline's and « À propos »'s, when the account has none (story 12-06) */
+                "accept-language"?: string;
             };
             path?: never;
             cookie?: never;

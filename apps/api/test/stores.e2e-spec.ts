@@ -310,7 +310,7 @@ describe("public shops (story 03-05): the list and a shop's page", () => {
         usedInStock: 6,
       });
       // Story 12-06: a shop's words carry their own translation `status`; checked for its keys, then
-      // read as its text, so a store's status anywhere else still fails the scan below.
+      // read as their texts (value and original), so a store's status anywhere else still fails the scan below.
       const LOCALIZED_KEYS = ['lang', 'original', 'sourceLang', 'status', 'value'];
       const words = (row: Record<string, unknown>) =>
         Object.fromEntries(
@@ -318,7 +318,9 @@ describe("public shops (story 03-05): the list and a shop's page", () => {
             if (key !== 'tagline' && key !== 'about') return [key, value];
             if (value === null) return [key, null];
             expect(Object.keys(value as object).sort()).toEqual(LOCALIZED_KEYS);
-            return [key, (value as { value: string }).value];
+            // Both texts the reader can get: the translation and the original (review 1).
+            const { value: text, original } = value as { value: string; original: string };
+            return [key, { text, original }];
           }),
         );
       for (const body of [JSON.stringify(words(listed as unknown as Record<string, unknown>)), JSON.stringify(words(page))]) {

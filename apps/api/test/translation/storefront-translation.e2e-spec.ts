@@ -64,12 +64,17 @@ describe('a shop’s tagline and « À propos », translated (story 12-06)', () 
   };
 
   /** An approved, ownerless shop whose texts are written in `textLang`; each text carries a unique marker. */
-  async function shop(label: string, textLang: 'fr' | 'en' | null = 'fr', texts: { tagline?: string | null; about?: string | null } = {}) {
+  async function shop(
+    label: string,
+    textLang: 'fr' | 'en' | null = 'fr',
+    texts: { tagline?: string | null; about?: string | null } = {},
+    status: 'DRAFT' | 'PENDING' | 'APPROVED' | 'REFUSED' | 'CHANGES_REQUESTED' = 'APPROVED',
+  ) {
     const slug = `${PREFIX}${label}-${randomUUID().slice(0, 8)}`;
     const tagline = texts.tagline === undefined ? `${TAGLINE} ${slug}` : texts.tagline;
     const about = texts.about === undefined ? `${ABOUT} ${slug}` : texts.about;
     const store = await prisma.store.create({
-      data: { slug, name: `Boutique ${label}`, district: 'Bastos', city: 'DOUALA', status: 'APPROVED', tagline, about, textLang },
+      data: { slug, name: `Boutique ${label}`, district: 'Bastos', city: 'DOUALA', status, tagline, about, textLang },
     });
     storeIds.push(store.id);
     return { slug, tagline: tagline!, about: about! };
@@ -106,6 +111,17 @@ describe('a shop’s tagline and « À propos », translated (story 12-06)', () 
     const res = await storefront(s.slug, 'en');
     expect(res.body).toMatchObject({ tagline: null, about: null });
     expect(fake.calls.length).toBe(before);
+  });
+
+  it('a shop not approved is never sent to the translator: 404, and the list leaves it out (review 1)', async () => {
+    for (const status of ['DRAFT', 'PENDING', 'REFUSED', 'CHANGES_REQUESTED'] as const) {
+      const s = await shop(`non-${status.toLowerCase()}`, 'fr', {}, status);
+      const before = fake.calls.length;
+      await http().get(`/v1/stores/${s.slug}`).set('Accept-Language', 'en').expect(404);
+      expect((await list('en')).some((i) => i.slug === s.slug)).toBe(false);
+      expect(fake.calls.length).toBe(before);
+      expect(fake.calls.some((call) => call.texts.some((text) => text.includes(s.slug)))).toBe(false);
+    }
   });
 
   it('a shop of unknown language: sent as auto, the detected language read back', async () => {
@@ -181,6 +197,11 @@ describe('a shop’s tagline and « À propos », translated (story 12-06)', () 
       await publish(me, { hours: 'Lun – sam · 9 h – 18 h' }, 'fr').expect(200);
       expect(await textLang(me.store.id)).toBe('en');
       await publish(me, { about: `Librairie de quartier ${me.store.slug}` }, 'fr').expect(200);
+      expect(await textLang(me.store.id)).toBe('fr');
+      // Clearing « À propos » writes no text: the tagline keeps its language (review 1).
+      await publish(me, { tagline: `Livres d’occasion à Bastos ${me.store.slug}` }, 'fr').expect(200);
+      expect(await textLang(me.store.id)).toBe('fr');
+      await publish(me, { about: null }, 'en').expect(200);
       expect(await textLang(me.store.id)).toBe('fr');
     });
 
