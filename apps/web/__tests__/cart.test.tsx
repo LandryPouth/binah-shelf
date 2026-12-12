@@ -151,12 +151,13 @@ describe("« Ajouter au panier » on a copy (story 07-01)", () => {
     expect(push).toHaveBeenCalledWith("/cart");
   });
 
-  it("a 409 shows the API's own French message (another shop's cart opens the drawer instead, story 07-02)", async () => {
+  it("a 409 says its code's sentence, never the API's message (another shop's cart opens the drawer instead, story 07-02; story 12-02)", async () => {
     const message = "Cet exemplaire n'est plus disponible en cette quantité.";
     fetchMock.mockResolvedValue(json(409, { error: { code: "COPY_UNAVAILABLE", message, requestId: "r" } }));
     renderSegment("addToCart", <AddToCart listingId={LISTING} userId="reader-a" label={LABEL} copy={COPY} />);
     fireEvent.click(screen.getByRole("button", { name: LABEL }));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(message));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(messages.errors.COPY_UNAVAILABLE));
+    expect(toast.error).not.toHaveBeenCalledWith(message);
     expect(toast.success).not.toHaveBeenCalled();
   });
 });
@@ -212,6 +213,8 @@ describe("/cart then the order page (story 07-01)", () => {
   it("reads a time as Douala does: « 9 h 05 », whatever the computer's zone", () => {
     expect(doualaTime("2026-12-07T08:05:00.000Z")).toBe("9 h 05");
     expect(doualaTime("2026-12-07T23:30:00.000Z")).toBe("0 h 30");
+    // English reads the 24-hour clock of the shared format module (story 12-03).
+    expect(doualaTime("2026-12-07T23:30:00.000Z", "en")).toBe("00:30");
   });
 });
 

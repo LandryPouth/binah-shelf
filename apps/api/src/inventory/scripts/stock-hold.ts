@@ -1,3 +1,4 @@
+import { devScriptRefusal } from '../../common/dev-script-guard.js';
 import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import type { ReleaseResult, ReserveRequest, ReserveResult } from '../stock-holds.service.js';
@@ -25,10 +26,8 @@ export async function main(
   holds: (minutes: number) => HoldsApi,
   log: (line: string) => void = (line) => process.stdout.write(`${line}\n`),
 ): Promise<number> {
-  if (env.NODE_ENV === 'production') {
-    log('Refused: NODE_ENV is production. stock:hold is a development script; nothing was held.');
-    return 1;
-  }
+  const refusal = devScriptRefusal('stock:hold', env);
+  if (refusal) return (log(refusal), 1);
   const args = argv.filter((arg) => arg !== '--');
   if (args[0] === '--release') {
     if (args.length !== 2) return (log(USAGE), 2);

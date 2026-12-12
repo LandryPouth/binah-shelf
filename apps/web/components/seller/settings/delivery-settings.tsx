@@ -1,12 +1,14 @@
 "use client";
 
 import type { DeliveryZone, OrdersPause, PickupDay, SellerDelivery } from "@binah/openapi-client";
-import { DELIVERY_RULES, formatHours, WEEKDAYS } from "@binah/shared";
+import { type ApiFailure, errorText, refusedFields, validationText } from "@/lib/api-errors";
+import { DELIVERY_RULES, WEEKDAYS } from "@binah/shared";
 import { Button } from "@binah/ui/components/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@binah/ui/components/tabs";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
+import { useFormat } from "@/lib/format";
 import { eyebrowClass } from "@/components/home/section-head";
 import { useContactText } from "@/components/seller/contact-warning";
 import { type SaveResult, doualaToday, savePause, savePickup, saveZones } from "@/lib/seller-delivery";
@@ -23,6 +25,9 @@ export type DeliverySettingsProps = {
   cityNames: Record<string, string>;
 };
 
+/** The API's own rules of these settings (`validation.*`): each sentence names the setting it refuses. */
+const SETTINGS_RULES = new Set(["deliveryRule", "restOfCityNoDistricts", "districtsMissing", "weekdayTwice", "closesAfterOpens", "pauseDates", "districtOnce"]);
+
 const SECTION_TITLE = "font-serif text-[clamp(26px,2.6vw,34px)] leading-tight font-normal text-ink";
 
 /**
@@ -33,14 +38,26 @@ const SECTION_TITLE = "font-serif text-[clamp(26px,2.6vw,34px)] leading-tight fo
 export function DeliverySettings({ delivery: initial, eyebrow, cityNames }: DeliverySettingsProps) {
   const t = useTranslations("sellerSettings");
   const receive = useTranslations("book.receive");
-  const format = useFormatter();
+  const tAll = useTranslations();
+  /**
+   * A 400 in the page's language: the rule of the first field it names when it is one of these
+   * settings' own (it says which setting), else the code's sentence (story 12-02). A bare bound
+   * (« 1440 au plus. ») would read with no field name in this one-line message: the code's sentence
+   * instead (review round 2, P2-3).
+   */
+  const invalidText = (failure: ApiFailure | undefined) => {
+    if (!failure) return t("save.errors.failed");
+    const [field] = refusedFields(failure);
+    return field && field.rules.some((rule) => SETTINGS_RULES.has(rule)) ? validationText(tAll, field) : errorText(tAll, failure);
+  };
+  const format = useFormat();
   const [delivery, setDelivery] = useState(initial);
   const [editing, setEditing] = useState<Editing>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const contactText = useContactText();
   const today = doualaToday();
-  const formatDay = (date: string) => format.dateTime(new Date(`${date}T12:00:00Z`), { day: "numeric", month: "short", timeZone: "UTC" });
+  const formatDay = (date: string) => format.calendarDay(date);
 
   const close = () => {
     setEditing(null);
@@ -58,7 +75,7 @@ export function DeliverySettings({ delivery: initial, eyebrow, cityNames }: Deli
       return;
     }
     if (result.error === "contact") setError(contactText(result.reason));
-    else setError(result.error === "invalid" ? (result.message ?? t("save.errors.failed")) : t(`save.errors.${result.error}`));
+    else setError(result.error === "invalid" ? invalidText(result.failure) : t(`save.errors.${result.error}`));
   };
 
   const zoneTitle = (zone: DeliveryZone) =>
@@ -121,7 +138,7 @@ export function DeliverySettings({ delivery: initial, eyebrow, cityNames }: Deli
                       </span>
                       <span className="order-3 col-span-2 text-[13.5px] text-ink-2 desktop:order-none desktop:col-span-1">{receive(`delays.${zone.delay}`)}</span>
                       <span className="text-right font-medium whitespace-nowrap text-ink">
-                        {format.number(zone.feeXaf)} F
+                        {format.price(zone.feeXaf)}
                       </span>
                     </Button>
                   </li>
@@ -162,7 +179,7 @@ export function DeliverySettings({ delivery: initial, eyebrow, cityNames }: Deli
                       <span className="sr-only">{t(`pickup.dayNames.${weekday}`)}</span>
                     </span>
                     <span className={day ? "text-[14px] text-ink" : "text-[14px] text-muted"}>
-                      {day ? formatHours(day.opensAt, day.closesAt) : t("pickup.closed")}
+                      {day ? format.clockRange(day.opensAt, day.closesAt) : t("pickup.closed")}
                     </span>
                   </li>
                 );

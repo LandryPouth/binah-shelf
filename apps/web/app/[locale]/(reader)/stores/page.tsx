@@ -5,12 +5,14 @@ import { SearchError } from "@/components/catalog/search-error";
 import { StoresView } from "@/components/stores/stores-list";
 import { visitorApi } from "@/lib/api";
 import { getStores, readStoresFilters } from "@/lib/stores";
+import { pageAlternates } from "@/lib/seo";
+import { routes } from "@/lib/navigation";
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("stores.list");
-  return { title: t("metaTitle"), description: t("metaDescription") };
+  return { ...(await pageAlternates(routes.stores)), title: t("metaTitle"), description: t("metaDescription") };
 }
 
 /**

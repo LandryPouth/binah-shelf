@@ -4,6 +4,10 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DeliverySettings } from "@/components/seller/settings/delivery-settings";
 import { checkZone, districtsOf, EMPTY_ZONE, minutesOf, pauseValid, timeOf, zoneOf } from "@/lib/seller-delivery";
+import { render } from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
+import messages from "../messages/fr.json";
+import { CLIENT_NAMESPACES, pickMessages } from "@/lib/client-messages";
 import { renderWithIntl } from "./intl";
 
 const toastSuccess = vi.fn();
@@ -148,6 +152,45 @@ describe("/seller/settings « Réglages » (story 07-03, board Vendeur-reglages)
     await user.type(districts, "Essos");
     await user.click(within(dialog).getByRole("button", { name: "Enregistrer la zone" }));
     expect(await within(dialog).findByText("Ce quartier est déjà dans une autre zone.")).toBeInTheDocument();
+  });
+
+  it("a zone the API refuses (400 districtsMissing) says its rule in the page's words, with only the segment's messages (review 12-02 round 1, P1-1)", async () => {
+    const user = userEvent.setup();
+    const onError = vi.fn();
+    render(
+      <NextIntlClientProvider locale="fr" messages={pickMessages(messages, CLIENT_NAMESPACES.sellerSettings)} onError={onError}>
+        <DeliverySettings delivery={DELIVERY} eyebrow="Page 237 · Brice Mballa, propriétaire" cityNames={CITIES} />
+      </NextIntlClientProvider>,
+    );
+    answer = () =>
+      Response.json({ error: { code: "VALIDATION_FAILED", message: "Certaines informations envoyées sont invalides.", details: [{ field: "zones.2.districts", rules: ["districtsMissing", "deliveryRule"] }] } }, { status: 400 });
+    await user.click(screen.getByRole("button", { name: "+ Ajouter une zone" }));
+    const dialog = await screen.findByRole("dialog", { name: "Ajouter une zone" });
+    await user.type(within(dialog).getByRole("textbox", { name: "Quartiers" }), "Essos");
+    await user.type(within(dialog).getByRole("textbox", { name: "Son nom" }), "Serge");
+    await user.type(within(dialog).getByRole("textbox", { name: "Frais de livraison (F)" }), "1500");
+    await user.click(within(dialog).getByRole("button", { name: "Enregistrer la zone" }));
+    expect(await within(dialog).findByText(messages.validation.districtsMissing)).toBeInTheDocument();
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("a bare bound the API refuses (400 max) gives the code's sentence, never « … au plus. » with no field name (review 12-02 round 2, P2-3)", async () => {
+    const user = userEvent.setup();
+    render(
+      <NextIntlClientProvider locale="fr" messages={pickMessages(messages, CLIENT_NAMESPACES.sellerSettings)}>
+        <DeliverySettings delivery={DELIVERY} eyebrow="Page 237 · Brice Mballa, propriétaire" cityNames={CITIES} />
+      </NextIntlClientProvider>,
+    );
+    answer = () =>
+      Response.json({ error: { code: "VALIDATION_FAILED", message: "Certaines informations envoyées sont invalides.", details: [{ field: "zones.2.feeXaf", rules: ["max"], limits: { max: 100000 } }] } }, { status: 400 });
+    await user.click(screen.getByRole("button", { name: "+ Ajouter une zone" }));
+    const dialog = await screen.findByRole("dialog", { name: "Ajouter une zone" });
+    await user.type(within(dialog).getByRole("textbox", { name: "Quartiers" }), "Essos");
+    await user.type(within(dialog).getByRole("textbox", { name: "Son nom" }), "Serge");
+    await user.type(within(dialog).getByRole("textbox", { name: "Frais de livraison (F)" }), "1500");
+    await user.click(within(dialog).getByRole("button", { name: "Enregistrer la zone" }));
+    expect(await within(dialog).findByText(messages.errors.VALIDATION_FAILED)).toBeInTheDocument();
+    expect(within(dialog).queryByText("100000 au plus.")).not.toBeInTheDocument();
   });
 
   it("a district holding a phone warns while typing; the API's refusal of a zone's districts says why (14-02, review round 2)", async () => {

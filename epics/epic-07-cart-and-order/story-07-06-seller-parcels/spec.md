@@ -23,14 +23,14 @@ A paid order reaches its shop. On « Colis », the owner sees what to accept and
 
 ## Acceptance Criteria
 
-- [ ] Given a `PENDING_PAYMENT` order with 2 active holds, when `markPaid` is called twice, then the order is `PAID` once with `paidAt`, `acceptBy` 2 h later and `commissionRateBps` 1 000, each copy's quantity and held count dropped once, and one `SALE` movement per hold.
-- [ ] Given an order whose holds expired, when `markPaid` is called, then it answers `{ ok: false, reason: 'EXPIRED' }` and the order and stock are unchanged.
-- [ ] Given `NODE_ENV=production`, when `order:mark-paid` runs, then it refuses and nothing changes.
-- [ ] Given Page 237 with one paid, one accepted, one pending and one expired order, when its owner calls `GET /v1/seller/orders`, then they get the paid one under « À accepter » and the accepted one under « À préparer », never the other two.
-- [ ] Given another shop's owner or a reader, when they call `GET /v1/seller/orders` or accept Page 237's order, then they never see it and get 404 / 403; the order is unchanged.
-- [ ] Given a paid order, when its owner taps « Accepter » twice, then it moves to « À préparer » once with a history row naming the seller.
-- [ ] Given 1 order to accept and 2 to prepare, when any seller page renders, then the « Colis » count reads 3 at both widths.
-- [ ] Given `/seller/orders` at 390 px and 1440 px, when rendered, then it matches boards Vendeur-colis and Vendeur-colis-mobile without the « En route » and « Remis » lanes.
+- [x] Given a `PENDING_PAYMENT` order with 2 active holds, when `markPaid` is called twice, then the order is `PAID` once with `paidAt`, `acceptBy` 2 h later and `commissionRateBps` 1 000, each copy's quantity and held count dropped once, and one `SALE` movement per hold.
+- [x] Given an order whose holds expired, when `markPaid` is called, then it answers `{ ok: false, reason: 'EXPIRED' }` and the order and stock are unchanged.
+- [x] Given `NODE_ENV=production`, when `order:mark-paid` runs, then it refuses and nothing changes.
+- [x] Given Page 237 with one paid, one accepted, one pending and one expired order, when its owner calls `GET /v1/seller/orders`, then they get the paid one under « À accepter » and the accepted one under « À préparer », never the other two.
+- [x] Given another shop's owner or a reader, when they call `GET /v1/seller/orders` or accept Page 237's order, then they never see it and get 404 / 403; the order is unchanged.
+- [x] Given a paid order, when its owner taps « Accepter » twice, then it moves to « À préparer » once with a history row naming the seller.
+- [x] Given 1 order to accept and 2 to prepare, when any seller page renders, then the « Colis » count reads 3 at both widths.
+- [x] Given `/seller/orders` at 390 px and 1440 px, when rendered, then it matches boards Vendeur-colis and Vendeur-colis-mobile without the « En route » and « Remis » lanes.
 
 ## Edge Cases
 

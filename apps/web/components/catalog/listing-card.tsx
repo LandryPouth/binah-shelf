@@ -1,11 +1,12 @@
 import type { BookCondition, SearchItem } from "@binah/openapi-client";
-import { formatXaf } from "@binah/shared";
+
 import { BookCover } from "@binah/ui/components/book-cover";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import { Link } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { listingHref } from "@/lib/search";
+import { useFormat } from "@/lib/format";
 
 /** `ok` is reserved to the positive status « Neuf » (tokens.md); other conditions stay neutral. */
 export const conditionTone = (condition: BookCondition) => (condition === "NEW" ? "bg-ok-soft text-ok" : "bg-mist text-ink-2");
@@ -63,6 +64,7 @@ export function ListingCard({
   withdrawn?: boolean;
   actionSpace?: boolean;
 }) {
+  const format = useFormat();
   const soldOut = outOfStock || withdrawn;
   const l = LAYOUT[layout];
   const t = useTranslations("book");
@@ -119,7 +121,7 @@ export function ListingCard({
           ) : null}
         </p>
         <p className={`mt-1.5 items-baseline gap-2 ${l.tileFlex}`}>
-          <span className={cn("shrink-0 font-mono text-sm whitespace-nowrap", soldOut ? "text-muted" : "text-ink")}>{formatXaf(item.priceXaf)}</span>
+          <span className={cn("shrink-0 font-mono text-sm whitespace-nowrap", soldOut ? "text-muted" : "text-ink")}>{format.price(item.priceXaf)}</span>
           {item.condition === "NEW" && !soldOut ? (
             <span data-slot="new-tag" className={`rounded-full px-2 py-px text-xs ${conditionTone(item.condition)}`}>
               {condition}
@@ -127,7 +129,7 @@ export function ListingCard({
           ) : null}
         </p>
       </div>
-      <span className={cn("font-mono text-sm whitespace-nowrap", soldOut ? "text-muted" : "text-ink", l.rowOnly)}>{formatXaf(item.priceXaf)}</span>
+      <span className={cn("font-mono text-sm whitespace-nowrap", soldOut ? "text-muted" : "text-ink", l.rowOnly)}>{format.price(item.priceXaf)}</span>
     </>
   );
   const className = cn("group grid rounded-sm", l.link, actionSpace && "pr-12 desktop:pr-0");

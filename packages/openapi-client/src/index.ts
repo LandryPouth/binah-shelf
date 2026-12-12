@@ -115,3 +115,9 @@ export type PickupDay = components['schemas']['PickupDayDto'];
 export type OrdersPause = components['schemas']['OrdersPauseDto'];
 export type OfferHandover = components['schemas']['OfferHandoverDto'];
 export type HandoverZone = components['schemas']['HandoverZoneDto'];
+/** « Vos colis » (story 07-06): the shop's paid orders by lane, one row, the lanes' counts. */
+export type SellerOrders = components['schemas']['SellerOrdersDto'];
+export type SellerOrderRow = components['schemas']['SellerOrderRowDto'];
+export type SellerParcel = components['schemas']['SellerParcelDto'];
+export type SellerParcelItem = components['schemas']['SellerParcelItemDto'];
+export type SellerOrderCounts = components['schemas']['SellerOrderCountsDto'];

@@ -1,7 +1,7 @@
 "use client";
 
 import type { Checkout, CheckoutOptions, CheckoutZone, SavedAddress } from "@binah/openapi-client";
-import { formatCameroonPhone, formatXaf, normalizeCameroonPhone } from "@binah/shared";
+import { formatCameroonPhone, normalizeCameroonPhone } from "@binah/shared";
 import { BookCover } from "@binah/ui/components/book-cover";
 import { Button } from "@binah/ui/components/button";
 import { GlassBar } from "@binah/ui/components/glass-bar";
@@ -13,6 +13,7 @@ import { ToggleGroup, ToggleGroupItem } from "@binah/ui/components/toggle-group"
 import { cn } from "@binah/ui/lib/utils";
 import { useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
+import { errorText, refusedFields, validationText } from "@/lib/api-errors";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 import { TextField } from "@/components/auth/fields";
@@ -28,12 +29,12 @@ import {
   type ModeChoice,
   type OrderInput,
   orderBody,
-  pauseDay,
   placeOrder,
   zoneServes,
 } from "@/lib/checkout";
 import { routes } from "@/lib/navigation";
 import { useOverlays } from "@/lib/overlays";
+import { useFormat } from "@/lib/format";
 
 /**
  * `/checkout` (story 07-04, boards Checkout, Checkout-mobile, Checkout-recevoir-mobile): how to
@@ -53,7 +54,10 @@ const modeValue = (mode: ModeChoice | null) => (!mode ? "" : mode.kind === "pick
 const modeOf = (value: string): ModeChoice => (value === "pickup" ? { kind: "pickup" } : { kind: "zone", zoneId: value.slice(5) });
 
 export function CheckoutView({ checkout }: { checkout: Checkout }) {
+  const format = useFormat();
+  const slotLabel = useSlotLabel();
   const t = useTranslations("checkout");
+  const tAll = useTranslations();
   const tStates = useTranslations("states");
   const router = useRouter();
   const { openModal } = useOverlays();
@@ -147,7 +151,7 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
     if (outcome.error === "signedOut") openModal("login", { next: routes.checkout });
     else if (outcome.error === "changed") {
       // The shop's options now: the page shows the new fee or slots, the reader checks again.
-      toast.error(outcome.message);
+      toast.error(errorText(tAll, outcome.failure));
       setOptions(outcome.options);
       const still = mode?.kind === "zone" ? outcome.options.zones.find((z) => z.id === mode.zoneId) : mode;
       if (!still) setMode(firstMode(outcome.options));
@@ -156,20 +160,21 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
     } else if (outcome.error === "cartChanged") {
       // A line or a price changed since the page: it reloads the cart and its total, the reader
       // checks « Payer » again. The key stays: the 409 wrote nothing under it.
-      toast.error(outcome.message);
+      toast.error(errorText(tAll, outcome.failure));
       router.refresh();
     } else if (outcome.error === "paused") {
       // The shop paused while the page was open: the page reloads, and its summary says until when
       // in place of « Payer ».
-      toast.error(outcome.message);
+      toast.error(errorText(tAll, outcome.failure));
       router.refresh();
     } else if (outcome.error === "unavailable") {
-      toast.error(outcome.message);
+      toast.error(errorText(tAll, outcome.failure));
       router.push(routes.cart);
     } else if (outcome.error === "refused") {
-      const field = outcome.fields.find((f) => f.endsWith(".phone")) ? "phone" : null;
-      if (field) setErrors({ phone: outcome.message });
-      else toast.error(outcome.message);
+      // A refused phone is said under its field, by its rule (story 12-02, R2); anything else in a toast.
+      const phone = refusedFields(outcome.failure).find((f) => f.field.endsWith(".phone"));
+      if (phone) setErrors({ phone: validationText(tAll, phone) });
+      else toast.error(errorText(tAll, outcome.failure));
       // Too many attempts (story 14-03): nothing was written, the key stays for the next « Payer ».
     } else if (outcome.error === "rateLimited") toast.error(tStates("rateLimited"));
     else toast.error(t("errors.failed"));
@@ -177,7 +182,7 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
 
   const paused = options.paused;
   const modeLabel = mode ? (mode.kind === "pickup" ? t("modes.CUSTOMER_PICKUP") : zone ? t(`modes.${zone.mode}`) : "") : "";
-  const payLabel = t("pay", { total: formatXaf(total) });
+  const payLabel = t("pay", { total: format.price(total) });
 
   const modes = <ModeOptions options={options} mode={mode} onChange={chooseMode} />;
   const where =
@@ -232,7 +237,6 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
         </ul>
       </header>
 
-
       <div className="grid gap-8 desktop:grid-cols-[minmax(0,1fr)_380px] desktop:items-start desktop:gap-14">
         <div className="hidden min-w-0 desktop:block">
           <section aria-labelledby="checkout-how">
@@ -268,7 +272,7 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
           <TapRow
             label={t("receive")}
             value={modeLabel || t("choose")}
-            extra={fee === null ? undefined : fee === 0 ? t("free") : formatXaf(fee)}
+            extra={fee === null ? undefined : fee === 0 ? t("free") : format.price(fee)}
             onClick={() => setSheet("mode")}
           />
           {mode?.kind === "zone" ? (
@@ -280,7 +284,7 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
             />
           ) : null}
           {mode?.kind === "pickup" ? (
-            <TapRow label={t("slot")} value={options.pickup.slots.find((s) => s.key === slot)?.label ?? t("choose")} onClick={() => setSheet("slot")} />
+            <TapRow label={t("slot")} value={(() => { const chosen = options.pickup.slots.find((s) => s.key === slot); return chosen ? slotLabel(chosen) : t("choose"); })()} onClick={() => setSheet("slot")} />
           ) : null}
           {Object.keys(errors).length ? (
             <p role="alert" className="mt-2 text-[13px] text-destructive">
@@ -301,20 +305,20 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
           <dl className="mt-2 text-[14.5px]">
             <div className="flex items-baseline justify-between gap-4 border-b border-line py-2.5">
               <dt className="text-ink-2">{t("books")}</dt>
-              <dd className="font-mono text-ink">{formatXaf(cart.booksXaf)}</dd>
+              <dd className="font-mono text-ink">{format.price(cart.booksXaf)}</dd>
             </div>
             {mode ? (
               <div className="flex items-baseline justify-between gap-4 border-b border-line py-2.5">
                 <dt className="text-ink-2">{modeLabel}</dt>
                 <dd data-slot="checkout-fee" className="font-mono text-ink">
-                  {fee === 0 ? t("free") : formatXaf(fee ?? 0)}
+                  {fee === 0 ? t("free") : format.price(fee ?? 0)}
                 </dd>
               </div>
             ) : null}
             <div className="flex items-baseline justify-between gap-4 py-3">
               <dt className="font-semibold text-ink">{t("total")}</dt>
               <dd data-slot="checkout-total" className="font-mono text-[22px] text-ink">
-                {formatXaf(total)}
+                {format.price(total)}
               </dd>
             </div>
           </dl>
@@ -325,7 +329,7 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
           ) : null}
           {paused ? (
             <p data-slot="checkout-paused" className="mt-3 text-[14px] text-ink">
-              <b className="block font-semibold">{t("paused", { date: pauseDay(paused.until) })}</b>
+              <b className="block font-semibold">{t("paused", { date: format.calendarDay(paused.until) })}</b>
               <span className="text-ink-2">{t("pausedText", { shop })}</span>
             </p>
           ) : null}
@@ -339,7 +343,7 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
         <GlassBar className="inset-x-3.5 bottom-[calc(96px+env(safe-area-inset-bottom))] rounded-dialog pb-3 desktop:hidden">
           <span className="flex-1">
             <span className="block text-xs text-muted">{t("totalShort")}</span>
-            <b className="font-serif text-2xl font-normal">{formatXaf(total)}</b>
+            <b className="font-serif text-2xl font-normal">{format.price(total)}</b>
           </span>
           <Button type="button" onClick={pay} disabled={busy} aria-busy={busy || undefined} className="h-11.5 px-5.5">
             {payLabel}
@@ -370,6 +374,7 @@ function DoneButton({ onClick }: { onClick: () => void }) {
 }
 
 function SummaryLine({ title, condition, quantity, amount }: { title: string; condition: string; quantity: number; amount: number }) {
+  const format = useFormat();
   const t = useTranslations("checkout");
   const tBook = useTranslations("book");
   return (
@@ -378,29 +383,31 @@ function SummaryLine({ title, condition, quantity, amount }: { title: string; co
         <span className="block truncate text-ink">{title}</span>
         <span className="block text-[12.5px] text-muted">{t("line", { condition: tBook(`conditions.${condition}`), count: quantity })}</span>
       </span>
-      <span className="font-mono text-ink">{formatXaf(amount)}</span>
+      <span className="font-mono text-ink">{format.price(amount)}</span>
     </li>
   );
 }
 
 /** « 01 Comment recevoir vos livres ? »: one radio row per zone, then pickup when the shop has a slot. */
 function ModeOptions({ options, mode, onChange }: { options: CheckoutOptions; mode: ModeChoice | null; onChange: (mode: ModeChoice) => void }) {
+  const format = useFormat();
   const t = useTranslations("checkout");
   const tBook = useTranslations("book");
+  const slotLabel = useSlotLabel();
   const id = useId();
   const rows = [
     ...options.zones.map((zone) => ({
       value: `zone:${zone.id}`,
       title: t(`modes.${zone.mode}`),
       hint: t("zoneHint", { place: zone.restOfCity ? t("restOf", { city: t(`cities.${zone.city}`) }) : zone.districts.join(", "), delay: tBook(`receive.delays.${zone.delay}`) }),
-      price: zone.feeXaf === 0 ? t("free") : formatXaf(zone.feeXaf),
+      price: zone.feeXaf === 0 ? t("free") : format.price(zone.feeXaf),
     })),
     ...(options.pickup.slots.length
       ? [
           {
             value: "pickup",
             title: t("modes.CUSTOMER_PICKUP"),
-            hint: t("pickupHint", { address: options.pickup.address ?? options.pickup.district, first: options.pickup.slots[0]!.label }),
+            hint: t("pickupHint", { address: options.pickup.address ?? options.pickup.district, first: slotLabel(options.pickup.slots[0]!) }),
             price: t("free"),
           },
         ]
@@ -518,9 +525,25 @@ function AddressChoice({
   );
 }
 
+/**
+ * A pickup half-day in the page's language, from its fields (story 12-03): « Samedi 12 déc. · 9 h –
+ * 12 h », « Saturday 12 Dec · 9:00 – 12:00 »; the API's French `label` is never shown.
+ */
+function useSlotLabel() {
+  const t = useTranslations("checkout");
+  const format = useFormat();
+  return (slot: CheckoutOptions["pickup"]["slots"][number]) =>
+    t("slotLabel", {
+      day: slot.today ? t("today") : t(`weekdays.${String(slot.weekday) as "1"}`),
+      date: format.calendarDay(slot.date),
+      hours: format.clockRange(slot.from, slot.to),
+    });
+}
+
 /** « 02 Quand passez-vous ? »: the shop's address, its next half-days, and who comes. */
 function PickupChoice({ options, slot, onSlot, ...form }: DraftProps & { options: CheckoutOptions; slot: string; onSlot: (slot: string) => void }) {
   const t = useTranslations("checkout");
+  const slotLabel = useSlotLabel();
   const id = useId();
   const { address, district, note } = options.pickup;
   return (
@@ -533,7 +556,7 @@ function PickupChoice({ options, slot, onSlot, ...form }: DraftProps & { options
         <ToggleGroup type="single" value={slot} onValueChange={(value) => value && onSlot(value)} spacing={2} aria-labelledby={`${id}-slots`} className="flex-wrap">
           {options.pickup.slots.map((s) => (
             <ToggleGroupItem key={s.key} value={s.key} variant="outline" className={cn(chipClass)}>
-              {s.label}
+              {slotLabel(s)}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>

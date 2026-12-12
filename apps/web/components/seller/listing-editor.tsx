@@ -12,7 +12,8 @@ import { toast } from "sonner";
 import { checkBook, sameBook } from "@/lib/book-fields";
 import { actionsOf, bookValuesOf, deleteListing, type EditFailure, type EditOutcome, publishListing, saveListing, valuesOf, withdrawListing } from "@/lib/my-books";
 import { routes } from "@/lib/navigation";
-import { type CopyErrors, type CopyValues, checkCopy, checkPhotos, readPrice } from "@/lib/seller-listings";
+import { type CopyErrors, type CopyField, type CopyValues, checkCopy, checkPhotos, copyRefusalTexts, readPrice } from "@/lib/seller-listings";
+import { validationText } from "@/lib/api-errors";
 import { BookFields } from "./book-fields";
 import { CopyFields } from "./copy-fields";
 import { ListingPhotos, type PhotosState } from "./listing-photos";
@@ -44,6 +45,9 @@ export function ListingEditor({ listing, shopName, photosAvailable = true }: { l
   const book = useBookState(saved, listing.edition.id);
   const [values, setValues] = useState<CopyValues>(() => valuesOf(listing));
   const [errors, setErrors] = useState<CopyErrors>({});
+  // A server refusal's sentence per field, in the page's language (story 12-02): shown while its error stands.
+  const [serverTexts, setServerTexts] = useState<Partial<Record<CopyField, string>>>({});
+  const tAll = useTranslations();
   const [formError, setFormError] = useState<EditFailure | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState<Busy | null>(null);
@@ -71,6 +75,7 @@ export function ListingEditor({ listing, shopName, photosAvailable = true }: { l
       return;
     }
     setErrors(outcome.fields);
+    setServerTexts(copyRefusalTexts(outcome.refusals, (refusal) => validationText(tAll, refusal)));
     book.setErrors(outcome.book ?? {});
     book.setIsbnOther(outcome.isbnOther ?? null);
     setFormError(outcome.form ?? null);
@@ -101,6 +106,7 @@ export function ListingEditor({ listing, shopName, photosAvailable = true }: { l
     const bookFound = checkBook(book.values);
     if (Object.keys(found).length || Object.keys(bookFound).length) {
       setErrors(found);
+      setServerTexts({});
       book.setErrors(bookFound);
       setAttempt((n) => n + 1);
       return false;
@@ -178,6 +184,7 @@ export function ListingEditor({ listing, shopName, photosAvailable = true }: { l
               id={`${id}-copy`}
               values={values}
               errors={errors}
+              errorTexts={serverTexts}
               attempt={attempt}
               onChange={change}
               editionId={book.fromEditionId}

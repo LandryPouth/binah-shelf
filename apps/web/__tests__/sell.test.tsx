@@ -5,6 +5,7 @@ import messages from "../messages/fr.json";
 import { renderWithIntl } from "./intl";
 
 vi.mock("next-intl/server", () => ({
+  getLocale: async () => "fr",
   getTranslations: async (namespace: string) => createTranslator({ locale: "fr", messages, namespace: namespace as "sell" }),
 }));
 

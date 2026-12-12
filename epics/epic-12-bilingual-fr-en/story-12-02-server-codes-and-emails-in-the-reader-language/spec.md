@@ -18,7 +18,7 @@ A reader on `/en` who mistypes their password, or a seller whose copy is refused
 ## Acceptance Criteria
 
 - [ ] Given `/en/login` and a wrong password, When the API answers 401 `INVALID_CREDENTIALS` with its French `message`, Then the form shows the English sentence of `errors.INVALID_CREDENTIALS`; on `/fr/login`, the French one.
-- [ ] Given `/en/seller/books/new` and a description over 500 characters, When the API answers `VALIDATION_FAILED` with `{ field: "description", rules: ["charLength"], limits: { max: 500 } }`, Then the field says « At most 500 characters ».
+- [ ] Given `/en/seller/books/new` and a description over 500 characters, When the API answers `VALIDATION_FAILED` with `{ field: "description", rules: ["listingText"], limits: { min: 1, max: 500 } }` (the copy's own rule, review round 1), Then the field says « Between 1 and 500 visible characters. »
 - [ ] Given an unknown code from the API, When the web renders it, Then `errors.generic` shows with the request id, never the API's French `message`.
 - [ ] Given a seller whose account has `locale = en`, When the owner approves their shop, Then the queued email has an English subject, line and button, `<html lang="en">`, and a link under `/en/`.
 - [ ] Given a seller whose account has `locale = fr` (or none), When any email is composed, Then every link starts with `<FRONTEND_URL>/fr/`; no email link is unprefixed.

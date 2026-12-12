@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-12T21:34:17.359Z",
+  "story": "epics/epic-07-cart-and-order/story-07-07-prepare-a-parcel",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "skipped",
+    "tests": "deep",
+    "security": "deep",
+    "quality": "skipped",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 0,
+    "p3": 5
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-12T21:34:06.564Z",
+    "git": {
+      "commit": "fe2332bacac444804514a79beb39305074430f4f",
+      "shortCommit": "fe2332b",
+      "branch": "story-07-07-prepare-a-parcel",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "365b6f3c867ec35152e8b1a77075829b6b1409ce"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

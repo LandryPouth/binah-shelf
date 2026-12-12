@@ -1,13 +1,16 @@
 "use client";
 
 import type { ShopApplication } from "@binah/openapi-client";
+import { doualaDay } from "@binah/shared";
 import { Button } from "@binah/ui/components/button";
 import { Overlay } from "@binah/ui/components/overlay";
 import { cn } from "@binah/ui/lib/utils";
 import { Link, useRouter } from "@/i18n/navigation";
-import { useFormatter, useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import type { Locale } from "@/lib/locale";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { resendConfirmation } from "@/lib/account-emails-client";
+import { doualaDayOrNull, type Format, NO_DATE, useFormat } from "@/lib/format";
 import { routes } from "@/lib/navigation";
 import type { MyVerifiedPhone } from "@/lib/phone-verification-server";
 import {
@@ -43,14 +46,11 @@ export function resumeStep(application: ShopApplication | null): Step {
   return profileComplete(profileOf(application)) ? 5 : 2;
 }
 
-/** Times of the steps read in the reader's country. */
-const TIME_ZONE = "Africa/Douala";
-
-/** « 14:32 » today; « 1 déc., 14:32 » another day (the draft saved yesterday). */
-function savedTime(at: Date, format: ReturnType<typeof useFormatter>): string {
-  const day = (date: Date) => format.dateTime(date, { dateStyle: "short", timeZone: TIME_ZONE });
-  const sameDay = day(at) === day(new Date());
-  return format.dateTime(at, { ...(!sameDay && { day: "numeric", month: "short" }), hour: "2-digit", minute: "2-digit", timeZone: TIME_ZONE });
+/** « 14:32 » today; « 1 déc., 14:32 » / « 1 Dec, 14:32 » another day (the draft saved yesterday), at Douala's time. */
+export function savedTime(at: Date, format: Format, now: Date = new Date()): string {
+  const day = doualaDayOrNull(at);
+  if (day === null) return NO_DATE;
+  return day === doualaDay(now) ? format.time(at) : `${format.dayMonth(at)}, ${format.time(at)}`;
 }
 
 /** Step 2 saves itself this long after the last change (review 1). */
@@ -85,7 +85,8 @@ export function OnboardingFlow({
 }) {
   const t = useTranslations("onboarding");
   const tStores = useTranslations("stores");
-  const format = useFormatter();
+  const locale = useLocale() as Locale;
+  const format = useFormat();
   const router = useRouter();
   const id = useId();
   const [step, setStep] = useState<Step>(() => resumeStep(application));
@@ -270,7 +271,7 @@ export function OnboardingFlow({
   async function resend() {
     if (resent === "sending") return;
     setResent("sending");
-    const outcome = await resendConfirmation();
+    const outcome = await resendConfirmation(fetch, locale);
     setResent(outcome.ok ? "sent" : "failed");
   }
 

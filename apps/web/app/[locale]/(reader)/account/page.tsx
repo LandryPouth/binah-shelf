@@ -4,11 +4,11 @@ import type { AccountDevice } from "@/components/account/my-account/types";
 import { SessionRefresh } from "@/components/auth/session-refresh";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { visitorApi } from "@/lib/api";
+import { memberSinceOf } from "@/lib/format";
+import { getFormat } from "@/lib/format-server";
 import { routes } from "@/lib/navigation";
 import { requireSession } from "@/lib/session";
 
-/** Dates of the account page read in the reader's country. */
-const TIME_ZONE = "Africa/Douala";
 /** A device used within this window reads « maintenant ». */
 const JUST_NOW_MS = 2 * 60 * 1000;
 
@@ -32,6 +32,7 @@ export default async function AccountPage() {
   if (!me.data) throw new Error(`account: /v1/me answered ${me.response.status}`);
 
   const format = await getFormatter();
+  const formats = await getFormat();
   const onboarding = await getTranslations("onboarding");
   const now = new Date();
   // The device list failing leaves the rest of the page usable: its own error state.
@@ -60,7 +61,8 @@ export default async function AccountPage() {
           emailVerified: me.data.emailVerified,
           hasPassword: me.data.hasPassword,
           providers: me.data.providers,
-          memberSince: format.dateTime(new Date(me.data.memberSince), { month: "long", year: "numeric", timeZone: TIME_ZONE }),
+          // « novembre 2026 » / « November 2026 »: the month of Douala's day (story 12-03, shared module).
+          memberSince: memberSinceOf(formats, me.data.memberSince),
         }}
         devices={devices}
         sellLabel={onboarding("entry")}

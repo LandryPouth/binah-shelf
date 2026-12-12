@@ -1,11 +1,12 @@
 import type { BookCard as Book } from "@binah/openapi-client";
-import { formatXaf } from "@binah/shared";
+
 import { BookCover } from "@binah/ui/components/book-cover";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import { Link } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { bookHref } from "@/lib/search";
+import { useFormat } from "@/lib/format";
 
 /** The classes of each layout, written out in full so Tailwind sees them. */
 const LAYOUT = {
@@ -33,6 +34,7 @@ const LAYOUT = {
  * `tile`: the desktop tile at every width, for a rail (the home's arrivals, « Du même rayon »).
  */
 export function BookCard({ book, layout = "responsive" }: { book: Book; layout?: keyof typeof LAYOUT }) {
+  const format = useFormat();
   const l = LAYOUT[layout];
   const t = useTranslations("search.card");
   // The photo says nothing the title does not (review P3-4): alt="" and the tag out of the name,
@@ -48,7 +50,7 @@ export function BookCard({ book, layout = "responsive" }: { book: Book; layout?:
           <span className="font-sans text-[12.5px] text-muted">{t("from")}</span>{" "}
         </>
       ) : null}
-      {formatXaf(book.minPriceXaf)}
+      {format.price(book.minPriceXaf)}
     </>
   );
   return (
@@ -92,7 +94,7 @@ export function BookCard({ book, layout = "responsive" }: { book: Book; layout?:
             <span className="block font-sans text-[12.5px] text-muted">{t("from")}</span>{" "}
           </>
         ) : null}
-        {formatXaf(book.minPriceXaf)}
+        {format.price(book.minPriceXaf)}
       </span>
     </Link>
   );

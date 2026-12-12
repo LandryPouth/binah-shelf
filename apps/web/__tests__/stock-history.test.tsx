@@ -101,8 +101,15 @@ describe("the time of a line (Africa/Douala)", () => {
     // 23:30 UTC on the 6th is 00:30 on the 7th in Douala: today.
     expect(whenOf("2026-12-06T23:30:00.000Z", now)).toEqual({ kind: "today", text: "00:30" });
     expect(whenOf("2026-12-06T22:59:00.000Z", now)).toEqual({ kind: "yesterday" });
-    expect(whenOf("2026-12-03T10:00:00.000Z", now)).toEqual({ kind: "date", text: "3 déc." });
-    expect(whenOf("2025-12-03T10:00:00.000Z", now)).toEqual({ kind: "date", text: "3 déc. 2025" });
+    expect(whenOf("2026-12-03T10:00:00.000Z", now)).toEqual({ kind: "date", text: "3 déc. 2026, 11:00" });
+    expect(whenOf("2025-12-03T10:00:00.000Z", now)).toEqual({ kind: "date", text: "3 déc. 2025, 11:00" });
+  });
+
+  it("on /en, a line at 23:30 UTC on 11/12 reads « 12 Dec 2026, 00:30 » (Douala), « 12 déc. 2026, 00:30 » on /fr (story 12-03)", () => {
+    const later = new Date("2026-12-20T10:00:00.000Z");
+    expect(whenOf("2026-12-11T23:30:00.000Z", later, "en")).toEqual({ kind: "date", text: "12 Dec 2026, 00:30" });
+    expect(whenOf("2026-12-11T23:30:00.000Z", later, "fr")).toEqual({ kind: "date", text: "12 déc. 2026, 00:30" });
+    expect(whenOf("2026-12-19T23:30:00.000Z", later, "en")).toEqual({ kind: "today", text: "00:30" });
   });
 
   it("a signed change with a true minus; none for 0; a page never repeats a line", () => {

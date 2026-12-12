@@ -7,7 +7,8 @@ import { EmptyState, ErrorState, ShelfArt } from "@binah/ui/components/states";
 import { TapRow } from "@binah/ui/components/tap-row";
 import { cn } from "@binah/ui/lib/utils";
 import { Link, useRouter } from "@/i18n/navigation";
-import { useFormatter, useTranslations } from "next-intl";
+import { useFormatter, useLocale, useTranslations } from "next-intl";
+import type { Locale } from "@/lib/locale";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { type AccountOutcome, signOutDevice, signOutOthers } from "@/lib/account-client";
@@ -430,12 +431,13 @@ function EmailRow({ profile, compact }: { profile: AccountProfile; compact?: boo
   const t = useTranslations("myAccount.profile");
   const emails = useTranslations("accountEmails");
   const [state, setState] = useState<"idle" | "pending" | "sent">("idle");
+  const locale = useLocale() as Locale;
   const address = useRef<HTMLSpanElement>(null);
 
   async function resend() {
     if (state !== "idle") return;
     setState("pending");
-    const outcome = await resendConfirmation();
+    const outcome = await resendConfirmation(fetch, locale);
     if (outcome.ok) {
       setState("sent");
       toast.success(t("resent"));

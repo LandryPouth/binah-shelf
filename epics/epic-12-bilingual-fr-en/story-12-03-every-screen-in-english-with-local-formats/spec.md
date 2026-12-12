@@ -16,12 +16,12 @@ After 12-01 only the home and the shell are English. Here every other screen fol
 
 ## Acceptance Criteria
 
-- [ ] Given `/en/search`, a book page, `/en/stores`, `/en/shelf`, `/en/account`, `/en/sell/onboarding`, `/en/seller/books`, `/en/admin`, When each is opened with the dev seed, Then no French UI string shows (book titles, shop names, cities and the shops' own texts excepted).
-- [ ] Given a copy at 7 500 XAF, When shown on `/en/books/<slug>` and `/fr/books/<slug>`, Then « 7,500 FCFA » and « 7 500 F ».
-- [ ] Given a stock movement at 23:30 UTC on 11/12/2026, When « Derniers mouvements » shows it on `/en`, Then « 12 Dec 2026, 00:30 » (Douala, UTC+1); on `/fr`, « 12 déc. 2026, 00:30 ».
-- [ ] Given the API email of a date (12-02's catalogue), When rendered for `en`, Then it uses the same `formatDate`.
-- [ ] Given `/en/books/<slug>`, When its HTML is read, Then `<link rel="alternate" hreflang="fr">` points to `/fr/books/<slug>`, `hreflang="en"` to `/en/books/<slug>`, `hreflang="x-default"` to the `/fr` one, and the canonical is the `/en` one; on `/fr/books/<slug>`, the canonical is the `/fr` one.
-- [ ] Given `PENDING_EN_NAMESPACES`, When the tests run, Then it no longer exists and every `fr.json` leaf key is in `en.json`.
+- [x] Given `/en/search`, a book page, `/en/stores`, `/en/shelf`, `/en/account`, `/en/sell/onboarding`, `/en/seller/books`, `/en/admin`, When each is opened with the dev seed, Then no French UI string shows (book titles, shop names, cities and the shops' own texts excepted).
+- [x] Given a copy at 7 500 XAF, When shown on `/en/books/<slug>` and `/fr/books/<slug>`, Then « 7,500 FCFA » and « 7 500 F ».
+- [x] Given a stock movement at 23:30 UTC on 11/12/2026, When « Derniers mouvements » shows it on `/en`, Then « 12 Dec 2026, 00:30 » (Douala, UTC+1); on `/fr`, « 12 déc. 2026, 00:30 ».
+- [x] Given the API email of a date (12-02's catalogue), When rendered for `en`, Then it uses the same `formatDate`.
+- [x] Given `/en/books/<slug>`, When its HTML is read, Then `<link rel="alternate" hreflang="fr">` points to `/fr/books/<slug>`, `hreflang="en"` to `/en/books/<slug>`, `hreflang="x-default"` to the `/fr` one, and the canonical is the `/en` one; on `/fr/books/<slug>`, the canonical is the `/fr` one.
+- [x] Given `PENDING_EN_NAMESPACES`, When the tests run, Then it no longer exists and every `fr.json` leaf key is in `en.json`.
 
 ## Edge Cases
 

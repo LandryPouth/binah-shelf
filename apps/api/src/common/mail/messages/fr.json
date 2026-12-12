@@ -1,0 +1,52 @@
+{
+  "noPassword": {
+    "subject": "Votre compte Binah Shelf",
+    "line": "Votre compte n’a pas de mot de passe : il s’ouvre avec Google ou Facebook. Connectez-vous avec le même service.",
+    "button": "Se connecter"
+  },
+  "passwordReset": {
+    "subject": "Choisir un nouveau mot de passe",
+    "line": "Vous avez demandé à changer votre mot de passe Binah Shelf. Ce lien est valable 30 minutes. Si ce n’est pas vous, ignorez cet email.",
+    "button": "Choisir un mot de passe"
+  },
+  "socialLink": {
+    "subject": "Terminer votre connexion avec {provider}",
+    "line": "Pour terminer votre connexion à Binah Shelf avec {provider}, confirmez cette adresse. Ce lien est valable 30 minutes, dans le navigateur où vous avez commencé. Si ce n’est pas vous, ignorez cet email.",
+    "button": "Confirmer mon adresse"
+  },
+  "passwordRemoved": {
+    "subject": "Votre compte s’ouvre désormais avec {provider}",
+    "line": "Votre compte Binah Shelf vient d’être relié à {provider} : il s’ouvre désormais avec {provider}, votre ancien mot de passe a été retiré et vos autres appareils déconnectés. Si ce n’est pas vous, répondez à cet email.",
+    "button": "Se connecter"
+  },
+  "passwordChanged": {
+    "subject": "Votre mot de passe a été modifié",
+    "line": "Le mot de passe de votre compte Binah Shelf vient d’être modifié, et vos autres appareils déconnectés. Si ce n’est pas vous, choisissez-en un nouveau avec « Mot de passe oublié » : il remplacera celui-ci.",
+    "button": "Mot de passe oublié"
+  },
+  "accountDeleted": {
+    "subject": "Votre compte Binah Shelf est supprimé",
+    "line": "Votre compte Binah Shelf vient d’être supprimé : votre nom et votre email sont effacés, tous vos appareils déconnectés. Ni le compte ni ses données ne peuvent être restaurés. Si ce n’est pas vous, changez le mot de passe de votre boîte mail, puis créez un nouveau compte si vous le souhaitez.",
+    "button": "Retour à Binah Shelf"
+  },
+  "emailConfirmation": {
+    "subject": "Confirmez votre adresse email",
+    "line": "Bienvenue sur Binah Shelf. Confirmez votre adresse : elle sera demandée avant votre première commande. Ce lien est valable 48 heures. Si vous n’avez pas créé ce compte, ignorez cet email.",
+    "button": "Confirmer mon adresse"
+  },
+  "shopApproved": {
+    "subject": "Votre boutique {shop} est validée",
+    "line": "Bonne nouvelle : l’équipe Binah Shelf a validé {shop}. Votre boutique est en ligne, vous pouvez ajouter vos livres.{hasNote, select, yes { Note de l’équipe : « {note} »} other {}}",
+    "button": "Ouvrir mon espace libraire"
+  },
+  "shopRefused": {
+    "subject": "Votre demande pour {shop} n’est pas retenue",
+    "line": "L’équipe Binah Shelf ne peut pas valider {shop} pour l’instant. La raison : « {note} » Vous pouvez modifier votre demande et l’envoyer à nouveau.",
+    "button": "Voir ma demande"
+  },
+  "shopChangesRequested": {
+    "subject": "Un complément pour {shop}",
+    "line": "L’équipe Binah Shelf a besoin d’un complément pour valider {shop} : « {note} » Modifiez votre demande, puis envoyez-la à nouveau.",
+    "button": "Modifier ma demande"
+  }
+}
