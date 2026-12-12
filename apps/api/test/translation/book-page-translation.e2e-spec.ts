@@ -231,6 +231,8 @@ describe('a copy’s description, translated on the book page (story 12-04)', ()
       expect((await prisma.listing.findUniqueOrThrow({ where: { id: listing.id } })).descriptionLang).toBe('fr');
       await http().patch(`/v1/seller/listings/${listing.id}`).set('Cookie', me.cookie).set('Accept-Language', 'en').send({ priceXaf: 3000 }).expect(200);
       expect((await prisma.listing.findUniqueOrThrow({ where: { id: listing.id } })).descriptionLang).toBe('fr');
+      await http().patch(`/v1/seller/listings/${listing.id}`).set('Cookie', me.cookie).send({ description: null }).expect(200);
+      expect(await prisma.listing.findUniqueOrThrow({ where: { id: listing.id } })).toMatchObject({ description: null, descriptionLang: null });
     });
   });
 

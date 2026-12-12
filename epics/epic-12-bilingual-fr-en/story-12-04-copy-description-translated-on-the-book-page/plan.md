@@ -30,6 +30,14 @@ Validation focus: the original is never overwritten (seller endpoints untouched)
 - **Tests never call DeepL**: every test uses `FakeTranslationProvider`, even when `DEEPL_API_KEY` is set in the local `.env` (the test setup forces `TRANSLATION_PROVIDER=fake`).
 - **Simulated until configured**, like the WhatsApp adapter: no key = `not-configured`, the fake is a test and development tool only.
 - **Label without the switch for now**: 12-05 adds the owner's switch and its `disabled` status.
+- **`@binah/translation` is built to `dist/`** (tsc, `postinstall` + `build`, turbo `^build`): the API runs on Node 22 without type stripping and its build has `rootDir ./src`, so it cannot load the package's TypeScript. Types point to `dist/*.d.ts`.
+- **The toggle is a component prop** of `TranslatedText` (`toggle: ComponentType<ToggleProps>`): the package stays unstyled and never imports `@binah/ui`; the web passes the shadcn `Button variant="bare"` (44 px on a phone) through `components/catalog/shop-words.tsx`.
+- **DeepL target `en` is sent as `en-GB`** (the bare `en` target is deprecated); the memory key keeps the site's `en`.
+- **`readerLocale` lives in `translation/public`**, not identity: `catalog` may not import `identity` (rule `catalog-no-shelf-no-identity`). The listings write path uses identity's `localeOfAcceptLanguage`, now exported from `identity/public`.
+- **Legacy descriptions (`descriptionLang` null) are sent as `auto`**: a French reader's page may call the provider once per such text (then the memory answers `same-language`); the detected language stays in the memory, never written back on the listing.
+- **`descriptionLang` is rewritten only when the description is sent** on an edit (a new text, a new language), from the account's language else the page's.
+- **Core tests may import the fake provider** of the server entry: `translation-core-framework-free` excludes `*.test.ts(x)` from its `from` (the fake has no framework in it).
+- **Tests were written alongside the code**, not each seen red first; the e2e and web tests were run after the implementation.
 
 ## Test Plan
 
@@ -46,7 +54,7 @@ Validation focus: the original is never overwritten (seller endpoints untouched)
 | 2 | second read cached | `apps/api/test/translation/book-page-translation.e2e-spec.ts::second read does not call provider` |
 | 3 | French page untouched | `apps/api/test/translation/book-page-translation.e2e-spec.ts::same language never calls provider` |
 | 4 | no key | `apps/api/test/translation/book-page-translation.e2e-spec.ts::no provider serves original not-configured` |
-| 5 | timeout | `packages/translation/src/core/localize.test.ts::timeout falls back to original failed`; `apps/api/src/translation/translation.module.spec.ts::log has no text` |
+| 5 | timeout | `packages/translation/src/core/localize.test.ts::timeout falls back to original failed`; `apps/api/test/translation/book-page-translation.e2e-spec.ts::a provider past 4 s`; `apps/api/src/translation/translation.module.spec.ts::log has no text` |
 | 6 | edit form shows original | `apps/api/test/translation/book-page-translation.e2e-spec.ts::seller listing is the original` |
 | 7 | fake refused in production | `apps/api/src/translation/translation.module.spec.ts::fake refused in production` |
 | 8 | isolation | `pnpm run lint:deps` rules `translation-package-isolated`, `translation-core-framework-free` |

@@ -152,8 +152,8 @@ export class MyListingsService {
       if (dto.priceXaf !== undefined) data.priceXaf = dto.priceXaf;
       if (dto.description !== undefined) {
         data.description = dto.description;
-        // The language this description is written in (story 12-04): a new text, a new language.
-        data.descriptionLang = descriptionLanguage(user, acceptLanguage);
+        // The language this description is written in (story 12-04): a new text, a new language; none once cleared.
+        data.descriptionLang = dto.description ? descriptionLanguage(user, acceptLanguage) : null;
       }
       if (dto.sellerRef !== undefined) data.sellerRef = dto.sellerRef;
 
