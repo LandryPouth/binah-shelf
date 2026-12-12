@@ -49,5 +49,5 @@ Owner rule of 12/12: no `ai-flow verify` and no full suite before the review; ta
 
 ### Rollback Notes
 
-- Revert the merge commit; `prisma migrate` down drops `TranslationMemory` and `Listing.descriptionLang` (no other table reads them). Nothing reaches DeepL without a key, and outside production without `TRANSLATION_PROVIDER=deepl`.
+- Revert the merge commit, then run `prisma/rollbacks/20261212200000_translation_memory.down.sql` (runbook in its header): it drops `TranslationMemory` and `Listing.descriptionLang` (no other table reads them) and forgets the migration. Nothing reaches DeepL without a key, and outside production without `TRANSLATION_PROVIDER=deepl`.
 - Shared local databases (review round 1): migration `20261212200000_translation_memory` is already applied to the shared dev database and to `binah2_test`, ahead of `develop`. Until 12-04 lands, no other worktree runs `prisma migrate reset` on them (it would drop the table and its column under this story), and 12-04 lands before another story adds a migration, so the migration history stays in order.
