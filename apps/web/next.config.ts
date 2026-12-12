@@ -32,11 +32,16 @@ const nextConfig: NextConfig = {
 
 // Source maps go to Sentry only when SENTRY_AUTH_TOKEN is set (CI, Vercel): a build never
 // needs it, and without NEXT_PUBLIC_SENTRY_DSN nothing is reported (story 14-01).
+// `upload`/`injectDebugIds`, never the deprecated `disable`: its warning is printed while the
+// config loads, and once `next/server` has patched the console, any print there throws (the
+// AsyncLocalStorage invariant) and fails every test that imports this file.
+const uploadSourceMaps = Boolean(process.env.SENTRY_AUTH_TOKEN);
+
 export default withSentryConfig(withNextIntl(nextConfig), {
   org: process.env.SENTRY_ORG,
   project: process.env.SENTRY_PROJECT,
   authToken: process.env.SENTRY_AUTH_TOKEN,
-  sourcemaps: { disable: !process.env.SENTRY_AUTH_TOKEN },
+  sourcemaps: { upload: uploadSourceMaps, injectDebugIds: uploadSourceMaps },
   telemetry: false,
   silent: !process.env.CI,
 });
