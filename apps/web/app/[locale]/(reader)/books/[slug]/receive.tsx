@@ -43,7 +43,13 @@ export function Receive({ handover, shop, cityNames }: ReceiveProps) {
   }
 
   const summary =
-    handover.deliveryFromXaf === null ? t("pickupOnly") : t("deliveryAndPickup", { fee: format.price(handover.deliveryFromXaf) });
+    handover.deliveryFromXaf === null
+      ? t("pickupOnly")
+      : handover.deliveryFromXaf === 0
+        ? t("deliveryFreeAndPickup")
+        : t("deliveryAndPickup", { fee: format.price(handover.deliveryFromXaf) });
+  // A district delivered for nothing reads « Gratuit », as at checkout, never « 0 F » (review round 1).
+  const fee = (feeXaf: number) => (feeXaf === 0 ? t("free") : format.price(feeXaf));
   const pickupPlace = [handover.pickupAddress, handover.pickupNote].filter(Boolean).join(" · ");
 
   return (
@@ -76,7 +82,7 @@ export function Receive({ handover, shop, cityNames }: ReceiveProps) {
               </h3>
               <ul data-slot="receive-grid" className="border-t border-line">
                 {grid.districts.map((price) => (
-                  <PriceRow key={`${price.city}-${price.district}`} place={price.district} delay={t(`delays.${price.delay}`)} fee={format.price(price.feeXaf)} />
+                  <PriceRow key={`${price.city}-${price.district}`} place={price.district} delay={t(`delays.${price.delay}`)} fee={fee(price.feeXaf)} />
                 ))}
                 {grid.rests.map((rest) => {
                   const city = cityNames[rest.city] ?? rest.city;
@@ -85,7 +91,7 @@ export function Receive({ handover, shop, cityNames }: ReceiveProps) {
                       key={`rest-${rest.city}`}
                       place={grid.districts.some((d) => d.city === rest.city) ? t("otherDistricts", { city }) : t("allDistricts", { city })}
                       delay={t(`delays.${rest.delay}`)}
-                      fee={format.price(rest.feeXaf)}
+                      fee={fee(rest.feeXaf)}
                     />
                   );
                 })}

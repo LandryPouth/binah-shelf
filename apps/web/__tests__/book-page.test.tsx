@@ -526,6 +526,35 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
     expect(document.body.textContent).not.toMatch(/deliverer|partner|courier/i);
   });
 
+  it("a district delivered for nothing reads « Gratuit », and the line « Livraison gratuite selon le quartier », never « 0 F » (review round 1, P3)", async () => {
+    const { Receive } = await import("@/app/[locale]/(reader)/books/[slug]/receive");
+    const handover: Offer["handover"] = {
+      deliveryFromXaf: 0,
+      pickup: true,
+      zones: [
+        { position: 0, districts: ["Bastos"], restOfCity: false, city: "YAOUNDE", delay: "SAME_DAY", feeXaf: 0 },
+        { position: 1, districts: [], restOfCity: true, city: "YAOUNDE", delay: "WITHIN_48H", feeXaf: 2000 },
+      ],
+      grid: { districts: [{ district: "Bastos", city: "YAOUNDE", delay: "SAME_DAY", feeXaf: 0 }], rests: [{ city: "YAOUNDE", delay: "WITHIN_48H", feeXaf: 2000 }] },
+      pickupAddress: null,
+      pickupNote: null,
+      pausedUntil: null,
+    };
+    render(
+      <NextIntlClientProvider locale="fr" messages={messages}>
+        <Receive handover={handover} shop="Page 237" cityNames={{ YAOUNDE: "Yaoundé" }} />
+      </NextIntlClientProvider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: /^Recevoir : Livraison gratuite selon le quartier · Retrait gratuit/ }));
+    const drawer = await screen.findByRole("dialog");
+    expect(within(drawer).getAllByRole("listitem").map((item) => item.textContent?.replace(/\s+/g, " "))).toEqual([
+      "BastosAujourd’huiGratuit",
+      expect.stringMatching(/^Autres quartiers de YaoundéSous 48 h2 000.F$/),
+      "Retrait à la boutiqueGratuit",
+    ]);
+    expect(document.body.textContent).not.toMatch(/\b0\sF/);
+  });
+
   it("a shop's orders paused today: « Commandes en pause jusqu’au … » in place of « Recevoir »", async () => {
     const handover: Offer["handover"] = { deliveryFromXaf: 1000, pickup: true, zones: [], grid: { districts: [], rests: [] }, pickupAddress: null, pickupNote: null, pausedUntil: "2026-12-26" };
     await renderPage({ ...book, offers: [{ ...PAGE, handover }], shopsCount: 1, minPriceXaf: 7500 });

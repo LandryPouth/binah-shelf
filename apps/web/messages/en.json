@@ -94,6 +94,7 @@
     "receive": {
       "label": "Get it",
       "deliveryAndPickup": "Delivery from {fee} · Free pickup",
+      "deliveryFreeAndPickup": "Delivery free in some districts · Free pickup",
       "pickupOnly": "Pickup at the shop",
       "paused": "Orders paused until {date}",
       "title": "Get the book",
@@ -1497,6 +1498,7 @@
       "7": "Sunday"
     },
     "from": "from {fee}",
+    "fromFree": "free in some districts",
     "deliveryHint": "The fee depends on your district",
     "districtHint": "{district} · {delay}",
     "otherDistrict": "Another district of {city}",

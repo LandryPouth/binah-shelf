@@ -94,6 +94,7 @@
     "receive": {
       "label": "Recevoir",
       "deliveryAndPickup": "Livraison dès {fee} · Retrait gratuit",
+      "deliveryFreeAndPickup": "Livraison gratuite selon le quartier · Retrait gratuit",
       "pickupOnly": "Retrait à la boutique",
       "paused": "Commandes en pause jusqu’au {date}",
       "title": "Recevoir le livre",
@@ -2107,6 +2108,7 @@
       "CUSTOMER_PICKUP": "Retrait à la boutique"
     },
     "from": "dès {fee}",
+    "fromFree": "gratuite selon le quartier",
     "deliveryHint": "Le prix dépend de votre quartier",
     "districtHint": "{district} · {delay}",
     "otherDistrict": "Autre quartier de {city}",

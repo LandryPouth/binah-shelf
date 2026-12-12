@@ -6,7 +6,7 @@ import fr from "../messages/fr.json";
  * Owner's decision of 12/12/2026 (story 07-08): two modes only, « Livraison » or « Retrait à la
  * boutique »; the shop delivers itself, so no screen names a deliverer, a courier or a partner.
  */
-const NAMESPACES = ["book", "checkout", "cart", "orders", "sellerSettings", "sellerParcels", "sell", "listingForm"] as const;
+const NAMESPACES = ["book", "checkout", "cart", "orders", "sellerSettings", "sellerParcels", "sellerParcel", "sell", "listingForm"] as const;
 const FORBIDDEN = /livreur|coursier|partenaire|courier|partner|deliverer|livraison par la boutique|shop delivery/i;
 
 /** Every string of a namespace, with its path: `checkout.modes.SELLER_DELIVERY = Livraison`. */
