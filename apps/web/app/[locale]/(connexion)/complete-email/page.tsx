@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import { NOINDEX_METADATA } from "@/lib/seo";
 import { CompleteEmail } from "@/components/account/complete-email";
 import { isSocialProvider } from "@/lib/social";
 
 /** The link carries a token: never indexed, never sent on as a Referer. */
-export const metadata: Metadata = { robots: { index: false }, referrer: "no-referrer" };
+export const metadata: Metadata = { ...NOINDEX_METADATA, referrer: "no-referrer" };
 
 /**
  * A Google or Facebook sign-in without an address Binah can trust (story 02-05):

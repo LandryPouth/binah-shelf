@@ -1,9 +1,9 @@
-import type { Metadata } from "next";
 import { PrivateSection } from "@/components/auth/private-section";
 import { routes } from "@/lib/navigation";
+import { NOINDEX_METADATA } from "@/lib/seo";
 
-// A reader's orders are private: never indexed, the list and each order's page alike (story 07-05).
-export const metadata: Metadata = { robots: { index: false, follow: false } };
+/** A private page: never indexed (story 14-06), the list and each order's page alike (story 07-05). */
+export const metadata = NOINDEX_METADATA;
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return <PrivateSection section={routes.orders}>{children}</PrivateSection>;

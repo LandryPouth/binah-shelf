@@ -674,5 +674,9 @@
       "CART_OTHER_SHOP": "Your cart already holds another shop’s books: empty it first.",
       "SHOP_PAUSED": "This shop is paused: its books cannot go back to the cart for now."
     }
+  },
+  "seo": {
+    "bookTitle": "{title}, {author}",
+    "bookDescription": "“{title}” by {author}{count, plural, =0 {, out of stock for now} one {, at one bookshop for {price}} other {, at # bookshops from {price}}}. New and used books in Cameroon on Binah Shelf."
   }
 }

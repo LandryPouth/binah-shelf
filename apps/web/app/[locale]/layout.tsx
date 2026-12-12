@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { siteUrl } from "@/lib/seo";
 import { hasLocale } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
@@ -26,11 +27,25 @@ type Params = { params: Promise<{ locale: string }> };
 /** The page's language for link previews (story 12-01). */
 const OPEN_GRAPH_LOCALE = { fr: "fr_FR", en: "en_GB" } as const;
 
+/**
+ * The base a relative Open Graph image resolves on (review 14-06): the site's address, not the
+ * request's host (a dev seed photo read `localhost:3146`). Production without
+ * `NEXT_PUBLIC_SITE_URL`: none here, so every page still renders; the book and shop pages and
+ * crawler files are the ones that refuse (Human to-do before deploy).
+ */
+function metadataBase(): URL | undefined {
+  try {
+    return new URL(siteUrl());
+  } catch {
+    return undefined;
+  }
+}
+
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { locale } = await params;
   if (!hasLocale(routing.locales, locale)) return {};
   const t = await getTranslations({ locale, namespace: "app" });
-  return { title: t("name"), description: t("tagline"), openGraph: { locale: OPEN_GRAPH_LOCALE[locale] } };
+  return { metadataBase: metadataBase(), title: t("name"), description: t("tagline"), openGraph: { locale: OPEN_GRAPH_LOCALE[locale] } };
 }
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };

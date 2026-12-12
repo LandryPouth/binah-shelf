@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import { NOINDEX_METADATA } from "@/lib/seo";
 import { RoleSection } from "@/components/auth/role-section";
 import { SellerShell } from "@/components/shell/seller-shell";
 import { routes } from "@/lib/navigation";
 
 // The seller space is private: never indexed, « réservé » state included.
-export const metadata: Metadata = { robots: { index: false, follow: false } };
+export const metadata: Metadata = NOINDEX_METADATA;
 
 /**
  * Every /seller/* route, for sellers and admins only. This layout check is UX; the real
