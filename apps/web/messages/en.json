@@ -786,6 +786,32 @@
     "address": "{name} · {line}, {district}",
     "landmark": "Landmark: {landmark}",
     "pickupSlot": "{slot} · {address}",
+    "restOf": "Rest of {city}",
+    "delays": {
+      "SAME_DAY": "Same-day delivery",
+      "NEXT_DAY": "Next-day delivery",
+      "WITHIN_48H": "Delivery within 48 hours",
+      "THREE_TO_FOUR_DAYS": "Delivery in 3 to 4 days"
+    },
+    "cities": {
+      "YAOUNDE": "Yaoundé",
+      "DOUALA": "Douala",
+      "KRIBI": "Kribi",
+      "LIMBE": "Limbé",
+      "BUEA": "Buea",
+      "BAFANG": "Bafang",
+      "BAFOUSSAM": "Bafoussam"
+    },
+    "weekdays": {
+      "1": "Monday",
+      "2": "Tuesday",
+      "3": "Wednesday",
+      "4": "Thursday",
+      "5": "Friday",
+      "6": "Saturday",
+      "7": "Sunday"
+    },
+    "slot": "{day} {date} · {hours}",
     "back": "My orders",
     "delay": "Delay",
     "statuses": {
@@ -1906,7 +1932,8 @@
       "action": "Delete",
       "title": "Delete my account?",
       "description": "Your name and email are erased, your Google or Facebook sign-ins removed and all your devices signed out. This cannot be undone. An email will confirm it.",
-      "field": "Type SUPPRIMER (“delete”) to confirm",
+      "word": "DELETE",
+      "field": "Type {word} to confirm",
       "submit": "Delete my account",
       "cancel": "Keep my account",
       "done": "Your account is deleted.",
@@ -1953,7 +1980,7 @@
       "passwordShort": "8 characters at least.",
       "passwordLong": "128 characters at most.",
       "wrongPassword": "Wrong current password.",
-      "confirmation": "Type SUPPRIMER, in capital letters.",
+      "confirmation": "Type {word}, in capital letters.",
       "gone": "This device is no longer signed in.",
       "rateLimited": "Too many attempts. Try again in a minute.",
       "failed": "The request did not go through. Check your network and try again.",

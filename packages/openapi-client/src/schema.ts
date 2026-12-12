@@ -1847,10 +1847,10 @@ export interface components {
         };
         DeleteAccountDto: {
             /**
-             * @description The reader typed « SUPPRIMER »
+             * @description The reader typed « SUPPRIMER » (/fr) or « DELETE » (/en), in capitals
              * @enum {string}
              */
-            confirmation: "SUPPRIMER";
+            confirmation: "SUPPRIMER" | "DELETE";
             current?: string;
             locale?: components["schemas"]["Locale"];
         };
@@ -2209,6 +2209,28 @@ export interface components {
             /** @description Under the rules of `SearchItemDto.photoUrl`; null: the web draws a cover */
             photoUrl: string | null;
         };
+        OrderPickupWindowDto: {
+            /**
+             * @description The day, in Douala
+             * @example 2026-12-12
+             */
+            day: string;
+            /**
+             * @description ISO weekday of `day` (1 = Monday)
+             * @example 6
+             */
+            weekday: number;
+            /**
+             * @description Start, minutes since midnight
+             * @example 540
+             */
+            from: number;
+            /**
+             * @description End, minutes since midnight
+             * @example 720
+             */
+            to: number;
+        };
         OrderHandoverDto: {
             /**
              * @description Delivery: the zone
@@ -2240,6 +2262,12 @@ export interface components {
              * @example Samedi 12 déc. · 9 h – 12 h
              */
             pickupSlot: string | null;
+            /** @description Delivery: the delay promised, as data */
+            delay: components["schemas"]["DeliveryDelay"] | null;
+            /** @description Delivery: the city whose rest the zone covered; null for a zone of named districts */
+            restOfCity: components["schemas"]["City"] | null;
+            /** @description Pickup: the half-day chosen, as data */
+            pickupWindow: components["schemas"]["OrderPickupWindowDto"] | null;
         };
         OrderHistoryDto: {
             /** @description Null for the order’s creation */
@@ -4239,7 +4267,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description INVALID_CREDENTIALS (wrong or missing current password), or VALIDATION_FAILED (« SUPPRIMER » not typed) */
+            /** @description INVALID_CREDENTIALS (wrong or missing current password), or VALIDATION_FAILED (neither « SUPPRIMER » nor « DELETE » typed) */
             400: {
                 headers: {
                     [name: string]: unknown;

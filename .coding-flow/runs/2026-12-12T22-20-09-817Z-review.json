@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-12T22:20:09.817Z",
+  "story": "epics/epic-12-bilingual-fr-en/story-12-08-orders-and-confirm-word-bilingual",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "skipped",
+    "tests": "deep",
+    "security": "quick",
+    "quality": "skipped",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 0,
+    "p3": 6
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-12T22:20:06.777Z",
+    "git": {
+      "commit": "e70384731d0ff5160c668b7764037a6c065e6701",
+      "shortCommit": "e703847",
+      "branch": "story-12-08-orders-and-confirm-word-bilingual",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "0a92374236ee118898d78b3212f1c35e98882955"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

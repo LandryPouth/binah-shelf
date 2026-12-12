@@ -129,7 +129,7 @@ function FormOverlay<O extends AccountOutcome | PasswordOutcome>({
         {error ? (
           <p key={attempt} id={errorId} role="alert" className="text-[13px] text-danger">
             {/* check-messages-ignore: AccountError is the union of the keys of myAccount.errors (lib/account-client.ts) */}
-            {t(`errors.${error}`, { providers: reauthProviders })}
+            {t(`errors.${error}`, { providers: reauthProviders, word: t("delete.word") })}
           </p>
         ) : null}
         {error === "reauth" && reauthWith.length ? (
@@ -239,7 +239,8 @@ export function PasswordOverlay({
 }
 
 /**
- * Deleting asks for « SUPPRIMER », typed, and the current password when the account has
+ * Deleting asks for the page's word typed (« SUPPRIMER » on /fr, « DELETE » on /en: `delete.word`,
+ * story 12-08), and the current password when the account has
  * one (otherwise a Google or Facebook sign-in of less than 10 minutes): the API checks both.
  */
 export function DeleteOverlay({ hasPassword, providers, onDone, ...props }: GuardedProps & { onDone: () => void }) {
@@ -256,7 +257,7 @@ export function DeleteOverlay({ hasPassword, providers, onDone, ...props }: Guar
       submitLabel={t("submit")}
       cancelLabel={t("cancel")}
       reauthWith={providers}
-      submit={(form) => deleteAccount(field(form, "confirmation"), hasPassword ? field(form, "current") : null, fetch, locale)}
+      submit={(form) => deleteAccount(field(form, "confirmation"), t("word"), hasPassword ? field(form, "current") : null, fetch, locale)}
     >
       {({ errorId, invalid, clear }) => (
         <>
@@ -274,7 +275,7 @@ export function DeleteOverlay({ hasPassword, providers, onDone, ...props }: Guar
           <TextField
             id={`${id}-confirmation`}
             name="confirmation"
-            label={t("field")}
+            label={t("field", { word: t("word") })}
             autoComplete="off"
             autoCapitalize="characters"
             spellCheck={false}
