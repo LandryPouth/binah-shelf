@@ -40,3 +40,10 @@
   - `/fr/seller` and `/en/seller` « À propos » with a phone and a link: the warning shows under the field in the page's language; « Publier les changements » is sent and refused, `PATCH /api/v1/seller/store` 400 `VALIDATION_FAILED` `changes.about` `TEXT_CONTAINS_LINK`; the stored `about` stays `null`.
   - After the refusal only the generic toast « Un des changements n’est pas accepté : vérifiez-les. » shows (French on `/en` too: `storefront` is pending in English); the reason is not repeated under the block after publishing.
   - Console: only the expected « Failed to load resource: 400 » of the refused publish.
+
+### Review round 1 fixes — browser check (2026-12-12, cdt, new page, servers inside the heavy slot, stopped after)
+
+- `/fr/seller/settings` → « Retrait & horaires » → modifier, seller `test.seller.0703@binah.local`: typing « appelez le 699 12 34 56 avant de venir » in « Repère pour trouver la boutique » shows « Retirez le numéro de téléphone : les lecteurs commandent sur Binah. » under the field (`aria-invalid="true"`, `aria-describedby` pointing at it). « Enregistrer » → `PUT /api/v1/seller/delivery/pickup` 400, and the dialog shows the same sentence as the refusal (no generic message).
+- `/en/seller/settings` (`lang="en"`): « voir linktr.ee/page237 » shows "Remove the link: readers order on Binah." while typing and after the 400 refusal.
+- Console: only the expected 400 of the refused save.
+- Verify green on f35997e + the my-books cleanup (evidence `2026-12-12T13-08-30-683Z-verify.json`). The two earlier red verifies were `my-books.e2e-spec.ts` cleanup (`BookEdition_proposedByStoreId_fkey`), common to every worktree, fixed in bc9fcde as the orchestrator asked.
