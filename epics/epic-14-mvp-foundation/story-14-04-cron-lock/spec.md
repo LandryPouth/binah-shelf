@@ -2,7 +2,7 @@
 
 ## User Value
 
-When two API instances run at once (a Render deploy overlaps the old and the new one, or a later scale-out), each scheduled job — releasing expired holds every minute, cleaning sessions, photos and phone codes — runs once, not twice. The owner gets no duplicated work, no doubled logs, and no race between two sweeps.
+When two API instances run at once (a Render deploy overlaps the old and the new one, or a later scale-out), each scheduled job — releasing expired holds every minute, cleaning sessions, photos and phone codes — runs once per scheduled run, not twice, as long as the instances fire it within its minimum hold (seconds apart). The owner gets no duplicated work, no doubled logs, and no race between two sweeps.
 
 **Must land first:** nothing.
 
@@ -18,10 +18,10 @@ When two API instances run at once (a Render deploy overlaps the old and the new
 
 ## Acceptance Criteria
 
-- [ ] Given two concurrent calls of the hold sweep against the test database, when both start together, then the sweep body runs once and the other call returns skipped.
-- [ ] Given the lock held by a crashed transaction, when it times out, then the next run takes the lock.
-- [ ] Given the `CRON_LOCK_CLASS`, when compared with every other advisory-lock class in `apps/api/src`, then it is distinct (spec).
-- [ ] Given a new `@Cron` method without `withCronLock`, when the spec runs, then it fails naming the file.
+- [x] Given two concurrent calls of the hold sweep against the test database, when both start together, then the sweep body runs once and the other call returns skipped.
+- [x] Given the lock held by a crashed transaction, when it times out, then the next run takes the lock.
+- [x] Given the `CRON_LOCK_CLASS`, when compared with every other advisory-lock class in `apps/api/src`, then it is distinct (spec).
+- [x] Given a new `@Cron` method without `withCronLock`, when the spec runs, then it fails naming the file.
 
 ## Edge Cases
 
