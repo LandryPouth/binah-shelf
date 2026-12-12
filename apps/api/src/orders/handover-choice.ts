@@ -1,5 +1,5 @@
 import type { City, DeliveryDelay, HandoverMode } from '../generated/prisma/enums.js';
-import { type CheckoutDeliveryOptions, districtKey, type PickupSlot } from '../shops/public/index.js';
+import { type CheckoutDeliveryOptions, type PickupSlot, priceOfDistrict } from '../shops/public/index.js';
 import { formatCalendarDay } from '../common/format.js';
 
 /**
@@ -84,15 +84,6 @@ export function zoneLabel(zone: { districts: string[]; restOfCity: boolean; city
   return zone.restOfCity ? `Reste de ${CITY_NAMES[zone.city]}` : zone.districts.join(', ');
 }
 
-/** Whether `zone` is the one that serves `district` of `city`: named by it, or its city's rest when no other zone names it. */
-export function zoneServes(zones: CheckoutOptions['zones'], zone: CheckoutOptions['zones'][number], city: City, district: string): boolean {
-  if (zone.city !== city) return false;
-  const key = districtKey(district);
-  const named = (z: CheckoutOptions['zones'][number]) => !z.restOfCity && z.city === city && z.districts.some((d) => districtKey(d) === key);
-  if (!zone.restOfCity) return named(zone);
-  return !zones.some(named);
-}
-
 export function decideHandover(options: CheckoutOptions, choice: HandoverChoice, _now: Date): HandoverDecision {
   const recipient = { recipientName: choice.recipient.name, recipientPhone: choice.recipient.phone };
   if (choice.mode === 'CUSTOMER_PICKUP') {
@@ -117,7 +108,8 @@ export function decideHandover(options: CheckoutOptions, choice: HandoverChoice,
   }
   const zone = options.zones.find((z) => z.id === choice.zoneId);
   if (!zone || zone.feeXaf !== choice.feeXaf) return { ok: false };
-  if (!zoneServes(options.zones, zone, choice.place.city, choice.place.district)) return { ok: false };
+  // The zone must be the one the shop's grid prices this district at: named by it, or the city's rest.
+  if (priceOfDistrict(options.grid, choice.place.city, choice.place.district)?.zoneId !== zone.id) return { ok: false };
   return {
     ok: true,
     mode: 'SELLER_DELIVERY',
