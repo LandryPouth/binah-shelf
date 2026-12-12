@@ -76,3 +76,13 @@ Browser check (`binah-serve`, new tab, servers released):
 ### Rollback Notes
 
 - `down.sql` drops the new columns; the frozen texts were never changed, so the old code reads every order as before.
+
+## Review findings
+
+### Round 1 — PASS (migration / data) — P1: 0
+- [ ] P3 apps/web/components/cart/order-view.tsx + messages `orders.restOf` — old « Reste de Yaoundé » orders now read « Partout à Yaoundé », which claims more than was sold — fix: « Reste de {city} » / « Rest of {city} » on the order page (`book.receive.restOf` wording).
+- [ ] P3 story AC 3 text vs implementation — align with the wording above.
+- [ ] P3 delays « Tomorrow »/« Today » shown on an order read days later — fix: order-specific delay words in `orders.delays` (« Livraison le lendemain » / « Next-day delivery », « Livraison le jour même » / « Same-day delivery »).
+- [ ] P3 migration test case 0008 claims a Douala time-zone check it does not discriminate — fix: relabel the comment (or make it discriminate); add a web fallback test for delivery (`delay: null`, `restOfCity: null`).
+- [ ] P3 messages `account.delete.field` / `errors.confirmation` hard-code the word — fix: `{word}` interpolated from `t("word")`, fr and en.
+- [~] P3 `orders.cities` / `weekdays` / `restOf` duplicate `checkout.*` — accepted (client namespace size, RULES « duplication over wrong abstraction »).
