@@ -53,6 +53,8 @@ const STORES = [
   { slug: 'l-escale', name: 'L’Escale', district: 'Bonapriso', city: DOUALA },
 ] as const;
 type StoreSlug = (typeof STORES)[number]['slug'];
+/** The slugs of the seed's ownerless shops, for tests that check the seed and nothing else. */
+export const SEED_STORE_SLUGS: readonly StoreSlug[] = STORES.map((s) => s.slug);
 
 const { NEW, LIKE_NEW, VERY_GOOD, GOOD, ACCEPTABLE } = BookCondition;
 type Copy = [
