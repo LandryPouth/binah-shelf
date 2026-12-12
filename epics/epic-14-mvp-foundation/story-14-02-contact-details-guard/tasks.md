@@ -30,3 +30,13 @@
 - Environment notes: `--deps link` used the main checkout's stale `node_modules` (no `input-otp`) and a stale Prisma client; the worktree got its own `pnpm install` and `prisma generate`. `listing-form.test.tsx` « the quantity stays within 1–999 » times out (20 s) under machine load, on develop too.
 
 ### Rollback Notes
+
+### After merging develop (12-01, 14-04), 2026-12-12
+
+- Merge 3652350: `fr.json` conflict (`contactGuard` next to 12-01's `language`) resolved; English `contactGuard` added to `en.json`; test `listing-form-guard.test.tsx::on /en the same warning is said in English…`. Verify green on the merged tree (typecheck, test, lint, lint:deps; evidence `2026-12-12T01-21-02-809Z-verify.json`).
+- Browser (Chrome via `cdt`, a new page, servers 8142/3142 inside a heavy slot then stopped; seller `test.seller.0703@binah.local`):
+  - `/fr/seller/books/new`, description: a phone gives « Retirez le numéro de téléphone : les lecteurs commandent sur Binah. », a link « Retirez le lien : … »; `aria-invalid` set.
+  - `/en/seller/books/new` (`lang=en`): « Remove the phone number: readers order on Binah. », « Remove the link: readers order on Binah. » (the form's own labels stay French: `listingForm` is still pending in English).
+  - `/fr/seller` and `/en/seller` « À propos » with a phone and a link: the warning shows under the field in the page's language; « Publier les changements » is sent and refused, `PATCH /api/v1/seller/store` 400 `VALIDATION_FAILED` `changes.about` `TEXT_CONTAINS_LINK`; the stored `about` stays `null`.
+  - After the refusal only the generic toast « Un des changements n’est pas accepté : vérifiez-les. » shows (French on `/en` too: `storefront` is pending in English); the reason is not repeated under the block after publishing.
+  - Console: only the expected « Failed to load resource: 400 » of the refused publish.
