@@ -7,4 +7,4 @@
 export { ContentTranslation, readerLocale, type ContentEntry, type ReaderLocale } from '../content-translation.js';
 export { ContentTranslationModule } from '../translation.module.js';
 export { LocalizedDto } from '../localized.dto.js';
-export { LISTING_DESCRIPTION } from '../translation.config.js';
+export { BOOK_SUMMARY, LISTING_DESCRIPTION, STORE_ABOUT, STORE_TAGLINE } from '../translation.config.js';

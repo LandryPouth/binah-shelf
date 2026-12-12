@@ -1313,19 +1313,6 @@ export interface components {
         Rayon: "ROMANS" | "SCOLAIRE" | "JEUNESSE" | "BUSINESS" | "BD_MANGAS" | "RELIGION" | "ESSAIS";
         /** @enum {string} */
         BookFormat: "BROCHE" | "POCHE" | "RELIE";
-        /** @enum {string} */
-        City: "YAOUNDE" | "DOUALA" | "KRIBI" | "LIMBE" | "BUEA" | "BAFANG" | "BAFOUSSAM";
-        CopyStoreDto: {
-            /** @example page-237 */
-            slug: string;
-            /** @example Page 237 */
-            name: string;
-            /** @example Bastos */
-            district: string;
-            city: components["schemas"]["City"];
-        };
-        /** @enum {string} */
-        BookCondition: "NEW" | "LIKE_NEW" | "VERY_GOOD" | "GOOD" | "ACCEPTABLE";
         /**
          * @description translated / cached: show the label « Traduit automatiquement · Voir l’original »; anything else: the original, no label
          * @enum {string}
@@ -1349,6 +1336,19 @@ export interface components {
             /** @description translated / cached: show the label « Traduit automatiquement · Voir l’original »; anything else: the original, no label */
             status: components["schemas"]["TranslationStatus"];
         };
+        /** @enum {string} */
+        City: "YAOUNDE" | "DOUALA" | "KRIBI" | "LIMBE" | "BUEA" | "BAFANG" | "BAFOUSSAM";
+        CopyStoreDto: {
+            /** @example page-237 */
+            slug: string;
+            /** @example Page 237 */
+            name: string;
+            /** @example Bastos */
+            district: string;
+            city: components["schemas"]["City"];
+        };
+        /** @enum {string} */
+        BookCondition: "NEW" | "LIKE_NEW" | "VERY_GOOD" | "GOOD" | "ACCEPTABLE";
         /** @enum {string} */
         DeliveryCarrier: "SELLER" | "PARTNER";
         /** @enum {string} */
@@ -1482,7 +1482,8 @@ export interface components {
             format: components["schemas"]["BookFormat"] | null;
             /** @example 240 */
             pages: number | null;
-            summary: string | null;
+            /** @description The work's summary, in the reader's language when translated (story 12-06); null when it has none */
+            summary: components["schemas"]["LocalizedDto"] | null;
             /** @description Every public copy in stock of the book (published, available stock above 0, i.e. on hand minus the copies a checkout holds, approved shop), every edition and shop, cheapest first then the oldest; not paged. Empty: no shop has it in stock */
             offers: components["schemas"]["OfferDto"][];
             /**
@@ -2617,11 +2618,8 @@ export interface components {
             city: components["schemas"]["City"];
             /** @example Bastos */
             district: string;
-            /**
-             * @description One sentence, at most 120 characters
-             * @example Librairie de quartier à Bastos.
-             */
-            tagline: string | null;
+            /** @description One sentence, at most 120 characters, in the reader’s language when translated (story 12-06: the page’s; the list reads the translation memory only); null when the shop has none */
+            tagline: components["schemas"]["LocalizedDto"] | null;
             specialities: components["schemas"]["StoreSpeciality"][];
             /**
              * @description Copies in stock (the sum of their quantities)
@@ -2650,11 +2648,8 @@ export interface components {
             city: components["schemas"]["City"];
             /** @example Bastos */
             district: string;
-            /**
-             * @description One sentence, at most 120 characters
-             * @example Librairie de quartier à Bastos.
-             */
-            tagline: string | null;
+            /** @description One sentence, at most 120 characters, in the reader’s language when translated (story 12-06: the page’s; the list reads the translation memory only); null when the shop has none */
+            tagline: components["schemas"]["LocalizedDto"] | null;
             specialities: components["schemas"]["StoreSpeciality"][];
             /**
              * @description Copies in stock (the sum of their quantities)
@@ -2663,8 +2658,8 @@ export interface components {
             inStock: number;
             /** @description Address and landmark, as the seller writes them */
             address: string | null;
-            /** @description « À propos »: plain text, paragraphs kept (story 03-07) */
-            about: string | null;
+            /** @description « À propos »: plain text, paragraphs kept (story 03-07), in the reader’s language when translated (story 12-06); null when the shop has none */
+            about: components["schemas"]["LocalizedDto"] | null;
             /**
              * @description « Horaires »: one line (story 03-07)
              * @example Lun – sam · 9 h – 19 h · dimanche fermé
@@ -5800,7 +5795,9 @@ export interface operations {
     ShopApplicationController_create: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                "accept-language": string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -5851,7 +5848,9 @@ export interface operations {
     ShopApplicationController_update: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                "accept-language": string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -6032,7 +6031,10 @@ export interface operations {
                 /** @description Only the shops with such a copy in stock */
                 condition?: components["schemas"]["StockCondition"];
             };
-            header?: never;
+            header?: {
+                /** @description The page's language, fr or en (anything else reads as fr): each tagline comes in it when the translation memory holds it */
+                "accept-language"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -6060,7 +6062,10 @@ export interface operations {
     PublicStoresController_findOne: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description The page's language, fr or en (anything else reads as fr): the tagline and « À propos » come in it when translated */
+                "accept-language"?: string;
+            };
             path: {
                 slug: string;
             };
@@ -6205,7 +6210,9 @@ export interface operations {
     SellerStoreController_update: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                "accept-language": string;
+            };
             path?: never;
             cookie?: never;
         };

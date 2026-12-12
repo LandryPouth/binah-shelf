@@ -420,13 +420,26 @@ type StoreWrites = Pick<
  * is: the seed answers null and warns, so it never rewrites an applicant's shop nor marks it
  * APPROVED without a review (CHECK `Store_owned_approved_reviewed` would abort the seed).
  */
+/** Every book the seed writes, as `seedWork` writes it (story 12-06: their summaries' language). */
+export function seedWorks() {
+  return BOOKS.map(({ title, author, rayon = Rayon.ROMANS, language = 'fr', details: { summary } = {} }) =>
+    seedWork({ title, author, rayon, language, summary }),
+  );
+}
+
+/** A seeded work: its summary is written in French (story 12-06); no summary, no language. */
+export function seedWork<W extends { summary?: string }>(work: W) {
+  return { ...work, summaryLang: work.summary ? ('fr' as const) : null };
+}
+
 export async function seedShop(
   store: StoreWrites,
   { slug, ...values }: SeedShop,
   warn: (message: string) => void = console.warn,
 ): Promise<string | null> {
   // Dev shops have no owner and are public (story 03-01): a real shop is approved by an admin.
-  const shop = { ...values, status: 'APPROVED' as const };
+  // Its texts are written in French (story 12-06): an English reader gets them translated.
+  const shop = { ...values, status: 'APPROVED' as const, textLang: 'fr' as const };
   const existing = await store.findUnique({
     where: { slug },
     select: { id: true, ownerId: true },
@@ -547,7 +560,7 @@ async function main(): Promise<void> {
       editions = [{ ...edition, isbn }],
       copies: listings,
     } of BOOKS) {
-      const work = { title, author, rayon, language, summary };
+      const work = seedWork({ title, author, rayon, language, summary });
       const book = await prisma.book.upsert({
         where: { slug },
         update: work,

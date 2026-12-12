@@ -77,7 +77,7 @@ describe("book page metadata (story 14-06)", () => {
 
   it("the summary, one plain line of at most 160 characters, when the book has one", async () => {
     const summary = `Banda, jeune homme du Sud,\n\nvient vendre son cacao à Tanga. ${"La ville le broie. ".repeat(12)}`;
-    const meta = await metadata("fr", { ...BOOK, summary });
+    const meta = await metadata("fr", { ...BOOK, summary: { value: summary, original: summary, sourceLang: "fr", lang: "fr", status: "same-language" } });
     expect(meta.description).toMatch(/^Banda, jeune homme du Sud, vient vendre/);
     expect(meta.description).not.toContain("\n");
     expect((meta.description as string).length).toBeLessThanOrEqual(160);

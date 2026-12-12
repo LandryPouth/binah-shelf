@@ -292,7 +292,14 @@ describe("public shops (story 03-05): the list and a shop's page", () => {
         name: ango.name,
         city: 'YAOUNDE',
         district: 'Bastos',
-        tagline: 'Des classiques et des occasions.',
+        // Story 12-06: a shop's own words as a French reader reads them (the shop's language detected: French).
+        tagline: {
+          value: 'Des classiques et des occasions.',
+          original: 'Des classiques et des occasions.',
+          sourceLang: 'fr',
+          lang: 'fr',
+          status: 'same-language',
+        },
         address: 'Rue 1.839, face à la pharmacie',
         about: null,
         hours: null,
@@ -302,7 +309,19 @@ describe("public shops (story 03-05): the list and a shop's page", () => {
         inStock: 25,
         usedInStock: 6,
       });
-      for (const body of [JSON.stringify(listed), JSON.stringify(page)]) {
+      // Story 12-06: a shop's words carry their own translation `status`; checked for its keys, then
+      // read as its text, so a store's status anywhere else still fails the scan below.
+      const LOCALIZED_KEYS = ['lang', 'original', 'sourceLang', 'status', 'value'];
+      const words = (row: Record<string, unknown>) =>
+        Object.fromEntries(
+          Object.entries(row).map(([key, value]) => {
+            if (key !== 'tagline' && key !== 'about') return [key, value];
+            if (value === null) return [key, null];
+            expect(Object.keys(value as object).sort()).toEqual(LOCALIZED_KEYS);
+            return [key, (value as { value: string }).value];
+          }),
+        );
+      for (const body of [JSON.stringify(words(listed as unknown as Record<string, unknown>)), JSON.stringify(words(page))]) {
         for (const secret of [
           '+237690000123',
           `Note privée ${run}`,

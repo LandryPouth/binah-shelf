@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import { seedRefusal, seedShop } from '../prisma/seed.js';
+import { seedRefusal, seedShop, seedWorks } from '../prisma/seed.js';
 
 describe('development seed guard', () => {
   it('runs on a local database', () => {
@@ -119,6 +119,7 @@ describe('development seed shops', () => {
       name: 'Page 237',
       district: 'Bastos',
       status: 'APPROVED',
+      textLang: 'fr',
     });
     expect(
       await seedShop(store as never, {
@@ -131,7 +132,14 @@ describe('development seed shops', () => {
       slug: 'feuillets',
       ownerId: null,
       status: 'APPROVED',
+      textLang: 'fr',
     });
+  });
+
+  it('seed has fr: every seeded shop’s texts and every seeded summary are French (story 12-06)', () => {
+    const works = seedWorks();
+    expect(works.filter((w) => w.summary).length).toBeGreaterThan(0);
+    for (const work of works) expect(work.summaryLang).toBe(work.summary ? 'fr' : null);
   });
 
   it('leaves a slug an account holds as it is, and warns', async () => {

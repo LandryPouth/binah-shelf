@@ -74,7 +74,8 @@ export class BookPageDto {
   @ApiProperty({ type: Number, nullable: true, example: 2020 }) publishedYear: number | null;
   @ApiProperty({ enum: BookFormat, enumName: 'BookFormat', nullable: true }) format: BookFormat | null;
   @ApiProperty({ type: Number, nullable: true, example: 240 }) pages: number | null;
-  @ApiProperty({ type: String, nullable: true }) summary: string | null;
+  @ApiProperty({ type: LocalizedDto, nullable: true, description: "The work's summary, in the reader's language when translated (story 12-06); null when it has none" })
+  summary: LocalizedDto | null;
   @ApiProperty({
     type: [OfferDto],
     description: 'Every public copy in stock of the book (published, available stock above 0, i.e. on hand minus the copies a checkout holds, approved shop), every edition and shop, cheapest first then the oldest; not paged. Empty: no shop has it in stock',

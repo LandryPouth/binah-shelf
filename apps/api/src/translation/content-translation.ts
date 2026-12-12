@@ -1,26 +1,27 @@
 import type { Localized } from '@binah/translation';
 import { TranslationService } from '@binah/translation/server';
 import { Injectable } from '@nestjs/common';
-import { LISTING_DESCRIPTION } from './translation.config.js';
+import type { ContentField } from './translation.config.js';
 
 /** The languages a reader may ask for (story 12-04), as `User.locale` stores them. */
 export type ReaderLocale = 'fr' | 'en';
 
 /** A text of a domain module to show a reader: what it is, its words, the language they are written in (null: unknown). */
-export type ContentEntry = { field: typeof LISTING_DESCRIPTION; text: string; sourceLang: ReaderLocale | null };
+export type ContentEntry = { field: ContentField; text: string; sourceLang: ReaderLocale | null };
 
 /**
  * What other modules use to localise their read DTOs (story 12-04, through `translation/public`):
  * `localize(entries, locale)` gives each entry as the reader should see it, never throwing (a
  * failure is the original, `failed`). Only for public reads: a seller's own endpoints never use it.
+ * `cacheOnly` (story 12-06, lists): what the memory holds, else the original; never the provider.
  */
 @Injectable()
 export class ContentTranslation {
   constructor(private readonly translation: TranslationService) {}
 
-  localize(entries: ContentEntry[], locale: ReaderLocale): Promise<Localized[]> {
+  localize(entries: ContentEntry[], locale: ReaderLocale, options: { cacheOnly?: boolean } = {}): Promise<Localized[]> {
     if (entries.length === 0) return Promise.resolve([]);
-    return this.translation.localize(entries, locale);
+    return this.translation.localize(entries, locale, options);
   }
 }
 

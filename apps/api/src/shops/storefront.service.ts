@@ -3,7 +3,7 @@ import { AuditService } from '../audit/public/index.js';
 import { ApiError } from '../common/errors/api-error.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { StoreStatus } from '../generated/prisma/enums.js';
-import type { SessionUser } from '../identity/public/index.js';
+import { localeOfAcceptLanguage, type SessionUser } from '../identity/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { slugify } from './slug.js';
 import { changedFields, pick, PROFILE_COLUMNS, type StoreChanges, type StoreProfile } from './store-change.rules.js';
@@ -58,9 +58,10 @@ export class StorefrontService {
    * Writes the fields of `changes` that differ from the live shop: 400 `NO_CHANGE` when none does,
    * 400 `INVALID_SHOP_NAME` for a name with no slug letter, 404 `NO_STORE` without an approved shop.
    * The row is locked for the transaction, so the journal's « before » is what the write replaced
-   * (two tabs at once: each its own line, the last write wins field by field).
+   * (two tabs at once: each its own line, the last write wins field by field). A change to the
+   * tagline or « À propos » records the language they are written in (story 12-06).
    */
-  async update(user: SessionUser, dto: StoreChangesDto): Promise<SellerStoreDto> {
+  async update(user: SessionUser, dto: StoreChangesDto, acceptLanguage?: string): Promise<SellerStoreDto> {
     if (dto.name !== undefined && !slugify(dto.name)) throw invalidName();
     const changes = asChanges(dto);
     return this.prisma.$transaction(async (tx) => {
@@ -70,7 +71,10 @@ export class StorefrontService {
       const live = await tx.store.findUniqueOrThrow({ where: { id: locked.id }, select: SHOP_COLUMNS });
       const after = changedFields(live, changes);
       if (Object.keys(after).length === 0) throw noChange();
-      const updated = await tx.store.update({ where: { id: live.id }, data: after, select: SHOP_COLUMNS });
+      // The tagline and « À propos » are in their writer's language (story 12-06): the account's, else the page's.
+      const writesText = 'tagline' in after || 'about' in after;
+      const textLang = writesText ? { textLang: user.locale ?? localeOfAcceptLanguage(acceptLanguage) } : {};
+      const updated = await tx.store.update({ where: { id: live.id }, data: { ...after, ...textLang }, select: SHOP_COLUMNS });
       await this.audit.record(tx, {
         actorId: user.id,
         action: 'SHOP_PROFILE_CHANGED',

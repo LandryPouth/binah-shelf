@@ -2,6 +2,7 @@ import { Module, type OnModuleInit } from '@nestjs/common';
 import { AuditModule } from '../audit/public/index.js';
 import { AccountDeletionHooks, AccountDeletionHooksModule } from '../identity/public/index.js';
 import { PhoneVerificationModule } from '../phone-verification/public/index.js';
+import { ContentTranslationModule } from '../translation/public/index.js';
 import { PublicStoresController } from './public-stores.controller.js';
 import { PublicStoresService } from './public-stores.service.js';
 import { ShopApplicationController } from './shop-application.controller.js';
@@ -14,7 +15,7 @@ import { SitemapStoresService } from './sitemap-stores.service.js';
  * `ShopReviewModule` (shops/public), imported by `AdminModule`.
  */
 @Module({
-  imports: [PhoneVerificationModule, AuditModule, AccountDeletionHooksModule],
+  imports: [PhoneVerificationModule, AuditModule, AccountDeletionHooksModule, ContentTranslationModule],
   controllers: [ShopApplicationController, PublicStoresController, SitemapStoresController],
   providers: [ShopApplicationService, PublicStoresService, SitemapStoresService],
 })

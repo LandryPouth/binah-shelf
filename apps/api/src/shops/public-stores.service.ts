@@ -5,6 +5,14 @@ import {
 } from '../common/shop-stock/shop-stock.js';
 import { City } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import {
+  ContentTranslation,
+  STORE_ABOUT,
+  STORE_TAGLINE,
+  type ContentEntry,
+  type LocalizedDto,
+  type ReaderLocale,
+} from '../translation/public/index.js';
 import type {
   PublicStoreDto,
   PublicStoreListDto,
@@ -21,6 +29,7 @@ const PUBLIC_COLUMNS = {
   city: true,
   district: true,
   tagline: true,
+  textLang: true,
   specialities: true,
 } as const;
 
@@ -63,14 +72,30 @@ export class PublicStoresService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly stock: ShopStockReader,
+    private readonly translation: ContentTranslation,
   ) {}
+
+  /**
+   * Each of `texts` as `locale`'s reader should read it (story 12-06), null for an empty one;
+   * `cacheOnly` for a list (the memory only, never the provider).
+   */
+  private async localized(
+    texts: { field: ContentEntry['field']; text: string | null; sourceLang: ReaderLocale | null }[],
+    locale: ReaderLocale,
+    cacheOnly = false,
+  ): Promise<(LocalizedDto | null)[]> {
+    const written = texts.filter((t): t is ContentEntry => t.text !== null && t.text !== '');
+    const fields = await this.translation.localize(written, locale, { cacheOnly });
+    let next = 0;
+    return texts.map((t) => (t.text !== null && t.text !== '' ? fields[next++]! : null));
+  }
 
   /**
    * The approved shops `query` keeps, by name, and per city the shops every other filter
    * keeps (the chips). Shops are few (one per bookseller, reviewed one by one); their stock
    * is read for exactly them.
    */
-  async list(query: PublicStoresQueryDto): Promise<PublicStoreListDto> {
+  async list(query: PublicStoresQueryDto, locale: ReaderLocale = 'fr'): Promise<PublicStoreListDto> {
     const shops = await this.prisma.store.findMany({
       where: {
         status: 'APPROVED',
@@ -79,10 +104,16 @@ export class PublicStoresService {
       select: PUBLIC_COLUMNS,
     });
     const stock = await this.stock.read(shops.map((shop) => shop.id));
+    // Each tagline from the memory only (story 12-06): a list never waits on, nor pays for, the translator.
+    const taglines = await this.localized(
+      shops.map((shop) => ({ field: STORE_TAGLINE, text: shop.tagline, sourceLang: shop.textLang })),
+      locale,
+      true,
+    );
     const rows: PublicStoreListItemDto[] = shops
-      .map(({ id, ...shop }) => {
+      .map(({ id, textLang: _textLang, ...shop }, i) => {
         const own = stock.get(id) ?? NO_STOCK;
-        return { ...shop, inStock: own.inStock, conditions: conditionsOf(own) };
+        return { ...shop, tagline: taglines[i] ?? null, inStock: own.inStock, conditions: conditionsOf(own) };
       })
       .filter(
         (row) => !query.condition || row.conditions.includes(query.condition),
@@ -104,7 +135,7 @@ export class PublicStoresService {
   }
 
   /** The approved shop of `slug`; null for any other status as for an unknown slug. */
-  async findApproved(slug: string): Promise<PublicStoreDto | null> {
+  async findApproved(slug: string, locale: ReaderLocale = 'fr'): Promise<PublicStoreDto | null> {
     const shop = await this.prisma.store.findFirst({
       where: { slug, status: 'APPROVED' },
       select: {
@@ -118,11 +149,24 @@ export class PublicStoresService {
       },
     });
     if (!shop) return null;
-    const { id, reviewedAt, createdAt, ...rest } = shop;
-    const own = (await this.stock.read([id])).get(id) ?? NO_STOCK;
+    const { id, reviewedAt, createdAt, textLang, ...rest } = shop;
+    // The tagline and « À propos » in the reader's language (story 12-06): never throws, the original on any failure.
+    const [stock, [tagline, about]] = await Promise.all([
+      this.stock.read([id]),
+      this.localized(
+        [
+          { field: STORE_TAGLINE, text: rest.tagline, sourceLang: textLang },
+          { field: STORE_ABOUT, text: rest.about, sourceLang: textLang },
+        ],
+        locale,
+      ),
+    ]);
+    const own = stock.get(id) ?? NO_STOCK;
     // An ownerless seed shop was never reviewed: it has been on Binah Shelf since it was made.
     return {
       ...rest,
+      tagline: tagline ?? null,
+      about: about ?? null,
       since: monthOf(reviewedAt ?? createdAt),
       inStock: own.inStock,
       usedInStock: own.usedInStock,

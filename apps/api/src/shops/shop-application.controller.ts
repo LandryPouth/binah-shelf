@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   HttpCode,
   HttpStatus,
   Patch,
@@ -68,8 +69,10 @@ export class ShopApplicationController {
   create(
     @CurrentUser() user: SessionUser,
     @Body() dto: CreateShopApplicationDto,
+    @Headers('accept-language') acceptLanguage?: string,
   ): Promise<ShopApplicationDto> {
-    return this.applications.create(user, dto);
+    // The page's language: the tagline's when the account has none (story 12-06).
+    return this.applications.create(user, dto, acceptLanguage);
   }
 
   @Patch()
@@ -89,8 +92,9 @@ export class ShopApplicationController {
   update(
     @CurrentUser() user: SessionUser,
     @Body() dto: UpdateShopApplicationDto,
+    @Headers('accept-language') acceptLanguage?: string,
   ): Promise<ShopApplicationDto> {
-    return this.applications.update(user, dto);
+    return this.applications.update(user, dto, acceptLanguage);
   }
 
   @Post('reopen')

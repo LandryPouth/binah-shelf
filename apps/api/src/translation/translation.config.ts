@@ -2,15 +2,25 @@ import type { TranslationProvider } from '@binah/translation';
 import { DeepLProvider, FakeTranslationProvider, type TranslationPolicy } from '@binah/translation/server';
 import { isDevelopmentLike } from '../common/mail/dev-mail-sender.js';
 
-/** What the API lets the translator touch (story 12-04): a copy's description only, into French or English, 4 s at most. */
+/** The field names the policy knows: a copy's description (story 12-04), a shop's tagline and « À propos », a book's summary (story 12-06). */
+export const LISTING_DESCRIPTION = 'listing.description';
+export const STORE_TAGLINE = 'store.tagline';
+export const STORE_ABOUT = 'store.about';
+export const BOOK_SUMMARY = 'book.summary';
+
+/** A field the translator may touch. */
+export type ContentField = typeof LISTING_DESCRIPTION | typeof STORE_TAGLINE | typeof STORE_ABOUT | typeof BOOK_SUMMARY;
+
+/**
+ * What the API lets the translator touch: a copy's description (story 12-04), a shop's tagline
+ * and « À propos » and a book's summary (story 12-06), into French or English, 4 s at most.
+ * Never a name, a title, an address or a price.
+ */
 export const TRANSLATION_POLICY: TranslationPolicy = {
   locales: ['fr', 'en'],
-  fields: ['listing.description'],
+  fields: [LISTING_DESCRIPTION, STORE_TAGLINE, STORE_ABOUT, BOOK_SUMMARY],
   timeoutMs: 4_000,
 };
-
-/** The field names the policy knows. */
-export const LISTING_DESCRIPTION = 'listing.description';
 
 /**
  * The translator of this environment (story 12-04), « simulated until configured » like the

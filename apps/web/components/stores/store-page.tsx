@@ -2,6 +2,7 @@ import type { CopyResults, PublicStore } from "@binah/openapi-client";
 import { EmptyState } from "@binah/ui/components/states";
 import { Check } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { ShopWords } from "@/components/catalog/shop-words";
 import { eyebrowClass } from "@/components/home/section-head";
 import { initialsOf } from "@/lib/initials";
 import { ShareStore } from "./share-store";
@@ -80,7 +81,8 @@ export function StorePage({ store, cityName, shelf }: { store: PublicStore; city
           {about ? (
             <div>
               <h2 className="font-serif text-[30px] leading-tight font-normal text-ink desktop:text-[40px]">{t("page.about")}</h2>
-              <p className="mt-3.5 text-base break-words whitespace-pre-line text-ink-2">{about}</p>
+              {/* The shop's own words, in the reader's language when translated (story 12-06). */}
+              <ShopWords field={about} className="mt-3.5 text-base break-words whitespace-pre-line text-ink-2" />
             </div>
           ) : null}
           {store.address || store.hours ? (

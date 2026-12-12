@@ -4,9 +4,10 @@ import { getTranslations } from "next-intl/server";
 import { SearchError } from "@/components/catalog/search-error";
 import { StoresView } from "@/components/stores/stores-list";
 import { visitorApi } from "@/lib/api";
+import { DEFAULT_LOCALE, isLocale } from "@/lib/locale";
 import { getStores, readStoresFilters } from "@/lib/stores";
 
-type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
+type Props = { params?: Promise<{ locale?: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("stores.list");
@@ -18,11 +19,12 @@ export async function generateMetadata(): Promise<Metadata> {
  * API would refuse is dropped from an edited link, never sent. The API down: the error state,
  * whose retry asks again.
  */
-export default async function StoresPage({ searchParams }: Props) {
+export default async function StoresPage({ params, searchParams }: Props) {
   const filters = readStoresFilters(await searchParams);
+  const locale = (await params)?.locale;
   let data: PublicStoreList;
   try {
-    data = await getStores(filters, await visitorApi());
+    data = await getStores(filters, await visitorApi(), isLocale(locale) ? locale : DEFAULT_LOCALE);
   } catch {
     return <SearchError />;
   }
