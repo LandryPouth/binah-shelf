@@ -22,7 +22,8 @@
     "seller:grant": "tsx --env-file-if-exists=.env src/identity/scripts/grant-role.ts seller",
     "role:grant": "tsx --env-file-if-exists=.env src/identity/scripts/grant-role.ts",
     "whatsapp:event": "tsx --env-file-if-exists=.env src/phone-verification/scripts/whatsapp-event.ts",
-    "stock:hold": "tsx --env-file-if-exists=.env src/inventory/scripts/stock-hold.ts"
+    "stock:hold": "tsx --env-file-if-exists=.env src/inventory/scripts/stock-hold.ts",
+    "order:mark-paid": "tsx --env-file-if-exists=.env src/orders/scripts/mark-paid.ts"
   },
   "dependencies": {
     "@nestjs/authentication": "^0.1.8",

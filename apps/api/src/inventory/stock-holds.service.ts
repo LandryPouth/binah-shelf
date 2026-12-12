@@ -314,35 +314,48 @@ export class StockHolds {
    */
   convertToSale(reservationId: string, now: Date = new Date()): Promise<SaleResult> {
     if (typeof reservationId !== 'string' || !UUID.test(reservationId)) return Promise.resolve({ ok: false, reason: 'NOT_FOUND' });
-    return this.db.$transaction(async (tx) => {
-      const found = await tx.stockReservation.findUnique({ where: { id: reservationId }, select: { listingId: true } });
-      if (!found) return { ok: false as const, reason: 'NOT_FOUND' as const };
-      await lockCopies(tx, [found.listingId]);
-      await expireOverdueHolds(tx, [found.listingId], now);
-      const hold = await tx.stockReservation.findUniqueOrThrow({ where: { id: reservationId }, select: { storeId: true, quantity: true, status: true } });
-      if (hold.status === 'EXPIRED' || hold.status === 'RELEASED') return { ok: false as const, reason: hold.status };
-      if (hold.status === 'CONVERTED') {
-        const sale = await tx.stockMovement.findFirstOrThrow({ where: { reservationId, type: 'SALE' }, select: { quantityAfter: true, createdAt: true } });
-        return { ok: true as const, reservationId, listingId: found.listingId, quantity: hold.quantity, quantityAfter: sale.quantityAfter, soldAt: sale.createdAt };
-      }
-      await tx.stockReservation.update({ where: { id: reservationId }, data: { status: 'CONVERTED', endedAt: now } });
-      const [copy] = await tx.$queryRaw<{ quantity: number }[]>(Prisma.sql`
-        UPDATE "Listing" SET "quantity" = "quantity" - ${hold.quantity}, "reservedQuantity" = "reservedQuantity" - ${hold.quantity}, "updatedAt" = ${now}
-        WHERE "id" = ${found.listingId}::uuid RETURNING "quantity"`);
-      await tx.stockMovement.create({
-        data: {
-          listingId: found.listingId,
-          storeId: hold.storeId,
-          type: 'SALE',
-          delta: -hold.quantity,
-          heldDelta: -hold.quantity,
-          quantityAfter: copy!.quantity,
-          reservationId,
-          createdAt: now,
-        },
-      });
-      return { ok: true as const, reservationId, listingId: found.listingId, quantity: hold.quantity, quantityAfter: copy!.quantity, soldAt: now };
+    return this.db.$transaction((tx) => this.saleIn(tx, reservationId, now));
+  }
+
+  /**
+   * `convertToSale` inside the caller's transaction `tx` (story 07-06: a paid order converts all its
+   * holds and moves to PAID together, or nothing changes). Same answers, same locks (the copy, then
+   * its holds); the caller's rollback takes the sale back with the rest.
+   */
+  convertToSaleIn(tx: Prisma.TransactionClient, reservationId: string, now: Date = new Date()): Promise<SaleResult> {
+    if (typeof reservationId !== 'string' || !UUID.test(reservationId)) return Promise.resolve({ ok: false, reason: 'NOT_FOUND' });
+    return this.saleIn(tx, reservationId, now);
+  }
+
+  /** The body of `convertToSale` and `convertToSaleIn`, on a well-formed id. */
+  private async saleIn(tx: Prisma.TransactionClient, reservationId: string, now: Date): Promise<SaleResult> {
+    const found = await tx.stockReservation.findUnique({ where: { id: reservationId }, select: { listingId: true } });
+    if (!found) return { ok: false as const, reason: 'NOT_FOUND' as const };
+    await lockCopies(tx, [found.listingId]);
+    await expireOverdueHolds(tx, [found.listingId], now);
+    const hold = await tx.stockReservation.findUniqueOrThrow({ where: { id: reservationId }, select: { storeId: true, quantity: true, status: true } });
+    if (hold.status === 'EXPIRED' || hold.status === 'RELEASED') return { ok: false as const, reason: hold.status };
+    if (hold.status === 'CONVERTED') {
+      const sale = await tx.stockMovement.findFirstOrThrow({ where: { reservationId, type: 'SALE' }, select: { quantityAfter: true, createdAt: true } });
+      return { ok: true as const, reservationId, listingId: found.listingId, quantity: hold.quantity, quantityAfter: sale.quantityAfter, soldAt: sale.createdAt };
+    }
+    await tx.stockReservation.update({ where: { id: reservationId }, data: { status: 'CONVERTED', endedAt: now } });
+    const [copy] = await tx.$queryRaw<{ quantity: number }[]>(Prisma.sql`
+      UPDATE "Listing" SET "quantity" = "quantity" - ${hold.quantity}, "reservedQuantity" = "reservedQuantity" - ${hold.quantity}, "updatedAt" = ${now}
+      WHERE "id" = ${found.listingId}::uuid RETURNING "quantity"`);
+    await tx.stockMovement.create({
+      data: {
+        listingId: found.listingId,
+        storeId: hold.storeId,
+        type: 'SALE',
+        delta: -hold.quantity,
+        heldDelta: -hold.quantity,
+        quantityAfter: copy!.quantity,
+        reservationId,
+        createdAt: now,
+      },
     });
+    return { ok: true as const, reservationId, listingId: found.listingId, quantity: hold.quantity, quantityAfter: copy!.quantity, soldAt: now };
   }
 
   /**

@@ -1,0 +1,59 @@
+import { pathToFileURL } from 'node:url';
+import type { MarkPaidResult } from '../mark-paid.js';
+
+/** The slice of the database and of `OrderPayments` the script uses, so its refusals are unit-testable. */
+export interface MarkPaidApi {
+  orderIdOf(ref: string): Promise<string | null>;
+  markPaid(orderId: string): Promise<MarkPaidResult>;
+}
+
+const USAGE = 'Usage: order:mark-paid -- <BNH-DDMM-NNNN>';
+const REF = /^BNH-\d{4}-\d{4}$/;
+
+/**
+ * `pnpm --filter api run order:mark-paid -- <ref>` (story 07-06): the only way an order becomes paid
+ * before epic 08's payment, through `orders/public`'s `markPaid`, so a shop's « Vos colis » can be
+ * seen in the browser. Development only: refused under `NODE_ENV=production` before anything is
+ * read (rule A4: in production only the payment provider confirms a payment). `api` is a factory,
+ * called once the call is valid. Exit 0 when paid, 1 when refused or not paid, 2 on a bad call.
+ */
+export async function main(
+  argv: string[],
+  env: NodeJS.ProcessEnv,
+  api: () => MarkPaidApi,
+  log: (line: string) => void = (line) => process.stdout.write(`${line}\n`),
+): Promise<number> {
+  if (env.NODE_ENV === 'production') {
+    log('Refused: NODE_ENV is production. order:mark-paid is a development script; nothing was paid.');
+    return 1;
+  }
+  const args = argv.filter((arg) => arg !== '--');
+  const ref = args[0]?.toUpperCase();
+  if (args.length !== 1 || !ref || !REF.test(ref)) return (log(USAGE), 2);
+  const db = api();
+  const orderId = await db.orderIdOf(ref);
+  if (!orderId) return (log(`Not paid: no order ${ref}.`), 1);
+  const result = await db.markPaid(orderId);
+  if (!result.ok) return (log(`Not paid: ${result.reason}. Nothing changed.`), 1);
+  log(`Order ${result.ref} is ${result.status}, paid at ${result.paidAt?.toISOString() ?? '?'}; the shop answers by ${result.acceptBy?.toISOString() ?? '?'}.`);
+  return 0;
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  const { PrismaService } = await import('../../prisma/prisma.service.js');
+  const { StockHolds } = await import('../../inventory/public/index.js');
+  const { OrderPayments } = await import('../mark-paid.js');
+  let prisma: InstanceType<typeof PrismaService> | undefined;
+  try {
+    process.exitCode = await main(process.argv.slice(2), process.env, () => {
+      const db = (prisma = new PrismaService());
+      const payments = new OrderPayments(db, new StockHolds(db));
+      return {
+        orderIdOf: async (ref) => (await db.order.findUnique({ where: { ref }, select: { id: true } }))?.id ?? null,
+        markPaid: (orderId) => payments.markPaid(orderId),
+      };
+    });
+  } finally {
+    await prisma?.$disconnect();
+  }
+}
