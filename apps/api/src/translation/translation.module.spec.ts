@@ -4,9 +4,30 @@ import { Test } from '@nestjs/testing';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ContentTranslation, readerLocale } from './content-translation.js';
 import { ContentTranslationModule } from './translation.module.js';
-import { createTranslationProvider } from './translation.config.js';
+import { createTranslationProvider, translationBudget } from './translation.config.js';
 
 const NOTES = 'Notes au crayon sur les premières pages';
+const SHOP = 'store:5f0c6a3e-0000-4000-8000-000000000001' as const;
+
+describe('translationBudget (story 12-05, R5)', () => {
+  it('defaults: 200 000 a day for the app, 20 000 a day for a shop, 500 000 a month', () => {
+    expect(translationBudget({})).toEqual({ appDailyCharacters: 200_000, authorDailyCharacters: 20_000, monthlyCharacters: 500_000 });
+  });
+
+  it('reads the three ceilings from the environment', () => {
+    expect(
+      translationBudget({ TRANSLATION_DAILY_CHARACTERS: '50000', TRANSLATION_SHOP_DAILY_CHARACTERS: '5000', TRANSLATION_MONTHLY_CHARACTERS: '400000' }),
+    ).toEqual({ appDailyCharacters: 50_000, authorDailyCharacters: 5_000, monthlyCharacters: 400_000 });
+  });
+
+  it('refuses a value that is not a positive whole number, naming the variable only', () => {
+    for (const value of ['0', '-5', '1.5', 'beaucoup']) expect(() => translationBudget({ TRANSLATION_DAILY_CHARACTERS: value })).toThrow(/^TRANSLATION_DAILY_CHARACTERS must be a positive whole number$/);
+  });
+
+  it('refuses a shop ceiling above the app ceiling', () => {
+    expect(() => translationBudget({ TRANSLATION_DAILY_CHARACTERS: '1000', TRANSLATION_SHOP_DAILY_CHARACTERS: '2000' })).toThrow(/at most TRANSLATION_DAILY_CHARACTERS/);
+  });
+});
 
 describe('createTranslationProvider (story 12-04)', () => {
   it('fake refused in production', () => {
@@ -51,6 +72,10 @@ describe('ContentTranslationModule (story 12-04)', () => {
   async function boot() {
     const prisma = {
       translationMemory: { findMany: async () => [], updateMany: async () => ({ count: 0 }), createMany: async () => ({ count: 1 }) },
+      // Story 12-05: the switch on, an empty register.
+      translationSwitch: { findUnique: async () => ({ enabled: true, changedAt: null }) },
+      translationUsage: { aggregate: async () => ({ _sum: { billedCharacters: 0 } }), groupBy: async () => [] },
+      $executeRaw: async () => 1,
     };
     const ref = await Test.createTestingModule({ imports: [ContentTranslationModule] })
       .useMocker((token) => (token === PrismaService ? prisma : undefined))
@@ -70,7 +95,7 @@ describe('ContentTranslationModule (story 12-04)', () => {
     const service = ref.get(TranslationService);
     const fake = (service as unknown as { options: { provider: FakeTranslationProvider } }).options.provider;
     fake.configure({ failWith: new Error(`provider refused « ${NOTES} »`) });
-    const [field] = await ref.get(ContentTranslation).localize([{ field: 'listing.description', text: NOTES, sourceLang: 'fr' }], 'en');
+    const [field] = await ref.get(ContentTranslation).localize([{ field: 'listing.description', text: NOTES, sourceLang: 'fr', author: SHOP }], 'en');
     expect(field).toMatchObject({ value: NOTES, status: 'failed' });
     const logged = JSON.stringify(warn.mock.calls);
     expect(logged).toContain('translation failed');
@@ -84,7 +109,7 @@ describe('ContentTranslationModule (story 12-04)', () => {
     process.env.DEEPL_API_KEY = '';
     const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     const ref = await boot();
-    const [field] = await ref.get(ContentTranslation).localize([{ field: 'listing.description', text: NOTES, sourceLang: 'fr' }], 'en');
+    const [field] = await ref.get(ContentTranslation).localize([{ field: 'listing.description', text: NOTES, sourceLang: 'fr', author: SHOP }], 'en');
     expect(field).toMatchObject({ value: NOTES, status: 'not-configured' });
     expect(warn.mock.calls.filter(([m]) => String(m).includes('not configured'))).toHaveLength(1);
   });

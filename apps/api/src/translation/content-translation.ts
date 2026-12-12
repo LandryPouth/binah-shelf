@@ -6,8 +6,19 @@ import { LISTING_DESCRIPTION } from './translation.config.js';
 /** The languages a reader may ask for (story 12-04), as `User.locale` stores them. */
 export type ReaderLocale = 'fr' | 'en';
 
-/** A text of a domain module to show a reader: what it is, its words, the language they are written in (null: unknown). */
-export type ContentEntry = { field: typeof LISTING_DESCRIPTION; text: string; sourceLang: ReaderLocale | null };
+/**
+ * A text of a domain module to show a reader: what it is, its words, the language they are
+ * written in (null: unknown), and whose it is (story 12-05: the budgets and the register).
+ */
+export type ContentEntry = { field: typeof LISTING_DESCRIPTION; text: string; sourceLang: ReaderLocale | null; author: ContentAuthor };
+
+/** Whose text it is: a shop's (`store:<id>`), the only author so far. */
+export type ContentAuthor = `store:${string}`;
+
+/** The author key of a shop's texts. */
+export function shopAuthor(storeId: string): ContentAuthor {
+  return `store:${storeId}`;
+}
 
 /**
  * What other modules use to localise their read DTOs (story 12-04, through `translation/public`):

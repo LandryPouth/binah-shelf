@@ -55,6 +55,8 @@ export type ShopCheckState = components['schemas']['ShopCheckDto'];
 export type ShopDecisionLine = components['schemas']['ShopDecisionDto'];
 /** « Rappel demandé » on the guichet (`/v1/admin/callback-requests`). */
 export type CallbackRequest = components['schemas']['CallbackRequestDto'];
+/** « Traduction » of the admin desk (`/v1/admin/translation`, story 12-05): the switch, the costs, the circuit. */
+export type TranslationOverview = components['schemas']['TranslationOverviewDto'];
 /** What a visitor sees of an approved shop (`/v1/stores/{slug}`). */
 export type PublicStore = components['schemas']['PublicStoreDto'];
 export type PublicStoreList = components['schemas']['PublicStoreListDto'];

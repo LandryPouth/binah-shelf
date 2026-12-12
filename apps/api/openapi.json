@@ -5325,6 +5325,96 @@
           "admin"
         ]
       }
+    },
+    "/v1/admin/translation": {
+      "get": {
+        "operationId": "TranslationController_overview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranslationOverviewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      },
+      "put": {
+        "operationId": "TranslationController_put",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutTranslationSwitchDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The switch set, journaled with the reason (nothing journaled when already in that state)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranslationOverviewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
     }
   },
   "info": {
@@ -10674,6 +10764,128 @@
         },
         "required": [
           "items"
+        ]
+      },
+      "TranslationAuthorDto": {
+        "type": "object",
+        "properties": {
+          "shopName": {
+            "type": "string",
+            "example": "Librairie du Centre"
+          },
+          "billedCharacters": {
+            "type": "number",
+            "example": 4200
+          }
+        },
+        "required": [
+          "shopName",
+          "billedCharacters"
+        ]
+      },
+      "TranslationCircuitDto": {
+        "type": "object",
+        "properties": {
+          "open": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "quota",
+              "failures"
+            ],
+            "nullable": true,
+            "description": "Why it is open; null when closed"
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When calls resume; null when closed"
+          }
+        },
+        "required": [
+          "open",
+          "reason",
+          "until"
+        ]
+      },
+      "TranslationOverviewDto": {
+        "type": "object",
+        "properties": {
+          "configured": {
+            "type": "boolean",
+            "description": "A provider is configured (a DeepL key in production)"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "The owner's switch"
+          },
+          "changedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "monthBilledCharacters": {
+            "type": "number",
+            "description": "Billed characters since the 1st of the month (UTC)"
+          },
+          "monthlyBudget": {
+            "type": "number",
+            "example": 500000
+          },
+          "todayBilledCharacters": {
+            "type": "number"
+          },
+          "dailyBudget": {
+            "type": "number",
+            "example": 200000
+          },
+          "shopDailyBudget": {
+            "type": "number",
+            "example": 20000
+          },
+          "topShopsToday": {
+            "description": "Today's five most costly shops, most first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TranslationAuthorDto"
+            }
+          },
+          "circuit": {
+            "$ref": "#/components/schemas/TranslationCircuitDto"
+          }
+        },
+        "required": [
+          "configured",
+          "enabled",
+          "changedAt",
+          "monthBilledCharacters",
+          "monthlyBudget",
+          "todayBilledCharacters",
+          "dailyBudget",
+          "shopDailyBudget",
+          "topShopsToday",
+          "circuit"
+        ]
+      },
+      "PutTranslationSwitchDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 500,
+            "example": "Lancement de la version anglaise."
+          }
+        },
+        "required": [
+          "enabled",
+          "reason"
         ]
       }
     }
