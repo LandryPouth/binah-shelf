@@ -251,7 +251,7 @@ describe('« Mes livres »: /v1/seller/listings (story 04-06)', () => {
     expect(await prisma.listing.findUniqueOrThrow({ where: { id } })).toMatchObject({ condition: 'ACCEPTABLE', description: 'Coin corné', sellerRef: 'RAYON-B3' });
     await http().patch(`/v1/seller/listings/${id}`).set('Cookie', me.cookie).send({ description: null }).expect(200);
     await http().patch(`/v1/seller/listings/${id}`).set('Cookie', me.cookie).send({ condition: 'GOOD', description: null, sellerRef: null }).expect(200);
-    expect(await prisma.listing.findUniqueOrThrow({ where: { id } })).toMatchObject({ condition: 'GOOD', description: null, sellerRef: null });
+    expect(await prisma.listing.findUniqueOrThrow({ where: { id } })).toMatchObject({ condition: 'GOOD', description: null, descriptionLang: null, sellerRef: null });
   });
 
   it('photos: the main one changes at once, a removed one is discarded (its asset destroyed, 04-03), a published copy keeps one', async () => {

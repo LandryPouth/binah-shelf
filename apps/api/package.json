@@ -25,6 +25,7 @@
     "stock:hold": "tsx --env-file-if-exists=.env src/inventory/scripts/stock-hold.ts"
   },
   "dependencies": {
+    "@binah/translation": "workspace:*",
     "@nestjs/authentication": "^0.1.8",
     "@nestjs/authorization": "^0.1.4",
     "@nestjs/common": "^12.6.3",

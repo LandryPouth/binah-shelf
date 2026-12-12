@@ -10,9 +10,10 @@ export const CLIENT_NAMESPACES = {
    * Every page: the reader bar and its live search (with the books' condition names, and the
    * suggestions and recent searches its phone drawer shows before typing), the offline pill,
    * the error boundaries, the global overlays (auth modal), and the emailed-link pages with
-   * the « confirmez » reminder, and the language switcher of the footer and the account menu (story 12-01).
+   * the « confirmez » reminder, and the language switcher of the footer and the account menu (story 12-01);
+   * « Traduit automatiquement · Voir l’original » under a shop's words on a book page (story 12-04).
    */
-  root: ["app", "shell", "nav", "liveSearch", "book", "states", "auth", "accountEmails", "language"],
+  root: ["app", "shell", "nav", "liveSearch", "book", "states", "auth", "accountEmails", "language", "translation"],
   /**
    * /search: the result cards and the grid's next pages, rendered in the browser after the
    * first; the filters, their drawer and the phone's dock (its ↑ bubble says « Haut de page »,

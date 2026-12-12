@@ -50,7 +50,7 @@ describe("English messages (story 12-01)", () => {
 describe("messages sent to the browser", () => {
   it("every page gets the reader bar and its live search, the shell, the states, the auth modal and the emailed-link copy, never the seller's or admin's", () => {
     const root = pickMessages(messages, CLIENT_NAMESPACES.root);
-    expect(Object.keys(root).sort()).toEqual(["accountEmails", "app", "auth", "book", "language", "liveSearch", "nav", "shell", "states"]);
+    expect(Object.keys(root).sort()).toEqual(["accountEmails", "app", "auth", "book", "language", "liveSearch", "nav", "shell", "states", "translation"]);
     expect(root).not.toHaveProperty("sellerNav");
     expect(root).not.toHaveProperty("adminNav");
     expect(root).not.toHaveProperty("pages");

@@ -10,6 +10,7 @@ import { HOME_MAX_AGE_S, HOME_STATEMENT_TIMEOUT_MS } from './home.service.js';
 import { type BookOffer, type OfferPhoto, bookOffers, offerHandovers, offerPhotos } from './in-stock-copies.js';
 import type { BookCardDto } from './search.dto.js';
 import { allowedPhotoUrl, stoppedByTimeout, toCard } from './search.service.js';
+import { ContentTranslation, LISTING_DESCRIPTION, type LocalizedDto, type ReaderLocale } from '../translation/public/index.js';
 
 /** A shop the seam did not answer for (approved a moment ago): pickup only, as a shop with no zone. */
 const NO_HANDOVER = { deliveryFromXaf: null, pickup: true, zones: [], pickupAddress: null, pickupNote: null, pausedUntil: null };
@@ -67,7 +68,10 @@ export class BooksService {
   private rails = new Map<Rayon, { until: number; value: Promise<BookCardDto[]> }>();
   private readonly logger = new Logger(BooksService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly translation: ContentTranslation,
+  ) {}
 
   /**
    * The book page of `slug` (story 04-09, rule P5 rewritten), or null when the book is unknown
@@ -77,7 +81,7 @@ export class BooksService {
    * the edition of every offer (with none, the work's only edition); offers of several editions
    * leave them empty and carry their own label (`editionOfThePage`).
    */
-  async findBookPage(slug: string): Promise<BookPageDto | null> {
+  async findBookPage(slug: string, locale: ReaderLocale = 'fr'): Promise<BookPageDto | null> {
     const book = await this.prisma.book.findUnique({
       where: { slug },
       select: {
@@ -98,7 +102,12 @@ export class BooksService {
     const { id: bookId, editions, ...work } = book;
     const [offers, sameRayon] = await Promise.all([this.offers(bookId), book.rayon ? this.sameRayon(book.slug, book.rayon) : []]);
     // How each shop hands its copies over (story 07-03): its cheapest delivery fee, pickup, a pause.
-    const [photos, handovers] = await Promise.all([this.photos(offers), offerHandovers(this.prisma, offers.map((o) => o.storeId), new Date())]);
+    // Each description in the reader's language (story 12-04): never throws, the original on any failure.
+    const [photos, handovers, descriptions] = await Promise.all([
+      this.photos(offers),
+      offerHandovers(this.prisma, offers.map((o) => o.storeId), new Date()),
+      this.descriptions(offers, locale),
+    ]);
     const { shown, labelled } = editionOfThePage(offers, editions.map((e) => e.id));
     const among = new Set(offers.map((o) => o.editionId));
     const label = labelled ? labeller(editions.filter((e) => among.has(e.id))) : () => ({});
@@ -112,13 +121,23 @@ export class BooksService {
         condition: o.condition as BookCondition,
         quantity: o.quantity,
         photos: photos.get(o.listingId) ?? [],
-        description: o.description,
+        description: descriptions.get(o.listingId) ?? null,
         handover: handovers.get(o.storeId) ?? NO_HANDOVER,
         ...label(o.editionId),
       })),
       ...offerSummary(offers),
       sameRayon,
     };
+  }
+
+  /** Each offer's description as the reader should read it (story 12-04), by listing; none for an offer without one. */
+  private async descriptions(offers: BookOffer[], locale: ReaderLocale): Promise<Map<string, LocalizedDto>> {
+    const described = offers.filter((o): o is BookOffer & { description: string } => o.description !== null && o.description !== '');
+    const fields = await this.translation.localize(
+      described.map((o) => ({ field: LISTING_DESCRIPTION, text: o.description, sourceLang: o.descriptionLang })),
+      locale,
+    );
+    return new Map(described.map((o, i) => [o.listingId, fields[i]!]));
   }
 
   /** Every offer of the book, in stock, ordered (`bookOffers`). */

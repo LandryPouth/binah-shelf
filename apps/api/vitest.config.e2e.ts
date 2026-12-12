@@ -28,6 +28,10 @@ export default defineConfig({
       PHONE_CODE_IP_LIMIT_ISSUE: '1000',
       PHONE_CODE_IP_LIMIT_CHECK: '1000',
       PHONE_CODE_IP_LIMIT_CALLBACK: '1000',
+      // Never DeepL from a test, even with DEEPL_API_KEY in apps/api/.env (story 12-04): the deterministic fake;
+      // a test of « no provider » clears TRANSLATION_PROVIDER itself.
+      DEEPL_API_KEY: '',
+      TRANSLATION_PROVIDER: 'fake',
       // Never a real email from a test, even with a key in apps/api/.env: the dev sink, or a fake.
       RESEND_API_KEY: '',
       // Never a report to Sentry from a test, even with a DSN in apps/api/.env (story 14-01).
