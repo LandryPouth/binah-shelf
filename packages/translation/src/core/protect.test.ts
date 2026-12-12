@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { protect, restore } from "./protect.js";
+import { onlyProtected, protect, restore } from "./protect.js";
 import { PROTECT_CORPUS } from "./protect.corpus.js";
 
 describe("protect and restore (story 12-05, R1)", () => {
@@ -55,5 +55,11 @@ describe("protect and restore (story 12-05, R1)", () => {
 
   it("an entity beyond Unicode's range stays as written instead of throwing", () => {
     expect(restore("Good &#99999999; and &#x110000; &#233;", [])).toBe("Good &#99999999; and &#x110000; é");
+  });
+
+  it("a text of protected pieces and punctuation is nothing to translate, its escapes included (review round 3 of 12-05)", () => {
+    expect(onlyProtected(protect("699123456 & page237@mail.cm").masked)).toBe(true);
+    expect(onlyProtected(protect("699123456 <> \"page237@mail.cm\" '").masked)).toBe(true);
+    expect(onlyProtected(protect("699123456 & bon état").masked)).toBe(false);
   });
 });

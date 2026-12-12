@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
+import { type FakeTranslationProvider, TranslationService } from '@binah/translation/server';
 import { AppModule } from '../../src/app.module.js';
 import { configureApp } from '../../src/app.setup.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
@@ -77,8 +78,13 @@ describe('the register and the budgets, on the book page (story 12-05, R5–R6)'
   it('a phone in a description never reaches the provider: the contact screen withholds the text, skipped, nothing billed', async () => {
     const text = 'Pour le retrait appelez le 6 99 12 34 56';
     const { slug, store } = await shopWithBook('phone', [text]);
+    const service = app.get(TranslationService, { strict: false });
+    const fake = (service as unknown as { options: { provider: FakeTranslationProvider } }).options.provider;
+    const sentBefore = fake.calls.length;
     const res = await page(slug);
     expect(res.body.offers[0].description).toMatchObject({ status: 'skipped', value: text });
+    // Never reaches the provider: no call at all, not just no register row (review round 3).
+    expect(fake.calls.slice(sentBefore)).toEqual([]);
     expect(await prisma.translationUsage.findMany({ where: { authorKey: `store:${store.id}` } })).toEqual([]);
   });
 

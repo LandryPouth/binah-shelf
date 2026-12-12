@@ -328,6 +328,13 @@ export async function localize(entries: LocalizeEntry[], target: string, deps: L
           pauseAfterFailedRestore(deps.failedRestores, item.key, clock.now());
           return skip(item, "failed");
         }
+        // A translation can word a contact the original did not (« chez gmail » → « at gmail »):
+        // screened again, never shown nor kept, paused like a failed restore (it was billed).
+        if (deps.screen && screened(deps.screen, text)) {
+          logger?.warn("translation withheld after translation: contact detail", { hash: item.key.slice(0, 16), targetLang, length: item.text.length, status: "failed" });
+          pauseAfterFailedRestore(deps.failedRestores, item.key, clock.now());
+          return skip(item, "failed");
+        }
         const entry: MemoryEntry = { key: item.key, targetLang, text, detectedSourceLang: baseLanguage(result.detectedSourceLang), provider: provider.name, billedCharacters: result.billedCharacters };
         fresh.push(entry);
         fill(item, entry, "translated");

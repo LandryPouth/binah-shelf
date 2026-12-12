@@ -73,6 +73,29 @@ describe("TranslationModule.forRootAsync", () => {
     expect(usage.rows).toMatchObject([{ author: "store:a", billedCharacters: "Coins usés".length }]);
   });
 
+  it("20 concurrent reads through the service make one provider call: the in-flight claims belong to the instance (review round 3 of 12-05)", async () => {
+    const provider = new FakeTranslationProvider({ latencyMs: 30 });
+    const service = await boot(() => ({ provider, store: new InMemoryStore(), policy: POLICY }));
+    const entry = { field: "listing.description", text: "Très bon état, annoté au crayon", sourceLang: "fr" };
+    const results = await Promise.all(Array.from({ length: 20 }, () => service.localize([entry], "en")));
+    expect(provider.calls).toHaveLength(1);
+    for (const [field] of results) expect(field).toMatchObject({ status: "translated", value: "[en] Très bon état, annoté au crayon" });
+  });
+
+  it("two concurrent reads of one shop through the service cannot both pass its budget (review round 3 of 12-05)", async () => {
+    const provider = new FakeTranslationProvider({ latencyMs: 30 });
+    const service = await boot(() => ({
+      provider,
+      store: new InMemoryStore(),
+      usage: new InMemoryLedger(),
+      policy: { ...POLICY, budget: { appDailyCharacters: 10_000, authorDailyCharacters: 30 } },
+    }));
+    const read = (text: string) => service.localize([{ field: "listing.description", text, sourceLang: "fr", author: "store:a" }], "en");
+    const [[a], [b]] = await Promise.all([read("Un premier texte assez long"), read("Un second texte assez long")]);
+    expect([a!.status, b!.status].sort()).toEqual(["skipped", "translated"]);
+    expect(provider.calls).toHaveLength(1);
+  });
+
   it("starts without a provider, says so once, and every field stays as written", async () => {
     const warnings: string[] = [];
     const logger: Logger = { warn: (message) => warnings.push(message) };

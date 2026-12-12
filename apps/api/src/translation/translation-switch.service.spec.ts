@@ -37,4 +37,31 @@ describe('TranslationSwitchService (story 12-05)', () => {
   it('a missing row reads as off', async () => {
     expect(await setup(null).service.isEnabled()).toBe(false);
   });
+
+  it('a read started before a change never writes the old state back into the cache (review round 3)', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let row = { enabled: false, changedAt: null as Date | null };
+    const tx = {
+      $queryRaw: async () => [row],
+      translationSwitch: { upsert: async ({ update }: { update: { enabled: boolean } }) => void (row = { enabled: update.enabled, changedAt: new Date() }) },
+    };
+    const prisma = {
+      translationSwitch: {
+        findUnique: async () => {
+          const seen = { ...row };
+          await gate;
+          return seen;
+        },
+      },
+      $transaction: async (work: (t: typeof tx) => Promise<unknown>) => work(tx),
+    } as unknown as PrismaService;
+    const audit = { record: async () => undefined } as unknown as AuditService;
+    const service = new TranslationSwitchService(prisma, audit);
+    const stale = service.isEnabled();
+    await service.setEnabled('admin', true, 'pilot');
+    release();
+    expect(await stale).toBe(false);
+    expect(await service.isEnabled()).toBe(true);
+  });
 });

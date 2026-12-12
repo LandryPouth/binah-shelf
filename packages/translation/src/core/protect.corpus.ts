@@ -66,4 +66,16 @@ export const PROTECT_CORPUS: readonly ProtectCase[] = [
   { name: "an email with arobase and point", text: "Écrire à page237 arobase gmail point com svp", kept: ["page237 arobase gmail point com"] },
   { name: "an email with a spaced @", text: "Écrire à page237 @ gmail.com svp", kept: ["page237 @ gmail.com"] },
   { name: "a number that looks like an ISBN-10 but fails its check digit is a phone", text: "Numéro 2-07-036822-8 svp", kept: ["2-07-036822-8"] },
+  // Review round 3 of 12-05: amounts with « CFA » alone or the unit first, full-width digits.
+  { name: "an amount in CFA alone", text: "Prix 7 500 CFA, ferme", kept: ["7 500 CFA"] },
+  { name: "an amount in francs CFA, unit kept whole", text: "Vendu 7 500 francs CFA hier", kept: ["7 500 francs CFA"] },
+  { name: "an amount in frs CFA, unit kept whole", text: "Lot à 15 000 frs CFA", kept: ["15 000 frs CFA"] },
+  { name: "an amount with XAF first", text: "Prix XAF 7500 le tome", kept: ["XAF 7500"] },
+  { name: "an amount with FCFA first", text: "Prix FCFA 7 500 le tome", kept: ["FCFA 7 500"] },
+  { name: "an amount in full-width digits", text: "Prix ７　５００ F le tome", kept: ["７　５００ F"] },
+  // Review round 3 of 12-05: a 10-digit ISBN is spared only after « ISBN » (as the 14-02 guard): a
+  // spaced 10-digit number whose check digit happens to hold is a phone.
+  { name: "a spaced 10-digit number with a valid ISBN-10 check digit is a phone without « ISBN »", text: "Tel 07 92 40 81 28", kept: ["07 92 40 81 28"] },
+  { name: "a 10-digit ISBN after « ISBN-10 : » is not a phone", text: "ISBN-10 : 207036822X", kept: [] },
+  { name: "a 13-digit ISBN without « ISBN » is not a phone", text: "Réédition 978 2 07 036822 8", kept: [] },
 ];

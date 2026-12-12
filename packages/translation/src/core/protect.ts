@@ -11,8 +11,13 @@ export const PROTECTED_TAG = "x";
 /** The masked text sent to the provider, and the pieces its tags stand for (tag `n` → `table[n]`). */
 export type Protected = { masked: string; table: string[] };
 
-/** An amount's unit: F, FCFA, F CFA, XAF, francs, frs. */
-const UNIT = "(?:F\\s?CFA|FCFA|XAF|francs?|frs?|F)";
+/** An amount's unit: F, FCFA, F CFA, CFA, XAF, francs (CFA), frs (CFA); the longest first. */
+const UNIT = "(?:francs?\\s?CFA|frs?\\s?CFA|F\\s?CFA|FCFA|CFA|XAF|francs?|frs?|F)";
+/** A unit that may come first (« XAF 7500 », « FCFA 7 500 »): never a bare « F ». */
+const UNIT_FIRST = "(?:F\\s?CFA|FCFA|CFA|XAF)";
+/** An amount's digits, of any script (full-width « ７５００ »): thousands by space, no-break or ideographic space, or dot. */
+const GROUPED = "\\p{Nd}{1,3}(?:[ \\u00a0\\u202f\\u3000.]\\p{Nd}{3})*(?:,\\p{Nd}+)?";
+const RUN = "\\p{Nd}{4,}(?:,\\p{Nd}+)?";
 
 /** Emails and links, found first: a domain is inside an email, a link may hold digits. */
 const ADDRESSES: readonly RegExp[] = [
@@ -30,8 +35,10 @@ const ADDRESSES: readonly RegExp[] = [
 
 /** Amounts: digits (thousands by space, no-break space or dot) then a unit; found after the phones. */
 const AMOUNTS: readonly RegExp[] = [
-  new RegExp(`(?<![\\p{L}\\p{N}])\\d{1,3}(?:[ \\u00a0\\u202f.]\\d{3})*(?:,\\d+)?\\s?${UNIT}(?![\\p{L}\\p{N}])`, "giu"),
-  new RegExp(`(?<![\\p{L}\\p{N}])\\d{4,}(?:,\\d+)?\\s?${UNIT}(?![\\p{L}\\p{N}])`, "giu"),
+  new RegExp(`(?<![\\p{L}\\p{N}])${GROUPED}\\s?${UNIT}(?![\\p{L}\\p{N}])`, "giu"),
+  new RegExp(`(?<![\\p{L}\\p{N}])${RUN}\\s?${UNIT}(?![\\p{L}\\p{N}])`, "giu"),
+  // The unit first (review round 3 of 12-05).
+  new RegExp(`(?<![\\p{L}\\p{N}])${UNIT_FIRST}\\s?(?:${GROUPED}|${RUN})(?![\\p{L}\\p{N}])`, "giu"),
 ];
 
 /** Characters a writer may slip between digits that show nothing (soft hyphen, zero-width spaces and joiners, BOM). */
@@ -84,11 +91,27 @@ function validIsbn10(chars: string): boolean {
 }
 
 /**
+ * 10-digit ISBNs, spared only right after « ISBN » (« ISBN-10 : », whole or in its four groups),
+ * as the 14-02 guard reads them (review round 3 of 12-05): a bare 10-digit run is a phone, since
+ * about one random number in eleven has a valid ISBN-10 check digit.
+ */
+const LABELLED_ISBN_10 = /isbn(?:[-\s]?10)?\s{0,2}:?\s{0,2}(\d{9}[\dx]|\d{1,5}([-\s])\d{1,7}\2\d{1,7}\2[\dx])(?![\s.-]?\d)/giu;
+
+/** The spans of `text` holding a labelled ISBN-10 with a valid check digit. */
+function labelledIsbn10(text: string): Array<[number, number]> {
+  const found: Array<[number, number]> = [];
+  for (const match of text.matchAll(LABELLED_ISBN_10)) {
+    if (validIsbn10(match[1]!.replace(/[-\s]/g, "").toUpperCase())) found.push([match.index, match.index + match[0].length]);
+  }
+  return found;
+}
+
+/**
  * The phones of `text` (review round 2 of 12-05): on the skeleton, digits joined by at most
  * `MAX_JOINT` characters that are neither letters nor digits (spaces, line breaks, dashes of any
  * kind, slashes, dots, brackets…) make one run; a run of 9 digits or more, or of 8 or more after a
- * « + », is a phone, unless its digits are an ISBN with a valid check digit. A character inside an
- * email or a link (`taken`) ends a run. Spans are slices of the original text.
+ * « + », is a phone, unless its digits are an ISBN-13 with a valid check digit. A character inside an
+ * email, a link or a labelled ISBN-10 (`taken`) ends a run. Spans are slices of the original text.
  */
 function phoneSpans(text: string, taken: ReadonlyArray<[number, number]>): Array<[number, number]> {
   const cells = skeleton(text);
@@ -113,11 +136,7 @@ function phoneSpans(text: string, taken: ReadonlyArray<[number, number]>): Array
     }
     i = last + 1;
     const plus = first > 0 && cells[first - 1]!.char === "+" && free(cells[first - 1]!);
-    // An ISBN-10 may end in « X »: « 2-07-036822-X ».
-    const tail = cells.slice(last + 1, last + 3).map((c) => c.char).join("");
-    const checkX = /^[-\s]?[Xx]$/.test(tail) || /^[-\s]?[Xx](?![\p{L}\p{N}])/u.test(tail + (cells[last + 3]?.char ?? ""));
-    const isbn = validIsbn13(digits) || validIsbn10(digits) || (digits.length === 9 && checkX && validIsbn10(`${digits}X`));
-    if (isbn || digits.length < (plus ? 8 : 9)) continue;
+    if (validIsbn13(digits) || digits.length < (plus ? 8 : 9)) continue;
     found.push([cells[plus ? first - 1 : first]!.start, cells[last]!.end]);
   }
   return found;
@@ -162,7 +181,7 @@ function unescapeXml(text: string): string {
 function spans(text: string): Array<[number, number]> {
   const taken: Array<[number, number]> = [];
   claim(text, ADDRESSES, taken);
-  for (const span of phoneSpans(text, taken)) taken.push(span);
+  for (const span of phoneSpans(text, [...taken, ...labelledIsbn10(text)])) taken.push(span);
   claim(text, AMOUNTS, taken);
   return taken.sort((a, b) => a[0] - b[0]);
 }
@@ -205,7 +224,8 @@ export function restore(translated: string, table: readonly string[]): string | 
   return out + unescapeXml(translated.slice(at));
 }
 
-/** Whether a masked text is only tags and spaces: nothing for the provider to translate. */
+/** Whether a masked text is only tags, spaces and punctuation: nothing for the provider to translate. */
 export function onlyProtected(masked: string): boolean {
-  return !/\p{L}/u.test(masked.replace(ANY_TAG, ""));
+  // Read once unescaped: the letters of « &amp; » are not text (review round 3 of 12-05).
+  return !/\p{L}/u.test(unescapeXml(masked.replace(ANY_TAG, "")));
 }

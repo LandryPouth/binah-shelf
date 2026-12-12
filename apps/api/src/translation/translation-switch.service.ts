@@ -22,6 +22,8 @@ export type SwitchState = { enabled: boolean; changedAt: Date | null };
 @Injectable()
 export class TranslationSwitchService {
   private cached: { enabled: boolean; at: number } | null = null;
+  /** Bumped by each change on this instance: a read started before it never writes its older state back. */
+  private generation = 0;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -31,8 +33,9 @@ export class TranslationSwitchService {
   async isEnabled(): Promise<boolean> {
     const now = Date.now();
     if (this.cached && now - this.cached.at < SWITCH_CACHE_MS) return this.cached.enabled;
+    const generation = this.generation;
     const { enabled } = await this.state();
-    this.cached = { enabled, at: now };
+    if (generation === this.generation) this.cached = { enabled, at: now };
     return enabled;
   }
 
@@ -70,6 +73,7 @@ export class TranslationSwitchService {
       });
       return { enabled, changedAt };
     });
+    this.generation += 1;
     this.cached = { enabled: next.enabled, at: Date.now() };
     return next;
   }

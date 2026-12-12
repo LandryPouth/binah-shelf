@@ -379,3 +379,31 @@ describe("review round 2 (story 12-05)", () => {
     expect(ledger.rows).toEqual([{ day: "2026-12-12", author: "store:a", provider: "short", billedCharacters: "Bon état".length, calls: 1, failures: 1 }]);
   });
 });
+
+describe("review round 3 (story 12-05)", () => {
+  it("a translation the host's screen flags is not shown nor kept: the original, failed, billed, not sent again for a while", async () => {
+    const { store, ledger, clock, logger, warnings } = setup();
+    const text = "Écrivez page237 chez gmail";
+    const calls: string[][] = [];
+    const worded = {
+      name: "worded",
+      optionsFingerprint: "worded:v1",
+      translate: async (texts: string[]): Promise<ProviderResult[]> => {
+        calls.push(texts);
+        return texts.map(() => ({ text: "Write page237 at gmail", detectedSourceLang: "fr", billedCharacters: 20 }));
+      },
+    };
+    const screen = (t: string) => /\bat\s{1,3}gmail/i.test(t);
+    const failedRestores: FailedRestores = new Map();
+    const deps = { provider: worded, store, usage: ledger, clock, logger, screen, failedRestores };
+    const [field] = await localize([fr(text)], "en", deps);
+    expect(field).toMatchObject({ status: "failed", value: text });
+    expect(store.entries.size).toBe(0);
+    expect(ledger.rows).toMatchObject([{ billedCharacters: 20, calls: 1 }]);
+    expect(warnings.map((w) => w.message)).toContain("translation withheld after translation: contact detail");
+    expect(JSON.stringify(warnings)).not.toContain("page237");
+    const [again] = await localize([fr(text)], "en", deps);
+    expect(again).toMatchObject({ status: "failed", value: text });
+    expect(calls).toHaveLength(1);
+  });
+});
