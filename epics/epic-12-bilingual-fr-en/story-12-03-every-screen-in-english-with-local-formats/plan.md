@@ -84,3 +84,12 @@ Revert the merge; copy and formatting only.
 - [~] P3 French slot labels: no-break spaces in checkout vs plain spaces in the API snapshot `handover-choice.ts hour()` — fix: same rule both sides. — `[~]` the API's `hour()` only writes the order snapshot's French `pickupSlot` text, which story 12-08 replaces by structured fields (owner decision 12/12); changing it here would conflict with 12-08 for a text that goes away.
 - [x] P3 search/stores canonical ignores the query — fix: document it in Decisions.
 - [x] P3 `stockAlerts.thresholdSaved` lacks a `one` plural; « Within 48 h », « for {count} h » — fix: natural English (« 48 hours »).
+
+### Round 2 — PASS (tests / spec) — P1: 0
+- [ ] P2 apps/web/__tests__/admin-desk.test.tsx:24 — the `getTranslations` mock always builds a French translator, so the /en admin desk (brief, rows, wait labels, application dialog) is never rendered with en.json — fix: the mock picks en.json when the page locale is en; render the desk and open one application dialog in English, assert no French markers (checkout.test.tsx regex).
+- [ ] P2 packages/shared/src/format.ts:57-61 — `at()` throws RangeError and nothing catches it: a bad API date takes down application-detail, admin eyebrow, onboarding savedTime, order-view, account « member since » (next-intl used to degrade) — fix: a non-throwing display path (fallback « — ») for screens, keep the throwing core for tests/keys; tests.
+- [ ] P3 packages/shared/src/format.ts:123-128 / :135-139 — English clock « 9:05 » vs « 09:05 » — fix: one en-GB shape (09:05) everywhere.
+- [ ] P3 en.json `adminDesk.wait` — `days` « for {count} d », `minutes` « for {count} min » — fix: plurals like `hours`.
+- [ ] P3 apps/api/src/common/format.ts:46-55 — no `at()` guard on invalid input — fix: same guard; parity spec case.
+- [ ] P3 apps/web/lib/seller-delivery.ts:140-142 `doualaToday` duplicates shared `doualaDay` — fix: use it.
+- [ ] P3 apps/web/app/[locale]/(seller)/seller/page.tsx:16-17 — double blank line — fix.
