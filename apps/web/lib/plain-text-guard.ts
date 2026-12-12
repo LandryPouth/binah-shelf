@@ -16,50 +16,76 @@ const EMAIL = /[^\s@<>]{1,64}@[^\s@<>]{1,255}\.[a-z]{2,}/i;
 const EMAIL_SPACED = /[^\s@<>]{1,64}\s{0,3}@\s{0,3}[a-z0-9-]{1,63}\s{0,3}\.\s{0,3}(?:com|cm|fr|net|org|io|co|me)\b/i;
 // « écrivez page237@gmail »: a mail provider without its domain.
 const EMAIL_PROVIDER = /@\s{0,3}(?:gmail|yahoo|hotmail|outlook|icloud|live|ymail|protonmail|proton)\b/i;
-const LINK_SCHEME = /\b(?:https?|ftp):\/\/|\bwww\./i;
+// « page237 arobase gmail point com », « page237 [at] gmail », « page237 at gmail dot com » (review round 3).
+const EMAIL_WORDED =
+  /[[(]\s{0,2}(?:at|arobase|@)\s{0,2}[\])]|\barobase\b|\bat\s{1,3}(?:gmail|yahoo|hotmail|outlook|icloud|ymail|protonmail|proton)\b/i;
+const LINK_SCHEME = /\b(?:h(?:tt|xx)ps?|ftp):\/\/|\bwww\./i;
 // Bare domains (« monsite.cm », « wa.me/… »): the list keeps « Bonjour.Merci » from being a link.
 const LINK_DOMAIN =
-  /\b[a-z0-9-]{1,63}(?:\.[a-z0-9-]{1,63}){0,8}\.(?:com|cm|net|org|fr|io|co|me|app|info|biz|shop|site|online|link|ly|tv|xyz|be|ch|de|uk|us|ca|africa|ee|store|blog|dev|ng|page|gg|pro|ci|sn|gl|do|to|ai)\b/i;
+  /\b[a-z0-9-]{1,63}(?:\.[a-z0-9-]{1,63}){0,8}\.(?:com|cm|net|org|fr|io|co|me|app|info|biz|shop|site|online|link|ly|tv|xyz|be|ch|de|uk|us|ca|africa|ee|store|blog|dev|ng|page|gg|pro|ci|sn|gl|do|to|ai|club|website|tk|ml|ga|cf|gq)\b/i;
 // « goo.gl/abc », « monsite.xyz/page »: a word that looks like a domain, followed by a path.
 const LINK_PATH = /\b[a-z0-9-]{1,63}(?:\.[a-z0-9-]{1,63}){0,8}\.[a-z]{2,12}\/[a-z0-9_]/i;
+// « monsite . cm », « monsite[.]cm », « monsite dot cm »: a dot written so a link is not seen (review round 3).
+const LINK_HIDDEN_DOT =
+  /\b[a-z0-9-]{2,63}\s{0,2}(?:\[\s?(?:\.|dot|point)\s?\]|\(\s?(?:\.|dot|point)\s?\)|\s\.\s|\s(?:dot|point)\s)\s{0,2}(?:com|cm|net|org|fr|io|shop|site|online|store|xyz|club|website|africa|app|biz|blog)\b/i;
 // « instagram : @page237 », « facebook/page237 »: a handle on a social network.
 const SOCIAL_HANDLE =
   /\b(?:instagram|insta|ig|tiktok|facebook|fb|snapchat|snap|telegram|twitter|threads|youtube|whatsapp|x)\b[^\p{L}\p{N}]{0,4}@[\w.]{2,30}|\b(?:instagram|insta|tiktok|facebook|fb|snapchat|snap|telegram|twitter|threads|youtube)\s{0,2}\/\s{0,2}[\w.]{2,30}/iu;
+// « Instagram : page237 », « ig page_237 »: a network's name, then a handle with a digit or « _ » (review round 3).
+const SOCIAL_HANDLE_BARE =
+  /\b(?:instagram|insta|ig|tiktok|facebook|fb|snapchat|snap|telegram|twitter|threads|youtube)\b\s{0,2}:?\s{0,2}(?=[a-z0-9._]{0,29}[a-z])(?=[a-z0-9._]{0,29}[\d_])[a-z0-9._]{3,30}/i;
+
+/*
+ * Phones (review round 3 rebuilt the rule): a run of digits is read whole, whatever short run of
+ * punctuation, spaces or symbols sits between them, as its « skeleton » (its digits one after the
+ * other). What a book is described with (ISBN, years, dates, hours, prices, counted tomes) is
+ * marked exempt. The run is a phone when
+ *   - 9 digits or more follow one another with none of them exempt (a number of any country), or
+ *   - 9 digits in a row form a Cameroonian number (62–69 mobile, 222–244 landline) and at least 5 of
+ *     them are not exempt, whatever exempt digits they run into (« 6, 2019, 3456 », « 1969, 912, 34, 56 »).
+ * An exemption therefore never hides a Cameroonian number made mostly of what the seller wrote,
+ * while a year next to a count (« 2023 - 2024 - 1200 exercices ») stays a description.
+ */
 const COUNTRY_PREFIX = /(?:\+|\b00)\s*237/;
-// Digits joined by any short run (1 to 3 characters) of what is neither a letter nor a digit:
-// spaces, dots, dashes, « ; », « # », « = »… (review round 2). The scan text has every dash as « - ».
-const DIGIT_RUN = /\+?\d(?:[^\p{L}\p{N}]{0,3}\d)*/gu;
+// Digits joined by up to 8 characters that are neither a letter nor a digit: spaces, dots, dashes,
+// brackets, emoji… The scan text has every dash as « - » and repeated punctuation as one character.
+const DIGIT_RUN = /\+?\d(?:[^\p{L}\p{N}]{0,8}\d)*/gu;
+const REPEATED_PUNCTUATION = /([^\p{L}\p{N}\s])\1+/gu;
 // Inside a run, a list separator: « ; », a line break, or a comma with a space on one side
 // (« 699, 12, 34, 56 » is one number written in pieces). « 12,000,000 » stays one piece.
 const LIST_SEPARATOR = /\s*[;\n]\s*|\s*,\s+|\s+,\s*/;
-const MIN_PHONE_DIGITS = 8;
+const PHONE_DIGITS = 9;
+const CAMEROON_NUMBER = /^(?:6[2-9]|2[2-4])\d{7}$/;
+// How many of a Cameroonian number's 9 digits must be the seller's own (not exempt) for it to count.
+const OWN_DIGITS = 5;
 // An amount (« 450 000 000 FCFA ») is not a phone.
 const CURRENCY_AFTER = /^\s{0,3}(?:fcfa|f\b|xaf|xof|f\s?cfa|cfa|€|eur|\$|usd)/i;
-// « 450 000 », « 1.200.000 »: thousand groups, the only shape an amount takes.
+// « 450 000 », « 1.200.000 »: thousand groups.
 const THOUSANDS = /^\d{1,3}(?:[ .,]\d{3})+$/;
+// « 15000 », « 2500 »: an amount written without groups (review round 3).
+const PLAIN_AMOUNT = /^\d{3,7}$/;
 // « 2019-2024 », « (1802-1885) »: years are not a phone, an author's dates included.
+const YEAR = /^(?:1[5-9]|20)\d{2}$/;
 const YEARS_ONLY = /^(?:(?:1[5-9]|20)\d{2}\D+)*(?:1[5-9]|20)\d{2}$/;
-// « 300 000 - 400 000 »: a range of amounts, each end in thousand groups.
+// « 300 000 - 400 000 », « 2000 / 3000 / 5000 »: a range or a row of amounts.
 const RANGE_SEPARATOR = /\s*[-/]\s*/;
 // An amount long enough to pass for a phone is round to the thousand.
 const ROUND_THOUSAND = /[ .,]000$/;
-// A price in a list (« 3 500, 4 500 F ») is round to the fifty.
+// A price (« 3 500 », « 2500 ») is round to the fifty.
 const ROUND_PRICE = /[05]0$/;
 // « 08.00 », « 19:00 »: one time of the day, HH.MM or HH:MM.
 const TIME = /^(?:[01]?\d|2[0-3])[.:][0-5]\d$/;
 // « 24/12/2024 », « 24.12.2024 - 02.01.2025 », « 2024-12-24 »: dates, or a range of dates.
 const DATE = "(?:(?:0?[1-9]|[12]\\d|3[01])[./-](?:0?[1-9]|1[0-2])[./-](?:19|20)\\d{2}|(?:19|20)\\d{2}-(?:0?[1-9]|1[0-2])-(?:0?[1-9]|[12]\\d|3[01]))";
 const DATES_ONLY = new RegExp(`^${DATE}(?:\\s*[-/]\\s*${DATE})*$`);
+const DATE_IN_TEXT = new RegExp(`(?<!\\d)${DATE}(?!\\d)`, "g");
 // ISBN-13: 978 or 979 and 10 more digits, hyphens or spaces between them, never inside a longer run.
 const ISBN_13 = /(?<!\d[\s.-]?)97[89](?:[-\s]?\d){10}(?![\s.-]?\d)/g;
-// ISBN-10, only where a book shows one (review round 2): written whole right after « ISBN »…
-const ISBN_10_AFTER_WORD = /isbn(?:-?10)?\s{0,2}:?\s{0,2}\d{9}[\dx](?![\s.-]?\d)/gi;
-// … or in its four groups (« 2-07-036822-X »), with spaces only after « ISBN ».
-const ISBN_10_GROUPS = /(?<!\d[\s.-]?)(isbn(?:-?10)?\s{0,2}:?\s{0,2})?\d{1,5}([-\s])\d{1,7}\2\d{1,7}\2[\dx](?![\s.-]?\d)/gi;
-
-function isAmount(run: string): boolean {
-  return run.split(RANGE_SEPARATOR).every((part) => THOUSANDS.test(part) && ROUND_THOUSAND.test(part));
-}
+// ISBN-10, only right after « ISBN » (review round 3): whole, or in its four groups (« 2-07-036822-X »).
+const ISBN_10_WHOLE = /isbn(?:-?10)?\s{0,2}:?\s{0,2}\d{9}[\dx](?![\s.-]?\d)/gi;
+const ISBN_10_GROUPS = /isbn(?:-?10)?\s{0,2}:?\s{0,2}(\d{1,5}([-\s])\d{1,7}\2\d{1,7}\2[\dx])(?![\s.-]?\d)/gi;
+// An ISBN whose digits hold a Cameroonian mobile is read as one, check digit or not (review round 3).
+const MOBILE_IN_ISBN = /6[5-9]\d{7}/;
 
 function validIsbn13(digits: string): boolean {
   if (digits.length !== 13) return false;
@@ -79,16 +105,20 @@ function validIsbn10(chars: string): boolean {
   return sum % 11 === 0;
 }
 
-/** Each ISBN with a valid check digit becomes a word, so its digits are never read as a phone. */
+function isbn10(number: string): boolean {
+  const chars = number.replace(/[-\s]/g, "");
+  return validIsbn10(chars) && !MOBILE_IN_ISBN.test(chars);
+}
+
+/** Each ISBN with a valid check digit and no mobile number inside becomes a word, out of the phone scan. */
 function withoutIsbns(text: string): string {
   return text
-    .replace(ISBN_13, (m) => (validIsbn13(m.replace(/\D/g, "")) ? "isbn" : m))
-    .replace(ISBN_10_AFTER_WORD, (m) => (validIsbn10(m.slice(-10)) ? "isbn" : m))
-    .replace(ISBN_10_GROUPS, (m, word: string | undefined, separator: string) => {
-      const number = m.slice(word?.length ?? 0);
-      if (!word && separator !== "-") return m;
-      return validIsbn10(number.replace(/[-\s]/g, "")) ? "isbn" : m;
-    });
+    .replace(ISBN_13, (m) => {
+      const digits = m.replace(/\D/g, "");
+      return validIsbn13(digits) && !MOBILE_IN_ISBN.test(digits.slice(3)) ? "isbn" : m;
+    })
+    .replace(ISBN_10_WHOLE, (m) => (isbn10(m.slice(-10)) ? "isbn" : m))
+    .replace(ISBN_10_GROUPS, (m, number: string) => (isbn10(number) ? "isbn" : m));
 }
 
 /** « 1.2.3.4.5.6.7.8 », « tomes 1, 2, 3 »: consecutive numbers count tomes, never a phone. */
@@ -98,8 +128,8 @@ function consecutive(parts: string[]): boolean {
 }
 
 /** « 08.00-19.00 », « 08.00-12.00 / 14.00-18.00 »: one or two opening ranges, in the order of the day. */
-function isOpeningHours(run: string): boolean {
-  const times = run.split(RANGE_SEPARATOR);
+function isOpeningHours(piece: string): boolean {
+  const times = piece.split(RANGE_SEPARATOR);
   if ((times.length !== 2 && times.length !== 4) || !times.every((time) => TIME.test(time))) return false;
   const minutes = times.map((time) => {
     const [hours, mins] = time.split(/[.:]/).map(Number);
@@ -108,55 +138,77 @@ function isOpeningHours(run: string): boolean {
   return minutes.every((m, i) => i === 0 || m > (minutes[i - 1] ?? Infinity));
 }
 
-function isYearOrDate(piece: string): boolean {
-  return YEARS_ONLY.test(piece) || DATES_ONLY.test(piece);
+/** « 450 000 », « 1.200.000 »: thousand groups, round to the thousand. */
+function isRoundAmount(part: string): boolean {
+  return THOUSANDS.test(part) && ROUND_THOUSAND.test(part);
 }
 
-/** One piece of a run: a phone unless it is short, years, hours, dates, tomes or a priced amount. */
-function pieceIsPhone(piece: string, after: string): boolean {
-  const digits = piece.replace(/\D/g, "");
-  if (digits.length < MIN_PHONE_DIGITS) return false;
-  if (isYearOrDate(piece) || isOpeningHours(piece)) return false;
-  if (consecutive(piece.split(/\D+/))) return false;
-  if (isAmount(piece) && CURRENCY_AFTER.test(after)) return false;
-  return true;
+/** A price: grouped or not, round to the fifty, and round to the thousand once it has 9 digits. */
+function isPrice(part: string): boolean {
+  if (!THOUSANDS.test(part) && !PLAIN_AMOUNT.test(part)) return false;
+  return part.replace(/\D/g, "").length >= PHONE_DIGITS ? ROUND_THOUSAND.test(part) : ROUND_PRICE.test(part);
 }
 
-/** Pieces read one after the other as one number: enough digits, not amounts, not counted tomes. */
-function segmentIsPhone(segment: string[]): boolean {
-  if (segment.length < 2) return false;
-  if (segment.join("").replace(/\D/g, "").length < MIN_PHONE_DIGITS) return false;
-  if (segment.every((piece) => isAmount(piece))) return false;
-  return !consecutive(segment.map((piece) => piece.replace(/\D/g, "")));
+/** A whole piece a book or a shop is described with: years, dates, hours, counted tomes, priced amounts. */
+function pieceIsExempt(piece: string, priced: boolean): boolean {
+  if (YEARS_ONLY.test(piece) || DATES_ONLY.test(piece) || isOpeningHours(piece)) return true;
+  if (consecutive(piece.split(/\D+/))) return true;
+  return priced && piece.split(RANGE_SEPARATOR).every(isPrice);
 }
 
-/**
- * A list of pieces (« 699, 12, 34, 56 ») reads as one number. A year or a date splits it
- * (« Tome 12, 2019, 352 pages »): each stretch between them is judged on its own, so a year put
- * first hides nothing (review round 2). Round amounts and priced lists (« 3 500, 4 500 F ») pass.
- */
-function listIsPhone(pieces: string[], after: string): boolean {
+/** A whole list: counted tomes (« 1, 2, 3 »), round amounts, or prices before their currency. */
+function listIsExempt(pieces: string[], priced: boolean): boolean {
   if (pieces.length < 2) return false;
-  if (pieces.every((piece) => THOUSANDS.test(piece) && ROUND_PRICE.test(piece)) && CURRENCY_AFTER.test(after)) return false;
-  let segment: string[] = [];
-  for (const piece of pieces) {
-    if (isYearOrDate(piece)) {
-      if (segmentIsPhone(segment)) return true;
-      segment = [];
-    } else segment.push(piece);
+  if (consecutive(pieces.map((piece) => piece.replace(/\D/g, "")))) return true;
+  if (pieces.every(isRoundAmount)) return true;
+  return priced && pieces.every(isPrice);
+}
+
+type Digit = { digit: string; exempt: boolean };
+
+/** The run's digits in order, each marked exempt or not. */
+function skeleton(run: string, after: string): Digit[] {
+  const priced = CURRENCY_AFTER.test(after);
+  const pieces = run.split(LIST_SEPARATOR);
+  const wholeList = listIsExempt(pieces, priced);
+  const digits: Digit[] = [];
+  pieces.forEach((piece, i) => {
+    const whole = wholeList || pieceIsExempt(piece, priced && i === pieces.length - 1);
+    const exempt = Array.from({ length: piece.length }, () => whole);
+    for (const match of piece.matchAll(DATE_IN_TEXT)) exempt.fill(true, match.index, match.index + match[0].length);
+    for (const match of piece.matchAll(/\d+/g)) {
+      if (YEAR.test(match[0])) exempt.fill(true, match.index, match.index + match[0].length);
+    }
+    for (let c = 0; c < piece.length; c += 1) {
+      const char = piece[c] ?? "";
+      if (char < "0" || char > "9") continue;
+      digits.push({ digit: char, exempt: exempt[c] ?? false });
+    }
+  });
+  return digits;
+}
+
+function runIsPhone(digits: Digit[]): boolean {
+  let stretch = 0;
+  for (let i = 0; i < digits.length; i += 1) {
+    const d = digits[i];
+    if (!d) continue;
+    stretch = d.exempt ? 0 : stretch + 1;
+    if (stretch >= PHONE_DIGITS) return true;
+    if (i + PHONE_DIGITS > digits.length) continue;
+    const window = digits.slice(i, i + PHONE_DIGITS);
+    const own = window.filter((x) => !x.exempt).length;
+    if (own >= OWN_DIGITS && CAMEROON_NUMBER.test(window.map((x) => x.digit).join(""))) return true;
   }
-  return segmentIsPhone(segment);
+  return false;
 }
 
 function looksLikePhone(text: string): boolean {
   if (COUNTRY_PREFIX.test(text)) return true;
-  const scanned = withoutIsbns(text);
+  const scanned = withoutIsbns(text).replace(REPEATED_PUNCTUATION, "$1");
   for (const match of scanned.matchAll(DIGIT_RUN)) {
     const end = (match.index ?? 0) + match[0].length;
-    const after = scanned.slice(end, end + 12);
-    const pieces = match[0].split(LIST_SEPARATOR);
-    if (pieces.some((piece, i) => pieceIsPhone(piece, i === pieces.length - 1 ? after : ""))) return true;
-    if (listIsPhone(pieces, after)) return true;
+    if (runIsPhone(skeleton(match[0], scanned.slice(end, end + 12)))) return true;
   }
   return false;
 }
@@ -190,9 +242,10 @@ function scanText(text: string): string {
   return text
     .normalize("NFKD")
     .replace(/\p{M}/gu, "")
-    .replace(/[\p{Pd}−·•]/gu, "-")
+    .replace(/[\p{Pd}−·•\p{Lm}ᐧ]/gu, "-")
     .replace(/[。｡．⸳․]/g, ".")
     .replace(/[\p{Zs}⠀ㅤﾠᅟᅠ]/gu, " ")
+    .replace(/[ \t]{2,}/g, " ")
     .replace(DINGBAT_DIGITS, dingbatValue)
     .replace(/\p{Nd}/gu, asciiDigit);
 }
@@ -220,8 +273,12 @@ export const CONTACT_KINDS: readonly ContactKind[] = ["html", "email", "link", "
  */
 function contactIn(scan: string, kinds: readonly ContactKind[] = CONTACT_KINDS): ContactKind | null {
   if (kinds.includes("html") && HTML.test(scan)) return "html";
-  if (kinds.includes("email") && (EMAIL.test(scan) || EMAIL_SPACED.test(scan) || EMAIL_PROVIDER.test(scan))) return "email";
-  if (kinds.includes("link") && (LINK_SCHEME.test(scan) || LINK_DOMAIN.test(scan) || LINK_PATH.test(scan) || SOCIAL_HANDLE.test(scan))) return "link";
+  if (kinds.includes("email") && (EMAIL.test(scan) || EMAIL_SPACED.test(scan) || EMAIL_PROVIDER.test(scan) || EMAIL_WORDED.test(scan))) return "email";
+  if (
+    kinds.includes("link") &&
+    (LINK_SCHEME.test(scan) || LINK_DOMAIN.test(scan) || LINK_PATH.test(scan) || LINK_HIDDEN_DOT.test(scan) || SOCIAL_HANDLE.test(scan) || SOCIAL_HANDLE_BARE.test(scan))
+  )
+    return "link";
   if (kinds.includes("phone") && looksLikePhone(scan)) return "phone";
   return null;
 }

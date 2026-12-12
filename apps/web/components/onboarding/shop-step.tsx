@@ -41,11 +41,12 @@ export function ShopStep({
   const t = useTranslations("onboarding");
   const tStores = useTranslations("stores");
   const errorId = (name: ApplicationField) => `${id}-${name}-error`;
-  // Story 14-02: the name, tagline and address become the storefront's: a contact detail is said
+  // Story 14-02: the name, tagline, district and address become the storefront's: a contact detail is said
   // while typing (the name looks for phones and emails only; owner, 12/12/2026).
   const contact: Partial<Record<ApplicationField, ContactReason | null>> = {
     name: useContactWarning(values.name, false, SHOP_NAME_CONTACT_KINDS),
     tagline: useContactWarning(values.tagline),
+    district: useContactWarning(values.district),
     address: useContactWarning(values.address),
   };
   const refusedContact = (name: ApplicationField) => {

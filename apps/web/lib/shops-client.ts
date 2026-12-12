@@ -199,9 +199,9 @@ async function refusal(res: Response | null): Promise<{ ok: false; signedOut?: t
       return { ok: false, fields: namedFields(body.error?.details, "Missing"), code };
     // Story 14-02: a contact detail in the tagline, said in the page's language under the field.
     case "VALIDATION_FAILED": {
-      // The name and address too (owner, 12/12/2026).
+      // The name, district and address too (owner, 12/12/2026; review 14-02 round 3).
       const fields: FieldErrors = {};
-      for (const field of ["name", "tagline", "address"] as const) {
+      for (const field of ["name", "tagline", "district", "address"] as const) {
         const contact = refusedContact(body.error?.details, field);
         if (contact) fields[field] = contact;
       }
@@ -227,11 +227,12 @@ export async function saveDraft(
   { keepalive = false }: { keepalive?: boolean } = {},
 ): Promise<SaveOutcome> {
   const unsaved = checkDraft(values, true);
-  // Story 14-02: a name, tagline or address with a contact detail is left out of the draft and
+  // Story 14-02: a name, tagline, district or address with a contact detail is left out of the draft and
   // named, like a field the form refuses, so the rest still saves (a name blocks the creation).
   for (const [field, kinds] of [
     ["name", SHOP_NAME_CONTACT_KINDS],
     ["tagline", CONTACT_KINDS],
+    ["district", CONTACT_KINDS],
     ["address", CONTACT_KINDS],
   ] as const) {
     const contact = contactProblem(values[field], { kinds });

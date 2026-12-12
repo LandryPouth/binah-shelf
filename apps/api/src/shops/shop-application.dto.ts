@@ -141,6 +141,9 @@ export class CreateShopApplicationDto extends ShopProfileExtrasDto {
   @Transform(tidy)
   @IsString()
   @CharLength(1, SHOP_DISTRICT_MAX)
+  // Shown on every book card, the shops list and the storefront: the full guard, as the delivery-zone
+  // districts and the pickup address (review 14-02 round 3).
+  @PlainText({ max: SHOP_DISTRICT_MAX })
   district: string;
 }
 
@@ -178,6 +181,9 @@ export class UpdateShopApplicationDto extends ShopProfileExtrasDto {
   @Transform(tidy)
   @IsString()
   @CharLength(1, SHOP_DISTRICT_MAX)
+  // Shown on every book card, the shops list and the storefront: the full guard, as the delivery-zone
+  // districts and the pickup address (review 14-02 round 3).
+  @PlainText({ max: SHOP_DISTRICT_MAX })
   district?: string;
 }
 

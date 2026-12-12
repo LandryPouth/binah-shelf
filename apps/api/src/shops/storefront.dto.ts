@@ -66,6 +66,9 @@ export class StoreChangesDto {
   @IsString()
   @CharLength(1, SHOP_DISTRICT_MAX)
   @Matches(PLAIN_TEXT)
+  // Shown on every book card, the shops list and the storefront: the full guard, as the delivery-zone
+  // districts and the pickup address (review 14-02 round 3).
+  @PlainText({ max: SHOP_DISTRICT_MAX })
   district?: string;
 
   @ApiProperty({ required: false, minLength: 1, maxLength: SHOP_ADDRESS_MAX })

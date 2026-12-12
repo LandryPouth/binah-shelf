@@ -139,6 +139,32 @@ describe("/seller « Ma vitrine » (stories 03-07, 04-11)", () => {
     expect(screen.getByRole("button", { name: "Publier les changements · 1" })).toBeEnabled();
   });
 
+  it("a contact detail in the name, district or address is said under the field while typing (14-02)", async () => {
+    await page();
+    fireEvent.click(screen.getByRole("button", { name: "Changer le nom" }));
+    const name = await screen.findByRole("textbox", { name: "Nom de la boutique" });
+    fireEvent.change(name, { target: { value: "Page 237 · 699 12 34 56" } });
+    expect(await screen.findByText(/Retirez le numéro de téléphone/, undefined, { timeout: 2000 })).toBeInTheDocument();
+    expect(name).toHaveAttribute("aria-invalid", "true");
+    // A domain-like name stays (owner, 12/12/2026): the warning goes.
+    fireEvent.change(name, { target: { value: "Librairie.cm" } });
+    await waitFor(() => expect(screen.queryByText(/Retirez/)).toBeNull(), { timeout: 2000 });
+    fireEvent.click(screen.getByRole("button", { name: "Annuler" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Changer le lieu et le type d’activité" }));
+    const district = await screen.findByRole("textbox", { name: "Quartier" });
+    fireEvent.change(district, { target: { value: "Bastos (699) - (12) - (34) - (56)" } });
+    expect(await screen.findByText(/Retirez le numéro de téléphone/, undefined, { timeout: 2000 })).toBeInTheDocument();
+    expect(district).toHaveAttribute("aria-invalid", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Annuler" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Changer l’adresse" }));
+    const address = await screen.findByRole("textbox", { name: "Adresse" });
+    fireEvent.change(address, { target: { value: "Akwa, page237 arobase gmail" } });
+    expect(await screen.findByText("Retirez l’adresse e-mail : les lecteurs commandent sur Binah.", undefined, { timeout: 2000 })).toBeInTheDocument();
+    expect(address).toHaveAttribute("aria-invalid", "true");
+  });
+
   it("a field's rule is said under it, and nothing is applied", async () => {
     await page();
     await editField("Changer la phrase", "En une phrase", "");
@@ -305,6 +331,10 @@ describe("the storefront's changes", () => {
     const onAddress = (async () =>
       Response.json({ error: { code: "VALIDATION_FAILED", details: [{ field: "changes.address", rules: ["TEXT_CONTAINS_LINK"] }] } }, { status: 400 })) as typeof fetch;
     expect(await publishStorefront({ address: "x" }, onAddress)).toEqual({ ok: false, error: "contact", field: "address", reason: "link" });
+    // The district too (review 14-02 round 3).
+    const onDistrict = (async () =>
+      Response.json({ error: { code: "VALIDATION_FAILED", details: [{ field: "changes.district", rules: ["TEXT_CONTAINS_PHONE"] }] } }, { status: 400 })) as typeof fetch;
+    expect(await publishStorefront({ district: "x" }, onDistrict)).toEqual({ ok: false, error: "contact", field: "district", reason: "phone" });
     const other = (async () => Response.json({ error: { code: "VALIDATION_FAILED", details: [{ field: "changes.hours", rules: ["maxLength"] }] } }, { status: 400 })) as typeof fetch;
     expect(await publishStorefront({ hours: "x" }, other)).toEqual({ ok: false, error: "invalid" });
   });

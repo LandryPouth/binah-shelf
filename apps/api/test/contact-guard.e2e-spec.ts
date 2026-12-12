@@ -230,6 +230,28 @@ describe('no phone, link, email or HTML in a seller’s texts (story 14-02)', ()
     expect(rulesOf(res, 'address')).toEqual(['TEXT_CONTAINS_EMAIL']);
   });
 
+  it('the shop district, shown on every book card and the shops list, gets the full guard (review round 3)', async () => {
+    const me = await seller('district');
+    const publish = (changes: Record<string, unknown>) => http().patch('/v1/seller/store').set('Cookie', me.cookie).send({ changes });
+    expect(rulesOf(await publish({ district: 'Bastos 699 12 34 56' }).expect(400), 'changes.district')).toEqual(['TEXT_CONTAINS_PHONE']);
+    expect(rulesOf(await publish({ district: 'Bastos, voir monsite.cm' }).expect(400), 'changes.district')).toEqual(['TEXT_CONTAINS_LINK']);
+    expect(await prisma.store.findUniqueOrThrow({ where: { id: me.store.id } })).not.toMatchObject({ district: 'Bastos 699 12 34 56' });
+    await publish({ district: 'Mvog-Ada, carrefour 3' }).expect(200);
+    expect(await prisma.store.findUniqueOrThrow({ where: { id: me.store.id } })).toMatchObject({ district: 'Mvog-Ada, carrefour 3' });
+
+    // The application's district becomes the storefront's: the same rule, on create and on update.
+    const applicant = await account('applicantdistrict');
+    const res = await http()
+      .post('/v1/shop-application')
+      .set('Cookie', applicant.cookie)
+      .send({ name: `${PREFIX}Boutique ${randomUUID().slice(0, 6)}`, district: 'Akwa page237 arobase gmail' })
+      .expect(400);
+    expect(rulesOf(res, 'district')).toEqual(['TEXT_CONTAINS_EMAIL']);
+    // The body is validated before the draft is looked up: refused whether a draft exists or not.
+    const update = await http().patch('/v1/shop-application').set('Cookie', applicant.cookie).send({ district: 'Akwa (699) - (12) - (34) - (56)' }).expect(400);
+    expect(rulesOf(update, 'district')).toEqual(['TEXT_CONTAINS_PHONE']);
+  });
+
   it('the application’s tagline, which becomes the storefront’s, is guarded too', async () => {
     const me = await account('applicant');
     const res = await http()

@@ -30,18 +30,20 @@ A seller cannot put a phone number, a WhatsApp link, a website or an email in a 
 
 ## Edge Cases
 
-- Obfuscated numbers (« six neuf neuf… », « 6 9 9 1 2 3 4 5 6 » with letters between) are out of reach; the report path (epic 10) covers them.
+- Obfuscated numbers (« six neuf neuf… », « 6 9 9 1 2 3 4 5 6 » with letters between, lookalike letters « б99 I2 З4 5б ») are out of reach; the report path (epic 10) covers them (review 14-02 round 3).
 - The shop name refuses phones and emails only: a domain-like name (« Librairie.cm ») stays (owner, 12/12/2026).
 - Book title, author and publisher, and the shop address, get the full guard; the numbers they are written with (years, an author's dates, tomes, house, lot and PO box numbers) pass (owner, 12/12/2026).
 - A number split across two fields (tagline « WhatsApp 699 12 », hours « 34 56 ») is not caught: each field is judged alone. Known limit (review 14-02 round 1).
 - A missing space after a full stop before a short word that is also a domain (« Fini.Co », « Dr.Me ») reads as a link and is refused: the warning names it and a space fixes it. Kept on purpose: telling it apart from « page237.Me » would open a bypass (review 14-02 round 1).
-- Pieces joined by « , » or « ; » read as one number when they reach 8 digits, unless every piece is a round amount, they count tomes (« 1, 2, 3 »), or they are prices round to the fifty followed by their currency (« 3 500, 4 500 F »). A year or a date splits the list, and each stretch between them is judged alone. A list of page numbers such as « 120, 230, 345 », or of prices whose currency comes later (« 3 500, 4 500 et 6 000 F »), is refused as a phone (review 14-02 rounds 1 and 2).
+- Digits joined by up to 8 characters that are neither letters nor digits (spaces, punctuation, brackets, emoji, modifier letters) read as one run (review 14-02 round 3). Years, dates, opening hours, counted tomes, valid ISBNs and priced amounts (« 15000-20000 F », « 2500, 3500, 4500 FCFA ») in it are exempt. The run is a phone when 9 digits or more follow one another with none exempt (any country), or when 9 digits in a row form a Cameroonian number (62–69, 222–244) and at least 5 of them are not exempt (« 6, 2019, 3456 »). A code of 8 digits (« Réf. 20231215 ») passes; a row of 9 or more page numbers or unpriced amounts (« 120, 230, 345 ») is refused as a phone.
 - The pickup note and the pause note are guarded too: the pickup note shows on every book page (review 14-02 round 1).
 - The district names of a delivery zone are guarded one by one: they show on every book page (review 14-02 round 2).
-- An ISBN-10 shelters its digits only after « ISBN » or written in its four hyphenated groups; 10 bare digits read as a phone (review 14-02 round 2).
+- An ISBN-10 shelters its digits only right after « ISBN » (whole, or in its four groups); an ISBN-13 anywhere. No ISBN shelters a Cameroonian mobile (62–69) among its digits after 978/979, check digit or not (review 14-02 round 3): a rare real ISBN of that shape (Brazil, 978-65) is refused.
 - Opening hours pass as one or two ranges in the order of the day (« 08.00-12.00 / 14.00-18.00 »); three times or more read as a phone (review 14-02 round 2).
 - A priced amount round to the thousand (« appelez 699 123 000 F ») passes as a price: a phone must end in « 000 » and carry a currency to hide there. Known limit (review 14-02 round 2).
-- Social handles are refused as links only after a network's name (« instagram : @page237 », « facebook/page237 »); a bare « @page237 » passes (review 14-02 round 2).
+- Social handles are refused as links only after a network's name (« instagram : @page237 », « facebook/page237 », « Instagram : page237 » when the handle holds a digit or « _ »); a bare « @page237 » passes (review 14-02 rounds 2 and 3).
+- Emails written in words (« page237 arobase gmail point com », « [at] », « at gmail ») and dots hidden in a link (« monsite . cm », « monsite[.]cm », « monsite dot cm ») are refused (review 14-02 round 3).
+- The shop's district gets the full guard: it shows on every book card and in the shops list (review 14-02 round 3).
 - A text far longer than its field (over twice its limit) is refused by the field's length rule without being read for contact details, so a long body never stalls the API (review 14-02 round 2).
 
 ## UX

@@ -171,10 +171,11 @@ function Fields({
   const errorId = (field: StoreChangeField) => `${id}-${field}-error`;
   // Story 14-02: a phone, link, email or HTML in a text readers see, said while typing; the API decides.
   const contact: Partial<Record<StoreChangeField, ReturnType<typeof useContactWarning>>> = {
-    // The name looks for phones and emails only, the address for all (owner, 12/12/2026).
+    // The name looks for phones and emails only, the district and the address for all (owner, 12/12/2026).
     name: useContactWarning(draft.name, false, SHOP_NAME_CONTACT_KINDS),
     tagline: useContactWarning(draft.tagline),
     about: useContactWarning(draft.about, true),
+    district: useContactWarning(draft.district),
     address: useContactWarning(draft.address),
     hours: useContactWarning(draft.hours),
   };

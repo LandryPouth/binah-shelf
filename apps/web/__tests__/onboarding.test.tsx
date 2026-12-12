@@ -147,6 +147,30 @@ describe("/sell/onboarding: the steps (story 03-03)", () => {
     expect(preview().getByText("Littérature africaine · Jeunesse · Neuf")).toBeInTheDocument();
   });
 
+  it("a contact detail in the name, district or address is said under the field while typing (14-02)", async () => {
+    answers["/v1/shop-application"] = { status: 404 };
+    await page();
+    next();
+    const name = screen.getByLabelText("Nom de la boutique");
+    fireEvent.change(name, { target: { value: "Librairie 6 77 12 34 56" } });
+    expect(await screen.findByText("Retirez le numéro de téléphone : les lecteurs commandent sur Binah.", undefined, { timeout: 2000 })).toBeInTheDocument();
+    expect(name).toHaveAttribute("aria-invalid", "true");
+    fireEvent.change(name, { target: { value: "Librairie.cm" } });
+    await waitFor(() => expect(screen.queryByText(/Retirez/)).toBeNull(), { timeout: 2000 });
+
+    const district = screen.getByLabelText("Quartier");
+    fireEvent.change(district, { target: { value: "Bastos 699 // 12 // 34 // 56" } });
+    expect(await screen.findByText("Retirez le numéro de téléphone : les lecteurs commandent sur Binah.", undefined, { timeout: 2000 })).toBeInTheDocument();
+    expect(district).toHaveAttribute("aria-invalid", "true");
+    fireEvent.change(district, { target: { value: "Bastos" } });
+    await waitFor(() => expect(screen.queryByText(/Retirez/)).toBeNull(), { timeout: 2000 });
+
+    const address = screen.getByLabelText("Adresse et repère");
+    fireEvent.change(address, { target: { value: "Akwa, voir monsite . cm" } });
+    expect(await screen.findByText("Retirez le lien : les lecteurs commandent sur Binah.", undefined, { timeout: 2000 })).toBeInTheDocument();
+    expect(address).toHaveAttribute("aria-invalid", "true");
+  });
+
   it("on a phone, the preview opens in a bottom drawer « Aperçu »", async () => {
     setViewport(390);
     answers["/v1/shop-application"] = { status: 200, data: { ...DRAFT, tagline: "Une phrase." } };
@@ -653,6 +677,12 @@ describe("the application, in the browser", () => {
     const refusing = (async () =>
       Response.json({ error: { code: "VALIDATION_FAILED", details: [{ field: "name", rules: ["TEXT_CONTAINS_EMAIL"] }, { field: "address", rules: ["TEXT_CONTAINS_LINK"] }] } }, { status: 400 })) as typeof fetch;
     expect(await saveDraft(FULL, true, refusing)).toEqual({ ok: false, fields: { name: "contact:email", address: "contact:link" } });
+    // The district too (review 14-02 round 3): left out and named, refused by the API and said.
+    const district = await saveDraft({ ...FULL, district: "Bastos 699 12 34 56" }, true, send as typeof fetch);
+    expect(district).toMatchObject({ unsaved: { district: "contact:phone" } });
+    const onDistrict = (async () =>
+      Response.json({ error: { code: "VALIDATION_FAILED", details: [{ field: "district", rules: ["TEXT_CONTAINS_PHONE"] }] } }, { status: 400 })) as typeof fetch;
+    expect(await saveDraft(FULL, true, onDistrict)).toEqual({ ok: false, fields: { district: "contact:phone" } });
   });
 
   it("a tagline with a contact detail is left out of the draft and named; the rest still saves (14-02)", async () => {
