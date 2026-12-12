@@ -1,0 +1,227 @@
+{
+  "generatedAt": "2026-12-12T18:45:14.071Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-02-contact-details-guard",
+  "provenance": {
+    "capturedAt": "2026-12-12T18:45:04.131Z",
+    "git": {
+      "commit": "00d324c2e25baf8ed0ece511ed720bae4c808614",
+      "shortCommit": "00d324c",
+      "branch": "story-14-02-contact-details-guard",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "34dc95ee0666ad02df571f23489669b6c5a270ff"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-14-mvp-foundation/story-14-02-contact-details-guard",
+  "commandSource": "config",
+  "commandsFound": 4,
+  "commandsFingerprint": "2c53e2a5dd98a1d3310fd007b79fe22d46e3a277",
+  "coverageFloor": {
+    "high": "evidence",
+    "medium": "evidence",
+    "low": "not-required"
+  },
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "untrackedDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4",
+  "storyDigest": "b9d6daa1b517a1f8f61f4865575d0d4e8c26903c",
+  "environment": {
+    "node": "v22.15.1",
+    "platform": "linux",
+    "arch": "x64",
+    "lockfile": {
+      "name": "pnpm-lock.yaml",
+      "sha256": "0f0b31e3aae3f503e247a445e03ea65d466b1737e088b3603e352b85b7b025a7"
+    }
+  },
+  "unattended": true,
+  "commandsOk": false,
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "3d1fc3587f50362e6dd92493b9f0f8c7132e3220",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "coverage": {
+    "required": false,
+    "ok": true,
+    "reason": "not evaluated (commands did not pass)",
+    "changedFiles": [],
+    "testFiles": []
+  },
+  "acceptanceCriteria": {
+    "total": 5,
+    "unchecked": [],
+    "deferred": []
+  },
+  "contraryPolicy": {
+    "strict": false,
+    "failOnContrarySignals": false,
+    "riskTerms": [
+      "auth",
+      "authorization",
+      "permission",
+      "role",
+      "admin",
+      "payment",
+      "stripe",
+      "secret",
+      "token",
+      "password",
+      "upload",
+      "migration",
+      "database",
+      "sensitive",
+      "private data",
+      "external api",
+      "webhook"
+    ],
+    "riskPaths": [
+      "**/auth/**",
+      "**/*auth.*",
+      "**/*authoriz*",
+      "**/*permission*",
+      "**/*session*",
+      "**/*rbac*",
+      "**/*acl.*",
+      "**/policies/**",
+      "**/*policy.*",
+      "**/middleware.*",
+      "**/migrations/**",
+      "**/migrate/**",
+      "**/*.sql",
+      "**/schema.prisma",
+      "**/*.schema.*",
+      "**/payments/**",
+      "**/*payment*",
+      "**/billing/**",
+      "**/*stripe*",
+      "**/*checkout*",
+      "**/*credential*",
+      "**/*secret*",
+      "**/webhooks/**",
+      "**/*webhook*"
+    ],
+    "policyGlobs": [
+      "**/.eslintrc*",
+      "**/eslint.config.*",
+      "**/.prettierrc*",
+      "**/tsconfig*.json",
+      "**/jest.config.*",
+      "**/vitest.config.*",
+      "**/.c8rc*",
+      "**/.nycrc*",
+      "**/.dependency-cruiser.*",
+      "**/.importlinter*",
+      "**/importlinter*",
+      "**/pyproject.toml",
+      "**/setup.cfg",
+      ".coding-flow/harness.json",
+      ".coding-flow/config.json"
+    ]
+  },
+  "contrary": {
+    "enforced": false,
+    "ok": true,
+    "failures": [],
+    "warnings": {
+      "deletedTests": [],
+      "openCriteria": [],
+      "assertionsRemoved": [],
+      "criteriaChanged": [],
+      "specInDiff": false,
+      "policyChanged": [],
+      "scanFindings": []
+    }
+  },
+  "scan": {
+    "base": "3d1fc3587f50362e6dd92493b9f0f8c7132e3220",
+    "findings": [],
+    "suppressed": [],
+    "skipped": []
+  },
+  "ok": false,
+  "results": [
+    {
+      "command": "pnpm run typecheck",
+      "exitCode": 1,
+      "ok": false,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 7275,
+      "cache": "partial",
+      "cached": 7,
+      "total": 8,
+      "stdoutTail": "\n> binah-shelf@ typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-02-contact-details-guard\n> turbo typecheck\n\n\n   • turbo 2.11.13\n   • Packages in scope: @binah/api, @binah/openapi-client, @binah/openapi-typegen, @binah/shared, @binah/typescript-config, @binah/ui, @binah/web\n   • Running typecheck in 7 packages\n   • Remote caching disabled, using shared worktree cache\n\n@binah/openapi-client:typecheck: cache hit, replaying logs 85ccaab10d6297db\n@binah/openapi-client:typecheck: \n@binah/openapi-client:typecheck: > @binah/openapi-client@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-01-english-home-and-language-choice/packages/openapi-client\n@binah/openapi-client:typecheck: > tsc --noEmit\n@binah/openapi-client:typecheck: \n@binah/openapi-client:build: cache hit, replaying logs c14c5f16f1bad930\n@binah/openapi-client:build: \n@binah/openapi-client:build: > @binah/openapi-client@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-01-english-home-and-language-choice/packages/openapi-client\n@binah/openapi-client:build: > tsc --noEmit\n@binah/openapi-client:build: \n@binah/shared:build: cache hit, replaying logs 652b9641830f8608\n@binah/shared:build: \n@binah/shared:build: > @binah/shared@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-02-contact-details-guard/packages/shared\n@binah/shared:build: > tsc --noEmit\n@binah/shared:build: \n@binah/ui:build: cache hit, replaying logs 25f79e5ace7ca3e8\n@binah/ui:build: \n@binah/ui:build: > @binah/ui@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-01-english-home-and-language-choice/packages/ui\n@binah/ui:build: > tsc --noEmit\n@binah/ui:build: \n@binah/shared:typecheck: cache hit, replaying logs d1d8e8043a3025bf\n@binah/shared:typecheck: \n@binah/shared:typecheck: > @binah/shared@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-02-contact-details-guard/packages/shared\n@binah/shared:typecheck: > tsc --noEmit\n@binah/shared:typecheck: \n@binah/ui:typecheck: cache hit, replaying logs edb0d5e9f4184925\n@binah/ui:typecheck: \n@binah/ui:typecheck: > @binah/ui@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-01-english-home-and-language-choice/packages/ui\n@binah/ui:typecheck: > tsc --noEmit\n@binah/ui:typecheck: \n@binah/api:typecheck: cache hit, replaying logs 2cd2eecc9a89336c\n@binah/api:typecheck: \n@binah/api:typecheck: > @binah/api@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-02-contact-details-guard/apps/api\n@binah/api:typecheck: > tsc --noEmit\n@binah/api:typecheck: \n@binah/web:typecheck: cache miss, executing fc449e4d4ef7d917\n@binah/web:typecheck: \n@binah/web:typecheck: > @binah/web@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-02-contact-details-guard/apps/web\n@binah/web:typecheck: > tsc --noEmit\n@binah/web:typecheck: \n@binah/web:typecheck: .next/dev/types/app/[locale]/(onboarding)/sell/onboarding/page.ts(42,29): error TS2344: Type 'Props | undefined' does not satisfy the constraint 'PageProps'.\n@binah/web:typecheck:   Type 'undefined' is not assignable to type 'PageProps'.\n@binah/web:typecheck: .next/dev/types/app/api/v1/auth/renew/route.ts(14,13): error TS2344: Type 'OmitWithTag<typeof import(\"/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-02-contact-details-guard/apps/web/app/api/v1/auth/renew/route\"), \"DELETE\" | \"GET\" | \"HEAD\" | \"OPTIONS\" | ... 15 more ... | \"unstable_dynamicStaleTime\", \"\">' does not satisfy the constraint '{ [x: string]: never; }'.\n@binah/web:typecheck:   Property 'RENEW_TIMEOUT_MS' is incompatible with index signature.\n@binah/web:typecheck:     Type '5000' is not assignable to type 'never'.\n@binah/web:typecheck:  ELIFECYCLE  Command failed with exit code 1.\n\n Tasks:    7 successful, 8 total\nCached:    7 cached, 8 total\n  Time:    6.335s \nFailed:    @binah/web#typecheck\n\n ELIFECYCLE  Command failed with exit code 1.\n",
+      "stderrTail": "@binah/web#typecheck:  ERROR  command (/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-02-contact-details-guard/apps/web) /home/landry_pouth/.local/share/pnpm/pnpm run typecheck exited (1)\n ERROR  run failed: command  exited (1)\n",
+      "failureLines": [
+        "@binah/web:typecheck: .next/dev/types/app/[locale]/(onboarding)/sell/onboarding/page.ts(42,29): error TS2344: Type 'Props | undefined' does not satisfy the constraint 'PageProps'.",
+        "@binah/web:typecheck: .next/dev/types/app/api/v1/auth/renew/route.ts(14,13): error TS2344: Type 'OmitWithTag<typeof import(\"/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-02-contact-details-guard/apps/web/app/api/v1/auth/renew/route\"), \"DELETE\" | \"GET\" | \"HEAD\" | \"OPTIONS\" | ... 15 more ... | \"unstable_dynamicStaleTime\", \"\">' does not satisfy the constraint '{ [x: string]: never; }'.",
+        "@binah/web:typecheck:  ELIFECYCLE  Command failed with exit code 1.",
+        "Failed:    @binah/web#typecheck",
+        "ELIFECYCLE  Command failed with exit code 1.",
+        "@binah/web#typecheck:  ERROR  command (/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-02-contact-details-guard/apps/web) /home/landry_pouth/.local/share/pnpm/pnpm run typecheck exited (1)",
+        "ERROR  run failed: command  exited (1)"
+      ]
+    },
+    {
+      "command": "pnpm run test",
+      "exitCode": 1,
+      "ok": false,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 879460,
+      "cache": "partial",
+      "cached": 5,
+      "total": 8,
+      "stdoutTail": " px-3.5 desktop:mx-0 desktop:h-[340px] desktop:gap-1.5 desktop:rounded-t-sheet desktop:px-10 bg-accent-soft\"\u001b[39m\n@binah/web:test:         \u001b[36m>\u001b[39m\n@binah/web:test:           \u001b[36m<span\u001b[39m\n@binah/web:test:             \u001b[33mclass\u001b[39m=\u001b[32m\"w-[22px] shrink-0 rounded-t-cover ring-[1.5px] ring-ink/55 ring-inset desktop:w-[34px] h-[70%] bg-mist\"\u001b[39m\n@binah/web:test:           \u001b[36m/>\u001b[39m\n@binah/web:test:           \u001b[36m<span\u001b[39m\n@binah/web:test:             \u001b[33mclass\u001b[39m=\u001b[32m\"w-[22px] shrink-0 rounded-t-cover ring-[1.5px] ring-ink/55 ring-inset desktop:w-[34px] h-[62%] bg-sky\"\u001b[39m\n@binah/web:test:           \u001b[36m/>\u001b[39m\n@binah/web:test:           \u001b[36m<span\u001b[39m\n@binah/web:test:             \u001b[33mclass\u001b[39m=\u001b[32m\"w-[22px] shrink-0 rounded-t-cover ring-[1.5px] ring-ink/55 ring-inset desktop:w-[34px] h-[58%] bg-illustration-sage\"\u001b[39m\n@binah/web:test:           \u001b[36m/>\u001b[39m\n@binah/web:test:           \u001b[36m<span\u001b[39m\n@binah/web:test:             \u001b[33mclass\u001b[39m=\u001b[32m\"w-[22px] shrink-0 rounded-t-cover ring-[1.5px] ring-ink/55 ring-inset desktop:w-[34px] h-[76%] bg-accent-deep\"\u001b[39m\n@binah/web:test:           \u001b[36m/>\u001b[39m\n@binah/web:test:           \u001b[36m<span\u001b[39m\n@binah/web:test:             \u001b[33mclass\u001b[39m=\u001b[32m\"w-[22px] shrink-0 rounded-t-cover ring-[1.5px] ring-ink/55 ring-inset desktop:w-[34px] h-[88%] bg-illustration-rose origin-bottom-right rotate-12\"\u001b[39m\n@binah/web:test:           \u001b[36m/>\u001b[39m\n@binah/web:test:           \u001b[36m<span\u001b[39m\n@binah/web:test:             \u001b[33mclass\u001b[39m=\u001b[32m\"w-[22px] shrink-0 rounded-t-cover ring-[1.5px] ring-ink/55 ring-inset desktop:w-[34px] h-[80%] bg-illustration-indigo\"\u001b[39m\n@binah/web:test:           \u001b[36m/>\u001b[39m\n@binah/web:test:           \u001b[36m<span\u001b[39m\n@binah/web:test:             \u001b[33mclass\u001b[39m=\u001b[32m\"w-[22px] shrink-0 rounded-t-cover ring-[1.5px] ring-ink/55 ring-inset desktop:w-[34px] h-[73%] ...\n@binah/web:test: \u001b[90m \u001b[2m❯\u001b[22m waitForWrapper ../../node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/wait-for.js:\u001b[2m163:27\u001b[22m\u001b[39m\n@binah/web:test: \u001b[90m \u001b[2m❯\u001b[22m ../../node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/query-helpers.js:\u001b[2m86:33\u001b[22m\u001b[39m\n@binah/web:test: \u001b[36m \u001b[2m❯\u001b[22m __tests__/storefront.test.tsx:\u001b[2m250:25\u001b[22m\u001b[39m\n@binah/web:test:     \u001b[90m248|\u001b[39m     expect(screen.getByRole(\"button\", { name: \"Publier les changements…\n@binah/web:test:     \u001b[90m249|\u001b[39m     fireEvent.click(screen.getByRole(\"link\", { name: \"Voir ma page\" })…\n@binah/web:test:     \u001b[90m250|\u001b[39m     expect(await screen.findByRole(\"alertdialog\", { name: \"Un changeme…\n@binah/web:test:     \u001b[90m   |\u001b[39m                         \u001b[31m^\u001b[39m\n@binah/web:test:     \u001b[90m251|\u001b[39m     \u001b[34mexpect\u001b[39m(router\u001b[33m.\u001b[39mpush)\u001b[33m.\u001b[39mnot\u001b[33m.\u001b[39m\u001b[34mtoHaveBeenCalled\u001b[39m()\u001b[33m;\u001b[39m\n@binah/web:test:     \u001b[90m252|\u001b[39m   })\u001b[33m;\u001b[39m\n@binah/web:test: \n@binah/web:test: \u001b[31m\u001b[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯\u001b[22m\u001b[39m\n@binah/web:test: \n@binah/web:test: \n@binah/web:test: \u001b[2m Test Files \u001b[22m \u001b[1m\u001b[31m2 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m52 passed\u001b[39m\u001b[22m\u001b[90m (54)\u001b[39m\n@binah/web:test: \u001b[2m      Tests \u001b[22m \u001b[1m\u001b[31m2 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m989 passed\u001b[39m\u001b[22m\u001b[90m (991)\u001b[39m\n@binah/web:test: \u001b[2m   Start at \u001b[22m 19:41:20\n@binah/web:test: \u001b[2m   Duration \u001b[22m 212.38s\u001b[2m (tests 65%, environment 17%, import 12%, setup 5%, transform 1%)\u001b[22m\n@binah/web:test: \n@binah/web:test: \u001b[2m    Isolate \u001b[22m \u001b[33m54 workers spawned\u001b[39m\u001b[2m · ~2.24s startup each (spawn + environment, per file)\u001b[22m\n@binah/web:test: \u001b[2m            \u001b[22m \u001b[2mat least ~38.12s faster with \u001b[22m\u001b[33misolate: false\u001b[39m\u001b[2m — reuses workers across files instead of one per file\u001b[22m\n@binah/web:test: \n@binah/web:test:  ELIFECYCLE  Test failed. See above for more details.\n\n Tasks:    7 successful, 8 total\nCached:    5 cached, 8 total\n  Time:    14m37.993s \nFailed:    @binah/web#test\n\n ELIFECYCLE  Test failed. See above for more details.\n",
+      "stderrTail": "@binah/web#test:  ERROR  command (/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-02-contact-details-guard/apps/web) /home/landry_pouth/.local/share/pnpm/pnpm run test exited (1)\n ERROR  run failed: command  exited (1)\n",
+      "failureLines": [
+        "@binah/web:test: \u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\u001b[1m\u001b[41m Failed Tests 2 \u001b[49m\u001b[22m\u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m",
+        "@binah/web:test: \u001b[41m\u001b[1m FAIL \u001b[22m\u001b[49m __tests__/listing-form.test.tsx\u001b[2m > \u001b[22m« Ajouter un livre » in one form (story 04-07)\u001b[2m > \u001b[22mthe quantity stays within 1–999 (ceiling 999, story 05-01)",
+        "@binah/web:test: \u001b[31m\u001b[1mTestTimeoutError\u001b[22m: Test timed out in 20000ms.",
+        "@binah/web:test: \u001b[41m\u001b[1m FAIL \u001b[22m\u001b[49m __tests__/storefront.test.tsx\u001b[2m > \u001b[22m/seller « Ma vitrine » (stories 03-07, 04-11)\u001b[2m > \u001b[22ma 2xx answer that is not JSON fails cleanly: the button and the leave guard work again (review 1, P3-3)",
+        "@binah/web:test: \u001b[31m\u001b[1mTestingLibraryElementError\u001b[22m\u001b[39m: Unable to find role=\"alertdialog\" and name \"Un changement n’est pas publié\"",
+        "@binah/web:test: \u001b[2m Test Files \u001b[22m \u001b[1m\u001b[31m2 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m52 passed\u001b[39m\u001b[22m\u001b[90m (54)\u001b[39m",
+        "@binah/web:test: \u001b[2m      Tests \u001b[22m \u001b[1m\u001b[31m2 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m989 passed\u001b[39m\u001b[22m\u001b[90m (991)\u001b[39m",
+        "@binah/web:test:  ELIFECYCLE  Test failed. See above for more details.",
+        "Failed:    @binah/web#test",
+        "ELIFECYCLE  Test failed. See above for more details.",
+        "@binah/web#test:  ERROR  command (/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-02-contact-details-guard/apps/web) /home/landry_pouth/.local/share/pnpm/pnpm run test exited (1)",
+        "ERROR  run failed: command  exited (1)"
+      ]
+    },
+    {
+      "command": "pnpm run lint",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 7280,
+      "cache": "full",
+      "cached": 8,
+      "total": 8,
+      "stdoutTail": "lint: cache hit, replaying logs b4af6929755239d6\n@binah/web:lint: \n@binah/web:lint: > @binah/web@0.0.1 lint /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-02-contact-details-guard/apps/web\n@binah/web:lint: > oxlint --type-aware .\n@binah/web:lint: \n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-base-to-string): 'fetchMock.mock.calls[0]![1]?.body' may use Object's default stringification format ('[object Object]') when stringified.\n@binah/web:lint:      ,-[__tests__/cart-one-shop.test.tsx:112:30]\n@binah/web:lint:  111 |     expect(fetchMock).toHaveBeenCalledTimes(1);\n@binah/web:lint:  112 |     expect(JSON.parse(String(fetchMock.mock.calls[0]![1]?.body))).toEqual({ quantity: 2 });\n@binah/web:lint:      :                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  113 | \n@binah/web:lint:      `----\n@binah/web:lint:   help: Consider picking a property (e.g. `user.name`), using a formatter (or `JSON.stringify`), or implementing a custom `toString()`/`toLocaleString()` on the type.\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-base-to-string): 'init?.body' may use Object's default stringification format ('[object Object]') when stringified.\n@binah/web:lint:      ,-[__tests__/cart.test.tsx:181:75]\n@binah/web:lint:  180 |     await waitFor(() => expect(push).toHaveBeenCalledWith(\"/orders/BNH-0712-0001\"));\n@binah/web:lint:  181 |     const keys = fetchMock.mock.calls.map(([, init]) => JSON.parse(String(init?.body)).idempotencyKey as string);\n@binah/web:lint:      :                                                                           ^^^^^^^^^^\n@binah/web:lint:  182 |     expect(keys).toHaveLength(2);\n@binah/web:lint:      `----\n@binah/web:lint:   help: Consider picking a property (e.g. `user.name`), using a formatter (or `JSON.stringify`), or implementing a custom `toString()`/`toLocaleString()` on the type.\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-base-to-string): 'init?.body' may use Object's default stringification format ('[object Object]') when stringified.\n@binah/web:lint:      ,-[__tests__/cart.test.tsx:203:75]\n@binah/web:lint:  202 |     await waitFor(() => expect(push).toHaveBeenCalledWith(\"/orders/BNH-0712-0001\"));\n@binah/web:lint:  203 |     const keys = fetchMock.mock.calls.map(([, init]) => JSON.parse(String(init?.body)).idempotencyKey as string);\n@binah/web:lint:      :                                                                           ^^^^^^^^^^\n@binah/web:lint:  204 |     expect(keys).toHaveLength(2);\n@binah/web:lint:      `----\n@binah/web:lint:   help: Consider picking a property (e.g. `user.name`), using a formatter (or `JSON.stringify`), or implementing a custom `toString()`/`toLocaleString()` on the type.\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-misused-spread): Using the spread operator on class instances will lose their class prototype.\n@binah/web:lint:      ,-[__tests__/home.test.tsx:531:50]\n@binah/web:lint:  530 |       const original = window.matchMedia;\n@binah/web:lint:  531 |       window.matchMedia = ((query: string) => ({ ...original(query), matches: query.includes(\"reduce\") })) as typeof window.matchMedia;\n@binah/web:lint:      :                                                  ^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  532 |       try {\n@binah/web:lint:      `----\n@binah/web:lint: \n@binah/web:lint: Found 4 warnings and 0 errors.\n@binah/web:lint: Finished in 3.5s on 264 files with 171 rules using 8 threads.\n@binah/shared:lint: \n@binah/shared:lint: > @binah/shared@0.0.0 lint /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-02-contact-details-guard/packages/shared\n@binah/shared:lint: > oxlint --type-aware src\n@binah/shared:lint: \n@binah/shared:lint: Found 0 warnings and 0 errors.\n@binah/shared:lint: Finished in 1.2s on 21 files with 111 rules using 8 threads.\n\n Tasks:    8 successful, 8 total\nCached:    8 cached, 8 total\n  Time:    56ms >>> FULL TURBO\n\napi:check: no breaking change, openapi.json and client types up to date\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint:deps",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 3424,
+      "cache": "unknown",
+      "stdoutTail": "\n> binah-shelf@ lint:deps /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-02-contact-details-guard\n> depcruise apps packages --config .dependency-cruiser.cjs\n\n\n✔ no dependency violations found (971 modules, 3681 dependencies cruised)\n\n",
+      "stderrTail": ""
+    }
+  ]
+}
