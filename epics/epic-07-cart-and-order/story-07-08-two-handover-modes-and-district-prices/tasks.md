@@ -25,25 +25,32 @@
 ## Human to-do
 
 - [ ] (before: deploy) Avant de déployer en production, compter sur la base de production `SELECT count(*) FROM "DeliveryZone" WHERE carrier = 'PARTNER'` et `SELECT count(*) FROM "Order" WHERE mode = 'SELLER_PARTNER_DELIVERY'` : la migration les réécrit en « Livraison » et le nom du coursier partenaire est perdu ; si une boutique réelle en a, la prévenir.
+- [ ] (before: deploy) Vérification navigateur du critère 8, à 390 px et 1440 px, sur une base qui porte la migration `20261212233000_two_handover_modes` : réglages vendeur (« Vos prix de livraison par quartier », ajouter / modifier un prix), page livre (tiroir « Recevoir » avec la grille), checkout (« Livraison · dès N F », le combobox des quartiers, « Autre quartier »), et sur téléphone le popover `Command` ouvert dans le tiroir « Adresse » (pas coupé, défilable, clavier). Pas fait ici : la base de dev partagée n'a pas la migration et ne doit pas être migrée tant que d'autres worktrees sont sur l'ancien schéma ; une base privée migrée n'a ni compte ni boutique, et ce run ne crée aucun compte.
 
 ## Result
 
-Two handover modes (`CUSTOMER_PICKUP`, `SELLER_DELIVERY`), no carrier anywhere, and the district grid (07-03's zones read district → price) on the book page and at checkout. 07-07 had not landed: no parcel page to sweep.
+Two handover modes (`CUSTOMER_PICKUP`, `SELLER_DELIVERY`), no carrier anywhere, and the district grid (07-03's zones read district → price) on the book page and at checkout. 07-07 and 12-03 landed during the review: develop was merged in (d5238e4) and 07-07's parcel page swept (its e2e no longer writes `carrier`, `sellerParcel` joined the wording guard).
 
-- **Data**: migration `20261212230000_two_handover_modes` (partner orders → `SELLER_DELIVERY`, carrier columns and `DeliveryCarrier` dropped, `HandoverMode` rebuilt with two values, snapshot CHECK without carrier, `NOT VALID` then `VALIDATE`); rollback file `prisma/rollbacks/20261212230000_two_handover_modes.down.sql`, tested by the migration e2e (apply, rollback, re-apply).
+- **Data**: migration `20261212233000_two_handover_modes` (partner orders → `SELLER_DELIVERY`, carrier columns and `DeliveryCarrier` dropped, `HandoverMode` rebuilt with two values, snapshot CHECK without carrier, `NOT VALID` then `VALIDATE`); rollback file `prisma/rollbacks/20261212233000_two_handover_modes.down.sql`, tested by the migration e2e (apply, rollback, re-apply).
 - **API**: `shops/district-grid.ts` (`districtGrid`, `priceOfDistrict`), grid in `deliveryOptions`, `offerHandovers`, `checkoutOptions`; seller zones DTO without carrier (400 with it); `handover-choice` resolves the zone from the district, one mode for a delivery; new-order mail « Livraison à X ». OpenAPI and client regenerated.
 - **Web**: settings « Vos prix de livraison par quartier » without « Qui livre »; book page drawer with the grid in two sections; checkout with two rows (« Livraison · dès N F » until a district is picked), the district combobox (shadcn `Command` in a `Popover`, added to `packages/ui` with `cmdk`), « Autre quartier de <ville> » with its free field, saved addresses with their price or « La boutique ne livre pas à X » (disabled); mode labels « Livraison » / « Retrait à la boutique » in `checkout`, `orders`, `sellerParcels`; seller copy without partner.
 - **Docs**: business rule R1 rewritten; « Prix de livraison automatique » in `docs/ideas.md` (Plus tard).
 
 Tests run (targeted, no verify yet): API units (`vitest run src/...`: district-grid, handover-choice, new-order-mail, delivery-rules and the rest of `src/`: 26 files, 125 tests); API e2e on the private `binah3_test` (migration, delivery-settings, checkout, books, contact-guard, new-order-email, orders, reader-orders, seller-orders); web Vitest (checkout, rate-limited, seller-settings, book-page, orders, seller-parcels, json-ld, seo-metadata, books-client, client-messages, delivery-wording); `tsc --noEmit` web and ui; `check-tokens`, `check-messages`, `check-native-elements`, `check-project-name`.
 
-Browser check (criterion 8): **not done in this pass.** `binah-serve` runs the API on the shared development database (`apps/api/.env`), which still has the carrier columns and the three-value enum; this story's code writes zones and orders the old schema refuses (the NOT NULL carrier and the old snapshot CHECK), and migrating the shared database would break the other worktrees still on the old schema. To do at the close, on a database migrated with this story (a private one, or the dev database once develop carries the migration).
+Browser check (criterion 8): **not done.** `binah-serve` runs the API on the shared development database (`apps/api/.env`), which does not carry this story's migration (migrating it would break the worktrees still on the old schema). A private database (`binah4_test`) is migrated, but the seed holds no account, shop, zone nor cart, and this run may create no account: the screens cannot be reached signed in. Left as a `## Human to-do` (before: deploy).
 
-Remaining risks: the English strings of `checkout`, `sellerSettings`, `sell`, `listingForm` wait for 12-03 (French fallback under `/en`); criterion 8 unchecked.
+Review round 1 fixes: the merge of develop (12-03's `useFormat` in `receive.tsx` and `checkout-view.tsx`, English written for every 07-08 key, every `carrier*` / `SELLER_PARTNER_DELIVERY` key gone in fr and en); after a 409 the checkout lets go of a district or saved address the new grid no longer prices (fallback to the first served address, or « Choisissez votre quartier. » on « Payer »); served saved addresses listed first; a 0 F fee reads « Gratuit » on the book page as at checkout (« gratuite selon le quartier » for a cheapest fee of 0); migration renamed `20261212233000_…` so it runs after 07-07's `parcel_picking`.
+
+Tests run after the round-1 fixes: web Vitest checkout (26), book-page, seller-parcel, seller-parcels, delivery-wording, client-messages, seller-settings, orders; API units handover-choice, district-grid, new-order-mail, delivery-rules (4 files, 32 tests); API e2e on the private `binah4_test` (seller-parcel, books, checkout, delivery-settings, and the migrations two-handover-modes, parcel-picking, checkout, delivery-settings: 8 files, 46 tests); `tsc --noEmit` web and api.
+
+Dropped `carrier` columns have no expand/contract step: an API process still on the old code reads and writes `carrier` until it restarts on the new build, so orders made in that window fail. Acceptable at MVP (one instance, deploy restarts it, no traffic yet); a later destructive column change on live traffic needs the two-step deploy.
+
+Remaining risks: criterion 8 (browser check at 390 / 1440, the `Command` popover inside the phone drawer) waits for the human to-do below; the carrier columns' drop without expand/contract (above).
 
 ### Rollback Notes
 
-Revert the merge, then `psql -1 -f apps/api/prisma/rollbacks/20261212230000_two_handover_modes.down.sql` (plan.md « Rollback »): carrier columns, `DeliveryCarrier` and `SELLER_PARTNER_DELIVERY` back, zones as `SELLER` « — »; which zones or orders were « partner » is not restored. The `cmdk` dependency goes with the revert.
+Revert the merge, then `psql -1 -f apps/api/prisma/rollbacks/20261212233000_two_handover_modes.down.sql` (plan.md « Rollback »): carrier columns, `DeliveryCarrier` and `SELLER_PARTNER_DELIVERY` back, zones as `SELLER` « — »; which zones or orders were « partner » is not restored. The `cmdk` dependency goes with the revert.
 
 ## Acceptance Traceability
 
@@ -54,4 +61,6 @@ Revert the merge, then `psql -1 -f apps/api/prisma/rollbacks/20261212230000_two_
 - `apps/api/test/checkout.e2e-spec.ts::delivery to a rest-of-city district: SELLER_DELIVERY, its fee and label; old mode 400; stale fee 409`
 - `apps/web/__tests__/checkout.test.tsx::a saved address the shop does not serve is shown, not selectable; pickup stays`
 - `apps/web/__tests__/delivery-wording.test.ts::no carrier word in the buyer namespaces of fr.json and en.json`
+- `apps/web/__tests__/checkout.test.tsx::409 HANDOVER_CHANGED whose grid drops the picked district: the pick is cleared, « Payer » says « Choisissez votre quartier. » instead of doing nothing (review round 1, P2)`
+- `apps/web/__tests__/checkout.test.tsx::409 HANDOVER_CHANGED that stops serving the chosen saved address: the next served one is chosen, « Payer » sends it (review round 1, P2)`
 - browser check (outside verify): Vendeur-reglages(-mobile), Checkout, Checkout-mobile, Checkout-recevoir-mobile — see `## Result`
