@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { NOINDEX_METADATA } from "@/lib/seo";
 import { PrivateSection } from "@/components/auth/private-section";
 import { ReaderShell } from "@/components/shell/reader-shell";
 import { readCartCount } from "@/lib/cart-count-server";
@@ -6,7 +7,7 @@ import { routes } from "@/lib/navigation";
 import { getSessionUser } from "@/lib/session";
 
 // An application is private: never indexed.
-export const metadata: Metadata = { robots: { index: false, follow: false } };
+export const metadata: Metadata = NOINDEX_METADATA;
 
 /**
  * « Ouvrir ma boutique » (`/sell/onboarding`), for any signed-in account: an applicant is

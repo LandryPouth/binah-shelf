@@ -147,6 +147,30 @@ describe("/sell/onboarding: the steps (story 03-03)", () => {
     expect(preview().getByText("Littérature africaine · Jeunesse · Neuf")).toBeInTheDocument();
   });
 
+  it("a contact detail in the name, district or address is said under the field while typing (14-02)", async () => {
+    answers["/v1/shop-application"] = { status: 404 };
+    await page();
+    next();
+    const name = screen.getByLabelText("Nom de la boutique");
+    fireEvent.change(name, { target: { value: "Librairie 6 77 12 34 56" } });
+    expect(await screen.findByText("Retirez le numéro de téléphone : les lecteurs commandent sur Binah.", undefined, { timeout: 2000 })).toBeInTheDocument();
+    expect(name).toHaveAttribute("aria-invalid", "true");
+    fireEvent.change(name, { target: { value: "Librairie.cm" } });
+    await waitFor(() => expect(screen.queryByText(/Retirez/)).toBeNull(), { timeout: 2000 });
+
+    const district = screen.getByLabelText("Quartier");
+    fireEvent.change(district, { target: { value: "Bastos 699 // 12 // 34 // 56" } });
+    expect(await screen.findByText("Retirez le numéro de téléphone : les lecteurs commandent sur Binah.", undefined, { timeout: 2000 })).toBeInTheDocument();
+    expect(district).toHaveAttribute("aria-invalid", "true");
+    fireEvent.change(district, { target: { value: "Bastos" } });
+    await waitFor(() => expect(screen.queryByText(/Retirez/)).toBeNull(), { timeout: 2000 });
+
+    const address = screen.getByLabelText("Adresse et repère");
+    fireEvent.change(address, { target: { value: "Akwa, voir monsite . cm" } });
+    expect(await screen.findByText("Retirez le lien : les lecteurs commandent sur Binah.", undefined, { timeout: 2000 })).toBeInTheDocument();
+    expect(address).toHaveAttribute("aria-invalid", "true");
+  });
+
   it("on a phone, the preview opens in a bottom drawer « Aperçu »", async () => {
     setViewport(390);
     answers["/v1/shop-application"] = { status: 200, data: { ...DRAFT, tagline: "Une phrase." } };
@@ -634,6 +658,40 @@ describe("the application, in the browser", () => {
       fields: { tagline: "taglineHidden", address: "addressHidden" },
     });
     expect(await saveDraft(FULL, true, (async () => new Response(null, { status: 401 })) as typeof fetch)).toMatchObject({ signedOut: true });
+    // Story 14-02: the API's contact refusal on the tagline is said under the field, not as « failed ».
+    expect(await saveDraft(FULL, true, refusing("VALIDATION_FAILED", 400, [{ field: "tagline", rules: ["TEXT_CONTAINS_LINK"] }]))).toEqual({
+      ok: false,
+      fields: { tagline: "contact:link" },
+    });
+  });
+
+  it("a name or address with a contact detail is left out and named; a domain-like name is kept (owner, 12/12/2026)", async () => {
+    const send = vi.fn(async (_url: string, _init?: RequestInit) => Response.json(DRAFT));
+    const outcome = await saveDraft({ ...FULL, name: "Librairie.cm", address: "Akwa, appelez 677 12 34 56" }, true, send as typeof fetch);
+    expect(outcome).toMatchObject({ ok: true, unsaved: { address: "contact:phone" } });
+    const body = JSON.parse(send.mock.calls[0]![1]!.body as string) as Record<string, unknown>;
+    expect(body).not.toHaveProperty("address");
+    expect(body).toMatchObject({ name: "Librairie.cm" });
+    const named = await saveDraft({ ...FULL, name: "Librairie 6 77 12 34 56" }, true, send as typeof fetch);
+    expect(named).toMatchObject({ unsaved: { name: "contact:phone" } });
+    const refusing = (async () =>
+      Response.json({ error: { code: "VALIDATION_FAILED", details: [{ field: "name", rules: ["TEXT_CONTAINS_EMAIL"] }, { field: "address", rules: ["TEXT_CONTAINS_LINK"] }] } }, { status: 400 })) as typeof fetch;
+    expect(await saveDraft(FULL, true, refusing)).toEqual({ ok: false, fields: { name: "contact:email", address: "contact:link" } });
+    // The district too (review 14-02 round 3): left out and named, refused by the API and said.
+    const district = await saveDraft({ ...FULL, district: "Bastos 699 12 34 56" }, true, send as typeof fetch);
+    expect(district).toMatchObject({ unsaved: { district: "contact:phone" } });
+    const onDistrict = (async () =>
+      Response.json({ error: { code: "VALIDATION_FAILED", details: [{ field: "district", rules: ["TEXT_CONTAINS_PHONE"] }] } }, { status: 400 })) as typeof fetch;
+    expect(await saveDraft(FULL, true, onDistrict)).toEqual({ ok: false, fields: { district: "contact:phone" } });
+  });
+
+  it("a tagline with a contact detail is left out of the draft and named; the rest still saves (14-02)", async () => {
+    const send = vi.fn(async (_url: string, _init?: RequestInit) => Response.json(DRAFT));
+    const outcome = await saveDraft({ ...FULL, tagline: "WhatsApp 6 77 12 34 56" }, true, send as typeof fetch);
+    expect(outcome).toMatchObject({ ok: true, unsaved: { tagline: "contact:phone" } });
+    const body = JSON.parse(send.mock.calls[0]![1]!.body as string) as Record<string, unknown>;
+    expect(body).not.toHaveProperty("tagline");
+    expect(body).toMatchObject({ name: FULL.name });
   });
 
   it("saves a half-filled draft: the rules of form only, the name, the city and the district to create it (review 1)", async () => {

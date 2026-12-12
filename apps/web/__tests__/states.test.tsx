@@ -13,6 +13,9 @@ vi.mock("next/navigation", () => ({
   notFound: () => notFound(),
 }));
 
+const captureException = vi.fn();
+vi.mock("@sentry/nextjs", () => ({ captureException: (error: unknown) => captureException(error) }));
+
 const { default: NotFound } = await import("@/app/[locale]/not-found");
 const { ErrorScreen } = await import("@/components/shell/error-screen");
 const { OfflineNotice } = await import("@/components/shell/offline-notice");
@@ -36,6 +39,13 @@ describe("states", () => {
     expect(screen.getByText("réf. 7f3a")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Réessayer" }));
     expect(reset).toHaveBeenCalledOnce();
+  });
+
+  it("a segment's error boundary reports the error (the scrubber drops its message)", () => {
+    captureException.mockClear();
+    const error = new Error("boom");
+    renderWithIntl(<ErrorScreen error={error} reset={() => {}} />);
+    expect(captureException).toHaveBeenCalledWith(error);
   });
 
   it("the error state never shows the error message", () => {

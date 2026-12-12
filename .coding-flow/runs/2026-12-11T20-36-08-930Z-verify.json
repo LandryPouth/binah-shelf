@@ -1,0 +1,221 @@
+{
+  "generatedAt": "2026-12-11T20:36:08.930Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-06-seo-basics",
+  "provenance": {
+    "capturedAt": "2026-12-11T20:36:07.286Z",
+    "git": {
+      "commit": "81fc403a85006277ee94e9b1f5a637199ec6d0a6",
+      "shortCommit": "81fc403",
+      "branch": "story-14-06-seo-basics",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "1d39e59c50fa07550221181bb035a4f2dd98291c"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-14-mvp-foundation/story-14-06-seo-basics",
+  "commandSource": "config",
+  "commandsFound": 4,
+  "commandsFingerprint": "2c53e2a5dd98a1d3310fd007b79fe22d46e3a277",
+  "coverageFloor": {
+    "high": "evidence",
+    "medium": "evidence",
+    "low": "not-required"
+  },
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "untrackedDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4",
+  "storyDigest": "7a28ddf042e69451f8ad43ecaa2e7496df7d120d",
+  "environment": {
+    "node": "v22.15.1",
+    "platform": "linux",
+    "arch": "x64",
+    "lockfile": {
+      "name": "pnpm-lock.yaml",
+      "sha256": "0f0b31e3aae3f503e247a445e03ea65d466b1737e088b3603e352b85b7b025a7"
+    }
+  },
+  "unattended": true,
+  "commandsOk": false,
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "0204fa7347437185b637829e72b0213b54a9c467",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "coverage": {
+    "required": false,
+    "ok": true,
+    "reason": "not evaluated (commands did not pass)",
+    "changedFiles": [],
+    "testFiles": []
+  },
+  "acceptanceCriteria": {
+    "total": 5,
+    "unchecked": [
+      "Given a book with 2 in-stock offers at 12 000 F and 14 500 F, when `/fr/books/<slug>` renders, then its JSON-LD has `Book` with `AggregateOffer` `XAF` 12000–14500, `offerCount` 2, InStock, and the `<script>` content cannot be closed by a title containing `</script>`.",
+      "Given `/sitemap.xml`, when fetched with 3 published books and 2 approved shops (one pending), then it lists home, search, the 3 books and the 2 approved shops in fr and en with alternates, and not the pending shop.",
+      "Given the API down, when `/sitemap.xml` is fetched, then it answers 200 with the static pages.",
+      "Given `/fr/account`, `/en/cart`, `/fr/seller/orders`, `/fr/admin`, when rendered, then each has `<meta name=\"robots\" content=\"noindex, nofollow\">`; given a public book page, then none.",
+      "Given a preview deployment, when `/robots.txt` is fetched, then it disallows everything; given production, then it lists the private paths and the sitemap."
+    ],
+    "deferred": []
+  },
+  "contraryPolicy": {
+    "strict": false,
+    "failOnContrarySignals": false,
+    "riskTerms": [
+      "auth",
+      "authorization",
+      "permission",
+      "role",
+      "admin",
+      "payment",
+      "stripe",
+      "secret",
+      "token",
+      "password",
+      "upload",
+      "migration",
+      "database",
+      "sensitive",
+      "private data",
+      "external api",
+      "webhook"
+    ],
+    "riskPaths": [
+      "**/auth/**",
+      "**/*auth.*",
+      "**/*authoriz*",
+      "**/*permission*",
+      "**/*session*",
+      "**/*rbac*",
+      "**/*acl.*",
+      "**/policies/**",
+      "**/*policy.*",
+      "**/middleware.*",
+      "**/migrations/**",
+      "**/migrate/**",
+      "**/*.sql",
+      "**/schema.prisma",
+      "**/*.schema.*",
+      "**/payments/**",
+      "**/*payment*",
+      "**/billing/**",
+      "**/*stripe*",
+      "**/*checkout*",
+      "**/*credential*",
+      "**/*secret*",
+      "**/webhooks/**",
+      "**/*webhook*"
+    ],
+    "policyGlobs": [
+      "**/.eslintrc*",
+      "**/eslint.config.*",
+      "**/.prettierrc*",
+      "**/tsconfig*.json",
+      "**/jest.config.*",
+      "**/vitest.config.*",
+      "**/.c8rc*",
+      "**/.nycrc*",
+      "**/.dependency-cruiser.*",
+      "**/.importlinter*",
+      "**/importlinter*",
+      "**/pyproject.toml",
+      "**/setup.cfg",
+      ".coding-flow/harness.json",
+      ".coding-flow/config.json"
+    ]
+  },
+  "contrary": {
+    "enforced": false,
+    "ok": true,
+    "failures": [],
+    "warnings": {
+      "deletedTests": [],
+      "openCriteria": [],
+      "assertionsRemoved": [],
+      "criteriaChanged": [],
+      "specInDiff": false,
+      "policyChanged": [],
+      "scanFindings": []
+    }
+  },
+  "scan": {
+    "base": "0204fa7347437185b637829e72b0213b54a9c467",
+    "findings": [],
+    "suppressed": [],
+    "skipped": []
+  },
+  "ok": false,
+  "results": [
+    {
+      "command": "pnpm run typecheck",
+      "exitCode": 1,
+      "ok": false,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 3976,
+      "cache": "partial",
+      "cached": 5,
+      "total": 8,
+      "stdoutTail": "\n> binah-shelf@ typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-06-seo-basics\n> turbo typecheck\n\n\n   • turbo 2.11.13\n   • Packages in scope: @binah/api, @binah/openapi-client, @binah/openapi-typegen, @binah/shared, @binah/typescript-config, @binah/ui, @binah/web\n   • Running typecheck in 7 packages\n   • Remote caching disabled, using shared worktree cache\n\n@binah/openapi-client:typecheck: cache miss, executing 0c65030275a71ffd\n@binah/openapi-client:build: cache hit, replaying logs 4119fc693b7caeec\n@binah/openapi-client:build: \n@binah/openapi-client:build: > @binah/openapi-client@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-06-seo-basics/packages/openapi-client\n@binah/openapi-client:build: > tsc --noEmit\n@binah/openapi-client:build: \n@binah/shared:build: cache hit, replaying logs 488899cfdfe15f5c\n@binah/shared:build: \n@binah/shared:build: > @binah/shared@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-01-english-home-and-language-choice/packages/shared\n@binah/shared:build: > tsc --noEmit\n@binah/shared:build: \n@binah/api:typecheck: cache miss, executing 88b4094f47d61114\n@binah/ui:build: cache hit, replaying logs 25f79e5ace7ca3e8\n@binah/ui:build: \n@binah/ui:build: > @binah/ui@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-01-english-home-and-language-choice/packages/ui\n@binah/ui:build: > tsc --noEmit\n@binah/ui:build: \n@binah/web:typecheck: cache miss, executing 7a4c887e9c4c38f6\n@binah/ui:typecheck: cache hit, replaying logs edb0d5e9f4184925\n@binah/ui:typecheck: \n@binah/ui:typecheck: > @binah/ui@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-01-english-home-and-language-choice/packages/ui\n@binah/ui:typecheck: > tsc --noEmit\n@binah/ui:typecheck: \n@binah/shared:typecheck: cache hit, replaying logs db9e2719d2cfa10c\n@binah/shared:typecheck: \n@binah/shared:typecheck: > @binah/shared@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-01-english-home-and-language-choice/packages/shared\n@binah/shared:typecheck: > tsc --noEmit\n@binah/shared:typecheck: \n@binah/openapi-client:typecheck: \n@binah/openapi-client:typecheck: > @binah/openapi-client@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-06-seo-basics/packages/openapi-client\n@binah/openapi-client:typecheck: > tsc --noEmit\n@binah/openapi-client:typecheck: \n@binah/web:typecheck: \n@binah/web:typecheck: > @binah/web@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-06-seo-basics/apps/web\n@binah/web:typecheck: > tsc --noEmit\n@binah/web:typecheck: \n@binah/api:typecheck: \n@binah/api:typecheck: > @binah/api@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-06-seo-basics/apps/api\n@binah/api:typecheck: > tsc --noEmit\n@binah/api:typecheck: \n@binah/web:typecheck: __tests__/json-ld.test.tsx(48,24): error TS2352: Conversion of type '{ raw: string; data: any; }[]' to type '[{ data: Record<string, unknown>; }]' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.\n@binah/web:typecheck:   Target requires 1 element(s) but source may have fewer.\n@binah/web:typecheck: app/robots.ts(27,20): error TS2559: Type 'ProcessEnv' has no properties in common with type 'SeoEnv'.\n@binah/web:typecheck: lib/seo.ts(13,25): error TS2559: Type 'ProcessEnv' has no properties in common with type 'SeoEnv'.\n@binah/web:typecheck: lib/seo.ts(23,37): error TS2559: Type 'ProcessEnv' has no properties in common with type 'SeoEnv'.\n@binah/web:typecheck:  ELIFECYCLE  Command failed with exit code 1.\n\n Tasks:    7 successful, 8 total\nCached:    5 cached, 8 total\n  Time:    3.657s \nFailed:    @binah/web#typecheck\n\n ELIFECYCLE  Command failed with exit code 1.\n",
+      "stderrTail": "@binah/web#typecheck:  ERROR  command (/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-06-seo-basics/apps/web) /home/landry_pouth/.local/share/pnpm/pnpm run typecheck exited (1)\n ERROR  run failed: command  exited (1)\n",
+      "failureLines": [
+        "@binah/web:typecheck: __tests__/json-ld.test.tsx(48,24): error TS2352: Conversion of type '{ raw: string; data: any; }[]' to type '[{ data: Record<string, unknown>; }]' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.",
+        "@binah/web:typecheck: app/robots.ts(27,20): error TS2559: Type 'ProcessEnv' has no properties in common with type 'SeoEnv'.",
+        "@binah/web:typecheck: lib/seo.ts(13,25): error TS2559: Type 'ProcessEnv' has no properties in common with type 'SeoEnv'.",
+        "@binah/web:typecheck: lib/seo.ts(23,37): error TS2559: Type 'ProcessEnv' has no properties in common with type 'SeoEnv'.",
+        "@binah/web:typecheck:  ELIFECYCLE  Command failed with exit code 1.",
+        "Failed:    @binah/web#typecheck",
+        "ELIFECYCLE  Command failed with exit code 1.",
+        "@binah/web#typecheck:  ERROR  command (/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-06-seo-basics/apps/web) /home/landry_pouth/.local/share/pnpm/pnpm run typecheck exited (1)",
+        "ERROR  run failed: command  exited (1)"
+      ]
+    },
+    {
+      "command": "pnpm run test",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 510708,
+      "cache": "partial",
+      "cached": 6,
+      "total": 8,
+      "stdoutTail": "dix sizing variables through\nok 81 - lets radius tokens, token-derived radii and Radix sizing variables through\n  ---\n  duration_ms: 0.126179\n  type: 'test'\n  ...\n# Subtest: closes the remaining token escapes (review 01-03, round 2)\nok 82 - closes the remaining token escapes (review 01-03, round 2)\n  ---\n  duration_ms: 0.163011\n  type: 'test'\n  ...\n# Subtest: keeps token-derived arbitrary values and Radix variables in brackets\nok 83 - keeps token-derived arbitrary values and Radix variables in brackets\n  ---\n  duration_ms: 0.12869\n  type: 'test'\n  ...\n# Subtest: accepts a local DATABASE_URL without DIRECT_URL\nok 84 - accepts a local DATABASE_URL without DIRECT_URL\n  ---\n  duration_ms: 2.018729\n  type: 'test'\n  ...\n# Subtest: refuses a missing DATABASE_URL\nok 85 - refuses a missing DATABASE_URL\n  ---\n  duration_ms: 0.408171\n  type: 'test'\n  ...\n# Subtest: refuses a remote DATABASE_URL\nok 86 - refuses a remote DATABASE_URL\n  ---\n  duration_ms: 0.287616\n  type: 'test'\n  ...\n# Subtest: refuses a remote DIRECT_URL when it is set\nok 87 - refuses a remote DIRECT_URL when it is set\n  ---\n  duration_ms: 0.256184\n  type: 'test'\n  ...\n# Subtest: reads the API env file when the variables are not exported\nok 88 - reads the API env file when the variables are not exported\n  ---\n  duration_ms: 0.647627\n  type: 'test'\n  ...\n# Subtest: the command exits 1 and runs nothing on a remote target\nok 89 - the command exits 1 and runs nothing on a remote target\n  ---\n  duration_ms: 79.642086\n  type: 'test'\n  ...\n# Subtest: accepts the IPv6 loopback, written in brackets in a URL\nok 90 - accepts the IPv6 loopback, written in brackets in a URL\n  ---\n  duration_ms: 0.421578\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports @prisma/client, naming the rule\nok 91 - lint:deps fails when apps/web imports @prisma/client, naming the rule\n  ---\n  duration_ms: 909.95657\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports the API generated Prisma client, naming the rule\nok 92 - lint:deps fails when apps/web imports the API generated Prisma client, naming the rule\n  ---\n  duration_ms: 626.520632\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports a SQL driver (postgres), naming the rule\nok 93 - lint:deps fails when apps/web imports a SQL driver (postgres), naming the rule\n  ---\n  duration_ms: 551.676986\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports a package that opens a connection (pg), naming the rule\nok 94 - lint:deps fails when apps/web imports a package that opens a connection (pg), naming the rule\n  ---\n  duration_ms: 648.745865\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when the seller space imports the admin space, naming the rule\nok 95 - lint:deps fails when the seller space imports the admin space, naming the rule\n  ---\n  duration_ms: 581.100418\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when the admin space imports the seller space, naming the rule\nok 96 - lint:deps fails when the admin space imports the seller space, naming the rule\n  ---\n  duration_ms: 719.661963\n  type: 'test'\n  ...\n# Subtest: lint:deps passes on the real tree\nok 97 - lint:deps passes on the real tree\n  ---\n  duration_ms: 3407.258381\n  type: 'test'\n  ...\n# Subtest: the API test task receives the database URLs from the environment\nok 98 - the API test task receives the database URLs from the environment\n  ---\n  duration_ms: 164.33292\n  type: 'test'\n  ...\n# Subtest: the OpenAPI export receives DATABASE_URL from the environment\nok 99 - the OpenAPI export receives DATABASE_URL from the environment\n  ---\n  duration_ms: 154.381389\n  type: 'test'\n  ...\n# Subtest: the API tests are never served from the turbo cache (database state is not in the hash)\nok 100 - the API tests are never served from the turbo cache (database state is not in the hash)\n  ---\n  duration_ms: 149.464903\n  type: 'test'\n  ...\n1..100\n# tests 100\n# suites 0\n# pass 100\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 9067.0908\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 5641,
+      "cache": "partial",
+      "cached": 7,
+      "total": 8,
+      "stdoutTail": "ads.\n@binah/shared:lint: \n@binah/shared:lint: > @binah/shared@0.0.0 lint /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-01-english-home-and-language-choice/packages/shared\n@binah/shared:lint: > oxlint --type-aware src\n@binah/shared:lint: \n@binah/shared:lint: Found 0 warnings and 0 errors.\n@binah/shared:lint: Finished in 1.1s on 20 files with 111 rules using 8 threads.\n@binah/web:lint: cache miss, executing d4bf91ab75eb36a7\n@binah/web:lint: \n@binah/web:lint: > @binah/web@0.0.1 lint /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-06-seo-basics/apps/web\n@binah/web:lint: > oxlint --type-aware .\n@binah/web:lint: \n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-base-to-string): 'fetchMock.mock.calls[0]![1]?.body' may use Object's default stringification format ('[object Object]') when stringified.\n@binah/web:lint:      ,-[__tests__/cart-one-shop.test.tsx:112:30]\n@binah/web:lint:  111 |     expect(fetchMock).toHaveBeenCalledTimes(1);\n@binah/web:lint:  112 |     expect(JSON.parse(String(fetchMock.mock.calls[0]![1]?.body))).toEqual({ quantity: 2 });\n@binah/web:lint:      :                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  113 | \n@binah/web:lint:      `----\n@binah/web:lint:   help: Consider picking a property (e.g. `user.name`), using a formatter (or `JSON.stringify`), or implementing a custom `toString()`/`toLocaleString()` on the type.\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-base-to-string): 'init?.body' may use Object's default stringification format ('[object Object]') when stringified.\n@binah/web:lint:      ,-[__tests__/cart.test.tsx:181:75]\n@binah/web:lint:  180 |     await waitFor(() => expect(push).toHaveBeenCalledWith(\"/orders/BNH-0712-0001\"));\n@binah/web:lint:  181 |     const keys = fetchMock.mock.calls.map(([, init]) => JSON.parse(String(init?.body)).idempotencyKey as string);\n@binah/web:lint:      :                                                                           ^^^^^^^^^^\n@binah/web:lint:  182 |     expect(keys).toHaveLength(2);\n@binah/web:lint:      `----\n@binah/web:lint:   help: Consider picking a property (e.g. `user.name`), using a formatter (or `JSON.stringify`), or implementing a custom `toString()`/`toLocaleString()` on the type.\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-base-to-string): 'init?.body' may use Object's default stringification format ('[object Object]') when stringified.\n@binah/web:lint:      ,-[__tests__/cart.test.tsx:203:75]\n@binah/web:lint:  202 |     await waitFor(() => expect(push).toHaveBeenCalledWith(\"/orders/BNH-0712-0001\"));\n@binah/web:lint:  203 |     const keys = fetchMock.mock.calls.map(([, init]) => JSON.parse(String(init?.body)).idempotencyKey as string);\n@binah/web:lint:      :                                                                           ^^^^^^^^^^\n@binah/web:lint:  204 |     expect(keys).toHaveLength(2);\n@binah/web:lint:      `----\n@binah/web:lint:   help: Consider picking a property (e.g. `user.name`), using a formatter (or `JSON.stringify`), or implementing a custom `toString()`/`toLocaleString()` on the type.\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-misused-spread): Using the spread operator on class instances will lose their class prototype.\n@binah/web:lint:      ,-[__tests__/home.test.tsx:531:50]\n@binah/web:lint:  530 |       const original = window.matchMedia;\n@binah/web:lint:  531 |       window.matchMedia = ((query: string) => ({ ...original(query), matches: query.includes(\"reduce\") })) as typeof window.matchMedia;\n@binah/web:lint:      :                                                  ^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  532 |       try {\n@binah/web:lint:      `----\n@binah/web:lint: \n@binah/web:lint: Found 4 warnings and 0 errors.\n@binah/web:lint: Finished in 1.0s on 270 files with 171 rules using 8 threads.\n\n Tasks:    8 successful, 8 total\nCached:    7 cached, 8 total\n  Time:    1.399s \n\napi:check: no breaking change, openapi.json and client types up to date\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint:deps",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 2940,
+      "cache": "unknown",
+      "stdoutTail": "\n> binah-shelf@ lint:deps /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-06-seo-basics\n> depcruise apps packages --config .dependency-cruiser.cjs\n\n\n✔ no dependency violations found (974 modules, 3689 dependencies cruised)\n\n",
+      "stderrTail": ""
+    }
+  ]
+}

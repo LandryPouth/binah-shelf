@@ -8,3 +8,4 @@ Idées venues pendant les epics, pas encore planifiées. Chacune dit d'où elle 
 - **Messages next-intl filtrés par segment** pour ne pas envoyer les textes vendeur/admin aux visiteurs (01-04, P2-10).
 - **Coque du drawer factorisée** si un troisième overlay la répète (01-03, P2-5).
 - **Vérifier son numéro WhatsApp d'acheteur** (epic 07, décision du propriétaire du 07/12/2026) : le numéro donné au checkout est enregistré sans code ; plus tard, l'acheteur peut le vérifier avec le code WhatsApp de l'epic 03 (module `phone-verification`, `PhoneCodeSender`). Les données le prévoient déjà (`DeliveryAddress.phoneVerifiedAt`, `Order.recipientPhoneVerified`, vides dans l'epic 07).
+- **Adresse canonique de la recherche et de l'accueil** (14-06, revue tour 1, P3) : `/fr/search?q=…` et ses filtres peuvent être indexés en doublons ; donner une canonical à l'accueil et à la recherche nue, et `noindex, follow` aux recherches avec requête ou filtres.

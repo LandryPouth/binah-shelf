@@ -123,10 +123,12 @@ describe('« Ma vitrine »: changes go online at once (story 04-11)', () => {
     expect(lines).toHaveLength(1);
     expect(lines[0]).toMatchObject({ actorId: who.id, subjectType: 'Store', reason: null, before: { name: shop.name, hours: null }, after: { name: newName, hours: HOURS } });
 
-    // A second publish clears the hours and changes « À propos » (HTML kept as text, paragraphs too): its own line.
-    const about = '<b>Bienvenue</b>   chez nous.\r\n\r\n\r\nVoir <a href="https://exemple.test">ici</a>.';
+    // HTML or a link in « À propos » is refused since story 14-02 (contact-guard.e2e-spec.ts); nothing is journaled.
+    await publish(who.cookie, { changes: { about: '<b>Bienvenue</b> chez nous.' } }).expect(400);
+    // A second publish clears the hours and changes « À propos » (spaces tidied, paragraphs kept): its own line.
+    const about = 'Bienvenue   chez nous.\r\n\r\n\r\nVoir le rayon jeunesse.';
     await publish(who.cookie, { changes: { hours: '', about } }).expect(200);
-    const kept = '<b>Bienvenue</b> chez nous.\n\nVoir <a href="https://exemple.test">ici</a>.';
+    const kept = 'Bienvenue chez nous.\n\nVoir le rayon jeunesse.';
     expect(await publicStore(shop.slug)).toMatchObject({ name: newName, hours: null, about: kept });
     const second = (await journal(shop.id))[1];
     expect(second).toMatchObject({ actorId: who.id, before: { about: null, hours: HOURS }, after: { about: kept, hours: null } });

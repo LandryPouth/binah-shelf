@@ -1,4 +1,5 @@
 import { registerDecorator, type ValidationOptions } from 'class-validator';
+import { localeOfAcceptLanguage, type UserLocale } from '../identity/public/index.js';
 import { charLength } from '../common/validation/char-length.js';
 
 /*
@@ -55,3 +56,12 @@ export const PHOTO_BYTES_MAX = 10 * 1024 * 1024;
 export const PHOTO_FORMATS = ['jpg', 'jpeg', 'png', 'webp', 'heic'] as const;
 /** Cloudinary's preset limits each side to 2000 px (incoming transformation `c_limit`); bigger means the preset was skipped. */
 export const PHOTO_SIDE_MAX = 2000;
+
+/**
+ * The language a seller writes a copy's description in (story 12-04): their account's
+ * (`User.locale`), else the page's (`Accept-Language`, fr or en, else fr). Recorded with each
+ * description written, so a reader of the other language gets it translated.
+ */
+export function descriptionLanguage(user: { locale: UserLocale | null }, acceptLanguage: string | undefined): UserLocale {
+  return user.locale ?? localeOfAcceptLanguage(acceptLanguage);
+}

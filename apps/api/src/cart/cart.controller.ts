@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, type PipeTransform, Put, Query, UseGuards } from '@nestjs/common';
-import { ApiBadRequestResponse, ApiConflictResponse, ApiNoContentResponse, ApiNotFoundResponse, ApiOkResponse, ApiTags, ApiUnauthorizedResponse } from '@nestjs/swagger';
+import { ApiBadRequestResponse, ApiConflictResponse, ApiNoContentResponse, ApiNotFoundResponse, ApiOkResponse, ApiTags, ApiTooManyRequestsResponse, ApiUnauthorizedResponse } from '@nestjs/swagger';
 import { ApiError, ApiErrorDto } from '../common/errors/api-error.js';
+import { PerUserLimit } from '../common/throttler/user-throttler.guard.js';
 import { CurrentUser, JwtAuthGuard, type SessionUser } from '../identity/public/index.js';
 import { CartCountDto, CartDto, NoFieldsDto, PutCartItemDto, PutCartItemQueryDto } from './cart.dto.js';
 import { CartService } from './cart.service.js';
@@ -38,6 +39,8 @@ export class CartController {
   }
 
   @Put('items/:listingId')
+  @PerUserLimit('perUserCart')
+  @ApiTooManyRequestsResponse({ type: ApiErrorDto, description: 'RATE_LIMITED: more than 30 cart writes a minute from one account (`Retry-After`)' })
   @ApiOkResponse({ type: CartDto, description: 'The line is set (added if new); the cart as it now is' })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: 'LISTING_NOT_FOUND' })
   @ApiConflictResponse({
@@ -57,6 +60,8 @@ export class CartController {
 
   /** Removes one line (story 07-02); idempotent. The last line gone, the cart names no shop. */
   @Delete('items/:listingId')
+  @PerUserLimit('perUserCart')
+  @ApiTooManyRequestsResponse({ type: ApiErrorDto, description: 'RATE_LIMITED: more than 30 cart writes a minute from one account (`Retry-After`)' })
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse({ description: 'The line is gone (or was never there)' })
   async remove(@CurrentUser() user: SessionUser, @Param('listingId', uuid, lowerCase) listingId: string, @Query() _query: NoFieldsDto): Promise<void> {
@@ -65,6 +70,8 @@ export class CartController {
 
   /** Empties the cart (story 07-02); idempotent. */
   @Delete()
+  @PerUserLimit('perUserCart')
+  @ApiTooManyRequestsResponse({ type: ApiErrorDto, description: 'RATE_LIMITED: more than 30 cart writes a minute from one account (`Retry-After`)' })
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse({ description: 'The cart is empty' })
   async clear(@CurrentUser() user: SessionUser, @Query() _query: NoFieldsDto): Promise<void> {

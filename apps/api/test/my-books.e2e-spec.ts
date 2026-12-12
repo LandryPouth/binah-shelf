@@ -27,7 +27,9 @@ function cookieHeader(res: request.Response): string {
 }
 
 /** A word no other row holds, so a search for it finds only this file's book (the test database keeps rows across runs). */
-const uniqueWord = () => `Q${randomUUID().replace(/-/g, '')}`;
+// Letters only: a title holds no long run of digits since story 14-02 (owner, 12/12/2026), and a
+// random hex word can carry eight digits in a row, which the guard reads as a phone.
+const uniqueWord = () => `Q${randomUUID().replace(/-/g, '').replace(/\d/g, (d) => 'ghijklmnop'[Number(d)] ?? 'g')}`;
 
 describe('« Mes livres »: /v1/seller/listings (story 04-06)', () => {
   let app: INestApplication;
@@ -63,12 +65,20 @@ describe('« Mes livres »: /v1/seller/listings (story 04-06)', () => {
     const storeIds = stores.map((s) => s.id);
     const books = await prisma.book.findMany({ where: { slug: { startsWith: PREFIX } }, select: { id: true } });
     const bookIds = books.map((b) => b.id);
-    const editions = await prisma.bookEdition.findMany({ where: { bookId: { in: bookIds } }, select: { id: true } });
+    // A book the test's stores proposed through the API has a slug from its title (`livre-q…`),
+    // not this file's prefix: its editions, and then the book, are found by the proposing store.
+    const editions = await prisma.bookEdition.findMany({
+      where: { OR: [{ bookId: { in: bookIds } }, { proposedByStoreId: { in: storeIds } }] },
+      select: { id: true, bookId: true },
+    });
+    const proposedBookIds = [...new Set(editions.map((e) => e.bookId))].filter((id) => !bookIds.includes(id));
     await prisma.auditEntry.deleteMany({ where: { subjectId: { in: editions.map((e) => e.id) } } });
     await prisma.listing.deleteMany({ where: { OR: [{ storeId: { in: storeIds } }, { bookId: { in: bookIds } }] } });
     await prisma.photoUpload.deleteMany({ where: { storeId: { in: storeIds } } });
-    await prisma.bookEdition.deleteMany({ where: { bookId: { in: bookIds } } });
+    await prisma.bookEdition.deleteMany({ where: { OR: [{ bookId: { in: bookIds } }, { proposedByStoreId: { in: storeIds } }] } });
     await prisma.book.deleteMany({ where: { id: { in: bookIds } } });
+    // Those proposed books, once no other edition nor copy is on them (another store may share one).
+    await prisma.book.deleteMany({ where: { id: { in: proposedBookIds }, editions: { none: {} }, listings: { none: {} } } });
     await prisma.store.deleteMany({ where: { id: { in: storeIds } } });
     const users = await prisma.user.findMany({ where: { email: { startsWith: PREFIX, endsWith: '@example.com' } }, select: { id: true } });
     const userIds = users.map((u) => u.id);
@@ -241,7 +251,7 @@ describe('« Mes livres »: /v1/seller/listings (story 04-06)', () => {
     expect(await prisma.listing.findUniqueOrThrow({ where: { id } })).toMatchObject({ condition: 'ACCEPTABLE', description: 'Coin corné', sellerRef: 'RAYON-B3' });
     await http().patch(`/v1/seller/listings/${id}`).set('Cookie', me.cookie).send({ description: null }).expect(200);
     await http().patch(`/v1/seller/listings/${id}`).set('Cookie', me.cookie).send({ condition: 'GOOD', description: null, sellerRef: null }).expect(200);
-    expect(await prisma.listing.findUniqueOrThrow({ where: { id } })).toMatchObject({ condition: 'GOOD', description: null, sellerRef: null });
+    expect(await prisma.listing.findUniqueOrThrow({ where: { id } })).toMatchObject({ condition: 'GOOD', description: null, descriptionLang: null, sellerRef: null });
   });
 
   it('photos: the main one changes at once, a removed one is discarded (its asset destroyed, 04-03), a published copy keeps one', async () => {

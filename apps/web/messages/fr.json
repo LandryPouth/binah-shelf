@@ -223,7 +223,8 @@
     "offline": {
       "message": "Pas de connexion. Vérifiez votre réseau, puis réessayez.",
       "retry": "Réessayer"
-    }
+    },
+    "rateLimited": "Trop d’essais, réessayez un peu plus tard."
   },
   "pages": {
     "stores": {
@@ -747,6 +748,7 @@
       "payment": "Paiement",
       "notifications": "Notifications",
       "security": "Données & sécurité",
+      "orders": "Mes commandes ↗",
       "shelf": "Mon étagère ↗"
     },
     "groups": {
@@ -877,6 +879,10 @@
     },
     "reauth": {
       "again": "Se reconnecter avec {provider}"
+    },
+    "orders": {
+      "tap": "Mes commandes",
+      "hint": "Suivre, annuler ou remettre dans le panier"
     }
   },
   "onboarding": {
@@ -2014,14 +2020,88 @@
     "fee": "Livraison",
     "handover": "Remise",
     "modes": {
-      "SELLER_DELIVERY": "Livraison par la boutique",
-      "SELLER_PARTNER_DELIVERY": "Coursier partenaire de la boutique",
+      "SELLER_DELIVERY": "Livraison",
+      "SELLER_PARTNER_DELIVERY": "Livraison",
       "CUSTOMER_PICKUP": "Retrait à la boutique"
     },
     "deliveryTo": "{zone} · {delay}",
     "address": "{name} · {line}, {district}",
     "landmark": "Repère : {landmark}",
-    "pickupSlot": "{slot} · {address}"
+    "pickupSlot": "{slot} · {address}",
+    "back": "Mes commandes",
+    "delay": "Délai",
+    "statuses": {
+      "PENDING_PAYMENT": "En attente de paiement",
+      "PAYMENT_EXPIRED": "Paiement non reçu · livres remis en rayon",
+      "CANCELLED": "Annulée",
+      "PAID": "Payée · en attente de la boutique",
+      "ACCEPTED": "En préparation",
+      "READY_FOR_HANDOVER_DELIVERY": "Prête · livraison",
+      "READY_FOR_HANDOVER_PICKUP": "Prête · à retirer"
+    },
+    "history": {
+      "title": "Suivi",
+      "created": "Commande passée",
+      "PENDING_PAYMENT": "Commande passée",
+      "PAYMENT_EXPIRED": "Paiement non reçu : livres remis en rayon",
+      "CANCELLED": "Commande annulée",
+      "PAID": "Paiement reçu",
+      "ACCEPTED": "Acceptée par la boutique",
+      "READY_FOR_HANDOVER": "Prête"
+    },
+    "cancel": {
+      "action": "Annuler la commande",
+      "title": "Annuler la commande ?",
+      "description": "Vos livres sont remis en rayon et la boutique ne recevra pas cette commande.",
+      "confirm": "Annuler la commande",
+      "keep": "Garder la commande",
+      "done": "Commande annulée. Vos livres sont remis en rayon.",
+      "failed": "La commande n’a pas pu être annulée. Réessayez."
+    },
+    "backToCart": {
+      "action": "Remettre dans le panier",
+      "done": "{count, plural, one {# livre remis dans le panier.} other {# livres remis dans le panier.}}",
+      "unavailable": "Plus disponible : {titles}.",
+      "none": "Plus aucun de ces livres n’est disponible.",
+      "open": "Voir le panier",
+      "failed": "Les livres n’ont pas pu être remis dans le panier. Réessayez."
+    },
+    "list": {
+      "eyebrow": "{name} · {count, plural, one {# commande} other {# commandes}} depuis {month}",
+      "eyebrowNone": "{name}",
+      "title": "Mes commandes",
+      "tabsLabel": "Filtrer les commandes",
+      "tabs": {
+        "all": "Toutes · {count}",
+        "active": "En cours · {count}",
+        "received": "Reçues · {count}"
+      },
+      "row": "{shop} · {ref}",
+      "today": "Aujourd’hui",
+      "open": "Ouvrir la commande {ref}",
+      "more": "Voir la suite",
+      "loading": "Chargement des commandes…",
+      "failed": "La suite n’a pas pu être chargée. Réessayez.",
+      "retry": "Réessayer",
+      "empty": {
+        "label": "Mes commandes",
+        "title": "Pas encore de commande",
+        "description": "Les livres que vous commandez apparaîtront ici, avec où en est chaque commande.",
+        "action": "Chercher un livre"
+      },
+      "emptyTab": {
+        "active": "Aucune commande en cours.",
+        "received": "Aucune commande reçue pour l’instant.",
+        "all": "Aucune commande."
+      }
+    },
+    "refused": {
+      "ORDER_NOT_FOUND": "Cette commande est introuvable.",
+      "ORDER_NOT_CANCELLABLE": "Cette commande ne peut plus être annulée.",
+      "ORDER_NOT_RESTORABLE": "Seule une commande annulée ou dont le paiement n’est pas arrivé peut revenir dans le panier.",
+      "CART_OTHER_SHOP": "Votre panier contient déjà les livres d’une autre boutique : videz-le d’abord.",
+      "SHOP_PAUSED": "Cette boutique est en pause : ses livres ne peuvent pas revenir dans le panier pour l’instant."
+    }
   },
   "checkout": {
     "steps": {
@@ -2093,6 +2173,12 @@
       "failed": "La commande n’a pas pu être créée. Vérifiez votre connexion, puis réessayez."
     }
   },
+  "contactGuard": {
+    "phone": "Retirez le numéro de téléphone : les lecteurs commandent sur Binah.",
+    "link": "Retirez le lien : les lecteurs commandent sur Binah.",
+    "email": "Retirez l’adresse e-mail : les lecteurs commandent sur Binah.",
+    "html": "Écrivez en texte simple, sans balises."
+  },
   "language": {
     "label": "Langue",
     "fr": "Français",
@@ -2143,5 +2229,14 @@
       "title": "Cette page est réservée aux libraires.",
       "description": "Elle montre les commandes d’une boutique, à son libraire seulement."
     }
+  },
+  "seo": {
+    "bookTitle": "{title}, {author}",
+    "bookDescription": "« {title} » de {author}{count, plural, =0 {, plus en stock pour l'instant} one {, chez une boutique à {price}} other {, chez # boutiques dès {price}}}. Livres neufs et d'occasion au Cameroun sur Binah Shelf."
+  },
+  "translation": {
+    "label": "Traduit automatiquement",
+    "showOriginal": "Voir l’original",
+    "showTranslation": "Voir la traduction"
   }
 }
