@@ -6,6 +6,8 @@ import type { MarkPaidResult } from '../mark-paid.js';
 export interface MarkPaidApi {
   orderIdOf(ref: string): Promise<string | null>;
   markPaid(orderId: string): Promise<MarkPaidResult>;
+  /** Waits for the shop owner's new-order email to be handed over (story 14-05), before the database closes. */
+  settled(): Promise<void>;
 }
 
 const USAGE = 'Usage: order:mark-paid -- <BNH-DDMM-NNNN>';
@@ -33,6 +35,7 @@ export async function main(
   const orderId = await db.orderIdOf(ref);
   if (!orderId) return (log(`Not paid: no order ${ref}.`), 1);
   const result = await db.markPaid(orderId);
+  await db.settled();
   if (!result.ok) return (log(`Not paid: ${result.reason}. Nothing changed.`), 1);
   log(`Order ${result.ref} is ${result.status}, paid at ${result.paidAt?.toISOString() ?? '?'}; the shop answers by ${result.acceptBy?.toISOString() ?? '?'}.`);
   return 0;
@@ -42,14 +45,17 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const { PrismaService } = await import('../../prisma/prisma.service.js');
   const { StockHolds } = await import('../../inventory/public/index.js');
   const { OrderPayments } = await import('../mark-paid.js');
+  const { createMailSender } = await import('../../common/mail/mail.module.js');
   let prisma: InstanceType<typeof PrismaService> | undefined;
   try {
     process.exitCode = await main(process.argv.slice(2), process.env, () => {
       const db = (prisma = new PrismaService());
-      const payments = new OrderPayments(db, new StockHolds(db));
+      // The dev mail sink prints the shop owner's new-order email (story 14-05).
+      const payments = new OrderPayments(db, new StockHolds(db), createMailSender());
       return {
         orderIdOf: async (ref) => (await db.order.findUnique({ where: { ref }, select: { id: true } }))?.id ?? null,
         markPaid: (orderId) => payments.markPaid(orderId),
+        settled: () => payments.settled(),
       };
     });
   } finally {
