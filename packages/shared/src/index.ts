@@ -33,6 +33,7 @@ export { SAFE_NEXT_CASES, safeNext } from './safe-next.ts';
 export { PHONE_CODE_RULES, formatCameroonPhone, normalizeCameroonPhone } from './phone.ts';
 export { LISTING_RULES, LISTING_TEXT_FORBIDDEN, PHOTO_RULES, tidyListingText } from './listings.ts';
 export { charLength } from './text.ts';
+export { SHOP_NAME_GUARD_CASES, TEXT_GUARD_CASES, type TextGuardReason } from './text-guard-cases.ts';
 export { REFERENCE_RULES, isbn13Of } from './references.ts';
 export { STOCK_ALERT_RULES, STOCK_REASONS, STOCK_RULES, STOCK_STATES, stockReasonsFor, type StockReasonKey, type StockState } from './stock.ts';
 export {
@@ -50,5 +51,6 @@ export {
   type DeliveryDelay,
   type PickupSlot,
 } from './delivery.ts';
-export { ORDER_REF_PATTERN, ORDER_STATUS_LABELS, ORDER_STATUSES, type OrderStatusName } from './orders.ts';
+export { ORDER_REF_PATTERN, ORDER_STATUS_LABELS, ORDER_STATUSES, ORDER_TAB_NAMES, ORDER_TABS, type OrderStatusName, type OrderTab } from './orders.ts';
+export { ERROR_SCRUB_CASES, LOOSE_TEXT_SECRETS, scrubErrorBreadcrumb, scrubErrorEvent, scrubErrorSpan, scrubErrorText } from './error-scrub.ts';
 export { DOUALA_TIME_ZONE, PARCEL_URGENT_MINUTES, acceptCountdown, doualaDay, type AcceptCountdown } from './parcels.ts';

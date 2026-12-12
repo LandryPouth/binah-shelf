@@ -56,7 +56,8 @@ describe("/account", () => {
     show();
     expect(screen.getByRole("heading", { level: 1, name: "Aïcha Ngono" })).toBeInTheDocument();
     expect(screen.getByText("aicha@example.com · membre depuis mars 2026")).toBeInTheDocument();
-    expect(document.body.textContent).not.toMatch(/Cette année|livres lus|économisé|commandes\b/);
+    // « Mes commandes » is a link (story 07-05); a count of orders (« 12 commandes ») is not shown.
+    expect(document.body.textContent).not.toMatch(/Cette année|livres lus|économisé|\d+\s*commandes\b/);
     expect(screen.queryByText(/^\d+$/)).toBeNull();
   });
 
@@ -64,6 +65,12 @@ describe("/account", () => {
     show();
     expect(desktop().getByRole("link", { name: "Ouvrir ma boutique sur Binah Shelf" })).toHaveAttribute("href", "/sell/onboarding");
     expect(mobile().getByRole("link", { name: "Ouvrir ma boutique sur Binah Shelf" })).toHaveAttribute("href", "/sell/onboarding");
+  });
+
+  it("« Mes commandes » opens /orders at both widths (story 07-05): a row under « Acheter » on a phone, beside « Mon étagère » on a wide screen", () => {
+    show();
+    expect(mobile().getByRole("link", { name: /Mes commandes/ })).toHaveAttribute("href", "/orders");
+    expect(desktop().getByRole("link", { name: "Mes commandes ↗" })).toHaveAttribute("href", "/orders");
   });
 
   it("shows the three « à venir » sections in their place, each a full state under a section heading like the others", () => {

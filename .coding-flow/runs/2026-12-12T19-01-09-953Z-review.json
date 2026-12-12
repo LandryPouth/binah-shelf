@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-12T19:01:09.953Z",
+  "story": "epics/epic-14-mvp-foundation/story-14-02-contact-details-guard",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "skipped",
+    "tests": "deep",
+    "security": "deep",
+    "quality": "skipped",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 0,
+    "p3": 0
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-12T19:01:01.694Z",
+    "git": {
+      "commit": "00d324c2e25baf8ed0ece511ed720bae4c808614",
+      "shortCommit": "00d324c",
+      "branch": "story-14-02-contact-details-guard",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "34dc95ee0666ad02df571f23489669b6c5a270ff"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-12T19:46:52.333Z",
+  "story": "epics/epic-12-bilingual-fr-en/story-12-04-copy-description-translated-on-the-book-page",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "skipped",
+    "tests": "skipped",
+    "security": "skipped",
+    "quality": "skipped",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 0,
+    "p3": 0
+  },
+  "reviewer": "self",
+  "provenance": {
+    "capturedAt": "2026-12-12T19:46:40.326Z",
+    "git": {
+      "commit": "80477128dc47c826195e44492199d1d92cf7020b",
+      "shortCommit": "8047712",
+      "branch": "story-12-04-copy-description-translated-on-the-book-page",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "de5349029ba49ba80533500e2cea3e4e6c50d925"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

@@ -40,4 +40,4 @@ export {
   type DeliveryOptions,
   offerHandovers, type OfferHandover, ordersPausedUntil, type ZoneOption } from '../delivery-options.js';
 export { districtKey, type Pause, type PickupSlot } from '../delivery-rules.js';
-export { shopPickup, type ShopPickup } from '../shop-pickup.js';
+export { shopPickup, type ShopPickup, shopSlugs } from '../shop-pickup.js';

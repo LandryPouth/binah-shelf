@@ -8,6 +8,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 import { eyebrowClass } from "@/components/home/section-head";
+import { useContactText } from "@/components/seller/contact-warning";
 import { type SaveResult, doualaToday, savePause, savePickup, saveZones } from "@/lib/seller-delivery";
 import { PauseEditor } from "./pause-editor";
 import { PickupEditor } from "./pickup-editor";
@@ -37,6 +38,7 @@ export function DeliverySettings({ delivery: initial, eyebrow, cityNames }: Deli
   const [editing, setEditing] = useState<Editing>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const contactText = useContactText();
   const today = doualaToday();
   const formatDay = (date: string) => format.dateTime(new Date(`${date}T12:00:00Z`), { day: "numeric", month: "short", timeZone: "UTC" });
 
@@ -55,7 +57,8 @@ export function DeliverySettings({ delivery: initial, eyebrow, cityNames }: Deli
       toast.success(t("save.saved"));
       return;
     }
-    setError(result.error === "invalid" ? (result.message ?? t("save.errors.failed")) : t(`save.errors.${result.error}`));
+    if (result.error === "contact") setError(contactText(result.reason));
+    else setError(result.error === "invalid" ? (result.message ?? t("save.errors.failed")) : t(`save.errors.${result.error}`));
   };
 
   const zoneTitle = (zone: DeliveryZone) =>
