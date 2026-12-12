@@ -1,0 +1,91 @@
+import { HttpException, Injectable } from '@nestjs/common';
+import * as Sentry from '@sentry/node';
+import { describeError } from '../logging/redact.js';
+import { sentryNodeOptions } from './sentry-options.js';
+import { scrubReportText } from './scrub.js';
+
+/** Where an unexpected error happened, joined to the logs by the request id. */
+export type ErrorContext = {
+  source: 'http' | 'cron';
+  requestId?: string;
+  /** Our API error code (`INTERNAL`, `SERVICE_UNAVAILABLE`…), a constant. */
+  errorCode?: string;
+  status?: number;
+  /** A scheduled job's lock key (`CRON_LOCK`), for `source: 'cron'`. */
+  job?: number;
+};
+
+/**
+ * The only door to the error service: business code never calls the SDK. Without
+ * Sentry started (no `SENTRY_DSN`, or a local run) the no-op one is used, so the code lands before the Sentry account exists.
+ */
+export abstract class ErrorReporter {
+  abstract capture(error: unknown, context: ErrorContext): void;
+}
+
+/** Local development, tests, and any environment without a DSN: nothing leaves. */
+@Injectable()
+export class NoopErrorReporter extends ErrorReporter {
+  capture(): void {
+    // Deliberately empty.
+  }
+}
+
+/**
+ * An error as it may leave: an `HttpException` keeps its message (ours, scrubbed); anything
+ * else keeps only its type, its library code and its stack frames, like the logs
+ * (`describeError`): a Prisma or driver message prints the query's values, names included,
+ * which no pattern can catch.
+ */
+export function reportableError(error: unknown): Error {
+  if (error instanceof HttpException) {
+    const safe = new Error(scrubReportText(error.message));
+    safe.name = error.name;
+    const { stack } = describeError(error);
+    safe.stack = typeof stack === 'string' ? stack : '';
+    return safe;
+  }
+  if (!(error instanceof Error)) {
+    const safe = new Error(`Non-error thrown (${typeof error})`);
+    safe.name = 'NonError';
+    return safe;
+  }
+  const reduced = describeError(error);
+  const type = String(reduced.errorType);
+  const safe = new Error(
+    typeof reduced.errorCode === 'string' ? `${type} ${reduced.errorCode}` : type,
+  );
+  safe.name = type;
+  safe.stack = typeof reduced.stack === 'string' ? reduced.stack : '';
+  return safe;
+}
+
+/**
+ * A failure to send is swallowed, never logged at `error` level (that would loop) and never
+ * retried: the error service being down must not become an outage of the API.
+ */
+@Injectable()
+export class SentryErrorReporter extends ErrorReporter {
+  capture(error: unknown, context: ErrorContext): void {
+    try {
+      Sentry.captureException(reportableError(error), {
+        tags: {
+          source: context.source,
+          ...(context.requestId ? { requestId: context.requestId } : {}),
+          ...(context.errorCode ? { errorCode: context.errorCode } : {}),
+          ...(context.status ? { status: String(context.status) } : {}),
+          ...(context.job !== undefined ? { job: String(context.job) } : {}),
+        },
+      });
+    } catch {
+      // Deliberately silent, see above.
+    }
+  }
+}
+
+/** The Sentry reporter exactly when `instrument.ts` started Sentry (same rule, same options). */
+export function createErrorReporter(): ErrorReporter {
+  return sentryNodeOptions(process.env)
+    ? new SentryErrorReporter()
+    : new NoopErrorReporter();
+}

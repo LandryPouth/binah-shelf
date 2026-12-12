@@ -14,6 +14,7 @@ import { IdentityModule } from './identity/identity.module.js';
 import { InventoryModule } from './inventory/inventory.module.js';
 import { ListingsModule } from './listings/listings.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { ReportingModule } from './common/reporting/reporting.module.js';
 import { PhoneVerificationModule } from './phone-verification/public/index.js';
 import { SellerModule } from './seller/seller.module.js';
 import { ShelfModule } from './shelf/shelf.module.js';
@@ -36,6 +37,7 @@ import { ShopsModule } from './shops/shops.module.js';
       getTracker: (req) => clientIp(req),
     }),
     PrismaModule,
+    ReportingModule,
     HealthModule,
     CatalogModule,
     IdentityModule,
