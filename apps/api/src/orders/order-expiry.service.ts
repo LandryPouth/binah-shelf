@@ -26,6 +26,8 @@ type Expirable = { id: string; status: OrderStatus; holdExpiresAt: Date };
  */
 @Injectable()
 export class OrderExpiry {
+  private readonly logger = new Logger(OrderExpiry.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly holds: StockHolds,
@@ -53,17 +55,30 @@ export class OrderExpiry {
     for (const order of due) await this.prisma.$transaction((tx) => this.expireIn(tx, order, now));
   }
 
-  /** The sweep's work: every overdue unpaid order, each in its own transaction. Answers how many it expired. */
+  /**
+   * The sweep's work: every overdue unpaid order, each in its own transaction. Answers how many it
+   * expired. One order that fails is logged and skipped (it stays due: its next read or the next
+   * minute tries again), never stopping the others: oldest first, it would otherwise be picked
+   * first and fail again every minute.
+   */
   async expireOverdue(now: Date = new Date()): Promise<number> {
     let expired = 0;
+    const failed: string[] = [];
     for (let round = 0; round < SWEEP_ROUNDS; round++) {
       const due = await this.prisma.order.findMany({
-        where: { status: 'PENDING_PAYMENT', holdExpiresAt: { lte: now } },
+        where: { status: 'PENDING_PAYMENT', holdExpiresAt: { lte: now }, ...(failed.length > 0 ? { id: { notIn: failed } } : {}) },
         select: { id: true, status: true, holdExpiresAt: true },
         orderBy: { holdExpiresAt: 'asc' },
         take: SWEEP_BATCH,
       });
-      for (const order of due) if (await this.prisma.$transaction((tx) => this.expireIn(tx, order, now))) expired++;
+      for (const order of due) {
+        try {
+          if (await this.prisma.$transaction((tx) => this.expireIn(tx, order, now))) expired++;
+        } catch (error) {
+          failed.push(order.id);
+          this.logger.error(`Order ${order.id} could not expire: ${error instanceof Error ? error.message : String(error)}`);
+        }
+      }
       if (due.length < SWEEP_BATCH) break;
     }
     return expired;

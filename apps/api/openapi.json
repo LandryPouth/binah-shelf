@@ -7602,7 +7602,8 @@
         "properties": {
           "listingId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "nullable": true
           },
           "title": {
             "type": "string",

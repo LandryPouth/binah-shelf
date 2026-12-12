@@ -11,6 +11,7 @@ import { cartWorld } from './fixtures/cart-world.js';
 /** This file's own prefix: test files sharing the database clean up only their own rows. */
 const PREFIX = 'reader-orders-e2e-';
 const MINUTE = 60_000;
+const TEN_YEARS = 10 * 365 * 24 * 60;
 
 describe('« Mes commandes » (story 07-05): the reader’s orders, their expiry, cancel and back to the cart', () => {
   let app: INestApplication;
@@ -151,10 +152,16 @@ describe('« Mes commandes » (story 07-05): the reader’s orders, their expiry
     const copy = await world.copy(shop.id, 3, 4000, 'Walaande');
     const reader = await world.reader('expire-sweep');
     const { ref } = await placed(reader.cookie, [[copy.id, 3]]);
-    const id = await overdue(ref);
+    // Ten years back, and the sweep run as of that time: no other test's overdue order (minutes
+    // old) is due then, so the count is this order's alone.
+    const id = await overdue(ref, TEN_YEARS);
+    const asOf = (await rowOf(ref)).holdExpiresAt;
+    // A run killed mid-test could have left older ones: cleared first, this order not yet due.
+    await expiry.expireOverdue(new Date(asOf.getTime() - 1));
 
-    const [swept] = await Promise.all([expiry.expireOverdue(new Date()), http().get(`/v1/orders/${ref}`).set('Cookie', reader.cookie).expect(200)]);
-    expect(swept).toBeGreaterThanOrEqual(0);
+    const [swept] = await Promise.all([expiry.expireOverdue(asOf), http().get(`/v1/orders/${ref}`).set('Cookie', reader.cookie).expect(200)]);
+    // Whoever is first expires it: the sweep counts it, or the read did and the sweep counts nothing.
+    expect([0, 1]).toContain(swept);
     const row = await rowOf(ref);
     expect(row.status).toBe('PAYMENT_EXPIRED');
     expect(row.history.filter((h) => h.to === 'PAYMENT_EXPIRED').map((h) => h.actorId)).toEqual([null]);
@@ -164,8 +171,8 @@ describe('« Mes commandes » (story 07-05): the reader’s orders, their expiry
     // Alone: another overdue order, no read at all.
     const copy2 = await world.copy(shop.id, 1, 4000, 'Mistiriijo');
     const { ref: ref2 } = await placed(reader.cookie, [[copy2.id, 1]]);
-    await overdue(ref2);
-    expect(await expiry.expireOverdue(new Date())).toBeGreaterThanOrEqual(1);
+    await overdue(ref2, TEN_YEARS);
+    expect(await expiry.expireOverdue((await rowOf(ref2)).holdExpiresAt)).toBe(1);
     expect((await rowOf(ref2)).status).toBe('PAYMENT_EXPIRED');
     expect(await available(copy2.id)).toBe(1);
     // An order still within its 15 minutes is left alone.
@@ -243,6 +250,27 @@ describe('« Mes commandes » (story 07-05): the reader’s orders, their expiry
     await http().post(`/v1/orders/${ref}/back-to-cart`).set('Cookie', reader.cookie).expect(200);
     const again = (await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200)).body;
     expect(again.items.map((line: { quantity: number }) => line.quantity)).toEqual([1]);
+  });
+
+  it('back to cart names a copy deleted since the order by its title: one deleted, one kept; then all deleted, every title named', async () => {
+    const kept = await world.copy(shop.id, 1, 6000, 'Une si longue lettre');
+    const gone = await world.copy(shop.id, 1, 5000, 'Le Vieux Nègre et la Médaille');
+    const reader = await world.reader('back-deleted');
+    const { ref } = await placed(reader.cookie, [
+      [kept.id, 1],
+      [gone.id, 1],
+    ]);
+    await http().post(`/v1/orders/${ref}/cancel`).set('Cookie', reader.cookie).expect(200);
+    // The shop deleted the copy: the order line keeps its snapshot, its copy link is set to null.
+    await prisma.listing.delete({ where: { id: gone.id } });
+
+    const res = await http().post(`/v1/orders/${ref}/back-to-cart`).set('Cookie', reader.cookie).expect(200);
+    expect(res.body).toEqual({ added: [{ listingId: kept.id, quantity: 1 }], unavailable: [{ listingId: null, title: 'Le Vieux Nègre et la Médaille' }] });
+
+    // An order whose every copy is gone: nothing added, and still each title named.
+    const stale = await stored(reader.id, 'CANCELLED', new Date(Date.now() - 60 * MINUTE), 'Les Bouts de bois de Dieu');
+    const none = await http().post(`/v1/orders/${stale.ref}/back-to-cart`).set('Cookie', reader.cookie).expect(200);
+    expect(none.body).toEqual({ added: [], unavailable: [{ listingId: null, title: 'Les Bouts de bois de Dieu' }] });
   });
 
   it('back to cart over another shop’s cart is 409 CART_OTHER_SHOP, the cart untouched', async () => {

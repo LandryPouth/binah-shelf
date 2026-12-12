@@ -17,7 +17,7 @@ vi.mock("next/navigation", () => ({
 const toast = { error: vi.fn(), info: vi.fn(), success: vi.fn() };
 vi.mock("sonner", () => ({ toast }));
 
-const { OrdersList, orderDay } = await import("@/components/orders/orders-list");
+const { OrdersList, orderDay, sinceMonth } = await import("@/components/orders/orders-list");
 const { OrderView } = await import("@/components/cart/order-view");
 const { orderTabOf, receiveKey, statusKey } = await import("@/lib/orders");
 const { CLIENT_NAMESPACES, pickMessages } = await import("@/lib/client-messages");
@@ -127,6 +127,25 @@ describe("« Mes commandes » (story 07-05, boards Commandes and Commandes-mobil
     expect(urlOf(fetchMock.mock.calls[1]![0])).toBe("/api/v1/orders?status=active");
   });
 
+  it("the end in view and « Voir la suite » at once ask for the next page once: no page twice, no row repeated", async () => {
+    let answer!: (value: Response) => void;
+    fetchMock.mockReturnValueOnce(new Promise<Response>((resolve) => (answer = resolve)));
+    renderSegment(<OrdersList list={firstPage} firstName="Aïcha" />);
+    const more = screen.getByRole("button", { name: "Voir la suite" });
+    act(() => {
+      observed.at(-1)!([{ isIntersecting: true }]);
+      fireEvent.click(more);
+    });
+    await act(async () => answer(json({ items: [row(21), row(22), row(23), row(24), row(25)], nextCursor: null, counts: firstPage.counts, since: firstPage.since })));
+    await waitFor(() => expect(within(screen.getByRole("list", { name: "Mes commandes" })).getAllByRole("listitem")).toHaveLength(25));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("the eyebrow's month: the year as Douala reads it (31 Dec 23:30 UTC is already January there)", () => {
+    expect(sinceMonth("2025-12-31T23:30:00.000Z", "fr", new Date("2026-03-01T12:00:00.000Z"))).toBe("janvier");
+    expect(sinceMonth("2025-12-31T22:30:00.000Z", "fr", new Date("2026-03-01T12:00:00.000Z"))).toBe("décembre 2025");
+  });
+
   it("a tab with nothing says so; no order at all is the empty state « Pas encore de commande » with « Chercher un livre »", async () => {
     fetchMock.mockResolvedValueOnce(json({ items: [], nextCursor: null, counts: firstPage.counts, since: firstPage.since }));
     const { unmount } = renderSegment(<OrdersList list={firstPage} firstName="Aïcha" />);
@@ -216,13 +235,28 @@ describe("an order's page (story 07-05)", () => {
     expect(onError).not.toHaveBeenCalled();
   });
 
-  it("a refused cancel (it expired meanwhile) shows the API's words and reads the page again", async () => {
+  it("a refused cancel (it expired meanwhile) says why from its code and reads the page again", async () => {
     fetchMock.mockResolvedValueOnce(json({ error: { code: "ORDER_NOT_CANCELLABLE", message: "Cette commande ne peut plus être annulée." } }, 409));
     renderSegment(<OrderView order={order} />);
     fireEvent.click(screen.getByRole("button", { name: "Annuler la commande" }));
     fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Annuler la commande" }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Cette commande ne peut plus être annulée."));
     expect(refresh).toHaveBeenCalled();
+  });
+
+  it("in English, a refusal is said in English (never the API's French), and an unknown code says the action failed", async () => {
+    fetchMock.mockResolvedValueOnce(json({ error: { code: "ORDER_NOT_CANCELLABLE", message: "Cette commande ne peut plus être annulée." } }, 409));
+    renderSegment(<OrderView order={order} />, "en");
+    fireEvent.click(screen.getByRole("button", { name: english.orders.cancel.action }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: english.orders.cancel.confirm }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("This order can no longer be cancelled."));
+
+    toast.error.mockReset();
+    fetchMock.mockResolvedValueOnce(json({ error: { code: "SOMETHING_NEW", message: "Une phrase en français." } }, 409));
+    fireEvent.click(screen.getByRole("button", { name: english.orders.cancel.action }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: english.orders.cancel.confirm }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(english.orders.cancel.failed));
+    expect(toast.error).not.toHaveBeenCalledWith("Une phrase en français.");
   });
 
   it("expired: its history, « Remettre dans le panier », and a toast naming the copy no longer available", async () => {
@@ -245,16 +279,24 @@ describe("an order's page (story 07-05)", () => {
     expect(urlOf(fetchMock.mock.calls[0]![0])).toBe("/api/v1/orders/BNH-1212-0006/back-to-cart");
   });
 
-  it("back to cart with nothing left says so, and a cart of another shop shows the API's words", async () => {
+  it("back to cart with nothing left says so and names each book (a deleted copy too), and a cart of another shop says why", async () => {
     const cancelled: Order = { ...order, status: "CANCELLED" };
-    fetchMock.mockResolvedValueOnce(json({ added: [], unavailable: [{ listingId: "00000000-0000-4000-8000-000000000001", title: "Les Impatientes" }] }));
+    fetchMock.mockResolvedValueOnce(
+      json({
+        added: [],
+        unavailable: [
+          { listingId: "00000000-0000-4000-8000-000000000001", title: "Les Impatientes" },
+          { listingId: null, title: "Ville cruelle" },
+        ],
+      }),
+    );
     renderSegment(<OrderView order={cancelled} />);
     fireEvent.click(screen.getByRole("button", { name: "Remettre dans le panier" }));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Plus aucun de ces livres n’est disponible."));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Plus aucun de ces livres n’est disponible.", { description: "Plus disponible : Les Impatientes, Ville cruelle." }));
 
     fetchMock.mockResolvedValueOnce(json({ error: { code: "CART_OTHER_SHOP", message: "Votre panier contient déjà les livres d'une autre boutique." } }, 409));
     fireEvent.click(screen.getByRole("button", { name: "Remettre dans le panier" }));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Votre panier contient déjà les livres d'une autre boutique."));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(messages.orders.refused.CART_OTHER_SHOP));
   });
 
   it("a paid order offers neither cancel nor back to cart", () => {

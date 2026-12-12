@@ -31,10 +31,11 @@ export function orderDay(at: string, locale: string, today: string, now: Date = 
   return new Intl.DateTimeFormat(locale, { ...zone, day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }) }).format(date);
 }
 
-/** « mars », « mars 2025 »: the month of the first order, for the eyebrow. */
-function sinceMonth(at: string, locale: string, now: Date = new Date()): string {
+/** « mars », « mars 2025 »: the month of the first order, for the eyebrow; the year as Douala reads it. */
+export function sinceMonth(at: string, locale: string, now: Date = new Date()): string {
   const date = new Date(at);
-  const sameYear = date.getUTCFullYear() === now.getUTCFullYear();
+  const year = (instant: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Douala", year: "numeric" }).format(instant);
+  const sameYear = year(date) === year(now);
   return new Intl.DateTimeFormat(locale, { timeZone: "Africa/Douala", month: "long", ...(sameYear ? {} : { year: "numeric" }) }).format(date);
 }
 
@@ -57,10 +58,18 @@ export function OrdersList({ list, firstName, initialTab = "all" }: { list: Orde
   const sentinel = useRef<HTMLDivElement>(null);
   const current = pages[tab];
 
+  // The page asked for and not answered yet: a second click or scroll on the same cursor before
+  // `loading` re-renders asks nothing (no page twice, no repeated rows).
+  const inFlight = useRef<string | null>(null);
+
   async function load(which: OrderTab, cursor: string | null) {
+    const key = `${which}:${cursor ?? ""}`;
+    if (inFlight.current === key) return;
+    inFlight.current = key;
     setLoading(true);
     setFailed(false);
     const answer = await fetchOrders(which, cursor);
+    inFlight.current = null;
     setLoading(false);
     if (!answer.ok) {
       if (answer.error === "signedOut") router.refresh();

@@ -666,6 +666,13 @@
         "received": "No order received yet.",
         "all": "No order."
       }
+    },
+    "refused": {
+      "ORDER_NOT_FOUND": "This order cannot be found.",
+      "ORDER_NOT_CANCELLABLE": "This order can no longer be cancelled.",
+      "ORDER_NOT_RESTORABLE": "Only a cancelled order, or one whose payment never came, can go back to the cart.",
+      "CART_OTHER_SHOP": "Your cart already holds another shop’s books: empty it first.",
+      "SHOP_PAUSED": "This shop is paused: its books cannot go back to the cart for now."
     }
   }
 }

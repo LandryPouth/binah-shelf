@@ -72,3 +72,18 @@ pnpm run test
 ## Rollback
 
 Revert the merge. No migration. Orders expired or cancelled by this story stay in those states (they are true).
+
+## Review findings
+
+### Round 1 — PASS (STANDARD, security + spec) — 0 P1, 1 P2, 7 P3: fix and close, no new reviewer
+
+- [x] P2 apps/api/src/cart/cart.service.ts `restore` + reader-orders.service.ts `backToCart` — order lines whose copy was deleted (`listingId = null`) are neither restored nor listed as unavailable; the toast never names them — fix: return unavailable per order item with the snapshot title, `listingId: string | null` in `UnavailableLineDto`, e2e case with a deleted copy — done: `restore` answers the given lines it could not put back; the toast also names them when nothing went back
+- [x] P3 schema Order — no index for the sweep (`status='PENDING_PAYMENT' AND holdExpiresAt <= now`) — fix: partial index on holdExpiresAt where status PENDING_PAYMENT (same pattern as `StockReservation_active_expiresAt_idx`), with its migration — done: `Order_pending_holdExpiresAt_idx`, migration 20261212150000_order_expiry_index written by hand (the dev database is shared by every worktree: `migrate dev` would see the others' migrations as drift and offer a reset), checked by `migrate diff` against the migrated test database
+- [x] P3 order-expiry.service.ts `expireOverdue` — one order that throws stops the run and is picked first again every minute — fix: catch + log per order, continue; test it
+- [x] P3 order-actions.tsx `failed()` — French API message shown on /en — fix: map `failure.code` to `orders.*` fr/en messages
+- [x] P3 orders-list.tsx `load` — fast double click on « Voir la suite » loads the same cursor twice (duplicate keys) — fix: ref guard on the cursor in flight, test
+- [x] P3 /account — no link to « Mes commandes » except the footer — fix: a `TapRow` « Mes commandes » on /account (fr/en) — done: TapRow under « Acheter » on a phone, a link beside « Mon étagère » on a wide screen (fr only: `myAccount` is not in en.json yet, it falls back to French). account.test.tsx's « no figures » check narrowed from any `commandes` to a count (`\d+ commandes`), its intent; the link would have tripped it
+- [x] P3 sinceMonth — "same year" decided in UTC, not Douala time — fix: Africa/Douala
+- [x] P3 ORDER_TABS.all — fixed status list would hide future statuses — fix: « all » = no status filter (or a comment + test) — done: order-tabs.spec.ts fails until « Toutes » lists every `OrderStatus` (kept as a list: packages/shared shares it)
+- [x] P3 reader-orders e2e sweep test asserts only `swept >= 0` — fix: assert the exact count for the seeded overdue order — done: orders moved ten years back and the sweep run as of their time, so other files' overdue orders are not due: the race asserts 0 or 1, the lone sweep exactly 1
+- [~] P3 book page carrier words (`books/[slug]/receive.tsx:74`, `fr.json:105-107`) — outside this story: goes to 07-08 (two handover modes)

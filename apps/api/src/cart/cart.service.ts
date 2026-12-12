@@ -198,20 +198,21 @@ export class CartService {
    * cart, each up to what its copy has available now, under `put`'s rules: one shop
    * (`CART_OTHER_SHOP` when the cart holds another shop's copies still available, otherwise those
    * go), a paused shop refused (`SHOP_PAUSED`). A line already in the cart is raised to the order's
-   * quantity, never added twice. Answers the lines put back and the copies that could not be
-   * (gone, withdrawn, sold out, or of a shop no longer approved). Nothing available: the cart is
-   * left as it was. Under the account's then the cart's lock, as `put`.
+   * quantity, never added twice. Answers the lines put back and the given lines that could not be
+   * (copy deleted since, withdrawn, sold out, or of a shop no longer approved), as given, so the
+   * caller can name each one. Nothing available: the cart is left as it was. Under the account's
+   * then the cart's lock, as `put`.
    */
-  async restore(userId: string, lines: Array<{ listingId: string | null; quantity: number }>): Promise<{ added: CartLine[]; unavailable: string[] }> {
+  async restore<Line extends { listingId: string | null; quantity: number }>(userId: string, lines: Line[]): Promise<{ added: CartLine[]; unavailable: Line[] }> {
     const ids = lines.flatMap((line) => (line.listingId ? [line.listingId] : []));
     const facts = new Map((await this.catalog.facts(ids)).map((fact) => [fact.listingId, fact]));
     const added: CartLine[] = [];
-    const unavailable: string[] = [];
+    const unavailable: Line[] = [];
     let storeId: string | null = null;
     for (const line of lines) {
       const fact = line.listingId ? facts.get(line.listingId) : undefined;
       if (!line.listingId || !fact || !fact.public || fact.available === 0) {
-        if (line.listingId) unavailable.push(line.listingId);
+        unavailable.push(line);
         continue;
       }
       storeId = fact.storeId;

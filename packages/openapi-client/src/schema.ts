@@ -2095,7 +2095,7 @@ export interface components {
         };
         UnavailableLineDto: {
             /** Format: uuid */
-            listingId: string;
+            listingId: string | null;
             /** @example Petit Pays */
             title: string;
         };

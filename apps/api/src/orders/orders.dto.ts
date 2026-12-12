@@ -126,7 +126,8 @@ export class RestoredLineDto {
 
 /** A copy of the order no longer available. */
 export class UnavailableLineDto {
-  @ApiProperty({ format: 'uuid' }) listingId: string;
+  /** Null when the copy was deleted since the order: the line is still named by its title. */
+  @ApiProperty({ format: 'uuid', type: String, nullable: true }) listingId: string | null;
   @ApiProperty({ example: 'Petit Pays' }) title: string;
 }
 

@@ -747,6 +747,7 @@
       "payment": "Paiement",
       "notifications": "Notifications",
       "security": "Données & sécurité",
+      "orders": "Mes commandes ↗",
       "shelf": "Mon étagère ↗"
     },
     "groups": {
@@ -877,6 +878,10 @@
     },
     "reauth": {
       "again": "Se reconnecter avec {provider}"
+    },
+    "orders": {
+      "tap": "Mes commandes",
+      "hint": "Suivre, annuler ou remettre dans le panier"
     }
   },
   "onboarding": {
@@ -2088,6 +2093,13 @@
         "received": "Aucune commande reçue pour l’instant.",
         "all": "Aucune commande."
       }
+    },
+    "refused": {
+      "ORDER_NOT_FOUND": "Cette commande est introuvable.",
+      "ORDER_NOT_CANCELLABLE": "Cette commande ne peut plus être annulée.",
+      "ORDER_NOT_RESTORABLE": "Seule une commande annulée ou dont le paiement n’est pas arrivé peut revenir dans le panier.",
+      "CART_OTHER_SHOP": "Votre panier contient déjà les livres d’une autre boutique : videz-le d’abord.",
+      "SHOP_PAUSED": "Cette boutique est en pause : ses livres ne peuvent pas revenir dans le panier pour l’instant."
     }
   },
   "checkout": {

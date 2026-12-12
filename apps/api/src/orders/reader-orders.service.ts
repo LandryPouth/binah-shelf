@@ -142,7 +142,6 @@ export class ReaderOrdersService {
     if (await this.prisma.$transaction((tx) => this.expiry.expireIn(tx, order, now))) status = 'PAYMENT_EXPIRED';
     if (status !== 'PAYMENT_EXPIRED' && status !== 'CANCELLED') throw notRestorable();
     const { added, unavailable } = await this.cart.restore(buyerId, order.items);
-    const titleOf = new Map(order.items.flatMap((item) => (item.listingId ? [[item.listingId, item.title] as const] : [])));
-    return { added, unavailable: unavailable.map((listingId) => ({ listingId, title: titleOf.get(listingId) ?? '' })) };
+    return { added, unavailable: unavailable.map((item) => ({ listingId: item.listingId, title: item.title })) };
   }
 }
