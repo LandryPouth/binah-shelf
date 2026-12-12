@@ -851,7 +851,13 @@
     "address": "{name} · {line}, {district}",
     "landmark": "Landmark: {landmark}",
     "pickupSlot": "{slot} · {address}",
-    "restOf": "Anywhere in {city}",
+    "restOf": "Rest of {city}",
+    "delays": {
+      "SAME_DAY": "Same-day delivery",
+      "NEXT_DAY": "Next-day delivery",
+      "WITHIN_48H": "Delivery within 48 hours",
+      "THREE_TO_FOUR_DAYS": "Delivery in 3 to 4 days"
+    },
     "cities": {
       "YAOUNDE": "Yaoundé",
       "DOUALA": "Douala",
@@ -1806,7 +1812,7 @@
       "title": "Delete my account?",
       "description": "Your name and email are erased, your Google or Facebook sign-ins removed and all your devices signed out. This cannot be undone. An email will confirm it.",
       "word": "DELETE",
-      "field": "Type DELETE to confirm",
+      "field": "Type {word} to confirm",
       "submit": "Delete my account",
       "cancel": "Keep my account",
       "done": "Your account is deleted.",
@@ -1853,7 +1859,7 @@
       "passwordShort": "8 characters at least.",
       "passwordLong": "128 characters at most.",
       "wrongPassword": "Wrong current password.",
-      "confirmation": "Type DELETE, in capital letters.",
+      "confirmation": "Type {word}, in capital letters.",
       "gone": "This device is no longer signed in.",
       "rateLimited": "Too many attempts. Try again in a minute.",
       "failed": "The request did not go through. Check your network and try again.",

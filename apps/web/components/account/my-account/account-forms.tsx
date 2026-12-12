@@ -128,7 +128,7 @@ function FormOverlay<O extends AccountOutcome | PasswordOutcome>({
         {error ? (
           <p key={attempt} id={errorId} role="alert" className="text-[13px] text-danger">
             {/* check-messages-ignore: AccountError is the union of the keys of myAccount.errors (lib/account-client.ts) */}
-            {t(`errors.${error}`, { providers: reauthProviders })}
+            {t(`errors.${error}`, { providers: reauthProviders, word: t("delete.word") })}
           </p>
         ) : null}
         {error === "reauth" && reauthWith.length ? (
@@ -272,7 +272,7 @@ export function DeleteOverlay({ hasPassword, providers, onDone, ...props }: Guar
           <TextField
             id={`${id}-confirmation`}
             name="confirmation"
-            label={t("field")}
+            label={t("field", { word: t("word") })}
             autoComplete="off"
             autoCapitalize="characters"
             spellCheck={false}

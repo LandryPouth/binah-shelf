@@ -431,7 +431,9 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
     const summary = screen.getByRole("complementary");
     expect(summary).toHaveTextContent("Livraison par la boutique");
     expect(summary).toHaveTextContent("1 000 F");
-    expect(summary).toHaveTextContent("Bastos, Nlongkak · Demain");
+    // An order is read later: its delay says what was bought, never « Demain » (story 12-08, review P3).
+    expect(summary).toHaveTextContent("Bastos, Nlongkak · Livraison le lendemain");
+    expect(summary).not.toHaveTextContent("Demain");
     expect(summary).toHaveTextContent("Aïcha N. · Rue 1.839, portail bleu, Bastos");
     expect(summary).toHaveTextContent("Repère : après la pharmacie");
   });
@@ -476,7 +478,8 @@ describe("/en/checkout and the order page in English (story 12-03, criterion 1)"
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("awaiting payment");
     expect(screen.getByRole("complementary")).toHaveTextContent("1,000 FCFA");
     // The delay reads in English from the order's facts (story 12-08); the address is the reader's own words.
-    expect(screen.getByText("Bastos, Nlongkak · Tomorrow")).toBeInTheDocument();
+    expect(screen.getByText("Bastos, Nlongkak · Next-day delivery")).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/Tomorrow/);
     const text = document.body.textContent!.replace(/Rue 1\.839, portail bleu|après la pharmacie/g, "");
     expect(text).not.toMatch(FRENCH);
     expect(onError).not.toHaveBeenCalled();
@@ -512,14 +515,26 @@ describe("an order's handover in the page's language, from its facts (story 12-0
     pickup.unmount();
 
     const rest = renderSegment("cart", <OrderView order={restOrder} />, "en");
-    expect(screen.getByText("Anywhere in Yaoundé · Within 48 h")).toBeInTheDocument();
-    expect(document.body.textContent).not.toMatch(/Reste de|Sous 48/);
+    // A city's rest reads as it was sold (« Rest of », never « Anywhere in »: other zones name some districts).
+    expect(screen.getByText("Rest of Yaoundé · Delivery within 48 hours")).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/Reste de|Sous 48|Anywhere/);
     expect(rest.onError).not.toHaveBeenCalled();
   });
 
   it("/fr: the same facts in French", () => {
-    renderSegment("cart", <OrderView order={pickupOrder} />, "fr");
+    const pickup = renderSegment("cart", <OrderView order={pickupOrder} />, "fr");
     expect(screen.getByText(/^Samedi 12 déc\. · 9\sh\s–\s12\sh · Rue 1\.839, Bastos$/)).toBeInTheDocument();
+    pickup.unmount();
+    renderSegment("cart", <OrderView order={restOrder} />, "fr");
+    expect(screen.getByText("Reste de Yaoundé · Livraison sous 48 heures")).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/Partout/);
+  });
+
+  it("an old delivery order whose labels the migration could not read shows them as they were frozen", () => {
+    const old: Order = { ...order, handover: { ...order.handover!, zoneLabel: "Reste du monde", delayLabel: "Bientôt", delay: null, restOfCity: null } };
+    const { onError } = renderSegment("cart", <OrderView order={old} />, "en");
+    expect(screen.getByText("Reste du monde · Bientôt")).toBeInTheDocument();
+    expect(onError).not.toHaveBeenCalled();
   });
 
   it("an old order whose label the migration could not read shows that label as it was frozen", () => {

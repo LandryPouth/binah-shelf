@@ -361,6 +361,16 @@ describe("/account", () => {
     expect(toast.info).toHaveBeenCalledWith("Votre compte est supprimé.");
   });
 
+  it("the word is written once per language: the label and the error read it from `delete.word` (story 12-08, review P3)", () => {
+    for (const catalogue of [messages, enMessages]) {
+      const word = catalogue.myAccount.delete.word;
+      expect(catalogue.myAccount.delete.field).toContain("{word}");
+      expect(catalogue.myAccount.errors.confirmation).toContain("{word}");
+      expect(catalogue.myAccount.delete.field).not.toContain(word);
+      expect(catalogue.myAccount.errors.confirmation).not.toContain(word);
+    }
+  });
+
   it("on /en the word is « DELETE »: « SUPPRIMER » is refused on the page, « DELETE » is sent (story 12-08)", async () => {
     render(
       <NextIntlClientProvider locale="en" messages={enMessages}>

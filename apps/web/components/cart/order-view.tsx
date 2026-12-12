@@ -90,17 +90,17 @@ type OrderHandover = NonNullable<Order["handover"]>;
 
 /**
  * The handover's words in the page's language (story 12-08), from the facts the order keeps: the
- * zone (districts are proper nouns; « Anywhere in Yaoundé » for a city's rest), the delay, the
+ * zone (districts are proper nouns; « Rest of Yaoundé » for a city's rest, as it was sold), the
+ * delay (worded for an order read later: « Next-day delivery », never « Tomorrow »), the
  * pickup half-day. A fact the migration could not read from an old label is null: that label,
  * frozen in French at the checkout, is shown as it is.
  */
 function useHandoverWords() {
   const t = useTranslations("orders");
-  const tBook = useTranslations("book");
   const format = useFormat();
   return {
     zone: (h: OrderHandover) => (h.restOfCity ? t("restOf", { city: t(`cities.${h.restOfCity}`) }) : (h.zoneLabel ?? "")),
-    delay: (h: OrderHandover) => (h.delay ? tBook(`receive.delays.${h.delay}`) : (h.delayLabel ?? "")),
+    delay: (h: OrderHandover) => (h.delay ? t(`delays.${h.delay}`) : (h.delayLabel ?? "")),
     slot: (h: OrderHandover) =>
       h.pickupWindow
         ? t("slot", {

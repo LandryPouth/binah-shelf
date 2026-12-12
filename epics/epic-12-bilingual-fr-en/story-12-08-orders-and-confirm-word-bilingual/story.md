@@ -18,7 +18,7 @@ Avoid: dropping the frozen text columns (the API clients and the fallback read t
 
 - [x] Given a new delivery order, When it is created, Then it stores its zone's delay and, for a « rest of the city » zone, that city, besides the frozen text.
 - [x] Given a new pickup order, When it is created, Then it stores the half-day's day, start and end.
-- [x] Given an order (new or backfilled) read on `/en/orders/<ref>`, When its handover shows, Then the zone, the delay and the slot read in English (« Rest of Yaoundé · Tomorrow », « Saturday 12 Dec · 9:00 – 12:00 »), and in French on `/fr`.
+- [x] Given an order (new or backfilled) read on `/en/orders/<ref>`, When its handover shows, Then the zone, the delay and the slot read in English (« Rest of Yaoundé · Delivery within 48 hours », « Bastos · Next-day delivery », « Saturday 12 Dec · 9:00 – 12:00 »), and in French on `/fr` (« Reste de Yaoundé · Livraison sous 48 heures »).
 - [x] Given existing orders with the French texts of 07-04, When the migration runs, Then their delay, rest-of-city and pickup half-day are filled from the text; Given a text it cannot read, Then the columns stay null and the page shows the frozen text.
 - [x] Given `DELETE /v1/me` with `confirmation` « SUPPRIMER » or « DELETE », When the rest is right, Then the account is deleted; Given any other word, an empty one or a lower-case one, Then 400 `VALIDATION_FAILED` on `confirmation`.
 - [x] Given `/en/account`, When the reader opens « Delete my account », Then the screen asks to type « DELETE », and on `/fr` « SUPPRIMER »; a word typed for the other language is refused on the page.
@@ -36,7 +36,9 @@ pnpm run test
 - **Facts beside the labels, not instead.** The French labels of 07-04 stay written and untouched: API clients read them, and they are the fallback when a fact is null. New orders write both.
 - **The deletion word: either is accepted by the API.** `DELETE /v1/me` takes « SUPPRIMER » or « DELETE » whatever the language: the word proves intent, it is not a secret, and a reader who switches language with the dialog open is not refused. The page asks for its own word only and refuses the other (`deleteAccount(confirmation, word, …)`). Exact, upper-case, trimmed on the page; empty, lower-case or other words are 400 `VALIDATION_FAILED` on `confirmation`.
 - **No « today » on an order.** The checkout says « Aujourd’hui » for today's half-day; an order is read later, so it always names the weekday (the facts keep the day, not « today »).
-- **A city's rest reads with the checkout's current words** (« Partout à Yaoundé » / « Anywhere in Yaoundé »), not the frozen « Reste de Yaoundé ». A French reader of an old order sees the newer French wording.
+- **A city's rest reads as it was sold** (« Reste de Yaoundé » / « Rest of Yaoundé »), not the checkout's « Partout à » (review round 1, P3): a rest-of-city zone excludes the districts other zones name, so « Partout » would claim more than was bought.
+- **An order's delay says what was bought** (« Livraison le lendemain » / « Next-day delivery », `orders.delays`), never « Demain » / « Tomorrow »: an order is read days later (review round 1, P3).
+- **The deletion word is written once per language** (`delete.word`); the field label and the error interpolate `{word}` (review round 1, P3).
 - **Backfill year.** A label has no year: the order's year in Douala, plus one when the slot's month is before the order's (a January slot of a December order). Impossible dates (« 31 févr. »), reversed hours and other wordings stay null.
 - **The order words are copied into `orders`** (`restOf`, `cities`, `weekdays`, `slot`, from `checkout`), so the order page's client namespaces (`cart`: cart, book, orders) need not carry the whole checkout catalogue. Delays reuse `book.receive.delays`.
 - **Meeting point with other branches.** 07-06 (seller parcels) and 14-05 / 12-02 (emails) build texts from the order's handover: when they land after 12-08 they should read `delay`, `restOfCity` and `pickupDay/From/To` in the recipient's language (`formatCalendarDay`, `formatClockRange`), the labels only as fallback. Nothing on this branch writes such a text today.
@@ -80,9 +82,9 @@ Browser check (`binah-serve`, new tab, servers released):
 ## Review findings
 
 ### Round 1 — PASS (migration / data) — P1: 0
-- [ ] P3 apps/web/components/cart/order-view.tsx + messages `orders.restOf` — old « Reste de Yaoundé » orders now read « Partout à Yaoundé », which claims more than was sold — fix: « Reste de {city} » / « Rest of {city} » on the order page (`book.receive.restOf` wording).
-- [ ] P3 story AC 3 text vs implementation — align with the wording above.
-- [ ] P3 delays « Tomorrow »/« Today » shown on an order read days later — fix: order-specific delay words in `orders.delays` (« Livraison le lendemain » / « Next-day delivery », « Livraison le jour même » / « Same-day delivery »).
-- [ ] P3 migration test case 0008 claims a Douala time-zone check it does not discriminate — fix: relabel the comment (or make it discriminate); add a web fallback test for delivery (`delay: null`, `restOfCity: null`).
-- [ ] P3 messages `account.delete.field` / `errors.confirmation` hard-code the word — fix: `{word}` interpolated from `t("word")`, fr and en.
+- [x] P3 apps/web/components/cart/order-view.tsx + messages `orders.restOf` — old « Reste de Yaoundé » orders now read « Partout à Yaoundé », which claims more than was sold — fix: « Reste de {city} » / « Rest of {city} » on the order page (`book.receive.restOf` wording).
+- [x] P3 story AC 3 text vs implementation — align with the wording above.
+- [x] P3 delays « Tomorrow »/« Today » shown on an order read days later — fix: order-specific delay words in `orders.delays` (« Livraison le lendemain » / « Next-day delivery », « Livraison le jour même » / « Same-day delivery »).
+- [x] P3 migration test case 0008 claims a Douala time-zone check it does not discriminate — fix: relabel the comment (or make it discriminate); add a web fallback test for delivery (`delay: null`, `restOfCity: null`).
+- [x] P3 messages `account.delete.field` / `errors.confirmation` hard-code the word — fix: `{word}` interpolated from `t("word")`, fr and en.
 - [~] P3 `orders.cities` / `weekdays` / `restOf` duplicate `checkout.*` — accepted (client namespace size, RULES « duplication over wrong abstraction »).

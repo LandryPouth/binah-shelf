@@ -95,7 +95,7 @@ describe(`migration ${MIGRATION}`, () => {
     await pickup(placed, 'Samedi 12 déc. · 9 h – 12 h'); // 0005
     await pickup(placed, 'Aujourd’hui 11 déc. · 14 h 15 – 19 h'); // 0006
     await pickup('2026-12-31T12:00:00Z', 'Lundi 4 janv. · 9 h – 12 h'); // 0007: next year
-    await pickup('2026-12-31T23:30:00Z', 'Samedi 2 janv. · 8 h – 12 h'); // 0008: already 1 Jan in Douala
+    await pickup('2026-12-31T23:30:00Z', 'Samedi 2 janv. · 8 h – 12 h'); // 0008: a January slot read across the new year (no reachable label tells Douala's time zone from UTC: a slot is at most 22 days ahead)
     // What it cannot read stays null: another wording, an impossible date, an empty half-day.
     await delivery(placed, 'Reste du monde', 'Bientôt'); // 0009
     await pickup(placed, 'Samedi · le matin'); // 0010
