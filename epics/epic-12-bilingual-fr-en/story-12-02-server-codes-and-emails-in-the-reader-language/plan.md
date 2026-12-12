@@ -75,3 +75,15 @@ Revert the merge; no data change.
 - [x] P3 tasks.md Result stale (« Not committed yet… ») and the test-seller password note — fix the Result line. — done: Result rewritten; the signed-in browser check is replaced by the API e2e (no known test-seller password, none created).
 - [x] P3 shop-review.service.ts:9 — `type MailRecipient` between imports — move below. — done: moved below the imports.
 - [x] P3 mail catalogues `shopRefused` — no full stop after the closing quote — fix fr/en. — done in `shopDecisionMail`: a note without final punctuation gets a full stop (the catalogues keep « … » Vous, right when the note ends its own sentence); `shop-decision-mail.spec.ts` « a note typed without a full stop gets one ».
+
+### Round 2 — PASS (tests / spec) — P1: 0
+- [ ] P2 apps/api/src/identity/account-emails.service.ts — sendPasswordChanged, sendPasswordRemoved, sendAccountDeleted, resendConfirmation use `recipientLocale(accountLocale)` without the request language (R4): an account with no locale (social sign-up, pre-12-01) acting from /en gets French — fix: pass the request locale (body `locale` from the web or Accept-Language) as `requestLocale`; a unit test per sender (null account locale + en request → English).
+- [ ] P2 tasks.md — the signed-in `cdt` line is ticked but /en/seller/books/new and the /en/checkout phone refusal were never opened — fix: do them (dev test accounts are allowed on the dev database, memory binah-test-account-allowed) at 390 and 1440 px, or untick and reword.
+- [ ] P2 apps/web/components/seller/settings/delivery-settings.tsx:37-42 — a bare bound (`max`, `min`, `length`) shows « At most 1440. » with no field name — fix: prefix with the field's label, or keep `errors.VALIDATION_FAILED` for bare bounds.
+- [ ] P3 spec.md criterion 2 wording — update to `listingText` `{min:1,max:500}` and the actual sentence.
+- [ ] P3 criterion 1 traceability — point at a test of the login form path (auth-client / `auth` namespace).
+- [ ] P3 validation.max/min/length — `{max, number}` formatting.
+- [ ] P3 client-messages.test.ts — symmetric guard: segments of `errorText` callers include `errors`.
+- [~] P3 SHOP_PAUSED drops `details.until` — accepted in round 1.
+- [ ] P3 `## Human to-do` — remove the leftover shop `e2e-search-same-pending` from binah2_test yourself (local action), then drop the line.
+- [ ] P3 `length` with a min and no max falls back to « Invalid value. » (FORMATTING_ERROR in console) — fix.
