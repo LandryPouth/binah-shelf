@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-12T13:28:59.027Z",
+  "story": "epics/epic-14-mvp-foundation/story-14-06-seo-basics",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "skipped",
+    "tests": "deep",
+    "security": "deep",
+    "quality": "skipped",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 2,
+    "p3": 9
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-12T13:28:56.735Z",
+    "git": {
+      "commit": "ebaa880b8f8847d22f4720a5f27b11ca0ccc8173",
+      "shortCommit": "ebaa880",
+      "branch": "story-14-06-seo-basics",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "41f6d383f7f79cb83cfe38ba8c1a47ed5b5e9da2"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

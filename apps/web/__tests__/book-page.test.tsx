@@ -145,6 +145,18 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
     expect(count).toHaveTextContent(`3 boutiques·dès ${F("3 800")}`);
   });
 
+  it("its structured data: Book, AggregateOffer in XAF from the offers it shows (story 14-06)", async () => {
+    const { container } = await renderPage(book);
+    const scripts = container.querySelectorAll('script[type="application/ld+json"]');
+    expect(scripts).toHaveLength(1);
+    expect(JSON.parse(scripts[0]!.innerHTML)).toMatchObject({
+      "@type": "Book",
+      name: "Les Impatientes",
+      url: "http://localhost:3000/fr/books/les-impatientes",
+      offers: { "@type": "AggregateOffer", priceCurrency: "XAF", lowPrice: 3800, highPrice: 7500, offerCount: 3, availability: "https://schema.org/InStock" },
+    });
+  });
+
   it("one offer: « 1 boutique · 7 500 F », no « dès »", async () => {
     await renderPage({ ...book, offers: [PAGE], shopsCount: 1, minPriceXaf: 7500 });
     expect(document.querySelector("[data-slot=offers-count]")).toHaveTextContent(`1 boutique·${F("7 500")}`);

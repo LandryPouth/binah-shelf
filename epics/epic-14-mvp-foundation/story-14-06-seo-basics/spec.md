@@ -21,11 +21,11 @@ Someone searching « Ville cruelle prix Yaoundé » or a shop's name finds Binah
 
 ## Acceptance Criteria
 
-- [ ] Given a book with 2 in-stock offers at 12 000 F and 14 500 F, when `/fr/books/<slug>` renders, then its JSON-LD has `Book` with `AggregateOffer` `XAF` 12000–14500, `offerCount` 2, InStock, and the `<script>` content cannot be closed by a title containing `</script>`.
-- [ ] Given `/sitemap.xml`, when fetched with 3 published books and 2 approved shops (one pending), then it lists home, search, the 3 books and the 2 approved shops in fr and en with alternates, and not the pending shop.
-- [ ] Given the API down, when `/sitemap.xml` is fetched, then it answers 200 with the static pages.
-- [ ] Given `/fr/account`, `/en/cart`, `/fr/seller/orders`, `/fr/admin`, when rendered, then each has `<meta name="robots" content="noindex, nofollow">`; given a public book page, then none.
-- [ ] Given a preview deployment, when `/robots.txt` is fetched, then it disallows everything; given production, then it lists the private paths and the sitemap.
+- [x] Given a book with 2 in-stock offers at 12 000 F and 14 500 F, when `/fr/books/<slug>` renders, then its JSON-LD has `Book` with `AggregateOffer` `XAF` 12000–14500, `offerCount` 2, InStock, and the `<script>` content cannot be closed by a title containing `</script>`.
+- [x] Given `/sitemap.xml`, when fetched with 3 published books and 2 approved shops (one pending), then it lists home, search, the 3 books and the 2 approved shops in fr and en with alternates, and not the pending shop.
+- [x] Given the API down, when `/sitemap.xml` is fetched, then it answers 200 with the static pages.
+- [x] Given `/fr/account`, `/en/cart`, `/fr/seller/orders`, `/fr/admin`, when rendered, then each has `<meta name="robots" content="noindex, nofollow">`; given a public book page, then none.
+- [x] Given a preview deployment, when `/robots.txt` is fetched, then it disallows everything; given production, then it lists the private paths and the sitemap.
 
 ## Edge Cases
 

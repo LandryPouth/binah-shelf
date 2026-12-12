@@ -51,6 +51,14 @@ const IN_STOCK = Prisma.sql`${PUBLISHED} AND ${AVAILABLE} > 0`;
  */
 export const hasStock = (copy: { quantity: number; reservedQuantity: number }): boolean => copy.quantity - copy.reservedQuantity > 0;
 
+/**
+ * A copy its seller published at least once, in an approved shop (story 14-06, the sitemap's
+ * books): in stock, sold out or withdrawn, the book's page still answers (« Plus aucune boutique
+ * ne l'a », rule P5). A draft never published, or a copy of a shop not approved, is not one.
+ * Read from `l` (Listing).
+ */
+export const EVER_PUBLISHED_IN_APPROVED_SHOP = Prisma.sql`l."status" IN ('PUBLISHED'::"ListingStatus", 'WITHDRAWN'::"ListingStatus") AND l."publishedAt" IS NOT NULL AND ${inApprovedShop(Prisma.sql`l."storeId"`)}`;
+
 /** What a reader sees of a copy's shop, read from `s` (Store), under the names of `CopyDetails`. */
 const STORE_COLUMNS = Prisma.sql`s."slug" AS "storeSlug", s."name" AS "storeName", s."district"`;
 

@@ -1,0 +1,108 @@
+import type { BookPage, PublicStore } from "@binah/openapi-client";
+import type { Metadata } from "next";
+import { DEFAULT_LOCALE, LOCALES, type Locale, withLocale } from "./locale";
+
+/** What the SEO helpers read of the environment (`process.env`, or a test's). */
+export type SeoEnv = { NEXT_PUBLIC_SITE_URL?: string; VERCEL_ENV?: string; readonly [name: string]: string | undefined };
+
+/**
+ * The site's public base (canonical, sitemap, Open Graph, JSON-LD; story 14-06):
+ * `NEXT_PUBLIC_SITE_URL`, required on the production deployment; elsewhere it falls back to
+ * localhost so that the metadata stay valid with no configuration.
+ */
+export function siteUrl(env: SeoEnv = process.env): string {
+  const url = env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (!url) {
+    if (env.VERCEL_ENV === "production") throw new Error("NEXT_PUBLIC_SITE_URL is required in production (story 14-06)");
+    return "http://localhost:3000";
+  }
+  return url.replace(/\/+$/, "");
+}
+
+/** Only the production deployment is indexed: a preview or a local server never (story 14-06). */
+export const isIndexedDeployment = (env: SeoEnv = process.env): boolean => env.VERCEL_ENV === "production";
+
+/**
+ * Private pages (account, cart, checkout, orders, seller, admin, connexion, onboarding, dev):
+ * nothing to index, and indexing them wastes the crawl budget of the public pages. `follow:
+ * false`: they lead only to other private pages. Rendered `<meta name="robots" content="noindex, nofollow">`.
+ */
+export const NOINDEX_METADATA = { robots: { index: false, follow: false } } satisfies Metadata;
+
+/** `path` (no prefix, e.g. `/books/x`) in `locale`, absolute. */
+export function localeUrl(path: string, locale: Locale, env?: SeoEnv): string {
+  return `${siteUrl(env)}${withLocale(path, locale)}`;
+}
+
+/**
+ * The page's canonical address and its other language (hreflang): `fr`, `en`, and `x-default`
+ * the French one, the site's default.
+ */
+export function localeAlternates(path: string, locale: Locale, env?: SeoEnv): NonNullable<Metadata["alternates"]> {
+  return {
+    canonical: localeUrl(path, locale, env),
+    languages: {
+      ...Object.fromEntries(LOCALES.map((l) => [l, localeUrl(path, l, env)])),
+      "x-default": localeUrl(path, DEFAULT_LOCALE, env),
+    },
+  };
+}
+
+/** Plain text, one line, at most `max` characters (a search result's description), cut at a word. */
+export function plainDescription(text: string, max = 160): string {
+  const line = text.replace(/\s+/g, " ").trim();
+  if (line.length <= max) return line;
+  const cut = line.slice(0, max - 1);
+  const space = cut.lastIndexOf(" ");
+  return `${cut.slice(0, space > max / 2 ? space : max - 1).replace(/[\s,;:.]+$/, "")}…`;
+}
+
+const SCHEMA = "https://schema.org";
+
+/**
+ * The book page's structured data (story 14-06): `Book`, its offers as one `AggregateOffer` in
+ * XAF read from the offers the page shows (rule P5), never a price it does not show. No offer
+ * left: one `Offer` marked `OutOfStock`, no price (an `AggregateOffer` requires `lowPrice`;
+ * review 14-06). Nothing of a reader.
+ */
+export function bookJsonLd(book: BookPage, url: string) {
+  const prices = book.offers.map((offer) => offer.priceXaf);
+  const image = book.offers.find((offer) => offer.photos.length)?.photos[0];
+  return {
+    "@context": SCHEMA,
+    "@type": "Book",
+    name: book.title,
+    author: { "@type": "Person", name: book.author },
+    ...(book.isbn ? { isbn: book.isbn } : {}),
+    ...(image ? { image } : {}),
+    url,
+    offers: prices.length
+      ? {
+          "@type": "AggregateOffer",
+          priceCurrency: "XAF",
+          offerCount: book.offers.length,
+          lowPrice: Math.min(...prices),
+          highPrice: Math.max(...prices),
+          availability: `${SCHEMA}/InStock`,
+        }
+      : { "@type": "Offer", priceCurrency: "XAF", availability: `${SCHEMA}/OutOfStock` },
+  };
+}
+
+/** A shop's page structured data (story 14-06): a `BookStore` (a `LocalBusiness`) with what its page shows. */
+export function storeJsonLd(store: PublicStore, url: string, cityName: string) {
+  return {
+    "@context": SCHEMA,
+    "@type": "BookStore",
+    name: store.name,
+    ...(store.tagline ? { description: store.tagline } : {}),
+    url,
+    address: {
+      "@type": "PostalAddress",
+      streetAddress: store.address ?? store.district,
+      addressLocality: cityName,
+      addressCountry: "CM",
+    },
+    ...(store.hours ? { openingHours: store.hours } : {}),
+  };
+}

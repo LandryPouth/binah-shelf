@@ -5,6 +5,7 @@ import { SkipLink } from "@binah/ui/components/skip-link";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import type { Metadata } from "next";
+import { NOINDEX_METADATA } from "@/lib/seo";
 import { Link } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { Suspense } from "react";
@@ -15,7 +16,7 @@ import { ShellNotices } from "@/components/shell/shell-notices";
 import { routes } from "@/lib/navigation";
 
 // The desk is never indexed.
-export const metadata: Metadata = { robots: { index: false, follow: false } };
+export const metadata: Metadata = NOINDEX_METADATA;
 
 /**
  * The admin desk, for admins only. This gate is UX: a layout is not rendered again on
