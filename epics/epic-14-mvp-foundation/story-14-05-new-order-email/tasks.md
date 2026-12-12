@@ -1,6 +1,6 @@
 # Tasks — Story 14-05
 
-## Status: in-progress
+## Status: done
 
 ## Pre-Implementation
 
@@ -14,7 +14,7 @@
 
 ## Validation
 
-- [ ] Commands of `plan.md` green, via `flock … heavy` — the story's one verify runs at closure (owner's rule, 12/12); targeted runs below
+- [x] Commands of `plan.md` green, via `binah-heavy` — the story's one verify at closure (owner's rule, 12/12): typecheck, test, lint, lint:deps ok (`.coding-flow/runs/2026-12-12T19-23-04-016Z-verify.json`)
 - [ ] Dev: `order:mark-paid` prints the email through the dev adapter — wired (`createMailSender()`, `settled()` awaited before the database closes; unit-tested in `scripts/mark-paid.spec.ts`), not run against the dev database
 
 ## Human to-do
