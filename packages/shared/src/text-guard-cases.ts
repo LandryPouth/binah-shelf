@@ -257,6 +257,39 @@ export const TEXT_GUARD_CASES: ReadonlyArray<readonly [string, TextGuardReason |
   ['insta: page_237', 'link'],
   ['Fin de la phrase. De plus, un bon état', 'ok'],
   ['Suivez-nous sur Instagram pour nos nouveautés 2024', 'ok'],
+  // Review round 4: a phone with « 000 » appended is no amount; amounts keep few significant digits.
+  ['appelez 699 123 456 000 FCFA', 'phone'],
+  ['WhatsApp 699 123 456 000 F (sans les 000)', 'phone'],
+  ['Contact 699 123 456 000 €', 'phone'],
+  ['699.123.456.000 F', 'phone'],
+  ['699 123 456 000, 1 000', 'phone'],
+  ['Prix 6 775 001 235 000 FCFA', 'phone'],
+  ['677 500 123 000 F', 'phone'],
+  ['450 000 000 FCFA', 'ok'],
+  // Review round 4: an ISBN holding any Cameroonian mobile (62–69); the EAN under the barcode.
+  ['Appelez 978-620-12-34-567', 'phone'],
+  ['9786201234567', 'phone'],
+  ['979-620-12-34-566', 'phone'],
+  ['9 782070 368228', 'ok'],
+  ['EAN 9 782070 368228', 'ok'],
+  ['Une saison au Congo, 1966, éd. 2010, 9 782 020 314 572', 'ok'],
+  // Review round 4: hidden dots with uneven spaces, short links with a path, handles.
+  ['monsite .cm', 'link'],
+  ['monsite. cm', 'link'],
+  ['t . me / page237', 'link'],
+  ['wa . me / page237', 'link'],
+  ['bit . ly / abc', 'link'],
+  ['WhatsApp : page237', 'link'],
+  ['tg @page237', 'link'],
+  ['Insta @ page237', 'link'],
+  ['page237 arrobase gmail', 'email'],
+  ['Très propre. Net, sans rature.', 'ok'],
+  ['Bon état. Comme neuf', 'ok'],
+  ['Le wa des enfants, tome 2', 'ok'],
+  // Review round 4: a colon then a space separates a list; hours keep theirs.
+  ['Rentrée 2024-2025 : 300 000 - 400 000 FCFA', 'ok'],
+  ['Tomes 1 à 3 : 12 000 FCFA', 'ok'],
+  ['Ouvert de 08:00 à 19:00', 'ok'],
 ];
 
 /**

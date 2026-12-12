@@ -32,7 +32,7 @@ const EMAIL_SPACED = /[^\s@<>]{1,64}\s{0,3}@\s{0,3}[a-z0-9-]{1,63}\s{0,3}\.\s{0,
 const EMAIL_PROVIDER = /@\s{0,3}(?:gmail|yahoo|hotmail|outlook|icloud|live|ymail|protonmail|proton)\b/i;
 // « page237 arobase gmail point com », « page237 [at] gmail », « page237 at gmail dot com » (review round 3).
 const EMAIL_WORDED =
-  /[[(]\s{0,2}(?:at|arobase|@)\s{0,2}[\])]|\barobase\b|\bat\s{1,3}(?:gmail|yahoo|hotmail|outlook|icloud|ymail|protonmail|proton)\b/i;
+  /[[(]\s{0,2}(?:at|arr?obase|@)\s{0,2}[\])]|\barr?obase\b|\bat\s{1,3}(?:gmail|yahoo|hotmail|outlook|icloud|ymail|protonmail|proton)\b/i;
 const LINK_SCHEME = /\b(?:h(?:tt|xx)ps?|ftp):\/\/|\bwww\./i;
 // Bare domains (« monsite.cm », « wa.me/… »): the list keeps « Bonjour.Merci » from being a link.
 const LINK_DOMAIN =
@@ -40,14 +40,17 @@ const LINK_DOMAIN =
 // « goo.gl/abc », « monsite.xyz/page »: a word that looks like a domain, followed by a path.
 const LINK_PATH = /\b[a-z0-9-]{1,63}(?:\.[a-z0-9-]{1,63}){0,8}\.[a-z]{2,12}\/[a-z0-9_]/i;
 // « monsite . cm », « monsite[.]cm », « monsite dot cm »: a dot written so a link is not seen (review round 3).
+// Review round 4: a space before the dot is enough (« monsite .cm »; French puts none there), a space
+// after it only before « cm », « com » or « fr » (« Très propre. Net » stays a sentence), and a short-link
+// ending followed by a path (« t . me / page237 », « bit . ly / abc »).
 const LINK_HIDDEN_DOT =
-  /\b[a-z0-9-]{2,63}\s{0,2}(?:\[\s?(?:\.|dot|point)\s?\]|\(\s?(?:\.|dot|point)\s?\)|\s\.\s|\s(?:dot|point)\s)\s{0,2}(?:com|cm|net|org|fr|io|shop|site|online|store|xyz|club|website|africa|app|biz|blog)\b/i;
+  /\b[a-z0-9-]{2,63}\s{0,2}(?:\[\s?(?:\.|dot|point)\s?\]|\(\s?(?:\.|dot|point)\s?\)|\s\.\s?|\s(?:dot|point)\s)\s{0,2}(?:com|cm|net|org|fr|io|shop|site|online|store|xyz|club|website|africa|app|biz|blog)\b|\b[a-z0-9-]{2,63}\.\s(?:com|cm|fr)\b|\b[a-z0-9-]{1,63}\s{0,2}(?:\[\s?(?:\.|dot|point)\s?\]|\(\s?(?:\.|dot|point)\s?\)|\s\.\s?|\.\s|\s(?:dot|point)\s)\s{0,2}(?:me|ly|gl|ee|cm|com|net|org|fr|io|co|to|gg)\s{0,2}\/\s{0,2}[a-z0-9_]/i;
 // « instagram : @page237 », « facebook/page237 »: a handle on a social network.
 const SOCIAL_HANDLE =
-  /\b(?:instagram|insta|ig|tiktok|facebook|fb|snapchat|snap|telegram|twitter|threads|youtube|whatsapp|x)\b[^\p{L}\p{N}]{0,4}@[\w.]{2,30}|\b(?:instagram|insta|tiktok|facebook|fb|snapchat|snap|telegram|twitter|threads|youtube)\s{0,2}\/\s{0,2}[\w.]{2,30}/iu;
+  /\b(?:instagram|insta|ig|tiktok|facebook|fb|snapchat|snap|telegram|tg|twitter|threads|youtube|whatsapp|wa|x)\b[^\p{L}\p{N}]{0,4}@\s?[\w.]{2,30}|\b(?:instagram|insta|tiktok|facebook|fb|snapchat|snap|telegram|twitter|threads|youtube)\s{0,2}\/\s{0,2}[\w.]{2,30}/iu;
 // « Instagram : page237 », « ig page_237 »: a network's name, then a handle with a digit or « _ » (review round 3).
 const SOCIAL_HANDLE_BARE =
-  /\b(?:instagram|insta|ig|tiktok|facebook|fb|snapchat|snap|telegram|twitter|threads|youtube)\b\s{0,2}:?\s{0,2}(?=[a-z0-9._]{0,29}[a-z])(?=[a-z0-9._]{0,29}[\d_])[a-z0-9._]{3,30}/i;
+  /\b(?:instagram|insta|ig|tiktok|facebook|fb|snapchat|snap|telegram|tg|twitter|threads|youtube|whatsapp|wa)\b\s{0,2}:?\s{0,2}(?=[a-z0-9._]{0,29}[a-z])(?=[a-z0-9._]{0,29}[\d_])[a-z0-9._]{3,30}/i;
 
 /*
  * Phones (review round 3 rebuilt the rule): a run of digits is read whole, whatever short run of
@@ -67,7 +70,8 @@ const DIGIT_RUN = /\+?\d(?:[^\p{L}\p{N}]{0,8}\d)*/gu;
 const REPEATED_PUNCTUATION = /([^\p{L}\p{N}\s])\1+/gu;
 // Inside a run, a list separator: « ; », a line break, or a comma with a space on one side
 // (« 699, 12, 34, 56 » is one number written in pieces). « 12,000,000 » stays one piece.
-const LIST_SEPARATOR = /\s*[;\n]\s*|\s*,\s+|\s+,\s*/;
+// Review round 4: a colon followed by a space (« Rentrée 2024-2025 : 300 000 FCFA »); « 19:00 » has none.
+const LIST_SEPARATOR = /\s*[;\n]\s*|\s*,\s+|\s+,\s*|\s*:\s+/;
 const PHONE_DIGITS = 9;
 const CAMEROON_NUMBER = /^(?:6[2-9]|2[2-4])\d{7}$/;
 // How many of a Cameroonian number's 9 digits must be the seller's own (not exempt) for it to count.
@@ -94,12 +98,14 @@ const DATE = '(?:(?:0?[1-9]|[12]\\d|3[01])[./-](?:0?[1-9]|1[0-2])[./-](?:19|20)\
 const DATES_ONLY = new RegExp(`^${DATE}(?:\\s*[-/]\\s*${DATE})*$`);
 const DATE_IN_TEXT = new RegExp(`(?<!\\d)${DATE}(?!\\d)`, 'g');
 // ISBN-13: 978 or 979 and 10 more digits, hyphens or spaces between them, never inside a longer run.
-const ISBN_13 = /(?<!\d[\s.-]?)97[89](?:[-\s]?\d){10}(?![\s.-]?\d)/g;
+// Review round 4: also the EAN printed under the barcode (« 9 782070 368228 »).
+const ISBN_13 = /(?<!\d[\s.-]?)9[-\s]?7[89](?:[-\s]?\d){10}(?![\s.-]?\d)/g;
 // ISBN-10, only right after « ISBN » (review round 3): whole, or in its four groups (« 2-07-036822-X »).
 const ISBN_10_WHOLE = /isbn(?:-?10)?\s{0,2}:?\s{0,2}\d{9}[\dx](?![\s.-]?\d)/gi;
 const ISBN_10_GROUPS = /isbn(?:-?10)?\s{0,2}:?\s{0,2}(\d{1,5}([-\s])\d{1,7}\2\d{1,7}\2[\dx])(?![\s.-]?\d)/gi;
 // An ISBN whose digits hold a Cameroonian mobile is read as one, check digit or not (review round 3).
-const MOBILE_IN_ISBN = /6[5-9]\d{7}/;
+// Review round 4: every Cameroonian mobile prefix, 62 to 69 (a few 978-62x ISBNs are refused with it).
+const MOBILE_IN_ISBN = /6[2-9]\d{7}/;
 
 function validIsbn13(digits: string): boolean {
   if (digits.length !== 13) return false;
@@ -152,15 +158,24 @@ function isOpeningHours(piece: string): boolean {
   return minutes.every((m, i) => i === 0 || m > (minutes[i - 1] ?? Infinity));
 }
 
-/** « 450 000 », « 1.200.000 »: thousand groups, round to the thousand. */
-function isRoundAmount(part: string): boolean {
-  return THOUSANDS.test(part) && ROUND_THOUSAND.test(part);
+// Review round 4: an amount's significant digits (without its trailing « 000 » groups) are few; a phone
+// with « 000 » appended (« 699 123 456 000 FCFA ») keeps 9 of them, so it is no amount.
+const SIGNIFICANT_DIGITS_MAX = 6;
+function significantDigits(part: string): number {
+  return part.replace(/\D/g, '').replace(/(?:000)+$/, '').length;
 }
 
-/** A price: grouped or not, round to the fifty, and round to the thousand once it has 9 digits. */
+/** « 450 000 », « 1.200.000 »: thousand groups, round to the thousand, few significant digits. */
+function isRoundAmount(part: string): boolean {
+  return THOUSANDS.test(part) && ROUND_THOUSAND.test(part) && significantDigits(part) <= SIGNIFICANT_DIGITS_MAX;
+}
+
+/** A price: grouped or not, round to the fifty; once it has 9 digits, round to the thousand with few significant digits. */
 function isPrice(part: string): boolean {
   if (!THOUSANDS.test(part) && !PLAIN_AMOUNT.test(part)) return false;
-  return part.replace(/\D/g, '').length >= PHONE_DIGITS ? ROUND_THOUSAND.test(part) : ROUND_PRICE.test(part);
+  return part.replace(/\D/g, '').length >= PHONE_DIGITS
+    ? ROUND_THOUSAND.test(part) && significantDigits(part) <= SIGNIFICANT_DIGITS_MAX
+    : ROUND_PRICE.test(part);
 }
 
 /** A whole piece a book or a shop is described with: years, dates, hours, counted tomes, priced amounts. */
