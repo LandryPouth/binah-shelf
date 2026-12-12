@@ -81,3 +81,11 @@ pnpm run test
 ## Rollback
 
 Revert the merge. No migration, no stored data.
+
+## Review findings
+
+### Round 1 — PASS (phone leaks / IDOR, then spec; fresh reviewer) — 0 P1
+
+- [ ] P3 apps/web/components/orders/whatsapp-contact.tsx:59 — web decides with `CONTACT_OPEN_STATUSES` (packages/shared/src/orders.ts:25), the API with its own list (apps/api/src/orders/contact.ts:9); no test ties them — fix: in `ShopWhatsApp`, decide on what the API returned (`parcel.buyer.phone` set → button; `PAID` → wait line; else nothing) and drop the shared list if unused, or add a parity test
+- [ ] P3 whatsapp-contact.tsx:34,66 — `whatsAppLink` throws during render on a bad number — fix: use `whatsAppDigits`, render nothing on null; test
+- [ ] P3 — « : . » edge case cannot happen (`Order_handover_snapshot` CHECK forces `pickupAddress`; 07-01 orders have no `recipientPhone`) — fix: one line in `## Decisions`
