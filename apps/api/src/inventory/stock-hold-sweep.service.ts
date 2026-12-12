@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { CRON_LOCK, withCronLock, type CronRun } from '../common/cron-lock.js';
+import { CRON_LOCK, reportCronError, withCronLock, type CronRun } from '../common/cron-lock.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { StockHolds } from './stock-holds.service.js';
 
@@ -40,6 +40,8 @@ export class StockHoldSweep {
       );
     } catch (error) {
       // The next minute tries again; until then a touched copy still expires its own holds.
+      // Reported once (story 14-01): a failure inside the lock already was, by `withCronLock`.
+      reportCronError(error, CRON_LOCK.STOCK_HOLD_SWEEP);
       this.logger.error(`Stock hold sweep failed: ${error instanceof Error ? error.message : String(error)}`);
       return { status: 'failed' };
     }

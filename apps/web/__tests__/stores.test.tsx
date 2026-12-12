@@ -348,10 +348,24 @@ describe("/stores/[slug]", () => {
 
   it("its title and description; any other slug, pending included, is a real 404", async () => {
     answers["/v1/stores/{slug}"] = { status: 200, data: { ...STORE, tagline: null } };
+    const description = "Page 237, Bastos, Yaoundé : ses livres en stock sur Binah Shelf.";
+    // Story 14-06: its address in each language (hreflang) and its link preview.
     expect(await storeMetadata(params("page-237"))).toEqual({
       title: "Page 237",
-      description: "Page 237, Bastos, Yaoundé : ses livres en stock sur Binah Shelf.",
+      description,
+      alternates: {
+        canonical: "http://localhost:3000/fr/stores/page-237",
+        languages: {
+          fr: "http://localhost:3000/fr/stores/page-237",
+          en: "http://localhost:3000/en/stores/page-237",
+          "x-default": "http://localhost:3000/fr/stores/page-237",
+        },
+      },
+      openGraph: { type: "website", title: "Page 237", description, url: "http://localhost:3000/fr/stores/page-237" },
     });
+    expect((await storeMetadata({ params: Promise.resolve({ slug: "page-237", locale: "en" }) })).alternates?.canonical).toBe(
+      "http://localhost:3000/en/stores/page-237",
+    );
     answers["/v1/stores/{slug}"] = { status: 404 };
     expect(await storeMetadata(params("en-attente"))).toEqual({});
     await expect(StorePage(params("en-attente"))).rejects.toThrow("NEXT_HTTP_ERROR_FALLBACK;404");

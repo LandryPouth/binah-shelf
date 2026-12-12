@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import type { PrismaService } from '../prisma/prisma.service.js';
-import { runWithRequestContext } from './logging/request-context.js';
+import { currentRequestId, runWithRequestContext } from './logging/request-context.js';
+import { type ErrorReporter, NoopErrorReporter } from './reporting/error-reporter.js';
 
 /**
  * The first key of the scheduled jobs' advisory locks (two-key form): its own space, never another
@@ -41,6 +42,32 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 const logger = new Logger('CronLock');
 
 /**
+ * Where a failed scheduled run is reported (story 14-01): the app's `ErrorReporter`, set by
+ * `ReportingModule` at start-up; the no-op one until then (and in a test without the module).
+ */
+let cronReporter: ErrorReporter = new NoopErrorReporter();
+/** Errors already reported, so a job that catches its own failure never reports it twice. */
+const reported = new WeakSet<object>();
+
+export function reportCronErrorsTo(reporter: ErrorReporter): void {
+  cronReporter = reporter;
+}
+
+/**
+ * Reports a failed scheduled run once, with its run's correlation id: `withCronLock` calls it for
+ * any failure (the job's or the lock's), and a job that swallows its errors calls it in its catch
+ * (the hold sweep) for what failed outside the lock.
+ */
+export function reportCronError(error: unknown, key: CronLockKey): void {
+  if (typeof error === 'object' && error !== null) {
+    if (reported.has(error)) return;
+    reported.add(error);
+  }
+  const requestId = currentRequestId();
+  cronReporter.capture(error, { source: 'cron', job: key, ...(requestId ? { requestId } : {}) });
+}
+
+/**
  * Runs `job` once across every API instance (story 14-04): a transaction takes
  * `pg_try_advisory_xact_lock(CRON_LOCK_CLASS, key)`; if another instance holds it, the call is
  * skipped (the other run already does the work) and logged at debug level.
@@ -72,8 +99,17 @@ export async function withCronLock<T>(
 ): Promise<CronRun<T>> {
   if (minHoldMs >= timeoutMs) throw new Error(`Cron ${key}: minHoldMs (${minHoldMs}) must stay below timeoutMs (${timeoutMs})`);
   const startedAt = Date.now();
-  return runWithRequestContext({ requestId: `cron-${randomUUID()}` }, () =>
-    prisma.$transaction(
+  return runWithRequestContext({ requestId: `cron-${randomUUID()}` }, async () => {
+    try {
+      return await runLocked();
+    } catch (error) {
+      reportCronError(error, key);
+      throw error;
+    }
+  });
+
+  function runLocked(): Promise<CronRun<T>> {
+    return prisma.$transaction(
       async (tx) => {
         const [row] = await tx.$queryRaw<{ locked: boolean }[]>`
           SELECT pg_try_advisory_xact_lock(${CRON_LOCK_CLASS}::int, ${key}::int) AS locked`;
@@ -88,6 +124,6 @@ export async function withCronLock<T>(
         return { status: 'ran', result } as const;
       },
       { timeout: timeoutMs },
-    ),
-  );
+    );
+  }
 }

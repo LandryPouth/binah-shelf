@@ -15,6 +15,8 @@ export const routes = {
   stores: "/stores",
   shelf: "/shelf",
   cart: "/cart",
+  /** « Remise & paiement » (story 07-04): from the cart to the order. */
+  checkout: "/checkout",
   /** A reader's order (story 07-01): `/orders/BNH-…`; « Mes commandes » is story 07-05. */
   orders: "/orders",
   account: "/account",
@@ -73,7 +75,7 @@ const READER_TABS: Rule<ReaderTab>[] = [
   { key: "home", exact: [routes.home] },
   { key: "search", prefixes: [routes.search, "/books"] },
   { key: "stores", prefixes: [routes.stores] },
-  { key: "cart", prefixes: [routes.cart] },
+  { key: "cart", prefixes: [routes.cart, routes.checkout] },
   { key: "me", prefixes: [routes.account, routes.shelf, routes.help, routes.forgotPassword, routes.resetPassword, routes.confirmEmail] },
 ];
 
@@ -81,7 +83,7 @@ const READER_LINKS: Rule<ReaderLink>[] = [
   { key: "books", prefixes: [routes.search, "/books"] },
   { key: "stores", prefixes: [routes.stores] },
   { key: "shelf", prefixes: [routes.shelf] },
-  { key: "cart", prefixes: [routes.cart] },
+  { key: "cart", prefixes: [routes.cart, routes.checkout] },
   { key: "account", prefixes: [routes.account] },
 ];
 

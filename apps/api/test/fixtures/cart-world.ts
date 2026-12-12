@@ -29,9 +29,46 @@ export function cartWorld(prefix: string, app: () => INestApplication, prisma: (
     return { id: user.id, cookie: cookieHeader(res) };
   }
 
-  /** A seed-like shop (no owner, APPROVED by default). */
+  /**
+   * A seed-like shop (no owner, APPROVED by default), open for pickup every day at any hour (story
+   * 07-04: a pickup names one of its half-days), with no delivery zone.
+   */
   async function shop(name: string, district = 'Bastos') {
-    return prisma().store.create({ data: { slug: `${prefix}${randomUUID().slice(0, 8)}`, name, district, address: `Rue de ${name}, ${district}` } });
+    return prisma().store.create({
+      data: {
+        slug: `${prefix}${randomUUID().slice(0, 8)}`,
+        name,
+        district,
+        address: `Rue de ${name}, ${district}`,
+        pickupHours: { create: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, opensAt: 0, closesAt: 24 * 60 })) },
+      },
+    });
+  }
+
+  /**
+   * `POST /v1/orders` for a pickup at the cart's shop on its first slot (story 07-04), as `/checkout`
+   * sends it. An empty cart has no options: a slot key of the past, which the API never reaches.
+   */
+  function orderPickup(cookie: string, idempotencyKey: string = randomUUID()) {
+    // The request is built once the checkout is read; it runs when awaited or `expect`ed (a
+    // supertest Test is itself a thenable, so it is carried in an object, never resolved early).
+    const ready = http()
+      .get('/v1/checkout')
+      .set('Cookie', cookie)
+      .expect(200)
+      .then((res) => {
+        const slot = (res.body.options?.pickup.slots[0]?.key as string | undefined) ?? '2026-01-01-am';
+        // The books total the page shows (review round 1 of 07-04: another total now is CART_CHANGED).
+        const booksXaf = (res.body.cart?.booksXaf as number | undefined) ?? 0;
+        // And the lines it lists (review round 2: another cart at the same total is CART_CHANGED too).
+        return { test: http().post('/v1/orders').set('Cookie', cookie).send(pickupBody(slot, idempotencyKey, booksXaf, cartKeyOfView(res.body.cart))) };
+      });
+    return {
+      expect: (status: number): Promise<request.Response> => ready.then(({ test }) => test.expect(status)),
+      then<A = request.Response, B = never>(onOk?: (res: request.Response) => A | PromiseLike<A>, onError?: (reason: unknown) => B | PromiseLike<B>): Promise<A | B> {
+        return ready.then(({ test }) => test.then((res) => res)).then(onOk, onError);
+      },
+    };
   }
 
   /** A published copy of a new work at `storeId`. */
@@ -64,5 +101,18 @@ export function cartWorld(prefix: string, app: () => INestApplication, prisma: (
     await db.user.deleteMany({ where: { id: { in: userIds } } });
   }
 
-  return { http, reader, shop, copy, cleanUp };
+  return { http, reader, shop, copy, orderPickup, cleanUp };
+}
+
+/** The body of a pickup order on `slot` (story 07-04), with the books total and the cart's lines the page showed. */
+export function pickupBody(slot: string, idempotencyKey: string = randomUUID(), booksXaf = 0, cartKey = '') {
+  return { idempotencyKey, mode: 'CUSTOMER_PICKUP', feeXaf: 0, booksXaf, cartKey, acceptTerms: true, pickupSlot: slot, recipient: { name: 'Aïcha N.', phone: '6 90 12 34 56' } };
+}
+
+/** `cartKey` of a cart as `GET /v1/cart` or `GET /v1/checkout` answers it, the way the page writes it. */
+export function cartKeyOfView(cart: { items?: Array<{ copy: { listingId: string }; quantity: number }> } | null | undefined): string {
+  return (cart?.items ?? [])
+    .map((item) => `${item.copy.listingId}:${item.quantity}`)
+    .sort()
+    .join(',');
 }

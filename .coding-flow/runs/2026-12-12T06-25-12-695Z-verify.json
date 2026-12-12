@@ -1,0 +1,224 @@
+{
+  "generatedAt": "2026-12-12T06:25:12.695Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-06-seo-basics",
+  "provenance": {
+    "capturedAt": "2026-12-12T06:25:11.345Z",
+    "git": {
+      "commit": "3126ccb0053c875dbb16b529e67c17ebd3b6cdc0",
+      "shortCommit": "3126ccb",
+      "branch": "story-14-06-seo-basics",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "c8e1c9a61c071ec265fcc36638117b345f740d75"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-14-mvp-foundation/story-14-06-seo-basics",
+  "commandSource": "config",
+  "commandsFound": 4,
+  "commandsFingerprint": "2c53e2a5dd98a1d3310fd007b79fe22d46e3a277",
+  "coverageFloor": {
+    "high": "evidence",
+    "medium": "evidence",
+    "low": "not-required"
+  },
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "untrackedDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4",
+  "storyDigest": "499e6788bc75d1093db3bf55d51db6a9ff23e869",
+  "environment": {
+    "node": "v22.15.1",
+    "platform": "linux",
+    "arch": "x64",
+    "lockfile": {
+      "name": "pnpm-lock.yaml",
+      "sha256": "0f0b31e3aae3f503e247a445e03ea65d466b1737e088b3603e352b85b7b025a7"
+    }
+  },
+  "unattended": true,
+  "commandsOk": false,
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "0204fa7347437185b637829e72b0213b54a9c467",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "coverage": {
+    "required": false,
+    "ok": true,
+    "reason": "not evaluated (commands did not pass)",
+    "changedFiles": [],
+    "testFiles": []
+  },
+  "acceptanceCriteria": {
+    "total": 5,
+    "unchecked": [
+      "Given a book with 2 in-stock offers at 12 000 F and 14 500 F, when `/fr/books/<slug>` renders, then its JSON-LD has `Book` with `AggregateOffer` `XAF` 12000–14500, `offerCount` 2, InStock, and the `<script>` content cannot be closed by a title containing `</script>`.",
+      "Given `/sitemap.xml`, when fetched with 3 published books and 2 approved shops (one pending), then it lists home, search, the 3 books and the 2 approved shops in fr and en with alternates, and not the pending shop.",
+      "Given the API down, when `/sitemap.xml` is fetched, then it answers 200 with the static pages.",
+      "Given `/fr/account`, `/en/cart`, `/fr/seller/orders`, `/fr/admin`, when rendered, then each has `<meta name=\"robots\" content=\"noindex, nofollow\">`; given a public book page, then none.",
+      "Given a preview deployment, when `/robots.txt` is fetched, then it disallows everything; given production, then it lists the private paths and the sitemap."
+    ],
+    "deferred": []
+  },
+  "contraryPolicy": {
+    "strict": false,
+    "failOnContrarySignals": false,
+    "riskTerms": [
+      "auth",
+      "authorization",
+      "permission",
+      "role",
+      "admin",
+      "payment",
+      "stripe",
+      "secret",
+      "token",
+      "password",
+      "upload",
+      "migration",
+      "database",
+      "sensitive",
+      "private data",
+      "external api",
+      "webhook"
+    ],
+    "riskPaths": [
+      "**/auth/**",
+      "**/*auth.*",
+      "**/*authoriz*",
+      "**/*permission*",
+      "**/*session*",
+      "**/*rbac*",
+      "**/*acl.*",
+      "**/policies/**",
+      "**/*policy.*",
+      "**/middleware.*",
+      "**/migrations/**",
+      "**/migrate/**",
+      "**/*.sql",
+      "**/schema.prisma",
+      "**/*.schema.*",
+      "**/payments/**",
+      "**/*payment*",
+      "**/billing/**",
+      "**/*stripe*",
+      "**/*checkout*",
+      "**/*credential*",
+      "**/*secret*",
+      "**/webhooks/**",
+      "**/*webhook*"
+    ],
+    "policyGlobs": [
+      "**/.eslintrc*",
+      "**/eslint.config.*",
+      "**/.prettierrc*",
+      "**/tsconfig*.json",
+      "**/jest.config.*",
+      "**/vitest.config.*",
+      "**/.c8rc*",
+      "**/.nycrc*",
+      "**/.dependency-cruiser.*",
+      "**/.importlinter*",
+      "**/importlinter*",
+      "**/pyproject.toml",
+      "**/setup.cfg",
+      ".coding-flow/harness.json",
+      ".coding-flow/config.json"
+    ]
+  },
+  "contrary": {
+    "enforced": false,
+    "ok": true,
+    "failures": [],
+    "warnings": {
+      "deletedTests": [],
+      "openCriteria": [],
+      "assertionsRemoved": [],
+      "criteriaChanged": [],
+      "specInDiff": false,
+      "policyChanged": [],
+      "scanFindings": []
+    }
+  },
+  "scan": {
+    "base": "0204fa7347437185b637829e72b0213b54a9c467",
+    "findings": [],
+    "suppressed": [],
+    "skipped": []
+  },
+  "ok": false,
+  "results": [
+    {
+      "command": "pnpm run typecheck",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 5539,
+      "cache": "partial",
+      "cached": 4,
+      "total": 8,
+      "stdoutTail": "\n> binah-shelf@ typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-06-seo-basics\n> turbo typecheck\n\n\n   • turbo 2.11.13\n   • Packages in scope: @binah/api, @binah/openapi-client, @binah/openapi-typegen, @binah/shared, @binah/typescript-config, @binah/ui, @binah/web\n   • Running typecheck in 7 packages\n   • Remote caching disabled, using shared worktree cache\n\n@binah/openapi-client:build: cache miss, executing ffdc44a50d7947c6\n@binah/openapi-client:typecheck: cache miss, executing 9af4529ea0b4d222\n@binah/ui:build: cache hit, replaying logs c7e3337762ac1cc8\n@binah/ui:build: \n@binah/ui:build: > @binah/ui@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-04-checkout/packages/ui\n@binah/ui:build: > tsc --noEmit\n@binah/ui:build: \n@binah/ui:typecheck: cache hit, replaying logs 2b55fafc4360e77b\n@binah/ui:typecheck: \n@binah/ui:typecheck: > @binah/ui@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-04-checkout/packages/ui\n@binah/ui:typecheck: > tsc --noEmit\n@binah/ui:typecheck: \n@binah/shared:build: cache hit, replaying logs 2efb6e539808b360\n@binah/shared:build: \n@binah/shared:build: > @binah/shared@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-04-checkout/packages/shared\n@binah/shared:build: > tsc --noEmit\n@binah/shared:build: \n@binah/api:typecheck: cache miss, executing 8b73ba26222666d5\n@binah/shared:typecheck: cache hit, replaying logs 3be814a63f36ba3e\n@binah/shared:typecheck: \n@binah/shared:typecheck: > @binah/shared@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-04-checkout/packages/shared\n@binah/shared:typecheck: > tsc --noEmit\n@binah/shared:typecheck: \n@binah/openapi-client:build: \n@binah/openapi-client:build: > @binah/openapi-client@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-06-seo-basics/packages/openapi-client\n@binah/openapi-client:build: > tsc --noEmit\n@binah/openapi-client:build: \n@binah/openapi-client:typecheck: \n@binah/openapi-client:typecheck: > @binah/openapi-client@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-06-seo-basics/packages/openapi-client\n@binah/openapi-client:typecheck: > tsc --noEmit\n@binah/openapi-client:typecheck: \n@binah/api:typecheck: \n@binah/api:typecheck: > @binah/api@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-06-seo-basics/apps/api\n@binah/api:typecheck: > tsc --noEmit\n@binah/api:typecheck: \n@binah/web:typecheck: cache miss, executing 8513f0ab5e8748f9\n@binah/web:typecheck: \n@binah/web:typecheck: > @binah/web@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-06-seo-basics/apps/web\n@binah/web:typecheck: > tsc --noEmit\n@binah/web:typecheck: \n\n Tasks:    8 successful, 8 total\nCached:    4 cached, 8 total\n  Time:    5.183s \n\n",
+      "stderrTail": " WARNING  no output files found for task @binah/openapi-client#build. Please check your `outputs` key in `turbo.json`\n"
+    },
+    {
+      "command": "pnpm run test",
+      "exitCode": 1,
+      "ok": false,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 591982,
+      "cache": "partial",
+      "cached": 5,
+      "total": 8,
+      "stdoutTail": "migrations/optional-genre-language.e2e-spec.ts \u001b[2m(\u001b[22m\u001b[2m1 test\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 592\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test:  \u001b[32m✓\u001b[39m test/seed-guard.e2e-spec.ts \u001b[2m(\u001b[22m\u001b[2m6 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[32m 8\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test: \n@binah/api:test: \u001b[31m⎯⎯⎯⎯⎯⎯\u001b[39m\u001b[1m\u001b[41m Failed Suites 1 \u001b[49m\u001b[22m\u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\n@binah/api:test: \n@binah/api:test: \u001b[41m\u001b[1m FAIL \u001b[22m\u001b[49m test/my-books.e2e-spec.ts\u001b[2m > \u001b[22m« Mes livres »: /v1/seller/listings (story 04-06)\n@binah/api:test: \u001b[31m\u001b[1mPrismaClientKnownRequestError\u001b[22m: \n@binah/api:test: Invalid `prisma.store.deleteMany()` invocation in\n@binah/api:test: /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-06-seo-basics/apps/api/test/my-books.e2e-spec.ts:72:24\n@binah/api:test: \n@binah/api:test:   69 await prisma.photoUpload.deleteMany({ where: { storeId: { in: storeIds } } });\n@binah/api:test:   70 await prisma.bookEdition.deleteMany({ where: { bookId: { in: bookIds } } });\n@binah/api:test:   71 await prisma.book.deleteMany({ where: { id: { in: bookIds } } });\n@binah/api:test: → 72 await prisma.store.deleteMany(\n@binah/api:test: Foreign key constraint violated on the constraint: `BookEdition_proposedByStoreId_fkey`\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m vn.handleRequestError ../../node_modules/.pnpm/@prisma+client@7.10.1_prisma@7.10.1_@types+node@26.6.11_@types+react-dom@19.3.0_@types+_4bff8308dceefae9349b28a3bcd4ec3a/node_modules/@prisma/client/src/runtime/RequestHandler.ts:\u001b[2m238:13\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m vn.handleAndLogRequestError ../../node_modules/.pnpm/@prisma+client@7.10.1_prisma@7.10.1_@types+node@26.6.11_@types+react-dom@19.3.0_@types+_4bff8308dceefae9349b28a3bcd4ec3a/node_modules/@prisma/client/src/runtime/RequestHandler.ts:\u001b[2m184:12\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m vn.request ../../node_modules/.pnpm/@prisma+client@7.10.1_prisma@7.10.1_@types+node@26.6.11_@types+react-dom@19.3.0_@types+_4bff8308dceefae9349b28a3bcd4ec3a/node_modules/@prisma/client/src/runtime/RequestHandler.ts:\u001b[2m153:12\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m a ../../node_modules/.pnpm/@prisma+client@7.10.1_prisma@7.10.1_@types+node@26.6.11_@types+react-dom@19.3.0_@types+_4bff8308dceefae9349b28a3bcd4ec3a/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:\u001b[2m1012:24\u001b[22m\u001b[39m\n@binah/api:test: \u001b[36m \u001b[2m❯\u001b[22m test/my-books.e2e-spec.ts:\u001b[2m72:5\u001b[22m\u001b[39m\n@binah/api:test:     \u001b[90m 70|\u001b[39m     await prisma.bookEdition.deleteMany({ where: { bookId: { in: bookI…\n@binah/api:test:     \u001b[90m 71|\u001b[39m     \u001b[35mawait\u001b[39m prisma\u001b[33m.\u001b[39mbook\u001b[33m.\u001b[39m\u001b[34mdeleteMany\u001b[39m({ where\u001b[33m:\u001b[39m { id\u001b[33m:\u001b[39m { \u001b[35min\u001b[39m\u001b[33m:\u001b[39m bookIds } } })\u001b[33m;\u001b[39m\n@binah/api:test:     \u001b[90m 72|\u001b[39m     \u001b[35mawait\u001b[39m prisma\u001b[33m.\u001b[39mstore\u001b[33m.\u001b[39m\u001b[34mdeleteMany\u001b[39m({ where\u001b[33m:\u001b[39m { id\u001b[33m:\u001b[39m { \u001b[35min\u001b[39m\u001b[33m:\u001b[39m storeIds } } })\u001b[33m;\u001b[39m\n@binah/api:test:     \u001b[90m   |\u001b[39m     \u001b[31m^\u001b[39m\n@binah/api:test:     \u001b[90m 73|\u001b[39m     const users = await prisma.user.findMany({ where: { email: { start…\n@binah/api:test:     \u001b[90m 74|\u001b[39m     \u001b[35mconst\u001b[39m userIds \u001b[33m=\u001b[39m users\u001b[33m.\u001b[39m\u001b[34mmap\u001b[39m((u) \u001b[33m=>\u001b[39m u\u001b[33m.\u001b[39mid)\u001b[33m;\u001b[39m\n@binah/api:test: \n@binah/api:test: \u001b[31m\u001b[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯\u001b[22m\u001b[39m\n@binah/api:test: \n@binah/api:test: \n@binah/api:test: \u001b[2m Test Files \u001b[22m \u001b[1m\u001b[31m1 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m52 passed\u001b[39m\u001b[22m\u001b[90m (53)\u001b[39m\n@binah/api:test: \u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m552 passed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[33m1 skipped\u001b[39m\u001b[90m (553)\u001b[39m\n@binah/api:test: \u001b[2m   Start at \u001b[22m 07:15:22\n@binah/api:test: \u001b[2m   Duration \u001b[22m 578.21s\u001b[2m (tests 90%, import 10%)\u001b[22m\n@binah/api:test: \n@binah/api:test:  ELIFECYCLE  Test failed. See above for more details.\n@binah/web:test: cache miss, executing d686a224c1bca999\n\n Tasks:    6 successful, 8 total\nCached:    5 cached, 8 total\n  Time:    9m51.505s \nFailed:    @binah/api#test\n\n ELIFECYCLE  Test failed. See above for more details.\n",
+      "stderrTail": "@binah/api#test:  ERROR  command (/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-06-seo-basics/apps/api) /home/landry_pouth/.local/share/pnpm/pnpm run test exited (1)\n ERROR  run failed: command  exited (1)\n",
+      "failureLines": [
+        "@binah/api:test: ServiceUnavailableException: Service Unavailable Exception",
+        "@binah/api:test: \u001b[31m⎯⎯⎯⎯⎯⎯\u001b[39m\u001b[1m\u001b[41m Failed Suites 1 \u001b[49m\u001b[22m\u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m",
+        "@binah/api:test: \u001b[41m\u001b[1m FAIL \u001b[22m\u001b[49m test/my-books.e2e-spec.ts\u001b[2m > \u001b[22m« Mes livres »: /v1/seller/listings (story 04-06)",
+        "@binah/api:test: \u001b[31m\u001b[1mPrismaClientKnownRequestError\u001b[22m:",
+        "@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m vn.handleRequestError ../../node_modules/.pnpm/@prisma+client@7.10.1_prisma@7.10.1_@types+node@26.6.11_@types+react-dom@19.3.0_@types+_4bff8308dceefae9349b28a3bcd4ec3a/node_modules/@prisma/client/src/runtime/RequestHandler.ts:\u001b[2m238:13\u001b[22m\u001b[39m",
+        "@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m vn.handleAndLogRequestError ../../node_modules/.pnpm/@prisma+client@7.10.1_prisma@7.10.1_@types+node@26.6.11_@types+react-dom@19.3.0_@types+_4bff8308dceefae9349b28a3bcd4ec3a/node_modules/@prisma/client/src/runtime/RequestHandler.ts:\u001b[2m184:12\u001b[22m\u001b[39m",
+        "@binah/api:test: \u001b[2m Test Files \u001b[22m \u001b[1m\u001b[31m1 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m52 passed\u001b[39m\u001b[22m\u001b[90m (53)\u001b[39m",
+        "@binah/api:test:  ELIFECYCLE  Test failed. See above for more details.",
+        "Failed:    @binah/api#test",
+        "ELIFECYCLE  Test failed. See above for more details.",
+        "@binah/api#test:  ERROR  command (/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-06-seo-basics/apps/api) /home/landry_pouth/.local/share/pnpm/pnpm run test exited (1)",
+        "ERROR  run failed: command  exited (1)"
+      ]
+    },
+    {
+      "command": "pnpm run lint",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 7783,
+      "cache": "partial",
+      "cached": 5,
+      "total": 8,
+      "stdoutTail": "t:  69 |         return ready.then(({ test }) => test.then((res) => res)).then(onOk, onError);\n@binah/api:lint:     `----\n@binah/api:lint:   help: If an object is defined as 'thenable', once it's accidentally used in an await expression, it may cause problems\n@binah/api:lint: \n@binah/api:lint:   ! typescript(no-misused-spread): Using the spread operator on class instances will lose their class prototype.\n@binah/api:lint:     ,-[src/cart/cart.service.ts:90:36]\n@binah/api:lint:  89 |     return {\n@binah/api:lint:  90 |       store: named?.copy.store ? { ...named.copy.store, city: city! } : null,\n@binah/api:lint:     :                                    ^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  91 |       items,\n@binah/api:lint:     `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/cart-one-shop.e2e-spec.ts:200:12]\n@binah/api:lint:  199 |     );\n@binah/api:lint:  200 |     expect(answers.map((res) => res.status).sort()).toEqual([200, 409]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  201 |     expect(answers.find((res) => res.status === 409)!.body.error.code).toBe('CART_OTHER_SHOP');\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/seller-listings.e2e-spec.ts:551:14]\n@binah/api:lint:  550 |       const [only] = await worksTitled(title);\n@binah/api:lint:  551 |       expect(only!.editions.map((e) => e.publisher).sort()).toEqual(['Clé', null]);\n@binah/api:lint:      :              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  552 |       // An edited author: another book.\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/seller-listings.e2e-spec.ts:666:14]\n@binah/api:lint:  665 |       const editions = await prisma.bookEdition.findMany({ where: { bookId: book.id } });\n@binah/api:lint:  666 |       expect(editions.map((e) => e.publisher).sort()).toEqual(['Clé', 'Clé Poche']);\n@binah/api:lint:      :              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  667 |       await prisma.listing.deleteMany({ where: { bookId: hidden.id } });\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/stock-holds.e2e-spec.ts:487:12]\n@binah/api:lint:  486 |     expect(statuses.filter((hold) => hold.status === 'ACTIVE')).toEqual([{ listingId: a.id, quantity: 1, status: 'ACTIVE' }]);\n@binah/api:lint:  487 |     expect((await linesOf(a.id)).filter(([type]) => type === 'RESERVATION_RELEASE').map(([, , held]) => held).sort()).toEqual([-1, -2]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  488 |     expect((await linesOf(b.id)).filter(([type]) => type === 'RESERVATION_RELEASE')).toEqual([['RESERVATION_RELEASE', 0, -1, 2]]);\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/identity/password-reset.e2e-spec.ts:348:12]\n@binah/api:lint:  347 |     const statuses = (await Promise.all([reset(token, 'premier8'), reset(token, 'second88')])).map((r) => r.status);\n@binah/api:lint:  348 |     expect(statuses.sort()).toEqual([204, 400]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^\n@binah/api:lint:  349 |   });\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint: Found 10 warnings and 0 errors.\n@binah/api:lint: Finished in 2.4s on 352 files with 111 rules using 8 threads.\n\n Tasks:    8 successful, 8 total\nCached:    5 cached, 8 total\n  Time:    2.892s \n\napi:check: no breaking change, openapi.json and client types up to date\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint:deps",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 2804,
+      "cache": "unknown",
+      "stdoutTail": "\n> binah-shelf@ lint:deps /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-06-seo-basics\n> depcruise apps packages --config .dependency-cruiser.cjs\n\n\n✔ no dependency violations found (996 modules, 3813 dependencies cruised)\n\n",
+      "stderrTail": ""
+    }
+  ]
+}

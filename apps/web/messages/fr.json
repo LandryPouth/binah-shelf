@@ -1950,10 +1950,10 @@
     "summary": "Récapitulatif",
     "books": "{count, plural, one {# livre} other {# livres}}",
     "handover": "Livraison ou retrait",
-    "pickup": "Retrait à la boutique",
+    "pickup": "Au choix, à l’étape suivante",
     "total": "Total estimé",
     "order": "Passer la commande",
-    "holdNote": "Le stock n’est pas réservé tant que le panier reste ouvert. Il l’est 15 minutes dès que vous passez la commande.",
+    "holdNote": "Le stock n’est pas réservé tant que le panier reste ouvert. Il l’est 15 minutes dès que vous payez.",
     "verified": "Boutique vérifiée",
     "stock": "{count} en stock",
     "stockLast": "Plus que {count} en stock",
@@ -2008,7 +2008,90 @@
     "free": "Gratuit",
     "total": "Total",
     "pickupAt": "Retrait à la boutique · {address}",
-    "pickupAtShop": "Retrait à la boutique · {shop}"
+    "pickupAtShop": "Retrait à la boutique · {shop}",
+    "created": "Commande créée · paiement à venir",
+    "createdText": "Vos livres sont réservés jusqu’à {time}. Le paiement arrive bientôt sur Binah Shelf.",
+    "fee": "Livraison",
+    "handover": "Remise",
+    "modes": {
+      "SELLER_DELIVERY": "Livraison par la boutique",
+      "SELLER_PARTNER_DELIVERY": "Coursier partenaire de la boutique",
+      "CUSTOMER_PICKUP": "Retrait à la boutique"
+    },
+    "deliveryTo": "{zone} · {delay}",
+    "address": "{name} · {line}, {district}",
+    "landmark": "Repère : {landmark}",
+    "pickupSlot": "{slot} · {address}"
+  },
+  "checkout": {
+    "steps": {
+      "label": "Étapes de la commande",
+      "cart": "Panier",
+      "handover": "Remise & paiement",
+      "confirmation": "Confirmation"
+    },
+    "eyebrow": "Commande",
+    "title": "Votre commande chez {shop}",
+    "mobileTitle": "Commander",
+    "mobileSubtitle": "Chez {shop} · {count, plural, one {# livre} other {# livres}}",
+    "how": "Comment recevoir vos livres ?",
+    "where": "Où vous livrer ?",
+    "when": "Quand passez-vous ?",
+    "modes": {
+      "SELLER_DELIVERY": "Livraison par la boutique",
+      "SELLER_PARTNER_DELIVERY": "Coursier partenaire de la boutique",
+      "CUSTOMER_PICKUP": "Retrait à la boutique"
+    },
+    "zoneHint": "{place} · {delay}",
+    "restOf": "Partout à {city}",
+    "cities": {
+      "YAOUNDE": "Yaoundé",
+      "DOUALA": "Douala",
+      "KRIBI": "Kribi",
+      "LIMBE": "Limbé",
+      "BUEA": "Buea",
+      "BAFANG": "Bafang",
+      "BAFOUSSAM": "Bafoussam"
+    },
+    "pickupHint": "{address} · {first}",
+    "free": "Gratuit",
+    "fields": {
+      "name": "Nom",
+      "phone": "Téléphone (pour le livreur)",
+      "pickupPhone": "Téléphone",
+      "district": "Quartier",
+      "addressLine": "Adresse",
+      "landmark": "Repère pour trouver la maison",
+      "slots": "Les prochains créneaux"
+    },
+    "saved": "Vos adresses",
+    "newAddress": "+ Nouvelle adresse",
+    "summary": "Récapitulatif",
+    "lines": "Les livres de la commande",
+    "line": "{condition} · ×{count}",
+    "books": "Livres",
+    "total": "Total à payer",
+    "totalShort": "Total",
+    "pay": "Payer {total}",
+    "terms": "En payant, vous acceptez les conditions de {shop} et la politique de remise et de litige de Binah Shelf. Aucun frais ajouté par Binah Shelf.",
+    "hold": "{count, plural, one {Votre livre est réservé} other {Vos # livres sont réservés}} 15 minutes à partir du moment où vous payez. Passé ce délai, {count, plural, one {il redevient disponible} other {ils redeviennent disponibles}} pour les autres lecteurs.",
+    "holdMobile": "Vos livres sont réservés 15 min pendant le paiement. L’argent n’est versé à la boutique qu’après la remise du colis.",
+    "paused": "Commandes en pause jusqu’au {date}",
+    "pausedText": "{shop} ne prend pas de commande pour le moment. Votre panier vous attend.",
+    "receive": "Recevoir",
+    "address": "Adresse",
+    "slot": "Quand",
+    "choose": "À choisir",
+    "done": "Valider",
+    "close": "Fermer",
+    "noMode": "Cette boutique n’a pas encore de mode de remise : revenez bientôt.",
+    "errors": {
+      "required": "À remplir.",
+      "phone": "Numéro camerounais attendu (6XX XX XX XX).",
+      "district": "Ce quartier n’est pas livré par ce mode.",
+      "slot": "Choisissez un créneau.",
+      "failed": "La commande n’a pas pu être créée. Vérifiez votre connexion, puis réessayez."
+    }
   },
   "contactGuard": {
     "phone": "Retirez le numéro de téléphone : les lecteurs commandent sur Binah.",
@@ -2020,5 +2103,9 @@
     "label": "Langue",
     "fr": "Français",
     "en": "English"
+  },
+  "seo": {
+    "bookTitle": "{title}, {author}",
+    "bookDescription": "« {title} » de {author}{count, plural, =0 {, plus en stock pour l'instant} one {, chez une boutique à {price}} other {, chez # boutiques dès {price}}}. Livres neufs et d'occasion au Cameroun sur Binah Shelf."
   }
 }

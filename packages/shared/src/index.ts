@@ -52,3 +52,4 @@ export {
   type PickupSlot,
 } from './delivery.ts';
 export { ORDER_REF_PATTERN, ORDER_STATUS_LABELS, ORDER_STATUSES, type OrderStatusName } from './orders.ts';
+export { ERROR_SCRUB_CASES, LOOSE_TEXT_SECRETS, scrubErrorBreadcrumb, scrubErrorEvent, scrubErrorSpan, scrubErrorText } from './error-scrub.ts';
