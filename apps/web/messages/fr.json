@@ -2171,6 +2171,17 @@
       "district": "Ce quartier n’est pas livré par ce mode.",
       "slot": "Choisissez un créneau.",
       "failed": "La commande n’a pas pu être créée. Vérifiez votre connexion, puis réessayez."
+    },
+    "slotLabel": "{day} {date} · {hours}",
+    "today": "Aujourd’hui",
+    "weekdays": {
+      "1": "Lundi",
+      "2": "Mardi",
+      "3": "Mercredi",
+      "4": "Jeudi",
+      "5": "Vendredi",
+      "6": "Samedi",
+      "7": "Dimanche"
     }
   },
   "contactGuard": {

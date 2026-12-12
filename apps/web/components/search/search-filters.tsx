@@ -1,7 +1,7 @@
 "use client";
 
 import type { SearchFacetCount, SearchFacets } from "@binah/openapi-client";
-import { type BookConditionKey, SEARCH_FILTERS, type SearchSort, xafDigits } from "@binah/shared";
+import { type BookConditionKey, SEARCH_FILTERS, type SearchSort } from "@binah/shared";
 import { Button } from "@binah/ui/components/button";
 import { FieldSet, FieldLegend } from "@binah/ui/components/field";
 import { OverlayDrawer } from "@binah/ui/components/overlay";
@@ -19,6 +19,7 @@ import { type KeyboardEvent, type ReactNode, useId, useLayoutEffect, useRef, use
 import { SearchDock } from "@/components/search/search-dock";
 import { useFilterPreview } from "@/components/search/use-filter-preview";
 import { type SearchAddress, searchAddressHref } from "@/lib/search";
+import { useFormat } from "@/lib/format";
 
 type Family = "condition" | "price" | "language" | "city" | "store";
 type Option = { value: string; label: ReactNode; text: string; count?: number; hint?: string };
@@ -50,11 +51,8 @@ const countOf = (list: SearchFacetCount[] | undefined, value: string) => list?.f
 function useFilterOptions(facets: SearchFacets | null) {
   const t = useTranslations("search.filters");
   const tBook = useTranslations("book");
-  const languageLabel = (code: string) => {
-    if (t.has(`languages.${code}`)) return t(`languages.${code}`);
-    const name = new Intl.DisplayNames(["fr"], { type: "language" }).of(code) ?? code;
-    return name.charAt(0).toUpperCase() + name.slice(1);
-  };
+  const format = useFormat();
+  const languageLabel = (code: string) => (t.has(`languages.${code}`) ? t(`languages.${code}`) : format.languageName(code));
   const conditionText = (condition: BookConditionKey) => tBook(`conditions.${condition}`);
   return {
     familyLabels: { condition: t("condition"), price: t("price"), language: t("language"), city: t("city"), store: t("store") } satisfies Record<Family, string>,
@@ -84,9 +82,9 @@ function useFilterOptions(facets: SearchFacets | null) {
   };
 }
 
-
 /** The filters in force, in the column's order, each with the search without it. */
 function useActiveFilters(address: SearchAddress, facets: SearchFacets | null): ActiveFilter[] {
+  const format = useFormat();
   const t = useTranslations("search.filters");
   const options = useFilterOptions(facets);
   return [
@@ -101,10 +99,10 @@ function useActiveFilters(address: SearchAddress, facets: SearchFacets | null): 
             key: "price",
             label:
               address.priceMin !== null && address.priceMax !== null
-                ? t("priceBetween", { min: xafDigits(address.priceMin), max: xafDigits(address.priceMax) })
+                ? t("priceBetween", { min: format.priceDigits(address.priceMin), max: format.priceDigits(address.priceMax) })
                 : address.priceMin !== null
-                  ? t("priceFrom", { min: xafDigits(address.priceMin) })
-                  : t("priceUpTo", { max: xafDigits(address.priceMax!) }),
+                  ? t("priceFrom", { min: format.priceDigits(address.priceMin) })
+                  : t("priceUpTo", { max: format.priceDigits(address.priceMax!) }),
             next: clearFamily(address, "price"),
           },
         ]
@@ -515,10 +513,11 @@ function PriceRange({
   onClear?: () => void;
   size?: "column" | "drawer";
 }) {
+  const format = useFormat();
   const t = useTranslations("search.filters");
   const [value, setValue] = useState<[number, number]>([address.priceMin ?? range.min, address.priceMax ?? range.max]);
   // Written as prices are (« 2 500 »); any non-digit is ignored when read back.
-  const [fields, setFields] = useState([xafDigits(value[0]), xafDigits(value[1])]);
+  const [fields, setFields] = useState([format.priceDigits(value[0]), format.priceDigits(value[1])]);
   const apply = ([a, b]: [number, number]) => {
     const [low, high] = a <= b ? [a, b] : [b, a];
     const min = Math.max(low, range.min);
@@ -560,7 +559,7 @@ function PriceRange({
         value={value}
         onValueChange={([a = range.min, b = range.max]) => {
           setValue([a, b]);
-          setFields([xafDigits(a), xafDigits(b)]);
+          setFields([format.priceDigits(a), format.priceDigits(b)]);
         }}
         onValueCommit={([a = range.min, b = range.max]) => apply([a, b])}
         thumbLabels={[t("priceMin"), t("priceMax")]}

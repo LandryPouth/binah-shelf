@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import messages from "../messages/fr.json";
 import english from "../messages/en.json";
-import { CLIENT_NAMESPACES, messagesFor, PENDING_EN_NAMESPACES, pickMessages } from "@/lib/client-messages";
+import { CLIENT_NAMESPACES, pickMessages } from "@/lib/client-messages";
 
 /** Every leaf key of a message tree, as `group.part.key`. */
 function leafKeys(tree: object, prefix = ""): string[] {
@@ -10,34 +10,29 @@ function leafKeys(tree: object, prefix = ""): string[] {
   );
 }
 
-describe("English messages (story 12-01)", () => {
-  it("en keys complete outside PENDING_EN_NAMESPACES: a key missing from en.json is named", () => {
-    const pending = new Set<string>(PENDING_EN_NAMESPACES);
+describe("English messages (stories 12-01, 12-03)", () => {
+  it("every fr key exists in en: the pending registry is gone, nothing French is laid under an /en page", async () => {
     const translated = new Set(leafKeys(english));
-    const missing = leafKeys(messages).filter((key) => !pending.has(key.split(".")[0]!) && !translated.has(key));
-    expect(missing).toEqual([]);
+    expect(leafKeys(messages).filter((key) => !translated.has(key))).toEqual([]);
     // en.json holds no key French does not have.
     const french = new Set(leafKeys(messages));
     expect(leafKeys(english).filter((key) => !french.has(key))).toEqual([]);
+    const registry = await import("@/lib/client-messages");
+    expect("PENDING_EN_NAMESPACES" in registry).toBe(false);
+    expect("messagesFor" in registry).toBe(false);
   });
 
-  it("an /en page lays French only under the pending namespaces, never a raw key", () => {
-    const en = messagesFor("en", messages, english) as typeof messages;
-    // /search is still pending: its words are French, not missing…
-    expect(PENDING_EN_NAMESPACES).toContain("search");
-    const { card: frenchCard, ...frenchSearch } = messages.search;
-    const { card: englishCard, ...pendingSearch } = en.search;
-    expect(pendingSearch).toEqual(frenchSearch);
-    // …except the book cards the English home shows (review 12-01 round 2): English, every key.
-    expect(Object.keys(englishCard).sort()).toEqual(Object.keys(frenchCard).sort());
-    expect(englishCard.from).toBe("from");
-    // A translated namespace stays English.
-    expect(en.nav.tabs.home).toBe("Home");
-    expect(en.home.hero.submit).toBe("Search");
-    // Outside the list, nothing French is laid under: a key dropped from en.json stays missing.
-    const partial = messagesFor("en", { nav: { a: "fr-a", b: "fr-b" }, search: { a: "fr-a", b: "fr-b" } }, { nav: { a: "en-a" }, search: { a: "en-a" } }, ["search"]);
-    expect(partial).toEqual({ nav: { a: "en-a" }, search: { a: "en-a", b: "fr-b" } });
-    expect(messagesFor("fr", messages, english)).toBe(messages);
+  it("every English plural has its other form, and none is a French word copied", () => {
+    const entries = leafKeys(english).map((key) => [key, key.split(".").reduce<unknown>((node, part) => (node as Record<string, unknown>)[part], english) as string] as const);
+    const plurals = entries.filter(([, text]) => /, plural,/.test(text));
+    expect(plurals.length).toBeGreaterThan(50);
+    for (const [key, text] of plurals) expect(`${key}: ${/other \{/.test(text)}`).toBe(`${key}: true`);
+    // A sample of words only French writes, outside proper names and what users typed (city names stay).
+    const french = /\b(le|la|les|des|du|une|vous|votre|vos|est|pas|avec|pour|dans|sur|livre|boutique|panier|réessayez)\b/i;
+    const allowed = new Set(["myAccount.delete.field", "myAccount.errors.confirmation"]);
+    expect(entries.filter(([key, text]) => !allowed.has(key) && french.test(text.replace(/\{[^{}]*\}/g, ""))).map(([key]) => key)).toEqual([]);
+    // A price written the French way, « {price} F » or « 7 500 F »: English writes « 7,500 FCFA » (review 1 P2).
+    expect(entries.filter(([, text]) => /(\}|\d) F\b/.test(text)).map(([key]) => key)).toEqual([]);
   });
 
   it("the language switcher's words reach every page, in both languages", () => {

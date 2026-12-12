@@ -1,5 +1,5 @@
 import type { BookPage as BookPageData } from "@binah/openapi-client";
-import { formatXaf, SHOP_RULES } from "@binah/shared";
+import { formatPrice, SHOP_RULES } from "@binah/shared";
 import { BookCover } from "@binah/ui/components/book-cover";
 import { buttonVariants } from "@binah/ui/components/button";
 import { GlassBar } from "@binah/ui/components/glass-bar";
@@ -32,6 +32,7 @@ import { readCartListingIds } from "@/lib/cart";
 import { BookSheets } from "./book-sheets";
 import { BookDetailsList, hasDetails, useDetailsTeaser, useLanguageName } from "./copy-details";
 import { OfferRow } from "./offer-row";
+import { useFormat } from "@/lib/format";
 
 type Props = {
   params: Promise<{ slug: string; locale?: string }>;
@@ -55,7 +56,7 @@ export async function generateMetadata({ params }: Pick<Props, "params">): Promi
   if (!book) return {};
   const t = await getTranslations({ locale, namespace: "seo" });
   const description = plainDescription(
-    book.summary?.trim() || t("bookDescription", { title: book.title, author: book.author, count: book.shopsCount, price: book.minPriceXaf === null ? "" : formatXaf(book.minPriceXaf) }),
+    book.summary?.trim() || t("bookDescription", { title: book.title, author: book.author, count: book.shopsCount, price: book.minPriceXaf === null ? "" : formatPrice(locale, book.minPriceXaf) }),
   );
   const image = book.offers[0]?.photos[0];
   return {
@@ -193,8 +194,9 @@ function BookView({ book, marked, hearts }: { book: BookPageData; marked: string
 
 /** « 4 boutiques · dès 3 800 F », or « 1 boutique · 7 500 F » for one offer. */
 function OffersCount({ book, className }: { book: BookPageData; className?: string }) {
+  const format = useFormat();
   const t = useTranslations("book.offers");
-  const price = formatXaf(book.minPriceXaf!);
+  const price = format.price(book.minPriceXaf!);
   return (
     <p data-slot="offers-count" className={cn("flex flex-wrap items-baseline gap-2.5 text-[15px] text-ink desktop:text-base", className)}>
       <span>{t("shops", { count: book.shopsCount })}</span>
@@ -208,6 +210,7 @@ function OffersCount({ book, className }: { book: BookPageData; className?: stri
 
 /** « Où l'acheter »: one row per offer, cheapest first; none: « Plus aucune boutique ne l'a pour l'instant. » */
 function Offers({ book, marked, hearts }: { book: BookPageData; marked: string | null; hearts: Hearts }) {
+  const format = useFormat();
   const t = useTranslations("book");
   const tFilters = useTranslations("search.filters");
   const cityNames = Object.fromEntries(SHOP_RULES.cities.map((city) => [city, tFilters(`cities.${city}`)]));
@@ -241,7 +244,7 @@ function Offers({ book, marked, hearts }: { book: BookPageData; marked: string |
                       listingId={offer.listingId}
                       initialKept={hearts.kept.has(offer.listingId)}
                       userId={hearts.userId}
-                      label={t("offers.keep", { shop: offer.store.name, condition: t(`conditions.${offer.condition}`), price: formatXaf(offer.priceXaf) })}
+                      label={t("offers.keep", { shop: offer.store.name, condition: t(`conditions.${offer.condition}`), price: format.price(offer.priceXaf) })}
                     />
                   </ClientMessages>
                 }
@@ -253,7 +256,7 @@ function Offers({ book, marked, hearts }: { book: BookPageData; marked: string |
                       kept={hearts.kept.has(offer.listingId)}
                       inCart={hearts.inCart.has(offer.listingId)}
                       copy={{ title: book.title, seller: { name: offer.store.name, city: tFilters(`cities.${offer.store.city}`) } }}
-                      label={t("offers.addToCart", { shop: offer.store.name, condition: t(`conditions.${offer.condition}`), price: formatXaf(offer.priceXaf) })}
+                      label={t("offers.addToCart", { shop: offer.store.name, condition: t(`conditions.${offer.condition}`), price: format.price(offer.priceXaf) })}
                     />
                   </ClientMessages>
                 }
@@ -284,10 +287,11 @@ function Offers({ book, marked, hearts }: { book: BookPageData; marked: string |
  * the tab bar, leaving with it when the footer comes; the computer has none, its offers in view.
  */
 function OffersBar({ book, hearts }: { book: BookPageData; hearts: Hearts }) {
+  const format = useFormat();
   const t = useTranslations("book.offers");
   const tBook = useTranslations("book");
   const tFilters = useTranslations("search.filters");
-  const price = formatXaf(book.minPriceXaf!);
+  const price = format.price(book.minPriceXaf!);
   const only = book.offers.length === 1 ? book.offers[0]! : null;
   return (
     <GlassBar
@@ -309,7 +313,7 @@ function OffersBar({ book, hearts }: { book: BookPageData; hearts: Hearts }) {
             kept={hearts.kept.has(only.listingId)}
             inCart={hearts.inCart.has(only.listingId)}
             copy={{ title: book.title, seller: { name: only.store.name, city: tFilters(`cities.${only.store.city}`) } }}
-            label={tBook("offers.addToCart", { shop: only.store.name, condition: tBook(`conditions.${only.condition}`), price: formatXaf(only.priceXaf) })}
+            label={tBook("offers.addToCart", { shop: only.store.name, condition: tBook(`conditions.${only.condition}`), price: format.price(only.priceXaf) })}
             className="h-11 px-5 text-[14.5px]"
           />
         </ClientMessages>

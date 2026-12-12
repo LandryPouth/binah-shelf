@@ -110,7 +110,7 @@
       "delays": {
         "SAME_DAY": "Today",
         "NEXT_DAY": "Tomorrow",
-        "WITHIN_48H": "Within 48 h",
+        "WITHIN_48H": "Within 48 hours",
         "THREE_TO_FOUR_DAYS": "3 to 4 days"
       }
     }
@@ -504,7 +504,7 @@
     "books": "Books",
     "authors": "{count, plural, one {Author} other {Authors}}",
     "byline": "{author} · {shops, plural, one {# shop} other {# shops}}",
-    "price": "{price} F",
+    "price": "{price} FCFA",
     "authorMeta": "{books, plural, one {# book} other {# books}} · {shops, plural, one {# bookseller} other {# booksellers}}",
     "seeAll": "{total, plural, one {See the book for “{query}”} other {See the # books for “{query}”}}",
     "seeAllShort": "{total, plural, one {See the book} other {See the # books}}",
@@ -573,6 +573,121 @@
       "unavailable": "No longer available",
       "shops": "{count, plural, one {# shop} other {# shops}}",
       "from": "from"
+    },
+    "title": "Results for <q>“{query}”</q>",
+    "count": "<strong>{total, plural, one {# book} other {# books}}</strong> in {shops, plural, one {# bookshop} other {# bookshops}}",
+    "countMobile": "{total, plural, one {# book} other {# books}} · {shops, plural, one {# bookshop} other {# bookshops}}",
+    "inStockOnly": "Only books in stock are shown",
+    "back": "← Search",
+    "results": "Books found",
+    "pages": "Result pages",
+    "previous": "Previous page",
+    "next": "Next page",
+    "earlier": "← Earlier results",
+    "more": {
+      "failed": "The next results could not load.",
+      "retry": "Try again",
+      "end": "You have seen {count, plural, one {the only book} other {all # books}}",
+      "loaded": "{count, plural, =0 {No new book} one {# more book} other {# more books}}, {shown, plural, one {# shown} other {# shown}}",
+      "loading": "Loading more…",
+      "showMore": "Show more"
+    },
+    "pastLast": {
+      "label": "End of results",
+      "title": "There {pages, plural, one {is only # page} other {are only # pages}} for “{query}”.",
+      "description": "The books in stock for this search are on the previous pages.",
+      "action": "Back to page 1"
+    },
+    "empty": {
+      "label": "No results",
+      "title": "No book in stock for “{query}”.",
+      "description": "Check the spelling, try the author’s name, or a 13-digit ISBN.",
+      "action": "New search"
+    },
+    "idle": {
+      "title": "Search"
+    },
+    "titleFiltered": "Books in stock",
+    "filters": {
+      "rayons": "Sections",
+      "all": "All",
+      "rayonCount": "{count, plural, =0 {no book} one {# book} other {# books}}",
+      "rayonNames": {
+        "ROMANS": "Novels",
+        "SCOLAIRE": "School books",
+        "JEUNESSE": "Children’s books",
+        "BUSINESS": "Business & self-help",
+        "BD_MANGAS": "Comics & manga",
+        "RELIGION": "Religion",
+        "ESSAIS": "Essays & non-fiction"
+      },
+      "rayonChips": {
+        "ROMANS": "Novels",
+        "SCOLAIRE": "School",
+        "JEUNESSE": "Children",
+        "BUSINESS": "Business",
+        "BD_MANGAS": "Comics & manga",
+        "RELIGION": "Religion",
+        "ESSAIS": "Essays"
+      },
+      "openLabel": "Filters{hasQuery, select, yes { for “{q}”} other {}}, {count, plural, =0 {none active} one {# active: {labels}} other {# active: {labels}}}. Sort: {sort}",
+      "title": "Filters",
+      "clearAll": "Clear all",
+      "clear": "Clear",
+      "clearFamily": "Clear the {family} filter",
+      "close": "Close",
+      "show": "Show {count, plural, =0 {no book} one {# book} other {# books}}",
+      "counting": "Counting the books…",
+      "countFailed": "See the books",
+      "condition": "Condition",
+      "acceptableHint": "· flaws described",
+      "price": "Price",
+      "priceMin": "Minimum price",
+      "priceMax": "Maximum price",
+      "priceBetween": "{min} to {max} FCFA",
+      "priceFrom": "From {min} FCFA",
+      "priceUpTo": "Up to {max} FCFA",
+      "language": "Language",
+      "languages": {
+        "fr": "French",
+        "en": "English"
+      },
+      "city": "City",
+      "cities": {
+        "DOUALA": "Douala",
+        "YAOUNDE": "Yaoundé",
+        "KRIBI": "Kribi",
+        "LIMBE": "Limbe",
+        "BUEA": "Buea",
+        "BAFANG": "Bafang",
+        "BAFOUSSAM": "Bafoussam"
+      },
+      "store": "Bookshop",
+      "sort": "Sort",
+      "sortLabel": "Sort: {sort}",
+      "sorts": {
+        "relevance": "relevance",
+        "price-asc": "price, low to high",
+        "price-desc": "price, high to low",
+        "newest": "newest"
+      },
+      "active": "Active filters",
+      "remove": "Remove the {label} filter",
+      "showMore": "Show more ({count})",
+      "showLess": "Show less",
+      "empty": {
+        "label": "No results",
+        "title": "No book matches these filters.",
+        "description": "Remove a filter or widen the price: the number next to each choice tells what it leaves.",
+        "action": "Clear the filters"
+      },
+      "summaryQuery": "“{q}”",
+      "summaryNone": "No filter",
+      "moreActive": "{count, plural, one {# other active filter} other {# other active filters}}",
+      "more": "+{count}",
+      "storesLimited": "The {shown} best-stocked bookshops, out of {total}",
+      "currencyShort": "FCFA",
+      "countStatus": "{count, plural, =0 {No book} one {# book} other {# books}} with these filters"
     }
   },
   "sellerParcels": {
@@ -755,6 +870,1380 @@
   "seo": {
     "bookTitle": "{title}, {author}",
     "bookDescription": "“{title}” by {author}{count, plural, =0 {, out of stock for now} one {, at one bookshop for {price}} other {, at # bookshops from {price}}}. New and used books in Cameroon on Binah Shelf."
+  },
+  "adminNav": {
+    "title": "Desk",
+    "home": "Binah Shelf, home",
+    "todo": "To handle",
+    "shops": "Bookshops",
+    "menu": "Desk, sections"
+  },
+  "shelf": {
+    "eyebrow": "{name} · {count, plural, =0 {no book kept} one {# book kept} other {# books kept}}",
+    "title": "My shelf",
+    "lead": "The books you are keeping aside.",
+    "books": "Books · {count}",
+    "keep": "Keep on my shelf",
+    "removeNamed": "Remove “{title}” from my shelf",
+    "removed": "“{title}” is no longer on your shelf.",
+    "empty": {
+      "label": "Empty shelf",
+      "title": "Your shelf is empty",
+      "description": "Keep a book aside with the heart on its page: it will wait for you here.",
+      "action": "Search for a book"
+    },
+    "errors": {
+      "signedOut": "Your session has expired: please sign in again.",
+      "full": "Your shelf is full: 500 books at most. Remove one to keep this one.",
+      "gone": "This copy is no longer offered by its bookshop.",
+      "failed": "Your shelf could not be updated. Please try again."
+    }
+  },
+  "catalogEditions": {
+    "label": "Edition",
+    "formats": {
+      "BROCHE": "paperback",
+      "POCHE": "pocket",
+      "RELIE": "hardcover"
+    },
+    "isbn": "ISBN {isbn}"
+  },
+  "stock": {
+    "panelTitle": "Correct a stock",
+    "pick": "Tap − or + on a book to correct its stock.",
+    "change": "“{title}”: <b>{from}</b> → <b>{to}</b>",
+    "why": "Why? (required)",
+    "noChange": "Tap − or + to choose the new stock.",
+    "note": "Note",
+    "save": "Save the movement",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "closeLabel": "Close",
+    "remove": "Remove a copy",
+    "add": "Add a copy",
+    "removeNamed": "Remove a copy of “{title}”",
+    "addNamed": "Add a copy of “{title}”",
+    "reasons": {
+      "SOLD_IN_SHOP": "Sold in the bookshop",
+      "DAMAGED": "Damaged, taken off sale",
+      "LOST": "Lost",
+      "COUNT_ERROR": "Counting error",
+      "RESTOCK_RECEIVED": "Restock received"
+    },
+    "saved": "“{title}”: {count, plural, =0 {no copy left} one {# copy} other {# copies}} in stock.",
+    "errors": {
+      "reason": "Choose a reason.",
+      "note": "200 characters at most, no invisible character.",
+      "changed": "This book’s stock has just changed.",
+      "gone": "This book cannot be found in your bookshop.",
+      "notApproved": "Your bookshop must be approved by Binah Shelf to correct a stock.",
+      "rateLimited": "Too many attempts. Try again in a minute.",
+      "failed": "The movement could not be saved. Please try again."
+    }
+  },
+  "stockHolds": {
+    "column": "Held",
+    "held": "{count} · payment in progress",
+    "heldShort": "{count, plural, one {# held} other {# held}}, payment in progress",
+    "none": "—",
+    "heldNamed": "Held: {count, plural, one {# copy} other {# copies}}, payment in progress",
+    "noneNamed": "Held: none",
+    "errors": {
+      "reserved": "{count, plural, one {# copy held} other {# copies held}} by a payment in progress."
+    }
+  },
+  "stockAlerts": {
+    "low": "Low stock",
+    "threshold": "Low-stock alert at",
+    "thresholdHelp": "0: never alert",
+    "thresholdSave": "Save the alert",
+    "thresholdSaving": "Saving…",
+    "thresholdSaved": "“{title}”: {count, plural, =0 {no more low-stock alert} one {alert at # copy in stock} other {alert at # copies in stock}}.",
+    "stockStillStaged": "The stock change is not saved.",
+    "errors": {
+      "invalid": "A whole number from 0 to 99.",
+      "gone": "This book cannot be found in your bookshop.",
+      "notApproved": "Your bookshop must be approved by Binah Shelf to set an alert.",
+      "rateLimited": "Too many attempts. Try again in a minute.",
+      "failed": "The alert could not be saved. Please try again."
+    },
+    "today": "Today, <link>{count, plural, one {# book} other {# books}}</link> {count, plural, one {is almost sold out} other {are almost sold out}}.",
+    "todayLink": "{count, plural, one {See # book almost sold out} other {See # books almost sold out}}",
+    "todayLoading": "Loading your stock summary…",
+    "todayFailed": "Your stock summary could not be loaded.",
+    "todayRetry": "See my books"
+  },
+  "stockShelf": {
+    "totals": "{copies, plural, one {# copy} other {# copies}} · {titles, plural, one {# title} other {# titles}} · worth {value}",
+    "label": "Your books seen from the spine, with their quantity",
+    "spine": "{title}, {count} in stock",
+    "spineDetail": "{title} ({detail})"
+  },
+  "stockHistory": {
+    "title": "Latest movements",
+    "listLabel": "Stock movements",
+    "seeAll": "See all",
+    "more": "Show more",
+    "loadingMore": "Loading…",
+    "loading": "Loading the movements…",
+    "empty": "No movement yet.",
+    "failed": "The movements could not be loaded.",
+    "retry": "Try again",
+    "refused": "The stock history is not available for your bookshop.",
+    "yesterday": "yesterday",
+    "closeLabel": "Close",
+    "open": "Stock history of “{title}”",
+    "bookDescription": "Every stock movement of this book, newest first.",
+    "edit": "Edit this book",
+    "unknownBook": "Book",
+    "deletedAuthor": "deleted account",
+    "quantityAfter": "{count, plural, =0 {none left in stock after} one {# in stock after} other {# in stock after}}",
+    "reasons": {
+      "SOLD_IN_SHOP": "Sold in the bookshop",
+      "DAMAGED": "Damaged",
+      "LOST": "Lost",
+      "COUNT_ERROR": "Counting error",
+      "RESTOCK_RECEIVED": "Restock received"
+    },
+    "types": {
+      "OPENING_BALANCE": {
+        "cause": "Opening balance"
+      },
+      "RESERVATION": {
+        "change": "{count, plural, one {held} other {# held}}",
+        "cause": "Payment in progress · released after 15 min"
+      },
+      "RESERVATION_RELEASE": {
+        "change": "{count, plural, one {released} other {# released}}",
+        "cause": "Payment not completed, back on sale"
+      },
+      "SALE": {
+        "cause": "Sold online"
+      }
+    },
+    "other": "Stock movement"
+  },
+  "listingPhotos": {
+    "intro": "Lay the book flat and frame it inside the dotted lines. For a used copy, photograph the flaws.",
+    "tip": "Sharp photos, the whole book visible.",
+    "rule": "At least one photo to publish, new or used: the cover first. Up to {max} photos, JPEG, PNG, WebP or HEIC, 10 MB each.",
+    "guides": {
+      "0": "Cover",
+      "1": "Back",
+      "2": "Flaw",
+      "3": "Edge"
+    },
+    "extra": "Photo {n}",
+    "add": "Add: {slot}",
+    "uploading": "Uploading… {percent}%",
+    "ready": "{slot} ✓",
+    "remove": "Remove photo {n}",
+    "earlier": "Move photo {n} earlier",
+    "later": "Move photo {n} later",
+    "retry": "Try again",
+    "full": "{max} photos at most: the others were not added.",
+    "listLabel": "Photos, in the order readers see them",
+    "unavailable": "Photos are unavailable for now: keep this book as a draft and publish it when they are back.",
+    "errors": {
+      "type": "Format refused: JPEG, PNG, WebP or HEIC.",
+      "large": "Photo too large: 10 MB at most.",
+      "unavailable": "Photos are unavailable for now.",
+      "tooMany": "Too many photos sent for now: publish the books in progress, or try again later.",
+      "failed": "The upload did not go through.",
+      "notApproved": "Your bookshop is not approved yet."
+    }
+  },
+  "phoneCode": {
+    "changeNumber": "Change number",
+    "number": {
+      "eyebrow": "Bookshop number",
+      "title": "Your WhatsApp number",
+      "lead": "The number where the team and your customers reach you, never shown publicly. We send a 6-digit code to it on WhatsApp.",
+      "label": "Number (+237)",
+      "send": "Get the code on WhatsApp",
+      "emailFirst": "Confirm your email address first: the code is then sent on WhatsApp."
+    },
+    "code": {
+      "eyebrow": "Verify your number",
+      "eyebrowWrong": "Wrong code",
+      "title": "The code is on WhatsApp.",
+      "sentTo": "Sent to <number></number>.",
+      "wrongNumber": "Not the right number?",
+      "openWhatsApp": "Open WhatsApp on your phone",
+      "openWhatsAppHint": "The Binah Shelf message sometimes arrives without a ring. Type or paste the code here.",
+      "label": "6-digit code",
+      "valid": "Valid for 10 minutes. We check it as soon as the 6th digit is in.",
+      "validEnter": "Valid for 10 minutes. We check it as soon as the 6th digit is in, or with Enter.",
+      "wrong": "{count, plural, one {This code does not match. # attempt left.} other {This code does not match. # attempts left.}}",
+      "wrongHint": "The boxes clear at the next digit you type.",
+      "notReceived": "Didn’t get it?",
+      "resend": "Resend on WhatsApp",
+      "delivered": "Delivered on WhatsApp ✓"
+    },
+    "dead": {
+      "eyebrow": "Code expired or 3 failed attempts",
+      "title": "This code no longer works.",
+      "description": "It has expired, or there were too many attempts. The new code replaces the old one.",
+      "newCode": "Get a new code",
+      "limit": "3 codes an hour at most, to protect your account."
+    },
+    "noWhatsApp": {
+      "eyebrow": "No WhatsApp on this number",
+      "title": "This number has no WhatsApp.",
+      "description": "WhatsApp could not deliver the code to <number></number>. For now, the code is sent only by WhatsApp.",
+      "otherNumber": "Use another number",
+      "callback": "Get a call back from the team",
+      "callbackSent": "The team will call you back within 24 h.",
+      "callbackReplaced": "Request updated: the team will call you back within 24 h on this number."
+    },
+    "undelivered": {
+      "eyebrow": "Code not delivered",
+      "title": "WhatsApp could not deliver the code.",
+      "description": "The message did not reach <number></number>. Resend it, or ask the team to call you back.",
+      "resend": "Resend"
+    },
+    "verified": {
+      "eyebrow": "Number verified",
+      "title": "Your number is verified.",
+      "description": "WhatsApp confirmed <number></number>. It is never shown publicly."
+    },
+    "errors": {
+      "phoneInvalid": "Enter a Cameroonian number: 9 digits starting with 6 or 2.",
+      "phoneRefused": "WhatsApp refuses this number: check it or use another one.",
+      "notOnWhatsApp": "This number has no WhatsApp.",
+      "callbackNotNeeded": "The call back is for when WhatsApp could not deliver the code. Use another number.",
+      "tooManyCodes": "3 codes an hour at most, to protect your account. Try again in {minutes} min.",
+      "numberTooManyCodes": "This number has received too many codes. Try again in {minutes} min.",
+      "emailNotConfirmed": "Confirm your email address first: the code is then sent on WhatsApp.",
+      "resendTooSoon": "Wait {seconds} s before asking for a new code.",
+      "providerDown": "WhatsApp is not answering. Try again in a moment.",
+      "rateLimited": "Too many attempts: try again in a moment.",
+      "signedOut": "Your session has expired: please sign in again.",
+      "failed": "That didn’t work. Please try again."
+    }
+  },
+  "stores": {
+    "label": "Bookshop",
+    "place": "{district}, {city}",
+    "list": {
+      "metaTitle": "Booksellers",
+      "metaDescription": "The verified bookshops and second-hand booksellers of Binah Shelf, in Yaoundé and Douala: their stock, their specialities.",
+      "eyebrow": "{count, plural, =0 {No verified bookshop} one {# verified bookshop} other {# verified bookshops}}",
+      "eyebrowIn": "{count, plural, =0 {No verified bookshop} one {# verified bookshop} other {# verified bookshops}} in {city}",
+      "title": "Booksellers",
+      "lead": "Neighbourhood bookshops, market booksellers, specialist resellers. Each one runs its own stock and prepares its own parcels.",
+      "filters": "Filter the bookshops",
+      "all": "All",
+      "city": "{city} · {count}",
+      "chips": {
+        "NEW": "New",
+        "USED": "Used",
+        "SCOLAIRE": "School books"
+      },
+      "count": "{count, plural, =0 {No books yet} one {# book} other {# books}}",
+      "verified": "Verified bookshop",
+      "results": "The bookshops",
+      "none": {
+        "label": "Booksellers",
+        "title": "No bookshop here yet.",
+        "description": "No verified bookshop matches these filters.",
+        "action": "See every bookshop"
+      },
+      "call": {
+        "title": "Do you run a bookshop or a stand?",
+        "body": "Open your bookshop on Binah Shelf: free to publish, only {rate}% on the books handed over.",
+        "action": "Sell on Binah Shelf"
+      }
+    },
+    "specialities": {
+      "LITTERATURE_AFRICAINE": "African literature",
+      "JEUNESSE": "Children’s books",
+      "NEUF": "New",
+      "OCCASION": "Used",
+      "SCOLAIRE": "School books",
+      "BD_MANGAS": "Comics & manga",
+      "UNIVERSITAIRE": "University",
+      "ANGLAIS": "English-language"
+    },
+    "activityTypes": {
+      "SHOP_WITH_PREMISES": "Bookshop",
+      "MARKET_STAND": "Market stand"
+    },
+    "page": {
+      "metaDescription": "{name}, {place}: its books in stock on Binah Shelf.",
+      "verified": "Verified bookshop",
+      "facts": "{kind} · {place} · on Binah Shelf since {since}",
+      "factsNoKind": "{place} · on Binah Shelf since {since}",
+      "share": "Share",
+      "shareLabel": "Share the bookshop",
+      "shared": "Bookshop link copied.",
+      "shareFailed": "The link could not be copied.",
+      "stock": "In stock",
+      "stockCount": "{count, plural, =0 {No books} one {# book} other {# books}}",
+      "stockUsed": "{count, plural, =0 {none used} one {# of them used} other {# of them used}}",
+      "shelf": "The section",
+      "searchLabel": "Search in the bookshop",
+      "searchPlaceholder": "Search at {name}",
+      "results": "{name}’s books",
+      "more": "{count, plural, one {Show # more book} other {Show # more books}}",
+      "loading": "Loading…",
+      "loaded": "{count, plural, one {# more book} other {# more books}}, {shown} shown",
+      "empty": "No books on the shelves yet.",
+      "emptyLabel": "The section",
+      "emptyDescription": "The bookshop will publish its first books soon.",
+      "noMatch": "No book of the bookshop matches “{q}”.",
+      "clear": "Clear the search",
+      "failed": "The books could not be loaded.",
+      "retry": "Try again",
+      "about": "About",
+      "pickup": "Pickup at the bookshop"
+    },
+    "seeStorefront": "See the storefront"
+  },
+  "sell": {
+    "metaTitle": "Sell on Binah Shelf",
+    "metaDescription": "Open your bookshop on Binah Shelf: free to publish, only {rate}% on the books handed over.",
+    "hero": {
+      "eyebrow": "For bookshops, second-hand booksellers and resellers",
+      "title": "Your shelves,",
+      "titleEm": "open to the whole country.",
+      "lead": "Publish your books, receive the orders, hand over the parcels. Binah Shelf collects the payment for you and pays you as soon as the reader has the book.",
+      "open": "Open my bookshop",
+      "tariff": "See the pricing"
+    },
+    "tariff": {
+      "eyebrow": "Pricing",
+      "title": "{rate}%, only on",
+      "titleEnd": "the books handed over.",
+      "lead": "Publishing is free. No subscription. The commission is taken only once the reader has given their code: a returned or cancelled book costs you nothing.",
+      "example": "An example sale",
+      "sold": "You sell “{title}”",
+      "commission": "Binah Shelf commission · {rate}%",
+      "paid": "Paid to your Mobile Money",
+      "paidNote": "after the handover · delivery fees passed on in full"
+    },
+    "steps": {
+      "title": "How it works",
+      "publish": {
+        "title": "Publish",
+        "body": "Look up the title, set the price and the condition, take 2 photos with your phone. One minute per book."
+      },
+      "accept": {
+        "title": "Accept",
+        "body": "A message for each order. The stock updates itself, with no double sale."
+      },
+      "hand": {
+        "title": "Hand over",
+        "body": "Your own delivery person, a partner courier or pickup at your place. The reader checks the book and gives their code."
+      },
+      "cash": {
+        "title": "Get paid",
+        "body": "Once the code is entered, the money goes to your Orange Money or MTN MoMo. Every franc is traced."
+      }
+    },
+    "split": {
+      "title": "What Binah Shelf does,",
+      "titleEnd": "what you keep.",
+      "subject": "Topic",
+      "us": "Binah Shelf",
+      "you": "You",
+      "rows": {
+        "payment": {
+          "subject": "Payment",
+          "us": "Collects through Orange Money and MTN MoMo, holds the money until the handover",
+          "you": "Receive the payout"
+        },
+        "stock": {
+          "subject": "Stock",
+          "us": "Holds the copy for 15 min during payment",
+          "you": "Stay in charge of quantities and prices"
+        },
+        "delivery": {
+          "subject": "Delivery",
+          "us": "Generates the code, tracks every parcel",
+          "you": "Choose your zones, your fees, your delivery person"
+        },
+        "disputes": {
+          "subject": "Disputes",
+          "us": "Looks into each dispute with you and the reader",
+          "you": "Give your side"
+        },
+        "clients": {
+          "subject": "Customers",
+          "us": "Brings them, keeps them informed",
+          "you": "Keep your name, your storefront, your regulars"
+        }
+      }
+    },
+    "ready": {
+      "title": "Ready to open?",
+      "body": "You need: an ID document, a Mobile Money number, the bookshop’s address. Approval within 48 hours.",
+      "open": "Open my bookshop"
+    }
+  },
+  "storefront": {
+    "title": "My storefront",
+    "greeting": "{date} · hello {name}",
+    "greetingNoName": "{date}",
+    "online": "Your bookshop is online.",
+    "viewPage": "See my page",
+    "bar": {
+      "label": "Edit mode",
+      "hint": "this is what your customers see. Tap an element to change it.",
+      "asClient": "See as a customer",
+      "publish": "Publish the changes · {count}"
+    },
+    "fields": {
+      "name": "Bookshop name",
+      "tagline": "In one sentence",
+      "about": "About",
+      "city": "City",
+      "district": "District",
+      "address": "Address",
+      "hours": "Opening hours",
+      "specialities": "What you mostly sell",
+      "activityType": "Type of business"
+    },
+    "edit": {
+      "name": "Change the name",
+      "tagline": "Change the sentence",
+      "place": "Change the place and the type of business",
+      "about": "Change “About”",
+      "specialities": "Change what you sell",
+      "address": "Change the address",
+      "hours": "Change the opening hours",
+      "placeTitle": "Place and type of business",
+      "apply": "Apply",
+      "cancel": "Cancel",
+      "close": "Close",
+      "count": "{count} / {max} characters",
+      "aboutHint": "Introduce the bookshop to your customers: its story, what they will find there.",
+      "hoursHint": "On one line, for example “Mon – Sat · 9 am – 7 pm · closed Sunday”.",
+      "changed": "Changed, not yet published",
+      "modify": "Edit"
+    },
+    "about": "About",
+    "aboutEmpty": "Introduce your bookshop to your customers.",
+    "practical": "Practical information",
+    "address": "Address",
+    "hours": "Opening hours",
+    "empty": "To complete",
+    "errors": {
+      "aboutLong": "1,000 characters at most.",
+      "aboutHidden": "The text contains an invisible character: type it again.",
+      "hoursLong": "120 characters at most.",
+      "hoursHidden": "The opening hours contain an invisible character: type them again."
+    },
+    "publish": {
+      "done": "Storefront updated",
+      "errors": {
+        "noChange": "Nothing has changed from the storefront online.",
+        "invalid": "One of the changes is not accepted: please check them.",
+        "nameInvalid": "The name must contain at least one Latin letter (a to z, accents included) or one digit.",
+        "noStore": "Your bookshop is no longer online: the page is up to date.",
+        "signedOut": "Your session has expired: please sign in again.",
+        "failed": "The changes were not sent. Please try again."
+      }
+    },
+    "leave": {
+      "title": "{count, plural, one {One change is not published} other {# changes are not published}}",
+      "description": "Publish them, or drop them before leaving the storefront.",
+      "publish": "Publish the changes",
+      "drop": "Drop the changes",
+      "close": "Stay on the storefront"
+    },
+    "none": {
+      "label": "No bookshop yet",
+      "title": "You don’t have a bookshop yet",
+      "description": "Open it in a few minutes: the team checks it, then your customers find it here.",
+      "action": "Open my bookshop"
+    },
+    "public": {
+      "hours": "Opening hours"
+    }
+  },
+  "cart": {
+    "add": "Add to cart",
+    "added": "Book added to your cart.",
+    "alreadyIn": "This book is already in your cart.",
+    "see": "See",
+    "eyebrow": "Cart · step 1 of 3",
+    "title": "Your cart",
+    "lines": "The books in your cart",
+    "quantity": "{count, plural, one {# copy} other {# copies}}",
+    "short": "{count, plural, =0 {No longer available} one {Only # left} other {Only # left}}",
+    "oneShop": "One cart = one bookshop.",
+    "oneShopText": "For a book from another bookshop, finish this order first or empty the cart. Each bookseller prepares and hands over their own parcel.",
+    "summary": "Summary",
+    "books": "{count, plural, one {# book} other {# books}}",
+    "handover": "Delivery or pickup",
+    "pickup": "Your choice, at the next step",
+    "total": "Estimated total",
+    "order": "Place the order",
+    "holdNote": "The stock is not held while the cart stays open. It is held for 15 minutes as soon as you pay.",
+    "verified": "Verified bookshop",
+    "stock": "{count} in stock",
+    "stockLast": "Only {count} left in stock",
+    "soldOut": "Out of stock",
+    "withdrawn": "No longer available",
+    "less": "One copy fewer of “{title}”",
+    "more": "One more copy of “{title}”",
+    "quantityOf": "{count, plural, one {# copy} other {# copies}} of “{title}”",
+    "remove": "Remove",
+    "removeNamed": "Remove “{title}” from the cart",
+    "removed": "“{title}” removed from the cart.",
+    "blocked": "First remove the books that are no longer in stock.",
+    "blockedLow": "First lower the quantity: the bookshop no longer has that many.",
+    "alsoAt": "Also at {shop}",
+    "alsoAtNote": "Same parcel, same delivery.",
+    "suggestions": "Other books from {shop}",
+    "addSuggestion": "+ Add",
+    "addSuggestionNamed": "Add “{title}” to the cart, {price}",
+    "payNote": "Your money is paid to the bookseller only after the handover, when you give your 4-digit code.",
+    "barBooks": "{count, plural, one {# book} other {# books}} · delivery not included",
+    "barOrder": "Order",
+    "conflict": {
+      "title": "Your cart is at {shop}",
+      "titleUnnamed": "Your cart is at another bookshop",
+      "text": "“{title}” is sold by <b>{seller}</b>, in {city}. A cart holds books from one bookshop only: each bookseller prepares their own parcel.",
+      "finish": "Finish my order at {shop}",
+      "finishUnnamed": "See my cart",
+      "replace": "Empty the cart and add this book",
+      "keep": "Keep this book on my shelf",
+      "kept": "Book added to your shelf.",
+      "close": "Close"
+    },
+    "errors": {
+      "failed": "The cart could not be updated. Check your connection, then try again."
+    },
+    "empty": {
+      "label": "Cart",
+      "title": "Your cart is waiting for its first book.",
+      "description": "Add a book from its page: books from one bookshop, ready to order.",
+      "action": "Search for a book"
+    }
+  },
+  "checkout": {
+    "steps": {
+      "label": "Order steps",
+      "cart": "Cart",
+      "handover": "Handover & payment",
+      "confirmation": "Confirmation"
+    },
+    "eyebrow": "Order",
+    "title": "Your order at {shop}",
+    "mobileTitle": "Order",
+    "mobileSubtitle": "At {shop} · {count, plural, one {# book} other {# books}}",
+    "how": "How do you want your books?",
+    "where": "Where should we deliver?",
+    "when": "When will you come?",
+    "modes": {
+      "SELLER_DELIVERY": "Delivery by the bookshop",
+      "SELLER_PARTNER_DELIVERY": "The bookshop’s partner courier",
+      "CUSTOMER_PICKUP": "Pickup at the bookshop"
+    },
+    "zoneHint": "{place} · {delay}",
+    "restOf": "Anywhere in {city}",
+    "cities": {
+      "YAOUNDE": "Yaoundé",
+      "DOUALA": "Douala",
+      "KRIBI": "Kribi",
+      "LIMBE": "Limbé",
+      "BUEA": "Buea",
+      "BAFANG": "Bafang",
+      "BAFOUSSAM": "Bafoussam"
+    },
+    "pickupHint": "{address} · {first}",
+    "free": "Free",
+    "fields": {
+      "name": "Name",
+      "phone": "Phone (for the courier)",
+      "pickupPhone": "Phone",
+      "district": "District",
+      "addressLine": "Address",
+      "landmark": "Landmark to find the house",
+      "slots": "The next time slots"
+    },
+    "saved": "Your addresses",
+    "newAddress": "+ New address",
+    "summary": "Summary",
+    "lines": "The order’s books",
+    "line": "{condition} · ×{count}",
+    "books": "Books",
+    "total": "Total to pay",
+    "totalShort": "Total",
+    "pay": "Pay {total}",
+    "terms": "By paying, you accept {shop}’s terms and Binah Shelf’s handover and dispute policy. No fee added by Binah Shelf.",
+    "hold": "{count, plural, one {Your book is held} other {Your # books are held}} for 15 minutes from the moment you pay. After that, {count, plural, one {it becomes available} other {they become available}} to other readers again.",
+    "holdMobile": "Your books are held for 15 min during payment. The money is paid to the bookshop only after the parcel is handed over.",
+    "paused": "Orders paused until {date}",
+    "pausedText": "{shop} is not taking orders for now. Your cart is waiting for you.",
+    "receive": "Receive",
+    "address": "Address",
+    "slot": "When",
+    "choose": "To choose",
+    "done": "Confirm",
+    "close": "Close",
+    "noMode": "This bookshop has no handover method yet: come back soon.",
+    "errors": {
+      "required": "Required.",
+      "phone": "A Cameroonian number is expected (6XX XX XX XX).",
+      "district": "This district is not delivered with this method.",
+      "slot": "Choose a time slot.",
+      "failed": "The order could not be created. Check your connection, then try again."
+    },
+    "slotLabel": "{day} {date} · {hours}",
+    "today": "Today",
+    "weekdays": {
+      "1": "Monday",
+      "2": "Tuesday",
+      "3": "Wednesday",
+      "4": "Thursday",
+      "5": "Friday",
+      "6": "Saturday",
+      "7": "Sunday"
+    }
+  },
+  "myBooks": {
+    "title": "My books",
+    "add": "Add a book",
+    "filtersLabel": "Filter my books",
+    "filters": {
+      "tout": "All · {count}",
+      "stock-bas": "Low stock · {count}",
+      "epuises": "Sold out · {count}",
+      "reserves": "Held · {count}",
+      "occasion": "Used · {count}",
+      "brouillons": "Drafts · {count}",
+      "retires": "Withdrawn · {count}"
+    },
+    "columns": {
+      "book": "Book",
+      "condition": "Condition",
+      "price": "Price",
+      "stock": "Stock"
+    },
+    "tableLabel": "My books",
+    "states": {
+      "DRAFT": "Draft",
+      "ONLINE": "Online",
+      "SOLD_OUT": "Sold out",
+      "WITHDRAWN": "Withdrawn"
+    },
+    "stockNamed": "{count, plural, =0 {no copy} one {# copy} other {# copies}} in stock",
+    "conditionNamed": "Condition: {condition}",
+    "priceNamed": "Price: {price}",
+    "removeNamed": "Delete “{title}”",
+    "empty": {
+      "label": "No books",
+      "title": "You don’t have a book on sale yet",
+      "description": "Add your first book: it will show here with its condition, price and stock.",
+      "action": "Add a book"
+    },
+    "emptyFilter": "No book in this filter.",
+    "showAll": "See all my books",
+    "editor": {
+      "crumbHere": "edit",
+      "title": "Edit the book",
+      "status": "Status: {state}",
+      "quantity": "Quantity in stock",
+      "quantityLater": "Stock is corrected from “My books”, with − and +.",
+      "save": "Save",
+      "saving": "Saving…",
+      "publish": "Publish on my storefront",
+      "republish": "Put back online",
+      "withdraw": "Take off sale",
+      "remove": "Delete the draft",
+      "withdrawConfirm": {
+        "title": "Take “{title}” off sale?",
+        "description": "Readers will no longer see it. Those who kept it on their shelf will see it as “No longer available”. You can put it back online.",
+        "cancel": "Keep online",
+        "confirm": "Take off sale"
+      },
+      "removeConfirm": {
+        "title": "Delete this draft?",
+        "description": "“{title}” and its photos will be erased. This cannot be undone.",
+        "cancel": "Keep",
+        "confirm": "Delete"
+      },
+      "toasts": {
+        "saved": "“{title}” is up to date.",
+        "published": "“{title}” is on sale on your storefront.",
+        "withdrawn": "“{title}” is off sale.",
+        "removed": "The draft “{title}” is deleted."
+      },
+      "formErrors": {
+        "notApproved": "Your bookshop is not approved yet: you cannot edit your books.",
+        "gone": "This book is no longer in your bookshop.",
+        "notDeletable": "This book has already been online: take it off sale rather than delete it.",
+        "stockHistory": "This book’s stock has already been corrected: its history is kept, so this book can no longer be deleted.",
+        "conflict": "This book has just changed: the page is up to date, please try again.",
+        "rateLimited": "Too many sends at once: try again in a moment.",
+        "failed": "The send did not go through. Your information is kept: please try again."
+      },
+      "notFound": {
+        "label": "Not found",
+        "title": "This book is not in your bookshop",
+        "description": "It may have been deleted.",
+        "action": "Back to my books"
+      }
+    }
+  },
+  "listingForm": {
+    "title": "Add a book",
+    "crumb": "My books",
+    "crumbHere": "new book",
+    "book": {
+      "title": "The book",
+      "clear": "Clear",
+      "titleLabel": "Title",
+      "authorLabel": "Author",
+      "suggestionsLabel": "Books Binah already knows",
+      "suggestHint": "Does Binah know this book? Tap it: everything fills in, and everything stays editable. Otherwise, keep typing.",
+      "searching": "Looking up the books Binah knows…",
+      "suggestionCount": "{count, plural, =0 {No known book: keep typing.} one {One known book: arrows to choose it, Enter to take it.} other {# known books: arrows to choose, Enter to take.}}",
+      "filled": "Filled in from Binah’s catalogue. Everything stays editable.",
+      "more": "More details (optional)",
+      "moreHint": "publisher, year, ISBN, language, genre, pages",
+      "publisher": "Publisher",
+      "year": "Year",
+      "isbn": "ISBN",
+      "language": "Language",
+      "languages": {
+        "fr": "French",
+        "en": "English",
+        "none": "Not specified"
+      },
+      "rayon": "Genre",
+      "rayonNone": "Not specified",
+      "pages": "Number of pages",
+      "isbnOther": "This ISBN is the one of “{title}” by {author}.",
+      "isbnOtherHint": "Is it this book? Everything fills in. Otherwise, correct or clear the ISBN.",
+      "isbnOtherTake": "It’s this book",
+      "errors": {
+        "titleMissing": "Enter the title.",
+        "titleLong": "200 characters at most.",
+        "authorMissing": "Enter the author.",
+        "authorLong": "200 characters at most.",
+        "textHidden": "This text contains an invisible character: type it again.",
+        "publisherLong": "200 characters at most.",
+        "yearInvalid": "A year between 1450 and 2100.",
+        "isbnInvalid": "This ISBN is not valid: check its digits.",
+        "pagesInvalid": "A number of pages between 1 and 10,000.",
+        "shared": "Other bookshops sell this book: it keeps the one on its record.",
+        "isbnTaken": "This ISBN belongs to another book: correct it or clear it."
+      }
+    },
+    "copy": {
+      "title": "Your copy",
+      "condition": "Condition",
+      "description": "Your description (optional)",
+      "descriptionPlaceholder": "Lower corner folded, cover slightly faded.",
+      "descriptionHint": "What the reader should know about this copy. {count} / {max}",
+      "price": "Price",
+      "priceUnit": "in CFA francs",
+      "quantity": "Quantity",
+      "less": "One fewer",
+      "more": "One more",
+      "ref": "Your reference (optional)",
+      "refHint": "To find it on your shelves. Readers don’t see it.",
+      "priceHint": "Other “{condition}” copies: {min} – {max} FCFA"
+    },
+    "photos": "Photos of the copy",
+    "delivery": {
+      "title": "Handover",
+      "soon": "coming soon",
+      "description": "Delivery by the bookshop, partner courier or pickup in the bookshop: you will soon choose how your readers receive their books."
+    },
+    "publish": "Publish on my storefront",
+    "draft": "Keep as a draft",
+    "sending": "Sending…",
+    "preview": {
+      "title": "What readers will see",
+      "placeholder": "Your book",
+      "generated": "Generated cover",
+      "photo": "Photo of the copy",
+      "noPrice": "Price to set",
+      "receive": "You will receive",
+      "commission": "Commission · {rate}%",
+      "note": "Taken only once the reader has given their code."
+    },
+    "errors": {
+      "conditionMissing": "Choose the copy’s condition.",
+      "descriptionLong": "500 characters at most.",
+      "descriptionHidden": "This text contains an invisible character: type it again.",
+      "priceMissing": "Enter the price.",
+      "priceInvalid": "A price in whole francs, no cents: 2,500.",
+      "priceLow": "100 FCFA at least.",
+      "priceHigh": "500,000 FCFA at most.",
+      "refLong": "40 characters at most.",
+      "refHidden": "This reference contains an invisible character: type it again.",
+      "photoMissing": "Add at least one photo of the book to publish it: readers buy from the photo.",
+      "photoGone": "A photo is no longer available: remove it and add it again.",
+      "photosBusy": "Wait for the photos to finish uploading.",
+      "photosFailed": "A photo was not sent: retry it or remove it.",
+      "photosUnavailable": "Photos are unavailable for now: keep this book as a draft and publish it later."
+    },
+    "formErrors": {
+      "notApproved": "Your bookshop is not approved yet: you cannot put books on sale.",
+      "rateLimited": "Too many sends at once: try again in a moment.",
+      "failed": "The send did not go through. Your information is kept: please try again."
+    },
+    "toasts": {
+      "published": "“{title}” is on sale on your storefront.",
+      "view": "See its page",
+      "drafted": "“{title}” is kept as a draft. Readers don’t see it."
+    },
+    "notApproved": {
+      "label": "Bookshop pending",
+      "title": "Your bookshop is not approved yet.",
+      "description": "You can put your books on sale as soon as Binah Shelf has approved it.",
+      "action": "See my application"
+    }
+  },
+  "sellerSettings": {
+    "title": "Settings",
+    "eyebrow": "{shop} · {name}, owner",
+    "eyebrowNoName": "{shop}",
+    "sections": "Sections",
+    "tabs": {
+      "delivery": "Delivery",
+      "pickup": "Pickup & hours"
+    },
+    "notApproved": {
+      "label": "Settings",
+      "title": "Your bookshop is not approved yet",
+      "description": "You can say where you deliver and when people can come and collect as soon as Binah Shelf has approved your bookshop.",
+      "action": "See my application"
+    },
+    "zones": {
+      "title": "Where you deliver",
+      "hint": "The customer sees their district’s fee before paying. The fees are passed on to you in full.",
+      "empty": "No zone yet: your readers can only come and collect their books.",
+      "add": "+ Add a zone",
+      "edit": "Edit the zone {title}",
+      "carriers": {
+        "SELLER": "your delivery person · {name}",
+        "PARTNER": "partner courier · {name}"
+      },
+      "restOf": "Rest of {city}"
+    },
+    "zone": {
+      "addTitle": "Add a zone",
+      "editTitle": "Edit the zone",
+      "description": "One fee per zone: the reader sees it before paying.",
+      "where": "Where",
+      "districts": "Districts",
+      "districtsHint": "Separated by commas: Bastos, Nlongkak, Etoa-Meki",
+      "restOfCity": "The rest of the city",
+      "city": "City",
+      "carrier": "Who delivers",
+      "carrierSeller": "Your delivery person",
+      "carrierPartner": "A partner courier",
+      "carrierName": "Their name",
+      "carrierNameHint": "Serge, Yango Delivery, travel agency…",
+      "delay": "Delivery time",
+      "fee": "Delivery fee (FCFA)",
+      "save": "Save the zone",
+      "delete": "Delete the zone",
+      "cancel": "Cancel",
+      "errors": {
+        "districtsMissing": "Enter at least one district, or choose “The rest of the city”.",
+        "districtsTooMany": "30 districts at most per zone.",
+        "districtLong": "A district fits in 40 characters.",
+        "districtTwice": "This district is already in a zone: a district has only one fee.",
+        "carrierMissing": "Enter who delivers.",
+        "carrierLong": "60 characters at most.",
+        "fee": "An amount between 0 and 50,000 FCFA, no cents."
+      },
+      "full": "12 zones at most."
+    },
+    "pickup": {
+      "title": "Pickup at the bookshop",
+      "address": "{address}, {district}",
+      "noAddress": "Address to complete in My storefront",
+      "edit": "edit",
+      "closed": "Closed",
+      "days": {
+        "1": "MON",
+        "2": "TUE",
+        "3": "WED",
+        "4": "THU",
+        "5": "FRI",
+        "6": "SAT",
+        "7": "SUN"
+      },
+      "dayNames": {
+        "1": "Monday",
+        "2": "Tuesday",
+        "3": "Wednesday",
+        "4": "Thursday",
+        "5": "Friday",
+        "6": "Saturday",
+        "7": "Sunday"
+      },
+      "editHours": "Edit the opening hours",
+      "editTitle": "Pickup and opening hours",
+      "editDescription": "The reader chooses a slot among the next three open half-days.",
+      "note": "Landmark to find the bookshop",
+      "noteHint": "opposite the pharmacy, upstairs",
+      "open": "Open on {day}",
+      "opensAt": "Opens",
+      "closesAt": "Closes",
+      "save": "Save",
+      "cancel": "Cancel",
+      "hoursInvalid": "Closing comes after opening, at midnight at the latest."
+    },
+    "pause": {
+      "title": "Exceptional closure",
+      "none": "None: orders are open",
+      "range": "{from} – {until}: the storefront stays visible, orders are paused",
+      "edit": "Edit",
+      "editTitle": "Exceptional closure",
+      "editDescription": "The storefront stays visible; nobody can order during these days.",
+      "from": "From",
+      "until": "To (included)",
+      "note": "Note (optional)",
+      "save": "Pause orders",
+      "lift": "Reopen orders",
+      "cancel": "Cancel",
+      "invalid": "Choose an end after the start, within the next 60 days."
+    },
+    "save": {
+      "saved": "Saved.",
+      "errors": {
+        "districtTwice": "This district is already in another zone.",
+        "notApproved": "Your bookshop is no longer approved: nothing was saved.",
+        "signedOut": "Your session has expired: please sign in again.",
+        "failed": "Saving did not go through. Please try again."
+      }
+    }
+  },
+  "myAccount": {
+    "memberSince": "member since {date}",
+    "editProfile": "Edit profile",
+    "loading": "Loading your account…",
+    "toc": {
+      "label": "Account sections",
+      "profile": "Profile",
+      "addresses": "Addresses",
+      "payment": "Payment",
+      "notifications": "Notifications",
+      "security": "Data & security",
+      "orders": "My orders ↗",
+      "shelf": "My shelf ↗"
+    },
+    "groups": {
+      "profile": "Profile",
+      "buy": "Buying",
+      "preferences": "Preferences",
+      "help": "Help & security"
+    },
+    "profile": {
+      "title": "Profile",
+      "name": "Name",
+      "email": "Email",
+      "verified": "Confirmed",
+      "unverified": "Not confirmed",
+      "resend": "Resend the link",
+      "resent": "Link sent. Check your inbox.",
+      "providers": "Sign-in",
+      "linked": "Linked",
+      "edit": "Edit",
+      "nameTitle": "Your name",
+      "nameDescription": "It shows on your account and on your orders.",
+      "save": "Save",
+      "cancel": "Cancel",
+      "saved": "Name saved."
+    },
+    "providers": {
+      "google": "Google",
+      "facebook": "Facebook"
+    },
+    "security": {
+      "title": "Data & security",
+      "hint": "Password, devices",
+      "help": "Help",
+      "helpHint": "Questions, disputes, contact the team"
+    },
+    "password": {
+      "label": "Password",
+      "set": "Set",
+      "none": "No password yet: you sign in with {providers}.",
+      "change": "Change",
+      "choose": "Choose",
+      "changeTitle": "Change my password",
+      "chooseTitle": "Choose a password",
+      "changeHint": "Your other devices will be signed out",
+      "description": "Your other devices will be signed out; this one stays signed in.",
+      "current": "Current password",
+      "new": "New password",
+      "submit": "Save",
+      "done": "Password saved. Your other devices are signed out.",
+      "noneHint": "To also sign in with your email",
+      "doneSignedOut": "Password saved. All your devices are signed out: please sign in again.",
+      "chooseDescription": "Your other devices will be signed out; this one stays signed in. Possible within 10 minutes of signing in with {providers}."
+    },
+    "devices": {
+      "title": "Signed-in devices",
+      "thisDevice": "This device",
+      "unknown": "Unknown device",
+      "now": "now",
+      "signOut": "Sign out",
+      "signOutLabel": "Sign out {device}",
+      "signOutOthers": "Sign out the others",
+      "signedOut": "Device signed out.",
+      "othersSignedOut": "Your other devices are signed out.",
+      "onlyThis": "No other device is signed in.",
+      "error": "The list of your devices could not load.",
+      "retry": "Try again",
+      "noCurrent": "Reload the page to find this device in the list."
+    },
+    "delete": {
+      "label": "Delete my account",
+      "hint": "Confirmation required",
+      "action": "Delete",
+      "title": "Delete my account?",
+      "description": "Your name and email are erased, your Google or Facebook sign-ins removed and all your devices signed out. This cannot be undone. An email will confirm it.",
+      "field": "Type SUPPRIMER (“delete”) to confirm",
+      "submit": "Delete my account",
+      "cancel": "Keep my account",
+      "done": "Your account is deleted.",
+      "current": "Current password"
+    },
+    "signOut": {
+      "button": "Sign out",
+      "title": "Sign out?",
+      "description": "Your cart and your shelf stay saved. To come back: {way}.",
+      "wayPassword": "your email and your password",
+      "wayBoth": "your email and your password, or {providers}",
+      "wayProvider": "{providers}",
+      "stay": "Stay",
+      "confirm": "Sign out"
+    },
+    "soon": {
+      "label": "Coming soon",
+      "addresses": {
+        "title": "Delivery addresses",
+        "tap": "Addresses",
+        "hint": "Coming soon, with ordering",
+        "description": "Saved once, they will be offered at each purchase.",
+        "arrives": "They arrive with ordering."
+      },
+      "payment": {
+        "title": "Mobile Money numbers",
+        "tap": "Mobile Money",
+        "hint": "Coming soon, with payment",
+        "description": "Orange Money and MTN Mobile Money, always confirmed on your phone. Binah Shelf never stores your PIN.",
+        "arrives": "They arrive with payment."
+      },
+      "notifications": {
+        "title": "What we send you",
+        "tap": "What we send you",
+        "hint": "Coming soon, with alerts",
+        "description": "Order tracking by SMS, price drops on your shelf, books back in stock.",
+        "arrives": "They arrive with alerts."
+      }
+    },
+    "errors": {
+      "nameMissing": "Enter your first and last name.",
+      "nameLong": "80 characters at most.",
+      "passwordMissing": "Enter your current password.",
+      "passwordShort": "8 characters at least.",
+      "passwordLong": "128 characters at most.",
+      "wrongPassword": "Wrong current password.",
+      "confirmation": "Type SUPPRIMER, in capital letters.",
+      "gone": "This device is no longer signed in.",
+      "rateLimited": "Too many attempts. Try again in a minute.",
+      "failed": "The request did not go through. Check your network and try again.",
+      "reauth": "For security reasons, sign in again with {providers}, then start over.",
+      "signedOut": "You are no longer signed in. Sign in again to continue."
+    },
+    "reauth": {
+      "again": "Sign in again with {provider}"
+    },
+    "orders": {
+      "tap": "My orders",
+      "hint": "Track, cancel or put back in the cart"
+    }
+  },
+  "adminDesk": {
+    "brief": {
+      "morning": "This morning: <link>{count, plural, =0 {no bookshop} one {# bookshop} other {# bookshops}}</link> {count, plural, =0 {is waiting for verification} one {is waiting for verification} other {are waiting for verification}}.",
+      "today": "Today: <link>{count, plural, =0 {no bookshop} one {# bookshop} other {# bookshops}}</link> {count, plural, =0 {is waiting for verification} one {is waiting for verification} other {are waiting for verification}}.",
+      "callbacks": "{count, plural, one {# call back requested} other {# call backs requested}} by sellers WhatsApp could not reach."
+    },
+    "filters": {
+      "label": "Filter the desk",
+      "all": "All · {count}",
+      "shops": "Bookshops · {count}"
+    },
+    "empty": {
+      "label": "Desk up to date",
+      "title": "Nothing to handle for now.",
+      "description": "Submitted bookshops and requested call backs will show here, oldest first.",
+      "shops": {
+        "label": "No bookshop to verify",
+        "title": "No bookshop is waiting for verification.",
+        "description": "Requested call backs stay under “All”."
+      }
+    },
+    "wait": {
+      "minutes": "for {count, plural, one {# minute} other {# minutes}}",
+      "hours": "for {count, plural, one {# hour} other {# hours}}",
+      "days": "for {count, plural, one {# day} other {# days}}"
+    },
+    "row": {
+      "kind": "Bookshop",
+      "title": "{name} · {district}",
+      "phoneVerified": "WhatsApp number verified ✓",
+      "checks": {
+        "IDENTITY": {
+          "seen": "ID document seen ✓",
+          "todo": "ID document to check"
+        },
+        "RCCM": {
+          "seen": "RCCM seen ✓",
+          "todo": "RCCM to check"
+        },
+        "STAND_PHOTO": {
+          "seen": "Stand photo seen ✓",
+          "todo": "Stand photo to check"
+        }
+      },
+      "activityTypes": {
+        "SHOP_WITH_PREMISES": "Bookshop with premises",
+        "MARKET_STAND": "Market stand or second-hand bookseller",
+        "none": "Type of business not chosen"
+      },
+      "verify": "Verify",
+      "verifyNamed": "Verify {name}",
+      "view": "View",
+      "viewNamed": "View {name}",
+      "own": "Your own application: another admin must handle it",
+      "ownerDeleted": "Account deleted"
+    },
+    "callback": {
+      "kind": "Call back",
+      "title": "Call back requested · {phone}",
+      "detail": "{name} · WhatsApp could not deliver their code",
+      "call": "Call",
+      "callNamed": "Call {phone}",
+      "done": "Done",
+      "doneNamed": "Call back to {name} done",
+      "doneToast": "The call back to {name} is marked as done."
+    },
+    "detail": {
+      "close": "Close",
+      "loading": "Loading the application…",
+      "failed": {
+        "label": "Application unavailable",
+        "title": "The application could not be loaded.",
+        "description": "Check the connection, then try again.",
+        "retry": "Try again"
+      },
+      "place": "{district}, {city}",
+      "placeLabel": "Place",
+      "submittedLabel": "Submitted",
+      "submitted": "Submitted on {date}",
+      "draft": "Not submitted yet",
+      "own": "Your own application: another admin must handle it.",
+      "ownerDeleted": "The account that applied for this bookshop was deleted: only a refusal is possible.",
+      "applicant": "The applicant",
+      "email": "Email",
+      "phone": "Bookshop number",
+      "noPhone": "No number sent",
+      "shop": "The bookshop",
+      "tagline": "In one sentence",
+      "address": "Address and landmark",
+      "specialities": "What it mostly sells",
+      "activityType": "Type of business",
+      "checks": "Checks",
+      "checksHint": "Tick what the team saw by call or visit: no document is sent online.",
+      "checkLabels": {
+        "IDENTITY": "ID document seen",
+        "RCCM": "RCCM seen",
+        "STAND_PHOTO": "Stand photo seen"
+      },
+      "seenBy": "By {name}, {date}",
+      "previousNote": "Previous note",
+      "previousNoteDate": "Written on {date}",
+      "history": "History",
+      "historyEmpty": "No decision yet.",
+      "decisions": {
+        "APPROVED": "Approved",
+        "REFUSED": "Refused",
+        "CHANGES_REQUESTED": "More information requested",
+        "REOPENED": "Taken back by the seller",
+        "CHECK_SEEN": "Ticked: {check}",
+        "CHECK_CLEARED": "Unticked: {check}"
+      },
+      "historyBy": "{date} · {name}",
+      "reason": "Reason or note for the seller",
+      "reasonHint": "Required to refuse or to ask for more information: {min} to {max} characters, sent to the seller by email.",
+      "reasonCount": "{count} / {max} characters",
+      "reasonShort": "Write at least {min} characters for the seller.",
+      "phoneUnverified": "WhatsApp number not verified by its owner",
+      "historyBySystem": "{date} · Binah Shelf"
+    },
+    "decide": {
+      "approve": "Approve",
+      "refuse": "Refuse",
+      "changes": "Ask for more information",
+      "confirmRefuse": {
+        "title": "Refuse {name}?",
+        "description": "The seller receives the reason by email. They can edit their application and submit it again.",
+        "cancel": "Cancel"
+      },
+      "confirmApprove": {
+        "title": "Approve {name}?",
+        "description": "It will be online and its owner will become a bookseller.",
+        "note": "This note will be sent to them by email: “{note}”",
+        "cancel": "Cancel"
+      },
+      "refused": "{name} is refused; the seller has been told.",
+      "changesSent": "More information requested for {name}; the seller has been told.",
+      "checkFailed": "The check was not saved. Please try again.",
+      "approved": "{name} is approved and online."
+    },
+    "errors": {
+      "notPending": "This application has already been handled: the list is up to date.",
+      "ownerGone": "The account that applied for this bookshop no longer exists.",
+      "own": "Your own application: another admin must handle it.",
+      "phoneInUse": "An approved bookshop already has this number: ask the seller for another one.",
+      "closed": "This call back has already been handled.",
+      "signedOut": "Your session has expired: please sign in again.",
+      "failed": "The action did not go through. Please try again."
+    }
+  },
+  "onboarding": {
+    "title": "Open my bookshop",
+    "entry": "Open my bookshop on Binah Shelf",
+    "saved": "Saved automatically · {time}",
+    "saveFailed": "Changes not saved: another try at the next change",
+    "help": "Need help?",
+    "stepOf": "Step {step} of 5",
+    "stepsLabel": "Opening steps",
+    "steps": {
+      "account": "Your account",
+      "shop": "The bookshop",
+      "delivery": "Parcel handover",
+      "payouts": "Payouts",
+      "verification": "Verification"
+    },
+    "continue": "Continue",
+    "back": "Back",
+    "account": {
+      "title": "Your account.",
+      "lead": "You are signed in as {name}. This account will run the bookshop: the team answers you at its email address."
+    },
+    "shop": {
+      "title": "Introduce your bookshop.",
+      "lead": "This is what readers will see first. You can change everything later, right on your storefront."
+    },
+    "fields": {
+      "name": "Bookshop name",
+      "tagline": "In one sentence",
+      "taglineCount": "{count} / {max} characters",
+      "city": "City",
+      "district": "District",
+      "address": "Address and landmark",
+      "specialities": "What you mostly sell",
+      "activityType": "Type of business"
+    },
+    "activityTypes": {
+      "SHOP_WITH_PREMISES": {
+        "title": "Bookshop with premises",
+        "hint": "Trade register (RCCM) checked by the team, by call or visit"
+      },
+      "MARKET_STAND": {
+        "title": "Market stand or second-hand bookseller",
+        "hint": "Your ID document is enough"
+      }
+    },
+    "soon": {
+      "label": "Coming soon",
+      "delivery": {
+        "title": "Parcel handover.",
+        "lead": "Pickup in the bookshop, delivery, zones and fees: you will set them from your bookseller space as soon as they arrive. Nothing to do for now."
+      },
+      "payouts": {
+        "title": "Payouts.",
+        "lead": "The Mobile Money number that receives your sales will be set from your bookseller space as soon as it arrives. Nothing to do for now."
+      }
+    },
+    "verification": {
+      "title": "Verification.",
+      "lead": "The bookshop’s WhatsApp number, then one last look before sending.",
+      "call": "The team will call you to check your ID document.",
+      "callWithRccm": "The team will call you to check your ID document and your RCCM.",
+      "summary": "Your application",
+      "missing": "To complete",
+      "edit": "Edit"
+    },
+    "submit": "Send my application",
+    "changesNote": "The team’s request: {note}",
+    "refusedNote": "Reason for the refusal: {note}",
+    "preview": {
+      "label": "Live preview",
+      "open": "Preview",
+      "title": "Preview of your storefront",
+      "close": "Close the preview",
+      "placeholder": "Your bookshop",
+      "notVisible": "Not visible yet: verification at step 5"
+    },
+    "errors": {
+      "nameMissing": "Enter the bookshop’s name.",
+      "nameLong": "80 characters at most.",
+      "nameInvalid": "The name must contain at least one Latin letter (a to z, accents included) or one digit.",
+      "nameHidden": "The name contains an invisible character: type it again.",
+      "cityMissing": "Choose a city.",
+      "districtMissing": "Enter the district.",
+      "districtLong": "80 characters at most.",
+      "districtHidden": "The district contains an invisible character: type it again.",
+      "emailNotConfirmed": "Confirm your email address first: the team’s answer will be sent there.",
+      "rateLimited": "Too many attempts: try again in a moment.",
+      "failed": "Saving did not go through. Please try again.",
+      "resendFailed": "The link could not be sent. Please try again.",
+      "phoneMissing": "First verify the bookshop’s number with the WhatsApp code.",
+      "phoneNotVerified": "This number is no longer verified: ask for a new code.",
+      "phoneInUse": "This number already belongs to another bookshop: use another one.",
+      "taglineMissing": "Introduce the bookshop in one sentence.",
+      "taglineLong": "120 characters at most.",
+      "taglineHidden": "The sentence contains an invisible character: type it again.",
+      "addressMissing": "Enter the address and a landmark.",
+      "addressLong": "300 characters at most.",
+      "addressHidden": "The address contains an invisible character: type it again.",
+      "specialitiesMissing": "Choose at least what you mostly sell.",
+      "activityTypeMissing": "Choose the type of business.",
+      "locked": "Your application has already been sent."
+    },
+    "confirmFirst": "Confirm your email address to send the application: the team’s answer will be sent there.",
+    "resend": "Resend the link",
+    "resent": "Link sent. Open it, then come back here.",
+    "pending": {
+      "label": "Approval within 48 hours",
+      "title": "Your bookshop is being verified.",
+      "description": "We will get back to you by email."
+    },
+    "changes": {
+      "label": "Changes requested",
+      "title": "The team is asking you for a change.",
+      "action": "Edit my application"
+    },
+    "refused": {
+      "label": "Application refused",
+      "title": "Your application was not accepted.",
+      "action": "Contact us",
+      "reopen": "Edit my application",
+      "failed": "The application could not be reopened. Please try again."
+    },
+    "approved": {
+      "label": "Bookshop approved",
+      "title": "Your bookshop is online",
+      "description": "{name} is visible to readers: add your books from your space.",
+      "action": "Go to my space"
+    }
   },
   "translation": {
     "label": "Machine translated",

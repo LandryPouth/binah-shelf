@@ -1,5 +1,5 @@
 import type { BookCondition, SearchItem } from "@binah/openapi-client";
-import { formatXaf } from "@binah/shared";
+
 import { BookCover } from "@binah/ui/components/book-cover";
 import { buttonVariants } from "@binah/ui/components/button";
 import { cn } from "@binah/ui/lib/utils";
@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl";
 import { listingHref } from "@/lib/search";
 import { placeholder } from "./placeholder";
 import { eyebrowClass, sectionTitleClass } from "./section-head";
+import { useFormat } from "@/lib/format";
 
 const factRow = "grid grid-cols-[96px_minmax(0,1fr)] gap-4 border-b border-line py-4 desktop:grid-cols-[120px_minmax(0,1fr)] desktop:gap-[18px]";
 const factKey = "font-mono text-[12.5px] text-muted";
@@ -82,6 +83,7 @@ function ExampleCopy({ example }: { example: SearchItem }) {
 }
 
 function ExampleFacts({ example }: { example: SearchItem }) {
+  const format = useFormat();
   const t = useTranslations("home.principle");
   const book = useTranslations("book");
   return (
@@ -105,7 +107,7 @@ function ExampleFacts({ example }: { example: SearchItem }) {
           <dt className={factKey}>{t("store")}</dt>
           <dd className="text-[14.5px] text-ink">
             <b className="font-semibold">{example.store.name}</b> · {example.book.title} ·{" "}
-            <span className="font-mono">{formatXaf(example.priceXaf)}</span>
+            <span className="font-mono">{format.price(example.priceXaf)}</span>
           </dd>
         </div>
       </dl>

@@ -1,13 +1,11 @@
 import type { StockHistoryLine, StockHistoryPage } from "@binah/openapi-client";
+import { doualaDay, formatDateTime, formatTime } from "@binah/shared";
 import { fetchWithSession } from "./session-client";
 
 /**
  * The stock history on « Mes livres » (story 05-03, board Vendeur-stock `.mv`): the shop's lines or
  * one book's, 20 a page from the API, newest first. The API sends codes; the web words them.
  */
-
-/** Times are read in Cameroon, as everywhere in the seller space. */
-export const TIME_ZONE = "Africa/Douala";
 
 /** Lines « Derniers mouvements » shows in the side panel; « Voir tout » opens the rest. */
 export const LATEST_LINES = 5;
@@ -33,22 +31,18 @@ export async function fetchHistory(listingId: string | null, cursor: string | nu
   }
 }
 
-const dayKey = new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit" });
-const clock = new Intl.DateTimeFormat("fr-FR", { timeZone: TIME_ZONE, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-const shortDate = new Intl.DateTimeFormat("fr-FR", { timeZone: TIME_ZONE, day: "numeric", month: "short" });
-const shortDateYear = new Intl.DateTimeFormat("fr-FR", { timeZone: TIME_ZONE, day: "numeric", month: "short", year: "numeric" });
-
-/** When a line happened, as the board writes it: « 10:42 » today, « hier », then « 3 déc. » (the year only when it is not this one). */
+/**
+ * When a line happened: « 10:42 » today, « hier » / « yesterday », then the full date and time
+ * (`formatDateTime`: « 3 déc. 2026, 11:00 », « 3 Dec 2026, 11:00 », story 12-03), at Douala's time.
+ */
 export type When = { kind: "today"; text: string } | { kind: "yesterday" } | { kind: "date"; text: string };
 
-export function whenOf(iso: string, now: Date = new Date()): When {
-  const at = new Date(iso);
-  const day = dayKey.format(at);
-  if (day === dayKey.format(now)) return { kind: "today", text: clock.format(at) };
+export function whenOf(iso: string, now: Date = new Date(), locale: string = "fr"): When {
+  const day = doualaDay(iso);
+  if (day === doualaDay(now)) return { kind: "today", text: formatTime(locale, iso) };
   // Cameroon keeps UTC+1 all year: 24 hours earlier is always the day before.
-  if (day === dayKey.format(new Date(now.getTime() - 86_400_000))) return { kind: "yesterday" };
-  const sameYear = day.slice(0, 4) === dayKey.format(now).slice(0, 4);
-  return { kind: "date", text: (sameYear ? shortDate : shortDateYear).format(at) };
+  if (day === doualaDay(new Date(now.getTime() - 86_400_000))) return { kind: "yesterday" };
+  return { kind: "date", text: formatDateTime(locale, iso) };
 }
 
 /** « +4 », « −1 » (a true minus sign, as the board); null for 0 (a line that moves only what is held). */

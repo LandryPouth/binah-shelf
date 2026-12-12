@@ -78,59 +78,6 @@ export const CLIENT_NAMESPACES = {
 } as const;
 
 /**
- * The namespaces not translated into English yet (story 12-01): an `/en` page shows their French
- * words rather than a raw key. Story 12-03 empties this list and 12-07 forbids it from growing; a
- * key missing from `en.json` in any other namespace fails `__tests__/client-messages.test.ts`.
- */
-export const PENDING_EN_NAMESPACES = [
-  "adminNav",
-  "search",
-  "shelf",
-  "myAccount",
-  "onboarding",
-  "adminDesk",
-  "stores",
-  "sell",
-  "phoneCode",
-  "storefront",
-  "catalogEditions",
-  "listingForm",
-  "listingPhotos",
-  "myBooks",
-  "stock",
-  "stockHolds",
-  "stockHistory",
-  "stockAlerts",
-  "stockShelf",
-  "cart",
-  "checkout",
-  "sellerSettings",
-] as const;
-
-type Messages = { [key: string]: string | Messages };
-
-function underlay(base: Messages | string | undefined, over: Messages | string | undefined): Messages | string | undefined {
-  if (typeof base !== "object" || typeof over !== "object") return over ?? base;
-  const merged: Messages = { ...base };
-  for (const [key, value] of Object.entries(over)) merged[key] = underlay(base[key], value)!;
-  return merged;
-}
-
-/**
- * The messages of a page in `locale`: French as is; English from `en`, with the French words laid
- * under it only for `pending` namespaces (deep merge: an English key wins where it exists).
- */
-export function messagesFor(locale: string, fr: Messages, en: Messages, pending: readonly string[] = PENDING_EN_NAMESPACES): Messages {
-  if (locale !== "en") return fr;
-  const messages: Messages = { ...en };
-  for (const namespace of pending) {
-    const merged = underlay(fr[namespace], en[namespace]);
-    if (merged !== undefined) messages[namespace] = merged;
-  }
-  return messages;
-}
-
-/**
  * The groups `namespaces` of `messages`. An entry `group.part` sends only that part of the group
  * (`stores.specialities`); a group or part missing from the messages is left out.
  */

@@ -1,5 +1,5 @@
 import type { MyListing } from "@binah/openapi-client";
-import { formatXaf } from "@binah/shared";
+
 import { coverStyle } from "@binah/ui/components/book-cover";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
@@ -9,6 +9,7 @@ import { conditionTone } from "@/components/catalog/listing-card";
 import { StockStepper } from "./stock-correction";
 import { BookTitle } from "./stock-history";
 import { bookRowId } from "./stock-shelf";
+import { useFormat } from "@/lib/format";
 
 /**
  * The columns of `.srow` (board Vendeur-stock): spine or photo, the book, « État », « Prix »,
@@ -68,6 +69,7 @@ function Spine({ listing }: { listing: MyListing }) {
  * whose overlay leads to its edit view; without the page's stock tools, the edit view itself.
  */
 export function BookRow({ listing }: { listing: MyListing }) {
+  const format = useFormat();
   const t = useTranslations("myBooks");
   const tBook = useTranslations("book");
   const tHolds = useTranslations("stockHolds");
@@ -92,7 +94,7 @@ export function BookRow({ listing }: { listing: MyListing }) {
           {note}
           {/* Columns the width hides join the note: the condition on a phone, the price and « Réservé » under 1100 px. */}
           <span className="desktop:hidden"> · {tBook(`conditions.${listing.condition}`)}</span>
-          <span className="min-[1101px]:hidden"> · {formatXaf(listing.priceXaf)}</span>
+          <span className="min-[1101px]:hidden"> · {format.price(listing.priceXaf)}</span>
           {listing.reservedQuantity > 0 && (
             <span data-slot="reserved-note" className="min-[1101px]:hidden">
               {" · "}
@@ -112,8 +114,8 @@ export function BookRow({ listing }: { listing: MyListing }) {
         <span className="sr-only">{t("conditionNamed", { condition: tBook(`conditions.${listing.condition}`) })}</span>
       </span>
       <span data-slot="price-cell" className={cn(PRICE_COLUMN, "font-mono text-[15px] tracking-[-0.02em] whitespace-nowrap text-ink tabular-nums")}>
-        <span aria-hidden="true">{formatXaf(listing.priceXaf)}</span>
-        <span className="sr-only">{t("priceNamed", { price: formatXaf(listing.priceXaf) })}</span>
+        <span aria-hidden="true">{format.price(listing.priceXaf)}</span>
+        <span className="sr-only">{t("priceNamed", { price: format.price(listing.priceXaf) })}</span>
       </span>
       <StockCell listing={listing} />
       <ReservedCell listing={listing} />

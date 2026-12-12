@@ -1,7 +1,7 @@
 "use client";
 
 import type { PickupDay } from "@binah/openapi-client";
-import { DELIVERY_RULES, formatHour, WEEKDAYS } from "@binah/shared";
+import { DELIVERY_RULES, WEEKDAYS } from "@binah/shared";
 import { Button } from "@binah/ui/components/button";
 import { Label } from "@binah/ui/components/label";
 import { Overlay } from "@binah/ui/components/overlay";
@@ -12,6 +12,7 @@ import { useId, useState } from "react";
 import { TextField } from "@/components/auth/fields";
 import { ContactWarning, useContactWarning } from "@/components/seller/contact-warning";
 import { HALF_HOURS } from "@/lib/seller-delivery";
+import { useFormat } from "@/lib/format";
 
 const ACTION = "h-12 px-5.5 text-[15px]";
 const TIME = "h-10 w-[104px] rounded-field border-line bg-surface px-3 text-[14px] text-ink";
@@ -35,6 +36,7 @@ export function PickupEditor(props: PickupEditorProps) {
 
 function PickupForm({ note: savedNote, hours, busy, error, onSave, onClose }: PickupEditorProps) {
   const t = useTranslations("sellerSettings.pickup");
+  const format = useFormat();
   const id = useId();
   const [note, setNote] = useState(savedNote ?? "");
   // Story 14-02: the note shows on every book page, so a phone, link, email or HTML is said while typing.
@@ -67,7 +69,7 @@ function PickupForm({ note: savedNote, hours, busy, error, onSave, onClose }: Pi
       <SelectContent>
         {choices.map((minutes) => (
           <SelectItem key={minutes} value={String(minutes)}>
-            {formatHour(minutes)}
+            {format.clock(minutes)}
           </SelectItem>
         ))}
       </SelectContent>
