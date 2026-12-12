@@ -9,10 +9,13 @@ export function sampleRate(raw: string | undefined): number {
   return Math.min(1, Math.max(0, parsed));
 }
 
-/** Follows a parent trace when there is one, else the configured rate. Never throws. */
+/**
+ * The configured rate; a parent that is not sampled stops the trace, a sampled one never raises
+ * the rate (an inbound `sentry-trace` header can be sent by anyone). Never throws.
+ */
 export function tracesSampler({ parentSampled }: { parentSampled?: boolean }): number {
   try {
-    if (typeof parentSampled === "boolean") return parentSampled ? 1 : 0;
+    if (parentSampled === false) return 0;
     return sampleRate(process.env.NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE);
   } catch {
     return 0;

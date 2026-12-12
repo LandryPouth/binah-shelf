@@ -16,10 +16,15 @@ vi.mock('@sentry/node', async (importOriginal) => ({
 const captureException = vi.mocked(Sentry.captureException);
 
 describe('createErrorReporter', () => {
-  const originalDsn = process.env.SENTRY_DSN;
+  const original = {
+    SENTRY_DSN: process.env.SENTRY_DSN,
+    SENTRY_ENVIRONMENT: process.env.SENTRY_ENVIRONMENT,
+  };
   afterEach(() => {
-    if (originalDsn === undefined) delete process.env.SENTRY_DSN;
-    else process.env.SENTRY_DSN = originalDsn;
+    for (const [key, value] of Object.entries(original)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
     captureException.mockClear();
   });
 
@@ -31,8 +36,16 @@ describe('createErrorReporter', () => {
     expect(captureException).not.toHaveBeenCalled();
   });
 
-  it('Sentry with a DSN', () => {
+  it('noop with a DSN left in a local .env (no production, no named environment)', () => {
     process.env.SENTRY_DSN = 'https://key@o0.ingest.sentry.io/0';
+    delete process.env.SENTRY_ENVIRONMENT;
+    expect(process.env.NODE_ENV).not.toBe('production');
+    expect(createErrorReporter()).toBeInstanceOf(NoopErrorReporter);
+  });
+
+  it('Sentry with a DSN and a named environment', () => {
+    process.env.SENTRY_DSN = 'https://key@o0.ingest.sentry.io/0';
+    process.env.SENTRY_ENVIRONMENT = 'staging';
     expect(createErrorReporter()).toBeInstanceOf(SentryErrorReporter);
   });
 });

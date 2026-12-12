@@ -27,7 +27,8 @@ export function tracesSampler({
     const path = name.replace(/^[A-Z]+ /, '').split('?')[0] ?? '';
     if (EXCLUDED_PATHS.some((excluded) => path === excluded || path.startsWith(`${excluded}/`)))
       return 0;
-    if (typeof parentSampled === 'boolean') return parentSampled ? 1 : 0;
+    if (parentSampled === false) return 0;
+    // An inbound `sentry-trace` header cannot raise the rate: anyone can send one.
     return sampleRate(process.env.SENTRY_TRACES_SAMPLE_RATE);
   } catch {
     return 0;

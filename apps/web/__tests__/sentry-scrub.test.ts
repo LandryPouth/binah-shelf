@@ -35,8 +35,18 @@ describe("sentry options", () => {
     expect(sentryOptions("sha")).toBeNull();
   });
 
-  it("with a DSN: no personal data by default, the scrubbers wired, tracing off", () => {
+  it("a DSN under `next dev` (a local .env.local) starts nothing, unless an environment is named", () => {
     vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", "https://key@o0.ingest.sentry.io/0");
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("NEXT_PUBLIC_SENTRY_ENVIRONMENT", "");
+    expect(sentryOptions("sha")).toBeNull();
+    vi.stubEnv("NEXT_PUBLIC_SENTRY_ENVIRONMENT", "staging");
+    expect(sentryOptions("sha")?.environment).toBe("staging");
+  });
+
+  it("with a DSN in production: no personal data by default, the scrubbers wired, tracing off", () => {
+    vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", "https://key@o0.ingest.sentry.io/0");
+    vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE", "");
     const options = sentryOptions("sha");
     expect(options).toMatchObject({ release: "sha", beforeSend: scrubErrorEvent, beforeBreadcrumb: scrubErrorBreadcrumb });
@@ -56,6 +66,13 @@ describe("sentry options", () => {
     expect(sampleRate("0.3")).toBe(0.3);
     expect(sampleRate("4")).toBe(1);
     expect(sampleRate("nope")).toBe(0);
-    expect(tracesSampler({ parentSampled: true })).toBe(1);
+  });
+
+  it("a sampled parent never raises the rate; an unsampled one stops the trace", () => {
+    vi.stubEnv("NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE", "0");
+    expect(tracesSampler({ parentSampled: true })).toBe(0);
+    vi.stubEnv("NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE", "0.5");
+    expect(tracesSampler({ parentSampled: true })).toBe(0.5);
+    expect(tracesSampler({ parentSampled: false })).toBe(0);
   });
 });

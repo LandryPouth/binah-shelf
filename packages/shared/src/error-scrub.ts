@@ -13,15 +13,23 @@
 export const REDACTED = "[redacted]";
 
 const URL_CREDENTIALS = /([a-z][a-z0-9+.-]*:\/\/)[^\s'"<>]*@/gi;
-/** A secret, or a link that may carry one (`next`), passed in a query string. */
+/** A secret, or a link that may carry one (`next`), in a query string or a fragment. */
 const QUERY_SECRET =
-  /([?&;](?:password|passwd|pwd|mdp|token|access_token|refresh_token|id_token|secret|client_secret|api_?key|apikey|otp|code|state|next)=)[^&\s#]*/gi;
-const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
-/** Nine digits or more, optionally after + or 00, with spaces, dots or dashes between them. */
-const PHONE = /(?<![\w-])(?:\+|00)?\d(?:[\s.-]?\d){8,}(?![\w-])/g;
+  /([?&;#](?:password|passwd|pwd|mdp|token|access_token|refresh_token|id_token|secret|client_secret|api_?key|apikey|otp|code|state|next)=)[^&\s#]*/gi;
+/** An `Authorization: Bearer …` value written in free text. */
+const BEARER = /\bBearer\s+[A-Za-z0-9._~+/=-]+/gi;
+/** A JSON Web Token (`eyJ…` header, payload, signature). */
+const JWT = /\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}(?:\.[A-Za-z0-9_-]*)?/g;
+/** An email, also URL-encoded (`aicha%40example.cm`). */
+const EMAIL = /[A-Za-z0-9._%+-]+(?:@|%40)[A-Za-z0-9.-]+\.[A-Za-z]{2,}/gi;
+/**
+ * Nine digits or more, optionally after + or 00, with up to three spaces, dots or dashes
+ * between them; glued to an underscore (`user_699123456`) still counts.
+ */
+const PHONE = /(?<![A-Za-z0-9-])(?:\+|00)?\d(?:[\s.-]{0,3}\d){8,}(?![A-Za-z0-9-])/g;
 /** An ISBN-13 is a 978/979 number of 13 digits: a book, not a phone. */
 const ISBN13 = /^97[89]\d{10}$/;
-const ZERO_WIDTH = /[​-‍⁠﻿]/g;
+const ZERO_WIDTH = /[\u200B-\u200D\u2060\uFEFF]/g;
 
 /** Request headers that carry a session, a secret or the client's address. */
 const DROPPED_HEADERS = new Set([
@@ -38,38 +46,60 @@ const DROPPED_HEADERS = new Set([
   "true-client-ip",
 ]);
 
-/** Field names whose value is a secret or a contact detail, wherever they appear. */
-const SECRET_KEYS = new Set([
+/**
+ * Field names whose value is a secret or a contact detail, wherever they appear: an exact name,
+ * or a name holding one of the parts below (`phoneNumber`, `userEmail`, `x-api-key`, `jwt`…).
+ */
+const SECRET_KEYS = new Set(["code", "state", "otp"]);
+const SECRET_KEY_PARTS = [
   "password",
   "passwd",
   "token",
-  "access_token",
-  "refresh_token",
-  "id_token",
-  "accesstoken",
-  "refreshtoken",
-  "code",
-  "state",
   "secret",
-  "otp",
   "cookie",
-  "cookies",
   "authorization",
   "email",
   "phone",
-  "ip_address",
-]);
+  "address",
+  "apikey",
+  "api_key",
+  "api-key",
+  "session",
+  "jwt",
+  "signature",
+  "x-vercel-ip",
+];
 
 /** Sentry's own identifiers and metadata: never personal, left as they are. */
 const UNTOUCHED_KEYS = new Set(["event_id", "trace_id", "span_id", "parent_span_id", "release", "sdk", "debug_meta"]);
 
+/**
+ * `tags`, `contexts` and `extra` are allowlists: a tag our reporter sets, a context the SDK
+ * fills about the runtime; any other value becomes `[redacted]` (a denylist always misses one).
+ * `extra` is never set by our code, so every value of it is redacted.
+ */
+const SAFE_TAGS = new Set(["source", "requestId", "errorCode", "status", "job", "runtime", "transaction", "level", "environment", "release", "handled", "mechanism"]);
+const SAFE_CONTEXTS = new Set(["trace", "runtime", "os", "app", "device", "culture", "cloud_resource", "otel", "browser", "react", "nextjs", "response"]);
+
+/** An event our own reporter sent (its `source` tag): its exception message is ours, scrubbed. */
+const REPORTED_SOURCES = new Set(["http", "cron"]);
+
+/** Full-width and other compatibility digits become ASCII first (NFKC), so they are caught. */
 export function scrubErrorText(text: string): string {
   return text
     .replace(ZERO_WIDTH, "")
+    .normalize("NFKC")
     .replace(URL_CREDENTIALS, "$1[credentials]@")
+    .replace(BEARER, `Bearer ${REDACTED}`)
+    .replace(JWT, "[jwt]")
     .replace(QUERY_SECRET, `$1${REDACTED}`)
     .replace(EMAIL, "[email]")
     .replace(PHONE, (match) => (ISBN13.test(match.replace(/\D/g, "")) ? match : "[phone]"));
+}
+
+function isSecretKey(key: string): boolean {
+  const lower = key.toLowerCase();
+  return SECRET_KEYS.has(lower) || SECRET_KEY_PARTS.some((part) => lower.includes(part));
 }
 
 function withoutQuery(url: string): string {
@@ -84,7 +114,7 @@ function scrubValue(value: unknown, depth: number): unknown {
   const out: Record<string, unknown> = {};
   for (const [key, item] of Object.entries(value)) {
     if (UNTOUCHED_KEYS.has(key)) out[key] = item;
-    else if (SECRET_KEYS.has(key.toLowerCase())) out[key] = REDACTED;
+    else if (isSecretKey(key)) out[key] = REDACTED;
     else out[key] = scrubValue(item, depth + 1);
   }
   return out;
@@ -93,29 +123,62 @@ function scrubValue(value: unknown, depth: number): unknown {
 type Bag = Record<string, unknown>;
 const isBag = (value: unknown): value is Bag => value !== null && typeof value === "object" && !Array.isArray(value);
 
+function allowlisted(bag: Bag, safe: Set<string>): Bag {
+  return Object.fromEntries(Object.entries(bag).map(([key, item]) => [key, safe.has(key) ? scrubValue(item, 1) : REDACTED]));
+}
+
 function scrubRequest(request: Bag): Bag {
   const { cookies: _cookies, data: _data, query_string: _query, env: _env, ...rest } = request;
   if (typeof rest.url === "string") rest.url = withoutQuery(rest.url);
   if (isBag(rest.headers)) {
     rest.headers = Object.fromEntries(
-      Object.entries(rest.headers).filter(([name]) => !DROPPED_HEADERS.has(name.toLowerCase())),
+      Object.entries(rest.headers)
+        .filter(([name]) => !DROPPED_HEADERS.has(name.toLowerCase()))
+        .map(([name, item]) => [name, name.toLowerCase() === "referer" && typeof item === "string" ? withoutQuery(item) : item]),
     );
   }
   return scrubValue(rest, 0) as Bag;
 }
 
+/**
+ * An exception the SDK captured by itself (uncaught error, unhandled rejection, a browser
+ * error) keeps its type and frames but not its message: a library message may print user
+ * values no pattern catches. Only our reporter's events (`source` tag) keep theirs.
+ */
+function withoutForeignMessages(exception: unknown, reported: boolean): unknown {
+  if (reported || !isBag(exception) || !Array.isArray(exception.values)) return exception;
+  return {
+    ...exception,
+    values: exception.values.map((item) => (isBag(item) && "value" in item ? { ...item, value: REDACTED } : item)),
+  };
+}
+
 /** `beforeSend`: the event as it may leave, or the same shape with every personal value gone. */
 export function scrubErrorEvent<T extends object>(event: T): T {
-  const { request, user, ...rest } = event as Bag;
+  const { request, user, tags, contexts, extra, exception, ...rest } = event as Bag;
+  const reported = isBag(tags) && typeof tags.source === "string" && REPORTED_SOURCES.has(tags.source);
   const out = scrubValue(rest, 0) as Bag;
+  if (exception !== undefined) out.exception = scrubValue(withoutForeignMessages(exception, reported), 0);
+  if (isBag(tags)) out.tags = allowlisted(tags, SAFE_TAGS);
+  if (isBag(contexts)) out.contexts = allowlisted(contexts, SAFE_CONTEXTS);
+  if (isBag(extra)) out.extra = allowlisted(extra, new Set());
   if (isBag(request)) out.request = scrubRequest(request);
   if (isBag(user)) out.user = typeof user.id === "string" || typeof user.id === "number" ? { id: user.id } : {};
   return out as T;
 }
 
-/** `beforeBreadcrumb`: no request or response body, no query string, scrubbed text. */
+/** An element's attributes in a `ui.*` breadcrumb (`[aria-label="Rappel de Aicha fait"]`). */
+const ELEMENT_ATTRIBUTES = /\[[^\]]*\]/g;
+
+/**
+ * `beforeBreadcrumb`: no request or response body, no query string, scrubbed text. A click or
+ * an input (`ui.*`) keeps the element's tag and classes but never its attributes: `aria-label`,
+ * `title`, `alt` and `name` carry the names of readers and shops.
+ */
 export function scrubErrorBreadcrumb<T extends object>(breadcrumb: T): T {
   const { data, ...rest } = breadcrumb as Bag;
+  if (typeof rest.category === "string" && rest.category.startsWith("ui.") && typeof rest.message === "string")
+    rest.message = rest.message.replace(ELEMENT_ATTRIBUTES, "");
   const out = scrubValue(rest, 0) as Bag;
   if (isBag(data)) {
     const { body: _body, request_body_size: _req, response_body_size: _res, ...kept } = data;
@@ -129,7 +192,8 @@ export function scrubErrorBreadcrumb<T extends object>(breadcrumb: T): T {
 
 /**
  * The values both scrubbers must remove (API and web): an email, a Cameroonian phone, a cookie,
- * a token in a query string and a sign-in body. Used by their tests, never by the app.
+ * a token in a query string and a sign-in body; and the forms a first review found passing.
+ * Used by their tests, never by the app.
  */
 export const ERROR_SCRUB_CASES = {
   email: "aicha@example.cm",
@@ -138,4 +202,31 @@ export const ERROR_SCRUB_CASES = {
   cookie: "access=secret-jwt; refresh=secret-refresh",
   token: "abc123token",
   authBody: '{"email":"aicha@example.cm","password":"hunter22"}',
+  /** A click on a button whose label names a person (`htmlTreeAsString` adds `aria-label`). */
+  clickedName: "Aicha Ndongo",
+  clickBreadcrumb: {
+    category: "ui.click",
+    message: 'button.inline-flex.h-11.rounded-button[aria-label="Rappel de Aicha Ndongo fait"][type="button"]',
+  },
+  /** Free text that once passed the patterns: each must lose the value after the colon. */
+  looseText: {
+    doubleSpacedPhone: "call 699  12 34 56",
+    underscoredPhone: "user_699123456",
+    encodedEmail: "aicha%40example.cm",
+    fullWidthPhone: "６９９１２３４５６",
+    bearer: "Bearer abc.def-ghi_jkl",
+    jwt: "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1LTEifQ.c2lnbmF0dXJl",
+    fragmentToken: "https://binah.test/callback#access_token=frag-secret",
+  },
 } as const;
+
+/** What each `looseText` case must no longer contain once scrubbed. */
+export const LOOSE_TEXT_SECRETS: Record<keyof typeof ERROR_SCRUB_CASES.looseText, string> = {
+  doubleSpacedPhone: "699  12 34 56",
+  underscoredPhone: "699123456",
+  encodedEmail: "aicha%40example",
+  fullWidthPhone: "６９９１２３４５６",
+  bearer: "abc.def-ghi_jkl",
+  jwt: "eyJzdWIiOiJ1LTEifQ",
+  fragmentToken: "frag-secret",
+};

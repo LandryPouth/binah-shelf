@@ -24,13 +24,16 @@ export const SENTRY_DATA_COLLECTION = {
 } satisfies NonNullable<SentryOptions["dataCollection"]>;
 
 /**
- * The options shared by the browser, the server and the edge (story 14-01), or null without
- * `NEXT_PUBLIC_SENTRY_DSN`: then Sentry is never started and nothing is sent. The DSN is not a
- * secret (it is built to be public), so one `NEXT_PUBLIC_` variable serves the three runtimes.
+ * The options shared by the browser, the server and the edge (story 14-01), or null: then
+ * Sentry is never started and nothing is sent. It starts only with `NEXT_PUBLIC_SENTRY_DSN` AND
+ * in a production build or a named `NEXT_PUBLIC_SENTRY_ENVIRONMENT` (never under `next dev`).
+ * The DSN is not a secret (it is built to be public), so one `NEXT_PUBLIC_` variable serves
+ * the three runtimes.
  */
 export function sentryOptions(release: string | undefined) {
   const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN;
   if (!dsn) return null;
+  if (process.env.NODE_ENV !== "production" && !process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT) return null;
   return {
     dsn,
     environment: process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT ?? process.env.NODE_ENV,

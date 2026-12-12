@@ -22,9 +22,14 @@ export const SENTRY_DATA_COLLECTION = {
   stackFrameVariables: false,
 } satisfies NonNullable<NodeOptions['dataCollection']>;
 
-/** The API's Sentry options, or null without `SENTRY_DSN`: then Sentry is never started. */
+/**
+ * The API's Sentry options, or null: then Sentry is never started. It starts only with
+ * `SENTRY_DSN` AND in production (`NODE_ENV=production`) or an environment named on purpose
+ * (`SENTRY_ENVIRONMENT`): a DSN left in a local `.env` must not report development runs.
+ */
 export function sentryNodeOptions(env: NodeJS.ProcessEnv): NodeOptions | null {
   if (!env.SENTRY_DSN) return null;
+  if (env.NODE_ENV !== 'production' && !env.SENTRY_ENVIRONMENT) return null;
   return {
     dsn: env.SENTRY_DSN,
     environment: env.SENTRY_ENVIRONMENT ?? env.NODE_ENV ?? 'development',

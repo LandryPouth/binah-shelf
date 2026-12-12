@@ -7,6 +7,14 @@ describe('the API Sentry options (story 14-01)', () => {
     expect(sentryNodeOptions({ SENTRY_DSN: '' })).toBeNull();
   });
 
+  it('none with a DSN outside production unless an environment is named (a DSN left in a local .env)', () => {
+    const dsn = 'https://key@o0.ingest.sentry.io/0';
+    expect(sentryNodeOptions({ SENTRY_DSN: dsn })).toBeNull();
+    expect(sentryNodeOptions({ SENTRY_DSN: dsn, NODE_ENV: 'development' })).toBeNull();
+    expect(sentryNodeOptions({ SENTRY_DSN: dsn, NODE_ENV: 'test' })).toBeNull();
+    expect(sentryNodeOptions({ SENTRY_DSN: dsn, SENTRY_ENVIRONMENT: 'staging' })?.environment).toBe('staging');
+  });
+
   it('with a DSN: the SDK collects nothing about the person or the request, the scrubbers wired, tracing off', () => {
     const options = sentryNodeOptions({
       SENTRY_DSN: 'https://key@o0.ingest.sentry.io/0',

@@ -1,6 +1,7 @@
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { CRON_LOCK, reportCronErrorsTo, withCronLock } from './cron-lock.js';
 import { type ErrorContext, ErrorReporter, NoopErrorReporter } from './reporting/error-reporter.js';
+import { ReportingModule } from './reporting/reporting.module.js';
 
 class SpyReporter extends ErrorReporter {
   readonly calls: Array<{ error: unknown; context: ErrorContext }> = [];
@@ -47,4 +48,13 @@ describe('scheduled jobs report their failures (story 14-01, on the lock of 14-0
     expect(spy.calls).toHaveLength(0);
   });
 
+  it("a closed app hands the jobs back to the no-op reporter: a later app's failures never reach this spy", async () => {
+    const module = new ReportingModule(spy);
+    module.onModuleInit();
+    module.onModuleDestroy();
+    await expect(
+      withCronLock(fakePrisma(), CRON_LOCK.SESSION_CLEANUP, () => Promise.reject(new Error('later')), { minHoldMs: 0 }),
+    ).rejects.toThrow('later');
+    expect(spy.calls).toHaveLength(0);
+  });
 });

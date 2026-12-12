@@ -1,6 +1,7 @@
 import { HttpException, Injectable } from '@nestjs/common';
 import * as Sentry from '@sentry/node';
 import { describeError } from '../logging/redact.js';
+import { sentryNodeOptions } from './sentry-options.js';
 import { scrubReportText } from './scrub.js';
 
 /** Where an unexpected error happened, joined to the logs by the request id. */
@@ -16,7 +17,7 @@ export type ErrorContext = {
 
 /**
  * The only door to the error service: business code never calls the SDK. Without
- * `SENTRY_DSN` the no-op one is used, so the code lands before the Sentry account exists.
+ * Sentry started (no `SENTRY_DSN`, or a local run) the no-op one is used, so the code lands before the Sentry account exists.
  */
 export abstract class ErrorReporter {
   abstract capture(error: unknown, context: ErrorContext): void;
@@ -82,8 +83,9 @@ export class SentryErrorReporter extends ErrorReporter {
   }
 }
 
+/** The Sentry reporter exactly when `instrument.ts` started Sentry (same rule, same options). */
 export function createErrorReporter(): ErrorReporter {
-  return process.env.SENTRY_DSN
+  return sentryNodeOptions(process.env)
     ? new SentryErrorReporter()
     : new NoopErrorReporter();
 }

@@ -22,7 +22,10 @@
 
 ## Human to-do
 
-- [ ] (later) Create the Sentry organisation and the `binah-api` / `binah-web` projects; put the DSNs in Render and Vercel (epic 13)
+- [ ] (later) Create the Sentry organisation and the `binah-api` / `binah-web` projects (epic 13).
+- [ ] (before: deploy) Render (API): set `SENTRY_DSN`; Sentry starts only with `NODE_ENV=production` or a named `SENTRY_ENVIRONMENT`, so set `SENTRY_ENVIRONMENT=production` there too; optional `SENTRY_TRACES_SAMPLE_RATE` (0 by default).
+- [ ] (before: deploy) Vercel (web): set `NEXT_PUBLIC_SENTRY_DSN` (read at build time, so redeploy after setting it) and `NEXT_PUBLIC_SENTRY_ENVIRONMENT` (`production` on Production, `preview` on Preview, otherwise previews report as production); for source maps `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT=binah-web`. The old web name `SENTRY_DSN` is ignored now.
+- [ ] (later) Local: the DSN already in `apps/api/.env` no longer reports local runs (no production, no environment named); remove it, or leave it. The one in `apps/web/.env.local` uses the old name and is ignored.
 
 ## Result
 
