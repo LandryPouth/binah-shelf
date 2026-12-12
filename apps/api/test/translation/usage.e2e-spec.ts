@@ -74,11 +74,12 @@ describe('the register and the budgets, on the book page (story 12-05, R5–R6)'
     expect(JSON.stringify(rows)).not.toMatch(/état|cornées/);
   });
 
-  it('a phone in a description never reaches the provider, and the reader sees it restored', async () => {
+  it('a phone in a description never reaches the provider: the contact screen withholds the text, skipped, nothing billed', async () => {
     const text = 'Pour le retrait appelez le 6 99 12 34 56';
-    const { slug } = await shopWithBook('phone', [text]);
+    const { slug, store } = await shopWithBook('phone', [text]);
     const res = await page(slug);
-    expect(res.body.offers[0].description).toMatchObject({ status: 'translated', value: `[en] ${text}` });
+    expect(res.body.offers[0].description).toMatchObject({ status: 'skipped', value: text });
+    expect(await prisma.translationUsage.findMany({ where: { authorKey: `store:${store.id}` } })).toEqual([]);
   });
 
   it('shop over its daily budget: the original, skipped; another shop is still translated', async () => {
