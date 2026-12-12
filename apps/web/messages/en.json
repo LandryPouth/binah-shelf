@@ -141,6 +141,14 @@
     "accountOf": "My account, {name}",
     "signIn": "Sign in"
   },
+  "adminNav": {
+    "title": "Desk",
+    "home": "Binah Shelf, home",
+    "todo": "To handle",
+    "shops": "Bookshops",
+    "menu": "Desk, sections",
+    "translation": "Translation"
+  },
   "footer": {
     "label": "Footer",
     "slogan": "Gain understanding, one book at a time.",

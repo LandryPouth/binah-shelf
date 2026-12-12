@@ -14,13 +14,18 @@ const SRC = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OWNER = `translation${sep}`;
 const CLIENT_WRITE =
   /\.\s*(?:translationMemory|translationUsage|translationSwitch)\s*\.\s*(?:create|createMany|createManyAndReturn|update|updateMany|updateManyAndReturn|upsert|delete|deleteMany)\s*\(/;
-const SQL_WRITE = /(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM|TRUNCATE(?:\s+TABLE)?)\s+"(?:TranslationMemory|TranslationUsage|TranslationSwitch)"/i;
+// The table quoted or not, with or without its schema (`"public"."TranslationUsage"`, `public.…`).
+const SQL_WRITE =
+  /(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM|TRUNCATE(?:\s+TABLE)?)\s+(?:"?\w+"?\s*\.\s*)?"?(?:TranslationMemory|TranslationUsage|TranslationSwitch)\b/i;
 
 function sources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
-    if (entry.isDirectory()) return entry.name === 'generated' ? [] : sources(path);
-    return entry.name.endsWith('.ts') && !entry.name.endsWith('.spec.ts') ? [path] : [];
+    if (entry.isDirectory())
+      return entry.name === 'generated' ? [] : sources(path);
+    return entry.name.endsWith('.ts') && !entry.name.endsWith('.spec.ts')
+      ? [path]
+      : [];
   });
 }
 
@@ -39,7 +44,9 @@ describe('translation tables are written by translation only (story 12-05, R9)',
   });
 
   it('the translation module does write them (the scan is not blind)', () => {
-    const owned = sources(join(SRC, 'translation')).filter((path) => writesTranslationTables(readFileSync(path, 'utf8')));
+    const owned = sources(join(SRC, 'translation')).filter((path) =>
+      writesTranslationTables(readFileSync(path, 'utf8')),
+    );
     expect(owned.map((path) => relative(SRC, path)).sort()).toEqual([
       join('translation', 'prisma-translation.store.ts'),
       join('translation', 'prisma-usage-ledger.ts'),
@@ -50,9 +57,24 @@ describe('translation tables are written by translation only (story 12-05, R9)',
   it.each([
     ['a client write', 'await prisma.translationUsage.upsert({ where })'],
     ['a client write with spaces', 'tx . translationSwitch . update ({})'],
-    ['an SQL insert', 'Prisma.sql`INSERT INTO "TranslationMemory" ("key") VALUES (1)`'],
+    [
+      'an SQL insert',
+      'Prisma.sql`INSERT INTO "TranslationMemory" ("key") VALUES (1)`',
+    ],
     ['an SQL delete', 'DELETE FROM "TranslationUsage" WHERE true'],
     ['a truncate', 'TRUNCATE TABLE "TranslationSwitch"'],
+    [
+      'an SQL insert with the schema',
+      'INSERT INTO "public"."TranslationUsage" ("day") VALUES (1)',
+    ],
+    [
+      'an SQL update with an unquoted schema',
+      'UPDATE public."TranslationSwitch" SET "enabled" = true',
+    ],
+    [
+      'an SQL delete of an unquoted table',
+      'DELETE FROM TranslationMemory WHERE true',
+    ],
   ])('sees %s', (_, text) => {
     expect(writesTranslationTables(text)).toBe(true);
   });

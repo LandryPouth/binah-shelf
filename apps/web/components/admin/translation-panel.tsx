@@ -23,7 +23,7 @@ type State = "on" | "off" | "unconfigured";
 /**
  * The owner's switch of machine translation and what it costs (story 12-05, R8). Turning it on
  * or off asks for a reason in the shared Overlay (a dialog on desktop, a bottom drawer on a
- * phone); the journal keeps it. With no provider configured the switch cannot be turned on.
+ * phone); the journal keeps it. With no provider configured the switch cannot be turned on, but one left on can still be turned off.
  */
 export function TranslationPanel({ initial }: { initial: TranslationOverview }) {
   const t = useTranslations("adminTranslation");
@@ -77,7 +77,7 @@ export function TranslationPanel({ initial }: { initial: TranslationOverview }) 
           <Switch
             id={`${id}-toggle`}
             checked={overview.enabled}
-            disabled={!overview.configured || pending}
+            disabled={pending || (!overview.configured && !overview.enabled)}
             aria-describedby={`${id}-state`}
             onCheckedChange={(next) => setAsking(next)}
           />
@@ -118,8 +118,9 @@ export function TranslationPanel({ initial }: { initial: TranslationOverview }) 
               </TableRow>
             </TableHeader>
             <TableBody>
-              {overview.topShopsToday.map((shop) => (
-                <TableRow key={shop.shopName}>
+              {/* Read-only and ordered by the server; two shops may share a name, and no id is sent. */}
+              {overview.topShopsToday.map((shop, rank) => (
+                <TableRow key={`${rank}-${shop.shopName}`}>
                   <TableCell className="text-ink">{shop.shopName}</TableCell>
                   <TableCell className="text-right tabular-nums">{number(shop.billedCharacters)}</TableCell>
                 </TableRow>

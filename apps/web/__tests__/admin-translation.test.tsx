@@ -66,6 +66,24 @@ describe("/admin/translation (story 12-05, R8)", () => {
     expect(screen.getByText("Ajoutez une clé DeepL pour l’allumer.")).toBeInTheDocument();
   });
 
+  it("no key but still on (the key was removed): the switch can still be turned off", async () => {
+    await show({ configured: false, enabled: true });
+    expect(toggle()).toBeEnabled();
+    expect(toggle()).toBeChecked();
+  });
+
+  it("two shops with the same name are two rows, without a duplicate key", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    await show({
+      topShopsToday: [
+        { shopName: "Librairie du Centre", billedCharacters: 3_000 },
+        { shopName: "Librairie du Centre", billedCharacters: 1_200 },
+      ],
+    });
+    expect(screen.getAllByText("Librairie du Centre")).toHaveLength(2);
+    expect(error.mock.calls.some((call) => String(call[0]).includes("same key"))).toBe(false);
+  });
+
   it("shows the state, the month and the day against the budgets, the top shops and the circuit, dates in Douala", async () => {
     await show();
     expect(toggle()).not.toBeChecked();

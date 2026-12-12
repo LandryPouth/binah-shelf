@@ -37,7 +37,11 @@ Validation focus: nothing personal in a provider request or a log; one call per 
 - **The reason is asked in the shared `Overlay`**, not `AlertOverlay`: the alert has no body for a field, and putting a textarea in its description would nest it in a paragraph. Same component family: a dialog on desktop, a bottom drawer on a phone.
 - **The budget bars are drawn `div`s with `role="meter"`**: the browser's `<meter>` is a native element (ui rules); oxlint's `prefer-tag-over-role` is disabled on that line with the reason.
 - **Asking for the state the switch is already in journals nothing**; the row is locked (`FOR UPDATE`) so two admins switching at once are journaled in order.
-- **`adminNav.translation` is in French only in `en.json`'s absence**: `adminNav` is still in `PENDING_EN_NAMESPACES` (12-03 translates it); `adminTranslation` is in both languages.
+- **`adminNav` is in `en.json` with `translation`** (review round 1): 12-03 translates the rest of the namespace with the same words (« Desk », « Bookshops »…); whichever of 12-03 and 12-05 lands second keeps both sides' keys. `adminTranslation` is in both languages.
+- **Review round 1 (2026-12-12).** Single-flight keeps a text's claim until its memory entry is written (waiters are answered at once). The budgets add what this instance has sent but not yet registered (`PendingCosts`, per instance like the circuit; across instances the overshoot stays bounded by one round trip each). A call cut short (our 4 s deadline, an aborted or lost connection) may still be billed: it registers its masked characters and counts toward the burst; an explicit refusal (4xx, 5xx, 456) registers 0. A text whose tags came back broken is not sent again for 10 minutes on this instance (map capped at 10 000 keys).
+- **Monthly budget is display-only.** `TRANSLATION_MONTHLY_CHARACTERS` feeds the `/admin` meter; only the daily ceilings stop calls (R5). The hard monthly stop is DeepL's own console limit (Human to-do) and its 456, which opens the circuit until the 1st.
+- **`SCHEMA_VERSION` 2 re-bills once.** It misses every 12-04 memory row, so each distinct text is translated once more after deploy; the switch starts off, so this happens only after the owner turns it on, under the budgets. The old rows stay until the memory purge (out of scope).
+- **Usage rows are written one by one, each on its own.** A row the CHECK refuses (`^store:<uuid>$|unknown`) does not lose the others, and the refusal is still logged. When an account author arrives (a book summary written by a reader), widen that CHECK in the same story.
 
 ## Test Plan
 
@@ -85,10 +89,10 @@ Revert the merge; the migration adds two tables (down migration drops them). Tra
 - [x] P3 protect.ts:43 — `restore()` throws RangeError on `&#99999999;` — fix: guard ≤ 0x10FFFF, return the entity unchanged
 - [x] P3 protect.ts — `7 500 francs`, `7500 frs` not masked — fix: add `francs?|frs?`
 - [x] P3 localize.ts — failed restores re-pay every read — fix: short negative cache per key (or decide and record why not)
-- [ ] P3 apps/api/.../prisma-usage-ledger.ts:28-37 — one bad author key drops later rows — fix: write each row independently (or one statement); note widening the CHECK when the account author arrives
-- [ ] P3 apps/web/.../translation-panel.tsx:80 — switch cannot be turned off when no key is configured — fix: disable only turning on
-- [ ] P3 translation-panel.tsx:122 — rows keyed by shopName (not unique) — fix: key by author key
-- [ ] P3 — monthly budget display-only — fix: one line in `## Decisions` (R5, DeepL console limit Human to-do)
-- [ ] P3 — `adminNav.translation` missing from `en.json` — fix: add the English key now
-- [ ] P3 — `SCHEMA_VERSION` 2 re-bills 12-04 rows once — fix: one line in `## Decisions`
-- [ ] P3 R9 write scan misses `"public"."TranslationUsage"` and unquoted table names — fix: widen the pattern
+- [x] P3 apps/api/.../prisma-usage-ledger.ts:28-37 — one bad author key drops later rows — fix: write each row independently (or one statement); note widening the CHECK when the account author arrives
+- [x] P3 apps/web/.../translation-panel.tsx:80 — switch cannot be turned off when no key is configured — fix: disable only turning on
+- [x] P3 translation-panel.tsx:122 — rows keyed by shopName (not unique) — fix: key by author key — done as rank + name: the overview deliberately sends no shop id (admin-switch e2e)
+- [x] P3 — monthly budget display-only — fix: one line in `## Decisions` (R5, DeepL console limit Human to-do)
+- [x] P3 — `adminNav.translation` missing from `en.json` — fix: add the English key now
+- [x] P3 — `SCHEMA_VERSION` 2 re-bills 12-04 rows once — fix: one line in `## Decisions`
+- [x] P3 R9 write scan misses `"public"."TranslationUsage"` and unquoted table names — fix: widen the pattern
