@@ -690,5 +690,58 @@
     "label": "Machine translated",
     "showOriginal": "Show original",
     "showTranslation": "Show translation"
+  },
+  "adminTranslation": {
+    "eyebrow": "Desk · Translation",
+    "title": "Machine translation",
+    "lead": "Booksellers’ descriptions, translated for English-speaking readers. When it is off, every text shows as written.",
+    "state": {
+      "on": "On",
+      "off": "Off",
+      "unconfigured": "Not configured"
+    },
+    "switch": {
+      "title": "Switch",
+      "label": "Translate descriptions",
+      "noKey": "Add a DeepL key to turn it on.",
+      "changedAt": "Last changed on {date}",
+      "turnedOn": "Translation turned on.",
+      "turnedOff": "Translation turned off."
+    },
+    "confirm": {
+      "onTitle": "Turn translation on?",
+      "offTitle": "Turn translation off?",
+      "onDescription": "Descriptions will be sent to DeepL, without phone numbers, emails, links or amounts.",
+      "offDescription": "Readers will see each description as written.",
+      "reason": "Why? (kept in the log)",
+      "reasonHint": "Between {min} and {max} characters.",
+      "reasonShort": "Write at least {min} characters.",
+      "cancel": "Cancel",
+      "on": "Turn on",
+      "off": "Turn off"
+    },
+    "costs": {
+      "title": "Billed characters",
+      "month": "This month",
+      "today": "Today",
+      "of": "{used} of {budget}",
+      "shopBudget": "One shop: at most {budget} characters a day."
+    },
+    "shops": {
+      "title": "Most translated shops today",
+      "empty": "No description translated today.",
+      "shop": "Shop",
+      "characters": "Characters"
+    },
+    "circuit": {
+      "title": "Circuit breaker",
+      "closed": "Normal: translations go out.",
+      "quota": "Paused until {date}: this month’s DeepL quota is reached.",
+      "failures": "Paused until {date}: DeepL failed several times in a row."
+    },
+    "errors": {
+      "signedOut": "Your session has expired. Sign in again.",
+      "failed": "The change did not go through. Try again."
+    }
   }
 }

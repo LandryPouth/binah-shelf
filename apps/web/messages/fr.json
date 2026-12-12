@@ -170,7 +170,8 @@
     "home": "Binah Shelf, accueil",
     "todo": "À traiter",
     "shops": "Boutiques",
-    "menu": "Guichet, rubriques"
+    "menu": "Guichet, rubriques",
+    "translation": "Traduction"
   },
   "footer": {
     "label": "Pied de page",
@@ -2192,5 +2193,58 @@
     "label": "Traduit automatiquement",
     "showOriginal": "Voir l’original",
     "showTranslation": "Voir la traduction"
+  },
+  "adminTranslation": {
+    "eyebrow": "Guichet · Traduction",
+    "title": "Traduction automatique",
+    "lead": "Les descriptions des libraires, traduites pour les lecteurs anglophones. Coupée, chaque texte s’affiche tel qu’il a été écrit.",
+    "state": {
+      "on": "Allumée",
+      "off": "Coupée",
+      "unconfigured": "Non configurée"
+    },
+    "switch": {
+      "title": "Interrupteur",
+      "label": "Traduire les descriptions",
+      "noKey": "Ajoutez une clé DeepL pour l’allumer.",
+      "changedAt": "Dernier changement le {date}",
+      "turnedOn": "Traduction allumée.",
+      "turnedOff": "Traduction coupée."
+    },
+    "confirm": {
+      "onTitle": "Allumer la traduction ?",
+      "offTitle": "Couper la traduction ?",
+      "onDescription": "Les descriptions seront envoyées à DeepL, sans numéros, e-mails, liens ni montants.",
+      "offDescription": "Les lecteurs verront chaque description telle qu’elle a été écrite.",
+      "reason": "Pourquoi ? (gardé dans le journal)",
+      "reasonHint": "Entre {min} et {max} caractères.",
+      "reasonShort": "Écrivez au moins {min} caractères.",
+      "cancel": "Annuler",
+      "on": "Allumer",
+      "off": "Couper"
+    },
+    "costs": {
+      "title": "Caractères facturés",
+      "month": "Ce mois-ci",
+      "today": "Aujourd’hui",
+      "of": "{used} sur {budget}",
+      "shopBudget": "Une boutique : {budget} caractères par jour au plus."
+    },
+    "shops": {
+      "title": "Boutiques les plus traduites aujourd’hui",
+      "empty": "Aucune description traduite aujourd’hui.",
+      "shop": "Boutique",
+      "characters": "Caractères"
+    },
+    "circuit": {
+      "title": "Disjoncteur",
+      "closed": "Normal : les traductions partent.",
+      "quota": "En pause jusqu’au {date} : le quota DeepL du mois est atteint.",
+      "failures": "En pause jusqu’au {date} : DeepL a échoué plusieurs fois de suite."
+    },
+    "errors": {
+      "signedOut": "Votre session a expiré. Reconnectez-vous.",
+      "failed": "Le changement n’a pas abouti. Réessayez."
+    }
   }
 }
