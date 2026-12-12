@@ -3,7 +3,6 @@ import { Type } from 'class-transformer';
 import { plainToInstance } from 'class-transformer';
 import { CharLength } from '../validation/char-length.js';
 import { invalidFields } from './validation.js';
-import { ListingCopyDto } from '../../listings/seller-listings.dto.js';
 
 class Address {
   @IsString()
@@ -68,18 +67,5 @@ describe('the validation pipe (story 12-02, R2)', () => {
     const body = (refused as { getResponse(): { code: string; details: unknown } }).getResponse();
     expect(body.code).toBe('VALIDATION_FAILED');
     expect(body.details).toEqual([{ field: 'description', rules: ['charLength'], limits: { min: 1, max: 500 } }]);
-  });
-});
-
-describe('invalidFields on a real DTO (review 12-02 round 1, P1-2)', () => {
-  it('a copy description of 501 characters: `listingText` carries its bounds, so the web can say « 500 at most »', async () => {
-    const copy = plainToInstance(ListingCopyDto, { description: 'x'.repeat(501), sellerRef: 'y'.repeat(41) });
-    const fields = invalidFields(await validate(copy, { skipMissingProperties: true }));
-    expect(fields).toEqual(
-      expect.arrayContaining([
-        { field: 'description', rules: ['listingText'], limits: { min: 1, max: 500 } },
-        { field: 'sellerRef', rules: ['listingText'], limits: { min: 1, max: 40 } },
-      ]),
-    );
   });
 });

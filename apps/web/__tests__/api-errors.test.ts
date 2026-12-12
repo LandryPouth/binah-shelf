@@ -54,7 +54,7 @@ describe("validationText (story 12-02, R2)", () => {
   });
 
   it("a copy's description or reference the API refuses (`listingText`, its bounds from the real DTO) says its bound, not « Invalid value » (review 12-02 round 1, P1-2)", () => {
-    // What `invalidFields` returns for ListingCopyDto (apps/api validation.spec.ts, « on a real DTO »).
+    // What `invalidFields` returns for ListingCopyDto (apps/api src/listings/listing-copy-refusal.spec.ts, « on a real DTO »).
     const description = { field: "description", rules: ["listingText"], limits: { min: 1, max: 500 } };
     const sellerRef = { field: "sellerRef", rules: ["listingText"], limits: { min: 1, max: 40 } };
     for (const [t, catalogue] of [[en, english], [fr, french]] as const) {
