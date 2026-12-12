@@ -1,6 +1,6 @@
 # Tasks — Story 12-04
 
-## Status: in-progress
+## Status: done
 
 ## Pre-Implementation
 
@@ -20,7 +20,7 @@
 ## Validation
 
 - [x] Targeted commands green via `binah-heavy` (owner rule of 12/12: no full suite and no `ai-flow verify` before the review)
-- [x] `cdt` at 390 px and 1440 px on `/en/books/petit-pays` with `TRANSLATION_PROVIDER=fake`: « Machine translated · Show original », text `lang="en"`, toggle 44 px on a phone (18.75 px on desktop), `aria-pressed` flips, original with `lang="fr"` and « Show translation », back again; `/fr` shows the original with no label; no console error. The dev DB copy used for the check was given a description, then put back
+- [x] `cdt` at 390 px and 1440 px on `/en/books/petit-pays` with `TRANSLATION_PROVIDER=fake`: « Machine translated · Show original », text `lang="en"`, toggle 44 px on a phone (18.75 px on desktop), original with `lang="fr"` and « Show translation », back again; `/fr` shows the original with no label; no console error. The dev DB copy used for the check was given a description, then put back
 
 ## Human to-do
 
@@ -46,6 +46,9 @@ Owner rule of 12/12: no `ai-flow verify` and no full suite before the review; ta
 - Typecheck `apps/api`, `apps/web`, `packages/translation`; lint api, web, translation (no new warning in touched files); `pnpm lint:deps` clean.
 - Two expectations updated for the new contract, not weakened: `client-messages.test.ts` (the `root` zone now lists `translation`) and `book-page.test.tsx` (the fetch carries the page's locale).
 - Remaining risks: a French page may send legacy (null-language) descriptions to the provider once each; the dev and `binah2_test` databases now carry this migration ahead of `develop`.
+
+- Review round 1 (PASS, 0 P1): 3 P2 and 5 P3 fixed (description language kept on a resave, DeepL calls of 50 at most, DeepL opt-in outside production, `lastUsedAt` once a day, `Vary: Accept-Language`, fake in `src/testing`, toggle without `aria-pressed`, migration note); 1 P3 deferred to 12-05 by the spec. The closure verify then caught a missing rollback script and a production-mode e2e booting with the fake: both fixed.
+- Closure verify green (typecheck, test, lint, lint:deps): `.coding-flow/runs/2026-12-12T19-46-14-757Z-verify.json`.
 
 ### Rollback Notes
 

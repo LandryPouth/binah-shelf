@@ -23,14 +23,14 @@ Walking skeleton of the translation chain: seller writes a description (its lang
 
 ## Acceptance Criteria
 
-- [ ] Given a copy whose description « Notes au crayon sur les premières pages » has `descriptionLang = fr`, and the fake provider, When `/en/books/<slug>` is rendered, Then the offer shows the translation with « Machine translated · Show original » and `lang="en"`; tapping shows the original with `lang="fr"` and « Show translation ».
-- [ ] Given the same page read twice, When the second read happens, Then the provider is not called again (`status: "cached"`).
-- [ ] Given `/fr/books/<slug>` for that copy, When rendered, Then the original shows with no label and the provider is not called (`same-language`).
-- [ ] Given no `DEEPL_API_KEY` and no fake, When the API starts and `/en/books/<slug>` is read, Then the API is up, the original shows without label, and `status` is `not-configured`.
-- [ ] Given the provider times out after 4 s, When the page is read, Then it renders with the original within the page's budget and `status: "failed"`, and the log line carries no text.
-- [ ] Given the seller opens that copy in `/en/seller/books/<id>`, When the form loads, Then the description field holds the French original.
-- [ ] Given `TRANSLATION_PROVIDER=fake` with `NODE_ENV=production`, When the API starts, Then it refuses to start.
-- [ ] Given the package, When `pnpm run lint:deps` runs, Then the core imports no NestJS, React, Prisma or network client, and nothing in `packages/translation` imports `apps/*` or `@binah/ui`.
+- [x] Given a copy whose description « Notes au crayon sur les premières pages » has `descriptionLang = fr`, and the fake provider, When `/en/books/<slug>` is rendered, Then the offer shows the translation with « Machine translated · Show original » and `lang="en"`; tapping shows the original with `lang="fr"` and « Show translation ».
+- [x] Given the same page read twice, When the second read happens, Then the provider is not called again (`status: "cached"`).
+- [x] Given `/fr/books/<slug>` for that copy, When rendered, Then the original shows with no label and the provider is not called (`same-language`).
+- [x] Given no `DEEPL_API_KEY` and no fake, When the API starts and `/en/books/<slug>` is read, Then the API is up, the original shows without label, and `status` is `not-configured`.
+- [x] Given the provider times out after 4 s, When the page is read, Then it renders with the original within the page's budget and `status: "failed"`, and the log line carries no text.
+- [x] Given the seller opens that copy in `/en/seller/books/<id>`, When the form loads, Then the description field holds the French original.
+- [x] Given `TRANSLATION_PROVIDER=fake` with `NODE_ENV=production`, When the API starts, Then it refuses to start.
+- [x] Given the package, When `pnpm run lint:deps` runs, Then the core imports no NestJS, React, Prisma or network client, and nothing in `packages/translation` imports `apps/*` or `@binah/ui`.
 
 ## Edge Cases
 
