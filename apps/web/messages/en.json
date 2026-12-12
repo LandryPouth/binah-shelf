@@ -575,6 +575,12 @@
       "from": "from"
     }
   },
+  "contactGuard": {
+    "phone": "Remove the phone number: readers order on Binah.",
+    "link": "Remove the link: readers order on Binah.",
+    "email": "Remove the email address: readers order on Binah.",
+    "html": "Write plain text, without tags."
+  },
   "seo": {
     "bookTitle": "{title}, {author}",
     "bookDescription": "“{title}” by {author}{count, plural, =0 {, out of stock for now} one {, at one bookshop for {price}} other {, at # bookshops from {price}}}. New and used books in Cameroon on Binah Shelf."
