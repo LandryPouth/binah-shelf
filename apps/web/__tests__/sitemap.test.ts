@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 // `lib/stores` builds the public client at import; the sitemap is given its own.
 vi.mock("@/lib/api", () => ({ api: {}, visitorApi: vi.fn() }));
-const { buildSitemap } = await import("@/lib/sitemap");
+const { buildSitemap, sitemapDeadline } = await import("@/lib/sitemap");
 
 const ENV = { NEXT_PUBLIC_SITE_URL: "https://binah.example" };
 const at = "2026-12-01T10:00:00.000Z";
@@ -54,7 +54,11 @@ describe("/sitemap.xml (story 14-06)", () => {
     ]);
     const book = entries.find((entry) => entry.url === "https://binah.example/en/books/ville-cruelle")!;
     expect(book.alternates).toEqual({
-      languages: { fr: "https://binah.example/fr/books/ville-cruelle", en: "https://binah.example/en/books/ville-cruelle" },
+      languages: {
+        fr: "https://binah.example/fr/books/ville-cruelle",
+        en: "https://binah.example/en/books/ville-cruelle",
+        "x-default": "https://binah.example/fr/books/ville-cruelle",
+      },
     });
     expect(book.lastModified).toBe(at);
     expect(calls).toEqual(
@@ -89,5 +93,26 @@ describe("/sitemap.xml (story 14-06)", () => {
     const entries = await buildSitemap({ GET } as unknown as ApiClient, ENV);
     expect(urls(entries).filter((url) => url.includes("/books/"))).toEqual(["https://binah.example/fr/books/a", "https://binah.example/en/books/a"]);
     expect(urls(entries).some((url) => url.includes("/stores/"))).toBe(false);
+  });
+
+  it("a stuck API (a GET that never settles): the static pages at the deadline, never a hang", async () => {
+    const before = sitemapDeadline.ms;
+    sitemapDeadline.ms = 50;
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const api = { GET: vi.fn(() => new Promise(() => {})) } as unknown as ApiClient;
+      const started = Date.now();
+      expect(urls(await buildSitemap(api, ENV))).toEqual([
+        "https://binah.example/fr",
+        "https://binah.example/en",
+        "https://binah.example/fr/search",
+        "https://binah.example/en/search",
+      ]);
+      expect(Date.now() - started).toBeLessThan(2000);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("sitemap: books cut short after 0"));
+    } finally {
+      sitemapDeadline.ms = before;
+      warn.mockRestore();
+    }
   });
 });

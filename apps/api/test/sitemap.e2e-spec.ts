@@ -115,6 +115,19 @@ describe('sitemap (story 14-06): the public books and approved shops, by slug', 
     expect(page.nextCursor).toBe(page.items[1]!.slug);
   });
 
+  it('dates a book by its latest published copy when that changed after the book (a new price is a change)', async () => {
+    const later = new Date(Date.now() + 60_000);
+    const listing = await prisma.listing.findFirstOrThrow({ where: { book: { slug: slug('a-en-stock') } } });
+    await prisma.$executeRaw`UPDATE "Listing" SET "updatedAt" = ${later} WHERE "id" = ${listing.id}`;
+    const page: Page = (await http().get('/v1/sitemap/books').query({ cursor: BEFORE_MINE }).expect(200)).body;
+    expect(page.items.find((item) => item.slug === slug('a-en-stock'))!.updatedAt).toBe(later.toISOString());
+  });
+
+  it('takes a numbered slug past the slug length as a cursor (a 100-character base plus « -12 »)', async () => {
+    await http().get('/v1/sitemap/books').query({ cursor: `${'a'.repeat(100)}-12` }).expect(200);
+    await http().get('/v1/sitemap/books').query({ cursor: 'a'.repeat(200) }).expect(400);
+  });
+
   it('refuses a cursor that is not a slug', async () => {
     await http().get('/v1/sitemap/stores').query({ cursor: "x' OR 1=1" }).expect(400);
     await http().get('/v1/sitemap/books').query({ cursor: 'A' }).expect(400);

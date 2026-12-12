@@ -494,7 +494,7 @@
             "in": "query",
             "description": "The previous page's `nextCursor`",
             "schema": {
-              "maxLength": 100,
+              "maxLength": 112,
               "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
               "type": "string"
             }
@@ -3014,7 +3014,7 @@
             "in": "query",
             "description": "The previous page's `nextCursor`",
             "schema": {
-              "maxLength": 100,
+              "maxLength": 112,
               "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
               "type": "string"
             }

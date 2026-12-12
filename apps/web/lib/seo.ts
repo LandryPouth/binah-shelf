@@ -62,7 +62,8 @@ const SCHEMA = "https://schema.org";
 /**
  * The book page's structured data (story 14-06): `Book`, its offers as one `AggregateOffer` in
  * XAF read from the offers the page shows (rule P5), never a price it does not show. No offer
- * left: `OutOfStock`, no price. Nothing of a reader.
+ * left: one `Offer` marked `OutOfStock`, no price (an `AggregateOffer` requires `lowPrice`;
+ * review 14-06). Nothing of a reader.
  */
 export function bookJsonLd(book: BookPage, url: string) {
   const prices = book.offers.map((offer) => offer.priceXaf);
@@ -75,13 +76,16 @@ export function bookJsonLd(book: BookPage, url: string) {
     ...(book.isbn ? { isbn: book.isbn } : {}),
     ...(image ? { image } : {}),
     url,
-    offers: {
-      "@type": "AggregateOffer",
-      priceCurrency: "XAF",
-      offerCount: book.offers.length,
-      ...(prices.length ? { lowPrice: Math.min(...prices), highPrice: Math.max(...prices) } : {}),
-      availability: `${SCHEMA}/${prices.length ? "InStock" : "OutOfStock"}`,
-    },
+    offers: prices.length
+      ? {
+          "@type": "AggregateOffer",
+          priceCurrency: "XAF",
+          offerCount: book.offers.length,
+          lowPrice: Math.min(...prices),
+          highPrice: Math.max(...prices),
+          availability: `${SCHEMA}/InStock`,
+        }
+      : { "@type": "Offer", priceCurrency: "XAF", availability: `${SCHEMA}/OutOfStock` },
   };
 }
 

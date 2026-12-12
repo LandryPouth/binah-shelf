@@ -9,14 +9,19 @@ export const SITEMAP_PAGE_SIZE = 1000;
 export const sitemapPaging = { size: SITEMAP_PAGE_SIZE };
 
 /** A slug as the addresses carry it; the cursor is the last slug of the page before. */
+/**
+ * The longest cursor: a slug is `SLUG_MAX` from `slugify`, plus `-<n>` when `freeSlug` numbers a
+ * taken one (review 14-06: a 102-character slug ending a page must not refuse the next).
+ */
+export const CURSOR_MAX = SLUG_MAX + 12;
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /** `GET /v1/sitemap/…?cursor=`: none for the first page, then the previous answer's `nextCursor`. */
 export class SitemapQueryDto {
-  @ApiPropertyOptional({ type: String, maxLength: SLUG_MAX, pattern: SLUG.source, description: "The previous page's `nextCursor`" })
+  @ApiPropertyOptional({ type: String, maxLength: CURSOR_MAX, pattern: SLUG.source, description: "The previous page's `nextCursor`" })
   @IsOptional()
   @IsString()
-  @MaxLength(SLUG_MAX)
+  @MaxLength(CURSOR_MAX)
   @Matches(SLUG)
   cursor?: string;
 }

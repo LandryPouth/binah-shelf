@@ -76,9 +76,9 @@ describe("JSON-LD (story 14-06)", () => {
     expect(serializeJsonLd({ a: "<>&" })).toBe('{"a":"\\u003c\\u003e\\u0026"}');
   });
 
-  it("a book with no offer left: OutOfStock, no price, no image", () => {
+  it("a book with no offer left: one Offer OutOfStock, no price (an AggregateOffer needs lowPrice), no image", () => {
     const data = bookJsonLd(book({ offers: [], shopsCount: 0, minPriceXaf: null, isbn: null }), URL);
-    expect(data.offers).toEqual({ "@type": "AggregateOffer", priceCurrency: "XAF", offerCount: 0, availability: "https://schema.org/OutOfStock" });
+    expect(data.offers).toEqual({ "@type": "Offer", priceCurrency: "XAF", availability: "https://schema.org/OutOfStock" });
     expect(data).not.toHaveProperty("image");
     expect(data).not.toHaveProperty("isbn");
   });
