@@ -42,11 +42,6 @@ export function priceDigits(locale: string, xaf: number): string {
   return xafDigits(xaf).split(NARROW_NO_BREAK_SPACE).join(',');
 }
 
-/** A whole number in the page's language: `fr` « 1 250 », `en` « 1,250 ». */
-export function formatNumber(locale: string, value: number): string {
-  return new Intl.NumberFormat(tagOf(locale), { maximumFractionDigits: 0 }).format(value);
-}
-
 const cache = new Map<string, Intl.DateTimeFormat>();
 
 function dateFormat(locale: string, options: Intl.DateTimeFormatOptions, timeZone: string = APP_TIME_ZONE): Intl.DateTimeFormat {
@@ -59,7 +54,12 @@ function dateFormat(locale: string, options: Intl.DateTimeFormatOptions, timeZon
   return format;
 }
 
-const at = (value: string | number | Date) => (value instanceof Date ? value : new Date(value));
+/** A date, or a RangeError naming the value: an invalid date is a caller's bug, never « Invalid Date » on a screen. */
+function at(value: string | number | Date): Date {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) throw new RangeError(`not a date: ${String(value)}`);
+  return date;
+}
 
 /** `fr` « 12 déc. 2026 », `en` « 12 Dec 2026 », the day in Douala. */
 export function formatDate(locale: string, value: string | number | Date): string {
@@ -102,20 +102,28 @@ export function doualaDay(value: string | number | Date): string {
   return `${get('year')}-${get('month')}-${get('day')}`;
 }
 
+/** `fr` « Mercredi 2 décembre », `en` « Wednesday 2 December »: the day in Douala, capitalised (a board's eyebrow). */
+export function formatWeekdayDate(locale: string, value: string | number | Date): string {
+  const day = dateFormat(locale, { weekday: 'long', day: 'numeric', month: 'long' }).format(at(value));
+  return day.charAt(0).toLocaleUpperCase(tagOf(locale)) + day.slice(1);
+}
+
+/** Minutes after midnight in Douala (10:05 UTC is 665: « 11 h 05 » / « 11:05 » through `formatClock`). */
+export function doualaMinutes(value: string | number | Date): number {
+  const parts = dateFormat('fr', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(at(value));
+  const get = (type: string) => Number(parts.find((part) => part.type === type)!.value);
+  return get('hour') * 60 + get('minute');
+}
+
 /**
- * How long ago (or how far ahead) `value` is from `now`, in the page's language: `fr` « il y a
- * 3 jours », « hier », `en` « 3 days ago », « yesterday ». Days count in Douala's calendar;
- * under a day, hours then minutes.
+ * The time `value` reads in Douala, minutes always written (a clock, not opening hours):
+ * `fr` « 11 h 05 », « 12 h 00 », `en` « 11:05 », « 12:00 ».
  */
-export function formatRelative(locale: string, value: string | number | Date, now: Date = new Date()): string {
-  const format = new Intl.RelativeTimeFormat(tagOf(locale), { numeric: 'auto' });
-  const then = at(value);
-  const seconds = Math.round((then.getTime() - now.getTime()) / 1000);
-  if (Math.abs(seconds) < 60) return format.format(0, 'minute');
-  if (Math.abs(seconds) < 3600) return format.format(Math.trunc(seconds / 60), 'minute');
-  const days = Math.round((Date.parse(doualaDay(then)) - Date.parse(doualaDay(now))) / 86_400_000);
-  if (days === 0) return format.format(Math.trunc(seconds / 3600), 'hour');
-  return format.format(days, 'day');
+export function formatClockAt(locale: string, value: string | number | Date): string {
+  const minutes = doualaMinutes(value);
+  const hours = Math.floor(minutes / 60);
+  const rest = String(minutes % 60).padStart(2, '0');
+  return appLocale(locale) === 'en' ? `${hours}:${rest}` : `${hours} h ${rest}`;
 }
 
 /**

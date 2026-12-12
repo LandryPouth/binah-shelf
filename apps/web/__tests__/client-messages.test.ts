@@ -31,6 +31,8 @@ describe("English messages (stories 12-01, 12-03)", () => {
     const french = /\b(le|la|les|des|du|une|vous|votre|vos|est|pas|avec|pour|dans|sur|livre|boutique|panier|réessayez)\b/i;
     const allowed = new Set(["myAccount.delete.field", "myAccount.errors.confirmation"]);
     expect(entries.filter(([key, text]) => !allowed.has(key) && french.test(text.replace(/\{[^{}]*\}/g, ""))).map(([key]) => key)).toEqual([]);
+    // A price written the French way, « {price} F » or « 7 500 F »: English writes « 7,500 FCFA » (review 1 P2).
+    expect(entries.filter(([, text]) => /(\}|\d) F\b/.test(text)).map(([key]) => key)).toEqual([]);
   });
 
   it("the language switcher's words reach every page, in both languages", () => {

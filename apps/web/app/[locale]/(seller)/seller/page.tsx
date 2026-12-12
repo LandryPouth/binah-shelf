@@ -3,18 +3,17 @@ import { EmptyState } from "@binah/ui/components/states";
 import type { Metadata } from "next";
 import { Link } from "@/i18n/navigation";
 import { Suspense } from "react";
-import { getFormatter, getTranslations } from "next-intl/server";
+import { getTranslations } from "next-intl/server";
 import { SessionRefresh } from "@/components/auth/session-refresh";
 import { StockToday, StockTodayLoading } from "@/components/seller/stock-today";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { StorefrontEditor } from "@/components/storefront/storefront-editor";
 import { visitorApi } from "@/lib/api";
+import { getFormat } from "@/lib/format-server";
 import { routes } from "@/lib/navigation";
 import { getSessionUser } from "@/lib/session";
 import { cityNames, getMyStorefront } from "@/lib/shops";
 
-/** Dates read in the platform's country. */
-const TIME_ZONE = "Africa/Douala";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("storefront");
@@ -48,10 +47,10 @@ export default async function SellerStorefrontPage() {
 
   const { store } = mine;
   const user = await getSessionUser();
-  const format = await getFormatter();
+  const format = await getFormat();
   const cityName = await cityNames();
-  const day = format.dateTime(new Date(), { weekday: "long", day: "numeric", month: "long", timeZone: TIME_ZONE });
-  const date = `${day.charAt(0).toUpperCase()}${day.slice(1)}`;
+  // « Vendredi 27 novembre » on /fr, « Friday 27 November » on /en (story 12-03).
+  const date = format.weekdayDate(new Date());
   const firstName = user?.name.trim().split(/\s+/)[0] ?? "";
   return (
     <ClientMessages segment="storefront">

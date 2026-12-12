@@ -110,7 +110,7 @@
       "delays": {
         "SAME_DAY": "Today",
         "NEXT_DAY": "Tomorrow",
-        "WITHIN_48H": "Within 48 h",
+        "WITHIN_48H": "Within 48 hours",
         "THREE_TO_FOUR_DAYS": "3 to 4 days"
       }
     }
@@ -503,7 +503,7 @@
     "books": "Books",
     "authors": "{count, plural, one {Author} other {Authors}}",
     "byline": "{author} · {shops, plural, one {# shop} other {# shops}}",
-    "price": "{price} F",
+    "price": "{price} FCFA",
     "authorMeta": "{books, plural, one {# book} other {# books}} · {shops, plural, one {# bookseller} other {# booksellers}}",
     "seeAll": "{total, plural, one {See the book for “{query}”} other {See the # books for “{query}”}}",
     "seeAllShort": "{total, plural, one {See the book} other {See the # books}}",
@@ -804,7 +804,7 @@
     "thresholdHelp": "0: never alert",
     "thresholdSave": "Save the alert",
     "thresholdSaving": "Saving…",
-    "thresholdSaved": "“{title}”: {count, plural, =0 {no more low-stock alert} other {alert at # in stock}}.",
+    "thresholdSaved": "“{title}”: {count, plural, =0 {no more low-stock alert} one {alert at # copy in stock} other {alert at # copies in stock}}.",
     "stockStillStaged": "The stock change is not saved.",
     "errors": {
       "invalid": "A whole number from 0 to 99.",
@@ -1158,7 +1158,7 @@
     },
     "ready": {
       "title": "Ready to open?",
-      "body": "You need: an ID document, a Mobile Money number, the bookshop’s address. Approval within 48 h.",
+      "body": "You need: an ID document, a Mobile Money number, the bookshop’s address. Approval within 48 hours.",
       "open": "Open my bookshop"
     }
   },
@@ -1866,7 +1866,7 @@
     },
     "wait": {
       "minutes": "for {count} min",
-      "hours": "for {count} h",
+      "hours": "for {count, plural, one {# hour} other {# hours}}",
       "days": "for {count} d"
     },
     "row": {
@@ -2098,7 +2098,7 @@
     "resend": "Resend the link",
     "resent": "Link sent. Open it, then come back here.",
     "pending": {
-      "label": "Approval within 48 h",
+      "label": "Approval within 48 hours",
       "title": "Your bookshop is being verified.",
       "description": "We will get back to you by email."
     },

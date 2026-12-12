@@ -22,18 +22,18 @@
 ## Human to-do
 
 - [ ] (before: deploy) Read a sample of English screens (home, book page, account, « Mes livres », the guichet) and the glossary of `## Decisions`; note any word to change
-- [ ] (later) Decide whether the account deletion word stays « SUPPRIMER » on `/en` (it is an API contract) and whether order snapshots (zone, delay, pickup slot) should read in English on `/en/orders` (needs structured snapshot columns)
 
 ## Result
 
 Implemented on `story/12-03-…` from `3b5a563` (commits b170cfa, 6d7a0a3, e2daacc, 99da492 and the story-file commit).
 
-- `packages/shared/src/format.ts`: `formatPrice` (fr « 7 500 F » = `formatXaf`, en « 7,500 FCFA »), `formatDate`, `formatDateTime`, `formatTime`, `formatRelative`, `formatCalendarDay`, `formatClock`, `languageName`, pinned to Africa/Douala; the web reaches it through `useFormat()` / `getFormat()` (`apps/web/lib/format*.ts`); every price, date and hour call site of R3 moved.
+- `packages/shared/src/format.ts`: `formatPrice` (fr « 7 500 F » = `formatXaf`, en « 7,500 FCFA »), `formatDate`, `formatDateTime`, `formatTime`, `formatWeekdayDate`, `formatClockAt`, `formatCalendarDay`, `formatClock`, `languageName`, pinned to Africa/Douala; the web reaches it through `useFormat()` / `getFormat()` (`apps/web/lib/format*.ts`); every price, date and hour call site of R3 moved.
 - `en.json` holds every key of `fr.json` (about 1,160 new strings; every message parses with the same arguments and tags as its French one); `PENDING_EN_NAMESPACES` and the French underlay removed; `__tests__/client-messages.test.ts` fails on any fr key missing in en.
 - Checkout slots, opening hours and order status written in the page's language; public pages declare canonical + hreflang; the API writes its dates and prices through `apps/api/src/common/format.ts` (copy held equal to the shared module).
 - Validation run (targeted, per the run's rule: no full suite, no `ai-flow verify` yet): `packages/shared` format.test (13), web related tests (395 + checkout/seller-settings/stores/sell/seo-metadata/client-messages/home), API `format.spec` + `handover-choice.spec` (18); `tsc --noEmit` for shared, web, api; `oxlint --type-aware` on touched files; `scripts/check-messages.mjs`, check-project-name, check-tokens, check-native-elements; `depcruise` (no violation).
 - Known flake (pre-existing): `listing-form.test.tsx` « the quantity stays within 1–999 » takes 35–45 s under load with or without this change (timeout 20 s); it passed alone and in the last hook run.
-- Follow-ups: order snapshots (`zoneLabel`, `delayLabel`, `pickupSlot`) stay French on `/en/orders` until stored as structured fields; the `SUPPRIMER` word is an API contract.
+- Exception to criterion 1, owner decision 2026-12-12: « SUPPRIMER » on `/en/account` and the order snapshots on `/en/orders` go English in story 12-08 (built on this branch); not proven here.
+- Review round 1 (FAIL, 1 P1) fixed: admin desk eyebrow, seller day, onboarding « saved » time, application dates and « member since » through the shared module (`formatWeekdayDate`, `formatClockAt`, `doualaMinutes` added; `formatNumber`, `formatRelative` removed; invalid dates throw); « {price} FCFA » in the English live search; English wording (« 48 hours », plurals). Tests: shared format (14), web admin-desk, onboarding, account-page, storefront, client-messages, live-search, checkout; typecheck shared/web/api; oxlint; lint:deps.
 
 ## Acceptance Traceability
 

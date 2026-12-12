@@ -519,7 +519,6 @@ function AddressChoice({
   );
 }
 
-/** « 02 Quand passez-vous ? »: the shop's address, its next half-days, and who comes. */
 /**
  * A pickup half-day in the page's language, from its fields (story 12-03): « Samedi 12 déc. · 9 h –
  * 12 h », « Saturday 12 Dec · 9:00 – 12:00 »; the API's French `label` is never shown.
@@ -535,6 +534,7 @@ function useSlotLabel() {
     });
 }
 
+/** « 02 Quand passez-vous ? »: the shop's address, its next half-days, and who comes. */
 function PickupChoice({ options, slot, onSlot, ...form }: DraftProps & { options: CheckoutOptions; slot: string; onSlot: (slot: string) => void }) {
   const t = useTranslations("checkout");
   const slotLabel = useSlotLabel();

@@ -1,6 +1,6 @@
 import { setViewport } from "@binah/ui/test/viewport";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { createFormatter, createTranslator, NextIntlClientProvider } from "next-intl";
+import { createTranslator, NextIntlClientProvider } from "next-intl";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import messages from "../messages/fr.json";
@@ -18,8 +18,10 @@ vi.mock("next/navigation", () => ({
 const SessionRefresh = vi.fn((_props: unknown) => null);
 vi.mock("@/components/auth/session-refresh", () => ({ SessionRefresh }));
 vi.mock("@/components/shell/client-messages", () => ({ ClientMessages: ({ children }: { children: ReactNode }) => children }));
+/** The page's language: French unless a test reads the board on /en. */
+const pageLocale = vi.hoisted(() => ({ value: "fr" }));
 vi.mock("next-intl/server", () => ({
-  getFormatter: async () => createFormatter({ locale: "fr", timeZone: "Africa/Douala" }),
+  getLocale: async () => pageLocale.value,
   getTranslations: async (namespace: string) => createTranslator({ locale: "fr", messages, namespace: namespace as "adminDesk" }),
 }));
 const toast = vi.hoisted(() => ({ success: vi.fn(), info: vi.fn(), error: vi.fn() }));
@@ -141,6 +143,7 @@ beforeEach(() => {
   replace.mockReset();
   url.params = new URLSearchParams();
   for (const fn of Object.values(toast)) fn.mockReset();
+  pageLocale.value = "fr";
   setViewport(1440);
 });
 
@@ -150,6 +153,14 @@ afterEach(() => {
 });
 
 describe("/admin: the guichet (story 03-04)", () => {
+  it("on /en the eyebrow reads the English day and a 24-hour clock, never « 11 h 05 » (story 12-03, review 1 P1)", async () => {
+    pageLocale.value = "en";
+    queue([BAOBAB], []);
+    await desk();
+    expect(screen.getByText("Wednesday 2 December · 11:05")).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/\d h \d/);
+  });
+
   it("rows oldest first with wait and checks", async () => {
     queue([BAOBAB, MAMA_ROSE], [CALLBACK]);
     await desk();
@@ -259,9 +270,10 @@ describe("/admin: the guichet (story 03-04)", () => {
     expect(dialog).toHaveTextContent("Littérature africaine · Jeunesse");
     expect(within(dialog).getByRole("checkbox", { name: "Pièce d’identité vue" })).toBeChecked();
     expect(within(dialog).getByRole("checkbox", { name: "RCCM vu" })).not.toBeChecked();
-    expect(dialog).toHaveTextContent(/Par Mireille, 2 décembre/);
+    expect(dialog).toHaveTextContent("Par Mireille, 2 déc. 2026, 09:05");
     expect(within(dialog).getByRole("heading", { name: "Note précédente" })).toBeInTheDocument();
-    expect(dialog).toHaveTextContent(/Écrite le 30 novembre/);
+    // The shared module's date and 24-hour time at Douala's clock (story 12-03, review 1 P2): 18:05 UTC is 19:05.
+    expect(dialog).toHaveTextContent("Écrite le 30 nov. 2026, 19:05");
     const history = within(dialog).getByRole("heading", { name: "Historique" }).parentElement!;
     expect(history).toHaveTextContent("Complément demandé");
     expect(history).toHaveTextContent("Mireille");
