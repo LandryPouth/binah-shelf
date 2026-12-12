@@ -73,12 +73,13 @@ the proof-derived state comes from `ai-flow status`.
 ### Epic 07 — Panier & commande (`epics/epic-07-cart-and-order/`)
 
 - 07-01 · Ajouter au panier, passer une commande · done
-- 07-02 · Un panier, une boutique · planned
+- 07-02 · Un panier, une boutique · done
 - 07-03 · Où la boutique livre, quand on vient chercher · done
-- 07-04 · Choisir comment recevoir, commander · planned
+- 07-04 · Choisir comment recevoir, commander · done
 - 07-05 · Mes commandes · planned
 - 07-06 · Vos colis · planned
 - 07-07 · Préparer un colis · planned
+- 07-08 · Deux modes de remise et prix de livraison par quartier · planned
 
 ### Epic 10 — Admin & support (`epics/epic-10-admin-and-support/`)
 
@@ -98,10 +99,11 @@ the proof-derived state comes from `ai-flow status`.
 - 11-05 · « Demandes des lecteurs » côté boutique · planned
 - 11-06 · Alertes de l'étagère : prix en baisse, retour en stock · planned
 - 11-07 · L'accueil connecté · planned
+- 11-08 · WhatsApp débloqué à la confirmation · planned
 
 ### Epic 12 — Bilingue fr/en (`epics/epic-12-bilingual-fr-en/`)
 
-- 12-01 · English home and the language choice that sticks · planned
+- 12-01 · English home and the language choice that sticks · done
 - 12-02 · Server errors and emails in the reader's language · planned
 - 12-03 · Every screen in English, with local formats · planned
 - 12-04 · A copy's description, translated on the book page · planned
@@ -111,12 +113,12 @@ the proof-derived state comes from `ai-flow status`.
 
 ### Epic 14 — Socle MVP (`epics/epic-14-mvp-foundation/`)
 
-- 14-01 · Les pannes remontent, sans données personnelles · planned
-- 14-02 · Pas de numéro ni de lien dans les textes des libraires · planned
-- 14-03 · Un compte ne bloque pas le stock en boucle · planned
-- 14-04 · Chaque tâche planifiée tourne une seule fois · planned
+- 14-01 · Les pannes remontent, sans données personnelles · done
+- 14-02 · Pas de numéro ni de lien dans les textes des libraires · done
+- 14-03 · Un compte ne bloque pas le stock en boucle · done
+- 14-04 · Chaque tâche planifiée tourne une seule fois · done
 - 14-05 · Le libraire reçoit un email à chaque commande payée · planned
-- 14-06 · Les livres et les boutiques se trouvent sur Google · planned
+- 14-06 · Les livres et les boutiques se trouvent sur Google · done
 - 14-07 · Les parcours clés testés dans un vrai navigateur, chaque nuit · planned
 
 <!-- coding-flow:index:end -->

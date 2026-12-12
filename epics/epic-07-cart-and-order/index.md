@@ -8,7 +8,7 @@
   - the owner of an approved shop, who sets how buyers get their books and sees the parcels to prepare;
   - the API's `inventory` module (holds, epic 05) and, later, epic 08's payment, which marks an order paid.
 - Success signal: on « Les Impatientes », a reader taps « Ajouter au panier » on Page 237's copy and adds « Petit Pays » from the same shop. A book from Feuillets opens the conflict drawer. On `/checkout` the reader picks « Livraison par la boutique · 1 000 F » for Bastos and taps « Payer 14 000 F ». The order `BNH-0712-0001` is created awaiting payment, with its snapshot, and both copies are held 15 minutes. The reader sees it under « Mes commandes ». Once the order is marked paid (dev script, then epic 08), Page 237 sees it in « Vos colis » under « À accepter », accepts it, picks the books and marks it ready. Works at 390 px and 1440 px. *(user-stated: `docs/roadmap.md` row 07; boards Panier, Checkout, Commandes, Vendeur-colis, Vendeur-commande)*
-- Appetite: 7 stories.
+- Appetite: 8 stories (7 planned on 07/12/2026, story 08 added by the owner's decisions of 12/12/2026).
 - No-gos:
   - no payment: no « Payer avec » Orange Money / MTN block, no provider, no webhook, no ledger, no payout (epic 08, which also owns board Checkout-payer-mobile per the roadmap). This epic ends with an order created and awaiting payment;
   - no 4-digit code, no tracking page `Suivi*`, no « En route » / « Remis » lanes, no « Saisir le code », no dispute, no parcel photo, no « Litige » tab, no payout number change (epic 09; board Vendeur-reglages-numero-mobile is epic 09);
@@ -32,6 +32,8 @@ s1
         ├── s5
         └── s6
             └── s7
+
+s8
 ```
 
 - s1 is the walking skeleton: « Ajouter au panier » on one offer row → `PUT /v1/cart/items/{listingId}` → `Cart` / `CartItem` rows → `/cart` → « Passer la commande » → `POST /v1/orders` → `Order` + `OrderItem` snapshot + `StockHolds.reserve`, in-shop pickup only → the order's page « en attente de paiement ».
@@ -39,7 +41,8 @@ s1
 - s4 needs s3's delivery options (modes, fees, districts) and s1's order creation. It moves « Passer la commande » from `/cart` to `/checkout`.
 - s5 (reader « Mes commandes ») and s6 (seller « Vos colis ») run in parallel after s4: both show the mode, fee and address that s4 writes into the snapshot. s5 owns `/orders`, expiry and cancel; s6 owns `/seller/orders`, `markPaid` and acceptance. Both only call s1's `transition()` (`orders/order-transitions.ts`, the epic's whole status machine), so neither edits it.
 - s7 needs s6's paid and accepted orders.
-- Migrations: s1 (cart, orders), s3 (delivery settings), s4 (order delivery snapshot, saved addresses), s6 (paid, accepted, commission rate), s7 (picked items). Pick each timestamp when the story starts, after every landed one. Never edit a landed migration folder.
+- s8 (two handover modes, prices by district, owner's decisions of 12/12/2026) is its own root: it needs s4, s5 and s6 on `develop` (checkout, order page, « Vos colis ») and rewrites what s3 and s4 built (carrier removed, district grid). It touches `fr.json` / `en.json`, `packages/shared/src/orders.ts` and, when s7 has landed, s7's parcel page: if s7 runs at the same time, the second to land merges `develop` first. s7's spec already carries the two-mode wording.
+- Migrations: s1 (cart, orders), s3 (delivery settings), s4 (order delivery snapshot, saved addresses), s6 (paid, accepted, commission rate), s7 (picked items), s8 (carrier columns and `SELLER_PARTNER_DELIVERY` removed, order rows rewritten). Pick each timestamp when the story starts, after every landed one. Never edit a landed migration folder.
 
 ## Boundaries
 
@@ -63,10 +66,11 @@ approved by: Landry Pouth, 07/12/2026 (Claude Code, questions epic 07)
 5. [story-07-05-my-orders](story-07-05-my-orders/spec.md) — « Mes commandes » and one order's page: status, shop, books, mode, total; an unpaid order expires with its holds or is cancelled by the reader *(STANDARD)*
 6. [story-07-06-seller-parcels](story-07-06-seller-parcels/spec.md) — « Vos colis »: a paid order reaches its shop under « À accepter » with its deadline, « Accepter » moves it to « À préparer »; `markPaid` for epic 08 and a dev script; the live parcel count *(STRICT)*
 7. [story-07-07-prepare-a-parcel](story-07-07-prepare-a-parcel/spec.md) — the parcel's page of board Vendeur-commande: steps, the picking checklist, the buyer's contact and landmark, the money block, « Colis prêt » *(STANDARD)*
+8. [story-07-08-two-handover-modes-and-district-prices](story-07-08-two-handover-modes-and-district-prices/spec.md) — buyers see « Livraison » or « Retrait à la boutique » only, the shop delivers itself (« Qui livre » and `SELLER_PARTNER_DELIVERY` removed, rows migrated); a price per district set in advance on 07-03's zones, shown as soon as the reader picks their district *(STRICT)*
 
 ## Context Strategy
 
-- Default execution mode: `STANDARD`. s1, s3, s4 and s6 are `STRICT`: new modules and migrations, user-owned and shop-owned rows, holds on stock, personal data (phone, address) shown to a seller.
+- Default execution mode: `STANDARD`. s1, s3, s4, s6 and s8 are `STRICT`: new modules and migrations, user-owned and shop-owned rows, holds on stock, personal data (phone, address) shown to a seller.
 - Scout pre-step: s1 only (the book page's offer row and mobile bar, `catalog-copies.service.ts`, `StockHolds`, the shelf module as the model of a per-reader module).
 - Patterns in the repo:
   - a per-reader module behind the session: `apps/api/src/shelf/*`, `apps/api/test/shelf.e2e-spec.ts` (two users, 401, `NoFieldsDto`, advisory lock per reader, `AccountDeletionHooks`);
@@ -111,6 +115,14 @@ Asked by the coordinator in one round of 10; each answer is the recommended opti
 
 Boundaries `cart` and `orders` approved as proposed.
 
+## Decisions of the owner (12/12/2026)
+
+Trello card GkguzaAw; story 07-08.
+
+1. Two handover modes for buyers: « Livraison » and « Retrait à la boutique ». The shop delivers by itself; no « livreur de la boutique » or « coursier partenaire » is shown to buyers (book page, checkout, orders). Seller settings drop « Qui livre »; `SELLER_PARTNER_DELIVERY` is removed and its rows migrated. Supersedes decision 6's « own deliverer or named partner » and business rule R1's three modes.
+2. Delivery price: set by the shop in advance for each district (grid on 07-03's zones); the buyer sees it as soon as they pick their district. Automatic pricing: later (`docs/ideas.md`).
+3. No in-app chat: WhatsApp opens between reader and shop once the shop accepts the order — epic 11, story 11-08 (needs s5, s6, s7 of this epic).
+
 ## Readiness
 
-ready — boundaries approved and all 10 questions answered by the owner on 07/12/2026 (hold at « Payer », seller from `PAID` via `markPaid`, signed-in server cart emptied at order, zones and pickup as proposed, pickup slots only, phone saved unverified but verifiable later, countdown only, hours kept separate). Story 07-01 is the first to run.
+ready — boundaries approved and all 10 questions answered by the owner on 07/12/2026 (hold at « Payer », seller from `PAID` via `markPaid`, signed-in server cart emptied at order, zones and pickup as proposed, pickup slots only, phone saved unverified but verifiable later, countdown only, hours kept separate). Story 07-01 is the first to run. Story 07-08 (added 12/12/2026): ready, all its decisions taken by the owner on 12/12/2026.
