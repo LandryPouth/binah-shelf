@@ -137,7 +137,7 @@ describe('development seed shops', () => {
   });
 
   it('seed has fr: every seeded shop’s texts and every seeded summary are French (story 12-06)', () => {
-    const works = seedWorks();
+    const works = seedWorks().map((row) => row.work);
     expect(works.filter((w) => w.summary).length).toBeGreaterThan(0);
     for (const work of works) expect(work.summaryLang).toBe(work.summary ? 'fr' : null);
   });

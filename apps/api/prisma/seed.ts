@@ -415,15 +415,28 @@ type StoreWrites = Pick<
 >;
 
 /**
- * One dev shop, by slug: created, or brought back to the seed's values when it is still a seed
- * shop (no owner). A slug held by a real application or shop (it has an owner) is left as it
- * is: the seed answers null and warns, so it never rewrites an applicant's shop nor marks it
- * APPROVED without a review (CHECK `Store_owned_approved_reviewed` would abort the seed).
+ * Every book the seed writes, as `main()` writes it: its slug, its editions, its copies and the
+ * work row (story 12-06: the summary's language). `main()` iterates this list, so the seed guard
+ * test reads exactly what the seed writes.
  */
-/** Every book the seed writes, as `seedWork` writes it (story 12-06: their summaries' language). */
 export function seedWorks() {
-  return BOOKS.map(({ title, author, rayon = Rayon.ROMANS, language = 'fr', details: { summary } = {} }) =>
-    seedWork({ title, author, rayon, language, summary }),
+  return BOOKS.map(
+    ({
+      slug,
+      title,
+      author,
+      isbn,
+      rayon = Rayon.ROMANS,
+      language = 'fr',
+      details: { summary, ...edition } = {},
+      editions = [{ ...edition, isbn }],
+      copies,
+    }) => ({
+      slug,
+      editions,
+      copies,
+      work: seedWork({ title, author, rayon, language, summary }),
+    }),
   );
 }
 
@@ -432,6 +445,12 @@ export function seedWork<W extends { summary?: string }>(work: W) {
   return { ...work, summaryLang: work.summary ? ('fr' as const) : null };
 }
 
+/**
+ * One dev shop, by slug: created, or brought back to the seed's values when it is still a seed
+ * shop (no owner). A slug held by a real application or shop (it has an owner) is left as it
+ * is: the seed answers null and warns, so it never rewrites an applicant's shop nor marks it
+ * APPROVED without a review (CHECK `Store_owned_approved_reviewed` would abort the seed).
+ */
 export async function seedShop(
   store: StoreWrites,
   { slug, ...values }: SeedShop,
@@ -549,18 +568,7 @@ async function main(): Promise<void> {
       if (id) storeIds.set(entry.slug, id);
     }
     let usedCopies = 0;
-    for (const {
-      slug,
-      title,
-      author,
-      isbn,
-      rayon = Rayon.ROMANS,
-      language = 'fr',
-      details: { summary, ...edition } = {},
-      editions = [{ ...edition, isbn }],
-      copies: listings,
-    } of BOOKS) {
-      const work = seedWork({ title, author, rayon, language, summary });
+    for (const { slug, editions, copies: listings, work } of seedWorks()) {
       const book = await prisma.book.upsert({
         where: { slug },
         update: work,
