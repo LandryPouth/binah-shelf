@@ -91,3 +91,18 @@ pnpm run test
 ## Rollback
 
 Revert the merge, then run the rollback file in one transaction (`psql -1 -f apps/api/prisma/rollbacks/<ts>_two_handover_modes.down.sql`): the carrier columns, `DeliveryCarrier` and `SELLER_PARTNER_DELIVERY` come back (zones as `SELLER` « — », delivery orders as `SELLER`), the old CHECK is restored, the `_prisma_migrations` row deleted. Which zones or orders were « partner » is not restored.
+
+## Review findings
+
+### Round 1 — FAIL (money / bypass, then tests; fresh reviewer) — 1 P1
+
+- [ ] P1 branch vs develop (f52ac00: 07-07 #98, 12-03 #94) — spec « if 07-07 has landed, its parcel page is swept too » and criterion 7 (fr AND en) not met after merge: `apps/api/test/seller-parcel.e2e-spec.ts:193` writes `carrier: 'SELLER'` (type error); develop's en.json keeps partner/courier wording (`sellerSettings.zones.carriers.*`, `sellerSettings.zone.carrier*`, `checkout.modes.SELLER_PARTNER_DELIVERY`, `checkout.fields.phone`, `sell.steps.hand.body`, `listingForm.delivery.description`, `book.receive.carriers`); `delivery-wording.test.ts` passes only because the branch's en.json lacks `sellerSettings` — fix: merge origin/develop now, resolve `handover-choice.ts`, `orders.service.ts`, `receive.tsx`, `checkout.test.tsx`; drop `carrier` from seller-parcel e2e; write en for every new/renamed key and delete `carrier*` / `SELLER_PARTNER_DELIVERY` keys in fr and en; check 07-07's parcel page; rerun targeted tests
+- [ ] P2 apps/web/components/checkout/checkout-view.tsx:71-80,158-159 — after a 409 whose grid drops the picked district, « Payer » silently does nothing — fix: reset `pick` / `draft.district` when the pick no longer resolves (or `found.district` when `!price`); web test with a 409 grid without the picked district
+- [ ] P2 checkout-view.tsx:115,517-518 — saved address no longer served after a 409: hidden-field errors, nothing visible — fix: fall back to the first served address or `"new"`; test
+- [ ] P2 criterion 8 — browser check of settings, book page, checkout at 390/1440 not done (Command popover inside the vaul drawer on phone) — fix: `binah-heavy binah-serve` on a database that has the migration (a private DB), or a `## Human to-do` line if impossible, stated why
+- [ ] P3 migration `20261212230000_two_handover_modes` shares 07-07's timestamp — fix: rename to `20261212233000_…` (folder, rollback file, `MIGRATION` in its test)
+- [ ] P3 delivery-wording.test.ts:9 — `NAMESPACES` misses `sellerParcel` — fix: add it
+- [ ] P3 receive.tsx PriceRow / `lowestFee` — 0 F zone reads « 0 F » / « dès 0 F » on the book page but « Gratuit » at checkout — fix: same rule as checkout
+- [ ] P3 checkout.test.tsx:243 — 409 fixture keeps the same zone ids — fix: new ids in `changed`
+- [ ] P3 — unserved saved addresses not sorted after served ones (spec « offered first ») — fix: sort, or record the decision
+- [ ] P3 — no expand/contract on dropped `carrier` columns — fix: say so in Result (old code reads `carrier` until restart; acceptable at MVP); record the renamed seller dialog labels in Decisions
