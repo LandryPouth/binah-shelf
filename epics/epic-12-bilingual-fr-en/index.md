@@ -63,6 +63,7 @@ approved by: Landry Pouth (2026-12-11)
 5. [story-12-05-translation-guardrails-and-admin-switch](story-12-05-translation-guardrails-and-admin-switch/spec.md) — personal data masked before sending, single-flight, byte batches, quota cut-off, budgets, billed-characters register; the owner's on/off switch and the month's usage in `/admin` *(STRICT)*
 6. [story-12-06-shop-texts-and-book-summaries-translated](story-12-06-shop-texts-and-book-summaries-translated/spec.md) — a shop's tagline and « À propos » and a book's summary read translated on the storefront, the shops list and the book page, with their source language stored *(STRICT)*
 7. [story-12-07-ci-catches-missing-and-hardcoded-text](story-12-07-ci-catches-missing-and-hardcoded-text/story.md) — the CI goes red on a missing key, a different ICU argument, an API code without its message, or hard-coded French *(FAST)*
+8. [story-12-08-orders-and-confirm-word-bilingual](story-12-08-orders-and-confirm-word-bilingual/story.md) — an order's zone, delay and pickup slot, and the account-deletion word, in the reader's language (owner, 12/12: « la plateforme doit être bilingue »); after 12-03 *(STANDARD)*
 
 ## Context Strategy
 
