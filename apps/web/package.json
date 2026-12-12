@@ -14,6 +14,7 @@
   "dependencies": {
     "@binah/openapi-client": "workspace:*",
     "@binah/shared": "workspace:*",
+    "@binah/translation": "workspace:*",
     "@binah/ui": "workspace:*",
     "@hookform/resolvers": "^7.0.9",
     "@tanstack/react-query": "^5.108.4",

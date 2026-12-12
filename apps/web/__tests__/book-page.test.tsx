@@ -58,6 +58,8 @@ const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")
 const photo = (name: string) => `https://res.cloudinary.com/binah/image/upload/c_limit,h_1600,w_1600/e_improve/f_auto,q_auto/v1/binah-shelf/listings/${name}`;
 
 type Offer = BookPageData["offers"][number];
+/** A shop's words as written, in French, as the API sends them to a French page (story 12-04). */
+const asWritten = (text: string): NonNullable<Offer["description"]> => ({ value: text, original: text, sourceLang: "fr", lang: "fr", status: "same-language" });
 /** A shop with no delivery zone (story 07-03): « Retrait à la boutique ». */
 const PICKUP_ONLY: Offer["handover"] = { deliveryFromXaf: null, pickup: true, zones: [], pickupAddress: null, pickupNote: null, pausedUntil: null };
 const offer = (n: number, name: string, priceXaf: number, over: Partial<Offer> = {}): Offer => ({
@@ -74,7 +76,7 @@ const offer = (n: number, name: string, priceXaf: number, over: Partial<Offer> =
 
 const FEUILLETS = offer(1, "Feuillets", 3800, {
   quantity: 1,
-  description: "Coin inférieur corné.\nToutes les pages sont là.",
+  description: asWritten("Coin inférieur corné.\nToutes les pages sont là."),
   photos: [photo("couverture"), photo("coin"), photo("dos")],
 });
 const ESSOS = offer(2, "Les Bouquins d’Essos", 4500, { condition: "VERY_GOOD", store: { slug: "essos", name: "Les Bouquins d’Essos", district: "Essos", city: "YAOUNDE" } });
@@ -136,7 +138,7 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
 
   it("the header: title, author, tags, and « 3 boutiques · dès 3 800 F »", async () => {
     await renderPage(book);
-    expect(getBookPage).toHaveBeenCalledWith("les-impatientes");
+    expect(getBookPage).toHaveBeenCalledWith("les-impatientes", undefined, "fr");
     expect(screen.getByRole("heading", { level: 1, name: "Les Impatientes" })).toHaveClass("font-serif", "text-ink");
     expect(screen.getAllByText("Djaïli Amadou Amal").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Romans").length).toBeGreaterThan(0);
@@ -199,11 +201,47 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
   });
 
   it("the shop's description is text, its line breaks kept, never HTML", async () => {
-    await renderPage({ ...book, offers: [{ ...FEUILLETS, description: "<b>Gras</b> et <img src=x onerror=alert(1)>\nSeconde ligne" }] });
+    await renderPage({ ...book, offers: [{ ...FEUILLETS, description: asWritten("<b>Gras</b> et <img src=x onerror=alert(1)>\nSeconde ligne") }] });
     const description = rows()[0]!.querySelector<HTMLElement>("[data-slot=offer-description]")!;
     expect(description.textContent).toBe("<b>Gras</b> et <img src=x onerror=alert(1)>\nSeconde ligne");
     expect(description.querySelector("b, img")).toBeNull();
     expect(description).toHaveClass("whitespace-pre-line", "line-clamp-3");
+  });
+
+  describe("a shop's words in the reader's language (story 12-04)", () => {
+    const NOTES = "Notes au crayon sur les premières pages";
+    const translated: NonNullable<Offer["description"]> = { value: "Pencil notes on the first pages", original: NOTES, sourceLang: "fr", lang: "en", status: "translated" };
+
+    it("translated description toggles with lang: label, « Voir l’original », back to the translation", async () => {
+      await renderPage({ ...book, offers: [{ ...FEUILLETS, description: translated }] });
+      const row = rows()[0]!;
+      const text = row.querySelector<HTMLElement>("[data-slot=offer-description]")!;
+      expect(text).toHaveTextContent("Pencil notes on the first pages");
+      expect(text).toHaveAttribute("lang", "en");
+      expect(within(row).getByText(/Traduit automatiquement/)).toBeInTheDocument();
+      const toggle = within(row).getByRole("button", { name: "Voir l’original" });
+      expect(toggle).toHaveAttribute("aria-pressed", "false");
+      expect(toggle).toHaveClass("min-h-11");
+      await userEvent.click(toggle);
+      expect(row.querySelector("[data-slot=offer-description]")).toHaveTextContent(NOTES);
+      expect(row.querySelector("[data-slot=offer-description]")).toHaveAttribute("lang", "fr");
+      await userEvent.click(within(row).getByRole("button", { name: "Voir la traduction" }));
+      expect(row.querySelector("[data-slot=offer-description]")).toHaveTextContent("Pencil notes on the first pages");
+    });
+
+    it("words as written: no label, no toggle, their own language", async () => {
+      await renderPage({ ...book, offers: [{ ...FEUILLETS, description: { ...translated, value: NOTES, lang: "fr", status: "failed" } }] });
+      const row = rows()[0]!;
+      expect(row.querySelector("[data-slot=offer-description]")).toHaveAttribute("lang", "fr");
+      expect(within(row).queryByText(/Traduit automatiquement/)).toBeNull();
+      expect(within(row).queryByRole("button", { name: "Voir l’original" })).toBeNull();
+    });
+
+    it("asks the API in the page's language", async () => {
+      getBookPage.mockResolvedValue(book);
+      await BookPage({ params: Promise.resolve({ slug: "les-impatientes", locale: "en" }), searchParams: Promise.resolve({}) });
+      expect(getBookPage).toHaveBeenLastCalledWith("les-impatientes", undefined, "en");
+    });
   });
 
   describe("a description clamped to three lines", () => {
@@ -223,14 +261,14 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
 
     it("that fits: no « Lire la suite », whatever its length", async () => {
       measured(3);
-      await renderPage({ ...book, offers: [{ ...PAGE, description: "Exemplaire neuf. ".repeat(20) }] });
+      await renderPage({ ...book, offers: [{ ...PAGE, description: asWritten("Exemplaire neuf. ".repeat(20)) }] });
       expect(rows()[0]!.querySelector("[data-slot=offer-description]")).toHaveClass("line-clamp-3");
       expect(screen.queryByRole("button", { name: /Lire la suite/ })).toBeNull();
     });
 
     it("that runs over: the computer opens it in place, the phone opens the copy's drawer", async () => {
       measured(5);
-      await renderPage({ ...book, offers: [{ ...PAGE, description: "Court." }] });
+      await renderPage({ ...book, offers: [{ ...PAGE, description: asWritten("Court.") }] });
       const [phone, computer] = within(rows()[0]!).getAllByRole("button", { name: /^Lire la suite/ });
       expect(phone).toHaveClass("desktop:hidden");
       expect(computer).toHaveClass("hidden", "desktop:inline");
