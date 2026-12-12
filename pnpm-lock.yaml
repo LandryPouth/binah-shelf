@@ -77,6 +77,9 @@ importers:
       dotenv:
         specifier: ^18.0.10
         version: 18.0.10
+      intl-messageformat:
+        specifier: ^12.2.1
+        version: 12.2.1
       pg:
         specifier: ^8.23.1
         version: 8.23.1
@@ -96,6 +99,9 @@ importers:
       '@binah/typescript-config':
         specifier: workspace:*
         version: link:../../packages/typescript-config
+      '@formatjs/icu-messageformat-parser':
+        specifier: ^3.5.23
+        version: 3.5.23
       '@nestjs/cli':
         specifier: ^12.0.15
         version: 12.0.15(@swc/core@1.16.22(@swc/helpers@0.5.23))(@types/node@26.6.11)(prettier@3.10.1)(tsconfig-paths-webpack-plugin@4.2.0)

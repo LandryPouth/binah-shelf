@@ -353,6 +353,15 @@ describe('a seller lists a copy: /v1/seller/listings, /v1/seller/editions (story
     }
     expect(await listingsOf(me.store.id)).toEqual([]);
 
+    // The web says a refused text by its rule and bounds (review 12-02 round 1, P1-2): the real answer carries them.
+    const long = await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book, { description: 'é'.repeat(501), sellerRef: 'R'.repeat(41) }));
+    expect(long.body.error.details).toEqual(
+      expect.arrayContaining([
+        { field: 'description', rules: ['listingText'], limits: { min: 1, max: 500 } },
+        { field: 'sellerRef', rules: ['listingText'], limits: { min: 1, max: 40 } },
+      ]),
+    );
+
     // The bounds themselves pass, texts tidied (an empty reference is none).
     const accepted: Array<Record<string, unknown>> = [
       { priceXaf: 100, quantity: 999 },

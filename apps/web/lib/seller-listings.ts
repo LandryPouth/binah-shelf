@@ -1,4 +1,5 @@
 import type { BookCondition, SellerEdition, SellerListing } from "@binah/openapi-client";
+import { type FieldRefusal, refusedFields } from "./api-errors";
 import { COMMISSION_RATE_PERCENT, commissionXaf, LISTING_RULES, LISTING_TEXT_FORBIDDEN, charLength, tidyListingText } from "@binah/shared";
 import { type BookErrors, type BookValues, bookBody, checkBook, refusedBookFields } from "./book-fields";
 import type { ContactReason } from "./plain-text-guard";
@@ -112,6 +113,19 @@ export function checkCopy(values: CopyValues): CopyErrors {
   return Object.fromEntries(Object.entries(found).filter(([, error]) => error)) as CopyErrors;
 }
 
+/** The copy's field each API field is: what a server refusal's sentence goes under (story 12-02). */
+const COPY_FIELD_OF: Record<string, CopyField> = { condition: "condition", priceXaf: "price", description: "description", sellerRef: "sellerRef" };
+
+/** The copy's refused fields, each with the sentence of its rule, in the page's language (`say`: `validationText`). */
+export function copyRefusalTexts(refusals: FieldRefusal[] | undefined, say: (refusal: FieldRefusal) => string): Partial<Record<CopyField, string>> {
+  const texts: Partial<Record<CopyField, string>> = {};
+  for (const refusal of refusals ?? []) {
+    const field = COPY_FIELD_OF[refusal.field];
+    if (field && !texts[field]) texts[field] = say(refusal);
+  }
+  return texts;
+}
+
 /** The fields a 400 names (`details: [{ field }]`). */
 export const namedFields = (details: unknown) => new Set(Array.isArray(details) ? details.map((d) => (d as { field?: unknown })?.field) : []);
 
@@ -126,7 +140,7 @@ export function refusedCopyFields(named: Set<unknown>): CopyErrors {
 }
 
 /** A refusal of the book or the copy the form can say, read from the API's error (`POST` and `PATCH` alike). */
-export type BookRefusal = { fields: CopyErrors; book: BookErrors; isbnOther?: SellerEdition };
+export type BookRefusal = { fields: CopyErrors; book: BookErrors; isbnOther?: SellerEdition; refusals?: FieldRefusal[] };
 
 /**
  * The refusals of the book (story 04-07): an invalid ISBN, an ISBN of another book (409
@@ -165,7 +179,9 @@ export function readRefusal(error: { code?: string; details?: unknown } | undefi
         const bookContact = refusedContact(error.details, `book.${field}`);
         if (bookContact) book[field] = bookContact;
       }
-      const refusal = { fields, book };
+      // The refused fields with their rules and bounds: the form says the copy's in the page's language (story 12-02, R2).
+      const refusals = refusedFields({ code: error.code, details: error.details });
+      const refusal = { fields, book, ...(refusals.length && { refusals }) };
       return Object.keys(refusal.fields).length || Object.keys(refusal.book).length ? refusal : null;
     }
     default:

@@ -6,7 +6,8 @@ import { Button } from "@binah/ui/components/button";
 import { Overlay } from "@binah/ui/components/overlay";
 import { cn } from "@binah/ui/lib/utils";
 import { Link, useRouter } from "@/i18n/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import type { Locale } from "@/lib/locale";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { resendConfirmation } from "@/lib/account-emails-client";
 import { doualaDayOrNull, type Format, NO_DATE, useFormat } from "@/lib/format";
@@ -84,6 +85,7 @@ export function OnboardingFlow({
 }) {
   const t = useTranslations("onboarding");
   const tStores = useTranslations("stores");
+  const locale = useLocale() as Locale;
   const format = useFormat();
   const router = useRouter();
   const id = useId();
@@ -269,7 +271,7 @@ export function OnboardingFlow({
   async function resend() {
     if (resent === "sending") return;
     setResent("sending");
-    const outcome = await resendConfirmation();
+    const outcome = await resendConfirmation(fetch, locale);
     setResent(outcome.ok ? "sent" : "failed");
   }
 

@@ -24,3 +24,12 @@ export function localeOfAcceptLanguage(header: string | undefined): UserLocale {
   const found = ranked.find((entry) => (LOCALES as readonly string[]).includes(entry.language));
   return found ? (found.language as UserLocale) : 'fr';
 }
+
+/**
+ * The site language a path of the web names (`/en/account` → `en`, `/fr` → `fr`), or undefined for
+ * a path without one (story 12-02, review round 2): the page a social sign-in started from.
+ */
+export function localeOfPath(path: string | undefined): UserLocale | undefined {
+  const match = /^\/(fr|en)(?:[/?#]|$)/.exec(path ?? '');
+  return match ? (match[1] as UserLocale) : undefined;
+}

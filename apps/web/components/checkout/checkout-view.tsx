@@ -16,6 +16,7 @@ import { cn } from "@binah/ui/lib/utils";
 import { useRouter } from "@/i18n/navigation";
 import { ChevronDownIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { errorText, refusedFields, validationText } from "@/lib/api-errors";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 import { TextField } from "@/components/auth/fields";
@@ -88,6 +89,7 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
   const format = useFormat();
   const slotLabel = useSlotLabel();
   const t = useTranslations("checkout");
+  const tAll = useTranslations();
   const tStates = useTranslations("states");
   const router = useRouter();
   const { openModal } = useOverlays();
@@ -201,7 +203,7 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
     if (outcome.error === "signedOut") openModal("login", { next: routes.checkout });
     else if (outcome.error === "changed") {
       // The shop's options now: the page shows the new fee or slots, the reader checks again.
-      toast.error(outcome.message);
+      toast.error(errorText(tAll, outcome.failure));
       adopt(outcome.options);
       // The district's new price shows through the new grid; a mode the shop no longer offers goes.
       const still = mode?.kind === "delivery" ? outcome.options.zones.length > 0 : outcome.options.pickup.slots.length > 0;
@@ -211,20 +213,21 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
     } else if (outcome.error === "cartChanged") {
       // A line or a price changed since the page: it reloads the cart and its total, the reader
       // checks « Payer » again. The key stays: the 409 wrote nothing under it.
-      toast.error(outcome.message);
+      toast.error(errorText(tAll, outcome.failure));
       router.refresh();
     } else if (outcome.error === "paused") {
       // The shop paused while the page was open: the page reloads, and its summary says until when
       // in place of « Payer ».
-      toast.error(outcome.message);
+      toast.error(errorText(tAll, outcome.failure));
       router.refresh();
     } else if (outcome.error === "unavailable") {
-      toast.error(outcome.message);
+      toast.error(errorText(tAll, outcome.failure));
       router.push(routes.cart);
     } else if (outcome.error === "refused") {
-      const field = outcome.fields.find((f) => f.endsWith(".phone")) ? "phone" : null;
-      if (field) setErrors({ phone: outcome.message });
-      else toast.error(outcome.message);
+      // A refused phone is said under its field, by its rule (story 12-02, R2); anything else in a toast.
+      const phone = refusedFields(outcome.failure).find((f) => f.field.endsWith(".phone"));
+      if (phone) setErrors({ phone: validationText(tAll, phone) });
+      else toast.error(errorText(tAll, outcome.failure));
       // Too many attempts (story 14-03): nothing was written, the key stays for the next « Payer ».
     } else if (outcome.error === "rateLimited") toast.error(tStates("rateLimited"));
     else toast.error(t("errors.failed"));

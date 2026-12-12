@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@binah/ui/components/button";
+import { errorText } from "@/lib/api-errors";
 import { cn } from "@binah/ui/lib/utils";
 import { useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
@@ -47,6 +48,7 @@ export function AddToCart({
   className?: string;
 }) {
   const t = useTranslations("cart");
+  const tAll = useTranslations();
   const tShelf = useTranslations("shelf");
   const tStates = useTranslations("states");
   const router = useRouter();
@@ -66,7 +68,7 @@ export function AddToCart({
   function failed(outcome: CartFailure) {
     if (outcome.error === "signedOut") openModal("login", { next: backToThisCopy() });
     else if (outcome.error === "rateLimited") toast.error(tStates("rateLimited"));
-    else toast.error(outcome.error === "refused" ? outcome.message : t("errors.failed"));
+    else toast.error(outcome.error === "refused" ? errorText(tAll, outcome) : t("errors.failed"));
   }
 
   async function add() {

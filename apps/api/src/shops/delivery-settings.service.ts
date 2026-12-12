@@ -16,7 +16,9 @@ const forRead = { refusal: deliveryNotApproved } as const;
 /** The shop for a write: `FOR NO KEY UPDATE`, so two saves of one shop run one after the other (review 07-03 P2). */
 const forWrite = { lock: 'update', refusal: deliveryNotApproved } as const;
 
-const invalid = (message: string, field: string) => new ApiError(HttpStatus.BAD_REQUEST, 'VALIDATION_FAILED', message, [{ field, rules: ['deliveryRule'] }]);
+/** A refused delivery setting, naming its rule first (`districtsMissing`…), which the web says in the page's language (story 12-02). */
+const invalid = (message: string, field: string, rule: string) =>
+  new ApiError(HttpStatus.BAD_REQUEST, 'VALIDATION_FAILED', message, [{ field, rules: [rule, 'deliveryRule'] }]);
 const districtTwice = (name: string) =>
   new ApiError(HttpStatus.BAD_REQUEST, 'DISTRICT_TWICE', `« ${name} » est déjà dans une autre zone : un quartier ne peut avoir qu’un tarif.`, [
     { field: 'zones', rules: ['districtOnce'] },
@@ -30,9 +32,9 @@ type ZoneRow = { districts: string[]; restOfCity: boolean; city: City; delay: De
 function checkZones(zones: DeliveryZoneDto[]): void {
   zones.forEach((zone, i) => {
     if (zone.restOfCity && zone.districts.length)
-      throw invalid('Une zone « reste de la ville » ne liste pas de quartier.', `zones.${i}.districts`);
+      throw invalid('Une zone « reste de la ville » ne liste pas de quartier.', `zones.${i}.districts`, 'restOfCityNoDistricts');
     if (!zone.restOfCity && !zone.districts.length)
-      throw invalid('Indiquez au moins un quartier, ou choisissez « reste de la ville ».', `zones.${i}.districts`);
+      throw invalid('Indiquez au moins un quartier, ou choisissez « reste de la ville ».', `zones.${i}.districts`, 'districtsMissing');
   });
   const twice = twiceNamed(zones);
   if (twice) throw districtTwice(twice);
@@ -41,9 +43,9 @@ function checkZones(zones: DeliveryZoneDto[]): void {
 function checkHours(hours: PickupDayDto[]): void {
   const days = new Set<number>();
   hours.forEach((day, i) => {
-    if (days.has(day.weekday)) throw invalid('Chaque jour n’a qu’une ligne d’horaires.', `hours.${i}.weekday`);
+    if (days.has(day.weekday)) throw invalid('Chaque jour n’a qu’une ligne d’horaires.', `hours.${i}.weekday`, 'weekdayTwice');
     days.add(day.weekday);
-    if (day.opensAt >= day.closesAt) throw invalid('L’heure de fermeture vient après l’ouverture, avant minuit.', `hours.${i}.closesAt`);
+    if (day.opensAt >= day.closesAt) throw invalid('L’heure de fermeture vient après l’ouverture, avant minuit.', `hours.${i}.closesAt`, 'closesAfterOpens');
   });
 }
 
@@ -97,7 +99,7 @@ export class DeliverySettingsService {
   async putPause(user: SessionUser, pause: OrdersPauseDto | null, now = new Date()): Promise<SellerDeliveryDto> {
     if (pause) {
       const problem = pauseProblem(pause, now);
-      if (problem) throw invalid(problem, 'pause.until');
+      if (problem) throw invalid(problem, 'pause.until', 'pauseDates');
     }
     return this.prisma.$transaction(async (tx) => {
       const shop = await ownApprovedShop(tx, user.id, forWrite);

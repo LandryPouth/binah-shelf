@@ -170,7 +170,18 @@ describe("/complete-email", () => {
     fireEvent.click(screen.getByRole("button", { name: "Recevoir le lien" }));
     expect(await screen.findByText(/Ouvrez-le dans ce navigateur/)).toBeInTheDocument();
     expect(fetchMock.mock.calls[1]![0]).toBe("/api/v1/auth/social/email");
-    expect(JSON.parse(fetchMock.mock.calls[1]![1]!.body as string)).toEqual({ email: "paul@example.com" });
+    expect(JSON.parse(fetchMock.mock.calls[1]![1]!.body as string)).toEqual({ email: "paul@example.com", locale: "fr" });
+  });
+
+  it("on /en the link is asked in English: the page's language goes in the body (review 12-02 round 1, P2-1)", async () => {
+    answer(200, { provider: "facebook", email: null });
+    answer(202);
+    renderWithIntl(<CompleteEmail token="" provider="facebook" />, "en");
+    const field = await screen.findByLabelText("Email");
+    fireEvent.change(field, { target: { value: "paul@example.com" } });
+    fireEvent.submit(field.closest("form")!);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(JSON.parse(fetchMock.mock.calls[1]![1]!.body as string)).toEqual({ email: "paul@example.com", locale: "en" });
   });
 
   it("no sign-in waiting in this browser: says so on arrival, no form, a way back", async () => {

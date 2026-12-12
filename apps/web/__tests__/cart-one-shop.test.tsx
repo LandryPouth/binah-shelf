@@ -122,12 +122,13 @@ describe("/cart (story 07-02): the stepper", () => {
     expect(refresh).toHaveBeenCalled();
   });
 
-  it("a quantity the shop no longer has: the API's words, and the stepper back to the last saved", async () => {
+  it("a quantity the shop no longer has: its code's sentence with what is left (story 12-02), and the stepper back to the last saved", async () => {
     const message = "La boutique n'en a que 1 pour l'instant.";
     fetchMock.mockResolvedValueOnce(json(409, { error: { code: "QUANTITY_UNAVAILABLE", message, details: { available: 1 }, requestId: "r" } }));
     const { container } = renderSegment("cart", <CartView cart={cartOf([line(1, "Les Impatientes", 1, 3, "OK")])} shop={SHOP} />);
     fireEvent.click(screen.getByRole("button", { name: "Un exemplaire de plus de « Les Impatientes »" }));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(message));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("La boutique n’en a que 1 pour l’instant."));
+    expect(toast.error).not.toHaveBeenCalledWith(message);
     expect(container.querySelector("[data-slot=line-quantity]")).toHaveTextContent("1");
   });
 });
