@@ -1,6 +1,6 @@
 # Tasks — Story 14-06
 
-## Status: in-progress
+## Status: done
 
 ## Pre-Implementation
 
@@ -33,6 +33,7 @@
   - `/fr/books/une-vie-de-boy`: title « Une vie de boy, Ferdinand Oyono », canonical `/fr/books/une-vie-de-boy`, hreflang fr / en / x-default (= fr), no robots meta, og title/description/url/image/type=book, one JSON-LD: `Book`, `AggregateOffer` XAF 2000–4500, offerCount 3, InStock. No console error.
   - `/fr/forgot-password`: `noindex, nofollow`. `/fr/stores/feuillets`: no robots meta, canonical, JSON-LD `BookStore`, no console error. `/en/cart` signed out: 307 to `/en/login?next=%2Fen%2Fcart`.
 - Criterion 3 in the browser (review round 1; cdt, new page, web server alone inside one `heavy`, `API_URL` on a port nothing listens on, then stopped and the page closed): `/sitemap.xml` answers 200 in 8 s with the 4 static addresses (`/fr`, `/en`, `/fr/search`, `/en/search`) and their 12 alternates (fr, en, x-default); the server log shows the « sitemap: … cut short » warnings. Console: only Chrome's own XML viewer / extension noise (`getContext is not a function`, a 404 favicon), nothing from the app.
+- Closure (after merging develop e92ff30, 07-04 checkout: its new `/checkout` layout gets the noindex metadata): verify green on the merged tree (`2026-12-12T12-51-40-651Z`, typecheck, test, lint, lint:deps); `pnpm --filter web build` green (first try). The suite's one red on the way was `my-books.e2e-spec.ts` cleanup (editions a test store proposed on a book outside its prefix), fixed in 6bc7767, test-only.
 - Review round 1 (PASS, STANDARD): sitemap reads stop at an 8 s deadline (a stuck API no longer hangs the route or the build), a cut-short list is logged, sitemap alternates carry x-default, a book with no offer left gives one `Offer` OutOfStock (no `AggregateOffer` without `lowPrice`), `metadataBase` = the site's address, the cursor takes a numbered 100-character slug, a book's `lastModified` follows its latest published copy. `openingHours` kept (spec), search canonical → docs/ideas.md.
 - Commits: 81fc403 (feature), 0841b92 (typecheck of `SeoEnv` and the JSON-LD test; comment reworded so the pre-commit marker check never fires).
 
