@@ -1,5 +1,7 @@
 import type { DeliveryZone, OrdersPause, PickupDay, SellerDelivery } from "@binah/openapi-client";
 import { DELIVERY_RULES, districtKey, tidyDistrict } from "@binah/shared";
+import type { ContactReason } from "./plain-text-guard";
+import { refusedContact } from "./seller-listings";
 import { fetchWithSession } from "./session-client";
 
 /**
@@ -71,11 +73,17 @@ export function zoneOf(values: ZoneValues): DeliveryZone {
   };
 }
 
-/** Keys of `sellerSettings.save.errors`; `invalid` shows the API's own French message. */
+/**
+ * Keys of `sellerSettings.save.errors`; `invalid` shows the API's own French message; `contact`
+ * is a note refused for a contact detail (story 14-02), said with `contactGuard.<reason>`.
+ */
 export type SaveError = "invalid" | "districtTwice" | "notApproved" | "signedOut" | "failed";
-export type SaveResult = { ok: true; delivery: SellerDelivery } | { ok: false; error: SaveError; message?: string };
+export type SaveResult =
+  | { ok: true; delivery: SellerDelivery }
+  | { ok: false; error: SaveError; message?: string }
+  | { ok: false; error: "contact"; reason: ContactReason };
 
-type ApiErrorBody = { error?: { code?: string; message?: string } };
+type ApiErrorBody = { error?: { code?: string; message?: string; details?: unknown } };
 
 async function save(path: "zones" | "pickup" | "pause", body: unknown, send: typeof fetch): Promise<SaveResult> {
   let res: Response;
@@ -99,6 +107,8 @@ async function save(path: "zones" | "pickup" | "pause", body: unknown, send: typ
   if (res.status === 403) return { ok: false, error: "notApproved" };
   const error = (json as ApiErrorBody | null)?.error;
   if (res.status === 400 && error?.code === "DISTRICT_TWICE") return { ok: false, error: "districtTwice", message: error.message };
+  const contact = res.status === 400 ? refusedContact(error?.details, path === "pause" ? "pause.note" : "note") : undefined;
+  if (contact) return { ok: false, error: "contact", reason: contact.slice("contact:".length) as ContactReason };
   if (res.status === 400) return { ok: false, error: "invalid", message: error?.message };
   return { ok: false, error: "failed" };
 }

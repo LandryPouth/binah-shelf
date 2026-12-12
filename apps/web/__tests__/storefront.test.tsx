@@ -294,6 +294,14 @@ describe("the storefront's changes", () => {
     expect(await publishStorefront({ hours: "x" }, send)).toEqual({ ok: false, error: "failed" });
   });
 
+  it("a contact detail the API refuses names its field and reason, not a generic error (14-02)", async () => {
+    const send = (async () =>
+      Response.json({ error: { code: "VALIDATION_FAILED", details: [{ field: "changes.about", rules: ["TEXT_CONTAINS_PHONE"] }] } }, { status: 400 })) as typeof fetch;
+    expect(await publishStorefront({ about: "Appelez le 699 12 34 56" }, send)).toEqual({ ok: false, error: "contact", field: "about", reason: "phone" });
+    const other = (async () => Response.json({ error: { code: "VALIDATION_FAILED", details: [{ field: "changes.hours", rules: ["maxLength"] }] } }, { status: 400 })) as typeof fetch;
+    expect(await publishStorefront({ hours: "x" }, other)).toEqual({ ok: false, error: "invalid" });
+  });
+
   it("check « À propos » and « Horaires » by the shared rules", () => {
     expect(checkValues({ ...valuesOf(live), about: "x".repeat(1001), hours: "x".repeat(121) })).toEqual({ about: "aboutLong", hours: "hoursLong" });
     expect(checkValues({ ...valuesOf(live), about: "Ligne\nautre", hours: "9 h" })).toEqual({});

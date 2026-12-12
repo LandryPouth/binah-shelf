@@ -79,4 +79,42 @@ export const TEXT_GUARD_CASES: ReadonlyArray<readonly [string, TextGuardReason |
   ['joignable au 677-123-456 le soir', 'phone'],
   ['Écrivez-moi sur facebook.com/page237', 'link'],
   ['http://bit.ly/abc', 'link'],
+  // Review round 1: a number written in pieces joined by « , » is still a phone…
+  ['Appelez-moi : 699, 12, 34, 56 !', 'phone'],
+  ['699, 123, 456', 'phone'],
+  ['6 99, 12 34 56', 'phone'],
+  // … but not a list of round amounts, nor tomes counted one by one.
+  ['Entre 150 000, 200 000 et 250 000 FCFA', 'ok'],
+  ['Tomes 1, 2, 3, 4, 5, 6, 7, 8 et 9', 'ok'],
+  ['Harry Potter 1.2.3.4.5.6.7.8', 'ok'],
+  // Dates are not phones, alone or in a range.
+  ['Parution 10/12/2024', 'ok'],
+  ['édité le 24-12-2024', 'ok'],
+  ['fermé du 24.12.2024', 'ok'],
+  ['Fermé du 24/12/2024 au 02/01/2025', 'ok'],
+  ['Fermé 24.12.2024 - 02.01.2025', 'ok'],
+  ['achevé d’imprimer le 12/04/2018, 352 pages', 'ok'],
+  ['Parution 2024-12-24', 'ok'],
+  // Other separators between digits: dashes a phone or a word processor types, dots, colons…
+  ['699–12–34–56', 'phone'],
+  ['699—12—34—56', 'phone'],
+  ['699‐12‐34‐56', 'phone'],
+  ['699−12−34−56', 'phone'],
+  ['699·12·34·56', 'phone'],
+  ['699:12:34:56', 'phone'],
+  ['699|12|34|56', 'phone'],
+  ['699*12*34*56', 'phone'],
+  ['699 12 34 + 56', 'phone'],
+  // … and accents set on digits.
+  ['6́9́9́ 1́2́ 3́4́ 5́6́', 'phone'],
+  // More link domains, and full stops that are not ASCII.
+  ['linktr.ee/page237', 'link'],
+  ['monsite.store', 'link'],
+  ['monblog.blog', 'link'],
+  ['page237.dev', 'link'],
+  ['libraire.ng', 'link'],
+  ['monsite。cm', 'link'],
+  ['monsite｡cm', 'link'],
+  // An ISBN-10 written with spaces is not a phone.
+  ['ISBN 2 07 036822 X', 'ok'],
 ];

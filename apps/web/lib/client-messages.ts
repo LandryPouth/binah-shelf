@@ -67,7 +67,7 @@ export const CLIENT_NAMESPACES = {
    */
   storefront: ["storefront", "stores", "onboarding.errors", "contactGuard"],
   /** /seller/settings (story 07-03): the zones, the pickup hours and the pause, with the delays' names the book page shows too. */
-  sellerSettings: ["sellerSettings", "book.receive"],
+  sellerSettings: ["sellerSettings", "book.receive", "contactGuard"],
 } as const;
 
 /**

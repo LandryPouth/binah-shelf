@@ -191,6 +191,24 @@ describe("/seller/settings « Réglages » (story 07-03, board Vendeur-reglages)
     expect(sent[0]).toEqual({ url: "/api/v1/seller/delivery/pickup", method: "PUT", body: { note: "à l’étage", hours: [{ weekday: 1, opensAt: 540, closesAt: 1140 }] } });
   });
 
+  it("the pickup note, shown on every book page, warns of a phone while typing; the API's refusal says why (14-02)", async () => {
+    const user = userEvent.setup();
+    answer = () => Response.json({ error: { code: "VALIDATION_FAILED", message: "Validation failed", details: [{ field: "note", rules: ["TEXT_CONTAINS_PHONE"] }] } }, { status: 400 });
+    show();
+    await user.click(screen.getByRole("tab", { name: "Retrait & horaires" }));
+    await user.click(screen.getByRole("button", { name: "modifier" }));
+    const dialog = await screen.findByRole("dialog", { name: "Retrait et horaires" });
+    const note = within(dialog).getByLabelText("Repère pour trouver la boutique");
+    await user.clear(note);
+    await user.type(note, "appelez le 699 12 34 56");
+    const warning = await within(dialog).findByText("Retirez le numéro de téléphone : les lecteurs commandent sur Binah.");
+    expect(note).toHaveAttribute("aria-invalid", "true");
+    expect(note.getAttribute("aria-describedby")).toBe(warning.id);
+    await user.click(within(dialog).getByRole("button", { name: "Enregistrer" }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(await within(dialog).findAllByText("Retirez le numéro de téléphone : les lecteurs commandent sur Binah.")).toHaveLength(2);
+  });
+
   it("a pause is lifted from its editor", async () => {
     const user = userEvent.setup();
     show({ ...DELIVERY, pause: { from: "2026-12-24", until: "2026-12-26", note: null } });

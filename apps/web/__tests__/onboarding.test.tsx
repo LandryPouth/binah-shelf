@@ -634,6 +634,20 @@ describe("the application, in the browser", () => {
       fields: { tagline: "taglineHidden", address: "addressHidden" },
     });
     expect(await saveDraft(FULL, true, (async () => new Response(null, { status: 401 })) as typeof fetch)).toMatchObject({ signedOut: true });
+    // Story 14-02: the API's contact refusal on the tagline is said under the field, not as « failed ».
+    expect(await saveDraft(FULL, true, refusing("VALIDATION_FAILED", 400, [{ field: "tagline", rules: ["TEXT_CONTAINS_LINK"] }]))).toEqual({
+      ok: false,
+      fields: { tagline: "contact:link" },
+    });
+  });
+
+  it("a tagline with a contact detail is left out of the draft and named; the rest still saves (14-02)", async () => {
+    const send = vi.fn(async (_url: string, _init?: RequestInit) => Response.json(DRAFT));
+    const outcome = await saveDraft({ ...FULL, tagline: "WhatsApp 6 77 12 34 56" }, true, send as typeof fetch);
+    expect(outcome).toMatchObject({ ok: true, unsaved: { tagline: "contact:phone" } });
+    const body = JSON.parse(send.mock.calls[0]![1]!.body as string) as Record<string, unknown>;
+    expect(body).not.toHaveProperty("tagline");
+    expect(body).toMatchObject({ name: FULL.name });
   });
 
   it("saves a half-filled draft: the rules of form only, the name, the city and the district to create it (review 1)", async () => {

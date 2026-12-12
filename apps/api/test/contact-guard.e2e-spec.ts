@@ -40,6 +40,7 @@ describe('no phone, link, email or HTML in a seller’s texts (story 14-02)', ()
       get: (url: string) => at(agent.get(url)),
       post: (url: string) => at(agent.post(url)),
       patch: (url: string) => at(agent.patch(url)),
+      put: (url: string) => at(agent.put(url)),
     };
   };
 
@@ -166,6 +167,19 @@ describe('no phone, link, email or HTML in a seller’s texts (story 14-02)', ()
     // The address and district are free: a street holds numbers.
     await publish({ about: `Rééditions de 1998 à 2019.\n${BOOK_NUMBERS}`, hours: 'Lun-Sam 08.00-19.00', address: 'BP 12345 Yaoundé, rue 1.839' }).expect(200);
     expect(await prisma.store.findUniqueOrThrow({ where: { id: me.store.id } })).toMatchObject({ hours: 'Lun-Sam 08.00-19.00' });
+  });
+
+  it('the pickup note, shown on every book page, and the pause note are guarded (review round 1)', async () => {
+    const me = await seller('pickup');
+    const pickup = (note: string) =>
+      http().put('/v1/seller/delivery/pickup').set('Cookie', me.cookie).send({ note, hours: [{ weekday: 1, opensAt: 480, closesAt: 1140 }] });
+    expect(rulesOf(await pickup('appelez le 699 12 34 56 avant de venir').expect(400), 'note')).toEqual(['TEXT_CONTAINS_PHONE']);
+    expect(rulesOf(await pickup('voir linktr.ee/page237').expect(400), 'note')).toEqual(['TEXT_CONTAINS_LINK']);
+    const pause = (note: string) =>
+      http().put('/v1/seller/delivery/pause').set('Cookie', me.cookie).send({ pause: { from: '2099-01-01', until: '2099-01-02', note } });
+    expect(rulesOf(await pause('WhatsApp 6 77 12 34 56').expect(400), 'pause.note')).toEqual(['TEXT_CONTAINS_PHONE']);
+    // A plain note, and one with a date, are accepted.
+    await pickup('en face de la pharmacie, à l’étage, fermé le 24/12/2026').expect(200);
   });
 
   it('the application’s tagline, which becomes the storefront’s, is guarded too', async () => {

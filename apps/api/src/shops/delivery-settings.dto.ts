@@ -15,6 +15,7 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
+import { PlainText } from '../common/text-guard/plain-text.decorator.js';
 import { CharLength } from '../common/validation/char-length.js';
 import { City, DeliveryCarrier, DeliveryDelay } from '../generated/prisma/enums.js';
 import {
@@ -123,6 +124,8 @@ export class PutPickupDto {
   @IsString()
   @CharLength(1, DELIVERY_NOTE_MAX)
   @Matches(PLAIN_TEXT)
+  // Shown to readers (book page, checkout): no phone, link, email or HTML (story 14-02).
+  @PlainText()
   note: string | null;
 
   @ApiProperty({ type: [PickupDayDto], maxItems: 7, description: 'One per open day; a day left out is closed' })
@@ -151,6 +154,8 @@ export class OrdersPauseDto {
   @IsString()
   @CharLength(1, DELIVERY_NOTE_MAX)
   @Matches(PLAIN_TEXT)
+  // Shown to readers (book page, checkout): no phone, link, email or HTML (story 14-02).
+  @PlainText()
   note: string | null;
 }
 

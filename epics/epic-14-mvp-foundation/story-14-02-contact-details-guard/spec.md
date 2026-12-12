@@ -32,6 +32,10 @@ A seller cannot put a phone number, a WhatsApp link, a website or an email in a 
 
 - Obfuscated numbers (« six neuf neuf… », « 6 9 9 1 2 3 4 5 6 » with letters between) are out of reach; the report path (epic 10) covers them.
 - A seller's own shop name containing a domain-like word (« Librairie.cm ») in `name` is not checked (name is not in scope).
+- A number split across two fields (tagline « WhatsApp 699 12 », hours « 34 56 ») is not caught: each field is judged alone. Known limit (review 14-02 round 1).
+- A missing space after a full stop before a short word that is also a domain (« Fini.Co », « Dr.Me ») reads as a link and is refused: the warning names it and a space fixes it. Kept on purpose: telling it apart from « page237.Me » would open a bypass (review 14-02 round 1).
+- Pieces joined by « , » read as one number when they reach 8 digits, unless a piece is a year or a date, every piece is a round amount, or they count tomes (« 1, 2, 3 »): a list of page numbers such as « 120, 230, 345 » is refused as a phone (review 14-02 round 1).
+- The pickup note and the pause note are guarded too: the pickup note shows on every book page (review 14-02 round 1).
 
 ## UX
 

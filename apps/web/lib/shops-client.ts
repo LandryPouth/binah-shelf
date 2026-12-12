@@ -8,6 +8,8 @@ import {
   type ShopSpeciality,
   shopNameHasSlug,
 } from "@binah/shared";
+import { contactProblem } from "./plain-text-guard";
+import { type ContactError, refusedContact } from "./seller-listings";
 import { fetchWithSession } from "./session-client";
 
 /**
@@ -26,6 +28,8 @@ export type ApplicationError =
   | "taglineMissing"
   | "taglineLong"
   | "taglineHidden"
+  /** Story 14-02: a contact detail in the tagline, said with `contactGuard.<reason>`. */
+  | ContactError
   | "cityMissing"
   | "districtMissing"
   | "districtLong"
@@ -193,6 +197,11 @@ async function refusal(res: Response | null): Promise<{ ok: false; signedOut?: t
       return { ok: false, fields: namedFields(body.error?.details, "Hidden"), code };
     case "APPLICATION_INCOMPLETE":
       return { ok: false, fields: namedFields(body.error?.details, "Missing"), code };
+    // Story 14-02: a contact detail in the tagline, said in the page's language under the field.
+    case "VALIDATION_FAILED": {
+      const contact = refusedContact(body.error?.details, "tagline");
+      return contact ? { ok: false, fields: { tagline: contact }, code } : { ok: false, fields: {}, form: "failed", code };
+    }
     default:
       return { ok: false, fields: {}, form: "failed", code };
   }
@@ -213,6 +222,10 @@ export async function saveDraft(
   { keepalive = false }: { keepalive?: boolean } = {},
 ): Promise<SaveOutcome> {
   const unsaved = checkDraft(values, true);
+  // Story 14-02: a tagline with a contact detail is left out of the draft and named, like a field
+  // the form refuses, so the rest still saves.
+  const contact = contactProblem(values.tagline);
+  if (contact && !unsaved.tagline) unsaved.tagline = `contact:${contact}`;
   const blocking = Object.fromEntries(Object.entries(unsaved).filter(([field]) => (CREATES as readonly string[]).includes(field))) as FieldErrors;
   if (!exists && Object.keys(blocking).length) return { ok: false, fields: blocking };
   const body = draftBody(values, unsaved);

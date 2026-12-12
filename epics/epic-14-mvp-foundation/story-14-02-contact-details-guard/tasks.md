@@ -14,7 +14,7 @@
 
 ## Validation
 
-- [ ] Commands of `plan.md` green, via `flock … heavy`
+- [x] Commands of `plan.md` green, via `flock … heavy`
 - [x] Browser: the warning on the listing form at 390 px and 1440 px (11/12, headless Chromium, see Result)
 
 ## Human to-do
