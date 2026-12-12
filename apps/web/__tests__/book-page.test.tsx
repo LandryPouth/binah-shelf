@@ -430,6 +430,9 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
     expect(block).toHaveTextContent("Traduit automatiquement · Voir l’original");
     await userEvent.click(within(block).getByRole("button", { name: "Voir l’original" }));
     expect(within(block).getByText(original)).toHaveAttribute("lang", "fr");
+    // The phone's « Résumé » row: its teaser carries the shown language too (review 2).
+    const rows = document.querySelector<HTMLElement>("[data-slot=book-rows]")!;
+    expect(rows.querySelector("[lang]")).toHaveAttribute("lang", "en");
   });
 
   it("the phone's rows open drawers: « Résumé », « Le livre »", async () => {

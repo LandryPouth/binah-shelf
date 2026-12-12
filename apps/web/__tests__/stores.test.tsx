@@ -453,7 +453,19 @@ describe("a shop's words translated (story 12-06)", () => {
       status: 200,
       data: { ...LIST, items: [{ ...first!, tagline: { ...asWritten("Livres scolaires"), status: "original" } }, { ...second!, tagline: translated("Romans et polars") }] },
     };
-    renderWithIntl(await StoresPage({ params: Promise.resolve({ locale: "en" }), ...search({}) }));
+    const calls: unknown[] = [];
+    const GET = client.GET;
+    client.GET = async (path: string, init?: { params?: { query?: Record<string, unknown> } }) => {
+      calls.push(init?.params);
+      return GET(path, init);
+    };
+    try {
+      renderWithIntl(await StoresPage({ params: Promise.resolve({ locale: "en" }), ...search({}) }));
+    } finally {
+      client.GET = GET;
+    }
+    // The list asks the API in the page's language (review 2): `/en/stores` reads the English memory.
+    expect(calls.at(-1)).toMatchObject({ header: { "accept-language": "en" } });
     const shops = within(screen.getByRole("region", { name: "Les boutiques" })).getAllByRole("link");
     expect(shops[0]).toHaveTextContent("Livres scolaires");
     expect(shops[0]).not.toHaveTextContent("Traduit automatiquement");

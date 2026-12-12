@@ -264,6 +264,16 @@ describe("/seller « Ma vitrine » (stories 03-07, 04-11)", () => {
     expect(router.push).not.toHaveBeenCalled();
   });
 
+  it("the editor publishes in its page's language: under /en the request says en (story 12-06, review 2)", async () => {
+    const fetchSpy = api();
+    const cityNames = { YAOUNDE: "Yaoundé", DOUALA: "Douala" };
+    renderWithIntl(<StorefrontEditor store={STORE as never} greeting="Bonjour" cityNames={cityNames} />, "en");
+    await editField("Changer le nom", "Nom de la boutique", "Page 237 bis");
+    fireEvent.click(screen.getByRole("button", { name: "Publier les changements · 1" }));
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(1));
+    expect(new Headers(fetchSpy.mock.calls[0]![1]!.headers).get("accept-language")).toBe("en");
+  });
+
   it("a new live shop from the page resyncs the storefront, keeping the seller's own edits; « rien n’a changé » reloads it (review 1, P3-4)", async () => {
     const cityNames = { YAOUNDE: "Yaoundé", DOUALA: "Douala" };
     const { rerender } = renderWithIntl(<StorefrontEditor store={STORE as never} greeting="Bonjour" cityNames={cityNames} />);

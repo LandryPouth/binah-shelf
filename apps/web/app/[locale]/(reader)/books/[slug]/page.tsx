@@ -162,7 +162,12 @@ function BookView({ book, marked, hearts }: { book: BookPageData; marked: string
                     {
                       key: "summary",
                       label: t("rows.summary"),
-                      value: teaser(book.summary.value),
+                      // The teaser is in the language shown: the translation's, else the summary's own (review 2).
+                      value: (
+                        <span lang={(book.summary.status === "translated" ? book.summary.lang : book.summary.sourceLang) ?? undefined}>
+                          {teaser(book.summary.value)}
+                        </span>
+                      ),
                       title: t("rows.summary"),
                       children: <ShopWords field={book.summary} className="text-[15px] leading-relaxed text-ink" />,
                     },

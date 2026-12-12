@@ -37,6 +37,7 @@ Validation focus: owner-facing reads untouched; list never calls the provider; s
 - **Only a text written now moves `textLang` (review 1)**: clearing « À propos » (the tagline cannot be cleared) keeps the tagline's language.
 - **List row (`/stores`) shows the tagline** under the place, one line, through `ShopWordsLine`: the text with its `lang`, and « Traduit automatiquement » when translated, but no « Voir l'original » button, since a button inside the row's link is invalid; the shop's page, one tap away, has it.
 - **Public DTO shape**: `PublicStoreSummaryDto.tagline`, `PublicStoreDto.about`, `BookPageDto.summary` become `LocalizedDto | null` (null: no text). Owner reads (`/v1/seller/store`, `/v1/shop-application`, the admin's application) keep strings.
+- **A shop text of unknown language carries no `lang` (review 2, accepted).** With no backfill, a shop or book whose `textLang`/`summaryLang` is null and whose read misses the memory comes back `{ status: "original", sourceLang: null }`: the text renders without `lang` and inherits the page's. Guessing a language on the web would be wrong as often as right; the gap closes as reads fill the memory (DeepL detects the source) and with 12-05's switch on. Every known language is set: translated text gets the target, original text its `sourceLang`, the phone's summary teaser included.
 
 ## Test Plan
 
@@ -83,7 +84,7 @@ Revert the merge; the migration adds two nullable columns (down migration drops 
 
 ### Round 2 — PASS (tests / spec, then bypass; fresh reviewer) — 0 P1; round 1 findings all verified fixed
 
-- [ ] P3 apps/web/components/storefront/storefront-editor.tsx:96, onboarding/onboarding-flow.tsx:129, app/[locale]/(reader)/stores/page.tsx:27 — page locale wiring untested at the call site — fix: `stores.test.tsx` list test asserts `header["accept-language"] === "en"`; one component test (editor publish or onboarding save under `/en`) asserts the header on the `send` mock
-- [ ] P3 apps/api/prisma/seed.ts:423-428, test/seed-guard.e2e-spec.ts:139-143 — criterion 6 proven on a copy of the seed loop — fix: `main()` iterates the same `seedWorks()` / shared `seedBookRows()` the test reads
-- [ ] P3 seed.ts:417-422 — `seedShop`'s doc comment now sits above `seedWorks` — fix: move `seedWorks`/`seedWork` above the comment
-- [ ] P3 apps/web/components/catalog/shop-words.tsx:69, books/[slug]/page.tsx:165 — no `lang` on a text of unknown language (list miss with `sourceLang: null`; phone summary teaser) — fix: put `lang` on the teaser from `sourceLang` when known; for unknown language, record the accepted trade-off in Decisions (until 12-05 / backfill)
+- [x] P3 apps/web/components/storefront/storefront-editor.tsx:96, onboarding/onboarding-flow.tsx:129, app/[locale]/(reader)/stores/page.tsx:27 — page locale wiring untested at the call site — fix: `stores.test.tsx` list test asserts `header["accept-language"] === "en"`; one component test (editor publish or onboarding save under `/en`) asserts the header on the `send` mock
+- [x] P3 apps/api/prisma/seed.ts:423-428, test/seed-guard.e2e-spec.ts:139-143 — criterion 6 proven on a copy of the seed loop — fix: `main()` iterates the same `seedWorks()` / shared `seedBookRows()` the test reads
+- [x] P3 seed.ts:417-422 — `seedShop`'s doc comment now sits above `seedWorks` — fix: move `seedWorks`/`seedWork` above the comment
+- [x] P3 apps/web/components/catalog/shop-words.tsx:69, books/[slug]/page.tsx:165 — no `lang` on a text of unknown language (list miss with `sourceLang: null`; phone summary teaser) — fix: put `lang` on the teaser from `sourceLang` when known; for unknown language, record the accepted trade-off in Decisions (until 12-05 / backfill)
