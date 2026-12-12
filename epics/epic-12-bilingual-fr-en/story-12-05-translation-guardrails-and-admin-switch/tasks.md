@@ -17,7 +17,7 @@
 
 ## Validation
 
-- [ ] Commands of `plan.md` green, via `flock ~/.cache/binah-test-db.lock heavy …` — targeted only in this run (see Result); the closing `ai-flow verify` runs at review
+- [x] Commands of `plan.md` green: `binah-heavy ai-flow verify` (typecheck, test, lint, lint:deps) at closure, `.coding-flow/runs/2026-12-12T23-27-03-372Z-verify.json`
 - [~] `cdt` at 390 px and 1440 px on `/admin/translation` with an admin test account — not done: no admin test account with a known password; Human to-do (before: deploy)
 
 ## Human to-do
@@ -47,3 +47,12 @@ Not done: the browser check (no admin account in the dev database).
 ### Rollback Notes
 
 `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f apps/api/prisma/rollbacks/20261212220000_translation_guardrails.down.sql` after reverting the merge: it drops both tables (the register and the switch state are lost; the journal lines stay). The code of 12-04 then translates whenever a key is set.
+
+### Review round 3 and closure (2026-12-13)
+
+Round 3 PASS (second consecutive PASS of a fresh reviewer). Fixed after it, on `a8208b4` and `46a0118`: service-level single-flight and budget tests; the translation re-screened (a contact DeepL words is withheld, `failed`, paused); `CFA` alone and unit-first amounts masked, digits of any script; a 10-digit ISBN spared only after « ISBN »; escapes are not text; the switch cache never goes back in time; the e2e spies the provider. Recorded in Decisions: criterion 1 in the API (contact withheld before masking) and the known limit of disguised numbers. Merged `origin/develop` (12-02, #96) in `7f3def6`: `adminTranslation` kept beside `sellerParcel` in both catalogues; `generate:api` without drift.
+
+Checks: `packages/translation` 169/169; API `src/translation` + `src/common/errors` 47/47; web `admin-translation` + `client-messages` 32/32; `check-messages` and `api-check` clean; closing verify green via `binah-heavy` (binah_test).
+
+Not done: criterion 10, the browser check at both widths (no admin test account with a known password; Human to-do).
+
