@@ -2249,5 +2249,79 @@
     "label": "Traduit automatiquement",
     "showOriginal": "Voir l’original",
     "showTranslation": "Voir la traduction"
+  },
+  "sellerParcel": {
+    "title": "Colis {ref}",
+    "crumb": "Colis",
+    "heading": "Le colis de {name}",
+    "summary": "{count, plural, one {# livre} other {# livres}} · {mode}",
+    "modes": {
+      "pickup": "retrait",
+      "delivery": "livraison"
+    },
+    "progress": "Avancement",
+    "steps": {
+      "paid": "Payée",
+      "accepted": "Acceptée",
+      "prepare": "À préparer",
+      "handover": "Remise · code"
+    },
+    "stepState": {
+      "now": "maintenant",
+      "next": "ensuite"
+    },
+    "gather": {
+      "title": "Rassemblez les livres",
+      "hint": "Cochez chaque livre quand vous l’avez en main. {picked} sur {total}.",
+      "row": "{title}, en main",
+      "shelf": "{condition} · {shelf}"
+    },
+    "ready": {
+      "pickup": "Colis prêt pour le retrait",
+      "delivery": "Colis prêt pour la livraison",
+      "busy": "Un instant…",
+      "done": "Colis {ref} prêt : la cliente le voit."
+    },
+    "isReady": {
+      "title": "Colis prêt",
+      "pickup": "Il attend la cliente à la boutique.",
+      "delivery": "Il attend la livraison."
+    },
+    "toAccept": {
+      "title": "Acceptez d’abord la commande",
+      "description": "La liste des livres à rassembler s’ouvre une fois la commande acceptée."
+    },
+    "buyer": {
+      "title": "La cliente",
+      "place": "{district} · {nth}",
+      "nth": "{count, selectordinal, one {#re commande chez vous} other {#e commande chez vous}}",
+      "landmark": "Repère : {landmark}",
+      "address": "Adresse : {address}",
+      "pickupAt": "Retrait : {slot}",
+      "call": "Appeler · {number}",
+      "whatsapp": "WhatsApp",
+      "phoneLater": "Son numéro s’affiche quand vous acceptez la commande."
+    },
+    "money": {
+      "title": "L’argent",
+      "books": "Livres",
+      "delivery": "Livraison",
+      "pickup": "Retrait",
+      "commission": "Commission · {rate} des livres",
+      "forYou": "Pour vous, après la remise",
+      "noRate": "Taux de commission fixé au paiement"
+    },
+    "errors": {
+      "notPicked": "Cochez chaque livre avant de dire le colis prêt.",
+      "notInPreparation": "Ce colis ne se prépare plus : la page se met à jour.",
+      "gone": "Ce colis n’est plus disponible.",
+      "failed": "Impossible d’enregistrer pour l’instant. Réessayez."
+    },
+    "notFound": {
+      "label": "Colis",
+      "title": "Ce colis est introuvable",
+      "description": "Il n’est pas à votre boutique, ou la commande n’est pas payée.",
+      "action": "Vos colis"
+    }
   }
 }

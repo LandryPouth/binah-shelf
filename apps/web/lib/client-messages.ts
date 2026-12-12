@@ -75,6 +75,8 @@ export const CLIENT_NAMESPACES = {
   sellerSettings: ["sellerSettings", "book.receive", "contactGuard"],
   /** /seller/orders (story 07-06): « Accepter », its toasts and errors. */
   sellerParcels: ["sellerParcels"],
+  /** /seller/orders/<ref> (story 07-07): the parcel, its checklist and « Colis prêt », and 07-06’s « Accepter » on a paid order. */
+  sellerParcel: ["sellerParcel", "sellerParcels", "book.conditions"],
 } as const;
 
 /**

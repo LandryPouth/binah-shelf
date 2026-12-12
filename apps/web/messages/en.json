@@ -2249,5 +2249,79 @@
     "label": "Machine translated",
     "showOriginal": "Show original",
     "showTranslation": "Show translation"
+  },
+  "sellerParcel": {
+    "title": "Parcel {ref}",
+    "crumb": "Parcels",
+    "heading": "{name}’s parcel",
+    "summary": "{count, plural, one {# book} other {# books}} · {mode}",
+    "modes": {
+      "pickup": "pickup",
+      "delivery": "delivery"
+    },
+    "progress": "Progress",
+    "steps": {
+      "paid": "Paid",
+      "accepted": "Accepted",
+      "prepare": "To prepare",
+      "handover": "Handover · code"
+    },
+    "stepState": {
+      "now": "now",
+      "next": "next"
+    },
+    "gather": {
+      "title": "Gather the books",
+      "hint": "Tick each book once you have it in hand. {picked} of {total}.",
+      "row": "{title}, in hand",
+      "shelf": "{condition} · {shelf}"
+    },
+    "ready": {
+      "pickup": "Parcel ready for pickup",
+      "delivery": "Parcel ready for delivery",
+      "busy": "One moment…",
+      "done": "Parcel {ref} is ready: the customer can see it."
+    },
+    "isReady": {
+      "title": "Parcel ready",
+      "pickup": "It is waiting for the customer at the shop.",
+      "delivery": "It is waiting to be delivered."
+    },
+    "toAccept": {
+      "title": "Accept the order first",
+      "description": "The list of books to gather opens once the order is accepted."
+    },
+    "buyer": {
+      "title": "The customer",
+      "place": "{district} · {nth}",
+      "nth": "{count, selectordinal, one {#st order with you} two {#nd order with you} few {#rd order with you} other {#th order with you}}",
+      "landmark": "Landmark: {landmark}",
+      "address": "Address: {address}",
+      "pickupAt": "Pickup: {slot}",
+      "call": "Call · {number}",
+      "whatsapp": "WhatsApp",
+      "phoneLater": "Their number shows once you accept the order."
+    },
+    "money": {
+      "title": "The money",
+      "books": "Books",
+      "delivery": "Delivery",
+      "pickup": "Pickup",
+      "commission": "Commission · {rate} of the books",
+      "forYou": "Yours, after handover",
+      "noRate": "Commission rate set at payment"
+    },
+    "errors": {
+      "notPicked": "Tick every book before marking the parcel ready.",
+      "notInPreparation": "This parcel is no longer being prepared: the page is updating.",
+      "gone": "This parcel is no longer available.",
+      "failed": "Could not save right now. Try again."
+    },
+    "notFound": {
+      "label": "Parcel",
+      "title": "This parcel cannot be found",
+      "description": "It is not your shop’s, or the order is not paid.",
+      "action": "Your parcels"
+    }
   }
 }
