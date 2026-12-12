@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-12T20:42:22.746Z",
+  "story": "epics/epic-12-bilingual-fr-en/story-12-02-server-codes-and-emails-in-the-reader-language",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "quick",
+    "tests": "deep",
+    "security": "quick",
+    "quality": "deep",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 3,
+    "p3": 7
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-12T20:42:19.684Z",
+    "git": {
+      "commit": "eaf3aadd3c55a8ebc0bf1aeef6242262f7b65407",
+      "shortCommit": "eaf3aad",
+      "branch": "story-12-02-server-codes-and-emails-in-the-reader-language",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "da0c310c17e2101fcdb950e9ac2447745b812e2c"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}
