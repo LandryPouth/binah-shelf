@@ -4,26 +4,32 @@
 
 ## Pre-Implementation
 
-- [ ] Epic 07 landed on `develop`
-- [ ] Read this story's `spec.md`, `plan.md`, the epic index (Porting rules) and the bethl sources listed
-- [ ] Check `@sentry/nestjs` on platform-node and `@sentry/nextjs` on Next 16 (throwaway boot); record the choice in Decisions
+- [x] Epic 07 landed on `develop`
+- [x] Read this story's `spec.md`, `plan.md`, the epic index (Porting rules) and the bethl sources listed
+- [x] Check `@sentry/nestjs` on platform-node and `@sentry/nextjs` on Next 16 (throwaway boot); record the choice in Decisions
 
 ## Implementation
 
-- [ ] Port scrub + reporter specs (red), then the code; binah's +237 and route cases
-- [ ] Sentry init in `main.ts`; reporter in `all-exceptions.filter.ts` (5xx only, request id tag)
-- [ ] Web: instrumentation, configs, scrub, `global-error.tsx` with fr/en copy
-- [ ] `.env.example` entries
+- [x] Port scrub + reporter specs (red), then the code; binah's +237 and route cases
+- [x] Sentry init in `main.ts`; reporter in `all-exceptions.filter.ts` (5xx only, request id tag)
+- [x] Web: instrumentation, configs, scrub, `global-error.tsx` with fr/en copy
+- [x] `.env.example` entries
 
 ## Validation
 
-- [ ] Commands of `plan.md` green, via `flock … heavy`
-- [ ] Browser check of `global-error.tsx` at 390 and 1440 px
+- [x] Commands of `plan.md` green, via `flock … heavy`
+- [x] Browser check of `global-error.tsx` at 390 and 1440 px
 
 ## Human to-do
 
 - [ ] (later) Create the Sentry organisation and the `binah-api` / `binah-web` projects; put the DSNs in Render and Vercel (epic 13)
 
 ## Result
+
+- API: `ErrorReporter` (Sentry with `SENTRY_DSN`, no-op otherwise) called once from the exception filter for 5xx only, tags `source`, `requestId`, `errorCode`, `status`; `@sentry/node` 11 started by `src/instrument.ts` with every `dataCollection` category off; scrubber on events, breadcrumbs, transactions. Scheduled jobs: `withCronLock` (14-04) and the hold sweep report a failed run once (`source: cron`, job key, run correlation id).
+- Web: `@sentry/nextjs` 11 on client/server/edge, off without `NEXT_PUBLIC_SENTRY_DSN`, same `dataCollection` and shared scrub cases; `app/global-error.tsx` in fr/en; source maps only with `SENTRY_AUTH_TOKEN`.
+- Verify green on the merged tree (51aeaea's tree; evidence `.coding-flow/runs/2026-12-12T01-32-11-068Z-verify.json`): typecheck, test, lint, lint:deps.
+- Web build without `NEXT_PUBLIC_SENTRY_DSN` nor `SENTRY_AUTH_TOKEN`: `heavy pnpm run build` passed (2026-12-12).
+- Browser check (cdt, new page, API and web dev server inside one `heavy` slot with `SENTRY_DSN=` and `NEXT_PUBLIC_SENTRY_DSN=`, webpack dev server because turbopack fails to fetch Google Fonts here): `/fr` loads (title « Binah Shelf »), no console error, 0 request to Sentry. A throwaway page throwing under the root layout (never committed, trashed after) shows `global-error.tsx`: `/fr` → `lang=fr`, « Quelque chose s’est mal passé. … Réessayer réf. … »; `/en` → `lang=en`, « Something went wrong. … Try again »; same at 1440×900 and 390×844 mobile, no horizontal overflow, 0 Sentry request. Servers stopped, page closed.
 
 ### Rollback Notes

@@ -22,11 +22,11 @@ The owner sees every unexpected error of the API and the web (order, stock, What
 
 ## Acceptance Criteria
 
-- [ ] Given `SENTRY_DSN` unset, when the API boots and a route throws, then the client gets the usual 500 envelope and no network call to Sentry is attempted (`NoopErrorReporter`).
-- [ ] Given a reporter spy, when a route throws a plain `Error`, then exactly one event is reported with the request id tag; given a `NotFoundException` or a validation 400, then none.
-- [ ] Given an event carrying `aicha@example.cm`, `+237 6 99 12 34 56`, a `cookie` header, `?token=abc` and a `/v1/auth/login` body, when scrubbed, then none of these values remain (API and web scrubbers share the same cases).
-- [ ] Given the web without `NEXT_PUBLIC_SENTRY_DSN`, when built, then the build passes and no Sentry request is made in the browser.
-- [ ] Given a render error in the root layout, when the page loads at 390 px and 1440 px, then `global-error.tsx` shows the branded error page with « Réessayer », in French on `/fr` and English on `/en`.
+- [x] Given `SENTRY_DSN` unset, when the API boots and a route throws, then the client gets the usual 500 envelope and no network call to Sentry is attempted (`NoopErrorReporter`).
+- [x] Given a reporter spy, when a route throws a plain `Error`, then exactly one event is reported with the request id tag; given a `NotFoundException` or a validation 400, then none.
+- [x] Given an event carrying `aicha@example.cm`, `+237 6 99 12 34 56`, a `cookie` header, `?token=abc` and a `/v1/auth/login` body, when scrubbed, then none of these values remain (API and web scrubbers share the same cases).
+- [x] Given the web without `NEXT_PUBLIC_SENTRY_DSN`, when built, then the build passes and no Sentry request is made in the browser.
+- [x] Given a render error in the root layout, when the page loads at 390 px and 1440 px, then `global-error.tsx` shows the branded error page with « Réessayer », in French on `/fr` and English on `/en`.
 
 ## Edge Cases
 
