@@ -63,3 +63,9 @@ Revert the merge. No migration. Limits live in one constant file for a quick rai
 - [x] P3 per-user-limits.ts:24 (in-memory storage) — the 1 h order bucket resets on each restart and is per instance (two Render instances overlap at deploy) — fix: write it as a known limit in plan.md Decisions (shared storage later, with several instances).
 - [x] P3 apps/web/components/checkout/checkout-view.tsx:173 + `states.rateLimited` — « réessayez dans une minute » while the hourly block can last up to 3600 s — fix: neutral wording (« réessayez un peu plus tard » / "try again a little later") in fr and en, test updated.
 - [x] P3 apps/api/src/common/throttler/user-throttler.guard.spec.ts:96-115 dead `limits` and `process.env = saved`; :59-75 mocks `handleRequest` (mirrors the code); app-throttler.guard.spec.ts could never be red — fix: remove dead code, restore env by key, and say in tasks.md that the throttler unit specs were not seen red (the e2e is the real proof).
+
+### Round 2 — PASS (tests / spec) — P1: 0
+- [ ] P2 apps/api/src/common/throttler/per-user-limits.ts:46,55 — the production guard trusts only `NODE_ENV === 'production'`; the repo treats an unset `NODE_ENV` as production (`code-rules.ts:62` devLike, `start:prod` sets none) — fix: honour the raising variables only when `NODE_ENV` is `development` or `test`, warn otherwise; unit case `{ CART_ACCOUNT_LIMIT: '1000' }` with no `NODE_ENV` → 30 and the warning.
+- [ ] P3 spec.md:18 — still « réessayez dans une minute » — fix: the new wording.
+- [ ] P3 apps/api/src/listings/seller-listings.controller.ts:45 — listing-creation limit never proven — fix: e2e, 31 `POST /v1/seller/listings` from one seller across IPs, the 31st is 429 `RATE_LIMITED`.
+- [ ] P3 test/per-account-limits.e2e-spec.ts:80-91 — the 21-in-an-hour e2e can't tell 1 h from 1 min — fix: cite the TTL unit test next to the e2e in tasks.md traceability row 2.
