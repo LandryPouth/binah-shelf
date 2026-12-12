@@ -1,7 +1,7 @@
 "use client";
 
 import type { Checkout, CheckoutOptions, CheckoutZone, SavedAddress } from "@binah/openapi-client";
-import { formatCameroonPhone, formatXaf, normalizeCameroonPhone } from "@binah/shared";
+import { formatCameroonPhone, normalizeCameroonPhone } from "@binah/shared";
 import { BookCover } from "@binah/ui/components/book-cover";
 import { Button } from "@binah/ui/components/button";
 import { GlassBar } from "@binah/ui/components/glass-bar";
@@ -28,12 +28,12 @@ import {
   type ModeChoice,
   type OrderInput,
   orderBody,
-  pauseDay,
   placeOrder,
   zoneServes,
 } from "@/lib/checkout";
 import { routes } from "@/lib/navigation";
 import { useOverlays } from "@/lib/overlays";
+import { useFormat } from "@/lib/format";
 
 /**
  * `/checkout` (story 07-04, boards Checkout, Checkout-mobile, Checkout-recevoir-mobile): how to
@@ -53,6 +53,7 @@ const modeValue = (mode: ModeChoice | null) => (!mode ? "" : mode.kind === "pick
 const modeOf = (value: string): ModeChoice => (value === "pickup" ? { kind: "pickup" } : { kind: "zone", zoneId: value.slice(5) });
 
 export function CheckoutView({ checkout }: { checkout: Checkout }) {
+  const format = useFormat();
   const t = useTranslations("checkout");
   const router = useRouter();
   const { openModal } = useOverlays();
@@ -174,7 +175,7 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
 
   const paused = options.paused;
   const modeLabel = mode ? (mode.kind === "pickup" ? t("modes.CUSTOMER_PICKUP") : zone ? t(`modes.${zone.mode}`) : "") : "";
-  const payLabel = t("pay", { total: formatXaf(total) });
+  const payLabel = t("pay", { total: format.price(total) });
 
   const modes = <ModeOptions options={options} mode={mode} onChange={chooseMode} />;
   const where =
@@ -229,7 +230,6 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
         </ul>
       </header>
 
-
       <div className="grid gap-8 desktop:grid-cols-[minmax(0,1fr)_380px] desktop:items-start desktop:gap-14">
         <div className="hidden min-w-0 desktop:block">
           <section aria-labelledby="checkout-how">
@@ -265,7 +265,7 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
           <TapRow
             label={t("receive")}
             value={modeLabel || t("choose")}
-            extra={fee === null ? undefined : fee === 0 ? t("free") : formatXaf(fee)}
+            extra={fee === null ? undefined : fee === 0 ? t("free") : format.price(fee)}
             onClick={() => setSheet("mode")}
           />
           {mode?.kind === "zone" ? (
@@ -298,20 +298,20 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
           <dl className="mt-2 text-[14.5px]">
             <div className="flex items-baseline justify-between gap-4 border-b border-line py-2.5">
               <dt className="text-ink-2">{t("books")}</dt>
-              <dd className="font-mono text-ink">{formatXaf(cart.booksXaf)}</dd>
+              <dd className="font-mono text-ink">{format.price(cart.booksXaf)}</dd>
             </div>
             {mode ? (
               <div className="flex items-baseline justify-between gap-4 border-b border-line py-2.5">
                 <dt className="text-ink-2">{modeLabel}</dt>
                 <dd data-slot="checkout-fee" className="font-mono text-ink">
-                  {fee === 0 ? t("free") : formatXaf(fee ?? 0)}
+                  {fee === 0 ? t("free") : format.price(fee ?? 0)}
                 </dd>
               </div>
             ) : null}
             <div className="flex items-baseline justify-between gap-4 py-3">
               <dt className="font-semibold text-ink">{t("total")}</dt>
               <dd data-slot="checkout-total" className="font-mono text-[22px] text-ink">
-                {formatXaf(total)}
+                {format.price(total)}
               </dd>
             </div>
           </dl>
@@ -322,7 +322,7 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
           ) : null}
           {paused ? (
             <p data-slot="checkout-paused" className="mt-3 text-[14px] text-ink">
-              <b className="block font-semibold">{t("paused", { date: pauseDay(paused.until) })}</b>
+              <b className="block font-semibold">{t("paused", { date: format.calendarDay(paused.until) })}</b>
               <span className="text-ink-2">{t("pausedText", { shop })}</span>
             </p>
           ) : null}
@@ -336,7 +336,7 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
         <GlassBar className="inset-x-3.5 bottom-[calc(96px+env(safe-area-inset-bottom))] rounded-dialog pb-3 desktop:hidden">
           <span className="flex-1">
             <span className="block text-xs text-muted">{t("totalShort")}</span>
-            <b className="font-serif text-2xl font-normal">{formatXaf(total)}</b>
+            <b className="font-serif text-2xl font-normal">{format.price(total)}</b>
           </span>
           <Button type="button" onClick={pay} disabled={busy} aria-busy={busy || undefined} className="h-11.5 px-5.5">
             {payLabel}
@@ -367,6 +367,7 @@ function DoneButton({ onClick }: { onClick: () => void }) {
 }
 
 function SummaryLine({ title, condition, quantity, amount }: { title: string; condition: string; quantity: number; amount: number }) {
+  const format = useFormat();
   const t = useTranslations("checkout");
   const tBook = useTranslations("book");
   return (
@@ -375,13 +376,14 @@ function SummaryLine({ title, condition, quantity, amount }: { title: string; co
         <span className="block truncate text-ink">{title}</span>
         <span className="block text-[12.5px] text-muted">{t("line", { condition: tBook(`conditions.${condition}`), count: quantity })}</span>
       </span>
-      <span className="font-mono text-ink">{formatXaf(amount)}</span>
+      <span className="font-mono text-ink">{format.price(amount)}</span>
     </li>
   );
 }
 
 /** « 01 Comment recevoir vos livres ? »: one radio row per zone, then pickup when the shop has a slot. */
 function ModeOptions({ options, mode, onChange }: { options: CheckoutOptions; mode: ModeChoice | null; onChange: (mode: ModeChoice) => void }) {
+  const format = useFormat();
   const t = useTranslations("checkout");
   const tBook = useTranslations("book");
   const id = useId();
@@ -390,7 +392,7 @@ function ModeOptions({ options, mode, onChange }: { options: CheckoutOptions; mo
       value: `zone:${zone.id}`,
       title: t(`modes.${zone.mode}`),
       hint: t("zoneHint", { place: zone.restOfCity ? t("restOf", { city: t(`cities.${zone.city}`) }) : zone.districts.join(", "), delay: tBook(`receive.delays.${zone.delay}`) }),
-      price: zone.feeXaf === 0 ? t("free") : formatXaf(zone.feeXaf),
+      price: zone.feeXaf === 0 ? t("free") : format.price(zone.feeXaf),
     })),
     ...(options.pickup.slots.length
       ? [

@@ -1,10 +1,11 @@
 import type { Order } from "@binah/openapi-client";
-import { formatXaf, ORDER_STATUS_LABELS } from "@binah/shared";
+import { ORDER_STATUS_LABELS } from "@binah/shared";
 import { BookCover } from "@binah/ui/components/book-cover";
 import { cn } from "@binah/ui/lib/utils";
 import { useTranslations } from "next-intl";
 import { eyebrowClass } from "@/components/home/section-head";
 import { doualaTime } from "@/lib/orders";
+import { useFormat } from "@/lib/format";
 
 /**
  * One order (story 07-01, bare until story 07-05): its ref and status, the books as bought (the
@@ -13,6 +14,7 @@ import { doualaTime } from "@/lib/orders";
  * slot). Server-rendered: nothing on it acts yet (payment is epic 08).
  */
 export function OrderView({ order }: { order: Order }) {
+  const format = useFormat();
   const t = useTranslations("orders");
   const tBook = useTranslations("book");
   const pending = order.status === "PENDING_PAYMENT";
@@ -26,7 +28,7 @@ export function OrderView({ order }: { order: Order }) {
         {pending ? (
           <div data-slot="order-hold" className="mt-3.5 max-w-[560px] text-base text-ink-2">
             {order.handover ? <p className="font-semibold text-ink">{t("created")}</p> : null}
-            <p>{t("held", { time: doualaTime(order.holdExpiresAt) })}</p>
+            <p>{t("held", { time: doualaTime(order.holdExpiresAt, format.locale) })}</p>
           </div>
         ) : null}
       </header>
@@ -54,7 +56,7 @@ export function OrderView({ order }: { order: Order }) {
                     {tBook(`conditions.${item.condition}`)} · {t("quantity", { count: item.quantity })}
                   </span>
                 </span>
-                <span className="self-start font-mono text-[17px] whitespace-nowrap text-ink">{formatXaf(item.unitPriceXaf * item.quantity)}</span>
+                <span className="self-start font-mono text-[17px] whitespace-nowrap text-ink">{format.price(item.unitPriceXaf * item.quantity)}</span>
               </li>
             ))}
           </ul>
@@ -65,9 +67,9 @@ export function OrderView({ order }: { order: Order }) {
             {t("summary")}
           </h2>
           <dl className="mt-3 text-[14.5px]">
-            <Line label={t("booksTotal")} value={formatXaf(order.booksXaf)} />
-            <Line label={t(`modes.${order.mode}`)} value={order.deliveryFeeXaf === 0 ? t("free") : formatXaf(order.deliveryFeeXaf)} />
-            <Line label={t("total")} value={formatXaf(order.totalXaf)} strong />
+            <Line label={t("booksTotal")} value={format.price(order.booksXaf)} />
+            <Line label={t(`modes.${order.mode}`)} value={order.deliveryFeeXaf === 0 ? t("free") : format.price(order.deliveryFeeXaf)} />
+            <Line label={t("total")} value={format.price(order.totalXaf)} strong />
           </dl>
           <Handover order={order} />
         </aside>
