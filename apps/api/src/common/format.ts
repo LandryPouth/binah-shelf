@@ -42,14 +42,21 @@ function dateFormat(locale: string, options: Intl.DateTimeFormatOptions, timeZon
   return format;
 }
 
+/** A date, or a RangeError naming the value, exactly as the shared module's `at()` (review 2 P3). */
+function at(value: When): Date {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) throw new RangeError(`not a date: ${String(value)}`);
+  return date;
+}
+
 /** `fr` « 12 déc. 2026 », `en` « 12 Dec 2026 »: the day in Douala. */
 export function formatDate(locale: string, value: When): string {
-  return dateFormat(locale, { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(value));
+  return dateFormat(locale, { day: 'numeric', month: 'short', year: 'numeric' }).format(at(value));
 }
 
 /** `fr` « 12 déc. 2026, 00:30 », `en` « 12 Dec 2026, 00:30 », at Douala's time. */
 export function formatDateTime(locale: string, value: When): string {
-  const time = dateFormat(locale, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(value));
+  const time = dateFormat(locale, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(at(value));
   return `${formatDate(locale, value)}, ${time}`;
 }
 

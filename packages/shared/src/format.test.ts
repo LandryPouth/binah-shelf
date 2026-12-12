@@ -98,7 +98,14 @@ describe('a board eyebrow: weekday date and the time in Douala', () => {
     expect(formatClockAt('fr', NOW)).toBe('11 h 05');
     expect(formatClockAt('en', NOW)).toBe('11:05');
     expect(formatClockAt('fr', '2026-12-02T11:00:00Z')).toBe('12 h 00');
-    expect(formatClockAt('en', LATE)).toBe('0:30');
+    expect(formatClockAt('en', LATE)).toBe('00:30');
+  });
+
+  it('English writes the hour with two digits everywhere, like formatTime: « 09:05 » (review 2 P3)', () => {
+    const morning = '2026-12-02T08:05:00Z';
+    expect(formatClockAt('en', morning)).toBe('09:05');
+    expect(formatClockAt('en', morning)).toBe(formatTime('en', morning));
+    expect(formatClock('en', 545)).toBe('09:05');
   });
 });
 
@@ -115,10 +122,10 @@ describe('formatClock', () => {
   it('fr as the boards (formatHour), en on a 24-hour clock', () => {
     expect(formatClock('fr', 540)).toBe(formatHour(540));
     expect(formatClock('fr', 1050)).toBe(formatHour(1050));
-    expect(formatClock('en', 540)).toBe('9:00');
+    expect(formatClock('en', 540)).toBe('09:00');
     expect(formatClock('en', 1050)).toBe('17:30');
     expect(formatClock('en', 1440)).toBe('24:00');
-    expect(formatClockRange('en', 540, 1140)).toBe('9:00 – 19:00');
+    expect(formatClockRange('en', 540, 1140)).toBe('09:00 – 19:00');
   });
 });
 

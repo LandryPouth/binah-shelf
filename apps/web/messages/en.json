@@ -1865,9 +1865,9 @@
       }
     },
     "wait": {
-      "minutes": "for {count} min",
+      "minutes": "for {count, plural, one {# minute} other {# minutes}}",
       "hours": "for {count, plural, one {# hour} other {# hours}}",
-      "days": "for {count} d"
+      "days": "for {count, plural, one {# day} other {# days}}"
     },
     "row": {
       "kind": "Bookshop",

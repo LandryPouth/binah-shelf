@@ -117,26 +117,26 @@ export function doualaMinutes(value: string | number | Date): number {
 
 /**
  * The time `value` reads in Douala, minutes always written (a clock, not opening hours):
- * `fr` « 11 h 05 », « 12 h 00 », `en` « 11:05 », « 12:00 ».
+ * `fr` « 11 h 05 », « 12 h 00 », `en` « 11:05 », « 09:05 » (en-GB writes two digits, like `formatTime`).
  */
 export function formatClockAt(locale: string, value: string | number | Date): string {
   const minutes = doualaMinutes(value);
   const hours = Math.floor(minutes / 60);
   const rest = String(minutes % 60).padStart(2, '0');
-  return appLocale(locale) === 'en' ? `${hours}:${rest}` : `${hours} h ${rest}`;
+  return appLocale(locale) === 'en' ? `${String(hours).padStart(2, '0')}:${rest}` : `${hours} h ${rest}`;
 }
 
 /**
  * A time of day given in minutes after midnight (opening hours, pickup slots): `fr` « 9 h »,
- * « 17 h 30 » (as the boards write it, `formatHour`), `en` « 9:00 », « 17:30 »; 1440 is « 24 h » / « 24:00 ».
+ * « 17 h 30 » (as the boards write it, `formatHour`), `en` « 09:00 », « 17:30 »; 1440 is « 24 h » / « 24:00 ».
  */
 export function formatClock(locale: string, minutes: number): string {
   const hours = Math.floor(minutes / 60);
   const rest = String(minutes % 60).padStart(2, '0');
-  return appLocale(locale) === 'en' ? `${hours}:${rest}` : formatHour(minutes);
+  return appLocale(locale) === 'en' ? `${String(hours).padStart(2, '0')}:${rest}` : formatHour(minutes);
 }
 
-/** `fr` « 9 h – 19 h », `en` « 9:00 – 19:00 ». */
+/** `fr` « 9 h – 19 h », `en` « 09:00 – 19:00 ». */
 export function formatClockRange(locale: string, from: number, to: number): string {
   return `${formatClock(locale, from)} – ${formatClock(locale, to)}`;
 }

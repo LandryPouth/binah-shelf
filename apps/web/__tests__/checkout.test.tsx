@@ -459,7 +459,7 @@ describe("/en/checkout and the order page in English (story 12-03, criterion 1)"
   it("each zone renders without French markers: slots built from their fields, prices in FCFA", () => {
     const { onError } = renderSegment("checkout", <CheckoutView checkout={checkout} />, "en");
     fireEvent.click(screen.getAllByRole("radio", { name: /Pickup at the bookshop/ })[0]!);
-    expect(screen.getAllByRole("radio", { name: "Saturday 12 Dec · 9:00 – 12:00" })[0]).toBeInTheDocument();
+    expect(screen.getAllByRole("radio", { name: "Saturday 12 Dec · 09:00 – 12:00" })[0]).toBeInTheDocument();
     expect(screen.getAllByRole("radio", { name: "Saturday 12 Dec · 12:00 – 19:00" })[0]).toBeInTheDocument();
     const summary = screen.getByRole("complementary");
     expect(summary).toHaveTextContent("13,000 FCFA");

@@ -692,6 +692,8 @@ describe("« Enregistré automatiquement à … »: the time in the page's langu
     // 13:32 UTC is 14:32 in Douala.
     expect(savedTime(new Date("2026-12-02T13:32:00Z"), formatFor("en"), now)).toBe("14:32");
     expect(savedTime(new Date("2026-12-01T13:32:00Z"), formatFor("en"), now)).toBe("1 Dec, 14:32");
+    // A date it cannot read: a dash, never a thrown RangeError (story 12-03, review 2 P2-2).
+    expect(savedTime(new Date("not-a-date"), formatFor("en"), now)).toBe("—");
     expect(savedTime(new Date("2026-12-01T13:32:00Z"), formatFor("fr"), now)).toBe("1 déc., 14:32");
     // 23:30 UTC on 1/12 is already 2/12 in Douala: today.
     expect(savedTime(new Date("2026-12-01T23:30:00Z"), formatFor("en"), now)).toBe("00:30");

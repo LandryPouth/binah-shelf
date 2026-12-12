@@ -9,7 +9,7 @@ import { Link, useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { resendConfirmation } from "@/lib/account-emails-client";
-import { type Format, useFormat } from "@/lib/format";
+import { doualaDayOrNull, type Format, NO_DATE, useFormat } from "@/lib/format";
 import { routes } from "@/lib/navigation";
 import type { MyVerifiedPhone } from "@/lib/phone-verification-server";
 import {
@@ -47,7 +47,9 @@ export function resumeStep(application: ShopApplication | null): Step {
 
 /** « 14:32 » today; « 1 déc., 14:32 » / « 1 Dec, 14:32 » another day (the draft saved yesterday), at Douala's time. */
 export function savedTime(at: Date, format: Format, now: Date = new Date()): string {
-  return doualaDay(at) === doualaDay(now) ? format.time(at) : `${format.dayMonth(at)}, ${format.time(at)}`;
+  const day = doualaDayOrNull(at);
+  if (day === null) return NO_DATE;
+  return day === doualaDay(now) ? format.time(at) : `${format.dayMonth(at)}, ${format.time(at)}`;
 }
 
 /** Step 2 saves itself this long after the last change (review 1). */

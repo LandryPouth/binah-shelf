@@ -1,10 +1,10 @@
-import { doualaDay } from "@binah/shared";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { AccountView } from "@/components/account/my-account/account-view";
 import type { AccountDevice } from "@/components/account/my-account/types";
 import { SessionRefresh } from "@/components/auth/session-refresh";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { visitorApi } from "@/lib/api";
+import { memberSinceOf } from "@/lib/format";
 import { getFormat } from "@/lib/format-server";
 import { routes } from "@/lib/navigation";
 import { requireSession } from "@/lib/session";
@@ -62,7 +62,7 @@ export default async function AccountPage() {
           hasPassword: me.data.hasPassword,
           providers: me.data.providers,
           // « novembre 2026 » / « November 2026 »: the month of Douala's day (story 12-03, shared module).
-          memberSince: formats.monthYear(doualaDay(me.data.memberSince)),
+          memberSince: memberSinceOf(formats, me.data.memberSince),
         }}
         devices={devices}
         sellLabel={onboarding("entry")}

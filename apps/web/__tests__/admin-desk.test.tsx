@@ -1,8 +1,9 @@
 import { setViewport } from "@binah/ui/test/viewport";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createTranslator, NextIntlClientProvider } from "next-intl";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import enMessages from "../messages/en.json";
 import messages from "../messages/fr.json";
 import { renderWithIntl } from "./intl";
 
@@ -22,7 +23,11 @@ vi.mock("@/components/shell/client-messages", () => ({ ClientMessages: ({ childr
 const pageLocale = vi.hoisted(() => ({ value: "fr" }));
 vi.mock("next-intl/server", () => ({
   getLocale: async () => pageLocale.value,
-  getTranslations: async (namespace: string) => createTranslator({ locale: "fr", messages, namespace: namespace as "adminDesk" }),
+  // The page's own catalogue: /en reads en.json, as the app's request config does (review 2, P2-1).
+  getTranslations: async (namespace: string) =>
+    pageLocale.value === "en"
+      ? createTranslator({ locale: "en", messages: enMessages, namespace: namespace as "adminDesk" })
+      : createTranslator({ locale: "fr", messages, namespace: namespace as "adminDesk" }),
 }));
 const toast = vi.hoisted(() => ({ success: vi.fn(), info: vi.fn(), error: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
@@ -159,6 +164,35 @@ describe("/admin: the guichet (story 03-04)", () => {
     await desk();
     expect(screen.getByText("Wednesday 2 December · 11:05")).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(/\d h \d/);
+  });
+
+  it("on /en the whole desk and a shop's application read English, with no French word (story 12-03, review 2 P2-1)", async () => {
+    pageLocale.value = "en";
+    queue([BAOBAB, MAMA_ROSE], [CALLBACK]);
+    render(
+      <NextIntlClientProvider locale="en" messages={enMessages}>
+        {await AdminPage()}
+      </NextIntlClientProvider>,
+    );
+    const FRENCH = /\b(Boutiques?|boutiques?|attendent|Vérifier|Tout|Rappels?|depuis|heures?|Refuser|Valider|Fermer|Mercredi|décembre|vérification)\b|«|»|\d h \d/;
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("This morning: 2 bookshops are waiting for verification.");
+    expect(document.body.textContent).not.toMatch(FRENCH);
+    fireEvent.click(screen.getByRole("button", { name: /Librairie Le Baobab/ }));
+    const dialog = await screen.findByRole("dialog", { name: "Librairie Le Baobab" });
+    expect(dialog.textContent).not.toMatch(FRENCH);
+    // Waits read in words, one plural per unit (review 2 P3): « for 31 hours », never « 31 h » nor « 2 d ».
+    expect(document.body).toHaveTextContent("for 31 hours");
+    expect(document.body).not.toHaveTextContent(/\b\d+ (d|min)\b/);
+  });
+
+  it("English waits are words in every unit: « for 1 day », « for 3 days », « for 1 minute », « for 45 minutes » (review 2 P3)", () => {
+    const t = createTranslator({ locale: "en", messages: enMessages, namespace: "adminDesk.wait" });
+    expect([t("days", { count: 1 }), t("days", { count: 3 }), t("minutes", { count: 1 }), t("minutes", { count: 45 })]).toEqual([
+      "for 1 day",
+      "for 3 days",
+      "for 1 minute",
+      "for 45 minutes",
+    ]);
   });
 
   it("rows oldest first with wait and checks", async () => {

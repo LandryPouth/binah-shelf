@@ -2,8 +2,8 @@ import { formatCalendarDay, formatDate, formatDateTime, formatPrice } from './fo
 
 type Shared = {
   formatCalendarDay: (locale: string, day: string) => string;
-  formatDate: (locale: string, value: string) => string;
-  formatDateTime: (locale: string, value: string) => string;
+  formatDate: (locale: string, value: string | number | Date) => string;
+  formatDateTime: (locale: string, value: string | number | Date) => string;
   formatPrice: (locale: string, xaf: number) => string;
 };
 
@@ -36,6 +36,12 @@ describe('the API writes dates and prices as the screens do (story 12-03)', () =
       }
       for (const day of days) expect(formatCalendarDay(locale, day)).toBe(shared.formatCalendarDay(locale, day));
       for (const xaf of prices) expect(formatPrice(locale, xaf)).toBe(shared.formatPrice(locale, xaf));
+      // An invalid value: the same RangeError, word for word (review 2 P3).
+      for (const bad of ['not-a-date', Number.NaN]) {
+        expect(() => formatDate(locale, bad)).toThrow(new RangeError(`not a date: ${String(bad)}`));
+        expect(() => shared.formatDate(locale, bad)).toThrow(new RangeError(`not a date: ${String(bad)}`));
+        expect(() => formatDateTime(locale, bad)).toThrow(RangeError);
+      }
     }
   }, 20_000);
 });

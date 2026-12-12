@@ -1,5 +1,6 @@
 import { formatTime } from "@binah/shared";
 import type { ApiClient, Order } from "@binah/openapi-client";
+import { NO_DATE } from "@/lib/format";
 
 /** An order as its page reads it: the buyer's own, none (unknown or another's), or signed out meanwhile. */
 export type OrderRead = { kind: "order"; order: Order } | { kind: "notFound" } | { kind: "signedOut" };
@@ -28,7 +29,14 @@ export function orderRefOf(param: string): string | null {
  * it; « 14:32 » in English (`formatTime`, story 12-03).
  */
 export function doualaTime(at: string | Date, locale: string = "fr"): string {
-  const time = formatTime(locale, at);
+  let time: string;
+  try {
+    time = formatTime(locale, at);
+  } catch (error) {
+    // Not a date (story 12-03, review 2 P2-2): a dash on the order page, never a crashed page.
+    if (error instanceof RangeError) return NO_DATE;
+    throw error;
+  }
   if (locale === "en") return time;
   const [hour, minute] = time.split(":");
   return `${Number(hour)} h ${minute}`;

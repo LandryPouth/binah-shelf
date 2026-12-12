@@ -14,7 +14,6 @@ import { routes } from "@/lib/navigation";
 import { getSessionUser } from "@/lib/session";
 import { cityNames, getMyStorefront } from "@/lib/shops";
 
-
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("storefront");
   return { title: t("title") };
