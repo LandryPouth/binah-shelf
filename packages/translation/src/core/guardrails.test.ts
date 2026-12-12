@@ -4,7 +4,7 @@ import { InMemoryLedger } from "../testing/memory-ledger.js";
 import { InMemoryStore } from "../testing/memory-store.js";
 import { PendingCosts } from "./budgets.js";
 import { Circuit, failureKind } from "./circuit.js";
-import { type InFlight, localize } from "./localize.js";
+import { type FailedRestores, type InFlight, localize } from "./localize.js";
 import type { Logger, ProviderResult, TranslateRequest } from "./ports.js";
 
 /** The guardrails of story 12-05 around `localize`: masking, single-flight, batches, circuit, budgets, register, switch. */
@@ -298,5 +298,30 @@ describe("review round 1 (story 12-05)", () => {
     expect(failureKind(Object.assign(new Error("t"), { name: "TranslationTimeoutError" }))).toBe("transient");
     expect(failureKind({ kind: "aborted" })).toBe("transient");
     expect(failureKind({ kind: "auth" })).toBe("other");
+  });
+});
+
+describe("failed restores (review round 1 of 12-05, P3)", () => {
+  it("a text whose tags came back broken is not sent again for a while, then is retried", async () => {
+    const { store, clock } = setup();
+    let calls = 0;
+    const lossy = {
+      name: "lossy",
+      optionsFingerprint: "lossy:v1",
+      translate: async (texts: string[]): Promise<ProviderResult[]> => {
+        calls += 1;
+        return texts.map(() => ({ text: "Call me", detectedSourceLang: "fr", billedCharacters: 3 }));
+      },
+    };
+    const failedRestores: FailedRestores = new Map();
+    const deps = { provider: lossy, store, clock, failedRestores };
+    const [first] = await localize([fr("Appelez le 699123456")], "en", deps);
+    const [second] = await localize([fr("Appelez le 699123456")], "en", deps);
+    expect(first!.status).toBe("failed");
+    expect(second).toMatchObject({ status: "failed", value: "Appelez le 699123456" });
+    expect(calls).toBe(1);
+    clock.set("2026-12-12T10:11:00Z");
+    await localize([fr("Appelez le 699123456")], "en", deps);
+    expect(calls).toBe(2);
   });
 });

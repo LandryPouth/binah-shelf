@@ -27,6 +27,12 @@ export const UNKNOWN_AUTHOR = "unknown";
  */
 export type InFlightResult = { entry: MemoryEntry } | { status: "failed" | "skipped" };
 
+/** How long a text whose tags came back broken is not sent again (it would most likely break again). */
+export const FAILED_RESTORE_PAUSE_MS = 10 * 60_000;
+
+/** Texts whose tags the provider broke, by memory key → until when they are not sent (per instance). */
+export type FailedRestores = Map<string, number>;
+
 /** The texts being translated on this instance, by memory key: a second read waits for the first call. */
 export type InFlight = Map<string, Promise<InFlightResult>>;
 
@@ -43,6 +49,8 @@ export type LocalizeDeps = {
   circuit?: Circuit;
   /** The instance's texts in flight (R2): one call per key however many reads ask for it. */
   inflight?: InFlight;
+  /** The instance's texts whose tags came back broken: not paid for again before their pause ends. */
+  failedRestores?: FailedRestores;
   /** The register (R6), read for the budgets (R5) and written after each call. */
   usage?: UsageLedger;
   budget?: Budget;
@@ -205,6 +213,12 @@ export async function localize(entries: LocalizeEntry[], target: string, deps: L
     // Masked: what leaves the server holds no phone, email, link or amount.
     let ready: Prepared[] = [];
     for (const item of items) {
+      const pausedUntil = deps.failedRestores?.get(item.key);
+      if (pausedUntil !== undefined && pausedUntil > clock.now()) {
+        skip(item, "failed");
+        continue;
+      }
+      deps.failedRestores?.delete(item.key);
       const { masked, table } = protect(item.text);
       if (onlyProtected(masked)) skip(item, "skipped");
       else ready.push({ ...item, masked, table });
@@ -278,6 +292,7 @@ export async function localize(entries: LocalizeEntry[], target: string, deps: L
         const text = restore(result.text, item.table);
         if (text === null) {
           logger?.warn("translation restore failed", { hash: item.key.slice(0, 16), targetLang, length: item.text.length, status: "failed" });
+          pauseAfterFailedRestore(deps.failedRestores, item.key, clock.now());
           return skip(item, "failed");
         }
         const entry: MemoryEntry = { key: item.key, targetLang, text, detectedSourceLang: baseLanguage(result.detectedSourceLang), provider: provider.name, billedCharacters: result.billedCharacters };
@@ -366,6 +381,16 @@ function fromProvider(entry: LocalizeEntry, text: string, detected: string, targ
   const source = entry.sourceLang ? baseLanguage(entry.sourceLang) : baseLanguage(detected) || null;
   if (source === target) return asWritten(entry, "same-language", source);
   return translated(entry, text, target, source ?? detected, status);
+}
+
+/** Bounded: past this many, the oldest pause is dropped (the text is then simply tried again). */
+const MAX_FAILED_RESTORES = 10_000;
+
+function pauseAfterFailedRestore(failed: FailedRestores | undefined, key: string, now: number): void {
+  if (!failed) return;
+  failed.delete(key);
+  failed.set(key, now + FAILED_RESTORE_PAUSE_MS);
+  if (failed.size > MAX_FAILED_RESTORES) failed.delete(failed.keys().next().value!);
 }
 
 /** What sending `item` costs, as the budgets count it: its masked characters. */

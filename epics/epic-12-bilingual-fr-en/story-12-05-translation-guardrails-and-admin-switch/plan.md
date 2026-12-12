@@ -84,7 +84,7 @@ Revert the merge; the migration adds two tables (down migration drops them). Tra
 - [x] P2 localize.ts:265-280, circuit.ts:28-33 — timeouts register 0 billed characters and do not count toward the burst — fix: `TranslationTimeoutError`/aborted → `transient`; on failure register the masked character count
 - [x] P3 protect.ts:43 — `restore()` throws RangeError on `&#99999999;` — fix: guard ≤ 0x10FFFF, return the entity unchanged
 - [x] P3 protect.ts — `7 500 francs`, `7500 frs` not masked — fix: add `francs?|frs?`
-- [ ] P3 localize.ts — failed restores re-pay every read — fix: short negative cache per key (or decide and record why not)
+- [x] P3 localize.ts — failed restores re-pay every read — fix: short negative cache per key (or decide and record why not)
 - [ ] P3 apps/api/.../prisma-usage-ledger.ts:28-37 — one bad author key drops later rows — fix: write each row independently (or one statement); note widening the CHECK when the account author arrives
 - [ ] P3 apps/web/.../translation-panel.tsx:80 — switch cannot be turned off when no key is configured — fix: disable only turning on
 - [ ] P3 translation-panel.tsx:122 — rows keyed by shopName (not unique) — fix: key by author key
