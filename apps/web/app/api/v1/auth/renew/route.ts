@@ -1,5 +1,6 @@
 import { apiUrl } from "@/lib/api-url";
 import { CLIENT_IP_HEADER, EDGE_PROOF_HEADER } from "@/lib/edge";
+import { RENEW_TIMEOUT_MS } from "@/lib/session-renew";
 
 /**
  * The browser's session renewal, served by this server rather than rewritten to the API.
@@ -11,9 +12,6 @@ import { CLIENT_IP_HEADER, EDGE_PROOF_HEADER } from "@/lib/edge";
  * cookies the API clears in that answer still reach the browser, so it stops trying.
  */
 const FORWARDED = ["cookie", "origin", "sec-fetch-site", "user-agent", "x-request-id", CLIENT_IP_HEADER, EDGE_PROOF_HEADER];
-
-/** Longest the renewal waits for the API before answering 502: a hung API never holds the browser's request. */
-export const RENEW_TIMEOUT_MS = 5_000;
 
 /** The API's request id, kept on the answer so a failed renewal can be found in its logs. */
 const REQUEST_ID = "x-request-id";

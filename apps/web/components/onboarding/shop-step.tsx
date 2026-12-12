@@ -7,6 +7,8 @@ import { cn } from "@binah/ui/lib/utils";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { TextField } from "@/components/auth/fields";
+import { ContactWarning, useContactWarning } from "@/components/seller/contact-warning";
+import { type ContactReason, SHOP_NAME_CONTACT_KINDS } from "@/lib/plain-text-guard";
 import type { ApplicationField, FieldErrors, ShopProfile } from "@/lib/shops-client";
 
 type CityOption = { value: string; label: string };
@@ -39,8 +41,22 @@ export function ShopStep({
   const t = useTranslations("onboarding");
   const tStores = useTranslations("stores");
   const errorId = (name: ApplicationField) => `${id}-${name}-error`;
+  // Story 14-02: the name, tagline, district and address become the storefront's: a contact detail is said
+  // while typing (the name looks for phones and emails only; owner, 12/12/2026).
+  const contact: Partial<Record<ApplicationField, ContactReason | null>> = {
+    name: useContactWarning(values.name, false, SHOP_NAME_CONTACT_KINDS),
+    tagline: useContactWarning(values.tagline),
+    district: useContactWarning(values.district),
+    address: useContactWarning(values.address),
+  };
+  const refusedContact = (name: ApplicationField) => {
+    const error = errors[name];
+    return error?.startsWith("contact:") ? (error.slice("contact:".length) as ContactReason) : null;
+  };
   const fieldError = (name: ApplicationField) =>
-    errors[name] ? (
+    name in contact && (!errors[name] || refusedContact(name)) ? (
+      <ContactWarning id={errorId(name)} reason={contact[name] ?? refusedContact(name)} />
+    ) : errors[name] ? (
       <p key={attempt} id={errorId(name)} role="alert" className="mt-1.5 text-[13px] text-danger">
         {t(`errors.${errors[name]}`)}
       </p>
@@ -53,7 +69,7 @@ export function ShopStep({
       value={values[name]}
       onChange={(event) => onChange({ [name]: event.target.value })}
       maxLength={max}
-      invalid={Boolean(errors[name])}
+      invalid={Boolean(errors[name] || contact[name])}
       describedBy={errorId(name)}
       autoComplete={name === "name" ? "organization" : name === "address" ? "street-address" : "off"}
     >

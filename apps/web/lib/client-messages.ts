@@ -28,19 +28,20 @@ export const CLIENT_NAMESPACES = {
   shelf: ["shelf", "search", "book"],
   /** The heart of a copy's page (story 06-06): its labels and error toasts only. */
   keepHeart: ["shelf"],
-  /** « Ajouter au panier » on a copy's page (story 07-01): its label, toasts and errors only. */
-  addToCart: ["cart", "shelf"],
-  /** /cart and /orders/<ref> (story 07-01): the lines, the summary, « Passer la commande » and its errors. */
-  cart: ["cart", "book", "orders"],
-  /** /orders and /orders/<ref> (story 07-05): the tabs, the rows and their next pages, « Annuler la commande », « Remettre dans le panier ». */
-  orders: ["orders", "book"],
-  /** /checkout (story 07-04): the modes, the address and pickup forms, the summary, « Payer » and its errors. */
-  checkout: ["checkout", "book"],
+  /** « Ajouter au panier » on a copy's page (story 07-01): its label, toasts and errors only; « Trop d’essais » (story 14-03). */
+  addToCart: ["cart", "shelf", "states.rateLimited"],
+  /** /cart and /orders/<ref> (story 07-01): the lines, the summary, « Passer la commande » and its errors; « Trop d’essais » (story 14-03). */
+  cart: ["cart", "book", "orders", "states.rateLimited"],
+  /** /orders and /orders/<ref> (story 07-05): the tabs, the rows and their next pages, « Annuler la commande », « Remettre dans le panier » (a cart write: « Trop d’essais », story 14-03). */
+  orders: ["orders", "book", "states.rateLimited"],
+  /** /checkout (story 07-04): the modes, the address and pickup forms, the summary, « Payer » and its errors; « Trop d’essais » (story 14-03). */
+  checkout: ["checkout", "book", "states.rateLimited"],
   /**
    * /sell/onboarding: the steps of « Ouvrir ma boutique » (story 03-03), its WhatsApp code step
-   * (03-02), and the shops' public words its live preview borrows (place, specialities).
+   * (03-02), the shops' public words its live preview borrows (place, specialities), and the
+   * contact-details warning under the tagline (story 14-02).
    */
-  onboarding: ["onboarding", "phoneCode", "stores"],
+  onboarding: ["onboarding", "phoneCode", "stores", "contactGuard"],
   /**
    * /admin: the guichet's queue, the application's detail and its decisions, and the
    * specialities' and kinds' names only (story 03-04; the book references' words went with
@@ -51,9 +52,10 @@ export const CLIENT_NAMESPACES = {
    * /seller/books/new (story 04-02): the form, its edition search (the editions' labels), the
    * condition names, its toasts; its photo section (story 04-03); « Pas dans le catalogue ? » and the
    * rayons' names its chips show (story 04-04). /seller/books/{id} (story 04-06): the same form in
-   * edit mode, with « Mes livres »'s words (states, actions, confirmations, toasts).
+   * edit mode, with « Mes livres »'s words (states, actions, confirmations, toasts). The
+   * contact-details warnings under the description (story 14-02).
    */
-  listingForm: ["listingForm", "book", "catalogEditions", "listingPhotos", "search.filters.rayonNames", "myBooks"],
+  listingForm: ["listingForm", "book", "catalogEditions", "listingPhotos", "search.filters.rayonNames", "myBooks", "contactGuard"],
   /**
    * /seller/books (story 04-06): a refused reference's row, its « Supprimer », confirmation and toasts (D1, review round 1);
    * the stock's − / + and « Corriger un stock » with its reasons, errors and toasts (story 05-01), and its history (« Derniers mouvements », story 05-03);
@@ -64,11 +66,12 @@ export const CLIENT_NAMESPACES = {
   seller: ["app", "shell", "sellerNav", "states", "accountEmails"],
   /**
    * /seller « Ma vitrine » (story 03-07): its edits, the reason and the status of a request, the
-   * shops' public words it previews (place, specialities, kinds) and the application's field errors (03-03).
+   * shops' public words it previews (place, specialities, kinds) and the application's field errors (03-03);
+   * the contact-details warnings under its texts (story 14-02).
    */
-  storefront: ["storefront", "stores", "onboarding.errors"],
+  storefront: ["storefront", "stores", "onboarding.errors", "contactGuard"],
   /** /seller/settings (story 07-03): the zones, the pickup hours and the pause, with the delays' names the book page shows too. */
-  sellerSettings: ["sellerSettings", "book.receive"],
+  sellerSettings: ["sellerSettings", "book.receive", "contactGuard"],
 } as const;
 
 /**

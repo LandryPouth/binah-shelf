@@ -192,7 +192,8 @@
     "offline": {
       "message": "No connection. Check your network, then try again.",
       "retry": "Try again"
-    }
+    },
+    "rateLimited": "Too many tries, try again a little later."
   },
   "pages": {
     "stores": {
@@ -674,6 +675,12 @@
       "CART_OTHER_SHOP": "Your cart already holds another shop’s books: empty it first.",
       "SHOP_PAUSED": "This shop is paused: its books cannot go back to the cart for now."
     }
+  },
+  "contactGuard": {
+    "phone": "Remove the phone number: readers order on Binah.",
+    "link": "Remove the link: readers order on Binah.",
+    "email": "Remove the email address: readers order on Binah.",
+    "html": "Write plain text, without tags."
   },
   "seo": {
     "bookTitle": "{title}, {author}",

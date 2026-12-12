@@ -1,5 +1,6 @@
 import type { BookFields, Rayon, SellerEdition } from "@binah/openapi-client";
 import { REFERENCE_RULES, LISTING_TEXT_FORBIDDEN, charLength, isbn13Of, tidyListingText } from "@binah/shared";
+import type { ContactReason } from "./plain-text-guard";
 
 /**
  * Section 01 « Le livre » of the one form (story 04-07): the book of a copy as the seller types it,
@@ -47,7 +48,9 @@ export type BookError =
   /** 409 `BOOK_SHARED` (review 04-07 P2-3): other shops sell this book, its language and genre stay. */
   | "shared"
   /** 409 `ISBN_OTHER_BOOK` without the book: one the shop may not see. */
-  | "isbnTaken";
+  | "isbnTaken"
+  /** Story 14-02 (owner, 12/12/2026): the API refused a contact detail in the title, author or publisher (keys of `contactGuard`). */
+  | `contact:${ContactReason}`;
 export type BookErrors = Partial<Record<BookField, BookError>>;
 
 /** A suggestion tapped: every field it knows, filled (story 04-07). */

@@ -8,6 +8,8 @@ import {
   type ShopSpeciality,
   shopNameHasSlug,
 } from "@binah/shared";
+import { CONTACT_KINDS, contactProblem, SHOP_NAME_CONTACT_KINDS } from "./plain-text-guard";
+import { type ContactError, refusedContact } from "./seller-listings";
 import { fetchWithSession } from "./session-client";
 
 /**
@@ -26,6 +28,8 @@ export type ApplicationError =
   | "taglineMissing"
   | "taglineLong"
   | "taglineHidden"
+  /** Story 14-02: a contact detail in the name, tagline or address, said with `contactGuard.<reason>`. */
+  | ContactError
   | "cityMissing"
   | "districtMissing"
   | "districtLong"
@@ -193,6 +197,16 @@ async function refusal(res: Response | null): Promise<{ ok: false; signedOut?: t
       return { ok: false, fields: namedFields(body.error?.details, "Hidden"), code };
     case "APPLICATION_INCOMPLETE":
       return { ok: false, fields: namedFields(body.error?.details, "Missing"), code };
+    // Story 14-02: a contact detail in the tagline, said in the page's language under the field.
+    case "VALIDATION_FAILED": {
+      // The name, district and address too (owner, 12/12/2026; review 14-02 round 3).
+      const fields: FieldErrors = {};
+      for (const field of ["name", "tagline", "district", "address"] as const) {
+        const contact = refusedContact(body.error?.details, field);
+        if (contact) fields[field] = contact;
+      }
+      return Object.keys(fields).length ? { ok: false, fields, code } : { ok: false, fields: {}, form: "failed", code };
+    }
     default:
       return { ok: false, fields: {}, form: "failed", code };
   }
@@ -213,6 +227,17 @@ export async function saveDraft(
   { keepalive = false }: { keepalive?: boolean } = {},
 ): Promise<SaveOutcome> {
   const unsaved = checkDraft(values, true);
+  // Story 14-02: a name, tagline, district or address with a contact detail is left out of the draft and
+  // named, like a field the form refuses, so the rest still saves (a name blocks the creation).
+  for (const [field, kinds] of [
+    ["name", SHOP_NAME_CONTACT_KINDS],
+    ["tagline", CONTACT_KINDS],
+    ["district", CONTACT_KINDS],
+    ["address", CONTACT_KINDS],
+  ] as const) {
+    const contact = contactProblem(values[field], { kinds });
+    if (contact && !unsaved[field]) unsaved[field] = `contact:${contact}`;
+  }
   const blocking = Object.fromEntries(Object.entries(unsaved).filter(([field]) => (CREATES as readonly string[]).includes(field))) as FieldErrors;
   if (!exists && Object.keys(blocking).length) return { ok: false, fields: blocking };
   const body = draftBody(values, unsaved);

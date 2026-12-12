@@ -1,0 +1,121 @@
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { AppModule } from '../src/app.module.js';
+import { configureApp } from '../src/app.setup.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+import { cartWorld } from './fixtures/cart-world.js';
+
+/** This file's own prefix: test files sharing the database clean up only their own rows. */
+const PREFIX = 'per-account-limits-e2e-';
+const PROOF = process.env.EDGE_PROXY_SECRET!;
+/** The suite raises these for every other file; this one runs the real limits (read on each request). */
+const LIMIT_VARIABLES = ['CART_ACCOUNT_LIMIT', 'ORDER_ACCOUNT_LIMIT_MINUTE', 'ORDER_ACCOUNT_LIMIT_HOUR', 'LISTING_ACCOUNT_LIMIT'] as const;
+
+describe('per-account limits (story 14-03): an account cannot hold stock in a loop, whatever its address', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  const world = cartWorld(PREFIX, () => app, () => prisma);
+  const { http } = world;
+  let shop: { id: string };
+  const saved: Partial<Record<(typeof LIMIT_VARIABLES)[number], string>> = {};
+
+  beforeAll(async () => {
+    for (const name of LIMIT_VARIABLES) {
+      saved[name] = process.env[name];
+      delete process.env[name];
+    }
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = configureApp(moduleRef.createNestApplication());
+    await app.init();
+    prisma = app.get(PrismaService);
+    shop = await world.shop('Les Rayons');
+  });
+
+  afterAll(async () => {
+    await world.cleanUp();
+    await app.close();
+    for (const name of LIMIT_VARIABLES) if (saved[name] === undefined) delete process.env[name];
+    else process.env[name] = saved[name];
+  });
+
+  /** As the web server names a visitor's address. */
+  const from = <T extends { set(name: string, value: string): T }>(req: T, ip: string) => req.set('x-binah-client-ip', ip).set('x-binah-edge', PROOF);
+
+  it('cart writes across IPs: the 31st in a minute is 429 RATE_LIMITED with Retry-After; another account on the same IP still writes', async () => {
+    const copy = await world.copy(shop.id, 5, 4000);
+    const reader = await world.reader('cart');
+    const statuses: number[] = [];
+    for (let i = 0; i < 30; i++) {
+      const ip = `198.51.100.${i + 1}`;
+      // Deletes count in the same bucket as the writes (one bot alternating both gets no more).
+      const req = i === 10 ? http().delete(`/v1/cart/items/${copy.id}`) : http().put(`/v1/cart/items/${copy.id}`).send({ quantity: 1 });
+      statuses.push((await from(req.set('Cookie', reader.cookie), ip)).status);
+    }
+    expect(statuses.every((s) => s === 200 || s === 204)).toBe(true);
+
+    const refused = await from(http().put(`/v1/cart/items/${copy.id}`).set('Cookie', reader.cookie).send({ quantity: 1 }), '198.51.100.31');
+    expect(refused.status).toBe(429);
+    expect(refused.body.error.code).toBe('RATE_LIMITED');
+    expect(Number(refused.headers['retry-after'])).toBeGreaterThan(0);
+    // Every cart write route shares the bucket.
+    await from(http().delete('/v1/cart').set('Cookie', reader.cookie), '198.51.100.32').expect(429);
+
+    const neighbour = await world.reader('cart-neighbour');
+    await from(http().put(`/v1/cart/items/${copy.id}`).set('Cookie', neighbour.cookie).send({ quantity: 1 }), '198.51.100.31').expect(200);
+  });
+
+  it('orders per minute and hour: the 6th attempt in a minute is 429 and creates no order nor hold; the 21st in an hour too', async () => {
+    const copy = await world.copy(shop.id, 3, 5000, 'Petit Pays');
+    const reader = await world.reader('orders');
+    // Refused attempts count too: five on an empty cart (a bot probing what is left).
+    for (let i = 0; i < 5; i++) {
+      const res = await world.orderPickup(reader.cookie);
+      expect(res.status).toBe(409);
+    }
+    await http().put(`/v1/cart/items/${copy.id}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(200);
+    const sixth = await world.orderPickup(reader.cookie);
+    expect(sixth.status).toBe(429);
+    expect(sixth.body.error.code).toBe('RATE_LIMITED');
+    expect(Number(sixth.headers['retry-after'])).toBeGreaterThan(0);
+    expect(await prisma.order.count({ where: { buyerId: reader.id } })).toBe(0);
+    expect(await prisma.stockReservation.count({ where: { listingId: copy.id } })).toBe(0);
+
+    // The hourly limit, the per-minute one lifted for this account's run.
+    process.env.ORDER_ACCOUNT_LIMIT_MINUTE = '1000';
+    try {
+      const hourly = await world.reader('orders-hour');
+      for (let i = 0; i < 20; i++) expect((await world.orderPickup(hourly.cookie)).status).toBe(409);
+      await http().put(`/v1/cart/items/${copy.id}`).set('Cookie', hourly.cookie).send({ quantity: 1 }).expect(200);
+      const twentyFirst = await world.orderPickup(hourly.cookie);
+      expect(twentyFirst.status).toBe(429);
+      expect(await prisma.order.count({ where: { buyerId: hourly.id } })).toBe(0);
+      expect(await prisma.stockReservation.count({ where: { listingId: copy.id } })).toBe(0);
+    } finally {
+      delete process.env.ORDER_ACCOUNT_LIMIT_MINUTE;
+    }
+  });
+
+  it('listing creation across IPs: the 31st in a minute is 429 RATE_LIMITED (review 2)', async () => {
+    const who = await world.reader('seller');
+    await prisma.user.update({ where: { id: who.id }, data: { role: 'SELLER' } });
+    await prisma.store.create({
+      data: { slug: `${PREFIX}seller-shop`, name: 'Les Rayons du vendeur', district: 'Bastos', ownerId: who.id, status: 'APPROVED', reviewedAt: new Date(), reviewedById: who.id },
+    });
+    // The limiter runs before validation: empty bodies (400) count, as refused orders do.
+    for (let i = 0; i < 30; i++) {
+      const res = await from(http().post('/v1/seller/listings').set('Cookie', who.cookie).send({}), `192.0.2.${i + 1}`);
+      expect(res.status).toBe(400);
+    }
+    const refused = await from(http().post('/v1/seller/listings').set('Cookie', who.cookie).send({}), '192.0.2.31');
+    expect(refused.status).toBe(429);
+    expect(refused.body.error.code).toBe('RATE_LIMITED');
+  });
+
+  it('signed out is 401 before the per-user limiter counts it', async () => {
+    const copy = await world.copy(shop.id, 1, 3000, 'Une saison blanche');
+    const statuses: number[] = [];
+    for (let i = 0; i < 35; i++) statuses.push((await from(http().put(`/v1/cart/items/${copy.id}`).send({ quantity: 1 }), '203.0.113.77')).status);
+    expect(new Set(statuses)).toEqual(new Set([401]));
+    for (let i = 0; i < 7; i++) await from(http().post('/v1/orders').send({}), '203.0.113.77').expect(401);
+  });
+});

@@ -10,6 +10,7 @@ import { Switch } from "@binah/ui/components/switch";
 import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
 import { TextField } from "@/components/auth/fields";
+import { ContactWarning, useContactWarning } from "@/components/seller/contact-warning";
 import { HALF_HOURS } from "@/lib/seller-delivery";
 
 const ACTION = "h-12 px-5.5 text-[15px]";
@@ -36,6 +37,8 @@ function PickupForm({ note: savedNote, hours, busy, error, onSave, onClose }: Pi
   const t = useTranslations("sellerSettings.pickup");
   const id = useId();
   const [note, setNote] = useState(savedNote ?? "");
+  // Story 14-02: the note shows on every book page, so a phone, link, email or HTML is said while typing.
+  const noteContact = useContactWarning(note);
   const [days, setDays] = useState<Day[]>(() =>
     WEEKDAYS.map((weekday) => {
       const day = hours.find((h) => h.weekday === weekday);
@@ -91,8 +94,12 @@ function PickupForm({ note: savedNote, hours, busy, error, onSave, onClose }: Pi
           value={note}
           placeholder={t("noteHint")}
           maxLength={DELIVERY_RULES.noteMax}
+          invalid={noteContact !== null}
+          describedBy={`${id}-note-contact`}
           onChange={(event) => setNote(event.target.value)}
-        />
+        >
+          <ContactWarning id={`${id}-note-contact`} reason={noteContact} />
+        </TextField>
         <ul className="flex flex-col">
           {WEEKDAYS.map((weekday, i) => {
             const day = days[i] as Day;

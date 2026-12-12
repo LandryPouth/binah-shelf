@@ -48,6 +48,7 @@ export function AddToCart({
 }) {
   const t = useTranslations("cart");
   const tShelf = useTranslations("shelf");
+  const tStates = useTranslations("states");
   const router = useRouter();
   const { openModal, pathname, params } = useOverlays();
   const [busy, setBusy] = useState(false);
@@ -64,6 +65,7 @@ export function AddToCart({
 
   function failed(outcome: CartFailure) {
     if (outcome.error === "signedOut") openModal("login", { next: backToThisCopy() });
+    else if (outcome.error === "rateLimited") toast.error(tStates("rateLimited"));
     else toast.error(outcome.error === "refused" ? outcome.message : t("errors.failed"));
   }
 
