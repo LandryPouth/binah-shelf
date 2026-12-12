@@ -2023,6 +2023,26 @@
     "address": "{name} · {line}, {district}",
     "landmark": "Repère : {landmark}",
     "pickupSlot": "{slot} · {address}",
+    "restOf": "Partout à {city}",
+    "cities": {
+      "YAOUNDE": "Yaoundé",
+      "DOUALA": "Douala",
+      "KRIBI": "Kribi",
+      "LIMBE": "Limbé",
+      "BUEA": "Buea",
+      "BAFANG": "Bafang",
+      "BAFOUSSAM": "Bafoussam"
+    },
+    "weekdays": {
+      "1": "Lundi",
+      "2": "Mardi",
+      "3": "Mercredi",
+      "4": "Jeudi",
+      "5": "Vendredi",
+      "6": "Samedi",
+      "7": "Dimanche"
+    },
+    "slot": "{day} {date} · {hours}",
     "statuses": {
       "PENDING_PAYMENT": "en attente de paiement",
       "PAYMENT_EXPIRED": "paiement expiré",

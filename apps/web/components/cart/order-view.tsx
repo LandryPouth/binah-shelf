@@ -86,9 +86,36 @@ function Line({ label, value, strong }: { label: string; value: string; strong?:
   );
 }
 
+type OrderHandover = NonNullable<Order["handover"]>;
+
+/**
+ * The handover's words in the page's language (story 12-08), from the facts the order keeps: the
+ * zone (districts are proper nouns; « Anywhere in Yaoundé » for a city's rest), the delay, the
+ * pickup half-day. A fact the migration could not read from an old label is null: that label,
+ * frozen in French at the checkout, is shown as it is.
+ */
+function useHandoverWords() {
+  const t = useTranslations("orders");
+  const tBook = useTranslations("book");
+  const format = useFormat();
+  return {
+    zone: (h: OrderHandover) => (h.restOfCity ? t("restOf", { city: t(`cities.${h.restOfCity}`) }) : (h.zoneLabel ?? "")),
+    delay: (h: OrderHandover) => (h.delay ? tBook(`receive.delays.${h.delay}`) : (h.delayLabel ?? "")),
+    slot: (h: OrderHandover) =>
+      h.pickupWindow
+        ? t("slot", {
+            day: t(`weekdays.${String(h.pickupWindow.weekday) as "1"}`),
+            date: format.calendarDay(h.pickupWindow.day),
+            hours: format.clockRange(h.pickupWindow.from, h.pickupWindow.to),
+          })
+        : (h.pickupSlot ?? ""),
+  };
+}
+
 /** Where the books go: the frozen address or pickup slot (story 07-04), or the shop's address for an order of 07-01. */
 function Handover({ order }: { order: Order }) {
   const t = useTranslations("orders");
+  const words = useHandoverWords();
   const handover = order.handover;
   if (!handover)
     return (
@@ -99,12 +126,12 @@ function Handover({ order }: { order: Order }) {
   if (order.mode === "CUSTOMER_PICKUP")
     return (
       <p data-slot="order-pickup" className="mt-3 text-[13.5px] text-ink-2">
-        {t("pickupSlot", { slot: handover.pickupSlot ?? "", address: handover.pickupAddress ?? "" })}
+        {t("pickupSlot", { slot: words.slot(handover), address: handover.pickupAddress ?? "" })}
       </p>
     );
   return (
     <div data-slot="order-delivery" className="mt-3 text-[13.5px] text-ink-2">
-      <p>{t("deliveryTo", { zone: handover.zoneLabel ?? "", delay: handover.delayLabel ?? "" })}</p>
+      <p>{t("deliveryTo", { zone: words.zone(handover), delay: words.delay(handover) })}</p>
       <p>{t("address", { name: handover.recipientName, line: handover.addressLine ?? "", district: handover.district ?? "" })}</p>
       {handover.landmark ? <p>{t("landmark", { landmark: handover.landmark })}</p> : null}
     </div>

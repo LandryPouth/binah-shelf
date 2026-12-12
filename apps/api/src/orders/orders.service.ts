@@ -15,7 +15,7 @@ import { optionsDto } from './checkout.service.js';
 import { type NewAddress, ownAddress, type SavedAddress, saveAddress, touchAddress } from './delivery-addresses.js';
 import { decideHandover, type HandoverChoice, type Recipient } from './handover-choice.js';
 import { orderRef } from './order-ref.js';
-import type { OrderDto } from './orders.dto.js';
+import type { OrderDto, OrderPickupWindowDto } from './orders.dto.js';
 import { formatCalendarDay, formatPrice } from '../common/format.js';
 
 const cartEmpty = () => new ApiError(HttpStatus.CONFLICT, 'CART_EMPTY', 'Votre panier est vide.');
@@ -57,6 +57,8 @@ const ORDER_SELECT = {
   termsAcceptedAt: true,
   zoneLabel: true,
   delayLabel: true,
+  delay: true,
+  restOfCity: true,
   recipientName: true,
   recipientPhone: true,
   district: true,
@@ -64,6 +66,9 @@ const ORDER_SELECT = {
   landmark: true,
   pickupAddress: true,
   pickupSlot: true,
+  pickupDay: true,
+  pickupFrom: true,
+  pickupTo: true,
   items: {
     select: {
       listingId: true,
@@ -344,8 +349,21 @@ export class OrdersService {
             landmark: row.landmark,
             pickupAddress: row.pickupAddress,
             pickupSlot: row.pickupSlot,
+            delay: row.delay,
+            restOfCity: row.restOfCity,
+            pickupWindow: pickupWindow(row),
           }
         : null,
     };
   }
+}
+
+/**
+ * The pickup half-day as data (story 12-08), with its ISO weekday (1 = Monday) so the page names
+ * the day in its own language; null when the order has none or its label could not be read.
+ */
+export function pickupWindow(row: { pickupDay: string | null; pickupFrom: number | null; pickupTo: number | null }): OrderPickupWindowDto | null {
+  if (row.pickupDay === null || row.pickupFrom === null || row.pickupTo === null) return null;
+  const weekday = ((new Date(`${row.pickupDay}T00:00:00Z`).getUTCDay() + 6) % 7) + 1;
+  return { day: row.pickupDay, weekday, from: row.pickupFrom, to: row.pickupTo };
 }

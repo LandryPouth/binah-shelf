@@ -7157,6 +7157,39 @@
           "photoUrl"
         ]
       },
+      "OrderPickupWindowDto": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "example": "2026-12-12",
+            "description": "The day, in Douala"
+          },
+          "weekday": {
+            "type": "number",
+            "example": 6,
+            "minimum": 1,
+            "maximum": 7,
+            "description": "ISO weekday of `day` (1 = Monday)"
+          },
+          "from": {
+            "type": "number",
+            "example": 540,
+            "description": "Start, minutes since midnight"
+          },
+          "to": {
+            "type": "number",
+            "example": 720,
+            "description": "End, minutes since midnight"
+          }
+        },
+        "required": [
+          "day",
+          "weekday",
+          "from",
+          "to"
+        ]
+      },
       "OrderHandoverDto": {
         "type": "object",
         "properties": {
@@ -7206,6 +7239,34 @@
             "nullable": true,
             "example": "Samedi 12 déc. · 9 h – 12 h",
             "description": "Pickup: the half-day chosen"
+          },
+          "delay": {
+            "nullable": true,
+            "description": "Delivery: the delay promised, as data",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryDelay"
+              }
+            ]
+          },
+          "restOfCity": {
+            "nullable": true,
+            "description": "Delivery: the city whose rest the zone covered; null for a zone of named districts",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/City"
+              }
+            ]
+          },
+          "pickupWindow": {
+            "nullable": true,
+            "description": "Pickup: the half-day chosen, as data",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderPickupWindowDto"
+              }
+            ]
           }
         },
         "required": [
@@ -7217,7 +7278,10 @@
           "addressLine",
           "landmark",
           "pickupAddress",
-          "pickupSlot"
+          "pickupSlot",
+          "delay",
+          "restOfCity",
+          "pickupWindow"
         ]
       },
       "OrderDto": {

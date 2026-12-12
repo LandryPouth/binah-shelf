@@ -39,6 +39,8 @@ describe('decideHandover (story 07-04): the reader’s choice against the shop�
         carrier: 'SELLER',
         carrierName: 'Serge',
         delayLabel: 'Demain',
+        delay: 'NEXT_DAY',
+        restOfCity: null,
         recipientName: 'Aïcha N.',
         recipientPhone: '+237690123456',
         district: 'Bastos',
@@ -46,6 +48,9 @@ describe('decideHandover (story 07-04): the reader’s choice against the shop�
         landmark: 'après la pharmacie',
         pickupAddress: null,
         pickupSlot: null,
+        pickupDay: null,
+        pickupFrom: null,
+        pickupTo: null,
       },
     });
   });
@@ -61,7 +66,7 @@ describe('decideHandover (story 07-04): the reader’s choice against the shop�
       { mode: 'SELLER_PARTNER_DELIVERY', zoneId: 'z-rest', feeXaf: 2000, recipient: RECIPIENT, place: { city: 'YAOUNDE', district: 'Mvog-Mbi', addressLine: 'Rue 4', landmark: null } },
       NOW,
     );
-    expect(decided).toMatchObject({ ok: true, mode: 'SELLER_PARTNER_DELIVERY', feeXaf: 2000, snapshot: { zoneLabel: 'Reste de Yaoundé', carrier: 'PARTNER', delayLabel: 'Sous 48 h' } });
+    expect(decided).toMatchObject({ ok: true, mode: 'SELLER_PARTNER_DELIVERY', feeXaf: 2000, snapshot: { zoneLabel: 'Reste de Yaoundé', carrier: 'PARTNER', delayLabel: 'Sous 48 h', delay: 'WITHIN_48H', restOfCity: 'YAOUNDE' } });
   });
 
   it('« Reste de Yaoundé » does not cover a district another zone names: that zone’s fee applies, so the choice is stale', () => {
@@ -84,6 +89,8 @@ describe('decideHandover (story 07-04): the reader’s choice against the shop�
         carrier: null,
         carrierName: null,
         delayLabel: null,
+        delay: null,
+        restOfCity: null,
         recipientName: 'Aïcha N.',
         recipientPhone: '+237690123456',
         district: null,
@@ -91,6 +98,9 @@ describe('decideHandover (story 07-04): the reader’s choice against the shop�
         landmark: null,
         pickupAddress: 'Rue 1.839, Bastos · en face de la pharmacie',
         pickupSlot: 'Aujourd’hui 12 déc. · 8 h – 12 h',
+        pickupDay: '2026-12-12',
+        pickupFrom: 8 * 60,
+        pickupTo: 12 * 60,
       },
     });
   });
@@ -98,7 +108,7 @@ describe('decideHandover (story 07-04): the reader’s choice against the shop�
   it('a slot on another day reads its weekday', () => {
     const monday = { date: '2026-12-14', weekday: 1, today: false, from: 9 * 60, to: 12 * 60 };
     const decided = decideHandover(options({ pickup: { ...options().pickup, slots: [monday] } }), { mode: 'CUSTOMER_PICKUP', slot: slotKey(monday), feeXaf: 0, recipient: RECIPIENT }, NOW);
-    expect(decided).toMatchObject({ ok: true, snapshot: { pickupSlot: 'Lundi 14 déc. · 9 h – 12 h' } });
+    expect(decided).toMatchObject({ ok: true, snapshot: { pickupSlot: 'Lundi 14 déc. · 9 h – 12 h', pickupDay: '2026-12-14', pickupFrom: 9 * 60, pickupTo: 12 * 60 } });
   });
 
   it('a shop with no address keeps its district as the pickup point', () => {
