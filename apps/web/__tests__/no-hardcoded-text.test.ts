@@ -55,4 +55,14 @@ describe("no hard-coded French in a component (story 12-07)", () => {
     for (const line of [...HARDCODED_TEXT_EXCEPTIONS, ...INTL_MODULES]) expect([line.file, line.reason.trim().length > 10]).toEqual([line.file, true]);
     for (const line of EXCLUDED_FOLDERS) expect([line.folder, line.reason.trim().length > 10]).toEqual([line.folder, true]);
   });
+
+  it("app/, components/, lib/ and packages/ui write no French and no locale of their own", () => {
+    const intl = new Set(INTL_MODULES.map((m) => m.file));
+    const read = (file: string) => !EXCLUDED_FOLDERS.some((excluded) => file.startsWith(`${excluded.folder}/`));
+    const findings = sourceFiles(ROOT, FOLDERS).filter(read).flatMap((file) => scanSource(file, readText(ROOT, file), { intlAllowed: intl.has(file) }));
+    const excepted = (f: Finding) => HARDCODED_TEXT_EXCEPTIONS.some((e) => e.file === f.file && e.text === f.text);
+    expect(findings.filter((f) => !excepted(f)).map(show)).toEqual([]);
+    const stale = HARDCODED_TEXT_EXCEPTIONS.filter((e) => !findings.some((f) => f.file === e.file && f.text === e.text));
+    expect(stale.map((e) => `${e.file} — ${e.text} (no longer found: remove the line)`)).toEqual([]);
+  });
 });

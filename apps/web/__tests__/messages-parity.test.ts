@@ -12,4 +12,8 @@ describe("catalogue parity (story 12-07)", () => {
       "extra.only — in en.json, missing from fr.json",
     ]);
   });
+
+  it("every leaf key of fr.json is in en.json, and the reverse", () => {
+    expect(parityGaps(fr as MessageTree, en as MessageTree)).toEqual([]);
+  });
 });

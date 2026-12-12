@@ -22,4 +22,20 @@ describe("API error codes said in both languages (story 12-07)", () => {
   it("reads the list of error-codes.ts", () => {
     expect(listedCodes("export const API_ERROR_CODES = [\n  'A_CODE',\n  \"B_CODE\",\n] as const;")).toEqual(["A_CODE", "B_CODE"]);
   });
+
+  it("every code of error-codes.ts has errors.<CODE> in fr.json and en.json", () => {
+    const codes = listedCodes(readFileSync(join(API, ERROR_CODES), "utf8"));
+    expect(codes.length).toBeGreaterThan(50);
+    expect(codesWithoutMessage(codes, { "fr.json": fr as MessageTree, "en.json": en as MessageTree })).toEqual([]);
+  });
+
+  it("every `new ApiError(` code in apps/api/src is in error-codes.ts", () => {
+    const listed = new Set(listedCodes(readFileSync(join(API, ERROR_CODES), "utf8")));
+    const unlisted = sourceFiles(API, ["src"]).flatMap((file) =>
+      thrownCodes(readText(API, file))
+        .filter((code) => !listed.has(code))
+        .map((code) => `${code} — thrown in apps/api/${file}, not in ${ERROR_CODES}`),
+    );
+    expect(unlisted).toEqual([]);
+  });
 });

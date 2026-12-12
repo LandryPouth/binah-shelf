@@ -29,4 +29,8 @@ describe("ICU arguments (story 12-07)", () => {
   it("a message ICU cannot read is named too", () => {
     expect(icuGaps({ a: { b: "{count, plural, one {x}" } }, { a: { b: "x" } })[0]).toMatch(/^a\.b — unclosed/);
   });
+
+  it("every English message carries the French one's arguments, with the same types", () => {
+    expect(icuGaps(fr as MessageTree, en as MessageTree)).toEqual([]);
+  });
 });
