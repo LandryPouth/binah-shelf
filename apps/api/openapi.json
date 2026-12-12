@@ -8613,6 +8613,11 @@
               }
             ]
           },
+          "shopName": {
+            "type": "string",
+            "example": "Page 237",
+            "description": "The shop’s name as the order froze it (story 11-08: « ici Page 237 » in the WhatsApp message)"
+          },
           "itemCount": {
             "type": "integer",
             "minimum": 1,
@@ -8669,6 +8674,7 @@
           "ref",
           "status",
           "mode",
+          "shopName",
           "itemCount",
           "handoverLabel",
           "pickupAddress",

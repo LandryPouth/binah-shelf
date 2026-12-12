@@ -861,6 +861,17 @@
       "SHOP_PAUSED": "This shop is paused: its books cannot go back to the cart for now."
     }
   },
+  "orderContact": {
+    "readerButton": "Message {shop} on WhatsApp",
+    "readerHint": "Agree on where to deliver, or ask the way.",
+    "readerWait": "You can message the shop on WhatsApp as soon as it accepts the order.",
+    "readerDelivery": "Hello {shop}, this is {firstName} about order {ref} on Binah Shelf. Shall we agree on a place and time for the delivery?",
+    "readerPickup": "Hello {shop}, this is {firstName} about order {ref} on Binah Shelf. I’m coming to collect it: how do I find the shop?",
+    "shopButton": "Message {firstName} on WhatsApp",
+    "shopWait": "{firstName}’s number shows once you accept the order.",
+    "shopDelivery": "Hello {firstName}, this is {shop} about your order {ref} on Binah Shelf. Where and when should we deliver?",
+    "shopPickup": "Hello {firstName}, this is {shop} about your order {ref} on Binah Shelf. Your order is waiting for you at the shop: {pickupAddress}."
+  },
   "contactGuard": {
     "phone": "Remove the phone number: readers order on Binah.",
     "link": "Remove the link: readers order on Binah.",
@@ -2298,9 +2309,7 @@
       "landmark": "Landmark: {landmark}",
       "address": "Address: {address}",
       "pickupAt": "Pickup: {slot}",
-      "call": "Call · {number}",
-      "whatsapp": "WhatsApp",
-      "phoneLater": "Their number shows once you accept the order."
+      "call": "Call · {number}"
     },
     "money": {
       "title": "The money",

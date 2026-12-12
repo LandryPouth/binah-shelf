@@ -25,6 +25,7 @@ function parcel(over: Partial<SellerParcel> = {}, picked = [false, false, false]
     ref: "BNH-2611-0469",
     status: "ACCEPTED",
     mode: "SELLER_DELIVERY",
+    shopName: "Librairie des Peuples",
     itemCount: 3,
     handoverLabel: "Demain",
     pickupAddress: null,
@@ -108,7 +109,8 @@ describe("« Préparer un colis » (story 07-07, boards Vendeur-commande and Ven
     const { unmount } = renderWithIntl(<ParcelView parcel={parcel()} />);
     const call = screen.getByRole("link", { name: "Appeler · 6 •• •• •• 34" });
     expect(call.getAttribute("href")).toBe("tel:+237690123434");
-    expect(screen.getByRole("link", { name: "WhatsApp" }).getAttribute("href")).toBe("https://wa.me/237690123434");
+    // Story 11-08: the WhatsApp link carries the shop's message (its text is tested in order-contact.test.tsx).
+    expect(screen.getByRole("link", { name: "Écrire à Mireille sur WhatsApp" }).getAttribute("href")).toMatch(/^https:\/\/wa\.me\/237690123434\?text=/);
     expect(screen.getByText("Etoa-Meki · 4e commande chez vous")).toBeTruthy();
     expect(screen.getByText("Repère : immeuble jaune après la boulangerie")).toBeTruthy();
     // No partner courier is ever named (owner 12/12/2026).
@@ -117,8 +119,8 @@ describe("« Préparer un colis » (story 07-07, boards Vendeur-commande and Ven
 
     renderWithIntl(<ParcelView parcel={parcel({ status: "PAID", acceptedAt: null, buyer: { ...parcel().buyer, phone: null } })} />);
     expect(screen.queryByRole("link", { name: /Appeler/ })).toBeNull();
-    expect(screen.queryByRole("link", { name: "WhatsApp" })).toBeNull();
-    expect(screen.getByText("Son numéro s’affiche quand vous acceptez la commande.")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /WhatsApp/ })).toBeNull();
+    expect(screen.getByText("Le numéro de Mireille s’affiche quand vous acceptez la commande.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Accepter" })).toBeTruthy();
     expect(screen.queryByRole("checkbox")).toBeNull();
 

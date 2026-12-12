@@ -44,7 +44,7 @@ const PARCEL_SELECT = {
   readyAt: true,
   buyer: { select: { name: true } },
   items: {
-    select: { id: true, listingId: true, title: true, author: true, editionLabel: true, condition: true, quantity: true, unitPriceXaf: true, photoUrl: true, pickedAt: true },
+    select: { id: true, listingId: true, title: true, author: true, editionLabel: true, condition: true, quantity: true, unitPriceXaf: true, photoUrl: true, pickedAt: true, storeName: true },
     orderBy: [{ title: 'asc' }, { id: 'asc' }],
   },
 } satisfies Prisma.OrderSelect;
@@ -128,6 +128,8 @@ export class SellerParcelService {
       ref: row.ref,
       status: row.status,
       mode: row.mode,
+      // The shop's name as the order froze it: « ici <shop> » in the WhatsApp message (story 11-08).
+      shopName: row.items[0]?.storeName ?? '',
       itemCount: row.items.reduce((sum, item) => sum + item.quantity, 0),
       handoverLabel: pickup ? row.pickupSlot : row.delayLabel,
       pickupAddress: pickup ? row.pickupAddress : null,

@@ -2434,6 +2434,11 @@ export interface components {
             status: components["schemas"]["OrderStatus"];
             mode: components["schemas"]["HandoverMode"];
             /**
+             * @description The shop’s name as the order froze it (story 11-08: « ici Page 237 » in the WhatsApp message)
+             * @example Page 237
+             */
+            shopName: string;
+            /**
              * @description Copies in the order (sum of the quantities)
              * @example 3
              */

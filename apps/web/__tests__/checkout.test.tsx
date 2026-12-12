@@ -425,7 +425,7 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
   });
 
   it("the order page after « Payer »: « Commande créée · paiement à venir », the mode, its fee and the address", () => {
-    renderSegment("cart", <OrderView order={order} />);
+    renderSegment("cart", <OrderView order={order} readerName="Aïcha N." />);
     expect(screen.getByText("Commande créée · paiement à venir")).toBeInTheDocument();
     const summary = screen.getByRole("complementary");
     // Owner's decision of 12/12/2026: a buyer reads « Livraison », never who delivers.
@@ -473,7 +473,7 @@ describe("/en/checkout and the order page in English (story 12-03, criterion 1)"
   });
 
   it("the order page: the status from the catalogue, the hold's end on a 24-hour clock", () => {
-    const { onError } = renderSegment("cart", <OrderView order={order} />, "en");
+    const { onError } = renderSegment("cart", <OrderView order={order} readerName="Aïcha N." />, "en");
     // The status sits under the title since 07-05 (`OrderStatus`), in the catalogue's words.
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Order BNH");
     expect(document.body).toHaveTextContent("Awaiting payment");

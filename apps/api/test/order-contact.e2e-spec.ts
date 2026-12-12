@@ -153,6 +153,8 @@ describe('order contact (story 11-08): WhatsApp opens at the confirmation, for t
 
     const paid = await parcel(owner.cookie, order.ref).expect(200);
     expect(paid.body.buyer.phone).toBeNull();
+    // The shop's name, for « ici Librairie des Peuples » in its message to the buyer.
+    expect(paid.body.shopName).toBe('Librairie des Peuples');
     expect(paid.text).not.toContain(BUYER_DIGITS);
     // The orders list never carries a phone, open or not.
     const listPaid = await http().get('/v1/seller/orders').set('Cookie', owner.cookie).expect(200);
