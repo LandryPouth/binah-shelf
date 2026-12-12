@@ -81,6 +81,9 @@ function pickPrice(options: CheckoutOptions, pick: Pick, typed: string): Distric
 
 type ServedAddress = SavedAddress & { price: DistrictPrice | null };
 
+/** The served addresses first, in their order; then the ones the shop does not deliver. */
+const servedFirst = (addresses: ServedAddress[]) => [...addresses.filter((a) => a.price), ...addresses.filter((a) => !a.price)];
+
 export function CheckoutView({ checkout }: { checkout: Checkout }) {
   const format = useFormat();
   const slotLabel = useSlotLabel();
@@ -96,16 +99,32 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
   // The server page's options as last seen: a `router.refresh()` (after a 409) hands newer ones (a
   // pause, a new fee), which replace the page's own (review round 2).
   const [seenOptions, setSeenOptions] = useState(checkout.options);
-  if (checkout.options !== seenOptions) {
-    setSeenOptions(checkout.options);
-    if (checkout.options) setOptions(checkout.options);
-  }
   const [mode, setMode] = useState<ModeChoice | null>(() => firstMode(checkout.options!));
   const last = addresses[0];
-  const served: ServedAddress[] = addresses.map((address) => ({ ...address, price: addressPrice(options, address) }));
+  // The addresses the shop serves first, each with its price; the others after, not selectable.
+  const served: ServedAddress[] = servedFirst(addresses.map((address) => ({ ...address, price: addressPrice(options, address) })));
   const [savedId, setSavedId] = useState<string>(() => served.find((a) => a.price)?.id ?? "new");
   const [pick, setPick] = useState<Pick>(() => firstPick(checkout.options!));
   const [draft, setDraft] = useState<AddressDraft>(() => ({ ...EMPTY_DRAFT, name: last?.recipientName ?? "", phone: last ? formatCameroonPhone(last.phone) : "" }));
+
+  /**
+   * New options (a 409's, or the page's after `router.refresh()`): a picked district or a saved
+   * address the new grid no longer prices is let go, so « Payer » never stays silent on a price
+   * that is gone (review round 1, P2). The saved address falls back to the first served one.
+   */
+  function adopt(next: CheckoutOptions) {
+    setOptions(next);
+    if (pick && !pickPrice(next, pick, draft.district)) {
+      setPick(firstPick(next));
+      setDraft((d) => ({ ...d, district: "" }));
+    }
+    const chosen = addresses.find((a) => a.id === savedId);
+    if (chosen && !addressPrice(next, chosen)) setSavedId(addresses.find((a) => addressPrice(next, a))?.id ?? "new");
+  }
+  if (checkout.options !== seenOptions) {
+    setSeenOptions(checkout.options);
+    if (checkout.options) adopt(checkout.options);
+  }
   const [slot, setSlot] = useState<string>(() => checkout.options!.pickup.slots[0]?.key ?? "");
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
@@ -157,6 +176,8 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
     if (!found.phone && !normalizeCameroonPhone(draft.phone)) found.phone = t("errors.phone");
     if (!pick) found.district = t("errors.district");
     else need("district");
+    // A district no zone prices any more: said, never a silent « Payer ».
+    if (!found.district && !price) found.district = t("errors.district");
     setErrors(found);
     return Object.keys(found).length || !price ? null : { mode, price, address: draft };
   }
@@ -181,7 +202,7 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
     else if (outcome.error === "changed") {
       // The shop's options now: the page shows the new fee or slots, the reader checks again.
       toast.error(outcome.message);
-      setOptions(outcome.options);
+      adopt(outcome.options);
       // The district's new price shows through the new grid; a mode the shop no longer offers goes.
       const still = mode?.kind === "delivery" ? outcome.options.zones.length > 0 : outcome.options.pickup.slots.length > 0;
       if (!still) setMode(firstMode(outcome.options));
@@ -211,7 +232,7 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
 
   const paused = options.paused;
   const modeLabel = !mode ? "" : mode.kind === "pickup" ? t("modes.CUSTOMER_PICKUP") : t("modes.SELLER_DELIVERY");
-  const fromLabel = lowest === null ? "" : t("from", { fee: format.price(lowest) });
+  const fromLabel = lowest === null ? "" : (lowest === 0 ? t("fromFree") : t("from", { fee: format.price(lowest) }));
   const feeLabel = fee === null ? fromLabel : fee === 0 ? t("free") : format.price(fee);
   const payLabel = t("pay", { total: format.price(total) });
 
@@ -438,7 +459,7 @@ function ModeOptions({ options, mode, price, onChange }: { options: CheckoutOpti
             value: "delivery",
             title: t("modes.SELLER_DELIVERY"),
             hint: price ? tBook(`receive.delays.${price.delay}`) : t("deliveryHint"),
-            price: price ? (price.feeXaf === 0 ? t("free") : format.price(price.feeXaf)) : t("from", { fee: format.price(lowest) }),
+            price: price ? (price.feeXaf === 0 ? t("free") : format.price(price.feeXaf)) : (lowest === 0 ? t("fromFree") : t("from", { fee: format.price(lowest) })),
           },
         ]
       : []),
