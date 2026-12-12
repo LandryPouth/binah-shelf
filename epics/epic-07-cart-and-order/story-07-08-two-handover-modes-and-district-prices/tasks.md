@@ -1,6 +1,6 @@
 # Tasks — Story 07-08
 
-## Status: in-progress
+## Status: done
 
 ## Pre-Implementation
 
@@ -19,7 +19,7 @@
 
 ## Validation
 
-- [ ] Commands of `plan.md` green, via `heavy` (one verify at close)
+- [x] Commands of `plan.md` green, via `heavy` (one verify at close) — `.coding-flow/runs/2026-12-12T23-36-52-983Z-verify.json`, on the private `binah4_test`
 - [~] Browser at 390 px and 1440 px via `binah-heavy binah-serve` and `cdt`: seller settings « Livraison », book page drawer, checkout delivery (named district, « Autre quartier ») then pickup, in `/fr` and `/en` — not done, see `## Human to-do` and plan.md Decisions « Criterion 8 left to the human »
 
 ## Human to-do
