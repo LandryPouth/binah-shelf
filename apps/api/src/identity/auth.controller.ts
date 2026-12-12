@@ -180,8 +180,9 @@ export class AuthController {
     @Req() req: Parameters<typeof clientIp>[0],
     @Headers('accept-language') acceptLanguage: string | undefined,
   ): void {
-    // An account without a language hears the page's (story 12-02): the web forwards its Accept-Language.
-    this.emails.requestPasswordReset(dto.email, clientIp(req), localeOfAcceptLanguage(acceptLanguage));
+    // An account without a language hears the page's (story 12-02): the web sends it in the body
+    // (review round 1, P2-1); a client that does not falls back on its Accept-Language.
+    this.emails.requestPasswordReset(dto.email, clientIp(req), dto.locale ?? localeOfAcceptLanguage(acceptLanguage));
   }
 
   /**

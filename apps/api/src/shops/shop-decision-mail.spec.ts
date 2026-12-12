@@ -34,6 +34,13 @@ describe('the decision emails (story 03-04)', () => {
       button: 'Voir ma demande',
     });
   });
+  it('a note typed without a full stop gets one, so the next sentence does not run on (review 12-02 round 1, P3)', () => {
+    expect(say('REFUSED', 'Mama Rose', 'Le RCCM est illisible', 'fr', env).line).toBe(
+      'L’équipe Binah Shelf ne peut pas valider Mama Rose pour l’instant. La raison : « Le RCCM est illisible. » Vous pouvez modifier votre demande et l’envoyer à nouveau.',
+    );
+    expect(say('CHANGES_REQUESTED', 'Mama Rose', 'Ajoutez une photo !', 'en', env).line).toContain('“Ajoutez une photo !” Edit');
+    expect(say('REFUSED', 'Mama Rose', 'Illisible…', 'en', env).line).toContain('“Illisible…” You');
+  });
 });
 
 describe('the decision emails in the owner’s language (story 12-02)', () => {

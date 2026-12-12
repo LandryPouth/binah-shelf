@@ -49,8 +49,27 @@ describe("validationText (story 12-02, R2)", () => {
   it("says a field's rule with its limit, in the page's language", () => {
     const [description] = refusedFields({ code: "VALIDATION_FAILED", details: [{ field: "description", rules: ["charLength"], limits: { min: 0, max: 500 } }] });
     expect(validationText(en, description!)).toContain("500");
-    expect(validationText(en, description!)).toBe(createTranslator({ locale: "en", messages: english })("validation.charLength", { max: 500 }));
-    expect(validationText(fr, description!)).toBe(createTranslator({ locale: "fr", messages: french })("validation.charLength", { max: 500 }));
+    expect(validationText(en, description!)).toBe(createTranslator({ locale: "en", messages: english })("validation.charLength", { min: 0, max: 500 }));
+    expect(validationText(fr, description!)).toBe(createTranslator({ locale: "fr", messages: french })("validation.charLength", { min: 0, max: 500 }));
+  });
+
+  it("a copy's description or reference the API refuses (`listingText`, its bounds from the real DTO) says its bound, not « Invalid value » (review 12-02 round 1, P1-2)", () => {
+    // What `invalidFields` returns for ListingCopyDto (apps/api validation.spec.ts, « on a real DTO »).
+    const description = { field: "description", rules: ["listingText"], limits: { min: 1, max: 500 } };
+    const sellerRef = { field: "sellerRef", rules: ["listingText"], limits: { min: 1, max: 40 } };
+    for (const [t, catalogue] of [[en, english], [fr, french]] as const) {
+      expect(validationText(t, description)).not.toBe(catalogue.validation.invalid);
+      expect(validationText(t, description)).toContain("500");
+      expect(validationText(t, sellerRef)).toContain("40");
+    }
+  });
+
+  it("a length with a minimum says both bounds; without one, only the maximum (review 12-02 round 1, P2-2)", () => {
+    expect(validationText(en, { field: "note", rules: ["charLength"], limits: { min: 1, max: 200 } })).toBe("Between 1 and 200 characters.");
+    expect(validationText(fr, { field: "note", rules: ["charLength"], limits: { min: 1, max: 200 } })).toBe("Entre 1 et 200 caractères.");
+    expect(validationText(en, { field: "password", rules: ["length"], limits: { min: 10, max: 128 } })).toBe("Between 10 and 128 characters.");
+    expect(validationText(en, { field: "description", rules: ["charLength"], limits: { min: 0, max: 500 } })).toBe("At most 500 characters.");
+    expect(validationText(fr, { field: "description", rules: ["charLength"], limits: { min: 0, max: 500 } })).toBe("500 caractères au plus.");
   });
 
   it("an unknown rule, or a bound that did not come, gives the next rule or the plain sentence", () => {

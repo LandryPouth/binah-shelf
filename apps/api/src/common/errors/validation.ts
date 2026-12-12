@@ -29,6 +29,8 @@ const BOUNDS: Record<string, (constraints: unknown[]) => FieldLimits> = {
   min: ([min]) => ({ min: min as number }),
   arrayMaxSize: ([max]) => ({ max: max as number }),
   arrayMinSize: ([min]) => ({ min: min as number }),
+  // A copy's description or reference (`ListingText` of listings/listing-rules): 1 to `max` visible characters.
+  listingText: ([max]) => ({ min: 1, max: max as number }),
 };
 
 /** The bounds of `rules` on `property` of the object class-validator checked; none when it is unknown. */

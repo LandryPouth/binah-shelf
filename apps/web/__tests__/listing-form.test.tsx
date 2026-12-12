@@ -394,8 +394,8 @@ describe("the rules the form checks before the API", () => {
     expect(bookBody(bookOf(VILLE))).toEqual({ title: "Ville cruelle", author: "Eza Boto", publisher: "Présence Africaine", publishedYear: 1954, isbn: "9782708701236", language: "fr", rayon: "ROMANS", pages: 220 });
   });
 
-  it("a server refusal reads in the page's language with its limit: an /en page says the description's 500 (story 12-02, R2)", async () => {
-    api(() => Response.json({ error: { code: "VALIDATION_FAILED", message: "La requête est invalide.", details: [{ field: "description", rules: ["charLength"], limits: { min: 0, max: 500 } }] } }, { status: 400 }));
+  it("a server refusal reads in the page's language with its limit: an /en page says the description's 500 (story 12-02, R2; the API's real `listingText` answer, review round 1 P1-2)", async () => {
+    api(() => Response.json({ error: { code: "VALIDATION_FAILED", message: "La requête est invalide.", details: [{ field: "description", rules: ["listingText"], limits: { min: 1, max: 500 } }] } }, { status: 400 }));
     const user = userEvent.setup();
     render(
       <NextIntlClientProvider locale="en" messages={messagesFor("en", messages, english)}>
@@ -406,7 +406,8 @@ describe("the rules the form checks before the API", () => {
     // The book's words are English already (`book`); the form's own still French (12-03 translates it).
     await copy(user, "Good");
     await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
-    expect(await screen.findByText("At most 500 characters.")).toBeInTheDocument();
+    expect(await screen.findByText("Between 1 and 500 visible characters.")).toBeInTheDocument();
+    expect(screen.queryByText(english.validation.invalid)).toBeNull();
     expect(screen.queryByText("La requête est invalide.")).toBeNull();
   });
 

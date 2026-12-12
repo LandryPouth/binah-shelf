@@ -138,8 +138,9 @@ export class SocialController {
     @Res({ passthrough: true }) res: unknown,
     @Headers('accept-language') acceptLanguage: string | undefined,
   ): void {
-    // The typed address may have no account yet: its email speaks the page's language (story 12-02).
-    const pending = this.social.requestEmail(readCookie(cookie, PENDING_COOKIE), dto.email, clientIp(req), localeOfAcceptLanguage(acceptLanguage));
+    // The typed address may have no account yet: its email speaks the page's language (story 12-02),
+    // sent in the body by the web (review round 1, P2-1), else the client's Accept-Language.
+    const pending = this.social.requestEmail(readCookie(cookie, PENDING_COOKIE), dto.email, clientIp(req), dto.locale ?? localeOfAcceptLanguage(acceptLanguage));
     this.responses.noStore(res);
     this.responses.setCookie(res, PENDING_COOKIE, pending.value, { path: SOCIAL_COOKIE_PATH, maxAge: pending.maxAgeSeconds });
   }

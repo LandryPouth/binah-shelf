@@ -226,6 +226,19 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("a phone the API refuses (400 cameroonPhone) is said under its field in the page's words, never a raw key (review 12-02 round 1, P1-1)", async () => {
+    fetchMock.mockResolvedValueOnce(json(400, { error: { code: "VALIDATION_FAILED", message: "Certaines informations envoyées sont invalides.", details: [{ field: "recipient.phone", rules: ["cameroonPhone"] }] } }));
+    const { onError } = renderSegment("checkout", <CheckoutView checkout={checkout} />);
+    fireEvent.click(screen.getAllByRole("radio", { name: /Retrait à la boutique/ })[0]!);
+    fireEvent.click(screen.getAllByRole("radio", { name: "Samedi 12 déc. · 12 h – 19 h" })[0]!);
+    type("Nom", "Aïcha N.");
+    type("Téléphone", "690123456");
+    await act(async () => fireEvent.click(payButton("13 000 F")));
+    expect((await screen.findAllByText(messages.validation.cameroonPhone)).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/validation\./)).toBeNull();
+    expect(onError).not.toHaveBeenCalled();
+  });
+
   it("409 HANDOVER_CHANGED: its code's sentence, the new fee and total show, and the retry keeps the same key", async () => {
     const changed = { ...options, zones: [{ ...options.zones[0]!, feeXaf: 1500 }, options.zones[1]!] };
     fetchMock
@@ -272,7 +285,8 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
     type("Nom", "Aïcha N.");
     type("Téléphone", "690123456");
     await act(async () => fireEvent.click(payButton("13 000 F")));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(messages.errors.CART_CHANGED));
+    // The new books' total the API sent is in the sentence (review 12-02 round 1, P3).
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/^Votre panier a changé : ses livres font maintenant 13\s500 F\./)));
     expect(toast.error).not.toHaveBeenCalledWith(message);
     expect(refresh).toHaveBeenCalled();
     expect(push).not.toHaveBeenCalled();

@@ -114,6 +114,24 @@ describe('password reset: POST /v1/auth/password/forgot and /reset', () => {
     expect(rows[0]!.expiresAt.getTime() - rows[0]!.createdAt.getTime()).toBe(30 * 60_000);
   });
 
+  it('an account without a language hears the page’s, sent in the body, not the browser’s Accept-Language (review 12-02 round 1, P2-1)', async () => {
+    const address = email('page-locale');
+    await register(address);
+    await prisma.user.update({ where: { email: address }, data: { locale: null } });
+    await emails.idle();
+    const before = mail.to(address).length;
+    await forgot(address).set('Accept-Language', 'fr-FR,fr;q=0.9').send({ email: address, locale: 'en' }).expect(202);
+    await emails.idle();
+    const [sent] = mail.to(address).slice(before);
+    expect(sent!.subject).not.toBe('Choisir un nouveau mot de passe');
+    tokenOf(sent, '/reset-password', 'en');
+  });
+
+  it('a locale that is not fr or en is refused: 400', async () => {
+    const res = await forgot(email('locale-de')).send({ email: email('locale-de'), locale: 'de' }).expect(400);
+    expect(res.body.error.code).toBe('VALIDATION_FAILED');
+  });
+
   it('unknown email: same 202, nothing sent', async () => {
     const known = email('twin');
     await register(known);

@@ -1635,6 +1635,7 @@ export interface components {
         ForgotPasswordDto: {
             /** @example aicha@example.com */
             email: string;
+            locale?: components["schemas"]["Locale"];
         };
         ResetPasswordDto: {
             /** @description The token of the `/reset-password?token=` link */
@@ -1702,6 +1703,7 @@ export interface components {
         SocialEmailDto: {
             /** @example aicha@example.com */
             email: string;
+            locale?: components["schemas"]["Locale"];
         };
         SocialEmailConfirmDto: {
             /** @description The token of the `/complete-email?token=` link */

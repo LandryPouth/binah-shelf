@@ -6,8 +6,6 @@ import { deliverLater } from '../common/mail/deliver-later.js';
 import { MailSender } from '../common/mail/mail-sender.js';
 import { composeMail, type MailLocale, recipientLocale } from '../common/mail/templates.js';
 
-/** The owner an email goes to: their address and account language (null: none chosen). */
-type MailRecipient = { email: string; locale: MailLocale | null };
 import { Prisma, type StoreActivityType, type StoreStatus } from '../generated/prisma/client.js';
 import { RoleGrants, type SessionUser } from '../identity/public/index.js';
 import { VerifiedPhones } from '../phone-verification/public/index.js';
@@ -23,6 +21,9 @@ import {
   type QueuedShopDto,
   type ReviewedShopDto,
 } from './shop-review.dto.js';
+
+/** The owner an email goes to: their address and account language (null: none chosen). */
+type MailRecipient = { email: string; locale: MailLocale | null };
 
 const phoneInUse = () =>
   new ApiError(HttpStatus.CONFLICT, 'PHONE_IN_USE', 'Une boutique validée a déjà ce numéro : demandez-en un autre au vendeur.');

@@ -6165,6 +6165,13 @@
           "email": {
             "type": "string",
             "example": "aicha@example.com"
+          },
+          "locale": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Locale"
+              }
+            ]
           }
         },
         "required": [
@@ -6401,6 +6408,13 @@
           "email": {
             "type": "string",
             "example": "aicha@example.com"
+          },
+          "locale": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Locale"
+              }
+            ]
           }
         },
         "required": [

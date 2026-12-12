@@ -32,8 +32,8 @@ export const CLIENT_NAMESPACES = {
   addToCart: ["cart", "shelf", "errors"],
   /** /cart and /orders/<ref> (story 07-01): the lines, the summary, « Passer la commande » and its errors. */
   cart: ["cart", "book", "orders", "errors"],
-  /** /checkout (story 07-04): the modes, the address and pickup forms, the summary, « Payer » and its errors. */
-  checkout: ["checkout", "book", "errors"],
+  /** /checkout (story 07-04): the modes, the address and pickup forms, the summary, « Payer » and its errors; a refused field’s rule from `validation` (story 12-02). */
+  checkout: ["checkout", "book", "errors", "validation"],
   /**
    * /sell/onboarding: the steps of « Ouvrir ma boutique » (story 03-03), its WhatsApp code step
    * (03-02), and the shops' public words its live preview borrows (place, specialities).
@@ -65,8 +65,8 @@ export const CLIENT_NAMESPACES = {
    * shops' public words it previews (place, specialities, kinds) and the application's field errors (03-03).
    */
   storefront: ["storefront", "stores", "onboarding.errors"],
-  /** /seller/settings (story 07-03): the zones, the pickup hours and the pause, with the delays' names the book page shows too. */
-  sellerSettings: ["sellerSettings", "book.receive", "errors"],
+  /** /seller/settings (story 07-03): the zones, the pickup hours and the pause, with the delays' names the book page shows too; a refused field’s rule from `validation` (story 12-02). */
+  sellerSettings: ["sellerSettings", "book.receive", "errors", "validation"],
 } as const;
 
 /**
