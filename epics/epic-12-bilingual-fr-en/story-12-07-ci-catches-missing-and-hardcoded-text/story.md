@@ -63,3 +63,17 @@ pnpm run test
 ### Rollback Notes
 
 - Revert the commit; only tests and `onError` change.
+
+## Review findings
+
+### Round 1 — FAIL (detector bypass, then date formats; fresh reviewer) — 1 P1
+
+- [ ] P1 apps/web/__tests__/text-checks.ts:276-307 — a string in braces inside JSX passes (`<span>{"Réessayer plus tard"}</span>`, `{ok ? "Enregistré" : "Échec"}`, ``{`Réessayer`}``) — fix: in `visit`, for a `JSXExpressionContainer` whose parent is a `JSXElement`/`JSXFragment`, run `french()` on each `literals(node.expression)`; add the 3 cases to the red-case test
+- [ ] P2 text-checks.ts:196-197 — French without accents or marker words passes (`Annuler`, `Mon panier`), and hard-coded English (`Your cart`) — fix: refuse any `JSXText` with at least two letters; register the logo (« Bi », « Shlf ») and dialog « Close » with reasons
+- [ ] P2 text-checks.ts:198,223-258 — reader-visible strings not read: object values passed to `toast*` (`description`, `toast.promise` `success`), aliased `toast` import, props `heading`/`description`/`aria-description`, `export const metadata = { title }` — fix: read object values in toast calls and aliases; check every JSX prop with a literal value except a deny list (`className`, `href`, `src`, `id`, `key`, `data-*`, `variant`…); read metadata `title`/`description`
+- [ ] P2 text-checks.ts:285-306 — locale rules bypassed: `d?.toLocaleDateString()` (OptionalCallExpression), first arg `undefined`, `"fr"` / `"fr-CM"` literals, `const { NumberFormat } = Intl` — fix: handle Optional* nodes, `undefined` = no locale, flag `/^fr(-[A-Z]{2})?$/` as locale, flag the `Intl` identifier anywhere
+- [ ] P2 apps/web/i18n/missing-message.ts:19-24 — production fallback ignores `error.code`: on `FORMATTING_ERROR` (or a missing key with ICU) it shows raw French ICU on an English page, and `say()` in lib/api-errors.ts:42 no longer recognises the failure — fix: in production return French only for `MISSING_MESSAGE` and only if it has no `{` or `<`, else `""`; tests for `FORMATTING_ERROR` and a message with arguments
+- [ ] P2 text-checks.ts:108-125,142-145 — ICU check misses a lost `#` in plural branches and a missing `other` branch — fix: require `#` in English branches when French has it (at least in `other`); require `other` in every plural/select/selectordinal
+- [ ] P3 apps/web/app/api/v1/auth/renew/route.ts:53 — `UPSTREAM_UNAVAILABLE` not in error-codes.ts nor `errors.*`; api-codes.test reads apps/api/src only — fix: add the code, or extend `thrownCodes` to `code: "X"` in apps/web/app/api
+- [ ] P3 packages/ui/src/components/dialog.tsx:121 — hard-coded « Close » in `DialogFooter` — fix: covered by P2 JSXText rule (translate or register)
+- [ ] P3 no-hardcoded-text.test.ts:55 + `(dev)` exclusion — registry reason only needs >10 chars; whole `(dev)` folder excluded though only `page.dev.tsx` stays out of the build — fix: tighten, or accept in the story with reason
