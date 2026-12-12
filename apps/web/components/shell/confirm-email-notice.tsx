@@ -2,7 +2,8 @@
 
 import { NoticePill } from "@binah/ui/components/states";
 import { MailIcon } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import type { Locale } from "@/lib/locale";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { resendConfirmation } from "@/lib/account-emails-client";
 
@@ -39,6 +40,7 @@ function focusPage() {
  */
 export function ConfirmEmailNotice() {
   const t = useTranslations("accountEmails");
+  const locale = useLocale() as Locale;
   // Hidden for this tab's session once closed; the server renders it shown.
   const stored = useSyncExternalStore(subscribe, readDismissed, () => false);
   const [closed, setClosed] = useState(false);
@@ -54,7 +56,7 @@ export function ConfirmEmailNotice() {
 
   async function resend() {
     setState("pending");
-    const outcome = await resendConfirmation();
+    const outcome = await resendConfirmation(fetch, locale);
     setState(outcome.ok ? "sent" : outcome.error === "rateLimited" ? "rateLimited" : "failed");
   }
 

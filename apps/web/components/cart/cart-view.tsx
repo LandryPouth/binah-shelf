@@ -1,7 +1,7 @@
 "use client";
 
 import type { Cart, ShelfCopy as ListingCopy } from "@binah/openapi-client";
-
+import { errorText } from "@/lib/api-errors";
 import { BookCover } from "@binah/ui/components/book-cover";
 import { Button } from "@binah/ui/components/button";
 import { GlassBar } from "@binah/ui/components/glass-bar";
@@ -36,6 +36,7 @@ export type CartShop = { href: string; where: string };
  */
 export function CartView({ cart: initial, shop }: { cart: Cart; shop: CartShop | null }) {
   const t = useTranslations("cart");
+  const tAll = useTranslations();
   const tStates = useTranslations("states");
   const router = useRouter();
   const [cart, setCart] = useState(initial);
@@ -51,7 +52,7 @@ export function CartView({ cart: initial, shop }: { cart: Cart; shop: CartShop |
     setCartCount(next.count);
   }
   function failed(failure: CartFailure) {
-    if (failure.error === "refused") toast.error(failure.message);
+    if (failure.error === "refused") toast.error(errorText(tAll, failure));
     // Too many changes in a minute (story 14-03): the line keeps what the API last said.
     else if (failure.error === "rateLimited") toast.error(tStates("rateLimited"));
     else if (failure.error === "signedOut") router.refresh();

@@ -1,6 +1,7 @@
 "use client";
 
 import type { SellerEdition } from "@binah/openapi-client";
+import { validationText } from "@/lib/api-errors";
 import { Button } from "@binah/ui/components/button";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
@@ -11,7 +12,7 @@ import { toast } from "sonner";
 import { type BookErrors, type BookValues, bookOf, checkBook, EMPTY_BOOK, isEmptyBook } from "@/lib/book-fields";
 import { routes } from "@/lib/navigation";
 import { listingHref } from "@/lib/search";
-import { type CopyErrors, type CopyValues, checkCopy, checkPhotos, createListing, EMPTY_COPY, readPrice } from "@/lib/seller-listings";
+import { type CopyErrors, type CopyField, type CopyValues, checkCopy, checkPhotos, copyRefusalTexts, createListing, EMPTY_COPY, readPrice } from "@/lib/seller-listings";
 import { BookFields } from "./book-fields";
 import { CopyFields } from "./copy-fields";
 import { ListingPhotos, type PhotosState } from "./listing-photos";
@@ -110,6 +111,9 @@ export function ListingForm({ shopName, photosAvailable = true }: { shopName: st
   const book = useBookState(EMPTY_BOOK, null);
   const [values, setValues] = useState<CopyValues>(EMPTY_COPY);
   const [errors, setErrors] = useState<CopyErrors>({});
+  // A server refusal's sentence per field, in the page's language (story 12-02): shown while its error stands.
+  const [serverTexts, setServerTexts] = useState<Partial<Record<CopyField, string>>>({});
+  const tAll = useTranslations();
   const [formError, setFormError] = useState<FormError | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [pending, setPending] = useState<"publish" | "draft" | null>(null);
@@ -142,6 +146,7 @@ export function ListingForm({ shopName, photosAvailable = true }: { shopName: st
   async function send(publish: boolean) {
     if (pending) return;
     setFormError(null);
+    setServerTexts({});
     const photoError = checkPhotos(publish, photos, photosAvailable);
     const found: CopyErrors = { ...checkCopy(values), ...(photoError && { photos: photoError }) };
     const bookFound = checkBook(book.values);
@@ -169,6 +174,7 @@ export function ListingForm({ shopName, photosAvailable = true }: { shopName: st
       return;
     }
     setErrors(outcome.fields);
+    setServerTexts(copyRefusalTexts(outcome.refusals, (refusal) => validationText(tAll, refusal)));
     book.setErrors(outcome.book ?? {});
     book.setIsbnOther(outcome.isbnOther ?? null);
     setAttempt((n) => n + 1);
@@ -208,7 +214,7 @@ export function ListingForm({ shopName, photosAvailable = true }: { shopName: st
             />
           </Section>
           <Section number="02" title={t("copy.title")}>
-            <CopyFields id={`${id}-copy`} values={values} errors={errors} attempt={attempt} onChange={change} editionId={book.fromEditionId} />
+            <CopyFields id={`${id}-copy`} values={values} errors={errors} errorTexts={serverTexts} attempt={attempt} onChange={change} editionId={book.fromEditionId} />
           </Section>
           <Section number="03" title={t("photos")}>
             <ListingPhotos

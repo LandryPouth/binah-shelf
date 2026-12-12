@@ -19,7 +19,7 @@ export class ApiErrorDetailDto {
   code: string;
   @ApiProperty({
     example: 'Certaines informations envoyées sont invalides.',
-    description: 'User-safe message, in French',
+    description: 'User-safe message in French, for logs and API clients; the web renders `code` (and `details`) in the reader language',
   })
   message: string;
   @ApiPropertyOptional({

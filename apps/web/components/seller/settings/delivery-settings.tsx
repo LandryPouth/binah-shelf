@@ -1,6 +1,7 @@
 "use client";
 
 import type { DeliveryZone, OrdersPause, PickupDay, SellerDelivery } from "@binah/openapi-client";
+import { type ApiFailure, errorText, refusedFields, validationText } from "@/lib/api-errors";
 import { DELIVERY_RULES, WEEKDAYS } from "@binah/shared";
 import { Button } from "@binah/ui/components/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@binah/ui/components/tabs";
@@ -24,6 +25,9 @@ export type DeliverySettingsProps = {
   cityNames: Record<string, string>;
 };
 
+/** The API's own rules of these settings (`validation.*`): each sentence names the setting it refuses. */
+const SETTINGS_RULES = new Set(["deliveryRule", "restOfCityNoDistricts", "districtsMissing", "weekdayTwice", "closesAfterOpens", "pauseDates", "districtOnce"]);
+
 const SECTION_TITLE = "font-serif text-[clamp(26px,2.6vw,34px)] leading-tight font-normal text-ink";
 
 /**
@@ -34,6 +38,18 @@ const SECTION_TITLE = "font-serif text-[clamp(26px,2.6vw,34px)] leading-tight fo
 export function DeliverySettings({ delivery: initial, eyebrow, cityNames }: DeliverySettingsProps) {
   const t = useTranslations("sellerSettings");
   const receive = useTranslations("book.receive");
+  const tAll = useTranslations();
+  /**
+   * A 400 in the page's language: the rule of the first field it names when it is one of these
+   * settings' own (it says which setting), else the code's sentence (story 12-02). A bare bound
+   * (« 1440 au plus. ») would read with no field name in this one-line message: the code's sentence
+   * instead (review round 2, P2-3).
+   */
+  const invalidText = (failure: ApiFailure | undefined) => {
+    if (!failure) return t("save.errors.failed");
+    const [field] = refusedFields(failure);
+    return field && field.rules.some((rule) => SETTINGS_RULES.has(rule)) ? validationText(tAll, field) : errorText(tAll, failure);
+  };
   const format = useFormat();
   const [delivery, setDelivery] = useState(initial);
   const [editing, setEditing] = useState<Editing>(null);
@@ -59,7 +75,7 @@ export function DeliverySettings({ delivery: initial, eyebrow, cityNames }: Deli
       return;
     }
     if (result.error === "contact") setError(contactText(result.reason));
-    else setError(result.error === "invalid" ? (result.message ?? t("save.errors.failed")) : t(`save.errors.${result.error}`));
+    else setError(result.error === "invalid" ? invalidText(result.failure) : t(`save.errors.${result.error}`));
   };
 
   const zoneTitle = (zone: DeliveryZone) =>

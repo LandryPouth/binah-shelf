@@ -17,6 +17,7 @@ vi.mock("sonner", () => ({ toast }));
 
 const { AccountView } = await import("@/components/account/my-account/account-view");
 const { changePassword, checkName, deleteAccount, rename } = await import("@/lib/account-client");
+const { resendConfirmation } = await import("@/lib/account-emails-client");
 const { signupSchema } = await import("@binah/shared");
 
 const fetchMock = vi.fn<typeof fetch>();
@@ -306,7 +307,7 @@ describe("/account", () => {
     passwordChanged();
     fireEvent.click(dialog.getByRole("button", { name: "Enregistrer" }));
     await waitFor(() => expect(refresh).toHaveBeenCalled());
-    expect(fetchMock.mock.calls[0]![1]).toMatchObject({ body: JSON.stringify({ new: "nouveau-pass9" }) });
+    expect(fetchMock.mock.calls[0]![1]).toMatchObject({ body: JSON.stringify({ new: "nouveau-pass9", locale: "fr" }) });
   });
 
   it("a first password from a sign-in too old: the reason, and a button that signs in with Google again, back here", async () => {
@@ -360,7 +361,7 @@ describe("/account", () => {
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
     expect(fetchMock).toHaveBeenLastCalledWith(
       "/api/v1/me",
-      expect.objectContaining({ method: "DELETE", body: JSON.stringify({ confirmation: "SUPPRIMER", current: "le-bon-pass" }) }),
+      expect.objectContaining({ method: "DELETE", body: JSON.stringify({ confirmation: "SUPPRIMER", current: "le-bon-pass", locale: "fr" }) }),
     );
     expect(toast.info).toHaveBeenCalledWith("Votre compte est supprimé.");
   });
@@ -378,7 +379,7 @@ describe("/account", () => {
       "href",
       "/api/v1/auth/social/facebook?next=%2Faccount",
     );
-    expect(fetchMock.mock.calls[0]![1]).toMatchObject({ body: JSON.stringify({ confirmation: "SUPPRIMER" }) });
+    expect(fetchMock.mock.calls[0]![1]).toMatchObject({ body: JSON.stringify({ confirmation: "SUPPRIMER", locale: "fr" }) });
     expect(replace).not.toHaveBeenCalled();
   });
 
@@ -473,6 +474,21 @@ describe("account-client", () => {
     expect(await deleteAccount("SUPPRIME", "ancien", fetchMock)).toEqual({ ok: false, error: "confirmation" });
     expect(await deleteAccount("SUPPRIMER", "", fetchMock)).toEqual({ ok: false, error: "passwordMissing" });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("sends the page's language with a password change, a deletion and a resent link (12-02 review round 2, P2-1)", async () => {
+    // An account without a language hears the email in the page's: the API reads it from the body.
+    const bodyOf = (call: number) => JSON.parse(fetchMock.mock.calls[call]![1]!.body as string) as Record<string, unknown>;
+    fetchMock.mockImplementation(() => Promise.resolve(new Response(JSON.stringify({ staysSignedIn: true }), { status: 200 })));
+    await changePassword("ancien-pass", "nouveau-pass9", fetchMock, "en");
+    await deleteAccount("SUPPRIMER", null, fetchMock, "en");
+    await resendConfirmation(fetchMock, "en");
+    expect([bodyOf(0), bodyOf(1), bodyOf(2)]).toEqual([
+      { current: "ancien-pass", new: "nouveau-pass9", locale: "en" },
+      { confirmation: "SUPPRIMER", locale: "en" },
+      { locale: "en" },
+    ]);
+    fetchMock.mockReset();
   });
 
   it("renews the session once when the password change meets an expired access token", async () => {

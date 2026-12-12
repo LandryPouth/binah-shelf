@@ -1339,7 +1339,7 @@ export interface components {
              */
             code: string;
             /**
-             * @description User-safe message, in French
+             * @description User-safe message in French, for logs and API clients; the web renders `code` (and `details`) in the reader language
              * @example Certaines informations envoyées sont invalides.
              */
             message: string;
@@ -1786,6 +1786,7 @@ export interface components {
         ForgotPasswordDto: {
             /** @example aicha@example.com */
             email: string;
+            locale?: components["schemas"]["Locale"];
         };
         ResetPasswordDto: {
             /** @description The token of the `/reset-password?token=` link */
@@ -1795,9 +1796,13 @@ export interface components {
         ChangePasswordDto: {
             current?: string;
             new: string;
+            locale?: components["schemas"]["Locale"];
         };
         PasswordChangedDto: {
             staysSignedIn: boolean;
+        };
+        ResendConfirmationDto: {
+            locale?: components["schemas"]["Locale"];
         };
         ConfirmEmailDto: {
             /** @description The token of the `/confirm-email?token=` link */
@@ -1831,6 +1836,7 @@ export interface components {
              */
             confirmation: "SUPPRIMER";
             current?: string;
+            locale?: components["schemas"]["Locale"];
         };
         DeviceSessionDto: {
             id: string;
@@ -1853,6 +1859,7 @@ export interface components {
         SocialEmailDto: {
             /** @example aicha@example.com */
             email: string;
+            locale?: components["schemas"]["Locale"];
         };
         SocialEmailConfirmDto: {
             /** @description The token of the `/complete-email?token=` link */
@@ -4046,7 +4053,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResendConfirmationDto"];
+            };
+        };
         responses: {
             /** @description A link is on its way, unless the address is already confirmed */
             202: {
