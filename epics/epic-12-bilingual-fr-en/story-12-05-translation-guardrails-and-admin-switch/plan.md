@@ -97,3 +97,12 @@ Revert the merge; the migration adds two tables (down migration drops them). Tra
 - [x] P3 — `SCHEMA_VERSION` 2 re-bills 12-04 rows once — fix: one line in `## Decisions`
 - [x] P3 R9 write scan misses `"public"."TranslationUsage"` and unquoted table names — fix: widen the pattern
 - [x] (found by the round 1 fixer's verify) apps/api/test/books.e2e-spec.ts — expected `lang: 'fr'`, which holds only with the switch on; the migration seeds it off and only the translation e2e files turn it on, so the result hung on the shared row's leftover state — fix: the file turns the switch on in `beforeAll` and restores it, as the translation e2e files do
+
+### Round 2 — PASS (masking / money bypass, then tests; fresh reviewer) — 0 P1; round 1 fixes verified by mutation
+
+- [ ] P2 packages/translation/src/core/protect.ts:15-19,35-38 — many phone/e-mail forms still reach DeepL: dash glued to the number (`Tel-699123456`, `699123456-677889900`), double spaces, line break inside, spaced dashes, en/em dash, `/ _ ·`, U+2009/U+2007, U+200B/U+00AD, full-width digits, `+1 (202) 555-0123`, `06 12 34 56 78`, `[at]` / `arobase` e-mails, unlisted TLDs (`.store`, `.shop`, `.ci`); most contact cases of `packages/shared/src/text-guard-cases.ts` are not masked — fix: the host injects a screen port reusing 14-02's `checkPlainText` (a flagged text is never sent: `skipped`), and/or rewrite the phone rule on the guard's « skeleton » principle (NFKC, strip U+00AD/U+200B, digits joined by up to 8 non-alphanumerics, ISBN exempted by checksum instead of the dash ban); run every contact case of `TEXT_GUARD_CASES` in `protect.test.ts`
+- [ ] P2 protect.ts:17 — removing `-` from `NOT_AFTER` keeps all tests green (half the ISBN guard untested) — fix: a corpus case that depends on it, or the guard replacement above with `Tel-699123456` masked
+- [ ] P3 deepl.provider.ts:78 — missing `billedCharacters` recorded as 0 — fix: fall back to `costOf` (masked characters)
+- [ ] P3 localize.ts:287 — result-count mismatch throws a plain `Error`, `billingUnknown` records 0 — fix: record `costOf`
+- [ ] P3 localize.ts:141-175 — residual double-pay window (B's `getMany` before A's `putMany`, returns after A releases) — fix: re-read the memory after taking the key
+- [ ] P3 circuit.test.ts:50 — test title still says a timeout does not count — fix: rename (« an `other` failure (a refused key) does not count »)
