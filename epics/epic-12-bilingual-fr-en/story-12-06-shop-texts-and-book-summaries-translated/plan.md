@@ -26,6 +26,15 @@ Validation focus: owner-facing reads untouched; list never calls the provider; s
 
 - **Lists read the memory only**: a page of 20 shops never waits on, nor pays for, 20 calls; the storefront fills the memory.
 - **One source language per shop for both texts**: tagline and « À propos » are written in the same form, by the same person.
+- **`cacheOnly` added to the core** (`LocalizeDeps.cacheOnly`, `TranslationService.localize(…, { cacheOnly })`, `ContentTranslation.localize(…, { cacheOnly })`): 12-04 did not ship it. A miss is the original with status `original` (no label); a hit is `cached`; an unreadable memory gives originals. Three lines in `localize.ts`: **12-05 rewrites `localize.ts`** (guardrails, ~300 lines): at the land, re-apply the branch (after the memory read, a miss with `cacheOnly` → `asWritten(…, "original")`, never sent) in 12-05's version, and keep `core/localize.test.ts`'s three `cacheOnly` tests green.
+- **12-05 hooks still to wire at the land** (12-05 is not on `develop` yet): 12-05 makes `ContentEntry.author` required (`shopAuthor(storeId)`). Pass `author: shopAuthor(store.id)` for the tagline and « À propos »; a book's summary is no shop's text (shared by every shop selling it): give it its own author key (e.g. `book:<id>`, widening `ContentAuthor`) or the app budget only — a decision for the land, noted here. Criterion 5 (switch off → originals, no label) is then proven by an e2e with 12-05's switch; on `develop` today there is no switch.
+- **Policy fields**: `store.tagline`, `store.about`, `book.summary` join `listing.description` in `TRANSLATION_POLICY`; never a shop's name, a title, an author, an address or hours.
+- **`textLang` written by `shops` only**: « Ma vitrine » (`PATCH /v1/seller/store`) when the tagline or « À propos » actually changes (the fields `changedFields` keeps), the onboarding form (`POST`/`PATCH /v1/shop-application`) when a tagline is sent that differs from the saved one. The writer's `User.locale`, else the page's `Accept-Language` (`localeOfAcceptLanguage`), as 12-04's `descriptionLanguage`. The journal line (`SHOP_PROFILE_CHANGED`) is unchanged: the language is not a field the seller edits.
+- **`summaryLang` has no app writer**: no route writes `Book.summary` today (the sell form of 04-07 sends title and author only; summaries come from the seed). The seed writes `fr` with each summary; a future summary writer must set it. `CHECK Book_summaryLang_with_summary` (no language without a summary), as `Listing_descriptionLang_with_description`. No such CHECK on `Store.textLang` (two texts; « À propos » may be cleared while the tagline stays).
+- **No backfill**: existing shops and books keep `textLang` / `summaryLang` null (nothing in production); the provider detects their language on first read, then the memory answers.
+- **Store page shows « À propos », else the tagline** (unchanged layout of 03-05): that block is `ShopWords` (label + « Voir l'original »). The tagline also feeds the page's meta description and JSON-LD (`.value`, the page's language).
+- **List row (`/stores`) shows the tagline** under the place, one line, through `ShopWordsLine`: the text with its `lang`, and « Traduit automatiquement » when translated, but no « Voir l'original » button, since a button inside the row's link is invalid; the shop's page, one tap away, has it.
+- **Public DTO shape**: `PublicStoreSummaryDto.tagline`, `PublicStoreDto.about`, `BookPageDto.summary` become `LocalizedDto | null` (null: no text). Owner reads (`/v1/seller/store`, `/v1/shop-application`, the admin's application) keep strings.
 
 ## Test Plan
 
@@ -37,12 +46,12 @@ Validation focus: owner-facing reads untouched; list never calls the provider; s
 
 | # | Criterion | Proof |
 |---|---|---|
-| 1 | storefront translated | `apps/api/test/translation/storefront-translation.e2e-spec.ts::en reader gets tagline and about`; `apps/web/__tests__/storefront.test.tsx::translated about toggles` |
-| 2 | list cacheOnly | `apps/api/test/translation/storefront-translation.e2e-spec.ts::list never calls provider` |
-| 3 | summary translated | `apps/api/test/translation/book-summary-translation.e2e-spec.ts::en reader gets summary` |
+| 1 | storefront translated | `apps/api/test/translation/storefront-translation.e2e-spec.ts::en reader gets tagline and about`; `apps/web/__tests__/stores.test.tsx::translated about toggles` |
+| 2 | list cacheOnly | `apps/api/test/translation/storefront-translation.e2e-spec.ts::list never calls provider`; `packages/translation/src/core/localize.test.ts::cacheOnly never calls provider`; `apps/web/__tests__/stores.test.tsx::a list row shows its tagline` |
+| 3 | summary translated | `apps/api/test/translation/book-summary-translation.e2e-spec.ts::en reader gets summary`; `apps/web/__tests__/book-page.test.tsx::a translated summary shows with its label` |
 | 4 | English seller read in French | `apps/api/test/translation/storefront-translation.e2e-spec.ts::en seller text translated for fr reader, form keeps original` |
-| 5 | switch off | `apps/api/test/translation/storefront-translation.e2e-spec.ts::disabled serves originals` |
-| 6 | seed | `apps/api/test/translation/storefront-translation.e2e-spec.ts::seed has fr` |
+| 5 | switch off | pending 12-05 (no switch on `develop`): to add at the land, `storefront-translation.e2e-spec.ts::disabled serves originals` |
+| 6 | seed | `apps/api/test/seed-guard.e2e-spec.ts::seed has fr` |
 
 ## Commands
 
