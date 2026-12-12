@@ -7,6 +7,8 @@ import { sampleRate, tracesSampler } from "@/lib/sentry-tracing";
 describe("the web's error scrubber (the cases the API's scrubber runs too)", () => {
   it("removes the email, the phone, the cookie, the token and the sign-in body", () => {
     const scrubbed = scrubErrorEvent({
+      // Our reporter's event: its message goes through the text patterns, not a blanket redaction.
+      tags: { source: "http" },
       message: `checkout failed for ${CASES.email} (${CASES.phone}, ${CASES.nationalPhone})`,
       request: {
         url: `https://binah.test/reset?token=${CASES.token}`,
@@ -23,7 +25,7 @@ describe("the web's error scrubber (the cases the API's scrubber runs too)", () 
   });
 
   it("a `next` link that carries a code or a token is dropped from free text and from navigations", () => {
-    const event = scrubErrorEvent({ message: `redirect to /login?next=%2Freset%3Fcode%3D${CASES.token}` });
+    const event = scrubErrorEvent({ tags: { source: "http" }, message: `redirect to /login?next=%2Freset%3Fcode%3D${CASES.token}` });
     expect(JSON.stringify(event)).not.toContain(CASES.token);
     const crumb = scrubErrorBreadcrumb({ category: "navigation", data: { to: `/login?next=/reset?code=${CASES.token}` } });
     expect(crumb.data).toEqual({ to: "/login" });

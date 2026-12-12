@@ -8,16 +8,16 @@ The owner sees every unexpected error of the API and the web (order, stock, What
 
 ## Requirements
 
-- API, ported from bethl `apps/api/src/common/reporting/{error-reporter.ts,scrub.ts,reporting.module.ts}` (+ specs) and `apps/api/src/common/tracing/{traces-sampler.ts,before-send-transaction.ts}` (+ specs), into `apps/api/src/common/reporting/` and `common/tracing/`:
+- API, ported from bethl `apps/api/src/common/reporting/{error-reporter.ts,scrub.ts,reporting.module.ts}` (+ specs) and `apps/api/src/common/tracing/traces-sampler.ts` (+ spec), into `apps/api/src/common/reporting/` and `common/tracing/` (the `before-send-transaction.ts` port was dropped: `scrubEvent` is also the `beforeSendTransaction`, see plan.md Decisions):
   - an `ErrorReporter` port with `SentryErrorReporter` (when `SENTRY_DSN` is set) and `NoopErrorReporter` (otherwise);
-  - Sentry initialised first in `apps/api/src/main.ts` (bethl `main.ts` lines 8–30), `environment` from `SENTRY_ENVIRONMENT` or `NODE_ENV`, `release` from the commit SHA when known;
+  - Sentry initialised first (`apps/api/src/instrument.ts`, the first import of `main.ts`), only with `SENTRY_DSN` and either `NODE_ENV=production` or a named `SENTRY_ENVIRONMENT`; `environment` from `SENTRY_ENVIRONMENT` or `NODE_ENV`, `release` from the commit SHA when known;
   - `all-exceptions.filter.ts` reports only unexpected errors (5xx and non-`HttpException`), with the request id (`common/logging`) as a tag; 4xx are never reported; the error envelope sent to the client is unchanged;
   - `scrub` removes from events, breadcrumbs and request data: emails, Cameroonian phone numbers (+237, 6xx xx xx xx), `authorization` and `cookie` headers, `code`, `state`, `token`, `password` fields and query params, and the bodies of `/v1/auth/*` and `/webhooks/*`;
   - tracing sample rate 0 by default (`SENTRY_TRACES_SAMPLE_RATE`), health checks never traced.
 - Web, ported from bethl `apps/web/{instrumentation.ts,instrumentation-client.ts,sentry.server.config.ts,sentry.edge.config.ts}`, `apps/web/lib/{sentry-scrub.ts,sentry-tracing.ts}`, `apps/web/app/global-error.tsx`:
-  - `@sentry/nextjs` on client, server and edge, off without `NEXT_PUBLIC_SENTRY_DSN`; same scrubbing (emails, phones, query params `token`, `code`, `next` values containing them);
+  - `@sentry/nextjs` on client, server and edge, off without `NEXT_PUBLIC_SENTRY_DSN` (and under `next dev` unless `NEXT_PUBLIC_SENTRY_ENVIRONMENT` is named); environment and trace rate from `NEXT_PUBLIC_SENTRY_ENVIRONMENT` and `NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE`; same scrubbing (emails, phones, query params `token`, `code`, `next` values containing them);
   - `app/global-error.tsx`: the brand's error page (Etats board, « Quelque chose s'est mal passé », « Réessayer »), in the reader's language (`fr`/`en`), reporting the error.
-- `.env.example` (api, web): `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_TRACES_SAMPLE_RATE`, `NEXT_PUBLIC_SENTRY_DSN` documented, commented out.
+- `.env.example`: api `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_TRACES_SAMPLE_RATE`; web `NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT`, `NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE` (and the build-only `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT`); documented, commented out.
 - Source maps upload only when `SENTRY_AUTH_TOKEN` is present (CI / Vercel), never required for a build.
 
 ## Acceptance Criteria

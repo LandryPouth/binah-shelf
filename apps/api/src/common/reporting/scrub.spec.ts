@@ -22,7 +22,15 @@ type LooseCase =
   | 'keyValuePassword'
   | 'jsonPassword'
   | 'basicAuth'
-  | 'providerKey';
+  | 'providerKey'
+  | 'tokenScheme'
+  | 'apiKeyScheme'
+  | 'quotedPassword'
+  | 'suffixedSecret'
+  | 'passwordHash'
+  | 'tokenValue'
+  | 'cookieLine'
+  | 'session';
 type SpanCase = { op: string; description: string; data: Record<string, string> };
 const shared = (await import(specifier)) as {
   ERROR_SCRUB_CASES: Record<'email' | 'phone' | 'nationalPhone' | 'cookie' | 'token' | 'authBody' | 'clickedName', string> & {
@@ -35,6 +43,9 @@ const shared = (await import(specifier)) as {
     pageloadSpan: SpanCase;
     pageFrameException: NonNullable<ErrorEvent['exception']>;
     pageTransaction: string;
+    stringThrowEvent: ErrorEvent;
+    looseData: Record<string, string>;
+    transactionTag: string;
   };
   LOOSE_TEXT_SECRETS: Record<LooseCase, string>;
   scrubErrorEvent: (event: ErrorEvent) => ErrorEvent;
@@ -65,6 +76,7 @@ describe('scrubEvent', () => {
   it('removes the personal values of the shared cases from every part of an event', () => {
     const scrubbed = scrubEvent(
       event({
+        // Our reporter's event: its message and exception text go through the patterns.
         message: `order for ${SCRUB_CASES.email} at ${SCRUB_CASES.phone} or ${SCRUB_CASES.nationalPhone}`,
         exception: {
           values: [
@@ -90,7 +102,7 @@ describe('scrubEvent', () => {
         },
         user: { id: 'u-1', email: SCRUB_CASES.email, ip_address: '41.202.219.70' },
         extra: { note: `call ${SCRUB_CASES.phone}`, token: 'abc', nested: { password: 'p' } },
-        tags: { requestId: 'req-1', state: 'csrf-state' },
+        tags: { source: 'http', requestId: 'req-1', state: 'csrf-state' },
         breadcrumbs: [{ category: 'console', message: `mail ${SCRUB_CASES.email}` }],
       }),
     );
@@ -142,6 +154,7 @@ describe('scrubEvent', () => {
   it('keeps an ISBN and our ids, which are not phones', () => {
     const scrubbed = scrubEvent(
       event({
+        tags: { source: 'http' },
         message: 'book 9782070368228 order 3f2a1c9e-8a7b-4c6d-9e0f-1a2b3c4d5e6f',
       }),
     );
@@ -188,7 +201,10 @@ describe('the forms a first review found passing', () => {
   });
 
   it.each(Object.keys(shared.LOOSE_TEXT_SECRETS) as LooseCase[])('free text: %s is scrubbed', (name) => {
-    const scrubbed = scrubEvent(event({ message: `failed for ${SCRUB_CASES.looseText[name]}` }));
+    // Our reporter's event (`source` tag): its message is kept, through the text patterns.
+    const scrubbed = scrubEvent(
+      event({ tags: { source: 'http' }, message: `failed for ${SCRUB_CASES.looseText[name]}` }),
+    );
     expect(scrubbed.message).not.toContain(shared.LOOSE_TEXT_SECRETS[name]);
   });
 
@@ -348,6 +364,62 @@ describe('the forms a second review found passing', () => {
       expect(frame?.filename).toBe('https://binah.test/fr/search');
       expect(frame?.abs_path).toBe('https://binah.test/fr/search');
       expect(scrubbed.transaction).toBe('/fr/search');
+    });
+  });
+
+  describe('the forms a fourth review found passing', () => {
+    it("a string thrown and caught by the SDK leaves without its text, in message, logentry and breadcrumb", () => {
+      const scrubbed = scrubEvent(structuredClone(SCRUB_CASES.stringThrowEvent));
+      expect(everything(scrubbed)).not.toContain('Aicha');
+      expect(everything(scrubbed)).not.toContain('Bastos');
+      expect(scrubbed.message).toBe('[redacted]');
+      expect(scrubbed.logentry).toEqual({ message: '[redacted]' });
+      expect(scrubbed.exception?.values?.[0]?.type).toBe('Error');
+      expect(scrubbed.breadcrumbs?.[0]).toEqual({ category: 'sentry.event', level: 'error' });
+    });
+
+    it("our reporter's message stays, through the text patterns", () => {
+      const scrubbed = scrubEvent(event({ tags: { source: 'cron' }, message: `job failed for ${SCRUB_CASES.email}` }));
+      expect(scrubbed.message).toBe('job failed for [email]');
+    });
+
+    it('an unquoted selector and a relative URL with a query lose their names, in span and breadcrumb data', () => {
+      const span = scrubSpan({ op: 'ui.interaction.click', description: 'x', data: { ...SCRUB_CASES.looseData } });
+      const crumb = scrubBreadcrumb({ category: 'fetch', data: { ...SCRUB_CASES.looseData } });
+      for (const scrubbed of [span.data, crumb.data]) {
+        expect(everything(scrubbed)).not.toContain('Aicha');
+        expect(scrubbed?.['browser.target']).toBe('div.row');
+        expect(scrubbed?.['http.target']).toBe('v1/search');
+      }
+    });
+
+    it('the allowlisted transaction tag loses its query', () => {
+      const scrubbed = scrubEvent(event({ tags: { transaction: SCRUB_CASES.transactionTag } }));
+      expect(scrubbed.tags?.transaction).toBe('/fr/search');
+    });
+
+    it('a span the scrubber cannot read leaves redacted, never as it came', () => {
+      const data = {};
+      Object.defineProperty(data, 'note', {
+        enumerable: true,
+        get() {
+          throw new Error('unreadable');
+        },
+      });
+      const scrubbed = scrubSpan({
+        op: 'ui.interaction.click',
+        description: 'button.x[aria-label="Rappel de Aicha Ndongo fait"]',
+        span_id: '0123456789abcdef',
+        trace_id: '0123456789abcdef0123456789abcdef',
+        data,
+      });
+      expect(scrubbed).toEqual({
+        description: '[redacted]',
+        data: {},
+        op: 'ui.interaction.click',
+        span_id: '0123456789abcdef',
+        trace_id: '0123456789abcdef0123456789abcdef',
+      });
     });
   });
 });

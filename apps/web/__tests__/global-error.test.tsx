@@ -12,7 +12,10 @@ function at(pathname: string) {
 }
 
 describe("global error page (root layout failed)", () => {
-  afterEach(() => at("/"));
+  afterEach(() => {
+    at("/");
+    captureException.mockClear();
+  });
 
   it("French by default: the error state with « Réessayer », reported once", () => {
     at("/fr/cart");
@@ -23,14 +26,18 @@ describe("global error page (root layout failed)", () => {
     expect(screen.getByText("réf. 9c1d")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Réessayer" })).toBeInTheDocument();
     expect(captureException).toHaveBeenCalledWith(error);
+    expect(captureException).toHaveBeenCalledOnce();
+    expect(document.documentElement.lang).toBe("fr");
   });
 
-  it("English under /en", () => {
+  it("English under /en, reported too", () => {
     at("/en/books");
-    render(<GlobalError error={new Error("layout broke")} />, { container: document.documentElement });
+    const error = new Error("layout broke");
+    render(<GlobalError error={error} />, { container: document.documentElement });
     expect(screen.getByRole("heading", { level: 1, name: "Something went wrong." })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
     expect(document.documentElement.lang).toBe("en");
+    expect(captureException).toHaveBeenCalledWith(error);
   });
 
   it("« Réessayer » reloads the page (the failed layout is rebuilt)", () => {

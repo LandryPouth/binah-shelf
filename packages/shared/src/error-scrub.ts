@@ -32,9 +32,14 @@ const ISBN13 = /^97[89]\d{10}$/;
 const ZERO_WIDTH = /[\u200B-\u200D\u2060\uFEFF]/g;
 /** A client address: an IPv4, or an IPv6 (full, or shortened with `::`). */
 const IPV4 = /(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.])/g;
-/** A secret written as `key=value` or `"key": "value"` in free text (a log line, a JSON body). */
+/**
+ * A secret written as `key=value` or `"key": "value"` in free text (a log line, a JSON body): the
+ * key may carry a suffix (`secret_key`, `password_hash`, `tokenValue`), a quoted value goes whole.
+ */
 const KEY_VALUE_SECRET =
-  /((?:password|passwd|pwd|token|secret|api[_-]?key|authorization)["']?\s*[:=]\s*["']?)[^\s"',;&}]+/gi;
+  /((?:password|passwd|pwd|token|secret|api[_-]?key|authorization|cookie|session)[\w-]*["']?\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s"',;&}]+)/gi;
+/** An `Authorization:` or `Cookie:` line: whatever its scheme, the rest of the line is the credential. */
+const CREDENTIAL_LINE = /\b((?:proxy-)?authorization|(?:set-)?cookie)(\s*[:=]\s*)[^\r\n]*/gi;
 /** HTTP basic credentials (`Basic dXNlcjpwYXNz`) and payment provider keys (`sk_<mode>_…`). */
 const BASIC_AUTH = /\bBasic\s+[A-Za-z0-9+/=]{8,}/g;
 const PROVIDER_KEY = /\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{8,}/g;
@@ -113,6 +118,7 @@ export function scrubErrorText(text: string): string {
     .replace(IPV6, "[ip]")
     .replace(BASIC_AUTH, `Basic ${REDACTED}`)
     .replace(PROVIDER_KEY, "[secret]")
+    .replace(CREDENTIAL_LINE, `$1$2${REDACTED}`)
     .replace(KEY_VALUE_SECRET, `$1${REDACTED}`);
 }
 
@@ -127,14 +133,14 @@ function withoutQuery(url: string): string {
 
 /** Span and breadcrumb attributes that hold a query string or a fragment: dropped whole. */
 const QUERY_KEYS = new Set(["http.query", "http.fragment", "url.query", "url.fragment"]);
-/** A value that is a URL (absolute, or a path with a query or a fragment). */
-const URL_LIKE = /^(?:[a-z][a-z0-9+.-]*:\/\/|\/)\S*$/i;
+/** A value that is a URL: absolute, a path, or a relative path with a query or a fragment (`v1/search?q=…`). */
+const URL_LIKE = /^(?:[a-z][a-z0-9+.-]*:\/\/\S*|\/\S*|[\w.-]+(?:\/[\w.%-]*)*[?#]\S*)$/i;
 /**
  * Attributes that name an element by its selector (web vitals: the INP target, the LCP
  * element, each layout-shift source), and any value shaped like a selector with attributes.
  */
 const SELECTOR_KEY = /(?:^|\.)(?:inp\.target|lcp\.element|cls\.source\.\d+)$/;
-const SELECTOR_SHAPED = /\[[A-Za-z-]+=["']/;
+const SELECTOR_SHAPED = /\[[A-Za-z-]+=/;
 
 /**
  * Attributes of a breadcrumb or a span: no query string or fragment left in any URL, and no
@@ -228,7 +234,17 @@ export function scrubErrorEvent<T extends object>(event: T): T {
   if (typeof rest.transaction === "string") rest.transaction = withoutQuery(rest.transaction);
   const out = scrubValue(rest, 0) as Bag;
   if (exception !== undefined) out.exception = scrubValue(withoutFrameQueries(withoutForeignMessages(exception, reported)), 0);
-  if (isBag(tags)) out.tags = allowlisted(tags, SAFE_TAGS);
+  // A non-Error throw the SDK caught by itself (`throw "…"`) also copies its text into
+  // `message` and `logentry`: only our reporter's events keep theirs.
+  if (!reported) {
+    if (typeof out.message === "string") out.message = REDACTED;
+    if (isBag(out.logentry)) out.logentry = { message: REDACTED };
+  }
+  if (isBag(tags)) {
+    out.tags = allowlisted(tags, SAFE_TAGS);
+    const kept = out.tags as Bag;
+    if (typeof kept.transaction === "string") kept.transaction = withoutQuery(kept.transaction);
+  }
   if (isBag(contexts)) {
     out.contexts = allowlisted(contexts, SAFE_CONTEXTS);
     // A transaction's root span (pageload) carries the web vitals' selectors in its data.
@@ -271,8 +287,9 @@ function withoutElementAttributes(path: string): string {
  */
 export function scrubErrorBreadcrumb<T extends object>(breadcrumb: T): T {
   const { data, ...rest } = breadcrumb as Bag;
-  // A console line prints whatever was logged, an exception message included: only its level stays.
-  if (rest.category === "console") {
+  // A console line prints whatever was logged, an exception message included, and the SDK's own
+  // `sentry.event` breadcrumb copies an earlier event's message: only the level stays.
+  if (rest.category === "console" || rest.category === "sentry.event") {
     const { message: _message, ...kept } = rest;
     return scrubValue(kept, 0) as T;
   }
@@ -292,6 +309,29 @@ export function scrubErrorBreadcrumb<T extends object>(breadcrumb: T): T {
  * loses the element's attributes like a click breadcrumb; a query string never stays.
  */
 export function scrubErrorSpan<T extends object>(span: T): T {
+  // The SDK sends a span unmodified when `beforeSendSpan` throws: fail closed instead.
+  try {
+    return scrubSpanParts(span);
+  } catch {
+    return redactedSpan(span);
+  }
+}
+
+/** A span the scrubber could not read: its ids and timing stay, nothing it carried does. */
+function redactedSpan<T extends object>(span: T): T {
+  const out: Bag = { description: REDACTED, data: {} };
+  for (const key of ["span_id", "trace_id", "parent_span_id", "start_timestamp", "timestamp", "op"]) {
+    try {
+      const item = (span as Bag)[key];
+      if (typeof item === "string" || typeof item === "number") out[key] = item;
+    } catch {
+      // An unreadable id is dropped like the rest.
+    }
+  }
+  return out as T;
+}
+
+function scrubSpanParts<T extends object>(span: T): T {
   const { description, data, ...rest } = span as Bag;
   const out = scrubValue(rest, 0) as Bag;
   if (typeof description === "string") {
@@ -385,6 +425,31 @@ export const ERROR_SCRUB_CASES = {
     ],
   },
   pageTransaction: "/fr/search?q=Aicha+Ndongo",
+  /**
+   * A non-Error throw the SDK caught by itself (`throw "…"` in a library, `window.onerror`): the
+   * SDK copies the raw text into `message` and `logentry`, and its next `sentry.event` breadcrumb.
+   */
+  stringThrowEvent: {
+    message: "Commande de Aicha Ndongo, quartier Bastos",
+    logentry: { message: "Commande de %s, quartier %s", params: ["Aicha Ndongo", "Bastos"] },
+    exception: {
+      values: [
+        {
+          type: "Error",
+          value: "Commande de Aicha Ndongo, quartier Bastos",
+          mechanism: { type: "auto.browser.global_handlers.onerror", handled: false },
+        },
+      ],
+    },
+    breadcrumbs: [{ category: "sentry.event", level: "error", message: "Commande de Aicha Ndongo, quartier Bastos" }],
+  },
+  /** Attribute values a fourth review found passing: an unquoted selector, a relative URL with a query. */
+  looseData: {
+    "browser.target": "div.row[title=Aicha]",
+    "http.target": "v1/search?q=Aicha+Ndongo",
+  },
+  /** The `transaction` tag is allowlisted: its query must not stay. */
+  transactionTag: "/fr/search?q=Aicha+Ndongo",
   /** Free text that once passed the patterns: each must lose the value after the colon. */
   looseText: {
     doubleSpacedPhone: "call 699  12 34 56",
@@ -401,6 +466,14 @@ export const ERROR_SCRUB_CASES = {
     basicAuth: "Authorization: Basic dXNlcjpwYXNzd29yZA==",
     // Built at run time: no key-shaped literal in the repository.
     providerKey: `charge refused with ${["sk", "live", "51Habcdefgh12345678"].join("_")}`,
+    tokenScheme: "Authorization: Token tok-secret-1",
+    apiKeyScheme: "authorization: ApiKey key-secret-1",
+    quotedPassword: 'password: "hunter two-secret"',
+    suffixedSecret: "secret_key=skey-secret-1",
+    passwordHash: "password_hash=hash-secret-1",
+    tokenValue: "tokenValue=tv-secret-1",
+    cookieLine: "Cookie: access=ck-secret-1; refresh=ck-secret-2",
+    session: "session=sess-secret-1",
   },
 } as const;
 
@@ -419,4 +492,12 @@ export const LOOSE_TEXT_SECRETS: Record<keyof typeof ERROR_SCRUB_CASES.looseText
   jsonPassword: "hunter2",
   basicAuth: "dXNlcjpwYXNzd29yZA",
   providerKey: "51Habcdefgh12345678",
+  tokenScheme: "tok-secret-1",
+  apiKeyScheme: "key-secret-1",
+  quotedPassword: "two-secret",
+  suffixedSecret: "skey-secret-1",
+  passwordHash: "hash-secret-1",
+  tokenValue: "tv-secret-1",
+  cookieLine: "ck-secret-2",
+  session: "sess-secret-1",
 };

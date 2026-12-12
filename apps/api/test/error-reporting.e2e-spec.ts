@@ -79,7 +79,11 @@ describe('error reporting (story 14-01)', () => {
       expect(res.body.error.code).toBe('INTERNAL');
       expect(res.body.error.requestId).toBe(res.headers['x-request-id']);
       expect(JSON.stringify(res.body)).not.toContain('aicha');
+      // The no-op reporter never calls the SDK, so this alone proves little (review round 4):
+      // what proves « no call to Sentry » is that no client exists (instrument.spec.ts covers
+      // the start rule itself).
       expect(Sentry.captureException).not.toHaveBeenCalled();
+      expect(Sentry.getClient()).toBeUndefined();
     } finally {
       await app.close();
     }

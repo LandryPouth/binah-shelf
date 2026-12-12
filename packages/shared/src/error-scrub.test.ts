@@ -39,7 +39,7 @@ describe('scrubEvent', () => {
         },
         user: { id: 'u-1', email: SCRUB_CASES.email, ip_address: '41.202.219.70' },
         extra: { note: `call ${SCRUB_CASES.phone}`, token: 'abc', nested: { password: 'p' } },
-        tags: { requestId: 'req-1', state: 'csrf-state' },
+        tags: { source: 'http', requestId: 'req-1', state: 'csrf-state' },
         breadcrumbs: [{ category: 'console', message: `mail ${SCRUB_CASES.email}` }],
       }),
     );
@@ -90,6 +90,7 @@ describe('scrubEvent', () => {
   it('keeps an ISBN and our ids, which are not phones', () => {
     const scrubbed = scrubEvent(
       event({
+        tags: { source: 'http' },
         message: 'book 9782070368228 order 3f2a1c9e-8a7b-4c6d-9e0f-1a2b3c4d5e6f',
       }),
     );
