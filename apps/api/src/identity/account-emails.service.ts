@@ -110,9 +110,9 @@ export class AccountEmails implements OnApplicationShutdown {
   }
 
   /** « Renvoyer le lien »: counted like a reset request; nothing once the address is confirmed. */
-  resendConfirmation(user: { id: string; email: string }, clientIp: string): void {
+  resendConfirmation(user: { id: string; email: string }, clientIp: string, requestLocale?: MailLocale): void {
     if (!this.limits.allow(user.email, clientIp)) throw new ThrottlerException();
-    this.later(() => this.sendConfirmationNow(user.id));
+    this.later(() => this.sendConfirmationNow(user.id, requestLocale));
   }
 
   /**
@@ -134,9 +134,9 @@ export class AccountEmails implements OnApplicationShutdown {
    * password was removed, the owner hears it at once (a stranger with their provider
    * account would otherwise lock them out unseen).
    */
-  sendPasswordRemoved(email: string, providerLabel: string): void {
+  sendPasswordRemoved(email: string, providerLabel: string, requestLocale?: MailLocale): void {
     this.later(async () => {
-      const locale = recipientLocale(await this.localeOf(email));
+      const locale = recipientLocale(await this.localeOf(email), requestLocale);
       await this.send(email, locale, { key: 'passwordRemoved', params: { provider: providerLabel }, link: this.link('/login', locale) });
     });
   }
@@ -145,19 +145,20 @@ export class AccountEmails implements OnApplicationShutdown {
    * After a password was set or changed from « Mon compte » (story 02-06): the owner hears
    * it at once, so a password someone else set (a stolen session) does not go unseen.
    */
-  sendPasswordChanged(email: string): void {
+  sendPasswordChanged(email: string, requestLocale?: MailLocale): void {
     this.later(async () => {
-      const locale = recipientLocale(await this.localeOf(email));
+      const locale = recipientLocale(await this.localeOf(email), requestLocale);
       await this.send(email, locale, { key: 'passwordChanged', link: this.link('/forgot-password', locale) });
     });
   }
 
   /**
    * After the account was deleted (story 02-06), to the address it had: nothing more can be done
-   * from it. `locale` is the account's, read before its row was erased.
+   * from it. `locale` is the account's, read before its row was erased; without one, the
+   * language of the page that asked (`requestLocale`, review 12-02 round 2).
    */
-  sendAccountDeleted(email: string, locale: MailLocale | null): void {
-    const language = recipientLocale(locale);
+  sendAccountDeleted(email: string, locale: MailLocale | null, requestLocale?: MailLocale): void {
+    const language = recipientLocale(locale, requestLocale);
     this.later(() => this.send(email, language, { key: 'accountDeleted', link: this.link('/', language) }));
   }
 
@@ -187,13 +188,13 @@ export class AccountEmails implements OnApplicationShutdown {
     await this.idle();
   }
 
-  private async sendConfirmationNow(userId: string): Promise<void> {
+  private async sendConfirmationNow(userId: string, requestLocale?: MailLocale): Promise<void> {
     const user = await this.prisma.user.findFirst({
       where: { id: userId, deletedAt: null, emailVerifiedAt: null },
       select: { id: true, email: true, locale: true },
     });
     if (!user) return;
-    const locale = recipientLocale(user.locale);
+    const locale = recipientLocale(user.locale, requestLocale);
     const token = await this.tokens.issue(user.id, 'EMAIL_CONFIRMATION');
     await this.send(user.email, locale, { key: 'emailConfirmation', link: this.link('/confirm-email', locale, token) });
   }

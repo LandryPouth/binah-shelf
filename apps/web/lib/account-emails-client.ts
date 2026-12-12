@@ -70,8 +70,9 @@ export async function confirmEmail(token: string, send: typeof fetch = fetch): P
   return outcome(await post("email/confirm", { token }, send), "CONFIRM_TOKEN_INVALID");
 }
 
-export async function resendConfirmation(send: typeof fetch = fetch): Promise<Outcome> {
-  return outcome(await post("email/send-confirmation", undefined, send));
+/** Sends the confirmation link again, in the page's language (`locale`) when the account has none. */
+export async function resendConfirmation(send: typeof fetch = fetch, locale?: Locale): Promise<Outcome> {
+  return outcome(await post("email/send-confirmation", locale ? { locale } : undefined, send));
 }
 
 /**

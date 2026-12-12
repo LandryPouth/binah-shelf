@@ -1,5 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import type { UserLocale } from '../locale.js';
+import { localeOfPath, type UserLocale } from '../locale.js';
 import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import { ThrottlerException } from '@nestjs/throttler';
 import { ApiError } from '../../common/errors/api-error.js';
@@ -171,6 +171,7 @@ export class SocialSignIn {
     query: { state?: unknown; code?: unknown; error?: unknown },
     stateCookie: string | undefined,
     userAgent?: string,
+    requestLocale?: UserLocale,
   ): Promise<CallbackOutcome> {
     const client = this.client(provider);
     const name = provider as SocialProviderName;
@@ -197,7 +198,8 @@ export class SocialSignIn {
         };
         return { kind: 'needsEmail', pending: seal(this.key, pending, PENDING_TTL_MS), provider: name };
       }
-      const signedIn = await this.signIn(match, name, userAgent);
+      // The page the sign-in started from names the language (`/en/account`), else the request's.
+      const signedIn = await this.signIn(match, name, userAgent, localeOfPath(state.n) ?? requestLocale);
       if ('reason' in signedIn) return fail(signedIn.reason);
       return { kind: 'signedIn', signedIn, next: state.n };
     } catch (error) {
@@ -243,6 +245,7 @@ export class SocialSignIn {
     pendingCookie: string | undefined,
     token: string,
     userAgent?: string,
+    requestLocale?: UserLocale,
   ): Promise<{ signedIn: SignedIn; next: string }> {
     const pending = openSealed<PendingCookie>(this.key, pendingCookie);
     if (!pending?.e || !pending.h || !isSocialProvider(pending.p) || !this.providers[pending.p]) throw pendingInvalid();
@@ -257,7 +260,7 @@ export class SocialSignIn {
       emailAuthoritative: true,
       name: pending.nm,
     });
-    const signedIn = await this.signIn(match, pending.p, userAgent);
+    const signedIn = await this.signIn(match, pending.p, userAgent, localeOfPath(pending.n) ?? requestLocale);
     if ('reason' in signedIn) {
       if (signedIn.reason === 'already_linked')
         throw new ApiError(
@@ -275,12 +278,13 @@ export class SocialSignIn {
     match: SocialMatch,
     provider: SocialProviderName,
     userAgent?: string,
+    requestLocale?: UserLocale,
   ): Promise<SignedIn | { reason: SocialFailure }> {
     switch (match.kind) {
       case 'user':
         // The owner is told, by the address now proven, as soon as the link committed:
         // their password no longer opens the account, whether this sign-in ends well or not.
-        if (match.passwordCleared) this.emails.sendPasswordRemoved(match.user.email, PROVIDER_LABELS[provider]);
+        if (match.passwordCleared) this.emails.sendPasswordRemoved(match.user.email, PROVIDER_LABELS[provider], requestLocale);
         try {
           return await this.auth.signInWithProvider(match.user, provider, userAgent);
         } catch (error) {

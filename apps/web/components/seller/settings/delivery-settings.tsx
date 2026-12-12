@@ -23,6 +23,9 @@ export type DeliverySettingsProps = {
   cityNames: Record<string, string>;
 };
 
+/** The API's own rules of these settings (`validation.*`): each sentence names the setting it refuses. */
+const SETTINGS_RULES = new Set(["deliveryRule", "restOfCityNoDistricts", "districtsMissing", "weekdayTwice", "closesAfterOpens", "pauseDates", "districtOnce"]);
+
 const SECTION_TITLE = "font-serif text-[clamp(26px,2.6vw,34px)] leading-tight font-normal text-ink";
 
 /**
@@ -34,11 +37,16 @@ export function DeliverySettings({ delivery: initial, eyebrow, cityNames }: Deli
   const t = useTranslations("sellerSettings");
   const receive = useTranslations("book.receive");
   const tAll = useTranslations();
-  /** A 400 in the page's language: the rule of the first field it names, else the code's sentence (story 12-02). */
+  /**
+   * A 400 in the page's language: the rule of the first field it names when it is one of these
+   * settings' own (it says which setting), else the code's sentence (story 12-02). A bare bound
+   * (« 1440 au plus. ») would read with no field name in this one-line message: the code's sentence
+   * instead (review round 2, P2-3).
+   */
   const invalidText = (failure: ApiFailure | undefined) => {
     if (!failure) return t("save.errors.failed");
     const [field] = refusedFields(failure);
-    return field ? validationText(tAll, field) : errorText(tAll, failure);
+    return field && field.rules.some((rule) => SETTINGS_RULES.has(rule)) ? validationText(tAll, field) : errorText(tAll, failure);
   };
   const format = useFormatter();
   const [delivery, setDelivery] = useState(initial);

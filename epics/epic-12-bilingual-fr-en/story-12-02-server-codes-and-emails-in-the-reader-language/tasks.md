@@ -18,7 +18,8 @@
 ## Validation
 
 - [ ] Commands of `plan.md` green, via `flock ~/.cache/binah-test-db.lock heavy …`
-- [x] `cdt` at 390 and 1440 px: wrong password on `/en/login` and `/fr/login`; over-long text refused by the real API with its limits (see Result)
+- [x] `cdt` at 390 and 1440 px: wrong password on `/en/login` and `/fr/login`, signed out (see Result)
+- [ ] `cdt` signed in: `/en/seller/books/new` (a 501-character description) and a refused phone on `/en/checkout` — not done: no dev test password on file and none created or reset (review round 2, P2-2). What stands in: the API e2e `seller-listings.e2e-spec.ts` (the real refusal), `listing-form.test.tsx` fed that exact payload, and `checkout.test.tsx` / `seller-settings.test.tsx` rendered with only their segment's messages
 
 ## Human to-do
 

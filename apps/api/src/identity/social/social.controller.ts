@@ -114,11 +114,12 @@ export class SocialController {
     @Query() query: Record<string, unknown>,
     @Headers('cookie') cookie: string | undefined,
     @Headers('user-agent') userAgent: string | undefined,
+    @Headers('accept-language') acceptLanguage: string | undefined,
     @Res({ passthrough: true }) res: unknown,
   ): Promise<{ url: string; statusCode: number }> {
     const cookies = stateCookies(cookie);
     const name = this.social.stateCookieFor(provider, query, cookies);
-    const outcome = await this.social.callback(provider, query, name ? cookies[name] : undefined, userAgent);
+    const outcome = await this.social.callback(provider, query, name ? cookies[name] : undefined, userAgent, localeOfAcceptLanguage(acceptLanguage));
     this.responses.noStore(res);
     // Single use, whatever happened.
     if (name) this.responses.clearCookie(res, name, { path: SOCIAL_COOKIE_PATH });
@@ -158,10 +159,16 @@ export class SocialController {
     @Body() dto: SocialEmailConfirmDto,
     @Headers('cookie') cookie: string | undefined,
     @Headers('user-agent') userAgent: string | undefined,
+    @Headers('accept-language') acceptLanguage: string | undefined,
     @Res({ passthrough: true }) res: unknown,
   ): Promise<SocialSignedInDto> {
     this.responses.noStore(res);
-    const { signedIn, next } = await this.social.confirmEmail(readCookie(cookie, PENDING_COOKIE), dto.token, userAgent);
+    const { signedIn, next } = await this.social.confirmEmail(
+      readCookie(cookie, PENDING_COOKIE),
+      dto.token,
+      userAgent,
+      localeOfAcceptLanguage(acceptLanguage),
+    );
     this.responses.clearCookie(res, PENDING_COOKIE, { path: SOCIAL_COOKIE_PATH });
     await this.replaceSession(res, cookie, signedIn);
     return { next };

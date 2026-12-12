@@ -827,6 +827,16 @@
       "post": {
         "operationId": "AuthController_sendConfirmation",
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResendConfirmationDto"
+              }
+            }
+          }
+        },
         "responses": {
           "202": {
             "description": "A link is on its way, unless the address is already confirmed"
@@ -6209,6 +6219,13 @@
             "type": "string",
             "minLength": 8,
             "maxLength": 128
+          },
+          "locale": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Locale"
+              }
+            ]
           }
         },
         "required": [
@@ -6225,6 +6242,18 @@
         "required": [
           "staysSignedIn"
         ]
+      },
+      "ResendConfirmationDto": {
+        "type": "object",
+        "properties": {
+          "locale": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Locale"
+              }
+            ]
+          }
+        }
       },
       "ConfirmEmailDto": {
         "type": "object",
@@ -6329,6 +6358,13 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 128
+          },
+          "locale": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Locale"
+              }
+            ]
           }
         },
         "required": [

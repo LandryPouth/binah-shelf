@@ -72,6 +72,17 @@ describe("validationText (story 12-02, R2)", () => {
     expect(validationText(fr, { field: "description", rules: ["charLength"], limits: { min: 0, max: 500 } })).toBe("500 caractères au plus.");
   });
 
+  it("a length with only one bound says that bound, never « Invalid value » (review 12-02 round 2)", () => {
+    expect(validationText(en, { field: "code", rules: ["length"], limits: { min: 8 } })).toBe("At least 8 characters.");
+    expect(validationText(fr, { field: "code", rules: ["length"], limits: { min: 8 } })).toBe("8 caractères au moins.");
+    expect(validationText(en, { field: "note", rules: ["charLength"], limits: { max: 200 } })).toBe("At most 200 characters.");
+  });
+
+  it("bounds read as numbers of the page's language (review 12-02 round 2)", () => {
+    expect(validationText(en, { field: "feeXaf", rules: ["max"], limits: { max: 1000000 } })).toBe("At most 1,000,000.");
+    expect(validationText(fr, { field: "feeXaf", rules: ["max"], limits: { max: 1000000 } })).toMatch(/^1\s000\s000 au plus\.$/u);
+  });
+
   it("an unknown rule, or a bound that did not come, gives the next rule or the plain sentence", () => {
     expect(validationText(en, { field: "x", rules: ["somethingNew"] })).toBe(english.validation.invalid);
     expect(validationText(en, { field: "x", rules: ["maxLength", "isString"] })).toBe(english.validation.isString);

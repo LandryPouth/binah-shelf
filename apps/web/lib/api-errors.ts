@@ -74,6 +74,17 @@ export function refusedFields(failure: ApiFailure): FieldRefusal[] {
 }
 
 /**
+ * A length rule that came with only one of its bounds (`@Length(8)` checks a minimum alone) says
+ * that bound's own sentence: « between {min} and {max} » would lack a value (review 12-02 round 2).
+ */
+function oneSided(rule: string, values: Record<string, number>): string {
+  if (rule !== "length" && rule !== "charLength") return rule;
+  if (values.max === undefined && values.min !== undefined) return "minLength";
+  if (values.min === undefined && values.max !== undefined) return "maxLength";
+  return rule;
+}
+
+/**
  * What a refused field says in the page's language (story 12-02, R2): the first of its rules the
  * `validation` catalogue knows, with its `limits` (« At most 500 characters »); `validation.invalid`
  * otherwise. The field's own label stays the form's.
@@ -82,7 +93,7 @@ export function validationText(t: Translate, refusal: FieldRefusal): string {
   const values = Object.fromEntries(Object.entries(refusal.limits ?? {}).filter(([, value]) => typeof value === "number")) as Record<string, number>;
   // A rule whose bound did not come says nothing: the next one does, or the plain sentence.
   for (const rule of refusal.rules) {
-    const text = say(t, `validation.${rule}`, values);
+    const text = say(t, `validation.${oneSided(rule, values)}`, values);
     if (text) return text;
   }
   return t("validation.invalid");

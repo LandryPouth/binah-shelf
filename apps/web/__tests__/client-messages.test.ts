@@ -132,6 +132,33 @@ describe("copy decisions of 28/11", () => {
   });
 });
 
+describe("an API code's sentence reaches the browser (review 12-02 round 2)", () => {
+  // The client components that say an API refusal by its code (`errorText` reads `errors.*`), and their segment.
+  const SAYS_CODES: Record<string, keyof typeof CLIENT_NAMESPACES> = {
+    "components/cart/add-to-cart.tsx": "addToCart",
+    "components/cart/cart-view.tsx": "cart",
+    "components/checkout/checkout-view.tsx": "checkout",
+    "components/seller/settings/delivery-settings.tsx": "sellerSettings",
+  };
+
+  it("each segment whose component calls errorText carries the errors group", () => {
+    for (const [file, segment] of Object.entries(SAYS_CODES)) {
+      expect(readFileSync(join(__dirname, "..", file), "utf8"), file).toContain("errorText(");
+      expect(CLIENT_NAMESPACES[segment], segment).toContain("errors");
+    }
+  });
+
+  it("a new component that calls errorText is named here, with its segment", () => {
+    const web = join(__dirname, "..");
+    const callers = ["components", "app"].flatMap((dir) =>
+      (readdirSync(join(web, dir), { recursive: true }) as string[])
+        .filter((file) => /\.tsx?$/.test(file) && readFileSync(join(web, dir, file), "utf8").includes("errorText("))
+        .map((file) => `${dir}/${file.split("\\").join("/")}`),
+    );
+    expect(callers.sort()).toEqual(Object.keys(SAYS_CODES).sort());
+  });
+});
+
 describe("a refused field's rule reaches the browser (review 12-02 round 1, P1-1)", () => {
   // The client components that say a 400's field by its rule (`validationText` reads `validation.*`), and their segment.
   const SAYS_RULES: Record<string, keyof typeof CLIENT_NAMESPACES> = {

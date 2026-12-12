@@ -1,6 +1,8 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setViewport } from "@binah/ui/test/viewport";
+import english from "../messages/en.json";
 import { renderWithIntl } from "./intl";
 
 const push = vi.fn();
@@ -182,6 +184,23 @@ describe("AuthModal", () => {
     answer(429, { error: { code: "RATE_LIMITED" } });
     fireEvent.click(m.getByRole("button", { name: "Se connecter" }));
     await waitFor(() => expect(m.getByRole("alert")).toHaveTextContent("Trop d’essais. Réessayez dans une minute."));
+  });
+
+  it("on /en, wrong credentials read in English, never the API's French message (story 12-02, criterion 1)", async () => {
+    answer(401, { error: { code: "INVALID_CREDENTIALS", message: "Email ou mot de passe incorrect." } });
+    search = new URLSearchParams("modal=login");
+    pathname = "/books/les-impatientes";
+    render(
+      <NextIntlClientProvider locale="en" messages={english}>
+        <AuthModal signedIn={false} />
+      </NextIntlClientProvider>,
+    );
+    const m = await modal();
+    fireEvent.change(m.getByLabelText("Email"), { target: { value: "aicha@example.com" } });
+    fireEvent.change(m.getByLabelText("Password"), { target: { value: "wrong" } });
+    fireEvent.click(m.getByRole("button", { name: "Sign in" }));
+    expect(await m.findByRole("alert")).toHaveTextContent("Wrong email or password.");
+    expect(m.getByRole("alert")).not.toHaveTextContent("incorrect");
   });
 
   it("an email already used is named under the email field", async () => {

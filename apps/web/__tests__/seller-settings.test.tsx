@@ -174,6 +174,25 @@ describe("/seller/settings « Réglages » (story 07-03, board Vendeur-reglages)
     expect(onError).not.toHaveBeenCalled();
   });
 
+  it("a bare bound the API refuses (400 max) gives the code's sentence, never « … au plus. » with no field name (review 12-02 round 2, P2-3)", async () => {
+    const user = userEvent.setup();
+    render(
+      <NextIntlClientProvider locale="fr" messages={pickMessages(messages, CLIENT_NAMESPACES.sellerSettings)}>
+        <DeliverySettings delivery={DELIVERY} eyebrow="Page 237 · Brice Mballa, propriétaire" cityNames={CITIES} />
+      </NextIntlClientProvider>,
+    );
+    answer = () =>
+      Response.json({ error: { code: "VALIDATION_FAILED", message: "Certaines informations envoyées sont invalides.", details: [{ field: "zones.2.feeXaf", rules: ["max"], limits: { max: 100000 } }] } }, { status: 400 });
+    await user.click(screen.getByRole("button", { name: "+ Ajouter une zone" }));
+    const dialog = await screen.findByRole("dialog", { name: "Ajouter une zone" });
+    await user.type(within(dialog).getByRole("textbox", { name: "Quartiers" }), "Essos");
+    await user.type(within(dialog).getByRole("textbox", { name: "Son nom" }), "Serge");
+    await user.type(within(dialog).getByRole("textbox", { name: "Frais de livraison (F)" }), "1500");
+    await user.click(within(dialog).getByRole("button", { name: "Enregistrer la zone" }));
+    expect(await within(dialog).findByText(messages.errors.VALIDATION_FAILED)).toBeInTheDocument();
+    expect(within(dialog).queryByText("100000 au plus.")).not.toBeInTheDocument();
+  });
+
   it("deletes a zone from its editor", async () => {
     const user = userEvent.setup();
     show();

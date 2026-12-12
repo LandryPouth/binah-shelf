@@ -82,4 +82,49 @@ describe('the account emails speak the recipient’s language (story 12-02, R4)'
     await emails.idle();
     expect(sent[0]).toMatchObject({ subject: 'Finish signing in with Facebook', link: 'https://binah.cm/en/complete-email?token=tok' });
   });
+
+  describe('an account with no language, acting from an English page, hears English (review round 2, P2-1)', () => {
+    // A social sign-up or an account older than 12-01 has no locale: R4 says the request's decides.
+    const english = (sent: MailMessage[]) => {
+      expect(sent).toHaveLength(1);
+      expect([sent[0]!.locale, new URL(sent[0]!.link).pathname.split('/')[1]]).toEqual(['en', 'en']);
+      expect(sent[0]!.html).toContain('<html lang="en">');
+    };
+
+    it('a password change', async () => {
+      const { emails, sent } = setup([row('none@example.com', null)]);
+      emails.sendPasswordChanged('none@example.com', 'en');
+      await emails.idle();
+      english(sent);
+    });
+
+    it('a password removed by a Google or Facebook link', async () => {
+      const { emails, sent } = setup([row('none@example.com', null)]);
+      emails.sendPasswordRemoved('none@example.com', 'Google', 'en');
+      await emails.idle();
+      english(sent);
+    });
+
+    it('an account deleted', async () => {
+      const { emails, sent } = setup([]);
+      emails.sendAccountDeleted('gone@example.com', null, 'en');
+      await emails.idle();
+      english(sent);
+    });
+
+    it('a confirmation link sent again', async () => {
+      const { emails, sent } = setup([row('none@example.com', null)]);
+      emails.resendConfirmation({ id: 'none@example.com', email: 'none@example.com' }, '1.2.3.4', 'en');
+      await emails.idle();
+      english(sent);
+    });
+
+    it('the account’s own language still wins over the page’s', async () => {
+      const { emails, sent } = setup([row('fr@example.com', 'fr')]);
+      emails.sendPasswordChanged('fr@example.com', 'en');
+      emails.sendAccountDeleted('fr@example.com', 'fr', 'en');
+      await emails.idle();
+      expect(sent.map((m) => m.locale)).toEqual(['fr', 'fr']);
+    });
+  });
 });

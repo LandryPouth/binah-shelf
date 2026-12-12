@@ -1645,9 +1645,13 @@ export interface components {
         ChangePasswordDto: {
             current?: string;
             new: string;
+            locale?: components["schemas"]["Locale"];
         };
         PasswordChangedDto: {
             staysSignedIn: boolean;
+        };
+        ResendConfirmationDto: {
+            locale?: components["schemas"]["Locale"];
         };
         ConfirmEmailDto: {
             /** @description The token of the `/confirm-email?token=` link */
@@ -1681,6 +1685,7 @@ export interface components {
              */
             confirmation: "SUPPRIMER";
             current?: string;
+            locale?: components["schemas"]["Locale"];
         };
         DeviceSessionDto: {
             id: string;
@@ -3612,7 +3617,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResendConfirmationDto"];
+            };
+        };
         responses: {
             /** @description A link is on its way, unless the address is already confirmed */
             202: {
