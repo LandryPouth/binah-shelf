@@ -37,7 +37,12 @@ Avoid: the catalogues themselves (except fixing what the tests reveal); comments
 3. apps/web/__tests__/api-codes.test.ts::a code thrown with no errors.<CODE> message is named, per catalogue
 4. apps/web/__tests__/no-hardcoded-text.test.ts::names the file and line of French JSX text; the same words in a comment pass
 5. apps/web/__tests__/no-hardcoded-text.test.ts::flags "fr-FR", a bare toLocale*() and Intl.* outside the format modules
-6. apps/web/__tests__/no-hardcoded-text.test.ts::app/, components/, lib/ and packages/ui write no French and no locale of their own (with messages-parity, messages-icu and api-codes real-file tests; every registry line has a reason: `every exception and format module has its reason`)
+6. apps/web/__tests__/no-hardcoded-text.test.ts::app/, components/, lib/ and packages/ui write no French and no locale of their own
+6. apps/web/__tests__/messages-parity.test.ts::every leaf key of fr.json is in en.json, and the reverse
+6. apps/web/__tests__/messages-icu.test.ts::every English message carries the French one's arguments, with the same types
+6. apps/web/__tests__/api-codes.test.ts::every code of error-codes.ts has errors.<CODE> in fr.json and en.json
+6. apps/web/__tests__/api-codes.test.ts::every `new ApiError(` code in apps/api/src is in error-codes.ts
+6. apps/web/__tests__/no-hardcoded-text.test.ts::every exception and format module has its reason
 
 ## Commands
 
@@ -51,7 +56,9 @@ pnpm run test
 
 ## Result
 
-- In progress: helpers, fixture red cases and the missing-message hooks committed (b58c3d3, ffb14e8). The four real-file assertions are written and wait for 12-02 and 12-03 on `develop` (see Decisions).
+- Helpers, fixture red cases and the missing-message hooks (b58c3d3, ffb14e8); `origin/develop` merged with 12-02 and 12-03 (b54699c, `i18n/request.ts` conflict: 12-03's `en.json` alone, plus 12-07's `onError` and `getMessageFallback`).
+- Detector hits fixed (b1ba99d), none excepted: `"fr-FR"` for `doualaWeekday` on the seller's parcels page (the page now hands its app locale; `doualaWeekday` writes through the shared `formatWeekdayInSentence`), the two `Intl.DateTimeFormat` of `sinceMonth` in `orders-list.tsx` (now the shared `formatMonth`, tested in `format.test.ts` in both languages). Parity, ICU and API codes were already green on the merged tree.
+- The four real-file assertions committed (aa43ebb), green; the exceptions registry stays empty, one excluded folder (`(dev)`) with its reason.
 
 ### Rollback Notes
 
