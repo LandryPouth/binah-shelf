@@ -1,5 +1,5 @@
 import deepl from "deepl-node";
-import { DEFAULT_TIMEOUT_MS } from "../core/localize.js";
+import { DEFAULT_TIMEOUT_MS, characterCount } from "../core/localize.js";
 import { baseLanguage } from "../core/normalise.js";
 import type { ProviderResult, TranslateRequest, TranslationProvider } from "../core/ports.js";
 
@@ -72,10 +72,11 @@ export class DeepLProvider implements TranslationProvider {
         ...(request.context ? { context: request.context } : {}),
         ...(request.signal ? { signal: request.signal } : {}),
       });
-      return results.map((result) => ({
+      return results.map((result, i) => ({
         text: result.text,
         detectedSourceLang: baseLanguage(result.detectedSourceLang),
-        billedCharacters: result.billedCharacters ?? 0,
+        // Absent from the answer: what was sent, as the budgets count it (never 0, which would hide a spend).
+        billedCharacters: result.billedCharacters ?? characterCount(texts[i] ?? ""),
       }));
     } catch (error) {
       throw new TranslationProviderError(kindOf(error, request.signal), { cause: error });

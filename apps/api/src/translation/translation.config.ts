@@ -1,6 +1,7 @@
 import type { TranslationProvider } from '@binah/translation';
 import { DeepLProvider, FakeTranslationProvider, type TranslationPolicy } from '@binah/translation/server';
 import { isDevelopmentLike } from '../common/mail/dev-mail-sender.js';
+import { checkPlainText } from '../common/text-guard/text-guard.js';
 
 /** What the API lets the translator touch (story 12-04): a copy's description only, into French or English, 4 s at most. */
 export const TRANSLATION_POLICY: TranslationPolicy = {
@@ -64,4 +65,15 @@ export function translationBudget(env: NodeJS.ProcessEnv = process.env): Transla
   const monthlyCharacters = positiveWhole(env, 'TRANSLATION_MONTHLY_CHARACTERS', 500_000);
   if (authorDailyCharacters > appDailyCharacters) throw new Error('TRANSLATION_SHOP_DAILY_CHARACTERS must be at most TRANSLATION_DAILY_CHARACTERS');
   return { appDailyCharacters, authorDailyCharacters, monthlyCharacters };
+}
+
+/**
+ * The contact screen of the translator (review round 2 of 12-05): true when a text holds a phone,
+ * an email, a link or markup in any form the anti-contact guard of story 14-02 knows (spaced,
+ * worded, in other digits…). Such a text is never sent to the provider, masked or not: `skipped`.
+ * Length is not its concern (`tooLong` never flags).
+ */
+export function screenContact(text: string): boolean {
+  const result = checkPlainText(text, { max: Number.MAX_SAFE_INTEGER, multiline: true });
+  return !result.ok;
 }

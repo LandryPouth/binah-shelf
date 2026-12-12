@@ -26,6 +26,8 @@ export type TranslationModuleOptions = {
   usage?: UsageLedger;
   /** The owner's switch (story 12-05): false → nothing translated, `disabled`. Absent: on. */
   enabled?: () => Promise<boolean>;
+  /** The host's contact screen (review round 2 of 12-05): true → the text is never sent, `skipped`. */
+  screen?: (text: string) => boolean;
 };
 
 /** Refuses a missing or unusable configuration at start-up, naming what is wrong (never a value). */

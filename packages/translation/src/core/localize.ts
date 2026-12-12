@@ -58,6 +58,11 @@ export type LocalizeDeps = {
   reserved?: PendingCosts;
   /** The byte limit of one request (R3, default 100 KiB). */
   maxRequestBytes?: number;
+  /**
+   * The host's screen (review round 2 of 12-05): true when a text holds a contact detail in any
+   * form the host knows. Such a text is never sent, masked or not: `skipped`, nothing billed.
+   */
+  screen?: (text: string) => boolean;
 };
 
 /** A field as written: nothing translated, `status` says why. */
@@ -185,7 +190,7 @@ export async function localize(entries: LocalizeEntry[], target: string, deps: L
   };
 
   try {
-    await translateOwned(owned);
+    await translateOwned(await notWrittenMeanwhile(owned));
   } finally {
     // Whatever happened, no read stays waiting on a call that will not come.
     for (const item of owned) finish(item, { status: "failed" });
@@ -197,6 +202,28 @@ export async function localize(entries: LocalizeEntry[], target: string, deps: L
     else leave(item, result.status);
   }
   return out as Localized[];
+
+  /**
+   * The owned texts still missing from the memory, read again now that they are claimed: a read
+   * whose first lookup began before another read wrote the text, and ended after that read let
+   * its claim go, finds it here instead of paying again. Unreadable: all still missing.
+   */
+  async function notWrittenMeanwhile(items: Pending[]): Promise<Pending[]> {
+    if (!inflight || items.length === 0) return items;
+    let late = new Map<string, MemoryEntry>();
+    try {
+      late = await store.getMany(items.map((item) => item.key));
+    } catch (error) {
+      logger?.warn("translation memory unreadable", { error: errorName(error), keys: items.length });
+    }
+    return items.filter((item) => {
+      const entry = late.get(item.key);
+      if (!entry) return true;
+      fill(item, entry, "cached");
+      finish(item, { entry });
+      return false;
+    });
+  }
 
   function release(items: Prepared[]): void {
     const mine = items.filter((item) => reservedItems.delete(item));
@@ -219,6 +246,11 @@ export async function localize(entries: LocalizeEntry[], target: string, deps: L
         continue;
       }
       deps.failedRestores?.delete(item.key);
+      if (deps.screen && screened(deps.screen, item.text)) {
+        logger?.warn("translation withheld: contact detail", { hash: item.key.slice(0, 16), author: item.author, length: item.text.length, status: "skipped" });
+        skip(item, "skipped");
+        continue;
+      }
       const { masked, table } = protect(item.text);
       if (onlyProtected(masked)) skip(item, "skipped");
       else ready.push({ ...item, masked, table });
@@ -284,7 +316,8 @@ export async function localize(entries: LocalizeEntry[], target: string, deps: L
         ),
         timer.promise,
       ]);
-      if (results.length !== batch.length) throw new Error(`provider answered ${results.length} texts for ${batch.length}`);
+      if (results.length !== batch.length)
+        throw Object.assign(new Error(`provider answered ${results.length} texts for ${batch.length}`), { name: "TranslationCountMismatchError" });
       deps.circuit?.onSuccess();
       const fresh: MemoryEntry[] = [];
       batch.forEach((item, i) => {
@@ -398,15 +431,25 @@ function costOf(item: Prepared): PlannedCost {
   return { author: item.author, characters: characterCount(item.masked) };
 }
 
-/** Whether a failed call may still have been billed: our deadline fired, or the request was cut. */
+/** Whether a failed call may still have been billed: our deadline fired, the request was cut, or the answer was short. */
 function billingUnknown(error: unknown): boolean {
-  if (error instanceof Error && error.name === "TranslationTimeoutError") return true;
+  // A provider that answered the wrong number of texts did answer: it may have billed them.
+  if (error instanceof Error && (error.name === "TranslationTimeoutError" || error.name === "TranslationCountMismatchError")) return true;
   const kind = typeof error === "object" && error !== null && "kind" in error ? (error as { kind: unknown }).kind : null;
   return kind === "aborted" || kind === "connection";
 }
 
+/** Whether the host's screen flags `text`; a screen that throws flags it (never sent unchecked). */
+function screened(screen: (text: string) => boolean, text: string): boolean {
+  try {
+    return screen(text);
+  } catch {
+    return true;
+  }
+}
+
 /** The characters DeepL bills: code points (an emoji is one, not two UTF-16 units). */
-function characterCount(text: string): number {
+export function characterCount(text: string): number {
   let count = 0;
   for (const _ of text) count += 1;
   return count;

@@ -83,6 +83,27 @@ describe('ContentTranslationModule (story 12-04)', () => {
     return ref;
   }
 
+  it('every contact case of TEXT_GUARD_CASES is withheld: skipped, never sent (review round 2 of 12-05)', async () => {
+    process.env.NODE_ENV = 'test';
+    process.env.TRANSLATION_PROVIDER = 'fake';
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    // A variable specifier: the API's build never compiles packages/shared.
+    const specifier = '@binah/shared';
+    const { TEXT_GUARD_CASES } = (await import(specifier)) as { TEXT_GUARD_CASES: ReadonlyArray<readonly [string, string]> };
+    const contacts = TEXT_GUARD_CASES.filter(([, verdict]) => verdict !== 'ok' && verdict !== 'tooLong').map(([text]) => text);
+    expect(contacts.length).toBeGreaterThan(100);
+    const ref = await boot();
+    const fake = (ref.get(TranslationService) as unknown as { options: { provider: FakeTranslationProvider } }).options.provider;
+    const fields = await ref.get(ContentTranslation).localize(
+      [...contacts, NOTES].map((text) => ({ field: 'listing.description', text, sourceLang: 'fr', author: SHOP })),
+      'en',
+    );
+    const leaked = contacts.filter((_, i) => fields[i]!.status !== 'skipped');
+    expect(leaked).toEqual([]);
+    expect(fields.at(-1)!.status).toBe('translated');
+    expect(fake.calls.flatMap((call) => call.texts)).toEqual([NOTES]);
+  });
+
   it('fake refused in production: the module does not start', async () => {
     process.env.NODE_ENV = 'production';
     process.env.TRANSLATION_PROVIDER = 'fake';

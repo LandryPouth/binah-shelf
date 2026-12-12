@@ -325,3 +325,57 @@ describe("failed restores (review round 1 of 12-05, P3)", () => {
     expect(calls).toBe(2);
   });
 });
+
+describe("review round 2 (story 12-05)", () => {
+  it("a text the host's screen flags is never sent: skipped, nothing registered, a warning without the text", async () => {
+    const { provider, store, ledger, clock, logger, warnings } = setup();
+    const text = "Appelez le 699 ............ 12 ............ 34 ............ 56";
+    const screen = (t: string) => t.includes("699");
+    const [flagged, clean] = await localize([fr(text), fr("Bon état général")], "en", { provider, store, usage: ledger, clock, logger, screen });
+    expect(flagged).toMatchObject({ status: "skipped", value: text });
+    expect(clean!.status).toBe("translated");
+    expect(provider.calls.flatMap((call) => call.texts).join("\n")).not.toContain("699");
+    expect(ledger.rows).toEqual([{ day: "2026-12-12", author: "store:a", provider: "fake", billedCharacters: "Bon état général".length, calls: 1, failures: 0 }]);
+    expect(warnings.map((w) => w.message)).toContain("translation withheld: contact detail");
+    expect(JSON.stringify(warnings)).not.toContain("699");
+  });
+
+  it("a read whose memory lookup started before another read wrote that text does not pay again", async () => {
+    const { provider } = setup();
+    const store = new InMemoryStore();
+    let open!: () => void;
+    const gate = new Promise<void>((resolve) => (open = resolve));
+    let lookups = 0;
+    // The second read's own view of the memory: its first lookup answers late, with what it saw then.
+    const lateStore = {
+      getMany: async (keys: string[]) => {
+        lookups += 1;
+        const seen = await store.getMany(keys);
+        if (lookups === 1) await gate;
+        return seen;
+      },
+      putMany: (entries: Parameters<InMemoryStore["putMany"]>[0]) => store.putMany(entries),
+    };
+    const inflight: InFlight = new Map();
+    const first = localize([fr("Couverture souple, bon état")], "en", { provider, store, inflight });
+    const second = localize([fr("Couverture souple, bon état")], "en", { provider, store: lateStore, inflight });
+    await first;
+    expect(inflight.size).toBe(0);
+    open();
+    const [field] = await second;
+    expect(provider.calls).toHaveLength(1);
+    expect(field).toMatchObject({ status: "cached", value: "[en] Couverture souple, bon état" });
+  });
+
+  it("a provider answering the wrong number of texts registers what was sent, since it may bill it", async () => {
+    const { store, ledger, clock } = setup();
+    const short = {
+      name: "short",
+      optionsFingerprint: "short:v1",
+      translate: async (): Promise<ProviderResult[]> => [],
+    };
+    const [field] = await localize([fr("Bon état")], "en", { provider: short, store, usage: ledger, clock });
+    expect(field!.status).toBe("failed");
+    expect(ledger.rows).toEqual([{ day: "2026-12-12", author: "store:a", provider: "short", billedCharacters: "Bon état".length, calls: 1, failures: 1 }]);
+  });
+});

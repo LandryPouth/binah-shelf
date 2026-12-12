@@ -47,7 +47,7 @@ describe("Circuit (story 12-05, R4)", () => {
     expect(circuit.allows(t0 + 11)).toBe(true);
   });
 
-  it("other failures (a timeout, a refused key) do not count", () => {
+  it("an `other` failure (a refused key) does not count", () => {
     const circuit = new Circuit();
     const t0 = at("2026-12-12T10:00:00Z");
     for (let i = 0; i < 10; i++) circuit.onFailure("other", t0 + i);

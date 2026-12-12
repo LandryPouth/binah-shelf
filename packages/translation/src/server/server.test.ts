@@ -125,6 +125,12 @@ describe("DeepLProvider", () => {
     expect(results).toEqual([{ text: "EN Coins usés", detectedSourceLang: "fr", billedCharacters: 10 }]);
   });
 
+  it("a result without billedCharacters counts the characters sent, never 0 (review round 2 of 12-05)", async () => {
+    const { fake } = client((texts: string[]) => Promise.resolve(texts.map((text) => ({ text: `EN ${text}`, detectedSourceLang: "fr" }))));
+    const results = await new DeepLProvider({ authKey: "test-only", client: fake }).translate(['Appelez le <x id="0"/> 😀'], { sourceLang: "fr", targetLang: "en" });
+    expect(results[0]!.billedCharacters).toBe([...'Appelez le <x id="0"/> 😀'].length);
+  });
+
   it("protected texts go as XML, the protected tag ignored (story 12-05)", async () => {
     const { fake, asked } = client(echo);
     await new DeepLProvider({ authKey: "test-only", client: fake }).translate(['Appelez le <x id="0"/>'], {

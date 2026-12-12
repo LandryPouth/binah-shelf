@@ -61,6 +61,7 @@ export class TranslationService {
       ...(this.options.clock ? { clock: this.options.clock } : {}),
       ...(this.options.enabled ? { enabled: this.options.enabled } : {}),
       ...(this.options.usage ? { usage: this.options.usage } : {}),
+      ...(this.options.screen ? { screen: this.options.screen } : {}),
       ...(policy.budget ? { budget: policy.budget } : {}),
       ...(policy.maxRequestBytes ? { maxRequestBytes: policy.maxRequestBytes } : {}),
     });
