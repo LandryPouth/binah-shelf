@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { withSentryConfig } from "@sentry/nextjs/config";
 import createNextIntlPlugin from "next-intl/plugin";
 import { apiUrl } from "./lib/api-url.ts";
 import { PERMANENT_REDIRECTS } from "./lib/navigation.ts";
@@ -29,4 +30,13 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default withNextIntl(nextConfig);
+// Source maps go to Sentry only when SENTRY_AUTH_TOKEN is set (CI, Vercel): a build never
+// needs it, and without NEXT_PUBLIC_SENTRY_DSN nothing is reported (story 14-01).
+export default withSentryConfig(withNextIntl(nextConfig), {
+  org: process.env.SENTRY_ORG,
+  project: process.env.SENTRY_PROJECT,
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+  sourcemaps: { disable: !process.env.SENTRY_AUTH_TOKEN },
+  telemetry: false,
+  silent: !process.env.CI,
+});

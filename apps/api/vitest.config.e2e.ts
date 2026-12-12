@@ -24,6 +24,8 @@ export default defineConfig({
       PHONE_CODE_IP_LIMIT_CALLBACK: '1000',
       // Never a real email from a test, even with a key in apps/api/.env: the dev sink, or a fake.
       RESEND_API_KEY: '',
+      // Never a report to Sentry from a test, even with a DSN in apps/api/.env (story 14-01).
+      SENTRY_DSN: '',
       // No Google or Facebook keys from apps/api/.env: tests that need a provider configure a fake one.
       GOOGLE_CLIENT_ID: '',
       GOOGLE_CLIENT_SECRET: '',

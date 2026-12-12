@@ -18,6 +18,13 @@ Port: ESM imports with `.js`; Express `Request` → binah's platform-node reques
 
 - **Report from the exception filter**, not from an interceptor: one capture point, same as bethl, works whatever Sentry's HTTP integration does on platform-node.
 - **No DSN = no-op**, so the code lands now and the account comes with epic 13.
+- **`@sentry/node`, not `@sentry/nestjs`** (API): the API runs on `@nestjs/platform-node`, and the exception filter is the only capture point, so the Nest integration adds nothing; `@sentry/node` 11 is started by `src/instrument.ts`, the first import of `main.ts`, only with `SENTRY_DSN`.
+- **A non-HTTP error leaves reduced** (`reportableError`): its type, its library code and its stack frames, never its message, exactly like the logs (`describeError`): a Prisma or driver message prints query values, names included, which no pattern catches. An `HttpException` keeps its (our) message, scrubbed.
+- **Every request body is dropped**, not only `/v1/auth/*` and `/webhooks/*`: simpler, and a body is never needed to understand a 5xx (the request id joins the report to the logs).
+- **Two scrubbers, one set of cases**: the web's lives in `packages/shared/src/error-scrub.ts` (browser, server and edge), the API's in `common/reporting/scrub.ts` on top of its log redaction (`scrubText`), because the API's build never compiles `packages/shared` (same pattern as the phone and delivery rules). `scrub.spec.ts` runs the same cases (`ERROR_SCRUB_CASES`) on both.
+- **`beforeSendTransaction` of bethl not ported**: tracing is off by default (rate 0) and `/v1/health` is never sampled; keeping slow/error transactions is for when the owner turns tracing on. Transactions still go through the scrubber.
+- **Global error copy outside next-intl** (`lib/global-error-copy.ts`), not `messages/{fr,en}.json`: the page replaces the root layout that provides next-intl, and `en.json` arrives with 12-01 (no conflict). The language comes from the address (`/en/…` English, else French). « Réessayer » reloads the page rather than `reset()`: the layout that failed must be rebuilt.
+- **Request id as a tag**, plus `source`, `errorCode` (our constant, never `code`: a `code` field is scrubbed as a possible OAuth code) and `status`.
 
 ## Risks
 
@@ -36,11 +43,11 @@ Port: ESM imports with `.js`; Express `Request` → binah's platform-node reques
 
 | # | Criterion | Proof |
 |---|---|---|
-| 1 | no DSN, no call | `apps/api/src/common/reporting/error-reporter.spec.ts::noop without DSN` |
-| 2 | 5xx reported, 4xx not | `apps/api/src/common/errors/all-exceptions.filter.spec.ts::reports unexpected errors only` |
-| 3 | scrubbing | `apps/api/src/common/reporting/scrub.spec.ts`; `apps/web/__tests__/sentry-scrub.test.ts` |
-| 4 | web build without DSN | `heavy pnpm --filter web build` (recorded in tasks.md) |
-| 5 | global error page | `apps/web/__tests__/global-error.test.tsx`; browser at 390/1440 px |
+| 1 | no DSN, no call | `apps/api/test/error-reporting.e2e-spec.ts::without SENTRY_DSN: the usual 500 envelope and no call to Sentry`; `apps/api/src/common/reporting/error-reporter.spec.ts`; web: `apps/web/__tests__/sentry-scrub.test.ts` (`sentryOptions` null without DSN) |
+| 2 | 5xx reported, 4xx not | `apps/api/test/error-reporting.e2e-spec.ts::reports unexpected errors only: one event with the request id; none for a 404 or a 400` |
+| 3 | scrubbing | `apps/api/src/common/reporting/scrub.spec.ts` and `apps/web/__tests__/sentry-scrub.test.ts`, both on `ERROR_SCRUB_CASES` (`packages/shared/src/error-scrub.ts`, also `error-scrub.test.ts`) |
+| 4 | web build without DSN | `heavy pnpm --filter web build` without DSN, and no Sentry request in the browser (Playwright, outside verify; recorded in tasks.md) |
+| 5 | global error page | `apps/web/__tests__/global-error.test.tsx`; browser at 390/1440 px (Playwright, outside verify; recorded in tasks.md) |
 
 ## Commands
 
@@ -55,3 +62,7 @@ pnpm --filter web build
 ## Rollback
 
 Revert the merge. No migration. Unset the DSN to stop reporting at once.
+
+## Note from the 14-04 review (orchestrator, 2026-12-11)
+
+- 14-04 (`withCronLock`) may land first. Whoever lands second wires `ErrorReporter` for scheduled jobs in TWO places: inside `withCronLock` (apps/api/src/common/cron-lock.ts) and in `StockHoldSweep.run`'s catch, which swallows its errors and returns `{status:'failed'}`.

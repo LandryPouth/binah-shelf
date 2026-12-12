@@ -1,0 +1,39 @@
+import type { NodeOptions } from '@sentry/node';
+import { tracesSampler } from '../tracing/traces-sampler.js';
+import { scrubBreadcrumb, scrubEvent } from './scrub.js';
+
+/**
+ * What the SDK may collect by itself: nothing about the person or the request. Sentry 11
+ * collects users, cookies, headers, query params, bodies, database values, queue arguments and
+ * frame variables by default (`dataCollection`, which replaced `sendDefaultPii`); every one is
+ * off here. The scrubber still runs on what our code attaches (story 14-01).
+ */
+export const SENTRY_DATA_COLLECTION = {
+  userInfo: false,
+  cookies: false,
+  httpHeaders: false,
+  httpBodies: [],
+  urlQueryParams: false,
+  graphQL: { document: false, variables: false },
+  genAI: { inputs: false, outputs: false },
+  mcp: { inputs: false, outputs: false },
+  databaseQueryData: false,
+  queues: false,
+  stackFrameVariables: false,
+} satisfies NonNullable<NodeOptions['dataCollection']>;
+
+/** The API's Sentry options, or null without `SENTRY_DSN`: then Sentry is never started. */
+export function sentryNodeOptions(env: NodeJS.ProcessEnv): NodeOptions | null {
+  if (!env.SENTRY_DSN) return null;
+  return {
+    dsn: env.SENTRY_DSN,
+    environment: env.SENTRY_ENVIRONMENT ?? env.NODE_ENV ?? 'development',
+    // Render sets RENDER_GIT_COMMIT; elsewhere SENTRY_RELEASE, or no release.
+    release: env.RENDER_GIT_COMMIT ?? env.SENTRY_RELEASE,
+    dataCollection: SENTRY_DATA_COLLECTION,
+    tracesSampler,
+    beforeSend: scrubEvent,
+    beforeSendTransaction: scrubEvent,
+    beforeBreadcrumb: scrubBreadcrumb,
+  };
+}

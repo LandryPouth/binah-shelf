@@ -10,18 +10,26 @@ import type { ServerResponse } from 'node:http';
 import { describeError } from '../logging/redact.js';
 import { currentRequestId } from '../logging/request-context.js';
 import { REQUEST_ID_HEADER } from '../logging/request-id.middleware.js';
+import { ErrorReporter, NoopErrorReporter } from '../reporting/error-reporter.js';
 import { type ApiErrorBody, toApiError } from './api-error.js';
 
 /**
  * Every error leaves the API in the same shape, with the request id of the
  * response header. A 5xx is logged with its stack (server side only); the body
  * never carries a stack or an internal message.
+ *
+ * A 5xx is also reported to the error service (story 14-01), once, with the request id as a
+ * tag; a 4xx is the client's doing and never reported. The reporter is the no-op one when
+ * `SENTRY_DSN` is unset.
  */
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
   private readonly logger = new Logger('Errors');
 
-  constructor(private readonly adapterHost: HttpAdapterHost) {}
+  constructor(
+    private readonly adapterHost: HttpAdapterHost,
+    private readonly reporter: ErrorReporter = new NoopErrorReporter(),
+  ) {}
 
   catch(exception: unknown, host: ArgumentsHost): void {
     const response = host.switchToHttp().getResponse<ServerResponse>();
@@ -30,7 +38,15 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const requestId =
       currentRequestId() ?? (typeof header === 'string' ? header : 'unknown');
 
-    if (status >= 500) this.logServerError(exception, error.code, status);
+    if (status >= 500) {
+      this.logServerError(exception, error.code, status);
+      this.reporter.capture(exception, {
+        source: 'http',
+        requestId,
+        errorCode: error.code,
+        status,
+      });
+    }
 
     const body: ApiErrorBody = { error: { ...error, requestId } };
     this.adapterHost.httpAdapter.reply(response, body, status);
