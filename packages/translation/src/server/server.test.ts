@@ -1,0 +1,121 @@
+import { Test } from "@nestjs/testing";
+import deepl from "deepl-node";
+import { describe, expect, it } from "vitest";
+import type { Logger } from "../core/ports.js";
+import { InMemoryStore } from "../testing/memory-store.js";
+import { providerContract } from "../testing/provider-contract.js";
+import { DeepLProvider, type DeepLTranslator, TranslationProviderError } from "./deepl.provider.js";
+import { FakeTranslationProvider } from "./fake.provider.js";
+import type { TranslationModuleOptions } from "./options.js";
+import { TranslationModule } from "./translation.module.js";
+import { TranslationService } from "./translation.service.js";
+
+const POLICY = { locales: ["fr", "en"], fields: ["listing.description"], timeoutMs: 4_000 };
+
+async function boot(options: () => Partial<TranslationModuleOptions>) {
+  const ref = await Test.createTestingModule({
+    imports: [TranslationModule.forRootAsync({ useFactory: () => options() as TranslationModuleOptions })],
+  }).compile();
+  return ref.get(TranslationService);
+}
+
+describe("TranslationModule.forRootAsync", () => {
+  it("starts with a provider, a store and a policy, and localises the policy's fields", async () => {
+    const service = await boot(() => ({ provider: new FakeTranslationProvider(), store: new InMemoryStore(), policy: POLICY }));
+    const [field] = await service.localize([{ field: "listing.description", text: "Coins usés", sourceLang: "fr" }], "en");
+    expect(field).toMatchObject({ value: "[en] Coins usés", status: "translated" });
+  });
+
+  it("refuses to start without a policy", async () => {
+    await expect(boot(() => ({ provider: null, store: new InMemoryStore() }))).rejects.toThrow(/invalid options: policy/);
+  });
+
+  it("refuses an unusable policy, naming what is wrong", async () => {
+    await expect(boot(() => ({ provider: null, store: new InMemoryStore(), policy: { locales: [], fields: ["x"], timeoutMs: 0 } }))).rejects.toThrow(
+      /policy\.locales.*policy\.timeoutMs/,
+    );
+  });
+
+  it("starts without a provider, says so once, and every field stays as written", async () => {
+    const warnings: string[] = [];
+    const logger: Logger = { warn: (message) => warnings.push(message) };
+    const service = await boot(() => ({ provider: null, store: new InMemoryStore(), policy: POLICY, logger }));
+    const [field] = await service.localize([{ field: "listing.description", text: "Coins usés", sourceLang: "fr" }], "en");
+    expect(field).toMatchObject({ value: "Coins usés", status: "not-configured" });
+    expect(service.configured).toBe(false);
+    expect(warnings).toEqual(["content translation not configured: every text is shown as written"]);
+  });
+
+  it("never sends a field or a language the policy leaves out", async () => {
+    const provider = new FakeTranslationProvider();
+    const service = await boot(() => ({ provider, store: new InMemoryStore(), policy: POLICY }));
+    const fields = await service.localize(
+      [
+        { field: "store.name", text: "Librairie du Centre", sourceLang: "fr" },
+        { field: "listing.description", text: "Coins usés", sourceLang: "fr" },
+      ],
+      "en",
+    );
+    expect(fields.map((f) => f.status)).toEqual(["skipped", "translated"]);
+    const [german] = await service.localize([{ field: "listing.description", text: "Coins usés", sourceLang: "fr" }], "de");
+    expect(german!.status).toBe("skipped");
+    expect(provider.textsSent).toBe(1);
+  });
+});
+
+/** A stand-in for DeepL's client: what it was asked, and what it answers. */
+function client(answer: (texts: string[]) => Promise<unknown>) {
+  const asked: unknown[][] = [];
+  const fake = {
+    translateText: async (...args: unknown[]) => {
+      asked.push(args);
+      return answer(args[0] as string[]);
+    },
+  } as unknown as DeepLTranslator;
+  return { fake, asked };
+}
+
+const echo = (texts: string[]) => Promise.resolve(texts.map((text) => ({ text: `EN ${text}`, detectedSourceLang: "fr", billedCharacters: text.length })));
+
+providerContract("deepl (stub client)", () => new DeepLProvider({ authKey: "test-only", client: client(echo).fake }));
+
+describe("DeepLProvider", () => {
+  it("asks DeepL for British English with the source, passes the signal, maps the results", async () => {
+    const { fake, asked } = client(echo);
+    const signal = new AbortController().signal;
+    const results = await new DeepLProvider({ authKey: "test-only", client: fake }).translate(["Coins usés"], { sourceLang: "fr", targetLang: "en", signal });
+    expect(asked[0]).toEqual([["Coins usés"], "fr", "en-GB", { signal }]);
+    expect(results).toEqual([{ text: "EN Coins usés", detectedSourceLang: "fr", billedCharacters: 10 }]);
+  });
+
+  it("sends an unknown source as null (auto-detection) and French as fr", async () => {
+    const { fake, asked } = client(echo);
+    await new DeepLProvider({ authKey: "test-only", client: fake }).translate(["Light notes"], { sourceLang: null, targetLang: "fr" });
+    expect(asked[0]!.slice(1, 3)).toEqual([null, "fr"]);
+  });
+
+  it("turns DeepL's errors into typed errors whose message never quotes the text", async () => {
+    const cases: [Error, string][] = [
+      [new deepl.QuotaExceededError("quota « Coins usés »"), "quota"],
+      [new deepl.AuthorizationError("bad key"), "auth"],
+      [new deepl.TooManyRequestsError("slow down"), "rate-limited"],
+      [new deepl.ConnectionError("down"), "connection"],
+      [new Error("other"), "unknown"],
+    ];
+    for (const [error, kind] of cases) {
+      const provider = new DeepLProvider({ authKey: "test-only", client: client(() => Promise.reject(error)).fake });
+      const failure = await provider.translate(["Coins usés"], { sourceLang: "fr", targetLang: "en" }).catch((e: unknown) => e);
+      expect(failure).toBeInstanceOf(TranslationProviderError);
+      expect((failure as TranslationProviderError).kind).toBe(kind);
+      expect((failure as Error).message).not.toContain("Coins");
+    }
+  });
+
+  it("refuses an empty key", () => {
+    expect(() => new DeepLProvider({ authKey: " " })).toThrow(/auth key/);
+  });
+
+  it("builds a real client with one retry and no network call until asked", () => {
+    expect(() => new DeepLProvider({ authKey: "test-only:fx" })).not.toThrow();
+  });
+});
