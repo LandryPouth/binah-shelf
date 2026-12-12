@@ -27,6 +27,16 @@ Validation focus: no French on `/en` screens; formats pinned to `Africa/Douala`;
 - **English money « 7,500 FCFA »**, French unchanged « 7 500 F » (owner can change it in the human review).
 - **hreflang on prefixed URLs only** — owner, 2026-12-11 (`localePrefix: "always"`): `x-default` points to `/fr`.
 - **Douala time everywhere**: the app has one country; the module takes no time-zone argument until a second country exists.
+- **Glossary** (en.json): libraire → bookseller (the person) / bookshop (the shop, and « boutique »); exemplaire → copy; étagère → shelf; rayon → section; Retrait → pickup; Remise → handover; guichet → desk; vitrine → storefront; versements → payouts; rappel → call back. City and district names are never translated; « FCFA » for money. Curly quotes “ ” and ’ only.
+- **`SUPPRIMER` stays in English**: the API checks the literal word (`apps/api/src/identity/me.dto.ts` `DELETE_CONFIRMATION`, web `DELETE_WORD`); en asks « Type SUPPRIMER (“delete”) to confirm ». Changing the word per locale is an API contract change, out of this story.
+- **en.json never reordered**: the new keys are appended to their groups and existing lines never move, so 12-02 and 12-04, which edit the same file, merge without conflicts; the diff is additions only.
+- **API format copy**: the API's build cannot load `@binah/shared` at run time, so `apps/api/src/common/format.ts` copies `formatPrice` / `formatDate` / `formatDateTime` / `formatCalendarDay`, held equal by `format.spec.ts` over the shared module's own outputs (the existing `safeNextPath` pattern). No API email shows a date yet: 12-02's catalogue uses it; today `SHOP_PAUSED`, `CART_CHANGED` and the pickup slot label go through it (fr).
+- **Slots and hours built on the web**: the checkout writes each pickup slot from its fields (`weekday`, `date`, `from`, `to`) with `checkout.weekdays` / `today` / `slotLabel`; the API's French `label` stays for the order snapshot. Hours: `formatClock` (fr « 9 h » = `formatHour`, en « 9:00 »). The order status comes from `orders.statuses`, not `ORDER_STATUS_LABELS` (kept for the API spec).
+- **Stock history dates carry year and time** (« 3 déc. 2026, 11:00 »): one `formatDateTime` for every older line instead of a separate « 3 déc. » / « 3 déc. 2025 » rule; the criterion's « 12 Dec 2026, 00:30 » is that shape.
+- **next-intl formatters kept where already localised**: `getFormatter`/`useFormatter` calls that pass Douala's zone (account relative time and « member since », seller day, admin clock and desk date, onboarding « saved » time, application date, `format.list`) already follow the page language; moving them is churn without a visible change. Case mapping (`toLocaleUpperCase("fr")` for initials, recent searches) is not display formatting and stays.
+- **Order snapshots stay French**: an order stores `zoneLabel`, `delayLabel` and `pickupSlot` as French text written at order time; `/en/orders/…` shows them as written. Translating them needs structured snapshot columns (a migration and an API change): a follow-up, not this copy-and-formatting story.
+- **Public pages' alternates**: home, search, help, bookshops and sell declare canonical + hreflang through `pageAlternates(path)` (`lib/seo.ts`, request locale); book and store pages already did (14-06). The sitemap already lists prefixed URLs only.
+- **Dev gallery not translated**: `app/[locale]/(dev)/design/gallery.tsx` is absent in production.
 
 ## Test Plan
 
@@ -38,12 +48,12 @@ Validation focus: no French on `/en` screens; formats pinned to `Africa/Douala`;
 
 | # | Criterion | Proof |
 |---|---|---|
-| 1 | no French on `/en` zones | `apps/web/__tests__/english-zones.test.tsx::each zone renders without French markers`; `cdt` |
-| 2 | price per locale | `packages/shared/src/format.test.ts::formatPrice fr and en` |
-| 3 | Douala date/time | `packages/shared/src/format.test.ts::formatDateTime pins Africa/Douala` |
-| 4 | emails use the module | `apps/api/src/common/mail/templates.spec.ts::dates through formatDate` |
-| 5 | hreflang and canonical | `apps/web/__tests__/metadata.test.ts::book page alternates and canonical` |
-| 6 | registry gone, keys complete | `apps/web/__tests__/client-messages.test.ts::every fr key exists in en` |
+| 1 | no French on `/en` zones | `apps/web/__tests__/checkout.test.tsx::each zone renders without French markers: slots built from their fields, prices in FCFA`; `apps/web/__tests__/client-messages.test.ts::every English plural has its other form, and none is a French word copied`; `cdt` |
+| 2 | price per locale | `packages/shared/src/format.test.ts::en: « 7,500 FCFA »`; `packages/shared/src/format.test.ts::fr is formatXaf unchanged: « 7 500 F »` |
+| 3 | Douala date/time | `packages/shared/src/format.test.ts::23:30 UTC on 11/12 is « 12 Dec 2026, 00:30 » / « 12 déc. 2026, 00:30 »`; `apps/web/__tests__/stock-history.test.tsx::on /en, a line at 23:30 UTC on 11/12 reads « 12 Dec 2026, 00:30 » (Douala), « 12 déc. 2026, 00:30 » on /fr (story 12-03)` |
+| 4 | emails use the module | `apps/api/src/common/format.spec.ts::dates through formatDate: Douala’s day, in both languages (criterion 4)` |
+| 5 | hreflang and canonical | `apps/web/__tests__/seo-metadata.test.ts::in English: the English page is canonical, the sentence in English` |
+| 6 | registry gone, keys complete | `apps/web/__tests__/client-messages.test.ts::every fr key exists in en: the pending registry is gone, nothing French is laid under an /en page` |
 
 ## Commands
 
