@@ -83,3 +83,14 @@ Revert the merge. No migration. Unset the DSN to stop reporting at once.
 - [x] P3 scrub.spec.ts:14-17 — parity test only checks values disappear — fix: assert scrubReportText(x) === scrubErrorText(x) over a corpus.
 - [x] P3 cron-lock.ts:48 — cronReporter never reset on app close — fix: onModuleDestroy restores the no-op reporter.
 - [x] P3 web segment error.tsx boundaries ((reader), (seller)/seller, (admin)/admin) never report client errors — fix: report through the scrubbed client (captureException) in each.
+
+### Round 2 — FAIL (security / privacy), HEAD a5da177 — 1 P1
+
+- [ ] P1 apps/api/src/common/reporting/sentry-options.ts:374, apps/web/lib/sentry-options.ts:44 — Sentry 11 forces `traceLifecycle: "stream"`, so `beforeSendTransaction` is ignored: with a traces rate > 0, span names/attributes (INP spans named from aria-label) leave unscrubbed, and the SDK warns at every init — fix: `traceLifecycle: 'static'` on API and web (or a `beforeSendSpan` with the same rules); replace the wiring assertions (sentry-options.spec.ts:18, sentry-scrub.test.ts:47) with a test running a real client + fake transport that proves a name/email in a span never reaches the envelope and no warning is printed; correct plan Decisions and tasks Result.
+- [ ] P2 packages/shared/src/error-scrub.ts:178-191, apps/api/src/common/reporting/scrub.ts:219-242 — console breadcrumbs keep `message`/`data.arguments`, carrying exception messages that `withoutForeignMessages` drops — fix: for `category === "console"` keep only level and category (or disable console breadcrumbs), shared case in ERROR_SCRUB_CASES.
+- [ ] P3 error-scrub.ts:171, scrub.ts:213 — `/\[[^\]]*\]/g` leaks the tail of a label containing `]` — fix: cut from the first `[` to the end of each element segment; shared case.
+- [ ] P3 error-scrub.ts:160, scrub.ts:197 — `event.breadcrumbs` only get scrubValue (scope.addBreadcrumb skips beforeBreadcrumb) — fix: map them through the breadcrumb scrubber inside scrubEvent.
+- [ ] P3 error-scrub.ts:185, scrub.ts:235 — `http.query`, `http.fragment`, `url.full`, `url.query` keep their values — fix: drop those keys, strip the query of any string value parsing as a URL.
+- [ ] P3 error-scrub.ts:35-47, scrub.ts:19-31 — `forwarded`, `x-client-ip`, `x-cluster-client-ip`, `fastly-client-ip` not dropped, no IP pattern — fix: add the headers and an IPv4/IPv6 pattern in both copies, shared case.
+- [ ] P3 tasks.md Result — criterion 4 browser part shown under `next dev` (Sentry off from NODE_ENV alone) — fix: one cdt check on `next build && next start` without NEXT_PUBLIC_SENTRY_DSN, inside one heavy slot.
+- [ ] P3 tasks.md Human to-do — Sentry data region (EU/US, Cameroon law 2024/017) is an owner decision — fix: add it to the "Create the Sentry organisation" line.
