@@ -18,13 +18,13 @@
 ## Validation
 
 - [ ] Commands of `plan.md` green, via `flock ~/.cache/binah-test-db.lock heavy …` — targeted only in this run (see Result); the closing `ai-flow verify` runs at review
-- [ ] `cdt` at 390 px and 1440 px on `/admin/translation` with an admin test account — not done: the dev database has no admin account and this run may not create one
+- [~] `cdt` at 390 px and 1440 px on `/admin/translation` with an admin test account — not done: no admin test account with a known password; Human to-do (before: deploy)
 
 ## Human to-do
 
 - [ ] (before: deploy) Set a monthly character limit on the DeepL key in DeepL's console, equal to or below the app's monthly budget
 - [ ] (before: deploy) Apply migration `20261212220000_translation_guardrails` in production (`prisma migrate deploy`); translation then stays off until an admin turns it on in `/admin/translation` with a reason
-- [ ] (before: next-story) Browser check of `/admin/translation` at 390 px and 1440 px with an admin account (none exists in the dev database; this run may not create one), including the no-key state
+- [ ] (before: deploy) Browser check of `/admin/translation` at 390 px and 1440 px, including the no-key state (no `DEEPL_API_KEY`), signed in as an admin: no admin test account with a known password exists and the run may not create one or reset one. Give a dev admin test account (password kept outside the repository), then `binah-heavy binah-serve` and `cdt` at both widths
 
 ## Result
 
