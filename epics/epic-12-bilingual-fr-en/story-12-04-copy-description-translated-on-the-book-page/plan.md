@@ -71,3 +71,16 @@ pnpm run test
 ## Rollback
 
 Revert the merge; the migration only adds a table and a nullable column (down migration drops them). Nothing is sent to DeepL without a key.
+
+## Review findings
+
+### Round 1 — PASS (privacy / cost / migration) — P1: 0
+- [ ] P2 apps/api/src/listings/my-listings.service.ts:153-157 (+ apps/web/lib/my-books.ts:159 always sends description) — every save re-stamps `descriptionLang` from the account/browser even when the text did not change — fix: rewrite it only when the tidied text differs from the current one (or is cleared); e2e: PATCH the same description with another Accept-Language keeps the language.
+- [ ] P2 migration `20261212200000_translation_memory` already applied to the shared dev DB and binah2_test ahead of develop — fix: Rollback Notes / Human to-do line (other worktrees must not `migrate reset`; land 12-04 before another story migrates).
+- [ ] P2 packages/translation/src/core/localize.ts (bySource loop) — more than 50 uncached texts in one call is refused by DeepL, nothing is stored, every view retries — fix: chunks of ≤ 50, with a test.
+- [ ] P3 dev `.env` has DEEPL_API_KEY: `pnpm dev` sends real descriptions to DeepL now — fix: outside production use DeepL only when `TRANSLATION_PROVIDER=deepl` is explicit (default fake/off in dev), test; do not edit .env files.
+- [ ] P3 apps/api/src/translation/prisma-translation.store.ts:17 — one `updateMany` per cache hit (a DB write per page view) — fix: touch `lastUsedAt` only when older than a day.
+- [ ] P3 .dependency-cruiser.cjs `pathNot` test exception — fix: move the fake provider to `src/testing/` and drop the exception.
+- [ ] P3 books.controller.ts — no `Vary: Accept-Language` on `GET /v1/books/:slug` — fix: add it.
+- [ ] P3 toggle a11y — label change + `aria-pressed` both; fallback statuses without `lang` — fix: drop `aria-pressed`; set `lang` from the source when known (else leave).
+- [~] P3 no negative cache / single-flight — deferred to 12-05 by the spec.
