@@ -44,3 +44,13 @@ pnpm run test
 ## Rollback
 
 Revert the merge (and its migration's rollback file if a column was added).
+
+## Review findings
+
+### Round 1 — PASS (security / spec) — P1: 0
+- [ ] P2 apps/api/src/orders/mark-paid.ts:118 — `orders` selects `store.owner` (User) Prisma models directly, forbidden by docs/architecture.md:37 — fix: read the owner's email/locale through `shops/public` (extend `shopContacts` with `ownerLocale`, or a small `shopOwnerContact(db, storeId)`); orders selects only order columns; note in Decisions.
+- [ ] P3 apps/api/test/new-order-email.e2e-spec.ts:77-80 — the "twice at once" case runs on an already-PAID order — fix: two concurrent `markPaid` on a fresh PENDING order, exactly one email, both ok.
+- [ ] P3 common/mail/deliver-later.ts + resend 10 s timeout — a retry after a slow accepted send emails twice — fix: idempotency key `new-order/<orderId>` if MailMessage can carry it without changing the MailSender contract, else accepted risk in Decisions.
+- [ ] P3 mark-paid.ts:125,131 — dead `paidAt ?? new Date()` and `acceptBy ??` recompute — fix: narrow the types (return/throw on null), no second copy of the rule.
+- [ ] P3 common/mail/templates.ts:25-26 — English email has `<html lang="fr">` and "See the parcel : link" — fix: optional locale for composeMail (lang + punctuation), or a known gap.
+- [ ] P3 mark-paid.ts:134-136 — a failed order read logs MAIL_UNEXPECTED — fix: distinct code (NEW_ORDER_READ_FAILED), no PII.
