@@ -14,8 +14,9 @@ function fakeApi(found: string | null = ORDER_ID) {
     acceptBy: new Date('2026-12-12T12:00:00Z'),
     commissionRateBps: 1000,
   }));
-  const api: MarkPaidApi = { orderIdOf, markPaid };
-  return { orderIdOf, markPaid, factory: vi.fn(() => api) };
+  const settled = vi.fn(async () => undefined);
+  const api: MarkPaidApi = { orderIdOf, markPaid, settled };
+  return { orderIdOf, markPaid, settled, factory: vi.fn(() => api) };
 }
 
 describe('order:mark-paid (story 07-06)', () => {
@@ -43,6 +44,8 @@ describe('order:mark-paid (story 07-06)', () => {
     expect(await main(['--', 'bnh-1212-0001'], { NODE_ENV: 'development' }, fake.factory, (l) => lines.push(l))).toBe(0);
     expect(fake.orderIdOf).toHaveBeenCalledWith('BNH-1212-0001');
     expect(fake.markPaid).toHaveBeenCalledWith(ORDER_ID);
+    // The shop owner's new-order email is handed over before the database closes (story 14-05).
+    expect(fake.settled).toHaveBeenCalledTimes(1);
     expect(lines.join('\n')).toMatch(/BNH-1212-0001 is PAID/);
   });
 

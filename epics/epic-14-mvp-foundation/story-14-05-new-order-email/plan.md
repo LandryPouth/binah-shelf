@@ -11,7 +11,13 @@ Search anchors: `deliver-later.ts` (how password-reset sends after commit), `web
 ## Decisions
 
 - **After commit, never inside**: the order's state never depends on the mail provider.
-- **No buyer phone or address in the email**: personal data stays behind the seller's session.
+- **No buyer phone or address in the email**: personal data stays behind the seller's session. The email's facts (`NewOrderFacts`) have no field for them: `tellShop` never reads the buyer's name, phone, address or landmark; only a delivery's district shows, as « Vos colis » does.
+- **Idempotency without a column (spec: « no new table unless needed »)**: the email goes only from the `markPaid` call that moved the order `PENDING_PAYMENT → PAID`. That move happens under the order row's `FOR UPDATE` lock, so of two concurrent or repeated calls exactly one moves it; the others find it paid and send nothing. Trade-off: an API crash between the commit and the send loses that email (no outbox); accepted for the pilot, the order still shows in « Vos colis ». Epic 11's outbox is the durable path.
+- **Built on 07-06 before it landed**: the story merges branch `story-07-06-seller-parcels` (e423d7d) for `markPaid`; its PR lands after 07-06's.
+- **Detached send, read after commit**: `tellShop` reads the order's facts after the transaction and hands the email to `deliverLater` (two tries, then logged as « New order email not delivered » with `orderRef` and the provider's code, never the address). `markPaid` never waits for it. `OrderPayments.settled()` lets the dev script `order:mark-paid` wait for the hand-over before it closes the database (the dev mail sink prints the email).
+- **No owner to write to**: a seed shop (no owner) or an owner account deleted (anonymised) gets no email, logged as a warning « New order email not sent: the shop has no owner to write to ».
+- **Template in `orders`, not `common/mail/templates.ts`**: like `shops/shop-decision-mail.ts`, the domain owns its email (`orders/new-order-mail.ts`), built with `composeMail` and `webLink`. Language: the owner's `User.locale`, French when unset; the parcel link is `/<locale>/seller/orders/<ref>`, the page story 07-07 builds.
+- **Deadline wording**: Douala time (UTC+1, no daylight saving): « à accepter avant 16 h 30 », « avant demain 9 h 15 » when it falls on the next day, a date beyond; English « to accept by 16:30 », "by 9:15 tomorrow". Totals grouped by language (« 14 000 F », "14,000 F").
 
 ## Test Plan
 
@@ -21,10 +27,10 @@ Search anchors: `deliver-later.ts` (how password-reset sends after commit), `web
 
 | # | Criterion | Proof |
 |---|---|---|
-| 1 | one email per paid order | `apps/api/test/new-order-email.e2e-spec.ts::one email, idempotent` |
-| 2 | mail failure keeps PAID | `apps/api/test/new-order-email.e2e-spec.ts::sender fails` |
-| 3 | owner's language | `apps/api/test/new-order-email.e2e-spec.ts::english owner` |
-| 4 | no personal data | `apps/api/src/common/mail/templates.spec.ts::new order mail has no phone or address` |
+| 1 | one email per paid order | `apps/api/test/new-order-email.e2e-spec.ts::one email, idempotent: ref, titles, mode, total, deadline and the parcel link; a second markPaid sends nothing` |
+| 2 | mail failure keeps PAID | `apps/api/test/new-order-email.e2e-spec.ts::sender fails: the order is still PAID and the failure is logged, without the address` |
+| 3 | owner's language | `apps/api/test/new-order-email.e2e-spec.ts::english owner: subject and body in English, link under /en; no locale: French` + `apps/api/src/orders/new-order-mail.spec.ts::one book: singular, totals grouped per language, the hour in Douala` |
+| 4 | no personal data | `apps/api/test/new-order-email.e2e-spec.ts::the email holds neither the buyer’s phone, name nor address` |
 
 ## Commands
 
