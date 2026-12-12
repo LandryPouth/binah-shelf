@@ -5,7 +5,7 @@
 Likely files:
 - `apps/api/prisma/schema.prisma` + a migration (`OrderItem.pickedAt`, `Order.readyAt`) and its rollback file;
 - `apps/api/src/orders/{seller-parcel.controller,seller-parcel.service,seller-parcel.dto}.ts`;
-- `packages/shared/src/commission.ts` (+ spec): `commissionXaf(booksXaf, rateBps)`;
+- `packages/shared/src/money.ts` (+ `money.test.ts`): `orderCommissionXaf(booksXaf, rateBps)`, `sellerPayoutXaf(order)`;
 - `apps/api/test/seller-parcel.e2e-spec.ts`;
 - `apps/web/app/(seller)/seller/orders/[ref]/page.tsx`, `apps/web/components/seller/parcel/*`;
 - `apps/web/__tests__/seller-parcel.test.tsx`, `apps/web/messages/fr.json` (`parcel`);
@@ -24,6 +24,13 @@ Validation focus: the shop sees its own parcel only; ready only when every item 
 - **The checklist is saved per item**, not kept in the browser: a seller switching from the counter's computer to their phone keeps their progress.
 - **« Pour vous, après la remise » is a display**, computed from the order's snapshot and rate; the ledger and payout are epic 08's (rule A5).
 - **The buyer's phone is shown masked, dialled in full**, as on the board: the shop needs to call, and the masked text limits shoulder-reading at the counter.
+- **The commission is computed on the web, not in the API** (implementation): the API's build cannot load `@binah/shared` at run time, so `GET …/{ref}` returns `booksXaf`, `deliveryFeeXaf` and the copied `commissionRateBps`, and the page applies `orderCommissionXaf` / `sellerPayoutXaf`. `commissionXaf(booksXaf, percent)` stays for the listing form; the new pair takes basis points as `Order.commissionRateBps` holds them. Epic 08's ledger, in the API, will need the same rule there: copy it with a shared-cases test, or make the API load `@binah/shared`.
+- **One contact rule, `contactOpen(status)`** (`apps/api/src/orders/contact.ts`): true for `ACCEPTED` and `READY_FOR_HANDOVER`. The parcel returns `phone: null` otherwise (owner's decision of 12/12/2026). Story 11-08 reads the same function for the reader's WhatsApp link and adds the prefilled message to `wa.me`; epic 09 adds its later statuses there.
+- **The shelf note is read through `listings/public`** (`shelfRefsOf(db, storeId, listingIds)`), scoped to the shop's own copies, so an order line pointing at another shop's copy never shows its note.
+- **« 4e commande chez vous »** counts this buyer's orders at this shop with `paidAt` set, created up to this one: a later order does not change an older parcel's number.
+- **Ticking is refused outside `ACCEPTED`** (409 `PARCEL_NOT_IN_PREPARATION`), « Colis prêt » included on a `PAID` order; once ready, the ticks are frozen. Writes lock the order row (`FOR UPDATE`, as « Accepter »), so a tick never races « Colis prêt ». An item id that is not a UUID is 404 `ORDER_ITEM_NOT_FOUND`, as the cart treats a bad listing id.
+- **Migration renamed `20261212230000_parcel_picking`**: the dev database already holds 12-05's `20261212220000_translation_guardrails` and 12-08's `20261212210000_order_handover_facts` (not yet on develop); the later timestamp keeps the order whichever lands first. Applied to dev with `migrate deploy` (never `reset`).
+- **New error codes and story 12-02**: 12-02 adds a registry of the codes `new ApiError(` raises. Whichever of 07-07 and 12-02 lands second adds `ITEMS_NOT_PICKED`, `PARCEL_NOT_IN_PREPARATION` and `ORDER_ITEM_NOT_FOUND` to it.
 
 ## Test Plan
 
@@ -37,9 +44,9 @@ Validation focus: the shop sees its own parcel only; ready only when every item 
 |---|---|---|
 | 1 | ready after all picked | `apps/api/test/seller-parcel.e2e-spec.ts::ready refused until every item is picked, then once` |
 | 2 | other shop, reader, wrong status | `apps/api/test/seller-parcel.e2e-spec.ts::another shop or a reader; not accepted` |
-| 3 | money block | `packages/shared/src/commission.spec.ts`; `apps/web/__tests__/seller-parcel.test.tsx::money block` |
-| 4 | buyer block | `apps/api/test/seller-parcel.e2e-spec.ts::nth order at this shop`; `apps/web/__tests__/seller-parcel.test.tsx::masked phone, full tel link` |
-| 5 | boards | `cdt` at 390 and 1440 px |
+| 3 | money block | `packages/shared/src/money.test.ts::takes the order's rate in basis points: 11 800 F at 1 000 bps gives 1 180 F, the shop gets 12 620 F with a 2 000 F fee`; `apps/web/__tests__/seller-parcel.test.tsx::money block: books, delivery, commission at the copied rate, « Pour vous »` |
+| 4 | buyer block | `apps/api/test/seller-parcel.e2e-spec.ts::nth order at this shop, the phone only once accepted, the shelf location and the money`; `apps/web/__tests__/seller-parcel.test.tsx::masked phone, full tel: link and WhatsApp; no phone before acceptance` |
+| 5 | boards | `cdt` at 390 and 1440 px — not run: no existing seller test account with a known password (see tasks.md) |
 
 ## Commands
 
