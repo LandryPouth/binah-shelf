@@ -106,3 +106,16 @@ Revert the merge; the migration adds two tables (down migration drops them). Tra
 - [x] P3 localize.ts:287 — result-count mismatch throws a plain `Error`, `billingUnknown` records 0 — fix: record `costOf` — **done:** `TranslationCountMismatchError`, counted by `billingUnknown`: the masked characters are registered as a failure; test in `guardrails.test.ts`
 - [x] P3 localize.ts:141-175 — residual double-pay window (B's `getMany` before A's `putMany`, returns after A releases) — fix: re-read the memory after taking the key — **done:** `notWrittenMeanwhile`: the owned keys are read again once claimed (single-flight on); a late hit is `cached` and answers its waiters; test red without it
 - [x] P3 circuit.test.ts:50 — test title still says a timeout does not count — fix: rename (« an `other` failure (a refused key) does not count ») — **done:** renamed
+
+### Round 3 — PASS (tests/spec, then bypass; fresh reviewer) — 0 P1 — second consecutive PASS
+
+- [ ] P2 plan.md:66, tasks.md:21,27 — criterion 10 (390/1440 px on /admin/translation, incl. no-key state) has no proof — fix: cdt via `binah-heavy binah-serve` with an existing dev admin test account; if none with a known password, record precisely why and keep a `(before: deploy)` Human to-do
+- [ ] P2 packages/translation/src/server/translation.service.ts:58-60 — per-instance single-flight and budget reservation untested where they run (fresh maps per call keep all tests green) — fix: server.test.ts with 20 concurrent `service.localize` on a slow fake → `provider.calls === 1`; two concurrent reads of one shop → only one passes its budget
+- [ ] P2 packages/translation/src/core/localize.ts:325-333 — translated text never re-screened (« Écrivez page237 chez gmail » → « page237 at gmail », refused by 14-02 `EMAIL_WORDED`) — fix: run `deps.screen` on the restored translation; if flagged, do not store it, serve original as `skipped`; test with a fake provider returning « at gmail »
+- [ ] P3 protect.ts:15,35-38 — `CFA` alone, unit-first (`XAF 7500`, `FCFA 7 500`) and full-width amounts not masked — fix: add `CFA` to UNIT, unit-first pattern, corpus cases
+- [ ] P3 protect.ts:73-78,108 — ISBN-10 exemption lets ~5.5 % of spaced 10-digit numbers through (`Tel 07 92 40 81 28`) — fix: same rule as 14-02 (ISBN-10 only after « ISBN » or as hyphenated groups)
+- [ ] P3 — obfuscated phones (« 699 12 et 34 56 », « 5O », « l2 », spelled digits) pass screen and mask — fix: record the known limit in Decisions
+- [ ] P3 plan.md:31 — criterion 1 behaviour changed in the API (contact text = `skipped`, never translated) and Pipeline order omits the screen and failed-restore pause — fix: Decisions line + traceability row 1 note
+- [ ] P3 protect.ts:209-211 — `onlyProtected` counts entity escapes (`&amp;`) as text → paid call for nothing — fix: ignore escapes; test
+- [ ] P3 translation-switch.service.ts:31-36 vs 73 — an `isEnabled` read started before `setEnabled` can write the old value back into the 30 s cache — fix: generation counter or drop stale writes; test or correct the comment
+- [ ] P3 usage.e2e-spec.ts:77 — « never reaches the provider » inferred from no register row — fix: add a provider spy
