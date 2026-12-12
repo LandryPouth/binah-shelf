@@ -28,12 +28,12 @@ export const CLIENT_NAMESPACES = {
   shelf: ["shelf", "search", "book"],
   /** The heart of a copy's page (story 06-06): its labels and error toasts only. */
   keepHeart: ["shelf"],
-  /** « Ajouter au panier » on a copy's page (story 07-01): its label, toasts and errors only. */
-  addToCart: ["cart", "shelf"],
+  /** « Ajouter au panier » on a copy's page (story 07-01): its label, toasts and errors only; a refusal's sentence from `errors` (story 12-02). */
+  addToCart: ["cart", "shelf", "errors"],
   /** /cart and /orders/<ref> (story 07-01): the lines, the summary, « Passer la commande » and its errors. */
-  cart: ["cart", "book", "orders"],
+  cart: ["cart", "book", "orders", "errors"],
   /** /checkout (story 07-04): the modes, the address and pickup forms, the summary, « Payer » and its errors. */
-  checkout: ["checkout", "book"],
+  checkout: ["checkout", "book", "errors"],
   /**
    * /sell/onboarding: the steps of « Ouvrir ma boutique » (story 03-03), its WhatsApp code step
    * (03-02), and the shops' public words its live preview borrows (place, specialities).
@@ -51,7 +51,7 @@ export const CLIENT_NAMESPACES = {
    * rayons' names its chips show (story 04-04). /seller/books/{id} (story 04-06): the same form in
    * edit mode, with « Mes livres »'s words (states, actions, confirmations, toasts).
    */
-  listingForm: ["listingForm", "book", "catalogEditions", "listingPhotos", "search.filters.rayonNames", "myBooks"],
+  listingForm: ["listingForm", "book", "catalogEditions", "listingPhotos", "search.filters.rayonNames", "myBooks", "validation"],
   /**
    * /seller/books (story 04-06): a refused reference's row, its « Supprimer », confirmation and toasts (D1, review round 1);
    * the stock's − / + and « Corriger un stock » with its reasons, errors and toasts (story 05-01), and its history (« Derniers mouvements », story 05-03);
@@ -66,7 +66,7 @@ export const CLIENT_NAMESPACES = {
    */
   storefront: ["storefront", "stores", "onboarding.errors"],
   /** /seller/settings (story 07-03): the zones, the pickup hours and the pause, with the delays' names the book page shows too. */
-  sellerSettings: ["sellerSettings", "book.receive"],
+  sellerSettings: ["sellerSettings", "book.receive", "errors"],
 } as const;
 
 /**

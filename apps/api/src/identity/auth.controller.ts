@@ -178,8 +178,10 @@ export class AuthController {
   forgotPassword(
     @Body() dto: ForgotPasswordDto,
     @Req() req: Parameters<typeof clientIp>[0],
+    @Headers('accept-language') acceptLanguage: string | undefined,
   ): void {
-    this.emails.requestPasswordReset(dto.email, clientIp(req));
+    // An account without a language hears the page's (story 12-02): the web forwards its Accept-Language.
+    this.emails.requestPasswordReset(dto.email, clientIp(req), localeOfAcceptLanguage(acceptLanguage));
   }
 
   /**

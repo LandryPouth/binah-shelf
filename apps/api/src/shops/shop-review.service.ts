@@ -4,7 +4,10 @@ import { onceMoreIfCrossed } from '../common/errors/crossed-transaction.js';
 import { ApiError } from '../common/errors/api-error.js';
 import { deliverLater } from '../common/mail/deliver-later.js';
 import { MailSender } from '../common/mail/mail-sender.js';
-import { composeMail } from '../common/mail/templates.js';
+import { composeMail, type MailLocale, recipientLocale } from '../common/mail/templates.js';
+
+/** The owner an email goes to: their address and account language (null: none chosen). */
+type MailRecipient = { email: string; locale: MailLocale | null };
 import { Prisma, type StoreActivityType, type StoreStatus } from '../generated/prisma/client.js';
 import { RoleGrants, type SessionUser } from '../identity/public/index.js';
 import { VerifiedPhones } from '../phone-verification/public/index.js';
@@ -218,7 +221,7 @@ export class ShopReviewService {
    * The owner is emailed after the commit, without awaiting it; a failed email never undoes it.
    */
   async approve(id: string, admin: SessionUser, note: string | null = null): Promise<ReviewedShopDto> {
-    let decided: { shop: ReviewedShopDto; email: string | null };
+    let decided: { shop: ReviewedShopDto; owner: MailRecipient | null };
     try {
       // Once more if it crossed a copy's write (story 05-06: both lock the shop, then the books).
       decided = await onceMoreIfCrossed(() => this.approveOnce(id, admin, note || null));
@@ -226,7 +229,7 @@ export class ShopReviewService {
       if (isPhoneClash(error)) throw phoneInUse();
       throw error;
     }
-    this.tell(decided.email, decided.shop, { to: 'APPROVED', action: 'SHOP_APPROVED', mailed: 'APPROVED', note: note || null });
+    this.tell(decided.owner, decided.shop, { to: 'APPROVED', action: 'SHOP_APPROVED', mailed: 'APPROVED', note: note || null });
     return decided.shop;
   }
 
@@ -303,7 +306,7 @@ export class ShopReviewService {
   /** Refusal and change request: one conditional update and its journal line, then the email. */
   private async decide(id: string, admin: SessionUser, decision: Decision, { ownerMayBeGone = false } = {}): Promise<ReviewedShopDto> {
     // Once more if it crossed a copy's write (story 05-06: both lock the shop, then the books).
-    const { shop, email } = await onceMoreIfCrossed(() => this.prisma.$transaction(async (tx) => {
+    const { shop, owner } = await onceMoreIfCrossed(() => this.prisma.$transaction(async (tx) => {
       const found = await this.pendingOf(tx, id, admin);
       if (found.ownerDeleted && !ownerMayBeGone) throw ownerGone();
       const { count } = await tx.store.updateMany({
@@ -321,9 +324,9 @@ export class ShopReviewService {
         after: { status: decision.to },
       });
       const row = await tx.store.findUniqueOrThrow({ where: { id }, select: REVIEWED_COLUMNS });
-      return { shop: toDto(row), email: found.ownerDeleted ? null : found.email };
+      return { shop: toDto(row), owner: found.ownerDeleted ? null : found.owner };
     }));
-    this.tell(email, shop, decision);
+    this.tell(owner, shop, decision);
     return shop;
   }
 
@@ -335,12 +338,13 @@ export class ShopReviewService {
   private async pendingOf(tx: Prisma.TransactionClient, id: string, admin: SessionUser) {
     const shop = await tx.store.findFirst({
       where: { id, ownerId: { not: null } },
-      select: { status: true, ownerId: true, phone: true, owner: { select: { email: true, deletedAt: true } } },
+      select: { status: true, ownerId: true, phone: true, owner: { select: { email: true, locale: true, deletedAt: true } } },
     });
     if (!shop) throw notFound();
     if (shop.ownerId === admin.id) throw ownApplication();
     if (shop.status !== 'PENDING') throw notPending();
-    return { phone: shop.phone, ownerId: shop.ownerId!, email: shop.owner?.email ?? null, ownerDeleted: Boolean(shop.owner?.deletedAt) };
+    const owner = shop.owner?.email ? { email: shop.owner.email, locale: shop.owner.locale } : null;
+    return { phone: shop.phone, ownerId: shop.ownerId!, owner, ownerDeleted: Boolean(shop.owner?.deletedAt) };
   }
 
   private approveOnce(id: string, admin: SessionUser, note: string | null) {
@@ -372,7 +376,7 @@ export class ShopReviewService {
         before: { status: 'PENDING', ownerRole: ownerRole.before },
         after: { status: 'APPROVED', ownerRole: ownerRole.after },
       });
-      return { shop: toDto(shop), email: pending.email };
+      return { shop: toDto(shop), owner: pending.owner };
     });
   }
 
@@ -381,9 +385,11 @@ export class ShopReviewService {
    * never delays the admin (review P3-8). `deliverLater`: tried twice, then logged with the
    * provider's code, the decision and the shop, never the address.
    */
-  private tell(email: string | null, shop: ReviewedShopDto, decision: Decision): void {
-    if (!email) return;
-    deliverLater(this.mail, this.logger, () => composeMail(email, shopDecisionMail(decision.mailed, shop.name, decision.note)), 'Shop decision email not delivered', {
+  private tell(owner: MailRecipient | null, shop: ReviewedShopDto, decision: Decision): void {
+    if (!owner) return;
+    // In the owner's account language (story 12-02); an account without one hears French.
+    const locale = recipientLocale(owner.locale);
+    deliverLater(this.mail, this.logger, () => composeMail(owner.email, locale, shopDecisionMail(decision.mailed, shop.name, decision.note, locale)), 'Shop decision email not delivered', {
       decision: decision.mailed,
       shopId: shop.id,
     });

@@ -9,7 +9,7 @@ import { PasswordHasher } from '@nestjs/authentication';
 import { ThrottlerException } from '@nestjs/throttler';
 import { ApiError } from '../common/errors/api-error.js';
 import { MailDeliveryError, MailSender } from '../common/mail/mail-sender.js';
-import { composeMail, type MailContent } from '../common/mail/templates.js';
+import { composeMail, type MailLocale, type MailRequest, recipientLocale, webLink } from '../common/mail/templates.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { IdentityConfig } from './identity.config.js';
 import { IDENTITY_CONFIG } from './identity.tokens.js';
@@ -48,32 +48,26 @@ export class AccountEmails implements OnApplicationShutdown {
     @Inject(IDENTITY_CONFIG) private readonly config: IdentityConfig,
   ) {}
 
-  /** Counts the request (429 past the limit), then sends the link in the background. */
-  requestPasswordReset(email: string, clientIp: string): void {
+  /**
+   * Counts the request (429 past the limit), then sends the link in the background, in the account's
+   * language, else in `requestLocale` (the language of the page that asked: its `Accept-Language`).
+   */
+  requestPasswordReset(email: string, clientIp: string, requestLocale?: MailLocale): void {
     if (!this.limits.allow(email, clientIp)) throw new ThrottlerException();
     this.later(async () => {
       const user = await this.prisma.user.findFirst({
         where: { email, deletedAt: null },
-        select: { id: true, email: true, passwordHash: true },
+        select: { id: true, email: true, passwordHash: true, locale: true },
       });
       if (!user) return;
+      const locale = recipientLocale(user.locale, requestLocale);
       if (!user.passwordHash) {
         // Signed up with Google or Facebook (02-05): there is no password to reset.
-        await this.send(user.email, {
-          subject: 'Votre compte Binah Shelf',
-          line: 'Votre compte n’a pas de mot de passe : il s’ouvre avec Google ou Facebook. Connectez-vous avec le même service.',
-          button: 'Se connecter',
-          link: this.webLink('/login'),
-        });
+        await this.send(user.email, locale, { key: 'noPassword', link: this.link('/login', locale) });
         return;
       }
       const token = await this.tokens.issue(user.id, 'PASSWORD_RESET');
-      await this.send(user.email, {
-        subject: 'Choisir un nouveau mot de passe',
-        line: 'Vous avez demandé à changer votre mot de passe Binah Shelf. Ce lien est valable 30 minutes. Si ce n’est pas vous, ignorez cet email.',
-        button: 'Choisir un mot de passe',
-        link: this.webLink('/reset-password', token),
-      });
+      await this.send(user.email, locale, { key: 'passwordReset', link: this.link('/reset-password', locale, token) });
     });
   }
 
@@ -127,15 +121,12 @@ export class AccountEmails implements OnApplicationShutdown {
    * the browser that asked (the token's hash sits in its sealed cookie), so a stranger
    * typing someone's address gets nothing from the owner's click.
    */
-  sendSocialLink(email: string, token: string, providerLabel: string): void {
-    this.later(() =>
-      this.send(email, {
-        subject: `Terminer votre connexion avec ${providerLabel}`,
-        line: `Pour terminer votre connexion à Binah Shelf avec ${providerLabel}, confirmez cette adresse. Ce lien est valable 30 minutes, dans le navigateur où vous avez commencé. Si ce n’est pas vous, ignorez cet email.`,
-        button: 'Confirmer mon adresse',
-        link: this.webLink('/complete-email', token),
-      }),
-    );
+  sendSocialLink(email: string, token: string, providerLabel: string, requestLocale?: MailLocale): void {
+    this.later(async () => {
+      // The address may belong to no account yet: the page's language, when it has none.
+      const locale = recipientLocale(await this.localeOf(email), requestLocale);
+      await this.send(email, locale, { key: 'socialLink', params: { provider: providerLabel }, link: this.link('/complete-email', locale, token) });
+    });
   }
 
   /**
@@ -144,14 +135,10 @@ export class AccountEmails implements OnApplicationShutdown {
    * account would otherwise lock them out unseen).
    */
   sendPasswordRemoved(email: string, providerLabel: string): void {
-    this.later(() =>
-      this.send(email, {
-        subject: `Votre compte s’ouvre désormais avec ${providerLabel}`,
-        line: `Votre compte Binah Shelf vient d’être relié à ${providerLabel} : il s’ouvre désormais avec ${providerLabel}, votre ancien mot de passe a été retiré et vos autres appareils déconnectés. Si ce n’est pas vous, répondez à cet email.`,
-        button: 'Se connecter',
-        link: this.webLink('/login'),
-      }),
-    );
+    this.later(async () => {
+      const locale = recipientLocale(await this.localeOf(email));
+      await this.send(email, locale, { key: 'passwordRemoved', params: { provider: providerLabel }, link: this.link('/login', locale) });
+    });
   }
 
   /**
@@ -159,26 +146,19 @@ export class AccountEmails implements OnApplicationShutdown {
    * it at once, so a password someone else set (a stolen session) does not go unseen.
    */
   sendPasswordChanged(email: string): void {
-    this.later(() =>
-      this.send(email, {
-        subject: 'Votre mot de passe a été modifié',
-        line: 'Le mot de passe de votre compte Binah Shelf vient d’être modifié, et vos autres appareils déconnectés. Si ce n’est pas vous, choisissez-en un nouveau avec « Mot de passe oublié » : il remplacera celui-ci.',
-        button: 'Mot de passe oublié',
-        link: this.webLink('/forgot-password'),
-      }),
-    );
+    this.later(async () => {
+      const locale = recipientLocale(await this.localeOf(email));
+      await this.send(email, locale, { key: 'passwordChanged', link: this.link('/forgot-password', locale) });
+    });
   }
 
-  /** After the account was deleted (story 02-06), to the address it had: nothing more can be done from it. */
-  sendAccountDeleted(email: string): void {
-    this.later(() =>
-      this.send(email, {
-        subject: 'Votre compte Binah Shelf est supprimé',
-        line: 'Votre compte Binah Shelf vient d’être supprimé : votre nom et votre email sont effacés, tous vos appareils déconnectés. Ni le compte ni ses données ne peuvent être restaurés. Si ce n’est pas vous, changez le mot de passe de votre boîte mail, puis créez un nouveau compte si vous le souhaitez.',
-        button: 'Retour à Binah Shelf',
-        link: this.webLink('/'),
-      }),
-    );
+  /**
+   * After the account was deleted (story 02-06), to the address it had: nothing more can be done
+   * from it. `locale` is the account's, read before its row was erased.
+   */
+  sendAccountDeleted(email: string, locale: MailLocale | null): void {
+    const language = recipientLocale(locale);
+    this.later(() => this.send(email, language, { key: 'accountDeleted', link: this.link('/', language) }));
   }
 
   /** 400 `CONFIRM_TOKEN_INVALID` for an unknown, used or expired token. */
@@ -210,21 +190,23 @@ export class AccountEmails implements OnApplicationShutdown {
   private async sendConfirmationNow(userId: string): Promise<void> {
     const user = await this.prisma.user.findFirst({
       where: { id: userId, deletedAt: null, emailVerifiedAt: null },
-      select: { id: true, email: true },
+      select: { id: true, email: true, locale: true },
     });
     if (!user) return;
+    const locale = recipientLocale(user.locale);
     const token = await this.tokens.issue(user.id, 'EMAIL_CONFIRMATION');
-    await this.send(user.email, {
-      subject: 'Confirmez votre adresse email',
-      line: 'Bienvenue sur Binah Shelf. Confirmez votre adresse : elle sera demandée avant votre première commande. Ce lien est valable 48 heures. Si vous n’avez pas créé ce compte, ignorez cet email.',
-      button: 'Confirmer mon adresse',
-      link: this.webLink('/confirm-email', token),
-    });
+    await this.send(user.email, locale, { key: 'emailConfirmation', link: this.link('/confirm-email', locale, token) });
   }
 
-  private async send(to: string, content: MailContent): Promise<void> {
+  /** The language of the live account at `email`; null when none, or none chosen. */
+  private async localeOf(email: string): Promise<MailLocale | null> {
+    const user = await this.prisma.user.findFirst({ where: { email, deletedAt: null }, select: { locale: true } });
+    return user?.locale ?? null;
+  }
+
+  private async send(to: string, locale: MailLocale, request: MailRequest): Promise<void> {
     try {
-      await this.mail.send(composeMail(to, content));
+      await this.mail.send(composeMail(to, locale, request));
     } catch (error) {
       if (error instanceof MailDeliveryError)
         this.logger.error('Account email not delivered', {
@@ -235,10 +217,9 @@ export class AccountEmails implements OnApplicationShutdown {
     }
   }
 
-  private webLink(path: string, token?: string): string {
-    const url = new URL(path, this.config.webOrigin);
-    if (token) url.searchParams.set('token', token);
-    return url.toString();
+  /** A link of these emails: under the recipient's language, on identity's web origin (`webLink`, story 12-02). */
+  private link(path: string, locale: MailLocale, token?: string): string {
+    return webLink(path, locale, { origin: this.config.webOrigin, ...(token && { query: { token } }) });
   }
 
   /** Runs `task` after the answer; an unexpected failure is logged (type and frames only). */

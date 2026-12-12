@@ -41,6 +41,7 @@ export function CopyFields({
   onChange,
   editionId = null,
   quantityLocked = false,
+  errorTexts = {},
 }: {
   id: string;
   values: CopyValues;
@@ -50,6 +51,8 @@ export function CopyFields({
   /** The suggestion tapped (or the copy's edition), for the price hint. */
   editionId?: string | null;
   quantityLocked?: boolean;
+  /** A server refusal's own sentence for a field (its rule and bounds, story 12-02): said instead of the form's. */
+  errorTexts?: Partial<Record<CopyField, string>>;
 }) {
   const t = useTranslations("listingForm.copy");
   const tForm = useTranslations("listingForm");
@@ -63,7 +66,7 @@ export function CopyFields({
   const errorLine = (field: CopyField) =>
     errors[field] ? (
       <p key={attempt} id={errorId(field)} role="alert" className="mt-1.5 text-[13px] text-danger">
-        {tForm(`errors.${errors[field]}`)}
+        {errorTexts[field] ?? tForm(`errors.${errors[field]}`)}
       </p>
     ) : null;
   const descriptionHint = `${id}-description-hint`;

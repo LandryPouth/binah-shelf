@@ -68,7 +68,7 @@ describe('account emails in production mode', () => {
     await emails.idle();
     const confirmToken = tokenOf(mail.to(address)[0], '/confirm-email');
     const resetToken = tokenOf(mail.to(address)[1], '/reset-password');
-    expect(mail.to(address)[1]!.link.startsWith('https://shelf.example.com/reset-password?token=')).toBe(true);
+    expect(mail.to(address)[1]!.link.startsWith('https://shelf.example.com/fr/reset-password?token=')).toBe(true);
 
     await http().post('/v1/auth/email/confirm').send({ token: confirmToken }).expect(204);
     await http().post('/v1/auth/password/reset').send({ token: resetToken, password: 'nouveau8' }).expect(204);

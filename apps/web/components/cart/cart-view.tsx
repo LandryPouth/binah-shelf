@@ -1,6 +1,7 @@
 "use client";
 
 import type { Cart, ShelfCopy as ListingCopy } from "@binah/openapi-client";
+import { errorText } from "@/lib/api-errors";
 import { formatXaf } from "@binah/shared";
 import { BookCover } from "@binah/ui/components/book-cover";
 import { Button } from "@binah/ui/components/button";
@@ -35,6 +36,7 @@ export type CartShop = { href: string; where: string };
  */
 export function CartView({ cart: initial, shop }: { cart: Cart; shop: CartShop | null }) {
   const t = useTranslations("cart");
+  const tAll = useTranslations();
   const router = useRouter();
   const [cart, setCart] = useState(initial);
   // The page read the cart again (a refresh after a change): it wins, from this render on.
@@ -49,7 +51,7 @@ export function CartView({ cart: initial, shop }: { cart: Cart; shop: CartShop |
     setCartCount(next.count);
   }
   function failed(failure: CartFailure) {
-    if (failure.error === "refused") toast.error(failure.message);
+    if (failure.error === "refused") toast.error(errorText(tAll, failure));
     else if (failure.error === "signedOut") router.refresh();
     else toast.error(t("errors.failed"));
   }

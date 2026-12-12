@@ -1,4 +1,5 @@
 import type { ApiClient, Cart } from "@binah/openapi-client";
+import { type ApiFailure, readApiFailure } from "./api-errors";
 import { fetchWithSession } from "./session-client";
 
 /**
@@ -30,24 +31,19 @@ export async function readCartListingIds(client: ApiClient): Promise<Set<string>
 
 /**
  * Why a call did not do what was asked: `signedOut` (sign in, then tap again), `refused` (a 404
- * or 409 whose French `message` the API wrote, shown as is, with its `details` when it sent
- * some), `failed` (network, server).
+ * or 409: its `code`, `details` and request id, said in the page's language by `errorText` of
+ * `lib/api-errors.ts`; never the API's French `message`, story 12-02), `failed` (network, server).
  */
 export type CartFailure =
   | { ok: false; error: "signedOut" }
-  | { ok: false; error: "refused"; code: string; message: string; details?: unknown }
+  | ({ ok: false; error: "refused"; code: string } & Omit<ApiFailure, "code">)
   | { ok: false; error: "failed" };
 
 async function refusal(res: Response): Promise<CartFailure> {
   if (res.status === 401) return { ok: false, error: "signedOut" };
   if (res.status === 404 || res.status === 409) {
-    try {
-      const body = (await res.json()) as { error?: { code?: unknown; message?: unknown; details?: unknown } };
-      if (typeof body.error?.message === "string" && typeof body.error.code === "string")
-        return { ok: false, error: "refused", code: body.error.code, message: body.error.message, details: body.error.details };
-    } catch {
-      // Not the API's error shape: a plain failure.
-    }
+    const failure = readApiFailure(await res.json().catch(() => null), res.status);
+    if (failure.code) return { ok: false, error: "refused", ...failure, code: failure.code };
   }
   return { ok: false, error: "failed" };
 }

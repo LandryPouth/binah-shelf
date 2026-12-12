@@ -1,0 +1,52 @@
+{
+  "noPassword": {
+    "subject": "Your Binah Shelf account",
+    "line": "Your account has no password: it opens with Google or Facebook. Sign in with the same service.",
+    "button": "Sign in"
+  },
+  "passwordReset": {
+    "subject": "Choose a new password",
+    "line": "You asked to change your Binah Shelf password. This link is valid for 30 minutes. If it wasn’t you, ignore this email.",
+    "button": "Choose a password"
+  },
+  "socialLink": {
+    "subject": "Finish signing in with {provider}",
+    "line": "To finish signing in to Binah Shelf with {provider}, confirm this address. This link is valid for 30 minutes, in the browser where you started. If it wasn’t you, ignore this email.",
+    "button": "Confirm my address"
+  },
+  "passwordRemoved": {
+    "subject": "Your account now opens with {provider}",
+    "line": "Your Binah Shelf account was just linked to {provider}: it now opens with {provider}, your old password was removed and your other devices signed out. If it wasn’t you, reply to this email.",
+    "button": "Sign in"
+  },
+  "passwordChanged": {
+    "subject": "Your password was changed",
+    "line": "The password of your Binah Shelf account was just changed, and your other devices signed out. If it wasn’t you, choose a new one with “Forgot password”: it will replace this one.",
+    "button": "Forgot password"
+  },
+  "accountDeleted": {
+    "subject": "Your Binah Shelf account is deleted",
+    "line": "Your Binah Shelf account was just deleted: your name and email are erased, all your devices signed out. Neither the account nor its data can be restored. If it wasn’t you, change the password of your mailbox, then create a new account if you wish.",
+    "button": "Back to Binah Shelf"
+  },
+  "emailConfirmation": {
+    "subject": "Confirm your email address",
+    "line": "Welcome to Binah Shelf. Confirm your address: it will be asked for before your first order. This link is valid for 48 hours. If you didn’t create this account, ignore this email.",
+    "button": "Confirm my address"
+  },
+  "shopApproved": {
+    "subject": "Your shop {shop} is approved",
+    "line": "Good news: the Binah Shelf team approved {shop}. Your shop is online, you can add your books.{hasNote, select, yes { Note from the team: “{note}”} other {}}",
+    "button": "Open my bookseller space"
+  },
+  "shopRefused": {
+    "subject": "Your request for {shop} is not accepted",
+    "line": "The Binah Shelf team cannot approve {shop} for now. The reason: “{note}” You can edit your request and send it again.",
+    "button": "See my request"
+  },
+  "shopChangesRequested": {
+    "subject": "More information needed for {shop}",
+    "line": "The Binah Shelf team needs more information to approve {shop}: “{note}” Edit your request, then send it again.",
+    "button": "Edit my request"
+  }
+}

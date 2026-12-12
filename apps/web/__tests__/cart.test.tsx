@@ -150,12 +150,13 @@ describe("« Ajouter au panier » on a copy (story 07-01)", () => {
     expect(push).toHaveBeenCalledWith("/cart");
   });
 
-  it("a 409 shows the API's own French message (another shop's cart opens the drawer instead, story 07-02)", async () => {
+  it("a 409 says its code's sentence, never the API's message (another shop's cart opens the drawer instead, story 07-02; story 12-02)", async () => {
     const message = "Cet exemplaire n'est plus disponible en cette quantité.";
     fetchMock.mockResolvedValue(json(409, { error: { code: "COPY_UNAVAILABLE", message, requestId: "r" } }));
     renderSegment("addToCart", <AddToCart listingId={LISTING} userId="reader-a" label={LABEL} copy={COPY} />);
     fireEvent.click(screen.getByRole("button", { name: LABEL }));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(message));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(messages.errors.COPY_UNAVAILABLE));
+    expect(toast.error).not.toHaveBeenCalledWith(message);
     expect(toast.success).not.toHaveBeenCalled();
   });
 });

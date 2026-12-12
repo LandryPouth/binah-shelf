@@ -27,6 +27,14 @@ Validation focus: no web path displays `error.message`; both mail catalogues equ
 - **Links carry the locale prefix** — owner, 2026-12-11 (`/fr/…` and `/en/…` everywhere): `webLink(path, locale)` is the only builder of a link sent to a user.
 - **Email catalogue in the API, not shared with the web**: the web catalogue is client-shaped (zones); emails have their own keys and are rendered where they are sent.
 
+- **Clients that already map a code to their own words keep them** (`auth-client.ts`, `account-client.ts`, `photo-upload.ts`, `phone-verification.ts`…): they never showed `message`, and their words fit their form better than a catalogue sentence. Every place that displayed the API's `message` (cart, add to cart, checkout, delivery settings) now goes through `errorText`; `grep` finds no `error.message` read left in `apps/web`.
+- **`ApiFailure` replaces `message` in the clients' results** (`lib/cart.ts`, `lib/checkout.ts`, `lib/seller-delivery.ts`): code, details, request id and status; `readApiFailure(body, status)` is the one reader.
+- **A sentence that cannot be said is generic**: an unknown code, a 5xx, or a code whose ICU value did not come in `details` gives `errors.generic` with the request id (`errors.genericNoReference` when the answer had none).
+- **The code list lives twice** (`apps/api/src/common/errors/error-codes.ts` and `@binah/shared` `API_ERROR_CODES`), kept equal by `error-codes.spec.ts`, which also scans `src` so a new `new ApiError(…, 'CODE', …)` fails until listed. The API does not import `@binah/shared` at runtime (its build has `rootDir: src`), as the other shared rules already do.
+- **Validation limits from the metadata**: `invalidFields` reads the class-validator metadata of the target (`validationError: { target: true, value: false }`), never the value sent. Delivery rules the API checks itself (`districtsMissing`, `weekdayTwice`, `closesAfterOpens`, `pauseDates`, `restOfCityNoDistricts`) now name their own rule first in `rules`, so the web says them in the reader's language.
+- **Listing form**: a server refusal of a copy field shows `validationText` (with its limit) in place of the form's own key, for the new form and the editor; the client's checks keep their words.
+- **Emails**: existing accounts' language is read by email at send time; account deletion passes the locale read before erasure; the password reset and the social link use the request's `Accept-Language` when the account has none (or does not exist). The dev mail sender prints `(fr)` / `(en)`.
+
 ## Test Plan
 
 - API unit: `composeMail` per locale, recipient locale order, mail catalogue parity; `invalidFields` limits.
@@ -35,15 +43,13 @@ Validation focus: no web path displays `error.message`; both mail catalogues equ
 
 ## Acceptance Traceability
 
-| # | Criterion | Proof |
-|---|---|---|
-| 1 | login error by locale | `apps/web/__tests__/api-errors.test.ts::INVALID_CREDENTIALS in en and fr` |
-| 2 | validation with limits | `apps/web/__tests__/listing-form.test.tsx::server charLength in English`; `apps/api/src/common/errors/validation.spec.ts::limits` |
-| 3 | unknown code | `apps/web/__tests__/api-errors.test.ts::unknown code shows generic with request id` |
-| 4 | shop decision email in English | `apps/api/src/shops/shop-decision-mail.spec.ts::en owner gets English mail` |
-| 4b | every email link prefixed | `apps/api/src/common/mail/templates.spec.ts::webLink always carries the locale prefix` |
-| 5 | reset email from /en | `apps/api/src/identity/account-emails.service.spec.ts::no locale uses request language` |
-| 6 | mail catalogue parity | `apps/api/src/common/mail/messages.spec.ts::fr and en have the same keys and arguments` |
+1. `apps/web/__tests__/api-errors.test.ts::INVALID_CREDENTIALS reads in English on /en and in French on /fr, never the API's message` (the login form itself: browser check with `cdt`, outside verify)
+2. `apps/web/__tests__/listing-form.test.tsx::a server refusal reads in the page's language with its limit: an /en page says the description's 500 (story 12-02, R2)`; `apps/api/src/common/errors/validation.spec.ts::limits: the constraint of a length rule travels with it, never the value sent`
+3. `apps/web/__tests__/api-errors.test.ts::an unknown code says the generic sentence with the request id`
+4. `apps/api/test/shop-review.e2e-spec.ts::an owner whose account is in English hears the decision in English, under /en/ (story 12-02)`; `` apps/api/src/shops/shop-decision-mail.spec.ts::en owner gets English mail: subject, line, button, `<html lang="en">`, a link under /en/ ``
+5. `apps/api/src/common/mail/templates.spec.ts::no email link is unprefixed: every key in every language, with a link built by webLink`; `apps/api/src/identity/account-emails.service.spec.ts::every account email, in each language, links under its language prefix`
+6. `apps/api/src/identity/account-emails.service.spec.ts::no locale uses request language: a reset asked from /en for an account without one is in English`
+7. `apps/api/src/common/mail/messages.spec.ts::fr and en have the same keys and arguments`
 
 ## Commands
 

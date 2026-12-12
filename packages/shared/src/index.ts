@@ -51,3 +51,4 @@ export {
   type PickupSlot,
 } from './delivery.ts';
 export { ORDER_REF_PATTERN, ORDER_STATUS_LABELS, ORDER_STATUSES, type OrderStatusName } from './orders.ts';
+export { API_ERROR_CODES, type ApiErrorCode } from "./errors.ts";

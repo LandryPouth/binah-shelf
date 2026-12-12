@@ -1211,7 +1211,7 @@ export interface components {
              */
             code: string;
             /**
-             * @description User-safe message, in French
+             * @description User-safe message in French, for logs and API clients; the web renders `code` (and `details`) in the reader language
              * @example Certaines informations envoyées sont invalides.
              */
             message: string;

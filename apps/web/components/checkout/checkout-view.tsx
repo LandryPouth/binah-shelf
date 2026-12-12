@@ -13,6 +13,7 @@ import { ToggleGroup, ToggleGroupItem } from "@binah/ui/components/toggle-group"
 import { cn } from "@binah/ui/lib/utils";
 import { useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
+import { errorText, refusedFields, validationText } from "@/lib/api-errors";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 import { TextField } from "@/components/auth/fields";
@@ -54,6 +55,7 @@ const modeOf = (value: string): ModeChoice => (value === "pickup" ? { kind: "pic
 
 export function CheckoutView({ checkout }: { checkout: Checkout }) {
   const t = useTranslations("checkout");
+  const tAll = useTranslations();
   const router = useRouter();
   const { openModal } = useOverlays();
   const { cart, addresses } = checkout;
@@ -146,7 +148,7 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
     if (outcome.error === "signedOut") openModal("login", { next: routes.checkout });
     else if (outcome.error === "changed") {
       // The shop's options now: the page shows the new fee or slots, the reader checks again.
-      toast.error(outcome.message);
+      toast.error(errorText(tAll, outcome.failure));
       setOptions(outcome.options);
       const still = mode?.kind === "zone" ? outcome.options.zones.find((z) => z.id === mode.zoneId) : mode;
       if (!still) setMode(firstMode(outcome.options));
@@ -155,20 +157,21 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
     } else if (outcome.error === "cartChanged") {
       // A line or a price changed since the page: it reloads the cart and its total, the reader
       // checks « Payer » again. The key stays: the 409 wrote nothing under it.
-      toast.error(outcome.message);
+      toast.error(errorText(tAll, outcome.failure));
       router.refresh();
     } else if (outcome.error === "paused") {
       // The shop paused while the page was open: the page reloads, and its summary says until when
       // in place of « Payer ».
-      toast.error(outcome.message);
+      toast.error(errorText(tAll, outcome.failure));
       router.refresh();
     } else if (outcome.error === "unavailable") {
-      toast.error(outcome.message);
+      toast.error(errorText(tAll, outcome.failure));
       router.push(routes.cart);
     } else if (outcome.error === "refused") {
-      const field = outcome.fields.find((f) => f.endsWith(".phone")) ? "phone" : null;
-      if (field) setErrors({ phone: outcome.message });
-      else toast.error(outcome.message);
+      // A refused phone is said under its field, by its rule (story 12-02, R2); anything else in a toast.
+      const phone = refusedFields(outcome.failure).find((f) => f.field.endsWith(".phone"));
+      if (phone) setErrors({ phone: validationText(tAll, phone) });
+      else toast.error(errorText(tAll, outcome.failure));
     } else toast.error(t("errors.failed"));
   }
 

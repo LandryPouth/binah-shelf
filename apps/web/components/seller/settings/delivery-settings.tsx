@@ -1,6 +1,7 @@
 "use client";
 
 import type { DeliveryZone, OrdersPause, PickupDay, SellerDelivery } from "@binah/openapi-client";
+import { type ApiFailure, errorText, refusedFields, validationText } from "@/lib/api-errors";
 import { DELIVERY_RULES, formatHours, WEEKDAYS } from "@binah/shared";
 import { Button } from "@binah/ui/components/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@binah/ui/components/tabs";
@@ -32,6 +33,13 @@ const SECTION_TITLE = "font-serif text-[clamp(26px,2.6vw,34px)] leading-tight fo
 export function DeliverySettings({ delivery: initial, eyebrow, cityNames }: DeliverySettingsProps) {
   const t = useTranslations("sellerSettings");
   const receive = useTranslations("book.receive");
+  const tAll = useTranslations();
+  /** A 400 in the page's language: the rule of the first field it names, else the code's sentence (story 12-02). */
+  const invalidText = (failure: ApiFailure | undefined) => {
+    if (!failure) return t("save.errors.failed");
+    const [field] = refusedFields(failure);
+    return field ? validationText(tAll, field) : errorText(tAll, failure);
+  };
   const format = useFormatter();
   const [delivery, setDelivery] = useState(initial);
   const [editing, setEditing] = useState<Editing>(null);
@@ -55,7 +63,7 @@ export function DeliverySettings({ delivery: initial, eyebrow, cityNames }: Deli
       toast.success(t("save.saved"));
       return;
     }
-    setError(result.error === "invalid" ? (result.message ?? t("save.errors.failed")) : t(`save.errors.${result.error}`));
+    setError(result.error === "invalid" ? invalidText(result.failure) : t(`save.errors.${result.error}`));
   };
 
   const zoneTitle = (zone: DeliveryZone) =>

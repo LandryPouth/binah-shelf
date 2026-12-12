@@ -369,7 +369,7 @@ describe('password reset: POST /v1/auth/password/forgot and /reset', () => {
     const [sent] = mail.to(address);
     expect(sent!.subject).toBe('Votre compte Binah Shelf');
     expect(sent!.text).toMatch(/Google ou Facebook/);
-    expect(new URL(sent!.link).pathname).toBe('/login');
+    expect(new URL(sent!.link).pathname).toBe('/fr/login');
     expect(sent!.link).not.toContain('token');
     expect(await prisma.oneTimeToken.count({ where: { user: { email: address } } })).toBe(0);
   });

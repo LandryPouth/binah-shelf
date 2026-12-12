@@ -1,13 +1,15 @@
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createTranslator } from "next-intl";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createTranslator, NextIntlClientProvider } from "next-intl";
+import english from "../messages/en.json";
 import messages from "../messages/fr.json";
+import { messagesFor } from "@/lib/client-messages";
 import { CopyFields } from "@/components/seller/copy-fields";
 import { ListingForm } from "@/components/seller/listing-form";
 import { bookBody, bookOf, checkBook, EMPTY_BOOK } from "@/lib/book-fields";
-import { checkCopy, createListing, EMPTY_COPY, payout, readPrice } from "@/lib/seller-listings";
+import { checkCopy, clampQuantity, createListing, EMPTY_COPY, payout, readPrice } from "@/lib/seller-listings";
 import { renderWithIntl } from "./intl";
 
 const push = vi.fn();
@@ -302,15 +304,49 @@ describe("« Ajouter un livre » in one form (story 04-07)", () => {
     expect(lastListing()).toMatchObject({ fromEditionId: other.id, book: { title: "Le Pauvre Christ de Bomba", author: "Mongo Beti", isbn: "9782000000013" } });
   });
 
-  it("the quantity stays within 1–999 (ceiling 999, story 05-01)", async () => {
+  it("the quantity stepper is wired in the form: starts at 1, « − » disabled there, « + » and « − » move it", () => {
     api();
     renderWithIntl(<ListingForm shopName="Page 237" />);
+    const group = screen.getByRole("group", { name: "Quantité" });
     const less = screen.getByRole("button", { name: "Un de moins" });
-    expect(less).toBeDisabled();
     const more = screen.getByRole("button", { name: "Un de plus" });
-    for (let i = 0; i < 1020; i++) act(() => more.click());
+    expect(group).toHaveTextContent("1");
+    expect(less).toBeDisabled();
+    act(() => more.click());
+    expect(group).toHaveTextContent("2");
+    expect(less).toBeEnabled();
+    act(() => less.click());
+    expect(group).toHaveTextContent("1");
+    expect(less).toBeDisabled();
+  });
+
+  // The bounds are proven on the stepper's own component with real state, started next to
+  // each bound: 1020 clicks on the whole form proved the same thing but took 29 s under load.
+  it("the quantity stays within 1–999 (ceiling 999, story 05-01)", () => {
+    api();
+    function Stepper({ start }: { start: number }) {
+      const [values, setValues] = useState({ ...EMPTY_COPY, quantity: start });
+      return <CopyFields id="q" values={values} errors={{}} attempt={0} onChange={(patch) => setValues((v) => ({ ...v, ...patch }))} />;
+    }
+    const top = renderWithIntl(<Stepper start={998} />);
+    const more = screen.getByRole("button", { name: "Un de plus" });
+    expect(more).toBeEnabled();
+    act(() => more.click());
     expect(screen.getByRole("group", { name: "Quantité" })).toHaveTextContent("999");
     expect(more).toBeDisabled();
+    act(() => more.click());
+    expect(screen.getByRole("group", { name: "Quantité" })).toHaveTextContent("999");
+    top.unmount();
+
+    renderWithIntl(<Stepper start={2} />);
+    const less = screen.getByRole("button", { name: "Un de moins" });
+    act(() => less.click());
+    expect(screen.getByRole("group", { name: "Quantité" })).toHaveTextContent("1");
+    expect(less).toBeDisabled();
+    act(() => less.click());
+    expect(screen.getByRole("group", { name: "Quantité" })).toHaveTextContent("1");
+
+    expect([clampQuantity(0), clampQuantity(1), clampQuantity(999), clampQuantity(1000), clampQuantity(1020), clampQuantity(998.6)]).toEqual([1, 1, 999, 999, 999, 999]);
   });
 });
 
@@ -356,6 +392,22 @@ describe("the rules the form checks before the API", () => {
     // Only what is filled goes; a suggestion's fields as it had them.
     expect(bookBody({ ...book, publisher: "  " })).toEqual({ title: "Ville cruelle", author: "Eza Boto" });
     expect(bookBody(bookOf(VILLE))).toEqual({ title: "Ville cruelle", author: "Eza Boto", publisher: "Présence Africaine", publishedYear: 1954, isbn: "9782708701236", language: "fr", rayon: "ROMANS", pages: 220 });
+  });
+
+  it("a server refusal reads in the page's language with its limit: an /en page says the description's 500 (story 12-02, R2)", async () => {
+    api(() => Response.json({ error: { code: "VALIDATION_FAILED", message: "La requête est invalide.", details: [{ field: "description", rules: ["charLength"], limits: { min: 0, max: 500 } }] } }, { status: 400 }));
+    const user = userEvent.setup();
+    render(
+      <NextIntlClientProvider locale="en" messages={messagesFor("en", messages, english)}>
+        <ListingForm shopName="Page 237" />
+      </NextIntlClientProvider>,
+    );
+    await tapVille(user);
+    // The book's words are English already (`book`); the form's own still French (12-03 translates it).
+    await copy(user, "Good");
+    await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
+    expect(await screen.findByText("At most 500 characters.")).toBeInTheDocument();
+    expect(screen.queryByText("La requête est invalide.")).toBeNull();
   });
 
   it("maps the API's refusals", async () => {
