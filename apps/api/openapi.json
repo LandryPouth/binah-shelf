@@ -1963,6 +1963,158 @@
         ]
       }
     },
+    "/v1/seller/orders": {
+      "get": {
+        "operationId": "SellerOrdersController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "« À accepter » (PAID, nearest deadline first) and « À préparer » (ACCEPTED), with their counts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerOrdersDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved\n\nFORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/v1/seller/orders/count": {
+      "get": {
+        "operationId": "SellerOrdersController_count",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The « Colis » count of the seller navigation: `toAccept + toPrepare`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerOrderCountsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved\n\nFORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/v1/seller/orders/{ref}/accept": {
+      "post": {
+        "operationId": "SellerOrdersController_accept",
+        "parameters": [
+          {
+            "name": "ref",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Accepted (or already was): now « À préparer »",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerOrderRowDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved\n\nFORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ORDER_NOT_FOUND: unknown, another shop’s, or not paid (its existence is not said)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ORDER_NOT_ACCEPTABLE: past « À préparer » (ready for handover)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
     "/v1/seller/listings/{id}/stock-movements": {
       "post": {
         "operationId": "StockMovementsController_correct",
@@ -7294,6 +7446,152 @@
           "holdExpiresAt",
           "createdAt",
           "handover"
+        ]
+      },
+      "SellerOrderRowDto": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "example": "BNH-2711-0501",
+            "pattern": "^BNH-\\d{4}-\\d{4}$"
+          },
+          "status": {
+            "description": "PAID (« À accepter ») or ACCEPTED (« À préparer »)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderStatus"
+              }
+            ]
+          },
+          "itemCount": {
+            "type": "integer",
+            "example": 2,
+            "minimum": 1,
+            "description": "Copies in the order (sum of the quantities)"
+          },
+          "titles": {
+            "example": [
+              "Les Impatientes",
+              "Petit Pays"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "buyer": {
+            "type": "string",
+            "example": "Joël T.",
+            "description": "The recipient’s first name and the initial of their last name"
+          },
+          "district": {
+            "type": "string",
+            "nullable": true,
+            "example": "Nlongkak",
+            "description": "Delivery: the buyer’s district; null for a pickup"
+          },
+          "totalXaf": {
+            "type": "number",
+            "example": 9000
+          },
+          "mode": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HandoverMode"
+              }
+            ]
+          },
+          "handoverLabel": {
+            "type": "string",
+            "nullable": true,
+            "example": "Demain",
+            "description": "Delivery: the delay promised; pickup: the half-day chosen"
+          },
+          "acceptBy": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "The shop answers by then (« réponse sous 2 h »): a countdown only, nothing happens after it. Null only for an order not paid through `markPaid`"
+          },
+          "acceptedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "When the shop accepted it; null while « À accepter »"
+          }
+        },
+        "required": [
+          "ref",
+          "status",
+          "itemCount",
+          "titles",
+          "buyer",
+          "district",
+          "totalXaf",
+          "mode",
+          "handoverLabel",
+          "acceptBy",
+          "acceptedAt"
+        ]
+      },
+      "SellerOrderCountsDto": {
+        "type": "object",
+        "properties": {
+          "toAccept": {
+            "type": "integer",
+            "example": 1,
+            "minimum": 0,
+            "description": "« À accepter »: paid, not yet accepted"
+          },
+          "toPrepare": {
+            "type": "integer",
+            "example": 2,
+            "minimum": 0,
+            "description": "« À préparer »: accepted, not yet ready"
+          }
+        },
+        "required": [
+          "toAccept",
+          "toPrepare"
+        ]
+      },
+      "SellerOrdersDto": {
+        "type": "object",
+        "properties": {
+          "toAccept": {
+            "description": "PAID, by `acceptBy` (the nearest deadline first)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SellerOrderRowDto"
+            }
+          },
+          "toPrepare": {
+            "description": "ACCEPTED, the earliest accepted first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SellerOrderRowDto"
+            }
+          },
+          "counts": {
+            "description": "The lanes’ full counts (each list shows at most 100)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SellerOrderCountsDto"
+              }
+            ]
+          },
+          "acceptHours": {
+            "type": "number",
+            "example": 2,
+            "description": "The hours a shop has to accept a paid order (`ORDER_ACCEPT_HOURS`), the lane title names them"
+          }
+        },
+        "required": [
+          "toAccept",
+          "toPrepare",
+          "counts",
+          "acceptHours"
         ]
       },
       "StockReason": {

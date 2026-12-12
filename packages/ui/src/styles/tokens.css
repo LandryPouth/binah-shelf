@@ -35,6 +35,8 @@
   --color-illustration-rose: #F09BBE;
   --color-illustration-indigo: #B7C6E0;
   --color-illustration-sage: #BCD0A4;
+  /* The kraft of a parcel in « Vos colis » (board Vendeur-colis, story 07-06) */
+  --color-illustration-kraft: #C9A27A;
 
   /* Logo waves, darkest to lightest */
   --color-logo-wave-1: #0B2545;

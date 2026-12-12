@@ -560,6 +560,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/seller/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SellerOrdersController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/orders/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SellerOrdersController_count"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/orders/{ref}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SellerOrdersController_accept"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/seller/listings/{id}/stock-movements": {
         parameters: {
             query?: never;
@@ -2041,6 +2089,77 @@ export interface components {
             createdAt: string;
             /** @description Null for an order of story 07-01 (collected at the shop, no snapshot) */
             handover: components["schemas"]["OrderHandoverDto"] | null;
+        };
+        SellerOrderRowDto: {
+            /** @example BNH-2711-0501 */
+            ref: string;
+            /** @description PAID (« À accepter ») or ACCEPTED (« À préparer ») */
+            status: components["schemas"]["OrderStatus"];
+            /**
+             * @description Copies in the order (sum of the quantities)
+             * @example 2
+             */
+            itemCount: number;
+            /**
+             * @example [
+             *       "Les Impatientes",
+             *       "Petit Pays"
+             *     ]
+             */
+            titles: string[];
+            /**
+             * @description The recipient’s first name and the initial of their last name
+             * @example Joël T.
+             */
+            buyer: string;
+            /**
+             * @description Delivery: the buyer’s district; null for a pickup
+             * @example Nlongkak
+             */
+            district: string | null;
+            /** @example 9000 */
+            totalXaf: number;
+            mode: components["schemas"]["HandoverMode"];
+            /**
+             * @description Delivery: the delay promised; pickup: the half-day chosen
+             * @example Demain
+             */
+            handoverLabel: string | null;
+            /**
+             * Format: date-time
+             * @description The shop answers by then (« réponse sous 2 h »): a countdown only, nothing happens after it. Null only for an order not paid through `markPaid`
+             */
+            acceptBy: string | null;
+            /**
+             * Format: date-time
+             * @description When the shop accepted it; null while « À accepter »
+             */
+            acceptedAt: string | null;
+        };
+        SellerOrderCountsDto: {
+            /**
+             * @description « À accepter »: paid, not yet accepted
+             * @example 1
+             */
+            toAccept: number;
+            /**
+             * @description « À préparer »: accepted, not yet ready
+             * @example 2
+             */
+            toPrepare: number;
+        };
+        SellerOrdersDto: {
+            /** @description PAID, by `acceptBy` (the nearest deadline first) */
+            toAccept: components["schemas"]["SellerOrderRowDto"][];
+            /** @description ACCEPTED, the earliest accepted first */
+            toPrepare: components["schemas"]["SellerOrderRowDto"][];
+            /** @description The lanes’ full counts (each list shows at most 100) */
+            counts: components["schemas"]["SellerOrderCountsDto"];
+            /**
+             * @description The hours a shop has to accept a paid order (`ORDER_ACCEPT_HOURS`), the lane title names them
+             * @example 2
+             */
+            acceptHours: number;
         };
         /**
          * @description Why. « + »: RESTOCK_RECEIVED « Réassort reçu », COUNT_ERROR « Erreur de comptage ». « − »: SOLD_IN_SHOP « Vendu en boutique », DAMAGED « Abîmé, retiré de la vente », LOST « Perdu », COUNT_ERROR. A reason of the other sign is refused
@@ -4595,6 +4714,152 @@ export interface operations {
             };
             /** @description ORDER_NOT_FOUND: unknown, or another reader's */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SellerOrdersController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description « À accepter » (PAID, nearest deadline first) and « À préparer » (ACCEPTED), with their counts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerOrdersDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /**
+             * @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved
+             *
+             *     FORBIDDEN
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SellerOrdersController_count: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The « Colis » count of the seller navigation: `toAccept + toPrepare` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerOrderCountsDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /**
+             * @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved
+             *
+             *     FORBIDDEN
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SellerOrdersController_accept: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted (or already was): now « À préparer » */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerOrderRowDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /**
+             * @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved
+             *
+             *     FORBIDDEN
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description ORDER_NOT_FOUND: unknown, another shop’s, or not paid (its existence is not said) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description ORDER_NOT_ACCEPTABLE: past « À préparer » (ready for handover) */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

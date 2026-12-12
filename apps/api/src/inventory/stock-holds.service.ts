@@ -314,35 +314,74 @@ export class StockHolds {
    */
   convertToSale(reservationId: string, now: Date = new Date()): Promise<SaleResult> {
     if (typeof reservationId !== 'string' || !UUID.test(reservationId)) return Promise.resolve({ ok: false, reason: 'NOT_FOUND' });
-    return this.db.$transaction(async (tx) => {
-      const found = await tx.stockReservation.findUnique({ where: { id: reservationId }, select: { listingId: true } });
-      if (!found) return { ok: false as const, reason: 'NOT_FOUND' as const };
-      await lockCopies(tx, [found.listingId]);
-      await expireOverdueHolds(tx, [found.listingId], now);
-      const hold = await tx.stockReservation.findUniqueOrThrow({ where: { id: reservationId }, select: { storeId: true, quantity: true, status: true } });
-      if (hold.status === 'EXPIRED' || hold.status === 'RELEASED') return { ok: false as const, reason: hold.status };
-      if (hold.status === 'CONVERTED') {
-        const sale = await tx.stockMovement.findFirstOrThrow({ where: { reservationId, type: 'SALE' }, select: { quantityAfter: true, createdAt: true } });
-        return { ok: true as const, reservationId, listingId: found.listingId, quantity: hold.quantity, quantityAfter: sale.quantityAfter, soldAt: sale.createdAt };
-      }
-      await tx.stockReservation.update({ where: { id: reservationId }, data: { status: 'CONVERTED', endedAt: now } });
-      const [copy] = await tx.$queryRaw<{ quantity: number }[]>(Prisma.sql`
-        UPDATE "Listing" SET "quantity" = "quantity" - ${hold.quantity}, "reservedQuantity" = "reservedQuantity" - ${hold.quantity}, "updatedAt" = ${now}
-        WHERE "id" = ${found.listingId}::uuid RETURNING "quantity"`);
-      await tx.stockMovement.create({
-        data: {
-          listingId: found.listingId,
-          storeId: hold.storeId,
-          type: 'SALE',
-          delta: -hold.quantity,
-          heldDelta: -hold.quantity,
-          quantityAfter: copy!.quantity,
-          reservationId,
-          createdAt: now,
-        },
-      });
-      return { ok: true as const, reservationId, listingId: found.listingId, quantity: hold.quantity, quantityAfter: copy!.quantity, soldAt: now };
+    return this.db.$transaction((tx) => this.saleIn(tx, reservationId, now));
+  }
+
+  /**
+   * Every hold of the holder `holderRef` becomes a sale, inside the caller's transaction `tx` (story
+   * 07-06: a paid order). The locks are taken up front, in the order `reserve` takes them: all the
+   * copies (id order), then their stock summary (`lockSummary`), then the overdue holds expire; only
+   * then is each hold converted. Converting hold by hold would interleave copy locks and book keys and
+   * could deadlock against a cart's `reserve` (review 07-06 P2). Answers the sales in copy order, or
+   * the first reason a hold cannot be sold: the caller rolls back (nothing is undone here). No hold:
+   * `NOT_FOUND`.
+   */
+  async convertHolderToSaleIn(
+    tx: Prisma.TransactionClient,
+    holderRef: string,
+    now: Date = new Date(),
+  ): Promise<{ ok: true; sales: Extract<SaleResult, { ok: true }>[] } | { ok: false; reason: 'NOT_FOUND' | 'EXPIRED' | 'RELEASED' }> {
+    if (!isRef(holderRef)) return { ok: false, reason: 'NOT_FOUND' };
+    const holds = await tx.stockReservation.findMany({ where: { holderRef }, select: { id: true, listingId: true }, orderBy: [{ listingId: 'asc' }, { id: 'asc' }] });
+    if (holds.length === 0) return { ok: false, reason: 'NOT_FOUND' };
+    const listingIds = [...new Set(holds.map((hold) => hold.listingId))].sort();
+    await lockCopies(tx, listingIds);
+    await lockSummary(tx, listingIds);
+    await expireOverdueHolds(tx, listingIds, now);
+    const sales: Extract<SaleResult, { ok: true }>[] = [];
+    for (const hold of holds) {
+      const sale = await this.sellLocked(tx, hold.id, hold.listingId, now);
+      if (!sale.ok) return sale;
+      sales.push(sale);
+    }
+    return { ok: true, sales };
+  }
+
+  /** The body of `convertToSale`, on a well-formed id. */
+  private async saleIn(tx: Prisma.TransactionClient, reservationId: string, now: Date): Promise<SaleResult> {
+    const found = await tx.stockReservation.findUnique({ where: { id: reservationId }, select: { listingId: true } });
+    if (!found) return { ok: false as const, reason: 'NOT_FOUND' as const };
+    await lockCopies(tx, [found.listingId]);
+    await expireOverdueHolds(tx, [found.listingId], now);
+    return this.sellLocked(tx, reservationId, found.listingId, now);
+  }
+
+  /** Sells the hold `reservationId` of the copy `listingId`: the caller has locked the copy and expired its overdue holds. */
+  private async sellLocked(tx: Prisma.TransactionClient, reservationId: string, listingId: string, now: Date): Promise<SaleResult> {
+    const found = { listingId };
+    const hold = await tx.stockReservation.findUniqueOrThrow({ where: { id: reservationId }, select: { storeId: true, quantity: true, status: true } });
+    if (hold.status === 'EXPIRED' || hold.status === 'RELEASED') return { ok: false as const, reason: hold.status };
+    if (hold.status === 'CONVERTED') {
+      const sale = await tx.stockMovement.findFirstOrThrow({ where: { reservationId, type: 'SALE' }, select: { quantityAfter: true, createdAt: true } });
+      return { ok: true as const, reservationId, listingId: found.listingId, quantity: hold.quantity, quantityAfter: sale.quantityAfter, soldAt: sale.createdAt };
+    }
+    await tx.stockReservation.update({ where: { id: reservationId }, data: { status: 'CONVERTED', endedAt: now } });
+    const [copy] = await tx.$queryRaw<{ quantity: number }[]>(Prisma.sql`
+      UPDATE "Listing" SET "quantity" = "quantity" - ${hold.quantity}, "reservedQuantity" = "reservedQuantity" - ${hold.quantity}, "updatedAt" = ${now}
+      WHERE "id" = ${found.listingId}::uuid RETURNING "quantity"`);
+    await tx.stockMovement.create({
+      data: {
+        listingId: found.listingId,
+        storeId: hold.storeId,
+        type: 'SALE',
+        delta: -hold.quantity,
+        heldDelta: -hold.quantity,
+        quantityAfter: copy!.quantity,
+        reservationId,
+        createdAt: now,
+      },
     });
+    return { ok: true as const, reservationId, listingId: found.listingId, quantity: hold.quantity, quantityAfter: copy!.quantity, soldAt: now };
   }
 
   /**
