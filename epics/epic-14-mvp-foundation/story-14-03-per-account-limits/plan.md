@@ -52,3 +52,11 @@ pnpm run test
 ## Rollback
 
 Revert the merge. No migration. Limits live in one constant file for a quick raise.
+
+## Review findings
+
+### Round 1 — PASS (security / bypass) — P1: 0
+- [ ] P3 apps/api/src/common/throttler/per-user-limits.ts:33-36 — `CART_ACCOUNT_LIMIT` / `ORDER_ACCOUNT_LIMIT_MINUTE` / `ORDER_ACCOUNT_LIMIT_HOUR` / `LISTING_ACCOUNT_LIMIT` set in production silently raise the limits — fix: ignore them when `NODE_ENV=production` (log a warning once at startup), with a unit test.
+- [ ] P3 per-user-limits.ts:24 (in-memory storage) — the 1 h order bucket resets on each restart and is per instance (two Render instances overlap at deploy) — fix: write it as a known limit in plan.md Decisions (shared storage later, with several instances).
+- [ ] P3 apps/web/components/checkout/checkout-view.tsx:173 + `states.rateLimited` — « réessayez dans une minute » while the hourly block can last up to 3600 s — fix: neutral wording (« réessayez un peu plus tard » / "try again a little later") in fr and en, test updated.
+- [ ] P3 apps/api/src/common/throttler/user-throttler.guard.spec.ts:96-115 dead `limits` and `process.env = saved`; :59-75 mocks `handleRequest` (mirrors the code); app-throttler.guard.spec.ts could never be red — fix: remove dead code, restore env by key, and say in tasks.md that the throttler unit specs were not seen red (the e2e is the real proof).
