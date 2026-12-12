@@ -127,3 +127,9 @@ Revert the merge, then run the rollback file in one transaction (`psql -1 -f app
 - [x] P3 apps/web/__tests__/delivery-wording.test.ts:32-38 — misses `en.checkout.modes` and `sellerParcels.modes`; en.json:1438 « Pickup at the bookshop » vs « Pickup at the shop » — fix: align string, add assertions
 - [x] P3 receive.tsx:92 — only zone = « Reste de Yaoundé » (`allDistricts`, « Tous les quartiers de Yaoundé · 2 000 F ») untested — fix: add the drawer test case
 - [x] P3 free-text district (« Autre quartier ») — typo/homoglyph pays the « Reste de » price instead of the named district's (07-04 residue) — fix: record the decision in Decisions, or show the seller the order was priced at « Reste de »
+
+### Round 3 — PASS (security/bypass, then tests/spec; fresh reviewer) — 0 P1, 0 P2
+
+- [ ] P3 apps/web/__tests__/checkout.test.tsx:269-277 — HANDOVER_CHANGED 409 fixture's API `message` equals the catalogue sentence, so showing the API message again would still pass — fix: distinct API message in the fixture + `expect(toast.error).not.toHaveBeenCalledWith(<API message>)`, as CART_CHANGED (l.380) and SHOP_PAUSED (l.548) do
+- [ ] P3 checkout-view.tsx:655 + book drawer grid — a named district shows without its city; a shop serving two cities with the same district name shows two identical lines with different prices — fix: city as subtitle when the grid spans more than one city, or accept in Decisions
+- [ ] note tasks.md — `ai-flow harness preflight --story` and « Commands of plan.md green » unticked though verify is green — fix at closure
