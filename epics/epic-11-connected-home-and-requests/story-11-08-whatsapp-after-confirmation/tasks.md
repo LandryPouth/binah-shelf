@@ -11,7 +11,7 @@
 
 ## Implementation
 
-- [x] Failing tests first: `contact-open.spec.ts`, `whatsapp-link` test, `order-contact.e2e-spec.ts`
+- [x] Failing tests first: `whatsapp-link` test, `order-contact.e2e-spec.ts` (`contact.spec.ts` is 07-07's, reused)
 - [x] `contactOpen`; `shops/public` `shopWhatsApp`; reader order DTO `contact`; seller parcel `phone` gated; OpenAPI regenerated (`heavy pnpm run generate:api`)
 - [x] `whatsAppLink` in `packages/shared`; `whatsapp-contact.tsx` on the reader's order page and in the seller's buyer block; fr + en `orderContact` messages
 
@@ -25,9 +25,9 @@
 In progress — implementation done; review, verify and the browser check not yet run.
 
 - Shared: `whatsAppLink` / `whatsAppDigits` (`packages/shared/src/whatsapp-link.ts`); the web keeps no status list of its own (it draws what the API gave).
-- API: `GET /v1/orders/{ref}` gains `contact: { whatsapp } | null` (`orders.dto.ts` `OrderContactDto`, `orders.service.ts` `toDto`), gated by 07-07's `contactOpen`; `shops/public` `shopWhatsApp` (current `Store.phone`, digits, APPROVED only); `SellerParcelDto.shopName`. The seller's `buyer.phone` stays 07-07's gate. OpenAPI and client regenerated. No migration.
+- API: `GET /v1/orders/{ref}` gains `contact: { whatsapp } | null` (`orders.dto.ts` `OrderContactDto`, `orders.service.ts` `toDto`), gated by 07-07's `contactOpen`; `shops/public` `shopWhatsApp` (current `Store.phone`, digits, APPROVED only); `SellerParcelDto.shopName`. The seller's `buyer.phone` stays 07-07's gate; since review round 2 the buyer's `addressLine` and `landmark` follow the same gate (name and district only before « Accepter »). OpenAPI and client regenerated. No migration.
 - Web: `components/orders/whatsapp-contact.tsx` (`ReaderWhatsApp` under the status of `/orders/{ref}`, `ShopWhatsApp` in the buyer block of `/seller/orders/{ref}`), shadcn `Button asChild` links, `target="_blank" rel="noopener noreferrer"`; `orderContact` messages fr + en, in the `orders` and `sellerParcel` client segments; `sellerParcel.buyer.whatsapp` / `phoneLater` removed (replaced).
-- Targeted runs: `packages/shared/src/whatsapp-link.test.ts` 4/4; `apps/api/src/orders/contact.spec.ts` 1/1; e2e via `binah-heavy`: `test/order-contact.e2e-spec.ts` 6/6, with `orders`, `reader-orders`, `seller-parcel`, `checkout` e2e 37/37; web `__tests__/order-contact.test.tsx` 5/5 with `seller-parcel`, `orders`, `cart`, `checkout` 53/53; typecheck through the commit hook (api, web, shared, openapi-client); `lint:deps`, `check-messages`, `check-native-elements`, `check-tokens`, `check-project-name`, `api-check` clean; oxlint clean on the changed files.
+- Targeted runs: `packages/shared/src/whatsapp-link.test.ts` 3/3; `apps/api/src/orders/contact.spec.ts` 1/1; e2e via `binah-heavy`: `test/order-contact.e2e-spec.ts` 6/6, with `orders`, `reader-orders`, `seller-parcel`, `checkout` e2e 37/37; web `__tests__/order-contact.test.tsx` 7/7 with `seller-parcel`, `orders`, `cart`, `checkout` 53/53; typecheck through the commit hook (api, web, shared, openapi-client); `lint:deps`, `check-messages`, `check-native-elements`, `check-tokens`, `check-project-name`, `api-check` clean; oxlint clean on the changed files.
 - Existing fixtures (`cart`, `checkout`, `orders`, `seller-parcel` web tests) gained the new required fields (`contact: null`, `shopName`, `readerName`); 07-07's buyer-block test follows the new copy with the same assertions.
 - Not run: the full suites and `ai-flow verify` (at the story's close); the browser check (see Human to-do).
 
@@ -47,4 +47,4 @@ Revert the merge. No migration, no stored data; `contact` and `shopName` are add
 
 ## Human to-do
 
-- [ ] (before: deploy) Browser check of criterion 7 at 390 px and 1440 px, `/fr` and `/en`, via `binah-heavy binah-serve` and `cdt`: a paid order (no link on either side), then accepted (« Écrire à … sur WhatsApp » under the status and in the buyer block, WhatsApp opening with the message filled in). Needs an existing reader and seller test account whose passwords are known; none was findable, and this run creates no account.
+- [ ] (before: deploy) Browser check of criterion 7 at 390 px and 1440 px, `/fr` and `/en`, via `binah-heavy binah-serve` and `cdt`: a paid order (no link on either side), then accepted (« Écrire à … sur WhatsApp » under the status and in the buyer block, WhatsApp opening with the message filled in); on the paid order, the page source holds no digit of the shop's number nor the buyer's street. Needs an existing reader and seller test account whose passwords are known; none was findable, and this run creates no account.

@@ -124,6 +124,7 @@ export class SellerParcelService {
       db.order.count({ where: { buyerId: row.buyerId, storeId: row.storeId, paidAt: { not: null }, createdAt: { lte: row.createdAt } } }),
     ]);
     const pickup = row.mode === 'CUSTOMER_PICKUP';
+    const open = contactOpen(row.status);
     return {
       ref: row.ref,
       status: row.status,
@@ -152,9 +153,10 @@ export class SellerParcelService {
       buyer: {
         name: row.recipientName ?? row.buyer.name,
         district: pickup ? null : row.district,
-        addressLine: pickup ? null : row.addressLine,
-        landmark: pickup ? null : row.landmark,
-        phone: contactOpen(row.status) ? row.recipientPhone : null,
+        // Story 11-08: the street and the landmark, like the phone, only once the shop has accepted.
+        addressLine: pickup || !open ? null : row.addressLine,
+        landmark: pickup || !open ? null : row.landmark,
+        phone: open ? row.recipientPhone : null,
         // An order set PAID by hand has no `paidAt`: it still counts as one.
         nthOrder: row.paidAt ? paidBefore : paidBefore + 1,
       },

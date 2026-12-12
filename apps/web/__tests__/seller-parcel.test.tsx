@@ -112,12 +112,17 @@ describe("« Préparer un colis » (story 07-07, boards Vendeur-commande and Ven
     // Story 11-08: the WhatsApp link carries the shop's message (its text is tested in order-contact.test.tsx).
     expect(screen.getByRole("link", { name: "Écrire à Mireille sur WhatsApp" }).getAttribute("href")).toMatch(/^https:\/\/wa\.me\/237690123434\?text=/);
     expect(screen.getByText("Etoa-Meki · 4e commande chez vous")).toBeTruthy();
+    expect(screen.getByText("Adresse : Rue 1.234")).toBeTruthy();
     expect(screen.getByText("Repère : immeuble jaune après la boulangerie")).toBeTruthy();
     // No partner courier is ever named (owner 12/12/2026).
     expect(document.body.textContent).not.toMatch(/coursier/i);
     unmount();
 
-    renderWithIntl(<ParcelView parcel={parcel({ status: "PAID", acceptedAt: null, buyer: { ...parcel().buyer, phone: null } })} />);
+    // Story 11-08: before « Accepter » the API gives the name and the district only (seller-parcel.e2e-spec).
+    renderWithIntl(<ParcelView parcel={parcel({ status: "PAID", acceptedAt: null, buyer: { ...parcel().buyer, phone: null, addressLine: null, landmark: null } })} />);
+    expect(screen.getByText("Etoa-Meki · 4e commande chez vous")).toBeTruthy();
+    expect(screen.queryByText(/^Adresse/)).toBeNull();
+    expect(screen.queryByText(/^Repère/)).toBeNull();
     expect(screen.queryByRole("link", { name: /Appeler/ })).toBeNull();
     expect(screen.queryByRole("link", { name: /WhatsApp/ })).toBeNull();
     expect(screen.getByText("Le numéro de Mireille s’affiche quand vous acceptez la commande.")).toBeTruthy();

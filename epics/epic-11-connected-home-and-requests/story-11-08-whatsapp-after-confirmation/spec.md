@@ -8,11 +8,11 @@ Once the shop has accepted an order, the reader and the shop can talk where they
 
 ## Requirements
 
-- One rule, in `orders`: `contactOpen(status)` is true for `ACCEPTED` and `READY_FOR_HANDOVER`, false for `PENDING_PAYMENT`, `PAYMENT_EXPIRED`, `CANCELLED` and `PAID`. Epic 09's later statuses are added to it by epic 09 (see Out of Scope). `packages/shared/src/orders.ts` mirrors the list for the web's wording only; the API decides.
+- One rule, in `orders`: `contactOpen(status)` is true for `ACCEPTED` and `READY_FOR_HANDOVER`, false for `PENDING_PAYMENT`, `PAYMENT_EXPIRED`, `CANCELLED` and `PAID`. Epic 09's later statuses are added to it by epic 09 (see Out of Scope). The API alone decides; the web draws what it returned (review round 1, see plan.md Decisions).
 - Reader API (`orders`, session guard, the reader's own order): `GET /v1/orders/{ref}` gains `contact`:
   - `{ whatsapp: "237699123456" }` (the shop's `Store.phone`, digits only, read through a new `shops/public` export `shopWhatsApp(storeId)`) when `contactOpen` and the shop has a phone;
   - `null` otherwise. No other route returns the shop's phone; it stays « never public » (schema comment of `Store.phone`).
-- Seller API (07-07's `GET /v1/seller/orders/{ref}`, `@Roles` seller, `ownApprovedShop`, the order's shop only): the buyer's `phone` (and the « Appeler » `tel:` link built from it) is returned only when `contactOpen`; before, `phone: null` and the block reads the name and district only. The list `GET /v1/seller/orders` never carries a phone (07-06, unchanged).
+- Seller API (07-07's `GET /v1/seller/orders/{ref}`, `@Roles` seller, `ownApprovedShop`, the order's shop only): the buyer's `phone` (and the « Appeler » `tel:` link built from it) is returned only when `contactOpen`; before, `phone: null`, `addressLine: null`, `landmark: null`, and the block reads the name and district only. The list `GET /v1/seller/orders` never carries a phone (07-06, unchanged).
 - Link: `whatsAppLink(digits, text)` in `packages/shared` → `https://wa.me/<digits>?text=<encodeURIComponent(text)>`, pure and tested; digits from E.164 without `+`.
 - Prefilled messages (next-intl, `fr.json` and `en.json`, namespace `orderContact`; the language is the UI language of the person who taps, `/fr` or `/en`):
   - reader → shop, delivery: « Bonjour {shop}, c'est {firstName} pour la commande {ref} sur Binah Shelf. On convient du lieu et de l'heure de la livraison ? »;

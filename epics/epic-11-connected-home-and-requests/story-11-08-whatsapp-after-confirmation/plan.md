@@ -3,7 +3,7 @@
 ## Implementation Context
 
 Likely files:
-- `apps/api/src/orders/contact-open.ts` (+ `contact-open.spec.ts`): `contactOpen(status)`;
+- `apps/api/src/orders/contact.ts` (+ `contact.spec.ts`, both from 07-07): `contactOpen(status)`, reused;
 - `apps/api/src/orders/orders.service.ts` / its order DTO (07-05's `GET /v1/orders/{ref}`): `contact`;
 - `apps/api/src/orders/seller-orders.*` (07-07's parcel read): the buyer's `phone` gated;
 - `apps/api/src/shops/public/index.ts` + `shops/shop-contact.ts`: `shopWhatsApp(storeId)` → digits or null (APPROVED shops only);
@@ -43,7 +43,8 @@ Validation focus: no number before `ACCEPTED`, on either side, in any answer; th
 - **The shop's message needs the shop's name**: `SellerParcelDto` gains `shopName`, from the order's own snapshot (`OrderItem.storeName`, as the reader's page shows it) rather than reading `Store` again.
 - **An order of story 07-01 (no recipient) greets with the account's first name** on the reader's side: the page passes the session user's name, the recipient's first word wins when there is one. The shop's side has no phone for it, so no button and no wait line (it is already accepted).
 - **The shop's wait line names the buyer** (« Le numéro de Mireille s'affiche… », spec criterion 4) and replaces 07-07's `sellerParcel.buyer.phoneLater`; 07-07's « WhatsApp » label becomes « Écrire à {firstName} sur WhatsApp ». 07-07's web test follows the new copy (same assertions: no link before acceptance, the link to the buyer's digits after).
-- **Open, for epic 09 (owner's question, not decided here)**: whether the button stays after the handover, during a dispute or after a refund. The code follows the spec: `contactOpen` lists `ACCEPTED` and `READY_FOR_HANDOVER` only, so any status epic 09 adds is closed until epic 09 adds it to `CONTACT_OPEN` (and to the shared mirror).
+- **Open, for epic 09 (owner's question, not decided here)**: whether the button stays after the handover, during a dispute or after a refund. The code follows the spec: `contactOpen` lists `ACCEPTED` and `READY_FOR_HANDOVER` only, so any status epic 09 adds is closed until epic 09 adds it to `CONTACT_OPEN` (the web keeps no copy since review round 1).
+- **The buyer's street and landmark wait for « Accepter » too** (review round 2, 13/12/2026): the spec says that before acceptance the shop's block reads the name and the district only. 07-07 returned `addressLine` and `landmark` on a `PAID` parcel; `seller-parcel.service.ts` now gives them only when `contactOpen`, like the phone (owner's 12/12 decision lists the address among the details to protect). Tested by `seller-parcel.e2e-spec.ts` (paid → null, accepted → set) and `seller-parcel.test.tsx`.
 
 ## Security Questions (for the STRICT review)
 
@@ -53,7 +54,7 @@ Validation focus: no number before `ACCEPTED`, on either side, in any answer; th
 
 ## Test Plan
 
-- TDD: `contact-open.spec.ts` (each status), `whatsapp-link` test (encoding, accents, `+` stripped).
+- TDD: `contact.spec.ts` (07-07, each status), `whatsapp-link` test (encoding, accents, `+` stripped).
 - e2e: `order-contact.e2e-spec.ts` — six statuses × reader and shop; reader B and another shop; shop without phone; 07-01 order without recipient phone.
 - Web Vitest: reader page `PAID` line vs accepted button; seller block gated; the `href` decoded in fr and en, delivery and pickup.
 - Browser: `binah-heavy binah-serve`, `cdt`, reader and seller test accounts, an order moved to `ACCEPTED` with the dev script and « Accepter », 390 and 1440 px.
@@ -62,7 +63,7 @@ Validation focus: no number before `ACCEPTED`, on either side, in any answer; th
 
 | # | Criterion | Proof |
 |---|---|---|
-| 1 | reader: closed when paid, open when accepted | `apps/api/test/order-contact.e2e-spec.ts::paid order: contact null; accepted: the shop's digits`; `apps/web/__tests__/order-contact.test.tsx::reader page: paid shows the wait line and no wa.me; accepted shows the button` |
+| 1 | reader: closed when paid, open when accepted | `apps/api/test/order-contact.e2e-spec.ts::paid order: contact null; accepted: the shop's digits`; `apps/web/__tests__/order-contact.test.tsx::reader page: paid shows the wait line and no wa.me; accepted shows the button` — « no digit in the HTML » is proven at the API level (the e2e checks the whole body; nothing else in `OrderDto` carries `Store.phone`); the page source is checked by the browser check (Human to-do) |
 | 2 | statuses | `apps/api/src/orders/contact.spec.ts::is open for ACCEPTED and READY_FOR_HANDOVER only, of every status the machine has`; `apps/api/test/order-contact.e2e-spec.ts::six statuses, both sides: numbers only when open` |
 | 3 | others refused | `apps/api/test/order-contact.e2e-spec.ts::reader B and another shop: 404/403, no number in the body` |
 | 4 | seller gated | `apps/api/test/order-contact.e2e-spec.ts::seller parcel: phone null when paid, set when accepted`; `apps/web/__tests__/order-contact.test.tsx::seller block: no tel or wa.me before Accepter` |
@@ -93,6 +94,6 @@ Revert the merge. No migration, no stored data.
 
 ### Round 2 — PASS (tests/spec, then bypass; fresh reviewer) — 0 P1 — second consecutive PASS
 
-- [ ] P2 apps/api/src/orders/seller-parcel.service.ts:152-157 + apps/web/components/seller/parcel/parcel-view.tsx:178-179 — buyer's `addressLine` and `landmark` shown to the shop before « Accepter », while the spec says « before, `phone: null` and the block reads the name and district only » — fix: return them only when `contactOpen(row.status)`; e2e PAID → null, web PAID → no « Adresse » / « Repère »; Decisions line (supersedes 07-07's landmark-before-acceptance)
-- [ ] P3 plan.md:6,46,56, tasks.md:14 + Result, spec Requirements — stale round-1 state (shared mirror, `contact-open.ts` names, old counts) — fix: update the lines
-- [ ] P3 traceability row 1 — « no digit in the HTML » is proven at the API level (e2e), not on the page — fix: say so in the row, and add « page source on a PAID order » to the browser-check Human to-do
+- [x] P2 apps/api/src/orders/seller-parcel.service.ts:152-157 + apps/web/components/seller/parcel/parcel-view.tsx:178-179 — buyer's `addressLine` and `landmark` shown to the shop before « Accepter », while the spec says « before, `phone: null` and the block reads the name and district only » — fix: return them only when `contactOpen(row.status)`; e2e PAID → null, web PAID → no « Adresse » / « Repère »; Decisions line (supersedes 07-07's landmark-before-acceptance)
+- [x] P3 plan.md:6,46,56, tasks.md:14 + Result, spec Requirements — stale round-1 state (shared mirror, `contact-open.ts` names, old counts) — fix: update the lines
+- [x] P3 traceability row 1 — « no digit in the HTML » is proven at the API level (e2e), not on the page — fix: say so in the row, and add « page source on a PAID order » to the browser-check Human to-do
