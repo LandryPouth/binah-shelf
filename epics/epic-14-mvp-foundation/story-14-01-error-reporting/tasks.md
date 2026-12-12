@@ -22,7 +22,7 @@
 
 ## Human to-do
 
-- [ ] (later) Create the Sentry organisation and the `binah-api` / `binah-web` projects (epic 13); choose its data region (EU or US) first, an owner decision under Cameroon law 2024/017 (personal data leaving the country), and it cannot be changed after creation.
+- [ ] (later) Create the Sentry organisation and the `binah-api` / `binah-web` projects (epic 13) in the EU region (de.sentry.io): the owner chose it on 2026-12-12 (Cameroon law 2024/017), and the region cannot be changed after creation.
 - [ ] (before: deploy) Render (API): set `SENTRY_DSN`; Sentry starts only with `NODE_ENV=production` or a named `SENTRY_ENVIRONMENT`, so set `SENTRY_ENVIRONMENT=production` there too; optional `SENTRY_TRACES_SAMPLE_RATE` (0 by default).
 - [ ] (before: deploy) Vercel (web): set `NEXT_PUBLIC_SENTRY_DSN` (read at build time, so redeploy after setting it) and `NEXT_PUBLIC_SENTRY_ENVIRONMENT` (`production` on Production, `preview` on Preview, otherwise previews report as production); for source maps `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT=binah-web`. The old web name `SENTRY_DSN` is ignored now.
 - [ ] (later) Local: the DSN already in `apps/api/.env` no longer reports local runs (no production, no environment named); remove it, or leave it. The one in `apps/web/.env.local` uses the old name and is ignored.
@@ -35,5 +35,8 @@
 - Review round 1 (privacy) fixed in aae179e; develop e92ff30 (07-04) merged in 62404bf, with the shared my-books e2e cleanup (editions proposed by its stores). Verify green on 62404bf's tree (evidence `.coding-flow/runs/2026-12-12T13-36-19-703Z-verify.json`). A first verify of that tree failed once in the API suite without naming the test; the API suite alone then passed 538 unit + 548 e2e, and the rerun is green.
 - Web build without `NEXT_PUBLIC_SENTRY_DSN` nor `SENTRY_AUTH_TOKEN`: `heavy pnpm run build` passed (2026-12-12).
 - Browser check (cdt, new page, API and web dev server inside one `heavy` slot with `SENTRY_DSN=` and `NEXT_PUBLIC_SENTRY_DSN=`, webpack dev server because turbopack fails to fetch Google Fonts here): `/fr` loads (title « Binah Shelf »), no console error, 0 request to Sentry. A throwaway page throwing under the root layout (never committed, trashed after) shows `global-error.tsx`: `/fr` → `lang=fr`, « Quelque chose s’est mal passé. … Réessayer réf. … »; `/en` → `lang=en`, « Something went wrong. … Try again »; same at 1440×900 and 390×844 mobile, no horizontal overflow, 0 Sentry request. Servers stopped, page closed.
+- Review round 2 (privacy) fixed in d7869bb: `traceLifecycle: 'static'` with a span scrubber (`beforeSendSpan`), proved by a real client with a fake transport on the API and the web; console breadcrumbs keep only their level; breadcrumbs already on an event are scrubbed; selector tails cut; query attributes dropped; client-address headers and IPv4/IPv6 removed; Sentry data region EU (owner, 2026-12-12).
+- Browser check of criterion 4 on a production build (review round 2: under `next dev` Sentry is off from `NODE_ENV` alone, which proved nothing): inside one `binah-heavy` slot, `pnpm --filter web build` and `next start -p 3100` plus the built API, every Sentry variable empty. cdt, new page: `/fr` (title « Binah Shelf », `lang=fr`) and `/en` (`lang=en`) load, no console error, 0 request to a Sentry host among 71. Servers stopped, page closed.
+- Verify green after review round 2 (evidence `.coding-flow/runs/2026-12-12T14-40-17-139Z-verify.json`): typecheck, test, lint, lint:deps.
 
 ### Rollback Notes
