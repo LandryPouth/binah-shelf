@@ -162,8 +162,8 @@
       "money": "Argent",
       "settings": "Réglages"
     },
-    "ordersCount": "{count, plural, one {# à préparer} other {# à préparer}}",
-    "ordersCountShort": ", {count, plural, one {# à préparer} other {# à préparer}}"
+    "ordersCount": "{count, plural, one {# commande à traiter} other {# commandes à traiter}}",
+    "ordersCountShort": ", {count, plural, one {# à traiter} other {# à traiter}}"
   },
   "adminNav": {
     "title": "Guichet",
@@ -2097,5 +2097,46 @@
     "label": "Langue",
     "fr": "Français",
     "en": "English"
+  },
+  "sellerParcels": {
+    "title": "Vos colis",
+    "summary": "{toAccept, plural, =0 {Aucune commande à accepter} one {# commande à accepter} other {# commandes à accepter}}, {toPrepare, plural, =0 {aucune à préparer} other {# à préparer}}. Le plus urgent en haut.",
+    "lanes": {
+      "toAccept": "À accepter",
+      "toAcceptHint": "{count} · réponse sous {hours} h",
+      "toPrepare": "À préparer",
+      "empty": "Rien ici pour l’instant."
+    },
+    "modes": {
+      "CUSTOMER_PICKUP": "Retrait en boutique",
+      "SELLER_DELIVERY": "Livraison boutique",
+      "SELLER_PARTNER_DELIVERY": "Coursier partenaire"
+    },
+    "due": {
+      "leftHours": "Il reste {hours} h {minutes}",
+      "leftMinutes": "Il reste {minutes} min",
+      "overdue": "Délai de réponse passé"
+    },
+    "copies": "{count, plural, one {# livre} other {# livres}}",
+    "accept": "Accepter",
+    "accepting": "Acceptation…",
+    "prepare": "Préparer",
+    "accepted": "Commande {ref} acceptée : elle passe « À préparer ».",
+    "errors": {
+      "gone": "Cette commande n’est plus à accepter.",
+      "notApproved": "Votre boutique doit être validée pour accepter une commande.",
+      "failed": "Impossible d’accepter pour l’instant. Réessayez."
+    },
+    "empty": {
+      "label": "Colis",
+      "title": "Aucune commande pour l’instant.",
+      "description": "Une commande payée arrive ici, à accepter sous 2 h, puis à préparer."
+    },
+    "notApproved": {
+      "label": "Colis",
+      "title": "Votre boutique n’est pas encore validée",
+      "description": "Vos commandes arriveront ici dès que Binah Shelf aura validé votre boutique.",
+      "action": "Voir ma demande"
+    }
   }
 }

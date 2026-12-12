@@ -573,5 +573,46 @@
       "shops": "{count, plural, one {# shop} other {# shops}}",
       "from": "from"
     }
+  },
+  "sellerParcels": {
+    "title": "Your parcels",
+    "summary": "{toAccept, plural, =0 {No order to accept} one {# order to accept} other {# orders to accept}}, {toPrepare, plural, =0 {none to prepare} other {# to prepare}}. Most urgent first.",
+    "lanes": {
+      "toAccept": "To accept",
+      "toAcceptHint": "{count} · answer within {hours} h",
+      "toPrepare": "To prepare",
+      "empty": "Nothing here yet."
+    },
+    "modes": {
+      "CUSTOMER_PICKUP": "Pickup at the shop",
+      "SELLER_DELIVERY": "Shop delivery",
+      "SELLER_PARTNER_DELIVERY": "Partner courier"
+    },
+    "due": {
+      "leftHours": "{hours} h {minutes} left",
+      "leftMinutes": "{minutes} min left",
+      "overdue": "Answer time passed"
+    },
+    "copies": "{count, plural, one {# book} other {# books}}",
+    "accept": "Accept",
+    "accepting": "Accepting…",
+    "prepare": "Prepare",
+    "accepted": "Order {ref} accepted: it moves to “To prepare”.",
+    "errors": {
+      "gone": "This order is no longer waiting for you.",
+      "notApproved": "Your shop must be approved to accept an order.",
+      "failed": "Couldn’t accept right now. Try again."
+    },
+    "empty": {
+      "label": "Parcels",
+      "title": "No order yet.",
+      "description": "A paid order arrives here, to accept within 2 h, then to prepare."
+    },
+    "notApproved": {
+      "label": "Parcels",
+      "title": "Your shop isn’t approved yet",
+      "description": "Your orders will arrive here once Binah Shelf has approved your shop.",
+      "action": "See my application"
+    }
   }
 }
