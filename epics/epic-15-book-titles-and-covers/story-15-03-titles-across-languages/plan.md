@@ -43,6 +43,7 @@
   - **Re-publishing a withdrawn copy does not bring its title back.** The withdrawal released the claim. The seller types the title again in « Mes livres ».
   - **Language names:** `titleAlias.languages` for fr and en. Any other code falls back to `Intl`'s name rather than the bare code, lower-cased inside a French sentence (« Paru en allemand »). Assumption (owner absent): the spec allowed the code as fallback, and a name reads better.
   - **JSON-LD:** `alternateName` lists full-weight titles only, and `workTranslation` lists linked books on sale. `translationOfWork` is not written: nothing says which book is the original until 15-05 brings a source for it. Assumption (owner absent).
+  - **The admin's removal route lives in `listings/`** (`title-alias-removal.controller.ts`), still `DELETE /v1/admin/title-aliases/:id` with `@Roles('ADMIN')`. `admin/` may not read the catalogue (`admin-no-catalog-listings`, 04-08), and `catalog/` may not read identity (`catalog-no-shelf-no-identity`). `listings` may use both through their public faces, and already holds the sellers' title suggestions.
   - **Risk recorded:** a title typed on a draft copy is live at once, as the spec says every typed title is; it leaves with the copy only when that copy is withdrawn or deleted.
 
 ## Test Plan
