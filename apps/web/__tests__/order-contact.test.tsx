@@ -56,6 +56,9 @@ function order(over: Partial<Order> = {}): Order {
       landmark: "après la pharmacie",
       pickupAddress: null,
       pickupSlot: null,
+      delay: null,
+      restOfCity: null,
+      pickupWindow: null,
     },
     history: [
       { from: null, to: "PENDING_PAYMENT", at: "2026-12-12T09:00:00.000Z" },

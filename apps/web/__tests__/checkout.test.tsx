@@ -530,13 +530,13 @@ describe("an order's handover in the page's language, from its facts (story 12-0
   const restOrder: Order = { ...order, handover: { ...order.handover!, zoneLabel: "Reste de Yaoundé", delayLabel: "Sous 48 h", delay: "WITHIN_48H", restOfCity: "YAOUNDE" } };
 
   it("/en: the pickup half-day, a city's rest and its delay in English", () => {
-    const pickup = renderSegment("cart", <OrderView order={pickupOrder} />, "en");
+    const pickup = renderSegment("cart", <OrderView order={pickupOrder} readerName="Aïcha N." />, "en");
     expect(screen.getByText(/^Saturday 12 Dec · 09:00 – 12:00 · Rue 1\.839, Bastos$/)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/Samedi|déc\./);
     expect(pickup.onError).not.toHaveBeenCalled();
     pickup.unmount();
 
-    const rest = renderSegment("cart", <OrderView order={restOrder} />, "en");
+    const rest = renderSegment("cart", <OrderView order={restOrder} readerName="Aïcha N." />, "en");
     // A city's rest reads as it was sold (« Rest of », never « Anywhere in »: other zones name some districts).
     expect(screen.getByText("Rest of Yaoundé · Delivery within 48 hours")).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/Reste de|Sous 48|Anywhere/);
@@ -544,24 +544,24 @@ describe("an order's handover in the page's language, from its facts (story 12-0
   });
 
   it("/fr: the same facts in French", () => {
-    const pickup = renderSegment("cart", <OrderView order={pickupOrder} />, "fr");
+    const pickup = renderSegment("cart", <OrderView order={pickupOrder} readerName="Aïcha N." />, "fr");
     expect(screen.getByText(/^Samedi 12 déc\. · 9\sh\s–\s12\sh · Rue 1\.839, Bastos$/)).toBeInTheDocument();
     pickup.unmount();
-    renderSegment("cart", <OrderView order={restOrder} />, "fr");
+    renderSegment("cart", <OrderView order={restOrder} readerName="Aïcha N." />, "fr");
     expect(screen.getByText("Reste de Yaoundé · Livraison sous 48 heures")).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/Partout/);
   });
 
   it("an old delivery order whose labels the migration could not read shows them as they were frozen", () => {
     const old: Order = { ...order, handover: { ...order.handover!, zoneLabel: "Reste du monde", delayLabel: "Bientôt", delay: null, restOfCity: null } };
-    const { onError } = renderSegment("cart", <OrderView order={old} />, "en");
+    const { onError } = renderSegment("cart", <OrderView order={old} readerName="Aïcha N." />, "en");
     expect(screen.getByText("Reste du monde · Bientôt")).toBeInTheDocument();
     expect(onError).not.toHaveBeenCalled();
   });
 
   it("an old order whose label the migration could not read shows that label as it was frozen", () => {
     const old: Order = { ...pickupOrder, handover: { ...pickupOrder.handover!, pickupSlot: "Samedi · le matin", pickupWindow: null } };
-    const { onError } = renderSegment("cart", <OrderView order={old} />, "en");
+    const { onError } = renderSegment("cart", <OrderView order={old} readerName="Aïcha N." />, "en");
     expect(screen.getByText("Samedi · le matin · Rue 1.839, Bastos")).toBeInTheDocument();
     expect(onError).not.toHaveBeenCalled();
   });
