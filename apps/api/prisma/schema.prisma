@@ -545,8 +545,18 @@ model WhatsAppEvent {
   receivedAt    DateTime @default(now())
 
   @@unique([wamid, status, metaTimestamp])
+  /// An inbound message is recorded once by its id (story 11-02), whatever time Meta's retry carries.
+  @@unique([wamid], map: "WhatsAppEvent_inbound_wamid_key", where: raw("\"status\" = 'inbound'"))
   /// The daily cleanup.
   @@index([receivedAt])
+}
+
+/// A number that answered « STOP » (or « ARRÊT ») on WhatsApp (story 11-02): no notification goes to
+/// it until it answers « START ». Never blocks epic 03's codes, which the person asks for. Written by
+/// `notifications` only.
+model WhatsAppOptOut {
+  phoneE164 String   @id
+  at        DateTime @default(now())
 }
 
 /// What moved a copy's stock (epic 05): brief §6.2's types plus RESTOCK. Story 05-01 writes the first five.
@@ -1031,13 +1041,16 @@ enum NotificationChannel {
 }
 
 /// QUEUED when written (in the transaction of what caused it), SENDING once a delivery claimed it,
-/// then once SENT, SKIPPED or FAILED.
+/// then once SENT, SKIPPED or FAILED. Meta's statuses (story 11-02) move a SENT row forward only:
+/// SENT → DELIVERED → READ, and FAILED from SENT.
 enum NotificationStatus {
   QUEUED
   SENDING
   SENT
   SKIPPED
   FAILED
+  DELIVERED
+  READ
 }
 
 /// Why a notification was not sent: SKIPPED for the first three, FAILED for the last two.
@@ -1049,6 +1062,8 @@ enum NotificationSkipReason {
   PROVIDER_ERROR
   /// Its sending threw before any outcome (a read or the renderer), MAX_ATTEMPTS times.
   TOO_MANY_ATTEMPTS
+  /// The reader's number answered « STOP » (story 11-02): nothing is sent to it until « START ».
+  OPTED_OUT
 }
 
 /// The outbox (story 11-01): one row per message Binah sends a reader, whatever became of it. No
@@ -1075,6 +1090,8 @@ model Notification {
   claimedAt         DateTime?
   /// How many times a delivery claimed it.
   attempts          Int                     @default(0)
+  /// Meta's numeric error code when Meta said the sent message failed (story 11-02); a constant, never personal.
+  failedCode        Int?
 
   @@index([status, createdAt])
   @@index([userId])

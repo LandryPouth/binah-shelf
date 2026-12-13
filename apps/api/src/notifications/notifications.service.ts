@@ -3,6 +3,7 @@ import { WhatsAppMessageSender, type WhatsAppLanguage, type WhatsAppMessageTempl
 import { ErrorReporter } from '../common/reporting/error-reporter.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { NotificationKind, NotificationSkipReason } from '../generated/prisma/enums.js';
+import { MetaWebhookService } from '../meta-webhook/public/index.js';
 import { VerifiedPhones } from '../phone-verification/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
@@ -75,6 +76,7 @@ export class NotificationsService {
     private readonly sender: WhatsAppMessageSender,
     private readonly phones: VerifiedPhones,
     private readonly reporter: ErrorReporter,
+    private readonly webhook: MetaWebhookService,
   ) {}
 
   /** Called once by the domain that owns `kind`, at module init. */
@@ -108,6 +110,8 @@ export class NotificationsService {
     for (const [index, pauseMs] of SETTLE_PAUSES_MS.entries()) {
       try {
         await this.settle(id, claimed.claimedAt, data);
+        // Meta may have answered before the id was stored (story 11-02): its statuses apply now.
+        if (outcome.status === 'SENT' && outcome.providerMessageId) await this.webhook.applyPending(outcome.providerMessageId);
         return;
       } catch (error) {
         if (index === SETTLE_PAUSES_MS.length - 1) {
@@ -179,6 +183,8 @@ export class NotificationsService {
   private async attempt({ userId, kind, refId }: { userId: string; kind: NotificationKind; refId: string }): Promise<Outcome> {
     const phone = await this.phones.latestOf(userId);
     if (!phone) return { status: 'SKIPPED', skipReason: 'NO_VERIFIED_NUMBER' };
+    // The number answered « STOP » (story 11-02): nothing goes to it until « START ».
+    if ((await this.prisma.whatsAppOptOut.count({ where: { phoneE164: phone } })) > 0) return { status: 'SKIPPED', skipReason: 'OPTED_OUT' };
     if (!this.sender.configured) return { status: 'SKIPPED', skipReason: 'NOT_CONFIGURED' };
     const language = await this.languageOf(userId);
     const renderer = this.renderers.get(kind);

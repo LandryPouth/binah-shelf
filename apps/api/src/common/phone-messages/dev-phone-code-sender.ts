@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { isDevelopmentLike } from '../mail/dev-mail-sender.js';
 import { PhoneCodeSender, PhoneDeliveryError, type SentCode } from './phone-code-sender.js';
+import { devOutbox } from './dev-outbox.js';
 import { maskPhone } from './phone-mask.js';
 
 export type DevPhoneSink = (line: string) => void;
@@ -36,6 +37,7 @@ export class DevPhoneCodeSender extends PhoneCodeSender {
     if (phoneE164.endsWith('9999')) return Promise.reject(new PhoneDeliveryError('PROVIDER_UNAVAILABLE'));
     const providerMessageId = `wamid.dev-code-${randomUUID()}`;
     this.sink(`[code] ${maskPhone(phoneE164)} → ${code}\n`);
+    devOutbox.record({ wamid: providerMessageId, phoneE164, template: 'code', language: 'fr', params: [code] });
     // The fake message id, for the webhook's dev script (story 03-06).
     this.sink(`[wamid] ${providerMessageId} · pnpm --filter api run whatsapp:event -- delivered --wamid ${providerMessageId}\n`);
     return Promise.resolve({ providerMessageId });

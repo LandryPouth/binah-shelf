@@ -37,6 +37,10 @@ class SwitchableSender extends WhatsAppMessageSender {
     if (this.failing) throw new Error(`provider down for ${phone} ${params.join(' ')}`);
     return this.dev.send(phone, template, language, params);
   }
+
+  sendText(phone: string, text: string): Promise<SentMessage> {
+    return this.dev.sendText(phone, text);
+  }
 }
 
 class CapturingReporter extends ErrorReporter {

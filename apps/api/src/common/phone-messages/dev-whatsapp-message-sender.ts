@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { isDevelopmentLike } from '../mail/dev-mail-sender.js';
 import type { DevPhoneSink } from './dev-phone-code-sender.js';
+import { devOutbox } from './dev-outbox.js';
 import { maskPhone } from './phone-mask.js';
 import { type SentMessage, type WhatsAppLanguage, WhatsAppMessageSender, type WhatsAppMessageTemplate } from './whatsapp-message-sender.js';
 
@@ -28,6 +29,14 @@ export class DevWhatsAppMessageSender extends WhatsAppMessageSender {
   send(phoneE164: string, template: WhatsAppMessageTemplate, language: WhatsAppLanguage, params: readonly string[]): Promise<SentMessage> {
     const providerMessageId = `wamid.dev-msg-${randomUUID()}`;
     this.sink(`[whatsapp] ${[maskPhone(phoneE164), template, language, ...params].join(' · ')}\n`);
+    devOutbox.record({ wamid: providerMessageId, phoneE164, template, language, params });
+    return Promise.resolve({ providerMessageId });
+  }
+
+  sendText(phoneE164: string, text: string): Promise<SentMessage> {
+    const providerMessageId = `wamid.dev-msg-${randomUUID()}`;
+    this.sink(`[whatsapp] ${maskPhone(phoneE164)} · text · ${text}\n`);
+    devOutbox.record({ wamid: providerMessageId, phoneE164, template: 'text', language: '', params: [text] });
     return Promise.resolve({ providerMessageId });
   }
 }

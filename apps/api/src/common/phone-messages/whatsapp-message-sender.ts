@@ -23,6 +23,12 @@ export abstract class WhatsAppMessageSender {
 
   /** Resolves once the provider accepted the message; rejects with `WhatsAppSendError`. */
   abstract send(phoneE164: string, template: WhatsAppMessageTemplate, language: WhatsAppLanguage, params: readonly string[]): Promise<SentMessage>;
+
+  /**
+   * A plain text answering the person's own message (story 11-02: the « STOP » / « START »
+   * confirmation). Meta allows it within 24 h of their message, without a template.
+   */
+  abstract sendText(phoneE164: string, text: string): Promise<SentMessage>;
 }
 
 /**
@@ -47,6 +53,10 @@ export class NotConfiguredWhatsAppMessageSender extends WhatsAppMessageSender {
   override readonly configured = false;
 
   send(): Promise<SentMessage> {
+    return Promise.reject(new Error('WhatsApp messages are not configured'));
+  }
+
+  sendText(): Promise<SentMessage> {
     return Promise.reject(new Error('WhatsApp messages are not configured'));
   }
 }

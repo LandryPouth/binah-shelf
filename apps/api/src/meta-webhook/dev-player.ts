@@ -1,8 +1,9 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { isDevelopmentLike } from '../common/mail/dev-mail-sender.js';
-import { WHATSAPP_WEBHOOK_CONFIG, type WhatsAppWebhookConfig } from './config.js';
+import { randomUUID } from 'node:crypto';
+import { cloudApiConfigured } from '../common/phone-messages/meta-constants.js';
+import { DEV_PHONE_NUMBER_ID, WHATSAPP_WEBHOOK_CONFIG, type WhatsAppWebhookConfig } from './config.js';
 import { MetaWebhookService, type WebhookTally } from './meta-webhook.service.js';
-import { signMetaBody, verifyMetaSignature } from './signature.js';
 
 /** The events the dev page and the `whatsapp:event` script play, as Meta would send them. */
 export type DevEvent = { kind: 'delivered' | 'read' | 'failed'; wamid: string } | { kind: 'inbound'; fromE164: string; text: string };
@@ -26,9 +27,10 @@ export function devEventBody(event: DevEvent, phoneNumberId: string, timestamp: 
 }
 
 /**
- * Plays a dev event through the real webhook path (story 11-02): the body is signed with the
- * dev app secret, checked like Meta's, then received. Development and tests only, with the
- * webhook on: anywhere else it does not exist (404).
+ * Plays a dev event as Meta would send it (story 11-02): the same body, read by the same schema
+ * and rules as the signed webhook's, under the webhook's phone number id (the dev one when the
+ * webhook is off). Development and tests with the dev senders only, so a reply never reaches Meta:
+ * anywhere else it does not exist (404).
  */
 @Injectable()
 export class MetaWebhookDevPlayer {
@@ -38,15 +40,14 @@ export class MetaWebhookDevPlayer {
   ) {}
 
   available(env: NodeJS.ProcessEnv = process.env): boolean {
-    return this.config !== null && isDevelopmentLike(env);
+    return isDevelopmentLike(env) && !cloudApiConfigured(env);
   }
 
   async play(event: DevEvent, now = new Date()): Promise<WebhookTally> {
-    if (!this.config || !this.available()) throw new NotFoundException();
-    const inboundId = `wamid.dev-in-${now.getTime()}-${Math.random().toString(36).slice(2, 10)}`;
-    const body = devEventBody(event, this.config.phoneNumberId, Math.floor(now.getTime() / 1000), inboundId);
-    const raw = Buffer.from(body, 'utf8');
-    if (!verifyMetaSignature(raw, signMetaBody(body, this.config.appSecret), this.config.appSecret)) throw new NotFoundException();
-    return this.webhook.receive(JSON.parse(body), this.config.phoneNumberId, now);
+    if (!this.available()) throw new NotFoundException();
+    const phoneNumberId = this.config?.phoneNumberId ?? DEV_PHONE_NUMBER_ID;
+    const inboundId = `wamid.dev-in-${randomUUID()}`;
+    const body = devEventBody(event, phoneNumberId, Math.floor(now.getTime() / 1000), inboundId);
+    return this.webhook.receive(JSON.parse(body), phoneNumberId, now);
   }
 }
