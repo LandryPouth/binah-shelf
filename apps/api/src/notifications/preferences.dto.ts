@@ -1,9 +1,21 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsBoolean, IsEnum } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsBoolean, IsEnum, IsISO8601, IsOptional } from 'class-validator';
 import { NotificationPreferenceKind } from '../generated/prisma/enums.js';
 
 /** No field: the reader comes from the session; any field sent is refused (`VALIDATION_FAILED`). */
 export class NoNotificationFieldsDto {}
+
+/**
+ * The yes, for the number the page showed: `verifiedAt` is that number's (GET `phone.verifiedAt`).
+ * Another number verified since (another tab) is a 409 `PHONE_CHANGED`, never a yes for a number
+ * the reader did not see. The reader still comes from the session; any other field is refused.
+ */
+export class GiveNotificationConsentDto {
+  @ApiPropertyOptional({ format: 'date-time', description: 'The shown number’s verifiedAt; the page always sends it' })
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  verifiedAt?: string;
+}
 
 /** One switch of « Ce qu'on vous envoie ». */
 export class NotificationKindDto {

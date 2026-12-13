@@ -2074,7 +2074,13 @@ export interface components {
             kind: components["schemas"]["NotificationPreferenceKind"];
             enabled: boolean;
         };
-        NoNotificationFieldsDto: Record<string, never>;
+        GiveNotificationConsentDto: {
+            /**
+             * Format: date-time
+             * @description The shown number’s verifiedAt; the page always sends it
+             */
+            verifiedAt?: string;
+        };
         CreateRequestDto: {
             /**
              * @description Trimmed; no link, email, phone or HTML (story 14-02), years and tome numbers allowed
@@ -5082,7 +5088,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NoNotificationFieldsDto"];
+                "application/json": components["schemas"]["GiveNotificationConsentDto"];
             };
         };
         responses: {
@@ -5113,7 +5119,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description PHONE_NOT_VERIFIED: no number verified within 30 days */
+            /** @description PHONE_NOT_VERIFIED: no number verified within 30 days; PHONE_CHANGED: not the number the page showed (verifiedAt) */
             409: {
                 headers: {
                     [name: string]: unknown;

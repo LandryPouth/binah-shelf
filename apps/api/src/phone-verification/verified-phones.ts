@@ -43,7 +43,8 @@ export class VerifiedPhones {
   /**
    * Whether `phoneE164` is still the account's number since `since` (story 11-03, consent):
    * CHANGED when the account verified another number after it, TAKEN when another account verified
-   * it after it, else HELD. Verifications are purged after 30 days: a consent then stands on its own.
+   * it after it, else HELD. Verifications are purged after 30 days: the durable answer is given at the
+   * verification itself (`PhoneVerifiedHooks`, which drops the consents it ends); this is the second check.
    */
   async holdingSince(userId: string, phoneE164: string, since: Date): Promise<'HELD' | 'CHANGED' | 'TAKEN'> {
     const latest = await this.prisma.phoneVerification.findFirst({

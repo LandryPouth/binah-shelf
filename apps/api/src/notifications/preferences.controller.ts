@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Post, Put, Query, 
 import { ApiBadRequestResponse, ApiConflictResponse, ApiNoContentResponse, ApiOkResponse, ApiTags, ApiUnauthorizedResponse } from '@nestjs/swagger';
 import { ApiErrorDto } from '../common/errors/api-error.js';
 import { CurrentUser, JwtAuthGuard, type SessionUser } from '../identity/public/index.js';
-import { MyNotificationsDto, NoNotificationFieldsDto, SetNotificationKindDto } from './preferences.dto.js';
+import { GiveNotificationConsentDto, MyNotificationsDto, NoNotificationFieldsDto, SetNotificationKindDto } from './preferences.dto.js';
 import { NotificationPreferences } from './preferences.service.js';
 
 /**
@@ -34,9 +34,9 @@ export class NotificationPreferencesController {
   @Post('consent')
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ type: MyNotificationsDto, description: 'Yes said for the verified number: the four kinds are on' })
-  @ApiConflictResponse({ type: ApiErrorDto, description: 'PHONE_NOT_VERIFIED: no number verified within 30 days' })
-  async consent(@CurrentUser() user: SessionUser, @Body() _body: NoNotificationFieldsDto): Promise<MyNotificationsDto> {
-    await this.preferences.consent(user.id);
+  @ApiConflictResponse({ type: ApiErrorDto, description: 'PHONE_NOT_VERIFIED: no number verified within 30 days; PHONE_CHANGED: not the number the page showed (verifiedAt)' })
+  async consent(@CurrentUser() user: SessionUser, @Body() body: GiveNotificationConsentDto): Promise<MyNotificationsDto> {
+    await this.preferences.consent(user.id, body.verifiedAt);
     return this.preferences.of(user.id);
   }
 

@@ -2661,7 +2661,7 @@
     "consent": {
       "ask": "Recevoir ces messages sur WhatsApp au <number></number> ?",
       "changed": "Nouveau numéro : redites oui pour recevoir ces messages au <number></number>.",
-      "hint": "Vous choisissez ensuite, ligne par ligne. Rien ne part sans votre accord.",
+      "hint": "Le dernier numéro confirmé sur Binah Shelf, y compris pour une boutique. Vous choisissez ensuite, ligne par ligne. Rien ne part sans votre accord.",
       "accept": "Oui, sur WhatsApp",
       "accepted": "C’est noté : ces messages arrivent sur WhatsApp."
     },
@@ -2711,6 +2711,7 @@
     "errors": {
       "failed": "Le changement n’a pas été enregistré. Réessayez.",
       "notVerified": "Confirmez d’abord votre numéro : le code part sur WhatsApp.",
+      "changed": "Votre numéro a changé entre-temps : voici celui à accepter.",
       "load": "Vos préférences n’ont pas pu être lues. Rechargez la page.",
       "retry": "Réessayer"
     }

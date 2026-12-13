@@ -105,9 +105,39 @@ describe("/account « Ce qu’on vous envoie » (story 11-03)", () => {
     answer(200, CONSENTED);
     fireEvent.click(section().getByRole("button", { name: "Oui, sur WhatsApp" }));
     await waitFor(() => expect(section().getByRole("switch", { name: "Livre de retour en stock" })).toBeChecked());
-    expect(fetchMock).toHaveBeenCalledWith("/api/v1/me/notifications/consent", expect.objectContaining({ method: "POST" }));
+    // The yes names the number shown (review 11-03): its verifiedAt goes with it.
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/me/notifications/consent",
+      expect.objectContaining({ method: "POST", body: JSON.stringify({ verifiedAt: VERIFIED_ONLY.phone!.verifiedAt }) }),
+    );
     expect(toast.success).toHaveBeenCalledWith("C’est noté : ces messages arrivent sur WhatsApp.");
     expect(section().queryByRole("button", { name: "Oui, sur WhatsApp" })).toBeNull();
+  });
+
+  // Review 11-03 round 1: the number may be the one confirmed for a shop; the prompt says so.
+  it("the yes prompt says the number is the last one confirmed, a shop's included", () => {
+    show(VERIFIED_ONLY);
+    expect(section().getByText(/Le dernier numéro confirmé sur Binah Shelf, y compris pour une boutique/)).toBeInTheDocument();
+  });
+
+  // Review 11-03 round 1: another number verified in another tab since the page was read.
+  it("another number verified since the page was read: no yes for it, the page shows the new one to accept", async () => {
+    show(VERIFIED_ONLY);
+    const NEW = { ...VERIFIED_ONLY, phone: { phoneMasked: "+237 6•• •• •• 77", verifiedAt: "2026-12-11T09:00:00.000Z" } };
+    answer(409, { error: { code: "PHONE_CHANGED", message: "changed" } });
+    answer(200, NEW);
+    fireEvent.click(section().getByRole("button", { name: "Oui, sur WhatsApp" }));
+    await waitFor(() => expect(section().getByText(/Recevoir ces messages sur WhatsApp au/)).toHaveTextContent("+237 6•• •• •• 77"));
+    expect(toast.error).toHaveBeenCalledWith("Votre numéro a changé entre-temps : voici celui à accepter.");
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  // Review 11-03 round 1: a yes that still holds once its verification is purged (30 days) is a number in use.
+  it("a yes that holds with its verification purged: « Changer », never « Confirmer mon numéro »", () => {
+    show({ ...CONSENTED, phone: null });
+    expect(section().getByText(MASKED)).toBeInTheDocument();
+    expect(section().getByRole("button", { name: "Changer le numéro WhatsApp" })).toBeInTheDocument();
+    expect(section().queryByRole("button", { name: "Confirmer mon numéro" })).toBeNull();
   });
 
   it("a new number since the yes: say yes again, nothing is switchable meanwhile", () => {

@@ -2661,7 +2661,7 @@
     "consent": {
       "ask": "Get these messages on WhatsApp at <number></number>?",
       "changed": "New number: say yes again to get these messages at <number></number>.",
-      "hint": "You then choose, line by line. Nothing is sent without your yes.",
+      "hint": "The last number confirmed on Binah Shelf, a shop's included. You then choose, line by line. Nothing is sent without your yes.",
       "accept": "Yes, on WhatsApp",
       "accepted": "Done: these messages come on WhatsApp."
     },
@@ -2711,6 +2711,7 @@
     "errors": {
       "failed": "The change was not saved. Try again.",
       "notVerified": "Confirm your number first: the code goes by WhatsApp.",
+      "changed": "Your number changed in the meantime: here is the one to accept.",
       "load": "Your preferences could not be read. Reload the page.",
       "retry": "Try again"
     }

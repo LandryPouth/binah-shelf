@@ -39,6 +39,6 @@ See `plan.md` § Rollback: revert, then run `apps/api/prisma/rollbacks/202612132
 - apps/api/test/notification-preferences.e2e-spec.ts::consent turns the four kinds on
 - apps/api/test/notification-preferences.e2e-spec.ts::kind off skips
 - apps/api/test/notification-preferences.e2e-spec.ts::verified for a shop is not consent
-- apps/api/test/notification-preferences.e2e-spec.ts::new number needs new consent
+- apps/api/test/notification-preferences.e2e-spec.ts::new number needs new consent (+ `…::new number needs new consent, after the purge too`, `…::a number another account verified never goes back to the old reader, after the purge too` — review round 1)
 - apps/api/test/notification-preferences.e2e-spec.ts::own preferences only
 - apps/web/__tests__/account-notifications.test.tsx::section and switches

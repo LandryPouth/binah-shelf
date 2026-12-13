@@ -5,6 +5,7 @@ import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { type MailMessage, MailSender } from '../src/common/mail/mail-sender.js';
 import { DevWhatsAppMessageSender } from '../src/common/phone-messages/dev-whatsapp-message-sender.js';
+import { PhoneCodeSender, type SentCode } from '../src/common/phone-messages/phone-code-sender.js';
 import { type SentMessage, type WhatsAppLanguage, WhatsAppMessageSender, type WhatsAppMessageTemplate } from '../src/common/phone-messages/whatsapp-message-sender.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { eventually, requestWorld } from './fixtures/request-world.js';
@@ -33,6 +34,16 @@ class RecordingSender extends WhatsAppMessageSender {
   }
 }
 
+/** Epic 03's code sender, the last code per number kept: a number verified the real way, hooks and all. */
+class CodeKeeper extends PhoneCodeSender {
+  readonly codes = new Map<string, string>();
+
+  sendCode(phoneE164: string, code: string): Promise<SentCode> {
+    this.codes.set(phoneE164, code);
+    return Promise.resolve({ providerMessageId: null });
+  }
+}
+
 function newPhone(): string {
   for (;;) {
     const digits = `69${String(randomInt(0, 10_000_000)).padStart(7, '0')}`;
@@ -45,6 +56,7 @@ describe('« Ce qu’on vous envoie » (story 11-03): nothing is sent without a 
   let app: INestApplication;
   let prisma: PrismaService;
   const sender = new RecordingSender();
+  const codes = new CodeKeeper();
   const world = requestWorld(PREFIX, () => app, () => prisma);
   const http = () => world.http();
   const phones: string[] = [];
@@ -55,6 +67,8 @@ describe('« Ce qu’on vous envoie » (story 11-03): nothing is sent without a 
       .useValue(new SilentMail())
       .overrideProvider(WhatsAppMessageSender)
       .useValue(sender)
+      .overrideProvider(PhoneCodeSender)
+      .useValue(codes)
       .compile();
     app = configureApp(moduleRef.createNestApplication());
     await app.init();
@@ -77,6 +91,18 @@ describe('« Ce qu’on vous envoie » (story 11-03): nothing is sent without a 
     phones.push(phone);
     await world.verifiedNumber(reader.id, phone);
     return { ...reader, phone };
+  }
+
+  /** `phone` verified by the account through epic 03's code, as the page does it (not a row written by hand). */
+  async function verifiedByCode(reader: { id: string; cookie: string }, phone: string) {
+    await prisma.user.update({ where: { id: reader.id }, data: { emailVerifiedAt: new Date() } });
+    await http().post('/v1/phone-verifications').set('Cookie', reader.cookie).send({ phone }).expect(201);
+    await http().post('/v1/phone-verifications/check').set('Cookie', reader.cookie).send({ code: codes.codes.get(phone) }).expect(200);
+  }
+
+  /** What the daily purge does to `phone`'s verifications by `userId` once 30 days have passed. */
+  async function purged(userId: string, phone: string) {
+    await prisma.phoneVerification.deleteMany({ where: { userId, phoneE164: phone } });
   }
 
   /** The reader asks for a book, a new Yaoundé shop answers: their notification, once settled. */
@@ -163,6 +189,51 @@ describe('« Ce qu’on vous envoie » (story 11-03): nothing is sent without a 
     await http().post('/v1/me/notifications/consent').set('Cookie', reader.cookie).send({}).expect(200);
     expect(await answeredFor(reader, 'new-number-2')).toMatchObject({ status: 'SENT' });
     expect(sender.sentTo).toEqual([numberB]);
+  });
+
+  // Review 11-03 round 1: a yes for A must not come back once B's verification is purged (30 days).
+  it('new number needs new consent, after the purge too', async () => {
+    const reader = await readerWithNumber('purge-changed');
+    await http().post('/v1/me/notifications/consent').set('Cookie', reader.cookie).send({}).expect(200);
+    const numberB = newPhone();
+    phones.push(numberB);
+    await verifiedByCode(reader, numberB);
+    expect((await http().get('/v1/me/notifications').set('Cookie', reader.cookie).expect(200)).body.consent).toBeNull();
+
+    await purged(reader.id, numberB);
+    expect((await http().get('/v1/me/notifications').set('Cookie', reader.cookie).expect(200)).body).toMatchObject({ consent: null });
+    expect(await answeredFor(reader, 'purge-changed')).toMatchObject({ status: 'SKIPPED', skipReason: 'NO_CONSENT' });
+    expect(sender.sentTo).toEqual([]);
+  });
+
+  // Review 11-03 round 1: a number another account verified stays theirs after the purge.
+  it('a number another account verified never goes back to the old reader, after the purge too', async () => {
+    const reader = await readerWithNumber('purge-taken');
+    await http().post('/v1/me/notifications/consent').set('Cookie', reader.cookie).send({}).expect(200);
+    const holder = await world.reader('purge-taken-holder');
+    await verifiedByCode(holder, reader.phone);
+    expect(await prisma.notificationConsent.count({ where: { userId: reader.id } })).toBe(0);
+
+    await purged(holder.id, reader.phone);
+    expect(await answeredFor(reader, 'purge-taken')).toMatchObject({ status: 'SKIPPED', skipReason: 'NO_CONSENT' });
+    expect(sender.sentTo).toEqual([]);
+  });
+
+  // Review 11-03 round 1 (P3): the yes is for the number on screen, never one verified in another tab since.
+  it('the yes names the number it was given for: another number verified since is a 409', async () => {
+    const reader = await readerWithNumber('stale-screen');
+    const shown = (await http().get('/v1/me/notifications').set('Cookie', reader.cookie).expect(200)).body.phone;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const numberB = newPhone();
+    phones.push(numberB);
+    await world.verifiedNumber(reader.id, numberB);
+    const refused = await http().post('/v1/me/notifications/consent').set('Cookie', reader.cookie).send({ verifiedAt: shown.verifiedAt }).expect(409);
+    expect(refused.body.error.code).toBe('PHONE_CHANGED');
+    expect(await prisma.notificationConsent.count({ where: { userId: reader.id } })).toBe(0);
+
+    const now = (await http().get('/v1/me/notifications').set('Cookie', reader.cookie).expect(200)).body.phone;
+    await http().post('/v1/me/notifications/consent').set('Cookie', reader.cookie).send({ verifiedAt: now.verifiedAt }).expect(200);
+    await http().post('/v1/me/notifications/consent').set('Cookie', reader.cookie).send({ verifiedAt: 'yesterday' }).expect(400);
   });
 
   // PUT changes the caller's switches only; a user id sent is refused; signed out is 401.

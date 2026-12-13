@@ -1651,7 +1651,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/NoNotificationFieldsDto"
+                "$ref": "#/components/schemas/GiveNotificationConsentDto"
               }
             }
           }
@@ -1688,7 +1688,7 @@
             }
           },
           "409": {
-            "description": "PHONE_NOT_VERIFIED: no number verified within 30 days",
+            "description": "PHONE_NOT_VERIFIED: no number verified within 30 days; PHONE_CHANGED: not the number the page showed (verifiedAt)",
             "content": {
               "application/json": {
                 "schema": {
@@ -8009,9 +8009,15 @@
           "enabled"
         ]
       },
-      "NoNotificationFieldsDto": {
+      "GiveNotificationConsentDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "verifiedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The shown number’s verifiedAt; the page always sends it"
+          }
+        }
       },
       "CreateRequestDto": {
         "type": "object",

@@ -75,7 +75,12 @@ export function NotificationSettings({ value, onChange, emailVerified, compact }
       return true;
     }
     if (outcome.error === "signedOut") router.refresh();
-    else toast.error(outcome.error === "notVerified" ? t("errors.notVerified") : t("errors.failed"));
+    else if (outcome.error === "changed") {
+      // Another number verified since this page was read: show it, the yes is asked again for it.
+      toast.error(t("errors.changed"));
+      const fresh = await fetchMyNotifications();
+      if (fresh.ok) onChange(fresh.notifications);
+    } else toast.error(outcome.error === "notVerified" ? t("errors.notVerified") : t("errors.failed"));
     return false;
   }
 
@@ -125,10 +130,11 @@ export function NotificationSettings({ value, onChange, emailVerified, compact }
               variant="bare"
               type="button"
               className={ghostLink}
-              aria-label={value.phone ? t("changeLabel") : undefined}
+              aria-label={value.phone || holds ? t("changeLabel") : undefined}
               onClick={() => setEditing(true)}
             >
-              {value.phone ? t("change") : t("confirmNumber")}
+              {/* A yes that holds is a number in use, even once its 30-day verification is purged. */}
+              {value.phone || holds ? t("change") : t("confirmNumber")}
             </Button>
           }
         />
@@ -148,7 +154,7 @@ export function NotificationSettings({ value, onChange, emailVerified, compact }
             className="mt-3 h-11.5 px-5.5"
             disabled={busy}
             aria-busy={busy || undefined}
-            onClick={() => apply(() => consentToNotifications(), t("consent.accepted"))}
+            onClick={() => apply(() => consentToNotifications(value.phone!.verifiedAt), t("consent.accepted"))}
           >
             {t("consent.accept")}
           </Button>
@@ -171,10 +177,11 @@ export function NotificationSettings({ value, onChange, emailVerified, compact }
       ))}
 
       {value.consent ? (
+        // Apart from the switches (review 11-03): a tap meant for the last switch never stops everything.
         <Button
           variant="bare"
           type="button"
-          className={cn(ghostLink, "mt-3")}
+          className={cn(ghostLink, "mt-6 text-danger")}
           aria-disabled={busy || undefined}
           onClick={() => apply(() => withdrawNotifications(), t("withdraw.done"))}
         >

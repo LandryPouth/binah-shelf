@@ -1,6 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { ApiError } from '../common/errors/api-error.js';
 import { maskPhone } from '../common/phone-messages/phone-mask.js';
+import type { Prisma } from '../generated/prisma/client.js';
 import { NotificationPreferenceKind } from '../generated/prisma/enums.js';
 import { VerifiedPhones } from '../phone-verification/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -51,10 +52,13 @@ export class NotificationPreferences {
   /**
    * The reader says yes for the number they verified within 30 days: it replaces any earlier yes,
    * and turns the four kinds on. No such number: PHONE_NOT_VERIFIED (epic 03's code step first).
+   * `shownVerifiedAt`, the number the page showed: another number verified since is PHONE_CHANGED.
    */
-  async consent(userId: string, now = new Date()): Promise<void> {
+  async consent(userId: string, shownVerifiedAt?: string, now = new Date()): Promise<void> {
     const verified = await this.phones.currentOf(userId, now);
     if (!verified) throw new ApiError(HttpStatus.CONFLICT, 'PHONE_NOT_VERIFIED', 'Confirmez votre numéro avant d’accepter les messages WhatsApp.');
+    if (shownVerifiedAt !== undefined && Date.parse(shownVerifiedAt) !== verified.verifiedAt.getTime())
+      throw new ApiError(HttpStatus.CONFLICT, 'PHONE_CHANGED', 'Votre numéro a changé entre-temps : rechargez la page pour voir lequel accepter.');
     await this.prisma.$transaction([
       this.prisma.notificationConsent.upsert({
         where: { userId },
@@ -65,6 +69,18 @@ export class NotificationPreferences {
         this.prisma.notificationPreference.upsert({ where: { userId_kind: { userId, kind } }, create: { userId, kind, enabled: true }, update: { enabled: true } }),
       ),
     ]);
+  }
+
+  /**
+   * A number was just verified (`PhoneVerifiedHooks`, inside the verification's transaction): the
+   * account's yes for another number stops standing (a new number needs a new yes), and so does any
+   * other account's yes for this number (recycled or shared: it is someone else's now). Done here,
+   * once, because the verification rows that showed it are purged after 30 days (review round 1).
+   */
+  async supersede(tx: Prisma.TransactionClient, userId: string, phoneE164: string): Promise<void> {
+    await tx.notificationConsent.deleteMany({
+      where: { OR: [{ userId, phoneE164: { not: phoneE164 } }, { phoneE164, userId: { not: userId } }] },
+    });
   }
 
   /** « Ne plus rien recevoir »: the yes goes, nothing is sent; the switches stay as they were. */
