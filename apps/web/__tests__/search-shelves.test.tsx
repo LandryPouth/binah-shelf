@@ -102,6 +102,19 @@ describe("the idle search page's shelves (story 16-03)", () => {
     await waitFor(() => expect(shelfTitles()).toEqual(["Les plus demandés", "Romans"]));
   });
 
+  it("criterion 4: the first 3 recent searches with results of the 5 kept, a search named « constructor » included", async () => {
+    for (const query of ["quatre", "trois", "deux", "vide", "constructor"]) addRecentSearch(query);
+    const counts: Record<string, number> = { constructor: 1, vide: 0, deux: 2, trois: 3, quatre: 4 };
+    searchListings.mockImplementation(async (q) => results(q, Object.hasOwn(counts, q) ? counts[q]! : 0));
+    getDiscover.mockResolvedValue({ ok: true, data: discover });
+    await renderIdle();
+
+    await waitFor(() => expect(shelfTitles()).toEqual(["Pour « constructor »", "Pour « deux »", "Pour « trois »", "Les plus demandés", "Romans"]));
+    // « vide » had nothing, so « trois » took its place; « quatre » was never asked.
+    expect(searchListings.mock.calls.map(([q]) => q)).toEqual(["constructor", "vide", "deux", "trois"]);
+    expect(document.querySelector("[data-slot=shelves-loading]")).toBeNull();
+  });
+
   it("criterion 5: skeleton rows while the shelves load, the chips usable", async () => {
     let answer: (value: unknown) => void = () => {};
     getDiscover.mockReturnValue(new Promise((resolve) => (answer = resolve)));

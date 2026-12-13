@@ -3,7 +3,7 @@ import { ApiError } from '../common/errors/api-error.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { type BookCardRow, bookCards } from './book-cards.js';
-import { BUYERS_WINDOW_DAYS, type DiscoverRow, POPULAR_MAX, RAYON_SHELF_MAX, type RankedBook, rankDiscover } from './discover-rank.js';
+import { BUYERS_WINDOW_DAYS, type DiscoverRow, MUCH_ASKED_BUYERS, POPULAR_MAX, RAYON_SHELF_MAX, type RankedBook, rankDiscover } from './discover-rank.js';
 import type { DiscoverBookDto, DiscoverDto } from './discover.dto.js';
 import { HOME_STATEMENT_TIMEOUT_MS } from './home.service.js';
 import { EVER_PUBLISHED_IN_APPROVED_SHOP, inStockCopyRows } from './in-stock-copies.js';
@@ -16,8 +16,9 @@ export const DISCOVER_MAX_AGE_S = 60;
 /**
  * The idle search page's shelves (story 16-03): « Les plus demandés » and one shelf per rayon,
  * from the books in stock in approved shops (read through the catalog's seam) and the distinct
- * buyers of paid orders over 30 days (registered by `orders` in `RecentSales`). Counts only:
- * no buyer, order or shop detail leaves the service. Read in one time-limited transaction.
+ * buyers of paid orders over 30 days (`orders`' SQL fragment, registered in `RecentSales`), all
+ * in one time-limited read. Counts only, from 2 buyers: no buyer, order or shop detail leaves the
+ * database.
  */
 @Injectable()
 export class DiscoverService {
@@ -48,12 +49,12 @@ export class DiscoverService {
    * does: `TRUE` for the route; a test narrows it to its own books, the seed's catalogue aside.
    */
   async discover(now: Date = new Date(), books: Prisma.Sql = Prisma.sql`TRUE`): Promise<DiscoverDto> {
-    const sales = await this.sales.read(new Date(now.getTime() - BUYERS_WINDOW_DAYS * 86_400_000));
+    const since = new Date(now.getTime() - BUYERS_WINDOW_DAYS * 86_400_000);
     let signals: DiscoverRow[];
     try {
       [, signals] = await this.prisma.$transaction([
         this.prisma.$executeRaw`SELECT set_config('statement_timeout', ${String(this.statementTimeoutMs)}, true)`,
-        this.prisma.$queryRaw<DiscoverRow[]>(this.signalsSql(sales, books)),
+        this.prisma.$queryRaw<DiscoverRow[]>(this.signalsSql(this.sales.sql(since), books)),
       ]);
     } catch (error) {
       throw this.tooSlowOr(error);
@@ -92,13 +93,14 @@ export class DiscoverService {
    * first of each rayon (the same orders as `rankDiscover`, which decides), so the read stays
    * bounded whatever the catalogue's size.
    */
-  private signalsSql(sales: { listingId: string; buyer: string }[], books: Prisma.Sql): Prisma.Sql {
-    const sold = sales.length
-      ? Prisma.sql`SELECT l."bookId", count(DISTINCT s."buyer")::int AS "buyers"
-          FROM unnest(${sales.map((sale) => sale.listingId)}::uuid[], ${sales.map((sale) => sale.buyer)}::text[]) AS s("listingId", "buyer")
-          JOIN "Listing" l ON l."id" = s."listingId"
-          GROUP BY l."bookId"`
-      : Prisma.sql`SELECT NULL::uuid AS "bookId", 0 AS "buyers" WHERE FALSE`;
+  private signalsSql(sales: Prisma.Sql, books: Prisma.Sql): Prisma.Sql {
+    // Fewer than MUCH_ASKED_BUYERS buyers count as none: a single sale never moves a book up, so
+    // the shelf never tells that one person bought it.
+    const sold = Prisma.sql`SELECT l."bookId", count(DISTINCT s."buyer")::int AS "buyers"
+      FROM (${sales}) AS s
+      JOIN "Listing" l ON l."id" = s."listingId"
+      GROUP BY l."bookId"
+      HAVING count(DISTINCT s."buyer") >= ${MUCH_ASKED_BUYERS}`;
     return Prisma.sql`
       WITH stock AS (${inStockCopyRows()}),
       shops AS (SELECT "bookId", count(DISTINCT "storeId")::int AS "shopsCount" FROM stock GROUP BY "bookId"),

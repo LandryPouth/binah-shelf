@@ -863,6 +863,8 @@ model Order {
   @@unique([buyerId, idempotencyKey])
   @@index([buyerId, createdAt])
   @@index([storeId, status])
+  /// « Les plus demandés » (story 16-03): the orders paid over the last 30 days.
+  @@index([status, paidAt])
   /// The expiry sweep's read (story 07-05): unpaid orders past their 15 minutes, oldest first.
   @@index([holdExpiresAt], map: "Order_pending_holdExpiresAt_idx", where: raw("\"status\" = 'PENDING_PAYMENT'"))
 }

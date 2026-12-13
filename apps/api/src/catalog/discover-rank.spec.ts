@@ -47,6 +47,16 @@ describe('rankDiscover (story 16-03)', () => {
     ]);
   });
 
+  it('never lets a single buyer move a book up: below 2 buyers count as none', () => {
+    const one = row({ slug: 'one', buyers: 1, firstAt: daysAgo(50) });
+    const fresh = row({ slug: 'fresh', firstAt: daysAgo(5) });
+    const { popular } = rankDiscover([one, fresh], NOW);
+    expect(popular.map((b) => [b.slug, b.badge])).toEqual([
+      ['fresh', 'NEW'],
+      ['one', null],
+    ]);
+  });
+
   it('breaks a full tie by slug, so the order is total', () => {
     const same = { firstAt: daysAgo(30) };
     const { popular } = rankDiscover([row({ slug: 'zz', ...same }), row({ slug: 'aa', ...same })], NOW);

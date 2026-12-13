@@ -44,9 +44,12 @@ export function badgeOf(row: DiscoverRow, now: Date): DiscoverBadge | null {
 const bySlug = (a: DiscoverRow, b: DiscoverRow) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0);
 const newestFirst = (a: DiscoverRow, b: DiscoverRow) => b.firstAt.getTime() - a.firstAt.getTime();
 
-/** Buyers, then shops in stock, then the newest first copy, then the slug: a total order. */
+/** Buyers that count: below `MUCH_ASKED_BUYERS`, none, so a single sale never shows (story 16-03). */
+const countedBuyers = (row: DiscoverRow) => (row.buyers >= MUCH_ASKED_BUYERS ? row.buyers : 0);
+
+/** Counted buyers, then shops in stock, then the newest first copy, then the slug: a total order. */
 const popularOrder = (a: DiscoverRow, b: DiscoverRow) =>
-  b.buyers - a.buyers || b.shopsCount - a.shopsCount || newestFirst(a, b) || bySlug(a, b);
+  countedBuyers(b) - countedBuyers(a) || b.shopsCount - a.shopsCount || newestFirst(a, b) || bySlug(a, b);
 
 /** Shops in stock, then the most recent arrival, then the slug. */
 const rayonOrder = (a: DiscoverRow, b: DiscoverRow) => b.shopsCount - a.shopsCount || newestFirst(a, b) || bySlug(a, b);

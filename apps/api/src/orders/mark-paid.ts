@@ -9,6 +9,7 @@ import { shopContacts } from '../shops/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { newOrderMail } from './new-order-mail.js';
 import { transition } from './order-transitions.js';
+import { SOLD_STATUSES } from './sold-statuses.js';
 import { commissionRateBps, orderAcceptHours } from './payment.config.js';
 
 /**
@@ -24,7 +25,6 @@ export type MarkPaidResult =
   | { ok: false; reason: 'NOT_FOUND' | 'EXPIRED' | 'RELEASED' | 'PAYMENT_EXPIRED' | 'CANCELLED' };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const PAID_ON: readonly OrderStatus[] = ['PAID', 'ACCEPTED', 'READY_FOR_HANDOVER'];
 
 /** Thrown inside the transaction when a hold cannot be sold: rolls every sale of the order back. */
 class HoldNotSold extends Error {
@@ -83,7 +83,7 @@ export class OrderPayments {
     const [order] = await tx.$queryRaw<Array<{ id: string; ref: string; status: OrderStatus }>>(Prisma.sql`
       SELECT "id", "ref", "status"::text AS "status" FROM "Order" WHERE "id" = ${orderId}::uuid FOR UPDATE`);
     if (!order) return { result: { ok: false, reason: 'NOT_FOUND' }, moved: false };
-    if (PAID_ON.includes(order.status)) return { result: await this.paid(tx, order.id), moved: false };
+    if (SOLD_STATUSES.includes(order.status)) return { result: await this.paid(tx, order.id), moved: false };
     if (order.status !== 'PENDING_PAYMENT') return { result: { ok: false, reason: order.status as 'PAYMENT_EXPIRED' | 'CANCELLED' }, moved: false };
 
     // All the copies, then their stock summary, are locked up front, as a cart's `reserve` does (review P2).

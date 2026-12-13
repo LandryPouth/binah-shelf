@@ -28,4 +28,4 @@ export { OtherTitleDto } from '../title-aliases/title-alias.dto.js';
 export { claimedTitles, releaseClaims, removeAlias as removeTitleAlias, setCopyOtherTitle, titleSuggestions } from '../title-aliases/title-aliases.js';
 export { TitleSuggestionsDto, TitleSuggestionsQueryDto } from '../title-aliases/title-alias.dto.js';
 export { isbn13Of } from '../isbn.js';
-export { RecentSales, type RecentSale, type RecentSalesSource } from '../recent-sales.js';
+export { RecentSales, type RecentSalesSource } from '../recent-sales.js';

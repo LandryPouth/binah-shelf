@@ -13,8 +13,9 @@
 - `Assumption (owner absent 13/12)`: recent searches stay in the browser; the server never stores queries. The signed-in personalisation is 11-07's. Privacy first, and no new personal data.
 - `Assumption (owner absent 13/12)`: « populaire » = distinct buyers of paid orders over 30 days, then shops in stock, then arrivals; badges only from those signals with fixed thresholds (2 buyers, 14 days, 2 shops). No invented number, no view counter.
 - `Assumption (owner absent 13/12)`: one badge per card, precedence MUCH_ASKED > NEW > MANY_SHOPS, so a card stays calm.
-- ~~The order count goes through an `orders/public` function~~ — impossible: `catalog` may not depend on `orders` (`.dependency-cruiser.cjs` rule `domain-no-cart-orders`). Done instead as a registry in `catalog`, `RecentSales` (`catalog/recent-sales.ts`, exported by `catalog/public`), where `OrdersModule.onModuleInit` registers its source `orders/recent-sales.ts` — the `AccountDeletionHooks` pattern. `orders` returns `(listingId, buyer)` pairs of paid orders; the catalog counts distinct buyers per book in its own SQL and only the count leaves the service. Without a registered source (a test module without orders), nothing has sold.
-- `Assumption (owner absent 13/12)`: « paid » = status in `PAID`, `ACCEPTED`, `READY_FOR_HANDOVER` (orders' `PAID_ON`), dated by `paidAt` (by `createdAt` when an order was set paid without it). Handed-over orders do not count yet: no status past `READY_FOR_HANDOVER` exists today; add it to the query when epic 08/09 creates one.
+- ~~The order count goes through an `orders/public` function~~ — impossible: `catalog` may not depend on `orders` (`.dependency-cruiser.cjs` rule `domain-no-cart-orders`). Done instead as a registry in `catalog`, `RecentSales` (`catalog/recent-sales.ts`, exported by `catalog/public`), where `OrdersModule.onModuleInit` registers `orders/recent-sales.ts`'s SQL fragment (rows `listingId`, `buyer` of paid orders) — the `AccountDeletionHooks` pattern. The catalog embeds it as its `sold` CTE in its one time-limited read, so the buyers never leave the database and only a count per book does (review round 1). Without a registered source (a test module without orders), nothing has sold.
+- `Assumption (owner absent 13/12)`: « paid » = status in `SOLD_STATUSES` (`orders/sold-statuses.ts`: `PAID`, `ACCEPTED`, `READY_FOR_HANDOVER`, shared with `markPaid`), dated by `paidAt` (by `createdAt` when an order was set paid without it). Epic 09's index tells s1 to add `HANDED_OVER` there. Index `Order_status_paidAt_idx` (additive migration) serves the read.
+- Review round 1: fewer than 2 distinct buyers count as none (SQL `HAVING` and `rankDiscover`'s order), so a single sale never moves a book up and the shelf never reveals it.
 - `Assumption (owner absent 13/12)`: « first public copy » = the earliest `publishedAt` of the book's copies ever published in an approved shop (`EVER_PUBLISHED_IN_APPROVED_SHOP`); the rayon shelf's « most recent arrival » is the same date.
 - The SQL keeps only the candidates (12 first by the popular order, 6 first per rayon, by window functions), then the pure `rankDiscover` re-sorts and decides; the cards come from the existing `bookCards()` + `toCard` (cover, price, shops), so the card is the search's. A book sold out between the two reads leaves the shelf rather than leaving a hole.
 - New error code `DISCOVER_TOO_SLOW` (503) at the home's statement timeout; the web answers `{ ok: false }` and shows the search's error block (`SearchError level={2}`), whose « Réessayer » refreshes.
@@ -44,13 +45,13 @@
 
 ## Review findings
 
-### Round 1 — PASS (full story diff; 0 P1)
-- [ ] P2 apps/web/components/search/recent-shelves.tsx:189-227 — a recent search named `constructor` (prototype key) crashes /search for good — fix: Map (or Object.create(null) + Object.hasOwn); web test with « constructor ».
-- [ ] P2 apps/api/src/catalog/discover.service.ts:118 + orders/recent-sales.ts:11-17 — sales read outside the time-limited transaction, unbounded, raw buyer UUIDs shipped into catalog — fix: orders registers a SQL fragment (bookId + distinct buyers) embedded as the `sold` CTE in the one time-limited query.
-- [ ] P2 discover-rank.ts:48-49 + discover.service.ts:188 — one buyer lifts a book publicly, revealing single sales — fix: k ≥ 2 floor (buyers counted only from MUCH_ASKED_BUYERS) in SQL and popularOrder.
-- [ ] P2 orders/recent-sales.ts:16 — paid statuses duplicated, follow-up in prose — fix: one exported SOLD_STATUSES; line in epic 09's index; e2e for READY_FOR_HANDOVER and paidAt null → createdAt.
-- [ ] P3 test/discover.e2e-spec.ts:148-163 — privacy test can pass vacuously — fix: assert the paid book is present.
-- [ ] P3 discover.service.ts:102-111 — 60 s reuse untested — fix: fake-clock unit test.
-- [ ] P3 recent-shelves.tsx:202 — first 3 searches, not first 3 with results — fix: take the first 3 with results from the 5 stored.
-- [ ] P3 epic index line 47 — message keys differ (`search.discover.*`) — fix: update the index.
-- [ ] P3 no index for the sales filter — fix: index with the P2-2 rework.
+### Round 1 — PASS (full story diff; 0 P1) — all fixed, closed by the convergence rule
+- [x] P2 apps/web/components/search/recent-shelves.tsx:189-227 — a recent search named `constructor` (prototype key) crashes /search for good — fix: Map (or Object.create(null) + Object.hasOwn); web test with « constructor ».
+- [x] P2 apps/api/src/catalog/discover.service.ts:118 + orders/recent-sales.ts:11-17 — sales read outside the time-limited transaction, unbounded, raw buyer UUIDs shipped into catalog — fix: orders registers a SQL fragment (bookId + distinct buyers) embedded as the `sold` CTE in the one time-limited query.
+- [x] P2 discover-rank.ts:48-49 + discover.service.ts:188 — one buyer lifts a book publicly, revealing single sales — fix: k ≥ 2 floor (buyers counted only from MUCH_ASKED_BUYERS) in SQL and popularOrder.
+- [x] P2 orders/recent-sales.ts:16 — paid statuses duplicated, follow-up in prose — fix: one exported SOLD_STATUSES; line in epic 09's index; e2e for READY_FOR_HANDOVER and paidAt null → createdAt.
+- [x] P3 test/discover.e2e-spec.ts:148-163 — privacy test can pass vacuously — fix: assert the paid book is present.
+- [x] P3 discover.service.ts:102-111 — 60 s reuse untested — fix: fake-clock unit test.
+- [x] P3 recent-shelves.tsx:202 — first 3 searches, not first 3 with results — fix: take the first 3 with results from the 5 stored.
+- [x] P3 epic index line 47 — message keys differ (`search.discover.*`) — fix: update the index.
+- [x] P3 no index for the sales filter — fix: index with the P2-2 rework.

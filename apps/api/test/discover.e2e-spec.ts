@@ -49,8 +49,18 @@ describe('GET /v1/discover (story 16-03)', () => {
     return { ...work, copies };
   }
 
-  /** An order of `listingId` by `buyerId`, written straight in the table, `daysAgo` days ago. */
-  async function order(buyerId: string, storeId: string, listingId: string, status: 'PAID' | 'ACCEPTED' | 'PENDING_PAYMENT' | 'CANCELLED', daysAgo = 1) {
+  /**
+   * An order of `listingId` by `buyerId`, written straight in the table, `daysAgo` days ago; a paid
+   * one carries its `paidAt` unless `byHand` (set paid without it, dated by its creation).
+   */
+  async function order(
+    buyerId: string,
+    storeId: string,
+    listingId: string,
+    status: 'PAID' | 'ACCEPTED' | 'READY_FOR_HANDOVER' | 'PENDING_PAYMENT' | 'CANCELLED',
+    daysAgo = 1,
+    byHand = false,
+  ) {
     const at = new Date(Date.now() - daysAgo * DAY);
     return prisma.order.create({
       data: {
@@ -65,7 +75,7 @@ describe('GET /v1/discover (story 16-03)', () => {
         holdExpiresAt: new Date(at.getTime() + 15 * 60_000),
         idempotencyKey: randomUUID(),
         createdAt: at,
-        paidAt: status === 'PAID' || status === 'ACCEPTED' ? at : null,
+        paidAt: byHand || status === 'PENDING_PAYMENT' || status === 'CANCELLED' ? null : at,
         items: { create: [{ listingId, quantity: 1, unitPriceXaf: 3000, title: 'Livre', author: 'Auteur Témoin', condition: 'GOOD', storeName: 'Boutique', storeDistrict: 'Bastos' }] },
         history: { create: { from: null, to: 'PENDING_PAYMENT', at } },
       },
@@ -85,6 +95,15 @@ describe('GET /v1/discover (story 16-03)', () => {
     await order(r1.id, s1.id, a.copies[0]!.id, 'PAID');
     await order(r1.id, s1.id, a.copies[0]!.id, 'ACCEPTED');
     await order(r2.id, s1.id, a.copies[0]!.id, 'PAID');
+    // E: three buyers, one ready for handover and one set paid by hand (no `paidAt`, dated by creation).
+    const e = await book('e', 'ROMANS', [s1], 50);
+    await order(r1.id, s1.id, e.copies[0]!.id, 'READY_FOR_HANDOVER');
+    await order(r3.id, s1.id, e.copies[0]!.id, 'PAID', 2, true);
+    await order(r4.id, s1.id, e.copies[0]!.id, 'READY_FOR_HANDOVER', 5);
+    // One: a single buyer moves nothing (2 at least), and a hand-paid order of 31 days is too old.
+    const one = await book('one', 'SCOLAIRE', [s1], 50);
+    await order(r1.id, s1.id, one.copies[0]!.id, 'PAID');
+    await order(r2.id, s1.id, one.copies[0]!.id, 'PAID', 31, true);
     // B: one paid buyer; unpaid, cancelled and too old orders do not count.
     await order(r3.id, s2.id, b.copies[1]!.id, 'PAID');
     await order(r4.id, s1.id, b.copies[0]!.id, 'PENDING_PAYMENT');
@@ -99,23 +118,27 @@ describe('GET /v1/discover (story 16-03)', () => {
 
     const shelves = await discover.discover(new Date(), ours);
     expect(shelves.popular.map((x) => [x.slug, x.badge])).toEqual([
+      [e.slug, 'MUCH_ASKED'],
       [a.slug, 'MUCH_ASKED'],
       [b.slug, 'MANY_SHOPS'],
       [c.slug, 'NEW'],
       [d.slug, null],
+      [one.slug, null],
     ]);
-    expect(shelves.popular[1]).toMatchObject({ title: 'Livre b', shopsCount: 4, minPriceXaf: 3000 });
+    expect(shelves.popular[2]).toMatchObject({ title: 'Livre b', shopsCount: 4, minPriceXaf: 3000 });
     expect(shelves.rayons.map((r) => [r.rayon, r.books.map((x) => x.slug)])).toEqual([
-      ['ROMANS', [b.slug, a.slug]],
-      ['SCOLAIRE', [c.slug, d.slug]],
+      ['ROMANS', [b.slug, e.slug, a.slug]],
+      ['SCOLAIRE', [c.slug, d.slug, one.slug]],
     ]);
   });
 
   it('criterion 3: public, cached 60 s, and no buyer, name or order in the answer', async () => {
     const shop = await world.shop('Cache');
-    const reader = await world.reader('cache');
+    const [reader, other] = [await world.reader('cache'), await world.reader('cache-2')];
+    // Bought by two readers, so it is on « Les plus demandés »: the check below is never vacuous.
     const work = await book('cache', 'ROMANS', [shop], 60);
     const placed = await order(reader.id, shop.id, work.copies[0]!.id, 'PAID');
+    const second = await order(other.id, shop.id, work.copies[0]!.id, 'PAID');
 
     const res = await world.http().get('/v1/discover').expect(200);
     expect(res.headers['cache-control']).toBe('public, max-age=60, s-maxage=60');
@@ -124,8 +147,9 @@ describe('GET /v1/discover (story 16-03)', () => {
     expect(Object.keys(body).sort()).toEqual(['popular', 'rayons']);
     expect(body.popular.length).toBeLessThanOrEqual(12);
     expect(body.rayons.every((r) => r.books.length >= 1 && r.books.length <= 6)).toBe(true);
+    expect(body.popular.find((x) => x.slug === work.slug)).toMatchObject({ badge: 'MUCH_ASKED' });
     const raw = JSON.stringify(body);
-    for (const secret of [reader.id, placed.id, placed.ref, 'Aïcha', 'buyer']) expect(raw).not.toContain(secret);
+    for (const secret of [reader.id, other.id, placed.id, placed.ref, second.id, second.ref, 'Aïcha', 'buyer']) expect(raw).not.toContain(secret);
   });
 
   it('stopped at its time limit: 503 DISCOVER_TOO_SLOW, never a hung connection', async () => {
