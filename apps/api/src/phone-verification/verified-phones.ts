@@ -25,6 +25,20 @@ export class VerifiedPhones {
     return new Set(rows.map((row) => VerifiedPhones.key({ userId: row.userId, phone: row.phoneE164 })));
   }
 
+  /**
+   * The number the account verified last with epic 03's code, whenever it was, or null (story
+   * 11-01): where `notifications` sends the reader's WhatsApp messages. A deleted account's
+   * verifications are gone with it, so it has none.
+   */
+  async latestOf(userId: string): Promise<string | null> {
+    const row = await this.prisma.phoneVerification.findFirst({
+      where: { userId, verifiedAt: { not: null } },
+      orderBy: { verifiedAt: 'desc' },
+      select: { phoneE164: true },
+    });
+    return row?.phoneE164 ?? null;
+  }
+
   static key({ userId, phone }: PhoneOfAccount): string {
     return `${userId} ${phone}`;
   }

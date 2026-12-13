@@ -104,6 +104,8 @@ describe('per-user limits (story 14-03, ported)', () => {
       expect(limitOf('perUserOrderMinute')).toEqual([60_000, 5]);
       expect(limitOf('perUserOrderHour')).toEqual([3_600_000, 20]);
       expect(limitOf('perUserListing')).toEqual([60_000, 30]);
+      expect(limitOf('perUserRequest')).toEqual([60_000, 10]);
+      expect(limitOf('perUserRequestAnswer')).toEqual([60_000, 30]);
       process.env.CART_ACCOUNT_LIMIT = 'abc';
       expect(limitOf('perUserCart')).toEqual([60_000, 30]);
     } finally {

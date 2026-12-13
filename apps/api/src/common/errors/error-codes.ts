@@ -6,6 +6,7 @@
  * the two equal and fails on a code thrown in `src` that is not listed here.
  */
 export const API_ERROR_CODES = [
+  'ALREADY_ANSWERED',
   'ALREADY_PUBLISHED',
   'APPLICATION_EXISTS',
   'APPLICATION_INCOMPLETE',
@@ -84,6 +85,7 @@ export const API_ERROR_CODES = [
   'RATE_LIMITED',
   'REAUTH_REQUIRED',
   'REFERENCE_DECIDED',
+  'REQUEST_NOT_FOUND',
   'RESEND_TOO_SOON',
   'RESET_TOKEN_INVALID',
   'SEARCH_TOO_SLOW',

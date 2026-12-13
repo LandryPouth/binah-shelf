@@ -2349,6 +2349,7 @@
   "errors": {
     "generic": "Something went wrong. Try again later. Reference: {requestId}",
     "genericNoReference": "Something went wrong. Try again later.",
+    "ALREADY_ANSWERED": "Your shop has already answered this request.",
     "ALREADY_PUBLISHED": "This book is already online.",
     "APPLICATION_EXISTS": "You have already asked for a shop: an account has only one.",
     "APPLICATION_INCOMPLETE": "The request is incomplete: fill in the shop’s presentation.",
@@ -2423,6 +2424,7 @@
     "QUANTITY_UNAVAILABLE": "The shop has only {available} for now.",
     "RATE_LIMITED": "Too many attempts: try again later.",
     "REAUTH_REQUIRED": "For security, sign in again with Google or Facebook, then try again.",
+    "REQUEST_NOT_FOUND": "This request is no longer open.",
     "REFERENCE_DECIDED": "This book just changed: search for it again to add your copy.",
     "RESEND_TOO_SOON": "Wait a moment before asking for a code again.",
     "RESET_TOKEN_INVALID": "This link is no longer valid. Ask for a new one.",
