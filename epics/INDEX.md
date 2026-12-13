@@ -127,9 +127,12 @@ the proof-derived state comes from `ai-flow status`.
 - 15-02 · La photo principale, choisie par le vendeur · planned
 - 15-03 · Un titre trouvé dans l'autre langue · planned
 - 15-04 · 100 à 300 paires de titres, prises aux sources ouvertes (en tout dernier) · planned
+- 15-05 · Les titres trouvés dans les sources ouvertes · planned
+- 15-06 · Un seul studio, et un brouillon qui s'enregistre tout seul · planned
 
 <!-- coding-flow:index:end -->
 
 ## Ordre de passage
 
-- 15-04 passe **en tout dernier, après toutes les autres epics** (décision du propriétaire du 13/12/2026) : on ne connaît pas encore les livres que les vendeurs vont publier. 15-01, 15-02 et 15-03 restent après l'epic 12, avant l'epic 11.
+- Epic 15 : 15-01, 15-02, 15-03, 15-05, 15-06, après l'epic 12 et avant l'epic 11 (décisions du propriétaire du 13/12/2026 : 15-05 sort de 15-03 ; 15-06, un seul studio de création et de modification avec brouillon enregistré au fil de la saisie).
+- 15-04 passe **en tout dernier, après toutes les autres epics** (décision du propriétaire du 13/12/2026) : on ne connaît pas encore les livres que les vendeurs vont publier.

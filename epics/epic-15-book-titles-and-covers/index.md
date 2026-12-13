@@ -11,14 +11,15 @@
   - **Book data.** `BookEdition` has no cover, and no open book data source is used. *(repo-observed)*
   - **Titles.** A title exists in one language only: `Book.title`, normalised into `searchText` / `searchTitle`. A reader who types « Houseboy » on the French site does not find « Une vie de boy ». Translating titles by machine is wrong, since a published title is a name, not a sentence (« Les Impatientes » is « The Impatient », not « The Impatient Women »). *(research report « Titres de livres bilingues », 12/12/2026)*
 - Source: owner decisions of 12/12/2026 and 13/12/2026, including the main photo (see below); research report `~/dev/saas/reports/Titres de livres bilingues.md` and its notes. *(user-stated)*
-- Actors: readers (search in either language, see the real cover), sellers (use the edition's cover, or film their copy and choose its main photo, give the book's title in the other language), the system (finds sure title links in open sources, links catalogue books whose title and author match), the owner as admin (only removes, after the fact and rarely: a wrong title, a cover on a publisher's request).
+- Actors: readers (search in either language, see the real cover), sellers (use the edition's cover, or film their copy and choose its main photo, give the book's title in the other language, list and change a copy in one studio whose draft saves itself), the system (finds sure title links in open sources, links catalogue books whose title and author match), the owner as admin (only removes, after the fact and rarely: a wrong title, a cover on a publisher's request).
 - Success signal:
   - a search card for a book whose edition has an Open Library cover shows that cover, not the cheapest copy's photo;
   - a copy with no ISBN, or with no valid cover, cannot be published without a photo;
   - the seller's chosen main photo is the one every card and gallery shows first;
   - « Houseboy » typed on `/fr` finds « Une vie de boy », shown under its French title with « Paru en anglais sous le titre *Houseboy* »;
-  - the admin has no daily work: no queue, no validation; titles come from sellers and the system.
-- Appetite: 4 stories, a few days.
+  - the admin has no daily work: no queue, no validation; titles come from sellers and the system;
+  - a seller who closes the page halfway finds the draft again, on any device, with what is missing; creating and changing a copy is one studio.
+- Appetite: 6 stories, about a week.
 - No-gos:
   - no machine-translated title, ever;
   - no source other than open ones: Open Library, Wikidata (CC0), BnF. Never ISBNdb (dropped by the owner on 12/12), Google Books, Amazon, WorldCat, Electre or Babelio;
@@ -72,12 +73,23 @@
    - `OPEN_LIBRARY_CONTACT=landryp.dev@gmail.com`.
    - A lawyer's opinion comes later and does not block while the sources are free and open.
 8. **13/12/2026 — 15-04 last:** the seeded pairs run after every other epic, since what sellers will list is not yet known. The pairs are applied by the system when title and author match, with no validation.
+9. **13/12/2026 — titles, split and threshold:**
+   - A title typed by sellers weighs fully from **two different sellers**; typed by one seller only, it is published but weighs less (no typo match, ranked after own titles) and leaves with that seller's listing.
+   - 15-03 is split now: 15-03 keeps the seller's field, the catalogue match and the search; the Open Library and Wikidata lookup becomes 15-05, right after it.
+10. **13/12/2026 — one studio with an autosaved draft:**
+   - « on doit avoir un seul studio de création et de modification »: one screen and one set of steps creates and changes a copy.
+   - The draft exists on the server from « Ajouter un livre », saves as the seller types, may be half-filled, and is found again on another device; « Mes livres » lists « À compléter » with what is missing; publishing lists what blocks.
+   - A published copy changes for readers only when its changes are published.
 
 ## Backbone
 
 ```text
 s1   s2   s3      (covers, main photo, titles: independent; s1's card fallback reads the main photo s2 defines)
-s3 ──► … every other epic … ──► s4   (s4 seeds s3's table, last of all)
+s3 ──► s5          (s5 writes aliases through s3's service)
+s1 + s2 + s3 ──► s6   (the studio carries the cover box, the main photo, the other-title field)
+s5, s6 ──► … every other epic … ──► s4   (s4 seeds s3's table, last of all)
+
+Order: s1, s2, s3, s5, s6, then s4 last of all epics.
 ```
 
 - **s1 — Real covers by ISBN, shown first on book cards** · `STANDARD`
@@ -90,9 +102,16 @@ s3 ──► … every other epic … ──► s4   (s4 seeds s3's table, last 
   - `Listing.photoUrl` keeps meaning « the copy's main photo », so every card, gallery and Open Graph image follows.
 - **s3 — Titles across languages** · `STANDARD`
   - `BookTitleAlias` with a trigram index; search and live search match live aliases, weighed by source.
-  - Aliases come from sure open-source links (Open Library, Wikidata), from the seller's optional field with suggestions, and from title-and-author matches in the catalogue. All published at once.
+  - Aliases come from the seller's optional field with suggestions, and from title-and-author matches in the catalogue. All published at once. The table already holds the open sources' `source` values and weight for s5.
   - The book in the interface's language ranks first; the card and book page say « Paru en anglais sous le titre … ».
   - The admin only has « Retirer ce titre » on the book page.
+- **s5 — Titles from open data** · `STANDARD` (split from s3, owner 13/12)
+  - A job under the 14-04 lock looks each new ISBN-13 edition up in Open Library and Wikidata and writes only sure links (two precise editions, language and title on both) through s3's service.
+  - Shares s1's Open Library budget and User-Agent; obeys s3's tombstone and the 14-02 guard; no call in the seller's request.
+- **s6 — One studio with an autosaved draft** · `STANDARD`
+  - `ListingDraft` (a new copy, or changes to an existing one), saved as typed with a revision, half-filled allowed, missing codes translated by the web.
+  - One studio replaces `ListingForm` and `ListingEditor`: steps Le livre, L'exemplaire, Photos, Vérifier et publier; a published copy changes on « Publier les modifications » only.
+  - « Mes livres » gains « À compléter ».
 - **s4 — Seeded title pairs from open sources** · `STANDARD` · **last of all epics**
   - A committed file of 100–300 FR/EN pairs, each with its source and licence: Cameroonian and African literature, school set texts, classics.
   - An idempotent importer attaches them, live at once, to the books whose title and author match, and again when a matching book is created later. Nobody validates.
@@ -101,22 +120,25 @@ Migrations, all additive:
 - s1 adds cover columns to `BookEdition` and `Listing.useEditionCover`;
 - s2 adds `ListingPhoto.isMain` and its partial unique index;
 - s3 adds `BookTitleAlias` and `BookTitleAliasClaim` (new tables, `pg_trgm` already installed);
+- s5 adds `BookEdition.titleLinksStatus` and `titleLinksCheckedAt`;
+- s6 adds `ListingDraft`;
 - s4 adds none.
 
 Shared files:
-- `apps/web/messages/{fr,en}.json`: s1 `cover`, s2 `listingPhotos.main*`, s3 `titleAlias`, s4 none. Same keys in both, with 12-07's checks.
+- `apps/web/messages/{fr,en}.json`: s1 `cover`, s2 `listingPhotos.main*`, s3 `titleAlias`, s6 `studio`, s4 and s5 none. Same keys in both, with 12-07's checks.
 - `apps/api/src/catalog/search.service.ts`: s1 and s3 both edit it. The second to land merges `develop` first.
 - `apps/web/components/catalog/book-card.tsx`: s1 and s3.
 - `apps/web/components/seller/book-fields.tsx`: s1 (the cover box) and s3 (the other-title field).
-- s1 and s3 share the Open Library adapter's budget and User-Agent: the second to land reuses the first's.
-- `apps/api/src/listings/*` and `apps/web/components/seller/listing-*.tsx`: s1 (the cover box, the relaxed photo rule) and s2 (the main photo). The second to land merges `develop` first.
+- s1 and s5 share the Open Library budget and User-Agent: s5 reuses s1's.
+- `apps/api/src/listings/*` and `apps/web/components/seller/listing-*.tsx`: s1 (the cover box, the relaxed photo rule), s2 (the main photo), s3 (the other-title field), then s6 moves them all into the studio and removes `listing-form.tsx` and `listing-editor.tsx`. Each merges `develop` first.
 - Generated OpenAPI files: on conflict take either side, then `pnpm run generate:api`.
 
 ## Context Strategy
 
 - Default execution mode: `STANDARD`. None is `STRICT`:
   - no money, no access rule beyond the existing admin role, and no personal data;
-  - s1's server-side fetch goes to one fixed host with a validated ISBN, which the review checks.
+  - s1's server-side fetch and s5's job go to fixed hosts with a validated ISBN, which the review checks;
+  - s6's draft routes are checked for ownership like today's copy routes.
 - Scout pre-step: no.
 - Patterns in binah:
   - the cover choice: `catalog/book-cards.ts`, `catalog/search.service.ts`, `catalog/book-stock-summary.ts`;
@@ -127,7 +149,7 @@ Shared files:
   - admin-only actions on a public page: the book page, `@Roles('ADMIN')` routes and `audit`;
   - crons: under the 14-04 lock;
   - an external HTTP adapter behind a port, with a fake in tests: `@binah/translation`'s provider (12-04).
-- No test calls Open Library, Wikidata or the BnF. Every test uses a fake adapter. s1's lookup and s3's job call them in the running app only; s4's build script calls them by hand, once.
+- No test calls Open Library, Wikidata or the BnF. Every test uses a fake adapter. s1's lookup and s5's job call them in the running app only; s4's build script calls them by hand, once.
 - Heavy operations go through `binah-heavy`.
 
 ## Human prerequisites
@@ -142,7 +164,7 @@ Shared files:
 ## Dependencies on other epics
 
 - After epic 12 is finished: s2's and s3's copy is bilingual, and 12-07's CI checks the catalogues.
-- Before epic 11: its home cards reuse s1's card rule (s1, s2, s3).
+- Before epic 11: its home cards reuse s1's card rule (s1, s2, s3, s5, s6).
 - s4 after every other epic.
 - Story 06-05 (live search) and 04-10 (one card per book) are the surfaces s1, s2 and s3 change.
 - Story 14-06 (SEO): s1 changes the book page's Open Graph image to the cover first.
