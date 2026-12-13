@@ -1,6 +1,6 @@
 # Tasks — Story 11-02
 
-## Status: in-progress
+## Status: done
 
 ## Pre-Implementation
 
@@ -17,7 +17,7 @@
 
 ## Validation
 
-- [x] Commands of `plan.md` green: `heavy ai-flow verify` 13/12 18:20 UTC (typecheck, test, lint, lint:deps ok; coverage level « evidence », no lcov report)
+- [x] Commands of `plan.md` green: `heavy ai-flow verify` 13/12 20:22 UTC on 54166ce6 (round 2 fixes included); earlier run 18:20 UTC (typecheck, test, lint, lint:deps ok; coverage level « evidence », no lcov report)
 - [x] `cdt` on `/dev/whatsapp`
 
 ## Human to-do

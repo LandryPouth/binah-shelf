@@ -36,13 +36,13 @@ WhatsApp tells Binah Shelf what happened to each message (delivered, read, faile
 
 ## Acceptance Criteria
 
-- [ ] Given epic 03's existing webhook e2e, when run against the moved module, then every case passes unchanged: handshake, bad signature 401, limiter 429, replay, code statuses.
-- [ ] Given a `REQUEST_ANSWERED` notification `SENT` with `wamid.dev-1`, when signed statuses `delivered` then `read` arrive, then the row reads `READ`; given `delivered` arriving after `read`, then it stays `READ`; given a `failed` with code 131026, then `FAILED` with that code.
-- [ ] Given a signed inbound « STOP » from Aïcha's number, when Page 237 answers her next request, then the notification is `SKIPPED · OPTED_OUT` and nothing is sent; given « START », then the following one is `SENT`.
-- [ ] Given an opt-out, when Aïcha asks epic 03 for a phone code, then the code is still sent.
-- [ ] Given an inbound message, when the API logs are read, then neither the number nor the text appear.
-- [ ] Given `/dev/whatsapp` in development, when « Marquer lu » is tapped on a message, then its status reads « Lu »; given `NODE_ENV=production`, then the page is 404 and the dev events are refused.
-- [ ] Given an inbound « ARRÊT » from a verified number, when the webhook receives it, then that number's messages are off, exactly as for « STOP ».
+- [x] Given epic 03's existing webhook e2e, when run against the moved module, then every case passes unchanged: handshake, bad signature 401, limiter 429, replay, code statuses.
+- [x] Given a `REQUEST_ANSWERED` notification `SENT` with `wamid.dev-1`, when signed statuses `delivered` then `read` arrive, then the row reads `READ`; given `delivered` arriving after `read`, then it stays `READ`; given a `failed` with code 131026, then `FAILED` with that code.
+- [x] Given a signed inbound « STOP » from Aïcha's number, when Page 237 answers her next request, then the notification is `SKIPPED · OPTED_OUT` and nothing is sent; given « START », then the following one is `SENT`.
+- [x] Given an opt-out, when Aïcha asks epic 03 for a phone code, then the code is still sent.
+- [x] Given an inbound message, when the API logs are read, then neither the number nor the text appear.
+- [x] Given `/dev/whatsapp` in development, when « Marquer lu » is tapped on a message, then its status reads « Lu »; given `NODE_ENV=production`, then the page is 404 and the dev events are refused.
+- [x] Given an inbound « ARRÊT » from a verified number, when the webhook receives it, then that number's messages are off, exactly as for « STOP ».
 
 ## Edge Cases
 
