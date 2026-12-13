@@ -1,6 +1,6 @@
 "use client";
 
-import { MoneyIcon, ParcelIcon, SettingsIcon, ShowcaseIcon, StockIcon } from "@binah/ui/components/nav-icons";
+import { MoneyIcon, ParcelIcon, RequestIcon, SettingsIcon, ShowcaseIcon, StockIcon } from "@binah/ui/components/nav-icons";
 import { SellerNav } from "@binah/ui/components/seller-nav";
 import { TabBar } from "@binah/ui/components/tab-bar";
 import { Link, usePathname } from "@/i18n/navigation";
@@ -12,6 +12,8 @@ const SECTIONS = [
   // « Mes livres » (story 04-06): epic 05 redirects /seller/stock here.
   { key: "stock", href: routes.sellerBooks, Icon: StockIcon },
   { key: "orders", href: routes.sellerOrders, Icon: ParcelIcon },
+  // « Demandes » (story 11-01): what readers ask for in the shop's city.
+  { key: "requests", href: routes.sellerRequests, Icon: RequestIcon },
   { key: "money", href: routes.sellerMoney, Icon: MoneyIcon },
   { key: "settings", href: routes.sellerSettings, Icon: SettingsIcon },
 ] as const;

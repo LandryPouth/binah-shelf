@@ -16,7 +16,7 @@ A signed-in reader asks for a book they cannot find on Binah Shelf: they give a 
     - `id`, `requestId`, `storeId`, `priceXaf` (100–500 000), `createdAt`;
     - unique `(requestId, storeId)`: one answer per shop.
   - `Notification` (the outbox):
-    - `id`, `userId`, `kind` (`REQUEST_ANSWERED` here), `channel` `WHATSAPP`, `status` `QUEUED | SENT | SKIPPED | FAILED`, `skipReason?` (`NO_VERIFIED_NUMBER | NOT_CONFIGURED | PROVIDER_ERROR`), `providerMessageId?`, `refType` / `refId` (what it is about), `createdAt`, `sentAt?`;
+    - `id`, `userId`, `kind` (`REQUEST_ANSWERED` here), `channel` `WHATSAPP`, `status` `QUEUED | SENDING | SENT | SKIPPED | FAILED`, `skipReason?` (`NO_VERIFIED_NUMBER | NOT_CONFIGURED | REF_GONE` when SKIPPED; `PROVIDER_ERROR | TOO_MANY_ATTEMPTS` when FAILED), `providerMessageId?`, `refType` / `refId` (what it is about), `createdAt`, `sentAt?`, `claimedAt?`, `attempts`;
     - no message text and no phone number stored (they are rebuilt from the ref).
 - `common/phone-messages` gains the port `WhatsAppMessageSender.send(phoneE164, template, params) → { providerMessageId }`, with three implementations:
   - `DevWhatsAppMessageSender`: writes `[whatsapp] +237 6•• •• •• 12 · request_answered · Page 237 · 5 500 F` to the terminal and answers a `wamid.dev-…` id; refused in production;
@@ -55,22 +55,22 @@ A signed-in reader asks for a book they cannot find on Binah Shelf: they give a 
 
 ## Acceptance Criteria
 
-- [ ] Given Aïcha signed in, when she posts « Le Monde s'effondre » for Yaoundé, then `GET /v1/requests/mine` lists it `OPEN` with no answer, expiring 60 days later.
-- [ ] Given Page 237 (Yaoundé, approved) and Feuillets (Douala, approved), when each calls `GET /v1/seller/requests`, then Page 237 sees Aïcha's request without her name or id, and Feuillets does not see it; given a reader account or a shop awaiting approval, then 403.
-- [ ] Given Page 237 answers 5 500 F, when Aïcha reads `GET /v1/requests/mine`, then the answer shows « Page 237 · 5 500 F »; given Page 237 answers again, then 409 `ALREADY_ANSWERED`; given Feuillets answers it by id, then 404.
-- [ ] Given Aïcha verified +237 6 77 … 12 with epic 03's code, when Page 237 answers, then one `Notification` `REQUEST_ANSWERED` is `SENT` with a `wamid.dev-…` id, and the dev sender's terminal line shows the masked number, the template and the shop; given a reader with no verified number, then the row is `SKIPPED · NO_VERIFIED_NUMBER` and the answer is still saved.
-- [ ] Given the sender throws, when Page 237 answers, then the answer is saved, and the row is `FAILED · PROVIDER_ERROR`.
-- [ ] Given the WhatsApp variables half set, when the API starts, then it refuses, naming the missing variables (never their values). Given `NODE_ENV=production` and none set, then the dev sender is never chosen.
-- [ ] Given `pnpm run lint:deps`, when `notifications` imports a domain module, or `requests` imports another module's internals, then it fails.
-- [ ] Given `/requests` and `/seller/requests` at 390 px and 1440 px, when Aïcha publishes and Page 237 answers, then « Mes demandes » shows « Trouvé chez Page 237 · 5 500 F ».
-- [ ] Given Aïcha's account in English, when Page 237 answers, then the outbox row is `SENT` and the dev sender's line names the English template.
-- [ ] Given a request titled « Appelez le 6 77 12 34 56 » or holding a link, when posted, then the 14-02 guard refuses it with its code and no row is written.
+- [x] Given Aïcha signed in, when she posts « Le Monde s'effondre » for Yaoundé, then `GET /v1/requests/mine` lists it `OPEN` with no answer, expiring 60 days later.
+- [x] Given Page 237 (Yaoundé, approved) and Feuillets (Douala, approved), when each calls `GET /v1/seller/requests`, then Page 237 sees Aïcha's request without her name or id, and Feuillets does not see it; given a reader account or a shop awaiting approval, then 403.
+- [x] Given Page 237 answers 5 500 F, when Aïcha reads `GET /v1/requests/mine`, then the answer shows « Page 237 · 5 500 F »; given Page 237 answers again, then 409 `ALREADY_ANSWERED`; given Feuillets answers it by id, then 404.
+- [x] Given Aïcha verified +237 6 77 … 12 with epic 03's code, when Page 237 answers, then one `Notification` `REQUEST_ANSWERED` is `SENT` with a `wamid.dev-…` id, and the dev sender's terminal line shows the masked number, the template and the shop; given a reader with no verified number, then the row is `SKIPPED · NO_VERIFIED_NUMBER` and the answer is still saved.
+- [x] Given the sender throws, when Page 237 answers, then the answer is saved, and the row is `FAILED · PROVIDER_ERROR`.
+- [x] Given the WhatsApp variables half set, when the API starts, then it refuses, naming the missing variables (never their values). Given `NODE_ENV=production` and none set, then the dev sender is never chosen.
+- [x] Given `pnpm run lint:deps`, when `notifications` imports a domain module, or `requests` imports another module's internals, then it fails.
+- [x] Given `/requests` and `/seller/requests` at 390 px and 1440 px, when Aïcha publishes and Page 237 answers, then « Mes demandes » shows « Trouvé chez Page 237 · 5 500 F ».
+- [x] Given Aïcha's account in English, when Page 237 answers, then the outbox row is `SENT` and the dev sender's line names the English template.
+- [x] Given a request titled « Appelez le 6 77 12 34 56 » or holding a link, when posted, then the 14-02 guard refuses it with its code and no row is written.
 
 ## Edge Cases
 
 - Two shops answering at once: two rows and two notifications. One shop answering twice in parallel: the unique key, one 409.
 - A request whose reader deleted their account disappears from the shops' list at once (the hook).
-- A notification sent after the transaction commits: a crash in between leaves a `QUEUED` row. A sweep every minute sends `QUEUED` rows older than 1 minute, so a send is never lost and never made twice (conditional update `QUEUED → SENT`).
+- A notification sent after the transaction commits: a crash in between leaves a `QUEUED` row. A sweep every minute sends `QUEUED` rows older than 1 minute, so a send is never lost and never made twice: a delivery claims its row (conditional update `QUEUED → SENDING`), sends outside any transaction, then settles only its own claim. A claim left by a crash, or a sent row whose outcome could not be recorded for a few seconds, is taken again after 10 minutes (at least once in those cases); a row whose sending keeps throwing ends `FAILED · TOO_MANY_ATTEMPTS` after 5 claims (review 11-01 P1). What it was about gone, or its shop no longer approved, before the send: `SKIPPED · REF_GONE`. A number another account verified since: `SKIPPED · NO_VERIFIED_NUMBER`.
 - Title with only spaces, or over 120 characters → 400 `VALIDATION_FAILED`.
 
 ## UX

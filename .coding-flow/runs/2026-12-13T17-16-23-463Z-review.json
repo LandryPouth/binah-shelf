@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-13T17:16:23.463Z",
+  "story": "epics/epic-11-connected-home-and-requests/story-11-01-ask-answer-notify",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "quick",
+    "tests": "deep",
+    "security": "deep",
+    "quality": "quick",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 2,
+    "p3": 9
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-13T17:16:17.542Z",
+    "git": {
+      "commit": "b664f3a74985e2883b35de897f4745402cd264ed",
+      "shortCommit": "b664f3a",
+      "branch": "story-11-01-ask-answer-notify",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "857b58cfe3d89265c995edc7864e7812cf0cbe90"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}
